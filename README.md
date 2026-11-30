@@ -8,7 +8,7 @@ The setting, the floors and the horrors are those of [Wrenhaven](https://github.
 
 ## Play
 
-**In the browser:** https://djmbenga1.github.io/Stratego/ once GitHub Pages is switched on for `main` (Settings → Pages → Deploy from a branch → `main`, `/ (root)`).
+**Play in the browser:** https://djmbenga1.github.io/Stratego/ (GitHub Pages, rebuilt from `main` on every push).
 
 Or open `index.html` in a browser. There's no build step and no dependencies. Fonts load from Google Fonts and fall back to system fonts offline. A descent saves in the browser, so you can close the tab and resume later.
 
