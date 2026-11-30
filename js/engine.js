@@ -45,11 +45,18 @@
     },
   };
 
-  // Board shapes used by the run, by act.
+  // Board shapes used by the run, one for each of Wrenhaven's six floors. 'lakes' are squares
+  // nothing can enter (shelving, presses, seawater, salt, iron, flesh); 'eyes' are lakes with an Eye in the Wall.
   const BOARDS = {
     small:  { cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: [[2, 1], [3, 1], [2, 4], [3, 4]] },
     medium: { cols: 7, rows: 7, deployRows: 2, maxTurns: 50, lakes: [[2, 1], [3, 1], [4, 1], [2, 5], [3, 5], [4, 5]] },
     large:  { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, lakes: [[3, 2], [4, 2], [3, 5], [4, 5]] },
+    f1: { cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: [[2, 1], [3, 1], [2, 4], [3, 4]] },
+    f2: { cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: [[2, 0], [2, 1], [3, 4], [3, 5]] },
+    f3: { cols: 7, rows: 7, deployRows: 2, maxTurns: 50, lakes: [[2, 1], [3, 1], [4, 1], [3, 3], [2, 5], [3, 5], [4, 5]], eyes: [[3, 3]] },
+    f4: { cols: 7, rows: 7, deployRows: 2, maxTurns: 50, lakes: [[2, 0], [3, 0], [4, 0], [2, 2], [3, 2], [4, 2], [2, 4], [3, 4], [4, 4], [2, 6], [3, 6], [4, 6]], eyes: [[3, 2], [3, 4]] },
+    f5: { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, lakes: [[3, 0], [3, 2], [4, 2], [3, 5], [4, 5], [4, 7]], eyes: [[3, 2], [4, 5]] },
+    f6: { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, lakes: [[3, 1], [4, 1], [3, 3], [4, 4], [3, 6], [4, 6]], eyes: [[3, 1], [4, 4], [3, 6]] },
   };
 
   /* Rule changes a side can carry (from relics). All default off. */
@@ -57,6 +64,8 @@
     masks: 0,               // disguises available at deployment
     tiesWin: false,         // this side wins tied fights
     captainTies: false,     // this side's captains win tied fights
+    warlordTies: false,     // this side's warlords win tied fights
+    mirror: false,          // an Eye in the Wall cannot see this side's pieces
     assassinKillsCaptain: false,
     wardsMove: false,       // each mine may step once per fight
     wardsHold: false,       // mines also stop sappers
@@ -74,7 +83,8 @@
   function opponent(side) { return side === 'player' ? 'enemy' : 'player'; }
   function armySize(army) { return Object.values(army).reduce((a, b) => a + b, 0); }
 
-  /* cfg: a preset id, or { cols, rows, deployRows, maxTurns, lakes, armies: {player, enemy}, mods, twist, seed } */
+  /* cfg: a preset id, or { cols, rows, deployRows, maxTurns, lakes, eyes, armies: {player, enemy}, mods, twists, seed }
+   * twists (boss rules): { kind: 'shuffle'|'mend'|'vigil', every: n } and { kind: 'timer' } (time running out loses). */
   function createGame(cfg) {
     if (typeof cfg === 'string' || !cfg) {
       const p = PRESETS[cfg] || PRESETS.skirmish;
@@ -82,6 +92,7 @@
     }
     const lakeGrid = new Array(cfg.rows * cfg.cols).fill(0);
     for (const [r, c] of cfg.lakes || []) lakeGrid[r * cfg.cols + c] = 1;
+    for (const [r, c] of cfg.eyes || []) lakeGrid[r * cfg.cols + c] = 1;
     const mods = { player: Object.assign({}, MOD_DEFAULTS, cfg.mods && cfg.mods.player),
                    enemy: Object.assign({}, MOD_DEFAULTS, cfg.mods && cfg.mods.enemy) };
     return {
@@ -90,7 +101,8 @@
       lakeGrid,
       armies: { player: Object.assign({}, cfg.armies.player), enemy: Object.assign({}, cfg.armies.enemy) },
       mods,
-      twist: cfg.twist || null,       // { kind: 'shuffle', every: 4 }
+      twists: cfg.twists || (cfg.twist ? [cfg.twist] : []),
+      eyes: (cfg.eyes || []).map(([r, c]) => [r, c]),
       lanternLeft: { player: mods.player.lantern, enemy: mods.enemy.lantern },
       facts: { player: {}, enemy: {} }, // facts[observer][pieceId] = types ruled out
       rngState: (cfg.seed >>> 0) || 1234567,
@@ -316,8 +328,8 @@
     if (def === 'mine' && att === 'sapper' && dm.wardsHold) r = 'defender';
     if (att === 'assassin' && def === 'captain' && am.assassinKillsCaptain) r = 'attacker';
     if (r === 'both') {
-      const aWins = am.tiesWin || (att === 'captain' && am.captainTies) || aq.indexOf('steady') >= 0;
-      const dWins = dm.tiesWin || (def === 'captain' && dm.captainTies) || dq.indexOf('steady') >= 0;
+      const aWins = am.tiesWin || (att === 'captain' && am.captainTies) || (att === 'warlord' && am.warlordTies) || aq.indexOf('steady') >= 0;
+      const dWins = dm.tiesWin || (def === 'captain' && dm.captainTies) || (def === 'warlord' && dm.warlordTies) || dq.indexOf('steady') >= 0;
       if (aWins && !dWins) r = 'attacker';
       else if (dWins && !aWins) r = 'defender';
     }
@@ -412,6 +424,7 @@
       if (p.alive && hasQuirk(p, 'sense')) ev.reveals.push(...senseAround(s, p));
     }
 
+    ev.eyeSeen = eyesLook(s);
     checkMaskContradictions(s, ev.notes);
     s.lastMove = ev;
     s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack, gaze: ev.gaze });
@@ -430,10 +443,20 @@
 
     if (me === 'enemy') {
       s.enemyMoves++;
-      if (s.twist && s.twist.kind === 'shuffle' && s.enemyMoves % s.twist.every === 0) ev.shuffled = shuffleHidden(s, 'enemy');
+      for (const t of s.twists) {
+        if (!t.every || s.enemyMoves % t.every !== 0) continue;
+        if (t.kind === 'shuffle') ev.shuffled = shuffleHidden(s, 'enemy');
+        if (t.kind === 'mend') ev.mended = mendOne(s, 'enemy');
+        if (t.kind === 'vigil') ev.called = callOne(s, 'player');
+      }
+      if (ev.called || ev.mended) checkMaskContradictions(s, ev.notes);
     }
     s.turn = them;
     if (me === 'enemy') s.turnCount++;
+    if (s.turnCount > s.maxTurns && s.twists.some(t => t.kind === 'timer')) {
+      s.turnCount = s.maxTurns;
+      return finish(s, 'enemy', 'climb');
+    }
     if (s.turnCount > s.maxTurns) {
       // Time limit: more surviving movers wins, then higher total rank.
       const score = side => s.pieces.filter(p => p.owner === side && p.alive && INFO[p.type].mover)
@@ -443,6 +466,45 @@
       return finish(s, a > b ? 'player' : b > a ? 'enemy' : 'draw', 'turns');
     }
     if (legalMoves(s, them).length === 0) return finish(s, me, 'stuck');
+  }
+
+  /* The Eye in the Wall: a piece of the other side standing next to an open Eye is seen for what it is.
+   * The Eyes belong to the horrors, so they watch the player's pieces. Returns the ids newly seen. */
+  function eyesLook(s) {
+    const seen = [];
+    if (!s.eyes || !s.eyes.length || s.mods.player.mirror) return seen;
+    for (const [r, c] of s.eyes) {
+      for (const [dr, dc] of DIRS) {
+        const p = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
+        if (p && p.owner === 'player' && !p.revealed) { reveal(s, p); seen.push(p.id); }
+      }
+    }
+    return seen;
+  }
+
+  /* Boss twist (the Restorer): one fallen piece is mended and set back, face down, in its own rows. */
+  function mendOne(s, side) {
+    const fallen = s.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner');
+    if (!fallen.length) return null;
+    const free = [];
+    const [a, b] = zoneRows(s, side);
+    for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c) && !pieceAt(s, r, c)) free.push({ r, c });
+    if (!free.length) return null;
+    const back = free.filter(f => f.r === backRow(s, side));
+    const sq = (back.length ? back : free)[Math.floor(nextRand(s) * (back.length ? back : free).length)];
+    const p = fallen[Math.floor(nextRand(s) * fallen.length)];
+    Object.assign(p, { alive: true, revealed: false, mask: null, moved: false, movedFar: false, lastFrom: null, r: sq.r, c: sq.c, killedBy: null });
+    delete s.facts[opponent(side)][p.id];
+    return p.id;
+  }
+
+  /* Boss twist (the Vigil): the hymn finds one of the other side's hidden pieces. */
+  function callOne(s, side) {
+    const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed);
+    if (!hidden.length) return null;
+    const p = hidden[Math.floor(nextRand(s) * hidden.length)];
+    reveal(s, p);
+    return p.id;
   }
 
   /* Boss twist: hidden pieces trade identities; everything learned about them is void. */
@@ -468,7 +530,7 @@
     return {
       side,
       cols: s.cols, rows: s.rows, deployRows: s.deployRows, maxTurns: s.maxTurns,
-      lakeGrid: s.lakeGrid, armies: s.armies, mods: s.mods, twist: s.twist,
+      lakeGrid: s.lakeGrid, armies: s.armies, mods: s.mods, twists: s.twists, eyes: s.eyes,
       phase: s.phase, turn: s.turn, turnCount: s.turnCount,
       facts: s.facts[side],
       pieces: s.pieces.map(p => {
@@ -506,7 +568,7 @@
     TYPES, INFO, PRESETS, BOARDS, MOD_DEFAULTS, DIRS,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, masksUsed, canMask, setMask, startBattle,
-    movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor,
+    movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor, reveal, eyesLook, callOne, mendOne,
     makeRng, squareName, nextRand,
   };
 });

@@ -36,14 +36,14 @@
   /* ---------- Run creation ---------- */
   function newRun(opts) {
     opts = opts || {};
-    const start = C.STARTS[opts.start] || C.STARTS.miskatonic;
+    const start = C.STARTS[opts.start] || C.STARTS.library;
     const run = {
-      version: 1, mode: 'run', startId: opts.start || 'miskatonic', startName: start.name, deathRule: opts.deathRule || null,
+      version: 2, mode: 'run', startId: C.STARTS[opts.start] ? opts.start : 'library', startName: start.name, deathRule: opts.deathRule || null,
       rngState: (opts.seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1,
       act: 1, map: null, pos: null,
       army: [], nextUid: 1, relics: start.relics.slice(),
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
-      screen: 'map', pending: null, fight: null, result: null, over: null,
+      screen: 'map', pending: null, fight: null, result: null, over: null, newFloor: true,
       seenEvents: [],
       stats: { fights: 0, wins: 0, losses: 0, ambushes: 0, kills: 0, fallen: 0, horrors: 0, nodes: 0 },
     };
@@ -98,12 +98,11 @@
   const R = { sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rand };
 
   /* ---------- Map ---------- */
+  // Each floor: three rows of rooms, then the floor's master.
   const ROW_KINDS = [
     { fight: 1 },
-    { fight: 50, event: 25, recruit: 25 },
-    { fight: 35, elite: 20, shop: 20, event: 25 },
-    { fight: 35, elite: 20, event: 20, recruit: 10, camp: 15 },
-    { camp: 45, shop: 30, fight: 25 },
+    { fight: 35, event: 25, recruit: 15, elite: 15, shop: 10 },
+    { camp: 40, shop: 30, fight: 20, event: 10 },
   ];
   function generateMap(run) {
     const rows = [];
@@ -118,9 +117,13 @@
       rows.push(row);
     }
     rows.push([{ id: `${run.act}-boss`, row: ROW_KINDS.length, x: 0.5, kind: 'boss', links: [] }]);
-    // Make sure each act has at least one rest site and one shop before the boss.
-    if (!rows[4].some(n => n.kind === 'camp')) rows[4][0].kind = 'camp';
-    if (!rows.slice(2).some(row => row.some(n => n.kind === 'shop'))) rows[2][rows[2].length - 1].kind = 'shop';
+    // Make sure each floor has a rest site and a trader before its master.
+    const last = rows[ROW_KINDS.length - 1];
+    if (!last.some(n => n.kind === 'camp')) last[0].kind = 'camp';
+    if (!rows.slice(1).some(row => row.some(n => n.kind === 'shop'))) {
+      const spot = last.filter(n => n.kind !== 'camp').pop() || rows[1][rows[1].length - 1];
+      spot.kind = 'shop';
+    }
     // Link each node to the nearest one or two nodes in the next row; every node gets an incoming link.
     for (let r = 0; r < rows.length - 1; r++) {
       const next = rows[r + 1];
@@ -149,6 +152,7 @@
 
   function enterNode(run, id) {
     if (availableNodes(run).indexOf(id) < 0) throw new Error('Node not reachable');
+    run.newFloor = false;
     const node = nodeById(run, id);
     run.pos = id;
     node.visited = true;
@@ -184,7 +188,7 @@
     const fielded = defaultFielded(run);
     const units = fielded.map(uid => run.army.find(u => u.uid === uid));
     const playerArmy = composition(units);
-    let enc, enemyArmy, twist = null, wall = false, bossId = null;
+    let enc, enemyArmy, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns;
     if (node.kind === 'boss') {
       bossId = C.BOSS_BY_ACT[act];
       const b = C.BOSSES[bossId];
@@ -194,7 +198,7 @@
         const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'mine'].find(x => (enemyArmy[x] || 0) > (x === 'mine' ? 1 : 0));
         enemyArmy[t]--;
       }
-      twist = b.twist || null; wall = !!b.wall;
+      twists = b.twists || []; wall = !!b.wall; maxTurns = b.maxTurns || maxTurns;
     } else {
       const pool = (node.kind === 'elite' ? C.ELITES : C.ENCOUNTERS).filter(e => e.act === act);
       enc = pool[Math.floor(rand(run) * pool.length)];
@@ -202,7 +206,7 @@
     }
     // Keep fights hard but not hopeless: never more than one or two movers beyond yours.
     const myMovers = units.filter(u => INFO[u.type].mover).length;
-    const limit = myMovers + (node.kind === 'fight' ? 1 : 2);
+    const limit = myMovers + (node.kind === 'fight' || (node.kind === 'boss' && act <= 3) ? 1 : 2);
     const order = ['runner', 'martyr', 'assassin', 'seer', 'sapper', 'captain'];
     let theirs = Object.entries(enemyArmy).filter(([t]) => INFO[t].mover).reduce((a, [, n]) => a + n, 0);
     while (theirs > Math.max(limit, 3)) {
@@ -212,13 +216,14 @@
     }
     const fx = effects(run);
     const g = Engine.createGame(Object.assign({}, board, {
-      armies: { player: playerArmy, enemy: enemyArmy },
-      mods: { player: fx.mods, enemy: {} }, twist, seed: (rand(run) * 4294967295) >>> 0,
+      armies: { player: playerArmy, enemy: enemyArmy }, maxTurns,
+      mods: { player: fx.mods, enemy: {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
     }));
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));
     Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
     run.fight = {
       kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
+      grief: !!(bossId && C.BOSSES[bossId].grief),
       game: g, bench: run.army.filter(u => fielded.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
@@ -267,6 +272,12 @@
     f.startNotes = Engine.startBattle(g);
     const res = { notes: f.startNotes, sanityLoss: 0, reveals: [] };
     applyRevealCosts(run, before, res);
+    res.eyeSeen = Engine.eyesLook(g);
+    if (res.eyeSeen.length && run.mode === 'run') {
+      const cost = res.eyeSeen.length * C.SANITY.eye;
+      sanity(run, -cost); res.sanityLoss += cost; f.sanityLost += cost;
+    }
+    grieve(run, res);
     return res;
   }
 
@@ -280,7 +291,7 @@
       if (p.owner !== 'enemy' || !p.revealed || before.has(p.id)) continue;
       res.reveals.push(p.id);
       run.stats.horrors++;
-      const cost = fx.run.noRevealSanity ? 0 : (C.SANITY.reveal[p.type] || 0);
+      const cost = fx.run.noRevealSanity ? 0 : C.revealCost(p.type, run.act || 1);
       if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
     }
   }
@@ -294,7 +305,12 @@
     ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
     const res = { reveals: [], sanityLoss: 0 };
     applyRevealCosts(run, before, res);
+    if (ev.eyeSeen && ev.eyeSeen.length && run.mode === 'run') {
+      const cost = ev.eyeSeen.length * C.SANITY.eye;
+      sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost;
+    }
     ev.sanityLoss = res.sanityLoss;
+    grieve(run, ev);
     if (ev.attack && estimate != null) {
       const r = ev.attack.result;
       const surprise = (ev.side === 'player' && (r === 'attacker' || r === 'capture') && estimate < 0.4) ||
@@ -315,6 +331,14 @@
       if (died.length && fx.run.silverPerDeath) { silver(run, died.length * fx.run.silverPerDeath); ev.deathSilver = died.length * fx.run.silverPerDeath; }
     }
     return ev;
+  }
+
+  /* The Mourner feels every loss of sanity, and learns what one of your hidden pieces is. */
+  function grieve(run, res) {
+    if (!run.fight || !run.fight.grief || !(res.sanityLoss > 0)) return;
+    const g = run.fight.game;
+    if (g.phase === 'over') return;
+    res.grief = Engine.callOne(g, 'player');
   }
 
   function playerMove(run, move) {
@@ -338,7 +362,8 @@
     if (!out) return null;
     const res = { reveals: [], sanityLoss: 0 };
     applyRevealCosts(run, before, res);
-    return Object.assign(out, { sanityLoss: res.sanityLoss });
+    grieve(run, res);
+    return Object.assign(out, { sanityLoss: res.sanityLoss, grief: res.grief });
   }
 
   /* What the enemy believed about each of your pieces at the end. */
@@ -471,6 +496,11 @@
       run.map = generateMap(run);
       run.maxSanity += 4;
       sanity(run, 8);
+      run.newFloor = true;
+      // Word goes up the stair, and more of the town comes down after you.
+      run.reinforced = [];
+      const n = run.act >= 5 ? 3 : 2;
+      for (const o of unitOffers(run, n)) { const u = addUnit(run, o.type); run.reinforced.push(u.uid); }
     }
     run.screen = 'map';
   }

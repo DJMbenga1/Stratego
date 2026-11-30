@@ -128,7 +128,7 @@ img.spr, .spr { image-rendering: pixelated; image-rendering: crisp-edges; }
 @media (min-width: 900px) { .map-wrap { grid-template-columns: minmax(0, 1fr) 330px; align-items: start; } }
 .map-box { padding: 12px; }
 .map-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
-.map { position: relative; height: 560px; margin: 8px 6px 4px; }
+.map { position: relative; height: 470px; margin: 8px 6px 4px; }
 .map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .map svg line { stroke: var(--edge2); stroke-width: 3; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
 .map svg line.done { stroke: var(--amber-d); stroke-dasharray: none; }
@@ -406,3 +406,12 @@ body.blink .spr.f2.blinker { display: block; }
 .piece.you .spr.fb { color: var(--amber-l); }
 .piece.foe .spr.fb { color: #f0c8f0; }
 @media (prefers-reduced-motion: reduce) { #fog { animation: none; } }
+
+/* ---------- Wrenhaven floors: the Eye in the Wall, floor introductions ---------- */
+.wall-eye { position: absolute; inset: 8%; display: grid; place-items: center; z-index: 2; pointer-events: none; }
+.wall-eye .spr { width: 100%; height: 100%; }
+.cell.eye { cursor: help; }
+.floor-intro { margin-bottom: 14px; }
+.floor-intro h2 { font-size: 30px; }
+.floor-intro p { margin: 0 0 6px; max-width: 70ch; }
+.cell.lake::after { box-shadow: inset 0 0 0 2px rgba(7, 6, 11, .45), inset 0 0 calc(var(--cell) * .25) rgba(7, 6, 11, .55); }

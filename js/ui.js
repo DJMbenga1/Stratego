@@ -1,4 +1,4 @@
-/* Face Down: browser UI. Title, expedition picker, act map, fights (deploy,
+/* Face Down: browser UI. Title, party picker, floor map, fights (deploy,
  * battle, result), rewards, recruits, shop, camp, events, game over, plus the
  * HUD, roster and menu. The enemy turn runs through the AI with a view only. */
 (function () {
@@ -11,7 +11,8 @@
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const pct = x => Math.round(x * 100) + '%';
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ROMAN = ['I', 'II', 'III'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  const E = t => C.name('enemy', t), P = t => C.name('player', t);   // themed names
 
   /* ---------- Sprites ---------- */
   function spr(name, cls, fallback) {
@@ -87,7 +88,7 @@
   function quick(preset) {
     run = Run.quickFight(preset);
     page = 'run'; ui = fresh(); modal = null;
-    ui.report = { text: 'A single fight, outside any expedition. Arrange your pieces, then start.', cls: '' };
+    ui.report = { text: 'A single fight, outside any descent. Arrange your pieces, then start.', cls: '' };
     render();
   }
   function toTitle() { page = 'title'; modal = null; ui = fresh(); fightToken++; render(); }
@@ -116,6 +117,7 @@
       if (n.kind === 'marked') addLog(`${unitOf(p) ? unitOf(p).name : 'A piece'} is Marked. The horrors know what it is.`, 'bad');
       if (n.kind === 'maskBroken') addLog('A disguise could not hold: the horrors have already seen the real thing.', 'bad');
     }
+    if (res.eyeSeen && res.eyeSeen.length || res.grief) addLog(twistText(res).trim(), 'eld');
     if (res.sanityLoss) floatSanity(-res.sanityLoss);
     if (res.reveals.length) { ui.flips = res.reveals.slice(); SND.play('reveal'); }
     render();
@@ -143,7 +145,11 @@
   /* ---------- Fight: battle ---------- */
   function onCell(r, c) {
     const g = game();
-    if (!g || Engine.isLake(g, r, c)) return;
+    if (!g) return;
+    if (Engine.isLake(g, r, c)) {
+      if ((g.eyes || []).some(([er, ec]) => er === r && ec === c)) { ui.inspect = 'eye'; render(); }
+      return;
+    }
     const p = Engine.pieceAt(g, r, c);
     if (g.phase === 'deploy') return deployClick(r, c, p);
     if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') { if (p) ui.inspect = p.id; return render(); }
@@ -157,6 +163,7 @@
         ui.report = { text: out.ids.length ? `The lantern shows ${names.join(', ')}.` : 'The lantern shows only stone and fog.', cls: 'eld' };
         ui.fresh = true;
         addLog(ui.report.text, 'eld');
+        if (out.grief) { ui.report.text += twistText(out); addLog(twistText(out).trim(), 'eld'); }
         if (out.sanityLoss) floatSanity(-out.sanityLoss);
         if (out.ids.length) setTimeout(() => SND.play('reveal'), 150);
       }
@@ -212,6 +219,17 @@
     return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)) };
   }
 
+  /* What the Eye, the Vigil, the Restorer and the Mourner did this move. */
+  function twistText(ev) {
+    let t = '';
+    const name = id => { const p = byId(id); return p ? pl('player', p.type) : 'piece'; };
+    if (ev.eyeSeen && ev.eyeSeen.length) t += ` The Eye in the Wall sees your ${ev.eyeSeen.map(name).join(' and ')}.`;
+    if (ev.called) t += ` The Vigil calls its singers, and the hymn finds your ${name(ev.called)}: the horrors know it now.`;
+    if (ev.mended) t += ' The Restorer’s key turns: a fallen horror is rebound and set back, face down, among its own.';
+    if (ev.grief) t += ` The Mourner feels it, and knows your ${name(ev.grief)} now.`;
+    return t;
+  }
+
   function handleEvent(ev, before, note) {
     const g = game();
     ui.flips = g.pieces.filter(p => p.alive && p.revealed && !before.revealed.has(p.id)).map(p => p.id);
@@ -229,7 +247,9 @@
     }
     if (ev.ambush) { text += ` Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`; cls = 'good'; }
     if (ev.deathSilver) text += ` (+${ev.deathSilver} silver)`;
-    if (ev.shuffled) { text += ' The Crawling Chaos shifts: its hidden horrors have traded places, and your notes on them are void.'; cls = 'eld'; }
+    if (ev.shuffled) { text += ' The dream shifts: its hidden horrors have traded places, and your notes on them are void.'; cls = 'eld'; }
+    text += twistText(ev);
+    if (ev.mended || ev.called) cls = cls || 'eld';
     text += note;
     ui.report = { text, cls };
     ui.fresh = true;
@@ -244,10 +264,11 @@
     } else SND.play('move');
     if (ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('reveal'), 120);
     if (ev.ambush) { bigText('Ambush!'); setTimeout(() => SND.play('ambush'), 250); }
+    if (ev.called || ev.mended || ev.grief || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
     if (ev.shuffled) { bigText('It shifts', 'eld'); SND.play('shuffle'); }
     if (ev.sanityLoss) floatSanity(-ev.sanityLoss);
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
-    if (ui.inspect && !byId(ui.inspect).alive) ui.inspect = null;
+    if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
     if (g.phase === 'over') finishFight();
     render();
     ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null;
@@ -272,7 +293,7 @@
     if (!o || o.recorded) return;
     o.recorded = true;
     meta.bestAct = Math.max(meta.bestAct || 1, o.act);
-    if (o.act >= 2) meta.unlocked.act2 = true;
+    if (o.act >= 3) meta.unlocked.deep = true;
     if (o.won) { meta.wins++; meta.unlocked.win = true; }
     saveMeta();
     store.del('facedown.run');
@@ -291,17 +312,17 @@
     if (ev.side === 'player') return `You moved your ${pl('player', ev.type)} ${from} → ${to}.`;
     if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.`;
     const help = deduceMode() !== 'off';
-    if (ev.far) return `A hidden horror flew ${from} → ${to}.` + (help ? ' Only Nightgaunts can do that.' : '');
-    if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ' It can’t be a Sigil or the Idol.' : '');
+    if (ev.far) return `A hidden horror flew ${from} → ${to}.` + (help ? ` Only a ${E('runner')} can do that.` : '');
+    if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
     return `A hidden horror moved ${from} → ${to}.`;
   }
   function describeGaze(ev) {
     const t = byId(ev.gaze.targetId), at = sq(ev.to);
     if (ev.side === 'player') {
-      const who = ev.type === 'sapper' ? 'Scholar' : 'Medium';
-      return { text: `Your ${who} gazes at ${at}: it is ${articleFor(nm('enemy', t.type))} ${pl('enemy', t.type)}.`, cls: 'eld' };
+      const who = P(ev.type);
+      return { text: `Your ${who} ${ev.type === 'seer' ? 'sits with the thing on' : 'studies the thing on'} ${at}: it is ${articleFor(nm('enemy', t.type))} ${pl('enemy', t.type)}.`, cls: 'eld' };
     }
-    return { text: `A Watcher gazes at your ${pl('player', t.type)} on ${at}. Now it knows.${ev.gaze.wasMask ? ' It saw through the disguise.' : ''}`, cls: 'bad' };
+    return { text: `A ${E('seer')} listens at your ${pl('player', t.type)} on ${at}. Now it knows.${ev.gaze.wasMask ? ' It heard through the disguise.' : ''}`, cls: 'bad' };
   }
   function describeClash(ev) {
     const A = ev.type, D = ev.attack.defType, r = ev.attack.result, at = sq(ev.to);
@@ -309,19 +330,19 @@
     if (ev.side === 'player') {
       const what = ev.attack.defWasRevealed ? `the ${pl('enemy', D)}` : `it was ${articleFor(nm('enemy', D))} ${pl('enemy', D)}`;
       const lead = `Your ${pl('player', A)} attacked ${at}: ${what}.`;
-      if (r === 'capture') return { text: `Your ${pl('player', A)} seized the Idol on ${at}.`, cls: 'good' };
-      if (r === 'attacker' && D === 'mine') return { text: `Your Scholar breaks the Sigil on ${at}.`, cls: 'good' };
-      if (D === 'mine') return { text: `Your ${pl('player', A)} touched a Sigil on ${at}${martyr ? ' and burned it away with her' : ' and was destroyed'}.`, cls: martyr ? 'warn' : 'bad' };
+      if (r === 'capture') return { text: `Your ${pl('player', A)} seized the ${E('banner')} on ${at}.`, cls: 'good' };
+      if (r === 'attacker' && D === 'mine') return { text: `Your ${P('sapper')} knows a forgery: the ${E('mine')} on ${at} is unmade.`, cls: 'good' };
+      if (D === 'mine') return { text: `Your ${pl('player', A)} reached for a ${E('mine')} on ${at}${martyr ? ', and took it down with her' : '. Its bite was the end of it'}.`, cls: martyr ? 'warn' : 'bad' };
       if (r === 'attacker') return { text: `${lead} It’s destroyed.`, cls: 'good' };
       if (r === 'defender') return { text: `${lead} Your ${nm('player', A)} was destroyed.`, cls: 'bad' };
-      return { text: `${lead} ${martyr ? (INFO[A].martyr ? 'Your Zealot takes it down with her.' : 'It bursts, and takes your piece with it.') : 'Both destroyed.'}`, cls: 'warn' };
+      return { text: `${lead} ${martyr ? (INFO[A].martyr ? `Your ${P('martyr')} takes it down with her, singing.` : 'It drags your piece down into the water with it.') : 'Both destroyed.'}`, cls: 'warn' };
     }
     const who = ev.wasRevealed ? `The ${pl('enemy', A)}` : 'A hidden horror';
     const was = ev.wasRevealed ? '' : ` It was ${articleFor(nm('enemy', A))} ${pl('enemy', A)}.`;
-    if (r === 'capture') return { text: `${who} took your Tome on ${at}.${was}`, cls: 'bad' };
-    if (r === 'attacker' && D === 'mine') return { text: `${who} dug through your Ward on ${at}.${was}`, cls: 'bad' };
+    if (r === 'capture') return { text: `${who} took your ${P('banner')} on ${at}.${was}`, cls: 'bad' };
+    if (r === 'attacker' && D === 'mine') return { text: `${who} went round your ${P('mine')} on ${at} by the corners.${was}`, cls: 'bad' };
     if (r === 'attacker') return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} Your ${nm('player', D)} was destroyed.`, cls: 'bad' };
-    if (D === 'mine') return { text: `${who} struck your Ward on ${at} and was destroyed.${was}`, cls: 'good' };
+    if (D === 'mine') return { text: `${who} stepped on your ${P('mine')} on ${at} and was held there for good.${was}`, cls: 'good' };
     if (r === 'defender') return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} Your ${nm('player', D)} held and destroyed it.`, cls: 'good' };
     return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} Both destroyed.`, cls: 'warn' };
   }
@@ -329,7 +350,8 @@
     const w = g.winner, r = g.reason;
     const title = w === 'player' ? 'Victory' : w === 'enemy' ? 'Defeat' : 'Stalemate';
     let reason = '';
-    if (r === 'banner') reason = w === 'player' ? 'You seized the Idol.' : 'The horrors took your Tome.';
+    if (r === 'banner') reason = w === 'player' ? `You seized the ${E('banner')}.` : `The horrors took your ${P('banner')}.`;
+    else if (r === 'climb') reason = 'The Climber reached the stair, and went on up toward the town.';
     else if (r === 'movers') reason = w === 'player' ? 'Nothing that can move is left on their side.' : w === 'enemy' ? 'None of your pieces can move.' : 'Neither side has anything left that can move.';
     else if (r === 'stuck') reason = w === 'player' ? 'The horrors have nowhere left to go.' : 'You have no legal move left.';
     else if (r === 'turns') reason = `Dawn breaks after ${g.maxTurns} turns. ` + (w === 'player' ? 'You have more pieces still standing.' : w === 'enemy' ? 'More of them are still moving.' : 'Neither side has the edge.');
@@ -370,7 +392,7 @@
     else if (page === 'title' || !run) html = renderTitle();
     else {
       if (run.mode === 'run') html += renderHud();
-      else html += `<header class="box hud"><div class="act">Quick skirmish<small>One fight, no expedition</small></div><div></div><div class="menu"><button type="button" class="btn ghost" data-act="howto">Rules</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div></header>`;
+      else html += `<header class="box hud"><div class="act">Quick skirmish<small>One fight, no descent</small></div><div></div><div class="menu"><button type="button" class="btn ghost" data-act="howto">Rules</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div></header>`;
       if (ui.lastFight || run.screen === 'fight') html += renderFight();
       else if (run.screen === 'map') html += renderMap();
       else if (run.screen === 'reward') html += renderReward();
@@ -390,9 +412,9 @@
     const act = C.ACTS[run.act - 1];
     const frac = Math.max(0, run.sanity / run.maxSanity);
     return `<header class="box hud">
-      <div class="act">Act ${ROMAN[run.act - 1]}<small>${esc(act.name)}</small></div>
+      <div class="act">Floor ${ROMAN[run.act - 1]}<small>${esc(act.name)}</small></div>
       <div class="stats">
-        <span class="stat sanbar ${frac < 0.3 ? 'low' : ''}" id="sanbar" title="Sanity: seeing great horrors and losing fights drains it. At zero, the expedition is lost.">
+        <span class="stat sanbar ${frac < 0.3 ? 'low' : ''}" id="sanbar" title="Sanity: seeing horrors, the Eye in the Wall and lost fights drain it. Lose a fight at zero and the descent is over.">
           ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:calc(${(frac * 100).toFixed(1)}% - 6px)"></span></span>
           <span>${run.sanity}/${run.maxSanity}</span></span>
         <span class="stat" title="Silver">${spr('i_silver', '', '$')}${run.silver}</span>
@@ -402,10 +424,10 @@
     </header>`;
   }
 
-  /* ---------- Title and expedition picker ---------- */
+  /* ---------- Title and party picker ---------- */
   function renderTitle() {
     const saved = store.get('facedown.run', null);
-    const canContinue = saved && saved.mode === 'run' && saved.screen !== 'over';
+    const canContinue = saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= 2;
     return `<section class="title-screen">
       <div class="title-art" aria-hidden="true">
         <span class="t-left">${spr('p_warlord', '', '')}</span>
@@ -413,22 +435,22 @@
         <span class="t-right">${spr('e_runner', '', '')}</span>
       </div>
       <h1 class="logo">Face Down</h1>
-      <p class="tagline">A tactics roguelike in the fog. Every horror starts face down. Learn what each one is before it learns what you are.</p>
+      <p class="tagline">Wrenhaven, 1892. Under the town library the house goes down six floors to where the Sleeper lies. Every horror starts face down. Learn what each one is before it learns what you are.</p>
       <div class="menu-list">
-        ${canContinue ? `<button type="button" class="btn" data-act="continue">Continue the expedition</button>` : ''}
-        <button type="button" class="btn ${canContinue ? 'ghost' : ''}" data-act="starts">New expedition</button>
+        ${canContinue ? `<button type="button" class="btn" data-act="continue">Resume the descent</button>` : ''}
+        <button type="button" class="btn ${canContinue ? 'ghost' : ''}" data-act="starts">Begin a new descent</button>
         <button type="button" class="btn ghost" data-act="quick" data-id="skirmish">Quick skirmish</button>
         <button type="button" class="btn ghost" data-act="howto">How to play</button>
         <button type="button" class="btn ghost" data-act="menu">Settings</button>
       </div>
-      <p class="meta-line">${meta.runs ? `Expeditions: ${meta.runs} · Furthest: Act ${ROMAN[Math.min(3, meta.bestAct) - 1]} · Came home: ${meta.wins}` : 'Your first expedition awaits.'}</p>
+      <p class="meta-line">${meta.runs ? `Descents: ${meta.runs} · Deepest: Floor ${ROMAN[Math.min(6, meta.bestAct) - 1]} · Came back up: ${meta.wins}` : 'The service stair is behind the circulation desk.'}</p>
     </section>`;
   }
 
   function renderStarts() {
     const cards = Object.entries(C.STARTS).map(([id, s]) => {
       const locked = s.unlock && !meta.unlocked[s.unlock];
-      const why = s.unlock === 'act2' ? 'Reach Act II to unlock.' : 'Bring an expedition home to unlock.';
+      const why = s.unlock === 'deep' ? 'Reach Floor III to unlock.' : 'Come back up from the Vault to unlock.';
       return `<article class="box start-card ${locked ? 'locked' : ''}">
         <h2>${esc(s.name)}</h2>
         <div class="units">${s.units.map(t => unitSpr('player', t)).join('')}${unitSpr('player', 'banner')}</div>
@@ -438,7 +460,7 @@
         ${locked ? `<p class="amb">${why}</p>` : `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>`}
       </article>`;
     }).join('');
-    return `<section class="screen-head"><h1>Choose your expedition</h1><p>Three acts of fog, each ending with something that should not exist. Your pieces carry over between fights, and the dead stay dead.</p></section>
+    return `<section class="screen-head"><h1>Choose your party</h1><p>Six floors under the Wrenhaven library, each kept by something that should not exist. Carry this year’s Lullaby down to the Vault and read it to the Sleeper. Your pieces carry over between fights, and the dead stay dead.</p></section>
       <div class="starts">${cards}</div><div class="center"><button type="button" class="btn ghost" data-act="title">Back</button></div>`;
   }
 
@@ -446,7 +468,7 @@
   function renderMap() {
     const rows = run.map.rows, n = rows.length;
     const open = Run.availableNodes(run);
-    const Y = row => 11 + (n - 1 - row) / (n - 1) * 82;
+    const Y = row => 9 + row / (n - 1) * 80;   // you go down: the first rooms at the top, the master at the bottom
     const X = node => Math.max(9, Math.min(91, node.x * 100));
     const visited = new Set(Run.allNodes(run).filter(x => x.visited).map(x => x.id));
     const boss = C.BOSSES[C.BOSS_BY_ACT[run.act]];
@@ -465,21 +487,25 @@
       nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'} title="${esc(label)}">
         <span class="plate">${icon}</span><span class="lbl">${esc(label)}</span></button>`;
     }
-    const help = !run.pos ? 'Choose where to begin. Paths lead upward.' : 'Choose your next step.';
+    const help = !run.pos ? 'Choose where to begin. Paths lead down to the master of the floor.' : 'Choose your next step.';
+    const A = C.ACTS[run.act - 1];
+    const came = (run.reinforced || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
+    const intro = run.newFloor ? `<section class="box floor-intro"><h2>Floor ${ROMAN[run.act - 1]}: ${esc(A.name)}</h2><p>${esc(A.intro)}</p>
+      ${came.length && run.act > 1 ? `<p class="amb">Word went up the stair, and more of the town came down after you: ${came.map(u => `${esc(u.name)} the ${esc(P(u.type))}`).join(', ')}.</p>` : ''}</section>` : '';
     const r = run.result;
-    return `<div class="map-wrap">
+    return `${intro}<div class="map-wrap">
       <section class="box map-box">
-        <div class="map-head"><h2>${esc(C.ACTS[run.act - 1].name)}</h2><span class="muted">${help}</span></div>
+        <div class="map-head"><h2>${intro ? 'The way down' : `Floor ${ROMAN[run.act - 1]}: ${esc(C.ACTS[run.act - 1].name)}`}</h2><span class="muted">${help}</span></div>
         ${ui.outcome ? `<p class="good" style="margin:0 6px">${esc(ui.outcome)}</p>` : ''}
         <div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div>
         <div class="legend">${Object.entries(NODE_INFO).filter(([k]) => k !== 'boss').map(([, v]) => `<span>${spr(v.icon, '', v.name[0])}${v.name}</span>`).join('')}</div>
       </section>
       <aside class="side">
-        <section class="box"><h2>At the end of the act</h2>
+        <section class="box"><h2>The master of the floor</h2>
           <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><div><h3>${esc(boss.name)}</h3><span class="muted">${esc(boss.text)}</span></div></div>
         </section>
         ${r ? `<section class="box"><h2>Last fight</h2><p class="${r.won ? 'good' : 'bad'}" style="margin:0">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. You fell back; the boss waits.' : '.'}</p></section>` : ''}
-        <section class="box"><h2>Your expedition</h2>${rosterHtml(true)}</section>
+        <section class="box"><h2>Your party</h2>${rosterHtml(true)}</section>
       </aside></div>`;
   }
 
@@ -490,7 +516,7 @@
     const rows = units.map(u => `<div class="u"><span class="art">${unitSpr('player', u.type)}</span><div><b>${esc(u.name)}</b> <span class="muted">${esc(pl('player', u.type))}</span>${u.kills ? `<span class="dim"> · ${u.kills} kill${u.kills > 1 ? 's' : ''}</span>` : ''}
       ${u.quirks.length ? '<br>' + u.quirks.map(q => `<span class="quirk ${C.QUIRKS[q].curse ? 'curse' : ''}" title="${esc(C.QUIRKS[q].text)}">${esc(C.QUIRKS[q].name)}</span>`).join('') : ''}
       ${compact ? '' : `<div class="muted" style="font-size:14px">${esc(C.BLURBS[u.type].player)}</div>`}</div></div>`).join('');
-    return `<p class="muted" style="margin-top:0">${run.army.length} pieces and the Tome. Up to ${cap} take the field in this act.</p><div class="roster">${rows}</div>`;
+    return `<p class="muted" style="margin-top:0">${run.army.length} pieces and the ${P('banner')}. Up to ${cap} take the field on this floor.</p><div class="roster">${rows}</div>`;
   }
 
   /* ---------- Fight screen ---------- */
@@ -525,15 +551,26 @@
     const lm = g.lastMove;
     const ds = ui.deploySel;
     const lamp = ui.lampMode && ui.lampAt;
-    const water1 = S.url('t_water'), water2 = S.url('t_water@2');
+    const floor = run && run.mode === 'run' ? run.act : 1;
+    const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
+    const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
+    const isEye = (r, c) => (g.eyes || []).some(([er, ec]) => er === r && ec === c);
+    const shut = g.mods.player.mirror;
     let html = '';
     for (let r = 0; r < g.rows; r++) {
       for (let c = 0; c < g.cols; c++) {
         const cls = ['cell'];
         const lake = Engine.isLake(g, r, c);
         let style;
-        if (lake) { cls.push('lake'); style = `--w1:url(${water1});--w2:url(${water2})`; }
-        else style = `background-image:url(${S.url('t_floor_' + ((r * 7 + c * 3 + (r * c) % 5) % 6))})`;
+        if (lake) {
+          cls.push('lake');
+          // Seawater moves; shelving, brick, salt, iron and flesh keep still.
+          const b1 = FT ? tile('block', r, c, FT.block) : S.url('t_water');
+          const b2 = floor === 3 && FT ? S.url(`t_f3_block_${((r * 7 + c * 3 + (r * c) % 5) + 1) % FT.block}`) : FT ? b1 : S.url('t_water@2');
+          style = `--w1:url(${b1});--w2:url(${b2})`;
+          if (isEye(r, c)) cls.push('eye');
+        }
+        else style = `background-image:url(${FT ? tile('floor', r, c, FT.floor) : S.url('t_floor_' + ((r * 7 + c * 3 + (r * c) % 5) % 6))})`;
         if (g.phase === 'deploy' && Engine.inZone(g, 'player', r, c)) {
           cls.push('zone');
           if (ds && !(ds.r === r && ds.c === c) && !Engine.pieceAt(g, r, c)) cls.push('can-move');
@@ -550,6 +587,7 @@
         let inner = '';
         if (!lake && r === g.rows - 1) inner += `<span class="coord file">${'abcdefghij'[c]}</span>`;
         if (!lake && c === 0) inner += `<span class="coord rank">${g.rows - r}</span>`;
+        if (lake && isEye(r, c)) inner += `<span class="wall-eye" title="The Eye in the Wall">${spr(shut ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
         const p = Engine.pieceAt(g, r, c);
         if (p) inner += pieceHtml(p, pb, eb, sel, mv);
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${unitSpr(gh.side, gh.type)}</span>`;
@@ -591,7 +629,7 @@
   }
 
   function oddsBadge(sel, q, pb, mv) {
-    if (mv.gaze) return '<span class="odds eld">Gaze</span>';
+    if (mv.gaze) return '<span class="odds eld">Study</span>';
     const mode = deduceMode();
     if (mode === 'off') return '';
     const o = Deduce.attackOdds(sel.type, Deduce.distOf(pb, q), oddsOpts(sel));
@@ -612,8 +650,8 @@
     if (g.phase === 'deploy') {
       const masks = g.mods.player.masks || 0, used = Engine.masksUsed(g, 'player');
       const lanes = AI.openLanes(g, 'player').map(c => 'abcdefghij'[c]);
-      let hint = AI.bannerExposed(g, 'player') ? '<span class="hint warn">Nothing stands in front of your Tome. A Nightgaunt could fly straight at it.</span>'
-        : lanes.length ? `<span class="hint warn">Open lane${lanes.length > 1 ? 's' : ''} at ${lanes.join(', ')}: Nightgaunts can fly into your back row there.</span>`
+      let hint = AI.bannerExposed(g, 'player') ? `<span class="hint warn">Nothing stands in front of your ${P('banner')}. A ${E('runner')} could fly straight at it.</span>`
+        : lanes.length ? `<span class="hint warn">Open lane${lanes.length > 1 ? 's' : ''} at ${lanes.join(', ')}: ${C.plural('enemy', 'runner')} can fly into your back row there.</span>`
           : '<span class="hint">Tap two of your squares to swap them.</span>';
       let maskUi = '';
       if (ui.maskMode) {
@@ -637,10 +675,10 @@
     const sel = ui.sel && byId(ui.sel);
     const canGaze = sel && sel.gazes > 0 && Engine.movesFor(g, sel).some(m => m.gaze);
     const lamps = g.lanternLeft.player || 0;
-    let hint = ui.lampMode ? 'Lantern: tap any square to light the 3×3 around it.' : ui.gazeMode ? 'Gaze: tap a hidden horror next to your piece.' : 'Tap a piece, then a square. Red rings are attacks.';
+    let hint = ui.lampMode ? 'Lantern: tap any square to light the 3×3 around it.' : ui.gazeMode ? 'Study: tap a hidden horror next to your piece.' : 'Tap a piece, then a square. Red rings are attacks.';
     if (mad()) hint = 'Your mind has given way and your notes are useless. Win this fight to cling on.';
     return `<div class="actions"><span class="hint">${hint}</span><span class="row">
-      ${canGaze ? `<button type="button" class="btn ${ui.gazeMode ? 'on' : 'eld'}" data-act="gaze">${spr('i_eye', '', '')}Gaze (${sel.gazes})</button>` : ''}
+      ${canGaze ? `<button type="button" class="btn ${ui.gazeMode ? 'on' : 'eld'}" data-act="gaze">${spr('i_eye', '', '')}Study (${sel.gazes})</button>` : ''}
       ${lamps ? `<button type="button" class="btn ${ui.lampMode ? 'on' : 'ghost'}" data-act="lamp" ${ui.busy || g.turn !== 'player' ? 'disabled' : ''}>${spr('i_lantern_use', '', '')}Lantern (${lamps})</button>` : ''}
       </span></div>`;
   }
@@ -684,9 +722,14 @@
 
   function renderInspect() {
     const g = game();
+    if (ui.inspect === 'eye') {
+      return `<div class="insp-head"><span class="tile foe">${spr(game().mods.player.mirror ? 'x_eye_shut' : 'x_eye', '', 'O')}</span><div><h3>The Eye in the Wall</h3><span class="muted">set in the masonry, and open</span></div></div>
+        <p>An eye that has grown in the stone. It cannot move, and nothing can stand on it, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.</p>
+        <p class="muted">${game().mods.player.mirror ? 'Your Hand Mirror has shut it.' : 'A Hand Mirror would shut it.'}</p>`;
+    }
     const p = ui.inspect ? byId(ui.inspect) : null;
     if (!p || !p.alive) {
-      if (g.phase === 'deploy') return `<h2>Before the fight</h2><p>If the horrors take your Tome, you lose the fight. A Ward beside it makes it costly to reach, but Ghouls dig through Wards.</p><p class="muted">You know what they brought (below), not where it stands. Tap any piece to read it.</p>`;
+      if (g.phase === 'deploy') return `<h2>Before the fight</h2><p>If the horrors take your ${P('banner')}, you lose the fight. A ${P('mine')} beside it makes it costly to reach, but a ${E('sapper')} goes round chalk by the corners.</p><p class="muted">You know what they brought (below), not where it stands. Tap any piece to read it.</p>`;
       return `<h2>Inspect</h2><p class="muted">Tap any piece to see what is known about it. Tap one of yours to see where it can go.</p>`;
     }
     const where = sq([p.r, p.c]);
@@ -697,8 +740,8 @@
       else if (p.mask) facts.push(`Disguised: the horrors think this is your ${nm('player', p.mask)}.`);
       else {
         facts.push('Hidden from the horrors.');
-        if (p.movedFar) facts.push('It moved more than one square, so they take it for a Hound.');
-        else if (p.moved) facts.push('It has moved, so they know it isn’t a Ward or the Tome.');
+        if (p.movedFar) facts.push(`It moved more than one square, so they take it for a ${P('runner')}.`);
+        else if (p.moved) facts.push(`It has moved, so they know it isn’t a ${P('mine')} or the ${P('banner')}.`);
       }
       if (p.gazes) facts.push(`It can gaze ${p.gazes} more time${p.gazes > 1 ? 's' : ''} this fight.`);
       if (p.moveOnce) facts.push('It can step one square, once, this fight.');
@@ -718,11 +761,11 @@
     const mode = deduceMode();
     const help = mode !== 'off';
     const facts = [];
-    if (p.movedFar) facts.push(help ? 'It flew more than one square: a Nightgaunt.' : 'It has flown more than one square.');
-    else if (p.moved) facts.push(help ? 'It has moved, so it can’t be a Sigil or the Idol.' : 'It has moved.');
+    if (p.movedFar) facts.push(help ? `It flew more than one square: a ${E('runner')}.` : 'It has flown more than one square.');
+    else if (p.moved) facts.push(help ? `It has moved, so it can’t be a ${E('mine')} or the ${E('banner')}.` : 'It has moved.');
     else facts.push('It hasn’t moved yet.');
     const f = g.facts.player[p.id];
-    if (f && f.indexOf('mine') >= 0) facts.push('Your Ward-sense says it is not a Sigil.');
+    if (f && f.indexOf('mine') >= 0) facts.push(`Your Forgery-sense says it is not a ${E('mine')}.`);
     let body = `<div class="insp-head"><span class="tile foe">${spr('e_hidden', '', '?')}</span><div><h3>A hidden horror</h3><span class="muted">on ${where}</span></div></div>
       <ul class="facts">${facts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     const pb = playerBelief();
@@ -759,7 +802,7 @@
       }
       return `<div class="army"><div class="army-head"><span>${title}</span><span>${standing} standing · ${known} ${side === 'enemy' ? 'located' : 'seen'}</span></div><div class="chips">${chips}</div></div>`;
     };
-    return `<h2>The two hosts</h2>${row('enemy', 'Horrors')}${row('player', 'Expedition')}<p class="dim" style="font-size:13px;margin:0">Framed: known to both sides. Grey: still hidden. Struck through: destroyed.</p>`;
+    return `<h2>The two hosts</h2>${row('enemy', 'Horrors')}${row('player', 'Your party')}<p class="dim" style="font-size:13px;margin:0">Framed: known to both sides. Grey: still hidden. Struck through: destroyed.</p>`;
   }
 
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
@@ -798,7 +841,7 @@
     return `<section class="screen-head"><h1>A fire in the dark</h1><p>For one night, nothing comes. Choose how to spend it.</p></section>
       <div class="cards">
         <article class="box card"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${C.SANITY.rest} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
-        <article class="box card"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank: Hound or Medium to Scholar, Scholar to Veteran, Veteran to Occultist.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${run.army.some(Run.canPromote) ? '' : 'disabled'}>Choose who</button></article>
+        <article class="box card"><span class="art">${spr('i_star', '', '★')}</span><h3>Take up a harder calling</h3><p>Promote one piece a rank: Medium to Antiquarian, Antiquarian to Cultist, Cultist to Veteran.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${run.army.some(Run.canPromote) ? '' : 'disabled'}>Choose who</button></article>
       </div>`;
   }
   function renderEvent() {
@@ -814,16 +857,16 @@
   function renderOver() {
     const o = run.over, s = run.stats;
     const text = o.won ? 'You came back. Not everyone did, and you will never talk about what you saw. But you came back.'
-      : o.reason === 'madness' ? 'Your mind gave way in the fog. The expedition never returned.'
+      : o.reason === 'madness' ? 'Your mind gave way under the library. The party never came back up the stair.'
         : o.reason === 'army' ? 'No one is left who can fight. The fog closes over your camp.'
           : 'You turned back. The fog keeps what it took.';
     const unlocks = [];
-    if (o.act >= 2) unlocks.push('The Order of the Silver Key');
-    if (o.won) unlocks.push('The Kingsport Kennels');
+    if (o.act >= 3) unlocks.push(C.STARTS.order.name);
+    if (o.won) unlocks.push(C.STARTS.kennel.name);
     return `<section class="screen-head"><h1 class="${o.won ? 'good' : 'bad'}">${o.won ? 'You returned' : 'Lost in the fog'}</h1><p>${esc(text)}</p></section>
       <div class="box" style="max-width:520px;margin:0 auto"><h2>${esc(run.startName)}</h2>
         <div class="bars" style="grid-template-columns:minmax(0,1fr) auto">
-          <span>Reached</span><b>Act ${ROMAN[o.act - 1]}</b>
+          <span>Reached</span><b>Floor ${ROMAN[o.act - 1]}</b>
           <span>Fights won</span><b>${s.wins} of ${s.fights}</b>
           <span>Ambushes</span><b>${s.ambushes}</b>
           <span>Horrors seen</span><b>${s.horrors}</b>
@@ -831,7 +874,7 @@
           <span>Lost for good</span><b>${s.fallen}</b>
         </div>
         ${unlocks.length ? `<p class="amb">Unlocked: ${unlocks.map(esc).join(', ')}.</p>` : ''}
-        <div class="center"><button type="button" class="btn" data-act="starts">New expedition</button><button type="button" class="btn ghost" data-act="title">Title</button></div>
+        <div class="center"><button type="button" class="btn" data-act="starts">Begin a new descent</button><button type="button" class="btn ghost" data-act="title">Title</button></div>
       </div>`;
   }
 
@@ -842,7 +885,7 @@
     if (!el) { el = document.createElement('div'); el.id = 'modal'; el.className = 'modal'; document.body.append(el); }
     let body = '';
     if (modal.kind === 'roster') {
-      body = `<h2>The expedition</h2>${rosterHtml(false)}<h3>Relics</h3>${run.relics.map(id => `<div class="insp-head"><span class="tile">${spr(C.RELICS[id].icon, '', '◆')}</span><div><h3>${esc(C.RELICS[id].name)}</h3><span class="muted">${esc(C.RELICS[id].text)}</span></div></div>`).join('')}`;
+      body = `<h2>Your party</h2>${rosterHtml(false)}<h3>Relics</h3>${run.relics.map(id => `<div class="insp-head"><span class="tile">${spr(C.RELICS[id].icon, '', '◆')}</span><div><h3>${esc(C.RELICS[id].name)}</h3><span class="muted">${esc(C.RELICS[id].text)}</span></div></div>`).join('')}`;
     } else if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
       body = `<div class="insp-head"><span class="tile">${spr(r.icon, '', '◆')}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${r.rarity === 'rare' ? 'Rare relic' : 'Relic'}</span></div></div><p>${esc(r.text)}</p>`;
@@ -855,20 +898,22 @@
           <option value="odds" ${settings.deduce === 'odds' ? 'selected' : ''}>Pencil marks and odds</option></select></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
-        ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon expedition</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
-          ${run.mode === 'run' ? '<p class="dim">Your expedition is saved in this browser. Continue it from the title screen.</p>' : ''}` : ''}`;
+        ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
+          ${run.mode === 'run' ? '<p class="dim">The descent is saved in this browser. Resume it from the title screen.</p>' : ''}` : ''}`;
     } else if (modal.kind === 'howto') {
+      const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
       body = `<h2>How to play</h2><div class="rules"><ul>
-        <li><b>Every horror starts face down.</b> You always know what they brought, never where it stands.</li>
-        <li><b>Move</b> one square at a time. Hounds and Nightgaunts move any distance in a straight line and can attack at the end. Wards, Sigils, the Tome and the Idol never move.</li>
+        <li><b>Wrenhaven, 1892.</b> Under the town library the house goes down six floors to where the Sleeper lies. Carry this year’s ${P('banner')} down and read it at the tide. Every horror starts face down: you always know what they brought, never where it stands.</li>
+        <li><b>Move</b> one square at a time. ${C.plural('player', 'runner')} and ${C.plural('enemy', 'runner')} go any distance in a straight line and can attack at the end. ${C.plural('player', 'mine')}, ${C.plural('enemy', 'mine')}, the ${P('banner')} and the ${E('banner')} never move.</li>
         <li><b>Attack</b> by moving onto a horror. Both pieces are revealed. Higher rank wins; equal ranks both die.</li>
-        <li><b>Exceptions.</b> A Saboteur that attacks the Shoggoth destroys it; a Cultist that attacks your Occultist kills it. Sigils destroy any attacker but a Scholar; your Wards stop all but Ghouls. Zealots and Bloats take their killer with them.</li>
-        <li><b>Win a fight</b> by seizing the Idol or destroying every horror that can move.</li>
-        <li><b>Pencil marks</b> show what each hidden horror could still be: S Shoggoth, D Deep One, G Ghoul, N Nightgaunt, W Watcher, C Cultist, B Bloat, X Sigil, I Idol. A horror that moves can’t be a Sigil or the Idol; one that flies is a Nightgaunt.</li>
+        <li><b>Exceptions.</b> A ${P('assassin')} who strikes the ${E('warlord')} first puts out its eye; a ${E('assassin')} that reaches your ${P('warlord')} first talks him into agreeing. A ${E('mine')} kills whoever reaches for it, except an ${P('sapper')}; your ${C.plural('player', 'mine')} hold any horror but a ${E('sapper')}. ${C.plural('player', 'martyr')} and the ${E('martyr')} take their killer with them.</li>
+        <li><b>Win a fight</b> by seizing the ${E('banner')} or destroying every horror that can move.</li>
+        <li><b>Pencil marks</b> show what each hidden horror could still be: ${marks}. A horror that moves can’t be a ${E('mine')} or the ${E('banner')}; one that flies is a ${E('runner')}.</li>
+        <li><b>The Eye in the Wall.</b> From the third floor down, eyes are set in the walls. A piece of yours standing beside one is seen for what it is, and it costs you a little sanity.</li>
         <li><b>Bluff.</b> The horrors know only what you’ve shown them, and they reason the way you do. A disguise shows them a false rank until it fights, moves in a way it couldn’t, or they see the real one.</li>
         <li><b>Ambush:</b> win a fight the horrors expected to win, for silver.</li>
-        <li><b>The run.</b> Three acts, each ending in a boss. Your pieces carry over. Those destroyed by a Shoggoth, Deep One, Cultist, Sigil or Bloat are lost for good; the rest are only wounded.</li>
-        <li><b>Sanity</b> drains when you see great horrors and when you lose fights. At zero your notes stop making sense, and a loss ends the expedition. Rest to recover.</li>
+        <li><b>The descent.</b> Six floors, each kept by its master. Your pieces carry over, and more of the town comes down after you on each new floor. Pieces taken by the ${E('warlord')}, the ${E('captain')}, the ${E('assassin')}, the ${E('mine')} or the ${E('martyr')} are lost for good; the rest are only wounded.</li>
+        <li><b>Sanity</b> drains when you see horrors (worse the deeper you go) and when you lose fights. At zero your notes stop making sense; lose a fight at zero and the descent is over. Rest to recover.</li>
       </ul></div>`;
     } else if (modal.kind === 'pick-unit') {
       const list = run.army.filter(Run.canPromote);
@@ -887,11 +932,11 @@
       case 'cell': return onCell(+el.dataset.r, +el.dataset.c);
       case 'continue': {
         const saved = store.get('facedown.run', null);
-        if (!saved) return;
+        if (!saved || (saved.version || 1) < 2) return;
         run = saved; page = 'run'; ui = fresh(); modal = null;
         if (run.fight) {
           const g = run.fight.game;
-          ui.report = { text: g.phase === 'deploy' ? `${run.fight.name}. ${run.fight.text}` : `You return to the fight against ${run.fight.name}.`, cls: run.fight.kind === 'boss' ? 'eld' : '' };
+          ui.report = { text: g.phase === 'deploy' ? `${run.fight.name}. ${run.fight.text}` : `You return to ${run.fight.name}. The fight is where you left it.`, cls: run.fight.kind === 'boss' ? 'eld' : '' };
         }
         resumeFight(); render(); return;
       }

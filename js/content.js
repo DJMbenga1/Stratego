@@ -1,5 +1,7 @@
-/* Face Down: content. Themed names, relics, quirks, acts, encounters, bosses,
- * starting expeditions and events. Pure data plus small builder functions.
+/* Face Down: content, set in Wrenhaven. 1892: under the town library the house goes down
+ * six floors to where the Sleeper lies, and the horrors are Wrenhaven's own.
+ * Themed names, relics, quirks, floors, encounters, bosses, starting parties and events.
+ * Pure data plus small builder functions. (The run calls a floor an 'act' internally.)
  */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
@@ -11,19 +13,23 @@
   'use strict';
 
   /* ---------- Names ---------- */
+  // Your party takes Wrenhaven's callings; the horrors are Wrenhaven's horrors.
   const NAMES = {
-    player: { warlord: 'Occultist', captain: 'Veteran', sapper: 'Scholar', runner: 'Hound', seer: 'Medium',
-              assassin: 'Saboteur', martyr: 'Zealot', mine: 'Ward', banner: 'Tome' },
-    enemy:  { warlord: 'Shoggoth', captain: 'Deep One', sapper: 'Ghoul', runner: 'Nightgaunt', seer: 'Watcher',
-              assassin: 'Cultist', martyr: 'Bloat', mine: 'Sigil', banner: 'Idol' },
+    player: { warlord: 'Veteran', captain: 'Cultist', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Medium',
+              assassin: 'Burglar', martyr: 'Congregant', mine: 'Chalk Sign', banner: 'Lullaby' },
+    enemy:  { warlord: 'Cyclops', captain: 'Tall Curator', sapper: 'Hound of the Angles', runner: 'Lamp-Moth', seer: 'Listener',
+              assassin: 'Whisperer', martyr: 'Drowned', mine: 'Counterfeit', banner: 'Volume' },
   };
-  const PLURAL = { 'Deep One': 'Deep Ones', 'Medium': 'Mediums' };
+  // Short forms, for tight places and running text.
+  const SHORT = { 'Hound of the Angles': 'Hound', 'Tall Curator': 'Curator' };
+  const PLURAL = { 'Cyclops': 'Cyclopes', 'Drowned': 'Drowned', 'Hound of the Angles': 'Hounds of the Angles', 'Tall Curator': 'Tall Curators', 'Lullaby': 'Lullabies' };
   // One letter per type, for pencil marks (ranks repeat, so numbers can't tell types apart).
   const MARKS = {
-    player: { warlord: 'O', captain: 'V', sapper: 'S', runner: 'H', seer: 'M', assassin: 'T', martyr: 'Z', mine: 'W', banner: 'B' },
-    enemy:  { warlord: 'S', captain: 'D', sapper: 'G', runner: 'N', seer: 'W', assassin: 'C', martyr: 'B', mine: 'X', banner: 'I' },
+    player: { warlord: 'V', captain: 'C', sapper: 'A', runner: 'T', seer: 'M', assassin: 'B', martyr: 'G', mine: 'S', banner: 'L' },
+    enemy:  { warlord: 'O', captain: 'C', sapper: 'H', runner: 'M', seer: 'L', assassin: 'W', martyr: 'D', mine: 'X', banner: 'V' },
   };
   function name(side, type) { return NAMES[side][type]; }
+  function short(side, type) { const n = NAMES[side][type]; return SHORT[n] || n; }
   function plural(side, type) { const n = NAMES[side][type]; return PLURAL[n] || n + 's'; }
   function label(side, type) {
     const i = Engine.INFO[type];
@@ -31,93 +37,92 @@
   }
 
   const BLURBS = {
-    warlord: { player: 'Rank 5. Knows the old rites; beats every horror, but a Cultist’s knife kills it if the Cultist strikes first.',
-               enemy: 'Rank 5. A heaving mass of eyes and mouths. Beats everything, but dies to a Saboteur’s dynamite if the Saboteur strikes first.' },
-    captain: { player: 'Rank 4. A Great War veteran with a shotgun. Beats anything below 4.',
-               enemy: 'Rank 4. A hunched thing from the sea. Beats anything below 4.' },
-    sapper:  { player: 'Rank 3. Reads and breaks Sigils: the only piece that survives attacking one.',
-               enemy: 'Rank 3. Digs through Wards: the only horror that survives attacking one.' },
-    runner:  { player: 'Rank 2. Runs any distance in a straight line and can attack at the end of the run.',
-               enemy: 'Rank 2. Flies any distance in a straight line and can attack at the end of the flight.' },
-    seer:    { player: 'Rank 2. Once per fight, instead of moving, gaze at an adjacent hidden piece to reveal it.',
-               enemy: 'Rank 2. Once per fight, it can gaze at one of your adjacent pieces and learn what it is.' },
-    assassin:{ player: 'Rank 1. Weakest, but its dynamite destroys the Shoggoth if it attacks first.',
-               enemy: 'Rank 1. Weakest, but its knife kills your Occultist if it attacks first.' },
-    martyr:  { player: 'Rank 1. Whenever it loses a fight, it takes its killer with it.',
-               enemy: 'Rank 1. Bursts when it dies, destroying whatever killed it.' },
-    mine:    { player: 'Never moves. Destroys any attacker except a Ghoul.',
-               enemy: 'Never moves. Destroys any attacker except a Scholar.' },
-    banner:  { player: 'Never moves. If the horrors take the Tome, you lose the fight.',
-               enemy: 'Never moves. Take the Idol to win the fight.' },
+    warlord: { player: 'Rank 5. Came back from Flanders with steady hands, and has not slept a night through since. Beats every horror, but a Whisperer that reaches him first talks him into agreeing.',
+               enemy: 'Rank 5. Twice a man’s bulk, with one great eye. Beats everything, but a Burglar who strikes first puts out the eye.' },
+    captain: { player: 'Rank 4. Once of the Order, a Binder by the cord at his wrist. Knows the rites, and what they cost.',
+               enemy: 'Rank 4. Taller than a man, in a curator’s black coat, with a face as shut as a book. Beats anything below 4.' },
+    sapper:  { player: 'Rank 3. Thirty years among parish registers. Knows a forgery: the only piece that survives laying hands on a Counterfeit.',
+               enemy: 'Rank 3. All corners, and more of them than a body has room for. It goes round by the angles, so your Chalk Signs cannot stop it.' },
+    runner:  { player: 'Rank 2. A ratcatcher’s terrier. Runs any distance in a straight line and can bite at the end of the run.',
+               enemy: 'Rank 2. A pale moth the bigness of a dog. Flies any distance in a straight line, and can strike at the end of the flight.' },
+    seer:    { player: 'Rank 2. A medium of the Boston circles. Once a fight, instead of moving, she sits with an adjacent hidden horror and learns what it is.',
+               enemy: 'Rank 2. Its eyes are sewn shut, and it hears everything. Once a fight it can listen at one of your pieces and learn what it is.' },
+    assassin:{ player: 'Rank 1. Has been in darker houses than this. Weakest, but if he strikes the Cyclops first he puts out its one eye.',
+               enemy: 'Rank 1. A thin shape at the edge of sight. It does the body no harm, but if it reaches your Veteran first it talks him into agreeing.' },
+    martyr:  { player: 'Rank 1. Of the Congregation of the Quiet Tide. She goes down singing, and takes with her whatever kills her.',
+               enemy: 'Rank 1. A townsman in sodden Sunday clothes. Whatever kills it, it drags down into the water with it.' },
+    mine:    { player: 'Never moves. A chalk sign on the flags: any horror that steps on it is held for good, except a Hound of the Angles, which goes round.',
+               enemy: 'Never moves. It wears the shape of something you would walk up to, and its bite is the end of you. Only an Antiquarian knows it for a forgery.' },
+    banner:  { player: 'Never moves. This year’s volume for the Below, to be read aloud at the tide. If the horrors take it, you lose the fight.',
+               enemy: 'Never moves. One of the forty-one volumes, torn in six, one piece to a floor. Take it to win the fight.' },
   };
 
   const FIRST = ['Ada', 'Silas', 'Harriet', 'Ezra', 'Mabel', 'Jonas', 'Wilhelmina', 'Amos', 'Clara', 'Thaddeus', 'Ruth',
-    'Obadiah', 'Agnes', 'Cyrus', 'Lavinia', 'Elias', 'Hester', 'Rufus', 'Ida', 'Barnaby', 'Prudence', 'Horace', 'Winifred', 'Ambrose'];
+    'Obed', 'Agnes', 'Cyrus', 'Lavinia', 'Elias', 'Hester', 'Rufus', 'Ida', 'Barnaby', 'Prudence', 'Horace', 'Winifred', 'Ambrose'];
   const LAST = ['Whitlock', 'Crane', 'Pickering', 'Ashby', 'Thorne', 'Halloway', 'Greaves', 'Sutter', 'Vane', 'Blackwood',
     'Fenwick', 'Carver', 'Moody', 'Pryor', 'Hale', 'Lockridge', 'Merriwether', 'Quill', 'Abernathy', 'Sloane'];
-  const DOGS = ['Bones', 'Rook', 'Juniper', 'Biscuit', 'Ash', 'Tinker', 'Moss', 'Brandy', 'Pepper', 'Lantern', 'Sexton', 'Fog'];
-  const WARDS = ['Elm Ward', 'Ash Ward', 'Iron Ward', 'Salt Ward', 'Bone Ward', 'Rowan Ward', 'Hearth Ward', 'Silver Ward'];
+  const DOGS = ['Pip', 'Jack', 'Biscuit', 'Tinker', 'Nell', 'Patch', 'Sexton', 'Bramble', 'Toby', 'Rags', 'Flint', 'Midge'];
+  const SIGNS = ['The Square', 'The Compasses', 'The Monad', 'The Seal', 'The Pentacle', 'The Hexagram', 'The Knot', 'The Ring'];
   function unitName(type, rng) {
-    if (type === 'runner') return (Math.floor(rng() * 4) === 0 ? 'Old ' : '') + DOGS[Math.floor(rng() * DOGS.length)];
-    if (type === 'mine') return WARDS[Math.floor(rng() * WARDS.length)];
-    if (type === 'banner') return 'The Tome';
+    if (type === 'runner') return DOGS[Math.floor(rng() * DOGS.length)];
+    if (type === 'mine') return SIGNS[Math.floor(rng() * SIGNS.length)];
+    if (type === 'banner') return 'The Lullaby';
     return FIRST[Math.floor(rng() * FIRST.length)] + ' ' + LAST[Math.floor(rng() * LAST.length)];
   }
 
   /* ---------- Quirks (earned by kills, or by events) ---------- */
   const QUIRKS = {
     steady: { name: 'Steady', text: 'Wins tied fights.' },
-    sense:  { name: 'Ward-sense', text: 'Smells Sigils: reveals any Sigil next to it, and rules them out for other neighbours.' },
-    quick:  { name: 'Fleet-footed', text: 'Can move two squares in a line. The horrors take it for a Hound.' },
-    marked: { name: 'Marked', text: 'Cursed: starts every fight revealed to the horrors.', curse: true },
+    sense:  { name: 'Forgery-sense', text: 'Knows a Counterfeit: reveals any Counterfeit next to it, and rules it out for other neighbours.' },
+    quick:  { name: 'Light-footed', text: 'Can move two squares in a line. The horrors take it for a Terrier.' },
+    marked: { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true },
   };
   const EARNABLE = ['steady', 'sense', 'quick'];
 
   /* ---------- Relics ---------- */
   const RELICS = {
-    pallid_mask:    { name: 'The Pallid Mask', icon: 'r_mask', rarity: 'start', price: 80,
+    pallid_mask:    { name: 'A Borrowed Face', icon: 'r_mask', rarity: 'start', price: 80,
       text: 'One disguise per fight: before the fight, one of your pieces can show the horrors a false rank.', mods: { masks: 1 } },
-    many_faces:     { name: 'Mask of Many Faces', icon: 'r_mask2', rarity: 'rare', price: 95,
+    many_faces:     { name: 'A Second Face', icon: 'r_mask2', rarity: 'rare', price: 95,
       text: 'One more disguise per fight.', mods: { masks: 1 } },
-    lantern:        { name: 'Lantern of the Deep Watch', icon: 'r_lantern', rarity: 'rare', price: 100,
-      text: 'Once per fight, reveal every horror in a 3×3 area. Doesn’t use your turn.', mods: { lantern: 1 } },
-    iron_resolve:   { name: 'Iron Resolve', icon: 'r_medal', rarity: 'rare', price: 110,
+    lantern:        { name: 'Bull’s-eye Lantern', icon: 'r_lantern', rarity: 'rare', price: 100,
+      text: 'Once per fight, unshutter it on a 3×3 patch of the board and see every horror there. Doesn’t use your turn.', mods: { lantern: 1 } },
+    iron_resolve:   { name: 'Flanders Medal', icon: 'r_medal', rarity: 'rare', price: 110,
       text: 'Ties go to you: when ranks are equal, only the horror dies.', mods: { tiesWin: true } },
-    silver_dagger:  { name: 'Silver Dagger', icon: 'r_dagger', rarity: 'common', price: 70,
-      text: 'Your Saboteurs also kill Deep Ones (4) when they attack.', mods: { assassinKillsCaptain: true } },
-    dynamite:       { name: 'Dynamite Satchel', icon: 'r_dynamite', rarity: 'common', price: 60,
-      text: 'Each Ward may step one square once per fight. The horrors will take it for a fighter.', mods: { wardsMove: true } },
-    hounds_nose:    { name: 'Hound’s Nose', icon: 'r_bone', rarity: 'common', price: 75,
-      text: 'When a Hound stops, every horror next to it is revealed.', mods: { houndNose: true } },
-    elder_sign:     { name: 'Elder Sign', icon: 'r_elder', rarity: 'common', price: 70,
-      text: 'Your Wards hold against Ghouls too.', mods: { wardsHold: true } },
-    funds:          { name: 'Expedition Funds', icon: 'r_coin', rarity: 'common', price: 50,
+    silver_dagger:  { name: 'Dynamite', icon: 'r_dynamite', rarity: 'common', price: 70,
+      text: 'Your Burglars also kill Tall Curators when they strike first.', mods: { assassinKillsCaptain: true } },
+    dynamite:       { name: 'Chalk in the Pocket', icon: 'r_chalk', rarity: 'common', price: 60,
+      text: 'Each Chalk Sign may be redrawn one square away, once per fight. The horrors will take it for something that walks.', mods: { wardsMove: true } },
+    hounds_nose:    { name: 'Terrier’s Nose', icon: 'r_bone', rarity: 'common', price: 75,
+      text: 'When a Terrier stops, every horror next to it is found out.', mods: { houndNose: true } },
+    elder_sign:     { name: 'Lit Corners', icon: 'r_candle', rarity: 'common', price: 70,
+      text: 'Candle stubs at the corners of your Chalk Signs: a lit corner will not open for a Hound of the Angles.', mods: { wardsHold: true } },
+    funds:          { name: 'Library Stipend', icon: 'r_coin', rarity: 'common', price: 50,
       text: '+12 silver after every fight you win.', run: { silverPerWin: 12 } },
     laudanum:       { name: 'Laudanum', icon: 'r_vial', rarity: 'common', price: 60,
       text: 'Recover 3 sanity after every fight you win.', run: { sanityPerWin: 3 } },
     field_glasses:  { name: 'Field Glasses', icon: 'r_glass', rarity: 'common', price: 70,
-      text: 'At the start of each fight, one random horror is revealed.', mods: { revealAtStart: 1 } },
-    athame:         { name: 'Ritual Knife', icon: 'r_athame', rarity: 'common', price: 55,
+      text: 'At the start of each fight, one random horror is found out.', mods: { revealAtStart: 1 } },
+    athame:         { name: 'Ratcatcher’s Bounty', icon: 'r_dagger', rarity: 'common', price: 55,
       text: 'Ambushes pay 10 more silver.', run: { ambushSilver: 10 } },
     witch_bottle:   { name: 'Witch Bottle', icon: 'r_bottle', rarity: 'common', price: 60,
-      text: 'Ambushes restore 3 sanity.', run: { ambushSanity: 3 } },
+      text: 'Nails, pins and a lock of hair, corked in glass. Ambushes restore 3 sanity.', run: { ambushSanity: 3 } },
     revolver:       { name: 'Service Revolver', icon: 'r_revolver', rarity: 'common', price: 60,
-      text: 'Your Veterans win tied fights.', mods: { captainTies: true } },
-    grimoire:       { name: 'Annotated Grimoire', icon: 'r_tome', rarity: 'common', price: 70,
-      text: 'Your Scholars can gaze once per fight, like a Medium.', mods: { sapperGaze: true } },
-    telescope:      { name: 'Brass Telescope', icon: 'r_telescope', rarity: 'common', price: 55,
-      text: 'Your Mediums can gaze one extra time per fight.', mods: { extraGaze: 1 } },
-    salt:           { name: 'Salt Circle', icon: 'r_salt', rarity: 'common', price: 50,
-      text: 'Cultists that attack your Tome die.', mods: { tomeWarded: true } },
-    psalm:          { name: 'Martyr’s Psalm', icon: 'r_candle', rarity: 'common', price: 45,
-      text: 'Gain 8 silver whenever one of your pieces dies.', run: { silverPerDeath: 8 } },
-    torn_page:      { name: 'Torn Page', icon: 'r_page', rarity: 'rare', price: 80,
-      text: 'Seeing horrors costs no sanity. But one of your pieces starts each fight exposed.', mods: { exposeOne: true }, run: { noRevealSanity: true } },
+      text: 'Your Veteran wins tied fights.', mods: { warlordTies: true } },
+    grimoire:       { name: 'Annotated Catalogue', icon: 'r_tome', rarity: 'common', price: 70,
+      text: 'Your Antiquarians can study an adjacent hidden horror once per fight, as a Medium does.', mods: { sapperGaze: true } },
+    telescope:      { name: 'Planchette', icon: 'r_telescope', rarity: 'common', price: 55,
+      text: 'From a talking board of 1890. Your Mediums can sit with one more horror per fight.', mods: { extraGaze: 1 } },
+    salt:           { name: 'Salt Line', icon: 'r_salt', rarity: 'common', price: 50,
+      text: 'A Whisperer that reaches your Lullaby is stopped dead.', mods: { tomeWarded: true } },
+    psalm:          { name: 'Hand Mirror', icon: 'r_mirror', rarity: 'common', price: 65,
+      text: 'Held up, it shuts the Eye in the Wall: Eyes cannot see your pieces.', mods: { mirror: true } },
+    torn_page:      { name: 'Leaf of the Forty-first Volume', icon: 'r_page', rarity: 'rare', price: 80,
+      text: 'A space ruled with no title. Seeing horrors costs no sanity. But one of your pieces starts each fight exposed.', mods: { exposeOne: true }, run: { noRevealSanity: true } },
     smelling_salts: { name: 'Smelling Salts', icon: 'r_salts', rarity: 'common', price: 50,
       text: 'Lost fights cost half as much sanity.', run: { halfLossSanity: true } },
   };
 
-  /* Combine relic effects into engine mods and run flags. */
   function relicEffects(ids) {
     const mods = {}, run = {};
     for (const id of ids) {
@@ -129,71 +134,116 @@
   }
 
   /* ---------- Numbers ---------- */
-  const SANITY = {
-    max: 40,
-    reveal: { warlord: 3, captain: 1, seer: 1 }, // seeing these horrors costs sanity
-    loss: 10, eliteLoss: 12, rest: 15, bossWin: 10,
-  };
-  const SILVER = { win: [14, 24], elite: [30, 40], boss: 50, ambush: 6 };
+  // How dreadful each horror is to look upon (Wrenhaven's own 'horror' figures).
+  const DREAD = { captain: 5, warlord: 4, sapper: 4, martyr: 3, assassin: 3, seer: 3, runner: 3, mine: 3, banner: 0 };
+  const SANITY = { max: 40, loss: 10, eliteLoss: 12, rest: 15, bossWin: 10, eye: 1 };
+  // The deeper the floor, the worse it is to see them. Floors 1-2: only the Curator; 5-6: nearly everything.
+  function revealCost(type, floor) {
+    const ramp = floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
+    return Math.max(0, (DREAD[type] || 0) - 6 + ramp);
+  }
+  const SILVER = { win: [14, 24], elite: [30, 40], boss: 45, ambush: 6 };
   const UNIT_PRICE = { runner: 25, assassin: 30, martyr: 30, mine: 35, seer: 40, sapper: 40, captain: 60, warlord: 100 };
-  const PROMOTE = { runner: 'sapper', seer: 'sapper', sapper: 'captain', captain: 'warlord' };
+  // Taking up a harder calling. Terriers stay terriers.
+  const PROMOTE = { seer: 'sapper', sapper: 'captain', captain: 'warlord' };
   const PROMOTE_PRICE = 40;
 
-  /* ---------- Acts, encounters, bosses ---------- */
+  /* ---------- The six floors ---------- */
   const ACTS = [
-    { n: 1, name: 'The Drowned Marsh', board: 'small', movers: { fight: 5, elite: 7 }, mines: 1 },
-    { n: 2, name: 'The Sunken Library', board: 'medium', movers: { fight: 7, elite: 8 }, mines: 2 },
-    { n: 3, name: 'Beneath the Black Stars', board: 'large', movers: { fight: 9, elite: 11 }, mines: 2 },
+    { n: 1, name: 'The Marrow Collection', board: 'f1', movers: { fight: 5, elite: 6 }, mines: 1,
+      intro: 'The old service stair lets you down into the lower stacks of the town library. Tall shelving runs off in aisles under a low ceiling, and the air smells of old paper and dust. Not a spine on the shelves is lettered.' },
+    { n: 2, name: 'The Bindery', board: 'f2', movers: { fight: 6, elite: 7 }, mines: 1,
+      intro: 'The workshop under the stacks, where the library bound its own books until the bindery was closed, thirty years since. The smell of hot glue meets you on the bottom step, and the glue-pots on the bench are warm to the hand.' },
+    { n: 3, name: 'The Drowned Chapel', board: 'f3', movers: { fight: 6, elite: 8 }, mines: 2,
+      intro: 'A chapel of which no deed or parish record makes mention. Seawater stands shin-deep in the aisles, though the bay is a mile off, and somewhere in the nave the singing has not left off. An eye is set in the font’s stone, and open.' },
+    { n: 4, name: 'The Salt Catacombs', board: 'f4', movers: { fight: 7, elite: 9 }, mines: 2,
+      intro: 'Passages cut through the rock salt and lined on both hands with niches. In every niche is a skull, and every skull has been set with its face to the floor, as one listens at a door. The walls watch the narrow ways.' },
+    { n: 5, name: 'The Tide Engine', board: 'f5', movers: { fight: 9, elite: 10 }, mines: 2,
+      intro: 'Iron bellows, each the size of a house, rise and fall in the dark, with no furnace under them and no engine to drive them. A brass gauge is graduated in years. The needle stands a hair short of the red.' },
+    { n: 6, name: 'The Sleeper’s Vault', board: 'f6', movers: { fight: 10, elite: 11 }, mines: 3,
+      intro: 'The foot of the last stair. The air is blood-warm, and it moves in and out of the passage slowly, as it would at the lips of a sleeper. It is only a sleeper, and Wrenhaven is what it dreams.' },
   ];
 
   const ENCOUNTERS = [
-    { act: 1, name: 'Marsh Cultists', text: 'Torches move between the reeds.', bias: { assassin: 3 } },
-    { act: 1, name: 'The Cemetery Ghouls', text: 'Something has been digging among the graves.', bias: { sapper: 3 } },
-    { act: 1, name: 'Nightgaunt Roost', text: 'Wings, high up, with no sound at all.', bias: { runner: 3 } },
-    { act: 1, name: 'Deep One Scouts', text: 'Wet footprints lead up from the water.', bias: { captain: 2 } },
-    { act: 2, name: 'The Watching Stacks', text: 'The shelves have eyes.', bias: { seer: 3 } },
-    { act: 2, name: 'Deep One Raiders', text: 'They have come up through the flooded basement.', bias: { captain: 3 } },
-    { act: 2, name: 'The Spawning Pools', text: 'Pale things swell in the dark water.', bias: { martyr: 3 } },
-    { act: 2, name: 'Lodge of the Veiled Eye', text: 'Robed figures, chanting in a language you almost know.', bias: { assassin: 2, seer: 2 } },
-    { act: 3, name: 'The Shoggoth Pits', text: 'The ground heaves and gurgles.', bias: { warlord: 1, captain: 2 } },
-    { act: 3, name: 'Choir of the Abyss', text: 'A hymn rises from below, sung by too many mouths.', bias: { seer: 2, martyr: 2 } },
-    { act: 3, name: 'Host of the Outer Dark', text: 'Between the stars, the dark is moving.', bias: { runner: 3, sapper: 2 } },
+    { act: 1, name: 'The Lower Stacks', text: 'Slow, even footsteps, the tread of one who has never had cause to hurry.', bias: { captain: 2 } },
+    { act: 1, name: 'The Reading Room', text: 'Candles burn on the long tables, and something pale beats at the ceiling.', bias: { runner: 3 } },
+    { act: 1, name: 'The Card Catalogue', text: 'A drawer for every family in the town. Something is listening at yours.', bias: { seer: 2 } },
+    { act: 1, name: 'The East Wing', text: 'The wing is longer than it was this morning. Your name is spoken, in an ordinary voice.', bias: { assassin: 2 } },
+    { act: 2, name: 'The Glue Pots', text: 'A glue pot ticks as it cools. Grey dust sifts down from wings.', bias: { runner: 3 } },
+    { act: 2, name: 'The Drying Hides', text: 'Hides hang to dry, some with the hair on. The shadows in the corners thicken.', bias: { sapper: 3 } },
+    { act: 2, name: 'The Paper Press', text: 'The press is warm, and inked. Something with stitched eyes holds its breath.', bias: { seer: 3 } },
+    { act: 2, name: 'The Finishing Room', text: 'Gold leaf stirs in its book, though there is no draught.', bias: { assassin: 2, captain: 1 } },
+    { act: 3, name: 'The Flooded Aisle', text: 'A heavy body drags through water. "Come down to the water," it says.', bias: { martyr: 4 } },
+    { act: 3, name: 'The Hymn Board', text: 'Pages are turned all together, as at the giving out of a psalm.', bias: { martyr: 2, assassin: 2 } },
+    { act: 3, name: 'The Vestry', text: 'Snuffed wax, and wings at the candle-box.', bias: { runner: 2, seer: 1 } },
+    { act: 4, name: 'The Ossuary', text: 'A loose bone rolls down the salt and clicks against a wall. Something clicks its tongue in answer.', bias: { seer: 3 } },
+    { act: 4, name: 'The Brine Seep', text: 'Brine ticks in the dark, one drop at a time, on stone.', bias: { martyr: 3 } },
+    { act: 4, name: 'The Narrow Gallery', text: 'Claws on salt, and then on nothing.', bias: { sapper: 3 } },
+    { act: 5, name: 'The Bellows', text: 'Something very heavy sets its foot down, and the grating answers.', bias: { warlord: 1, captain: 1 } },
+    { act: 5, name: 'The Gauge Room', text: 'ELEVEN YEARS, ELEVEN YEARS, ELEVEN, scratched in the paint.', bias: { seer: 2, assassin: 2 } },
+    { act: 5, name: 'The Grating', text: 'Warm air rises through the iron. The corners are full of breath.', bias: { sapper: 3, runner: 1 } },
+    { act: 6, name: 'The Ribbed Passage', text: 'A floorboard gives under a step that is not yours, in a room that is not here.', bias: { captain: 2, sapper: 2 } },
+    { act: 6, name: 'The Mirror Pool', text: 'Black water, flat as slate. Your reflection is there before you, looking up.', bias: { martyr: 2, assassin: 2 } },
+    { act: 6, name: 'The Warm Silt', text: 'Somewhere close, a clock you once owned strikes the half.', bias: { warlord: 1, seer: 2 } },
   ];
   const ELITES = [
-    { act: 1, name: 'Shoggoth in the Reeds', text: 'The reeds bend under something enormous.', bias: { captain: 2, warlord: 1 } },
-    { act: 1, name: 'The Drowned Choir', text: 'Voices sing from under the water.', bias: { seer: 2, martyr: 2 } },
-    { act: 2, name: 'The Great Watcher', text: 'One eye, as large as a door, opens in the dark.', bias: { seer: 4 } },
-    { act: 2, name: 'Ghoul Warren', text: 'Tunnels everywhere. They know exactly where you are.', bias: { sapper: 4 } },
-    { act: 3, name: 'The Twin Shoggoths', text: 'Two masses, moving as one.', bias: { warlord: 2, captain: 2 } },
-    { act: 3, name: 'Cathedral of Spawn', text: 'The floor is soft and it is breathing.', bias: { martyr: 4, seer: 1 } },
+    { act: 1, name: 'The Curator’s Desk', text: 'A tall figure turns the leaf of a book it is not holding, and raises its head to you.', bias: { captain: 3 } },
+    { act: 1, name: 'The Locked Case', text: 'Behind the glass, a lead casket crusted with barnacle. Something very large stands guard.', bias: { warlord: 1, captain: 1 } },
+    { act: 2, name: 'The Binder’s Bench', text: 'Work left half done, on leather finer in the grain than any calf.', bias: { sapper: 3, captain: 1 } },
+    { act: 2, name: 'The Order Book', text: 'One volume a year, since 1801, for delivery at a high tide.', bias: { assassin: 2, seer: 2 } },
+    { act: 3, name: 'The Choir Stalls', text: '"Sing with us," says a voice you know, through a throat full of water.', bias: { martyr: 5 } },
+    { act: 3, name: 'The Pulpit', text: 'A tide table is cut into the back of a pew. It takes no account of the moon.', bias: { captain: 2, assassin: 2 } },
+    { act: 4, name: 'The Roll of Members', text: 'THE CONGREGATION OF THE QUIET TIDE. The roll runs down the wall and across the floor.', bias: { seer: 3, martyr: 2 } },
+    { act: 4, name: 'The Deep Gallery', text: 'The air moves against your face, cold, as from a door opened below.', bias: { sapper: 3, warlord: 1 } },
+    { act: 5, name: 'The Furnace With No Fire', text: 'The salt of the fourth floor, the furnace of the fifth: an athanor that was never lit.', bias: { warlord: 1, captain: 2 } },
+    { act: 5, name: 'The Great Valve', text: 'A wheel-valve the size of a cartwheel, stencilled DO NOT CLOSE.', bias: { sapper: 3, assassin: 2 } },
+    { act: 6, name: 'The Lips of the Sleeper', text: 'The passage breathes out, slowly, and smells of a sickroom.', bias: { warlord: 1, captain: 2, martyr: 2 } },
+    { act: 6, name: 'Obadiah’s Wall', text: 'A man has grown into the wall here, and his lips are moving.', bias: { seer: 2, assassin: 2, captain: 1 } },
   ];
 
+  /* The masters of the floors. Each has a twist the fight is built around. */
   const BOSSES = {
-    keeper: { act: 1, name: 'The Keeper of the Shrine', sprite: 'b_keeper',
-      text: 'It walls its Idol with Sigils. Bring a Scholar.',
-      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, assassin: 1, mine: 3, banner: 1 }), wall: true },
-    mirror: { act: 2, name: 'The Mirror-Thing', sprite: 'b_mirror',
-      text: 'Its host mirrors yours, piece for piece, plus one Deep One.',
+    curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator',
+      text: 'It keeps every shelf in order, and its Volume is walled in with Counterfeits. Bring an Antiquarian, who knows a forgery.',
+      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 3, banner: 1 }), wall: true },
+    restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer',
+      text: 'A brass thing that mends what breaks. Every fifth turn it rebinds one fallen horror and sets it back, face down, among its own.',
+      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }),
+      twists: [{ kind: 'mend', every: 5 }] },
+    vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil',
+      text: 'It calls its singers. Every fourth turn the hymn finds one of your hidden pieces, and the horrors learn what it is.',
+      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }),
+      twists: [{ kind: 'vigil', every: 4 }] },
+    mourner: { act: 4, name: 'The Mourner', sprite: 'b_mourner',
+      text: 'She cannot see or hear. She feels grief: every time you lose sanity, she learns what one of your hidden pieces is.',
+      army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
+    climber: { act: 5, name: 'The Climber', sprite: 'b_climber',
+      text: 'It is going up, to the town, a floor at a time. Take its Volume within 30 turns, or it reaches the stair and you lose.',
+      army: () => ({ warlord: 2, captain: 2, sapper: 3, runner: 3, seer: 1, assassin: 2, martyr: 2, mine: 2, banner: 1 }),
+      twists: [{ kind: 'timer' }], maxTurns: 30 },
+    sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper',
+      text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and one more, and every fourth turn the dream shifts.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
         a.captain = (a.captain || 0) + 1;
-        a.banner = 1; a.mine = Math.max(1, a.mine || 0);
+        a.banner = 1; a.mine = Math.max(2, a.mine || 0);
         return a;
-      } },
-    chaos: { act: 3, name: 'The Crawling Chaos', sprite: 'b_chaos',
-      text: 'Every fourth turn, its hidden horrors trade places and identities. What you learned about them is lost.',
-      army: () => ({ warlord: 2, captain: 3, sapper: 2, runner: 3, seer: 1, assassin: 1, martyr: 1, mine: 3, banner: 1 }),
-      twist: { kind: 'shuffle', every: 4 } },
+      },
+      twists: [{ kind: 'shuffle', every: 4 }] },
   };
-  const BOSS_BY_ACT = { 1: 'keeper', 2: 'mirror', 3: 'chaos' };
+  const BOSS_BY_ACT = { 1: 'curator', 2: 'restorer', 3: 'vigil', 4: 'mourner', 5: 'climber', 6: 'sleeper' };
 
+  // Where each horror is found: the Curators in the stacks, the Drowned in the chapel, and so on.
   const MOVER_WEIGHTS = {
-    1: { warlord: 0, captain: 1.5, sapper: 2, runner: 3, seer: 0.8, assassin: 2, martyr: 0.8 },
-    2: { warlord: 0, captain: 2.2, sapper: 2, runner: 2.5, seer: 1.2, assassin: 1.5, martyr: 1.2 },
-    3: { warlord: 0.4, captain: 2.6, sapper: 2, runner: 2.5, seer: 1.3, assassin: 1.3, martyr: 1.3 },
+    1: { warlord: 0, captain: 1.6, sapper: 1.2, runner: 2.6, seer: 2, assassin: 2, martyr: 0.6 },
+    2: { warlord: 0, captain: 1.6, sapper: 2.4, runner: 2.4, seer: 2.2, assassin: 1.6, martyr: 0.8 },
+    3: { warlord: 0, captain: 1.8, sapper: 1.6, runner: 1.6, seer: 1.6, assassin: 2, martyr: 3.2 },
+    4: { warlord: 0.2, captain: 2, sapper: 2.4, runner: 1.4, seer: 2.6, assassin: 1.6, martyr: 2 },
+    5: { warlord: 0.4, captain: 2.4, sapper: 2.6, runner: 2, seer: 1.6, assassin: 1.6, martyr: 1.4 },
+    6: { warlord: 0.5, captain: 2.8, sapper: 2.4, runner: 1.8, seer: 2, assassin: 2, martyr: 2 },
   };
 
-  /* Build an enemy army for an encounter. Always one Shoggoth and one Idol. */
+  /* Build an enemy army for an encounter. Always one Cyclops and one Volume. */
   function enemyArmy(act, kind, enc, rng, capacity) {
     const A = ACTS[act - 1];
     const army = { warlord: 1, banner: 1, mine: A.mines + (kind === 'elite' ? 1 : 0) };
@@ -214,97 +264,105 @@
     return army;
   }
 
-  /* ---------- Starting expeditions ---------- */
+  /* ---------- Starting parties ---------- */
   const STARTS = {
-    miskatonic: { name: 'The Miskatonic Expedition', unlock: null,
-      text: 'A balanced field team: an Occultist, a Veteran, a Scholar, two Hounds, a Saboteur and a Ward.',
+    library: { name: 'The Library Party', unlock: null,
+      text: 'Townsfolk who answered the curator’s note: a Veteran, a Cultist who left the Order, an Antiquarian, two Terriers, a Burglar, and chalk for one sign.',
       units: ['warlord', 'captain', 'sapper', 'runner', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
-    silver_key: { name: 'The Order of the Silver Key', unlock: 'act2',
-      text: 'Mystics and fanatics. Two masks, a Medium and a Zealot, but less silver and nerve.',
+    order: { name: 'The Order’s Defectors', unlock: 'deep',
+      text: 'Hearers and Binders who walked out of the Order. Two faces to borrow, a Medium and a Congregant, but little silver and less nerve.',
       units: ['warlord', 'captain', 'sapper', 'seer', 'runner', 'martyr', 'mine'], relics: ['pallid_mask', 'many_faces'], silver: 20, sanity: 36 },
-    kingsport: { name: 'The Kingsport Kennels', unlock: 'win',
-      text: 'Three Hounds that smell out the horrors, but no Veteran.',
+    kennel: { name: 'The Ratcatcher’s Kennel', unlock: 'win',
+      text: 'Three terriers who can smell out a horror, and the men who keep them. No Cultist.',
       units: ['warlord', 'sapper', 'runner', 'runner', 'runner', 'assassin', 'mine'], relics: ['pallid_mask', 'hounds_nose'], silver: 40, sanity: 40 },
   };
 
-  /* Recruits offered by act (type weights). */
   const RECRUIT_WEIGHTS = {
     1: { runner: 3, assassin: 2, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.6 },
-    2: { runner: 2.5, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.2, warlord: 0.2 },
-    3: { runner: 2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.5, warlord: 0.4 },
+    2: { runner: 2.6, assassin: 1.8, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.9 },
+    3: { runner: 2.4, assassin: 1.6, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.1, warlord: 0.15 },
+    4: { runner: 2.2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.3, warlord: 0.25 },
+    5: { runner: 2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.5, warlord: 0.35 },
+    6: { runner: 2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.6, warlord: 0.45 },
   };
 
   /* ---------- Events ----------
-   * Each option: { label, hint, when?(run, R), apply(run, R) -> result text }.
-   * R is the Run API (gain/lose helpers), passed in by run.js. */
+   * Each option: { label, hint, when?(run, R), apply(run, R) -> result text }. R is the Run API. */
   const EVENTS = [
-    { id: 'bell', title: 'The Drowned Bell',
-      text: 'Under the black water, a bell tolls once. Something down there wants you to fetch it.',
+    { id: 'catalogue', title: 'The Card Catalogue',
+      text: 'Some hundreds of small drawers, each ticketed with the surname of a family in the town. Yours is among them, in the same hand as the rest.',
       options: [
-        { label: 'Dive for it', hint: 'Lose 6 sanity, gain a relic', apply: (run, R) => { R.sanity(run, -6); const id = R.giveRandomRelic(run, 'common'); return `You come up gasping, clutching ${R.relicName(id)}.`; } },
-        { label: 'Row away', hint: 'Nothing happens', apply: () => 'The bell tolls again as you leave. You try not to count.' },
+        { label: 'Open your family’s drawer', hint: 'Lose 6 sanity, gain a relic', apply: (run, R) => { R.sanity(run, -6); const id = R.giveRandomRelic(run, 'common'); return `Inside, on a card in your own hand, a note of something you have not yet done. Behind the cards: ${R.relicName(id)}.`; } },
+        { label: 'Leave it shut', hint: 'Nothing happens', apply: () => 'You leave it. You hear the drawer slide open behind you, and shut again.' },
       ] },
-    { id: 'stranger', title: 'A Stranger at the Crossroads',
-      text: 'A man in a pale mask offers you another face. His price is modest. His smile, under the mask, is not.',
+    { id: 'font', title: 'A Face in the Font',
+      text: 'A stone font, brim-full of seawater that lies without a tremor. The face in it follows yours a little late, and it is offering you another.',
       options: [
-        { label: 'Pay 35 silver', hint: 'Gain the Mask of Many Faces', when: run => run.silver >= 35 && run.relics.indexOf('many_faces') < 0,
-          apply: (run, R) => { R.silver(run, -35); R.giveRelic(run, 'many_faces'); return 'The mask is warm, as if someone just took it off.'; } },
-        { label: 'Refuse', hint: 'Nothing happens', apply: () => 'He bows. When you look back, the crossroads is empty.' },
+        { label: 'Drop 35 silver in the water', hint: 'Gain A Second Face', when: run => run.silver >= 35 && run.relics.indexOf('many_faces') < 0,
+          apply: (run, R) => { R.silver(run, -35); R.giveRelic(run, 'many_faces'); return 'The coins go down without a sound. The face you lift out is warm, as if someone had just taken it off.'; } },
+        { label: 'Turn away', hint: 'Nothing happens', apply: () => 'When you look back, the face in the water is still looking at where you were.' },
       ] },
-    { id: 'library', title: 'The Whispering Library',
-      text: 'A locked case holds a book that is whispering your name. One of your Scholars wants to read it.',
+    { id: 'orderbook', title: 'The Order Book',
+      text: 'An order book from the bindery. In every year since 1801 it has made up one volume to the account of "the Below", for delivery at a high tide. One of your Antiquarians wants to read it.',
       options: [
-        { label: 'Read it', hint: run => run.relics.indexOf('grimoire') < 0 ? 'Lose 8 sanity, gain the Annotated Grimoire' : 'Lose 8 sanity, a Scholar becomes a Veteran',
+        { label: 'Read it', hint: run => run.relics.indexOf('grimoire') < 0 ? 'Lose 8 sanity, gain the Annotated Catalogue' : 'Lose 8 sanity, an Antiquarian takes up the Cultist’s calling',
           when: run => run.army.some(u => u.type === 'sapper'),
-          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins are useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper'); u.type = 'captain'; return `${u.name} reads until dawn and is not afraid of anything any more.`; } },
-        { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It screams as it burns. You sleep well, after.'; } },
+          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper'); u.type = 'captain'; return `${u.name} reads until the tide turns, and ties a cord at the wrist.`; } },
+        { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It burns slowly, page by page, as if it had time. You sleep well, after.'; } },
       ] },
-    { id: 'survivor', title: 'The Survivor',
-      text: 'A woman stumbles out of the fog, eyes wide, laughing. She says she knows how to fight them. She is holding a lit lantern and a can of oil.',
+    { id: 'congregant', title: 'A Woman on the Stair',
+      text: 'A woman in Sunday black sits on the stair, humming. "We listen, that it need not speak," she says. "We go down singing, that the town may stay."',
       options: [
-        { label: 'Take her in', hint: 'A Zealot joins you', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `${u.name} joins the expedition. She has stopped laughing. Mostly.`; } },
-        { label: 'Send her away', hint: 'Recover 3 sanity', apply: (run, R) => { R.sanity(run, 3); return 'You give her bread and point her toward town.'; } },
+        { label: 'Take her with you', hint: 'A Congregant joins you', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `${u.name} takes your arm, and does not stop humming.`; } },
+        { label: 'Send her up to the town', hint: 'Recover 3 sanity', apply: (run, R) => { R.sanity(run, 3); return 'She goes up without a word. The humming goes up with her, a long way.'; } },
       ] },
-    { id: 'shrine', title: 'A Shrine by the Water',
-      text: 'An old shrine to something with too many arms. Offerings of silver glint in the bowl.',
+    { id: 'niche', title: 'The Empty Niche',
+      text: 'A niche cut in the salt, and no skull in it. It has been made to your measure, and you are surprised how much you wish to lie down.',
       options: [
-        { label: 'Pray', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.randomUnit(run, x => x.type !== 'banner' && x.quirks.indexOf('marked') < 0); if (u) { u.quirks.push('marked'); return `A calm settles over you. ${u.name} feels watched, and will be.`; } return 'A calm settles over you.'; } },
-        { label: 'Take the silver', hint: 'Gain 45 silver, lose 6 sanity', apply: (run, R) => { R.silver(run, 45); R.sanity(run, -6); return 'Cold coins. Colder dreams.'; } },
-        { label: 'Leave', hint: 'Nothing happens', apply: () => 'Some things are better left alone.' },
+        { label: 'Lie down a while', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.randomUnit(run, x => x.quirks.indexOf('marked') < 0); if (u) { u.quirks.push('marked'); return `You wake rested. ${u.name} has been measured too, and the house remembers.`; } return 'You wake rested.'; } },
+        { label: 'Take the coins left in it', hint: 'Gain 45 silver, lose 6 sanity', apply: (run, R) => { R.silver(run, 45); R.sanity(run, -6); return 'Obols, for the ferry. Whoever left them meant to come back.'; } },
+        { label: 'Walk on', hint: 'Nothing happens', apply: () => 'You do not look back at it. That is a kind of courage.' },
       ] },
-    { id: 'camp', title: 'An Abandoned Camp',
-      text: 'Tents slashed open, a fire still smoking. Whoever was here left in a hurry, and left their supplies.',
+    { id: 'rival', title: 'The Other Party’s Camp',
+      text: 'Another party came down before you. Their lamps are still lit, their bedrolls laid out, their tea cold in the cups. They are not here.',
       options: [
-        { label: 'Take the supplies', hint: 'Gain 25 silver', apply: (run, R) => { R.silver(run, 25); return 'Tinned food, ammunition, and a little money.'; } },
-        { label: 'Search the tents', hint: 'Even odds: a relic, or lose 8 sanity', apply: (run, R) => {
-          if (R.rand(run) < 0.5) { const id = R.giveRandomRelic(run, 'common'); return `Under a cot: ${R.relicName(id)}.`; }
-          R.sanity(run, -8); return 'You find what is left of them. You will not forget it.'; } },
+        { label: 'Take their supplies', hint: 'Gain 25 silver', apply: (run, R) => { R.silver(run, 25); return 'Tinned beef, lamp oil, and a little money in a tobacco tin.'; } },
+        { label: 'Search the bedrolls', hint: 'Even odds: a relic, or lose 8 sanity', apply: (run, R) => {
+          if (R.rand(run) < 0.5) { const id = R.giveRandomRelic(run, 'common'); return `Under a pillow: ${R.relicName(id)}.`; }
+          R.sanity(run, -8); return 'One of the bedrolls is not empty after all.'; } },
       ] },
-    { id: 'howl', title: 'A Howl in the Night',
-      text: 'One of your Hounds breaks its leash and runs toward a sound in the dark.',
+    { id: 'kennel', title: 'The Kennel Door',
+      text: 'A low door, scratched pale at the bottom by claws. There is a gap under it, and something on the other side is listening. One of your Terriers will not leave it alone.',
       when: run => run.army.some(u => u.type === 'runner'),
       options: [
-        { label: 'Follow it', hint: 'Lose 5 sanity; the Hound learns something', apply: (run, R) => { R.sanity(run, -5); const u = run.army.find(x => x.type === 'runner'); const q = R.giveQuirk(run, u); return q ? `You find ${u.name} at dawn, standing over something dead. It has learned: ${R.quirkName(q)}.` : `You find ${u.name} at dawn, shaking but safe.`; } },
-        { label: 'Let it go', hint: 'Lose that Hound', apply: (run, R) => { const u = run.army.find(x => x.type === 'runner'); R.removeUnit(run, u.uid); return `${u.name} does not come back.`; } },
+        { label: 'Open it', hint: 'Lose 5 sanity; the Terrier learns something', apply: (run, R) => { R.sanity(run, -5); const u = run.army.find(x => x.type === 'runner'); const q = R.giveQuirk(run, u); return q ? `You find ${u.name} at dawn, standing over something that was all corners. It has learned: ${R.quirkName(q)}.` : `You find ${u.name} at dawn, shaking but whole.`; } },
+        { label: 'Leave it shut', hint: 'The Terrier slips under the door and is gone', apply: (run, R) => { const u = run.army.find(x => x.type === 'runner'); R.removeUnit(run, u.uid); return `${u.name} is under the door before you can catch the collar. It does not come back.`; } },
       ] },
-    { id: 'starry', title: 'The Starry Wisdom Society',
-      text: 'Polite men in good suits offer you a torn page from a very old book. "It will help you see," they say.',
+    { id: 'hearer', title: 'The Order’s Hearer',
+      text: 'A young man in a plain coat, a Hearer by the look of him, holds out a leaf sewn into nothing. "The Order has no use for it," he says. "It is from the forty-first."',
       options: [
-        { label: 'Accept the page', hint: 'Gain the Torn Page', when: run => run.relics.indexOf('torn_page') < 0,
+        { label: 'Take the leaf', hint: 'Gain the Leaf of the Forty-first Volume', when: run => run.relics.indexOf('torn_page') < 0,
           apply: (run, R) => { R.giveRelic(run, 'torn_page'); return 'You understand the horrors a little better now. They understand you, too.'; } },
-        { label: 'Decline', hint: 'Recover 2 sanity', apply: (run, R) => { R.sanity(run, 2); return 'They seem disappointed, in a patient way.'; } },
+        { label: 'Decline', hint: 'Recover 2 sanity', apply: (run, R) => { R.sanity(run, 2); return 'He seems disappointed, in a patient way, as if he will ask again on a lower floor.'; } },
       ] },
-    { id: 'deserter', title: 'The Deserter',
-      text: 'A soldier with a rifle and a thousand-yard stare blocks the road. He wants money to come with you.',
+    { id: 'defector', title: 'A Binder in the Dark',
+      text: 'A man in a plum-black robe, a Binder by the cord at his wrist, wants to come down with you. He wants paying first. "The Order pays in years," he says. "I would rather silver."',
       options: [
-        { label: 'Pay 40 silver', hint: 'A Veteran joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `${u.name} shoulders the rifle and falls in without a word.`; } },
-        { label: 'Walk past', hint: 'Nothing happens', apply: () => 'He watches you go.' },
+        { label: 'Pay 40 silver', hint: 'A Cultist joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `${u.name} counts the coins twice, and falls in behind you.`; } },
+        { label: 'Walk past', hint: 'Nothing happens', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
+      ] },
+    { id: 'mirrorpool', title: 'The Mirror Pool',
+      text: 'Black water, lying flat as slate. When you lean over it your reflection is there before you, looking up. In its hand is a small mirror.',
+      options: [
+        { label: 'Reach in and take it', hint: 'Lose 4 sanity, gain the Hand Mirror', when: run => run.relics.indexOf('psalm') < 0,
+          apply: (run, R) => { R.sanity(run, -4); R.giveRelic(run, 'psalm'); return 'The water is warm. Your reflection lets go of the mirror a moment after you take it.'; } },
+        { label: 'Cover the pool with your coat', hint: 'Recover 4 sanity', apply: (run, R) => { R.sanity(run, 4); return 'Under the coat, something taps twice on the underside of the water.'; } },
       ] },
   ];
 
   return {
-    NAMES, MARKS, name, plural, label, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
-    SANITY, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT,
+    NAMES, MARKS, name, short, plural, label, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
+    SANITY, DREAD, revealCost, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS,
   };
 });

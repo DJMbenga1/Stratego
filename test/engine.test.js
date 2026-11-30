@@ -369,7 +369,7 @@ test('ward-sense quirk reveals adjacent Mines and rules them out elsewhere', () 
 test('shuffle twist swaps hidden identities and wipes movement facts', () => {
   const army = { warlord: 1, captain: 1, sapper: 1, runner: 2, mine: 1, banner: 1 };
   const s = deployGame(army, army);
-  s.twist = { kind: 'shuffle', every: 2 };
+  s.twists = [{ kind: 'shuffle', every: 2 }];
   const rng = Engine.makeRng(4);
   Engine.placeArmy(s, 'player', AI.chooseSetup(s, 'player', rng));
   Engine.placeArmy(s, 'enemy', AI.chooseSetup(s, 'enemy', rng));

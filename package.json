@@ -2,7 +2,7 @@
   "name": "face-down",
   "version": "0.1.0",
   "private": true,
-  "description": "Hidden-rank tactics roguelike prototype: one fight, deduction layer, honest AI.",
+  "description": "A hidden-rank tactics roguelike set under Wrenhaven: six floors, Wrenhaven's horrors, deduction and bluffing.",
   "scripts": {
     "test": "node --test test/engine.test.js test/run.test.js",
     "sim": "node test/sim.js",
