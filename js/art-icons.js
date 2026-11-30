@@ -270,7 +270,7 @@
     },
     r_bottle: {
       w: 16, h: 16, outline: '#07060b',
-      pal: { r: '#b0303a', R: '#7a1f24', l: '#17444f', L: '#2a6f78', g: '#5fb3b3', G: '#a8dcd6', n: '#9aa0ad', h: '#4f8a4f', H: '#8fc26a' },
+      pal: { r: '#b0303a', R: '#7a1f24', l: '#17444f', L: '#2a6f78', g: '#5fb3b3', n: '#9aa0ad', h: '#4f8a4f', H: '#8fc26a' },
       rows: [
         '................',
         '......rrrR......',
@@ -279,7 +279,7 @@
         '......gLLl......',
         '....gLLLLLll....',
         '...gLLnLLLLll...',
-        '..gGLLLnLHLLll..',
+        '..ggLLLnLHLLll..',
         '..gLLnLLnhHLll..',
         '..gLLLnnLhhLll..',
         '..gLHhLLnLLLll..',
@@ -613,7 +613,7 @@
         '....d......d....',
         '...d..GGGG..d...',
         '..d..G....g..d..',
-        '..d..G.....g..d.',
+        '..d..G.....g....',
         '..d.G..eee.g....',
         '..d.G.eakae.g...',
         '..d..G.eee.g....',
