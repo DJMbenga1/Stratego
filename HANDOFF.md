@@ -1,0 +1,76 @@
+# Handoff
+
+Read this first in a new session, then `CLAUDE.md` (the owner's standing rules) and `README.md` (the game as a player sees it). State as of 30 November 2026.
+
+## Where things are
+- **Repo:** https://github.com/DJMbenga1/Stratego (public). Work on a session branch and **push every commit to `main` as well** (fast-forward; never force-push `main`). The owner wants everything on GitHub.
+- **Play:** https://djmbenga1.github.io/Stratego/. `.github/workflows/pages.yml` runs `npm test` on every push to `main` and, only if it passes, republishes the site. Pages is set to deploy from GitHub Actions.
+- **Plan for the next work:** `docs/VARIETY.md` (variety in the descent: ranked ideas and the order of passes).
+- **Original pitch:** `docs/DESIGN.md` (historical; the game has moved far from it).
+
+## What the game is now
+A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose horrors, lore and 32×32 "Plate" art it borrows; Wrenhaven's own `CLAUDE.md` does not govern this repo).
+
+- **Fights** are Stratego on an 8×8 board, set up two rows deep, three layouts per floor (`Engine.BOARDS` f1a–f6c, dealt by `Run.boardOf(act, run)`). Ranks 5 to 1, a trap and a book per side. Exceptions: a 1 that attacks the 5 kills it; a 3 clears traps; the martyr takes its killer; the seer draws back from one losing attack a fight (`p.withdraws`).
+- **Learning is by attacking.** All reveal tools were removed at the owner's request. Hints: movement (a mover can't be a trap/book, a runner runs far), and **sounds** (each horror kind makes one of three sounds, dealt per descent; seeing a heard horror teaches its kind's sound; pencil marks use it).
+- **No permanent deaths.** Everyone recovers after a fight. **A lost fight ends the descent** (the Witch Bottle relic turns one loss into a retreat).
+- **Seven expeditions** (`Content.STARTS`), each with its own names for every rank (`Content.setParty`), art (`pp_<party>_<type>` sprites), a **doctrine** (a fight rule) and a **track** (how it grows in a run):
+  | Party | Unlock | Doctrine (engine mods) | Track (run flags) |
+  | --- | --- | --- | --- |
+  | grandarmy | start | formation (friend beside wins ties), Forward! (two pieces move once a fight) | fieldPromote (every 3rd kill, +1 rank to 4) |
+  | dig | start | tunnel (step under one lake square) | finds (1 in 3 wins gives a relic) |
+  | burglars | Floor II | masks +1, masksHold, sleight (two unmoved pieces trade identities) | silverMult 1.5, discount 0.2 |
+  | order | Floor III | raise (spend 6 sanity: a fallen piece returns, once a fight) | rites (+1 raise per master killed) |
+  | kennel | Floor IV | pack (dogs move 2, win ties beside another dog) | litters (camp: two dogs whelp a terrier) |
+  | asylum | Floor V | unreadable (horrors see none of your movement) | caseNotes (seeing a horror teaches its sound) |
+  | works | a win | engineFive (5 immune to the 1, moves on odd turns only) | parts → refit rewards (rank, armour, gears) |
+- **The descent:** six floors, a map of three rows of rooms (at least one elite, event, trader and rest site per floor), then one of **two masters per floor** dealt per descent (12 in `Content.BOSSES`, twists in `Engine.checkEnd`: mend, vigil, shuffle, lamp, follow, timer; flags wall, grief, copy). Horrors scale with the party (`Content.SCALE`, `OVER`). The tide reveals both books at turn 35 of ordinary fights on floors V–VI. Eyes in the Wall reveal your pieces beside them. Depth 1–5 opens after a win.
+- **Clarity (the owner's top priority):** rules-only piece text (`Content.rules`, `rulesLine`), a rank ladder in every fight (`renderArmies`), How to play built around a rank table, a coach that explains each rule once (`TIPS`, `tip()`, settings toggle), rules-first floor cards (`Content.FLOOR_RULES`) and master boxes (`Content.twistRules`, generated from the actual twists).
+- **Controls:** full mouse and keyboard (every button shows its key; party action is Q; coach Got it is O).
+
+## The owner's decisions, in order (why things are the way they are)
+1. Lovecraftian pixel art; then Wrenhaven's lore, six floors and its horrors.
+2. Full mouse and keyboard control. Name: "None of Us May Wake".
+3. After the playtest report: right the difficulty curve, price the Lantern, sanity spending, two masters a floor, sounds, depth, the tide.
+4. **Then a fundamental change:** play like Stratego; learn only by attacking; no permanent deaths; a lost fight ends the run; piece info is rules only; parties must be thematically consistent and **play fundamentally differently**, with unlocks inside and outside a run; the Machinist expedition; the game must explain how to play, lore second; boards consistent (8×8 chosen over 10×10 for fight length and phones).
+5. Everything goes to GitHub; a playable public link.
+
+## Code map
+| File | What |
+| --- | --- |
+| `js/engine.js` | Rules: boards, moves (tunnel, pack reach, engine rest), combat (`outcome`, `fightQuirks` for formation/pack ties), withdrawals, masks (`maskRoom`), Forward!, sleight, `raiseOne`, twists, the tide, Eyes, views (`viewFor`, unreadable) |
+| `js/deduce.js` | Pencil marks: exact candidate sets and odds from public facts |
+| `js/ai.js` | The horrors: setup and one-ply move scoring (knows withdrawals) |
+| `js/content.js` | Names, parties and `setParty`, rules text, relics, quirks, floors and `FLOOR_RULES`, masters and `twistRules`, sounds, depths, encounters, events |
+| `js/run.js` | The descent: map, fights (`setupFight`, scaling), sounds (`hear`, `learnSounds`), raise, end of fight, rewards and refits, shop prices, camp and litters, events |
+| `js/ui.js`, `css/style.css` | Every screen, the coach, the ladder, party picker, keyboard |
+| `js/art-*.js`, `js/sprites.js` | Sprites. `js/art-wrenhaven.js` is generated by `tools/port-wrenhaven.js ../wrenhaven` (needs a Wrenhaven checkout beside this repo; compositions for every party are in that script) |
+| `tools/playbot/` | Playtest bots: `batch.js` (parallel runs), `analyze.js` (summary), `players.js` (smart look-ahead and naive players), `sim.js` (descents, fights, telemetry) |
+| `test/` | `npm test` (46 tests), autoplay helpers, old simulators |
+
+## How to work
+```bash
+npm test                        # must pass before any push (CI runs it too)
+npm run build                   # dist/none-of-us-may-wake.html, a one-file bundle (dist/ is git-ignored)
+node tools/playbot/batch.js --mode descent --kind smart --runs 30 --seed 1000 --cfg '{"samples":6,"depth":6,"width":8}' --out /tmp/s.json
+node tools/playbot/analyze.js s=/tmp/s.json
+# one expedition, or a depth:  --cfg '{"start":"kennel","runDepth":2}'   ("depth" in --cfg is the bot's search depth)
+node tools/port-wrenhaven.js ../wrenhaven   # re-port art after editing compositions
+```
+Browser QA: Playwright and Chromium are preinstalled in cloud sessions; load `file:///…/index.html`, or the live site. Look at screenshots of anything visual.
+
+## Latest numbers (smart bot = sampling look-ahead player; naive = the horrors' one-ply AI playing your side)
+- Grand Army, 8×8, depth 0: smart wins **53%** of descents, **96%** of fights, median 31 turns; naive wins 3%.
+- Per expedition (14 descents each, ±13 points): grandarmy, dig, kennel, works 64%; burglars 50%; order 43%; asylum 36%. The bot **never uses Forward!, Sleight, Raise or litters**, so burglars, order and grandarmy are understated.
+- Masters fall 80–100% of the time (the Climber and the Moth-Mother hardest). **Sanity no longer matters**: nothing spends it and the bot starts every floor at full sanity. Fights rarely turn around (0.4 lead changes a fight).
+
+## Known issues and loose ends
+- **Bug review of the rework:** see "Review findings" below (filled in at the end of the session that built it).
+- Sanity is vestigial; masters are too easy; the asylum may be weak. See `docs/VARIETY.md` for the proposed fixes.
+- The bot should learn the party actions (Forward!, Sleight, Raise, whelping, refits) before balancing parties against each other.
+- `Content.setParty` is module-global state: anything that builds a run or reads player names must set the party first (`Run.newRun` and the UI's continue/quick do).
+- Saves: version 3. Older saves are not resumed.
+- Dead code left harmless: the gaze/study path (`p.gazes` is always 0), `useLantern`, the stare/lantern UI flags.
+
+## Review findings
+_(Filled in below when the review workflow finishes.)_
