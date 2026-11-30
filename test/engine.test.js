@@ -503,3 +503,49 @@ test('doctrines: the horrors learn nothing from an unreadable side’s movement'
   assert.equal(seen.moved, false);
   assert.equal(Engine.byId(s, 'p0').moved, true);
 });
+
+test('review fixes: Forward! never locks a fight; the resting engine never loses by being stuck', () => {
+  // The first piece's move takes the only square the other could use: the turn ends as usual.
+  const s = setup([['captain', 5, 0], ['sapper', 3, 0], ['banner', 5, 1], ['mine', 4, 1]], [['runner', 0, 5], ['banner', 0, 4]]);
+  s.mods.player.forward = 1;
+  assert.ok(Engine.useForward(s, 'player'));
+  Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 0 });   // the captain is now boxed in
+  assert.equal(s.turn, 'enemy');
+  assert.equal(s.phase, 'battle');
+  // After a free first move, the same piece offers no moves.
+  const t = setup([['captain', 5, 0], ['runner', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  t.mods.player.forward = 1; Engine.useForward(t, 'player');
+  Engine.applyMove(t, { pieceId: 'p0', r: 4, c: 0 });
+  assert.equal(Engine.movesFor(t, Engine.byId(t, 'p0')).length, 0);
+  // The engine moves on an even turn when it is the last piece that can move.
+  const u = setup([['warlord', 5, 0], ['mine', 5, 4], ['banner', 5, 5]], [['runner', 0, 0], ['banner', 0, 5]]);
+  u.mods.player.engineFive = true; u.turnCount = 2;
+  assert.ok(Engine.movesFor(u, Engine.byId(u, 'p0')).length > 0);
+  // A Drowned does not take the engine with it.
+  assert.equal(Engine.outcome('martyr', 'warlord', { defMods: { engineFive: true } }), 'defender');
+  assert.equal(Engine.outcome('warlord', 'martyr', { attMods: { engineFive: true } }), 'attacker');
+});
+
+test('review fixes: shuffles carry withdrawals; sleight leaves disguises where they were; the pack', () => {
+  const s = setup([['captain', 5, 0], ['banner', 5, 5]], [['seer', 0, 0], ['captain', 0, 1], ['runner', 0, 2], ['banner', 0, 5]]);
+  Engine.byId(s, 'e0').withdraws = 1;
+  for (let k = 0; k < 6; k++) {
+    s.rngState = 1000 + k;
+    Engine.shuffleHidden ? Engine.shuffleHidden(s, 'enemy') : null;
+  }
+  for (const p of s.pieces.filter(p => p.owner === 'enemy' && p.type !== 'banner')) assert.equal(p.withdraws || 0, p.type === 'seer' ? 1 : 0);
+  const t = setup([['seer', 5, 0], ['captain', 5, 1], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  t.mods.player.sleight = 1; Engine.byId(t, 'p0').mask = 'captain';
+  const before = JSON.stringify(Engine.viewFor(t, 'enemy').pieces.map(p => [p.id, p.type]));
+  Engine.sleight(t, 'player', 'p0', 'p1');
+  assert.equal(JSON.stringify(Engine.viewFor(t, 'enemy').pieces.map(p => [p.id, p.type])), before);
+  // A dog of the pack wins ties attacking, not defending; its two-square step doesn't read as a run.
+  const u = setup([['seer', 4, 3], ['runner', 4, 4], ['banner', 5, 5]], [['seer', 3, 3], ['banner', 0, 5]]);
+  u.mods.player.pack = ['seer', 'runner'];
+  u.turn = 'enemy';
+  assert.equal(Engine.applyMove(u, { pieceId: 'e0', r: 4, c: 3 }).attack.result, 'both');
+  const v = setup([['seer', 5, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  v.mods.player.pack = ['seer'];
+  Engine.applyMove(v, { pieceId: 'p0', r: 3, c: 0 });
+  assert.equal(Engine.byId(v, 'p0').movedFar, false);
+});

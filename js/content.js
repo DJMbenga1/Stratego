@@ -37,34 +37,42 @@
   }
 
   /* What a piece does, in rules and nothing else: how it moves, what it beats, and its one exception. */
-  function rules(side, type) {
+  /* What a piece does, in rules and nothing else. `mods` are the rule changes in force for each side,
+   * { player, enemy } as a fight carries them (party doctrine and relics); without them, the current party's. */
+  function rules(side, type, mods) {
     const them = side === 'player' ? 'enemy' : 'player';
     const I = Engine.INFO[type], N = t => label(them, t);
     const yours = side === 'player';
+    const party_ = (STARTS[party] && STARTS[party].mods) || {};
+    const MP = (mods && mods.player) || party_;   // your side's rule changes
+    const MS = yours ? MP : {};                    // this piece's side's (the horrors carry none)
     if (type === 'banner') return ['Never moves.', yours ? 'If the horrors take it, you lose the fight.' : 'Take it and you win the fight.'];
-    if (type === 'mine') return ['Never moves.',
-      `Destroys any piece that attacks it, except ${articleOf(N('sapper'))} ${N('sapper')}, which clears it safely.`];
+    if (type === 'mine') return ['Never moves.', yours && MP.wardsHold ? 'Destroys any piece that attacks it, a Hound of the Angles too.'
+      : `Destroys any piece that attacks it, except ${articleOf(N('sapper'))} ${N('sapper')}, which clears it safely.`]
+      .concat(yours && MP.wardsMove ? ['Once a fight it may be moved one square.'] : []);
     const out = [];
-    const PM = (STARTS[party] && STARTS[party].mods) || {};
-    const mine = side === 'player';
-    const dog = mine && PM.pack && PM.pack.indexOf(type) >= 0;
+    const dog = yours && MS.pack && MS.pack.indexOf(type) >= 0;
     out.push(I.far ? 'Moves any distance in a straight line, and can attack at the end of the run.' : dog ? 'Moves one or two squares in a line: up, down, left or right.' : 'Moves one square: up, down, left or right.');
     const r = I.rank;
     const below = r > 1 ? (r === 2 ? 'rank 1' : `ranks ${r - 1} and below`) : null;
-    if (r === 5) out.push('Beats every rank below 5. Ties with a 5: both fall.');
-    else out.push(`${below ? `Beats ${below}. ` : ''}Ties with ${r === 1 ? 'a 1' : `a ${r}`}: both fall. Loses to ${r === 4 ? 'a 5' : `rank ${r + 1} and above`}.`);
-    if (type === 'warlord') out.push(mine && PM.engineFive ? 'A machine: no 1 can destroy it. It moves only on odd-numbered turns.' : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
-    if (type === 'assassin') out.push(!mine && PM.engineFive ? `It cannot hurt your ${N('warlord')}: there is no eye to put out.` : `Attacking first, it destroys the ${N('warlord')}.`);
-    if (mine && PM.formation) out.push('Wins tied fights when another of your pieces stands beside it.');
+    const winsTies = yours && (MS.tiesWin || (type === 'warlord' && MS.warlordTies));
+    const tie = winsTies ? `Wins against a ${r}.` : `Ties with a ${r}: both fall.`;
+    if (r === 5) out.push(`Beats every rank below 5. ${tie}`);
+    else out.push(`${below ? `Beats ${below}. ` : ''}${tie} Loses to ${r === 4 ? 'a 5' : `rank ${r + 1} and above`}.`);
+    if (type === 'warlord') out.push(yours && MS.engineFive ? 'A machine: no 1 can destroy it. It moves only on odd-numbered turns, unless it is your last piece that can move.' : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
+    if (type === 'assassin') out.push(!yours && MP.engineFive ? `It cannot hurt your ${N('warlord')}: there is no eye to put out.` : `Attacking first, it destroys the ${N('warlord')}.`);
+    if (type === 'assassin' && yours && MS.assassinKillsCaptain) out.push(`Attacking first, it destroys ${articleOf(N('captain'))} ${N('captain')} too.`);
+    if (type === 'sapper') out.push(yours || !MP.wardsHold ? `Clears ${articleOf(N('mine'))} ${N('mine')} safely. Every other piece that attacks one is destroyed.` : `Your traps hold it too.`);
+    if (type === 'martyr') out.push(!yours && MP.engineFive ? `Whatever destroys it is destroyed too, except your ${N('warlord')}.` : 'Whatever destroys it is destroyed too.');
+    if (type === 'seer') out.push(`Once a fight${yours && MS.extraWithdraw ? ' (twice, with the Planchette)' : ''}, if its attack would lose, it draws back instead. Both pieces are still revealed.`);
+    if (type === 'sapper' && yours && MS.sapperWithdraw) out.push('Once a fight, if its attack would lose, it draws back instead.');
+    if (yours && MS.formation) out.push('Wins tied fights when another of your pieces stands beside it.');
     if (dog) out.push('Wins tied fights when it attacks beside another of your dogs.');
-    if (mine && PM.tunnel) out.push('Can tunnel under one square of shelving, water or rock to the open square beyond.');
-    if (type === 'sapper') out.push(`Clears ${articleOf(N('mine'))} ${N('mine')} safely. Every other piece that attacks one is destroyed.`);
-    if (type === 'martyr') out.push('Whatever destroys it is destroyed too.');
-    if (type === 'seer') out.push('Once a fight, if its attack would lose, it draws back instead. Both pieces are still revealed.');
+    if (yours && MS.tunnel) out.push('Can tunnel under one square of shelving, water or rock to the open square beyond.');
     return out;
   }
   function rulesLine(side, type) {
-    const r = rules(side, type), I = Engine.INFO[type];
+    const r = rules(side, type, { player: {}, enemy: {} }), I = Engine.INFO[type];
     if (!I.mover) return r[1];
     return (I.rank ? `Rank ${I.rank}. ` : '') + (r[2] || (I.far ? r[0] : r[1]));
   }
@@ -111,8 +119,8 @@
   /* ---------- Quirks (earned by kills, or by events) ---------- */
   const QUIRKS = {
     steady: { name: 'Steady', text: 'Wins tied fights.' },
-    sense:  { name: 'Forgery-sense', text: 'Knows a Counterfeit: attacks one and wins, as an Antiquarian does.' },
-    quick:  { name: 'Light-footed', text: 'Can move two squares in a line. The horrors take it for a Terrier.' },
+    sense:  { name: 'Forgery-sense', text: 'Knows a Counterfeit: attacks one and clears it, as your 3 does.' },
+    quick:  { name: 'Light-footed', text: 'Can move two squares in a line. The horrors take it for a runner.' },
     marked: { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true },
   };
   const EARNABLE = ['steady', 'sense', 'quick'];
@@ -128,9 +136,9 @@
     iron_resolve:   { name: 'Flanders Medal', icon: 'r_medal', rarity: 'rare', price: 110,
       text: 'Ties go to you: when ranks are equal, only the horror dies.', mods: { tiesWin: true } },
     silver_dagger:  { name: 'Dynamite', icon: 'r_dynamite', rarity: 'common', price: 70,
-      text: 'Your Burglars also kill Tall Curators when they strike first.', mods: { assassinKillsCaptain: true } },
+      text: 'Your rank 1 that destroys the 5 by striking first also destroys a 4 the same way.', mods: { assassinKillsCaptain: true } },
     dynamite:       { name: 'Chalk in the Pocket', icon: 'r_chalk', rarity: 'common', price: 60,
-      text: 'Each Chalk Sign may be redrawn one square away, once per fight. The horrors will take it for something that walks.', mods: { wardsMove: true } },
+      text: 'Each of your traps may be moved one square, once a fight. The horrors will take it for something that walks.', mods: { wardsMove: true } },
     elder_sign:     { name: 'Lit Corners', icon: 'r_candle', rarity: 'common', price: 70,
       text: 'Candle stubs at the corners of your traps. A lit corner will not open for a Hound of the Angles: your traps hold Hounds too.', mods: { wardsHold: true } },
     funds:          { name: 'Library Stipend', icon: 'r_coin', rarity: 'common', price: 50,
@@ -142,7 +150,7 @@
     witch_bottle:   { name: 'Witch Bottle', icon: 'r_bottle', rarity: 'common', price: 60,
       text: 'Nails, pins and a lock of hair, corked in glass. Once in a descent, a lost fight does not end it: you fall back to the map, and the bottle breaks.', run: { secondChance: 1 } },
     revolver:       { name: 'Service Revolver', icon: 'r_revolver', rarity: 'common', price: 60,
-      text: 'Your Veteran wins tied fights.', mods: { warlordTies: true } },
+      text: 'Your 5 wins tied fights.', mods: { warlordTies: true } },
     grimoire:       { name: 'Annotated Catalogue', icon: 'r_tome', rarity: 'common', price: 70,
       text: 'Your rank 3 pieces can draw back from one attack that goes wrong each fight, as a rank 2 seer does.', mods: { sapperWithdraw: true } },
     telescope:      { name: 'Planchette', icon: 'r_telescope', rarity: 'common', price: 55,
@@ -227,7 +235,7 @@
   /* A master's twist, told from the rules it actually runs with. */
   function twistRules(boss, twists, maxTurns) {
     const out = [];
-    if (boss.wall) out.push('Its Volume starts walled in by traps (Counterfeits). Bring a 3 to clear them.');
+    if (boss.wall) out.push('Its Volume starts with traps (Counterfeits) around it. Bring a 3 to clear them.');
     if (boss.army.length) out.push('Its host copies the party you bring, and adds more.');
     for (const t of twists || []) {
       if (t.kind === 'mend') out.push(`Every ${ORD(t.every)} turn, one destroyed horror comes back, face down, in its rows.`);
@@ -362,7 +370,7 @@
     'Rest sites restore 10 sanity, not 15.',
     'The masters’ twists come a turn sooner, and the Climber gives you 5 turns fewer.',
     'You go down with 6 less sanity, and every horror you see costs 1 more.',
-    'Every master brings two more horrors.',
+    'Every master starts the fight knowing two of your pieces.',
   ];
 
   // Where each horror is found: the Curators in the stacks, the Drowned in the chapel, and so on.
@@ -405,7 +413,7 @@
       text: 'Veterans of the Wrenhaven post of the Grand Army of the Republic.',
       names: { warlord: 'Colonel', captain: 'Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Picket', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
       doctrine: { name: 'Formation', text: 'A piece with one of yours beside it wins tied fights. Once a fight, “Forward!” moves two of your pieces in one turn.' },
-      track: { name: 'Field promotions', text: 'Every third horror a piece destroys raises it one rank, up to 4.' },
+      track: { name: 'Field promotions', text: 'Every third horror a 2 (Picket) or 3 destroys raises it one rank, up to 4.' },
       mods: { formation: true, forward: 1 }, run: { fieldPromote: 3 },
       units: ['warlord', 'captain', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     dig: { name: 'The Antiquarian Society’s Dig', unlock: null, short: 'Diggers who go under walls and turn up finds.',
@@ -419,7 +427,7 @@
     burglars: { name: 'The Burglars’ Crew', unlock: { floor: 2 }, short: 'Cracksmen who lie about every face.',
       text: 'Cracksmen off the Boston boats, paid to carry the book back out.',
       names: { warlord: 'Prizefighter', captain: 'Cracksman', sapper: 'Fence', runner: 'Urchin', seer: 'Lookout', assassin: 'Burglar', martyr: 'Stooge', mine: 'Bell-wire' },
-      doctrine: { name: 'Every face a lie', text: 'One more disguise than anyone, and a disguise survives moving. Once a fight, two of your hidden pieces trade places unseen.' },
+      doctrine: { name: 'Every face a lie', text: 'Three disguises a fight, and a disguise survives moving. Once a fight, two of your hidden pieces that have not moved trade places unseen.' },
       track: { name: 'The take', text: 'Half again as much silver from every fight, and traders charge a fifth less.' },
       mods: { masks: 1, masksHold: true, sleight: 1 }, run: { silverMult: 1.5, discount: 0.2 },
       units: ['warlord', 'captain', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'assassin', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask', 'many_faces'], silver: 70, sanity: 36 },
@@ -450,7 +458,7 @@
       text: 'Machinists from the Tide Engine’s own shop, with the walking engine they built to carry the book.',
       names: { warlord: 'Walking Engine', captain: 'Machinist', sapper: 'Fitter', runner: 'Telegraph Boy', seer: 'Automaton', assassin: 'Riveter', martyr: 'Boilerman', mine: 'Live Boiler' },
       machines: ['warlord', 'seer'],
-      doctrine: { name: 'The Walking Engine', text: 'Your 5 is a machine: no 1 can destroy it, but it moves only every other turn.' },
+      doctrine: { name: 'The Walking Engine', text: 'Your 5 is a machine: no 1 can destroy it, but it moves only every other turn (unless it is all you have left that can move).' },
       track: { name: 'Refits', text: 'Every horror you destroy leaves parts. After a won fight, 3 parts refit a piece: a rank higher, armour (wins ties) or gears (moves two).' },
       mods: { engineFive: true }, run: { parts: true },
       units: ['warlord', 'captain', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },

@@ -308,7 +308,10 @@
     const canStep = INFO[p.type].mover || (p.type === 'mine' && p.moveOnce > 0);
     if (!canStep) return out;
     const m = s.mods[p.owner] || MOD_DEFAULTS;
-    if (p.type === 'warlord' && m.engineFive && s.phase === 'battle' && s.turnCount % 2 === 0) return out;   // the engine rests
+    if (s.forwardFirst === p.id && s.turn === p.owner) return out;   // Forward!: the second move is another piece's
+    // The Walking Engine rests on even turns, unless it is the only piece of its side that could move.
+    if (p.type === 'warlord' && m.engineFive && s.phase === 'battle' && s.turnCount % 2 === 0 &&
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && movesFor(s, q).length)) return out;
     const packed = m.pack && m.pack.indexOf(p.type) >= 0;
     const reach = INFO[p.type].far ? 99 : hasQuirk(p, 'quick') || packed ? 2 : 1;
     const attacks = INFO[p.type].mover;
@@ -328,10 +331,10 @@
       while (inBounds(s, r, c) && !isLake(s, r, c) && n < reach) {
         const q = pieceAt(s, r, c);
         if (q) {
-          if (q.owner !== p.owner && attacks) out.push({ pieceId: p.id, r, c, attack: q.id });
+          if (q.owner !== p.owner && attacks) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !INFO[p.type].far ? true : undefined });
           break;
         }
-        out.push({ pieceId: p.id, r, c, attack: null });
+        out.push({ pieceId: p.id, r, c, attack: null, step2: n > 0 && !INFO[p.type].far ? true : undefined });
         r += dr; c += dc; n++;
       }
     }
@@ -377,20 +380,21 @@
       if (aWins && !dWins) r = 'attacker';
       else if (dWins && !aWins) r = 'defender';
     }
-    if (r === 'defender' && INFO[att].martyr) r = 'both';
-    if (r === 'attacker' && INFO[def].martyr) r = 'both';
+    // The martyr takes its killer with it; a Walking Engine (engineFive) has nothing to drown.
+    if (r === 'defender' && INFO[att].martyr && !(def === 'warlord' && dm.engineFive)) r = 'both';
+    if (r === 'attacker' && INFO[def].martyr && !(att === 'warlord' && am.engineFive)) r = 'both';
     return r;
   }
 
   function resolve(s, p, q) {
-    return outcome(p.type, q.type, { attMods: s.mods[p.owner], defMods: s.mods[q.owner], attQuirks: fightQuirks(s, p, q), defQuirks: fightQuirks(s, q, p) });
+    return outcome(p.type, q.type, { attMods: s.mods[p.owner], defMods: s.mods[q.owner], attQuirks: fightQuirks(s, p, q, true), defQuirks: fightQuirks(s, q, p, false) });
   }
   /* A piece's quirks for one fight: the doctrines that win ties count as Steady. */
-  function fightQuirks(s, p, foe) {
+  function fightQuirks(s, p, foe, attacking) {
     const m = s.mods[p.owner], out = p.quirks.slice();
     const friendNear = pred => DIRS.some(([dr, dc]) => { const f = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc); return f && f !== foe && f.owner === p.owner && f.alive && pred(f); });
     if (m.formation && friendNear(() => true)) out.push('steady');
-    if (m.pack && m.pack.indexOf(p.type) >= 0 && friendNear(f => m.pack.indexOf(f.type) >= 0)) out.push('steady');
+    if (attacking !== false && m.pack && m.pack.indexOf(p.type) >= 0 && friendNear(f => m.pack.indexOf(f.type) >= 0)) out.push('steady');
     return out;
   }
 
@@ -443,13 +447,16 @@
       reveal(s, q);
       ev.reveals.push(q.id);
     } else {
-      const dist = legal.tunnel ? 1 : Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
-      ev.far = dist > 1; ev.tunnel = !!legal.tunnel;
+      // A pack dog's two squares are its doctrine, open to the other side: they don't mark it as a runner.
+      const packStep = legal.step2 && s.mods[p.owner].pack && s.mods[p.owner].pack.indexOf(p.type) >= 0;
+      const dist = legal.tunnel || packStep ? 1 : Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
+      ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.packStep = !!packStep;
       p.moved = true;
       if (dist > 1) p.movedFar = true;
       if (p.type === 'mine') p.moveOnce = 0;
       // A disguise can't survive doing something its false rank can't do.
-      if (p.mask && !s.mods[p.owner].masksHold && (!INFO[p.mask].mover || (dist > 1 && !INFO[p.mask].far))) {
+      const maskPack = s.mods[p.owner].pack && p.mask && s.mods[p.owner].pack.indexOf(p.mask) >= 0;
+      if (p.mask && !s.mods[p.owner].masksHold && (!INFO[p.mask].mover || (dist > 1 && !INFO[p.mask].far) || (packStep && !maskPack))) {
         ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' });
         p.mask = null;
       }
@@ -486,11 +493,12 @@
     s.lastMove = ev;
     s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack, gaze: ev.gaze });
     if (!ev.free && s.forwardArmed && s.forwardArmed[ev.side]) {
-      // Forward!: the first of two moves. The turn stays, unless this move already ended the fight.
-      s.forwardArmed[ev.side] = false; s.forwardFirst = p.id; ev.free = true; ev.forward = true;
-      if (ev.attack && ev.attack.result === 'capture') { finish(s, ev.side, 'banner'); return ev; }
-      if (moverCount(s, opponent(ev.side)) === 0) { finish(s, ev.side, 'movers'); return ev; }
-      if (moverCount(s, ev.side) === 0) { finish(s, opponent(ev.side), 'movers'); return ev; }
+      // Forward!: the first of two moves keeps the turn, if another piece can make the second.
+      s.forwardArmed[ev.side] = false; s.forwardFirst = p.id;
+      const me = ev.side, them = opponent(me);
+      const over = (ev.attack && ev.attack.result === 'capture') || moverCount(s, me) === 0 || moverCount(s, them) === 0;
+      if (!over && hasRealMove(s, me)) { ev.free = true; ev.forward = true; }
+      else s.forwardFirst = null;   // nothing else could move, or the fight is decided: the turn ends as usual
     } else if (!ev.free) s.forwardFirst = null;
     if (ev.free) {
       if (!hasRealMove(s, ev.side)) finish(s, opponent(ev.side), 'stuck');
@@ -523,7 +531,8 @@
     if (!canSleight(s, side) || aId === bId) return false;
     const ok = sleightPieces(s, side), a = ok.find(p => p.id === aId), b = ok.find(p => p.id === bId);
     if (!a || !b) return false;
-    for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'mask', 'moveOnce', 'gazes']) { const t = a[k]; a[k] = b[k]; b[k] = t; }
+    // Identities trade; disguises stay where the horrors saw them, so nothing in their view changes.
+    for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'moveOnce', 'gazes']) { const t = a[k]; a[k] = b[k]; b[k] = t; }
     s.sleightLeft = s.sleightLeft || { player: s.mods.player.sleight || 0, enemy: s.mods.enemy.sleight || 0 };
     s.sleightLeft[side]--;
     return true;
@@ -660,13 +669,13 @@
   function shuffleHidden(s, side) {
     const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed);
     if (hidden.length < 2) return false;
-    const types = hidden.map(p => p.type);
+    const types = hidden.map(p => ({ type: p.type, withdraws: p.withdraws || 0 }));
     for (let i = types.length - 1; i > 0; i--) {
       const j = Math.floor(nextRand(s) * (i + 1));
       [types[i], types[j]] = [types[j], types[i]];
     }
     hidden.forEach((p, i) => {
-      p.type = types[i]; p.moved = false; p.movedFar = false; p.lastFrom = null; p.gazes = 0;
+      p.type = types[i].type; p.withdraws = types[i].withdraws; p.moved = false; p.movedFar = false; p.lastFrom = null; p.gazes = 0;
       delete s.facts[opponent(side)][p.id];
     });
     return true;
@@ -691,7 +700,7 @@
             if (p.mask && p.alive) { q.type = p.mask; q.revealed = true; }
             else q.type = null;
           }
-          delete q.mask; delete q.unit; delete q.gazes; delete q.moveOnce; delete q.kills;
+          delete q.mask; delete q.unit; delete q.gazes; delete q.moveOnce; delete q.kills; delete q.withdraws;
         }
         return q;
       }),
@@ -717,8 +726,8 @@
   return {
     TYPES, INFO, PRESETS, BOARDS, MOD_DEFAULTS, DIRS,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
-    pieceAt, byId, hasQuirk, placeArmy, swapInZone, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks,
+    pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks,
     movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
-    makeRng, squareName, nextRand,
+    makeRng, squareName, nextRand, shuffleHidden,
   };
 });

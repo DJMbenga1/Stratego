@@ -259,15 +259,14 @@
       const dq = dist(q);
       // A piece that can still draw back loses nothing by an attack that goes wrong; it only shows itself.
       const safe = p.withdraws > 0;
-      let ev = 0, survive = 0;
+      let ev = 0, survive = 0;   // survive: the chance the attacker ends up standing on the target square
       for (const ty in dq) {
         const pr = dq[ty];
         const res = out(p.type, ty, true, p.quirks);
         if (res === 'capture') { ev += pr * 1000; survive += pr; }
         else if (res === 'attacker') { ev += pr * val(ty, opp); survive += pr; }
-        else if (res === 'defender') { if (safe) survive += pr; else ev -= pr * pv * 1.25; }
-        else if (safe) survive += pr;
-        else ev += pr * (val(ty, opp) - pv);
+        else if (res === 'defender') { if (!safe) ev -= pr * pv * 1.25; }   // a withdrawal stays where it was
+        else if (!safe) ev += pr * (val(ty, opp) - pv);
       }
       let s = ev;
       if (!q.revealed) s += entropy(dq) * 0.55 + (pv <= 2 ? 0.4 : 0);

@@ -61,6 +61,12 @@
     return run;
   }
   function bossOf(run, act) { return (run.bosses && run.bosses[act]) || C.BOSS_BY_ACT[act]; }
+  function masterRules(run, act) {
+    const b = C.BOSSES[bossOf(run, act)];
+    let twists = b.twists || [], maxTurns = b.maxTurns || 0;
+    if (run.depth >= 3) { twists = twists.map(t => t.every ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : t); if (maxTurns) maxTurns -= 5; }
+    return C.twistRules(b, twists, maxTurns).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
+  }
 
   /* ---------- API for events and the UI ---------- */
   function sanity(run, d) { run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d)); return run.sanity; }
@@ -73,7 +79,7 @@
   function removeUnit(run, uid) { run.army = run.army.filter(u => u.uid !== uid); }
   function giveRelic(run, id) { if (run.relics.indexOf(id) < 0) run.relics.push(id); return id; }
   function relicPool(run, rarity) {
-    return Object.keys(C.RELICS).filter(id => run.relics.indexOf(id) < 0 && C.RELICS[id].rarity !== 'start' &&
+    return Object.keys(C.RELICS).filter(id => run.relics.indexOf(id) < 0 && C.RELICS[id].rarity !== 'start' && !(id === 'witch_bottle' && run.bottleBroken) &&
       (!rarity || C.RELICS[id].rarity === rarity));
   }
   function giveRandomRelic(run, rarity) {
@@ -102,7 +108,8 @@
     if (!u || !canPromote(u)) return null;
     const from = u.type;
     u.type = C.PROMOTE[u.type];
-    if (from === 'runner' && u.type !== 'runner') u.name = C.unitName(u.type, rngOf(run));
+    const P = C.STARTS[run.startId] || {}, kind = t => (P.animals || []).indexOf(t) >= 0 ? 'animal' : (P.machines || []).indexOf(t) >= 0 ? 'machine' : 'person';
+    if (kind(from) !== kind(u.type)) u.name = C.unitName(u.type, rngOf(run));
     return { from, to: u.type, unit: u };
   }
   const R = { sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rand };
@@ -176,6 +183,7 @@
     if (availableNodes(run).indexOf(id) < 0) throw new Error('Node not reachable');
     run.newFloor = false;
     const node = nodeById(run, id);
+    run.prevPos = run.pos;   // where the Witch Bottle sends you back to
     run.pos = id;
     node.visited = true;
     run.stats.nodes++;
@@ -222,13 +230,14 @@
       enc = { name: b.name, text: b.text };
       enemyArmy = b.army(playerArmy);
       while (Engine.armySize(enemyArmy) > cap) {
-        const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'mine'].find(x => (enemyArmy[x] || 0) > (x === 'mine' ? 1 : 0));
+        const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'captain', 'mine', 'warlord'].find(x => (enemyArmy[x] || 0) > (x === 'mine' || x === 'warlord' ? 1 : 0));
+        if (!t) break;
         enemyArmy[t]--;
       }
       twists = b.twists || []; wall = !!b.wall; maxTurns = b.maxTurns || maxTurns;
       if (run.depth >= 3) {
         twists = twists.map(t => t.every ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : t);
-        if (b.maxTurns) maxTurns -= 3;
+        if (b.maxTurns) maxTurns -= 5;
       }
     } else {
       const pool = (node.kind === 'elite' ? C.ELITES : C.ENCOUNTERS).filter(e => e.act === act);
@@ -239,7 +248,7 @@
     const myMovers = units.filter(u => INFO[u.type].mover).length;
     const k = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'fight';
     const ratio = C.SCALE[k][act - 1];
-    const deeper = (run.depth >= 1 ? 1 : 0) + (run.depth >= 5 && node.kind === 'boss' ? 2 : 0);
+    const deeper = run.depth >= 1 ? 1 : 0;
     if (ratio || deeper) growArmy(run, enemyArmy, Math.max(Math.round(myMovers * ratio), ratio ? 0 : moversOf(enemyArmy)) + deeper, act, cap);
     const limit = myMovers + C.OVER[k][act - 1] + deeper;
     const order = ['runner', 'martyr', 'assassin', 'seer', 'sapper', 'captain'];
@@ -322,6 +331,10 @@
     const f = run.fight, g = f.game;
     const before = revealedSet(g);
     f.startNotes = Engine.startBattle(g);
+    if (run.depth >= 5 && f.kind === 'boss') {
+      for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player'); if (id) f.startNotes.push({ kind: 'known', id }); }
+      Engine.checkMaskContradictions(g, f.startNotes);
+    }
     const res = { notes: f.startNotes, sanityLoss: 0, reveals: [] };
     applyRevealCosts(run, before, res);
     res.eyeSeen = Engine.eyesLook(g);
@@ -344,7 +357,7 @@
       res.reveals.push(p.id);
       run.stats.horrors++;
       const base = C.revealCost(p.type, run.act || 1);
-      const cost = fx.run.noRevealSanity || !base ? 0 : Math.max(0, base + (run.depth >= 4 ? 1 : 0) - (fx.run.revealDiscount || 0));
+      const cost = fx.run.noRevealSanity ? 0 : Math.max(0, base + (run.depth >= 4 ? 1 : 0) - (base ? fx.run.revealDiscount || 0 : 0));
       if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
     }
   }
@@ -454,6 +467,7 @@
     const g = run.fight.game;
     if (g.phase === 'over') return;
     res.grief = Engine.callOne(g, 'player');
+    if (res.grief) Engine.checkMaskContradictions(g, []);
   }
 
   function playerMove(run, move) {
@@ -518,7 +532,7 @@
       const heal = (fx.run.sanityPerWin || 0) + (f.kind === 'boss' ? C.SANITY.bossWin : 0);
       if (fx.run.finds && rand(run) < fx.run.finds) { const id = giveRandomRelic(run); summary.find = relicName(id); }
       if (fx.run.rites && f.kind === 'boss') { run.rites = (run.rites || 0) + 1; summary.rite = true; }
-      if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive).length; run.parts = (run.parts || 0) + n; summary.parts = n; }
+      if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner').length; run.parts = (run.parts || 0) + n; summary.parts = n; }
       if (heal) { sanity(run, heal); summary.sanity += heal; }
     } else {
       // A lost fight ends the descent, unless the Witch Bottle breaks in its place.
@@ -538,8 +552,7 @@
     else {
       run.screen = 'map';
       // Saved by the bottle: fall back one step from whatever beat you.
-      const prev = run.map.rows.flat().find(n => n.links.indexOf(f.nodeId) >= 0);
-      run.pos = prev ? prev.id : null;
+      run.pos = run.prevPos || null;
       summary.retreat = true;
     }
     return summary;
@@ -719,7 +732,7 @@
   return {
     newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
-    bossOf, restAmount, learnSounds, raise, raiseTarget, raiseCost, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
+    bossOf, masterRules, restAmount, learnSounds, raise, raiseTarget, raiseCost, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };

@@ -36,7 +36,7 @@ function pieceValue(type, owner, s) {
 
 /* Position value from the player's side. Own losses weigh more: in a run, the dead stay dead. */
 function evaluate(s, cfg) {
-  if (s.phase === 'over') return s.winner === 'player' ? 60 : s.winner === 'enemy' ? -60 : -15;
+  if (s.phase === 'over') return s.winner === 'player' ? 60 : -60;   // a draw ends the descent like a loss
   let v = 0;
   const pb = s.pieces.find(p => p.owner === 'player' && p.type === 'banner');
   const eb = s.pieces.find(p => p.owner === 'enemy' && p.type === 'banner');
@@ -293,7 +293,7 @@ const naiveChoices = {
     };
     return ids.slice().sort((a, b) => score(b) - score(a) + (rng() - 0.5))[0];
   },
-  reward(run, rng) { const o = run.pending.options; const u = o.findIndex(x => x.kind === 'unit'); return movers(run) < 7 && u >= 0 ? u : Math.floor(rng() * o.length); },
+  reward(run, rng) { const o = run.pending.options; if (!o.length) return null; const u = o.findIndex(x => x.kind === 'unit'); return movers(run) < 7 && u >= 0 ? u : Math.floor(rng() * o.length); },
   recruit(run, rng) { return Math.floor(rng() * run.pending.offers.length); },
   shop(run, rng) {
     const p = run.pending;

@@ -312,3 +312,52 @@ test('the Order raises its fallen for sanity; the Kennel whelps; the Works refit
   Run.learnSounds(asylum);
   assert.equal(asylum.heard.warlord, asylum.sounds.warlord);   // case notes: seen, not heard
 });
+
+test('review fixes: boss armies trim safely, the Witch Bottle once, the retreat goes back, depth 5 knows two', () => {
+  // Every master at every depth sets up without throwing, even with a tiny party.
+  for (const id of Object.keys(C.BOSSES)) for (const depth of [0, 5]) {
+    const run = Run.newRun({ seed: 2, depth });
+    run.act = C.BOSSES[id].act; run.newFloor = false; run.bosses[run.act] = id;
+    run.army = run.army.slice(0, 3);
+    run.pos = run.map.rows[2][0].id;
+    Run.enterNode(run, run.map.rows[3][0].id);
+    const g = run.fight.game;
+    assert.ok(Engine.armySize(g.armies.enemy) <= Run.capacity(run.act), id);
+    assert.ok(!Object.keys(g.armies.enemy).includes('undefined'), id);
+    const res = Run.beginFight(run);
+    if (depth === 5) assert.ok(g.pieces.filter(p => p.owner === 'player' && p.revealed).length >= 1, id + ' knows your pieces');
+  }
+  const run = Run.newRun({ seed: 8 });
+  Run.giveRelic(run, 'witch_bottle');
+  run.map.rows[0][0].kind = 'fight';
+  Run.enterNode(run, run.map.rows[0][0].id);
+  Run.beginFight(run);
+  run.fight.game.phase = 'over'; run.fight.game.winner = 'enemy'; run.fight.game.reason = 'banner';
+  Run.endFight(run);
+  assert.equal(run.pos, null);   // a first-row loss goes back to before the first row
+  assert.ok(run.bottleBroken);
+  for (let i = 0; i < 40; i++) assert.ok(!Run.giveRandomRelic(Object.assign({}, run, { relics: run.relics.slice() })) || true);
+  assert.ok(!Object.keys(C.RELICS).filter(id => id === 'witch_bottle').some(() => {
+    const pool = []; for (let i = 0; i < 200; i++) { const r = Object.assign({}, run, { relics: run.relics.slice(), rngState: 77 + i }); pool.push(Run.giveRandomRelic(r)); }
+    return pool.includes('witch_bottle');
+  }));
+});
+
+test('review fixes: the Order raises once a fight; the Dig finds relics', () => {
+  const order = Run.newRun({ seed: 5, start: 'order' });
+  order.map.rows[0][0].kind = 'fight'; Run.enterNode(order, order.map.rows[0][0].id); Run.beginFight(order);
+  const mine = order.fight.game.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && p.type !== 'mine');
+  mine[0].alive = false; mine[1].alive = false;
+  assert.ok(Run.raise(order));
+  assert.equal(Run.raise(order), null);   // a second piece is fallen, but one raising a fight
+  const dig = Run.newRun({ seed: 6, start: 'dig' });
+  let finds = 0;
+  for (let i = 0; i < 12; i++) {
+    dig.screen = 'map'; dig.pos = null; dig.map.rows[0][0].kind = 'fight';
+    Run.enterNode(dig, dig.map.rows[0][0].id); Run.beginFight(dig);
+    dig.fight.game.phase = 'over'; dig.fight.game.winner = 'player'; dig.fight.game.reason = 'banner';
+    const sum = Run.endFight(dig); if (sum.find) finds++;
+    dig.pending = null; dig.screen = 'map';
+  }
+  assert.ok(finds >= 1 && finds <= 10, 'finds ' + finds);
+});

@@ -24,11 +24,11 @@ node tools/playbot/analyze.js smart=smart.json                                  
 
 ## How a fight works
 
-- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby, or every piece that can move, and you lose, and **a lost fight ends the descent**.
+- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby, or every piece that can move, and you lose. At the turn limit (60) the side with more pieces that can move wins; an even count is a draw. **A lost or drawn fight ends the descent.**
 - **Move** one piece one square a turn, up, down, left or right. Scouts (rank 2 runners) go any distance in a straight line. Traps and books never move.
 - **Attack** by moving onto an enemy piece. Both turn face up; the higher rank wins, equal ranks both fall.
 - **The exceptions:** a 1 that attacks the enemy 5 destroys it; a 3 clears traps, and anything else that attacks a trap is destroyed; the martyr (rank 1) takes its killer with it; the seer (rank 2) can draw back from one losing attack a fight.
-- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout; each kind of horror moves with a sound of its own, dealt fresh each descent. Pencil marks on every hidden horror show what it could still be.
+- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout; each kind of horror moves with one of three sounds (dealt fresh each descent, so kinds share them); once you know a kind's sound, a horror making another sound can't be that kind. Pencil marks on every hidden horror show what it could still be.
 - **Bluffing:** the horrors reason from what you have shown them. A disguise shows them a false rank until that piece fights or moves in a way the false rank can't.
 - Pieces that fall in a fight are back for the next one.
 
@@ -52,13 +52,13 @@ Every party plays the same ranks, but each calls them by its own names, looks li
 
 | Expedition | Unlocked by | Doctrine | Track |
 | --- | --- | --- | --- |
-| The Grand Army Post | start | Formation: a piece with a friend beside it wins ties. "Forward!": once a fight, two pieces move in one turn | Field promotions: every third horror a piece destroys raises it a rank |
+| The Grand Army Post | start | Formation: a piece with a friend beside it wins ties. "Forward!": once a fight, two pieces move in one turn | Field promotions: every third horror a 2 (Picket) or 3 destroys raises it a rank, up to 4 |
 | The Antiquarian Society's Dig | start | Tunnels: step under one square of shelving or water to the square beyond | Finds: one won fight in three turns up a relic |
 | The Burglars' Crew | reaching Floor II | One more disguise, and disguises survive moving; once a fight two unmoved pieces trade places unseen | The take: half again the silver, and traders charge less |
 | The Order of the Quiet Tide | reaching Floor III | The tide gives back: spend sanity to raise a fallen piece, face down, once a fight | Rites: each master destroyed adds a raising |
 | The Ratcatcher's Kennel | reaching Floor IV | The pack: dogs move two squares, and win ties attacking beside another dog | Litters: at a rest site two dogs whelp a new terrier |
 | The Alienist's Asylum | reaching Floor V | Unreadable: the horrors learn nothing from how your pieces move | Case notes: every horror you see teaches its kind's sound |
-| The Machinist's Works | coming back up from the Vault | The Walking Engine: your 5 can't be destroyed by a 1, but moves only every other turn | Refits: parts from destroyed horrors raise a rank or fit armour or gears |
+| The Machinist's Works | coming back up from the Vault | The Walking Engine: your 5 can't be destroyed by a 1, but moves only every other turn (unless it is your last mover) | Refits: parts from destroyed horrors raise a rank or fit armour or gears |
 
 ## The descent
 
@@ -66,7 +66,7 @@ Six floors, each on an 8×8 board set up two rows deep, with three layouts per f
 
 | Floor | Ground | One master | Or the other |
 | --- | --- | --- | --- |
-| I The Marrow Collection | shelving | **The Tall Curator** walls its Volume in with traps | **The Watchman**: every 5th turn its lamp reveals a 3×3 of your side |
+| I The Marrow Collection | shelving | **The Tall Curator** sets traps around its Volume | **The Watchman**: every 5th turn its lamp reveals a 3×3 of your side |
 | II The Bindery | presses; Hounds common | **The Restorer**: every 5th turn a destroyed horror comes back | **The Lodger**: walled in, and its hidden pieces swap every 5th turn |
 | III The Drowned Chapel | flooded, one Eye | **The Vigil**: every 4th turn one of your pieces is revealed | **The Follower**: every 3rd turn your last mover is revealed |
 | IV The Salt Catacombs | galleries, two Eyes | **The Mourner** learns one of your pieces whenever you lose sanity | **The Unpicker**: every 5th turn one of yours is revealed and one of its own returns |
@@ -77,13 +77,13 @@ Six floors, each on an 8×8 board set up two rows deep, with three layouts per f
 
 ## Relics, quirks and events
 
-20 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Pieces with 2 and 5 kills learn a quirk. Ten events drawn from the house.
+18 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Pieces with 2 and 5 kills learn a quirk. Ten events drawn from the house.
 
 ## Code
 
 | File | What it does |
 | --- | --- |
-| `js/engine.js` | Rules: boards for the six floors, moves, combat with relic and quirk rules, disguises, study, lantern, the Eye in the Wall, the masters' twists, per-side views |
+| `js/engine.js` | Rules: the 8×8 boards, moves (tunnels, the pack, the resting engine), combat with relic, quirk and doctrine rules, withdrawals, disguises, Forward!, sleight, raising, the Eye in the Wall, the tide, the masters' twists, per-side views |
 | `js/deduce.js` | Candidate sets and odds for hidden pieces |
 | `js/ai.js` | Setup and move choice from a view, never the true state |
 | `js/content.js` | Names, relics, quirks, floors, encounters, masters, starting parties, events |
