@@ -5,8 +5,9 @@ A Stratego-style roguelike in plain JavaScript: open `index.html`, no build step
 ## Standing rules from the owner
 - **Everything goes to GitHub.** Commit every change and push it to the session branch **and to `main`** (a fast-forward; never force-push `main`). GitHub Pages serves `main` as the playable game.
 - **The Stratego game comes first** and must be the best-explained part: rules-first text, the coach, the Ranks table, How to play. Wrenhaven's lore stays secondary and short.
-- **Learn by attacking.** No tool reveals a hidden piece outright; movement and sounds are hints.
+- **Learn mainly by attacking.** Attacking is the main and surest way to learn a hidden piece; movement and sounds are hints. Revealing hidden pieces is allowed as a power-up (a relic, ability or reward), kept limited and earned so deduction, bluffing and sacrificial probing stay central (owner's decision, 30 Nov 2026).
 - **Pieces never die between fights; a lost fight ends the descent.**
+- **Pieces are called by their role**, never a personal name. Ranks run 7 to 1.
 - **Every expedition plays differently** through one doctrine and one in-run track, while every rank keeps its Stratego role.
 - **Boards are 8×8 on every floor**, set up two rows deep, with three layouts per floor.
 

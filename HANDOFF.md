@@ -36,6 +36,7 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 3. After the playtest report: right the difficulty curve, price the Lantern, sanity spending, two masters a floor, sounds, depth, the tide.
 4. **Then a fundamental change:** play like Stratego; learn only by attacking; no permanent deaths; a lost fight ends the run; piece info is rules only; parties must be thematically consistent and **play fundamentally differently**, with unlocks inside and outside a run; the Machinist expedition; the game must explain how to play, lore second; boards consistent (8×8 chosen over 10×10 for fight length and phones).
 5. Everything goes to GitHub; a playable public link.
+6. (30 Nov 2026) A drawn fight stays a loss. Seven ranks (plain officers at 5 and 4). No personal names: pieces go by role. Army building is the roguelike core: new pieces with random abilities, many build styles. Sprites: one figure, one prop, unique across the whole game. **Revealing hidden pieces is allowed as a power-up**, limited and earned; attacking stays the main way to learn.
 
 ## Code map
 | File | What |
