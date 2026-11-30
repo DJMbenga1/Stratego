@@ -269,20 +269,6 @@ test('relic and quirk combat rules', () => {
   assert.equal(O('sapper', 'sapper', { attQuirks: ['steady'] }), 'attacker');
 });
 
-test('seers study an adjacent hidden piece without using the turn', () => {
-  const s = setup([['seer', 2, 0], ['banner', 5, 5], ['runner', 5, 0]], [['captain', 1, 0], ['banner', 0, 5], ['sapper', 0, 3]]);
-  Engine.byId(s, 'p0').gazes = 1;
-  const gaze = Engine.movesFor(s, Engine.byId(s, 'p0')).find(m => m.gaze);
-  assert.equal(gaze.gaze, 'e0');
-  const ev = Engine.applyMove(s, gaze);
-  assert.equal(ev.gaze.type, 'captain');
-  assert.equal(Engine.byId(s, 'e0').revealed, true);
-  assert.deepEqual([Engine.byId(s, 'p0').r, Engine.byId(s, 'p0').c], [2, 0]);
-  assert.equal(s.turn, 'player');
-  assert.equal(ev.free, true);
-  assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).some(m => m.gaze), false);
-});
-
 function deployGame(playerArmy, enemyArmy, mods) {
   const s = Engine.createGame({ cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: Engine.BOARDS.small.lakes,
     armies: { player: playerArmy, enemy: enemyArmy }, mods });
@@ -334,14 +320,6 @@ test('disguises break when the piece does something its false rank cannot', () =
   assert.equal(Engine.byId(s, 'p1').revealed, false);
 });
 
-test('lantern reveals a 3x3 area once', () => {
-  const s = setup([['captain', 4, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['runner', 1, 1], ['banner', 0, 5], ['mine', 0, 3]]);
-  s.lanternLeft.player = 1;
-  const res = Engine.useLantern(s, 'player', 0, 0);
-  assert.deepEqual(res.ids.sort(), ['e0', 'e1']);
-  assert.equal(Engine.useLantern(s, 'player', 0, 4), null);
-});
-
 test('quick quirk moves two squares; the enemy reads it as a Runner', () => {
   const s = setup([['captain', 5, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
   s.armies.player = { captain: 1, banner: 1 };
@@ -355,16 +333,6 @@ test('quick quirk moves two squares; the enemy reads it as a Runner', () => {
   assert.ok(b.consistent);
   assert.equal(b.relaxed, true);
   assert.deepEqual(b.pieces.p0.cands, ['captain']);
-});
-
-test('ward-sense quirk reveals adjacent Mines and rules them out elsewhere', () => {
-  const s = setup([['captain', 1, 1], ['banner', 5, 5]], [['mine', 0, 1], ['sapper', 1, 0], ['banner', 0, 5]]);
-  Engine.byId(s, 'p0').quirks = ['sense'];
-  s.phase = 'deploy';
-  Engine.startBattle(s);
-  assert.equal(Engine.byId(s, 'e0').revealed, true);
-  assert.deepEqual(s.facts.player.e1, ['mine']);
-  assert.equal(Engine.viewFor(s, 'player').facts.e1[0], 'mine');
 });
 
 test('shuffle twist swaps hidden identities and wipes movement facts', () => {
@@ -413,23 +381,6 @@ test('disguises: no more faces of a rank than the army holds', () => {
   assert.equal(as.mask, 'captain');
 });
 
-test('stare: any piece, an adjacent hidden horror, once a turn, only when allowed', () => {
-  const s = setup([['captain', 2, 0], ['runner', 4, 4], ['banner', 5, 5]], [['sapper', 1, 0], ['runner', 3, 4], ['banner', 0, 5]]);
-  assert.deepEqual(Engine.stareTargets(s, 'player'), []);             // not without the mod
-  s.mods.player.stare = true;
-  const t = Engine.stareTargets(s, 'player').map(x => x.targetId).sort();
-  assert.deepEqual(t, ['e0', 'e1']);
-  const ev = Engine.stare(s, 'player', 'e1');
-  assert.equal(ev.type, 'runner');
-  assert.equal(Engine.byId(s, 'e1').revealed, true);
-  assert.equal(s.turn, 'player');                                     // free of the turn
-  assert.equal(Engine.stare(s, 'player', 'e0'), null);                // once a turn
-  Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 3 });
-  Engine.applyMove(s, AI.chooseMove(Engine.viewFor(s, 'enemy'), { rng: Engine.makeRng(3) }));
-  if (s.phase === 'battle' && !Engine.byId(s, 'e0').revealed && Engine.byId(s, 'e0').alive &&
-      Engine.stareTargets(s, 'player').some(x => x.targetId === 'e0')) assert.ok(Engine.stare(s, 'player', 'e0'));
-});
-
 test('master twists: the lamp sweeps the most hidden 3x3, the Follower learns the last mover', () => {
   const s = setup([['captain', 4, 0], ['runner', 4, 1], ['sapper', 5, 1], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5], ['runner', 1, 3]]);
   const ids = Engine.lampSweep(s, 'player');
@@ -450,14 +401,105 @@ test('the tide turns on the deep floors and both books are found out', () => {
   assert.equal(s.turnCount, 3);
   assert.deepEqual(ev.tide.sort(), ['e1', 'p1']);
   assert.ok(Engine.byId(s, 'e1').revealed && Engine.byId(s, 'p1').revealed);
-  assert.ok(Engine.BOARDS.f5.tide && Engine.BOARDS.f6.tide);
+  assert.ok(Engine.BOARDS.f5a.tide && Engine.BOARDS.f6c.tide);
 });
 
-test('Lit Corners: a horror that comes up beside your Chalk Sign is seen', () => {
-  const s = setup([['mine', 3, 2], ['captain', 5, 0], ['banner', 5, 5]], [['sapper', 1, 2], ['banner', 0, 5], ['runner', 0, 0]]);
-  s.mods.player.litCorners = true;
-  Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 0 });
-  const ev = Engine.applyMove(s, { pieceId: 'e0', r: 2, c: 2 });
-  assert.equal(ev.litCorner, 'e0');
-  assert.equal(Engine.byId(s, 'e0').revealed, true);
+
+test('a seer draws back from one attack that goes wrong, and both pieces are revealed', () => {
+  const s = setup([['seer', 2, 0], ['seer', 4, 4], ['banner', 5, 5]], [['captain', 1, 0], ['mine', 3, 4], ['banner', 0, 5], ['runner', 0, 0]]);
+  Engine.byId(s, 'p0').withdraws = 1; Engine.byId(s, 'p1').withdraws = 1;
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 1, c: 0 });
+  assert.equal(ev.attack.result, 'withdrew');
+  assert.equal(ev.attack.would, 'defender');
+  const me = Engine.byId(s, 'p0'), foe = Engine.byId(s, 'e0');
+  assert.ok(me.alive && foe.alive && me.revealed && foe.revealed);
+  assert.deepEqual([me.r, me.c], [2, 0]);
+  assert.equal(me.withdraws, 0);
+  assert.equal(s.turn, 'enemy');
+  // The next attack that goes wrong is not withdrawn.
+  Engine.applyMove(s, { pieceId: 'e3', r: 0, c: 1 });
+  const ev2 = Engine.applyMove(s, { pieceId: 'p0', r: 1, c: 0 });
+  assert.equal(ev2.attack.result, 'defender');
+  assert.equal(me.alive, false);
+});
+
+test('the Lantern lets any piece draw back once a fight; Forgery-sense wins against a Counterfeit', () => {
+  const s = setup([['captain', 2, 0], ['runner', 4, 4], ['banner', 5, 5]], [['warlord', 1, 0], ['mine', 3, 4], ['banner', 0, 5]]);
+  s.mods.player.anyWithdraw = 1;
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 1, c: 0 });
+  assert.equal(ev.attack.result, 'withdrew');
+  assert.ok(ev.attack.byLantern);
+  assert.equal(Engine.outcome('runner', 'mine', { attQuirks: ['sense'] }), 'attacker');
+  assert.equal(Engine.outcome('runner', 'mine', {}), 'defender');
+});
+
+test('doctrines: formation and the pack win ties; the Walking Engine; disguises that hold', () => {
+  const s = setup([['captain', 4, 2], ['runner', 4, 3], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 5], ['runner', 0, 0]]);
+  s.mods.player.formation = true;
+  assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 2 }).attack.result, 'attacker');   // a friend beside it
+  const t = setup([['runner', 4, 2], ['runner', 4, 3], ['warlord', 5, 0], ['banner', 5, 5]], [['runner', 2, 2], ['banner', 0, 5], ['assassin', 4, 0]]);
+  t.mods.player.pack = ['runner', 'warlord'];
+  assert.ok(Engine.movesFor(t, Engine.byId(t, 'p2')).some(m => m.r === 3 && m.c === 0) === false);
+  t.mods.player.engineFive = true;
+  assert.equal(Engine.outcome('assassin', 'warlord', { defMods: t.mods.player }), 'defender');
+  t.turnCount = 2;
+  assert.equal(Engine.movesFor(t, Engine.byId(t, 'p2')).length, 0);   // the engine rests on even turns
+  t.turnCount = 3;
+  assert.ok(Engine.movesFor(t, Engine.byId(t, 'p2')).length > 0);
+  // A dog of the pack goes two squares; the runner itself already runs far, so try a pack warlord.
+  t.mods.player.engineFive = false; t.turnCount = 1;
+  Engine.byId(t, 'e2').r = 0; Engine.byId(t, 'e2').c = 1;   // clear the way
+  assert.ok(Engine.movesFor(t, Engine.byId(t, 'p2')).some(m => m.r === 3 && m.c === 0 && !m.attack));
+  // masksHold: a disguise survives a move its false rank couldn't make
+  const u = setup([['captain', 5, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  Engine.byId(u, 'p0').mask = 'mine'; u.mods.player.masksHold = true;
+  Engine.applyMove(u, { pieceId: 'p0', r: 4, c: 0 });
+  assert.equal(Engine.byId(u, 'p0').mask, 'mine');
+});
+
+test('doctrines: Forward! moves two different pieces in one turn', () => {
+  const s = setup([['captain', 5, 0], ['runner', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5], ['runner', 0, 3]]);
+  s.mods.player.forward = 1;
+  assert.ok(Engine.useForward(s, 'player'));
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
+  assert.ok(ev.forward);
+  assert.equal(s.turn, 'player');
+  assert.throws(() => Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 0 }));
+  Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 3 });
+  assert.equal(s.turn, 'enemy');
+  assert.equal(Engine.canForward(s, 'player'), false);
+});
+
+test('doctrines: tunnels go under shelving without looking like a run; sleight trades two unmoved pieces', () => {
+  const s = setup([['captain', 4, 1], ['sapper', 5, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]], 'small');
+  // small board lakes include (3,1): the captain at (4,1) tunnels to (2,1)? (2,1) is a lake too, so try (4,4)->(1,4)
+  s.mods.player.tunnel = true;
+  const p = Engine.byId(s, 'p0'); p.r = 4; p.c = 4;   // (3,4) and (2,4) are lakes on 'small'; nothing to tunnel to
+  const lakes = Engine.BOARDS.small.lakes;
+  const L = (r, c) => lakes.some(([a, b]) => a === r && b === c);
+  // find a square beside a single lake with open ground beyond
+  let found = null;
+  for (let r = 0; r < 6 && !found; r++) for (let c = 0; c < 6 && !found; c++) for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!L(r, c) && L(r + dr, c + dc) && r + 2 * dr >= 0 && r + 2 * dr < 6 && c + 2 * dc >= 0 && c + 2 * dc < 6 && !L(r + 2 * dr, c + 2 * dc) && !Engine.pieceAt(s, r, c) && !Engine.pieceAt(s, r + 2 * dr, c + 2 * dc)) { found = { r, c, to: [r + 2 * dr, c + 2 * dc] }; break; }
+  }
+  p.r = found.r; p.c = found.c;
+  const mv = Engine.movesFor(s, p).find(m => m.tunnel);
+  assert.ok(mv);
+  Engine.applyMove(s, mv);
+  assert.equal(p.movedFar, false);
+  const t = setup([['captain', 5, 0], ['runner', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  t.mods.player.sleight = 1;
+  assert.ok(Engine.sleight(t, 'player', 'p0', 'p1'));
+  assert.equal(Engine.byId(t, 'p0').type, 'runner');
+  assert.equal(Engine.byId(t, 'p1').type, 'captain');
+  assert.equal(Engine.canSleight(t, 'player'), false);
+});
+
+test('doctrines: the horrors learn nothing from an unreadable side’s movement', () => {
+  const s = setup([['captain', 5, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  s.mods.player.unreadable = true;
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
+  const seen = Engine.viewFor(s, 'enemy').pieces.find(p => p.id === 'p0');
+  assert.equal(seen.moved, false);
+  assert.equal(Engine.byId(s, 'p0').moved, true);
 });

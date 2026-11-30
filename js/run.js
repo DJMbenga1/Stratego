@@ -31,14 +31,16 @@
     return a;
   }
   const range = (run, [a, b]) => a + Math.floor(rand(run) * (b - a + 1));
-  const effects = run => C.relicEffects(run.relics);
+  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? run.startId : null);
 
   /* ---------- Run creation ---------- */
   function newRun(opts) {
     opts = opts || {};
-    const start = C.STARTS[opts.start] || C.STARTS.library;
+    const startId = C.STARTS[opts.start] ? (opts.start === 'library' ? 'grandarmy' : opts.start) : 'grandarmy';
+    const start = C.STARTS[startId];
+    C.setParty(startId);
     const run = {
-      version: 2, mode: 'run', startId: C.STARTS[opts.start] ? opts.start : 'library', startName: start.name, deathRule: opts.deathRule || null,
+      version: 3, mode: 'run', startId, startName: start.name,
       depth: Math.max(0, Math.min(C.DEPTHS.length, opts.depth | 0)),
       rngState: (opts.seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1,
       act: 1, map: null, pos: null,
@@ -186,7 +188,12 @@
   }
 
   /* ---------- Fights ---------- */
-  function boardOf(act) { return Engine.BOARDS[C.ACTS[act - 1].board]; }
+  // The floor's board for a fight: one of its layouts, dealt by the run's dice. All of a floor's layouts share a size.
+  function boardOf(act, run) {
+    const A = C.ACTS[act - 1], ids = A.boards || [A.board];
+    const id = run ? ids[Math.floor(rand(run) * ids.length)] : ids[0];
+    return Object.assign({ id }, Engine.BOARDS[id]);
+  }
   function capacity(act) {
     const b = boardOf(act);
     return b.cols * b.deployRows - b.lakes.filter(([r]) => r < b.deployRows).length;
@@ -204,7 +211,7 @@
   }
 
   function setupFight(run, node) {
-    const act = run.act, board = boardOf(act), cap = capacity(act);
+    const act = run.act, board = boardOf(act, run), cap = capacity(act);
     const fielded = defaultFielded(run);
     const units = fielded.map(uid => run.army.find(u => u.uid === uid));
     const playerArmy = composition(units);
@@ -232,7 +239,7 @@
     const myMovers = units.filter(u => INFO[u.type].mover).length;
     const k = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'fight';
     const ratio = C.SCALE[k][act - 1];
-    const deeper = run.depth >= 1 ? 1 : 0;
+    const deeper = (run.depth >= 1 ? 1 : 0) + (run.depth >= 5 && node.kind === 'boss' ? 2 : 0);
     if (ratio || deeper) growArmy(run, enemyArmy, Math.max(Math.round(myMovers * ratio), ratio ? 0 : moversOf(enemyArmy)) + deeper, act, cap);
     const limit = myMovers + C.OVER[k][act - 1] + deeper;
     const order = ['runner', 'martyr', 'assassin', 'seer', 'sapper', 'captain'];
@@ -245,7 +252,7 @@
     const fx = effects(run);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: playerArmy, enemy: enemyArmy }, maxTurns,
-      mods: { player: Object.assign({}, fx.mods, run.mode === 'run' ? { stare: true } : {}), enemy: {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
+      mods: { player: fx.mods, enemy: {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
       tide: node.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));
@@ -253,9 +260,8 @@
     run.fight = {
       kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
-      moths: !!(bossId && C.BOSSES[bossId].moths),
       sounds: {},                  // pieceId -> the sound it was heard to make
-      freeStares: fx.run.freeStare || 0,
+      raisesLeft: (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0),   // the Order
       game: g, bench: run.army.filter(u => fielded.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
@@ -337,7 +343,8 @@
       if (p.owner !== 'enemy' || !p.revealed || before.has(p.id)) continue;
       res.reveals.push(p.id);
       run.stats.horrors++;
-      const cost = fx.run.noRevealSanity ? 0 : C.revealCost(p.type, run.act || 1);
+      const base = C.revealCost(p.type, run.act || 1);
+      const cost = fx.run.noRevealSanity || !base ? 0 : Math.max(0, base + (run.depth >= 4 ? 1 : 0) - (fx.run.revealDiscount || 0));
       if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
     }
   }
@@ -400,10 +407,13 @@
   function learnSounds(run) {
     const f = run.fight, g = f.game, learned = [];
     run.heard = run.heard || {};
+    const notes = effects(run).run.caseNotes;   // the Asylum writes up every horror it sees
     for (const p of g.pieces) {
-      if (p.owner !== 'enemy' || !p.revealed || !f.sounds[p.id] || run.heard[p.type]) continue;
-      run.heard[p.type] = f.sounds[p.id];
-      learned.push({ type: p.type, sound: f.sounds[p.id] });
+      if (p.owner !== 'enemy' || !p.revealed || run.heard[p.type]) continue;
+      const sd = f.sounds[p.id] || (notes && C.SOUND_KINDS.indexOf(p.type) >= 0 ? run.sounds[p.type] : null);
+      if (!sd) continue;
+      run.heard[p.type] = sd;
+      learned.push({ type: p.type, sound: sd });
     }
     for (const p of g.pieces) {
       const sd = f.sounds[p.id];
@@ -414,6 +424,28 @@
       for (const k of out) if (facts.indexOf(k) < 0) facts.push(k);
     }
     return learned;
+  }
+
+  /* The Order: spend sanity to raise your strongest fallen piece, face down, on your back row. Free of the turn. */
+  function raiseCost(run) { return effects(run).run.raiseCost || 6; }
+  function raiseTarget(run) {
+    const f = run.fight, g = f && f.game;
+    if (!g || g.phase !== 'battle' || g.turn !== 'player' || !(f.raisesLeft > 0) || run.sanity <= raiseCost(run)) return null;
+    const fallen = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type !== 'banner');
+    fallen.sort((a, b) => (INFO[b.type].rank || 0.5) - (INFO[a.type].rank || 0.5));
+    return fallen[0] || null;
+  }
+  function raise(run) {
+    const p = raiseTarget(run);
+    if (!p) return null;
+    const id = Engine.raiseOne(run.fight.game, 'player', p.id);
+    if (!id) return null;
+    run.fight.raisesLeft--;
+    const cost = raiseCost(run);
+    sanity(run, -cost); run.fight.sanityLost += cost;
+    const res = { raised: id, sanityLoss: cost };
+    grieve(run, res);
+    return res;
   }
 
   /* The Mourner feels every loss of sanity, and learns what one of your hidden pieces is. */
@@ -436,60 +468,6 @@
     const move = AI.chooseMove(view, { rng: rng || rngOf(run) });
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
     return act(run, move, estimate);
-  }
-
-  /* The Lantern costs sanity to unshutter, more the deeper you are; what it shows costs as seeing always does. */
-  function lanternCost(run) { return run.mode === 'run' ? C.lanternCost(run.act) : 0; }
-  function canLantern(run) {
-    const g = run.fight && run.fight.game;
-    return !!g && g.phase === 'battle' && g.turn === 'player' && g.lanternLeft.player > 0 && run.sanity > lanternCost(run);
-  }
-  function lantern(run, r, c) {
-    const g = run.fight.game;
-    const cost = lanternCost(run);
-    if (cost && run.sanity <= cost) return null;
-    const before = revealedSet(g);
-    const out = Engine.useLantern(g, 'player', r, c);
-    if (!out) return null;
-    const res = { reveals: [], sanityLoss: 0 };
-    if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
-    applyRevealCosts(run, before, res);
-    grieve(run, res);
-    drawMoths(run, res);
-    const learned = hear(run, null);
-    return Object.assign(out, { sanityLoss: res.sanityLoss, cost, grief: res.grief, moths: res.moths, learned });
-  }
-  /* The Moth-Mother's children come to any light you make. */
-  function drawMoths(run, res) {
-    if (!run.fight || !run.fight.moths || run.fight.game.phase === 'over') return;
-    res.moths = Engine.callOne(run.fight.game, 'player');
-  }
-
-  /* Stare: spend sanity to have any piece look hard at a hidden horror beside it. Once a turn; free of the turn. */
-  // What the next stare costs: the floor's price, less the Witch Bottle's, and nothing for the Planchette's first.
-  function stareCost(run) {
-    if (run.fight && run.fight.freeStares > 0) return 0;
-    return Math.max(1, C.stareCost(run.act) - (effects(run).run.stareDiscount || 0));
-  }
-  function stareTargets(run) {
-    const g = run.fight && run.fight.game;
-    if (!g || run.mode !== 'run' || run.sanity <= stareCost(run)) return [];
-    return Engine.stareTargets(g, 'player');
-  }
-  function stare(run, targetId) {
-    const g = run.fight.game;
-    const cost = stareCost(run);
-    if (run.mode !== 'run' || run.sanity <= cost) return null;
-    const ev = Engine.stare(g, 'player', targetId);
-    if (!ev) return null;
-    run.stats.horrors++;
-    if (!cost && run.fight.freeStares > 0) run.fight.freeStares--;
-    if (cost) { sanity(run, -cost); run.fight.sanityLost += cost; }
-    const res = { reveals: [targetId], sanityLoss: cost };
-    grieve(run, res);
-    drawMoths(run, res);
-    const learned = hear(run, null);
-    return Object.assign(ev, { sanityLoss: cost, grief: res.grief, moths: res.moths, learned });
   }
 
   /* What the enemy believed about each of your pieces at the end. */
@@ -523,47 +501,48 @@
       u.kills += p.kills;
       run.stats.kills += p.kills;
       if (!p.alive) {
-        if (isLost(run, p, won)) { summary.fallen.push({ name: u.name, type: u.type, by: p.killedBy }); removeUnit(run, u.uid); run.stats.fallen++; continue; }
+        // As in Stratego, a fight is a fight: whoever fell in it stands up again after it.
         summary.wounded.push({ name: u.name, type: u.type, by: p.killedBy });
       }
       for (const at of [2, 5]) if (before < at && u.kills >= at) { const q = giveQuirk(run, u); if (q) summary.quirks.push({ name: u.name, quirk: q }); }
+      // The Grand Army's field promotions: every third horror destroyed, one rank, up to 4.
+      const every = fx.run.fieldPromote;
+      if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
+        const r = promote(run, u.uid); if (r) (summary.promoted = summary.promoted || []).push({ name: u.name, to: r.to });
+      }
     }
     if (won) {
       const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
-      const total = gain + (fx.run.silverPerWin || 0);
+      const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1));
       silver(run, total); summary.silver = total;
       const heal = (fx.run.sanityPerWin || 0) + (f.kind === 'boss' ? C.SANITY.bossWin : 0);
+      if (fx.run.finds && rand(run) < fx.run.finds) { const id = giveRandomRelic(run); summary.find = relicName(id); }
+      if (fx.run.rites && f.kind === 'boss') { run.rites = (run.rites || 0) + 1; summary.rite = true; }
+      if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive).length; run.parts = (run.parts || 0) + n; summary.parts = n; }
       if (heal) { sanity(run, heal); summary.sanity += heal; }
-      if (run.sanity <= 0) { run.sanity = 1; summary.clung = true; }
     } else {
-      let loss = (f.kind === 'elite' || f.kind === 'boss' ? C.SANITY.eliteLoss : C.SANITY.loss) + (run.depth >= 4 ? 3 : 0);
-      if (fx.run.halfLossSanity) loss = Math.ceil(loss / 2);
-      sanity(run, -loss); summary.sanity -= loss;
+      // A lost fight ends the descent, unless the Witch Bottle breaks in its place.
+      if (fx.run.secondChance && !run.bottleBroken) {
+        run.bottleBroken = true;
+        run.relics = run.relics.filter(id => id !== 'witch_bottle');
+        summary.secondChance = true;
+      }
     }
     run.result = summary;
     run.fight = null;
 
     const movers = run.army.filter(u => INFO[u.type].mover).length;
-    if (run.sanity <= 0) return endRun(run, false, 'madness', summary);
+    if (!won && !summary.secondChance) return endRun(run, false, 'defeat', summary);
     if (movers === 0) return endRun(run, false, 'army', summary);
     if (won) { run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), boss: f.kind === 'boss' }; }
     else {
       run.screen = 'map';
-      // Beaten by the boss: fall back one step. The boss waits.
-      if (f.kind === 'boss') { run.pos = run.map.rows[run.map.rows.length - 2].find(n => n.links.indexOf(f.nodeId) >= 0).id; summary.retreat = true; }
+      // Saved by the bottle: fall back one step from whatever beat you.
+      const prev = run.map.rows.flat().find(n => n.links.indexOf(f.nodeId) >= 0);
+      run.pos = prev ? prev.id : null;
+      summary.retreat = true;
     }
     return summary;
-  }
-
-  /* Who is lost for good. Great horrors, Sigils, bursting Spawn and the Cultist's knife
-   * kill outright; the lesser horrors only wound. Lose the fight and every fallen piece is lost. */
-  const LETHAL = { warlord: 1, captain: 1, assassin: 1, mine: 1, martyr: 1 };
-  function isLost(run, p, won) {
-    const rule = run.depth >= 5 ? 'all' : run.deathRule || 'lethal';
-    if (rule === 'all') return true;
-    if (rule === 'winWounded') return !won;
-    if (rule === 'lethal') return !!LETHAL[p.killedBy];
-    return !won || !!LETHAL[p.killedBy];
   }
 
   function endRun(run, won, reason, summary) {
@@ -588,10 +567,23 @@
     if (rarePref) pool.sort((a, b) => (C.RELICS[b].rarity === 'rare') - (C.RELICS[a].rarity === 'rare'));
     return pool.slice(0, n).map(id => ({ kind: 'relic', id }));
   }
+  // The Works refits a piece with 3 parts: a rank higher, armour (Steady: wins ties) or gears (Light-footed: moves two).
+  function refitOffers(run) {
+    if (!effects(run).run.parts || (run.parts || 0) < 3) return [];
+    const out = [], pick = list => list[Math.floor(rand(run) * list.length)];
+    const up = run.army.filter(u => canPromote(u) && C.PROMOTE[u.type] !== 'warlord');
+    if (up.length) out.push({ kind: 'refit', what: 'rank', uid: pick(up).uid });
+    const armour = run.army.filter(u => INFO[u.type].mover && u.quirks.indexOf('steady') < 0);
+    if (armour.length) out.push({ kind: 'refit', what: 'armour', uid: pick(armour).uid });
+    const gears = run.army.filter(u => INFO[u.type].mover && !INFO[u.type].far && u.quirks.indexOf('quick') < 0);
+    if (gears.length) out.push({ kind: 'refit', what: 'gears', uid: pick(gears).uid });
+    return out;
+  }
   function rewardOptions(run, kind) {
-    if (kind === 'elite') return relicOffers(run, 3, false);
-    if (kind === 'boss') return relicOffers(run, 3, true);
-    const opts = unitOffers(run, 2);
+    const refits = refitOffers(run);
+    if (kind === 'elite') return relicOffers(run, 3, false).concat(refits);
+    if (kind === 'boss') return relicOffers(run, 3, true).concat(refits);
+    const opts = unitOffers(run, 2).concat(refits);
     const promotable = run.army.filter(canPromote);
     if (rand(run) < 0.45 && relicPool(run).length) opts.push(relicOffers(run, 1)[0]);
     else if (promotable.length) { const u = promotable[Math.floor(rand(run) * promotable.length)]; opts.push({ kind: 'promote', uid: u.uid }); }
@@ -603,6 +595,15 @@
     if (o.kind === 'unit') { const u = addUnit(run, o.type); if (o.name) u.name = o.name; return `${u.name} the ${C.name('player', u.type)} joins the expedition.`; }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
     if (o.kind === 'promote') { const p = promote(run, o.uid); return p ? `${p.unit.name} is now a ${C.name('player', p.to)}.` : ''; }
+    if (o.kind === 'refit') {
+      const u = run.army.find(x => x.uid === o.uid);
+      if (!u || (run.parts || 0) < 3) return '';
+      run.parts -= 3;
+      if (o.what === 'rank') { const p = promote(run, u.uid); return p ? `Refitted: ${u.name} is now a ${C.name('player', p.to)}.` : ''; }
+      const q = o.what === 'armour' ? 'steady' : 'quick';
+      if (u.quirks.indexOf(q) < 0) u.quirks.push(q);
+      return `Refitted: ${u.name} has ${o.what === 'armour' ? 'armour (wins tied fights)' : 'gears (moves two squares)'}.`;
+    }
     return '';
   }
 
@@ -638,11 +639,12 @@
   }
 
   function openShop(run) {
-    const units = unitOffers(run, 3).map(o => Object.assign(o, { price: C.UNIT_PRICE[o.type] }));
-    const relics = relicOffers(run, 3).map(o => Object.assign(o, { price: C.RELICS[o.id].price }));
+    const units = unitOffers(run, 3).map(o => Object.assign(o, { price: priceOf(run, C.UNIT_PRICE[o.type]) }));
+    const relics = relicOffers(run, 3).map(o => Object.assign(o, { price: priceOf(run, C.RELICS[o.id].price) }));
     run.pending = { units, relics, sold: [] };
     run.screen = 'shop';
   }
+  function priceOf(run, base) { return Math.round(base * (1 - (effects(run).run.discount || 0))); }
   const SERVICES = {
     rest: { name: 'A night at the inn', text: 'Recover 12 sanity.', price: 30 },
     promote: { name: 'Training', text: 'Promote one piece a rank.', price: C.PROMOTE_PRICE },
@@ -660,8 +662,8 @@
       return takeOffer(run, o);
     }
     const s = SERVICES[what];
-    if (!s || run.silver < s.price) return null;
-    price = s.price;
+    if (!s || run.silver < priceOf(run, s.price)) return null;
+    price = priceOf(run, s.price);
     if (what === 'rest') { sanity(run, 12); text = 'You sleep without dreaming. Mostly.'; }
     if (what === 'promote') { const r = promote(run, arg); if (!r) return null; text = `${r.unit.name} is now a ${C.name('player', r.to)}.`; }
     if (what === 'cleanse') { const u = run.army.find(x => x.uid === arg); if (!u || u.quirks.indexOf('marked') < 0) return null; u.quirks = u.quirks.filter(q => q !== 'marked'); text = `${u.name} is no longer watched.`; }
@@ -671,6 +673,12 @@
   function leave(run) { run.pending = null; run.screen = 'map'; }
 
   function restAmount(run) { return C.SANITY.rest - (run.depth >= 2 ? 5 : 0); }
+  function canWhelp(run) { return !!effects(run).run.litters && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
+  function campWhelp(run) {
+    if (!canWhelp(run)) return null;
+    const u = addUnit(run, 'runner'); leave(run);
+    return `Two of the dogs have whelped in the straw. ${u.name} the ${C.name('player', 'runner')} joins the pack.`;
+  }
   function campRest(run) { const n = restAmount(run); sanity(run, n); leave(run); return `You rest by the fire. (+${n} sanity)`; }
   function campTrain(run, uid) { const r = promote(run, uid); if (!r) return null; leave(run); return `${r.unit.name} is now a ${C.name('player', r.to)}.`; }
 
@@ -696,7 +704,6 @@
   }
   function eventDone(run) {
     leave(run);
-    if (run.sanity <= 0) endRun(run, false, 'madness');
   }
 
   /* ---------- Quick fight (no run) ---------- */
@@ -712,7 +719,7 @@
   return {
     newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
-    bossOf, restAmount, learnSounds, benchSwap, reshuffle, beginFight, playerMove, enemyMove, lantern, lanternCost, canLantern, stare, stareCost, stareTargets, enemyBeliefs, endFight,
+    bossOf, restAmount, learnSounds, raise, raiseTarget, raiseCost, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };

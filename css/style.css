@@ -447,3 +447,37 @@ button.stat:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px;
 /* Sounds the horrors make, as far as you have learned them */
 .sounds .sound { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; font-size: 14px; }
 .sounds .sound .chip { width: 30px; height: 30px; }
+
+/* Rules lists and the rank ladder */
+.rules { margin: 6px 0 8px; padding-left: 18px; }
+.rules li { margin: 3px 0; }
+.vs { margin: 4px 0 8px; padding-left: 18px; columns: 2; column-gap: 14px; }
+.vs li { break-inside: avoid; }
+.ladder { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ladder th { text-align: left; font-weight: 700; padding: 0 4px 4px; color: var(--ink); }
+.ladder th:nth-child(2), .ladder td.rk { text-align: center; width: 44px; }
+.ladder th:last-child, .ladder td.foe { text-align: right; }
+.ladder th small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.ladder td { padding: 3px 4px; border-top: 1px solid var(--edge, #3a3048); vertical-align: middle; }
+.ladder td.rk { font: 400 20px/1 var(--title); color: var(--amber-l); }
+.ladder .nm { display: block; font-size: 13px; color: var(--muted); }
+.ladder .chips { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.ladder td.foe .chips { justify-content: flex-end; }
+.ladder .chip { width: 26px; height: 26px; }
+.thumb { font-size: 13px; color: var(--ink); margin: 8px 0 6px; line-height: 1.35; }
+.rules-page .lead { font-size: 18px; }
+.rules-page h3 { margin: 14px 0 4px; color: var(--amber-l); }
+.rules-page ul { margin: 4px 0; padding-left: 20px; }
+.rules-page li { margin: 3px 0; }
+.howto-ranks td { font-size: 14px; }
+.howto-ranks td:last-child { color: var(--muted); }
+.howto-ranks th:last-child, .howto-ranks td:last-child { text-align: left; }
+
+/* The coach */
+.coach { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-color: var(--glow); background: #231a2e; margin-bottom: 8px; }
+.coach-tag { font: 400 18px/1 var(--title); color: var(--glow); white-space: nowrap; }
+.coach-text { flex: 1 1 260px; font-size: 16px; line-height: 1.35; }
+.coach .btn { margin-left: auto; }
+.party-short { font-size: 17px; margin: 2px 0 6px; color: var(--ink); }
+.start-card p { margin: 6px 0; }
+.start-card .units { display: flex; flex-wrap: wrap; gap: 2px; }

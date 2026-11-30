@@ -48,7 +48,6 @@ function autoplay(seed, opts) {
       let plies = 0;
       while (g.phase === 'battle') {
         if (g.turn === 'player') {
-          if (g.lanternLeft.player > 0 && rng() < 0.2) Run.lantern(run, 1, 1);
           Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
         } else Run.enemyMove(run, rng);
         assert.ok(++plies < 400, 'fight did not end');

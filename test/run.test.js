@@ -7,6 +7,10 @@ const C = require('../js/content.js');
 const Run = require('../js/run.js');
 const { autoplay } = require('./autoplay.js');
 
+// Fixed boards for rule tests (the old floor I and III shapes), independent of the descent's layouts.
+const OLD_F1 = { cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: [[2, 1], [3, 1], [2, 4], [3, 4]] };
+const OLD_F3 = { cols: 7, rows: 7, deployRows: 2, maxTurns: 50, lakes: [[2, 1], [3, 1], [4, 1], [3, 3], [2, 5], [3, 5], [4, 5]], eyes: [[3, 3]] };
+
 test('maps: every node reachable, boss at the end', () => {
   for (let seed = 1; seed < 30; seed++) {
     const run = Run.newRun({ seed });
@@ -32,7 +36,7 @@ test('enemy armies fit the board and always have a Cyclops and a Volume', () => 
 });
 
 test('full runs play to the end without errors', () => {
-  const outcomes = { victory: 0, madness: 0, boss: 0, army: 0, abandoned: 0 };
+  const outcomes = { victory: 0, defeat: 0, madness: 0, boss: 0, army: 0, abandoned: 0 };
   for (let seed = 1; seed <= 25; seed++) {
     const { run, steps } = autoplay(seed * 7919, { start: ['library', 'order', 'kennel'][seed % 3] });
     assert.equal(run.screen, 'over', 'run did not finish in ' + steps + ' steps');
@@ -45,9 +49,19 @@ test('full runs play to the end without errors', () => {
 test('the six floors: boards fit their armies, bosses have their twists', () => {
   assert.equal(C.ACTS.length, 6);
   for (const A of C.ACTS) {
-    const b = Engine.BOARDS[A.board];
-    assert.ok(b, 'board ' + A.board);
-    for (const [r, c] of b.eyes || []) assert.ok(b.lakes.some(([lr, lc]) => lr === r && lc === c), 'eye on a lake');
+    for (const id of A.boards) {
+      const b = Engine.BOARDS[id];
+      assert.ok(b, 'board ' + id);
+      for (const [r, c] of b.eyes || []) assert.ok(b.lakes.some(([lr, lc]) => lr === r && lc === c), 'eye on a lake ' + id);
+      // no lake in either side's setup rows, and every open square reachable from every other
+      for (const [r] of b.lakes) assert.ok(r >= b.deployRows && r < b.rows - b.deployRows, 'lake in setup rows ' + id);
+      const open = [], seen = new Set();
+      for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) if (!b.lakes.some(([lr, lc]) => lr === r && lc === c)) open.push(r + ',' + c);
+      const stack = [open[0]]; seen.add(open[0]);
+      while (stack.length) { const [r, c] = stack.pop().split(',').map(Number); for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (r + dr) + ',' + (c + dc); if (open.includes(k) && !seen.has(k)) { seen.add(k); stack.push(k); } } }
+      assert.equal(seen.size, open.length, 'board in one piece ' + id);
+      assert.equal(b.cols, Engine.BOARDS[A.boards[0]].cols, 'a floor keeps one size');
+    }
     const boss = C.BOSSES[C.BOSS_BY_ACT[A.n]];
     const army = boss.army({ warlord: 1, captain: 1, sapper: 1, runner: 2, assassin: 1, mine: 1, banner: 1 });
     assert.ok(Engine.armySize(army) <= Run.capacity(A.n) || boss.army.length, A.name);
@@ -56,7 +70,7 @@ test('the six floors: boards fit their armies, bosses have their twists', () => 
 
 test('Eye in the Wall reveals your pieces beside it, unless you carry a mirror', () => {
   for (const mirror of [false, true]) {
-    const s = Engine.createGame(Object.assign({}, Engine.BOARDS.f3, { armies: { player: { captain: 1, banner: 1 }, enemy: { sapper: 1, banner: 1 } }, mods: { player: { mirror } } }));
+    const s = Engine.createGame(Object.assign({}, OLD_F3, { armies: { player: { captain: 1, banner: 1 }, enemy: { sapper: 1, banner: 1 } }, mods: { player: { mirror } } }));
     s.pieces = [
       { id: 'p0', owner: 'player', type: 'captain', r: 4, c: 3, alive: true, revealed: false, mask: null, moved: false, movedFar: false, lastFrom: null, quirks: [], gazes: 0, moveOnce: 0, kills: 0 },
       { id: 'p1', owner: 'player', type: 'banner', r: 6, c: 6, alive: true, revealed: false, mask: null, moved: false, movedFar: false, lastFrom: null, quirks: [], gazes: 0, moveOnce: 0, kills: 0 },
@@ -75,7 +89,7 @@ test('Eye in the Wall reveals your pieces beside it, unless you carry a mirror',
 
 test('boss twists: the Restorer mends, the Vigil calls, the Climber wins at the time limit', () => {
   const army = { warlord: 1, captain: 1, sapper: 1, runner: 2, assassin: 1, mine: 1, banner: 1 };
-  const s = Engine.createGame(Object.assign({}, Engine.BOARDS.f1, { armies: { player: army, enemy: army } }));
+  const s = Engine.createGame(Object.assign({}, OLD_F1, { armies: { player: army, enemy: army } }));
   const rng = Engine.makeRng(2);
   Engine.placeArmy(s, 'player', AI.chooseSetup(s, 'player', rng));
   Engine.placeArmy(s, 'enemy', AI.chooseSetup(s, 'enemy', rng));
@@ -91,7 +105,7 @@ test('boss twists: the Restorer mends, the Vigil calls, the Climber wins at the 
   const called = Engine.callOne(s, 'player');
   assert.equal(Engine.byId(s, called).revealed, true);
 
-  const t = Engine.createGame(Object.assign({}, Engine.BOARDS.f1, { armies: { player: army, enemy: army }, twists: [{ kind: 'timer' }], maxTurns: 2 }));
+  const t = Engine.createGame(Object.assign({}, OLD_F1, { armies: { player: army, enemy: army }, twists: [{ kind: 'timer' }], maxTurns: 2 }));
   Engine.placeArmy(t, 'player', AI.chooseSetup(t, 'player', rng));
   Engine.placeArmy(t, 'enemy', AI.chooseSetup(t, 'enemy', rng));
   Engine.startBattle(t);
@@ -133,35 +147,6 @@ test('the horrors keep pace with a growing party', () => {
   }
 });
 
-test('the Lantern and the stare cost sanity, and are refused when it runs too low', () => {
-  const run = fightAt(4, 3, ['seer'], 'fight');
-  Run.giveRelic(run, 'lantern');
-  run.fight = null; run.screen = 'map'; run.pos = null;
-  run.map.rows[0][1].kind = 'fight';
-  Run.enterNode(run, run.map.rows[0][1].id);
-  const g = run.fight.game;
-  Run.beginFight(run);
-  run.sanity = 30;
-  const before = run.sanity;
-  const out = Run.lantern(run, 0, 0);
-  assert.ok(out, 'lantern lit');
-  assert.ok(out.cost === C.lanternCost(3) && before - run.sanity >= out.cost);
-  // The stare: put a hidden horror beside one of ours.
-  const mine = g.pieces.find(p => p.owner === 'player' && p.alive && Engine.INFO[p.type].mover);
-  const foe = g.pieces.find(p => p.owner === 'enemy' && p.alive && !p.revealed);
-  g.pieces.forEach(p => { if (p !== foe && p.r === mine.r - 1 && p.c === mine.c) p.r = -9; });
-  foe.r = mine.r - 1; foe.c = mine.c;
-  const s0 = run.sanity;
-  assert.ok(Run.stareTargets(run).some(t => t.targetId === foe.id));
-  const ev = Run.stare(run, foe.id);
-  assert.ok(ev && foe.revealed);
-  assert.equal(s0 - run.sanity, C.stareCost(3));
-  run.sanity = C.stareCost(3);
-  assert.deepEqual(Run.stareTargets(run), []);
-  run.sanity = C.lanternCost(3);
-  assert.equal(Run.canLantern(run), false);
-});
-
 test('each floor has two masters, and a descent meets the one dealt to it', () => {
   const seen = {};
   for (let seed = 1; seed <= 40; seed++) {
@@ -193,7 +178,6 @@ test('every master, both of each floor, fights to an end', () => {
     while (g.phase === 'battle' && n++ < 600) {
       if (g.turn === 'player') Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
       else Run.enemyMove(run, rng);
-      if (b.moths && g.phase === 'battle' && g.turn === 'player' && Run.stareTargets(run).length) Run.stare(run, Run.stareTargets(run)[0].targetId);
     }
     assert.equal(g.phase, 'over', id + ' did not finish');
   }
@@ -244,13 +228,87 @@ test('depth: each level adds its rule', () => {
   assert.equal(r3.fight.game.twists[0].every, C.BOSSES.restorer.twists[0].every - 1);
 });
 
-test('the Witch Bottle and the Planchette make staring cheaper', () => {
-  const run = fightAt(4, 3, ['seer']);
+
+test('fallen pieces stand up after a won fight, and a lost fight ends the descent', () => {
+  const run = fightAt(3, 1, []);
+  const g = run.fight.game;
   Run.beginFight(run);
-  const full = C.stareCost(3);
-  assert.equal(Run.stareCost(run), full);
+  const before = run.army.length;
+  g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').slice(0, 2).forEach(p => { p.alive = false; p.killedBy = 'captain'; });
+  g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
+  Run.endFight(run);
+  assert.equal(run.army.length, before);
+  const lost = fightAt(4, 1, []);
+  Run.beginFight(lost);
+  lost.fight.game.phase = 'over'; lost.fight.game.winner = 'enemy'; lost.fight.game.reason = 'banner';
+  Run.endFight(lost);
+  assert.equal(lost.screen, 'over');
+  assert.equal(lost.over.reason, 'defeat');
+});
+
+test('the Witch Bottle turns one lost fight into a retreat, and then it is gone', () => {
+  const run = fightAt(5, 1, []);
   Run.giveRelic(run, 'witch_bottle');
-  assert.equal(Run.stareCost(run), full - 2);
-  run.fight.freeStares = 1;
-  assert.equal(Run.stareCost(run), 0);
+  run.fight = null; run.screen = 'map'; run.pos = null;
+  run.map.rows[0][1].kind = 'fight';
+  Run.enterNode(run, run.map.rows[0][1].id);
+  Run.beginFight(run);
+  run.fight.game.phase = 'over'; run.fight.game.winner = 'enemy'; run.fight.game.reason = 'banner';
+  const sum = Run.endFight(run);
+  assert.ok(sum.secondChance && sum.retreat);
+  assert.equal(run.screen, 'map');
+  assert.ok(!run.relics.includes('witch_bottle'));
+});
+
+test('every expedition sets out, names its pieces and fights a fight to the end', () => {
+  const rng = Engine.makeRng(17);
+  for (const id of Object.keys(C.STARTS).filter(k => k !== 'library')) {
+    const run = Run.newRun({ seed: 33, start: id });
+    assert.equal(run.startId, id);
+    assert.equal(C.name('player', 'warlord'), C.STARTS[id].names.warlord);
+    run.map.rows[0][0].kind = 'fight';
+    Run.enterNode(run, run.map.rows[0][0].id);
+    const g = run.fight.game;
+    Run.beginFight(run);
+    let n = 0;
+    while (g.phase === 'battle' && n++ < 500) {
+      if (g.turn === 'player') Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
+      else Run.enemyMove(run, rng);
+    }
+    assert.equal(g.phase, 'over', id);
+    Run.endFight(run);
+  }
+});
+
+test('the Order raises its fallen for sanity; the Kennel whelps; the Works refits; the Dig finds', () => {
+  const order = Run.newRun({ seed: 5, start: 'order' });
+  order.map.rows[0][0].kind = 'fight'; Run.enterNode(order, order.map.rows[0][0].id); Run.beginFight(order);
+  const g = order.fight.game;
+  const fallen = g.pieces.find(p => p.owner === 'player' && p.type === 'captain');
+  fallen.alive = false;
+  const s0 = order.sanity;
+  const out = Run.raise(order);
+  assert.ok(out && fallen.alive && !fallen.revealed);
+  assert.equal(s0 - order.sanity, Run.raiseCost(order));
+  assert.equal(Run.raise(order), null);   // once a fight
+  const kennel = Run.newRun({ seed: 5, start: 'kennel' });
+  const n0 = kennel.army.length;
+  kennel.screen = 'camp'; kennel.pending = { used: false };
+  assert.ok(Run.canWhelp(kennel));
+  Run.campWhelp(kennel);
+  assert.equal(kennel.army.length, n0 + 1);
+  const works = Run.newRun({ seed: 5, start: 'works' });
+  works.parts = 3;
+  const offers = Run.refitOffers(works);
+  assert.ok(offers.length >= 2);
+  works.pending = { options: offers }; works.screen = 'reward';
+  Run.chooseReward(works, offers.findIndex(o => o.what === 'armour'));
+  assert.equal(works.parts, 0);
+  assert.equal(Run.refitOffers(works).length, 0);
+  const asylum = Run.newRun({ seed: 5, start: 'asylum' });
+  asylum.map.rows[0][0].kind = 'fight'; Run.enterNode(asylum, asylum.map.rows[0][0].id); Run.beginFight(asylum);
+  const foe = asylum.fight.game.pieces.find(p => p.owner === 'enemy' && p.type === 'warlord');
+  foe.revealed = true;
+  Run.learnSounds(asylum);
+  assert.equal(asylum.heard.warlord, asylum.sounds.warlord);   // case notes: seen, not heard
 });

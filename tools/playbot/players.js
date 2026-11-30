@@ -85,7 +85,8 @@ function sampleWorld(g, belief, rng) {
     for (const p of w.pieces) {
       if (!(p.id in pick)) continue;
       p.type = pick[p.id];
-      p.gazes = INFO[p.type].gaze && !p.moved ? INFO[p.type].gaze : 0;
+      p.gazes = 0;
+      p.withdraws = INFO[p.type].withdraw && !p.revealed ? INFO[p.type].withdraw : 0;   // a guess: an unseen seer still has its withdrawal
       p.kills = 0; p.quirks = [];
     }
     return w;
@@ -316,23 +317,6 @@ function makePlayer(kind, cfg) {
     // Returns { lantern: {r,c} } or { move }.
     act(run, rng, tele) {
       const g = run.fight.game;
-      const spare = cost => run.mode !== 'run' || run.sanity - cost >= Math.max(10, run.maxSanity * cfg.stareReserve);
-      if (cfg.lantern && g.turnCount >= 2 && (run.mode !== 'run' || Run.canLantern(run)) && spare(Run.lanternCost(run) * 0.5)) {
-        const spot = lanternSpot(g, cfg.lanternBits); if (spot) return { lantern: spot };
-      }
-      if (cfg.search || cfg.stare) {
-        const b = playerBelief(g, cfg.blind);
-        // A study is free of the turn: take it while the piece beside us is still a question.
-        if (cfg.search) {
-          const gz = Engine.legalMoves(g, 'player').filter(m => m.gaze && b.pieces[m.gaze] && entropy(b.pieces[m.gaze].probs) > 0.3);
-          if (gz.length) return { move: gz.reduce((x, y) => entropy(b.pieces[y.gaze].probs) > entropy(b.pieces[x.gaze].probs) ? y : x) };
-        }
-        // Stare when there is sanity to spare and the horror beside us could be many things.
-        if (cfg.stare && run.mode === 'run' && spare(Run.stareCost(run))) {
-          const ts = Run.stareTargets(run).filter(t => b.pieces[t.targetId] && entropy(b.pieces[t.targetId].probs) >= cfg.stareBits);
-          if (ts.length) return { stare: ts.reduce((x, y) => entropy(b.pieces[y.targetId].probs) > entropy(b.pieces[x.targetId].probs) ? y : x).targetId };
-        }
-      }
       if (cfg.search) return { move: searchMove(g, cfg, rng, tele) };
       return { move: AI.chooseMove(Engine.viewFor(g, 'player'), { rng }) };
     },
