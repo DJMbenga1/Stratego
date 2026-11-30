@@ -93,13 +93,33 @@
     const list = run.army.filter(pred || (() => true));
     return list.length ? list[Math.floor(rand(run) * list.length)] : null;
   }
-  function giveQuirk(run, unit) {
-    const options = C.EARNABLE.filter(q => unit.quirks.indexOf(q) < 0 && !(q === 'quick' && unit.type === 'runner') &&
-      !(INFO[unit.type] && !INFO[unit.type].mover));
-    if (!options.length) return null;
-    const q = options[Math.floor(rand(run) * options.length)];
-    unit.quirks.push(q);
+  /* Abilities. A random one that fits the piece, common ones more often; minTier keeps only rarer ones. */
+  const TIER_WEIGHT = { 1: 6, 2: 3, 3: 1 };
+  function rollAbility(run, type, have, minTier) {
+    const w = {};
+    for (const q of C.EARNABLE) {
+      const Q = C.QUIRKS[q];
+      if ((have || []).indexOf(q) >= 0 || !Q.fits(type) || (Q.tier || 1) < (minTier || 1)) continue;
+      if (q === 'quick' && (have || []).indexOf('fleet') >= 0) continue;
+      if (q === 'fleet' && (have || []).indexOf('quick') >= 0) continue;
+      w[q] = TIER_WEIGHT[Q.tier || 1];
+    }
+    return Object.keys(w).length ? pickWeighted(run, w) : null;
+  }
+  function giveQuirk(run, unit, minTier) {
+    const q = rollAbility(run, unit.type, unit.quirks, minTier);
+    if (q) unit.quirks.push(q);
     return q;
+  }
+  // A new piece of the town: it may come with an ability (chance), or always with one at least of minTier.
+  function newcomer(run, type, chance, minTier) {
+    const q = (minTier || rand(run) < chance) ? rollAbility(run, type, [], minTier) : null;
+    return { kind: 'unit', type, quirks: q ? [q] : [] };
+  }
+  function recruitUnit(run, type, chance) {
+    const u = addUnit(run, type), o = newcomer(run, type, chance == null ? 0.3 : chance);
+    u.quirks = o.quirks.slice();
+    return u;
   }
   function quirkName(q) { return C.QUIRKS[q].name; }
   function canPromote(u) { return !!C.PROMOTE[u.type]; }
@@ -114,7 +134,7 @@
   }
   const roleName = u => C.name('player', u.type), roleOf = t => C.name('player', t);
   const articleCap = w => /^[AEIOU]/.test(w) ? 'An' : 'A';
-  const R = { roleName, roleOf, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rand };
+  const R = { roleName, roleOf, sanity, silver, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rand };
 
   /* ---------- Map ---------- */
   // Each floor: three rows of rooms, then the floor's master.
@@ -193,7 +213,7 @@
     if (node.kind === 'fight' || node.kind === 'elite' || node.kind === 'boss') return setupFight(run, node);
     if (node.kind === 'shop') return openShop(run);
     if (node.kind === 'camp') { run.screen = 'camp'; run.pending = { used: false }; return; }
-    if (node.kind === 'recruit') { run.screen = 'recruit'; run.pending = { offers: unitOffers(run, 3) }; return; }
+    if (node.kind === 'recruit') { run.screen = 'recruit'; run.pending = { offers: unitOffers(run, 3, ABILITY_CHANCE.recruit) }; return; }
     if (node.kind === 'event') return openEvent(run);
   }
 
@@ -520,7 +540,7 @@
         // As in Stratego, a fight is a fight: whoever fell in it stands up again after it.
         summary.wounded.push({ name: roleName(u), type: u.type, by: p.killedBy });
       }
-      for (const at of [2, 5]) if (before < at && u.kills >= at) { const q = giveQuirk(run, u); if (q) summary.quirks.push({ name: roleName(u), quirk: q }); }
+      for (const at of [2, 5]) if (before < at && u.kills >= at) { const q = giveQuirk(run, u, at === 5 ? 2 : 1); if (q) summary.quirks.push({ name: roleName(u), quirk: q }); }
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 4.
       const every = fx.run.fieldPromote;
       if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
@@ -567,16 +587,26 @@
   }
 
   /* ---------- Rewards, recruits, shop, camp ---------- */
-  function unitOffers(run, n) {
+  // Chance that a new piece comes with an ability, by where it comes from.
+  const ABILITY_CHANCE = { reward: 0.35, recruit: 0.6, shop: 0.45, stair: 0.3 };
+  function unitOffers(run, n, chance, weights) {
     const out = [];
-    const w = Object.assign({}, C.RECRUIT_WEIGHTS[run.act]);
+    const w = Object.assign({}, weights || C.RECRUIT_WEIGHTS[run.act]);
     for (let i = 0; i < n; i++) {
       const t = pickWeighted(run, w);
-      out.push({ kind: 'unit', type: t, name: C.unitName(t, rngOf(run)) });
+      out.push(newcomer(run, t, chance == null ? ABILITY_CHANCE.reward : chance));
       w[t] *= 0.35;
     }
     return out;
   }
+  /* The trader's hands for hire: one of each kind of army, so a build can be aimed for. */
+  const SHOP_SLOTS = [
+    { name: 'light', types: { runner: 3, seer: 2, assassin: 2, martyr: 2 } },
+    { name: 'middle', types: { sapper: 3, major: 3, colonel: 1 } },
+    { name: 'heavy', types: { colonel: 3, captain: 2, warlord: 0.6 } },
+    { name: 'trap', types: { mine: 1 } },
+  ];
+  function abilityPrice(o) { return o.quirks.reduce((a, q) => a + 0.3 * (C.QUIRKS[q].tier || 1), 1); }
   function relicOffers(run, n, rarePref) {
     let pool = shuffled(run, relicPool(run));
     if (rarePref) pool.sort((a, b) => (C.RELICS[b].rarity === 'rare') - (C.RELICS[a].rarity === 'rare'));
@@ -596,8 +626,14 @@
   }
   function rewardOptions(run, kind) {
     const refits = refitOffers(run);
-    if (kind === 'elite') return relicOffers(run, 3, false).concat(refits);
-    if (kind === 'boss') return relicOffers(run, 3, true).concat(refits);
+    // Elites and masters also offer a piece with an ability for certain: uncommon or better, rare from a master.
+    // (only kinds of piece that can carry an ability that rare)
+    const gifted = minTier => {
+      const w = {}; for (const [t, x] of Object.entries(C.RECRUIT_WEIGHTS[run.act])) if (C.EARNABLE.some(q => (C.QUIRKS[q].tier || 1) >= minTier && C.QUIRKS[q].fits(t))) w[t] = x;
+      return newcomer(run, pickWeighted(run, w), 1, minTier);
+    };
+    if (kind === 'elite') return relicOffers(run, 2, false).concat([gifted(2)], refits);
+    if (kind === 'boss') return relicOffers(run, 2, true).concat([gifted(3)], refits);
     const opts = unitOffers(run, 2).concat(refits);
     const promotable = run.army.filter(canPromote);
     if (rand(run) < 0.45 && relicPool(run).length) opts.push(relicOffers(run, 1)[0]);
@@ -607,7 +643,10 @@
   }
 
   function takeOffer(run, o) {
-    if (o.kind === 'unit') { const u = addUnit(run, o.type); return `${articleCap(u.name)} ${u.name} joins the expedition.`; }
+    if (o.kind === 'unit') {
+      const u = addUnit(run, o.type); u.quirks = (o.quirks || []).slice();
+      return `${articleCap(u.name)} ${u.name}${u.quirks.length ? ` (${u.quirks.map(quirkName).join(', ')})` : ''} joins the expedition.`;
+    }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
     if (o.kind === 'promote') { const p = promote(run, o.uid); return p ? `Your ${roleOf(p.from)} is now a ${roleOf(p.to)}.` : ''; }
     if (o.kind === 'refit') {
@@ -642,7 +681,7 @@
       // Word goes up the stair, and more of the town comes down after you.
       run.reinforced = [];
       const n = run.act >= 5 ? 3 : 2;
-      for (const o of unitOffers(run, n)) { const u = addUnit(run, o.type); run.reinforced.push(u.uid); }
+      for (const o of unitOffers(run, n, ABILITY_CHANCE.stair)) { const u = addUnit(run, o.type); u.quirks = o.quirks.slice(); run.reinforced.push(u.uid); }
     }
     run.screen = 'map';
   }
@@ -654,7 +693,7 @@
   }
 
   function openShop(run) {
-    const units = unitOffers(run, 3).map(o => Object.assign(o, { price: priceOf(run, C.UNIT_PRICE[o.type]) }));
+    const units = SHOP_SLOTS.map(sl => unitOffers(run, 1, ABILITY_CHANCE.shop, sl.types)[0]).map(o => Object.assign(o, { price: priceOf(run, Math.round(C.UNIT_PRICE[o.type] * abilityPrice(o))) }));
     const relics = relicOffers(run, 3).map(o => Object.assign(o, { price: priceOf(run, C.RELICS[o.id].price) }));
     run.pending = { units, relics, sold: [] };
     run.screen = 'shop';
@@ -691,8 +730,8 @@
   function canWhelp(run) { return !!effects(run).run.litters && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
   function campWhelp(run) {
     if (!canWhelp(run)) return null;
-    const u = addUnit(run, 'runner'); leave(run);
-    return `Two of the dogs have whelped in the straw. A new ${u.name} joins the pack.`;
+    const u = recruitUnit(run, 'runner', ABILITY_CHANCE.stair); leave(run);
+    return `Two of the dogs have whelped in the straw. A new ${u.name}${u.quirks.length ? ` (${quirkName(u.quirks[0])})` : ''} joins the pack.`;
   }
   function campRest(run) { const n = restAmount(run); sanity(run, n); leave(run); return `You rest by the fire. (+${n} sanity)`; }
   function campTrain(run, uid) { const r = promote(run, uid); if (!r) return null; leave(run); return `Your ${roleOf(r.from)} is now a ${roleOf(r.to)}.`; }
@@ -732,7 +771,7 @@
   }
 
   return {
-    newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName,
+    newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     bossOf, masterRules, restAmount, learnSounds, raise, raiseTarget, raiseCost, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,

@@ -128,13 +128,28 @@
   }
 
   /* ---------- Quirks (earned by kills, or by events) ---------- */
+  /* Abilities: any new piece may come with one (rewards, recruits, the trader, the stair, events), and kills teach
+   * them. Each is a rule of its own, stated in one line. `tier` sets how rare it is; `fits(type)` which pieces can
+   * carry it. Only your pieces carry them, so a hidden horror never breaks the printed rules. */
+  const I_ = t => Engine.INFO[t];
   const QUIRKS = {
-    steady: { name: 'Steady', text: 'Wins tied fights.' },
-    sense:  { name: 'Forgery-sense', text: 'Knows a Counterfeit: attacks one and clears it, as your 3 does.' },
-    quick:  { name: 'Light-footed', text: 'Can move two squares in a line. The horrors take it for a runner (in the Kennel, for a dog).' },
-    marked: { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true },
+    steady:   { name: 'Steady', tier: 1, text: 'Wins tied fights.', fits: t => I_(t).mover },
+    sense:    { name: 'Forgery-sense', tier: 1, text: 'Clears traps, as a 3 does.', fits: t => I_(t).mover && t !== 'sapper' },
+    quick:    { name: 'Light-footed', tier: 1, text: 'Can move two squares in a line. The horrors take it for a runner (in the Kennel, for a dog).', fits: t => I_(t).mover && !I_(t).far },
+    wary:     { name: 'Wary', tier: 1, text: 'Once a fight, if its attack would lose, it draws back instead. Both pieces are still revealed.', fits: t => I_(t).mover },
+    fleet:    { name: 'Fleet', tier: 2, text: 'Moves any distance in a straight line and can attack at the end, as a runner does. The horrors take it for a runner.', fits: t => I_(t).mover && !I_(t).far && I_(t).rank <= 5 },
+    grudge:   { name: 'Grudge', tier: 2, text: 'Whatever destroys it is destroyed too.', fits: t => I_(t).mover && !I_(t).martyr },
+    rally:    { name: 'Rallying', tier: 2, text: 'Your pieces standing beside it win tied fights.', fits: t => I_(t).mover },
+    twofaced: { name: 'Two-faced', tier: 2, text: 'Starts every fight disguised as another of your ranks, free of your disguise count.', fits: t => I_(t).mover },
+    creeping: { name: 'Creeping', tier: 1, text: 'Once a fight, it may move one square.', fits: t => t === 'mine' },
+    barbed:   { name: 'Barbed', tier: 2, text: 'A piece that clears it falls with it.', fits: t => t === 'mine' },
+    slayer:   { name: 'Giant-killer', tier: 3, text: `Attacking first, it destroys the 7, as a 1 does.`, fits: t => I_(t).mover && I_(t).rank >= 2 && I_(t).rank <= 4 },
+    iron:     { name: 'Ironclad', tier: 3, text: 'Only a higher rank can destroy it (an equal one ties): not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.', fits: t => I_(t).mover && I_(t).rank >= 3 },
+    shade:    { name: 'Shade', tier: 3, text: 'After it destroys a piece, it is hidden again: the horrors forget what it is.', fits: t => I_(t).mover },
+    marked:   { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true, fits: () => true },
   };
-  const EARNABLE = ['steady', 'sense', 'quick'];
+  const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse);
+  const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Rare' };
 
   /* ---------- Relics ---------- */
   const RELICS = {
@@ -636,6 +651,6 @@
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
     SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, SOUNDS, SOUND_KINDS, dealSounds, DEPTHS,
-    enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS,
+    enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME,
   };
 });

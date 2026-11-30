@@ -412,3 +412,35 @@ test('master doctrines: floor I masters bring a host to match the party', () => 
     assert.ok(movers('enemy') >= Math.min(movers('player'), Run.capacity(1) - 3), `${id} ${start} +${extra}: ${movers('enemy')} vs ${movers('player')}`);
   }
 });
+
+test('army building: new pieces can bring abilities that fit them; the trader has a slot for every kind of army', () => {
+  let withAbility = 0, n = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const run = Run.newRun({ seed });
+    for (const o of Run.rewardOptions(run, 'fight').filter(o => o.kind === 'unit')) {
+      n++; if (o.quirks.length) withAbility++;
+      for (const q of o.quirks) assert.ok(C.QUIRKS[q].fits(o.type), `${q} on ${o.type}`);
+    }
+    // elites and masters always offer a piece with an ability, uncommon or rare
+    const e = Run.rewardOptions(run, 'elite').find(o => o.kind === 'unit');
+    assert.ok(e && e.quirks.length && C.QUIRKS[e.quirks[0]].tier >= 2);
+    const b = Run.rewardOptions(run, 'boss').find(o => o.kind === 'unit');
+    assert.ok(b && b.quirks.length && C.QUIRKS[b.quirks[0]].tier === 3);
+    // the trader: a light piece, a middle one, a heavy one and a trap; an ability costs more
+    Run.openShop(run);
+    const units = run.pending.units;
+    assert.equal(units.length, 4);
+    assert.ok(Engine.INFO[units[0].type].rank <= 2 && Engine.INFO[units[0].type].mover);
+    assert.ok([3, 4, 5].includes(Engine.INFO[units[1].type].rank));
+    assert.ok(Engine.INFO[units[2].type].rank >= 5);
+    assert.equal(units[3].type, 'mine');
+    for (const o of units) assert.ok(o.price >= Math.round(C.UNIT_PRICE[o.type] * (o.quirks.length ? 1.25 : 1) * 0.8));
+    // the piece you take keeps its ability
+    const o = units.find(x => x.quirks.length);
+    if (o) { run.silver = 999; Run.buy(run, 'unit', units.indexOf(o)); assert.deepEqual(run.army[run.army.length - 1].quirks, o.quirks); }
+  }
+  assert.ok(withAbility > n * 0.2 && withAbility < n * 0.55, `${withAbility}/${n} reward pieces had an ability`);
+  // no personal names: a piece is called by its role
+  const run = Run.newRun({ seed: 3, start: 'dig' });
+  for (const u of run.army) assert.equal(u.name, C.name('player', u.type));
+});

@@ -193,11 +193,14 @@ function armyNeeds(run) {
     seer: have('seer') === 0 ? 2 : 0, mine: have('mine') === 0 ? 2 : 0,
   };
 }
-function unitWorth(run, type) { return UNIT_WORTH[type] + (armyNeeds(run)[type] || 0); }
+// An ability adds to a piece's worth by its tier (rarer ones change more fights).
+const ABILITY_WORTH = { 1: 1.5, 2: 2.5, 3: 4 };
+const abilityWorth = qs => (qs || []).reduce((a, q) => a + (C.QUIRKS[q] && !C.QUIRKS[q].curse ? ABILITY_WORTH[C.QUIRKS[q].tier || 1] : -4), 0);
+function unitWorth(run, type, quirks) { return UNIT_WORTH[type] + (armyNeeds(run)[type] || 0) + abilityWorth(quirks); }
 function runValue(run) {
   if (run.screen === 'over') return run.over && run.over.won ? 1000 : -1000;
   let v = run.sanity * 1.4 + run.silver * 0.12;
-  for (const u of run.army) v += UNIT_WORTH[u.type] * 2 - (u.quirks.indexOf('marked') >= 0 ? 4 : 0) + (u.quirks.length ? 1 : 0);
+  for (const u of run.army) v += UNIT_WORTH[u.type] * 2 - (u.quirks.indexOf('marked') >= 0 ? 4 : 0) + abilityWorth(u.quirks.filter(q => q !== 'marked'));
   for (const id of run.relics) v += (RELIC_WORTH[id] || 4) * 1.5;
   return v;
 }
@@ -230,7 +233,7 @@ const smartChoices = {
     let best = null, bv = 1;
     opts.forEach((o, i) => {
       let v = 0;
-      if (o.kind === 'unit') v = unitWorth(run, o.type) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.4);
+      if (o.kind === 'unit') v = unitWorth(run, o.type, o.quirks) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.4);
       if (o.kind === 'relic') v = RELIC_WORTH[o.id] || 4;
       if (o.kind === 'promote') { const u = run.army.find(x => x.uid === o.uid); v = UNIT_WORTH[C.PROMOTE[u.type]] - UNIT_WORTH[u.type] + 1; }
       if (v > bv) { bv = v; best = i; }
@@ -239,7 +242,7 @@ const smartChoices = {
   },
   recruit(run) {
     let best = null, bv = 0;
-    run.pending.offers.forEach((o, i) => { const v = unitWorth(run, o.type); if (v > bv) { bv = v; best = i; } });
+    run.pending.offers.forEach((o, i) => { const v = unitWorth(run, o.type, o.quirks); if (v > bv) { bv = v; best = i; } });
     return best;
   },
   shop(run) {
@@ -247,7 +250,7 @@ const smartChoices = {
     if (ratio < 0.55 && run.silver >= Run.SERVICES.rest.price) Run.buy(run, 'rest');
     for (let pass = 0; pass < 4; pass++) {
       const items = [];
-      p.units.forEach((o, i) => { if (p.sold.indexOf('unit' + i) < 0 && run.silver >= o.price) items.push({ kind: 'unit', i, v: unitWorth(run, o.type) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.3), cost: o.price }); });
+      p.units.forEach((o, i) => { if (p.sold.indexOf('unit' + i) < 0 && run.silver >= o.price) items.push({ kind: 'unit', i, v: unitWorth(run, o.type, o.quirks) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.3), cost: o.price }); });
       p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: RELIC_WORTH[o.id] || 4, cost: o.price }); });
       items.sort((a, b) => b.v / b.cost - a.v / a.cost);
       const it = items.find(x => x.v / x.cost > 0.075);

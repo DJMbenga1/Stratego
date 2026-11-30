@@ -655,3 +655,61 @@ test('review fixes: a runner going exactly two squares beside a walking pack is 
   u.mods.player.formation = true;
   assert.ok(Math.abs(score() - plain) < 0.5, `formation of a piece about to fall changed the score: ${plain} -> ${score()}`);
 });
+
+test('abilities: each piece ability does what its line says', () => {
+  const O = (a, d, aq, dq, am, dm) => Engine.outcome(a, d, { attQuirks: aq || [], defQuirks: dq || [], attMods: am, defMods: dm });
+  // Giant-killer: a 3 striking the 7 first destroys it; Ironclad stops it, and stops a 1 too.
+  assert.equal(O('sapper', 'warlord', ['slayer']), 'attacker');
+  assert.equal(O('warlord', 'sapper', [], ['slayer']), 'attacker');               // only when it attacks
+  assert.equal(O('sapper', 'warlord', ['slayer'], ['iron']), 'defender');
+  assert.equal(O('assassin', 'warlord', [], ['iron']), 'defender');
+  assert.equal(O('captain', 'warlord', [], ['iron']), 'defender');                // rank still decides
+  assert.equal(O('warlord', 'captain', [], ['iron']), 'attacker');                // a higher rank destroys it
+  // Grudge: whatever destroys it is destroyed too, unless the killer is Ironclad.
+  assert.equal(O('captain', 'major', [], ['grudge']), 'both');
+  assert.equal(O('major', 'captain', ['grudge']), 'both');
+  assert.equal(O('captain', 'major', ['iron'], ['grudge']), 'attacker');
+  assert.equal(O('warlord', 'martyr', ['iron']), 'attacker');                       // a martyr cannot take an Ironclad piece
+  // Barbed trap: the 3 that clears it falls too.
+  assert.equal(O('sapper', 'mine', [], ['barbed']), 'both');
+  assert.equal(O('captain', 'mine', [], ['barbed']), 'defender');
+  // Fleet runs like a runner, and reads as one.
+  const s = setup([['major', 5, 0], ['banner', 5, 5]], [['runner', 0, 0], ['banner', 0, 5]]);
+  Engine.byId(s, 'p0').quirks = ['fleet'];
+  assert.ok(Engine.movesFor(s, Engine.byId(s, 'p0')).some(m => m.r === 1 && m.c === 0));
+  Engine.applyMove(s, { pieceId: 'p0', r: 1, c: 0 });
+  assert.equal(Engine.byId(s, 'p0').movedFar, true);
+  // Wary draws back once; Creeping traps step once; Two-faced starts disguised; all from the start of the battle.
+  const t = setup([['major', 5, 0], ['mine', 5, 2], ['runner', 5, 3], ['captain', 4, 4], ['banner', 5, 5]], [['runner', 0, 0], ['banner', 0, 5]]);
+  Engine.byId(t, 'p0').quirks = ['wary']; Engine.byId(t, 'p1').quirks = ['creeping']; Engine.byId(t, 'p2').quirks = ['twofaced'];
+  t.armies.player = { major: 1, mine: 1, runner: 1, captain: 1, banner: 1 };
+  t.phase = 'deploy';
+  Engine.startBattle(t);
+  assert.equal(Engine.byId(t, 'p0').withdraws, 1);
+  assert.equal(Engine.byId(t, 'p1').moveOnce, 1);
+  const face = Engine.byId(t, 'p2').mask;
+  assert.ok(face && face !== 'runner' && face !== 'banner', 'two-faced wears another rank: ' + face);
+  assert.equal(Engine.viewFor(t, 'enemy').pieces.find(p => p.id === 'p2').type, face);
+  // Rallying: a piece beside it wins ties.
+  const u = setup([['major', 3, 2], ['seer', 4, 2], ['banner', 5, 5]], [['major', 2, 2], ['banner', 0, 5]]);
+  assert.equal(Engine.resolve(u, Engine.byId(u, 'p0'), Engine.byId(u, 'e0')), 'both');
+  Engine.byId(u, 'p1').quirks = ['rally'];
+  assert.equal(Engine.resolve(u, Engine.byId(u, 'p0'), Engine.byId(u, 'e0')), 'attacker');
+  // Shade: after a kill it is hidden again, and the horrors forget it.
+  const v = setup([['captain', 3, 2], ['banner', 5, 5]], [['major', 2, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  Engine.byId(v, 'p0').quirks = ['shade'];
+  const ev = Engine.applyMove(v, { pieceId: 'p0', r: 2, c: 2 });
+  assert.equal(ev.attack.result, 'attacker');
+  assert.equal(Engine.byId(v, 'p0').revealed, false);
+  assert.equal(Engine.viewFor(v, 'enemy').pieces.find(p => p.id === 'p0').type, null);
+});
+
+test('seven ranks: the ladder, the 1 against the 7, and the officers', () => {
+  assert.equal(Engine.TOP_RANK, 7);
+  assert.deepEqual(['warlord', 'captain', 'colonel', 'major', 'sapper'].map(t => Engine.INFO[t].rank), [7, 6, 5, 4, 3]);
+  assert.equal(Engine.combat('assassin', 'warlord'), 'attacker');
+  assert.equal(Engine.combat('assassin', 'captain'), 'defender');
+  assert.equal(Engine.combat('colonel', 'major'), 'attacker');
+  assert.equal(Engine.combat('major', 'sapper'), 'attacker');
+  assert.equal(Engine.combat('colonel', 'colonel'), 'both');
+});

@@ -244,6 +244,13 @@
 
   /* Begin the fight. Applies fight-start relic effects; returns a list of notes. */
   function startBattle(s) {
+    // Two-faced: a piece that starts every fight disguised, free of the side's disguise count, as a rank its army
+    // could still show (the same limit as any disguise).
+    for (const p of s.pieces) {
+      if (!p.alive || p.mask || !hasQuirk(p, 'twofaced')) continue;
+      const faces = TYPES.filter(t => t !== p.type && t !== 'banner' && (s.armies[p.owner][t] || 0) > 0 && maskRoom(s, p, t) > 0);
+      if (faces.length) p.mask = faces[Math.floor(nextRand(s) * faces.length)];
+    }
     s.phase = 'battle';
     s.turn = 'player';
     const notes = [];
@@ -251,8 +258,8 @@
       const m = s.mods[p.owner];
       p.gazes = 0;
       // A seer (the Medium, the Listener) can draw back from one attack that goes wrong each fight.
-      p.withdraws = (INFO[p.type].withdraw ? INFO[p.type].withdraw + (m.extraWithdraw || 0) : 0) + (p.type === 'sapper' && m.sapperWithdraw ? 1 : 0);
-      p.moveOnce = p.type === 'mine' && m.wardsMove ? 1 : 0;
+      p.withdraws = (INFO[p.type].withdraw ? INFO[p.type].withdraw + (m.extraWithdraw || 0) : 0) + (p.type === 'sapper' && m.sapperWithdraw ? 1 : 0) + (hasQuirk(p, 'wary') ? 1 : 0);
+      p.moveOnce = p.type === 'mine' && (m.wardsMove || hasQuirk(p, 'creeping')) ? 1 : 0;
       if (hasQuirk(p, 'marked')) { p.revealed = true; p.mask = null; notes.push({ kind: 'marked', id: p.id }); }
     }
     for (const side of ['player', 'enemy']) {
@@ -319,7 +326,8 @@
     if (p.type === 'warlord' && m.engineFive && s.phase === 'battle' && s.turnCount % 2 === 0 &&
         s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && q.type !== 'warlord' && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && movesFor(s, q).length)) return out;
     const packed = m.pack && m.pack.indexOf(p.type) >= 0;
-    const reach = INFO[p.type].far ? 99 : hasQuirk(p, 'quick') || packed ? 2 : 1;
+    const far = INFO[p.type].far || hasQuirk(p, 'fleet');   // Fleet: runs like a 2
+    const reach = far ? 99 : hasQuirk(p, 'quick') || packed ? 2 : 1;
     const attacks = INFO[p.type].mover;
     // Tunnels: under one square of shelving, water or rock (never an Eye) to the open square beyond.
     if (m.tunnel && INFO[p.type].mover) {
@@ -337,10 +345,10 @@
       while (inBounds(s, r, c) && !isLake(s, r, c) && n < reach) {
         const q = pieceAt(s, r, c);
         if (q) {
-          if (q.owner !== p.owner && attacks) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !INFO[p.type].far ? true : undefined });
+          if (q.owner !== p.owner && attacks) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !far ? true : undefined });
           break;
         }
-        out.push({ pieceId: p.id, r, c, attack: null, step2: n > 0 && !INFO[p.type].far ? true : undefined });
+        out.push({ pieceId: p.id, r, c, attack: null, step2: n > 0 && !far ? true : undefined });
         r += dr; c += dc; n++;
       }
     }
@@ -380,15 +388,23 @@
     if (def === 'mine' && aq.indexOf('sense') >= 0) r = 'attacker';   // Forgery-sense: knows a Counterfeit, as an Antiquarian does
     if (att === 'assassin' && def === 'captain' && am.assassinKillsCaptain) r = 'attacker';
     if (att === 'assassin' && def === 'warlord' && dm.engineFive) r = 'defender';   // a machine has no eye to put out
+    // Giant-killer: strikes the 7 down as a 1 does.
+    if (def === 'warlord' && aq.indexOf('slayer') >= 0 && !dm.engineFive) r = 'attacker';
+    // Ironclad: only a higher rank destroys it (or an equal one, in a tie), never an exception.
+    if (dq.indexOf('iron') >= 0 && def !== 'banner' && def !== 'mine' && r === 'attacker' && INFO[att].rank < INFO[def].rank) r = 'defender';
     if (r === 'both') {
       const aWins = am.tiesWin || (att === 'captain' && am.captainTies) || (att === 'warlord' && am.warlordTies) || aq.indexOf('steady') >= 0;
       const dWins = dm.tiesWin || (def === 'captain' && dm.captainTies) || (def === 'warlord' && dm.warlordTies) || dq.indexOf('steady') >= 0;
       if (aWins && !dWins) r = 'attacker';
       else if (dWins && !aWins) r = 'defender';
     }
-    // The martyr takes its killer with it; a Walking Engine (engineFive) has nothing to drown.
-    if (r === 'defender' && INFO[att].martyr && !(def === 'warlord' && dm.engineFive)) r = 'both';
-    if (r === 'attacker' && INFO[def].martyr && !(att === 'warlord' && am.engineFive)) r = 'both';
+    // The martyr (and a piece with a Grudge) takes its killer with it; a Walking Engine (engineFive) has nothing
+    // to drown, and an Ironclad piece is never taken down by an exception.
+    const grudge = (t, q) => INFO[t].martyr || q.indexOf('grudge') >= 0;
+    if (r === 'defender' && grudge(att, aq) && !(def === 'warlord' && dm.engineFive) && dq.indexOf('iron') < 0) r = 'both';
+    if (r === 'attacker' && grudge(def, dq) && !(att === 'warlord' && am.engineFive) && aq.indexOf('iron') < 0) r = 'both';
+    // Barbed trap: the 3 that clears it falls with it.
+    if (def === 'mine' && r === 'attacker' && dq.indexOf('barbed') >= 0) r = 'both';
     return r;
   }
 
@@ -400,6 +416,7 @@
     const m = s.mods[p.owner], out = p.quirks.slice();
     const friendNear = pred => DIRS.some(([dr, dc]) => { const f = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc); return f && f !== foe && f.owner === p.owner && f.alive && pred(f); });
     if (m.formation && friendNear(() => true)) out.push('steady');
+    if (friendNear(f => f.quirks && f.quirks.indexOf('rally') >= 0)) out.push('steady');   // Rallying: pieces beside it win ties
     if (attacking !== false && m.pack && m.pack.indexOf(p.type) >= 0 && friendNear(f => m.pack.indexOf(f.type) >= 0)) out.push('steady');
     return out;
   }
@@ -488,6 +505,8 @@
         if (result === 'withdrew') { /* both stay where they stood */ }
         else if (result === 'capture' || result === 'attacker') {
           q.alive = false; q.killedBy = p.type; p.kills++; p.lastFrom = from; p.r = to[0]; p.c = to[1];
+          // Shade: after it destroys a piece it slips back into the dark. The other side forgets what it saw.
+          if (hasQuirk(p, 'shade') && result !== 'capture') { p.revealed = false; p.mask = null; if (s.facts[opponent(p.owner)]) delete s.facts[opponent(p.owner)][p.id]; ev.shaded = p.id; }
         } else if (result === 'defender') {
           p.alive = false; p.killedBy = q.type; q.kills++;
         } else {
