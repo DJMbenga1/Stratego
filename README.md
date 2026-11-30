@@ -1,68 +1,65 @@
 # Face Down
 
-A hidden-rank tactics roguelike, inspired by Stratego. Every enemy piece starts face down: you find out what each one is by deduction, scouting, or attacking it. The pitch and market check are in [`docs/DESIGN.md`](docs/DESIGN.md).
+A Lovecraftian tactics roguelike in pixel art, inspired by Stratego. Every horror starts face down. You learn what each one is by deduction, scouting, or attacking it, while bluffing about your own pieces. The original pitch and market check are in [`docs/DESIGN.md`](docs/DESIGN.md).
 
-This is the browser prototype for **milestone 1** of the build plan: one fight, no roguelike yet. It also includes the **milestone 2** deduction layer as a setting, so both questions can be tested:
+This is a playable prototype covering milestones 1–6 of the build plan: fights, the deduction layer, an AI that reasons from its own beliefs and can be fooled by disguises, a three-act run with permadeath, a content pass, and the theme.
 
-1. *Is probing and striking fun on its own?* Set Deduction help to **Off**.
-2. *Does deducing feel clever, or like homework?* Set it to **Pencil marks**, or **Pencil marks and odds**.
+## Play
 
-## Run it
-
-Open `index.html` in a browser. There's no build step and no dependencies. Fonts load from Google Fonts and fall back to system fonts offline.
+Open `index.html` in a browser. There's no build step and no dependencies. Fonts load from Google Fonts and fall back to system fonts offline. Your expedition saves in the browser, so you can close the tab and continue later.
 
 ```sh
-npm test         # rules, deduction and AI tests (Node 18+)
-npm run sim      # AI vs AI: win rates, endings, fight length
+npm test         # rules, deduction, AI and full-run tests (Node 18+)
+npm run sim      # AI vs AI single fights: win rates, endings, length
+npm run runsim   # whole runs played by the AI with sensible choices
 npm run build    # bundle into one file: dist/face-down.html
 ```
 
-## The fight
+## The game
 
-| | Skirmish (default) | Battle |
-| --- | --- | --- |
-| Board | 6×6, two lakes | 8×8, two lakes |
-| Pieces a side | 8 | 12 |
-| Turn limit | 40 | 60 |
+**A fight.** Deploy your pieces in your back rows, optionally disguising one, then take turns moving. Moving onto a horror attacks it, and both pieces are revealed. Higher rank wins and equal ranks both die. Win by seizing the Idol or destroying every horror that can move.
 
-The ranks use their own names, not Stratego's:
+**A run.** Three acts on growing boards (6×6, 7×7, 8×8). Each act is a branching map of fights, elites, traders, rest sites, recruits and strange events, ending in a boss. Your pieces carry over between fights. Pieces killed by a Shoggoth, Deep One, Cultist, Sigil or Bloat are lost for good; the rest are only wounded. **Sanity** is the run's life bar. Seeing great horrors and losing fights drain it. At zero your notes stop making sense, and losing a fight at zero ends the run.
 
-| Piece | Rank | Rule |
-| --- | --- | --- |
-| Warlord | 5 | Beats everything, but dies if an Assassin attacks it |
-| Captain | 4 | |
-| Sapper | 3 | The only piece that can clear a Mine |
-| Runner | 2 | Moves any distance in a straight line and can attack at the end of the run |
-| Assassin | 1 | Kills the Warlord when it attacks first |
-| Mine | – | Never moves; destroys any attacker except a Sapper |
-| Banner | – | Never moves; capture it to win |
+| Rank | Your expedition | The horrors | Rule |
+| --- | --- | --- | --- |
+| 5 | Occultist | Shoggoth | Beats everything, but dies to the enemy's rank-1 killer if it strikes first |
+| 4 | Veteran | Deep One | |
+| 3 | Scholar | Ghoul | The only piece that survives attacking a Sigil or Ward |
+| 2 | Hound | Nightgaunt | Moves any distance in a line and can attack at the end |
+| 2 | Medium | Watcher | Once per fight, gazes at an adjacent hidden piece to reveal it |
+| 1 | Saboteur | Cultist | Kills the enemy rank 5 when it attacks first |
+| 1 | Zealot | Bloat | Takes its killer with it |
+| – | Ward | Sigil | Never moves; destroys attackers except the enemy rank 3 |
+| – | Tome | Idol | Never moves; lose it and you lose the fight |
 
-Attacking reveals both pieces. Higher rank wins; equal ranks both die. You win by taking the Banner or by destroying every enemy piece that can move. At the turn limit, the side with more moving pieces wins.
+## Systems
 
-Army composition is always public, and only placement is hidden, as the design doc's fairness rule asks.
+- **Deduction.** Each hidden horror shows pencil-mark letters for what it could still be: S Shoggoth, D Deep One, G Ghoul, N Nightgaunt, W Watcher, C Cultist, B Bloat, X Sigil, I Idol. The marks come only from public facts: the army list, movement, flights, reveals, and your quirks. The solver is exact, and also gives the odds in "Pencil marks and odds" mode. When a bluff makes the evidence contradictory, it relaxes the weakest facts instead of failing.
+- **An AI you can fool.** The AI receives only a view with your hidden ranks removed. It runs the same deduction on your army. A **disguise** shows the horrors a false rank until the piece fights, moves in a way that rank can't, or the real one is seen. After each fight, a panel shows what the horrors believed about each of your pieces.
+- **Ambushes.** Win a fight the horrors expected to win and you earn silver.
+- **Relics.** 20 relics, most of which bend a rule: the lantern (reveals a 3×3 area), masks, ties going to you, Wards that can step once, Hounds that sniff out neighbours, Scholars who can gaze, and more.
+- **Quirks.** Pieces with 2 and 5 kills learn Steady (wins ties), Ward-sense (smells Sigils) or Fleet-footed (moves two squares, so the horrors take it for a Hound). Some events Mark a piece instead, a curse.
+- **Bosses.** The Keeper of the Shrine walls its Idol with Sigils. The Mirror-Thing copies your army. The Crawling Chaos reshuffles its hidden horrors every fourth turn. Losing to a boss costs sanity and sends you back one step.
+- **Unlocks.** Two more starting expeditions unlock: one by reaching Act II, the other by winning a run.
+- **Settings.** Deduction help (off, marks, or marks with odds), an overlay of the horrors' beliefs about your pieces, and sound. All sound effects are synthesized; there are no audio files.
 
-## What's in the prototype
-
-- **Deduction layer.** Every hidden enemy tile shows pencil marks: the ranks it could still be. They come from public facts only: the army list, which pieces have moved (so can't be a Mine or Banner), which have run more than one square (Runners), and every reveal. The solver is exact: it counts every arrangement consistent with what you've seen, which also gives the odds in "Pencil marks and odds" mode. A piece narrowed to one rank shows that rank in a dashed ring.
-- **Attack preview.** With a piece selected, each attack target shows a "Win", "Lose" or "Trade" badge when the outcome is certain, or a win percentage in odds mode.
-- **An AI that doesn't cheat.** The AI only ever receives a *view* of the game with your unrevealed ranks removed. It runs the same deduction solver on your army and scores moves by expected value. Turn on *Show what the enemy believes* to see its read on each of your pieces, the seed of milestone 3's bluffing.
-- **Setup.** Your army starts in a random sensible layout: Banner on the back row with something in front of it, and every open lane covered. Tap two squares to swap. The deploy bar warns you if you open a lane or leave your Banner exposed.
-
-In AI-vs-AI simulation, Skirmish fights last a median of 18 turns, and the two sides win about equally often. The AI beats a random mover about 9 times in 10.
+In simulation, an AI player making simple, sensible choices reaches Act II about half the time and wins about one run in ten. A human using the deduction help and disguises deliberately should do better.
 
 ## Code
 
 | File | What it does |
 | --- | --- |
-| `js/engine.js` | Rules: board, moves, combat, win checks, per-side views. Plain JSON state |
+| `js/engine.js` | Rules: board, moves, combat with relic and quirk rules, disguises, gaze, lantern, boss twists, per-side views |
 | `js/deduce.js` | Candidate sets and odds for hidden pieces |
 | `js/ai.js` | Setup and move choice from a view, never the true state |
-| `js/ui.js` | Rendering and input |
-| `css/style.css` | Layout, light and dark themes |
-| `test/` | Unit tests (`node:test`) and the AI-vs-AI simulator |
+| `js/content.js` | Names, relics, quirks, encounters, bosses, starting expeditions, events |
+| `js/run.js` | The run: map, nodes, army, sanity, rewards, shop, camp, events, and the fight controller |
+| `js/sprites.js` | Pixel-art renderer, palette, procedural floor and water tiles |
+| `js/art-units.js`, `js/art-icons.js` | The pixel art, as text grids |
+| `js/audio.js` | Synthesized sound effects |
+| `js/ui.js`, `css/style.css` | Screens, HUD, input, animation |
+| `tools/sprite-sheet.html` | Every sprite at 1×, 2× and 3× |
+| `test/` | Unit tests, full-run autoplay tests, simulators |
 
-The engine, deduction and AI files load as plain scripts in the browser and as CommonJS modules in Node.
-
-## Next: milestone 3
-
-The AI already keeps a belief model of your army. Milestone 3 adds one disguise: a piece that shows the enemy a false rank. The AI's beliefs would then be bent by a false reveal, and a post-fight screen would show what it thought ("it thought your 3 was a 5").
+The game logic files load as plain scripts in the browser and as CommonJS modules in Node, so the same code is tested and played.

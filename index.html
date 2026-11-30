@@ -8,75 +8,23 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Saira+Stencil+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Jersey+10&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <!-- artifact:end-head -->
 </head>
 <body>
 <!-- artifact:body -->
-<div class="app">
-  <header class="top">
-    <h1>Face Down</h1>
-    <p class="sub">Every enemy piece starts face down. Find out what it is before it finds you.</p>
-  </header>
-
-  <main class="layout">
-    <section class="play" aria-label="Board">
-      <div class="statusbar">
-        <span id="status" class="status">Deploy your army</span>
-        <span id="turn" class="turn"></span>
-      </div>
-      <div id="report" class="report" aria-live="polite"></div>
-      <div class="housing">
-        <div id="board" class="board" role="grid"></div>
-        <div id="endcard" class="endcard" hidden></div>
-      </div>
-      <div id="actions" class="actions"></div>
-    </section>
-
-    <aside class="side">
-      <section class="card" id="inspect" aria-live="polite"></section>
-      <section class="card" id="armies"></section>
-      <section class="card">
-        <h2>Battle log</h2>
-        <ol id="log" class="log"></ol>
-      </section>
-      <section class="card settings">
-        <h2>Settings</h2>
-        <label class="field" for="opt-preset"><span>Board</span>
-          <select id="opt-preset"></select>
-        </label>
-        <label class="field" for="opt-deduce"><span>Deduction help</span>
-          <select id="opt-deduce">
-            <option value="off">Off: remember it yourself</option>
-            <option value="marks">Pencil marks</option>
-            <option value="odds">Pencil marks and odds</option>
-          </select>
-        </label>
-        <label class="check" for="opt-enemyview">
-          <input type="checkbox" id="opt-enemyview">
-          <span>Show what the enemy believes about your army</span>
-        </label>
-        <button type="button" id="btn-new" class="btn ghost">New fight</button>
-      </section>
-      <details class="card rules">
-        <summary>How to play</summary>
-        <ul>
-          <li><b>Deploy.</b> Tap two of your squares to swap pieces, or shuffle. The enemy's army list is public; where each piece stands is not.</li>
-          <li><b>Move.</b> Tap a piece, then a square. Pieces step one square. Runners (2) move any distance in a straight line and can attack at the end of the run. Mines and the Banner never move.</li>
-          <li><b>Attack.</b> Moving onto an enemy piece reveals both. Higher rank wins, equal ranks both die.</li>
-          <li><b>Exceptions.</b> An Assassin (1) that attacks the Warlord (5) kills it. A Mine destroys any attacker except a Sapper (3), which clears it.</li>
-          <li><b>Win</b> by capturing the enemy Banner, or by destroying every enemy piece that can move. After the turn limit, the side with more moving pieces wins.</li>
-          <li><b>Deduce.</b> Pencil marks show what each hidden enemy piece could still be: a piece that moves can't be a Mine or Banner, a piece that runs is a Runner, and every reveal crosses a rank off the rest.</li>
-          <li><b>Bluff.</b> The enemy knows only what you've shown it, and it reasons the same way. A piece it has never seen move might be a Mine to it.</li>
-        </ul>
-      </details>
-    </aside>
-  </main>
-</div>
+<div id="fog" aria-hidden="true"></div>
+<div class="app"><main id="screen"></main></div>
 <script src="js/engine.js"></script>
 <script src="js/deduce.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/content.js"></script>
+<script src="js/run.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/art-units.js"></script>
+<script src="js/art-icons.js"></script>
+<script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
 <!-- artifact:end -->
 </body>

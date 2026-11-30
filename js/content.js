@@ -15,9 +15,14 @@
     player: { warlord: 'Occultist', captain: 'Veteran', sapper: 'Scholar', runner: 'Hound', seer: 'Medium',
               assassin: 'Saboteur', martyr: 'Zealot', mine: 'Ward', banner: 'Tome' },
     enemy:  { warlord: 'Shoggoth', captain: 'Deep One', sapper: 'Ghoul', runner: 'Nightgaunt', seer: 'Watcher',
-              assassin: 'Cultist', martyr: 'Spawn', mine: 'Sigil', banner: 'Idol' },
+              assassin: 'Cultist', martyr: 'Bloat', mine: 'Sigil', banner: 'Idol' },
   };
-  const PLURAL = { 'Deep One': 'Deep Ones', 'Medium': 'Mediums', 'Spawn': 'Spawn' };
+  const PLURAL = { 'Deep One': 'Deep Ones', 'Medium': 'Mediums' };
+  // One letter per type, for pencil marks (ranks repeat, so numbers can't tell types apart).
+  const MARKS = {
+    player: { warlord: 'O', captain: 'V', sapper: 'S', runner: 'H', seer: 'M', assassin: 'T', martyr: 'Z', mine: 'W', banner: 'B' },
+    enemy:  { warlord: 'S', captain: 'D', sapper: 'G', runner: 'N', seer: 'W', assassin: 'C', martyr: 'B', mine: 'X', banner: 'I' },
+  };
   function name(side, type) { return NAMES[side][type]; }
   function plural(side, type) { const n = NAMES[side][type]; return PLURAL[n] || n + 's'; }
   function label(side, type) {
@@ -298,7 +303,7 @@
   ];
 
   return {
-    NAMES, name, plural, label, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
+    NAMES, MARKS, name, plural, label, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
     SANITY, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS,
   };

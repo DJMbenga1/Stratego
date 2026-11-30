@@ -1,285 +1,597 @@
-/* Face Down: browser UI. Renders the board and panels, handles taps,
- * and runs the enemy turn through the AI (which only gets a view). */
+/* Face Down: browser UI. Title, expedition picker, act map, fights (deploy,
+ * battle, result), rewards, recruits, shop, camp, events, game over, plus the
+ * HUD, roster and menu. The enemy turn runs through the AI with a view only. */
 (function () {
   'use strict';
-  const { Engine, Deduce, AI } = window.FD;
+  const FD = window.FD;
+  const { Engine, Deduce, AI, Run } = FD;
+  const C = FD.Content, S = FD.Sprites, SND = FD.Audio;
   const { INFO, TYPES } = Engine;
   const $ = s => document.querySelector(s);
-
-  /* ---------- Icons ---------- */
-  const spikes = [0, 45, 90, 135, 180, 225, 270, 315]
-    .map(a => `<rect x="11" y="1" width="2" height="6" rx="1" transform="rotate(${a} 12 12)"/>`).join('');
-  const ICON = {
-    mine: `<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="12" r="6.3"/>${spikes}</g></svg>`,
-    banner: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="4" y="2" width="2.4" height="20" rx="1"/><path d="M6.4 3h13l-3.4 4.8 3.4 4.8h-13z"/></g></svg>',
-    eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5C6.5 5 2.7 9.3 1.5 12c1.2 2.7 5 7 10.5 7s9.3-4.3 10.5-7C21.3 9.3 17.5 5 12 5zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4zm0-2.2a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>',
-  };
-  const glyph = t => ICON[t] || INFO[t].glyph;
-  const label = t => INFO[t].mover ? `${INFO[t].name} (${INFO[t].rank})` : INFO[t].name;
-  const article = t => /^[AEIOU]/.test(INFO[t].name) ? 'an' : 'a';
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const pct = x => Math.round(x * 100) + '%';
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ROMAN = ['I', 'II', 'III'];
 
-  /* ---------- Settings (per-viewer convenience) ---------- */
-  const settings = { preset: 'skirmish', deduce: 'marks', enemyView: false };
-  try { Object.assign(settings, JSON.parse(localStorage.getItem('facedown.settings') || '{}')); } catch (e) { /* no storage */ }
-  if (!Engine.PRESETS[settings.preset]) settings.preset = 'skirmish';
-  function saveSettings() { try { localStorage.setItem('facedown.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } }
+  /* ---------- Sprites ---------- */
+  function spr(name, cls, fallback) {
+    const u = S && S.url(name);
+    if (!u) return `<span class="spr fb ${cls || ''}">${esc(fallback || '?')}</span>`;
+    const u2 = !reduced && S.has(name + '@2') && S.url(name + '@2');
+    if (u2) return `<img class="spr f1 ${cls || ''}" src="${u}" alt="" draggable="false"><img class="spr f2 ${cls || ''}" src="${u2}" alt="" draggable="false">`;
+    return `<img class="spr ${cls || ''}" src="${u}" alt="" draggable="false">`;
+  }
+  const unitSpr = (side, type, cls) => spr((side === 'player' ? 'p_' : 'e_') + type, cls, C.MARKS[side][type]);
+  const NODE_INFO = {
+    fight: { name: 'Fight', icon: 'n_fight' }, elite: { name: 'Elite', icon: 'n_elite' }, boss: { name: 'Boss', icon: 'n_boss' },
+    shop: { name: 'Trader', icon: 'n_shop' }, camp: { name: 'Rest', icon: 'n_camp' }, event: { name: 'Unknown', icon: 'n_event' },
+    recruit: { name: 'Recruit', icon: 'n_recruit' },
+  };
 
-  /* ---------- State ---------- */
-  let game = null;
-  let log = [];
-  let report = null;
-  let gameId = 0;
-  let ui = freshUi();
-  function freshUi() {
-    return { sel: null, inspect: null, deploySel: null, busy: false, showEnd: true, flips: [], clashAt: null, fresh: false };
+  /* ---------- Settings, meta progress, saves ---------- */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+  };
+  const settings = Object.assign({ deduce: 'marks', enemyView: false, sound: true }, store.get('facedown.settings', {}));
+  const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {} }, store.get('facedown.meta', {}));
+  SND.muted = !settings.sound;
+  const saveSettings = () => store.set('facedown.settings', settings);
+  const saveMeta = () => store.set('facedown.meta', meta);
+  function saveRun() {
+    if (!run || run.mode !== 'run') return;
+    if (run.screen === 'over') store.del('facedown.run');
+    else store.set('facedown.run', run);
   }
 
-  const sq = (rc) => Engine.squareName(game, rc[0], rc[1]);
-  const byId = id => Engine.byId(game, id);
-  const playerBelief = () => Deduce.deduce(Engine.viewFor(game, 'player').pieces.filter(p => p.owner === 'enemy'), game.army);
-  const enemyBelief = () => AI.beliefs(Engine.viewFor(game, 'enemy'));
+  /* ---------- State ---------- */
+  let run = null;          // the current run, or a quick fight
+  let page = 'title';      // title | starts | run
+  let ui = fresh();
+  let modal = null;        // { kind, ... }
+  let fightToken = 0;
+  function fresh() {
+    return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
+      gazeMode: false, lampMode: false, lampAt: null, busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
+      fresh: false, report: null, log: [], lastFight: null, summary: null, showEnd: true, outcome: null };
+  }
 
-  function newGame() {
-    gameId++;
-    game = Engine.createGame(settings.preset);
-    Engine.placeArmy(game, 'enemy', AI.chooseSetup(game, 'enemy'));
-    Engine.placeArmy(game, 'player', AI.chooseSetup(game, 'player'));
-    log = [];
-    report = { text: 'Arrange your army, then start the fight. You know what the enemy brought, not where it stands.', cls: '' };
-    ui = freshUi();
+  const game = () => ui.lastFight ? ui.lastFight.game : run && run.fight && run.fight.game;
+  const byId = id => Engine.byId(game(), id);
+  const unitOf = p => run && run.army && p && p.unit ? run.army.find(u => u.uid === p.unit) : null;
+  const sq = rc => Engine.squareName(game(), rc[0], rc[1]);
+  const pl = (side, t) => C.label(side, t);
+  const nm = (side, t) => C.name(side, t);
+  const mad = () => !!(run && run.mode === 'run' && run.sanity <= 0);
+  const deduceMode = () => mad() ? 'off' : settings.deduce;
+
+  function playerBelief() {
+    const g = game();
+    return Deduce.deduce(Engine.viewFor(g, 'player').pieces.filter(p => p.owner === 'enemy'), g.armies.enemy, g.facts.player);
+  }
+  const enemyBelief = () => AI.beliefs(Engine.viewFor(game(), 'enemy'));
+  const oddsOpts = p => ({ attMods: game().mods.player, defMods: game().mods.enemy, attQuirks: p.quirks });
+
+  /* ---------- Flow ---------- */
+  function startRun(startId) {
+    run = Run.newRun({ start: startId });
+    page = 'run'; ui = fresh(); modal = null;
+    meta.runs++; saveMeta();
+    SND.play('select');
+    render();
+  }
+  function quick(preset) {
+    run = Run.quickFight(preset);
+    page = 'run'; ui = fresh(); modal = null;
+    ui.report = { text: 'A single fight, outside any expedition. Arrange your pieces, then start.', cls: '' };
+    render();
+  }
+  function toTitle() { page = 'title'; modal = null; ui = fresh(); fightToken++; render(); }
+
+  function enterNode(id) {
+    Run.enterNode(run, id);
+    ui = fresh();
+    if (run.screen === 'fight') {
+      const f = run.fight;
+      ui.report = { text: f.kind === 'boss' ? `${f.name}. ${f.text}` : `${f.name}. ${f.text} Arrange your pieces, then start the fight.`, cls: f.kind === 'boss' ? 'eld' : '' };
+    }
+    SND.play('select');
     render();
   }
 
-  function addLog(text, cls) {
-    log.unshift({ t: game.phase === 'deploy' ? '' : game.lastMove ? game.lastMove.turnCount : game.turnCount, text, cls: cls || '' });
-    if (log.length > 80) log.length = 80;
+  /* ---------- Fight: deploy ---------- */
+  function beginFight() {
+    const res = Run.beginFight(run);
+    ui.deploySel = null; ui.benchSel = null; ui.maskFor = null; ui.maskMode = false;
+    ui.report = { text: 'The fight is on. Probe with cheap pieces; strike when you’re sure.', cls: '' };
+    addLog('The fight begins.');
+    for (const n of res.notes) {
+      const p = byId(n.id);
+      if (n.kind === 'glimpse') addLog(`Field glasses: you spot ${articleFor(nm('enemy', p.type))} ${pl('enemy', p.type)} on ${sq([p.r, p.c])}.`, 'eld');
+      if (n.kind === 'exposed') addLog(`The Torn Page betrays your ${pl('player', p.type)}: the horrors know what it is.`, 'bad');
+      if (n.kind === 'marked') addLog(`${unitOf(p) ? unitOf(p).name : 'A piece'} is Marked. The horrors know what it is.`, 'bad');
+      if (n.kind === 'maskBroken') addLog('A disguise could not hold: the horrors have already seen the real thing.', 'bad');
+    }
+    if (res.sanityLoss) floatSanity(-res.sanityLoss);
+    if (res.reveals.length) { ui.flips = res.reveals.slice(); SND.play('reveal'); }
+    render();
+    ui.flips = [];
   }
 
-  /* ---------- Input ---------- */
-  function onCell(r, c) {
-    if (!game || Engine.isLake(game, r, c)) return;
-    const p = Engine.pieceAt(game, r, c);
-    if (game.phase === 'deploy') return deployClick(r, c, p);
-    if (game.phase === 'over' || ui.busy || game.turn !== 'player') {
-      if (p) ui.inspect = p.id;
+  function deployClick(r, c, p) {
+    const g = game();
+    if (ui.maskMode) {
+      if (p && p.owner === 'player' && p.type !== 'banner') { ui.maskFor = p.id; ui.inspect = p.id; SND.play('tick'); }
       return render();
     }
+    if (ui.benchSel) {
+      if (p && p.owner === 'player' && p.type !== 'banner') { Run.benchSwap(run, p.id, ui.benchSel); ui.inspect = p.id; SND.play('move'); }
+      ui.benchSel = null;
+      return render();
+    }
+    if (!Engine.inZone(g, 'player', r, c)) { if (p) ui.inspect = p.id; return render(); }
+    if (!ui.deploySel) { if (p) { ui.deploySel = { r, c }; ui.inspect = p.id; SND.play('tick'); } }
+    else if (ui.deploySel.r === r && ui.deploySel.c === c) ui.deploySel = null;
+    else { Engine.swapInZone(g, 'player', ui.deploySel, { r, c }); ui.deploySel = null; SND.play('move'); }
+    render();
+  }
+
+  /* ---------- Fight: battle ---------- */
+  function onCell(r, c) {
+    const g = game();
+    if (!g || Engine.isLake(g, r, c)) return;
+    const p = Engine.pieceAt(g, r, c);
+    if (g.phase === 'deploy') return deployClick(r, c, p);
+    if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') { if (p) ui.inspect = p.id; return render(); }
+    if (ui.lampMode) {
+      const out = Run.lantern(run, r, c);
+      ui.lampMode = false; ui.lampAt = null;
+      if (out) {
+        SND.play('lantern');
+        ui.flips = out.ids.slice();
+        const names = out.ids.map(id => pl('enemy', byId(id).type));
+        ui.report = { text: out.ids.length ? `The lantern shows ${names.join(', ')}.` : 'The lantern shows only stone and fog.', cls: 'eld' };
+        ui.fresh = true;
+        addLog(ui.report.text, 'eld');
+        if (out.sanityLoss) floatSanity(-out.sanityLoss);
+        if (out.ids.length) setTimeout(() => SND.play('reveal'), 150);
+      }
+      render(); ui.flips = []; ui.fresh = false;
+      return;
+    }
     if (ui.sel) {
-      const mv = Engine.movesFor(game, byId(ui.sel)).find(m => m.r === r && m.c === c);
+      const moves = Engine.movesFor(g, byId(ui.sel));
+      const mv = moves.find(m => m.r === r && m.c === c && (ui.gazeMode ? !!m.gaze : !m.gaze));
       if (mv) return playerMove(mv);
     }
     if (p && p.owner === 'player') {
       ui.inspect = p.id;
-      ui.sel = ui.sel === p.id ? null : Engine.movesFor(game, p).length ? p.id : null;
-    } else if (p) {
-      ui.inspect = p.id;
-    } else {
-      ui.sel = null;
-    }
-    render();
-  }
-
-  function deployClick(r, c, p) {
-    if (!Engine.inZone(game, 'player', r, c)) { if (p) ui.inspect = p.id; return render(); }
-    if (!ui.deploySel) {
-      if (p) { ui.deploySel = { r, c }; ui.inspect = p.id; }
-    } else if (ui.deploySel.r === r && ui.deploySel.c === c) {
-      ui.deploySel = null;
-    } else {
-      Engine.swapInZone(game, 'player', ui.deploySel, { r, c });
-      ui.deploySel = null;
-    }
+      const can = Engine.movesFor(g, p).length > 0;
+      ui.sel = ui.sel === p.id ? null : can ? p.id : null;
+      ui.gazeMode = false;
+      if (ui.sel) SND.play('tick');
+    } else if (p) ui.inspect = p.id;
+    else { ui.sel = null; ui.gazeMode = false; }
     render();
   }
 
   function playerMove(mv) {
+    const g = game();
     const me = byId(mv.pieceId);
     let note = '';
-    if (mv.attack && settings.deduce === 'odds') {
+    if (mv.attack && deduceMode() === 'odds') {
       const q = byId(mv.attack);
-      if (!q.revealed) note = ` (You had ${pct(Deduce.attackOdds(me.type, Deduce.distOf(playerBelief(), q)).win)} to win.)`;
+      if (!q.revealed) note = ` (You had ${pct(Deduce.attackOdds(me.type, Deduce.distOf(playerBelief(), q), oddsOpts(me)).win)} to win.)`;
     }
-    const before = revealedIds();
-    const ev = Engine.applyMove(game, mv);
-    ui.sel = null;
-    if (game.phase === 'battle') ui.busy = true;
+    const before = snapshot();
+    const ev = Run.playerMove(run, mv);
+    ui.sel = null; ui.gazeMode = false;
+    if (g.phase === 'battle') ui.busy = true;
     handleEvent(ev, before, note);
-    if (game.phase === 'battle') {
-      const id = gameId;
-      setTimeout(() => enemyTurn(id), ev.attack ? 1300 : 550);
+    if (g.phase === 'battle') {
+      const t = ++fightToken;
+      setTimeout(() => enemyTurn(t), ev.attack || ev.gaze ? 1350 : 600);
     }
   }
 
-  function enemyTurn(id) {
-    if (id !== gameId || game.phase !== 'battle' || game.turn !== 'enemy') return;
-    const mv = AI.chooseMove(Engine.viewFor(game, 'enemy'));
-    const before = revealedIds();
-    const ev = Engine.applyMove(game, mv);
+  function enemyTurn(t) {
+    const g = run && run.fight && run.fight.game;
+    if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
+    const before = snapshot();
+    const ev = Run.enemyMove(run);
     ui.busy = false;
     handleEvent(ev, before, '');
   }
 
-  function revealedIds() { return new Set(game.pieces.filter(p => p.revealed).map(p => p.id)); }
+  function snapshot() {
+    const g = game();
+    return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)) };
+  }
 
   function handleEvent(ev, before, note) {
-    ui.flips = game.pieces.filter(p => p.alive && p.revealed && !before.has(p.id)).map(p => p.id);
+    const g = game();
+    ui.flips = g.pieces.filter(p => p.alive && p.revealed && !before.revealed.has(p.id)).map(p => p.id);
+    ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id)).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type }));
     ui.clashAt = ev.attack ? ev.to : null;
+    ui.arrive = !ev.attack && !ev.gaze ? ev.pieceId : null;
     let text, cls = '';
-    if (ev.attack) ({ text, cls } = describeClash(ev));
+    if (ev.gaze) ({ text, cls } = describeGaze(ev));
+    else if (ev.attack) ({ text, cls } = describeClash(ev));
     else text = describeMove(ev);
+    for (const n of ev.notes) {
+      const p = byId(n.id);
+      if (n.kind !== 'maskBroken' || n.why === 'fight' || !p || p.owner !== 'player') continue;
+      text += n.why === 'move' ? ` Your ${nm('player', p.type)} moved in a way its disguise couldn’t, and the disguise is gone.` : ' The horrors have seen the real thing: your disguise is exposed.';
+    }
+    if (ev.ambush) { text += ` Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`; cls = 'good'; }
+    if (ev.deathSilver) text += ` (+${ev.deathSilver} silver)`;
+    if (ev.shuffled) { text += ' The Crawling Chaos shifts: its hidden horrors have traded places, and your notes on them are void.'; cls = 'eld'; }
     text += note;
-    report = { text, cls };
+    ui.report = { text, cls };
     ui.fresh = true;
     addLog(text, cls);
-    if (game.phase === 'over') { ui.showEnd = true; ui.busy = false; addLog(endLine().title + '. ' + endLine().reason, game.winner === 'player' ? 'good' : game.winner === 'enemy' ? 'bad' : ''); }
+    if (ev.gaze) SND.play('gaze');
+    else if (ev.attack) {
+      const r = ev.attack.result, mine = ev.side === 'player';
+      if (ev.attack.defType === 'mine' && r !== 'attacker') SND.play('boom');
+      else if (r === 'both') SND.play('trade');
+      else if ((r === 'attacker' || r === 'capture') === mine) SND.play('win');
+      else SND.play('lose');
+    } else SND.play('move');
+    if (ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('reveal'), 120);
+    if (ev.ambush) { bigText('Ambush!'); setTimeout(() => SND.play('ambush'), 250); }
+    if (ev.shuffled) { bigText('It shifts', 'eld'); SND.play('shuffle'); }
+    if (ev.sanityLoss) floatSanity(-ev.sanityLoss);
+    if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
     if (ui.inspect && !byId(ui.inspect).alive) ui.inspect = null;
+    if (g.phase === 'over') finishFight();
     render();
-    ui.flips = []; ui.clashAt = null; ui.fresh = false;
+    ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null;
+  }
+
+  function finishFight() {
+    const g = game();
+    ui.busy = false;
+    const f = run.fight;
+    const summary = Run.endFight(run);
+    ui.lastFight = { game: g, name: f.name, kind: f.kind, boss: f.boss };
+    ui.summary = summary;
+    ui.showEnd = true;
+    const t = endTitle(g);
+    addLog(`${t.title}. ${t.reason}`, summary.won ? 'good' : 'bad');
+    setTimeout(() => SND.play(summary.won ? 'victory' : 'defeat'), 500);
+    if (run.mode === 'run' && run.screen === 'over') recordRunEnd();
+  }
+
+  function recordRunEnd() {
+    const o = run.over;
+    if (!o || o.recorded) return;
+    o.recorded = true;
+    meta.bestAct = Math.max(meta.bestAct || 1, o.act);
+    if (o.act >= 2) meta.unlocked.act2 = true;
+    if (o.won) { meta.wins++; meta.unlocked.win = true; }
+    saveMeta();
+    store.del('facedown.run');
+  }
+
+  function addLog(text, cls) {
+    const g = game();
+    ui.log.unshift({ t: g && g.phase !== 'deploy' ? (g.lastMove ? g.lastMove.turnCount : g.turnCount) : '', text, cls: cls || '' });
+    if (ui.log.length > 80) ui.log.length = 80;
   }
 
   /* ---------- Words ---------- */
+  function articleFor(word) { return /^[AEIOU]/.test(word) ? 'an' : 'a'; }
   function describeMove(ev) {
     const from = sq(ev.from), to = sq(ev.to);
-    if (ev.side === 'player') return `You moved your ${label(ev.type)} ${from} → ${to}.`;
-    if (ev.wasRevealed) return `The enemy ${label(ev.type)} moved ${from} → ${to}.`;
-    const help = settings.deduce !== 'off';
-    if (ev.far) return `A hidden enemy piece ran ${from} → ${to}.` + (help ? ' Only Runners can do that.' : '');
-    if (ev.firstMove) return `A hidden enemy piece moved for the first time, ${from} → ${to}.` + (help ? ' It can’t be a Mine or the Banner.' : '');
-    return `A hidden enemy piece moved ${from} → ${to}.`;
+    if (ev.side === 'player') return `You moved your ${pl('player', ev.type)} ${from} → ${to}.`;
+    if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.`;
+    const help = deduceMode() !== 'off';
+    if (ev.far) return `A hidden horror flew ${from} → ${to}.` + (help ? ' Only Nightgaunts can do that.' : '');
+    if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ' It can’t be a Sigil or the Idol.' : '');
+    return `A hidden horror moved ${from} → ${to}.`;
   }
-
-  function describeClash(ev) {
-    const A = ev.type, D = ev.attack.defType, res = ev.attack.result, at = sq(ev.to);
+  function describeGaze(ev) {
+    const t = byId(ev.gaze.targetId), at = sq(ev.to);
     if (ev.side === 'player') {
-      const what = ev.attack.defWasRevealed ? `the ${label(D)}` : `it was ${article(D)} ${label(D)}`;
-      if (res === 'capture') return { text: `Your ${label(A)} captured the enemy Banner on ${at}.`, cls: 'good' };
-      if (res === 'attacker' && D === 'mine') return { text: `Your Sapper (3) cleared a Mine on ${at}.`, cls: 'good' };
-      if (res === 'attacker') return { text: `Your ${label(A)} attacked ${at}: ${what}. It’s destroyed.`, cls: 'good' };
-      if (D === 'mine') return { text: `Your ${label(A)} hit a Mine on ${at} and was destroyed.`, cls: 'bad' };
-      if (res === 'defender') return { text: `Your ${label(A)} attacked ${at}: ${what}. Your ${INFO[A].name} was destroyed.`, cls: 'bad' };
-      return { text: `Your ${label(A)} attacked ${at}: ${what}. Both destroyed.`, cls: 'warn' };
+      const who = ev.type === 'sapper' ? 'Scholar' : 'Medium';
+      return { text: `Your ${who} gazes at ${at}: it is ${articleFor(nm('enemy', t.type))} ${pl('enemy', t.type)}.`, cls: 'eld' };
     }
-    const who = ev.wasRevealed ? `The enemy ${label(A)}` : `A hidden enemy piece`;
-    const was = ev.wasRevealed ? '' : `: it was ${article(A)} ${label(A)}`;
-    if (res === 'capture') return { text: `${who} captured your Banner on ${at}${was}.`, cls: 'bad' };
-    if (res === 'attacker' && D === 'mine') return { text: `${who} cleared your Mine on ${at}${was}.`, cls: 'bad' };
-    if (res === 'attacker') return { text: `${who} attacked your ${label(D)} on ${at}${was}. Your ${INFO[D].name} was destroyed.`, cls: 'bad' };
-    if (D === 'mine') return { text: `${who} ran into your Mine on ${at}${was}. It was destroyed.`, cls: 'good' };
-    if (res === 'defender') return { text: `${who} attacked your ${label(D)} on ${at}${was}. Your ${INFO[D].name} held and destroyed it.`, cls: 'good' };
-    return { text: `${who} attacked your ${label(D)} on ${at}${was}. Both destroyed.`, cls: 'warn' };
+    return { text: `A Watcher gazes at your ${pl('player', t.type)} on ${at}. Now it knows.${ev.gaze.wasMask ? ' It saw through the disguise.' : ''}`, cls: 'bad' };
   }
-
-  function endLine() {
-    const w = game.winner, r = game.reason;
-    const title = w === 'player' ? 'Victory' : w === 'enemy' ? 'Defeat' : 'Draw';
+  function describeClash(ev) {
+    const A = ev.type, D = ev.attack.defType, r = ev.attack.result, at = sq(ev.to);
+    const martyr = r === 'both' && (INFO[A].martyr || INFO[D].martyr) && A !== D;
+    if (ev.side === 'player') {
+      const what = ev.attack.defWasRevealed ? `the ${pl('enemy', D)}` : `it was ${articleFor(nm('enemy', D))} ${pl('enemy', D)}`;
+      const lead = `Your ${pl('player', A)} attacked ${at}: ${what}.`;
+      if (r === 'capture') return { text: `Your ${pl('player', A)} seized the Idol on ${at}.`, cls: 'good' };
+      if (r === 'attacker' && D === 'mine') return { text: `Your Scholar breaks the Sigil on ${at}.`, cls: 'good' };
+      if (D === 'mine') return { text: `Your ${pl('player', A)} touched a Sigil on ${at}${martyr ? ' and burned it away with her' : ' and was destroyed'}.`, cls: martyr ? 'warn' : 'bad' };
+      if (r === 'attacker') return { text: `${lead} It’s destroyed.`, cls: 'good' };
+      if (r === 'defender') return { text: `${lead} Your ${nm('player', A)} was destroyed.`, cls: 'bad' };
+      return { text: `${lead} ${martyr ? (INFO[A].martyr ? 'Your Zealot takes it down with her.' : 'It bursts, and takes your piece with it.') : 'Both destroyed.'}`, cls: 'warn' };
+    }
+    const who = ev.wasRevealed ? `The ${pl('enemy', A)}` : 'A hidden horror';
+    const was = ev.wasRevealed ? '' : ` It was ${articleFor(nm('enemy', A))} ${pl('enemy', A)}.`;
+    if (r === 'capture') return { text: `${who} took your Tome on ${at}.${was}`, cls: 'bad' };
+    if (r === 'attacker' && D === 'mine') return { text: `${who} dug through your Ward on ${at}.${was}`, cls: 'bad' };
+    if (r === 'attacker') return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} Your ${nm('player', D)} was destroyed.`, cls: 'bad' };
+    if (D === 'mine') return { text: `${who} struck your Ward on ${at} and was destroyed.${was}`, cls: 'good' };
+    if (r === 'defender') return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} Your ${nm('player', D)} held and destroyed it.`, cls: 'good' };
+    return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} Both destroyed.`, cls: 'warn' };
+  }
+  function endTitle(g) {
+    const w = g.winner, r = g.reason;
+    const title = w === 'player' ? 'Victory' : w === 'enemy' ? 'Defeat' : 'Stalemate';
     let reason = '';
-    if (r === 'banner') reason = w === 'player' ? 'You captured the enemy Banner.' : 'The enemy captured your Banner.';
-    else if (r === 'movers') reason = w === 'player' ? 'Every enemy piece that can move is gone.' : w === 'enemy' ? 'You have no pieces left that can move.' : 'Neither side has a piece that can move.';
-    else if (r === 'stuck') reason = w === 'player' ? 'The enemy has no legal move left.' : 'You have no legal move left.';
-    else if (r === 'turns') reason = `Time’s up after ${game.maxTurns} turns. ` + (w === 'player' ? 'You have more pieces that can still move.' : w === 'enemy' ? 'The enemy has more pieces that can still move.' : 'Both sides are even.');
+    if (r === 'banner') reason = w === 'player' ? 'You seized the Idol.' : 'The horrors took your Tome.';
+    else if (r === 'movers') reason = w === 'player' ? 'Nothing that can move is left on their side.' : w === 'enemy' ? 'None of your pieces can move.' : 'Neither side has anything left that can move.';
+    else if (r === 'stuck') reason = w === 'player' ? 'The horrors have nowhere left to go.' : 'You have no legal move left.';
+    else if (r === 'turns') reason = `Dawn breaks after ${g.maxTurns} turns. ` + (w === 'player' ? 'You have more pieces still standing.' : w === 'enemy' ? 'More of them are still moving.' : 'Neither side has the edge.');
     return { title, reason };
   }
 
-  /* ---------- Rendering ---------- */
-  function render() {
-    renderStatus();
-    renderBoard();
-    renderActions();
-    renderEnd();
-    renderInspect();
-    renderArmies();
-    renderLog();
-    $('#opt-preset').value = settings.preset;
-    $('#opt-deduce').value = settings.deduce;
-    $('#opt-enemyview').checked = settings.enemyView;
+  /* ---------- Spectacle ---------- */
+  function bigText(t, cls) {
+    if (reduced) return;
+    const el = document.createElement('div');
+    el.className = 'bigtext ' + (cls || ''); el.textContent = t;
+    document.body.append(el);
+    setTimeout(() => el.remove(), 1500);
+  }
+  function floatSanity(d) {
+    if (!d || !run || run.mode !== 'run') return;
+    if (d < 0) SND.play('sanity');
+    setTimeout(() => {
+      const bar = $('#sanbar');
+      if (!bar) return;
+      bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit');
+      if (reduced) return;
+      const r = bar.getBoundingClientRect();
+      const el = document.createElement('div');
+      el.className = 'floater ' + (d < 0 ? 'eldt' : 'good');
+      el.textContent = (d > 0 ? '+' : '') + d + ' sanity';
+      el.style.left = Math.max(8, r.left + r.width / 2 - 50) + 'px'; el.style.top = (r.bottom + 4) + 'px';
+      document.body.append(el);
+      setTimeout(() => el.remove(), 1300);
+    }, 30);
   }
 
-  function renderStatus() {
-    let s;
-    if (game.phase === 'deploy') s = 'Deploy your army';
-    else if (game.phase === 'over') s = endLine().title;
-    else if (ui.busy || game.turn === 'enemy') s = 'Enemy is moving…';
-    else if (ui.sel) s = `Move your ${label(byId(ui.sel).type)}`;
-    else s = 'Your move';
-    $('#status').textContent = s;
-    $('#turn').textContent = game.phase === 'deploy' ? `${Engine.armySize(game.army)} pieces a side` : `Turn ${game.turnCount} of ${game.maxTurns}`;
-    const rep = $('#report');
-    rep.className = 'report ' + (report && report.cls || '') + (ui.fresh ? ' fresh' : '');
-    rep.innerHTML = '<span class="dot"></span><span></span>';
-    rep.lastChild.textContent = report ? report.text : '';
+  /* ---------- Rendering: shell ---------- */
+  function render() {
+    const root = $('#screen');
+    let html = '';
+    if (page === 'starts') html = renderStarts();
+    else if (page === 'title' || !run) html = renderTitle();
+    else {
+      if (run.mode === 'run') html += renderHud();
+      if (ui.lastFight || run.screen === 'fight') html += renderFight();
+      else if (run.screen === 'map') html += renderMap();
+      else if (run.screen === 'reward') html += renderReward();
+      else if (run.screen === 'recruit') html += renderRecruit();
+      else if (run.screen === 'shop') html += renderShop();
+      else if (run.screen === 'camp') html += renderCamp();
+      else if (run.screen === 'event') html += renderEvent();
+      else if (run.screen === 'over') html += renderOver();
+    }
+    root.innerHTML = html;
+    document.body.classList.toggle('madness', mad());
+    renderModal();
+    saveRun();
+  }
+
+  function renderHud() {
+    const act = C.ACTS[run.act - 1];
+    const frac = Math.max(0, run.sanity / run.maxSanity);
+    return `<header class="box hud">
+      <div class="act">Act ${ROMAN[run.act - 1]}<small>${esc(act.name)}</small></div>
+      <div class="stats">
+        <span class="stat sanbar ${frac < 0.3 ? 'low' : ''}" id="sanbar" title="Sanity: seeing great horrors and losing fights drains it. At zero, the expedition is lost.">
+          ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:calc(${(frac * 100).toFixed(1)}% - 6px)"></span></span>
+          <span>${run.sanity}/${run.maxSanity}</span></span>
+        <span class="stat" title="Silver">${spr('i_silver', '', '$')}${run.silver}</span>
+        <span class="relics">${run.relics.map(id => `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" title="${esc(C.RELICS[id].name)}">${spr(C.RELICS[id].icon, '', '◆')}</button>`).join('')}</span>
+      </div>
+      <div class="menu"><button type="button" class="btn ghost" data-act="roster">Army</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div>
+    </header>`;
+  }
+
+  /* ---------- Title and expedition picker ---------- */
+  function renderTitle() {
+    const saved = store.get('facedown.run', null);
+    const canContinue = saved && saved.mode === 'run' && saved.screen !== 'over';
+    return `<section class="title-screen">
+      <div class="title-art" aria-hidden="true">
+        <span class="t-left">${spr('p_warlord', '', '')}</span>
+        <span class="t-mid">${spr('e_hidden', '', '')}</span>
+        <span class="t-right">${spr('e_runner', '', '')}</span>
+      </div>
+      <h1 class="logo">Face Down</h1>
+      <p class="tagline">A tactics roguelike in the fog. Every horror starts face down. Learn what each one is before it learns what you are.</p>
+      <div class="menu-list">
+        ${canContinue ? `<button type="button" class="btn" data-act="continue">Continue the expedition</button>` : ''}
+        <button type="button" class="btn ${canContinue ? 'ghost' : ''}" data-act="starts">New expedition</button>
+        <button type="button" class="btn ghost" data-act="quick" data-id="skirmish">Quick skirmish</button>
+        <button type="button" class="btn ghost" data-act="howto">How to play</button>
+        <button type="button" class="btn ghost" data-act="menu">Settings</button>
+      </div>
+      <p class="meta-line">${meta.runs ? `Expeditions: ${meta.runs} · Furthest: Act ${ROMAN[Math.min(3, meta.bestAct) - 1]} · Came home: ${meta.wins}` : 'Your first expedition awaits.'}</p>
+    </section>`;
+  }
+
+  function renderStarts() {
+    const cards = Object.entries(C.STARTS).map(([id, s]) => {
+      const locked = s.unlock && !meta.unlocked[s.unlock];
+      const why = s.unlock === 'act2' ? 'Reach Act II to unlock.' : 'Bring an expedition home to unlock.';
+      return `<article class="box start-card ${locked ? 'locked' : ''}">
+        <h2>${esc(s.name)}</h2>
+        <div class="units">${s.units.map(t => unitSpr('player', t)).join('')}${unitSpr('player', 'banner')}</div>
+        <p class="muted">${esc(s.text)}</p>
+        <div class="row">${s.relics.map(r => `<span class="cand">${spr(C.RELICS[r].icon, '', '◆')}${esc(C.RELICS[r].name)}</span>`).join('')}</div>
+        <p class="dim">${s.silver} silver · ${s.sanity} sanity</p>
+        ${locked ? `<p class="amb">${why}</p>` : `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>`}
+      </article>`;
+    }).join('');
+    return `<section class="screen-head"><h1>Choose your expedition</h1><p>Three acts of fog, each ending with something that should not exist. Your pieces carry over between fights, and the dead stay dead.</p></section>
+      <div class="starts">${cards}</div><div class="center"><button type="button" class="btn ghost" data-act="title">Back</button></div>`;
+  }
+
+  /* ---------- Map ---------- */
+  function renderMap() {
+    const rows = run.map.rows, n = rows.length;
+    const open = Run.availableNodes(run);
+    const Y = row => 11 + (n - 1 - row) / (n - 1) * 82;
+    const X = node => Math.max(9, Math.min(91, node.x * 100));
+    const visited = new Set(Run.allNodes(run).filter(x => x.visited).map(x => x.id));
+    const boss = C.BOSSES[C.BOSS_BY_ACT[run.act]];
+    let lines = '', nodes = '';
+    for (const row of rows) for (const node of row) {
+      for (const id of node.links) {
+        const m = Run.nodeById(run, id);
+        const cls = visited.has(node.id) && visited.has(id) ? 'done' : run.pos === node.id ? 'open' : '';
+        lines += `<line x1="${X(node)}" y1="${Y(node.row)}" x2="${X(m)}" y2="${Y(m.row)}" class="${cls}"/>`;
+      }
+      const isOpen = open.indexOf(node.id) >= 0;
+      const cls = ['node', node.kind === 'boss' ? 'boss' : '', isOpen ? 'open' : '', visited.has(node.id) ? 'done' : '', run.pos === node.id ? 'here' : '', !isOpen && !visited.has(node.id) ? 'far' : ''].join(' ');
+      const info = NODE_INFO[node.kind];
+      const icon = node.kind === 'boss' ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]);
+      const label = node.kind === 'boss' ? boss.name : info.name;
+      nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'} title="${esc(label)}">
+        <span class="plate">${icon}</span><span class="lbl">${esc(label)}</span></button>`;
+    }
+    const help = !run.pos ? 'Choose where to begin. Paths lead upward.' : 'Choose your next step.';
+    const r = run.result;
+    return `<div class="map-wrap">
+      <section class="box map-box">
+        <div class="map-head"><h2>${esc(C.ACTS[run.act - 1].name)}</h2><span class="muted">${help}</span></div>
+        ${ui.outcome ? `<p class="good" style="margin:0 6px">${esc(ui.outcome)}</p>` : ''}
+        <div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div>
+        <div class="legend">${Object.entries(NODE_INFO).filter(([k]) => k !== 'boss').map(([, v]) => `<span>${spr(v.icon, '', v.name[0])}${v.name}</span>`).join('')}</div>
+      </section>
+      <aside class="side">
+        <section class="box"><h2>At the end of the act</h2>
+          <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><div><h3>${esc(boss.name)}</h3><span class="muted">${esc(boss.text)}</span></div></div>
+        </section>
+        ${r ? `<section class="box"><h2>Last fight</h2><p class="${r.won ? 'good' : 'bad'}" style="margin:0">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. You fell back; the boss waits.' : '.'}</p></section>` : ''}
+        <section class="box"><h2>Your expedition</h2>${rosterHtml(true)}</section>
+      </aside></div>`;
+  }
+
+  function rosterHtml(compact) {
+    const order = ['warlord', 'captain', 'sapper', 'seer', 'runner', 'assassin', 'martyr', 'mine'];
+    const units = run.army.slice().sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+    const cap = Run.capacity(run.act) - 1;
+    const rows = units.map(u => `<div class="u"><span class="art">${unitSpr('player', u.type)}</span><div><b>${esc(u.name)}</b> <span class="muted">${esc(pl('player', u.type))}</span>${u.kills ? `<span class="dim"> · ${u.kills} kill${u.kills > 1 ? 's' : ''}</span>` : ''}
+      ${u.quirks.length ? '<br>' + u.quirks.map(q => `<span class="quirk ${C.QUIRKS[q].curse ? 'curse' : ''}" title="${esc(C.QUIRKS[q].text)}">${esc(C.QUIRKS[q].name)}</span>`).join('') : ''}
+      ${compact ? '' : `<div class="muted" style="font-size:14px">${esc(C.BLURBS[u.type].player)}</div>`}</div></div>`).join('');
+    return `<p class="muted" style="margin-top:0">${run.army.length} pieces and the Tome. Up to ${cap} take the field in this act.</p><div class="roster">${rows}</div>`;
+  }
+
+  /* ---------- Fight screen ---------- */
+  function renderFight() {
+    const g = game();
+    const f = ui.lastFight || run.fight;
+    const isBoss = f.kind === 'boss';
+    const status = g.phase === 'deploy' ? 'Deploy' : g.phase === 'over' ? endTitle(g).title : ui.busy || g.turn === 'enemy' ? 'The horrors move…' : ui.sel ? `Move your ${nm('player', byId(ui.sel).type)}` : 'Your move';
+    const turn = g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}/${g.maxTurns}`;
+    const rep = ui.report || { text: '', cls: '' };
+    return `<div class="fight">
+      <section class="play" aria-label="Board">
+        <div class="fight-head"><span class="name">${esc(f.name)}</span><span class="turn">${esc(status)} · ${turn}</span></div>
+        <div class="box report ${rep.cls} ${ui.fresh ? 'fresh' : ''}" aria-live="polite"><span class="dot"></span><span>${esc(rep.text)}</span></div>
+        <div class="housing">${renderBoard()}${renderEndcard()}</div>
+        ${renderActions()}
+      </section>
+      <aside class="side">
+        ${isBoss && g.phase === 'deploy' ? `<section class="box"><h2>${esc(f.name)}</h2><div class="insp-head"><span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span><div class="muted">${esc(C.BOSSES[f.boss].text)}</div></div></section>` : ''}
+        <section class="box" aria-live="polite">${renderInspect()}</section>
+        <section class="box">${renderArmies()}</section>
+        <section class="box"><h2>Field notes</h2><ol class="log">${ui.log.length ? ui.log.slice(0, 60).map(e => `<li><span class="t">${esc(e.t)}</span><span class="${e.cls === 'eld' ? 'eldt' : e.cls === 'warn' ? 'amb' : e.cls}">${esc(e.text)}</span></li>`).join('') : '<li><span class="t"></span><span class="muted">Nothing yet.</span></li>'}</ol></section>
+      </aside></div>`;
   }
 
   function renderBoard() {
-    const b = $('#board');
-    b.style.setProperty('--cols', game.cols);
-    b.className = 'board c' + game.cols;
+    const g = game();
     const pb = playerBelief();
-    const eb = settings.enemyView ? enemyBelief() : null;
+    const eb = settings.enemyView && g.phase !== 'deploy' ? enemyBelief() : null;
     const sel = ui.sel ? byId(ui.sel) : null;
-    const moves = sel ? Engine.movesFor(game, sel) : [];
-    const lm = game.lastMove;
+    const moves = sel ? Engine.movesFor(g, sel).filter(m => ui.gazeMode ? !!m.gaze : !m.gaze) : [];
+    const lm = g.lastMove;
     const ds = ui.deploySel;
+    const lamp = ui.lampMode && ui.lampAt;
+    const water1 = S.url('t_water'), water2 = S.url('t_water@2');
     let html = '';
-    for (let r = 0; r < game.rows; r++) {
-      for (let c = 0; c < game.cols; c++) {
+    for (let r = 0; r < g.rows; r++) {
+      for (let c = 0; c < g.cols; c++) {
         const cls = ['cell'];
-        if ((r + c) % 2) cls.push('alt');
-        const lake = Engine.isLake(game, r, c);
-        if (lake) cls.push('lake');
-        if (game.phase === 'deploy' && Engine.inZone(game, 'player', r, c)) {
+        const lake = Engine.isLake(g, r, c);
+        let style;
+        if (lake) { cls.push('lake'); style = `--w1:url(${water1});--w2:url(${water2})`; }
+        else style = `background-image:url(${S.url('t_floor_' + ((r * 7 + c * 3 + (r * c) % 5) % 6))})`;
+        if (g.phase === 'deploy' && Engine.inZone(g, 'player', r, c)) {
           cls.push('zone');
-          if (ds && !(ds.r === r && ds.c === c) && !Engine.pieceAt(game, r, c)) cls.push('can-move');
+          if (ds && !(ds.r === r && ds.c === c) && !Engine.pieceAt(g, r, c)) cls.push('can-move');
         }
-        if (lm && game.phase !== 'deploy') {
-          if (lm.from[0] === r && lm.from[1] === c) cls.push('last-from');
+        if (lm && g.phase !== 'deploy') {
+          if (lm.from[0] === r && lm.from[1] === c && !lm.gaze) cls.push('last-from');
           if (lm.to[0] === r && lm.to[1] === c) cls.push('last-to');
         }
         const mv = moves.find(m => m.r === r && m.c === c);
-        if (mv) cls.push(mv.attack ? 'can-attack' : 'can-move');
+        if (mv) cls.push(mv.gaze ? 'can-gaze' : mv.attack ? 'can-attack' : 'can-move');
+        if (ui.lampMode) cls.push('lamp-target');
+        if (lamp && Math.abs(lamp.r - r) <= 1 && Math.abs(lamp.c - c) <= 1) cls.push('lamp');
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         let inner = '';
-        if (!lake && r === game.rows - 1) inner += `<span class="coord file">${'abcdefghij'[c]}</span>`;
-        if (!lake && c === 0) inner += `<span class="coord rank">${game.rows - r}</span>`;
-        const p = Engine.pieceAt(game, r, c);
-        if (p) inner += pieceHTML(p, pb, eb, sel, mv, ds);
-        html += `<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}" role="gridcell">${inner}</div>`;
+        if (!lake && r === g.rows - 1) inner += `<span class="coord file">${'abcdefghij'[c]}</span>`;
+        if (!lake && c === 0) inner += `<span class="coord rank">${g.rows - r}</span>`;
+        const p = Engine.pieceAt(g, r, c);
+        if (p) inner += pieceHtml(p, pb, eb, sel, mv);
+        for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${unitSpr(gh.side, gh.type)}</span>`;
+        html += `<div class="${cls.join(' ')}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${sq([r, c])}">${inner}</div>`;
       }
     }
-    b.innerHTML = html;
+    return `<div class="board c${g.cols}" style="--cols:${g.cols}" role="grid">${html}</div>`;
   }
 
-  function pieceHTML(p, pb, eb, sel, mv, ds) {
+  function pieceHtml(p, pb, eb, sel, mv) {
+    const g = game();
     const extra = [];
     if (ui.flips.includes(p.id)) extra.push('flip');
-    if ((sel && sel.id === p.id) || (ds && ds.r === p.r && ds.c === p.c)) extra.push('selected');
-    const name = `<span class="nm">${INFO[p.type].name}</span>`;
+    if (ui.arrive === p.id) extra.push('arrive');
+    if ((sel && sel.id === p.id) || (ui.deploySel && ui.deploySel.r === p.r && ui.deploySel.c === p.c) || ui.maskFor === p.id) extra.push('selected');
+    const rk = INFO[p.type].mover ? `<span class="rk">${INFO[p.type].rank}</span>` : '';
     if (p.owner === 'player') {
-      let inner = `<span class="glyph">${glyph(p.type)}</span>${name}`;
-      if (p.revealed) inner += `<span class="seen" title="The enemy has seen this piece">${ICON.eye}</span>`;
-      else if (eb && eb.pieces[p.id]) inner += `<span class="belief" title="What the enemy thinks it could be">${eb.pieces[p.id].cands.map(glyph).join('')}</span>`;
-      return `<div class="piece you has-name ${extra.join(' ')}">${inner}</div>`;
+      let badges = '';
+      if (p.mask) badges += `<span class="badge l" title="Disguised as ${esc(nm('player', p.mask))}">${spr('i_mask', '', '☺')}</span>`;
+      else if (p.quirks.some(q => q !== 'marked')) badges += `<span class="badge l" title="${esc(p.quirks.map(q => C.QUIRKS[q].name).join(', '))}">${spr('i_star', '', '★')}</span>`;
+      if (p.revealed) badges += `<span class="badge r" title="The horrors have seen this piece">${spr('i_seen', '', '◉')}</span>`;
+      let belief = '';
+      if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
+      else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
+      return `<div class="piece you ${extra.join(' ')}" title="${esc(pl('player', p.type))}">${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
     }
-    let badge = '';
-    if (mv && mv.attack && sel) badge = oddsBadge(sel, p, pb);
-    if (p.revealed) return `<div class="piece foe revealed has-name ${extra.join(' ')}"><span class="glyph">${glyph(p.type)}</span>${name}${badge}</div>`;
-    if (game.phase === 'over') return `<div class="piece foe unveiled has-name ${extra.join(' ')}"><span class="glyph">${glyph(p.type)}</span>${name}</div>`;
-    if (settings.deduce === 'off') return `<div class="piece foe hidden ${extra.join(' ')}"><span class="q">?</span>${badge}</div>`;
+    const badge = mv && sel && (mv.attack || mv.gaze) ? oddsBadge(sel, p, pb, mv) : '';
+    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}" title="${esc(pl('enemy', p.type))}">${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
+    if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}" title="${esc(pl('enemy', p.type))}, never revealed">${unitSpr('enemy', p.type)}${rk}</div>`;
+    const mode = deduceMode();
+    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}" title="A hidden horror">${spr('e_hidden', 'veil', '?')}${badge}</div>`;
     const cands = pb.pieces[p.id] ? pb.pieces[p.id].cands : [];
     if (cands.length === 1) {
-      return `<div class="piece foe hidden deduced ${extra.join(' ')}" title="Deduced: ${INFO[cands[0]].name}"><span class="glyph">${glyph(cands[0])}</span>${badge}</div>`;
+      return `<div class="piece foe hidden deduced ${extra.join(' ')}" title="Deduced: ${esc(pl('enemy', cands[0]))}"><span class="ded">${unitSpr('enemy', cands[0])}</span>${badge}</div>`;
     }
-    const marks = TYPES.filter(t => game.army[t]).map(t => `<span class="${cands.includes(t) ? '' : 'off'}">${glyph(t)}</span>`).join('');
-    return `<div class="piece foe hidden ${extra.join(' ')}"><span class="marks">${marks}</span>${badge}</div>`;
+    const present = TYPES.filter(t => g.armies.enemy[t]);
+    const marks = present.map(t => `<span class="${cands.includes(t) ? '' : 'off'}">${C.MARKS.enemy[t]}</span>`).join('');
+    return `<div class="piece foe hidden ${extra.join(' ')}" title="Could be: ${esc(cands.map(t => nm('enemy', t)).join(', '))}">${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${badge}</div>`;
   }
 
-  function oddsBadge(sel, q, pb) {
-    if (settings.deduce === 'off') return '';
-    const o = Deduce.attackOdds(sel.type, Deduce.distOf(pb, q));
-    if (settings.deduce === 'odds') {
-      const cls = o.win >= 0.6 ? 'good' : o.win >= 0.35 ? 'warn' : 'bad';
-      return `<span class="odds ${cls}">${pct(o.win)}</span>`;
-    }
+  function oddsBadge(sel, q, pb, mv) {
+    if (mv.gaze) return '<span class="odds eld">Gaze</span>';
+    const mode = deduceMode();
+    if (mode === 'off') return '';
+    const o = Deduce.attackOdds(sel.type, Deduce.distOf(pb, q), oddsOpts(sel));
+    if (mode === 'odds') return `<span class="odds ${o.win >= 0.6 ? 'good' : o.win >= 0.35 ? 'warn' : 'bad'}">${pct(o.win)}</span>`;
     if (o.win > 0.999) return '<span class="odds good">Win</span>';
     if (o.lose > 0.999) return '<span class="odds bad">Lose</span>';
     if (o.tie > 0.999) return '<span class="odds warn">Trade</span>';
@@ -287,204 +599,419 @@
   }
 
   function renderActions() {
-    const el = $('#actions');
-    if (game.phase === 'deploy') {
-      const lanes = AI.openLanes(game, 'player').map(c => 'abcdefghij'[c]);
-      const hint = AI.bannerExposed(game, 'player')
-        ? '<span class="hint warn-text">Nothing stands in front of your Banner. A Runner could charge straight at it.</span>'
-        : lanes.length
-          ? `<span class="hint warn-text">Open lane${lanes.length > 1 ? 's' : ''} at ${lanes.join(', ')}: enemy Runners can charge into your back row there.</span>`
-          : '<span class="hint">Tap two of your squares to swap them.</span>';
-      el.innerHTML = hint +
-        '<span class="row"><button type="button" class="btn ghost" data-act="shuffle">Shuffle</button> ' +
-        '<button type="button" class="btn" data-act="start">Start fight</button></span>';
-    } else if (game.phase === 'over') {
-      el.innerHTML = '<span class="hint">All enemy pieces are now shown.</span>' +
-        '<span class="row">' + (ui.showEnd ? '' : '<button type="button" class="btn ghost" data-act="result">Result</button> ') +
-        '<button type="button" class="btn" data-act="again">Next fight</button></span>';
-    } else {
-      el.innerHTML = '<span class="hint">Tap a piece, then a square. Yellow rings are attacks.</span>';
+    const g = game();
+    if (ui.lastFight) {
+      return `<div class="actions"><span class="hint">Every horror is shown now.</span><span class="row">
+        ${ui.showEnd ? '' : '<button type="button" class="btn ghost" data-act="result">Result</button>'}
+        <button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button></span></div>`;
     }
+    if (g.phase === 'deploy') {
+      const masks = g.mods.player.masks || 0, used = Engine.masksUsed(g, 'player');
+      const lanes = AI.openLanes(g, 'player').map(c => 'abcdefghij'[c]);
+      let hint = AI.bannerExposed(g, 'player') ? '<span class="hint warn">Nothing stands in front of your Tome. A Nightgaunt could fly straight at it.</span>'
+        : lanes.length ? `<span class="hint warn">Open lane${lanes.length > 1 ? 's' : ''} at ${lanes.join(', ')}: Nightgaunts can fly into your back row there.</span>`
+          : '<span class="hint">Tap two of your squares to swap them.</span>';
+      let maskUi = '';
+      if (ui.maskMode) {
+        hint = `<span class="hint">Disguise: tap one of your pieces, then choose what the horrors will think it is. (${masks - used} left)</span>`;
+        const p = ui.maskFor && byId(ui.maskFor);
+        if (p) {
+          const types = TYPES.filter(t => g.armies.player[t] && t !== p.type);
+          maskUi = `<div class="box bench"><b>Your ${esc(nm('player', p.type))} will look like:</b><div class="mask-pick">${types.map(t => `<button type="button" class="unit-chip ${p.mask === t ? 'sel' : ''}" data-act="mask" data-id="${t}" ${Engine.canMask(g, p, t) ? '' : 'disabled'}>${unitSpr('player', t)}${esc(nm('player', t))}</button>`).join('')}
+            ${p.mask ? '<button type="button" class="unit-chip" data-act="mask" data-id="">No disguise</button>' : ''}</div>
+            <span class="dim">A disguise holds until the piece fights, moves in a way its false rank can’t, or the horrors see the real one.</span></div>`;
+        }
+      }
+      const bench = (run.fight.bench || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
+      const benchUi = bench.length ? `<div class="box bench"><b>Reserves</b> <span class="muted">Tap a reserve, then a piece on the board, to swap them.</span>
+        <div class="tray">${bench.map(u => `<button type="button" class="unit-chip ${ui.benchSel === u.uid ? 'sel' : ''}" data-act="bench" data-id="${u.uid}">${unitSpr('player', u.type)}<span>${esc(u.name)}<br><span class="muted">${esc(pl('player', u.type))}</span></span></button>`).join('')}</div></div>` : '';
+      return `<div class="actions">${hint}<span class="row">
+        <button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
+        ${masks ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${used}/${masks}</button>` : ''}
+        <button type="button" class="btn" data-act="start">Start fight</button></span></div>${maskUi}${benchUi}`;
+    }
+    const sel = ui.sel && byId(ui.sel);
+    const canGaze = sel && sel.gazes > 0 && Engine.movesFor(g, sel).some(m => m.gaze);
+    const lamps = g.lanternLeft.player || 0;
+    let hint = ui.lampMode ? 'Lantern: tap any square to light the 3×3 around it.' : ui.gazeMode ? 'Gaze: tap a hidden horror next to your piece.' : 'Tap a piece, then a square. Red rings are attacks.';
+    if (mad()) hint = 'Your mind has given way and your notes are useless. Win this fight to cling on.';
+    return `<div class="actions"><span class="hint">${hint}</span><span class="row">
+      ${canGaze ? `<button type="button" class="btn ${ui.gazeMode ? 'on' : 'eld'}" data-act="gaze">${spr('i_eye', '', '')}Gaze (${sel.gazes})</button>` : ''}
+      ${lamps ? `<button type="button" class="btn ${ui.lampMode ? 'on' : 'ghost'}" data-act="lamp" ${ui.busy || g.turn !== 'player' ? 'disabled' : ''}>${spr('i_lantern_use', '', '')}Lantern (${lamps})</button>` : ''}
+      </span></div>`;
   }
 
-  function renderEnd() {
-    const el = $('#endcard');
-    if (game.phase !== 'over' || !ui.showEnd) { el.hidden = true; return; }
-    const { title, reason } = endLine();
-    const n = Engine.armySize(game.army);
-    const lost = game.pieces.filter(p => p.owner === 'player' && !p.alive).length;
-    const killed = game.pieces.filter(p => p.owner === 'enemy' && !p.alive).length;
-    const known = game.pieces.filter(p => p.owner === 'enemy' && p.revealed).length;
-    const seen = game.pieces.filter(p => p.owner === 'player' && p.revealed).length;
-    const cls = game.winner === 'player' ? 'win' : game.winner === 'enemy' ? 'loss' : '';
-    el.hidden = false;
-    el.innerHTML = `<div class="endbox ${cls}" role="dialog" aria-label="${title}">
-      <h2>${title}</h2><p>${reason}</p>
-      <div class="stats">
-        <span>Enemy pieces destroyed</span><b>${killed} of ${n}</b>
-        <span>Your pieces lost</span><b>${lost} of ${n}</b>
-        <span>Enemy pieces you uncovered</span><b>${known} of ${n}</b>
-        <span>Your pieces the enemy saw</span><b>${seen} of ${n}</b>
-        <span>Turns</span><b>${game.turnCount}</b>
-      </div>
-      <div class="row"><button type="button" class="btn" data-act="again">Next fight</button>
-      <button type="button" class="btn ghost" data-act="board">See the board</button></div></div>`;
+  function renderEndcard() {
+    if (!ui.lastFight || !ui.showEnd) return '';
+    const s = ui.summary, g = ui.lastFight.game;
+    const t = endTitle(g);
+    const fooled = s.beliefs.filter(b => b.fooled);
+    const beliefRows = s.beliefs.filter(b => b.type !== 'banner').map(b => {
+      const thought = b.believed ? `${nm('player', b.believed)}${b.prob < 0.995 ? ` (${pct(b.prob)})` : ''}` : 'no idea';
+      return `<div class="b">${unitSpr('player', b.type)}<span>Your ${esc(nm('player', b.type))}${b.alive ? '' : ' (fell)'}: it thought <b class="${b.fooled ? 'eldt' : ''}">${esc(thought)}</b>${b.masked ? ' · disguised' : ''}</span></div>`;
+    }).join('');
+    const lines = [];
+    if (run.mode === 'run') {
+      if (s.silver) lines.push(`<span class="good">+${s.silver} silver</span>`);
+      if (s.sanity) lines.push(`<span class="${s.sanity > 0 ? 'good' : 'bad'}">${s.sanity > 0 ? '+' : ''}${s.sanity} sanity</span>`);
+      if (s.sanityLost) lines.push(`<span class="eldt">${s.sanityLost} sanity lost to what you saw</span>`);
+    }
+    if (s.ambushes) lines.push(`<span class="amb">${s.ambushes} ambush${s.ambushes > 1 ? 'es' : ''}</span>`);
+    const fallen = s.fallen.length ? `<p><b class="bad">Lost for good:</b> ${s.fallen.map(u => esc(u.name)).join(', ')}</p>` : '';
+    const wounded = s.wounded && s.wounded.length ? `<p><b class="amb">Wounded, will recover:</b> ${s.wounded.map(u => esc(u.name)).join(', ')}</p>` : '';
+    const quirks = s.quirks.length ? `<p><b class="amb">Hardened:</b> ${s.quirks.map(q => `${esc(q.name)} learned <span class="quirk">${esc(C.QUIRKS[q.quirk].name)}</span>`).join(', ')}</p>` : '';
+    const extra = s.retreat ? '<p class="muted">You fall back. The boss waits for you to try again.</p>' : s.clung ? '<p class="muted">You won, and it is enough to cling on to your mind. Barely.</p>' : '';
+    return `<div class="endcard"><div class="box endbox ${s.won ? 'win' : 'loss'}" role="dialog" aria-label="${t.title}">
+      <h2>${t.title}</h2><p>${esc(t.reason)}</p>${lines.length ? `<p class="row">${lines.join(' · ')}</p>` : ''}
+      ${fallen}${wounded}${quirks}${extra}
+      <h3>What the horrors believed${fooled.length ? ` · <span class="eldt">fooled ${fooled.length}×</span>` : ''}</h3>
+      <div class="belief-list">${beliefRows}</div>
+      <div class="row"><button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button><button type="button" class="btn ghost" data-act="board">See the board</button></div>
+    </div></div>`;
   }
 
-  function bars(probs, side) {
-    return '<div class="bars">' + TYPES.filter(t => game.army[t]).map(t => {
+  function bars(probs, side, present) {
+    const o = side === 'you' ? 'player' : 'enemy';
+    return '<div class="bars">' + present.map(t => {
       const v = probs[t] || 0;
-      return `<span class="lbl ${v ? '' : 'off'}"><i>${glyph(t)}</i>${INFO[t].name}</span>` +
-        `<span class="track ${v ? '' : 'off'}"><span class="fill ${side}" style="width:${(v * 100).toFixed(1)}%"></span></span>` +
-        `<span class="pct ${v ? '' : 'off'}">${v ? pct(v) : '–'}</span>`;
+      return `<span class="lbl ${v ? '' : 'off'}">${unitSpr(o, t)}${esc(nm(o, t))}</span><span class="track ${v ? '' : 'off'}"><span class="fill ${side}" style="width:${(v * 100).toFixed(1)}%;display:block"></span></span><span class="pct ${v ? '' : 'off'}">${v ? pct(v) : '–'}</span>`;
     }).join('') + '</div>';
   }
 
   function renderInspect() {
-    const el = $('#inspect');
+    const g = game();
     const p = ui.inspect ? byId(ui.inspect) : null;
     if (!p || !p.alive) {
-      el.innerHTML = game.phase === 'deploy'
-        ? `<h2>Before the fight</h2><p>If your Banner is taken, you lose. A Mine next to it makes it expensive to reach, but a Sapper can clear Mines. Keep a piece in front of it: Runners can charge down an open column.</p><p class="muted">Tap any piece to read what it does.</p>`
-        : `<h2>Inspect</h2><p class="muted">Tap any piece to see what is known about it. Tap one of yours to see where it can go.</p>`;
-      return;
+      if (g.phase === 'deploy') return `<h2>Before the fight</h2><p>If the horrors take your Tome, you lose the fight. A Ward beside it makes it costly to reach, but Ghouls dig through Wards.</p><p class="muted">You know what they brought (below), not where it stands. Tap any piece to read it.</p>`;
+      return `<h2>Inspect</h2><p class="muted">Tap any piece to see what is known about it. Tap one of yours to see where it can go.</p>`;
     }
     const where = sq([p.r, p.c]);
     if (p.owner === 'player') {
+      const u = unitOf(p);
       const facts = [];
-      if (p.revealed) facts.push('The enemy has seen this piece in combat.');
+      if (p.revealed) facts.push('The horrors have seen this piece.');
+      else if (p.mask) facts.push(`Disguised: the horrors think this is your ${nm('player', p.mask)}.`);
       else {
-        facts.push('Hidden from the enemy.');
-        if (p.movedFar) facts.push('It ran more than one square, so the enemy knows it’s a Runner.');
-        else if (p.moved) facts.push('It has moved, so the enemy knows it isn’t a Mine or the Banner.');
+        facts.push('Hidden from the horrors.');
+        if (p.movedFar) facts.push('It moved more than one square, so they take it for a Hound.');
+        else if (p.moved) facts.push('It has moved, so they know it isn’t a Ward or the Tome.');
       }
-      let body = `<div class="insp-head"><span class="tile you">${glyph(p.type)}</span><div><h3>Your ${label(p.type)}</h3><span class="muted">on ${where}</span></div></div>
-        <p>${INFO[p.type].blurb}</p><ul class="facts">${facts.map(f => `<li>${f}</li>`).join('')}</ul>`;
-      if (settings.enemyView && !p.revealed && game.phase !== 'deploy') {
-        const eb = enemyBelief().pieces[p.id];
-        if (eb) body += `<h2>What the enemy thinks it is</h2>${bars(eb.probs, 'you')}`;
+      if (p.gazes) facts.push(`It can gaze ${p.gazes} more time${p.gazes > 1 ? 's' : ''} this fight.`);
+      if (p.moveOnce) facts.push('It can step one square, once, this fight.');
+      let body = `<div class="insp-head"><span class="tile you">${unitSpr('player', p.type)}</span><div><h3>${u ? esc(u.name) : 'Your ' + esc(nm('player', p.type))}</h3><span class="muted">${esc(pl('player', p.type))} on ${where}</span></div></div>
+        <p>${esc(C.BLURBS[p.type].player)}</p>${p.quirks.length ? `<p>${p.quirks.map(q => `<span class="quirk ${C.QUIRKS[q].curse ? 'curse' : ''}">${esc(C.QUIRKS[q].name)}</span> <span class="muted">${esc(C.QUIRKS[q].text)}</span>`).join('<br>')}</p>` : ''}
+        <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul>`;
+      if (settings.enemyView && !p.revealed && !p.mask && g.phase !== 'deploy') {
+        const b = enemyBelief().pieces[p.id];
+        if (b) body += `<h3>What the horrors think it is</h3>${bars(b.probs, 'you', TYPES.filter(t => g.armies.player[t]))}`;
       }
-      el.innerHTML = body;
-      return;
+      return body;
     }
-    // Enemy piece
-    if (p.revealed || game.phase === 'over') {
-      el.innerHTML = `<div class="insp-head"><span class="tile foe">${glyph(p.type)}</span><div><h3>Enemy ${label(p.type)}</h3><span class="muted">on ${where}</span></div></div>
-        <p>${INFO[p.type].blurb}</p><ul class="facts"><li>${p.revealed ? 'Revealed in combat.' : 'Never revealed during the fight.'}</li></ul>`;
-      return;
+    if (p.revealed || g.phase === 'over') {
+      return `<div class="insp-head"><span class="tile foe">${unitSpr('enemy', p.type)}</span><div><h3>${esc(pl('enemy', p.type))}</h3><span class="muted">on ${where}</span></div></div>
+        <p>${esc(C.BLURBS[p.type].enemy)}</p><ul class="facts"><li>${p.revealed ? 'Revealed.' : 'Never revealed during the fight.'}</li></ul>`;
     }
-    const help = settings.deduce !== 'off';
+    const mode = deduceMode();
+    const help = mode !== 'off';
     const facts = [];
-    if (p.movedFar) facts.push(help ? 'It ran more than one square, so it’s a Runner.' : 'It has run more than one square.');
-    else if (p.moved) facts.push(help ? 'It has moved, so it can’t be a Mine or the Banner.' : 'It has moved.');
+    if (p.movedFar) facts.push(help ? 'It flew more than one square: a Nightgaunt.' : 'It has flown more than one square.');
+    else if (p.moved) facts.push(help ? 'It has moved, so it can’t be a Sigil or the Idol.' : 'It has moved.');
     else facts.push('It hasn’t moved yet.');
-    let body = `<div class="insp-head"><span class="tile foe hidden">?</span><div><h3>Hidden enemy piece</h3><span class="muted">on ${where}</span></div></div>
-      <ul class="facts">${facts.map(f => `<li>${f}</li>`).join('')}</ul>`;
+    const f = g.facts.player[p.id];
+    if (f && f.indexOf('mine') >= 0) facts.push('Your Ward-sense says it is not a Sigil.');
+    let body = `<div class="insp-head"><span class="tile foe">${spr('e_hidden', '', '?')}</span><div><h3>A hidden horror</h3><span class="muted">on ${where}</span></div></div>
+      <ul class="facts">${facts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     const pb = playerBelief();
     const b = pb.pieces[p.id];
-    if (settings.deduce === 'marks' && b) {
-      body += `<h2>${b.cands.length === 1 ? 'Deduced' : 'It could be'}</h2><div class="cands">${b.cands.map(t => `<span class="cand"><i>${glyph(t)}</i>${INFO[t].name}</span>`).join('')}</div>`;
-    } else if (settings.deduce === 'odds' && b) {
-      body += `<h2>Odds, from what you’ve seen</h2>${bars(b.probs, '')}`;
+    const present = TYPES.filter(t => g.armies.enemy[t]);
+    if (mode === 'marks' && b) body += `<h3>${b.cands.length === 1 ? 'Deduced' : 'It could be'}</h3><div class="cands">${b.cands.map(t => `<span class="cand">${unitSpr('enemy', t)}${esc(nm('enemy', t))} <b>${C.MARKS.enemy[t]}</b></span>`).join('')}</div>`;
+    else if (mode === 'odds' && b) {
+      body += `<h3>Odds, from what you’ve seen</h3>${bars(b.probs, '', present)}`;
       const sel = ui.sel ? byId(ui.sel) : null;
-      if (sel && Engine.movesFor(game, sel).some(m => m.attack === p.id)) {
-        const o = Deduce.attackOdds(sel.type, b.probs);
-        body += `<p style="margin-top:10px">If your ${label(sel.type)} attacks: <b>win ${pct(o.win)}</b>, lose ${pct(o.lose)}, trade ${pct(o.tie)}.</p>`;
+      if (sel && Engine.movesFor(g, sel).some(m => m.attack === p.id)) {
+        const o = Deduce.attackOdds(sel.type, b.probs, oddsOpts(sel));
+        body += `<p style="margin-top:10px">If your ${esc(nm('player', sel.type))} attacks: <b>win ${pct(o.win)}</b>, lose ${pct(o.lose)}, both die ${pct(o.tie)}.</p>`;
       }
-    } else if (!help) {
-      body += '<p class="muted">Deduction help is off. Turn on pencil marks in Settings to track what it could be.</p>';
-    }
-    el.innerHTML = body;
+    } else if (mad()) body += '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
+    else body += '<p class="muted">Deduction help is off. Turn on pencil marks in the Menu.</p>';
+    return body;
   }
 
   function renderArmies() {
-    const el = $('#armies');
-    const n = Engine.armySize(game.army);
+    const g = game();
     const row = (side, title) => {
-      const mine = game.pieces.filter(p => p.owner === side);
+      const mine = g.pieces.filter(p => p.owner === side);
       const standing = mine.filter(p => p.alive).length;
       const known = mine.filter(p => p.alive && p.revealed).length;
       let chips = '';
       for (const t of TYPES) {
-        const count = game.army[t] || 0;
-        if (!count) continue;
+        const count = g.armies[side][t] || 0;
         const ofType = mine.filter(p => p.type === t);
-        const dead = ofType.filter(p => !p.alive).length;
-        const shown = ofType.filter(p => p.alive && p.revealed).length;
+        const dead = ofType.filter(p => !p.alive).length, shown = ofType.filter(p => p.alive && p.revealed).length;
         for (let i = 0; i < count; i++) {
-          const state = i < dead ? 'dead' : i < dead + shown ? 'known' : 'hidden';
-          const tip = `${INFO[t].name}: ${state === 'dead' ? 'destroyed' : state === 'known' ? (side === 'enemy' ? 'located' : 'seen by the enemy') : (side === 'enemy' ? 'not found yet' : 'hidden from the enemy')}`;
-          chips += `<span class="chip ${side === 'enemy' ? 'foe' : 'you'} ${state}" title="${tip}">${glyph(t)}</span>`;
+          const st = i < dead ? 'dead' : i < dead + shown ? 'known' : 'hidden';
+          chips += `<span class="chip ${side === 'player' ? 'you' : 'foe'} ${st}" title="${esc(nm(side, t))}: ${st === 'dead' ? 'destroyed' : st === 'known' ? (side === 'enemy' ? 'located' : 'seen by the horrors') : (side === 'enemy' ? 'not found yet' : 'hidden from them')}">${unitSpr(side, t)}</span>`;
         }
       }
-      const tail = side === 'enemy' ? `${standing} of ${n} standing · ${known} located` : `${standing} of ${n} standing · ${known} seen`;
-      return `<div class="army"><div class="army-head"><span>${title}</span><span>${tail}</span></div><div class="chips">${chips}</div></div>`;
+      return `<div class="army"><div class="army-head"><span>${title}</span><span>${standing} standing · ${known} ${side === 'enemy' ? 'located' : 'seen'}</span></div><div class="chips">${chips}</div></div>`;
     };
-    el.innerHTML = `<h2>Armies</h2>${row('enemy', 'Enemy')}${row('player', 'You')}
-      <div class="legend"><span><i style="background:var(--muted)"></i>Filled: known to both sides</span><span><i style="border:2px solid var(--muted)"></i>Outline: still hidden</span></div>`;
+    return `<h2>The two hosts</h2>${row('enemy', 'Horrors')}${row('player', 'Expedition')}<p class="dim" style="font-size:13px;margin:0">Framed: known to both sides. Grey: still hidden. Struck through: destroyed.</p>`;
   }
 
-  function renderLog() {
-    const el = $('#log');
-    if (!log.length) { el.innerHTML = '<li><span class="t"></span><span class="muted">Nothing yet.</span></li>'; return; }
-    el.innerHTML = '';
-    for (const e of log.slice(0, 60)) {
-      const li = document.createElement('li');
-      const t = document.createElement('span'); t.className = 't'; t.textContent = e.t;
-      const x = document.createElement('span'); x.className = e.cls; x.textContent = e.text;
-      li.append(t, x); el.append(li);
+  /* ---------- Reward, recruit, shop, camp, event, over ---------- */
+  function offerCard(o, action, idx, price, sold) {
+    let art, title, kind, text;
+    if (o.kind === 'unit') { art = unitSpr('player', o.type); title = o.name || nm('player', o.type); kind = pl('player', o.type); text = C.BLURBS[o.type].player; }
+    else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = r.rarity === 'rare' ? 'Rare relic' : 'Relic'; text = r.text; }
+    else { const u = run.army.find(x => x.uid === o.uid); const to = C.PROMOTE[u.type]; art = unitSpr('player', to); title = `Promote ${u.name}`; kind = `${nm('player', u.type)} → ${pl('player', to)}`; text = C.BLURBS[to].player; }
+    const afford = price == null || run.silver >= price;
+    return `<article class="box card ${sold ? 'sold' : ''}"><span class="art">${art}</span><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>
+      <button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford ? 'disabled' : ''}>${sold ? 'Sold' : price != null ? `${spr('i_silver', '', '$')}${price}` : 'Take'}</button></article>`;
+  }
+
+  function renderReward() {
+    const p = run.pending;
+    return `<section class="screen-head"><h1>${p.boss ? 'It is dead' : 'Spoils'}</h1><p>${p.boss ? 'Something precious lies where it fell. Take one.' : 'Choose one.'}</p></section>
+      <div class="cards">${p.options.map((o, i) => offerCard(o, 'reward', i)).join('')}</div>
+      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">Take nothing</button></div>`;
+  }
+  function renderRecruit() {
+    return `<section class="screen-head"><h1>Lantern in the fog</h1><p>Survivors have found your camp. One of them can join you.</p></section>
+      <div class="cards">${run.pending.offers.map((o, i) => offerCard(o, 'recruit', i)).join('')}</div>
+      <div class="center"><button type="button" class="btn ghost" data-act="recruit" data-id="">Turn them away</button></div>`;
+  }
+  function renderShop() {
+    const p = run.pending;
+    const services = Object.entries(Run.SERVICES).filter(([k]) => k !== 'cleanse' || run.army.some(u => u.quirks.indexOf('marked') >= 0))
+      .filter(([k]) => k !== 'promote' || run.army.some(Run.canPromote));
+    return `<section class="screen-head"><h1>The trader</h1><p>A wagon with its lamps lit, parked where no road should be. He takes silver and doesn’t ask questions.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
+      <h2 class="section">Hands for hire</h2><div class="cards">${p.units.map((o, i) => offerCard(o, 'buy-unit', i, o.price, p.sold.indexOf('unit' + i) >= 0)).join('')}</div>
+      <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
+      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < s.price ? 'disabled' : ''}>${spr('i_silver', '', '$')}${s.price}</button></article>`).join('')}</div>
+      <div class="center"><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
+  }
+  function renderCamp() {
+    return `<section class="screen-head"><h1>A fire in the dark</h1><p>For one night, nothing comes. Choose how to spend it.</p></section>
+      <div class="cards">
+        <article class="box card"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${C.SANITY.rest} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
+        <article class="box card"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank: Hound or Medium to Scholar, Scholar to Veteran, Veteran to Occultist.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${run.army.some(Run.canPromote) ? '' : 'disabled'}>Choose who</button></article>
+      </div>`;
+  }
+  function renderEvent() {
+    const e = Run.eventOf(run);
+    const out = run.pending.outcome;
+    const opts = Run.eventOptions(run);
+    return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>
+      <div class="box"><p class="story">${esc(e.text)}</p>
+      ${out != null ? `<p class="story eldt">${esc(out)}</p><div class="center"><button type="button" class="btn" data-act="event-done">Continue</button></div>`
+        : `<div style="display:grid;gap:10px">${opts.map((o, i) => `<button type="button" class="btn ${i ? 'ghost' : ''} opt" data-act="event" data-id="${i}" ${o.ok ? '' : 'disabled'}><span>${esc(o.label)}</span><small>${esc(o.hint || '')}</small></button>`).join('')}</div>`}
+      </div></section>`;
+  }
+  function renderOver() {
+    const o = run.over, s = run.stats;
+    const text = o.won ? 'You came back. Not everyone did, and you will never talk about what you saw. But you came back.'
+      : o.reason === 'madness' ? 'Your mind gave way in the fog. The expedition never returned.'
+        : o.reason === 'army' ? 'No one is left who can fight. The fog closes over your camp.'
+          : 'You turned back. The fog keeps what it took.';
+    const unlocks = [];
+    if (o.act >= 2) unlocks.push('The Order of the Silver Key');
+    if (o.won) unlocks.push('The Kingsport Kennels');
+    return `<section class="screen-head"><h1 class="${o.won ? 'good' : 'bad'}">${o.won ? 'You returned' : 'Lost in the fog'}</h1><p>${esc(text)}</p></section>
+      <div class="box" style="max-width:520px;margin:0 auto"><h2>${esc(run.startName)}</h2>
+        <div class="bars" style="grid-template-columns:minmax(0,1fr) auto">
+          <span>Reached</span><b>Act ${ROMAN[o.act - 1]}</b>
+          <span>Fights won</span><b>${s.wins} of ${s.fights}</b>
+          <span>Ambushes</span><b>${s.ambushes}</b>
+          <span>Horrors seen</span><b>${s.horrors}</b>
+          <span>Horrors destroyed</span><b>${s.kills}</b>
+          <span>Lost for good</span><b>${s.fallen}</b>
+        </div>
+        ${unlocks.length ? `<p class="amb">Unlocked: ${unlocks.map(esc).join(', ')}.</p>` : ''}
+        <div class="center"><button type="button" class="btn" data-act="starts">New expedition</button><button type="button" class="btn ghost" data-act="title">Title</button></div>
+      </div>`;
+  }
+
+  /* ---------- Modals ---------- */
+  function renderModal() {
+    let el = $('#modal');
+    if (!modal) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'modal'; el.className = 'modal'; document.body.append(el); }
+    let body = '';
+    if (modal.kind === 'roster') {
+      body = `<h2>The expedition</h2>${rosterHtml(false)}<h3>Relics</h3>${run.relics.map(id => `<div class="insp-head"><span class="tile">${spr(C.RELICS[id].icon, '', '◆')}</span><div><h3>${esc(C.RELICS[id].name)}</h3><span class="muted">${esc(C.RELICS[id].text)}</span></div></div>`).join('')}`;
+    } else if (modal.kind === 'relic') {
+      const r = C.RELICS[modal.id];
+      body = `<div class="insp-head"><span class="tile">${spr(r.icon, '', '◆')}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${r.rarity === 'rare' ? 'Rare relic' : 'Relic'}</span></div></div><p>${esc(r.text)}</p>`;
+    } else if (modal.kind === 'menu') {
+      const inRun = page === 'run' && run;
+      body = `<h2>Settings</h2>
+        <label class="field" for="opt-deduce"><span>Deduction help</span><select id="opt-deduce" data-set="deduce">
+          <option value="off" ${settings.deduce === 'off' ? 'selected' : ''}>Off: remember it yourself</option>
+          <option value="marks" ${settings.deduce === 'marks' ? 'selected' : ''}>Pencil marks</option>
+          <option value="odds" ${settings.deduce === 'odds' ? 'selected' : ''}>Pencil marks and odds</option></select></label>
+        <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
+        <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
+        ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon expedition</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
+          ${run.mode === 'run' ? '<p class="dim">Your expedition is saved in this browser. Continue it from the title screen.</p>' : ''}` : ''}`;
+    } else if (modal.kind === 'howto') {
+      body = `<h2>How to play</h2><div class="rules"><ul>
+        <li><b>Every horror starts face down.</b> You always know what they brought, never where it stands.</li>
+        <li><b>Move</b> one square at a time. Hounds and Nightgaunts move any distance in a straight line and can attack at the end. Wards, Sigils, the Tome and the Idol never move.</li>
+        <li><b>Attack</b> by moving onto a horror. Both pieces are revealed. Higher rank wins; equal ranks both die.</li>
+        <li><b>Exceptions.</b> A Saboteur that attacks the Shoggoth destroys it; a Cultist that attacks your Occultist kills it. Sigils destroy any attacker but a Scholar; your Wards stop all but Ghouls. Zealots and Bloats take their killer with them.</li>
+        <li><b>Win a fight</b> by seizing the Idol or destroying every horror that can move.</li>
+        <li><b>Pencil marks</b> show what each hidden horror could still be: S Shoggoth, D Deep One, G Ghoul, N Nightgaunt, W Watcher, C Cultist, B Bloat, X Sigil, I Idol. A horror that moves can’t be a Sigil or the Idol; one that flies is a Nightgaunt.</li>
+        <li><b>Bluff.</b> The horrors know only what you’ve shown them, and they reason the way you do. A disguise shows them a false rank until it fights, moves in a way it couldn’t, or they see the real one.</li>
+        <li><b>Ambush:</b> win a fight the horrors expected to win, for silver.</li>
+        <li><b>The run.</b> Three acts, each ending in a boss. Your pieces carry over. Those destroyed by a Shoggoth, Deep One, Cultist, Sigil or Bloat are lost for good; the rest are only wounded.</li>
+        <li><b>Sanity</b> drains when you see great horrors and when you lose fights. At zero your notes stop making sense, and a loss ends the expedition. Rest to recover.</li>
+      </ul></div>`;
+    } else if (modal.kind === 'pick-unit') {
+      const list = run.army.filter(Run.canPromote);
+      body = `<h2>Who trains?</h2>${modal.from === 'shop' ? `<p class="muted">Costs ${Run.SERVICES.promote.price} silver.</p>` : ''}<div class="roster">${list.map(u => `<button type="button" class="unit-chip" data-act="promote" data-id="${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(u.name)}</b><br><span class="muted">${esc(nm('player', u.type))} → ${esc(pl('player', C.PROMOTE[u.type]))}</span></span></button>`).join('')}</div>`;
+    } else if (modal.kind === 'pick-cleanse') {
+      const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
+      body = `<h2>Cleanse whom?</h2><div class="roster">${list.map(u => `<button type="button" class="unit-chip" data-act="cleanse" data-id="${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(u.name)}</b></span></button>`).join('')}</div>`;
+    }
+    el.innerHTML = `<div class="box" role="dialog" aria-modal="true">${body}<div class="center"><button type="button" class="btn ghost" data-act="close">Close</button></div></div>`;
+  }
+
+  /* ---------- Input ---------- */
+  function onAct(act, id, el) {
+    SND.unlock();
+    switch (act) {
+      case 'cell': return onCell(+el.dataset.r, +el.dataset.c);
+      case 'continue': {
+        const saved = store.get('facedown.run', null);
+        if (!saved) return;
+        run = saved; page = 'run'; ui = fresh(); modal = null;
+        if (run.fight) {
+          const g = run.fight.game;
+          ui.report = { text: g.phase === 'deploy' ? `${run.fight.name}. ${run.fight.text}` : `You return to the fight against ${run.fight.name}.`, cls: run.fight.kind === 'boss' ? 'eld' : '' };
+        }
+        resumeFight(); render(); return;
+      }
+      case 'starts': page = 'starts'; modal = null; return render();
+      case 'begin': return startRun(id);
+      case 'quick': return quick(id);
+      case 'title': return toTitle();
+      case 'howto': modal = { kind: 'howto' }; return render();
+      case 'menu': modal = { kind: 'menu' }; return render();
+      case 'roster': modal = { kind: 'roster' }; return render();
+      case 'relic': modal = { kind: 'relic', id }; return render();
+      case 'close': modal = null; return render();
+      case 'abandon': modal.confirm = true; return render();
+      case 'abandon-yes': fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; ui = fresh(); return render();
+      case 'node': ui.outcome = null; return enterNode(id);
+      // Deploy
+      case 'shuffle': if (run.mode === 'run') Run.reshuffle(run); else { const g = game(); Engine.placeArmy(g, 'player', AI.chooseSetup(g, 'player')); } ui.deploySel = null; SND.play('move'); return render();
+      case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; return render();
+      case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
+      case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
+      case 'start': return beginFight();
+      // Battle
+      case 'gaze': ui.gazeMode = !ui.gazeMode; return render();
+      case 'lamp': ui.lampMode = !ui.lampMode; ui.sel = null; return render();
+      case 'result': ui.showEnd = true; return render();
+      case 'board': ui.showEnd = false; return render();
+      case 'continue-fight':
+        if (run.mode === 'quick') return quick(run.presetId);
+        ui = fresh(); return render();
+      // Screens
+      case 'reward': { const t = Run.chooseReward(run, id === '' ? null : +id); if (run.screen === 'over') recordRunEnd(); ui = fresh(); ui.outcome = t; SND.play('select'); return render(); }
+      case 'recruit': { const t = Run.recruitPick(run, id === '' ? null : +id); ui = fresh(); ui.outcome = t; return render(); }
+      case 'buy-unit': case 'buy-relic': { const t = Run.buy(run, act === 'buy-unit' ? 'unit' : 'relic', +id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
+      case 'service':
+        if (id === 'promote') { modal = { kind: 'pick-unit', from: 'shop' }; return render(); }
+        if (id === 'cleanse') { modal = { kind: 'pick-cleanse' }; return render(); }
+        { const t = Run.buy(run, id); if (t) { ui.outcome = t; SND.play('coin'); if (id === 'rest') floatSanity(12); } } return render();
+      case 'leave': Run.leave(run); ui = fresh(); return render();
+      case 'camp-rest': { const t = Run.campRest(run); ui = fresh(); ui.outcome = t; render(); floatSanity(C.SANITY.rest); return; }
+      case 'pick-unit': modal = { kind: 'pick-unit', from: id }; return render();
+      case 'promote': {
+        const from = modal && modal.from; modal = null;
+        const t = from === 'camp' ? Run.campTrain(run, id) : Run.buy(run, 'promote', id);
+        if (t) { if (from === 'camp') ui = fresh(); ui.outcome = t; SND.play('coin'); }
+        return render();
+      }
+      case 'cleanse': modal = null; { const t = Run.buy(run, 'cleanse', id); if (t) ui.outcome = t; } return render();
+      case 'event': { const before = run.sanity; Run.eventChoose(run, +id); render(); if (run.sanity !== before) floatSanity(run.sanity - before); return; }
+      case 'event-done': Run.eventDone(run); if (run.screen === 'over') recordRunEnd(); ui = fresh(); return render();
     }
   }
 
-  /* ---------- Wiring ---------- */
+  function resumeFight() {
+    const g = run && run.fight && run.fight.game;
+    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; setTimeout(() => enemyTurn(t), 500); }
+  }
+
   function bind() {
-    $('#board').addEventListener('click', e => {
-      const cell = e.target.closest('.cell');
-      if (cell) onCell(+cell.dataset.r, +cell.dataset.c);
-    });
     document.addEventListener('click', e => {
-      const btn = e.target.closest('[data-act]');
-      if (!btn) return;
-      const act = btn.dataset.act;
-      if (act === 'shuffle') { Engine.placeArmy(game, 'player', AI.chooseSetup(game, 'player')); ui.deploySel = null; ui.inspect = null; render(); }
-      if (act === 'start') {
-        Engine.startBattle(game);
-        ui.deploySel = null;
-        report = { text: 'The fight is on. Your move: probe with cheap pieces, strike when you’re sure.', cls: '' };
-        addLog('The fight begins.', '');
-        render();
-      }
-      if (act === 'again') newGame();
-      if (act === 'board') { ui.showEnd = false; render(); }
-      if (act === 'result') { ui.showEnd = true; render(); }
+      const el = e.target.closest('[data-act]');
+      if (!el || el.disabled) return;
+      onAct(el.dataset.act, el.dataset.id, el);
     });
-    const ps = $('#opt-preset');
-    ps.innerHTML = Object.values(Engine.PRESETS).map(p => `<option value="${p.id}">${p.label}</option>`).join('');
-    ps.addEventListener('change', () => { settings.preset = ps.value; saveSettings(); newGame(); });
-    $('#opt-deduce').addEventListener('change', e => { settings.deduce = e.target.value; saveSettings(); render(); });
-    $('#opt-enemyview').addEventListener('change', e => { settings.enemyView = e.target.checked; saveSettings(); render(); });
-    $('#btn-new').addEventListener('click', newGame);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { ui.sel = null; ui.deploySel = null; render(); } });
+    document.addEventListener('change', e => {
+      const k = e.target.dataset && e.target.dataset.set;
+      if (!k) return;
+      settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      SND.muted = !settings.sound;
+      saveSettings();
+      render();
+    });
+    document.addEventListener('mouseover', e => {
+      if (!ui.lampMode) return;
+      const cell = e.target.closest('.cell');
+      if (!cell) return;
+      const at = { r: +cell.dataset.r, c: +cell.dataset.c };
+      if (ui.lampAt && ui.lampAt.r === at.r && ui.lampAt.c === at.c) return;
+      ui.lampAt = at;
+      document.querySelectorAll('.cell').forEach(x => x.classList.toggle('lamp', Math.abs(+x.dataset.r - at.r) <= 1 && Math.abs(+x.dataset.c - at.c) <= 1));
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (modal) modal = null;
+      else { ui.sel = null; ui.deploySel = null; ui.gazeMode = false; ui.lampMode = false; ui.maskMode = false; ui.benchSel = null; }
+      render();
+    });
+    // Two-frame idle animation for sprites that have a second frame, and the water.
+    if (!reduced) setInterval(() => document.body.classList.toggle('frame2'), 650);
+    makeFog();
+  }
+
+  /* A low-res fog texture, drifting slowly behind everything. */
+  function makeFog() {
+    const el = $('#fog');
+    if (!el) return;
+    const w = 96, h = 54, cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    const GX = 12, GY = 8, grid = [];
+    let seed = 7;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < GX * GY; i++) grid.push(rnd());
+    const at = (x, y) => grid[(y % GY) * GX + (x % GX)];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const fx = x / w * GX, fy = y / h * GY, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+      const v = at(ix, iy) * (1 - tx) * (1 - ty) + at(ix + 1, iy) * tx * (1 - ty) + at(ix, iy + 1) * (1 - tx) * ty + at(ix + 1, iy + 1) * tx * ty;
+      const dither = ((x + y * 2) % 4) / 16;
+      const a = Math.max(0, v - 0.42 + dither) * 150;
+      const i = (y * w + x) * 4;
+      img.data[i] = 72; img.data[i + 1] = 56; img.data[i + 2] = 98; img.data[i + 3] = Math.min(150, a);
+    }
+    ctx.putImageData(img, 0, 0);
+    el.style.backgroundImage = `url(${cv.toDataURL()})`;
   }
 
   function start(data) {
     bind();
-    if (data && data.game && data.game.pieces) {
-      game = data.game; log = data.log || []; report = data.report || null;
-      gameId++;
-      if (game.phase === 'battle' && game.turn === 'enemy') {
-        ui.busy = true;
-        const id = gameId;
-        setTimeout(() => enemyTurn(id), 400);
-      }
-      render();
-    } else {
-      newGame();
-    }
+    if (data && data.run) { run = data.run; page = data.page || 'run'; resumeFight(); }
+    render();
   }
 
   const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => JSON.parse(JSON.stringify({ game, log, report })));
+  if (hot && hot.snapshot) hot.snapshot(() => JSON.parse(JSON.stringify({ run, page })));
   if (hot && hot.ready) hot.ready(start);
   else start((hot && hot.data) || {});
 })();
