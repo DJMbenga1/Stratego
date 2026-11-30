@@ -1,0 +1,87 @@
+'use strict';
+/* Summarises playtest records. node tools/playbot/analyze.js label=file.json [label=file.json ...] */
+const fs = require('fs');
+
+const pct = (a, b) => b ? (100 * a / b).toFixed(0) + '%' : '-';
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
+const med = a => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+
+function descentSummary(label, R) {
+  const ok = R.filter(r => !r.error);
+  const errs = R.filter(r => r.error);
+  const won = ok.filter(r => r.result.won).length;
+  const reach = n => ok.filter(r => r.result.floor >= n).length;
+  const causes = {};
+  for (const r of ok) causes[r.result.reason] = (causes[r.result.reason] || 0) + 1;
+  console.log(`\n=== ${label}: ${ok.length} descents${errs.length ? `, ${errs.length} ERRORS` : ''} ===`);
+  if (errs.length) console.log('  first error:', errs[0].error.split('\n').slice(0, 3).join(' | '));
+  console.log(`  won ${pct(won, ok.length)} | reached floor ` + [2, 3, 4, 5, 6].map(n => `${n}:${pct(reach(n), ok.length)}`).join(' ') + ` | ended by ${JSON.stringify(causes)}`);
+  console.log(`  fights per descent ${f1(avg(ok.map(r => r.fights.length)))}, wall time ${f1(avg(ok.map(r => r.ms)) / 1000)}s`);
+  const F = ok.flatMap(r => r.fights);
+  console.log('  by floor: kind win% (n) | sanity & movers at floor start');
+  for (let fl = 1; fl <= 6; fl++) {
+    const row = ['fight', 'elite', 'boss'].map(k => { const x = F.filter(f => f.floor === fl && f.kind === k); return `${k} ${pct(x.filter(f => f.won).length, x.length)} (${x.length})`; }).join('  ');
+    const st = ok.flatMap(r => r.floorStarts.filter(s => s.floor === fl));
+    const bossTries = ok.map(r => r.fights.filter(f => f.floor === fl && f.kind === 'boss').length).filter(n => n > 0);
+    console.log(`   F${fl}: ${row} | start sanity ${f1(avg(st.map(s => s.sanity)))}/${f1(avg(st.map(s => s.max)))} movers ${f1(avg(st.map(s => s.movers)))} | boss tries ${f1(avg(bossTries))}`);
+  }
+  return { ok, F };
+}
+
+function fightSummary(label, F) {
+  if (!F.length) return;
+  const A = F.flatMap(f => f.attacks.filter(a => a.result));
+  const blind = A.filter(a => !a.known && a.cands >= 3);
+  const coin = A.filter(a => a.winp > 0.3 && a.winp < 0.7);
+  const sure = A.filter(a => a.winp >= 0.95);
+  const bad = A.filter(a => a.winp <= 0.1);
+  const won = a => a.result === 'attacker' || a.result === 'capture';
+  console.log(`\n--- ${label}: ${F.length} fights ---`);
+  console.log(`  won ${pct(F.filter(f => f.won).length, F.length)} | turns median ${med(F.map(f => f.turns))} (won ${med(F.filter(f => f.won).map(f => f.turns))}, lost ${med(F.filter(f => !f.won).map(f => f.turns))}) | first contact turn ${f1(avg(F.filter(f => f.turnsToFirstContact).map(f => f.turnsToFirstContact)))}`);
+  const reasons = {}; for (const f of F) reasons[(f.won ? 'W:' : 'L:') + f.reason] = (reasons[(f.won ? 'W:' : 'L:') + f.reason] || 0) + 1;
+  console.log(`  endings ${JSON.stringify(reasons)}`);
+  console.log(`  player attacks/fight ${f1(A.length / F.length)} | enemy attacks/fight ${f1(avg(F.map(f => f.enemyAttacks)))} (enemy wins ${pct(F.reduce((a, f) => a + f.enemyAttackWins, 0), F.reduce((a, f) => a + f.enemyAttacks, 0))})`);
+  console.log(`  attacks: blind ${pct(blind.length, A.length)} (won ${pct(blind.filter(won).length, blind.length)}) | coin-flip ${pct(coin.length, A.length)} | sure ${pct(sure.length, A.length)} | hopeless ${pct(bad.length, A.length)} | on a known piece ${pct(A.filter(a => a.known).length, A.length)}`);
+  const byAtt = {}; for (const a of A) { byAtt[a.att] = byAtt[a.att] || { n: 0, w: 0 }; byAtt[a.att].n++; if (won(a)) byAtt[a.att].w++; }
+  console.log('  attacker use: ' + Object.entries(byAtt).sort((a, b) => b[1].n - a[1].n).map(([t, v]) => `${t} ${v.n} (${pct(v.w, v.n)})`).join(', '));
+  console.log(`  info: enemy pieces known at end ${f1(avg(F.map(f => f.revealedAtEnd)))} revealed + ${f1(avg(F.map(f => f.deducedAtEnd)))} deduced | studies ${f1(avg(F.map(f => f.studies)))} lantern ${f1(avg(F.map(f => f.lantern)))} eye-seen ${f1(avg(F.map(f => f.eyeSeen)))}`);
+  console.log(`  bluff: masks ${f1(avg(F.map(f => f.masks)))} | fooled at end ${f1(avg(F.map(f => f.fooled)))} | ambushes ${f1(avg(F.map(f => f.ambushes)))}`);
+  console.log(`  tension: lead changes ${f1(avg(F.map(f => f.leadChanges)))} | won from behind (<= -5) ${pct(F.filter(f => f.won && f.minLead <= -5).length, F.filter(f => f.won).length)} | lost from ahead (>= +5) ${pct(F.filter(f => !f.won && f.maxLead >= 5).length, F.filter(f => !f.won).length)}`);
+  console.log(`  cost: own pieces dead/fight ${f1(avg(F.map(f => f.myDead.length)))} (lost for good ${f1(avg(F.map(f => (f.fallen || []).length)))}) | enemy dead ${f1(avg(F.map(f => f.enemyDead)))} | sanity lost to sights ${f1(avg(F.map(f => f.sanityLost || 0)))}`);
+  const D = F.flatMap(f => f.decisions || []);
+  if (D.length) {
+    const close = D.filter(d => d.best - d.second < 0.75);
+    const matters = D.filter(d => d.best - d.worst > 4);
+    const interesting = D.filter(d => d.best - d.second < 0.75 && d.best - d.worst > 4);
+    console.log(`  decisions: ${f1(D.length / F.length)}/fight, legal moves ${f1(avg(D.map(d => d.n)))} | close call ${pct(close.length, D.length)} | high stakes ${pct(matters.length, D.length)} | both ${pct(interesting.length, D.length)} | search disagrees with one-ply AI ${pct(D.filter(d => !d.oneplyAgrees).length, D.length)}`);
+  }
+  const tw = F.filter(f => f.boss);
+  if (tw.length) console.log(`  twists per boss fight: ` + ['called', 'mended', 'grief', 'shuffled'].map(k => `${k} ${f1(avg(tw.map(f => f.twists[k])))}`).join(' '));
+}
+
+function relicSummary(ok) {
+  const rel = {};
+  for (const r of ok) for (const id of r.final.relics) { rel[id] = rel[id] || []; rel[id].push(r.result.floor); }
+  const base = avg(ok.map(r => r.result.floor));
+  console.log(`\n  relics at end (n, mean floor reached; all runs ${f1(base)}):`);
+  console.log('   ' + Object.entries(rel).sort((a, b) => avg(b[1]) - avg(a[1])).map(([id, a]) => `${id} ${a.length} ${f1(avg(a))}`).join(' | '));
+  const picks = {}; for (const r of ok) for (const p of r.rewards) picks[p] = (picks[p] || 0) + 1;
+  console.log('  reward picks: ' + Object.entries(picks).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+  const nodes = {}; for (const r of ok) for (const n of r.nodes) nodes[n.kind] = (nodes[n.kind] || 0) + 1;
+  console.log('  rooms entered: ' + Object.entries(nodes).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+  const ev = {}; for (const r of ok) for (const e of r.events) ev[e] = (ev[e] || 0) + 1;
+  console.log('  event choices: ' + Object.entries(ev).sort().map(([k, n]) => `${k} ${n}`).join(', '));
+}
+
+const sets = process.argv.slice(2).map(a => { const [label, file] = a.split('='); return { label, R: JSON.parse(fs.readFileSync(file, 'utf8')) }; });
+for (const { label, R } of sets) {
+  if (R[0] && R[0].fights) {
+    const { ok, F } = descentSummary(label, R);
+    fightSummary(label + ' (all fights)', F);
+    relicSummary(ok);
+  } else {
+    fightSummary(label, R.filter(r => !r.error));
+    const errs = R.filter(r => r.error); if (errs.length) console.log('  ERRORS', errs.length, errs[0].error.split('\n')[0]);
+  }
+}

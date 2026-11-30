@@ -1,0 +1,44 @@
+'use strict';
+/* Runs many descents or fights across worker threads and writes the records as JSON.
+ * node tools/playbot/batch.js --mode descent --kind smart --runs 40 --seed 1 --out results.json [--cfg '{"mask":"none"}']
+ * node tools/playbot/batch.js --mode fight --floor 3 --node fight --kind smart --runs 60 --out f3.json
+ */
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+const os = require('os');
+const fs = require('fs');
+
+if (isMainThread) {
+  const args = {};
+  for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
+  const runs = +args.runs || 20, seed0 = +args.seed || 1, threads = Math.min(+args.threads || os.cpus().length, runs);
+  const cfg = args.cfg ? JSON.parse(args.cfg) : {};
+  const jobs = Array.from({ length: runs }, (_, i) => seed0 + i);
+  const results = [];
+  let next = 0, done = 0;
+  const t0 = Date.now();
+  for (let w = 0; w < threads; w++) {
+    const worker = new Worker(__filename, { workerData: { mode: args.mode || 'descent', kind: args.kind || 'smart', cfg, floor: +args.floor || 1, node: args.node || 'fight' } });
+    const feed = () => { if (next < jobs.length) worker.postMessage(jobs[next++]); else worker.postMessage(null); };
+    worker.on('message', r => {
+      results.push(r); done++;
+      if (done % Math.max(1, Math.floor(runs / 10)) === 0) process.stderr.write(`${done}/${runs} ${Math.round((Date.now() - t0) / 1000)}s\n`);
+      feed();
+    });
+    worker.on('error', e => { console.error(e); process.exitCode = 1; });
+    worker.on('exit', () => { if (done === runs) { fs.writeFileSync(args.out || 'results.json', JSON.stringify(results)); } });
+    feed();
+  }
+} else {
+  const { playDescent, playFloorFight } = require('./sim.js');
+  parentPort.on('message', seed => {
+    if (seed == null) return process.exit(0);
+    try {
+      const r = workerData.mode === 'fight'
+        ? Object.assign(playFloorFight(seed, workerData.floor, workerData.kind, workerData.cfg, workerData.node), { seed })
+        : playDescent(seed, workerData.kind, workerData.cfg);
+      parentPort.postMessage(r);
+    } catch (e) {
+      parentPort.postMessage({ seed, error: String(e && e.stack || e) });
+    }
+  });
+}

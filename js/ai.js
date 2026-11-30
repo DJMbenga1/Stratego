@@ -151,13 +151,15 @@
     return h;
   }
 
-  function chooseMove(view, opts) {
+  /* Every legal move with the AI's one-ply score (higher is better for view.side).
+   * opts.noise === false scores without the random jitter. */
+  function scoreMoves(view, opts) {
     opts = opts || {};
     const rng = opts.rng || Math.random;
     const temperature = opts.temperature == null ? 0.3 : opts.temperature;
     const me = view.side, opp = Engine.opponent(me);
     const moves = Engine.legalMoves(view, me);
-    if (!moves.length) return null;
+    if (!moves.length) return [];
 
     const belief = beliefs(view);
     const val = makeValuer(view);
@@ -236,7 +238,7 @@
     function score(m) {
       const p = view.pieces.find(x => x.id === m.pieceId);
       const pv = val(p.type, me);
-      const noise = (rng() - 0.5) * 0.3;
+      const noise = opts.noise === false ? 0 : (rng() - 0.5) * 0.3;
       if (m.gaze) {
         const q = view.pieces.find(x => x.id === m.gaze);
         const dq = dist(q);
@@ -276,7 +278,15 @@
       return s + noise;
     }
 
-    const scored = moves.map(m => ({ m, s: score(m) }));
+    return moves.map(m => ({ m, s: score(m) }));
+  }
+
+  function chooseMove(view, opts) {
+    opts = opts || {};
+    const rng = opts.rng || Math.random;
+    const temperature = opts.temperature == null ? 0.3 : opts.temperature;
+    const scored = scoreMoves(view, opts);
+    if (!scored.length) return null;
     const best = Math.max(...scored.map(x => x.s));
     if (temperature <= 0) return scored.find(x => x.s === best).m;
     let total = 0;
@@ -286,5 +296,5 @@
     return scored[scored.length - 1].m;
   }
 
-  return { chooseSetup, chooseMove, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { chooseSetup, chooseMove, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });
