@@ -10,9 +10,12 @@ permissions:
   pages: write
   id-token: write
 
+# Let a deployment in progress finish; a newer push waits its turn (GitHub's advice for Pages).
+# If a deploy fails on GitHub's side, start a new run (Actions > this workflow > Run workflow)
+# rather than re-running the failed one: a re-run uploads the site twice and the deploy refuses it.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
