@@ -595,19 +595,19 @@
       options: [
         { label: 'Read it', hint: run => run.relics.indexOf('grimoire') < 0 ? 'Lose 8 sanity, gain the Annotated Catalogue' : 'Lose 8 sanity, an Antiquarian takes up the Cultist’s calling',
           when: run => run.army.some(u => u.type === 'sapper'),
-          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper'); u.type = 'captain'; u.name = R.roleName(u); return `Your ${R.roleOf('sapper')} reads until the tide turns, ties a cord at the wrist, and is now a ${u.name}.`; } },
+          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper'); u.type = 'captain'; u.name = R.roleName(u); return `Your ${name('player', 'sapper')} reads until the tide turns, and ties a cord at the wrist: now a ${label('player', u.type)}.`; } },
         { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It burns slowly, page by page, as if it had time. You sleep well, after.'; } },
       ] },
     { id: 'congregant', title: 'A Woman on the Stair',
       text: 'A woman in Sunday black sits on the stair, humming. "We listen, that it need not speak," she says. "We go down singing, that the town may stay."',
       options: [
-        { label: 'Take her with you', hint: 'A Congregant joins you', apply: (run, R) => { R.addUnit(run, 'martyr'); return `She takes your arm, and does not stop humming.`; } },
+        { label: 'Take her with you', hint: 'A Congregant joins you', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
         { label: 'Send her up to the town', hint: 'Recover 3 sanity', apply: (run, R) => { R.sanity(run, 3); return 'She goes up without a word. The humming goes up with her, a long way.'; } },
       ] },
     { id: 'niche', title: 'The Empty Niche',
       text: 'A niche cut in the salt, and no skull in it. It has been made to your measure, and you are surprised how much you wish to lie down.',
       options: [
-        { label: 'Lie down a while', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.randomUnit(run, x => x.quirks.indexOf('marked') < 0); if (u) { u.quirks.push('marked'); return `You wake rested. Your ${u.name} has been measured too, and the house remembers.`; } return 'You wake rested.'; } },
+        { label: 'Lie down a while', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.randomUnit(run, x => x.quirks.indexOf('marked') < 0); if (u) { u.quirks.push('marked'); return `You wake rested. Your ${label('player', u.type)} has been measured too, and the house remembers.`; } return 'You wake rested.'; } },
         { label: 'Take the coins left in it', hint: 'Gain 45 silver, lose 6 sanity', apply: (run, R) => { R.silver(run, 45); R.sanity(run, -6); return 'Obols, for the ferry. Whoever left them meant to come back.'; } },
         { label: 'Walk on', hint: 'Nothing happens', apply: () => 'You do not look back at it. That is a kind of courage.' },
       ] },
@@ -623,8 +623,8 @@
       text: 'A low door, scratched pale at the bottom by claws. There is a gap under it, and something on the other side is listening. One of your Terriers will not leave it alone.',
       when: run => run.army.some(u => u.type === 'runner'),
       options: [
-        { label: 'Open it', hint: 'Lose 5 sanity; the Terrier learns something', apply: (run, R) => { R.sanity(run, -5); const u = run.army.find(x => x.type === 'runner'); const q = R.giveQuirk(run, u); return q ? `You find your ${u.name} at dawn, standing over something that was all corners. It has learned: ${R.quirkName(q)}.` : `You find your ${u.name} at dawn, shaking but whole.`; } },
-        { label: 'Leave it shut', hint: 'The Terrier slips under the door and is gone', apply: (run, R) => { const u = run.army.find(x => x.type === 'runner'); R.removeUnit(run, u.uid); return `Your ${u.name} is under the door before you can catch the collar. It does not come back.`; } },
+        { label: 'Open it', hint: 'Lose 5 sanity; the Terrier learns something', apply: (run, R) => { R.sanity(run, -5); const u = run.army.find(x => x.type === 'runner'); const q = R.giveQuirk(run, u); return q ? `You find your ${label('player', u.type)} at dawn, standing over something that was all corners. It has learned: ${R.quirkName(q)}.` : `You find your ${label('player', u.type)} at dawn, shaking but whole.`; } },
+        { label: 'Leave it shut', hint: 'The Terrier slips under the door and is gone', apply: (run, R) => { const u = run.army.find(x => x.type === 'runner'); R.removeUnit(run, u.uid); return `Your ${label('player', u.type)} is under the door before you can catch the collar. It does not come back.`; } },
       ] },
     { id: 'hearer', title: 'The Order’s Hearer',
       text: 'A young man in a plain coat, a Hearer by the look of him, holds out a leaf sewn into nothing. "The Order has no use for it," he says. "It is from the forty-first."',
@@ -636,7 +636,7 @@
     { id: 'defector', title: 'A Binder in the Dark',
       text: 'A man in a plum-black robe, a Binder by the cord at his wrist, wants to come down with you. He wants paying first. "The Order pays in years," he says. "I would rather silver."',
       options: [
-        { label: 'Pay 40 silver', hint: 'A Cultist joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${u.name} counts the coins twice, and falls in behind you.`; } },
+        { label: 'Pay 40 silver', hint: 'A Cultist joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
         { label: 'Walk past', hint: 'Nothing happens', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
       ] },
     { id: 'mirrorpool', title: 'The Mirror Pool',
