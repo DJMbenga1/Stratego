@@ -134,14 +134,14 @@ const ARMS = ['man.arm.l', 'man.arm.r.down'], ARMS_OUT = ['man.arm.l', 'man.arm.
 const PARTIES = {
   grandarmy: {
     warlord: [["fig.obsglass", {"black": "navy", "pallid": "skin", "eyeHunt": "skin", "verd": "navy"}]],
-    captain: [["fig.dreamer", {"wine": "bluegl", "linen": "navy", "rope": "brass"}]],
-    colonel: [["man.body", {"cloth": "navy", "tan": "bluegl"}], "man.arm.l", "man.arm.r.out", ["man.hat.ratcatcher", {"leather": "black"}], "man.held.blade"],
-    major: [["enc.er_lamp", {"linen": "navy", "leather": "navy", "tan": "grey", "glass": "flame", "iron": "brass", "red": "navy"}]],
+    captain: ["furn.eaglelectern"],
+    colonel: [["enc.bellman276", {"wine": "navy", "brass": "soot", "cloth": "bluegl", "linen": "red", "verd": "gold", "wood": "wood", "gold": "brass"}]],
+    major: [["enc.er_addr", {"coal": "navy", "cloth": "bluegl", "pale": "wood", "linen": "chalk", "leather": "black"}]],
     sapper: [["man.body", {"cloth": "navy", "tan": "grey"}], "man.arm.l", "man.arm.r.down", "man.hat.veteran", "furn.stokersshovel"],
     runner: [["fig.rival", {"tan": "navy"}]],
     seer: [["enc.photo", {"grey": "navy", "iron": "navy"}]],
     assassin: [["fig.reader", {"robe": "green", "mauve": "green", "pallid": "iron", "eye": "skin"}], ["man.hat.veteran", {"navy": "green"}]],
-    martyr: [["man.body", {"cloth": "navy", "tan": "grey"}], "man.arm.l", "man.arm.r.down", "man.hat.veteran", ["item.banner", {"pale": "blood", "gold": "blood"}]],
+    martyr: [["fig.saleman", {"pale": "red", "iron": "wine", "tan": "black", "cloth": "bluegl", "linen": "bluegl", "rope": "red", "lamp": "black", "lampCore": "black"}], ["item.pike103", {"pale": "wood", "brass": "wood", "steel": "iron"}]],
     mine: ["feat.petard83"],
   },
   dig: {
@@ -183,9 +183,9 @@ const PARTIES = {
   kennel: {
     warlord: [["fig.phound", {"lampCore": "leather"}]],
     captain: [["man.body", {"cloth": "green", "tan": "leather"}], "man.arm.l", "man.arm.r.down", "man.hat.ratcatcher", ["item.lamppole83", {"brass": "wood", "gilt": "rope"}]],
-    colonel: [["man.body", {"cloth": "amber", "tan": "black"}], ["man.arm.l", {"cloth": "amber"}], ["man.arm.r.out", {"cloth": "amber"}], "man.wear.souwester", ["item.lamppole83", {"brass": "steel", "gilt": "steel"}]],
+    colonel: [["fig.npc", {"tan": "amber"}], ["man.lamp.hand", {"iron": "leather", "lamp": "iron", "lampCore": "iron"}]],
     major: [["man.body", {"cloth": "hair", "tan": "tan"}], ["man.arm.l", {"cloth": "hair"}], ["man.arm.r.out", {"cloth": "hair"}], "man.wear.deerstalker", "man.held.gun"],
-    sapper: [["fig.lodger", {"lamp": "iron", "black": "steel"}]],
+    sapper: [["enc.er_name", {"tan": "navy", "pale": "navy", "lead": "navy", "rope": "leather", "cloth": "leather"}], ["item.snare", {"iron": "steel"}]],
     runner: ["enc.terrier274"],
     seer: ["item.songbird"],
     assassin: [["enc.beewife", {"coal": "wine", "grey": "robe", "gilt": "slime"}]],

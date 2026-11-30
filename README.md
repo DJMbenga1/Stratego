@@ -55,7 +55,7 @@ Every party plays the same ranks, but each calls them by its own names, looks li
 
 | Expedition | Unlocked by | Doctrine | Track |
 | --- | --- | --- | --- |
-| The Grand Army Post | start | Formation: a piece with a friend beside it wins ties. "Forward!": once a fight, two pieces move in one turn | Field promotions: every third horror a 2 (Picket) or 3 destroys raises it a rank, up to 6 |
+| The Grand Army Post | start | Formation: a piece with a friend beside it wins ties. "Forward!": once a fight, two pieces move in one turn | Field promotions: every third horror a seer, 3, 4 or 5 destroys raises it a rank, up to 6 |
 | The Antiquarian Society's Dig | start | Tunnels: step under one square of shelving or water to the square beyond | Finds: one won fight in three turns up a relic |
 | The Burglars' Crew | reaching Floor II | One more disguise, and disguises survive moving; once a fight two unmoved pieces trade places unseen | The take: half again the silver, and traders charge less |
 | The Order of the Quiet Tide | reaching Floor III | The tide gives back: spend sanity to raise a fallen piece, face down, once a fight | Rites: each master destroyed adds a raising |

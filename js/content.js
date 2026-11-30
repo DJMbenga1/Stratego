@@ -490,9 +490,9 @@
   const STARTS = {
     grandarmy: { name: 'The Grand Army Post', unlock: null, short: 'Old soldiers who fight in formation.',
       text: 'Veterans of the Wrenhaven post of the Grand Army of the Republic.',
-      names: { warlord: 'Colonel', captain: 'Major', colonel: 'Captain', major: 'Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Field Photographer', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
+      names: { warlord: 'Colonel', captain: 'War Eagle', colonel: 'Drum Major', major: 'Orderly Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Field Photographer', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
       doctrine: { name: 'Formation', text: 'A piece with one of yours beside it wins tied fights. Once a fight, “Forward!” moves two of your pieces in one turn.' },
-      track: { name: 'Field promotions', text: 'Every third horror a 2 (Picket) or 3 destroys raises it one rank, up to 6.' },
+      track: { name: 'Field promotions', text: 'Every third horror a piece destroys raises it one rank, up to 6 (seers, 3s, 4s and 5s; runners stay runners).' },
       mods: { formation: true, forward: 1 }, run: { fieldPromote: 3 },
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     dig: { name: 'The Antiquarian Society’s Dig', unlock: null, short: 'Diggers who go under walls and turn up finds.',
