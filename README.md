@@ -2,9 +2,9 @@
 
 *Long, long, the water at the stair, / And short the step we take, / And fall, and fall, and fall asleep, / That none of us may wake.* (the Congregation's hymn)
 
-A tactics roguelike set under Wrenhaven, inspired by Stratego. It is 1892, and under the town library the house goes down six floors to where the Sleeper lies. You lead a party down the old service stair to read this year's Lullaby at the tide. Every horror starts face down: you learn what each one is by deduction, by study, or by attacking it, while bluffing about your own pieces.
+A Stratego-style roguelike. Both sides set their pieces face down; you know what the horrors brought, never where each one stands. Attack to find out what a piece is, keep them guessing about yours, and win fight after fight down six floors. Lose one fight and the descent is over.
 
-The setting, the floors and the horrors are those of [Wrenhaven](https://github.com/DJMbenga1/Wrenhaven), the author's other game, and so is the horror, boss and floor art (ported from Wrenhaven's 32×32 "Plate" tileset). The original pitch and market check are in [`docs/DESIGN.md`](docs/DESIGN.md).
+The setting, the floors and the horrors are those of [Wrenhaven](https://github.com/DJMbenga1/Wrenhaven), the author's other game, and so is the art (ported from Wrenhaven's 32×32 "Plate" tileset). The original pitch is in [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Play
 
@@ -20,58 +20,62 @@ node tools/playbot/batch.js --mode descent --kind smart --runs 40 --out smart.js
 node tools/playbot/analyze.js smart=smart.json                                      # summarise its runs
 ```
 
+## How a fight works
+
+- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby, or every piece that can move, and you lose, and **a lost fight ends the descent**.
+- **Move** one piece one square a turn, up, down, left or right. Scouts (rank 2 runners) go any distance in a straight line. Traps and books never move.
+- **Attack** by moving onto an enemy piece. Both turn face up; the higher rank wins, equal ranks both fall.
+- **The exceptions:** a 1 that attacks the enemy 5 destroys it; a 3 clears traps, and anything else that attacks a trap is destroyed; the martyr (rank 1) takes its killer with it; the seer (rank 2) can draw back from one losing attack a fight.
+- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout; each kind of horror moves with a sound of its own, dealt fresh each descent. Pencil marks on every hidden horror show what it could still be.
+- **Bluffing:** the horrors reason from what you have shown them. A disguise shows them a false rank until that piece fights or moves in a way the false rank can't.
+- Pieces that fall in a fight are back for the next one.
+
+The game teaches itself: a coach explains each rule the first time it comes up, the Ranks table in every fight shows who beats whom, and How to play is one key away.
+
+| Rank | Horrors | What it does |
+| --- | --- | --- |
+| 5 | Cyclops | Beats everything below 5; a 1 that attacks it first destroys it |
+| 4 | Tall Curator | Beats 3 and below |
+| 3 | Hound of the Angles | Clears your traps |
+| 2 | Lamp-Moth | Runs any distance in a straight line |
+| 2 | Listener | Draws back from one losing attack a fight |
+| 1 | Whisperer | Destroys your 5 if it attacks first |
+| 1 | Drowned | Takes its killer down with it |
+| Trap | Counterfeit | Destroys any attacker but a 3 |
+| Book | Volume | Take it to win |
+
+## The expeditions
+
+Every party plays the same ranks, but each calls them by its own names, looks like itself, changes one rule of the fight (its doctrine) and grows its own way during a descent (its track).
+
+| Expedition | Unlocked by | Doctrine | Track |
+| --- | --- | --- | --- |
+| The Grand Army Post | start | Formation: a piece with a friend beside it wins ties. "Forward!": once a fight, two pieces move in one turn | Field promotions: every third horror a piece destroys raises it a rank |
+| The Antiquarian Society's Dig | start | Tunnels: step under one square of shelving or water to the square beyond | Finds: one won fight in three turns up a relic |
+| The Burglars' Crew | reaching Floor II | One more disguise, and disguises survive moving; once a fight two unmoved pieces trade places unseen | The take: half again the silver, and traders charge less |
+| The Order of the Quiet Tide | reaching Floor III | The tide gives back: spend sanity to raise a fallen piece, face down, once a fight | Rites: each master destroyed adds a raising |
+| The Ratcatcher's Kennel | reaching Floor IV | The pack: dogs move two squares, and win ties attacking beside another dog | Litters: at a rest site two dogs whelp a new terrier |
+| The Alienist's Asylum | reaching Floor V | Unreadable: the horrors learn nothing from how your pieces move | Case notes: every horror you see teaches its kind's sound |
+| The Machinist's Works | coming back up from the Vault | The Walking Engine: your 5 can't be destroyed by a 1, but moves only every other turn | Refits: parts from destroyed horrors raise a rank or fit armour or gears |
+
 ## The descent
 
-Six floors, each harder and stranger than the last, each with its own board and its own horrors, and each kept by one of two masters, dealt when the descent sets out.
+Six floors, each on an 8×8 board set up two rows deep, with three layouts per floor dealt for each fight. Between fights: elite fights (for a relic), traders, rest sites, recruits and events. Each floor ends at its master, one of two dealt per descent:
 
-| Floor | Board | What's different | One master | Or the other |
-| --- | --- | --- | --- | --- |
-| I The Marrow Collection | 6×6, shelving | Curators and Lamp-Moths among the stacks | **The Tall Curator** walls its Volume in with Counterfeits | **The Watchman**: every fifth turn its lamp goes round and sees what of yours stands in it |
-| II The Bindery | 6×6, presses | Hounds of the Angles at the hides | **The Restorer** rebinds one fallen horror every fifth turn and sets it back face down | **The Lodger** walls in its Volume and moves its things about every fifth turn |
-| III The Drowned Chapel | 7×7, seawater | The Drowned; an Eye in the Wall at the font | **The Vigil** calls its singers: every fourth turn one of your hidden pieces is found out | **The Follower**: every third turn the horrors learn which of your pieces moved last |
-| IV The Salt Catacombs | 7×7, narrow galleries | Listeners; two Eyes watch the narrow ways | **The Mourner** feels grief: every time you lose sanity she learns one of your pieces | **The Unpicker**: every fifth turn one of yours comes undone and one of its fallen is stitched up |
-| V The Tide Engine | 8×8, iron; the tide turns at turn 25 | Cyclopes; seeing most horrors now costs sanity | **The Climber** is going up: take its Volume within 35 turns or lose | **The Moth-Mother**: every stare or Lantern you use finds out one of your pieces |
-| VI The Sleeper's Vault | 8×8, flesh; the tide turns at turn 25 | Three Eyes in the walls | **The Sleeper** dreams your party back at you, plus two; the dream shifts every third turn and dreams one of your pieces true every fourth | **The Mare** dreams your party plus one, feels every loss of sanity, and shifts every fourth turn |
-
-On the two deepest floors **the tide turns** at the 25th turn of an ordinary or elite fight: both books are found out, yours and theirs, so the long fights there end on the board. The masters keep their own time.
-
-**Depth.** Come back up from the Vault and a deeper descent opens, with one more rule against you each time, five in all: more horrors in every fight, poorer rest, faster masters, less sanity and costlier defeats, and at the last every fallen piece lost for good.
-
-Each floor is three rows of rooms (fights, elite fights, the trader, rest sites, recruits and events) above its master; every floor has at least one elite fight, one event, one trader and one rest site. Going down a floor raises your sanity limit, restores some sanity, and brings more townsfolk down the stair after you. The horrors keep pace: the bigger your party, the more of them come to each fight, and more so the deeper you go.
-
-**Sanity** is the descent's life bar, and something to spend. Seeing horrors costs it, more the deeper you go (on the first floors only the Tall Curator; by the Tide Engine nearly everything). So do the Eye in the Wall and lost fights. You can also spend it on purpose: any piece can **stare** at a hidden horror beside it, once a turn and without using the turn, for 3 to 5 sanity; and the Bull's-eye Lantern costs 4 to 6 to unshutter. At zero your notes stop making sense, and losing a fight at zero ends the descent. Losing to a floor's master costs sanity and sends you back one step to try again.
-
-**Sounds.** Every kind of horror moves with a sound of its own: a wet drag, a dry scratching, or nothing at all. Which kind makes which is dealt fresh each descent. Once you have seen a horror you heard move, you know its kind's sound for the rest of the descent, and the pencil marks rule out every kind whose sound you know to be different.
-
-**The Eye in the Wall.** From the third floor down, eyes are set in some of the walls. A piece of yours standing beside one is seen for what it is, and the seeing costs a point of sanity. The Hand Mirror shuts them.
-
-## The two sides
-
-| Rank | Your party (Wrenhaven's callings) | The horrors (Wrenhaven's) | Rule |
+| Floor | Ground | One master | Or the other |
 | --- | --- | --- | --- |
-| 5 | Veteran | Cyclops | Beats everything, but dies to the enemy's rank 1 if it strikes first |
-| 4 | Cultist | Tall Curator | |
-| 3 | Antiquarian | Hound of the Angles | The Antiquarian knows a forgery and survives the Counterfeit; the Hound goes round your Chalk Signs by the corners |
-| 2 | Terrier | Lamp-Moth | Moves any distance in a line and can attack at the end |
-| 2 | Medium | Listener | Once per fight, studies (or listens at) an adjacent hidden piece to learn what it is, without using the turn |
-| 1 | Burglar | Whisperer | The Burglar puts out the Cyclops's eye; the Whisperer talks your Veteran into agreeing |
-| 1 | Congregant | Drowned | Takes its killer down with it |
-| – | Chalk Sign | Counterfeit | Never moves; destroys or holds whatever touches it, with the exceptions above |
-| – | the Lullaby | the Volume | Never moves; lose it and you lose the fight |
+| I The Marrow Collection | shelving | **The Tall Curator** walls its Volume in with traps | **The Watchman**: every 5th turn its lamp reveals a 3×3 of your side |
+| II The Bindery | presses; Hounds common | **The Restorer**: every 5th turn a destroyed horror comes back | **The Lodger**: walled in, and its hidden pieces swap every 5th turn |
+| III The Drowned Chapel | flooded, one Eye | **The Vigil**: every 4th turn one of your pieces is revealed | **The Follower**: every 3rd turn your last mover is revealed |
+| IV The Salt Catacombs | galleries, two Eyes | **The Mourner** learns one of your pieces whenever you lose sanity | **The Unpicker**: every 5th turn one of yours is revealed and one of its own returns |
+| V The Tide Engine | iron, two Eyes, the tide | **The Climber**: take its Volume within 40 turns or lose | **The Moth-Mother**: every 3rd turn her lamp reveals a 3×3 of yours |
+| VI The Sleeper's Vault | flesh, three Eyes, the tide | **The Sleeper** copies your party plus two, shifting and dreaming yours true | **The Mare** copies your party plus one, and feels your sanity |
 
-Pieces killed by the Cyclops, a Curator, a Whisperer, a Counterfeit or the Drowned are lost for good; the rest are only wounded and recover.
+**The Eye in the Wall** reveals any piece of yours that stands beside it. **The tide** turns at turn 35 of ordinary fights on floors V and VI: both books are revealed. **Sanity** drains when you see horrors, more the deeper you go; at zero your pencil marks stop making sense until you rest. **Depth:** come back up from the Vault and a deeper descent opens, with one more rule against you, five in all.
 
-## Systems
+## Relics, quirks and events
 
-- **Deduction.** Each hidden horror shows pencil-mark letters for what it could still be: O Cyclops, C Curator, H Hound, M Lamp-Moth, L Listener, W Whisperer, D Drowned, X Counterfeit, V Volume. They come only from public facts: the army list, movement, flights, reveals and your quirks. The solver is exact and also gives odds. When a bluff makes the evidence contradictory, it relaxes the weakest facts instead of failing.
-- **An AI you can fool.** The horrors receive only a view with your hidden ranks removed, and run the same deduction on your party. A **disguise** shows them a false rank until the piece fights, moves in a way that rank can't, or the real one is seen. You can't show them more of a rank than your party has. After each fight a panel shows what the horrors believed about each of your pieces.
-- **Ambushes.** Win a fight the horrors expected to win, and you earn silver.
-- **Relics.** 20 relics in Wrenhaven's world: the Bull's-eye Lantern, a Borrowed Face, the Hand Mirror, Laudanum, the Leaf of the Forty-first Volume, and more. The Witch Bottle makes staring cheaper, the Planchette makes the first stare of every fight free, and Lit Corners shows any horror that comes up beside your Chalk Signs.
-- **Events.** Ten events drawn from the house: the card catalogue with your family's drawer, a face in the font, the bindery's order book, a Congregant on the stair, the empty niche made to your measure, the Order's Hearer, the mirror pool.
-- **Quirks.** Pieces with 2 and 5 kills learn Steady, Forgery-sense or Light-footed. The empty niche can Mark one instead.
-- **Unlocks.** The Order's Defectors unlock when you reach Floor III, and the Ratcatcher's Kennel when you come back up from the Vault.
-
-In simulation, the horrors' own one-move AI playing your side reaches Floor II in about 5 descents of 10 and almost never comes back up. A look-ahead bot that reads the pencil marks, disguises its Lullaby, stares and lights the Lantern comes back up from the Vault in about 45% of descents, and each floor's master is harder for it than the last: about 60% of tries won on Floor I, 50 to 60% from Floor IV down.
+20 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Pieces with 2 and 5 kills learn a quirk. Ten events drawn from the house.
 
 ## Code
 

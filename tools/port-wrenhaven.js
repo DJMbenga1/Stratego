@@ -34,7 +34,7 @@ function tones(name) {
   return [mix(b, '#000000', 0.62), mix(b, '#000000', 0.32), b, mix(b, '#ffffff', 0.35)];
 }
 
-function decode(key) {
+function decode(key, remap) {
   const t = T[key];
   if (!t) throw new Error('No Wrenhaven tile ' + key);
   const out = [];
@@ -49,7 +49,8 @@ function decode(key) {
   return out.map(i => {
     if (i < 0) return null;
     const [mat, shade] = t.l[i].split(':');
-    const name = mat === 'A' ? t.a : mat === 'B' ? t.b : mat;
+    let name = mat === 'A' ? t.a : mat === 'B' ? t.b : mat;
+    if (remap && remap[name]) name = remap[name];
     return tones(name)[+shade];
   });
 }
@@ -58,7 +59,8 @@ const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%
 function toSprite(keys, opts) {
   // keys: one tile, or several layered bottom to top.
   const px = new Array(1024).fill(null);
-  for (const k of [].concat(keys)) decode(k).forEach((c, i) => { if (c) px[i] = c; });
+  // A layer is a tile name, or [name, { material: newMaterial }] to recolour it (the man's coat and trousers).
+  for (const k0 of [].concat(keys)) { const [k, remap] = Array.isArray(k0) ? k0 : [k0, null]; decode(k, remap).forEach((c, i) => { if (c) px[i] = c; }); }
   const pal = {}, back = {};
   const rows = [];
   for (let y = 0; y < 32; y++) {
@@ -123,8 +125,86 @@ const FLOORS = {
   6: { floor: ['floor.flesh.1', 'floor.flesh.2', 'floor.flesh.3'], block: ['wall.flesh.1', 'wall.flesh.2'] },
 };
 
+// The expeditions: each party's pieces, built from Wrenhaven's man (body, arms, hats, garments, held things)
+// and its figures. Sprite names are pp_<party>_<type>; the book is everyone's Lullaby.
+const B = (coat, legs) => ['man.body', { cloth: coat, tan: legs }];
+const ARMS = ['man.arm.l', 'man.arm.r.down'], ARMS_OUT = ['man.arm.l', 'man.arm.r.out'];
+const PARTIES = {
+  grandarmy: {
+    warlord: [B('navy', 'grey'), ...ARMS, 'man.own.belt', 'man.own.holster', 'man.wear.capelet', 'man.hat.veteran'],
+    captain: [B('navy', 'grey'), ...ARMS_OUT, 'man.own.belt', 'man.hat.veteran', 'man.held.blade'],
+    sapper: [B('navy', 'leather'), ...ARMS_OUT, 'man.wear.gaiters', 'man.wear.goggles', 'man.hat.veteran', 'man.held.blunt'],
+    runner: [B('navy', 'grey'), ...ARMS_OUT, 'man.own.kerchief', 'man.hat.veteran', 'man.held.stick'],
+    seer: [B('navy', 'grey'), ...ARMS, 'man.wear.comforter', 'man.hat.veteran', 'man.lamp.hand'],
+    assassin: [B('green', 'grey'), ...ARMS_OUT, 'man.wear.glengarry', 'man.held.gun'],
+    martyr: [B('navy', 'grey'), ...ARMS_OUT, 'man.wear.collar', 'man.hat.veteran', 'man.held.pole'],
+    mine: ['item.powder272'],
+  },
+  dig: {
+    warlord: [B('wine', 'leather'), ...ARMS_OUT, 'man.wear.comforter', 'man.held.blunt'],
+    captain: [B('black', 'grey'), ...ARMS_OUT, 'man.wear.waistcoat', 'man.wear.bowler', 'man.held.stick'],
+    sapper: [B('tan', 'leather'), ...ARMS, 'man.hat.antiquarian', 'man.own.book'],
+    runner: ['fig.terrier329'],
+    seer: [B('tan', 'leather'), ...ARMS_OUT, 'man.wear.gaiters', 'man.wear.deerstalker', 'man.held.pole'],
+    assassin: [B('cloth', 'grey'), ...ARMS, 'man.wear.cravat', 'man.wear.pincenez', 'man.wear.stovepipe'],
+    martyr: [B('leather', 'leather'), ...ARMS_OUT, 'man.wear.smokeglass', 'man.wear.souwester', 'man.lamp.belt'],
+    mine: ['over.sidehole'],
+  },
+  burglars: {
+    warlord: [B('red', 'black'), ...ARMS_OUT, 'man.wear.rib'],
+    captain: [B('lead', 'black'), ...ARMS_OUT, 'man.glove.l', 'man.glove.r.out', 'man.wear.bowler', 'man.held.knife'],
+    sapper: [B('wine', 'black'), ...ARMS, 'man.wear.waistcoat', 'man.wear.smokeglass', 'man.wear.stovepipe'],
+    runner: ['fig.shutboy109'],
+    seer: [B('lead', 'black'), ...ARMS, 'man.wear.sealcap', 'man.lamp.hand'],
+    assassin: [B('lead', 'black'), ...ARMS_OUT, 'man.glove.l', 'man.glove.r.out', 'man.own.kerchief', 'man.hat.burglar', 'man.held.blunt'],
+    martyr: [B('tan', 'grey'), ...ARMS, 'man.wear.collar', 'man.wear.bowler'],
+    mine: ['feat.bell'],
+  },
+  order: {
+    warlord: [B('robe', 'robe'), 'man.own.robe', ...ARMS, 'man.wear.tiara277'],
+    captain: [B('robe', 'robe'), 'man.own.robe', ...ARMS_OUT, 'man.hat.cultist', 'man.held.knife'],
+    sapper: [B('robe', 'robe'), 'man.own.robe', ...ARMS, 'man.wear.capelet', 'man.own.chain', 'man.own.book'],
+    runner: ['fig.whelp'],
+    seer: ['fig.dreamer'],
+    assassin: ['fig.prompter'],
+    martyr: ['fig.choir'],
+    mine: ['feat.sigil.2'],
+  },
+  kennel: {
+    warlord: ['fig.phound'],
+    captain: [B('green', 'leather'), ...ARMS, 'man.hat.ratcatcher', 'man.lamp.belt', 'man.held.stick'],
+    sapper: [B('tan', 'leather'), ...ARMS_OUT, 'man.wear.gaiters', 'man.wear.souwester', 'man.held.pole'],
+    runner: ['fig.terrier329'],
+    seer: ['enc.rat272'],
+    assassin: ['fig.wilf'],
+    martyr: ['fig.terrier329.jack'],
+    mine: ['feat.trap88'],
+  },
+  asylum: {
+    warlord: [B('linen', 'grey'), ...ARMS_OUT, 'man.wear.collar', 'man.held.blunt'],
+    captain: [B('cloth', 'grey'), ...ARMS, 'man.hat.alienist', 'man.own.chain', 'man.wear.pincenez'],
+    sapper: [B('black', 'grey'), ...ARMS, 'man.wear.waistcoat', 'man.wear.pincenez', 'man.held.stick'],
+    runner: [B('linen', 'pale'), 'man.own.barefeet', ...ARMS_OUT],
+    seer: ['fig.b281child'],
+    assassin: [B('linen', 'pale'), 'man.own.barefeet', ...ARMS_OUT, 'man.hat.crazed'],
+    martyr: ['fig.clementine'],
+    mine: ['door.shut'],
+  },
+  works: {
+    warlord: ['sig.walkengine'],
+    captain: [B('leather', 'cloth'), 'man.arm.l', 'man.brass.arm.r.out', 'man.hat.machinist', 'man.wear.goggles', 'man.held.blunt'],
+    sapper: [B('navy', 'leather'), ...ARMS_OUT, 'man.wear.eyeshade', 'man.held.blunt'],
+    runner: [B('navy', 'black'), ...ARMS_OUT, 'man.own.kerchief', 'man.wear.glengarry'],
+    seer: ['fig.gardener286'],
+    assassin: [B('leather', 'black'), ...ARMS_OUT, 'man.wear.comforter', 'man.wear.goggles', 'man.held.blunt'],
+    martyr: [B('black', 'black'), ...ARMS, 'man.wear.smokeglass', 'man.wear.sealcap'],
+    mine: ['furn.boiler'],
+  },
+};
+
 const out = {};
 for (const [name, [key, opts]] of Object.entries(MAP)) out[name] = toSprite(key, opts);
+for (const [party, set] of Object.entries(PARTIES)) for (const [type, layers] of Object.entries(set)) out[`pp_${party}_${type}`] = toSprite(layers, { outline: '#2c2638' });
 const counts = {};
 for (const [f, set] of Object.entries(FLOORS)) {
   set.floor.forEach((k, i) => { out[`t_f${f}_floor_${i}`] = toSprite(k); });
