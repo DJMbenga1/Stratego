@@ -143,7 +143,7 @@
     return Math.max(0, (DREAD[type] || 0) - 6 + ramp);
   }
   // Sanity you spend on purpose: to unshutter the Lantern, and to stare at a horror beside one of your pieces.
-  const LANTERN_COST = [2, 2, 3, 3, 4, 4];
+  const LANTERN_COST = [4, 4, 5, 5, 6, 6];
   const STARE_COST = [3, 3, 4, 4, 5, 5];
   const lanternCost = floor => LANTERN_COST[Math.min(6, Math.max(1, floor || 1)) - 1];
   const stareCost = floor => STARE_COST[Math.min(6, Math.max(1, floor || 1)) - 1];
