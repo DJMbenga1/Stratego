@@ -8,7 +8,9 @@ The setting, the floors and the horrors are those of [Wrenhaven](https://github.
 
 ## Play
 
-Open `index.html` in a browser. There's no build step and no dependencies. Fonts load from Google Fonts and fall back to system fonts offline. A descent saves in the browser, so you can close the tab and resume later.
+**In the browser:** https://djmbenga1.github.io/Stratego/ once GitHub Pages is switched on for `main` (Settings → Pages → Deploy from a branch → `main`, `/ (root)`).
+
+Or open `index.html` in a browser. There's no build step and no dependencies. Fonts load from Google Fonts and fall back to system fonts offline. A descent saves in the browser, so you can close the tab and resume later.
 
 ```sh
 npm test         # rules, deduction, AI, floors, twists and full-run tests (Node 18+)
