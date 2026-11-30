@@ -17,7 +17,8 @@ function setup(player, enemy, preset = 'skirmish') {
   return s;
 }
 function piece(id, owner, type, r, c) {
-  return { id, owner, type, r, c, alive: true, revealed: false, moved: false, movedFar: false, lastFrom: null };
+  return { id, owner, type, r, c, alive: true, revealed: false, mask: null, moved: false, movedFar: false,
+    lastFrom: null, quirks: [], gazes: 0, moveOnce: 0, kills: 0, unit: null };
 }
 
 test('combat rules', () => {
@@ -242,4 +243,152 @@ test('AI vs AI fights always finish', () => {
       assert.ok(['player', 'enemy', 'draw'].includes(s.winner));
     }
   }
+});
+
+/* ---------- Run-era mechanics ---------- */
+
+test('martyrs take their killer with them', () => {
+  const O = Engine.outcome;
+  assert.equal(O('martyr', 'captain'), 'both');
+  assert.equal(O('captain', 'martyr'), 'both');
+  assert.equal(O('martyr', 'mine'), 'both');
+  assert.equal(O('martyr', 'assassin'), 'both');      // equal rank
+  assert.equal(O('martyr', 'banner'), 'capture');
+});
+
+test('relic and quirk combat rules', () => {
+  const O = Engine.outcome, M = Engine.MOD_DEFAULTS;
+  const mod = o => Object.assign({}, M, o);
+  assert.equal(O('runner', 'runner', { attMods: mod({ tiesWin: true }) }), 'attacker');
+  assert.equal(O('runner', 'runner', { defMods: mod({ tiesWin: true }) }), 'defender');
+  assert.equal(O('runner', 'runner', { attMods: mod({ tiesWin: true }), defMods: mod({ tiesWin: true }) }), 'both');
+  assert.equal(O('captain', 'captain', { attMods: mod({ captainTies: true }) }), 'attacker');
+  assert.equal(O('assassin', 'captain', { attMods: mod({ assassinKillsCaptain: true }) }), 'attacker');
+  assert.equal(O('sapper', 'mine', { defMods: mod({ wardsHold: true }) }), 'defender');
+  assert.equal(O('assassin', 'banner', { defMods: mod({ tomeWarded: true }) }), 'defender');
+  assert.equal(O('sapper', 'sapper', { attQuirks: ['steady'] }), 'attacker');
+});
+
+test('seers gaze at an adjacent hidden piece instead of moving', () => {
+  const s = setup([['seer', 2, 0], ['banner', 5, 5], ['runner', 5, 0]], [['captain', 1, 0], ['banner', 0, 5], ['sapper', 0, 3]]);
+  Engine.byId(s, 'p0').gazes = 1;
+  const gaze = Engine.movesFor(s, Engine.byId(s, 'p0')).find(m => m.gaze);
+  assert.equal(gaze.gaze, 'e0');
+  const ev = Engine.applyMove(s, gaze);
+  assert.equal(ev.gaze.type, 'captain');
+  assert.equal(Engine.byId(s, 'e0').revealed, true);
+  assert.deepEqual([Engine.byId(s, 'p0').r, Engine.byId(s, 'p0').c], [2, 0]);
+  assert.equal(s.turn, 'enemy');
+  assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).some(m => m.gaze), false);
+});
+
+function deployGame(playerArmy, enemyArmy, mods) {
+  const s = Engine.createGame({ cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: Engine.BOARDS.small.lakes,
+    armies: { player: playerArmy, enemy: enemyArmy }, mods });
+  return s;
+}
+
+test('disguises: shown to the enemy as a false rank, broken by the truth', () => {
+  const army = { warlord: 1, captain: 1, runner: 2, mine: 1, banner: 1 };
+  const s = deployGame(army, army, { player: { masks: 1 } });
+  const rng = Engine.makeRng(9);
+  Engine.placeArmy(s, 'player', AI.chooseSetup(s, 'player', rng));
+  Engine.placeArmy(s, 'enemy', AI.chooseSetup(s, 'enemy', rng));
+  const runner = s.pieces.find(p => p.owner === 'player' && p.type === 'runner');
+  const cap = s.pieces.find(p => p.owner === 'player' && p.type === 'captain');
+  assert.equal(Engine.setMask(s, runner.id, 'dragon'), false);   // not in the army
+  assert.equal(Engine.setMask(s, runner.id, 'runner'), false);   // its own type
+  assert.equal(Engine.setMask(s, runner.id, 'warlord'), true);
+  assert.equal(Engine.setMask(s, cap.id, 'mine'), false);        // only one mask
+  let v = Engine.viewFor(s, 'enemy');
+  const seen = v.pieces.find(p => p.id === runner.id);
+  assert.equal(seen.type, 'warlord');
+  assert.equal(seen.revealed, true);
+  assert.equal('mask' in seen, false);
+  // The enemy's deduction now believes the real Warlord is something else.
+  const realW = s.pieces.find(p => p.owner === 'player' && p.type === 'warlord');
+  const b = AI.beliefs(v);
+  assert.ok(!b.pieces[realW.id].cands.includes('warlord'));
+  // Revealing the real Warlord exposes the fake one by count.
+  realW.revealed = true;
+  Engine.startBattle(s);
+  assert.equal(runner.mask, null);
+});
+
+test('disguises break when the piece does something its false rank cannot', () => {
+  const army = { warlord: 1, captain: 1, runner: 2, mine: 1, banner: 1 };
+  const s = deployGame(army, army, { player: { masks: 1 } });
+  s.pieces = [];
+  Engine.placeArmy(s, 'player', [
+    { type: 'runner', r: 4, c: 0 }, { type: 'runner', r: 4, c: 2 }, { type: 'warlord', r: 4, c: 3 },
+    { type: 'captain', r: 4, c: 5 }, { type: 'mine', r: 5, c: 0 }, { type: 'banner', r: 5, c: 3 }]);
+  Engine.placeArmy(s, 'enemy', [
+    { type: 'runner', r: 1, c: 0 }, { type: 'runner', r: 1, c: 2 }, { type: 'warlord', r: 1, c: 3 },
+    { type: 'captain', r: 1, c: 5 }, { type: 'mine', r: 0, c: 0 }, { type: 'banner', r: 0, c: 3 }]);
+  Engine.setMask(s, 'p1', 'captain');      // runner on c2 dressed as a captain
+  Engine.startBattle(s);
+  const ev = Engine.applyMove(s, { pieceId: 'p1', r: 2, c: 2 });   // runs two squares: no captain can
+  assert.equal(Engine.byId(s, 'p1').mask, null);
+  assert.ok(ev.notes.some(n => n.kind === 'maskBroken' && n.id === 'p1'));
+  assert.equal(Engine.byId(s, 'p1').revealed, false);
+});
+
+test('lantern reveals a 3x3 area once', () => {
+  const s = setup([['captain', 4, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['runner', 1, 1], ['banner', 0, 5], ['mine', 0, 3]]);
+  s.lanternLeft.player = 1;
+  const res = Engine.useLantern(s, 'player', 0, 0);
+  assert.deepEqual(res.ids.sort(), ['e0', 'e1']);
+  assert.equal(Engine.useLantern(s, 'player', 0, 4), null);
+});
+
+test('quick quirk moves two squares; the enemy reads it as a Runner', () => {
+  const s = setup([['captain', 5, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  s.armies.player = { captain: 1, banner: 1 };
+  Engine.byId(s, 'p0').quirks = ['quick'];
+  const m = Engine.movesFor(s, Engine.byId(s, 'p0'));
+  assert.ok(m.some(x => x.r === 3 && x.c === 0));
+  assert.ok(!m.some(x => x.r === 2 && x.c === 0));
+  Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 0 });
+  const b = AI.beliefs(Engine.viewFor(s, 'enemy'));
+  // Contradiction (no Runners in this army): deduction relaxes instead of failing.
+  assert.ok(b.consistent);
+  assert.equal(b.relaxed, true);
+  assert.deepEqual(b.pieces.p0.cands, ['captain']);
+});
+
+test('ward-sense quirk reveals adjacent Mines and rules them out elsewhere', () => {
+  const s = setup([['captain', 1, 1], ['banner', 5, 5]], [['mine', 0, 1], ['sapper', 1, 0], ['banner', 0, 5]]);
+  Engine.byId(s, 'p0').quirks = ['sense'];
+  s.phase = 'deploy';
+  Engine.startBattle(s);
+  assert.equal(Engine.byId(s, 'e0').revealed, true);
+  assert.deepEqual(s.facts.player.e1, ['mine']);
+  assert.equal(Engine.viewFor(s, 'player').facts.e1[0], 'mine');
+});
+
+test('shuffle twist swaps hidden identities and wipes movement facts', () => {
+  const army = { warlord: 1, captain: 1, sapper: 1, runner: 2, mine: 1, banner: 1 };
+  const s = deployGame(army, army);
+  s.twist = { kind: 'shuffle', every: 2 };
+  const rng = Engine.makeRng(4);
+  Engine.placeArmy(s, 'player', AI.chooseSetup(s, 'player', rng));
+  Engine.placeArmy(s, 'enemy', AI.chooseSetup(s, 'enemy', rng));
+  Engine.startBattle(s);
+  let shuffled = false;
+  for (let i = 0; i < 8 && !s.winner && !shuffled; i++) {
+    const ev = Engine.applyMove(s, AI.chooseMove(Engine.viewFor(s, s.turn), { rng }));
+    if (ev.shuffled) shuffled = true;
+  }
+  if (!s.winner) assert.ok(shuffled);
+  const counts = {};
+  for (const p of s.pieces.filter(p => p.owner === 'enemy')) counts[p.type] = (counts[p.type] || 0) + 1;
+  assert.deepEqual(counts, Object.fromEntries(Object.entries(army)));
+  for (const p of s.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed)) assert.equal(p.moved, false);
+});
+
+test('AI estimate: what the enemy thinks the odds are', () => {
+  const s = setup([['captain', 2, 0], ['banner', 5, 5]], [['sapper', 1, 0], ['banner', 0, 5], ['warlord', 0, 3]]);
+  const v = Engine.viewFor(s, 'enemy');
+  const p = AI.estimate(v, 'e0', 'p0');
+  assert.ok(p > 0 && p < 1);
 });

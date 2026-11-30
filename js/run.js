@@ -1,0 +1,562 @@
+/* Face Down: the run. Map, nodes, the persistent army, sanity, silver, relics,
+ * rewards, shops, camps, events, and the fight controller that wraps the engine
+ * (ambushes, sanity costs, kill credit, the enemy's beliefs at the end).
+ * Plain JSON state, so a run can be saved and resumed.
+ */
+(function (root, factory) {
+  const isNode = typeof module === 'object' && module.exports;
+  const dep = (file, key) => isNode ? require('./' + file + '.js') : root.FD[key];
+  const api = factory(dep('engine', 'Engine'), dep('deduce', 'Deduce'), dep('ai', 'AI'), dep('content', 'Content'));
+  if (isNode) module.exports = api;
+  else root.FD = Object.assign(root.FD || {}, { Run: api });
+})(typeof self !== 'undefined' ? self : this, function (Engine, Deduce, AI, C) {
+  'use strict';
+  const { INFO } = Engine;
+
+  /* ---------- RNG and small helpers ---------- */
+  function rand(run) {
+    run.rngState = (Math.imul(run.rngState, 1103515245) + 12345) >>> 0;
+    return (run.rngState >>> 8) / 16777216;
+  }
+  const rngOf = run => () => rand(run);
+  function pickWeighted(run, weights) {
+    const entries = Object.entries(weights).filter(([, w]) => w > 0);
+    let roll = rand(run) * entries.reduce((a, [, w]) => a + w, 0);
+    for (const [k, w] of entries) { roll -= w; if (roll <= 0) return k; }
+    return entries[entries.length - 1][0];
+  }
+  function shuffled(run, arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(run) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  const range = (run, [a, b]) => a + Math.floor(rand(run) * (b - a + 1));
+  const effects = run => C.relicEffects(run.relics);
+
+  /* ---------- Run creation ---------- */
+  function newRun(opts) {
+    opts = opts || {};
+    const start = C.STARTS[opts.start] || C.STARTS.miskatonic;
+    const run = {
+      version: 1, mode: 'run', startId: opts.start || 'miskatonic', startName: start.name, deathRule: opts.deathRule || null,
+      rngState: (opts.seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1,
+      act: 1, map: null, pos: null,
+      army: [], nextUid: 1, relics: start.relics.slice(),
+      silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
+      screen: 'map', pending: null, fight: null, result: null, over: null,
+      seenEvents: [],
+      stats: { fights: 0, wins: 0, losses: 0, ambushes: 0, kills: 0, fallen: 0, horrors: 0, nodes: 0 },
+    };
+    for (const t of start.units) addUnit(run, t);
+    run.map = generateMap(run);
+    return run;
+  }
+
+  /* ---------- API for events and the UI ---------- */
+  function sanity(run, d) { run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d)); return run.sanity; }
+  function silver(run, d) { run.silver = Math.max(0, run.silver + d); return run.silver; }
+  function addUnit(run, type) {
+    const u = { uid: 'u' + run.nextUid++, type, name: C.unitName(type, rngOf(run)), kills: 0, quirks: [], joinedAct: run.act };
+    run.army.push(u);
+    return u;
+  }
+  function removeUnit(run, uid) { run.army = run.army.filter(u => u.uid !== uid); }
+  function giveRelic(run, id) { if (run.relics.indexOf(id) < 0) run.relics.push(id); return id; }
+  function relicPool(run, rarity) {
+    return Object.keys(C.RELICS).filter(id => run.relics.indexOf(id) < 0 && C.RELICS[id].rarity !== 'start' &&
+      (!rarity || C.RELICS[id].rarity === rarity));
+  }
+  function giveRandomRelic(run, rarity) {
+    let pool = relicPool(run, rarity);
+    if (!pool.length) pool = relicPool(run);
+    if (!pool.length) { silver(run, 40); return null; }
+    return giveRelic(run, pool[Math.floor(rand(run) * pool.length)]);
+  }
+  function relicName(id) { return id ? C.RELICS[id].name : '40 silver'; }
+  function randomUnit(run, pred) {
+    const list = run.army.filter(pred || (() => true));
+    return list.length ? list[Math.floor(rand(run) * list.length)] : null;
+  }
+  function giveQuirk(run, unit) {
+    const options = C.EARNABLE.filter(q => unit.quirks.indexOf(q) < 0 && !(q === 'quick' && unit.type === 'runner') &&
+      !(INFO[unit.type] && !INFO[unit.type].mover));
+    if (!options.length) return null;
+    const q = options[Math.floor(rand(run) * options.length)];
+    unit.quirks.push(q);
+    return q;
+  }
+  function quirkName(q) { return C.QUIRKS[q].name; }
+  function canPromote(u) { return !!C.PROMOTE[u.type]; }
+  function promote(run, uid) {
+    const u = run.army.find(x => x.uid === uid);
+    if (!u || !canPromote(u)) return null;
+    const from = u.type;
+    u.type = C.PROMOTE[u.type];
+    if (from === 'runner' && u.type !== 'runner') u.name = C.unitName(u.type, rngOf(run));
+    return { from, to: u.type, unit: u };
+  }
+  const R = { sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rand };
+
+  /* ---------- Map ---------- */
+  const ROW_KINDS = [
+    { fight: 1 },
+    { fight: 50, event: 25, recruit: 25 },
+    { fight: 35, elite: 20, shop: 20, event: 25 },
+    { fight: 35, elite: 20, event: 20, recruit: 10, camp: 15 },
+    { camp: 45, shop: 30, fight: 25 },
+  ];
+  function generateMap(run) {
+    const rows = [];
+    for (let r = 0; r < ROW_KINDS.length; r++) {
+      const n = r === 0 ? 3 : 3 + (rand(run) < 0.5 ? 1 : 0);
+      const row = [];
+      for (let i = 0; i < n; i++) {
+        let kind = pickWeighted(run, ROW_KINDS[r]);
+        if (r >= 1 && row.length && row.every(x => x.kind === kind) && kind !== 'fight') kind = 'fight';
+        row.push({ id: `${run.act}-${r}-${i}`, row: r, x: (i + 0.5) / n + (rand(run) - 0.5) * 0.08, kind, links: [] });
+      }
+      rows.push(row);
+    }
+    rows.push([{ id: `${run.act}-boss`, row: ROW_KINDS.length, x: 0.5, kind: 'boss', links: [] }]);
+    // Make sure each act has at least one rest site and one shop before the boss.
+    if (!rows[4].some(n => n.kind === 'camp')) rows[4][0].kind = 'camp';
+    if (!rows.slice(2).some(row => row.some(n => n.kind === 'shop'))) rows[2][rows[2].length - 1].kind = 'shop';
+    // Link each node to the nearest one or two nodes in the next row; every node gets an incoming link.
+    for (let r = 0; r < rows.length - 1; r++) {
+      const next = rows[r + 1];
+      for (const n of rows[r]) {
+        const byDist = next.slice().sort((a, b) => Math.abs(a.x - n.x) - Math.abs(b.x - n.x));
+        n.links.push(byDist[0].id);
+        if (byDist[1] && Math.abs(byDist[1].x - n.x) < 0.42 && rand(run) < 0.6) n.links.push(byDist[1].id);
+      }
+      for (const m of next) {
+        if (!rows[r].some(n => n.links.indexOf(m.id) >= 0)) {
+          const near = rows[r].slice().sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0];
+          near.links.push(m.id);
+        }
+      }
+    }
+    return { act: run.act, rows };
+  }
+  function allNodes(run) { return run.map.rows.flat(); }
+  function nodeById(run, id) { return allNodes(run).find(n => n.id === id) || null; }
+  function availableNodes(run) {
+    if (run.screen !== 'map') return [];
+    if (!run.pos) return run.map.rows[0].map(n => n.id);
+    const cur = nodeById(run, run.pos);
+    return cur ? cur.links.slice() : [];
+  }
+
+  function enterNode(run, id) {
+    if (availableNodes(run).indexOf(id) < 0) throw new Error('Node not reachable');
+    const node = nodeById(run, id);
+    run.pos = id;
+    node.visited = true;
+    run.stats.nodes++;
+    run.result = null;
+    if (node.kind === 'fight' || node.kind === 'elite' || node.kind === 'boss') return setupFight(run, node);
+    if (node.kind === 'shop') return openShop(run);
+    if (node.kind === 'camp') { run.screen = 'camp'; run.pending = { used: false }; return; }
+    if (node.kind === 'recruit') { run.screen = 'recruit'; run.pending = { offers: unitOffers(run, 3) }; return; }
+    if (node.kind === 'event') return openEvent(run);
+  }
+
+  /* ---------- Fights ---------- */
+  function boardOf(act) { return Engine.BOARDS[C.ACTS[act - 1].board]; }
+  function capacity(act) {
+    const b = boardOf(act);
+    return b.cols * b.deployRows - b.lakes.filter(([r]) => r < b.deployRows).length;
+  }
+  const FIELD_ORDER = ['warlord', 'captain', 'sapper', 'seer', 'runner', 'assassin', 'martyr', 'mine'];
+  function defaultFielded(run) {
+    const cap = capacity(run.act) - 1;
+    const sorted = run.army.slice().sort((a, b) => FIELD_ORDER.indexOf(a.type) - FIELD_ORDER.indexOf(b.type));
+    return sorted.slice(0, cap).map(u => u.uid);
+  }
+  function composition(units) {
+    const army = { banner: 1 };
+    for (const u of units) army[u.type] = (army[u.type] || 0) + 1;
+    return army;
+  }
+
+  function setupFight(run, node) {
+    const act = run.act, board = boardOf(act), cap = capacity(act);
+    const fielded = defaultFielded(run);
+    const units = fielded.map(uid => run.army.find(u => u.uid === uid));
+    const playerArmy = composition(units);
+    let enc, enemyArmy, twist = null, wall = false, bossId = null;
+    if (node.kind === 'boss') {
+      bossId = C.BOSS_BY_ACT[act];
+      const b = C.BOSSES[bossId];
+      enc = { name: b.name, text: b.text };
+      enemyArmy = b.army(playerArmy);
+      while (Engine.armySize(enemyArmy) > cap) {
+        const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'mine'].find(x => (enemyArmy[x] || 0) > (x === 'mine' ? 1 : 0));
+        enemyArmy[t]--;
+      }
+      twist = b.twist || null; wall = !!b.wall;
+    } else {
+      const pool = (node.kind === 'elite' ? C.ELITES : C.ENCOUNTERS).filter(e => e.act === act);
+      enc = pool[Math.floor(rand(run) * pool.length)];
+      enemyArmy = C.enemyArmy(act, node.kind, enc, rngOf(run), cap);
+    }
+    // Keep fights hard but not hopeless: never more than one or two movers beyond yours.
+    const myMovers = units.filter(u => INFO[u.type].mover).length;
+    const limit = myMovers + (node.kind === 'fight' ? 1 : 2);
+    const order = ['runner', 'martyr', 'assassin', 'seer', 'sapper', 'captain'];
+    let theirs = Object.entries(enemyArmy).filter(([t]) => INFO[t].mover).reduce((a, [, n]) => a + n, 0);
+    while (theirs > Math.max(limit, 3)) {
+      const t = order.find(x => (enemyArmy[x] || 0) > 0 && !(x === 'sapper' && enemyArmy.sapper === 1 && (playerArmy.mine || 0) > 0));
+      if (!t) break;
+      enemyArmy[t]--; theirs--;
+    }
+    const fx = effects(run);
+    const g = Engine.createGame(Object.assign({}, board, {
+      armies: { player: playerArmy, enemy: enemyArmy },
+      mods: { player: fx.mods, enemy: {} }, twist, seed: (rand(run) * 4294967295) >>> 0,
+    }));
+    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));
+    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
+    run.fight = {
+      kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
+      game: g, bench: run.army.filter(u => fielded.indexOf(u.uid) < 0).map(u => u.uid),
+      ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
+    };
+    run.screen = 'fight';
+  }
+
+  function withUnits(layout, units) {
+    const left = units.slice();
+    return layout.map(it => {
+      if (it.type === 'banner') return Object.assign({}, it, { unit: 'tome', quirks: [] });
+      const i = left.findIndex(u => u.type === it.type);
+      const u = left.splice(i, 1)[0];
+      return Object.assign({}, it, { unit: u.uid, quirks: u.quirks.slice() });
+    });
+  }
+
+  /* Swap a bench unit onto the board in place of a fielded piece (deploy only). */
+  function benchSwap(run, pieceId, uid) {
+    const f = run.fight, g = f.game;
+    if (g.phase !== 'deploy') return false;
+    const p = Engine.byId(g, pieceId), u = run.army.find(x => x.uid === uid);
+    if (!p || p.owner !== 'player' || p.type === 'banner' || !u || f.bench.indexOf(uid) < 0) return false;
+    g.armies.player[p.type]--;
+    if (!g.armies.player[p.type]) delete g.armies.player[p.type];
+    g.armies.player[u.type] = (g.armies.player[u.type] || 0) + 1;
+    f.bench = f.bench.filter(x => x !== uid).concat([p.unit]);
+    p.type = u.type; p.unit = u.uid; p.quirks = u.quirks.slice(); p.mask = null;
+    // A mask that no longer names a type in the army is dropped.
+    for (const q of g.pieces) if (q.owner === 'player' && q.mask && !(g.armies.player[q.mask] > 0)) q.mask = null;
+    return true;
+  }
+
+  function reshuffle(run) {
+    const g = run.fight.game;
+    if (g.phase !== 'deploy') return;
+    const pieces = g.pieces.filter(p => p.owner === 'player');
+    const units = pieces.filter(p => p.type !== 'banner').map(p => run.army.find(u => u.uid === p.unit)).filter(Boolean);
+    const masks = pieces.filter(p => p.mask).map(p => ({ unit: p.unit, mask: p.mask }));
+    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
+    for (const m of masks) { const p = g.pieces.find(x => x.owner === 'player' && x.unit === m.unit); if (p) p.mask = m.mask; }
+  }
+
+  function beginFight(run) {
+    const f = run.fight, g = f.game;
+    const before = revealedSet(g);
+    f.startNotes = Engine.startBattle(g);
+    const res = { notes: f.startNotes, sanityLoss: 0, reveals: [] };
+    applyRevealCosts(run, before, res);
+    return res;
+  }
+
+  function revealedSet(g) { return new Set(g.pieces.filter(p => p.owner === 'enemy' && p.revealed).map(p => p.id)); }
+
+  function applyRevealCosts(run, before, res) {
+    if (run.mode !== 'run') return;
+    const g = run.fight.game;
+    const fx = effects(run);
+    for (const p of g.pieces) {
+      if (p.owner !== 'enemy' || !p.revealed || before.has(p.id)) continue;
+      res.reveals.push(p.id);
+      run.stats.horrors++;
+      const cost = fx.run.noRevealSanity ? 0 : (C.SANITY.reveal[p.type] || 0);
+      if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
+    }
+  }
+
+  /* Wraps Engine.applyMove with ambush detection, sanity costs and silver. */
+  function act(run, move, estimate) {
+    const g = run.fight.game;
+    const before = revealedSet(g);
+    const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
+    const ev = Engine.applyMove(g, move);
+    ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
+    const res = { reveals: [], sanityLoss: 0 };
+    applyRevealCosts(run, before, res);
+    ev.sanityLoss = res.sanityLoss;
+    if (ev.attack && estimate != null) {
+      const r = ev.attack.result;
+      const surprise = (ev.side === 'player' && (r === 'attacker' || r === 'capture') && estimate < 0.4) ||
+                       (ev.side === 'enemy' && r === 'defender' && estimate > 0.6);
+      if (surprise) {
+        const fx = effects(run);
+        ev.ambush = { silver: C.SILVER.ambush + (fx.run.ambushSilver || 0), sanity: fx.run.ambushSanity || 0, estimate };
+        run.fight.ambushes++;
+        if (run.mode === 'run') {
+          silver(run, ev.ambush.silver); sanity(run, ev.ambush.sanity);
+          run.fight.silverGained += ev.ambush.silver; run.stats.ambushes++;
+        }
+      }
+    }
+    if (run.mode === 'run') {
+      const fx = effects(run);
+      const died = g.pieces.filter(p => p.owner === 'player' && !p.alive && !deadBefore.has(p.id) && p.type !== 'banner');
+      if (died.length && fx.run.silverPerDeath) { silver(run, died.length * fx.run.silverPerDeath); ev.deathSilver = died.length * fx.run.silverPerDeath; }
+    }
+    return ev;
+  }
+
+  function playerMove(run, move) {
+    const g = run.fight.game;
+    const estimate = move.attack ? AI.estimate(Engine.viewFor(g, 'enemy'), move.pieceId, move.attack) : null;
+    return act(run, move, estimate);
+  }
+
+  function enemyMove(run, rng) {
+    const g = run.fight.game;
+    const view = Engine.viewFor(g, 'enemy');
+    const move = AI.chooseMove(view, { rng: rng || rngOf(run) });
+    const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
+    return act(run, move, estimate);
+  }
+
+  function lantern(run, r, c) {
+    const g = run.fight.game;
+    const before = revealedSet(g);
+    const out = Engine.useLantern(g, 'player', r, c);
+    if (!out) return null;
+    const res = { reveals: [], sanityLoss: 0 };
+    applyRevealCosts(run, before, res);
+    return Object.assign(out, { sanityLoss: res.sanityLoss });
+  }
+
+  /* What the enemy believed about each of your pieces at the end. */
+  function enemyBeliefs(g) {
+    const view = Engine.viewFor(g, 'enemy');
+    const b = AI.beliefs(view);
+    return g.pieces.filter(p => p.owner === 'player').map(p => {
+      const seen = view.pieces.find(x => x.id === p.id);
+      let top = null, prob = 0;
+      if (seen.revealed && seen.type) { top = seen.type; prob = 1; }
+      else if (b.pieces[p.id]) for (const [t, pr] of Object.entries(b.pieces[p.id].probs)) if (pr > prob) { top = t; prob = pr; }
+      return { id: p.id, unit: p.unit, type: p.type, alive: p.alive, believed: top, prob, masked: !!p.mask, fooled: !!top && top !== p.type && prob >= 0.5 };
+    });
+  }
+
+  function endFight(run) {
+    const f = run.fight, g = f.game;
+    const won = g.winner === 'player';
+    const summary = { won, draw: g.winner === 'draw', reason: g.reason, kind: f.kind, boss: f.boss, name: f.name,
+      fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost,
+      beliefs: enemyBeliefs(g), turns: g.turnCount };
+    if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
+
+    run.stats.fights++;
+    if (won) run.stats.wins++; else run.stats.losses++;
+    const fx = effects(run);
+    for (const p of g.pieces.filter(x => x.owner === 'player' && x.unit && x.unit !== 'tome')) {
+      const u = run.army.find(x => x.uid === p.unit);
+      if (!u) continue;
+      const before = u.kills;
+      u.kills += p.kills;
+      run.stats.kills += p.kills;
+      if (!p.alive) {
+        if (isLost(run, p, won)) { summary.fallen.push({ name: u.name, type: u.type, by: p.killedBy }); removeUnit(run, u.uid); run.stats.fallen++; continue; }
+        summary.wounded.push({ name: u.name, type: u.type, by: p.killedBy });
+      }
+      for (const at of [2, 5]) if (before < at && u.kills >= at) { const q = giveQuirk(run, u); if (q) summary.quirks.push({ name: u.name, quirk: q }); }
+    }
+    if (won) {
+      const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
+      const total = gain + (fx.run.silverPerWin || 0);
+      silver(run, total); summary.silver = total;
+      const heal = (fx.run.sanityPerWin || 0) + (f.kind === 'boss' ? C.SANITY.bossWin : 0);
+      if (heal) { sanity(run, heal); summary.sanity += heal; }
+      if (run.sanity <= 0) { run.sanity = 1; summary.clung = true; }
+    } else {
+      let loss = f.kind === 'elite' || f.kind === 'boss' ? C.SANITY.eliteLoss : C.SANITY.loss;
+      if (fx.run.halfLossSanity) loss = Math.ceil(loss / 2);
+      sanity(run, -loss); summary.sanity -= loss;
+    }
+    run.result = summary;
+    run.fight = null;
+
+    const movers = run.army.filter(u => INFO[u.type].mover).length;
+    if (run.sanity <= 0) return endRun(run, false, 'madness', summary);
+    if (movers === 0) return endRun(run, false, 'army', summary);
+    if (won) { run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), boss: f.kind === 'boss' }; }
+    else {
+      run.screen = 'map';
+      // Beaten by the boss: fall back one step. The boss waits.
+      if (f.kind === 'boss') { run.pos = run.map.rows[run.map.rows.length - 2].find(n => n.links.indexOf(f.nodeId) >= 0).id; summary.retreat = true; }
+    }
+    return summary;
+  }
+
+  /* Who is lost for good. Great horrors, Sigils, bursting Spawn and the Cultist's knife
+   * kill outright; the lesser horrors only wound. Lose the fight and every fallen piece is lost. */
+  const LETHAL = { warlord: 1, captain: 1, assassin: 1, mine: 1, martyr: 1 };
+  function isLost(run, p, won) {
+    const rule = run.deathRule || 'lethal';
+    if (rule === 'all') return true;
+    if (rule === 'winWounded') return !won;
+    if (rule === 'lethal') return !!LETHAL[p.killedBy];
+    return !won || !!LETHAL[p.killedBy];
+  }
+
+  function endRun(run, won, reason, summary) {
+    run.screen = 'over';
+    run.over = { won, reason, act: run.act };
+    return summary;
+  }
+
+  /* ---------- Rewards, recruits, shop, camp ---------- */
+  function unitOffers(run, n) {
+    const out = [];
+    const w = Object.assign({}, C.RECRUIT_WEIGHTS[run.act]);
+    for (let i = 0; i < n; i++) {
+      const t = pickWeighted(run, w);
+      out.push({ kind: 'unit', type: t, name: C.unitName(t, rngOf(run)) });
+      w[t] *= 0.35;
+    }
+    return out;
+  }
+  function relicOffers(run, n, rarePref) {
+    let pool = shuffled(run, relicPool(run));
+    if (rarePref) pool.sort((a, b) => (C.RELICS[b].rarity === 'rare') - (C.RELICS[a].rarity === 'rare'));
+    return pool.slice(0, n).map(id => ({ kind: 'relic', id }));
+  }
+  function rewardOptions(run, kind) {
+    if (kind === 'elite') return relicOffers(run, 3, false);
+    if (kind === 'boss') return relicOffers(run, 3, true);
+    const opts = unitOffers(run, 2);
+    const promotable = run.army.filter(canPromote);
+    if (rand(run) < 0.45 && relicPool(run).length) opts.push(relicOffers(run, 1)[0]);
+    else if (promotable.length) { const u = promotable[Math.floor(rand(run) * promotable.length)]; opts.push({ kind: 'promote', uid: u.uid }); }
+    else opts.push(unitOffers(run, 1)[0]);
+    return opts;
+  }
+
+  function takeOffer(run, o) {
+    if (o.kind === 'unit') { const u = addUnit(run, o.type); if (o.name) u.name = o.name; return `${u.name} the ${C.name('player', u.type)} joins the expedition.`; }
+    if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
+    if (o.kind === 'promote') { const p = promote(run, o.uid); return p ? `${p.unit.name} is now a ${C.name('player', p.to)}.` : ''; }
+    return '';
+  }
+
+  function chooseReward(run, idx) {
+    const pend = run.pending;
+    const text = idx == null ? 'You move on.' : takeOffer(run, pend.options[idx]);
+    afterReward(run);
+    return text;
+  }
+  function afterReward(run) {
+    const wasBoss = run.pending && run.pending.boss;
+    run.pending = null;
+    if (wasBoss) {
+      if (run.act >= C.ACTS.length) return endRun(run, true, 'victory');
+      run.act++;
+      run.pos = null;
+      run.map = generateMap(run);
+      run.maxSanity += 4;
+      sanity(run, 8);
+    }
+    run.screen = 'map';
+  }
+
+  function recruitPick(run, idx) {
+    const text = idx == null ? 'You go on alone.' : takeOffer(run, run.pending.offers[idx]);
+    run.pending = null; run.screen = 'map';
+    return text;
+  }
+
+  function openShop(run) {
+    const units = unitOffers(run, 3).map(o => Object.assign(o, { price: C.UNIT_PRICE[o.type] }));
+    const relics = relicOffers(run, 3).map(o => Object.assign(o, { price: C.RELICS[o.id].price }));
+    run.pending = { units, relics, sold: [] };
+    run.screen = 'shop';
+  }
+  const SERVICES = {
+    rest: { name: 'A night at the inn', text: 'Recover 12 sanity.', price: 30 },
+    promote: { name: 'Training', text: 'Promote one piece a rank.', price: C.PROMOTE_PRICE },
+    cleanse: { name: 'Cleansing rite', text: 'Remove the Marked curse from a piece.', price: 25 },
+  };
+  function buy(run, what, arg) {
+    const p = run.pending;
+    let price, text;
+    if (what === 'unit' || what === 'relic') {
+      const o = (what === 'unit' ? p.units : p.relics)[arg];
+      if (!o || p.sold.indexOf(what + arg) >= 0) return null;
+      price = o.price;
+      if (run.silver < price) return null;
+      silver(run, -price); p.sold.push(what + arg);
+      return takeOffer(run, o);
+    }
+    const s = SERVICES[what];
+    if (!s || run.silver < s.price) return null;
+    price = s.price;
+    if (what === 'rest') { sanity(run, 12); text = 'You sleep without dreaming. Mostly.'; }
+    if (what === 'promote') { const r = promote(run, arg); if (!r) return null; text = `${r.unit.name} is now a ${C.name('player', r.to)}.`; }
+    if (what === 'cleanse') { const u = run.army.find(x => x.uid === arg); if (!u || u.quirks.indexOf('marked') < 0) return null; u.quirks = u.quirks.filter(q => q !== 'marked'); text = `${u.name} is no longer watched.`; }
+    silver(run, -price);
+    return text;
+  }
+  function leave(run) { run.pending = null; run.screen = 'map'; }
+
+  function campRest(run) { sanity(run, C.SANITY.rest); leave(run); return `You rest by the fire. (+${C.SANITY.rest} sanity)`; }
+  function campTrain(run, uid) { const r = promote(run, uid); if (!r) return null; leave(run); return `${r.unit.name} is now a ${C.name('player', r.to)}.`; }
+
+  /* ---------- Events ---------- */
+  function openEvent(run) {
+    let pool = C.EVENTS.filter(e => run.seenEvents.indexOf(e.id) < 0 && (!e.when || e.when(run, R)));
+    if (!pool.length) pool = C.EVENTS.filter(e => !e.when || e.when(run, R));
+    const e = pool[Math.floor(rand(run) * pool.length)];
+    run.seenEvents.push(e.id);
+    run.pending = { id: e.id, outcome: null };
+    run.screen = 'event';
+  }
+  function eventOf(run) { return C.EVENTS.find(e => e.id === run.pending.id); }
+  function eventOptions(run) {
+    const e = eventOf(run);
+    return e.options.map(o => ({ label: o.label, hint: typeof o.hint === 'function' ? o.hint(run) : o.hint, ok: !o.when || o.when(run, R) }));
+  }
+  function eventChoose(run, idx) {
+    const e = eventOf(run), o = e.options[idx];
+    if (!o || (o.when && !o.when(run, R)) || run.pending.outcome) return null;
+    run.pending.outcome = o.apply(run, R) || '';
+    return run.pending.outcome;
+  }
+  function eventDone(run) {
+    leave(run);
+    if (run.sanity <= 0) endRun(run, false, 'madness');
+  }
+
+  /* ---------- Quick fight (no run) ---------- */
+  function quickFight(presetId, seed) {
+    const run = { version: 1, mode: 'quick', presetId, rngState: (seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1, relics: [], screen: 'fight' };
+    const g = Engine.createGame(presetId);
+    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run)));
+    Engine.placeArmy(g, 'player', AI.chooseSetup(g, 'player', rngOf(run)));
+    run.fight = { kind: 'fight', name: Engine.PRESETS[presetId].name, text: '', game: g, bench: [], ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [] };
+    return run;
+  }
+
+  return {
+    newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName,
+    canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
+    benchSwap, reshuffle, beginFight, playerMove, enemyMove, lantern, enemyBeliefs, endFight,
+    chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
+    eventOf, eventOptions, eventChoose, eventDone, quickFight,
+  };
+});

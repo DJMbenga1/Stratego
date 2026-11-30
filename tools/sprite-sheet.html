@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Face Down sprite sheet</title>
+<style>
+  body { background: #0d0b12; color: #c9ccd3; font: 13px/1.4 monospace; margin: 16px; }
+  h2 { color: #f2a93b; margin: 24px 0 8px; font-size: 15px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 14px; }
+  .item { background: #1b1826; padding: 8px; border: 1px solid #2a2338; display: grid; gap: 6px; justify-items: center; }
+  .item .name { color: #9aa0ad; }
+  .row { display: flex; gap: 8px; align-items: end; }
+  img { image-rendering: pixelated; display: block; }
+  .tile {
+    width: 72px; height: 72px; display: grid; place-items: center; position: relative;
+    background-size: 100% 100%; image-rendering: pixelated;
+  }
+  .tile .plate { position: absolute; inset: 4px; border: 3px solid; background: rgba(7, 6, 11, .55); }
+  .tile.p .plate { border-color: #c8741f; box-shadow: inset 0 -4px 0 #8a4a17; }
+  .tile.e .plate { border-color: #6b2a78; box-shadow: inset 0 -4px 0 #2a2338; }
+  .tile img { position: relative; width: 48px; height: 48px; }
+  .light { background: #3d3150; }
+  .missing { color: #e0525a; }
+</style>
+</head>
+<body>
+<h1 style="color:#e8dfc6;font-size:18px">Face Down sprite sheet</h1>
+<p>Each sprite at 1×, 2× and 3×, on the dark board colour and a lighter purple. Unit sprites are also shown in a 72px board tile with the player (amber) or enemy (purple) frame.</p>
+<div id="out"></div>
+<script src="../js/sprites.js"></script>
+<script src="../js/art-units.js" onerror="console.warn('art-units.js missing')"></script>
+<script src="../js/art-icons.js" onerror="console.warn('art-icons.js missing')"></script>
+<script>
+(function () {
+  const S = FD.Sprites;
+  const groups = [
+    ['Player units (p_)', /^p_/], ['Enemy units (e_)', /^e_/], ['Bosses (b_)', /^b_/],
+    ['Map nodes (n_)', /^n_/], ['Relics (r_)', /^r_/], ['UI icons (i_)', /^i_/], ['Other', /^(?![pebnri]_)/],
+  ];
+  const names = S.names().concat(['t_floor_0', 't_floor_1', 't_floor_2', 't_floor_3', 't_water', 't_water@2']);
+  const out = document.getElementById('out');
+  for (const [title, re] of groups) {
+    const list = names.filter(n => re.test(n));
+    if (!list.length) continue;
+    const h = document.createElement('h2'); h.textContent = title + ' · ' + list.length; out.append(h);
+    const grid = document.createElement('div'); grid.className = 'grid'; out.append(grid);
+    for (const n of list) {
+      const u = S.url(n);
+      const [w, hh] = /^t_/.test(n) ? [16, 16] : S.size(n);
+      const item = document.createElement('div'); item.className = 'item';
+      if (!u) { item.innerHTML = `<span class="missing">${n}: failed</span>`; grid.append(item); continue; }
+      let html = `<div class="row">${[1, 2, 3].map(k => `<img src="${u}" width="${w * k}" height="${hh * k}">`).join('')}</div>`;
+      html += `<div class="row light">${[2].map(k => `<img src="${u}" width="${w * k}" height="${hh * k}">`).join('')}</div>`;
+      if (/^[pe]_/.test(n)) {
+        const side = n[0];
+        html += `<div class="tile ${side}" style="background-image:url(${S.url('t_floor_1')})"><span class="plate"></span><img src="${u}"></div>`;
+      }
+      html += `<span class="name">${n} (${w}×${hh})</span>`;
+      item.innerHTML = html;
+      grid.append(item);
+    }
+  }
+})();
+</script>
+</body>
+</html>

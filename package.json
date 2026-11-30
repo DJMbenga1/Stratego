@@ -4,8 +4,9 @@
   "private": true,
   "description": "Hidden-rank tactics roguelike prototype: one fight, deduction layer, honest AI.",
   "scripts": {
-    "test": "node --test test/engine.test.js",
+    "test": "node --test test/engine.test.js test/run.test.js",
     "sim": "node test/sim.js",
+    "runsim": "node test/runsim.js",
     "build": "node tools/build-artifact.js"
   },
   "license": "UNLICENSED"

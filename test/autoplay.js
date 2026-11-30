@@ -1,0 +1,85 @@
+'use strict';
+const assert = require('node:assert/strict');
+const Engine = require('../js/engine.js');
+const AI = require('../js/ai.js');
+const Run = require('../js/run.js');
+
+/* Plays a whole run with the AI on both sides of every fight. Choices are
+ * random (opts.smart false) or simple and sensible, like a cautious human. */
+function autoplay(seed, opts) {
+  opts = opts || {};
+  const smart = opts.smart !== false;
+  const rng = Engine.makeRng(seed);
+  const run = Run.newRun({ seed, start: opts.start, deathRule: opts.deathRule });
+  let steps = 0;
+  const log = [];
+  const movers = () => run.army.filter(u => Engine.INFO[u.type].mover).length;
+  const shaken = () => run.sanity < run.maxSanity * 0.55;
+  while (run.screen !== 'over' && steps++ < 3000) {
+    if (run.screen === 'map') {
+      const nodes = Run.availableNodes(run);
+      assert.ok(nodes.length > 0, 'no reachable node');
+      let pick = nodes[Math.floor(rng() * nodes.length)];
+      if (smart) {
+        const score = id => {
+          const k = Run.nodeById(run, id).kind;
+          if (k === 'camp') return shaken() ? 5 : 1;
+          if (k === 'recruit') return movers() < 6 ? 4 : 2;
+          if (k === 'shop') return run.silver >= 40 ? 3 : 1;
+          if (k === 'elite') return !shaken() && movers() >= 6 ? 2.5 : 0;
+          if (k === 'event') return 1.5;
+          return 2;
+        };
+        pick = nodes.slice().sort((x, y) => score(y) - score(x) + (rng() - 0.5))[0];
+      }
+      Run.enterNode(run, pick);
+    } else if (run.screen === 'fight') {
+      const f = run.fight, g = f.game;
+      if (f.bench.length) {
+        const p = g.pieces.find(x => x.owner === 'player' && x.type !== 'banner');
+        Run.benchSwap(run, p.id, f.bench[0]);
+      }
+      if (g.mods.player.masks) {
+        const p = g.pieces.find(x => x.owner === 'player' && x.type !== 'warlord' && x.type !== 'banner');
+        const fake = p && Object.keys(g.armies.player).find(t => t !== p.type);
+        if (fake) assert.ok(Engine.setMask(g, p.id, fake));
+      }
+      Run.beginFight(run);
+      let plies = 0;
+      while (g.phase === 'battle') {
+        if (g.turn === 'player') {
+          if (g.lanternLeft.player > 0 && rng() < 0.2) Run.lantern(run, 1, 1);
+          Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
+        } else Run.enemyMove(run, rng);
+        assert.ok(++plies < 400, 'fight did not end');
+      }
+      const sum = Run.endFight(run);
+      log.push(`${sum.kind} ${sum.won ? 'won' : 'lost'} ${sum.name}`);
+    } else if (run.screen === 'reward') {
+      const o = run.pending.options;
+      let i = Math.floor(rng() * o.length);
+      if (smart && movers() < 7 && o.some(x => x.kind === 'unit')) i = o.findIndex(x => x.kind === 'unit');
+      Run.chooseReward(run, i);
+    } else if (run.screen === 'recruit') {
+      Run.recruitPick(run, Math.floor(rng() * run.pending.offers.length));
+    } else if (run.screen === 'shop') {
+      const p = run.pending;
+      if (smart && shaken()) Run.buy(run, 'rest');
+      for (let i = 0; i < p.units.length; i++) if (smart ? movers() < 8 : rng() < 0.4) Run.buy(run, 'unit', i);
+      for (let i = 0; i < p.relics.length; i++) if (rng() < 0.4) Run.buy(run, 'relic', i);
+      Run.leave(run);
+    } else if (run.screen === 'camp') {
+      const pr = run.army.filter(Run.canPromote);
+      if (pr.length && !(smart && shaken()) && rng() < 0.5) Run.campTrain(run, pr[0].uid); else Run.campRest(run);
+    } else if (run.screen === 'event') {
+      const opts = Run.eventOptions(run);
+      const ok = opts.map((o, i) => o.ok ? i : -1).filter(i => i >= 0);
+      Run.eventChoose(run, ok[Math.floor(rng() * ok.length)]);
+      Run.eventDone(run);
+    } else throw new Error('Unknown screen ' + run.screen);
+    JSON.parse(JSON.stringify(run)); // state must stay plain JSON
+  }
+  return { run, log, steps };
+}
+
+module.exports = { autoplay };

@@ -1,7 +1,11 @@
 /* Face Down: rules engine.
- * Pure game logic: board, pieces, legal moves, combat, win checks.
+ * Pure game logic: board, pieces, legal moves, combat, win checks, and the
+ * rule-bending hooks that relics, quirks, disguises and boss twists use.
  * State is plain JSON so it can be saved, cloned and snapshotted.
  * Works in the browser (window.FD.Engine) and in Node (module.exports).
+ *
+ * Type ids are abstract (warlord, captain, ...). Themed names per side live
+ * in content.js.
  */
 (function (root, factory) {
   const api = factory();
@@ -11,26 +15,21 @@
   'use strict';
 
   // Display order: strongest first, statics last.
-  const TYPES = ['warlord', 'captain', 'sapper', 'runner', 'assassin', 'mine', 'banner'];
+  const TYPES = ['warlord', 'captain', 'sapper', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'banner'];
 
   const INFO = {
-    warlord:  { rank: 5, name: 'Warlord',  glyph: '5', mover: true,
-                blurb: 'Beats every rank, but dies if an Assassin strikes it first.' },
-    captain:  { rank: 4, name: 'Captain',  glyph: '4', mover: true,
-                blurb: 'Solid fighter. Beats everything below it.' },
-    sapper:   { rank: 3, name: 'Sapper',   glyph: '3', mover: true,
-                blurb: 'The only piece that can clear a Mine.' },
-    runner:   { rank: 2, name: 'Runner',   glyph: '2', mover: true, far: true,
-                blurb: 'Moves any distance in a straight line, and can attack at the end of the run.' },
-    assassin: { rank: 1, name: 'Assassin', glyph: '1', mover: true,
-                blurb: 'Weakest piece, but kills the Warlord if it attacks first.' },
-    mine:     { rank: 0, name: 'Mine',     glyph: 'M', mover: false,
-                blurb: 'Never moves. Destroys any attacker except a Sapper.' },
-    banner:   { rank: 0, name: 'Banner',   glyph: 'F', mover: false,
-                blurb: 'Never moves. Capture it to win the fight.' },
+    warlord:  { rank: 5, name: 'Warlord',  glyph: '5', mover: true },
+    captain:  { rank: 4, name: 'Captain',  glyph: '4', mover: true },
+    sapper:   { rank: 3, name: 'Sapper',   glyph: '3', mover: true },
+    runner:   { rank: 2, name: 'Runner',   glyph: '2', mover: true, far: true },
+    seer:     { rank: 2, name: 'Seer',     glyph: '2', mover: true, gaze: 1 },
+    assassin: { rank: 1, name: 'Assassin', glyph: '1', mover: true },
+    martyr:   { rank: 1, name: 'Martyr',   glyph: '1', mover: true, martyr: true },
+    mine:     { rank: 0, name: 'Mine',     glyph: 'M', mover: false },
+    banner:   { rank: 0, name: 'Banner',   glyph: 'F', mover: false },
   };
 
-  // Lakes split the middle of the board into three lanes.
+  // Quick fights outside a run. Lakes split the middle into lanes.
   const PRESETS = {
     skirmish: {
       id: 'skirmish', name: 'Skirmish', label: 'Skirmish · 6×6 · 8 pieces',
@@ -46,27 +45,60 @@
     },
   };
 
+  // Board shapes used by the run, by act.
+  const BOARDS = {
+    small:  { cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: [[2, 1], [3, 1], [2, 4], [3, 4]] },
+    medium: { cols: 7, rows: 7, deployRows: 2, maxTurns: 50, lakes: [[2, 1], [3, 1], [4, 1], [2, 5], [3, 5], [4, 5]] },
+    large:  { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, lakes: [[3, 2], [4, 2], [3, 5], [4, 5]] },
+  };
+
+  /* Rule changes a side can carry (from relics). All default off. */
+  const MOD_DEFAULTS = {
+    masks: 0,               // disguises available at deployment
+    tiesWin: false,         // this side wins tied fights
+    captainTies: false,     // this side's captains win tied fights
+    assassinKillsCaptain: false,
+    wardsMove: false,       // each mine may step once per fight
+    wardsHold: false,       // mines also stop sappers
+    tomeWarded: false,      // the banner kills an attacking assassin
+    houndNose: false,       // runners reveal enemies next to where they stop
+    extraGaze: 0,           // seers get extra gazes
+    sapperGaze: false,      // sappers can gaze once
+    lantern: 0,             // lantern uses per fight (reveal a 3x3 area)
+    revealAtStart: 0,       // random enemy pieces revealed when the fight starts
+    exposeOne: false,       // one random own piece starts revealed to the enemy
+  };
+
   const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
   function opponent(side) { return side === 'player' ? 'enemy' : 'player'; }
+  function armySize(army) { return Object.values(army).reduce((a, b) => a + b, 0); }
 
-  function armySize(army) {
-    return Object.values(army).reduce((a, b) => a + b, 0);
-  }
-
-  function createGame(presetId) {
-    const p = PRESETS[presetId] || PRESETS.skirmish;
-    const lakeGrid = new Array(p.rows * p.cols).fill(0);
-    for (const [r, c] of p.lakes) lakeGrid[r * p.cols + c] = 1;
+  /* cfg: a preset id, or { cols, rows, deployRows, maxTurns, lakes, armies: {player, enemy}, mods, twist, seed } */
+  function createGame(cfg) {
+    if (typeof cfg === 'string' || !cfg) {
+      const p = PRESETS[cfg] || PRESETS.skirmish;
+      cfg = Object.assign({}, p, { presetId: p.id, armies: { player: p.army, enemy: p.army } });
+    }
+    const lakeGrid = new Array(cfg.rows * cfg.cols).fill(0);
+    for (const [r, c] of cfg.lakes || []) lakeGrid[r * cfg.cols + c] = 1;
+    const mods = { player: Object.assign({}, MOD_DEFAULTS, cfg.mods && cfg.mods.player),
+                   enemy: Object.assign({}, MOD_DEFAULTS, cfg.mods && cfg.mods.enemy) };
     return {
-      presetId: p.id,
-      cols: p.cols, rows: p.rows, deployRows: p.deployRows, maxTurns: p.maxTurns,
+      presetId: cfg.presetId || null,
+      cols: cfg.cols, rows: cfg.rows, deployRows: cfg.deployRows, maxTurns: cfg.maxTurns || 40,
       lakeGrid,
-      army: Object.assign({}, p.army),
+      armies: { player: Object.assign({}, cfg.armies.player), enemy: Object.assign({}, cfg.armies.enemy) },
+      mods,
+      twist: cfg.twist || null,       // { kind: 'shuffle', every: 4 }
+      lanternLeft: { player: mods.player.lantern, enemy: mods.enemy.lantern },
+      facts: { player: {}, enemy: {} }, // facts[observer][pieceId] = types ruled out
+      rngState: (cfg.seed >>> 0) || 1234567,
       pieces: [],
       phase: 'deploy',     // deploy | battle | over
       turn: 'player',
       turnCount: 1,        // full rounds; increments after the enemy moves
+      enemyMoves: 0,
       winner: null,        // player | enemy | draw
       reason: null,        // banner | movers | stuck | turns
       lastMove: null,
@@ -74,16 +106,25 @@
     };
   }
 
+  function nextRand(s) {
+    s.rngState = (Math.imul(s.rngState, 1103515245) + 12345) >>> 0;
+    return (s.rngState >>> 8) / 16777216;
+  }
+
   const inBounds = (s, r, c) => r >= 0 && r < s.rows && c >= 0 && c < s.cols;
   const isLake = (s, r, c) => s.lakeGrid[r * s.cols + c] === 1;
 
-  // Deployment rows: enemy at the top, player at the bottom.
   function zoneRows(s, side) {
     return side === 'enemy' ? [0, s.deployRows - 1] : [s.rows - s.deployRows, s.rows - 1];
   }
   function inZone(s, side, r, c) {
     const [a, b] = zoneRows(s, side);
     return inBounds(s, r, c) && r >= a && r <= b && !isLake(s, r, c);
+  }
+  function zoneSize(s, side) {
+    let n = 0; const [a, b] = zoneRows(s, side);
+    for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c)) n++;
+    return n;
   }
   function backRow(s, side) { return side === 'enemy' ? 0 : s.rows - 1; }
   function frontRow(s, side) { return side === 'enemy' ? s.deployRows - 1 : s.rows - s.deployRows; }
@@ -93,39 +134,40 @@
     return null;
   }
   function byId(s, id) { return s.pieces.find(p => p.id === id) || null; }
+  const hasQuirk = (p, q) => !!(p.quirks && p.quirks.indexOf(q) >= 0);
 
-  /* layout: [{type, r, c}] in the side's deployment zone, matching the army counts. */
+  /* layout: [{type, r, c, unit?, quirks?}] in the side's zone, matching that side's army. */
   function placeArmy(s, side, layout) {
     const counts = {};
+    const seen = new Set();
     for (const it of layout) {
       if (!inZone(s, side, it.r, it.c)) throw new Error('Square outside ' + side + ' zone: ' + it.r + ',' + it.c);
       counts[it.type] = (counts[it.type] || 0) + 1;
-    }
-    for (const t of TYPES) {
-      if ((counts[t] || 0) !== (s.army[t] || 0)) throw new Error('Layout does not match army for ' + t);
-    }
-    const seen = new Set();
-    for (const it of layout) {
       const k = it.r + ',' + it.c;
       if (seen.has(k)) throw new Error('Two pieces on ' + k);
       seen.add(k);
+    }
+    for (const t of TYPES) {
+      if ((counts[t] || 0) !== (s.armies[side][t] || 0)) throw new Error('Layout does not match army for ' + t);
     }
     s.pieces = s.pieces.filter(p => p.owner !== side);
     const prefix = side === 'player' ? 'p' : 'e';
     layout.forEach((it, i) => {
       s.pieces.push({
         id: prefix + i, owner: side, type: it.type, r: it.r, c: it.c,
+        unit: it.unit || null, quirks: (it.quirks || []).slice(),
         alive: true,
-        revealed: false,  // true once the opponent has seen it (any combat reveals both pieces)
-        moved: false,     // has moved at least once: the opponent knows it can't be a Mine or Banner
-        movedFar: false,  // moved more than one square at once: the opponent knows it is a Runner
+        revealed: false,  // the opponent knows its true type
+        mask: null,       // a false type the opponent believes it saw
+        moved: false,     // has moved: the opponent knows it isn't static
+        movedFar: false,  // moved more than one square: the opponent thinks it's a Runner
         lastFrom: null,
+        gazes: 0, moveOnce: 0, kills: 0,
       });
     });
   }
 
   function swapInZone(s, side, a, b) {
-    // a, b: {r, c}. Moves or swaps pieces during deployment.
     if (s.phase !== 'deploy') return false;
     if (!inZone(s, side, a.r, a.c) || !inZone(s, side, b.r, b.c)) return false;
     const pa = pieceAt(s, a.r, a.c), pb = pieceAt(s, b.r, b.c);
@@ -134,28 +176,116 @@
     return true;
   }
 
+  /* Disguises: a masked piece looks to the opponent like it has been seen as `type`. */
+  function masksUsed(s, side) { return s.pieces.filter(p => p.owner === side && p.mask).length; }
+  function canMask(s, p, type) {
+    if (s.phase !== 'deploy' || !p) return false;
+    if (type === null) return true;
+    if (type === p.type || !(s.armies[p.owner][type] > 0)) return false;
+    return p.mask ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks;
+  }
+  function setMask(s, pieceId, type) {
+    const p = byId(s, pieceId);
+    if (!canMask(s, p, type)) return false;
+    p.mask = type || null;
+    return true;
+  }
+
+  /* Begin the fight. Applies fight-start relic effects; returns a list of notes. */
   function startBattle(s) {
     s.phase = 'battle';
     s.turn = 'player';
+    const notes = [];
+    for (const p of s.pieces) {
+      const m = s.mods[p.owner];
+      p.gazes = (INFO[p.type].gaze ? INFO[p.type].gaze + m.extraGaze : 0) + (p.type === 'sapper' && m.sapperGaze ? 1 : 0);
+      p.moveOnce = p.type === 'mine' && m.wardsMove ? 1 : 0;
+      if (hasQuirk(p, 'marked')) { p.revealed = true; p.mask = null; notes.push({ kind: 'marked', id: p.id }); }
+    }
+    for (const side of ['player', 'enemy']) {
+      const m = s.mods[side], opp = opponent(side);
+      for (let i = 0; i < m.revealAtStart; i++) {
+        const hidden = s.pieces.filter(p => p.owner === opp && p.alive && !p.revealed);
+        if (!hidden.length) break;
+        const q = hidden[Math.floor(nextRand(s) * hidden.length)];
+        reveal(s, q);
+        notes.push({ kind: 'glimpse', side, id: q.id });
+      }
+      if (m.exposeOne) {
+        const mine = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask);
+        if (mine.length) {
+          const q = mine[Math.floor(nextRand(s) * mine.length)];
+          reveal(s, q);
+          notes.push({ kind: 'exposed', side, id: q.id });
+        }
+      }
+    }
+    for (const p of s.pieces) if (p.alive && hasQuirk(p, 'sense')) senseAround(s, p);
+    checkMaskContradictions(s, notes);
+    return notes;
+  }
+
+  function reveal(s, p) {
+    p.revealed = true;
+    p.mask = null;
+  }
+
+  /* Ward-sense quirk: learn whether adjacent hidden enemies are Mines. */
+  function senseAround(s, p) {
+    const found = [];
+    for (const [dr, dc] of DIRS) {
+      const q = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc);
+      if (!q || q.owner === p.owner || q.revealed) continue;
+      if (q.type === 'mine') { reveal(s, q); found.push(q.id); }
+      else {
+        const f = s.facts[p.owner][q.id] = s.facts[p.owner][q.id] || [];
+        if (f.indexOf('mine') < 0) f.push('mine');
+      }
+    }
+    return found;
+  }
+
+  /* If the opponent has now seen more of a type than the army holds, disguises of that type are exposed. */
+  function checkMaskContradictions(s, notes) {
+    for (const side of ['player', 'enemy']) {
+      for (const t of TYPES) {
+        const shown = s.pieces.filter(p => p.owner === side && ((p.revealed && p.type === t) || (p.alive && p.mask === t))).length;
+        if (shown > (s.armies[side][t] || 0)) {
+          for (const p of s.pieces) if (p.owner === side && p.mask === t) {
+            p.mask = null;
+            if (notes) notes.push({ kind: 'maskBroken', id: p.id, why: 'count' });
+          }
+        }
+      }
+    }
   }
 
   /* Legal moves for one piece. Needs only own types and board positions,
-   * so it works on a view where opponent types are hidden. */
+   * so it also works on a view where opponent types are hidden. */
   function movesFor(s, p) {
     const out = [];
-    if (!p.alive || !INFO[p.type] || !INFO[p.type].mover) return out;
-    const far = !!INFO[p.type].far;
+    if (!p.alive || !p.type || !INFO[p.type]) return out;
+    const canStep = INFO[p.type].mover || (p.type === 'mine' && p.moveOnce > 0);
+    if (!canStep) return out;
+    const reach = INFO[p.type].far ? 99 : hasQuirk(p, 'quick') ? 2 : 1;
+    const attacks = INFO[p.type].mover;
     for (const [dr, dc] of DIRS) {
-      let r = p.r + dr, c = p.c + dc;
-      while (inBounds(s, r, c) && !isLake(s, r, c)) {
+      let r = p.r + dr, c = p.c + dc, n = 0;
+      while (inBounds(s, r, c) && !isLake(s, r, c) && n < reach) {
         const q = pieceAt(s, r, c);
         if (q) {
-          if (q.owner !== p.owner) out.push({ pieceId: p.id, r, c, attack: q.id });
+          if (q.owner !== p.owner && attacks) out.push({ pieceId: p.id, r, c, attack: q.id });
           break;
         }
         out.push({ pieceId: p.id, r, c, attack: null });
-        if (!far) break;
-        r += dr; c += dc;
+        r += dr; c += dc; n++;
+      }
+    }
+    if (p.gazes > 0) {
+      for (const [dr, dc] of DIRS) {
+        const r = p.r + dr, c = p.c + dc;
+        const q = inBounds(s, r, c) && pieceAt(s, r, c);
+        if (q && q.owner !== p.owner && !q.revealed) out.push({ pieceId: p.id, r, c, gaze: q.id });
       }
     }
     return out;
@@ -167,13 +297,37 @@
     return out;
   }
 
-  /* Combat outcome by type: 'capture' | 'attacker' | 'defender' | 'both'. */
+  /* Base combat by type: 'capture' | 'attacker' | 'defender' | 'both'. */
   function combat(att, def) {
     if (def === 'banner') return 'capture';
     if (def === 'mine') return att === 'sapper' ? 'attacker' : 'defender';
     if (att === 'assassin' && def === 'warlord') return 'attacker';
     const a = INFO[att].rank, d = INFO[def].rank;
     return a > d ? 'attacker' : a < d ? 'defender' : 'both';
+  }
+
+  /* Combat with relic and quirk rules. o = { attMods, defMods, attQuirks, defQuirks } */
+  function outcome(att, def, o) {
+    o = o || {};
+    const am = o.attMods || MOD_DEFAULTS, dm = o.defMods || MOD_DEFAULTS;
+    const aq = o.attQuirks || [], dq = o.defQuirks || [];
+    let r = combat(att, def);
+    if (def === 'banner' && att === 'assassin' && dm.tomeWarded) r = 'defender';
+    if (def === 'mine' && att === 'sapper' && dm.wardsHold) r = 'defender';
+    if (att === 'assassin' && def === 'captain' && am.assassinKillsCaptain) r = 'attacker';
+    if (r === 'both') {
+      const aWins = am.tiesWin || (att === 'captain' && am.captainTies) || aq.indexOf('steady') >= 0;
+      const dWins = dm.tiesWin || (def === 'captain' && dm.captainTies) || dq.indexOf('steady') >= 0;
+      if (aWins && !dWins) r = 'attacker';
+      else if (dWins && !aWins) r = 'defender';
+    }
+    if (r === 'defender' && INFO[att].martyr) r = 'both';
+    if (r === 'attacker' && INFO[def].martyr) r = 'both';
+    return r;
+  }
+
+  function resolve(s, p, q) {
+    return outcome(p.type, q.type, { attMods: s.mods[p.owner], defMods: s.mods[q.owner], attQuirks: p.quirks, defQuirks: q.quirks });
   }
 
   function moverCount(s, side) {
@@ -186,41 +340,81 @@
     s.winner = winner; s.reason = reason; s.phase = 'over';
   }
 
+  /* Lantern: reveal the opponent's pieces in the 3x3 around (r, c). Free action. */
+  function useLantern(s, side, r, c) {
+    if (s.phase !== 'battle' || s.turn !== side || !(s.lanternLeft[side] > 0)) return null;
+    s.lanternLeft[side]--;
+    const ids = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const q = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
+      if (q && q.owner !== side && !q.revealed) { reveal(s, q); ids.push(q.id); }
+    }
+    const notes = [];
+    checkMaskContradictions(s, notes);
+    return { ids, notes };
+  }
+
   /* Apply a move. Mutates state; returns an event describing what happened. */
   function applyMove(s, move) {
     if (s.phase !== 'battle') throw new Error('Not in battle');
     const p = byId(s, move.pieceId);
     if (!p || !p.alive || p.owner !== s.turn) throw new Error('Not your piece to move');
-    const legal = movesFor(s, p).find(m => m.r === move.r && m.c === move.c);
+    const legal = movesFor(s, p).find(m => m.r === move.r && m.c === move.c && !!m.gaze === !!move.gaze);
     if (!legal) throw new Error('Illegal move');
 
     const from = [p.r, p.c], to = [move.r, move.c];
-    const dist = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
     const ev = {
-      side: p.owner, pieceId: p.id, type: p.type, from, to, far: dist > 1,
-      wasRevealed: p.revealed, firstMove: !p.moved, attack: null, turnCount: s.turnCount,
+      side: p.owner, pieceId: p.id, type: p.type, from, to, far: false,
+      wasRevealed: p.revealed, wasMask: p.mask, firstMove: !p.moved, attack: null, gaze: null,
+      reveals: [], notes: [], turnCount: s.turnCount, shuffled: false,
     };
-    p.moved = true;
-    if (dist > 1) p.movedFar = true;
 
-    const q = pieceAt(s, to[0], to[1]);
-    if (!q) {
-      p.lastFrom = from; p.r = to[0]; p.c = to[1];
+    if (legal.gaze) {
+      const q = byId(s, legal.gaze);
+      p.gazes--;
+      ev.gaze = { targetId: q.id, type: q.type, wasMask: q.mask };
+      reveal(s, q);
+      ev.reveals.push(q.id);
     } else {
-      const result = combat(p.type, q.type);
-      ev.attack = { defenderId: q.id, defType: q.type, defWasRevealed: q.revealed, result };
-      p.revealed = true; q.revealed = true;
-      if (result === 'capture' || result === 'attacker') {
-        q.alive = false; p.lastFrom = from; p.r = to[0]; p.c = to[1];
-      } else if (result === 'defender') {
-        p.alive = false;
-      } else {
-        p.alive = false; q.alive = false;
+      const dist = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
+      ev.far = dist > 1;
+      p.moved = true;
+      if (dist > 1) p.movedFar = true;
+      if (p.type === 'mine') p.moveOnce = 0;
+      // A disguise can't survive doing something its false rank can't do.
+      if (p.mask && (!INFO[p.mask].mover || (dist > 1 && !INFO[p.mask].far))) {
+        ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' });
+        p.mask = null;
       }
+      const q = pieceAt(s, to[0], to[1]);
+      if (!q) {
+        p.lastFrom = from; p.r = to[0]; p.c = to[1];
+      } else {
+        const result = resolve(s, p, q);
+        ev.attack = { defenderId: q.id, defType: q.type, defWasRevealed: q.revealed, defMask: q.mask, result };
+        if (p.mask) ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'fight' });
+        if (q.mask) ev.notes.push({ kind: 'maskBroken', id: q.id, why: 'fight' });
+        reveal(s, p); reveal(s, q);
+        if (result === 'capture' || result === 'attacker') {
+          q.alive = false; q.killedBy = p.type; p.kills++; p.lastFrom = from; p.r = to[0]; p.c = to[1];
+        } else if (result === 'defender') {
+          p.alive = false; p.killedBy = q.type; q.kills++;
+        } else {
+          p.alive = false; q.alive = false; p.killedBy = q.type; q.killedBy = p.type;
+        }
+      }
+      if (p.alive && p.type === 'runner' && s.mods[p.owner].houndNose) {
+        for (const [dr, dc] of DIRS) {
+          const n = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc);
+          if (n && n.owner !== p.owner && !n.revealed) { reveal(s, n); ev.reveals.push(n.id); }
+        }
+      }
+      if (p.alive && hasQuirk(p, 'sense')) ev.reveals.push(...senseAround(s, p));
     }
 
+    checkMaskContradictions(s, ev.notes);
     s.lastMove = ev;
-    s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
+    s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack, gaze: ev.gaze });
     checkEnd(s, ev);
     return ev;
   }
@@ -234,6 +428,10 @@
     if (theirs === 0) return finish(s, me, 'movers');
     if (mine === 0) return finish(s, them, 'movers');
 
+    if (me === 'enemy') {
+      s.enemyMoves++;
+      if (s.twist && s.twist.kind === 'shuffle' && s.enemyMoves % s.twist.every === 0) ev.shuffled = shuffleHidden(s, 'enemy');
+    }
     s.turn = them;
     if (me === 'enemy') s.turnCount++;
     if (s.turnCount > s.maxTurns) {
@@ -247,16 +445,42 @@
     if (legalMoves(s, them).length === 0) return finish(s, me, 'stuck');
   }
 
-  /* What one side is allowed to know. Opponent piece types are removed
-   * unless revealed. The AI only ever receives a view, never the state. */
+  /* Boss twist: hidden pieces trade identities; everything learned about them is void. */
+  function shuffleHidden(s, side) {
+    const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed);
+    if (hidden.length < 2) return false;
+    const types = hidden.map(p => p.type);
+    for (let i = types.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRand(s) * (i + 1));
+      [types[i], types[j]] = [types[j], types[i]];
+    }
+    hidden.forEach((p, i) => {
+      p.type = types[i]; p.moved = false; p.movedFar = false; p.lastFrom = null; p.gazes = 0;
+      delete s.facts[opponent(side)][p.id];
+    });
+    return true;
+  }
+
+  /* What one side is allowed to know. Opponent types are removed unless revealed;
+   * a disguised opponent piece shows its false type as if revealed.
+   * The AI only ever receives a view, never the state. */
   function viewFor(s, side) {
     return {
       side,
       cols: s.cols, rows: s.rows, deployRows: s.deployRows, maxTurns: s.maxTurns,
-      lakeGrid: s.lakeGrid, army: s.army, phase: s.phase, turn: s.turn, turnCount: s.turnCount,
+      lakeGrid: s.lakeGrid, armies: s.armies, mods: s.mods, twist: s.twist,
+      phase: s.phase, turn: s.turn, turnCount: s.turnCount,
+      facts: s.facts[side],
       pieces: s.pieces.map(p => {
-        const q = Object.assign({}, p, { lastFrom: p.lastFrom && p.lastFrom.slice() });
-        if (p.owner !== side && !p.revealed) q.type = null;
+        const q = Object.assign({}, p, { lastFrom: p.lastFrom && p.lastFrom.slice(), quirks: p.quirks.slice() });
+        if (p.owner !== side) {
+          q.quirks = [];
+          if (!p.revealed) {
+            if (p.mask && p.alive) { q.type = p.mask; q.revealed = true; }
+            else q.type = null;
+          }
+          delete q.mask; delete q.unit; delete q.gazes; delete q.moveOnce; delete q.kills;
+        }
         return q;
       }),
     };
@@ -279,9 +503,10 @@
   }
 
   return {
-    TYPES, INFO, PRESETS, DIRS,
-    opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, backRow, frontRow,
-    pieceAt, byId, placeArmy, swapInZone, startBattle, movesFor, legalMoves, combat,
-    moverCount, applyMove, viewFor, makeRng, squareName,
+    TYPES, INFO, PRESETS, BOARDS, MOD_DEFAULTS, DIRS,
+    opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
+    pieceAt, byId, hasQuirk, placeArmy, swapInZone, masksUsed, canMask, setMask, startBattle,
+    movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor,
+    makeRng, squareName, nextRand,
   };
 });
