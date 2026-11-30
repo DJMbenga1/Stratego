@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const wh = path.resolve(process.argv[2] || path.join(root, '..', 'wrenhaven'));
+const wh = path.resolve((require.main === module && process.argv[2]) || process.env.WRENHAVEN || path.join(root, '..', 'wrenhaven'));
 const src = fs.readFileSync(path.join(wh, 'build/src/js/tiles_plate.js'), 'utf8');
 
 function grab(name) {
@@ -201,6 +201,9 @@ const PARTIES = {
     mine: ['furn.boiler'],
   },
 };
+
+// Loaded as a module (tools/sprite-preview.js), it only lends its tile reader and compositions.
+if (require.main !== module) { module.exports = { T, toSprite, decode, MAP, PARTIES, RIM }; return; }
 
 const out = {};
 for (const [name, [key, opts]] of Object.entries(MAP)) out[name] = toSprite(key, opts);
