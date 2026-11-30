@@ -5,7 +5,8 @@ Read this first in a new session, then `CLAUDE.md` (the owner's standing rules) 
 ## Where things are
 - **Repo:** https://github.com/DJMbenga1/Stratego (public). Work on a session branch and **push every commit to `main` as well** (fast-forward; never force-push `main`). The owner wants everything on GitHub.
 - **Play:** https://djmbenga1.github.io/Stratego/. `.github/workflows/pages.yml` runs `npm test` on every push to `main` and, only if it passes, republishes the site. Pages is set to deploy from GitHub Actions.
-- **Plan for the next work:** `docs/VARIETY.md` (variety in the descent: ranked ideas and the order of passes).
+- **Plan for the next work:** `docs/VARIETY.md`, variety in the descent. Four designers (route, fight, foes, build) proposed about forty ideas; a synthesis ranked them into *Build first* (masters with doctrines, masters that wake, Nerve/sanity spending, dark passages and the watch, readable rooms, room habits, awake rooms), *Next* and *Later*, with the ideas it dropped (and why), targets for the bot, and an order of passes, one per session. Start with pass 1 (telemetry, then master doctrines).
+- **Code review:** `docs/REVIEW.md` (75 confirmed findings; status below under "Review findings").
 - **Original pitch:** `docs/DESIGN.md` (historical; the game has moved far from it).
 
 ## What the game is now
