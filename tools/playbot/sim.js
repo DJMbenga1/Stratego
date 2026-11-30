@@ -82,6 +82,7 @@ function playFight(run, player, rng) {
   const sum = Run.endFight(run);
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;
+  t.sanityAfter = run.sanity; t.maxSanity = run.maxSanity;   // a master's fight ends its floor: this is the floor's closing sanity
   t.leadChanges = 0;
   for (let i = 1; i < t.leads.length; i++) if (Math.sign(t.leads[i]) !== Math.sign(t.leads[i - 1]) && t.leads[i] !== 0) t.leadChanges++;
   t.minLead = Math.min(0, ...t.leads); t.maxLead = Math.max(0, ...t.leads);
@@ -150,10 +151,16 @@ function playDescent(seed, kind, cfg) {
 }
 
 /* One fight on a given floor with a standard party, for controlled experiments. */
+/* cfg.boss names the master to meet (and sets the floor to its own); it implies nodeKind 'boss'. */
 function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 40503 >>> 0);
   const run = Run.newRun({ seed, start: cfg && cfg.start, depth: cfg && cfg.runDepth });
+  if (cfg && cfg.boss) {
+    if (!C.BOSSES[cfg.boss]) throw new Error('no master ' + cfg.boss);
+    floor = C.BOSSES[cfg.boss].act; nodeKind = 'boss';
+    run.bosses = Object.assign({}, run.bosses, { [floor]: cfg.boss });
+  }
   run.act = floor; run.newFloor = false;
   for (const id of (cfg && cfg.relics) || []) Run.giveRelic(run, id);
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],

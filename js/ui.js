@@ -60,6 +60,7 @@
     withdraw: () => `Drawn back instead of lost. A ${P('seer')} can do that once a fight, so she can attack where you dare not send anyone else.`,
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
     master: () => 'A floor’s master has a twist, told in the box at the right. The fight is won the same way.',
+    doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of its box, and the ✦ in the Ranks table marks the horrors it changes. Plan your setup around it before you start.',
     mad: () => 'Your sanity is gone, and your pencil marks with it. Rest at a camp to recover.',
   };
   function tip(id) {
@@ -110,7 +111,9 @@
     return Deduce.deduce(Engine.viewFor(g, 'player').pieces.filter(p => p.owner === 'enemy'), g.armies.enemy, g.facts.player);
   }
   const enemyBelief = () => AI.beliefs(Engine.viewFor(game(), 'enemy'));
-  const oddsOpts = p => ({ attMods: game().mods.player, defMods: game().mods.enemy, attQuirks: Engine.fightQuirks(game(), p, null, true) });
+  // q: the target. Its tie rules that hang on position (a master's formation) are public, so the odds count them.
+  const oddsOpts = (p, q) => ({ attMods: game().mods.player, defMods: game().mods.enemy, attQuirks: Engine.fightQuirks(game(), p, q || null, true),
+    defQuirks: q ? Engine.fightQuirks(game(), q, p, false).filter(x => x === 'steady' && q.quirks.indexOf('steady') < 0) : [] });
 
   /* ---------- Flow ---------- */
   function startRun(startId) {
@@ -225,7 +228,7 @@
     let note = '';
     if (mv.attack && deduceMode() === 'odds') {
       const q = byId(mv.attack);
-      if (!q.revealed) note = ` (You had ${pct(Deduce.attackOdds(me.type, Deduce.distOf(playerBelief(), q), oddsOpts(me)).win)} to win.)`;
+      if (!q.revealed) note = ` (You had ${pct(Deduce.attackOdds(me.type, Deduce.distOf(playerBelief(), q), oddsOpts(me, q)).win)} to win.)`;
     }
     const before = snapshot();
     const ev = Run.playerMove(run, mv);
@@ -607,7 +610,7 @@
     const f = ui.lastFight || run.fight;
     const isBoss = f.kind === 'boss';
     if (run.mode === 'run' && !ui.lastFight) {
-      if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); }
+      if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
       if (g.phase === 'battle') {
         tip('battle');
         const sel = ui.sel && byId(ui.sel);
@@ -628,7 +631,7 @@
         ${renderActions()}
       </section>
       <aside class="side">
-        ${isBoss ? `<section class="box"><h2>${esc(f.name)}</h2><div class="insp-head"><span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span><ul class="rules">${C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></section>` : ''}
+        ${isBoss ? `<section class="box"><h2>${esc(f.name)}</h2><div class="insp-head"><span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span><ul class="rules">${C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></section>` : ''}
         <section class="box" aria-live="polite">${renderInspect()}</section>
         <section class="box">${renderArmies()}</section>
         <section class="box"><h2>Field notes</h2><ol class="log">${ui.log.length ? ui.log.slice(0, 60).map(e => `<li><span class="t">${esc(e.t)}</span><span class="${e.cls === 'eld' ? 'eldt' : e.cls === 'warn' ? 'amb' : e.cls}">${esc(e.text)}</span></li>`).join('') : '<li><span class="t"></span><span class="muted">Nothing yet.</span></li>'}</ol></section>
@@ -727,7 +730,7 @@
     if (mv.gaze) return '<span class="odds eld">Study</span>';
     const mode = deduceMode();
     if (mode === 'off') return '';
-    const o = Deduce.attackOdds(sel.type, Deduce.distOf(pb, q), oddsOpts(sel));
+    const o = Deduce.attackOdds(sel.type, Deduce.distOf(pb, q), oddsOpts(sel, q));
     if (mode === 'odds') return `<span class="odds ${o.win >= 0.6 ? 'good' : o.win >= 0.35 ? 'warn' : 'bad'}">${pct(o.win)}</span>`;
     if (o.win > 0.999) return '<span class="odds good">Win</span>';
     if (o.lose > 0.999) return '<span class="odds bad">Lose</span>';
@@ -893,7 +896,7 @@
       body += `<h3>${b.cands.length === 1 ? 'Deduced' : 'It could be'}</h3><div class="cands">${b.cands.map(t => `<span class="cand">${unitSpr('enemy', t)}${esc(nm('enemy', t))} <b>${C.MARKS.enemy[t]}</b></span>`).join('')}</div>`;
       const sel = ui.sel ? byId(ui.sel) : null;
       if (sel && Engine.movesFor(g, sel).some(m => m.attack === p.id)) {
-        const word = t => { const r = Engine.outcome(sel.type, t, oddsOpts(sel)); const back = sel.withdraws > 0 || (g.withdrawLeft ? g.withdrawLeft.player : g.mods.player.anyWithdraw) > 0;
+        const word = t => { const r = Engine.outcome(sel.type, t, oddsOpts(sel, p)); const back = sel.withdraws > 0 || (g.withdrawLeft ? g.withdrawLeft.player : g.mods.player.anyWithdraw) > 0;
           return r === 'attacker' || r === 'capture' ? ['win', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [back ? 'draws back' : 'both fall', back ? 'amb' : 'amb']; };
         body += `<h3>If your ${esc(nm('player', sel.type))} attacks</h3><ul class="vs">${b.cands.map(t => { const [w, c] = word(t); return `<li>${esc(nm('enemy', t))}: <b class="${c}">${w}</b></li>`; }).join('')}</ul>`;
       }
@@ -902,7 +905,7 @@
       body += `<h3>Odds, from what you’ve seen</h3>${bars(b.probs, '', present)}`;
       const sel = ui.sel ? byId(ui.sel) : null;
       if (sel && Engine.movesFor(g, sel).some(m => m.attack === p.id)) {
-        const o = Deduce.attackOdds(sel.type, b.probs, oddsOpts(sel));
+        const o = Deduce.attackOdds(sel.type, b.probs, oddsOpts(sel, p));
         body += `<p style="margin-top:10px">If your ${esc(nm('player', sel.type))} attacks: <b>win ${pct(o.win)}</b>, lose ${pct(o.lose)}, both die ${pct(o.tie)}.</p>`;
       }
     } else if (mad()) body += '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
@@ -924,13 +927,17 @@
       return out;
     };
     const rankOf = t => INFO[t].mover ? INFO[t].rank : t === 'mine' ? 'Trap' : 'Book';
+    // A master's doctrine changes some of its kinds: mark them, and state the rule under the table.
+    const theirRule = C.doctrineLines(g.mods.enemy), ruled = C.doctrineTypes(g.mods.enemy);
+    const star = t => ruled.indexOf(t) >= 0 ? ` <span class="ruled" title="${esc(theirRule.join(' '))}">✦</span>` : '';
     const rows = TYPES.filter(t => g.armies.player[t] || g.armies.enemy[t]).map(t => `<tr>
         <td class="side you"><span class="nm">${esc(nm('player', t))}</span><span class="chips">${chipsOf('player', t)}</span></td>
         <td class="rk">${rankOf(t)}</td>
-        <td class="side foe"><span class="nm">${esc(nm('enemy', t))}</span><span class="chips">${chipsOf('enemy', t)}</span></td></tr>`).join('');
+        <td class="side foe"><span class="nm">${esc(nm('enemy', t))}${star(t)}</span><span class="chips">${chipsOf('enemy', t)}</span></td></tr>`).join('');
     const count = side => { const m = g.pieces.filter(p => p.owner === side); return `${m.filter(p => p.alive).length} standing · ${m.filter(p => p.alive && p.revealed).length} ${side === 'enemy' ? 'located' : 'seen'}`; };
     const ladder = `<table class="ladder"><thead><tr><th>Yours <small>${count('player')}</small></th><th>Rank</th><th>Theirs <small>${count('enemy')}</small></th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="thumb">Higher rank wins; equal ranks both fall. A 1 that attacks the 5 destroys it. A 3 clears traps; anything else that attacks a trap is destroyed.</p>`;
+      <p class="thumb">Higher rank wins; equal ranks both fall. A 1 that attacks the 5 destroys it. A 3 clears traps; anything else that attacks a trap is destroyed.</p>
+      ${theirRule.length ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${theirRule.map(esc).join(' ')}</p>` : ''}`;
     let sounds = '';
     if (run && run.mode === 'run' && run.sounds) {
       const heard = run.heard || {};

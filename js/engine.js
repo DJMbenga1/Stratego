@@ -309,9 +309,10 @@
     if (!canStep) return out;
     const m = s.mods[p.owner] || MOD_DEFAULTS;
     if (s.forwardFirst === p.id && s.turn === p.owner) return out;   // Forward!: the second move is another piece's
-    // The Walking Engine rests on even turns, unless it is the only piece of its side that could move.
+    // The Walking Engine rests on even turns, unless nothing else of its side could move (other engines rest too,
+    // so two engines never ask each other).
     if (p.type === 'warlord' && m.engineFive && s.phase === 'battle' && s.turnCount % 2 === 0 &&
-        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && movesFor(s, q).length)) return out;
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && q.type !== 'warlord' && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && movesFor(s, q).length)) return out;
     const packed = m.pack && m.pack.indexOf(p.type) >= 0;
     const reach = INFO[p.type].far ? 99 : hasQuirk(p, 'quick') || packed ? 2 : 1;
     const attacks = INFO[p.type].mover;
@@ -690,6 +691,7 @@
       cols: s.cols, rows: s.rows, deployRows: s.deployRows, maxTurns: s.maxTurns,
       lakeGrid: s.lakeGrid, armies: s.armies, mods: s.mods, twists: s.twists, eyes: s.eyes,
       phase: s.phase, turn: s.turn, turnCount: s.turnCount,
+      withdrawLeft: s.withdrawLeft ? { player: s.withdrawLeft.player, enemy: s.withdrawLeft.enemy } : null,
       facts: s.facts[side],
       pieces: s.pieces.map(p => {
         const q = Object.assign({}, p, { lastFrom: p.lastFrom && p.lastFrom.slice(), quirks: p.quirks.slice() });

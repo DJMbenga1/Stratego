@@ -65,7 +65,7 @@
     const b = C.BOSSES[bossOf(run, act)];
     let twists = b.twists || [], maxTurns = b.maxTurns || 0;
     if (run.depth >= 3) { twists = twists.map(t => t.every ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : t); if (maxTurns) maxTurns -= 5; }
-    return C.twistRules(b, twists, maxTurns).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
+    return C.twistRules(b, twists, maxTurns, C.bossDoctrine(bossOf(run, act), run.startId)).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
   }
 
   /* ---------- API for events and the UI ---------- */
@@ -261,7 +261,7 @@
     const fx = effects(run);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: playerArmy, enemy: enemyArmy }, maxTurns,
-      mods: { player: fx.mods, enemy: {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
+      mods: { player: fx.mods, enemy: bossId ? C.bossDoctrine(bossId, run.startId) : {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
       tide: node.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));

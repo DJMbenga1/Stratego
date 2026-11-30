@@ -45,30 +45,34 @@
     const yours = side === 'player';
     const party_ = (STARTS[party] && STARTS[party].mods) || {};
     const MP = (mods && mods.player) || party_;   // your side's rule changes
-    const MS = yours ? MP : {};                    // this piece's side's (the horrors carry none)
+    const ME = (mods && mods.enemy) || {};         // the horrors' (a master's doctrine)
+    const MS = yours ? MP : ME;                    // this piece's side's
+    const MO = yours ? ME : MP;                    // the other side's
     if (type === 'banner') return ['Never moves.', yours ? 'If the horrors take it, you lose the fight.' : 'Take it and you win the fight.'];
     if (type === 'mine') return ['Never moves.', yours && MP.wardsHold ? 'Destroys any piece that attacks it, a Hound of the Angles too.'
       : `Destroys any piece that attacks it, except ${articleOf(N('sapper'))} ${N('sapper')}, which clears it safely.`]
       .concat(yours && MP.wardsMove ? ['Once a fight it may be moved one square.'] : []);
     const out = [];
-    const dog = yours && MS.pack && MS.pack.indexOf(type) >= 0;
+    const dog = MS.pack && MS.pack.indexOf(type) >= 0;
+    const its = yours ? 'your' : 'its';
     out.push(I.far ? 'Moves any distance in a straight line, and can attack at the end of the run.' : dog ? 'Moves one or two squares in a line: up, down, left or right.' : 'Moves one square: up, down, left or right.');
     const r = I.rank;
     const below = r > 1 ? (r === 2 ? 'rank 1' : `ranks ${r - 1} and below`) : null;
-    const winsTies = yours && (MS.tiesWin || (type === 'warlord' && MS.warlordTies));
+    const winsTies = MS.tiesWin || (type === 'warlord' && MS.warlordTies) || (type === 'captain' && MS.captainTies);
     const tie = winsTies ? `Wins against a ${r}.` : `Ties with a ${r}: both fall.`;
     if (r === 5) out.push(`Beats every rank below 5. ${tie}`);
     else out.push(`${below ? `Beats ${below}. ` : ''}${tie} Loses to ${r === 4 ? 'a 5' : `rank ${r + 1} and above`}.`);
-    if (type === 'warlord') out.push(yours && MS.engineFive ? 'A machine: no 1 can destroy it. It moves only on odd-numbered turns, unless it is your last piece that can move.' : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
-    if (type === 'assassin') out.push(!yours && MP.engineFive ? `It cannot hurt your ${N('warlord')}: there is no eye to put out.` : `Attacking first, it destroys the ${N('warlord')}.`);
-    if (type === 'assassin' && yours && MS.assassinKillsCaptain) out.push(`Attacking first, it destroys ${articleOf(N('captain'))} ${N('captain')} too.`);
+    if (type === 'warlord') out.push(MS.engineFive ? `${yours ? 'A machine: n' : 'N'}o 1 can destroy it, by attacking it or by falling to it. It moves only on odd-numbered turns, unless it is ${its} last piece that can move.` : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
+    if (type === 'assassin') out.push(MO.engineFive ? `It cannot hurt ${yours ? 'their' : 'your'} ${N('warlord')}: there is no eye to put out.` : `Attacking first, it destroys the ${N('warlord')}.`);
+    if (type === 'assassin' && MS.assassinKillsCaptain) out.push(`Attacking first, it destroys ${articleOf(N('captain'))} ${N('captain')} too.`);
     if (type === 'sapper') out.push(yours || !MP.wardsHold ? `Clears ${articleOf(N('mine'))} ${N('mine')} safely. Every other piece that attacks one is destroyed.` : `Your traps hold it too.`);
-    if (type === 'martyr') out.push(!yours && MP.engineFive ? `Whatever destroys it is destroyed too, except your ${N('warlord')}.` : 'Whatever destroys it is destroyed too.');
-    if (type === 'seer') out.push(`Once a fight${yours && MS.extraWithdraw ? ' (twice, with the Planchette)' : ''}, if its attack would lose, it draws back instead. Both pieces are still revealed.`);
-    if (type === 'sapper' && yours && MS.sapperWithdraw) out.push('Once a fight, if its attack would lose, it draws back instead.');
-    if (yours && MS.formation) out.push('Wins tied fights when another of your pieces stands beside it.');
-    if (dog) out.push('Wins tied fights when it attacks beside another of your dogs.');
-    if (yours && MS.tunnel) out.push('Can tunnel under one square of shelving, water or rock to the open square beyond.');
+    if (type === 'martyr') out.push(MO.engineFive ? `Whatever destroys it is destroyed too, except ${yours ? 'their' : 'your'} ${N('warlord')}.` : 'Whatever destroys it is destroyed too.');
+    if (type === 'seer') out.push(`${MS.extraWithdraw ? (MS.extraWithdraw === 1 ? 'Twice' : `${MS.extraWithdraw + 1} times`) + ' a fight' : 'Once a fight'}${yours && MS.extraWithdraw ? ' (with the Planchette)' : ''}, if its attack would lose, it draws back instead. Both pieces are still revealed.`);
+    if (type === 'sapper' && MS.sapperWithdraw) out.push('Once a fight, if its attack would lose, it draws back instead.');
+    if (!yours && MS.anyWithdraw) out.push(`The horrors’ first ${MS.anyWithdraw === 1 ? 'attack' : MS.anyWithdraw + ' attacks'} each fight that would lose draw back instead.`);
+    if (MS.formation) out.push(`Wins tied fights when another of ${its} pieces stands beside it.`);
+    if (dog) out.push(yours ? 'Wins tied fights when it attacks beside another of your dogs.' : `Wins tied fights when it attacks beside another of its ${MS.pack.map(t => plural('enemy', t)).join(' or ')}.`);
+    if (MS.tunnel) out.push('Can tunnel under one square of shelving, water or rock to the open square beyond.');
     return out;
   }
   function rulesLine(side, type) {
@@ -192,7 +196,7 @@
   const SCALE = {
     fight: [0.85, 0.95, 1.05, 1.1, 1.15, 1.2],
     elite: [0.95, 1.05, 1.1, 1.15, 1.2, 1.25],
-    boss:  [0, 1.05, 1.05, 1.1, 1.0, 0],
+    boss:  [1.0, 1.05, 1.05, 1.1, 1.0, 0],   // floor VI's masters copy the party instead
   };
   // How many movers beyond yours the horrors may ever bring, by kind of fight and floor.
   const OVER = {
@@ -232,9 +236,61 @@
     6: ['Three Eyes in the Wall.', 'In ordinary fights the tide turns at turn 35: both books are revealed.'],
   };
   const ORD = n => n + (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
-  /* A master's twist, told from the rules it actually runs with. */
-  function twistRules(boss, twists, maxTurns) {
+  /* A master's doctrine: the rule changes its horrors fight by (engine mods, on the horror side).
+   * The Sleeper takes the passive part of your expedition's own doctrine; never the actions
+   * (disguises, Sleight, Forward!, raising), which the horrors cannot use. */
+  const PASSIVE_DOCTRINE = ['formation', 'tunnel', 'engineFive', 'pack'];
+  function bossDoctrine(bossId, partyId) {
+    const b = BOSSES[bossId];
+    if (!b || !b.doctrine) return {};
+    if (b.doctrine !== 'party') return JSON.parse(JSON.stringify(b.doctrine));
+    const P = STARTS[partyId] || STARTS.grandarmy, out = {};
+    for (const k of PASSIVE_DOCTRINE) if (P.mods && P.mods[k]) out[k] = Array.isArray(P.mods[k]) ? P.mods[k].slice() : P.mods[k];
+    return Object.keys(out).length ? out : { formation: true };
+  }
+  /* The horrors' doctrine in rules, one line each, from the mods they actually carry. */
+  function doctrineLines(m) {
+    if (!m) return [];
+    const E = t => `${plural('enemy', t)} (${Engine.INFO[t].rank})`, Y = t => `${plural('player', t)} (${Engine.INFO[t].rank})`;
+    const times = n => n === 1 ? 'Once' : n === 2 ? 'Twice' : `${n} times`;
     const out = [];
+    if (m.tiesWin) out.push('It wins every tied fight: when ranks are equal, only your piece falls.');
+    if (m.engineFive) out.push(`No 1 of yours can destroy its ${name('enemy', 'warlord')} (5), by attacking it or by falling to it. It moves only on odd-numbered turns, unless it is all the horrors have left that can move.`);
+    if (m.formation) out.push('Its pieces win tied fights when another of its pieces stands beside them.');
+    if (m.pack && m.pack.length) {
+      const list = ts => { const k = ts.map(E); return k.length > 1 ? k.slice(0, -1).join(', ') + ' and ' + k[k.length - 1] : k[0]; };
+      const walkers = m.pack.filter(t => !Engine.INFO[t].far);
+      out.push(`Its ${list(m.pack)} win tied fights when they attack beside another of them.` + (walkers.length ? ` Its ${list(walkers)} move one or two squares in a line.` : ''));
+    }
+    if (m.tunnel) out.push('Its pieces can tunnel under one square of shelving, water or rock to the open square beyond.');
+    if (m.captainTies && m.warlordTies) out.push(`Its ${E('captain')} and its ${E('warlord')} win tied fights.`);
+    else if (m.captainTies) out.push(`Its ${E('captain')} win tied fights.`);
+    else if (m.warlordTies) out.push(`Its ${E('warlord')} win tied fights.`);
+    if (m.assassinKillsCaptain) out.push(`Its ${E('assassin')} destroy your ${Y('captain')} when they attack first.`);
+    if (m.anyWithdraw) out.push(`${times(m.anyWithdraw)} a fight, an attack of its that would lose draws back instead. Both pieces are still revealed.`);
+    if (m.extraWithdraw) out.push(`Its ${E('seer')} can draw back from ${m.extraWithdraw + 1} losing attacks a fight, not one.`);
+    if (m.sapperWithdraw) out.push(`Its ${E('sapper')} can draw back from one losing attack a fight.`);
+    return out;
+  }
+  /* Which horror kinds a doctrine changes, for marking the Ranks ladder. */
+  function doctrineTypes(m) {
+    if (!m) return [];
+    if (m.tiesWin || m.formation || m.tunnel) return Engine.TYPES.filter(t => Engine.INFO[t].mover);
+    const out = [];
+    const add = t => { if (out.indexOf(t) < 0) out.push(t); };
+    if (m.engineFive || m.warlordTies) add('warlord');
+    if (m.captainTies) add('captain');
+    if (m.pack) m.pack.forEach(add);
+    if (m.assassinKillsCaptain) add('assassin');
+    if (m.anyWithdraw) Engine.TYPES.filter(t => Engine.INFO[t].mover).forEach(add);
+    if (m.extraWithdraw) add('seer');
+    if (m.sapperWithdraw) add('sapper');
+    return out;
+  }
+
+  /* A master's twist, told from the rules it actually runs with. Its doctrine (the horrors' mods) comes first. */
+  function twistRules(boss, twists, maxTurns, doctrine) {
+    const out = doctrineLines(doctrine);
     if (boss.wall) out.push('Its Volume starts with traps (Counterfeits) around it. Bring a 3 to clear them.');
     if (boss.army.length) out.push('Its host copies the party you bring, and adds more.');
     for (const t of twists || []) {
@@ -288,25 +344,25 @@
 
   /* The masters of the floors. Each has a twist the fight is built around. */
   const BOSSES = {
-    curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator',
+    curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator', doctrine: { formation: true },
       text: 'It keeps every shelf in order, and its Volume is walled in with Counterfeits. Bring an Antiquarian, who knows a forgery.',
       army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
-    restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer',
+    restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer', doctrine: { captainTies: true },
       text: 'A brass thing that mends what breaks. Every fifth turn it rebinds one fallen horror and sets it back, face down, among its own.',
       army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }),
       twists: [{ kind: 'mend', every: 5 }] },
-    vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil',
+    vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil', doctrine: { assassinKillsCaptain: true },
       text: 'It calls its singers. Every fourth turn the hymn finds one of your hidden pieces, and the horrors learn what it is.',
       army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }),
       twists: [{ kind: 'vigil', every: 4 }] },
-    mourner: { act: 4, name: 'The Mourner', sprite: 'b_mourner',
+    mourner: { act: 4, name: 'The Mourner', sprite: 'b_mourner', doctrine: { tiesWin: true },
       text: 'She cannot see or hear. She feels grief: every time you lose sanity, she learns what one of your hidden pieces is.',
       army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
-    climber: { act: 5, name: 'The Climber', sprite: 'b_climber',
+    climber: { act: 5, name: 'The Climber', sprite: 'b_climber', doctrine: { engineFive: true },
       text: 'It is going up, to the town, a floor at a time. Take its Volume within 40 turns, or it reaches the stair and you lose.',
       army: () => ({ warlord: 2, captain: 2, sapper: 2, runner: 3, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'timer' }], maxTurns: 40 },
-    sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper',
+    sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper', doctrine: 'party',
       text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and two more. Every third turn the dream shifts, and every fourth it dreams one of your pieces true.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
@@ -319,27 +375,27 @@
   };
   // Each floor has two masters; a descent meets one of them, dealt when it sets out.
   Object.assign(BOSSES, {
-    watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true,
+    watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true, doctrine: { anyWithdraw: 2 },
       text: 'It keeps the stacks at night with a lamp on a pole. Every fifth turn the lamp goes round, and whatever of yours stands in its light is seen.',
       army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'lamp', every: 5 }] },
-    lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true,
+    lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true, doctrine: { extraWithdraw: 1 },
       text: 'It has taken a room over the bindery and will not be put out. Its Volume is walled in with Counterfeits, and every fifth turn it moves its things about.',
       army: () => ({ warlord: 1, captain: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true,
       twists: [{ kind: 'shuffle', every: 5 }] },
-    follower: { act: 3, name: 'The Follower', sprite: 'b_follower', alt: true,
+    follower: { act: 3, name: 'The Follower', sprite: 'b_follower', alt: true, doctrine: { sapperWithdraw: true },
       text: 'It walks where you have walked, a step behind. Every third turn the horrors learn which of your pieces moved last.',
       army: () => ({ warlord: 1, captain: 2, sapper: 1, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'follow', every: 3 }] },
-    unpicker: { act: 4, name: 'The Unpicker', sprite: 'b_unpicker', alt: true,
+    unpicker: { act: 4, name: 'The Unpicker', sprite: 'b_unpicker', alt: true, doctrine: { warlordTies: true },
       text: 'It unpicks what was sewn and sews it again. Every fifth turn one of your hidden pieces comes undone before the horrors, and one of its fallen is stitched up and set back.',
       army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'vigil', every: 5 }, { kind: 'mend', every: 5 }] },
-    mothmother: { act: 5, name: 'The Moth-Mother', sprite: 'b_mothmother', alt: true,
+    mothmother: { act: 5, name: 'The Moth-Mother', sprite: 'b_mothmother', alt: true, doctrine: { pack: ['runner'] },
       text: 'Her moths go round with a lamp every third turn, and whatever of yours stands in its light is seen. Her host is mostly Lamp-Moths.',
       army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'lamp', every: 3 }] },
-    mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true,
+    mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true, doctrine: { captainTies: true, warlordTies: true },
       text: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more; it feels every loss of your sanity and learns one of your pieces by it; and every fourth turn the dream shifts.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
@@ -571,7 +627,7 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
-    SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, SOUNDS, SOUND_KINDS, dealSounds, DEPTHS,
+    SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, SOUNDS, SOUND_KINDS, dealSounds, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS,
   };
 });

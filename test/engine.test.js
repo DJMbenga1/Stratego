@@ -549,3 +549,85 @@ test('review fixes: shuffles carry withdrawals; sleight leaves disguises where t
   Engine.applyMove(v, { pieceId: 'p0', r: 3, c: 0 });
   assert.equal(Engine.byId(v, 'p0').movedFar, false);
 });
+
+test('master doctrines: every tie and draw-back rule works on the horror side', () => {
+  const R = (s, id, r, c) => Engine.applyMove(s, { pieceId: id, r, c }).attack.result;
+  // formation: a horror with another beside it wins ties, attacking or defending
+  let s = setup([['captain', 3, 2], ['banner', 5, 5]], [['captain', 2, 2], ['runner', 2, 3], ['banner', 0, 5]]);
+  s.mods.enemy.formation = true;
+  assert.equal(R(s, 'p0', 2, 2), 'defender');
+  s = setup([['captain', 3, 2], ['banner', 5, 5]], [['captain', 2, 2], ['runner', 2, 3], ['banner', 0, 5]]);
+  s.mods.enemy.formation = true; s.turn = 'enemy';
+  assert.equal(R(s, 'e0', 3, 2), 'attacker');
+  // ... but alone it ties as usual
+  s = setup([['captain', 3, 2], ['banner', 5, 5]], [['captain', 2, 2], ['banner', 0, 5]]);
+  s.mods.enemy.formation = true;
+  assert.equal(R(s, 'p0', 2, 2), 'both');
+  // anyWithdraw 2: twice a fight a losing horror attack draws back; the third falls
+  s = setup([['captain', 3, 2], ['banner', 5, 5]], [['runner', 2, 2], ['seer', 0, 0], ['banner', 0, 5]]);
+  s.mods.enemy.anyWithdraw = 2;
+  for (const want of ['withdrew', 'withdrew', 'defender']) { s.turn = 'enemy'; assert.equal(R(s, 'e0', 3, 2), want); }
+  assert.equal(Engine.byId(s, 'e0').alive, false);
+  // captainTies, warlordTies, tiesWin
+  assert.equal(Engine.outcome('captain', 'captain', { defMods: { captainTies: true } }), 'defender');
+  assert.equal(Engine.outcome('warlord', 'warlord', { attMods: { warlordTies: true } }), 'attacker');
+  assert.equal(Engine.outcome('runner', 'runner', { attMods: { tiesWin: true } }), 'attacker');
+  assert.equal(Engine.outcome('seer', 'seer', { defMods: { tiesWin: true } }), 'defender');
+  // assassinKillsCaptain: its Whisperer destroys your 4 when it attacks first
+  s = setup([['captain', 3, 2], ['banner', 5, 5]], [['assassin', 2, 2], ['banner', 0, 5]]);
+  s.mods.enemy.assassinKillsCaptain = true; s.turn = 'enemy';
+  assert.equal(R(s, 'e0', 3, 2), 'attacker');
+  // extraWithdraw and sapperWithdraw count from the start of the battle
+  s = setup([['seer', 5, 0], ['banner', 5, 5]], [['seer', 0, 0], ['sapper', 0, 2], ['banner', 0, 5]]);
+  s.mods.enemy.extraWithdraw = 1; s.mods.enemy.sapperWithdraw = true;
+  Engine.startBattle(s);
+  assert.equal(Engine.byId(s, 'e0').withdraws, 2);
+  assert.equal(Engine.byId(s, 'e1').withdraws, 1);
+  assert.equal(Engine.byId(s, 'p0').withdraws, 1);
+  // engineFive: no 1 of yours destroys its 5, and its 5 rests on even turns
+  s = setup([['assassin', 3, 2], ['martyr', 2, 3], ['banner', 5, 5]], [['warlord', 2, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  s.mods.enemy.engineFive = true;
+  assert.equal(R(s, 'p0', 2, 2), 'defender');
+  s.turn = 'enemy'; s.turnCount = 2;
+  assert.equal(Engine.movesFor(s, Engine.byId(s, 'e0')).length, 0);
+  s.turnCount = 3;
+  assert.ok(Engine.movesFor(s, Engine.byId(s, 'e0')).length > 0);
+  assert.equal(R(s, 'e0', 2, 3), 'attacker');   // the Drowned takes nothing with it
+  // pack ['runner']: a Lamp-Moth attacking beside another wins the tie; defending, or alone, it doesn't
+  s = setup([['runner', 3, 2], ['banner', 5, 5]], [['runner', 2, 2], ['runner', 2, 3], ['banner', 0, 5]]);
+  s.mods.enemy.pack = ['runner']; s.turn = 'enemy';
+  assert.equal(R(s, 'e0', 3, 2), 'attacker');
+  s = setup([['runner', 3, 2], ['banner', 5, 5]], [['runner', 2, 2], ['runner', 2, 3], ['banner', 0, 5]]);
+  s.mods.enemy.pack = ['runner'];
+  assert.equal(R(s, 'p0', 2, 2), 'both');
+  s = setup([['runner', 3, 2], ['banner', 5, 5]], [['runner', 2, 2], ['banner', 0, 5]]);
+  s.mods.enemy.pack = ['runner']; s.turn = 'enemy';
+  assert.equal(R(s, 'e0', 3, 2), 'both');
+});
+
+test('master doctrines: the horrors’ AI counts its own formation and pack ties', () => {
+  const s = setup([['captain', 3, 2], ['banner', 5, 5]], [['captain', 2, 2], ['runner', 2, 3], ['banner', 0, 5]]);
+  Engine.byId(s, 'p0').revealed = true;
+  s.turn = 'enemy';
+  assert.equal(AI.estimate(Engine.viewFor(s, 'enemy'), 'e0', 'p0'), 0);   // a tie is not a win
+  s.mods.enemy.formation = true;
+  assert.equal(AI.estimate(Engine.viewFor(s, 'enemy'), 'e0', 'p0'), 1);
+  // and its move scoring prefers the attack it now wins
+  const sc = AI.scoreMoves(Engine.viewFor(s, 'enemy'), { noise: false });
+  const best = sc.reduce((a, b) => (b.s > a.s ? b : a));
+  assert.equal(best.m.attack, 'p0');
+  // a Lamp-Moth with another beside it
+  const t = setup([['runner', 3, 2], ['banner', 5, 5]], [['runner', 2, 2], ['runner', 2, 3], ['banner', 0, 5]]);
+  Engine.byId(t, 'p0').revealed = true; t.turn = 'enemy'; t.mods.enemy.pack = ['runner'];
+  assert.equal(AI.estimate(Engine.viewFor(t, 'enemy'), 'e0', 'p0'), 1);
+});
+
+test('two Walking Engines on one side rest together, and move when nothing else can', () => {
+  const s = setup([['warlord', 5, 0], ['warlord', 5, 2], ['runner', 4, 3], ['banner', 5, 5]], [['runner', 0, 0], ['banner', 0, 5]]);
+  s.mods.player.engineFive = true; s.turnCount = 2;
+  assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).length, 0);
+  assert.equal(Engine.movesFor(s, Engine.byId(s, 'p1')).length, 0);
+  Engine.byId(s, 'p2').alive = false;
+  assert.ok(Engine.movesFor(s, Engine.byId(s, 'p0')).length > 0);
+  assert.ok(Engine.movesFor(s, Engine.byId(s, 'p1')).length > 0);
+});

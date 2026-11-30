@@ -361,3 +361,54 @@ test('review fixes: the Order raises once a fight; the Dig finds relics', () => 
   }
   assert.ok(finds >= 1 && finds <= 10, 'finds ' + finds);
 });
+
+test('master doctrines: every master fights by a rule of its own, stated first in its box', () => {
+  for (const id of Object.keys(C.BOSSES)) {
+    const b = C.BOSSES[id];
+    const run = Run.newRun({ seed: 4 });
+    run.act = b.act; run.newFloor = false; run.bosses[b.act] = id;
+    const lines = Run.masterRules(run, b.act), doc = C.doctrineLines(C.bossDoctrine(id, run.startId));
+    assert.ok(doc.length >= 1, id + ' has no doctrine');
+    assert.deepEqual(lines.slice(0, doc.length), doc, id + ': the doctrine is not first');
+    run.pos = run.map.rows[2][0].id;
+    Run.enterNode(run, run.map.rows[3][0].id);
+    const m = run.fight.game.mods.enemy;
+    // the fight runs the same rule the box prints
+    assert.deepEqual(C.doctrineLines(m), doc, id);
+    // the fight box, built from the fight's own state, says the same
+    assert.deepEqual(C.twistRules(b, run.fight.game.twists, run.fight.game.maxTurns, m).slice(0, doc.length), doc);
+  }
+  // The Climber's rule takes away the 1's answer to the 5, so it leads its box.
+  assert.match(C.twistRules(C.BOSSES.climber, [], 40, C.bossDoctrine('climber'))[0], /No 1/);
+  // Ordinary fights carry no doctrine.
+  const run = Run.newRun({ seed: 4 });
+  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+  assert.deepEqual(C.doctrineLines(run.fight.game.mods.enemy), []);
+});
+
+test('master doctrines: the Sleeper takes the passive part of your expedition’s doctrine', () => {
+  assert.deepEqual(C.bossDoctrine('sleeper', 'grandarmy'), { formation: true });
+  assert.deepEqual(C.bossDoctrine('sleeper', 'dig'), { tunnel: true });
+  assert.deepEqual(C.bossDoctrine('sleeper', 'works'), { engineFive: true });
+  assert.deepEqual(C.bossDoctrine('sleeper', 'kennel'), { pack: C.STARTS.kennel.mods.pack });
+  for (const p of ['burglars', 'order', 'asylum']) assert.deepEqual(C.bossDoctrine('sleeper', p), { formation: true });
+  // never the actions the horrors could not use
+  for (const p of Object.keys(C.STARTS)) for (const k of ['masks', 'sleight', 'forward', 'masksHold', 'unreadable']) assert.ok(!C.bossDoctrine('sleeper', p)[k], p + ' ' + k);
+  // and a horror piece's rules text states the doctrine
+  C.setParty('grandarmy');
+  assert.ok(C.rules('enemy', 'warlord', { player: {}, enemy: { engineFive: true } }).some(x => /No 1 can destroy it/.test(x)));
+  assert.ok(C.rules('enemy', 'captain', { player: {}, enemy: { captainTies: true } }).some(x => /Wins against a 4/.test(x)));
+  assert.ok(C.rules('enemy', 'seer', { player: {}, enemy: { extraWithdraw: 1 } }).some(x => /^Twice a fight/.test(x)));
+});
+
+test('master doctrines: floor I masters bring a host to match the party', () => {
+  for (const id of C.BOSS_POOL[1]) for (const start of ['grandarmy', 'kennel']) for (const extra of [0, 3]) {
+    const run = Run.newRun({ seed: 11, start });
+    run.bosses[1] = id;
+    for (let i = 0; i < extra; i++) Run.addUnit(run, 'runner');
+    run.pos = run.map.rows[2][0].id;
+    Run.enterNode(run, run.map.rows[3][0].id);
+    const g = run.fight.game, movers = side => Object.entries(g.armies[side]).filter(([t]) => Engine.INFO[t].mover).reduce((a, [, n]) => a + n, 0);
+    assert.ok(movers('enemy') >= Math.min(movers('player'), Run.capacity(1) - 3), `${id} ${start} +${extra}: ${movers('enemy')} vs ${movers('player')}`);
+  }
+});

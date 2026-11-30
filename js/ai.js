@@ -105,14 +105,31 @@
 
   /* From the view's side: probability that the attacker beats the defender.
    * One of the two is the viewer's own piece (type known), the other is guessed. */
+  /* A piece's quirks for a fight it would have standing at (r, c): its own (when the viewer can see them)
+   * plus the tie-winning doctrines that depend on who stands beside it (formation; pack when attacking).
+   * `type` is the piece's type, or a guess at it for a hidden opponent. Friends of unknown type count
+   * for formation, never for pack. */
+  function posQuirks(view, p, type, r, c, attacking, foeId) {
+    const m = view.mods[p.owner] || {}, out = (p.quirks || []).slice();
+    if (!m.formation && !(attacking && m.pack)) return out;
+    const near = pred => Engine.DIRS.some(([dr, dc]) => {
+      const f = Engine.inBounds(view, r + dr, c + dc) && Engine.pieceAt(view, r + dr, c + dc);
+      return f && f.id !== p.id && f.id !== foeId && f.owner === p.owner && f.alive && pred(f);
+    });
+    if (m.formation && near(() => true)) out.push('steady');
+    else if (attacking && m.pack && m.pack.indexOf(type) >= 0 && near(f => f.type && m.pack.indexOf(f.type) >= 0)) out.push('steady');
+    return out;
+  }
+
   function estimate(view, attackerId, defenderId, belief) {
     belief = belief || beliefs(view);
     const att = view.pieces.find(p => p.id === attackerId), def = view.pieces.find(p => p.id === defenderId);
-    const opts = { attMods: view.mods[att.owner], defMods: view.mods[def.owner] };
     const distA = att.owner === view.side ? { [att.type]: 1 } : Deduce.distOf(belief, att);
     const distD = def.owner === view.side ? { [def.type]: 1 } : Deduce.distOf(belief, def);
     let win = 0;
     for (const a in distA) for (const d in distD) {
+      const opts = { attMods: view.mods[att.owner], defMods: view.mods[def.owner],
+        attQuirks: posQuirks(view, att, a, att.r, att.c, true, def.id), defQuirks: posQuirks(view, def, d, def.r, def.c, false, att.id) };
       const r = Engine.outcome(a, d, opts);
       if (r === 'attacker' || r === 'capture') win += distA[a] * distD[d];
     }
@@ -167,9 +184,11 @@
     const dist = q => Deduce.distOf(belief, q);
     const myMods = view.mods[me], oppMods = view.mods[opp];
     const myBanner = view.pieces.find(p => p.owner === me && p.alive && p.type === 'banner');
-    const out = (a, d, attMine, quirks) => Engine.outcome(a, d, attMine
-      ? { attMods: myMods, defMods: oppMods, attQuirks: quirks }
-      : { attMods: oppMods, defMods: myMods, defQuirks: quirks });
+    // oq: the opponent piece's quirks in that fight (its formation or pack ties), when known.
+    const out = (a, d, attMine, quirks, oq) => Engine.outcome(a, d, attMine
+      ? { attMods: myMods, defMods: oppMods, attQuirks: quirks, defQuirks: oq }
+      : { attMods: oppMods, defMods: myMods, defQuirks: quirks, attQuirks: oq });
+    const myPool = view.withdrawLeft ? view.withdrawLeft[me] : (myMods.anyWithdraw || 0);
 
     function clearLine(r1, c1, r2, c2) {
       const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
@@ -193,11 +212,12 @@
         else if ((q.r === r || q.c === c) && clearLine(q.r, q.c, r, c)) reach = -1;
         if (!reach) continue;
         const dq = dist(q);
+        const mine = posQuirks(view, p, p.type, r, c, false, q.id);
         let pr = 0;
         for (const ty in dq) {
           if (!INFO[ty].mover) continue;
           if (reach === -1 && !INFO[ty].far) continue;
-          const res = out(ty, p.type, false, p.quirks);
+          const res = out(ty, p.type, false, mine, posQuirks(view, q, ty, q.r, q.c, true, p.id));
           if (res === 'attacker' || res === 'capture') pr += dq[ty];
           else if (res === 'both') pr += dq[ty] * 0.5;
         }
@@ -217,12 +237,13 @@
         const dq = dist(q);
         v += (dq.banner || 0) * 2.2 * w;
         let prey = 0, danger = 0, win = 0, lose = 0;
+        const atk = posQuirks(view, p, p.type, r, c, true, q.id), def = posQuirks(view, p, p.type, r, c, false, q.id);
         for (const ty in dq) {
-          const res = out(p.type, ty, true, p.quirks);
+          const res = out(p.type, ty, true, atk, posQuirks(view, q, ty, q.r, q.c, false, p.id));
           if (res === 'attacker' && ty !== 'banner') prey += dq[ty] * val(ty, opp);
           if (res === 'attacker' || res === 'capture') win += dq[ty];
           if (res === 'defender') lose += dq[ty];
-          if (INFO[ty].mover && out(ty, p.type, false, p.quirks) === 'attacker') danger += dq[ty];
+          if (INFO[ty].mover && out(ty, p.type, false, def, posQuirks(view, q, ty, q.r, q.c, true, p.id)) === 'attacker') danger += dq[ty];
         }
         v += prey * 0.25 * w;
         v -= danger * val(p.type, me) * 0.12 * w;
@@ -258,11 +279,12 @@
       const q = view.pieces.find(x => x.id === m.attack);
       const dq = dist(q);
       // A piece that can still draw back loses nothing by an attack that goes wrong; it only shows itself.
-      const safe = p.withdraws > 0;
+      const safe = p.withdraws > 0 || myPool > 0;
+      const atk = posQuirks(view, p, p.type, p.r, p.c, true, q.id);
       let ev = 0, survive = 0;   // survive: the chance the attacker ends up standing on the target square
       for (const ty in dq) {
         const pr = dq[ty];
-        const res = out(p.type, ty, true, p.quirks);
+        const res = out(p.type, ty, true, atk, posQuirks(view, q, ty, q.r, q.c, false, p.id));
         if (res === 'capture') { ev += pr * 1000; survive += pr; }
         else if (res === 'attacker') { ev += pr * val(ty, opp); survive += pr; }
         else if (res === 'defender') { if (!safe) ev -= pr * pv * 1.25; }   // a withdrawal stays where it was
@@ -302,5 +324,5 @@
     return scored[scored.length - 1].m;
   }
 
-  return { chooseSetup, chooseMove, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { chooseSetup, chooseMove, scoreMoves, beliefs, estimate, posQuirks, bannerExposed, openLanes, laneColumns };
 });

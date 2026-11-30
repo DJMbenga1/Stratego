@@ -24,7 +24,9 @@ function descentSummary(label, R) {
     const row = ['fight', 'elite', 'boss'].map(k => { const x = F.filter(f => f.floor === fl && f.kind === k); return `${k} ${pct(x.filter(f => f.won).length, x.length)} (${x.length})`; }).join('  ');
     const st = ok.flatMap(r => r.floorStarts.filter(s => s.floor === fl));
     const bossTries = ok.map(r => r.fights.filter(f => f.floor === fl && f.kind === 'boss').length).filter(n => n > 0);
-    console.log(`   F${fl}: ${row} | start sanity ${f1(avg(st.map(s => s.sanity)))}/${f1(avg(st.map(s => s.max)))} movers ${f1(avg(st.map(s => s.movers)))} | boss tries ${f1(avg(bossTries))}`);
+    const ends = F.filter(f => f.floor === fl && f.kind === 'boss' && f.won && f.sanityAfter != null);
+    const endTxt = ends.length ? `${f1(avg(ends.map(f => f.sanityAfter)))}/${f1(avg(ends.map(f => f.maxSanity)))} (${pct(avg(ends.map(f => f.sanityAfter / f.maxSanity)), 1)})` : '-';
+    console.log(`   F${fl}: ${row} | start sanity ${f1(avg(st.map(s => s.sanity)))}/${f1(avg(st.map(s => s.max)))} (${pct(avg(st.map(s => s.sanity / s.max)), 1)}) end ${endTxt} movers ${f1(avg(st.map(s => s.movers)))} | boss tries ${f1(avg(bossTries))}`);
   }
   return { ok, F };
 }
@@ -47,6 +49,8 @@ function fightSummary(label, F) {
   console.log('  attacker use: ' + Object.entries(byAtt).sort((a, b) => b[1].n - a[1].n).map(([t, v]) => `${t} ${v.n} (${pct(v.w, v.n)})`).join(', '));
   console.log(`  info: enemy pieces known at end ${f1(avg(F.map(f => f.revealedAtEnd)))} revealed + ${f1(avg(F.map(f => f.deducedAtEnd)))} deduced | studies ${f1(avg(F.map(f => f.studies)))} stares ${f1(avg(F.map(f => f.stares || 0)))} lantern ${f1(avg(F.map(f => f.lantern)))} eye-seen ${f1(avg(F.map(f => f.eyeSeen)))}`);
   console.log(`  bluff: masks ${f1(avg(F.map(f => f.masks)))} | fooled at end ${f1(avg(F.map(f => f.fooled)))} | ambushes ${f1(avg(F.map(f => f.ambushes)))}`);
+  const lc = x => x.length ? `${f1(avg(x.map(f => f.leadChanges)))} (${x.length})` : '-';
+  console.log(`  lead changes by kind: ordinary ${lc(F.filter(f => f.kind === 'fight'))} | elite ${lc(F.filter(f => f.kind === 'elite'))} | master ${lc(F.filter(f => f.kind === 'boss'))}`);
   console.log(`  tension: lead changes ${f1(avg(F.map(f => f.leadChanges)))} | won from behind (<= -5) ${pct(F.filter(f => f.won && f.minLead <= -5).length, F.filter(f => f.won).length)} | lost from ahead (>= +5) ${pct(F.filter(f => !f.won && f.maxLead >= 5).length, F.filter(f => !f.won).length)}`);
   console.log(`  cost: own pieces dead/fight ${f1(avg(F.map(f => f.myDead.length)))} (lost for good ${f1(avg(F.map(f => (f.fallen || []).length)))}) | enemy dead ${f1(avg(F.map(f => f.enemyDead)))} | sanity lost to sights ${f1(avg(F.map(f => f.sanityLost || 0)))}`);
   const D = F.flatMap(f => f.decisions || []);
@@ -60,7 +64,7 @@ function fightSummary(label, F) {
   if (tw.length) console.log(`  twists per boss fight: ` + ['called', 'mended', 'grief', 'shuffled', 'lamped', 'followed', 'moths'].map(k => `${k} ${f1(avg(tw.map(f => f.twists[k] || 0)))}`).join(' '));
   if (tw.length) {
     const ids = [...new Set(tw.map(f => f.boss))];
-    console.log('  masters (won/tries): ' + ids.map(id => { const x = tw.filter(f => f.boss === id); return `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length})`; }).join(' | '));
+    console.log('  masters (won/tries, lead changes, median turns): ' + ids.map(id => { const x = tw.filter(f => f.boss === id); return `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length}) lc ${f1(avg(x.map(f => f.leadChanges)))} t${med(x.map(f => f.turns))}`; }).join(' | '));
   }
   const deep = F.filter(f => f.floor >= 5);
   if (deep.length) console.log(`  deep floors: tide turned in ${pct(deep.filter(f => f.tide).length, deep.length)} of fights | sounds learned/fight ${f1(avg(F.map(f => f.learned || 0)))} | lit corners ${f1(avg(F.map(f => f.litCorners || 0)))}`);
