@@ -50,7 +50,7 @@
   const TIPS = {
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start.`,
-    battle: () => 'Your move: one piece, one square, never diagonally. Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The Ranks table shows every piece.',
+    battle: () => 'Your move: one piece, one square, never diagonally. Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
     attack: () => 'Red rings are attacks; clicking one attacks at once. The badge on each shows your odds, and the letters on a hidden horror are what it could still be.',
     reveal: () => 'Now you know that one, and the pencil letters on the others narrow. Attacking is the only sure way to learn what a horror is.',
@@ -61,7 +61,7 @@
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
     master: () => 'A floor’s master has a twist, told in the box at the right. The fight is won the same way.',
     ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field at deployment.',
-    doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of its box, and the ✦ in the Ranks table marks the horrors it changes. Plan your setup around it before you start.',
+    doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of its box, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
     mad: () => 'Your sanity is gone, and your pencil marks with it. Rest at a camp to recover.',
   };
   function tip(id) {
@@ -678,16 +678,18 @@
         <div class="fight-head"><span class="name">${esc(f.name)}</span><span class="turn">${esc(status)} · ${turn}</span></div>
         ${coachBox()}
         <div class="box report ${rep.cls} ${ui.fresh ? 'fresh' : ''}" aria-live="polite"><span class="dot"></span><span>${esc(rep.text)}</span></div>
-        <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderEndcard()}</div></div>
+        <div class="arena" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
+          ${renderRoster('player')}
+          <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderEndcard()}</div></div>
+          ${renderRoster('enemy')}
+        </div></div>
         ${renderActions()}
       </section>
-      <aside class="side left">
+      <aside class="side">
         ${isBoss ? `<section class="box"><div class="insp-head"><span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span><h2>${esc(f.name)}</h2></div><ul class="rules">${C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
         <section class="box" aria-live="polite">${renderInspect()}</section>
+        <section class="box">${renderRanksBox()}</section>
         <section class="box"><h2>Field notes</h2><ol class="log">${ui.log.length ? ui.log.slice(0, 60).map(e => `<li><span class="t">${esc(e.t)}</span><span class="${e.cls === 'eld' ? 'eldt' : e.cls === 'warn' ? 'amb' : e.cls}">${esc(e.text)}</span></li>`).join('') : '<li><span class="t"></span><span class="muted">Nothing yet.</span></li>'}</ol></section>
-      </aside>
-      <aside class="side right">
-        <section class="box">${renderArmies()}</section>
       </aside></div>`;
   }
 
@@ -942,7 +944,7 @@
     }
     const p = ui.inspect ? byId(ui.inspect) : null;
     if (!p || !p.alive) {
-      if (g.phase === 'deploy') return `<h2>Before the fight</h2><p>If the horrors take your ${P('banner')}, you lose the fight. A ${P('mine')} beside it makes it costly to reach, but a ${E('sapper')} goes round chalk by the corners.</p><p class="muted">You know what they brought (the Ranks table), not where it stands. Point at or tap any piece to read it.</p>`;
+      if (g.phase === 'deploy') return `<h2>Before the fight</h2><p>If the horrors take your ${P('banner')}, you lose the fight. A ${P('mine')} beside it makes it costly to reach, but a ${E('sapper')} goes round chalk by the corners.</p><p class="muted">You know what they brought (their army column, grey until found), not where it stands. Point at or tap any piece to read it.</p>`;
       return `<h2>Inspect</h2><p class="muted">Point at or tap any piece to see what is known about it. Tap one of yours to see where it can go.</p>`;
     }
     const where = sq([p.r, p.c]);
@@ -989,30 +991,48 @@
   }
   const eyeText = () => `An eye that has grown in the stone. It cannot move, and nothing can stand on it, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.`;
 
-  function renderArmies() {
-    const g = game();
-    // The rank ladder: each rank once, your pieces at the left and theirs at the right, so who beats whom reads down the table.
-    const chipsOf = (side, t) => {
-      const count = g.armies[side][t] || 0, of = g.pieces.filter(p => p.owner === side && p.type === t);
-      const dead = of.filter(p => !p.alive).length, shown = of.filter(p => p.alive && p.revealed).length;
-      let out = '';
-      for (let i = 0; i < count; i++) {
-        const st = i < dead ? 'dead' : i < dead + shown ? 'known' : 'hidden';
-        out += `<span class="chip ${side === 'player' ? 'you' : 'foe'} ${st}" aria-label="${esc(nm(side, t))}: ${st === 'dead' ? 'destroyed' : st === 'known' ? (side === 'enemy' ? 'located' : 'seen by the horrors') : (side === 'enemy' ? 'not found yet' : 'hidden from them')}">${unitSpr(side, t)}</span>`;
+  /* The two armies beside the board: yours at its left, the horrors' at its right (above and below it on a
+   * phone). Every piece is listed, each rank once and highest first, as its sprite and rank. A destroyed piece
+   * stays in its place, struck through, so the count stays readable. A horror is grey until it is discovered
+   * (it fought, the tide, the lamp...); yours are always in colour and carry an eye once the horrors have seen
+   * them. A hidden horror's chip stands for its kind only, never for a square, so it gives nothing away. */
+  const ROSTER = {
+    player: { cls: 'you', head: 'Yours', label: 'Your army', seen: 'seen' },
+    enemy: { cls: 'foe', head: 'Theirs', label: 'The horrors’ army', seen: 'located' },
+  };
+  function renderRoster(side) {
+    const g = game(), you = side === 'player', over = g.phase === 'over', R = ROSTER[side];
+    const all = g.pieces.filter(p => p.owner === side && p.type && INFO[p.type]);
+    const ruled = you ? [] : C.doctrineTypes(g.mods.enemy);
+    const rkTag = t => INFO[t].mover ? `<span class="pc-rk">${INFO[t].rank}</span>` : '';
+    const chip = (t, st, key, label, badge) => `<span class="pc ${R.cls} ${st}" data-tip="${key}" tabindex="0" role="img" aria-label="${esc(label)}">${unitSpr(side, t)}${rkTag(t)}${badge || ''}</span>`;
+    const groups = TYPES.filter(t => all.some(p => p.type === t)).sort(byRank).map(t => {
+      const of = all.filter(p => p.type === t), name = nm(side, t);
+      let chips = '';
+      if (you) {
+        // Yours keep the army's order, so a piece stays where it was when it falls.
+        for (const p of of) {
+          const st = !p.alive ? 'dead' : p.revealed ? 'seen' : '';
+          const badge = !p.alive ? '' : p.revealed ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : p.mask ? `<span class="pc-badge">${spr('i_mask', '', '☺')}</span>` : '';
+          chips += chip(t, st, `piece:${p.id}`, `Your ${name}: ${!p.alive ? 'destroyed' : p.revealed ? 'seen by the horrors' : p.mask ? 'disguised' : 'hidden from them'}`, badge);
+        }
+      } else {
+        // Theirs: the ones you have found, then the ones still hidden, then the fallen.
+        const found = of.filter(p => p.alive && (p.revealed || over)), dead = of.filter(p => !p.alive);
+        for (const p of found) chips += chip(t, 'known', `piece:${p.id}`, `${name}: found, on ${sq([p.r, p.c])}`);
+        for (let i = found.length + dead.length; i < of.length; i++) chips += chip(t, 'hidden', `hid:${t}`, `${name}: not found yet`);
+        for (const p of dead) chips += chip(t, 'dead', `piece:${p.id}`, `${name}: destroyed`);
       }
-      return out;
-    };
-    // A master's doctrine changes some of its kinds: mark them, and state the rule under the table.
-    const theirRule = C.doctrineLines(g.mods.enemy), ruled = C.doctrineTypes(g.mods.enemy);
-    const star = t => ruled.indexOf(t) >= 0 ? ' <span class="ruled">✦</span>' : '';
-    const rows = TYPES.filter(t => g.armies.player[t] || g.armies.enemy[t]).sort(byRank).map(t => `<tr>
-        <td class="side you" ${g.armies.player[t] ? `data-tip="type:player:${t}" tabindex="0"` : ''}><span class="nm">${esc(nm('player', t))}</span><span class="chips">${chipsOf('player', t)}</span></td>
-        <td class="rk">${rankOf(t)}</td>
-        <td class="side foe" ${g.armies.enemy[t] ? `data-tip="type:enemy:${t}" tabindex="0"` : ''}><span class="nm">${esc(nm('enemy', t))}${star(t)}</span><span class="chips">${chipsOf('enemy', t)}</span></td></tr>`).join('');
-    const count = side => { const m = g.pieces.filter(p => p.owner === side); return `${m.filter(p => p.alive).length} standing · ${m.filter(p => p.alive && p.revealed).length} ${side === 'enemy' ? 'located' : 'seen'}`; };
-    const ladder = `<table class="ladder"><thead><tr><th>Yours <small>${count('player')}</small></th><th>Rank</th><th>Theirs <small>${count('enemy')}</small></th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="thumb">Higher rank wins; equal ranks both fall. A 1 that attacks the 7 destroys it. A 3 clears traps; anything else that attacks a trap is destroyed.</p>
-      ${theirRule.length ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${theirRule.map(esc).join(' ')}</p>` : ''}`;
+      const star = ruled.indexOf(t) >= 0 ? '<span class="ruled">✦</span>' : '';
+      return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}</div><div class="rg-pcs">${chips}</div></div>`;
+    }).join('');
+    const up = all.filter(p => p.alive);
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${up.filter(p => p.revealed).length} ${R.seen}</small></div>${groups}</section>`;
+  }
+  // Beside the armies: the rule they follow, a master's doctrine (its kinds carry a ✦), and the sounds you have learned.
+  function renderRanksBox() {
+    const g = game();
+    const theirRule = C.doctrineLines(g.mods.enemy);
     let sounds = '';
     if (run && run.mode === 'run' && run.sounds) {
       const heard = run.heard || {};
@@ -1021,7 +1041,11 @@
         return `<div class="sound"><span class="muted">${esc(C.SOUNDS[sd])}</span> ${kinds.length ? kinds.map(k => `<span class="chip foe known" data-tip="type:enemy:${k}" tabindex="0">${unitSpr('enemy', k)}</span>`).join('') : '<span class="dim">nothing learned yet</span>'}</div>`;
       }).join('')}</div>`;
     }
-    return `<h2>Ranks</h2>${ladder}${sounds}<p class="dim" style="font-size:13px;margin:0">Framed: known to both sides. Grey: still hidden. Struck through: destroyed. Point at a row for its rules.</p>`;
+    return `<h2>Ranks</h2>
+      <p class="thumb">Higher rank wins; equal ranks both fall. A ${INFO.assassin.rank} that attacks the ${maxRank()} destroys it. A ${INFO.sapper.rank} clears traps; anything else that attacks a trap is destroyed.</p>
+      ${theirRule.length ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${theirRule.map(esc).join(' ')}</p>` : ''}
+      ${sounds}
+      <p class="dim legend-note">Beside the board: your army and theirs, every piece. Grey: a horror you haven’t found. Struck out: destroyed. <span class="eye-mark">${spr('i_seen', '', '◉')}</span> one of yours the horrors have seen. Point at any piece for its rules.</p>`;
   }
 
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
@@ -1168,7 +1192,7 @@
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>The descent</h3>
-        <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of its box, marked ✦ in the Ranks table), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
+        <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of its box, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors, more the deeper you go. At zero your pencil marks stop making sense until you rest.</li>
@@ -1204,10 +1228,10 @@
     return `<div class="tip-head"><span class="tile ${cls}">${art}</span><div><b>${title}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div></div>`;
   }
   const sideWord = (side, t) => (side === 'player' ? 'Yours' : 'A horror') + (INFO[t].mover ? ` · rank ${INFO[t].rank}` : ` · ${kindWord(t)}`);
+  // A master's doctrine line, on the card of a horror kind it changes.
+  const typeRuled = t => { const g = game(); return g && C.doctrineTypes(g.mods.enemy).indexOf(t) >= 0 ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${C.doctrineLines(g.mods.enemy).map(esc).join(' ')}</p>` : ''; };
   function typeTip(side, t, extra) {
-    const g = game();
-    const ruled = g && side === 'enemy' && C.doctrineTypes(g.mods.enemy).indexOf(t) >= 0 ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${C.doctrineLines(g.mods.enemy).map(esc).join(' ')}</p>` : '';
-    return tipHead(side === 'player' ? 'you' : 'foe', unitSpr(side, t), esc(pl(side, t)), sideWord(side, t)) + rulesList(side, t) + ruled + (extra || '');
+    return tipHead(side === 'player' ? 'you' : 'foe', unitSpr(side, t), esc(pl(side, t)), sideWord(side, t)) + rulesList(side, t) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
   }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
@@ -1246,6 +1270,41 @@
     else body += '<p class="muted">Deduction help is off. Attack it to find out.</p>';
     return body;
   }
+  // A piece in the army columns. One on the board reads as its square does; a fallen one as its rank, struck.
+  function pieceTip(id) {
+    const g = game(), p = g && Engine.byId(g, id);
+    if (!p || !p.type || !INFO[p.type]) return '';
+    if (p.alive && p.r != null) return cellTip(p.r, p.c);
+    if (p.owner === 'player') {
+      const u = unitOf(p);
+      return typeTip('player', p.type, `${quirkLines(p.quirks)}<ul class="facts"><li>Destroyed in this fight. Every piece recovers after a fight.</li></ul><p class="tip-kills">${kills(u, p)}</p>`);
+    }
+    return typeTip('enemy', p.type, '<ul class="facts"><li>Destroyed.</li></ul>');
+  }
+  /* A horror in the army columns not found yet: you know its kind (the army list is public), not where it
+   * stands. The card gives the pencil marks by kind, the squares it could be on, never which piece is which. */
+  function hiddenKindTip(t) {
+    const g = game();
+    if (!g) return '';
+    const of = g.pieces.filter(p => p.owner === 'enemy' && p.type === t);
+    const left = of.filter(p => p.alive && !p.revealed).length;
+    const facts = `<ul class="facts"><li>${left} of ${of.length} not found yet: you don’t know where ${left > 1 ? 'they stand' : 'it stands'}.</li></ul>`;
+    const hidden = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed && p.r != null);
+    const mode = deduceMode(), b = mode === 'off' ? null : playerBelief();
+    const squares = list => list.map(p => sq([p.r, p.c])).sort().join(', ');
+    let notes;
+    if (g.phase === 'deploy') notes = '<p class="muted">The fight hasn’t started: every horror could be anywhere in their rows.</p>';
+    else if (mode === 'marks') {
+      const could = hidden.filter(p => b.pieces[p.id] && b.pieces[p.id].cands.indexOf(t) >= 0);
+      const sure = could.filter(p => b.pieces[p.id].cands.length === 1), maybe = could.filter(p => b.pieces[p.id].cands.length > 1);
+      notes = `<div class="tip-sub">Your pencil marks</div><p>${sure.length ? `Deduced on ${squares(sure)}. ` : ''}${maybe.length ? `It could be on ${squares(maybe)}.` : sure.length ? '' : 'No square left for it.'}</p>`;
+    } else if (mode === 'odds') {
+      const odds = hidden.map(p => [p, b.pieces[p.id] ? b.pieces[p.id].probs[t] || 0 : 0]).filter(x => x[1] > 0.005).sort((x, y) => y[1] - x[1]);
+      notes = `<div class="tip-sub">Most likely squares</div>${odds.length ? `<ul class="tip-odds">${odds.slice(0, 8).map(([p, v]) => `<li>${sq([p.r, p.c])} <b>${pct(v)}</b></li>`).join('')}</ul>` : '<p>No square left for it.</p>'}`;
+    } else if (mad()) notes = '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
+    else notes = '<p class="muted">Deduction help is off. Attack to find out.</p>';
+    return tipHead('foe hidden-kind', unitSpr('enemy', t), esc(pl('enemy', t)), 'A horror not found yet · ' + kindWord(t)) + rulesList('enemy', t) + typeRuled(t) + facts + notes;
+  }
   function tipHtml(el) {
     if (!el || !el.isConnected) return '';
     if (el.classList.contains('cell')) return page === 'run' && run ? cellTip(+el.dataset.r, +el.dataset.c) : '';
@@ -1253,6 +1312,8 @@
     if (!run) return '';
     if (kind === 'unit') { const u = run.army && run.army.find(x => x.uid === a); return u ? unitTip(u) : ''; }
     if (kind === 'type') return INFO[b] ? typeTip(a, b) : '';
+    if (kind === 'piece') return pieceTip(a);
+    if (kind === 'hid') return INFO[a] ? hiddenKindTip(a) : '';
     if (kind === 'offer') { const o = offerOf(a, b); return o ? offerTip(o) : ''; }
     return '';
   }
@@ -1266,17 +1327,20 @@
     t.style.width = '';
     const r = el.getBoundingClientRect();
     let tw = t.offsetWidth, th = t.offsetHeight, x = null, y = null;
-    // On the board the card stands beside the board, level with the square, so it never hides the play.
-    // It takes the inspect panel's side when it can: that panel says the same things, while the other
-    // side holds the Ranks table, which stays readable (the keyboard cursor's card stays up for a while).
-    const housing = el.classList.contains('cell') && el.closest('.housing');
-    if (housing) {
-      const b = housing.getBoundingClientRect();
+    // On the board, or in the army columns beside it, the card stands outside the board and both columns,
+    // level with the piece, so it never hides the play. It takes the inspect panel's side when it can: that
+    // panel says the same things (the keyboard cursor's card stays up for a while).
+    const arena = (el.classList.contains('cell') || el.closest('.armycol')) && el.closest('.arena');
+    if (arena) {
+      const rs = [...arena.querySelectorAll('.housing, .armycol')].map(x => x.getBoundingClientRect()).filter(x => x.width);
+      const b = { left: Math.min(...rs.map(x => x.left)), right: Math.max(...rs.map(x => x.right)) };
       const insp = $('.side [aria-live]'), ir = insp && insp.getBoundingClientRect();
       const right = b.right + m + tw <= vw, left = b.left - m - tw >= 0;
-      const inspLeft = ir && ir.width && ir.right <= b.left;
+      const inspLeft = ir && ir.width && ir.right <= b.left, inspRight = ir && ir.width && ir.left >= b.right;
       if (inspLeft && !left && b.left - 2 * m >= 240) {   // a narrow left column: the card takes its width
         t.style.width = (b.left - 2 * m) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; x = m;
+      } else if (inspRight && !right && vw - b.right - 2 * m >= 240) {   // the same, on the right
+        t.style.width = (vw - b.right - 2 * m) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; x = b.right + m;
       } else if (left && (inspLeft || !right)) x = b.left - m - tw; else if (right) x = b.right + m;
       if (x != null) y = r.top + r.height / 2 - th / 2;
     }
@@ -1295,7 +1359,7 @@
     if (!html) return hideTip();
     const t = tipEl();
     t.innerHTML = html; t.hidden = false;
-    t.classList.toggle('side-foe', !!el.querySelector && !!el.querySelector('.piece.foe'));
+    t.classList.toggle('side-foe', !!el.querySelector && (!!el.querySelector('.piece.foe') || el.matches('.pc.foe, .armycol.foe [data-tip]')));
     placeTip(t, el);
     tipFrom = { el, key: tipKey(el), src };
   }
