@@ -108,7 +108,7 @@ function tally(t, ev) {
 function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
-  const run = Run.newRun({ seed, start: (cfg && cfg.start) || 'library', depth: cfg && cfg.depth });
+  const run = Run.newRun({ seed, start: (cfg && cfg.start) || 'library', depth: cfg && cfg.runDepth });
   const out = { seed, kind, cfg: player.cfg, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
   while (run.screen !== 'over' && steps++ < 4000) {
@@ -153,7 +153,7 @@ function playDescent(seed, kind, cfg) {
 function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 40503 >>> 0);
-  const run = Run.newRun({ seed, start: cfg && cfg.start, depth: cfg && cfg.depth });
+  const run = Run.newRun({ seed, start: cfg && cfg.start, depth: cfg && cfg.runDepth });
   run.act = floor; run.newFloor = false;
   for (const id of (cfg && cfg.relics) || []) Run.giveRelic(run, id);
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
