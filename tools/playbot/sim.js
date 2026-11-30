@@ -20,7 +20,7 @@ function playFight(run, player, rng) {
   const t = {
     floor: run.act || 1, kind: f.kind, boss: f.boss, name: f.name,
     mine: Engine.armySize(g.armies.player), theirs: Engine.armySize(g.armies.enemy),
-    attacks: [], enemyAttacks: 0, enemyAttackWins: 0, masks: 0, lantern: 0, studies: 0, eyeSeen: 0, twists: { called: 0, mended: 0, grief: 0, shuffled: 0 },
+    attacks: [], enemyAttacks: 0, enemyAttackWins: 0, masks: 0, lantern: 0, studies: 0, stares: 0, eyeSeen: 0, twists: { called: 0, mended: 0, grief: 0, shuffled: 0 },
     ambushes: 0, leads: [], decisions: [], deducedAtEnd: 0, revealedAtEnd: 0, hiddenAtStart: 0, turnsToFirstContact: null,
   };
   t.masks = player.deploy(run, rng);
@@ -36,6 +36,11 @@ function playFight(run, player, rng) {
         const out = Run.lantern(run, a.lantern.r, a.lantern.c);
         if (out) { t.lantern++; continue; }
         player.cfg.lantern = false; // could not use it: stop asking this fight
+        continue;
+      }
+      if (a.stare) {
+        if (Run.stare(run, a.stare)) t.stares++;
+        else player.cfg.stare = false;
         continue;
       }
       const mv = a.move;
@@ -109,9 +114,9 @@ function playDescent(seed, kind, cfg) {
       out.nodes.push({ floor: run.act, kind: Run.nodeById(run, id).kind });
       Run.enterNode(run, id);
     } else if (run.screen === 'fight') {
-      const cfgLantern = player.cfg.lantern;
+      const cfgLantern = player.cfg.lantern, cfgStare = player.cfg.stare;
       out.fights.push(playFight(run, player, rng));
-      player.cfg.lantern = cfgLantern;
+      player.cfg.lantern = cfgLantern; player.cfg.stare = cfgStare;
     } else if (run.screen === 'reward') {
       const i = player.choices.reward(run, rng);
       out.rewards.push(i == null ? 'skip' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);

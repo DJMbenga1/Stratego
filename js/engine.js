@@ -76,6 +76,7 @@
     lantern: 0,             // lantern uses per fight (reveal a 3x3 area)
     revealAtStart: 0,       // random enemy pieces revealed when the fight starts
     exposeOne: false,       // one random own piece starts revealed to the enemy
+    stare: false,           // any piece may stare at an adjacent hidden enemy, once a turn (the run charges sanity)
   };
 
   const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -194,7 +195,14 @@
     if (s.phase !== 'deploy' || !p) return false;
     if (type === null) return true;
     if (type === p.type || !(s.armies[p.owner][type] > 0)) return false;
+    // No more faces of a rank than the army holds: two false Veterans in an army of one would give each other away.
+    if (maskRoom(s, p, type) <= 0) return false;
     return p.mask ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks;
+  }
+  /* How many more pieces could show as `type` without the count giving the disguise away. */
+  function maskRoom(s, p, type) {
+    const shown = s.pieces.filter(q => q !== p && q.owner === p.owner && ((q.revealed && q.type === type) || q.mask === type)).length;
+    return (s.armies[p.owner][type] || 0) - shown;
   }
   function setMask(s, pieceId, type) {
     const p = byId(s, pieceId);
@@ -382,9 +390,11 @@
     };
 
     if (legal.gaze) {
+      // A study is free: it does not use the turn.
       const q = byId(s, legal.gaze);
       p.gazes--;
       ev.gaze = { targetId: q.id, type: q.type, wasMask: q.mask };
+      ev.free = true;
       reveal(s, q);
       ev.reveals.push(q.id);
     } else {
@@ -428,7 +438,38 @@
     checkMaskContradictions(s, ev.notes);
     s.lastMove = ev;
     s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack, gaze: ev.gaze });
+    if (ev.free) {
+      if (!hasRealMove(s, ev.side)) finish(s, opponent(ev.side), 'stuck');
+      return ev;
+    }
     checkEnd(s, ev);
+    return ev;
+  }
+  function hasRealMove(s, side) { return legalMoves(s, side).some(m => !m.gaze); }
+
+  /* Stare: any piece looks hard at a hidden enemy beside it and sees what it is. Free, once a turn.
+   * Only a side whose mods allow it (the run charges sanity for it). */
+  function stareTargets(s, side) {
+    if (s.phase !== 'battle' || s.turn !== side || !s.mods[side].stare) return [];
+    if (s.stareTurn && s.stareTurn[side] === s.turnCount) return [];
+    const out = [];
+    for (const p of s.pieces) {
+      if (p.owner !== side || !p.alive) continue;
+      for (const [dr, dc] of DIRS) {
+        const q = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc);
+        if (q && q.owner !== side && !q.revealed && !out.some(o => o.targetId === q.id)) out.push({ pieceId: p.id, targetId: q.id });
+      }
+    }
+    return out;
+  }
+  function stare(s, side, targetId) {
+    const t = stareTargets(s, side).find(o => o.targetId === targetId);
+    if (!t) return null;
+    const q = byId(s, targetId);
+    s.stareTurn = Object.assign({}, s.stareTurn, { [side]: s.turnCount });
+    const ev = { pieceId: t.pieceId, targetId, type: q.type, wasMask: q.mask, notes: [] };
+    reveal(s, q);
+    checkMaskContradictions(s, ev.notes);
     return ev;
   }
 
@@ -465,7 +506,7 @@
       s.turnCount = s.maxTurns;
       return finish(s, a > b ? 'player' : b > a ? 'enemy' : 'draw', 'turns');
     }
-    if (legalMoves(s, them).length === 0) return finish(s, me, 'stuck');
+    if (!hasRealMove(s, them)) return finish(s, me, 'stuck');
   }
 
   /* The Eye in the Wall: a piece of the other side standing next to an open Eye is seen for what it is.
@@ -567,7 +608,7 @@
   return {
     TYPES, INFO, PRESETS, BOARDS, MOD_DEFAULTS, DIRS,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
-    pieceAt, byId, hasQuirk, placeArmy, swapInZone, masksUsed, canMask, setMask, startBattle,
+    pieceAt, byId, hasQuirk, placeArmy, swapInZone, masksUsed, canMask, maskRoom, setMask, startBattle, stareTargets, stare,
     movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor, reveal, eyesLook, callOne, mendOne,
     makeRng, squareName, nextRand,
   };

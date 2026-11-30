@@ -57,7 +57,7 @@
   let fightToken = 0;
   function fresh() {
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
-      gazeMode: false, lampMode: false, lampAt: null, busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
+      gazeMode: false, lampMode: false, stareMode: false, lampAt: null, busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
       fresh: false, report: null, log: [], lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false };
   }
 
@@ -170,6 +170,12 @@
       render(); ui.flips = []; ui.fresh = false;
       return;
     }
+    if (ui.stareMode) {
+      ui.stareMode = false;
+      const t = p && Run.stareTargets(run).find(x => x.targetId === p.id);
+      if (t) return doStare(t.targetId);
+      return render();
+    }
     if (ui.sel) {
       const moves = Engine.movesFor(g, byId(ui.sel));
       const mv = moves.find(m => m.r === r && m.c === c && (ui.gazeMode ? !!m.gaze : !m.gaze));
@@ -197,11 +203,12 @@
     const before = snapshot();
     const ev = Run.playerMove(run, mv);
     ui.sel = null; ui.gazeMode = false;
-    if (g.phase === 'battle') ui.busy = true;
+    // A study is free: the turn is still yours.
+    if (g.phase === 'battle' && g.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, note);
-    if (g.phase === 'battle') {
+    if (g.phase === 'battle' && g.turn === 'enemy') {
       const t = ++fightToken;
-      setTimeout(() => enemyTurn(t), ev.attack || ev.gaze ? 1350 : 600);
+      setTimeout(() => enemyTurn(t), ev.attack ? 1350 : 600);
     }
   }
 
@@ -210,8 +217,27 @@
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
     const before = snapshot();
     const ev = Run.enemyMove(run);
-    ui.busy = false;
+    // A Listener's listening is free, so the horrors may still have their move to make.
+    const again = g.phase === 'battle' && g.turn === 'enemy';
+    ui.busy = again;
     handleEvent(ev, before, '');
+    if (again) setTimeout(() => enemyTurn(t), 1100);
+  }
+
+  /* Stare: spend sanity to make a hidden horror beside one of your pieces give itself up. */
+  function doStare(id) {
+    const out = Run.stare(run, id);
+    if (!out) return render();
+    const q = byId(id), me = byId(out.pieceId);
+    let text = `Your ${P(me.type)} stares at the thing on ${sq([q.r, q.c])} until it gives itself up: ${articleFor(nm('enemy', q.type))} ${pl('enemy', q.type)}. It costs you ${out.sanityLoss} sanity.`;
+    if (out.grief) text += twistText(out);
+    ui.flips = [id];
+    ui.report = { text, cls: 'eld' }; ui.fresh = true;
+    addLog(text, 'eld');
+    SND.play('gaze');
+    setTimeout(() => SND.play('reveal'), 150);
+    floatSanity(-out.sanityLoss);
+    render(); ui.flips = []; ui.fresh = false;
   }
 
   function snapshot() {
@@ -224,7 +250,9 @@
     let t = '';
     const name = id => { const p = byId(id); return p ? pl('player', p.type) : 'piece'; };
     if (ev.eyeSeen && ev.eyeSeen.length) t += ` The Eye in the Wall sees your ${ev.eyeSeen.map(name).join(' and ')}.`;
-    if (ev.called) t += ` The Vigil calls its singers, and the hymn finds your ${name(ev.called)}: the horrors know it now.`;
+    if (ev.called) t += run && run.fight && run.fight.boss === 'sleeper'
+      ? ` The Sleeper dreams your ${name(ev.called)} true: the horrors know it now.`
+      : ` The Vigil calls its singers, and the hymn finds your ${name(ev.called)}: the horrors know it now.`;
     if (ev.mended) t += ' The Restorer’s key turns: a fallen horror is rebound and set back, face down, among its own.';
     if (ev.grief) t += ` The Mourner feels it, and knows your ${name(ev.grief)} now.`;
     return t;
@@ -552,6 +580,7 @@
     const lm = g.lastMove;
     const ds = ui.deploySel;
     const lamp = ui.lampMode && ui.lampAt;
+    const stareSet = ui.stareMode ? new Set(Run.stareTargets(run).map(t => t.targetId)) : null;
     const floor = run && run.mode === 'run' ? run.act : 1;
     const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
@@ -582,6 +611,7 @@
         }
         const mv = moves.find(m => m.r === r && m.c === c);
         if (mv) cls.push(mv.gaze ? 'can-gaze' : mv.attack ? 'can-attack' : 'can-move');
+        if (stareSet) { const sp = Engine.pieceAt(g, r, c); if (sp && stareSet.has(sp.id)) cls.push('can-gaze'); }
         if (ui.lampMode) cls.push('lamp-target');
         if (lamp && Math.abs(lamp.r - r) <= 1 && Math.abs(lamp.c - c) <= 1) cls.push('lamp');
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
@@ -663,7 +693,7 @@
           const types = TYPES.filter(t => g.armies.player[t] && t !== p.type);
           maskUi = `<div class="box bench"><b>Your ${esc(nm('player', p.type))} will look like:</b><div class="mask-pick">${types.map(t => `<button type="button" class="unit-chip ${p.mask === t ? 'sel' : ''}" data-act="mask" data-id="${t}" ${Engine.canMask(g, p, t) ? '' : 'disabled'}>${unitSpr('player', t)}${esc(nm('player', t))}</button>`).join('')}
             ${p.mask ? '<button type="button" class="unit-chip" data-act="mask" data-id="">No disguise</button>' : ''}</div>
-            <span class="dim">A disguise holds until the piece fights, moves in a way its false rank can’t, or the horrors see the real one.</span></div>`;
+            <span class="dim">A disguise holds until the piece fights, moves in a way its false rank can’t, or the horrors see the real one. You can’t show them more of a rank than your party has.</span></div>`;
         }
       }
       const bench = (run.fight.bench || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
@@ -677,12 +707,18 @@
     const sel = ui.sel && byId(ui.sel);
     const canGaze = sel && sel.gazes > 0 && Engine.movesFor(g, sel).some(m => m.gaze);
     const lamps = g.lanternLeft.player || 0;
-    let hint = ui.lampMode ? 'Lantern: choose any square to light the 3×3 around it.' : ui.gazeMode ? 'Study: choose a hidden horror next to your piece.'
+    const inRun = run.mode === 'run';
+    const lampCost = inRun ? Run.lanternCost(run) : 0, stareCost = inRun ? Run.stareCost(run) : 0;
+    const canStare = inRun && !ui.busy && Run.stareTargets(run).length > 0;
+    let hint = ui.lampMode ? `Lantern: choose any square to light the 3×3 around it.${lampCost ? ` It costs ${lampCost} sanity.` : ''}`
+      : ui.stareMode ? `Stare: choose a hidden horror beside one of your pieces. It costs ${stareCost} sanity, and not your turn.`
+      : ui.gazeMode ? 'Study: choose a hidden horror next to your piece. It does not cost your turn.'
       : ui.kbd ? 'Arrows move the cursor, Enter acts, N picks your next piece, Esc cancels. Red rings are attacks.' : 'Tap a piece, then a square. Red rings are attacks.';
     if (mad()) hint = 'Your mind has given way and your notes are useless. Win this fight to cling on.';
     return `<div class="actions"><span class="hint">${hint}</span><span class="row">
       ${canGaze ? `<button type="button" class="btn ${ui.gazeMode ? 'on' : 'eld'}" data-act="gaze">${spr('i_eye', '', '')}Study (${sel.gazes})</button>` : ''}
-      ${lamps ? `<button type="button" class="btn ${ui.lampMode ? 'on' : 'ghost'}" data-act="lamp" ${ui.busy || g.turn !== 'player' ? 'disabled' : ''}>${spr('i_lantern_use', '', '')}Lantern (${lamps})</button>` : ''}
+      ${inRun && g.mods.player.stare ? `<button type="button" class="btn ${ui.stareMode ? 'on' : 'eld'}" data-act="stare" ${canStare || ui.stareMode ? '' : 'disabled'} title="Look hard at a hidden horror beside one of your pieces: ${stareCost} sanity, once a turn, and it doesn’t use your turn.">${spr('i_eye', '', '')}Stare <span class="cost">−${stareCost}</span></button>` : ''}
+      ${lamps ? `<button type="button" class="btn ${ui.lampMode ? 'on' : 'ghost'}" data-act="lamp" ${ui.busy || g.turn !== 'player' || (inRun && !Run.canLantern(run)) ? 'disabled' : ''}>${spr('i_lantern_use', '', '')}Lantern (${lamps})${lampCost ? ` <span class="cost">−${lampCost}</span>` : ''}</button>` : ''}
       </span></div>`;
   }
 
@@ -922,7 +958,8 @@
         <li><b>Bluff.</b> The horrors know only what you’ve shown them, and they reason the way you do. A disguise shows them a false rank until it fights, moves in a way it couldn’t, or they see the real one.</li>
         <li><b>Ambush:</b> win a fight the horrors expected to win, for silver.</li>
         <li><b>The descent.</b> Six floors, each kept by its master. Your pieces carry over, and more of the town comes down after you on each new floor. Pieces taken by the ${E('warlord')}, the ${E('captain')}, the ${E('assassin')}, the ${E('mine')} or the ${E('martyr')} are lost for good; the rest are only wounded.</li>
-        <li><b>Sanity</b> drains when you see horrors (worse the deeper you go) and when you lose fights. At zero your notes stop making sense; lose a fight at zero and the descent is over. Rest to recover.</li>
+        <li><b>Learning what they are.</b> A ${P('seer')} can study a horror beside her once a fight without spending her turn. Any piece can <b>stare</b> at a horror beside it, once a turn, for a few points of sanity. The Lantern lights a 3×3 patch, and unshuttering it costs sanity too.</li>
+        <li><b>Sanity</b> drains when you see horrors (worse the deeper you go), when you stare or light the Lantern, and when you lose fights. At zero your notes stop making sense; lose a fight at zero and the descent is over. Rest to recover.</li>
       </ul>
       <h3>Controls</h3><ul>
         <li><b>Mouse or touch.</b> Click a piece, then a square. Every action has a button. Right-click the board, or click outside a box, to cancel.</li>
@@ -973,8 +1010,9 @@
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
       case 'start': return beginFight();
       // Battle
-      case 'gaze': ui.gazeMode = !ui.gazeMode; return render();
-      case 'lamp': ui.lampMode = !ui.lampMode; ui.sel = null; return render();
+      case 'gaze': ui.gazeMode = !ui.gazeMode; ui.stareMode = false; ui.lampMode = false; return render();
+      case 'lamp': ui.lampMode = !ui.lampMode; ui.stareMode = false; ui.sel = null; return render();
+      case 'stare': ui.stareMode = !ui.stareMode; ui.lampMode = false; ui.gazeMode = false; ui.sel = null; return render();
       case 'result': ui.showEnd = true; return render();
       case 'board': ui.showEnd = false; return render();
       case 'continue-fight':
@@ -1011,13 +1049,13 @@
   /* ---------- Keyboard and mouse: every action both ways ---------- */
   function cancelAll() {
     if (modal) { modal = null; return; }
-    ui.sel = null; ui.deploySel = null; ui.gazeMode = false; ui.lampMode = false; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null;
+    ui.sel = null; ui.deploySel = null; ui.gazeMode = false; ui.lampMode = false; ui.stareMode = false; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null;
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', roster: 'P', shuffle: 'R', maskmode: 'G', start: 'F',
-    gaze: 'E', lamp: 'L', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    gaze: 'E', lamp: 'L', stare: 'V', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', abandon: 'A', 'abandon-yes': 'Y',
   };
   const NUMBERED = ['node', 'begin', 'reward', 'recruit', 'buy-unit', 'buy-relic', 'service', 'camp-rest', 'pick-unit', 'event', 'mask', 'bench', 'promote', 'cleanse'];

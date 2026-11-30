@@ -278,7 +278,8 @@
       return s + noise;
     }
 
-    return moves.map(m => ({ m, s: score(m) }));
+    // h: how uncertain a study's target is (bits), so a free study can be taken first.
+    return moves.map(m => ({ m, s: score(m), h: m.gaze ? entropy(dist(view.pieces.find(x => x.id === m.gaze))) : 0 }));
   }
 
   function chooseMove(view, opts) {
@@ -287,6 +288,9 @@
     const temperature = opts.temperature == null ? 0.3 : opts.temperature;
     const scored = scoreMoves(view, opts);
     if (!scored.length) return null;
+    // A study costs no turn: take it first when the piece beside us is still a question.
+    const free = scored.filter(x => x.m.gaze && x.h > 0.3);
+    if (free.length) return free.reduce((a, b) => (b.s > a.s ? b : a)).m;
     const best = Math.max(...scored.map(x => x.s));
     if (temperature <= 0) return scored.find(x => x.s === best).m;
     let total = 0;

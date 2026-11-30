@@ -99,3 +99,65 @@ test('boss twists: the Restorer mends, the Vigil calls, the Climber wins at the 
   while (t.phase === 'battle' && n++ < 20) Engine.applyMove(t, AI.chooseMove(Engine.viewFor(t, t.turn), { rng }));
   if (t.reason === 'turns' || t.reason === 'climb') assert.equal(t.winner, 'enemy');
 });
+
+test('every floor offers an elite and an event, as well as a rest site and a trader', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const run = Run.newRun({ seed });
+    const rows = run.map.rows;
+    assert.ok(rows[1].some(n => n.kind === 'elite'), 'elite, seed ' + seed);
+    assert.ok(rows.slice(1).some(row => row.some(n => n.kind === 'event')), 'event, seed ' + seed);
+    assert.ok(rows.slice(1).some(row => row.some(n => n.kind === 'shop')), 'shop, seed ' + seed);
+    assert.ok(rows[rows.length - 2].some(n => n.kind === 'camp'), 'camp, seed ' + seed);
+  }
+});
+
+function fightAt(seed, act, extra, kind) {
+  const run = Run.newRun({ seed });
+  run.act = act; run.newFloor = false;
+  for (const t of extra) Run.addUnit(run, t);
+  run.map.rows[0][0].kind = kind || 'fight';
+  Run.enterNode(run, run.map.rows[0][0].id);
+  return run;
+}
+const movers = (g, side) => g.pieces.filter(p => p.owner === side && Engine.INFO[p.type].mover).length;
+
+test('the horrors keep pace with a growing party', () => {
+  const big = ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'captain', 'sapper'];
+  for (const act of [3, 4, 5, 6]) for (let seed = 1; seed <= 8; seed++) {
+    const run = fightAt(seed, act, big);
+    const g = run.fight.game, mine = movers(g, 'player'), theirs = movers(g, 'enemy');
+    const want = Math.min(Math.round(mine * C.SCALE.fight[act - 1]), mine + C.OVER.fight[act - 1]);
+    const room = Run.capacity(act) - (Engine.armySize(g.armies.enemy) - theirs);
+    assert.ok(theirs >= Math.min(want, room), `floor ${act}: ${theirs} horrors for ${mine} movers`);
+    assert.ok(theirs <= mine + C.OVER.fight[act - 1]);
+  }
+});
+
+test('the Lantern and the stare cost sanity, and are refused when it runs too low', () => {
+  const run = fightAt(4, 3, ['seer'], 'fight');
+  Run.giveRelic(run, 'lantern');
+  run.fight = null; run.screen = 'map'; run.pos = null;
+  run.map.rows[0][1].kind = 'fight';
+  Run.enterNode(run, run.map.rows[0][1].id);
+  const g = run.fight.game;
+  Run.beginFight(run);
+  run.sanity = 30;
+  const before = run.sanity;
+  const out = Run.lantern(run, 0, 0);
+  assert.ok(out, 'lantern lit');
+  assert.ok(out.cost === C.lanternCost(3) && before - run.sanity >= out.cost);
+  // The stare: put a hidden horror beside one of ours.
+  const mine = g.pieces.find(p => p.owner === 'player' && p.alive && Engine.INFO[p.type].mover);
+  const foe = g.pieces.find(p => p.owner === 'enemy' && p.alive && !p.revealed);
+  g.pieces.forEach(p => { if (p !== foe && p.r === mine.r - 1 && p.c === mine.c) p.r = -9; });
+  foe.r = mine.r - 1; foe.c = mine.c;
+  const s0 = run.sanity;
+  assert.ok(Run.stareTargets(run).some(t => t.targetId === foe.id));
+  const ev = Run.stare(run, foe.id);
+  assert.ok(ev && foe.revealed);
+  assert.equal(s0 - run.sanity, C.stareCost(3));
+  run.sanity = C.stareCost(3);
+  assert.deepEqual(Run.stareTargets(run), []);
+  run.sanity = C.lanternCost(3);
+  assert.equal(Run.canLantern(run), false);
+});

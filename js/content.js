@@ -45,8 +45,8 @@
                enemy: 'Rank 3. All corners, and more of them than a body has room for. It goes round by the angles, so your Chalk Signs cannot stop it.' },
     runner:  { player: 'Rank 2. A ratcatcher’s terrier. Runs any distance in a straight line and can bite at the end of the run.',
                enemy: 'Rank 2. A pale moth the bigness of a dog. Flies any distance in a straight line, and can strike at the end of the flight.' },
-    seer:    { player: 'Rank 2. A medium of the Boston circles. Once a fight, instead of moving, she sits with an adjacent hidden horror and learns what it is.',
-               enemy: 'Rank 2. Its eyes are sewn shut, and it hears everything. Once a fight it can listen at one of your pieces and learn what it is.' },
+    seer:    { player: 'Rank 2. A medium of the Boston circles. Once a fight she sits with an adjacent hidden horror and learns what it is. It does not cost her the turn.',
+               enemy: 'Rank 2. Its eyes are sewn shut, and it hears everything. Once a fight it can listen at one of your pieces and learn what it is, and still move.' },
     assassin:{ player: 'Rank 1. Has been in darker houses than this. Weakest, but if he strikes the Cyclops first he puts out its one eye.',
                enemy: 'Rank 1. A thin shape at the edge of sight. It does the body no harm, but if it reaches your Veteran first it talks him into agreeing.' },
     martyr:  { player: 'Rank 1. Of the Congregation of the Quiet Tide. She goes down singing, and takes with her whatever kills her.',
@@ -86,7 +86,7 @@
     many_faces:     { name: 'A Second Face', icon: 'r_mask2', rarity: 'rare', price: 95,
       text: 'One more disguise per fight.', mods: { masks: 1 } },
     lantern:        { name: 'Bull’s-eye Lantern', icon: 'r_lantern', rarity: 'rare', price: 100,
-      text: 'Once per fight, unshutter it on a 3×3 patch of the board and see every horror there. Doesn’t use your turn.', mods: { lantern: 1 } },
+      text: 'Once per fight, unshutter it on a 3×3 patch of the board and see every horror there. Doesn’t use your turn, but unshuttering it costs sanity.', mods: { lantern: 1 } },
     iron_resolve:   { name: 'Flanders Medal', icon: 'r_medal', rarity: 'rare', price: 110,
       text: 'Ties go to you: when ranks are equal, only the horror dies.', mods: { tiesWin: true } },
     silver_dagger:  { name: 'Dynamite', icon: 'r_dynamite', rarity: 'common', price: 70,
@@ -142,6 +142,25 @@
     const ramp = floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
     return Math.max(0, (DREAD[type] || 0) - 6 + ramp);
   }
+  // Sanity you spend on purpose: to unshutter the Lantern, and to stare at a horror beside one of your pieces.
+  const LANTERN_COST = [2, 2, 3, 3, 4, 4];
+  const STARE_COST = [3, 3, 4, 4, 5, 5];
+  const lanternCost = floor => LANTERN_COST[Math.min(6, Math.max(1, floor || 1)) - 1];
+  const stareCost = floor => STARE_COST[Math.min(6, Math.max(1, floor || 1)) - 1];
+  // The horrors keep pace with the party: an ordinary fight brings about this many movers for each of yours
+  // (never fewer than the floor's own number), an elite a little more, and the masters of floors III to V
+  // fill out their armies the same way.
+  const SCALE = {
+    fight: [0.85, 0.95, 1.05, 1.1, 1.15, 1.2],
+    elite: [0.95, 1.05, 1.1, 1.15, 1.2, 1.25],
+    boss:  [0, 0, 1.0, 1.1, 1.0, 0],
+  };
+  // How many movers beyond yours the horrors may ever bring, by kind of fight and floor.
+  const OVER = {
+    fight: [1, 1, 1, 2, 2, 2],
+    elite: [1, 2, 2, 2, 2, 3],
+    boss:  [1, 1, 2, 2, 2, 3],
+  };
   const SILVER = { win: [14, 24], elite: [30, 40], boss: 45, ambush: 6 };
   const UNIT_PRICE = { runner: 25, assassin: 30, martyr: 30, mine: 35, seer: 40, sapper: 40, captain: 60, warlord: 100 };
   // Taking up a harder calling. Terriers stay terriers.
@@ -205,7 +224,7 @@
   const BOSSES = {
     curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator',
       text: 'It keeps every shelf in order, and its Volume is walled in with Counterfeits. Bring an Antiquarian, who knows a forgery.',
-      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 3, banner: 1 }), wall: true },
+      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
     restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer',
       text: 'A brass thing that mends what breaks. Every fifth turn it rebinds one fallen horror and sets it back, face down, among its own.',
       army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }),
@@ -218,18 +237,19 @@
       text: 'She cannot see or hear. She feels grief: every time you lose sanity, she learns what one of your hidden pieces is.',
       army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
     climber: { act: 5, name: 'The Climber', sprite: 'b_climber',
-      text: 'It is going up, to the town, a floor at a time. Take its Volume within 30 turns, or it reaches the stair and you lose.',
+      text: 'It is going up, to the town, a floor at a time. Take its Volume within 35 turns, or it reaches the stair and you lose.',
       army: () => ({ warlord: 2, captain: 2, sapper: 3, runner: 3, seer: 1, assassin: 2, martyr: 2, mine: 2, banner: 1 }),
-      twists: [{ kind: 'timer' }], maxTurns: 30 },
+      twists: [{ kind: 'timer' }], maxTurns: 35 },
     sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper',
-      text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and one more, and every fourth turn the dream shifts.',
+      text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and two more. Every third turn the dream shifts, and every fourth it dreams one of your pieces true.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
         a.captain = (a.captain || 0) + 1;
+        a.sapper = (a.sapper || 0) + 1;
         a.banner = 1; a.mine = Math.max(2, a.mine || 0);
         return a;
       },
-      twists: [{ kind: 'shuffle', every: 4 }] },
+      twists: [{ kind: 'shuffle', every: 3 }, { kind: 'vigil', every: 4 }] },
   };
   const BOSS_BY_ACT = { 1: 'curator', 2: 'restorer', 3: 'vigil', 4: 'mourner', 5: 'climber', 6: 'sleeper' };
 
@@ -362,7 +382,7 @@
 
   return {
     NAMES, MARKS, name, short, plural, label, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
-    SANITY, DREAD, revealCost, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT,
+    SANITY, DREAD, revealCost, lanternCost, stareCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS,
   };
 });

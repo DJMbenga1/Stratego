@@ -117,12 +117,24 @@
       rows.push(row);
     }
     rows.push([{ id: `${run.act}-boss`, row: ROW_KINDS.length, x: 0.5, kind: 'boss', links: [] }]);
+    // Every floor offers an elite fight in its middle row.
+    const mid = rows[1];
+    if (!mid.some(n => n.kind === 'elite')) {
+      const fights = mid.filter(n => n.kind === 'fight');
+      const spot = (fights.length >= 2 ? fights.pop() : mid.find(n => n.kind === 'shop' || n.kind === 'recruit')) || fights.pop() || mid[0];
+      spot.kind = 'elite';
+    }
     // Make sure each floor has a rest site and a trader before its master.
     const last = rows[ROW_KINDS.length - 1];
     if (!last.some(n => n.kind === 'camp')) last[0].kind = 'camp';
     if (!rows.slice(1).some(row => row.some(n => n.kind === 'shop'))) {
-      const spot = last.filter(n => n.kind !== 'camp').pop() || rows[1][rows[1].length - 1];
+      const spot = last.filter(n => n.kind !== 'camp').pop() || mid.filter(n => n.kind !== 'elite').pop();
       spot.kind = 'shop';
+    }
+    // And one event somewhere on the floor.
+    if (!rows.slice(1).some(row => row.some(n => n.kind === 'event'))) {
+      const pool = rows.slice(1).flat().filter(n => n.kind === 'fight' || n.kind === 'recruit');
+      if (pool.length) pool[Math.floor(rand(run) * pool.length)].kind = 'event';
     }
     // Link each node to the nearest one or two nodes in the next row; every node gets an incoming link.
     for (let r = 0; r < rows.length - 1; r++) {
@@ -204,9 +216,12 @@
       enc = pool[Math.floor(rand(run) * pool.length)];
       enemyArmy = C.enemyArmy(act, node.kind, enc, rngOf(run), cap);
     }
-    // Keep fights hard but not hopeless: never more than one or two movers beyond yours.
+    // The horrors keep pace with the party (C.SCALE), but never bring more than a mover or two beyond yours (C.OVER).
     const myMovers = units.filter(u => INFO[u.type].mover).length;
-    const limit = myMovers + (node.kind === 'fight' || (node.kind === 'boss' && act <= 3) ? 1 : 2);
+    const k = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'fight';
+    const ratio = C.SCALE[k][act - 1];
+    if (ratio) growArmy(run, enemyArmy, Math.round(myMovers * ratio), act, cap);
+    const limit = myMovers + C.OVER[k][act - 1];
     const order = ['runner', 'martyr', 'assassin', 'seer', 'sapper', 'captain'];
     let theirs = Object.entries(enemyArmy).filter(([t]) => INFO[t].mover).reduce((a, [, n]) => a + n, 0);
     while (theirs > Math.max(limit, 3)) {
@@ -217,7 +232,7 @@
     const fx = effects(run);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: playerArmy, enemy: enemyArmy }, maxTurns,
-      mods: { player: fx.mods, enemy: {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
+      mods: { player: Object.assign({}, fx.mods, run.mode === 'run' ? { stare: true } : {}), enemy: {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
     }));
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));
     Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
@@ -228,6 +243,19 @@
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
     run.screen = 'fight';
+  }
+
+  /* Add horror movers, by the floor's own mix, until the army has `want` of them or the board is full. */
+  function growArmy(run, army, want, act, cap) {
+    const w = C.MOVER_WEIGHTS[act];
+    let movers = Object.entries(army).filter(([t]) => INFO[t].mover).reduce((a, [, n]) => a + n, 0);
+    let guard = 0;
+    while (movers < want && Engine.armySize(army) < cap && guard++ < 200) {
+      const t = pickWeighted(run, w);
+      if (t === 'warlord' && (army.warlord || 0) >= 2) continue;
+      army[t] = (army[t] || 0) + 1; movers++;
+    }
+    return army;
   }
 
   function withUnits(layout, units) {
@@ -355,15 +383,44 @@
     return act(run, move, estimate);
   }
 
+  /* The Lantern costs sanity to unshutter, more the deeper you are; what it shows costs as seeing always does. */
+  function lanternCost(run) { return run.mode === 'run' ? C.lanternCost(run.act) : 0; }
+  function canLantern(run) {
+    const g = run.fight && run.fight.game;
+    return !!g && g.phase === 'battle' && g.turn === 'player' && g.lanternLeft.player > 0 && run.sanity > lanternCost(run);
+  }
   function lantern(run, r, c) {
     const g = run.fight.game;
+    const cost = lanternCost(run);
+    if (cost && run.sanity <= cost) return null;
     const before = revealedSet(g);
     const out = Engine.useLantern(g, 'player', r, c);
     if (!out) return null;
     const res = { reveals: [], sanityLoss: 0 };
+    if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
     applyRevealCosts(run, before, res);
     grieve(run, res);
-    return Object.assign(out, { sanityLoss: res.sanityLoss, grief: res.grief });
+    return Object.assign(out, { sanityLoss: res.sanityLoss, cost, grief: res.grief });
+  }
+
+  /* Stare: spend sanity to have any piece look hard at a hidden horror beside it. Once a turn; free of the turn. */
+  function stareCost(run) { return C.stareCost(run.act); }
+  function stareTargets(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || run.mode !== 'run' || run.sanity <= stareCost(run)) return [];
+    return Engine.stareTargets(g, 'player');
+  }
+  function stare(run, targetId) {
+    const g = run.fight.game;
+    const cost = stareCost(run);
+    if (run.mode !== 'run' || run.sanity <= cost) return null;
+    const ev = Engine.stare(g, 'player', targetId);
+    if (!ev) return null;
+    run.stats.horrors++;
+    sanity(run, -cost); run.fight.sanityLost += cost;
+    const res = { reveals: [targetId], sanityLoss: cost };
+    grieve(run, res);
+    return Object.assign(ev, { sanityLoss: cost, grief: res.grief });
   }
 
   /* What the enemy believed about each of your pieces at the end. */
@@ -585,7 +642,7 @@
   return {
     newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
-    benchSwap, reshuffle, beginFight, playerMove, enemyMove, lantern, enemyBeliefs, endFight,
+    benchSwap, reshuffle, beginFight, playerMove, enemyMove, lantern, lanternCost, canLantern, stare, stareCost, stareTargets, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };

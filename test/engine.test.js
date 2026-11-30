@@ -269,7 +269,7 @@ test('relic and quirk combat rules', () => {
   assert.equal(O('sapper', 'sapper', { attQuirks: ['steady'] }), 'attacker');
 });
 
-test('seers gaze at an adjacent hidden piece instead of moving', () => {
+test('seers study an adjacent hidden piece without using the turn', () => {
   const s = setup([['seer', 2, 0], ['banner', 5, 5], ['runner', 5, 0]], [['captain', 1, 0], ['banner', 0, 5], ['sapper', 0, 3]]);
   Engine.byId(s, 'p0').gazes = 1;
   const gaze = Engine.movesFor(s, Engine.byId(s, 'p0')).find(m => m.gaze);
@@ -278,7 +278,8 @@ test('seers gaze at an adjacent hidden piece instead of moving', () => {
   assert.equal(ev.gaze.type, 'captain');
   assert.equal(Engine.byId(s, 'e0').revealed, true);
   assert.deepEqual([Engine.byId(s, 'p0').r, Engine.byId(s, 'p0').c], [2, 0]);
-  assert.equal(s.turn, 'enemy');
+  assert.equal(s.turn, 'player');
+  assert.equal(ev.free, true);
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).some(m => m.gaze), false);
 });
 
@@ -391,4 +392,40 @@ test('AI estimate: what the enemy thinks the odds are', () => {
   const v = Engine.viewFor(s, 'enemy');
   const p = AI.estimate(v, 'e0', 'p0');
   assert.ok(p > 0 && p < 1);
+});
+
+test('disguises: no more faces of a rank than the army holds', () => {
+  const army = { warlord: 1, captain: 1, runner: 2, assassin: 1, mine: 1, banner: 1 };
+  const s = deployGame(army, army, { player: { masks: 2 } });
+  const rng = Engine.makeRng(11);
+  Engine.placeArmy(s, 'player', AI.chooseSetup(s, 'player', rng));
+  Engine.placeArmy(s, 'enemy', AI.chooseSetup(s, 'enemy', rng));
+  const [r1, r2] = s.pieces.filter(p => p.owner === 'player' && p.type === 'runner');
+  const as = s.pieces.find(p => p.owner === 'player' && p.type === 'assassin');
+  assert.equal(Engine.setMask(s, r1.id, 'warlord'), true);
+  assert.equal(Engine.maskRoom(s, r2, 'warlord'), 0);
+  assert.equal(Engine.setMask(s, r2.id, 'warlord'), false);     // a second Veteran would give both away
+  assert.equal(Engine.setMask(s, as.id, 'captain'), true);
+  assert.equal(Engine.setMask(s, r1.id, 'warlord'), true);      // re-setting your own mask is fine
+  const notes = Engine.startBattle(s);
+  assert.ok(!notes.some(n => n.kind === 'maskBroken'));
+  assert.equal(r1.mask, 'warlord');
+  assert.equal(as.mask, 'captain');
+});
+
+test('stare: any piece, an adjacent hidden horror, once a turn, only when allowed', () => {
+  const s = setup([['captain', 2, 0], ['runner', 4, 4], ['banner', 5, 5]], [['sapper', 1, 0], ['runner', 3, 4], ['banner', 0, 5]]);
+  assert.deepEqual(Engine.stareTargets(s, 'player'), []);             // not without the mod
+  s.mods.player.stare = true;
+  const t = Engine.stareTargets(s, 'player').map(x => x.targetId).sort();
+  assert.deepEqual(t, ['e0', 'e1']);
+  const ev = Engine.stare(s, 'player', 'e1');
+  assert.equal(ev.type, 'runner');
+  assert.equal(Engine.byId(s, 'e1').revealed, true);
+  assert.equal(s.turn, 'player');                                     // free of the turn
+  assert.equal(Engine.stare(s, 'player', 'e0'), null);                // once a turn
+  Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 3 });
+  Engine.applyMove(s, AI.chooseMove(Engine.viewFor(s, 'enemy'), { rng: Engine.makeRng(3) }));
+  if (s.phase === 'battle' && !Engine.byId(s, 'e0').revealed && Engine.byId(s, 'e0').alive &&
+      Engine.stareTargets(s, 'player').some(x => x.targetId === 'e0')) assert.ok(Engine.stare(s, 'player', 'e0'));
 });
