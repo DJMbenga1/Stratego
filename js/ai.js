@@ -138,8 +138,8 @@
 
   /* ---------- Move choice ---------- */
 
-  const AGGRESSION = { warlord: 0.10, captain: 0.12, sapper: 0.05, runner: 0.06, seer: 0.03, assassin: 0.02, martyr: 0.07 };
-  const HIDE_COST = { warlord: 1.4, captain: 0.6, sapper: 0.4, runner: 0.15, seer: 0.3, assassin: 1.0, martyr: 0.5 };
+  const AGGRESSION = { warlord: 0.10, captain: 0.12, colonel: 0.11, major: 0.10, sapper: 0.05, runner: 0.06, seer: 0.03, assassin: 0.02, martyr: 0.07 };
+  const HIDE_COST = { warlord: 1.4, captain: 0.7, colonel: 0.55, major: 0.45, sapper: 0.4, runner: 0.15, seer: 0.3, assassin: 1.0, martyr: 0.5 };
 
   function makeValuer(view) {
     const me = view.side, opp = Engine.opponent(me);
@@ -148,8 +148,10 @@
     return function val(type, owner) {
       const other = owner === me ? opp : me;
       switch (type) {
-        case 'warlord': return 9;
-        case 'captain': return 5;
+        case 'warlord': return 11;
+        case 'captain': return 7;
+        case 'colonel': return 5;
+        case 'major': return 4;
         case 'sapper': return left(other, 'mine') > 0 ? 3.6 : 2.5;
         case 'runner': return 1.6;
         case 'seer': return 2.2;

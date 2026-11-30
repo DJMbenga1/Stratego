@@ -15,11 +15,15 @@
   'use strict';
 
   // Display order: strongest first, statics last.
-  const TYPES = ['warlord', 'captain', 'sapper', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'banner'];
+  const TYPES = ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'banner'];
 
   const INFO = {
-    warlord:  { rank: 5, name: 'Warlord',  glyph: '5', mover: true },
-    captain:  { rank: 4, name: 'Captain',  glyph: '4', mover: true },
+    // Seven ranks, as Stratego's ten folded down: the 7 (Marshal) falls to a 1 that strikes first;
+    // the 6, 5 and 4 are plain officers; the 3 clears traps; the 2s scout or draw back; the 1s are the Spy and the martyr.
+    warlord:  { rank: 7, name: 'Warlord',  glyph: '7', mover: true },
+    captain:  { rank: 6, name: 'Captain',  glyph: '6', mover: true },
+    colonel:  { rank: 5, name: 'Colonel',  glyph: '5', mover: true },
+    major:    { rank: 4, name: 'Major',    glyph: '4', mover: true },
     sapper:   { rank: 3, name: 'Sapper',   glyph: '3', mover: true },
     runner:   { rank: 2, name: 'Runner',   glyph: '2', mover: true, far: true },
     seer:     { rank: 2, name: 'Seer',     glyph: '2', mover: true, withdraw: 1 },
@@ -28,6 +32,7 @@
     mine:     { rank: 0, name: 'Mine',     glyph: 'M', mover: false },
     banner:   { rank: 0, name: 'Banner',   glyph: 'F', mover: false },
   };
+  const TOP_RANK = Math.max(...Object.values(INFO).map(i => i.rank));
 
   // Quick fights outside a run. Lakes split the middle into lanes.
   const PRESETS = {
@@ -729,7 +734,7 @@
   }
 
   return {
-    TYPES, INFO, PRESETS, BOARDS, MOD_DEFAULTS, DIRS,
+    TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks,
     movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,

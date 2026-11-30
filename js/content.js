@@ -15,9 +15,9 @@
   /* ---------- Names ---------- */
   // Your party takes Wrenhaven's callings; the horrors are Wrenhaven's horrors.
   const NAMES = {
-    player: { warlord: 'Veteran', captain: 'Cultist', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Medium',
+    player: { warlord: 'Veteran', captain: 'Cultist', colonel: 'Constable', major: 'Sexton', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Medium',
               assassin: 'Burglar', martyr: 'Congregant', mine: 'Chalk Sign', banner: 'Lullaby' },
-    enemy:  { warlord: 'Cyclops', captain: 'Tall Curator', sapper: 'Hound of the Angles', runner: 'Lamp-Moth', seer: 'Listener',
+    enemy:  { warlord: 'Cyclops', captain: 'Tall Curator', colonel: 'Gleaner', major: 'Sitter', sapper: 'Hound of the Angles', runner: 'Lamp-Moth', seer: 'Listener',
               assassin: 'Whisperer', martyr: 'Drowned', mine: 'Counterfeit', banner: 'Volume' },
   };
   // Short forms, for tight places and running text.
@@ -25,8 +25,8 @@
   const PLURAL = { 'Torpedo': 'Torpedoes', 'Navvy': 'Navvies', 'Crazed': 'Crazed', 'Cyclops': 'Cyclopes', 'Drowned': 'Drowned', 'Hound of the Angles': 'Hounds of the Angles', 'Tall Curator': 'Tall Curators', 'Lullaby': 'Lullabies' };
   // One letter per type, for pencil marks (ranks repeat, so numbers can't tell types apart).
   const MARKS = {
-    player: { warlord: 'V', captain: 'C', sapper: 'A', runner: 'T', seer: 'M', assassin: 'B', martyr: 'G', mine: 'S', banner: 'L' },
-    enemy:  { warlord: 'O', captain: 'C', sapper: 'H', runner: 'M', seer: 'L', assassin: 'W', martyr: 'D', mine: 'X', banner: 'V' },
+    player: { warlord: 'V', captain: 'C', colonel: 'N', major: 'X', sapper: 'A', runner: 'T', seer: 'M', assassin: 'B', martyr: 'G', mine: 'S', banner: 'L' },
+    enemy:  { warlord: 'O', captain: 'C', colonel: 'G', major: 'S', sapper: 'H', runner: 'M', seer: 'L', assassin: 'W', martyr: 'D', mine: 'X', banner: 'V' },
   };
   function name(side, type) { return NAMES[side][type]; }
   function short(side, type) { const n = NAMES[side][type]; return SHORT[n] || n; }
@@ -61,9 +61,10 @@
     const tieRule = M => M.tiesWin || (type === 'warlord' && M.warlordTies) || (type === 'captain' && M.captainTies);
     const winsTies = tieRule(MS), losesTies = tieRule(MO);
     const tie = winsTies && losesTies ? `Ties with a ${r}: both fall (both sides win ties).` : winsTies ? `Wins against a ${r}.` : losesTies ? `Loses to a ${r} as well.` : `Ties with a ${r}: both fall.`;
-    if (r === 5) out.push(`Beats every rank below 5. ${tie}`);
-    else out.push(`${below ? `Beats ${below}. ` : ''}${tie} Loses to ${r === 4 ? 'a 5' : `rank ${r + 1} and above`}.`);
-    if (type === 'warlord') out.push(MS.engineFive ? `${yours ? 'A machine: n' : 'N'}o 1 can destroy it, by attacking it or by falling to it. It moves only on odd-numbered turns, unless nothing of ${yours ? 'yours' : 'theirs'} but a ${yours ? '5' : name('enemy', 'warlord')} can move.` : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
+    const TOP = Engine.TOP_RANK;
+    if (r === TOP) out.push(`Beats every rank below ${TOP}. ${tie}`);
+    else out.push(`${below ? `Beats ${below}. ` : ''}${tie} Loses to ${r === TOP - 1 ? `a ${TOP}` : `rank ${r + 1} and above`}.`);
+    if (type === 'warlord') out.push(MS.engineFive ? `${yours ? 'A machine: n' : 'N'}o 1 can destroy it, by attacking it or by falling to it. It moves only on odd-numbered turns, unless nothing of ${yours ? 'yours' : 'theirs'} but a ${yours ? Engine.TOP_RANK : name('enemy', 'warlord')} can move.` : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
     if (type === 'captain' && MO.assassinKillsCaptain) out.push(`But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
     if (type === 'assassin') out.push(MO.engineFive ? `It cannot hurt ${yours ? 'their' : 'your'} ${N('warlord')}: there is no eye to put out.` : `Attacking first, it destroys the ${N('warlord')}.`);
     if (type === 'assassin' && MS.assassinKillsCaptain) out.push(`Attacking first, it destroys ${articleOf(N('captain'))} ${N('captain')} too.`);
@@ -86,10 +87,12 @@
   function articleOf(word) { return /^[AEIOU]/.test(word) ? 'an' : 'a'; }
 
   const BLURBS = {
-    warlord: { player: 'Rank 5. Came back from Flanders with steady hands, and has not slept a night through since. Beats every horror, but a Whisperer that reaches him first talks him into agreeing.',
-               enemy: 'Rank 5. Twice a man’s bulk, with one great eye. Beats everything, but a Burglar who strikes first puts out the eye.' },
-    captain: { player: 'Rank 4. Once of the Order, a Binder by the cord at his wrist. Knows the rites, and what they cost.',
-               enemy: 'Rank 4. Taller than a man, in a curator’s black coat, with a face as shut as a book. Beats anything below 4.' },
+    warlord: { player: 'Rank 7. Came back from Flanders with steady hands, and has not slept a night through since. Beats every horror, but a Whisperer that reaches him first talks him into agreeing.',
+               enemy: 'Rank 7. Twice a man’s bulk, with one great eye. Beats everything, but a Burglar who strikes first puts out the eye.' },
+    captain: { player: 'Rank 6. Once of the Order, a Binder by the cord at his wrist. Knows the rites, and what they cost.',
+               enemy: 'Rank 6. Taller than a man, in a curator’s black coat, with a face as shut as a book. Beats anything below 6.' },
+    colonel: { player: 'Rank 5. An officer: beats anything below 5.', enemy: 'Rank 5. Beats anything below 5.' },
+    major:   { player: 'Rank 4. An officer: beats anything below 4.', enemy: 'Rank 4. Beats anything below 4.' },
     sapper:  { player: 'Rank 3. Thirty years among parish registers. Knows a forgery: the only piece that survives laying hands on a Counterfeit.',
                enemy: 'Rank 3. All corners, and more of them than a body has room for. It goes round by the angles, so your Chalk Signs cannot stop it.' },
     runner:  { player: 'Rank 2. A ratcatcher’s terrier. Runs any distance in a straight line and can bite at the end of the run.',
@@ -112,7 +115,8 @@
     'Fenwick', 'Carver', 'Moody', 'Pryor', 'Hale', 'Lockridge', 'Merriwether', 'Quill', 'Abernathy', 'Sloane'];
   const DOGS = ['Pip', 'Jack', 'Biscuit', 'Tinker', 'Nell', 'Patch', 'Sexton', 'Bramble', 'Toby', 'Rags', 'Flint', 'Midge'];
   const SIGNS = ['The Square', 'The Compasses', 'The Monad', 'The Seal', 'The Pentacle', 'The Hexagram', 'The Knot', 'The Ring'];
-  function unitName(type, rng) {
+  function unitName(type) { return NAMES.player[type]; }
+  function personalName_unused(type, rng) {
     const P = STARTS[party] || {};
     const pick = list => list[Math.floor(rng() * list.length)];
     if (P.machines && P.machines.indexOf(type) >= 0) return pick(MACHINE_NAMES);
@@ -143,7 +147,7 @@
     iron_resolve:   { name: 'Flanders Medal', icon: 'r_medal', rarity: 'rare', price: 110,
       text: 'Ties go to you: when ranks are equal, only the horror dies.', mods: { tiesWin: true } },
     silver_dagger:  { name: 'Dynamite', icon: 'r_dynamite', rarity: 'common', price: 70,
-      text: 'Your rank 1 that destroys the 5 by striking first also destroys a 4 the same way.', mods: { assassinKillsCaptain: true } },
+      text: 'Your rank 1 that destroys the 7 by striking first also destroys a 6 the same way.', mods: { assassinKillsCaptain: true } },
     dynamite:       { name: 'Chalk in the Pocket', icon: 'r_chalk', rarity: 'common', price: 60,
       text: 'Each of your traps may be moved one square, once a fight. The horrors will take it for something that walks.', mods: { wardsMove: true } },
     elder_sign:     { name: 'Lit Corners', icon: 'r_candle', rarity: 'common', price: 70,
@@ -157,7 +161,7 @@
     witch_bottle:   { name: 'Witch Bottle', icon: 'r_bottle', rarity: 'common', price: 60,
       text: 'Nails, pins and a lock of hair, corked in glass. Once in a descent, a lost fight does not end it: you fall back to the map, and the bottle breaks.', run: { secondChance: 1 } },
     revolver:       { name: 'Service Revolver', icon: 'r_revolver', rarity: 'common', price: 60,
-      text: 'Your 5 wins tied fights.', mods: { warlordTies: true } },
+      text: 'Your 7 wins tied fights.', mods: { warlordTies: true } },
     grimoire:       { name: 'Annotated Catalogue', icon: 'r_tome', rarity: 'common', price: 70,
       text: 'Your rank 3 pieces can draw back from one attack that goes wrong each fight, as a rank 2 seer does.', mods: { sapperWithdraw: true } },
     telescope:      { name: 'Planchette', icon: 'r_telescope', rarity: 'common', price: 55,
@@ -186,7 +190,7 @@
 
   /* ---------- Numbers ---------- */
   // How dreadful each horror is to look upon (Wrenhaven's own 'horror' figures).
-  const DREAD = { captain: 5, warlord: 4, sapper: 4, martyr: 3, assassin: 3, seer: 3, runner: 3, mine: 3, banner: 0 };
+  const DREAD = { captain: 5, warlord: 4, colonel: 4, major: 4, sapper: 4, martyr: 3, assassin: 3, seer: 3, runner: 3, mine: 3, banner: 0 };
   const SANITY = { max: 40, loss: 10, eliteLoss: 12, rest: 15, bossWin: 10, eye: 1 };
   // The deeper the floor, the worse it is to see them. Floors 1-2: only the Curator; 5-6: nearly everything.
   function revealCost(type, floor) {
@@ -208,9 +212,9 @@
     boss:  [1, 1, 2, 2, 2, 3],
   };
   const SILVER = { win: [14, 24], elite: [30, 40], boss: 45, ambush: 6 };
-  const UNIT_PRICE = { runner: 25, assassin: 30, martyr: 30, mine: 35, seer: 40, sapper: 40, captain: 60, warlord: 100 };
+  const UNIT_PRICE = { runner: 25, assassin: 30, martyr: 30, mine: 35, seer: 40, sapper: 40, major: 50, colonel: 65, captain: 80, warlord: 120 };
   // Taking up a harder calling. Terriers stay terriers.
-  const PROMOTE = { seer: 'sapper', sapper: 'captain', captain: 'warlord' };
+  const PROMOTE = { seer: 'sapper', sapper: 'major', major: 'colonel', colonel: 'captain', captain: 'warlord' };
   const PROMOTE_PRICE = 40;
 
   /* ---------- The six floors ---------- */
@@ -258,7 +262,7 @@
     const times = n => n === 1 ? 'Once' : n === 2 ? 'Twice' : `${n} times`;
     const out = [];
     if (m.tiesWin) out.push('It wins every tied fight: when ranks are equal, only your piece falls.');
-    if (m.engineFive) out.push(`No 1 of yours can destroy its ${name('enemy', 'warlord')} (5), by attacking it or by falling to it. It moves only on odd-numbered turns, unless no horror but a ${name('enemy', 'warlord')} can move.`);
+    if (m.engineFive) out.push(`No 1 of yours can destroy its ${name('enemy', 'warlord')} (${Engine.TOP_RANK}), by attacking it or by falling to it. It moves only on odd-numbered turns, unless no horror but a ${name('enemy', 'warlord')} can move.`);
     if (m.formation) out.push('Its pieces win tied fights when another of its pieces stands beside them.');
     if (m.pack && m.pack.length) {
       const list = ts => { const k = ts.map(E); return k.length > 1 ? k.slice(0, -1).join(', ') + ' and ' + k[k.length - 1] : k[0]; };
@@ -350,28 +354,28 @@
   const BOSSES = {
     curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator', doctrine: { formation: true },
       text: 'It keeps every shelf in order, and its Volume is walled in with Counterfeits. Bring an Antiquarian, who knows a forgery.',
-      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
     restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer', doctrine: { captainTies: true },
       text: 'A brass thing that mends what breaks. Every fifth turn it rebinds one fallen horror and sets it back, face down, among its own.',
-      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }),
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }),
       twists: [{ kind: 'mend', every: 5 }] },
     vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil', doctrine: { assassinKillsCaptain: true },
       text: 'It calls its singers. Every fourth turn the hymn finds one of your hidden pieces, and the horrors learn what it is.',
-      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }),
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }),
       twists: [{ kind: 'vigil', every: 4 }] },
     mourner: { act: 4, name: 'The Mourner', sprite: 'b_mourner', doctrine: { tiesWin: true },
       text: 'She cannot see or hear. She feels grief: every time you lose sanity, she learns what one of your hidden pieces is.',
-      army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
+      army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
     climber: { act: 5, name: 'The Climber', sprite: 'b_climber', doctrine: { engineFive: true },
       text: 'It is going up, to the town, a floor at a time. Take its Volume within 40 turns, or it reaches the stair and you lose.',
-      army: () => ({ warlord: 2, captain: 2, sapper: 2, runner: 3, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
+      army: () => ({ warlord: 2, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'timer' }], maxTurns: 40 },
     sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper', doctrine: 'party',
       text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and two more. Every third turn the dream shifts, and every fourth it dreams one of your pieces true.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
         a.captain = (a.captain || 0) + 1;
-        a.sapper = (a.sapper || 0) + 1;
+        a.major = (a.major || 0) + 1;
         a.banner = 1; a.mine = Math.max(2, a.mine || 0);
         return a;
       },
@@ -381,23 +385,23 @@
   Object.assign(BOSSES, {
     watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true, doctrine: { anyWithdraw: 2 },
       text: 'It keeps the stacks at night with a lamp on a pole. Every fifth turn the lamp goes round, and whatever of yours stands in its light is seen.',
-      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 2, banner: 1 }),
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'lamp', every: 5 }] },
     lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true, doctrine: { extraWithdraw: 1 },
       text: 'It has taken a room over the bindery and will not be put out. Its Volume is walled in with Counterfeits, and every fifth turn it moves its things about.',
-      army: () => ({ warlord: 1, captain: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true,
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true,
       twists: [{ kind: 'shuffle', every: 5 }] },
     follower: { act: 3, name: 'The Follower', sprite: 'b_follower', alt: true, doctrine: { sapperWithdraw: true },
       text: 'It walks where you have walked, a step behind. Every third turn the horrors learn which of your pieces moved last.',
-      army: () => ({ warlord: 1, captain: 2, sapper: 1, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
+      army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'follow', every: 3 }] },
     unpicker: { act: 4, name: 'The Unpicker', sprite: 'b_unpicker', alt: true, doctrine: { warlordTies: true },
       text: 'It unpicks what was sewn and sews it again. Every fifth turn one of your hidden pieces comes undone before the horrors, and one of its fallen is stitched up and set back.',
-      army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
+      army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'vigil', every: 5 }, { kind: 'mend', every: 5 }] },
     mothmother: { act: 5, name: 'The Moth-Mother', sprite: 'b_mothmother', alt: true, doctrine: { pack: ['runner'] },
       text: 'Her moths go round with a lamp every third turn, and whatever of yours stands in its light is seen. Her host is mostly Lamp-Moths.',
-      army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'lamp', every: 3 }] },
     mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true, doctrine: { captainTies: true, warlordTies: true },
       text: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more; it feels every loss of your sanity and learns one of your pieces by it; and every fourth turn the dream shifts.',
@@ -415,7 +419,7 @@
   /* The horrors' tells: each kind moves with one of three sounds, dealt fresh for every descent.
    * You learn which kind makes which sound by seeing one that you heard move. */
   const SOUNDS = { drag: 'a wet drag', scratch: 'a dry scratching', hush: 'no sound at all' };
-  const SOUND_KINDS = ['warlord', 'captain', 'sapper', 'runner', 'seer', 'assassin', 'martyr'];
+  const SOUND_KINDS = ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'seer', 'assassin', 'martyr'];
   function dealSounds(rng) {
     const kinds = SOUND_KINDS.slice();
     for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
@@ -435,12 +439,12 @@
 
   // Where each horror is found: the Curators in the stacks, the Drowned in the chapel, and so on.
   const MOVER_WEIGHTS = {
-    1: { warlord: 0, captain: 1.6, sapper: 1.2, runner: 2.6, seer: 2, assassin: 2, martyr: 0.6 },
-    2: { warlord: 0, captain: 1.6, sapper: 2.4, runner: 2.4, seer: 2.2, assassin: 1.6, martyr: 0.8 },
-    3: { warlord: 0, captain: 1.8, sapper: 1.6, runner: 1.6, seer: 1.6, assassin: 2, martyr: 3.2 },
-    4: { warlord: 0.2, captain: 2, sapper: 2.4, runner: 1.4, seer: 2.6, assassin: 1.6, martyr: 2 },
-    5: { warlord: 0.4, captain: 2.4, sapper: 2.6, runner: 2, seer: 1.6, assassin: 1.6, martyr: 1.4 },
-    6: { warlord: 0.5, captain: 2.8, sapper: 2.4, runner: 1.8, seer: 2, assassin: 2, martyr: 2 },
+    1: { warlord: 0, captain: 0.96, colonel: 0.96, major: 1.28, sapper: 1.2, runner: 2.6, seer: 2, assassin: 2, martyr: 0.6 },
+    2: { warlord: 0, captain: 0.96, colonel: 0.96, major: 1.28, sapper: 2.4, runner: 2.4, seer: 2.2, assassin: 1.6, martyr: 0.8 },
+    3: { warlord: 0, captain: 1.08, colonel: 1.08, major: 1.44, sapper: 1.6, runner: 1.6, seer: 1.6, assassin: 2, martyr: 3.2 },
+    4: { warlord: 0.2, captain: 1.2, colonel: 1.2, major: 1.6, sapper: 2.4, runner: 1.4, seer: 2.6, assassin: 1.6, martyr: 2 },
+    5: { warlord: 0.4, captain: 1.44, colonel: 1.44, major: 1.92, sapper: 2.6, runner: 2, seer: 1.6, assassin: 1.6, martyr: 1.4 },
+    6: { warlord: 0.5, captain: 1.68, colonel: 1.68, major: 2.24, sapper: 2.4, runner: 1.8, seer: 2, assassin: 2, martyr: 2 },
   };
 
   /* Build an enemy army for an encounter. Always one Cyclops and one Volume. */
@@ -458,7 +462,7 @@
     }
     if (!army.runner) army.runner = 1;
     while (Engine.armySize(army) > capacity) {
-      const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'captain'].find(x => army[x] > 1) || 'mine';
+      const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'major', 'colonel', 'captain'].find(x => army[x] > 1) || 'mine';
       army[t]--;
     }
     return army;
@@ -471,57 +475,57 @@
   const STARTS = {
     grandarmy: { name: 'The Grand Army Post', unlock: null, short: 'Old soldiers who fight in formation.',
       text: 'Veterans of the Wrenhaven post of the Grand Army of the Republic.',
-      names: { warlord: 'Colonel', captain: 'Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Picket', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
+      names: { warlord: 'Colonel', captain: 'Major', colonel: 'Captain', major: 'Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Picket', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
       doctrine: { name: 'Formation', text: 'A piece with one of yours beside it wins tied fights. Once a fight, “Forward!” moves two of your pieces in one turn.' },
-      track: { name: 'Field promotions', text: 'Every third horror a 2 (Picket) or 3 destroys raises it one rank, up to 4.' },
+      track: { name: 'Field promotions', text: 'Every third horror a 2 (Picket) or 3 destroys raises it one rank, up to 6.' },
       mods: { formation: true, forward: 1 }, run: { fieldPromote: 3 },
-      units: ['warlord', 'captain', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
+      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     dig: { name: 'The Antiquarian Society’s Dig', unlock: null, short: 'Diggers who go under walls and turn up finds.',
       text: 'The town’s Antiquarian Society, digging under its own library, with hired navvies and terriers for the burrows.',
-      names: { warlord: 'Navvy', captain: 'Foreman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Surveyor', assassin: 'Professor', martyr: 'Powderman', mine: 'Open Shaft' },
+      names: { warlord: 'Navvy', captain: 'Foreman', colonel: 'Ganger', major: 'Pitman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Surveyor', assassin: 'Professor', martyr: 'Powderman', mine: 'Open Shaft' },
       animals: ['runner'],
       doctrine: { name: 'Tunnels', text: 'Your pieces can tunnel under one square of shelving, water or rock to the open square beyond.' },
       track: { name: 'Finds', text: 'One won fight in three also turns up a relic.' },
       mods: { tunnel: true }, run: { finds: 0.34 },
-      units: ['warlord', 'captain', 'sapper', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
+      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
     burglars: { name: 'The Burglars’ Crew', unlock: { floor: 2 }, short: 'Cracksmen who lie about every face.',
       text: 'Cracksmen off the Boston boats, paid to carry the book back out.',
-      names: { warlord: 'Prizefighter', captain: 'Cracksman', sapper: 'Fence', runner: 'Urchin', seer: 'Lookout', assassin: 'Burglar', martyr: 'Stooge', mine: 'Bell-wire' },
+      names: { warlord: 'Prizefighter', captain: 'Cracksman', colonel: 'Garrotter', major: 'Dipper', sapper: 'Fence', runner: 'Urchin', seer: 'Lookout', assassin: 'Burglar', martyr: 'Stooge', mine: 'Bell-wire' },
       doctrine: { name: 'Every face a lie', text: 'Three disguises a fight, and a disguise survives moving. Once a fight, two of your hidden pieces that have not moved trade places unseen.' },
       track: { name: 'The take', text: 'Half again as much silver from every fight, and traders charge a fifth less.' },
       mods: { masks: 1, masksHold: true, sleight: 1 }, run: { silverMult: 1.5, discount: 0.2 },
-      units: ['warlord', 'captain', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'assassin', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask', 'many_faces'], silver: 70, sanity: 36 },
+      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask', 'many_faces'], silver: 70, sanity: 36 },
     order: { name: 'The Order of the Quiet Tide', unlock: { floor: 3 }, short: 'Cultists who raise their fallen for sanity.',
       text: 'Hearers and Binders who walked out of the Order, and what followed them out.',
-      names: { warlord: 'Hierophant', captain: 'Cultist', sapper: 'Binder', runner: 'Familiar', seer: 'Hearer', assassin: 'Silent Sister', martyr: 'Congregant', mine: 'Chalk Sign' },
+      names: { warlord: 'Hierophant', captain: 'Cultist', colonel: 'Thurifer', major: 'Acolyte', sapper: 'Binder', runner: 'Familiar', seer: 'Hearer', assassin: 'Silent Sister', martyr: 'Congregant', mine: 'Chalk Sign' },
       animals: ['runner'],
       doctrine: { name: 'The tide gives back', text: 'Once a fight, spend 6 sanity to raise one of your fallen pieces, face down, on your back row.' },
       track: { name: 'Rites', text: 'Every master you destroy teaches a rite: one more raising each fight.' },
       mods: {}, run: { raise: 1, raiseCost: 6, rites: true },
-      units: ['warlord', 'captain', 'sapper', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'martyr', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 20, sanity: 44 },
+      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 20, sanity: 44 },
     kennel: { name: 'The Ratcatcher’s Kennel', unlock: { floor: 4 }, short: 'A fast pack of dogs that hunts together.',
       text: 'The town ratcatcher, his trapper and his dogs, who have cleared every cellar in Wrenhaven but this one.',
-      names: { warlord: 'Mastiff', captain: 'Ratcatcher', sapper: 'Trapper', runner: 'Terrier', seer: 'Ferret', assassin: 'Poisoner', martyr: 'Bull Terrier', mine: 'Gin Trap' },
-      animals: ['warlord', 'runner', 'seer', 'martyr'],
+      names: { warlord: 'Mastiff', captain: 'Ratcatcher', colonel: 'Bloodhound', major: 'Lurcher', sapper: 'Trapper', runner: 'Terrier', seer: 'Ferret', assassin: 'Poisoner', martyr: 'Bull Terrier', mine: 'Gin Trap' },
+      animals: ['warlord', 'colonel', 'major', 'runner', 'seer', 'martyr'],
       doctrine: { name: 'The pack', text: 'Your dogs move two squares at a time, and a dog that attacks beside another of your dogs wins tied fights.' },
       track: { name: 'Litters', text: 'At a rest site, two dogs can whelp: a new Terrier joins the pack.' },
-      mods: { pack: ['warlord', 'runner', 'seer', 'martyr'] }, run: { litters: true },
-      units: ['warlord', 'captain', 'sapper', 'runner', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
+      mods: { pack: ['warlord', 'colonel', 'major', 'runner', 'seer', 'martyr'] }, run: { litters: true },
+      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     asylum: { name: 'The Alienist’s Asylum', unlock: { floor: 5 }, short: 'Patients the horrors cannot read.',
       text: 'An alienist from the asylum on the hill, his attendants, and the patients who heard the singing too.',
-      names: { warlord: 'Attendant', captain: 'Alienist', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
+      names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Orderly', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
       doctrine: { name: 'Unreadable', text: 'The horrors learn nothing from how your pieces move: to them, every piece of yours could be anything until it fights.' },
       track: { name: 'Case notes', text: 'Every horror you see teaches you its kind’s sound, whether you heard it or not.' },
       mods: { unreadable: true }, run: { caseNotes: true },
-      units: ['warlord', 'captain', 'sapper', 'runner', 'runner', 'seer', 'seer', 'assassin', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
+      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
     works: { name: 'The Machinist’s Works', unlock: { win: true }, short: 'Machines that are rebuilt between fights.',
       text: 'Machinists from the Tide Engine’s own shop, with the walking engine they built to carry the book.',
-      names: { warlord: 'Walking Engine', captain: 'Machinist', sapper: 'Fitter', runner: 'Telegraph Boy', seer: 'Automaton', assassin: 'Riveter', martyr: 'Boilerman', mine: 'Live Boiler' },
-      machines: ['warlord', 'seer'],
-      doctrine: { name: 'The Walking Engine', text: 'Your 5 is a machine: no 1 can destroy it, but it moves only every other turn (unless it is all you have left that can move).' },
+      names: { warlord: 'Walking Engine', captain: 'Machinist', colonel: 'Steam Man', major: 'Stoker', sapper: 'Fitter', runner: 'Telegraph Boy', seer: 'Automaton', assassin: 'Riveter', martyr: 'Boilerman', mine: 'Live Boiler' },
+      machines: ['warlord', 'colonel', 'seer'],
+      doctrine: { name: 'The Walking Engine', text: 'Your 7 is a machine: no 1 can destroy it, but it moves only every other turn (unless it is all you have left that can move).' },
       track: { name: 'Refits', text: 'Every horror you destroy leaves parts. After a won fight, 3 parts refit a piece: a rank higher, armour (wins ties) or gears (moves two).' },
       mods: { engineFive: true }, run: { parts: true },
-      units: ['warlord', 'captain', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
+      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
   };
   STARTS.library = STARTS.grandarmy;   // old saves
 
@@ -547,12 +551,12 @@
   const MACHINE_NAMES = ['No. 4', 'Brass Jenny', 'Old Thrift', 'The Sexton’s Engine', 'Jonah', 'No. 9'];
 
   const RECRUIT_WEIGHTS = {
-    1: { runner: 3, assassin: 2, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.6 },
-    2: { runner: 2.6, assassin: 1.8, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.9 },
-    3: { runner: 2.4, assassin: 1.6, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.1, warlord: 0.15 },
-    4: { runner: 2.2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.3, warlord: 0.25 },
-    5: { runner: 2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.5, warlord: 0.35 },
-    6: { runner: 2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 1.6, warlord: 0.45 },
+    1: { runner: 3, assassin: 2, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.36, major: 0.72, colonel: 0.48 },
+    2: { runner: 2.6, assassin: 1.8, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.54, major: 1.08, colonel: 0.72 },
+    3: { runner: 2.4, assassin: 1.6, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.66, major: 1.32, colonel: 0.88, warlord: 0.15 },
+    4: { runner: 2.2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.78, major: 1.56, colonel: 1.04, warlord: 0.25 },
+    5: { runner: 2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.9, major: 1.8, colonel: 1.2, warlord: 0.35 },
+    6: { runner: 2, assassin: 1.5, sapper: 2, seer: 1.5, martyr: 1.5, mine: 1, captain: 0.96, major: 1.92, colonel: 1.28, warlord: 0.45 },
   };
 
   /* ---------- Events ----------
@@ -576,19 +580,19 @@
       options: [
         { label: 'Read it', hint: run => run.relics.indexOf('grimoire') < 0 ? 'Lose 8 sanity, gain the Annotated Catalogue' : 'Lose 8 sanity, an Antiquarian takes up the Cultist’s calling',
           when: run => run.army.some(u => u.type === 'sapper'),
-          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper'); u.type = 'captain'; return `${u.name} reads until the tide turns, and ties a cord at the wrist.`; } },
+          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper'); u.type = 'captain'; u.name = R.roleName(u); return `Your ${R.roleOf('sapper')} reads until the tide turns, ties a cord at the wrist, and is now a ${u.name}.`; } },
         { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It burns slowly, page by page, as if it had time. You sleep well, after.'; } },
       ] },
     { id: 'congregant', title: 'A Woman on the Stair',
       text: 'A woman in Sunday black sits on the stair, humming. "We listen, that it need not speak," she says. "We go down singing, that the town may stay."',
       options: [
-        { label: 'Take her with you', hint: 'A Congregant joins you', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `${u.name} takes your arm, and does not stop humming.`; } },
+        { label: 'Take her with you', hint: 'A Congregant joins you', apply: (run, R) => { R.addUnit(run, 'martyr'); return `She takes your arm, and does not stop humming.`; } },
         { label: 'Send her up to the town', hint: 'Recover 3 sanity', apply: (run, R) => { R.sanity(run, 3); return 'She goes up without a word. The humming goes up with her, a long way.'; } },
       ] },
     { id: 'niche', title: 'The Empty Niche',
       text: 'A niche cut in the salt, and no skull in it. It has been made to your measure, and you are surprised how much you wish to lie down.',
       options: [
-        { label: 'Lie down a while', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.randomUnit(run, x => x.quirks.indexOf('marked') < 0); if (u) { u.quirks.push('marked'); return `You wake rested. ${u.name} has been measured too, and the house remembers.`; } return 'You wake rested.'; } },
+        { label: 'Lie down a while', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.randomUnit(run, x => x.quirks.indexOf('marked') < 0); if (u) { u.quirks.push('marked'); return `You wake rested. Your ${u.name} has been measured too, and the house remembers.`; } return 'You wake rested.'; } },
         { label: 'Take the coins left in it', hint: 'Gain 45 silver, lose 6 sanity', apply: (run, R) => { R.silver(run, 45); R.sanity(run, -6); return 'Obols, for the ferry. Whoever left them meant to come back.'; } },
         { label: 'Walk on', hint: 'Nothing happens', apply: () => 'You do not look back at it. That is a kind of courage.' },
       ] },
@@ -604,8 +608,8 @@
       text: 'A low door, scratched pale at the bottom by claws. There is a gap under it, and something on the other side is listening. One of your Terriers will not leave it alone.',
       when: run => run.army.some(u => u.type === 'runner'),
       options: [
-        { label: 'Open it', hint: 'Lose 5 sanity; the Terrier learns something', apply: (run, R) => { R.sanity(run, -5); const u = run.army.find(x => x.type === 'runner'); const q = R.giveQuirk(run, u); return q ? `You find ${u.name} at dawn, standing over something that was all corners. It has learned: ${R.quirkName(q)}.` : `You find ${u.name} at dawn, shaking but whole.`; } },
-        { label: 'Leave it shut', hint: 'The Terrier slips under the door and is gone', apply: (run, R) => { const u = run.army.find(x => x.type === 'runner'); R.removeUnit(run, u.uid); return `${u.name} is under the door before you can catch the collar. It does not come back.`; } },
+        { label: 'Open it', hint: 'Lose 5 sanity; the Terrier learns something', apply: (run, R) => { R.sanity(run, -5); const u = run.army.find(x => x.type === 'runner'); const q = R.giveQuirk(run, u); return q ? `You find your ${u.name} at dawn, standing over something that was all corners. It has learned: ${R.quirkName(q)}.` : `You find your ${u.name} at dawn, shaking but whole.`; } },
+        { label: 'Leave it shut', hint: 'The Terrier slips under the door and is gone', apply: (run, R) => { const u = run.army.find(x => x.type === 'runner'); R.removeUnit(run, u.uid); return `Your ${u.name} is under the door before you can catch the collar. It does not come back.`; } },
       ] },
     { id: 'hearer', title: 'The Order’s Hearer',
       text: 'A young man in a plain coat, a Hearer by the look of him, holds out a leaf sewn into nothing. "The Order has no use for it," he says. "It is from the forty-first."',
@@ -617,7 +621,7 @@
     { id: 'defector', title: 'A Binder in the Dark',
       text: 'A man in a plum-black robe, a Binder by the cord at his wrist, wants to come down with you. He wants paying first. "The Order pays in years," he says. "I would rather silver."',
       options: [
-        { label: 'Pay 40 silver', hint: 'A Cultist joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `${u.name} counts the coins twice, and falls in behind you.`; } },
+        { label: 'Pay 40 silver', hint: 'A Cultist joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${u.name} counts the coins twice, and falls in behind you.`; } },
         { label: 'Walk past', hint: 'Nothing happens', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
       ] },
     { id: 'mirrorpool', title: 'The Mirror Pool',

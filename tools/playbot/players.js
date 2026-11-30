@@ -22,8 +22,10 @@ function pieceValue(type, owner, s) {
   const opp = owner === 'player' ? 'enemy' : 'player';
   const alive = (side, t) => s.pieces.some(p => p.owner === side && p.alive && p.type === t);
   switch (type) {
-    case 'warlord': return 9;
-    case 'captain': return 5;
+    case 'warlord': return 11;
+    case 'captain': return 7;
+    case 'colonel': return 5;
+    case 'major': return 4;
     case 'sapper': return alive(opp, 'mine') ? 3.6 : 2.5;
     case 'runner': return 1.6;
     case 'seer': return 2.4;
@@ -178,7 +180,7 @@ function applyMasks(g, plan, rng) {
 }
 
 /* ---------- Run choices ---------- */
-const UNIT_WORTH = { warlord: 14, captain: 9, sapper: 7, seer: 6, runner: 4.5, assassin: 5.5, martyr: 4.5, mine: 3 };
+const UNIT_WORTH = { warlord: 16, captain: 11, colonel: 9, major: 7.5, sapper: 7, seer: 6, runner: 4.5, assassin: 5.5, martyr: 4.5, mine: 3 };
 const RELIC_WORTH = {
   pallid_mask: 8, many_faces: 7, lantern: 9, iron_resolve: 9, silver_dagger: 4, dynamite: 3, hounds_nose: 6, elder_sign: 4,
   funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 4, revolver: 4, grimoire: 5, telescope: 3, salt: 4,

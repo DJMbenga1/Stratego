@@ -187,7 +187,7 @@ test('sounds: dealt three ways, heard on every horror move, learned by seeing, a
   const d = C.dealSounds(Engine.makeRng(4));
   const counts = {};
   for (const k of C.SOUND_KINDS) counts[d[k]] = (counts[d[k]] || 0) + 1;
-  assert.deepEqual(Object.values(counts).sort(), [2, 2, 3]);
+  assert.deepEqual(Object.values(counts).sort(), [3, 3, 3]);
   const run = fightAt(12, 2, ['runner', 'captain']);
   const g = run.fight.game;
   Run.beginFight(run);
@@ -397,7 +397,7 @@ test('master doctrines: the Sleeper takes the passive part of your expedition’
   // and a horror piece's rules text states the doctrine
   C.setParty('grandarmy');
   assert.ok(C.rules('enemy', 'warlord', { player: {}, enemy: { engineFive: true } }).some(x => /No 1 can destroy it/.test(x)));
-  assert.ok(C.rules('enemy', 'captain', { player: {}, enemy: { captainTies: true } }).some(x => /Wins against a 4/.test(x)));
+  assert.ok(C.rules('enemy', 'captain', { player: {}, enemy: { captainTies: true } }).some(x => /Wins against a 6/.test(x)));
   assert.ok(C.rules('enemy', 'seer', { player: {}, enemy: { extraWithdraw: 1 } }).some(x => /^Twice a fight/.test(x)));
 });
 

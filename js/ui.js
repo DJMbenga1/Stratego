@@ -542,7 +542,7 @@
         <span class="row"><button type="button" class="btn ghost" data-act="depth-down" ${d <= 0 ? 'disabled' : ''}>Shallower</button><button type="button" class="btn ghost" data-act="depth-up" ${d >= maxD ? 'disabled' : ''}>Deeper</button></span></div>
         ${d ? `<ol class="depth-rules">${C.DEPTHS.slice(0, d).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="muted">The descent as it was first made.</p>'}
         <p class="dim">Each time you come back up from the Vault, the next depth opens.</p></section>` : '';
-    return `<section class="screen-head"><h1>Choose your expedition</h1><p>Every party plays the same ranks (5 down to 1, traps and the book) but changes one rule of the fight, and grows its own way during the descent.</p></section>
+    return `<section class="screen-head"><h1>Choose your expedition</h1><p>Every party plays the same ranks (7 down to 1, traps and the book) but changes one rule of the fight, and grows its own way during the descent.</p></section>
       ${depthUi}<div class="starts">${cards}</div><div class="center"><button type="button" class="btn ghost" data-act="title">Back</button></div>`;
   }
 
@@ -936,7 +936,7 @@
         <td class="side foe"><span class="nm">${esc(nm('enemy', t))}${star(t)}</span><span class="chips">${chipsOf('enemy', t)}</span></td></tr>`).join('');
     const count = side => { const m = g.pieces.filter(p => p.owner === side); return `${m.filter(p => p.alive).length} standing · ${m.filter(p => p.alive && p.revealed).length} ${side === 'enemy' ? 'located' : 'seen'}`; };
     const ladder = `<table class="ladder"><thead><tr><th>Yours <small>${count('player')}</small></th><th>Rank</th><th>Theirs <small>${count('enemy')}</small></th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="thumb">Higher rank wins; equal ranks both fall. A 1 that attacks the 5 destroys it. A 3 clears traps; anything else that attacks a trap is destroyed.</p>
+      <p class="thumb">Higher rank wins; equal ranks both fall. A 1 that attacks the 7 destroys it. A 3 clears traps; anything else that attacks a trap is destroyed.</p>
       ${theirRule.length ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${theirRule.map(esc).join(' ')}</p>` : ''}`;
     let sounds = '';
     if (run && run.mode === 'run' && run.sounds) {
@@ -990,7 +990,7 @@
     return `<section class="screen-head"><h1>A fire in the dark</h1><p>For one night, nothing comes. Choose how to spend it.</p></section>
       <div class="cards">
         <article class="box card"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${Run.restAmount(run)} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
-        <article class="box card"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank: ${esc(P('seer'))} (2) to ${esc(P('sapper'))} (3), ${esc(P('sapper'))} to ${esc(P('captain'))} (4), ${esc(P('captain'))} to ${esc(P('warlord'))} (5).</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${run.army.some(Run.canPromote) ? '' : 'disabled'}>Choose who</button></article>
+        <article class="box card"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank: ${Object.entries(C.PROMOTE).map(([a, b]) => `${esc(P(a))} (${INFO[a].rank}) to ${esc(P(b))} (${INFO[b].rank})`).join(', ')}.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${run.army.some(Run.canPromote) ? '' : 'disabled'}>Choose who</button></article>
         ${Run.canWhelp(run) ? `<article class="box card"><span class="art">${unitSpr('player', 'runner')}</span><h3>Litters</h3><p>Two of your dogs whelp: a new ${esc(P('runner'))} joins the pack.</p><button type="button" class="btn" data-act="camp-whelp">Let them</button></article>` : ''}
       </div>`;
   }
@@ -1071,7 +1071,7 @@
         <h3>The ranks</h3>
         <table class="ladder howto-ranks"><thead><tr><th>Rank</th><th>Yours</th><th>Theirs</th><th>What it does</th></tr></thead><tbody>${rankRows}</tbody></table>
         <h3>The three exceptions</h3>
-        <ul><li>A <b>1</b> that attacks the enemy <b>5</b> destroys it. If the 5 attacks first, the 1 loses as usual.</li>
+        <ul><li>A <b>1</b> that attacks the enemy <b>7</b> destroys it. If the 7 attacks first, the 1 loses as usual.</li>
           <li>A <b>trap</b> destroys any piece that attacks it, except a <b>3</b>, which clears it.</li>
           <li>The <b>${P('martyr')}</b> and the <b>${E('martyr')}</b> take whatever destroys them down too. A <b>${P('seer')}</b> (and a ${E('seer')}) can draw back from one attack a fight that would lose.</li></ul>
         <h3>Finding out what they are</h3>
