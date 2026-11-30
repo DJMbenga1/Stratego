@@ -432,6 +432,8 @@ button.tab:focus-visible { outline: 3px solid var(--glow); outline-offset: -3px;
 .roster .u .art .spr { width: 48px; height: 48px; }
 .quirk { display: inline-block; padding: 0 6px; margin: 2px 4px 0 0; font-size: 17px; background: #2a2338; color: var(--amber-l); clip-path: var(--notch); }
 .quirk.curse { color: var(--blood); }
+.quirk.tier2 { color: var(--deep); }
+.quirk.tier3 { color: var(--glow); }
 .belief-list { display: grid; gap: 4px; font-size: 18px; margin: 8px 0; }
 .belief-list .b { display: flex; gap: 6px; align-items: center; }
 .belief-list .b .spr { width: 24px; height: 24px; }

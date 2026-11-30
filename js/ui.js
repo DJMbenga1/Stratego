@@ -60,6 +60,7 @@
     withdraw: () => `Drawn back instead of lost. A ${P('seer')} can do that once a fight, so she can attack where you dare not send anyone else.`,
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
     master: () => 'A floor’s master has a twist, told in the box at the right. The fight is won the same way.',
+    ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field at deployment.',
     doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of its box, and the ✦ in the Ranks table marks the horrors it changes. Plan your setup around it before you start.',
     mad: () => 'Your sanity is gone, and your pencil marks with it. Rest at a camp to recover.',
   };
@@ -928,7 +929,7 @@
     const total = (u ? u.kills : 0) + (p ? p.kills || 0 : 0);
     return `${total ? `${total} kill${total > 1 ? 's' : ''}` : 'No kills yet'}${p && p.kills ? ` (${p.kills} this fight)` : ''}`;
   };
-  const quirkLines = qs => qs && qs.length ? `<p class="q-list">${qs.map(q => `<span class="quirk ${C.QUIRKS[q].curse ? 'curse' : ''}">${esc(C.QUIRKS[q].name)}</span> <span class="muted">${esc(C.QUIRKS[q].text)}</span>`).join('<br>')}</p>` : '';
+  const quirkLines = qs => qs && qs.length ? `<p class="q-list">${qs.map(q => `<span class="quirk ${C.QUIRKS[q].curse ? 'curse' : 'tier' + (C.QUIRKS[q].tier || 1)}" title="${esc(C.QUIRKS[q].curse ? 'A curse' : C.TIER_NAME[C.QUIRKS[q].tier || 1] + ' ability')}">${esc(C.QUIRKS[q].name)}</span> <span class="muted">${esc(C.QUIRKS[q].text)}</span>`).join('<br>')}</p>` : '';
   const rulesList = (side, t) => `<ul class="rules">${C.rules(side, t, game() ? game().mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const candsHtml = b => `<div class="cands">${b.cands.map(t => `<span class="cand">${unitSpr('enemy', t)}${esc(pl('enemy', t))} <b>${C.MARKS.enemy[t]}</b></span>`).join('')}</div>`;
 
@@ -1028,7 +1029,7 @@
     let art, title, kind, text, extra = '';
     if (o.kind === 'unit') {
       art = unitSpr('player', o.type); title = pl('player', o.type); kind = INFO[o.type].mover ? 'A new piece' : `A new piece · ${rankOf(o.type)}`; text = C.rulesLine('player', o.type);
-      if (o.quirks && o.quirks.length) extra = quirkLines(o.quirks);
+      if (o.quirks && o.quirks.length) { extra = quirkLines(o.quirks); kind += ` · ${C.TIER_NAME[C.QUIRKS[o.quirks[0]].tier || 1]} ability`; tip('ability'); }
     }
     else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = r.rarity === 'rare' ? 'Rare relic' : 'Relic'; text = r.text; }
     else if (o.kind === 'refit') {
@@ -1051,21 +1052,24 @@
 
   function renderReward() {
     const p = run.pending;
+    const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');   // first: an offered ability calls the coach
     return `<section class="screen-head"><h1>${p.boss ? 'It is dead' : 'Spoils'}</h1><p>${p.boss ? 'Something precious lies where it fell. Take one.' : 'Choose one.'}</p></section>
-      <div class="cards">${p.options.map((o, i) => offerCard(o, 'reward', i)).join('')}</div>
+      ${coachBox()}<div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">Take nothing</button></div>`;
   }
   function renderRecruit() {
+    const cards = run.pending.offers.map((o, i) => offerCard(o, 'recruit', i)).join('');
     return `<section class="screen-head"><h1>Lantern in the fog</h1><p>Survivors have found your camp. One of them can join you.</p></section>
-      <div class="cards">${run.pending.offers.map((o, i) => offerCard(o, 'recruit', i)).join('')}</div>
+      ${coachBox()}<div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="recruit" data-id="">Turn them away</button></div>`;
   }
   function renderShop() {
     const p = run.pending;
     const services = Object.entries(Run.SERVICES).filter(([k]) => k !== 'cleanse' || run.army.some(u => u.quirks.indexOf('marked') >= 0))
       .filter(([k]) => k !== 'promote' || run.army.some(Run.canPromote));
+    const hands = p.units.map((o, i) => offerCard(o, 'buy-unit', i, o.price, p.sold.indexOf('unit' + i) >= 0)).join('');
     return `<section class="screen-head"><h1>The trader</h1><p>A wagon with its lamps lit, parked where no road should be. He takes silver and doesn’t ask questions.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
-      <h2 class="section">Hands for hire</h2><div class="cards">${p.units.map((o, i) => offerCard(o, 'buy-unit', i, o.price, p.sold.indexOf('unit' + i) >= 0)).join('')}</div>
+      ${coachBox()}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one and a trap.</p><div class="cards">${hands}</div>
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
       <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
@@ -1165,6 +1169,7 @@
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of its box, marked ✦ in the Ranks table), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
+          <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors, more the deeper you go. At zero your pencil marks stop making sense until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
