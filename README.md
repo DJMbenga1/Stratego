@@ -62,16 +62,16 @@ Every party plays the same ranks, but each calls them by its own names, looks li
 
 ## The descent
 
-Six floors, each on an 8×8 board set up two rows deep, with three layouts per floor dealt for each fight. Between fights: elite fights (for a relic), traders, rest sites, recruits and events. Each floor ends at its master, one of two dealt per descent:
+Six floors, each on an 8×8 board set up two rows deep, with three layouts per floor dealt for each fight. Between fights: elite fights (for a relic), traders, rest sites, recruits and events. Each floor ends at its master, one of two dealt per descent. Every master's horrors fight by a **doctrine** of their own, as your expedition does (first line of its box; ✦ in the Ranks table), and each has a **twist**:
 
-| Floor | Ground | One master | Or the other |
+| Floor | Ground | One master: doctrine; twist | Or the other: doctrine; twist |
 | --- | --- | --- | --- |
-| I The Marrow Collection | shelving | **The Tall Curator** sets traps around its Volume | **The Watchman**: every 5th turn its lamp reveals a 3×3 of your side |
-| II The Bindery | presses; Hounds common | **The Restorer**: every 5th turn a destroyed horror comes back | **The Lodger**: walled in, and its hidden pieces swap every 5th turn |
-| III The Drowned Chapel | flooded, one Eye | **The Vigil**: every 4th turn one of your pieces is revealed | **The Follower**: every 3rd turn your last mover is revealed |
-| IV The Salt Catacombs | galleries, two Eyes | **The Mourner** learns one of your pieces whenever you lose sanity | **The Unpicker**: every 5th turn one of yours is revealed and one of its own returns |
-| V The Tide Engine | iron, two Eyes, the tide | **The Climber**: take its Volume within 40 turns or lose | **The Moth-Mother**: every 3rd turn her lamp reveals a 3×3 of yours |
-| VI The Sleeper's Vault | flesh, three Eyes, the tide | **The Sleeper** copies your party plus two, shifting and dreaming yours true | **The Mare** copies your party plus one, and feels your sanity |
+| I The Marrow Collection | shelving | **The Tall Curator**: a horror with another beside it wins ties; traps around its Volume | **The Watchman**: twice a fight a losing attack of its draws back; every 5th turn its lamp reveals a 3×3 of your side |
+| II The Bindery | presses; Hounds common | **The Restorer**: its 4s win ties; every 5th turn a destroyed horror comes back | **The Lodger**: its Listeners draw back twice; walled in, and its hidden pieces swap every 5th turn |
+| III The Drowned Chapel | flooded, one Eye | **The Vigil**: its 1s destroy your 4s attacking first; every 4th turn one of your pieces is revealed | **The Follower**: its 3s draw back once; every 3rd turn your last mover is revealed |
+| IV The Salt Catacombs | galleries, two Eyes | **The Mourner**: it wins every tie; learns one of your pieces whenever you lose sanity | **The Unpicker**: its 5 wins ties; every 5th turn one of yours is revealed and one of its own returns |
+| V The Tide Engine | iron, two Eyes, the tide | **The Climber**: no 1 destroys its 5, which moves every other turn; take its Volume within 40 turns or lose | **The Moth-Mother**: its Moths win ties attacking beside another Moth; every 3rd turn her lamp reveals a 3×3 of yours |
+| VI The Sleeper's Vault | flesh, three Eyes, the tide | **The Sleeper**: fights by your expedition's own rule; copies your party plus two, shifting and dreaming yours true | **The Mare**: its 4s and 5s win ties; copies your party plus one, and feels your sanity |
 
 **The Eye in the Wall** reveals any piece of yours that stands beside it. **The tide** turns at turn 35 of ordinary fights on floors V and VI: both books are revealed. **Sanity** drains when you see horrors, more the deeper you go; at zero your pencil marks stop making sense until you rest. **Depth:** come back up from the Vault and a deeper descent opens, with one more rule against you, five in all.
 

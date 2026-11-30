@@ -82,4 +82,4 @@ Still open (small):
 - The trap coach tip says only a 3 clears traps; the Forgery-sense quirk lets any piece do it.
 - Works parts are not counted for a fight the Witch Bottle turns into a retreat.
 - The walled masters (Curator, Lodger) place two traps at random among the squares around their Volume, so it is rarely fully walled; the text now says "traps around it". `AI.chooseSetup` with `wall` could place them orthogonally instead.
-- A drawn fight ends the descent like a loss (now stated in How to play and the README); the owner may want draws handled differently.
+- **Decided (30 Nov 2026): a drawn fight stays a loss**, masters included. The owner chose to keep it; do not change it without asking.

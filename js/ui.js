@@ -1082,7 +1082,7 @@
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>The descent</h3>
-        <ul><li>Six floors, each ending at its master, who has a twist of its own. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
+        <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of its box, marked ✦ in the Ranks table), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors, more the deeper you go. At zero your pencil marks stop making sense until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
