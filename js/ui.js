@@ -1027,7 +1027,7 @@
       return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}</div><div class="rg-pcs">${chips}</div></div>`;
     }).join('');
     const up = all.filter(p => p.alive);
-    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${up.filter(p => p.revealed).length} ${R.seen}</small></div>${groups}</section>`;
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}</small></div>${groups}</section>`;
   }
   // Beside the armies: the rule they follow, a master's doctrine (its kinds carry a ✦), and the sounds you have learned.
   function renderRanksBox() {
