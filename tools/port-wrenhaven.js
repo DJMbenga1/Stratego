@@ -84,6 +84,8 @@ const MAP = {
   // The horrors, by rank
   e_warlord: ['fig.cyclops', RIM],
   e_captain: ['fig.curator', RIM],
+  e_colonel: ['fig.hive', RIM],
+  e_major: ['fig.sitter', RIM],
   e_sapper: ['fig.hound', { outline: '#3e3a58' }],
   e_runner: ['fig.moth', RIM],
   e_seer: ['fig.listener', RIM],

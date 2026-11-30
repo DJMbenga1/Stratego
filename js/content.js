@@ -17,7 +17,7 @@
   const NAMES = {
     player: { warlord: 'Veteran', captain: 'Cultist', colonel: 'Constable', major: 'Sexton', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Medium',
               assassin: 'Burglar', martyr: 'Congregant', mine: 'Chalk Sign', banner: 'Lullaby' },
-    enemy:  { warlord: 'Cyclops', captain: 'Tall Curator', colonel: 'Gleaner', major: 'Sitter', sapper: 'Hound of the Angles', runner: 'Lamp-Moth', seer: 'Listener',
+    enemy:  { warlord: 'Cyclops', captain: 'Tall Curator', colonel: 'Hive', major: 'Sitter', sapper: 'Hound of the Angles', runner: 'Lamp-Moth', seer: 'Listener',
               assassin: 'Whisperer', martyr: 'Drowned', mine: 'Counterfeit', banner: 'Volume' },
   };
   // Short forms, for tight places and running text.
@@ -26,7 +26,7 @@
   // One letter per type, for pencil marks (ranks repeat, so numbers can't tell types apart).
   const MARKS = {
     player: { warlord: 'V', captain: 'C', colonel: 'N', major: 'X', sapper: 'A', runner: 'T', seer: 'M', assassin: 'B', martyr: 'G', mine: 'S', banner: 'L' },
-    enemy:  { warlord: 'O', captain: 'C', colonel: 'G', major: 'S', sapper: 'H', runner: 'M', seer: 'L', assassin: 'W', martyr: 'D', mine: 'X', banner: 'V' },
+    enemy:  { warlord: 'O', captain: 'C', colonel: 'I', major: 'S', sapper: 'H', runner: 'M', seer: 'L', assassin: 'W', martyr: 'D', mine: 'X', banner: 'V' },
   };
   function name(side, type) { return NAMES[side][type]; }
   function short(side, type) { const n = NAMES[side][type]; return SHORT[n] || n; }
@@ -91,8 +91,8 @@
                enemy: 'Rank 7. Twice a man’s bulk, with one great eye. Beats everything, but a Burglar who strikes first puts out the eye.' },
     captain: { player: 'Rank 6. Once of the Order, a Binder by the cord at his wrist. Knows the rites, and what they cost.',
                enemy: 'Rank 6. Taller than a man, in a curator’s black coat, with a face as shut as a book. Beats anything below 6.' },
-    colonel: { player: 'Rank 5. An officer: beats anything below 5.', enemy: 'Rank 5. Beats anything below 5.' },
-    major:   { player: 'Rank 4. An officer: beats anything below 4.', enemy: 'Rank 4. Beats anything below 4.' },
+    colonel: { player: 'Rank 5. An officer: beats anything below 5.', enemy: 'Rank 5. Many small bodies under one veiled hat: no blow does anything to it, and only smoke and cold will quiet it. Beats anything below 5.' },
+    major:   { player: 'Rank 4. An officer: beats anything below 4.', enemy: 'Rank 4. It cannot see, but it hears a tired man breathing from far off, and comes and sits by him, and the nearer it sits the heavier he grows. Beats anything below 4.' },
     sapper:  { player: 'Rank 3. Thirty years among parish registers. Knows a forgery: the only piece that survives laying hands on a Counterfeit.',
                enemy: 'Rank 3. All corners, and more of them than a body has room for. It goes round by the angles, so your Chalk Signs cannot stop it.' },
     runner:  { player: 'Rank 2. A ratcatcher’s terrier. Runs any distance in a straight line and can bite at the end of the run.',

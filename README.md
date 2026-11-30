@@ -39,7 +39,7 @@ The game teaches itself: a coach explains each rule the first time it comes up, 
 | --- | --- | --- |
 | 7 | Cyclops | Beats everything below 7; a 1 that attacks it first destroys it |
 | 6 | Tall Curator | Beats 5 and below |
-| 5 | Gleaner | Beats 4 and below |
+| 5 | Hive | Beats 4 and below |
 | 4 | Sitter | Beats 3 and below |
 | 3 | Hound of the Angles | Clears your traps |
 | 2 | Lamp-Moth | Runs any distance in a straight line |
