@@ -105,6 +105,13 @@ const MAP = {
   b_mourner: ['fig.mourner', RIM],
   b_climber: ['fig.climber', RIM],
   b_sleeper: ['feat.god', RIM],
+  // The second master of each floor.
+  b_watchman: ['fig.watchman', RIM],
+  b_lodger: ['fig.lodger', RIM],
+  b_follower: ['fig.follower', RIM],
+  b_unpicker: ['fig.unpicker', RIM],
+  b_mothmother: ['fig.mothmother', RIM],
+  b_mare: ['fig.mare', RIM],
 };
 // Each floor: floor tiles, and the tiles for squares nothing can enter.
 const FLOORS = {

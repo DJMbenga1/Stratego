@@ -57,7 +57,13 @@ function fightSummary(label, F) {
     console.log(`  decisions: ${f1(D.length / F.length)}/fight, legal moves ${f1(avg(D.map(d => d.n)))} | close call ${pct(close.length, D.length)} | high stakes ${pct(matters.length, D.length)} | both ${pct(interesting.length, D.length)} | search disagrees with one-ply AI ${pct(D.filter(d => !d.oneplyAgrees).length, D.length)}`);
   }
   const tw = F.filter(f => f.boss);
-  if (tw.length) console.log(`  twists per boss fight: ` + ['called', 'mended', 'grief', 'shuffled'].map(k => `${k} ${f1(avg(tw.map(f => f.twists[k])))}`).join(' '));
+  if (tw.length) console.log(`  twists per boss fight: ` + ['called', 'mended', 'grief', 'shuffled', 'lamped', 'followed', 'moths'].map(k => `${k} ${f1(avg(tw.map(f => f.twists[k] || 0)))}`).join(' '));
+  if (tw.length) {
+    const ids = [...new Set(tw.map(f => f.boss))];
+    console.log('  masters (won/tries): ' + ids.map(id => { const x = tw.filter(f => f.boss === id); return `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length})`; }).join(' | '));
+  }
+  const deep = F.filter(f => f.floor >= 5);
+  if (deep.length) console.log(`  deep floors: tide turned in ${pct(deep.filter(f => f.tide).length, deep.length)} of fights | sounds learned/fight ${f1(avg(F.map(f => f.learned || 0)))} | lit corners ${f1(avg(F.map(f => f.litCorners || 0)))}`);
 }
 
 function relicSummary(ok) {

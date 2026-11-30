@@ -435,3 +435,15 @@ body.blink .spr.f2.blinker { display: block; }
 button.stat { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; }
 button.stat:hover span, button.stat:hover { color: var(--amber-l); }
 button.stat:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+
+/* Depth: the harder descents that open after coming back up */
+.depth-tag { font-size: 0.7em; color: var(--glow); margin-left: 6px; letter-spacing: 1px; }
+.depth-box { max-width: 760px; margin: 0 auto 14px; }
+.depth-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.depth-head h2 { margin: 0; }
+.depth-rules { margin: 8px 0; padding-left: 22px; }
+.depth-rules li { margin: 2px 0; }
+
+/* Sounds the horrors make, as far as you have learned them */
+.sounds .sound { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; font-size: 14px; }
+.sounds .sound .chip { width: 30px; height: 30px; }

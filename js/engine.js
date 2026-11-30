@@ -55,8 +55,8 @@
     f2: { cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: [[2, 0], [2, 1], [3, 4], [3, 5]] },
     f3: { cols: 7, rows: 7, deployRows: 2, maxTurns: 50, lakes: [[2, 1], [3, 1], [4, 1], [3, 3], [2, 5], [3, 5], [4, 5]], eyes: [[3, 3]] },
     f4: { cols: 7, rows: 7, deployRows: 2, maxTurns: 50, lakes: [[2, 0], [3, 0], [4, 0], [2, 2], [3, 2], [4, 2], [2, 4], [3, 4], [4, 4], [2, 6], [3, 6], [4, 6]], eyes: [[3, 2], [3, 4]] },
-    f5: { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, lakes: [[3, 0], [3, 2], [4, 2], [3, 5], [4, 5], [4, 7]], eyes: [[3, 2], [4, 5]] },
-    f6: { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, lakes: [[3, 1], [4, 1], [3, 3], [4, 4], [3, 6], [4, 6]], eyes: [[3, 1], [4, 4], [3, 6]] },
+    f5: { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, tide: 25, lakes: [[3, 0], [3, 2], [4, 2], [3, 5], [4, 5], [4, 7]], eyes: [[3, 2], [4, 5]] },
+    f6: { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, tide: 25, lakes: [[3, 1], [4, 1], [3, 3], [4, 4], [3, 6], [4, 6]], eyes: [[3, 1], [4, 4], [3, 6]] },
   };
 
   /* Rule changes a side can carry (from relics). All default off. */
@@ -77,6 +77,7 @@
     revealAtStart: 0,       // random enemy pieces revealed when the fight starts
     exposeOne: false,       // one random own piece starts revealed to the enemy
     stare: false,           // any piece may stare at an adjacent hidden enemy, once a turn (the run charges sanity)
+    litCorners: false,      // an enemy that moves up beside one of this side's mines is revealed
   };
 
   const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -105,6 +106,8 @@
       twists: cfg.twists || (cfg.twist ? [cfg.twist] : []),
       eyes: (cfg.eyes || []).map(([r, c]) => [r, c]),
       lanternLeft: { player: mods.player.lantern, enemy: mods.enemy.lantern },
+      tide: cfg.tide || 0,         // on this turn the tide turns and both books are found out (deep floors)
+      lastMoved: { player: null, enemy: null },
       facts: { player: {}, enemy: {} }, // facts[observer][pieceId] = types ruled out
       rngState: (cfg.seed >>> 0) || 1234567,
       pieces: [],
@@ -432,6 +435,14 @@
         }
       }
       if (p.alive && hasQuirk(p, 'sense')) ev.reveals.push(...senseAround(s, p));
+      if (s.lastMoved) s.lastMoved[p.owner] = p.id;
+      // Lit Corners: a hidden piece that comes up beside one of the other side's Chalk Signs is seen by their light.
+      if (p.alive && !p.revealed && s.mods[opponent(p.owner)].litCorners) {
+        for (const [dr, dc] of DIRS) {
+          const n = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc);
+          if (n && n.owner !== p.owner && n.type === 'mine' && n.alive) { reveal(s, p); ev.reveals.push(p.id); ev.litCorner = p.id; break; }
+        }
+      }
     }
 
     ev.eyeSeen = eyesLook(s);
@@ -489,11 +500,20 @@
         if (t.kind === 'shuffle') ev.shuffled = shuffleHidden(s, 'enemy');
         if (t.kind === 'mend') ev.mended = mendOne(s, 'enemy');
         if (t.kind === 'vigil') ev.called = callOne(s, 'player');
+        if (t.kind === 'lamp') ev.lamped = lampSweep(s, 'player');
+        if (t.kind === 'follow') ev.followed = followOne(s, 'player');
       }
-      if (ev.called || ev.mended) checkMaskContradictions(s, ev.notes);
+      if (ev.called || ev.mended || ev.followed || (ev.lamped && ev.lamped.length)) checkMaskContradictions(s, ev.notes);
     }
     s.turn = them;
     if (me === 'enemy') s.turnCount++;
+    // The tide turns on the deep floors: both books are found out, and the fight goes to them.
+    if (me === 'enemy' && s.tide && s.turnCount === s.tide && !s.tideTurned) {
+      s.tideTurned = true;
+      ev.tide = [];
+      for (const p of s.pieces) if (p.type === 'banner' && p.alive && !p.revealed) { reveal(s, p); ev.tide.push(p.id); }
+      checkMaskContradictions(s, ev.notes);
+    }
     if (s.turnCount > s.maxTurns && s.twists.some(t => t.kind === 'timer')) {
       s.turnCount = s.maxTurns;
       return finish(s, 'enemy', 'climb');
@@ -544,6 +564,33 @@
     const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed);
     if (!hidden.length) return null;
     const p = hidden[Math.floor(nextRand(s) * hidden.length)];
+    reveal(s, p);
+    return p.id;
+  }
+
+  /* Boss twist (the Watchman): its lamp goes round the 3x3 of `side`'s that hides the most, and sees it all. */
+  function lampSweep(s, side) {
+    let best = null, most = 0;
+    for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+      let n = 0;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const q = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
+        if (q && q.owner === side && !q.revealed) n++;
+      }
+      if (n > most || (n === most && n > 0 && nextRand(s) < 0.3)) { most = n; best = { r, c }; }
+    }
+    if (!best) return [];
+    const ids = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const q = inBounds(s, best.r + dr, best.c + dc) && pieceAt(s, best.r + dr, best.c + dc);
+      if (q && q.owner === side && !q.revealed) { reveal(s, q); ids.push(q.id); }
+    }
+    return ids;
+  }
+  /* Boss twist (the Follower): it learns the piece of `side`'s that moved last. */
+  function followOne(s, side) {
+    const p = s.lastMoved && s.lastMoved[side] && byId(s, s.lastMoved[side]);
+    if (!p || !p.alive || p.revealed) return null;
     reveal(s, p);
     return p.id;
   }
@@ -609,7 +656,7 @@
     TYPES, INFO, PRESETS, BOARDS, MOD_DEFAULTS, DIRS,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, masksUsed, canMask, maskRoom, setMask, startBattle, stareTargets, stare,
-    movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor, reveal, eyesLook, callOne, mendOne,
+    movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand,
   };
 });

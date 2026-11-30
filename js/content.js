@@ -96,7 +96,7 @@
     hounds_nose:    { name: 'Terrier’s Nose', icon: 'r_bone', rarity: 'common', price: 75,
       text: 'When a Terrier stops, every horror next to it is found out.', mods: { houndNose: true } },
     elder_sign:     { name: 'Lit Corners', icon: 'r_candle', rarity: 'common', price: 70,
-      text: 'Candle stubs at the corners of your Chalk Signs: a lit corner will not open for a Hound of the Angles.', mods: { wardsHold: true } },
+      text: 'Candle stubs at the corners of your Chalk Signs. A horror that comes up beside one is seen by their light.', mods: { litCorners: true } },
     funds:          { name: 'Library Stipend', icon: 'r_coin', rarity: 'common', price: 50,
       text: '+12 silver after every fight you win.', run: { silverPerWin: 12 } },
     laudanum:       { name: 'Laudanum', icon: 'r_vial', rarity: 'common', price: 60,
@@ -106,13 +106,13 @@
     athame:         { name: 'Ratcatcher’s Bounty', icon: 'r_dagger', rarity: 'common', price: 55,
       text: 'Ambushes pay 10 more silver.', run: { ambushSilver: 10 } },
     witch_bottle:   { name: 'Witch Bottle', icon: 'r_bottle', rarity: 'common', price: 60,
-      text: 'Nails, pins and a lock of hair, corked in glass. Ambushes restore 3 sanity.', run: { ambushSanity: 3 } },
+      text: 'Nails, pins and a lock of hair, corked in glass. Staring costs you 2 less sanity.', run: { stareDiscount: 2 } },
     revolver:       { name: 'Service Revolver', icon: 'r_revolver', rarity: 'common', price: 60,
       text: 'Your Veteran wins tied fights.', mods: { warlordTies: true } },
     grimoire:       { name: 'Annotated Catalogue', icon: 'r_tome', rarity: 'common', price: 70,
       text: 'Your Antiquarians can study an adjacent hidden horror once per fight, as a Medium does.', mods: { sapperGaze: true } },
     telescope:      { name: 'Planchette', icon: 'r_telescope', rarity: 'common', price: 55,
-      text: 'From a talking board of 1890. Your Mediums can sit with one more horror per fight.', mods: { extraGaze: 1 } },
+      text: 'From a talking board of 1890. Your first stare in each fight costs no sanity, and your Mediums can sit with one more horror.', mods: { extraGaze: 1 }, run: { freeStare: 1 } },
     salt:           { name: 'Salt Line', icon: 'r_salt', rarity: 'common', price: 50,
       text: 'A Whisperer that reaches your Lullaby is stopped dead.', mods: { tomeWarded: true } },
     psalm:          { name: 'Hand Mirror', icon: 'r_mirror', rarity: 'common', price: 65,
@@ -251,7 +251,61 @@
       },
       twists: [{ kind: 'shuffle', every: 3 }, { kind: 'vigil', every: 4 }] },
   };
+  // Each floor has two masters; a descent meets one of them, dealt when it sets out.
+  Object.assign(BOSSES, {
+    watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true,
+      text: 'It keeps the stacks at night with a lamp on a pole. Every fourth turn the lamp goes round, and whatever of yours stands in its light is seen.',
+      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 2, banner: 1 }),
+      twists: [{ kind: 'lamp', every: 4 }] },
+    lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true,
+      text: 'It has taken a room over the bindery and will not be put out. Its Volume is walled in with Counterfeits, and every fifth turn it moves its things about.',
+      army: () => ({ warlord: 1, captain: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true,
+      twists: [{ kind: 'shuffle', every: 5 }] },
+    follower: { act: 3, name: 'The Follower', sprite: 'b_follower', alt: true,
+      text: 'It walks where you have walked, a step behind. Every third turn the horrors learn which of your pieces moved last.',
+      army: () => ({ warlord: 1, captain: 2, sapper: 1, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
+      twists: [{ kind: 'follow', every: 3 }] },
+    unpicker: { act: 4, name: 'The Unpicker', sprite: 'b_unpicker', alt: true,
+      text: 'It unpicks what was sewn and sews it again. Every fifth turn one of your hidden pieces comes undone before the horrors, and one of its fallen is stitched up and set back.',
+      army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
+      twists: [{ kind: 'vigil', every: 5 }, { kind: 'mend', every: 5 }] },
+    mothmother: { act: 5, name: 'The Moth-Mother', sprite: 'b_mothmother', alt: true,
+      text: 'Her children come to any light. Each time you stare or unshutter the Lantern, one of your hidden pieces is found out, and every fifth turn the moths go round with a lamp of their own.',
+      army: () => ({ warlord: 2, captain: 2, sapper: 2, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }), moths: true,
+      twists: [{ kind: 'lamp', every: 5 }] },
+    mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true,
+      text: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more; it feels every loss of your sanity and learns one of your pieces by it; and every fourth turn the dream shifts.',
+      army: (fielded) => {
+        const a = Object.assign({}, fielded);
+        a.captain = (a.captain || 0) + 1;
+        a.banner = 1; a.mine = Math.max(2, a.mine || 0);
+        return a;
+      }, grief: true,
+      twists: [{ kind: 'shuffle', every: 4 }] },
+  });
   const BOSS_BY_ACT = { 1: 'curator', 2: 'restorer', 3: 'vigil', 4: 'mourner', 5: 'climber', 6: 'sleeper' };
+  const BOSS_POOL = { 1: ['curator', 'watchman'], 2: ['restorer', 'lodger'], 3: ['vigil', 'follower'], 4: ['mourner', 'unpicker'], 5: ['climber', 'mothmother'], 6: ['sleeper', 'mare'] };
+
+  /* The horrors' tells: each kind moves with one of three sounds, dealt fresh for every descent.
+   * You learn which kind makes which sound by seeing one that you heard move. */
+  const SOUNDS = { drag: 'a wet drag', scratch: 'a dry scratching', hush: 'no sound at all' };
+  const SOUND_KINDS = ['warlord', 'captain', 'sapper', 'runner', 'seer', 'assassin', 'martyr'];
+  function dealSounds(rng) {
+    const kinds = SOUND_KINDS.slice();
+    for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+    const ids = Object.keys(SOUNDS), out = {};
+    kinds.forEach((k, i) => { out[k] = ids[i % ids.length]; });
+    return out;
+  }
+
+  /* Depth: each return from the Vault opens a harder descent, one more rule against you each time. */
+  const DEPTHS = [
+    'The horrors bring one more mover to every fight.',
+    'Rest sites restore 10 sanity, not 15.',
+    'The masters’ twists come a turn sooner, and the Climber gives you 3 turns fewer.',
+    'You go down with 6 less sanity, and every lost fight costs 3 more.',
+    'Every piece that falls is lost for good.',
+  ];
 
   // Where each horror is found: the Curators in the stacks, the Drowned in the chapel, and so on.
   const MOVER_WEIGHTS = {
@@ -382,7 +436,7 @@
 
   return {
     NAMES, MARKS, name, short, plural, label, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
-    SANITY, DREAD, revealCost, lanternCost, stareCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT,
+    SANITY, DREAD, revealCost, lanternCost, stareCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, SOUNDS, SOUND_KINDS, dealSounds, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS,
   };
 });

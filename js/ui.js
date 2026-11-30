@@ -79,7 +79,7 @@
 
   /* ---------- Flow ---------- */
   function startRun(startId) {
-    run = Run.newRun({ start: startId });
+    run = Run.newRun({ start: startId, depth: Math.min(meta.depthPick || 0, meta.depth || 0) });
     page = 'run'; ui = fresh(); modal = null;
     meta.runs++; saveMeta();
     SND.play('select');
@@ -163,7 +163,9 @@
         ui.report = { text: out.ids.length ? `The lantern shows ${names.join(', ')}.` : 'The lantern shows only stone and fog.', cls: 'eld' };
         ui.fresh = true;
         addLog(ui.report.text, 'eld');
-        if (out.grief) { ui.report.text += twistText(out); addLog(twistText(out).trim(), 'eld'); }
+        const more = twistText(out);
+        if (more) { ui.report.text += more; addLog(more.trim(), 'eld'); }
+        if (out.moths) ui.flips.push(out.moths);
         if (out.sanityLoss) floatSanity(-out.sanityLoss);
         if (out.ids.length) setTimeout(() => SND.play('reveal'), 150);
       }
@@ -230,8 +232,8 @@
     if (!out) return render();
     const q = byId(id), me = byId(out.pieceId);
     let text = `Your ${P(me.type)} stares at the thing on ${sq([q.r, q.c])} until it gives itself up: ${articleFor(nm('enemy', q.type))} ${pl('enemy', q.type)}. It costs you ${out.sanityLoss} sanity.`;
-    if (out.grief) text += twistText(out);
-    ui.flips = [id];
+    text += twistText(out);
+    ui.flips = [id].concat(out.moths ? [out.moths] : []);
     ui.report = { text, cls: 'eld' }; ui.fresh = true;
     addLog(text, 'eld');
     SND.play('gaze');
@@ -250,9 +252,17 @@
     let t = '';
     const name = id => { const p = byId(id); return p ? pl('player', p.type) : 'piece'; };
     if (ev.eyeSeen && ev.eyeSeen.length) t += ` The Eye in the Wall sees your ${ev.eyeSeen.map(name).join(' and ')}.`;
-    if (ev.called) t += run && run.fight && run.fight.boss === 'sleeper'
-      ? ` The Sleeper dreams your ${name(ev.called)} true: the horrors know it now.`
+    const boss = (run && run.fight && run.fight.boss) || (ui.lastFight && ui.lastFight.boss);
+    if (ev.called) t += boss === 'sleeper' ? ` The Sleeper dreams your ${name(ev.called)} true: the horrors know it now.`
+      : boss === 'unpicker' ? ` The Unpicker pulls a thread, and your ${name(ev.called)} comes undone before the horrors.`
       : ` The Vigil calls its singers, and the hymn finds your ${name(ev.called)}: the horrors know it now.`;
+    if (ev.lamped && ev.lamped.length) t += ` ${boss === 'mothmother' ? 'The moths go round with their lamp' : 'The Watchman’s lamp goes round'}, and it finds your ${ev.lamped.map(name).join(' and ')}.`;
+    else if (ev.lamped) t += ` ${boss === 'mothmother' ? 'The moths go round with their lamp' : 'The Watchman’s lamp goes round'}, and finds nothing of yours still hidden.`;
+    if (ev.followed) t += ` The Follower comes on a step behind, and the horrors know your ${name(ev.followed)} now.`;
+    if (ev.moths) t += ` Moths come to the light, and they settle on your ${name(ev.moths)}.`;
+    if (ev.litCorner) { const q = byId(ev.litCorner); t += ` A candle at the corner of your chalk shows it: ${q ? articleFor(nm('enemy', q.type)) + ' ' + pl('enemy', q.type) : 'a horror'}.`; }
+    if (ev.tide) t += ' The tide turns. Both books lie open now, the horrors’ and yours, and every piece on the board knows where they are.';
+    if (ev.learned) for (const l of ev.learned) t += ` Now you know the sound of ${C.plural('enemy', l.type)}: ${C.SOUNDS[l.sound]}.`;
     if (ev.mended) t += ' The Restorer’s key turns: a fallen horror is rebound and set back, face down, among its own.';
     if (ev.grief) t += ` The Mourner feels it, and knows your ${name(ev.grief)} now.`;
     return t;
@@ -277,7 +287,7 @@
     if (ev.deathSilver) text += ` (+${ev.deathSilver} silver)`;
     if (ev.shuffled) { text += ' The dream shifts: its hidden horrors have traded places, and your notes on them are void.'; cls = 'eld'; }
     text += twistText(ev);
-    if (ev.mended || ev.called) cls = cls || 'eld';
+    if (ev.mended || ev.called || ev.followed || ev.tide || (ev.lamped && ev.lamped.length)) cls = cls || 'eld';
     text += note;
     ui.report = { text, cls };
     ui.fresh = true;
@@ -292,7 +302,8 @@
     } else SND.play('move');
     if (ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('reveal'), 120);
     if (ev.ambush) { bigText('Ambush!'); setTimeout(() => SND.play('ambush'), 250); }
-    if (ev.called || ev.mended || ev.grief || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
+    if (ev.called || ev.mended || ev.grief || ev.followed || ev.moths || ev.litCorner || (ev.lamped && ev.lamped.length) || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
+    if (ev.tide) { bigText('The tide turns', 'eld'); setTimeout(() => SND.play('reveal'), 200); }
     if (ev.shuffled) { bigText('It shifts', 'eld'); SND.play('shuffle'); }
     if (ev.sanityLoss) floatSanity(-ev.sanityLoss);
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
@@ -322,7 +333,7 @@
     o.recorded = true;
     meta.bestAct = Math.max(meta.bestAct || 1, o.act);
     if (o.act >= 3) meta.unlocked.deep = true;
-    if (o.won) { meta.wins++; meta.unlocked.win = true; }
+    if (o.won) { meta.wins++; meta.unlocked.win = true; meta.depth = Math.max(meta.depth || 0, Math.min(C.DEPTHS.length, (run.depth || 0) + 1)); }
     saveMeta();
     store.del('facedown.run');
   }
@@ -335,14 +346,16 @@
 
   /* ---------- Words ---------- */
   function articleFor(word) { return /^[AEIOU]/.test(word) ? 'an' : 'a'; }
+  const SOUND_LINE = { drag: 'You hear a wet drag.', scratch: 'You hear a dry scratching.', hush: 'It makes no sound at all.' };
   function describeMove(ev) {
     const from = sq(ev.from), to = sq(ev.to);
     if (ev.side === 'player') return `You moved your ${pl('player', ev.type)} ${from} → ${to}.`;
-    if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.`;
+    const heard = ev.sound ? ' ' + SOUND_LINE[ev.sound] : '';
+    if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.${heard}`;
     const help = deduceMode() !== 'off';
-    if (ev.far) return `A hidden horror flew ${from} → ${to}.` + (help ? ` Only a ${E('runner')} can do that.` : '');
-    if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
-    return `A hidden horror moved ${from} → ${to}.`;
+    if (ev.far) return `A hidden horror flew ${from} → ${to}.${heard}` + (help ? ` Only a ${E('runner')} can do that.` : '');
+    if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.${heard}` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
+    return `A hidden horror moved ${from} → ${to}.${heard}`;
   }
   function describeGaze(ev) {
     const t = byId(ev.gaze.targetId), at = sq(ev.to);
@@ -441,7 +454,7 @@
     const act = C.ACTS[run.act - 1];
     const frac = Math.max(0, run.sanity / run.maxSanity);
     return `<header class="box hud">
-      <div class="act">Floor ${ROMAN[run.act - 1]}<small>${esc(act.name)}</small></div>
+      <div class="act">Floor ${ROMAN[run.act - 1]}${run.depth ? ` <span class="depth-tag">Depth ${run.depth}</span>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
         <button type="button" class="stat sanbar ${frac < 0.3 ? 'low' : ''}" id="sanbar" data-act="sanity" title="Sanity: seeing horrors, the Eye in the Wall and lost fights drain it. Lose a fight at zero and the descent is over.">
           ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:calc(${(frac * 100).toFixed(1)}% - 6px)"></span></span>
@@ -472,7 +485,7 @@
         <button type="button" class="btn ghost" data-act="howto">How to play</button>
         <button type="button" class="btn ghost" data-act="menu">Settings</button>
       </div>
-      <p class="meta-line">${meta.runs ? `Descents: ${meta.runs} · Deepest: Floor ${ROMAN[Math.min(6, meta.bestAct) - 1]} · Came back up: ${meta.wins}` : 'The service stair is behind the circulation desk.'}</p>
+      <p class="meta-line">${meta.runs ? `Descents: ${meta.runs} · Deepest: Floor ${ROMAN[Math.min(6, meta.bestAct) - 1]} · Came back up: ${meta.wins}${meta.depth ? ` · Depth ${meta.depth} open` : ''}` : 'The service stair is behind the circulation desk.'}</p>
     </section>`;
   }
 
@@ -489,8 +502,13 @@
         ${locked ? `<p class="amb">${why}</p>` : `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>`}
       </article>`;
     }).join('');
+    const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
+    const depthUi = maxD ? `<section class="box depth-box"><div class="depth-head"><h2>Depth ${d}</h2>
+        <span class="row"><button type="button" class="btn ghost" data-act="depth-down" ${d <= 0 ? 'disabled' : ''}>Shallower</button><button type="button" class="btn ghost" data-act="depth-up" ${d >= maxD ? 'disabled' : ''}>Deeper</button></span></div>
+        ${d ? `<ol class="depth-rules">${C.DEPTHS.slice(0, d).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="muted">The descent as it was first made.</p>'}
+        <p class="dim">Each time you come back up from the Vault, the next depth opens.</p></section>` : '';
     return `<section class="screen-head"><h1>Choose your party</h1><p>Six floors under the Wrenhaven library, each kept by something that should not exist. Carry this year’s Lullaby down to the Vault and read it to the Sleeper. Your pieces carry over between fights, and the dead stay dead.</p></section>
-      <div class="starts">${cards}</div><div class="center"><button type="button" class="btn ghost" data-act="title">Back</button></div>`;
+      ${depthUi}<div class="starts">${cards}</div><div class="center"><button type="button" class="btn ghost" data-act="title">Back</button></div>`;
   }
 
   /* ---------- Map ---------- */
@@ -500,7 +518,7 @@
     const Y = row => 9 + row / (n - 1) * 80;   // you go down: the first rooms at the top, the master at the bottom
     const X = node => Math.max(9, Math.min(91, node.x * 100));
     const visited = new Set(Run.allNodes(run).filter(x => x.visited).map(x => x.id));
-    const boss = C.BOSSES[C.BOSS_BY_ACT[run.act]];
+    const boss = C.BOSSES[Run.bossOf(run, run.act)];
     let lines = '', nodes = '';
     for (const row of rows) for (const node of row) {
       for (const id of node.links) {
@@ -804,7 +822,9 @@
     else if (p.moved) facts.push(help ? `It has moved, so it can’t be a ${E('mine')} or the ${E('banner')}.` : 'It has moved.');
     else facts.push('It hasn’t moved yet.');
     const f = g.facts.player[p.id];
-    if (f && f.indexOf('mine') >= 0) facts.push(`Your Forgery-sense says it is not a ${E('mine')}.`);
+    if (f && f.indexOf('mine') >= 0 && !(run.fight && run.fight.sounds && run.fight.sounds[p.id])) facts.push(`Your Forgery-sense says it is not a ${E('mine')}.`);
+    const heard = run && run.fight && run.fight.sounds && run.fight.sounds[p.id];
+    if (heard) facts.push(`You heard it move: ${C.SOUNDS[heard]}.`);
     let body = `<div class="insp-head"><span class="tile foe">${spr('e_hidden', '', '?')}</span><div><h3>A hidden horror</h3><span class="muted">on ${where}</span></div></div>
       <ul class="facts">${facts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     const pb = playerBelief();
@@ -841,7 +861,15 @@
       }
       return `<div class="army"><div class="army-head"><span>${title}</span><span>${standing} standing · ${known} ${side === 'enemy' ? 'located' : 'seen'}</span></div><div class="chips">${chips}</div></div>`;
     };
-    return `<h2>The two hosts</h2>${row('enemy', 'Horrors')}${row('player', 'Your party')}<p class="dim" style="font-size:13px;margin:0">Framed: known to both sides. Grey: still hidden. Struck through: destroyed.</p>`;
+    let sounds = '';
+    if (run && run.mode === 'run' && run.sounds) {
+      const heard = run.heard || {};
+      sounds = `<div class="army sounds"><div class="army-head"><span>What you have heard</span></div>${Object.keys(C.SOUNDS).map(sd => {
+        const kinds = C.SOUND_KINDS.filter(k => heard[k] === sd);
+        return `<div class="sound"><span class="muted">${esc(C.SOUNDS[sd])}</span> ${kinds.length ? kinds.map(k => `<span class="chip foe known" title="${esc(nm('enemy', k))}">${unitSpr('enemy', k)}</span>`).join('') : '<span class="dim">nothing learned yet</span>'}</div>`;
+      }).join('')}</div>`;
+    }
+    return `<h2>The two hosts</h2>${row('enemy', 'Horrors')}${row('player', 'Your party')}${sounds}<p class="dim" style="font-size:13px;margin:0">Framed: known to both sides. Grey: still hidden. Struck through: destroyed.</p>`;
   }
 
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
@@ -954,10 +982,12 @@
         <li><b>Exceptions.</b> A ${P('assassin')} who strikes the ${E('warlord')} first puts out its eye; a ${E('assassin')} that reaches your ${P('warlord')} first talks him into agreeing. A ${E('mine')} kills whoever reaches for it, except an ${P('sapper')}; your ${C.plural('player', 'mine')} hold any horror but a ${E('sapper')}. ${C.plural('player', 'martyr')} and the ${E('martyr')} take their killer with them.</li>
         <li><b>Win a fight</b> by seizing the ${E('banner')} or destroying every horror that can move.</li>
         <li><b>Pencil marks</b> show what each hidden horror could still be: ${marks}. A horror that moves can’t be a ${E('mine')} or the ${E('banner')}; one that flies is a ${E('runner')}.</li>
+        <li><b>Sounds.</b> Every kind of horror moves with a sound of its own: a wet drag, a dry scratching, or nothing at all. Which kind makes which is different every descent. Once you have seen a horror you heard, you know its kind’s sound, and the pencil marks use it.</li>
+        <li><b>The tide.</b> On the two deepest floors, at the 25th turn the tide turns and both books are found out, yours and theirs.</li>
         <li><b>The Eye in the Wall.</b> From the third floor down, eyes are set in the walls. A piece of yours standing beside one is seen for what it is, and it costs you a little sanity.</li>
         <li><b>Bluff.</b> The horrors know only what you’ve shown them, and they reason the way you do. A disguise shows them a false rank until it fights, moves in a way it couldn’t, or they see the real one.</li>
         <li><b>Ambush:</b> win a fight the horrors expected to win, for silver.</li>
-        <li><b>The descent.</b> Six floors, each kept by its master. Your pieces carry over, and more of the town comes down after you on each new floor. Pieces taken by the ${E('warlord')}, the ${E('captain')}, the ${E('assassin')}, the ${E('mine')} or the ${E('martyr')} are lost for good; the rest are only wounded.</li>
+        <li><b>The descent.</b> Six floors, each kept by one of two masters. Come back up from the Vault and a deeper descent opens, with one more rule against you. Your pieces carry over, and more of the town comes down after you on each new floor. Pieces taken by the ${E('warlord')}, the ${E('captain')}, the ${E('assassin')}, the ${E('mine')} or the ${E('martyr')} are lost for good; the rest are only wounded.</li>
         <li><b>Learning what they are.</b> A ${P('seer')} can study a horror beside her once a fight without spending her turn. Any piece can <b>stare</b> at a horror beside it, once a turn, for a few points of sanity. The Lantern lights a 3×3 patch, and unshuttering it costs sanity too.</li>
         <li><b>Sanity</b> drains when you see horrors (worse the deeper you go), when you stare or light the Lantern, and when you lose fights. At zero your notes stop making sense; lose a fight at zero and the descent is over. Rest to recover.</li>
       </ul>
@@ -992,6 +1022,10 @@
       }
       case 'starts': page = 'starts'; modal = null; return render();
       case 'begin': return startRun(id);
+      case 'depth-up': case 'depth-down': {
+        const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
+        meta.depthPick = Math.max(0, Math.min(maxD, d + (act === 'depth-up' ? 1 : -1))); saveMeta(); SND.play('tick'); return render();
+      }
       case 'quick': return quick(id);
       case 'title': return toTitle();
       case 'howto': modal = { kind: 'howto' }; return render();
@@ -1055,7 +1089,7 @@
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', roster: 'P', shuffle: 'R', maskmode: 'G', start: 'F',
-    gaze: 'E', lamp: 'L', stare: 'V', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    gaze: 'E', lamp: 'L', stare: 'V', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', abandon: 'A', 'abandon-yes': 'Y',
   };
   const NUMBERED = ['node', 'begin', 'reward', 'recruit', 'buy-unit', 'buy-relic', 'service', 'camp-rest', 'pick-unit', 'event', 'mask', 'bench', 'promote', 'cleanse'];

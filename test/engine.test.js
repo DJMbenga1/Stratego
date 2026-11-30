@@ -429,3 +429,35 @@ test('stare: any piece, an adjacent hidden horror, once a turn, only when allowe
   if (s.phase === 'battle' && !Engine.byId(s, 'e0').revealed && Engine.byId(s, 'e0').alive &&
       Engine.stareTargets(s, 'player').some(x => x.targetId === 'e0')) assert.ok(Engine.stare(s, 'player', 'e0'));
 });
+
+test('master twists: the lamp sweeps the most hidden 3x3, the Follower learns the last mover', () => {
+  const s = setup([['captain', 4, 0], ['runner', 4, 1], ['sapper', 5, 1], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5], ['runner', 1, 3]]);
+  const ids = Engine.lampSweep(s, 'player');
+  assert.deepEqual(ids.sort(), ['p0', 'p1', 'p2']);
+  const t = setup([['captain', 4, 0], ['runner', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5], ['runner', 1, 3]]);
+  t.twists = [{ kind: 'follow', every: 1 }];
+  Engine.applyMove(t, { pieceId: 'p1', r: 4, c: 3 });
+  const ev = Engine.applyMove(t, { pieceId: 'e2', r: 2, c: 3 });
+  assert.equal(ev.followed, 'p1');
+  assert.equal(Engine.byId(t, 'p1').revealed, true);
+});
+
+test('the tide turns on the deep floors and both books are found out', () => {
+  const s = setup([['captain', 6, 0], ['banner', 7, 7]], [['sapper', 0, 0], ['banner', 0, 7]], 'skirmish');
+  s.tide = 3; s.turnCount = 2;
+  Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 0 });
+  const ev = Engine.applyMove(s, { pieceId: 'e0', r: 1, c: 0 });
+  assert.equal(s.turnCount, 3);
+  assert.deepEqual(ev.tide.sort(), ['e1', 'p1']);
+  assert.ok(Engine.byId(s, 'e1').revealed && Engine.byId(s, 'p1').revealed);
+  assert.ok(Engine.BOARDS.f5.tide && Engine.BOARDS.f6.tide);
+});
+
+test('Lit Corners: a horror that comes up beside your Chalk Sign is seen', () => {
+  const s = setup([['mine', 3, 2], ['captain', 5, 0], ['banner', 5, 5]], [['sapper', 1, 2], ['banner', 0, 5], ['runner', 0, 0]]);
+  s.mods.player.litCorners = true;
+  Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 0 });
+  const ev = Engine.applyMove(s, { pieceId: 'e0', r: 2, c: 2 });
+  assert.equal(ev.litCorner, 'e0');
+  assert.equal(Engine.byId(s, 'e0').revealed, true);
+});

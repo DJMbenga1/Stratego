@@ -161,3 +161,96 @@ test('the Lantern and the stare cost sanity, and are refused when it runs too lo
   run.sanity = C.lanternCost(3);
   assert.equal(Run.canLantern(run), false);
 });
+
+test('each floor has two masters, and a descent meets the one dealt to it', () => {
+  const seen = {};
+  for (let seed = 1; seed <= 40; seed++) {
+    const run = Run.newRun({ seed });
+    for (let act = 1; act <= 6; act++) {
+      const id = Run.bossOf(run, act);
+      assert.ok(C.BOSS_POOL[act].includes(id));
+      assert.equal(C.BOSSES[id].act, act);
+      seen[id] = true;
+    }
+  }
+  assert.equal(Object.keys(seen).length, 12);
+});
+
+test('every master, both of each floor, fights to an end', () => {
+  const rng = Engine.makeRng(21);
+  const extra = ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'];
+  for (const id of Object.keys(C.BOSSES)) {
+    const b = C.BOSSES[id];
+    const run = Run.newRun({ seed: 9 });
+    run.act = b.act; run.newFloor = false; run.bosses[b.act] = id;
+    for (const t of extra.slice(0, b.act + 1)) Run.addUnit(run, t);
+    run.pos = run.map.rows[2][0].id;
+    Run.enterNode(run, run.map.rows[3][0].id);
+    assert.equal(run.fight.boss, id);
+    const g = run.fight.game;
+    Run.beginFight(run);
+    let n = 0;
+    while (g.phase === 'battle' && n++ < 600) {
+      if (g.turn === 'player') Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
+      else Run.enemyMove(run, rng);
+      if (b.moths && g.phase === 'battle' && g.turn === 'player' && Run.stareTargets(run).length) Run.stare(run, Run.stareTargets(run)[0].targetId);
+    }
+    assert.equal(g.phase, 'over', id + ' did not finish');
+  }
+});
+
+test('sounds: dealt three ways, heard on every horror move, learned by seeing, and used by the pencil marks', () => {
+  const d = C.dealSounds(Engine.makeRng(4));
+  const counts = {};
+  for (const k of C.SOUND_KINDS) counts[d[k]] = (counts[d[k]] || 0) + 1;
+  assert.deepEqual(Object.values(counts).sort(), [2, 2, 3]);
+  const run = fightAt(12, 2, ['runner', 'captain']);
+  const g = run.fight.game;
+  Run.beginFight(run);
+  const rng = Engine.makeRng(8);
+  let heardOne = null;
+  for (let i = 0; i < 80 && g.phase === 'battle'; i++) {
+    if (g.turn === 'player') Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
+    else { const ev = Run.enemyMove(run, rng); if (ev.sound && !ev.free) { heardOne = ev; assert.equal(ev.sound, run.sounds[ev.type]); } }
+    if (heardOne) break;
+  }
+  assert.ok(heardOne, 'a horror moved');
+  // Show it, and its kind's sound is learned.
+  const p = Engine.byId(g, heardOne.pieceId);
+  p.revealed = true;
+  Run.learnSounds(run);
+  assert.equal(run.heard[p.type], run.sounds[p.type]);
+  // A hidden horror heard making another sound can no longer be that kind.
+  const other = g.pieces.find(q => q.owner === 'enemy' && q.alive && !q.revealed && run.sounds[q.type] && run.sounds[q.type] !== run.sounds[p.type]);
+  if (other) {
+    run.fight.sounds[other.id] = run.sounds[other.type];
+    Run.learnSounds(run);
+    assert.ok(g.facts.player[other.id].includes(p.type));
+  }
+});
+
+test('depth: each level adds its rule', () => {
+  const r0 = Run.newRun({ seed: 3 }), r4 = Run.newRun({ seed: 3, depth: 4 });
+  assert.equal(r4.maxSanity, r0.maxSanity - 6);
+  assert.equal(Run.restAmount(Run.newRun({ seed: 3, depth: 2 })), C.SANITY.rest - 5);
+  assert.equal(Run.restAmount(r0), C.SANITY.rest);
+  // Depth 1: one more horror mover in a fight than at depth 0, on the same seed.
+  const a = fightAt(5, 2, []), b = (() => { const run = Run.newRun({ seed: 5, depth: 1 }); run.act = 2; run.newFloor = false; run.map.rows[0][0].kind = 'fight'; Run.enterNode(run, run.map.rows[0][0].id); return run; })();
+  assert.ok(movers(b.fight.game, 'enemy') >= movers(a.fight.game, 'enemy'));
+  // Depth 3: the masters' twists come sooner.
+  const r3 = Run.newRun({ seed: 6, depth: 3 });
+  r3.act = 2; r3.newFloor = false; r3.bosses[2] = 'restorer';
+  r3.pos = r3.map.rows[2][0].id; Run.enterNode(r3, r3.map.rows[3][0].id);
+  assert.equal(r3.fight.game.twists[0].every, C.BOSSES.restorer.twists[0].every - 1);
+});
+
+test('the Witch Bottle and the Planchette make staring cheaper', () => {
+  const run = fightAt(4, 3, ['seer']);
+  Run.beginFight(run);
+  const full = C.stareCost(3);
+  assert.equal(Run.stareCost(run), full);
+  Run.giveRelic(run, 'witch_bottle');
+  assert.equal(Run.stareCost(run), full - 2);
+  run.fight.freeStares = 1;
+  assert.equal(Run.stareCost(run), 0);
+});

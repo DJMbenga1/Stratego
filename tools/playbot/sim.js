@@ -34,12 +34,13 @@ function playFight(run, player, rng) {
       const a = player.act(run, rng, t.decisions);
       if (a.lantern) {
         const out = Run.lantern(run, a.lantern.r, a.lantern.c);
-        if (out) { t.lantern++; continue; }
+        if (out) { t.lantern++; tally(t, out); continue; }
         player.cfg.lantern = false; // could not use it: stop asking this fight
         continue;
       }
       if (a.stare) {
-        if (Run.stare(run, a.stare)) t.stares++;
+        const out = Run.stare(run, a.stare);
+        if (out) { t.stares++; tally(t, out); }
         else player.cfg.stare = false;
         continue;
       }
@@ -95,13 +96,19 @@ function tally(t, ev) {
   if (ev.mended) t.twists.mended++;
   if (ev.grief) t.twists.grief++;
   if (ev.shuffled) t.twists.shuffled++;
+  if (ev.lamped && ev.lamped.length) t.twists.lamped = (t.twists.lamped || 0) + 1;
+  if (ev.followed) t.twists.followed = (t.twists.followed || 0) + 1;
+  if (ev.moths) t.twists.moths = (t.twists.moths || 0) + 1;
+  if (ev.tide) t.tide = true;
+  if (ev.litCorner) t.litCorners = (t.litCorners || 0) + 1;
+  if (ev.learned) t.learned = (t.learned || 0) + ev.learned.length;
 }
 
 /* A whole descent. */
 function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
-  const run = Run.newRun({ seed, start: (cfg && cfg.start) || 'library' });
+  const run = Run.newRun({ seed, start: (cfg && cfg.start) || 'library', depth: cfg && cfg.depth });
   const out = { seed, kind, cfg: player.cfg, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
   while (run.screen !== 'over' && steps++ < 4000) {
@@ -146,7 +153,7 @@ function playDescent(seed, kind, cfg) {
 function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 40503 >>> 0);
-  const run = Run.newRun({ seed, start: cfg && cfg.start });
+  const run = Run.newRun({ seed, start: cfg && cfg.start, depth: cfg && cfg.depth });
   run.act = floor; run.newFloor = false;
   for (const id of (cfg && cfg.relics) || []) Run.giveRelic(run, id);
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
