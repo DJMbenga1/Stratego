@@ -390,6 +390,10 @@ img.spr, .spr { image-rendering: pixelated; image-rendering: crisp-edges; }
 body.frame2 .cell.lake { background-image: var(--w2); }
 body.frame2 .spr.f1 { display: none; }
 body:not(.frame2) .spr.f2 { display: none; }
+body .spr.f1.blinker { display: block; }
+body .spr.f2.blinker { display: none; }
+body.blink .spr.f1.blinker { display: none; }
+body.blink .spr.f2.blinker { display: block; }
 #fog { background-repeat: repeat; background-size: 120vmax 67.5vmax; animation: drift 90s steps(180) infinite linear; }
 @keyframes drift { from { background-position: 0 0; } to { background-position: 120vmax 20vmax; } }
 .title-art span { position: absolute; display: block; }

@@ -18,7 +18,10 @@
     const u = S && S.url(name);
     if (!u) return `<span class="spr fb ${cls || ''}">${esc(fallback || '?')}</span>`;
     const u2 = !reduced && S.has(name + '@2') && S.url(name + '@2');
-    if (u2) return `<img class="spr f1 ${cls || ''}" src="${u}" alt="" draggable="false"><img class="spr f2 ${cls || ''}" src="${u2}" alt="" draggable="false">`;
+    if (u2) {
+      const k = name === 'e_hidden' ? ' blinker' : '';   // the face-down tile blinks rarely, not every frame
+      return `<img class="spr f1${k} ${cls || ''}" src="${u}" alt="" draggable="false"><img class="spr f2${k} ${cls || ''}" src="${u2}" alt="" draggable="false">`;
+    }
     return `<img class="spr ${cls || ''}" src="${u}" alt="" draggable="false">`;
   }
   const unitSpr = (side, type, cls) => spr((side === 'player' ? 'p_' : 'e_') + type, cls, C.MARKS[side][type]);
@@ -976,7 +979,11 @@
       render();
     });
     // Two-frame idle animation for sprites that have a second frame, and the water.
-    if (!reduced) setInterval(() => document.body.classList.toggle('frame2'), 650);
+    if (!reduced) {
+      setInterval(() => document.body.classList.toggle('frame2'), 650);
+      // Hidden horrors close their eyes together, briefly, every few seconds.
+      setInterval(() => { document.body.classList.add('blink'); setTimeout(() => document.body.classList.remove('blink'), 170); }, 3400);
+    }
     makeFog();
   }
 
