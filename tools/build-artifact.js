@@ -1,0 +1,29 @@
+'use strict';
+/* Bundle index.html, css and js into one self-contained HTML body fragment
+ * (no doctype/html/head/body wrapper), for hosting as a single page.
+ * Usage: node tools/build-artifact.js [out-file]   (default: dist/face-down.html)
+ */
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const out = process.argv[2] || path.join(root, 'dist', 'face-down.html');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+function between(a, b) {
+  const i = html.indexOf(a), j = html.indexOf(b);
+  if (i < 0 || j < 0) throw new Error('Missing marker ' + a + ' or ' + b);
+  return html.slice(i + a.length, j);
+}
+
+let page = between('<!-- artifact:start -->', '<!-- artifact:end-head -->') +
+           between('<!-- artifact:body -->', '<!-- artifact:end -->');
+
+page = page.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, href) =>
+  '<style>\n' + fs.readFileSync(path.join(root, href), 'utf8') + '</style>');
+page = page.replace(/<script src="([^"]+)"><\/script>/g, (_, src) =>
+  '<script>\n' + fs.readFileSync(path.join(root, src), 'utf8') + '</script>');
+
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, page.trim() + '\n');
+console.log('Wrote ' + out + ' (' + Math.round(page.length / 1024) + ' KB)');
