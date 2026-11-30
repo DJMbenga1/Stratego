@@ -367,6 +367,7 @@
     else if (page === 'title' || !run) html = renderTitle();
     else {
       if (run.mode === 'run') html += renderHud();
+      else html += `<header class="box hud"><div class="act">Quick skirmish<small>One fight, no expedition</small></div><div></div><div class="menu"><button type="button" class="btn ghost" data-act="howto">Rules</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div></header>`;
       if (ui.lastFight || run.screen === 'fight') html += renderFight();
       else if (run.screen === 'map') html += renderMap();
       else if (run.screen === 'reward') html += renderReward();
