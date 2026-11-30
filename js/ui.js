@@ -1258,15 +1258,25 @@
   }
   function placeTip(t, el) {
     const vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 10;
-    const r = el.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
-    let x = null, y = null;
+    t.style.width = '';
+    const r = el.getBoundingClientRect();
+    let tw = t.offsetWidth, th = t.offsetHeight, x = null, y = null;
     // On the board the card stands beside the board, level with the square, so it never hides the play.
+    // It takes the inspect panel's side when it can: that panel says the same things, while the other
+    // side holds the Ranks table, which stays readable (the keyboard cursor's card stays up for a while).
     const housing = el.classList.contains('cell') && el.closest('.housing');
     if (housing) {
       const b = housing.getBoundingClientRect();
-      if (b.right + m + tw <= vw) x = b.right + m; else if (b.left - m - tw >= 0) x = b.left - m - tw;
+      const insp = $('.side [aria-live]'), ir = insp && insp.getBoundingClientRect();
+      const right = b.right + m + tw <= vw, left = b.left - m - tw >= 0;
+      const inspLeft = ir && ir.width && ir.right <= b.left;
+      if (inspLeft && !left && b.left - 2 * m >= 240) {   // a narrow left column: the card takes its width
+        t.style.width = (b.left - 2 * m) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; x = m;
+      } else if (left && (inspLeft || !right)) x = b.left - m - tw; else if (right) x = b.right + m;
       if (x != null) y = r.top + r.height / 2 - th / 2;
     }
+    // An offer card's details go below it, so the cards beside it (and their buttons) stay in sight.
+    if (x == null && el.classList.contains('card') && r.bottom + m + th <= vh) { x = r.left; y = r.bottom + m; }
     if (x == null) {
       if (r.right + m + tw <= vw) { x = r.right + m; y = r.top; }
       else if (r.left - m - tw >= 0) { x = r.left - m - tw; y = r.top; }
@@ -1321,7 +1331,7 @@
     document.addEventListener('focusin', e => {
       const t = e.target.closest && e.target.closest('[data-tip]');
       if (t && e.target.matches(':focus-visible')) showTip(t, 'focus');
-      else if (tipFrom && tipFrom.src === 'focus') hideTip();
+      else if (tipFrom && (tipFrom.src === 'focus' || tipFrom.src === 'cursor')) hideTip();   // Tab moved on from the board or a row
     });
     document.addEventListener('focusout', e => { if (!e.relatedTarget && tipFrom && tipFrom.src === 'focus') hideTip(); });
     window.addEventListener('scroll', () => { if (tipFrom && tipFrom.src !== 'cursor') hideTip(); }, { passive: true });
