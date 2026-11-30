@@ -1,4 +1,4 @@
-/* Face Down: browser UI. Title, party picker, floor map, fights (deploy,
+/* None of Us May Wake: browser UI. Title, party picker, floor map, fights (deploy,
  * battle, result), rewards, recruits, shop, camp, events, game over, plus the
  * HUD, roster and menu. The enemy turn runs through the AI with a view only. */
 (function () {
@@ -435,7 +435,7 @@
         <span class="t-mid">${spr('e_hidden', '', '')}</span>
         <span class="t-right">${spr('e_runner', '', '')}</span>
       </div>
-      <h1 class="logo">Face Down</h1>
+      <h1 class="logo">None of Us<br>May Wake</h1>
       <p class="tagline">Wrenhaven, 1892. Under the town library the house goes down six floors to where the Sleeper lies. Every horror starts face down. Learn what each one is before it learns what you are.</p>
       <div class="menu-list">
         ${canContinue ? `<button type="button" class="btn" data-act="continue">Resume the descent</button>` : ''}

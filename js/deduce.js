@@ -1,4 +1,4 @@
-/* Face Down: deduction layer.
+/* None of Us May Wake: deduction layer.
  * Given what one side can observe about the other army, work out exactly
  * which types each hidden piece could still be (the "pencil marks"), and
  * how likely each one is if every consistent arrangement is equally likely.

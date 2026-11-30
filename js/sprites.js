@@ -1,4 +1,4 @@
-/* Face Down: pixel-art sprite registry and renderer.
+/* None of Us May Wake: pixel-art sprite registry and renderer.
  *
  * Art lives in data files (js/art-units.js, js/art-icons.js) that add entries to
  * FD.SpriteData. Each entry:

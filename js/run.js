@@ -1,4 +1,4 @@
-/* Face Down: the run. Map, nodes, the persistent army, sanity, silver, relics,
+/* None of Us May Wake: the run. Map, nodes, the persistent army, sanity, silver, relics,
  * rewards, shops, camps, events, and the fight controller that wraps the engine
  * (ambushes, sanity costs, kill credit, the enemy's beliefs at the end).
  * Plain JSON state, so a run can be saved and resumed.

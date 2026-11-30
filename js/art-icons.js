@@ -1,4 +1,4 @@
-/* Face Down: relic, map-node and UI icon pixel art. */
+/* None of Us May Wake: relic, map-node and UI icon pixel art. */
 (function (root) {
   const FD = root.FD = root.FD || {};
   const D = FD.SpriteData = FD.SpriteData || {};

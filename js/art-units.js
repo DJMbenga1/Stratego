@@ -1,4 +1,4 @@
-/* Face Down: the expedition's pixel art and the face-down tile.
+/* None of Us May Wake: the expedition's pixel art and the face-down tile.
  * p_warlord the Veteran, p_captain the Cultist, p_sapper the Antiquarian, p_seer the Medium,
  * p_assassin the Burglar, p_martyr the Congregant, p_mine the Chalk Sign, p_banner the Lullaby.
  * The horrors, bosses and floor tiles come from Wrenhaven: see js/art-wrenhaven.js. */

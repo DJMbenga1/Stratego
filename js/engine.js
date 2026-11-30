@@ -1,4 +1,4 @@
-/* Face Down: rules engine.
+/* None of Us May Wake: rules engine.
  * Pure game logic: board, pieces, legal moves, combat, win checks, and the
  * rule-bending hooks that relics, quirks, disguises and boss twists use.
  * State is plain JSON so it can be saved, cloned and snapshotted.

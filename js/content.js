@@ -1,4 +1,4 @@
-/* Face Down: content, set in Wrenhaven. 1892: under the town library the house goes down
+/* None of Us May Wake: content, set in Wrenhaven. 1892: under the town library the house goes down
  * six floors to where the Sleeper lies, and the horrors are Wrenhaven's own.
  * Themed names, relics, quirks, floors, encounters, bosses, starting parties and events.
  * Pure data plus small builder functions. (The run calls a floor an 'act' internally.)

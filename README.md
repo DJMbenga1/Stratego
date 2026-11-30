@@ -1,4 +1,6 @@
-# Face Down
+# None of Us May Wake
+
+*Long, long, the water at the stair, / And short the step we take, / And fall, and fall, and fall asleep, / That none of us may wake.* (the Congregation's hymn)
 
 A tactics roguelike set under Wrenhaven, inspired by Stratego. It is 1892, and under the town library the house goes down six floors to where the Sleeper lies. You lead a party down the old service stair to read this year's Lullaby at the tide. Every horror starts face down: you learn what each one is by deduction, by study, or by attacking it, while bluffing about your own pieces.
 
@@ -12,7 +14,7 @@ Open `index.html` in a browser. There's no build step and no dependencies. Fonts
 npm test         # rules, deduction, AI, floors, twists and full-run tests (Node 18+)
 npm run sim      # AI vs AI single fights: win rates, endings, length
 npm run runsim   # whole descents played by the AI with sensible choices
-npm run build    # bundle into one file: dist/face-down.html
+npm run build    # bundle into one file: dist/none-of-us-may-wake.html
 node tools/port-wrenhaven.js ../wrenhaven   # re-port the art from a Wrenhaven checkout
 ```
 

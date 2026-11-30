@@ -1,5 +1,5 @@
 'use strict';
-/* Playtest players for Face Down.
+/* Playtest players for None of Us May Wake.
  *
  * naive: the game's own one-ply AI moves its pieces; simple, sensible run choices; no disguises or lantern.
  * smart: Perfect-Information Monte Carlo search. For each move it samples K worlds consistent with what

@@ -108,10 +108,10 @@ img.spr, .spr { image-rendering: pixelated; image-rendering: crisp-edges; }
 }
 
 /* ---------- Title ---------- */
-.title-screen { display: grid; gap: 22px; justify-items: center; text-align: center; padding-top: clamp(16px, 5vh, 56px); }
-.title-art { position: relative; width: min(100%, 520px); height: clamp(150px, 30vw, 230px); }
+.title-screen { display: grid; gap: 16px; justify-items: center; text-align: center; padding-top: clamp(12px, 3vh, 40px); }
+.title-art { position: relative; width: min(100%, 520px); height: clamp(130px, 22vw, 190px); }
 .title-art .spr { position: absolute; }
-.logo { font: 400 clamp(60px, 13vw, 120px)/.9 var(--title); color: var(--ink); margin: 0; text-shadow: 0 4px 0 var(--void), 0 0 24px rgba(224, 123, 224, .35); }
+.logo { font: 400 clamp(50px, 10vw, 104px)/.95 var(--title); color: var(--ink); margin: 0; text-shadow: 0 4px 0 var(--void), 0 0 24px rgba(224, 123, 224, .35); }
 .tagline { font-size: 21px; color: var(--muted); max-width: 34em; margin: 0; }
 .menu-list { display: grid; gap: 10px; width: min(100%, 360px); }
 .menu-list .btn { width: 100%; min-height: 52px; font-size: 22px; }

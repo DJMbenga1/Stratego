@@ -1,4 +1,4 @@
-/* Face Down: tiny WebAudio synth for sound effects. No audio files.
+/* None of Us May Wake: tiny WebAudio synth for sound effects. No audio files.
  * FD.Audio.play(name); FD.Audio.muted = true|false. Starts on the first user gesture. */
 (function (root) {
   'use strict';

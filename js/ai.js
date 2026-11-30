@@ -1,4 +1,4 @@
-/* Face Down: enemy AI.
+/* None of Us May Wake: enemy AI.
  * The AI never sees the real state. It gets a view (opponent types hidden
  * unless revealed, disguises shown as their false type), builds beliefs with
  * the same deduction layer the player uses, and scores each legal move by

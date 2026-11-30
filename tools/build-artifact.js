@@ -1,13 +1,13 @@
 'use strict';
 /* Bundle index.html, css and js into one self-contained HTML body fragment
  * (no doctype/html/head/body wrapper), for hosting as a single page.
- * Usage: node tools/build-artifact.js [out-file]   (default: dist/face-down.html)
+ * Usage: node tools/build-artifact.js [out-file]   (default: dist/none-of-us-may-wake.html)
  */
 const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const out = process.argv[2] || path.join(root, 'dist', 'face-down.html');
+const out = process.argv[2] || path.join(root, 'dist', 'none-of-us-may-wake.html');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 function between(a, b) {
