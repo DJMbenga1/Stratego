@@ -246,6 +246,7 @@
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: playerArmy, enemy: enemyArmy }, maxTurns,
       mods: { player: Object.assign({}, fx.mods, run.mode === 'run' ? { stare: true } : {}), enemy: {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
+      tide: node.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));
     Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));

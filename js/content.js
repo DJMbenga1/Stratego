@@ -153,7 +153,7 @@
   const SCALE = {
     fight: [0.85, 0.95, 1.05, 1.1, 1.15, 1.2],
     elite: [0.95, 1.05, 1.1, 1.15, 1.2, 1.25],
-    boss:  [0, 0, 1.0, 1.1, 1.0, 0],
+    boss:  [0, 1.05, 1.05, 1.1, 1.0, 0],
   };
   // How many movers beyond yours the horrors may ever bring, by kind of fight and floor.
   const OVER = {
@@ -254,9 +254,9 @@
   // Each floor has two masters; a descent meets one of them, dealt when it sets out.
   Object.assign(BOSSES, {
     watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true,
-      text: 'It keeps the stacks at night with a lamp on a pole. Every fourth turn the lamp goes round, and whatever of yours stands in its light is seen.',
+      text: 'It keeps the stacks at night with a lamp on a pole. Every fifth turn the lamp goes round, and whatever of yours stands in its light is seen.',
       army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 2, banner: 1 }),
-      twists: [{ kind: 'lamp', every: 4 }] },
+      twists: [{ kind: 'lamp', every: 5 }] },
     lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true,
       text: 'It has taken a room over the bindery and will not be put out. Its Volume is walled in with Counterfeits, and every fifth turn it moves its things about.',
       army: () => ({ warlord: 1, captain: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true,
@@ -270,9 +270,9 @@
       army: () => ({ warlord: 1, captain: 2, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'vigil', every: 5 }, { kind: 'mend', every: 5 }] },
     mothmother: { act: 5, name: 'The Moth-Mother', sprite: 'b_mothmother', alt: true,
-      text: 'Her children come to any light. Each time you stare or unshutter the Lantern, one of your hidden pieces is found out, and every fifth turn the moths go round with a lamp of their own.',
+      text: 'Her children come to any light. Each time you stare or unshutter the Lantern, one of your hidden pieces is found out, and every third turn the moths go round with a lamp of their own.',
       army: () => ({ warlord: 2, captain: 2, sapper: 2, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }), moths: true,
-      twists: [{ kind: 'lamp', every: 5 }] },
+      twists: [{ kind: 'lamp', every: 3 }] },
     mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true,
       text: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more; it feels every loss of your sanity and learns one of your pieces by it; and every fourth turn the dream shifts.',
       army: (fielded) => {

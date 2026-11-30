@@ -983,7 +983,7 @@
         <li><b>Win a fight</b> by seizing the ${E('banner')} or destroying every horror that can move.</li>
         <li><b>Pencil marks</b> show what each hidden horror could still be: ${marks}. A horror that moves can’t be a ${E('mine')} or the ${E('banner')}; one that flies is a ${E('runner')}.</li>
         <li><b>Sounds.</b> Every kind of horror moves with a sound of its own: a wet drag, a dry scratching, or nothing at all. Which kind makes which is different every descent. Once you have seen a horror you heard, you know its kind’s sound, and the pencil marks use it.</li>
-        <li><b>The tide.</b> On the two deepest floors, at the 25th turn the tide turns and both books are found out, yours and theirs.</li>
+        <li><b>The tide.</b> On the two deepest floors, at the 25th turn of a fight against anything but their masters, the tide turns and both books are found out, yours and theirs.</li>
         <li><b>The Eye in the Wall.</b> From the third floor down, eyes are set in the walls. A piece of yours standing beside one is seen for what it is, and it costs you a little sanity.</li>
         <li><b>Bluff.</b> The horrors know only what you’ve shown them, and they reason the way you do. A disguise shows them a false rank until it fights, moves in a way it couldn’t, or they see the real one.</li>
         <li><b>Ambush:</b> win a fight the horrors expected to win, for silver.</li>
