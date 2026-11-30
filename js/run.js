@@ -102,6 +102,7 @@
     return q;
   }
   function quirkName(q) { return C.QUIRKS[q].name; }
+  function articleOf(word) { return /^[AEIOU]/.test(word) ? 'An' : 'A'; }
   function canPromote(u) { return !!C.PROMOTE[u.type]; }
   function promote(run, uid) {
     const u = run.army.find(x => x.uid === uid);
@@ -518,11 +519,11 @@
         // As in Stratego, a fight is a fight: whoever fell in it stands up again after it.
         summary.wounded.push({ name: u.name, type: u.type, by: p.killedBy });
       }
-      for (const at of [2, 5]) if (before < at && u.kills >= at) { const q = giveQuirk(run, u); if (q) summary.quirks.push({ name: u.name, quirk: q }); }
+      for (const at of [2, 5]) if (before < at && u.kills >= at) { const q = giveQuirk(run, u); if (q) summary.quirks.push({ name: u.name, type: u.type, quirk: q }); }
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 4.
       const every = fx.run.fieldPromote;
       if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
-        const r = promote(run, u.uid); if (r) (summary.promoted = summary.promoted || []).push({ name: u.name, to: r.to });
+        const r = promote(run, u.uid); if (r) (summary.promoted = summary.promoted || []).push({ name: u.name, from: r.from, to: r.to });
       }
     }
     if (won) {
@@ -605,17 +606,17 @@
   }
 
   function takeOffer(run, o) {
-    if (o.kind === 'unit') { const u = addUnit(run, o.type); if (o.name) u.name = o.name; return `${u.name} the ${C.name('player', u.type)} joins the expedition.`; }
+    if (o.kind === 'unit') { const u = addUnit(run, o.type); if (o.name) u.name = o.name; return `${articleOf(C.name('player', u.type))} ${C.label('player', u.type)} joins the expedition.`; }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
-    if (o.kind === 'promote') { const p = promote(run, o.uid); return p ? `${p.unit.name} is now a ${C.name('player', p.to)}.` : ''; }
+    if (o.kind === 'promote') { const p = promote(run, o.uid); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.` : ''; }
     if (o.kind === 'refit') {
       const u = run.army.find(x => x.uid === o.uid);
       if (!u || (run.parts || 0) < 3) return '';
       run.parts -= 3;
-      if (o.what === 'rank') { const p = promote(run, u.uid); return p ? `Refitted: ${u.name} is now a ${C.name('player', p.to)}.` : ''; }
+      if (o.what === 'rank') { const p = promote(run, u.uid); return p ? `Refitted: your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.` : ''; }
       const q = o.what === 'armour' ? 'steady' : 'quick';
       if (u.quirks.indexOf(q) < 0) u.quirks.push(q);
-      return `Refitted: ${u.name} has ${o.what === 'armour' ? 'armour (wins tied fights)' : 'gears (moves two squares)'}.`;
+      return `Refitted: your ${C.label('player', u.type)} has ${o.what === 'armour' ? 'armour (wins tied fights)' : 'gears (moves two squares)'}.`;
     }
     return '';
   }
@@ -678,8 +679,8 @@
     if (!s || run.silver < priceOf(run, s.price)) return null;
     price = priceOf(run, s.price);
     if (what === 'rest') { sanity(run, 12); text = 'You sleep without dreaming. Mostly.'; }
-    if (what === 'promote') { const r = promote(run, arg); if (!r) return null; text = `${r.unit.name} is now a ${C.name('player', r.to)}.`; }
-    if (what === 'cleanse') { const u = run.army.find(x => x.uid === arg); if (!u || u.quirks.indexOf('marked') < 0) return null; u.quirks = u.quirks.filter(q => q !== 'marked'); text = `${u.name} is no longer watched.`; }
+    if (what === 'promote') { const r = promote(run, arg); if (!r) return null; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.`; }
+    if (what === 'cleanse') { const u = run.army.find(x => x.uid === arg); if (!u || u.quirks.indexOf('marked') < 0) return null; u.quirks = u.quirks.filter(q => q !== 'marked'); text = `Your ${C.label('player', u.type)} is no longer watched.`; }
     silver(run, -price);
     return text;
   }
@@ -690,10 +691,10 @@
   function campWhelp(run) {
     if (!canWhelp(run)) return null;
     const u = addUnit(run, 'runner'); leave(run);
-    return `Two of the dogs have whelped in the straw. ${u.name} the ${C.name('player', 'runner')} joins the pack.`;
+    return `Two of the dogs have whelped in the straw. A new ${C.label('player', u.type)} joins the pack.`;
   }
   function campRest(run) { const n = restAmount(run); sanity(run, n); leave(run); return `You rest by the fire. (+${n} sanity)`; }
-  function campTrain(run, uid) { const r = promote(run, uid); if (!r) return null; leave(run); return `${r.unit.name} is now a ${C.name('player', r.to)}.`; }
+  function campTrain(run, uid) { const r = promote(run, uid); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.`; }
 
   /* ---------- Events ---------- */
   function openEvent(run) {
