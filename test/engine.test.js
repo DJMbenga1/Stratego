@@ -631,3 +631,27 @@ test('two Walking Engines on one side rest together, and move when nothing else 
   assert.ok(Engine.movesFor(s, Engine.byId(s, 'p0')).length > 0);
   assert.ok(Engine.movesFor(s, Engine.byId(s, 'p1')).length > 0);
 });
+
+test('review fixes: a runner going exactly two squares beside a walking pack is not given away; the AI never leans on a piece it is about to take', () => {
+  // Horror side (the Sleeper copying the Kennel): a Lamp-Moth going two squares reads as a pack step; three is a flight.
+  const s = setup([['captain', 5, 0], ['banner', 5, 5]], [['runner', 0, 0], ['runner', 0, 2], ['banner', 0, 5]]);
+  s.mods.enemy.pack = ['warlord', 'runner', 'seer', 'martyr']; s.turn = 'enemy';
+  Engine.applyMove(s, { pieceId: 'e0', r: 2, c: 0 });
+  assert.equal(Engine.byId(s, 'e0').movedFar, false);
+  s.turn = 'enemy';
+  Engine.applyMove(s, { pieceId: 'e1', r: 3, c: 2 });
+  assert.equal(Engine.byId(s, 'e1').movedFar, true);
+  // A pack of runners only (the Moth-Mother) walks nowhere new, so two squares is still a flight.
+  const t = setup([['captain', 5, 0], ['banner', 5, 5]], [['runner', 0, 0], ['banner', 0, 5]]);
+  t.mods.enemy.pack = ['runner']; t.turn = 'enemy';
+  Engine.applyMove(t, { pieceId: 'e0', r: 2, c: 0 });
+  assert.equal(Engine.byId(t, 'e0').movedFar, true);
+  // The AI: taking p0 leaves p1 with no friend beside it, so p1's counter-attack is a plain tie.
+  const u = setup([['seer', 3, 2], ['captain', 4, 2], ['banner', 5, 5]], [['captain', 2, 2], ['banner', 0, 5]]);
+  for (const p of u.pieces) p.revealed = true;
+  u.turn = 'enemy';
+  const score = () => AI.scoreMoves(Engine.viewFor(u, 'enemy'), { noise: false }).find(x => x.m.attack === 'p0').s;
+  const plain = score();
+  u.mods.player.formation = true;
+  assert.ok(Math.abs(score() - plain) < 0.5, `formation of a piece about to fall changed the score: ${plain} -> ${score()}`);
+});

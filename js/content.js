@@ -30,7 +30,7 @@
   };
   function name(side, type) { return NAMES[side][type]; }
   function short(side, type) { const n = NAMES[side][type]; return SHORT[n] || n; }
-  function plural(side, type) { const n = NAMES[side][type]; return PLURAL[n] || n + 's'; }
+  function plural(side, type) { const n = NAMES[side][type]; return PLURAL[n] || (/man$/.test(n) ? n.slice(0, -3) + 'men' : n + 's'); }
   function label(side, type) {
     const i = Engine.INFO[type];
     return i.mover ? `${NAMES[side][type]} (${i.rank})` : NAMES[side][type];
@@ -58,21 +58,24 @@
     out.push(I.far ? 'Moves any distance in a straight line, and can attack at the end of the run.' : dog ? 'Moves one or two squares in a line: up, down, left or right.' : 'Moves one square: up, down, left or right.');
     const r = I.rank;
     const below = r > 1 ? (r === 2 ? 'rank 1' : `ranks ${r - 1} and below`) : null;
-    const winsTies = MS.tiesWin || (type === 'warlord' && MS.warlordTies) || (type === 'captain' && MS.captainTies);
-    const tie = winsTies ? `Wins against a ${r}.` : `Ties with a ${r}: both fall.`;
+    const tieRule = M => M.tiesWin || (type === 'warlord' && M.warlordTies) || (type === 'captain' && M.captainTies);
+    const winsTies = tieRule(MS), losesTies = tieRule(MO);
+    const tie = winsTies && losesTies ? `Ties with a ${r}: both fall (both sides win ties).` : winsTies ? `Wins against a ${r}.` : losesTies ? `Loses to a ${r} as well.` : `Ties with a ${r}: both fall.`;
     if (r === 5) out.push(`Beats every rank below 5. ${tie}`);
     else out.push(`${below ? `Beats ${below}. ` : ''}${tie} Loses to ${r === 4 ? 'a 5' : `rank ${r + 1} and above`}.`);
-    if (type === 'warlord') out.push(MS.engineFive ? `${yours ? 'A machine: n' : 'N'}o 1 can destroy it, by attacking it or by falling to it. It moves only on odd-numbered turns, unless it is ${its} last piece that can move.` : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
+    if (type === 'warlord') out.push(MS.engineFive ? `${yours ? 'A machine: n' : 'N'}o 1 can destroy it, by attacking it or by falling to it. It moves only on odd-numbered turns, unless nothing of ${yours ? 'yours' : 'theirs'} but a ${yours ? '5' : name('enemy', 'warlord')} can move.` : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
+    if (type === 'captain' && MO.assassinKillsCaptain) out.push(`But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
     if (type === 'assassin') out.push(MO.engineFive ? `It cannot hurt ${yours ? 'their' : 'your'} ${N('warlord')}: there is no eye to put out.` : `Attacking first, it destroys the ${N('warlord')}.`);
     if (type === 'assassin' && MS.assassinKillsCaptain) out.push(`Attacking first, it destroys ${articleOf(N('captain'))} ${N('captain')} too.`);
     if (type === 'sapper') out.push(yours || !MP.wardsHold ? `Clears ${articleOf(N('mine'))} ${N('mine')} safely. Every other piece that attacks one is destroyed.` : `Your traps hold it too.`);
     if (type === 'martyr') out.push(MO.engineFive ? `Whatever destroys it is destroyed too, except ${yours ? 'their' : 'your'} ${N('warlord')}.` : 'Whatever destroys it is destroyed too.');
     if (type === 'seer') out.push(`${MS.extraWithdraw ? (MS.extraWithdraw === 1 ? 'Twice' : `${MS.extraWithdraw + 1} times`) + ' a fight' : 'Once a fight'}${yours && MS.extraWithdraw ? ' (with the Planchette)' : ''}, if its attack would lose, it draws back instead. Both pieces are still revealed.`);
     if (type === 'sapper' && MS.sapperWithdraw) out.push('Once a fight, if its attack would lose, it draws back instead.');
-    if (!yours && MS.anyWithdraw) out.push(`The horrors’ first ${MS.anyWithdraw === 1 ? 'attack' : MS.anyWithdraw + ' attacks'} each fight that would lose draw back instead.`);
-    if (MS.formation) out.push(`Wins tied fights when another of ${its} pieces stands beside it.`);
+    if (!yours && MS.anyWithdraw) out.push(`${MS.anyWithdraw === 1 ? 'Once' : MS.anyWithdraw === 2 ? 'Twice' : MS.anyWithdraw + ' times'} a fight, shared by all the horrors (and besides a Listener’s own), an attack that would lose draws back instead.`);
+    if (MS.formation) out.push(`Wins tied fights when another of ${its} pieces stands beside it, unless the other piece wins ties too.`);
+    if (MO.formation) out.push(`Loses tied fights to ${yours ? 'a horror' : 'a piece of yours'} with another of ${yours ? 'its' : 'yours'} beside it, unless it wins ties too.`);
     if (dog) out.push(yours ? 'Wins tied fights when it attacks beside another of your dogs.' : `Wins tied fights when it attacks beside another of its ${MS.pack.map(t => plural('enemy', t)).join(' or ')}.`);
-    if (MS.tunnel) out.push('Can tunnel under one square of shelving, water or rock to the open square beyond.');
+    if (MS.tunnel) out.push('Can tunnel under one square of shelving, water or rock (never an Eye) to the open square beyond.');
     return out;
   }
   function rulesLine(side, type) {
@@ -124,7 +127,7 @@
   const QUIRKS = {
     steady: { name: 'Steady', text: 'Wins tied fights.' },
     sense:  { name: 'Forgery-sense', text: 'Knows a Counterfeit: attacks one and clears it, as your 3 does.' },
-    quick:  { name: 'Light-footed', text: 'Can move two squares in a line. The horrors take it for a runner.' },
+    quick:  { name: 'Light-footed', text: 'Can move two squares in a line. The horrors take it for a runner (in the Kennel, for a dog).' },
     marked: { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true },
   };
   const EARNABLE = ['steady', 'sense', 'quick'];
@@ -255,14 +258,14 @@
     const times = n => n === 1 ? 'Once' : n === 2 ? 'Twice' : `${n} times`;
     const out = [];
     if (m.tiesWin) out.push('It wins every tied fight: when ranks are equal, only your piece falls.');
-    if (m.engineFive) out.push(`No 1 of yours can destroy its ${name('enemy', 'warlord')} (5), by attacking it or by falling to it. It moves only on odd-numbered turns, unless it is all the horrors have left that can move.`);
+    if (m.engineFive) out.push(`No 1 of yours can destroy its ${name('enemy', 'warlord')} (5), by attacking it or by falling to it. It moves only on odd-numbered turns, unless no horror but a ${name('enemy', 'warlord')} can move.`);
     if (m.formation) out.push('Its pieces win tied fights when another of its pieces stands beside them.');
     if (m.pack && m.pack.length) {
       const list = ts => { const k = ts.map(E); return k.length > 1 ? k.slice(0, -1).join(', ') + ' and ' + k[k.length - 1] : k[0]; };
       const walkers = m.pack.filter(t => !Engine.INFO[t].far);
       out.push(`Its ${list(m.pack)} win tied fights when they attack beside another of them.` + (walkers.length ? ` Its ${list(walkers)} move one or two squares in a line.` : ''));
     }
-    if (m.tunnel) out.push('Its pieces can tunnel under one square of shelving, water or rock to the open square beyond.');
+    if (m.tunnel) out.push('Its pieces can tunnel under one square of shelving, water or rock (never an Eye) to the open square beyond.');
     if (m.captainTies && m.warlordTies) out.push(`Its ${E('captain')} and its ${E('warlord')} win tied fights.`);
     else if (m.captainTies) out.push(`Its ${E('captain')} win tied fights.`);
     else if (m.warlordTies) out.push(`Its ${E('warlord')} win tied fights.`);
@@ -270,6 +273,7 @@
     if (m.anyWithdraw) out.push(`${times(m.anyWithdraw)} a fight, an attack of its that would lose draws back instead. Both pieces are still revealed.`);
     if (m.extraWithdraw) out.push(`Its ${E('seer')} can draw back from ${m.extraWithdraw + 1} losing attacks a fight, not one.`);
     if (m.sapperWithdraw) out.push(`Its ${E('sapper')} can draw back from one losing attack a fight.`);
+    if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies) out.push('If your piece wins ties too, the tie stands: both fall.');
     return out;
   }
   /* Which horror kinds a doctrine changes, for marking the Ranks ladder. */

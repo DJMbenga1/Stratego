@@ -109,12 +109,12 @@
    * plus the tie-winning doctrines that depend on who stands beside it (formation; pack when attacking).
    * `type` is the piece's type, or a guess at it for a hidden opponent. Friends of unknown type count
    * for formation, never for pack. */
-  function posQuirks(view, p, type, r, c, attacking, foeId) {
+  function posQuirks(view, p, type, r, c, attacking, foeId, goneId) {
     const m = view.mods[p.owner] || {}, out = (p.quirks || []).slice();
     if (!m.formation && !(attacking && m.pack)) return out;
     const near = pred => Engine.DIRS.some(([dr, dc]) => {
       const f = Engine.inBounds(view, r + dr, c + dc) && Engine.pieceAt(view, r + dr, c + dc);
-      return f && f.id !== p.id && f.id !== foeId && f.owner === p.owner && f.alive && pred(f);
+      return f && f.id !== p.id && f.id !== foeId && f.id !== goneId && f.owner === p.owner && f.alive && pred(f);
     });
     if (m.formation && near(() => true)) out.push('steady');
     else if (attacking && m.pack && m.pack.indexOf(type) >= 0 && near(f => f.type && m.pack.indexOf(f.type) >= 0)) out.push('steady');
@@ -217,7 +217,7 @@
         for (const ty in dq) {
           if (!INFO[ty].mover) continue;
           if (reach === -1 && !INFO[ty].far) continue;
-          const res = out(ty, p.type, false, mine, posQuirks(view, q, ty, q.r, q.c, true, p.id));
+          const res = out(ty, p.type, false, mine, posQuirks(view, q, ty, q.r, q.c, true, p.id, ignoreId));
           if (res === 'attacker' || res === 'capture') pr += dq[ty];
           else if (res === 'both') pr += dq[ty] * 0.5;
         }
@@ -226,7 +226,7 @@
       return Math.min(t, 1) * v * (revealed ? 0.85 : 0.45);
     }
 
-    function positional(r, c, p) {
+    function positional(r, c, p, goneId) {
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
       let v = (AGGRESSION[p.type] || 0) * prog;
@@ -237,13 +237,14 @@
         const dq = dist(q);
         v += (dq.banner || 0) * 2.2 * w;
         let prey = 0, danger = 0, win = 0, lose = 0;
+        if (q.id === goneId) continue;
         const atk = posQuirks(view, p, p.type, r, c, true, q.id), def = posQuirks(view, p, p.type, r, c, false, q.id);
         for (const ty in dq) {
-          const res = out(p.type, ty, true, atk, posQuirks(view, q, ty, q.r, q.c, false, p.id));
+          const res = out(p.type, ty, true, atk, posQuirks(view, q, ty, q.r, q.c, false, p.id, goneId));
           if (res === 'attacker' && ty !== 'banner') prey += dq[ty] * val(ty, opp);
           if (res === 'attacker' || res === 'capture') win += dq[ty];
           if (res === 'defender') lose += dq[ty];
-          if (INFO[ty].mover && out(ty, p.type, false, def, posQuirks(view, q, ty, q.r, q.c, true, p.id)) === 'attacker') danger += dq[ty];
+          if (INFO[ty].mover && out(ty, p.type, false, def, posQuirks(view, q, ty, q.r, q.c, true, p.id, goneId)) === 'attacker') danger += dq[ty];
         }
         v += prey * 0.25 * w;
         v -= danger * val(p.type, me) * 0.12 * w;
@@ -298,7 +299,7 @@
         if (db <= 2) s += 2.5 / db;
       }
       const there = threatAt(m.r, m.c, p, true, q.id);
-      s += survive * (here - there + positional(m.r, m.c, p) - positional(p.r, p.c, p));
+      s += survive * (here - there + positional(m.r, m.c, p, q.id) - positional(p.r, p.c, p));
       return s + noise;
     }
 

@@ -449,8 +449,11 @@
       ev.reveals.push(q.id);
     } else {
       // A pack dog's two squares are its doctrine, open to the other side: they don't mark it as a runner.
-      const packStep = legal.step2 && s.mods[p.owner].pack && s.mods[p.owner].pack.indexOf(p.type) >= 0;
-      const dist = legal.tunnel || packStep ? 1 : Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
+      // Where a side's pack walks two squares, any two-square step of that side reads the same way, runners'
+      // included, or a runner going exactly two would give itself away against the dogs.
+      const pk = s.mods[p.owner].pack, span = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
+      const packStep = !legal.tunnel && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
+      const dist = legal.tunnel || packStep ? 1 : span;
       ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.packStep = !!packStep;
       p.moved = true;
       if (dist > 1) p.movedFar = true;
