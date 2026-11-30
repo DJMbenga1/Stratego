@@ -33,7 +33,7 @@ node tools/playbot/analyze.js smart=smart.json                                  
 - **Bluffing:** the horrors reason from what you have shown them. A disguise shows them a false rank until that piece fights or moves in a way the false rank can't.
 - Pieces that fall in a fight are back for the next one.
 
-The game teaches itself: a coach explains each rule the first time it comes up, the Ranks table in every fight shows who beats whom, and How to play is one key away.
+The game teaches itself: a coach explains each rule the first time it comes up, both armies stand beside the board in every fight, rank by rank (yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out), and How to play is one key away.
 
 | Rank | Horrors | What it does |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ Every party plays the same ranks, but each calls them by its own names, looks li
 
 ## The descent
 
-Six floors, each on an 8×8 board set up two rows deep, with three layouts per floor dealt for each fight. Between fights: elite fights (for a relic), traders, rest sites, recruits and events. Each floor ends at its master, one of two dealt per descent. Every master's horrors fight by a **doctrine** of their own, as your expedition does (first line of its box; ✦ in the Ranks table), and each has a **twist**:
+Six floors, each on an 8×8 board set up two rows deep, with three layouts per floor dealt for each fight. Between fights: elite fights (for a relic), traders, rest sites, recruits and events. Each floor ends at its master, one of two dealt per descent. Every master's horrors fight by a **doctrine** of their own, as your expedition does (first line of its box; ✦ in their army column), and each has a **twist**:
 
 | Floor | Ground | One master: doctrine; twist | Or the other: doctrine; twist |
 | --- | --- | --- | --- |

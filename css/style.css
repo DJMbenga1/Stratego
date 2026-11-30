@@ -203,33 +203,123 @@ button.tab:focus-visible { outline: 3px solid var(--glow); outline-offset: -3px;
 .legend .spr { width: 24px; height: 24px; }
 
 /* ---------- Fight layout ---------- */
-/* Phone: board, then the panels. Laptop: board with one column of panels. Wide: a column each side. */
-.fight { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "play" "left" "right"; }
+/* The arena: the board in the middle, your army in a column at its left and the horrors' at its right.
+ * The panels stand in one column beside the arena, or below it on a phone, where the two armies become
+ * strips: theirs above the board (their side of it), yours below. */
+.fight { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "play" "side"; }
 .fight > .play { grid-area: play; }
-.fight > .side.left { grid-area: left; }
-.fight > .side.right { grid-area: right; }
+.fight > .side { grid-area: side; }
 .side { align-content: start; }
 @media (min-width: 900px) {
-  .fight { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); grid-template-areas: "play left" "play right"; grid-template-rows: auto minmax(0, 1fr); align-items: start; }
+  .fight { grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); grid-template-areas: "play side"; align-items: start; }
 }
 @media (min-width: 1240px) {
-  .fight { grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(280px, 330px); grid-template-areas: "left play right"; grid-template-rows: minmax(0, 1fr); }
+  .fight { grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); }
 }
 .play { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.arena { --rw: 0px; --gap: 8px; }
+.arena-in { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); grid-template-areas: "theirs" "stage" "yours"; }
+.arena-in > .stage { grid-area: stage; }
+.arena-in > .armycol.you { grid-area: yours; }
+.arena-in > .armycol.foe { grid-area: theirs; }
 .stage { display: grid; justify-items: center; }
 .housing { width: min(100%, max(300px, calc(100svh - 150px))); }
+@media (min-width: 900px) {
+  .arena { --rw: 100px; }
+  .arena-in { grid-template-columns: var(--rw) minmax(0, 1fr) var(--rw); grid-template-areas: "yours stage theirs"; align-items: start; }
+}
+@media (min-width: 1240px) { .arena { --rw: 150px; } }
 @media (min-width: 900px) and (min-height: 620px) {
   body.fit .fight { flex: 1 1 0; min-height: 0; align-items: stretch; }
   body.fit .fight > * { min-height: 0; }
   body.fit .fight > .side { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge2) transparent; }
   body.fit .play { height: 100%; }
-  /* The stage takes every pixel the column leaves, and the board is the largest square that fits in it. */
-  body.fit .stage { flex: 1 1 0; min-height: 300px; container-type: size; place-items: center; }
-  body.fit .housing { width: min(100cqw, calc(100cqh * var(--cols) / var(--rows))); }
+  /* The arena takes every pixel the column leaves. The board is the largest square that fits between the
+   * two armies, and the armies stand right against it, as tall as the board. */
+  body.fit .arena { flex: 1 1 0; min-height: 300px; container-type: size; }
+  body.fit .arena-in {
+    --bw: min(calc(100cqw - 2 * var(--rw) - 2 * var(--gap)), calc(100cqh * var(--cols) / var(--rows)));
+    height: 100%; grid-template-columns: var(--rw) var(--bw) var(--rw); grid-template-rows: calc(var(--bw) * var(--rows) / var(--cols));
+    justify-content: center; align-content: center; align-items: stretch;
+  }
+  body.fit .stage { min-height: 0; place-items: center; }
+  body.fit .housing { width: 100%; }
+  body.fit .armycol { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge2) transparent; }
 }
-@media (min-width: 900px) and (max-width: 1239px) and (min-height: 620px) {
-  body.fit .fight > .side.left { max-height: 48vh; }
+
+/* The army columns: every piece, each rank once and highest first. */
+.armycol {
+  background: var(--panel); clip-path: var(--notch); padding: 8px 6px;
+  box-shadow: inset 0 0 0 2px var(--edge), inset 0 0 0 4px var(--void);
+  display: flex; flex-direction: column; gap: 4px; align-content: start; min-height: 0;
 }
+.armycol.you { box-shadow: inset 0 0 0 2px var(--amber-d), inset 0 0 0 4px var(--void); }
+.armycol.foe { box-shadow: inset 0 0 0 2px var(--glow-d), inset 0 0 0 4px var(--void); }
+.armycol-head { display: grid; line-height: 1.1; padding: 0 2px 2px; border-bottom: 1px solid var(--edge); }
+.armycol-head b { font: 400 22px/1 var(--title); color: var(--amber-l); }
+.armycol.foe .armycol-head b { color: #f4b6f4; }
+.armycol-head small { font-size: 13px; color: var(--muted); }
+.rg { display: grid; gap: 1px; }
+.rg-head { display: flex; align-items: baseline; gap: 5px; min-width: 0; font-size: 13px; line-height: 1.1; padding: 0 2px; }
+.rg-head:hover { background: var(--panel2); }
+.rg-rk { flex: none; font: 400 18px/1 var(--title); color: var(--amber-l); min-width: .7em; }
+.armycol.foe .rg-rk { color: #f4b6f4; }
+.rg-rk.word { font: 400 13px/1 var(--px); text-transform: uppercase; letter-spacing: .04em; }
+.rg-nm { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rg-head .ruled { color: var(--blood); flex: none; }
+.rg-pcs { display: flex; flex-wrap: wrap; gap: 2px; }
+.pc {
+  --pc: 28px; position: relative; flex: none; width: var(--pc); height: var(--pc); display: grid; place-items: center;
+  background: var(--panel2); clip-path: var(--notch);
+}
+@media (min-width: 1240px) { .pc { --pc: 33px; } }
+.pc .spr { width: 86%; height: 86%; display: block; }
+.pc-rk {
+  position: absolute; right: 1px; bottom: 0; font: 400 13px/1 var(--px); color: var(--amber-l);
+  text-shadow: 1px 1px 0 var(--void), -1px -1px 0 var(--void), 1px -1px 0 var(--void), -1px 1px 0 var(--void);
+}
+.pc.foe .pc-rk { color: #f4b6f4; }
+.pc-badge { position: absolute; top: 0; right: 0; width: 42%; height: 42%; display: grid; place-items: center; }
+.pc-badge .spr { width: 100%; height: 100%; }
+.pc.you { box-shadow: inset 0 0 0 2px #5a3a1a; }
+.pc.you.seen { box-shadow: inset 0 0 0 2px var(--amber-d); }
+.pc.foe.known { box-shadow: inset 0 0 0 2px var(--glow-d); }
+/* A horror not found yet: a grey shape, its kind known from the army list but not where it stands. */
+.pc.foe.hidden { background: var(--void); box-shadow: inset 0 0 0 1px #2a2338; }
+.pc.foe.hidden .spr { filter: grayscale(1) brightness(.55) contrast(.8); opacity: .7; }
+.pc.foe.hidden .pc-rk { color: var(--dim); }
+/* Destroyed: dimmed and crossed out where it stood. */
+.pc.dead { background: #120e18; box-shadow: inset 0 0 0 1px #2a2338; }
+.pc.dead .spr { opacity: .45; filter: grayscale(.6); }
+.pc.dead .pc-rk { opacity: .5; }
+.pc.dead::before, .pc.dead::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 120%; height: 2px; background: var(--blood);
+  box-shadow: 0 0 0 1px rgba(7, 6, 11, .7); transform: translate(-50%, -50%) rotate(45deg); z-index: 2;
+}
+.pc.dead::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.pc[data-tip]:hover { outline: 2px solid var(--edge2); outline-offset: -2px; }
+.legend-note { font-size: 13px; margin: 6px 0 0; }
+.legend-note .eye-mark .spr { width: 16px; height: 16px; vertical-align: -3px; }
+/* A phone: the armies become strips above and below the board, every rank in a row. */
+@media (max-width: 899px) {
+  .armycol { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 8px; }
+  .armycol-head { border-bottom: 0; padding: 0; display: flex; align-items: baseline; gap: 6px; flex-basis: 100%; }
+  .armycol-head b { font-size: 20px; }
+  .rg { display: flex; align-items: center; gap: 3px; }
+  .rg-head { padding: 0; }
+  .rg-nm { display: none; }
+  .rg-rk { font-size: 17px; }
+  .pc { --pc: 26px; }
+}
+/* A laptop: narrow columns, so each rank is one wrapping row, its number first (the names are on the cards). */
+@media (min-width: 900px) and (max-width: 1239px) {
+  .armycol-head small { font-size: 12px; }
+  .rg { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+  .rg-head { padding: 0 3px 0 0; }
+  .rg-nm { display: none; }
+}
+@media (max-width: 1239px) { .rg-pcs { display: contents; } }
+.tile.hidden-kind .spr { filter: grayscale(1) brightness(.6); }
 .fight-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; align-items: baseline; }
 .fight-head .name { font: 400 26px/1 var(--title); color: var(--ink); }
 .fight-head .turn { color: var(--muted); white-space: nowrap; font-size: 19px; }
@@ -578,7 +668,7 @@ button.stat:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px;
 [data-tip][data-act], [data-tip] button, .card[data-tip] { cursor: default; }
 [data-tip][data-act] { cursor: pointer; }
 .ladder td.side[data-tip]:hover, .ladder td.side[data-tip]:focus-visible { background: var(--panel2); }
-.ladder td.side[data-tip]:focus-visible, .army-unit:focus-visible, .chip[data-tip]:focus-visible, .tip-word:focus-visible { outline: 3px solid var(--glow); outline-offset: -2px; }
+.ladder td.side[data-tip]:focus-visible, .army-unit:focus-visible, .chip[data-tip]:focus-visible, .pc[data-tip]:focus-visible, .rg-head[data-tip]:focus-visible, .tip-word:focus-visible { outline: 3px solid var(--glow); outline-offset: -2px; }
 .tip-word { border-bottom: 1px dashed currentColor; }
 
 /* The Army tab */
