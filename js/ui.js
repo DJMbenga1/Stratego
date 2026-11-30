@@ -58,7 +58,7 @@
   function fresh() {
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
       gazeMode: false, lampMode: false, lampAt: null, busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
-      fresh: false, report: null, log: [], lastFight: null, summary: null, showEnd: true, outcome: null };
+      fresh: false, report: null, log: [], lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false };
   }
 
   const game = () => ui.lastFight ? ui.lastFight.game : run && run.fight && run.fight.game;
@@ -405,6 +405,7 @@
     root.innerHTML = html;
     document.body.classList.toggle('madness', mad());
     renderModal();
+    assignKeys();
     saveRun();
   }
 
@@ -414,10 +415,10 @@
     return `<header class="box hud">
       <div class="act">Floor ${ROMAN[run.act - 1]}<small>${esc(act.name)}</small></div>
       <div class="stats">
-        <span class="stat sanbar ${frac < 0.3 ? 'low' : ''}" id="sanbar" title="Sanity: seeing horrors, the Eye in the Wall and lost fights drain it. Lose a fight at zero and the descent is over.">
+        <button type="button" class="stat sanbar ${frac < 0.3 ? 'low' : ''}" id="sanbar" data-act="sanity" title="Sanity: seeing horrors, the Eye in the Wall and lost fights drain it. Lose a fight at zero and the descent is over.">
           ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:calc(${(frac * 100).toFixed(1)}% - 6px)"></span></span>
-          <span>${run.sanity}/${run.maxSanity}</span></span>
-        <span class="stat" title="Silver">${spr('i_silver', '', '$')}${run.silver}</span>
+          <span>${run.sanity}/${run.maxSanity}</span></button>
+        <button type="button" class="stat" data-act="sanity" title="Silver">${spr('i_silver', '', '$')}${run.silver}</button>
         <span class="relics">${run.relics.map(id => `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" title="${esc(C.RELICS[id].name)}">${spr(C.RELICS[id].icon, '', '◆')}</button>`).join('')}</span>
       </div>
       <div class="menu"><button type="button" class="btn ghost" data-act="roster">Army</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div>
@@ -584,6 +585,7 @@
         if (ui.lampMode) cls.push('lamp-target');
         if (lamp && Math.abs(lamp.r - r) <= 1 && Math.abs(lamp.c - c) <= 1) cls.push('lamp');
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
+        if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         let inner = '';
         if (!lake && r === g.rows - 1) inner += `<span class="coord file">${'abcdefghij'[c]}</span>`;
         if (!lake && c === 0) inner += `<span class="coord rank">${g.rows - r}</span>`;
@@ -652,7 +654,7 @@
       const lanes = AI.openLanes(g, 'player').map(c => 'abcdefghij'[c]);
       let hint = AI.bannerExposed(g, 'player') ? `<span class="hint warn">Nothing stands in front of your ${P('banner')}. A ${E('runner')} could fly straight at it.</span>`
         : lanes.length ? `<span class="hint warn">Open lane${lanes.length > 1 ? 's' : ''} at ${lanes.join(', ')}: ${C.plural('enemy', 'runner')} can fly into your back row there.</span>`
-          : '<span class="hint">Tap two of your squares to swap them.</span>';
+          : `<span class="hint">${ui.kbd ? 'Press Enter on two of your squares to swap them. F starts the fight.' : 'Tap two of your squares to swap them.'}</span>`;
       let maskUi = '';
       if (ui.maskMode) {
         hint = `<span class="hint">Disguise: tap one of your pieces, then choose what the horrors will think it is. (${masks - used} left)</span>`;
@@ -675,7 +677,8 @@
     const sel = ui.sel && byId(ui.sel);
     const canGaze = sel && sel.gazes > 0 && Engine.movesFor(g, sel).some(m => m.gaze);
     const lamps = g.lanternLeft.player || 0;
-    let hint = ui.lampMode ? 'Lantern: tap any square to light the 3×3 around it.' : ui.gazeMode ? 'Study: tap a hidden horror next to your piece.' : 'Tap a piece, then a square. Red rings are attacks.';
+    let hint = ui.lampMode ? 'Lantern: choose any square to light the 3×3 around it.' : ui.gazeMode ? 'Study: choose a hidden horror next to your piece.'
+      : ui.kbd ? 'Arrows move the cursor, Enter acts, N picks your next piece, Esc cancels. Red rings are attacks.' : 'Tap a piece, then a square. Red rings are attacks.';
     if (mad()) hint = 'Your mind has given way and your notes are useless. Win this fight to cling on.';
     return `<div class="actions"><span class="hint">${hint}</span><span class="row">
       ${canGaze ? `<button type="button" class="btn ${ui.gazeMode ? 'on' : 'eld'}" data-act="gaze">${spr('i_eye', '', '')}Study (${sel.gazes})</button>` : ''}
@@ -900,6 +903,12 @@
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
           ${run.mode === 'run' ? '<p class="dim">The descent is saved in this browser. Resume it from the title screen.</p>' : ''}` : ''}`;
+    } else if (modal.kind === 'sanity') {
+      const costs = TYPES.filter(t => C.revealCost(t, run.act) > 0).map(t => `${esc(E(t))} ${C.revealCost(t, run.act)}`);
+      body = `<h2>Sanity and silver</h2>
+        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces. A lost fight costs ${C.SANITY.loss}, or ${C.SANITY.eliteLoss} against an elite or the master of the floor.</p>
+        <p>At zero your notes stop making sense, and losing a fight at zero ends the descent. Rest sites, the trader’s inn, some relics and some events give it back, and each new floor raises the limit.</p>
+        <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
     } else if (modal.kind === 'howto') {
       const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
       body = `<h2>How to play</h2><div class="rules"><ul>
@@ -914,6 +923,10 @@
         <li><b>Ambush:</b> win a fight the horrors expected to win, for silver.</li>
         <li><b>The descent.</b> Six floors, each kept by its master. Your pieces carry over, and more of the town comes down after you on each new floor. Pieces taken by the ${E('warlord')}, the ${E('captain')}, the ${E('assassin')}, the ${E('mine')} or the ${E('martyr')} are lost for good; the rest are only wounded.</li>
         <li><b>Sanity</b> drains when you see horrors (worse the deeper you go) and when you lose fights. At zero your notes stop making sense; lose a fight at zero and the descent is over. Rest to recover.</li>
+      </ul>
+      <h3>Controls</h3><ul>
+        <li><b>Mouse or touch.</b> Click a piece, then a square. Every action has a button. Right-click the board, or click outside a box, to cancel.</li>
+        <li><b>Keyboard.</b> Arrow keys or WASD move a cursor on the board; Enter or Space acts on the square under it; N picks your next piece that can move; Esc cancels or closes. Every button shows its key: numbers for lists, letters for the rest. Tab also walks through every button.</li>
       </ul></div>`;
     } else if (modal.kind === 'pick-unit') {
       const list = run.army.filter(Run.canPromote);
@@ -948,6 +961,7 @@
       case 'menu': modal = { kind: 'menu' }; return render();
       case 'roster': modal = { kind: 'roster' }; return render();
       case 'relic': modal = { kind: 'relic', id }; return render();
+      case 'sanity': modal = { kind: 'sanity' }; return render();
       case 'close': modal = null; return render();
       case 'abandon': modal.confirm = true; return render();
       case 'abandon-yes': fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; ui = fresh(); return render();
@@ -994,10 +1008,102 @@
     if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; setTimeout(() => enemyTurn(t), 500); }
   }
 
+  /* ---------- Keyboard and mouse: every action both ways ---------- */
+  function cancelAll() {
+    if (modal) { modal = null; return; }
+    ui.sel = null; ui.deploySel = null; ui.gazeMode = false; ui.lampMode = false; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null;
+  }
+
+  // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
+  const FIXED_KEYS = {
+    continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', roster: 'P', shuffle: 'R', maskmode: 'G', start: 'F',
+    gaze: 'E', lamp: 'L', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    close: 'Escape', abandon: 'A', 'abandon-yes': 'Y',
+  };
+  const NUMBERED = ['node', 'begin', 'reward', 'recruit', 'buy-unit', 'buy-relic', 'service', 'camp-rest', 'pick-unit', 'event', 'mask', 'bench', 'promote', 'cleanse'];
+  const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };
+  function keyFor(el) {
+    const act = el.dataset.act, id = el.dataset.id;
+    if ((act === 'reward' || act === 'recruit') && id === '') return 'X';
+    if (act === 'title') return page === 'starts' ? 'X' : 'T';
+    return FIXED_KEYS[act] || null;
+  }
+  function assignKeys() {
+    const scope = $('#modal') || $('#screen');
+    if (!scope) return;
+    const used = new Set();
+    let n = 0;
+    for (const el of scope.querySelectorAll('[data-act]')) {
+      const act = el.dataset.act;
+      if (act === 'cell' || act === 'relic') continue;
+      let key = keyFor(el);
+      if (!key && NUMBERED.indexOf(act) >= 0 && !el.disabled && !((act === 'reward' || act === 'recruit') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : null;
+      if (!key || used.has(key)) continue;
+      used.add(key);
+      el.dataset.key = key;
+      if (!el.querySelector('.hk')) {
+        const k = document.createElement('kbd');
+        k.className = 'hk'; k.textContent = KEY_LABEL[key] || key;
+        el.append(k);
+      }
+    }
+  }
+
+  const boardShown = () => page === 'run' && run && (ui.lastFight || run.screen === 'fight') && !modal;
+  function moveCursor(dr, dc) {
+    const g = game();
+    if (!ui.cursor) {
+      const mine = g.pieces.find(p => p.owner === 'player' && p.alive && p.type !== 'banner') || { r: g.rows - 1, c: 0 };
+      ui.cursor = { r: mine.r, c: mine.c };
+    } else {
+      ui.cursor = { r: Math.max(0, Math.min(g.rows - 1, ui.cursor.r + dr)), c: Math.max(0, Math.min(g.cols - 1, ui.cursor.c + dc)) };
+    }
+    ui.kbd = true;
+    const p = Engine.pieceAt(g, ui.cursor.r, ui.cursor.c);
+    if (p && !ui.maskMode) ui.inspect = p.id;
+    if (ui.lampMode) ui.lampAt = { r: ui.cursor.r, c: ui.cursor.c };
+    render();
+  }
+  // N: the next of your pieces that can move, in reading order.
+  function nextPiece(dir) {
+    const g = game();
+    if (!g || g.phase !== 'battle' || ui.busy || g.turn !== 'player' || ui.lastFight) return;
+    const list = g.pieces.filter(p => p.owner === 'player' && p.alive && Engine.movesFor(g, p).length).sort((a, b) => a.r - b.r || a.c - b.c);
+    if (!list.length) return;
+    const i = list.findIndex(p => p.id === ui.sel);
+    const p = list[(i + dir + list.length) % list.length];
+    ui.sel = p.id; ui.inspect = p.id; ui.gazeMode = false; ui.cursor = { r: p.r, c: p.c }; ui.kbd = true;
+    SND.play('tick');
+    render();
+  }
+  const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1], W: [-1, 0], S: [1, 0], A: [0, -1], D: [0, 1] };
+  function onKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    const typing = t && (t.tagName === 'SELECT' || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
+    if (e.key === 'Escape') { cancelAll(); if (!modal && page === 'starts') page = 'title'; render(); e.preventDefault(); return; }
+    if (typing) return;
+    SND.unlock();
+    if (boardShown() && ARROWS[e.key]) { e.preventDefault(); moveCursor(...ARROWS[e.key]); return; }
+    if (boardShown() && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nextPiece(e.shiftKey ? -1 : 1); return; }
+    const onButton = t && t.tagName === 'BUTTON';
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (onButton) return;   // the browser presses the focused button
+      if (boardShown() && ui.kbd && ui.cursor && !(ui.lastFight && ui.showEnd)) { e.preventDefault(); onCell(ui.cursor.r, ui.cursor.c); return; }
+      if (e.key === ' ') return;
+    }
+    const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+    const scope = $('#modal') || $('#screen');
+    const el = scope && scope.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    if (el && !el.disabled) { e.preventDefault(); el.click(); }
+  }
+
   function bind() {
     document.addEventListener('click', e => {
+      if (e.target.id === 'modal') { modal = null; return render(); }   // a click outside a dialog closes it
       const el = e.target.closest('[data-act]');
       if (!el || el.disabled) return;
+      if (el.dataset.act === 'cell') { ui.cursor = { r: +el.dataset.r, c: +el.dataset.c }; ui.kbd = false; }
       onAct(el.dataset.act, el.dataset.id, el);
     });
     document.addEventListener('change', e => {
@@ -1017,10 +1123,12 @@
       ui.lampAt = at;
       document.querySelectorAll('.cell').forEach(x => x.classList.toggle('lamp', Math.abs(+x.dataset.r - at.r) <= 1 && Math.abs(+x.dataset.c - at.c) <= 1));
     });
-    document.addEventListener('keydown', e => {
-      if (e.key !== 'Escape') return;
-      if (modal) modal = null;
-      else { ui.sel = null; ui.deploySel = null; ui.gazeMode = false; ui.lampMode = false; ui.maskMode = false; ui.benchSel = null; }
+    document.addEventListener('keydown', onKey);
+    // Right-click on the board cancels whatever is half done, as Escape does.
+    document.addEventListener('contextmenu', e => {
+      if (!e.target.closest('.board')) return;
+      e.preventDefault();
+      cancelAll();
       render();
     });
     // Two-frame idle animation for sprites that have a second frame, and the water.

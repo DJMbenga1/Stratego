@@ -415,3 +415,21 @@ body.blink .spr.f2.blinker { display: block; }
 .floor-intro h2 { font-size: 30px; }
 .floor-intro p { margin: 0 0 6px; max-width: 70ch; }
 .cell.lake::after { box-shadow: inset 0 0 0 2px rgba(7, 6, 11, .45), inset 0 0 calc(var(--cell) * .25) rgba(7, 6, 11, .55); }
+
+/* ---------- Controls: hotkey hints, the keyboard cursor, clickable stats ---------- */
+.hk {
+  display: inline-block; min-width: 1.5em; margin-left: 6px; padding: 0 .3em; text-align: center;
+  font: 400 15px/1.25 var(--px); border: 1px solid currentColor; opacity: .7; clip-path: var(--notch);
+}
+.btn .hk { margin-left: 4px; }
+.node .hk { position: absolute; top: -8px; left: -8px; margin: 0; background: var(--panel); color: var(--ink); opacity: 1; z-index: 2; }
+.node { position: absolute; }
+.unit-chip .hk { margin-left: auto; }
+.event .opt .hk { position: absolute; right: 12px; top: 10px; }
+.event .opt { position: relative; }
+.card .btn .hk { margin-left: 8px; }
+@media (hover: none) and (pointer: coarse) { .hk { display: none; } }
+.cell.cursor { outline: 3px dashed var(--amber-l); outline-offset: -4px; z-index: 6; }
+button.stat { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; }
+button.stat:hover span, button.stat:hover { color: var(--amber-l); }
+button.stat:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
