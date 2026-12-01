@@ -259,7 +259,7 @@
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
     const before = snapshot();
     const ev = Run.enemyMove(run);
-    // A Listener's listening is free, so the horrors may still have their move to make.
+    // A seer's study (or Forward!) does not use the turn, so the horrors may still have their move to make.
     const again = g.phase === 'battle' && g.turn === 'enemy';
     ui.busy = again;
     handleEvent(ev, before, '');
@@ -1303,7 +1303,7 @@
   }
   // After every render the card follows its target (the same square, row or card), or goes.
   function refreshTip() {
-    if (boardShown() && ui.kbd && ui.cursor) {
+    if (boardShown() && ui.kbd && ui.cursor && !(ui.lastFight && ui.showEnd)) {
       const cell = findTip(`cell:${ui.cursor.r}:${ui.cursor.c}`);
       if (cell && tipHtml(cell)) return showTip(cell, 'cursor');
     }
@@ -1456,15 +1456,18 @@
   function assignKeys() {
     const scope = $('#modal') || $('#screen');
     if (!scope) return;
-    const used = new Set();
+    // Two buttons that do the same thing (the bar's Continue and the end card's) both show the key.
+    const used = new Map();
     let n = 0;
     for (const el of scope.querySelectorAll('[data-act]')) {
       const act = el.dataset.act;
       if (act === 'cell' || act === 'relic') continue;
       let key = keyFor(el);
       if (!key && NUMBERED.indexOf(act) >= 0 && !el.disabled && !((act === 'reward' || act === 'recruit') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : null;
-      if (!key || used.has(key)) continue;
-      used.add(key);
+      if (!key) continue;
+      const same = `${act}:${el.dataset.id || ''}`;
+      if (used.has(key) && used.get(key) !== same) continue;
+      used.set(key, same);
       el.dataset.key = key;
       if (!el.querySelector('.hk')) {
         const k = document.createElement('kbd');
