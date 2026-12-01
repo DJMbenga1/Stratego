@@ -35,11 +35,15 @@ function hand(player, enemy, mods, army) {
 const fired = (ev, rule) => ev.fired.filter(e => e.rule === rule);
 const att = (s, id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return Engine.applyMove(s, { pieceId: id, r, c }); };
 
-test('no relic keeps a count of uses but Forced March (an action’s): the relics’ mods fill no s.uses entry', () => {
+// The once-a-fight actions the owner kept (1 December 2026): Counterintelligence (roguelike pass 5) is one, once a
+// fight and no more. Every other relic keeps no count.
+const ONCE_A_FIGHT = { counterintelligence: 'counterintel' };
+test('no relic keeps a count of uses but Forced March (an action’s) and the once-a-fight actions: the relics’ mods fill no other s.uses entry', () => {
   for (const [id, R] of Object.entries(C.RELICS)) {
     const s = hand([['major', 5, 3], ['banner', 7, 7], ['sapper', 6, 0], ['seer', 6, 1], ['mine', 7, 3]], [['major', 0, 3], ['banner', 0, 0]], { player: R.mods || {} });
-    const counted = Object.keys(s.uses.player).filter(k => k !== 'forward');
+    const counted = Object.keys(s.uses.player).filter(k => k !== 'forward' && k !== ONCE_A_FIGHT[id]);
     assert.deepEqual(counted, [], `${R.name} counts ${counted.join(', ')}`);
+    if (ONCE_A_FIGHT[id]) { assert.equal(s.uses.player[ONCE_A_FIGHT[id]], 1, R.name + ': once a fight'); assert.match(R.text, /^Once a fight/, R.name); continue; }
     assert.doesNotMatch(R.text, /(once|twice|three times) (a|per) fight/i, R.name + ': no count on the card');
   }
   // Forward! is a once-a-fight action; Forced March adds one more (the owner kept once-a-fight actions).

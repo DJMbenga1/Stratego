@@ -1054,8 +1054,9 @@
   function enemyMove(run, rng) {
     const g = run.fight.game;
     const view = Engine.viewFor(g, 'enemy');
-    // A turn-using action, when the horrors hold one and it is worth more than a move (AI.chooseAction).
-    const a = AI.chooseAction(view);
+    // An action, when the horrors hold one and it is worth more than a move (AI.chooseAction): a turn-using one
+    // (Prod) is their move; a free one (a trade) is made first, and they move after it (the caller asks again).
+    const a = AI.chooseAction(view, { rng: rng || rngOf(run) });
     if (a) {
       const ev = Engine.useAction(g, 'enemy', a.id, a.target);
       if (ev) { actionCosts(run, ev); return ev; }

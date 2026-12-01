@@ -534,6 +534,64 @@
       return { all: false, ids: v && v.on === ((view.moves && view.moves[side]) || 0) ? v.among.slice() : [] };
     };
 
+    /* ---------- Deception (docs/ROGUELIKE.md 5 and 3.6, roguelike pass 5) ----------
+     * Every unseen trade goes through Engine.trade, which rewrites what the other side knows over the public set of
+     * pieces that could have traded (marks loosen, never lie). The trades a side holds are offered by one action,
+     * Trade (key I): each source is a record { id (its rule), held(mods), targets(view, side), eligible(s, side, t),
+     * known?, volume?, trap? } added by Engine.defineTrade. A target is { src, a, b, swap }: swap false is a feint,
+     * both go face down and nothing is traded, which the other side cannot tell from a trade (where the pair is
+     * public, a trade that always traded would name where the revealed piece went). The partner rules: a trap or the
+     * Volume is never traded, except Covered Pit's trap and Elastic Defense's Volume (their sources say so). */
+    const TRADES = [];
+    Engine.TRADES = TRADES;
+    Engine.defineTrade = t => {
+      if (!t || !t.id || !Engine.RULES[t.id] || TRADES.some(x => x.id === t.id)) throw new Error('Bad or repeated trade: ' + (t && t.id));
+      TRADES.push(t);
+      return t;
+    };
+    const tradeTarget = (src, a, b, swap) => ({ src, a, b, swap: swap !== false });
+    Engine.tradeTarget = tradeTarget;
+
+    // False Colors: the holder's traps wear disguises free of its count, and one may wear the Volume's face
+    // (Engine.canMask); the other side's marks doubt every face from the start (Deduce's opts.shownMay, from the
+    // public mod). The rule fires when a dressed trap is attacked, so the report names the face that was a trap.
+    defineRule({
+      id: 'falseColors', seen: 'all',
+      on: {
+        attackResolved(s, ctx, side) {
+          const q = ctx.defender;
+          if (!q || q.owner !== side || q.type !== 'mine' || !ctx.defMask) return;
+          return { ids: [q.id, ctx.attacker.id], data: { kind: 'falseColors', face: ctx.defMask, att: ctx.attacker.type, held: ctx.result === 'defender' } };
+        },
+      },
+    });
+
+    // Counterintelligence: once a fight, free of the turn, a revealed piece of the holder's and an unmoved hidden
+    // piece of its beside it go face down, traded or not as the holder chooses, unseen. Neither may be a trap or the
+    // Volume, and the partner wears no disguise (a face that came off would show which). The pair is public, so the
+    // other side keeps "one of these two is the revealed rank" (a zone), what it knew of both, and the partner rule
+    // itself (neither is a trap or the Volume: opts.known). It differs from the Burglars' sleight, which never
+    // touches a revealed piece.
+    defineRule({ id: 'counterintel', seen: 'all', uses: m => (m.counterintel ? 1 : 0) });
+    const CI_NOT = ['mine', 'banner'];
+    Engine.defineTrade({
+      id: 'counterintel', held: m => !!m.counterintel, known: CI_NOT,
+      targets(view, side) {
+        if (!((view.uses[side] && view.uses[side].counterintel) > 0)) return [];
+        const out = [];
+        for (const a of mine(view, side)) {
+          if (!a.revealed || CI_NOT.indexOf(a.type) >= 0) continue;
+          for (const [dr, dc] of Engine.DIRS) {
+            const b = Engine.pieceAt(view, a.r + dr, a.c + dc);
+            if (!b || b.owner !== side || !b.alive || b.revealed || b.moved || b.mask || CI_NOT.indexOf(b.type) >= 0) continue;
+            out.push(tradeTarget('counterintel', a.id, b.id, true), tradeTarget('counterintel', a.id, b.id, false));
+          }
+        }
+        return out;
+      },
+      eligible: (s, side, t) => [t.a, t.b],
+    });
+
     /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
      * A master's wake is printed in its box: its trigger (a turn, or so many falls), the burst that comes at once and
      * the twists it has awake. At the end of every turn, either side's, the master's side checks its trigger from
@@ -576,7 +634,9 @@
     // Sleight (the Burglars): two of the holder's unmoved hidden pieces trade identities, unseen. The other side
     // is told that a trade happened (the counter is public) but not which pieces: its notes are rewritten over
     // every piece that could have traded (Engine.trade).
-    const sleightIds = (view, side) => mine(view, side).filter(p => !p.revealed && !p.moved && p.type !== 'banner').map(p => p.id).sort();
+    // Never a trap or the Volume (the partner rules, docs/ROGUELIKE.md 3.6): the holder's own restriction, so the
+    // other side's notes are still rewritten over every unmoved piece it sees (Engine.sleightEligible).
+    const sleightIds = (view, side) => mine(view, side).filter(p => !p.revealed && !p.moved && p.type !== 'banner' && p.type !== 'mine').map(p => p.id).sort();
     defineAction({
       id: 'sleight', key: 'Q', kind: 'free', uses: m => m.sleight || 0,
       canUse: (view, side) => myTurn(view, side) && (view.uses[side].sleight || 0) > 0 && sleightIds(view, side).length >= 2,
@@ -602,6 +662,36 @@
         fx.trade(t.a, t.b, Engine.sleightEligible(s, side));
         fx.spend(side, 'sleight');
         return { data: { kind: 'sleight' } };
+      },
+    });
+
+    // Trade (I): every unseen trade a side holds (Engine.TRADES: Counterintelligence, and the later deception relics),
+    // free of the turn. The target names its source; the source's own uses are spent (a once-a-fight action stays
+    // once a fight). The entry fires under the source's rule, so its sentence, icon and tally are its own; it says
+    // which pieces (a public pair or set) and the revealed rank, never whether they traded.
+    const tradesHeld = (m) => TRADES.filter(t => t.held(m || {}));
+    defineAction({
+      id: 'trade', key: 'I', kind: 'free', held: m => tradesHeld(m).length > 0,
+      canUse: (view, side) => myTurn(view, side) && tradesHeld(view.mods[side]).some(t => Engine.usesLeft(view, side, t.id) > 0),
+      targets(view, side) {
+        const out = [];
+        for (const t of tradesHeld(view.mods[side])) if (Engine.usesLeft(view, side, t.id) > 0) out.push(...t.targets(view, side));
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const src = TRADES.find(x => x.id === t.src);
+        if (!src) return false;
+        const a = Engine.byId(s, t.a), b = Engine.byId(s, t.b);
+        const shown = [a, b].filter(p => p.revealed).map(p => p.type);
+        fx.trade(t.a, t.b, src.eligible(s, side, t), { swap: t.swap !== false, known: src.known || null, why: src.id, trap: !!src.trap, volume: !!src.volume });
+        if (src.uses !== false && s.uses[side] && src.id in s.uses[side]) fx.spend(side, src.id);
+        return { rule: src.id, ids: [t.a, t.b], data: { kind: 'trade', src: src.id, shown } };
+      },
+      // One sentence for the holder, for a target (the screen's hint and the bot's notes): what it will do.
+      explain(view, side, t) {
+        const a = view.pieces.find(p => p.id === t.a), b = view.pieces.find(p => p.id === t.b);
+        const n = x => (x && x.type ? x.type : 'piece');
+        return t.swap === false ? `${n(a)} and ${n(b)} go face down, untraded` : `${n(a)} and ${n(b)} trade places, face down`;
       },
     });
 

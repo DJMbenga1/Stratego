@@ -129,7 +129,7 @@ function playerBelief(g, blind) {
   let opp = view.pieces.filter(p => p.owner === 'enemy');
   // blind: knows the army list and what has been revealed, but draws no conclusions from movement.
   if (blind) opp = opp.map(p => Object.assign({}, p, { moved: false, movedFar: false }));
-  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones, farTypes: Engine.farTypes(view.mods.enemy) });
+  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones, farTypes: Engine.farTypes(view.mods.enemy), shownMay: Deduce.shownMayOf(view.mods.enemy) });
 }
 
 /* A full game state built from the player's view, with each hidden horror given a type drawn from the belief.
@@ -586,6 +586,24 @@ function baitTrap(g, faces) {
   return 0;
 }
 
+/* False Colors (roguelike pass 5): a trap's disguise is free, so every trap wears one. One trap on the back row, the
+ * farthest from the Volume, wears the Volume's face and splits the hunt; the rest wear a 1's face (a 1 that stands
+ * still is attacked by anything), or a runner's when no 1 is left to show. The faces obey the count (Engine.canMask).
+ * Returns how many it set. */
+const COLOR_FACES = ['assassin', 'martyr', 'runner', 'seer'];
+function falseColorsMasks(g) {
+  if (!g.mods.player.falseColors || g.phase !== 'deploy') return 0;
+  const mine = g.pieces.filter(p => p.owner === 'player' && p.alive);
+  const book = mine.find(p => p.type === 'banner');
+  const back = Engine.backRow(g, 'player');
+  const traps = mine.filter(p => p.type === 'mine' && !p.mask);
+  let n = 0;
+  const far = traps.filter(p => p.r === back).sort((a, b) => (book ? Math.abs(b.c - book.c) - Math.abs(a.c - book.c) : 0))[0];
+  if (far && Engine.setMask(g, far.id, 'banner')) n++;
+  for (const p of traps) if (!p.mask) for (const f of COLOR_FACES) if (Engine.setMask(g, p.id, f)) { n++; break; }
+  return n;
+}
+
 /* ---------- Run choices ---------- */
 const UNIT_WORTH = { warlord: 16, captain: 11, colonel: 9, major: 7.5, sapper: 7, seer: 6, runner: 4.5, assassin: 5.5, martyr: 4.5, mine: 3 };
 /* ---------- The tag scorer (docs/ROGUELIKE.md 8, roguelike pass 4) ----------
@@ -611,6 +629,7 @@ const RELIC_NEEDS = {
   transmission: ['runner', 'seer'], tripwire: ['mine'], prodding_rod: ['sapper'], soft_shoes: ['assassin', 'martyr'],
   conscription: ['assassin', 'martyr', 'runner', 'seer'], vengeance: ['colonel', 'captain', 'warlord'],
   grimoire: ['sapper'], telescope: ['seer'], silver_dagger: ['assassin'], dynamite: ['mine'], elder_sign: ['mine'],
+  false_colors: ['mine'],
 };
 // How much of a link (a relic id, 'u:' a kind, 'q:' an ability, 'p:' an expedition) the run holds: a count.
 function linkHeld(run, link) {
@@ -1019,7 +1038,8 @@ function makePlayer(kind, cfg) {
       const g = run.fight.game;
       forwardTrap(g);
       const bait = cfg.bait === false ? 0 : baitTrap(g, cfg.baitFaces);
-      return bait + applyMasks(g, cfg.mask, rng, cfg.paidMasks);
+      const colors = cfg.falseColors === false ? 0 : falseColorsMasks(g);
+      return bait + colors + applyMasks(g, cfg.mask, rng, cfg.paidMasks);
     },
     // Returns { move }, or { action: { id, target } } for an action. A prod the horrors' own rule would make
     // (AI.chooseAction: a likely trap beside a 3 that would risk itself attacking it) is made first; otherwise the
@@ -1031,6 +1051,14 @@ function makePlayer(kind, cfg) {
       const acts = cfg.actions !== false;
       const canProd = acts && Engine.canAction(g, 'player', 'prod');
       const canFwd = acts && Engine.canAction(g, 'player', 'forward');
+      // Counterintelligence (roguelike pass 5): free of the turn, by the horrors' own rule (AI.chooseTrade): a revealed
+      // officer a horror could take soon (beside it, in a line, or two squares off at half) goes face down with a
+      // hidden partner beside it, traded towards the safer square, or feinted a third of the time; from turn 20 a
+      // revealed 5, 6 or 7 is hidden whatever. The move follows on the same turn.
+      if (acts && cfg.trade !== false && Engine.canAction(g, 'player', 'trade')) {
+        const a = AI.chooseTrade(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20 });
+        if (a) return { action: a };
+      }
       const canSteel = acts && cfg.search && run.mode === 'run' && !Run.steelWhy(run);
       // Steeled last call: the attack it was called for, while it is still legal.
       if (this.steelThen && Engine.steeled(g, 'player')) {
@@ -1058,4 +1086,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

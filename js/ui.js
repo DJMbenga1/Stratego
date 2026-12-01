@@ -327,6 +327,7 @@
     if (g.phase === 'deploy') return deployClick(r, c, p);
     if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') { if (p) ui.inspect = p.id; return render(); }
     if (ui.prodMode) return prodClick(p);
+    if (ui.tradeMode) return tradeClick(p);
     if (ui.sleightMode) {
       const ok = Engine.sleightPieces(g, 'player');
       if (!p || !ok.includes(p)) { ui.sleightMode = false; ui.sleightFirst = null; return render(); }
@@ -363,6 +364,34 @@
     // The memo lists every piece that stood beside the officer (so it tells nothing of their kinds); you know your
     // own, so only those that can move are lit.
     return v.among.filter(id => { const p = byId(id); return p && p.alive && Engine.INFO[p.type].mover; });
+  }
+
+  /* Trade (I; Counterintelligence, roguelike pass 5): pick the piece to trade (a revealed piece of yours), then its
+   * partner beside it; then Trade or Feint (buttons under the bar, I and V). Anything else cancels. Free of the turn. */
+  const tradeTargets = () => Engine.ACTIONS.trade.targets(Engine.viewFor(game(), 'player'), 'player');
+  function tradeClick(p) {
+    const ts = tradeTargets();
+    if (p && p.owner === 'player' && ts.some(t => t.a === p.id)) { ui.tradeA = p.id; ui.tradeB = null; ui.inspect = p.id; SND.play('tick'); return render(); }
+    if (p && ui.tradeA && ts.some(t => t.a === ui.tradeA && t.b === p.id)) { ui.tradeB = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
+    ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null;
+    return render();
+  }
+  function tradeGo(swap) {
+    const t = tradeTargets().find(x => x.a === ui.tradeA && x.b === ui.tradeB && x.swap === swap);
+    ui.tradeMode = false;
+    if (!t) { ui.tradeA = null; ui.tradeB = null; return render(); }
+    const a = byId(t.a), b = byId(t.b), at = a.type, bt = b.type;
+    const ev = Run.useAction(run, 'trade', t);
+    ui.tradeA = null; ui.tradeB = null;
+    if (ev) {
+      const fired = Engine.firedFor(ev, 'player'), e = fired.find(f => f.rule === t.src);
+      const name = C.RULE_NAMES[t.src] || 'Trade', rank = INFO[at].mover ? ` (${INFO[at].rank})` : '';
+      const text = swap ? `${name}: your ${nm('player', at)} and ${nm('player', bt)} trade places, face down. The horrors know one of the two is your ${INFO[at].rank || nm('player', at)}.`
+        : `${name}: your ${nm('player', at)}${rank} and ${nm('player', bt)} go face down, untraded. The horrors cannot tell.`;
+      setReport([firedLine(e, text)].concat(fired.filter(f => f !== e).map(f => firedLine(f))));
+      ruleTips(fired); SND.play('shuffle');
+    }
+    return render();
   }
 
   /* Prodding Rod (K): pick the prodder (your 3, or a piece with Forgery-sense; chosen for you when only one can
@@ -1075,8 +1104,15 @@
       for (const t of ts) if (!by) prodLit[t.by] = 'can-gaze'; else if (t.by === by) prodLit[t.at] = 'can-attack';
       if (by) prodLit[by] = 'cursor';
     }
+    // Trade: the pieces that may trade lit; once one is chosen it is ringed and its partners are lit.
+    let tradeLit = null;
+    if (ui.tradeMode && g.phase === 'battle' && !ui.lastFight) {
+      tradeLit = {};
+      for (const t of tradeTargets()) if (!ui.tradeA) tradeLit[t.a] = 'can-gaze'; else if (t.a === ui.tradeA) tradeLit[t.b] = ui.tradeB === t.b ? 'cursor' : 'can-gaze';
+      if (ui.tradeA) tradeLit[ui.tradeA] = 'cursor';
+    }
     // Vengeance: on the turn it is live, the pieces that may avenge are lit until one has moved.
-    const avengers = g.phase === 'battle' && g.turn === 'player' && !ui.sel && !prodLit ? avengersNow(g) : [];
+    const avengers = g.phase === 'battle' && g.turn === 'player' && !ui.sel && !prodLit && !tradeLit ? avengersNow(g) : [];
     const floor = run && run.mode === 'run' ? run.act : 1;
     const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
@@ -1109,6 +1145,7 @@
         if (mv) cls.push(mv.attack ? 'can-attack' : 'can-move');
         if (ui.sleightMode) { const sp = Engine.pieceAt(g, r, c); if (sp && Engine.sleightPieces(g, 'player').includes(sp)) cls.push(ui.sleightFirst === sp.id ? 'cursor' : 'can-gaze'); }
         if (prodLit) { const sp = Engine.pieceAt(g, r, c); if (sp && prodLit[sp.id]) cls.push(prodLit[sp.id]); }
+        if (tradeLit) { const sp = Engine.pieceAt(g, r, c); if (sp && tradeLit[sp.id]) cls.push(tradeLit[sp.id]); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
@@ -1198,9 +1235,11 @@
           ? (free ? `(${free} free left; each one more shows the horrors one of your other pieces)` : `(no free one left: ${owed ? `${owed} of your pieces will be shown` : 'each one more shows the horrors one of your other pieces'})`)
           : `(${free} left)`}</span>`;
         if (debt && !free) tip('maskDebt');
+        if (g.mods.player.falseColors) { tip('rule_falseColors'); hint = hint.replace('</span>', ' False Colors: your traps’ disguises are free, and one may wear your Lullaby’s face.</span>'); }
         const p = ui.maskFor && byId(ui.maskFor);
         if (p) {
-          const types = TYPES.filter(t => g.armies.player[t] && t !== p.type && t !== 'banner');   // never the book's face
+          // Never the book's face, but under False Colors a trap may wear it (Engine.canMask has the last word).
+          const types = TYPES.filter(t => g.armies.player[t] && t !== p.type && (t !== 'banner' || (p.type === 'mine' && g.mods.player.falseColors)));
           maskUi = `<div class="box bench"><b>Your ${esc(nm('player', p.type))} will look like:</b><div class="mask-pick">${types.map(t => `<button type="button" class="unit-chip ${p.mask === t ? 'sel' : ''}" data-act="mask" data-id="${t}" data-tip="type:player:${t}" ${Engine.canMask(g, p, t) ? '' : 'disabled'}>${unitSpr('player', t)}${esc(pl('player', t))}</button>`).join('')}
             ${p.mask ? '<button type="button" class="unit-chip" data-act="mask" data-id="">No disguise</button>' : ''}</div>
             <span class="dim">A disguise holds until the piece fights, moves in a way its false rank can’t, or the horrors see the real one. You can’t show them more of a rank than your party has.</span></div>`;
@@ -1209,7 +1248,7 @@
       // Reserves stay off the board once the lineup is locked (pass 3): nothing moves between them at placement.
       const benchUi = '';
       return { hint, extra: maskUi + benchUi, buttons: `<button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
-        ${masks ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${masks} free)` : `${used}/${masks}`}</button>` : ''}
+        ${masks || g.mods.player.falseColors ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${masks} free)` : `${used}/${masks}`}</button>` : ''}
         <button type="button" class="btn" data-act="start">Start fight</button>` };
     }
     const sel = ui.sel && byId(ui.sel);
@@ -1237,6 +1276,21 @@
         } else if (A.id === 'sleight') {
           if (ui.sleightMode) hint = ui.sleightFirst ? 'Sleight: now the second piece to trade with.' : 'Sleight: choose one of your pieces that hasn’t moved.';
           acts.push(`<button type="button" class="btn ${ui.sleightMode ? 'on' : 'eld'}" data-act="sleight"${k} ${myTurn && Engine.canSleight(g, 'player') ? '' : 'disabled'}>Sleight (${uses.sleight || 0})</button>`);
+        } else if (A.id === 'trade') {
+          // Trade (I): Counterintelligence, and every unseen trade to come. One source: the button carries its name.
+          const srcs = Engine.TRADES.filter(t => t.held(m)), name = srcs.length === 1 ? C.RULE_NAMES[srcs[0].id] : 'Trade';
+          const left = srcs.reduce((n, t) => n + (uses[t.id] || 0), 0);
+          const can = myTurn && Engine.canAction(g, 'player', 'trade');
+          if (can) for (const t of srcs) tip('rule_' + t.id);
+          if (ui.tradeMode && ui.tradeA && ui.tradeB) {
+            hint = `${name}: trade them (${key}), or feint (V): both go face down either way, and the horrors cannot tell which you chose.`;
+            acts.push(`<button type="button" class="btn on" data-act="trade-go" data-id="1"${k}>${spr(C.RULE_ICON[srcs[0] ? srcs[0].id : ''] || 'i_mask', '', '')}Trade them</button>`,
+              `<button type="button" class="btn eld" data-act="trade-go" data-id="0" data-k="V">Feint</button>`);
+            keys.push('V');
+            continue;
+          }
+          if (ui.tradeMode) hint = ui.tradeA ? `${name}: now an unmoved hidden piece of yours beside it (no disguise).` : `${name}: choose a revealed piece of yours to hide again.`;
+          acts.push(`<button type="button" class="btn ${ui.tradeMode ? 'on' : 'eld'}" data-act="trade"${k} ${can ? '' : 'disabled'}>${spr(C.RULE_ICON[srcs[0] ? srcs[0].id : ''] || 'i_mask', '', '')}${esc(name)} (${left})</button>`);
         } else if (A.id === 'prod') {
           const can = myTurn && Engine.canAction(g, 'player', 'prod');
           if (can) tip('rule_prod');
@@ -1263,7 +1317,7 @@
     if (g.phase === 'battle' && g.turn === 'player') {
       const ex = g.extra && g.extra.player;
       if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `Vengeance: your ${nm('player', a.type)} moves again.`; }
-      else if (!ui.prodMode && !ui.sleightMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
+      else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
     }
     const action = acts.join('');
     return { hint: `<span class="hint">${hint}</span>`, buttons: action, extra: '' };
@@ -1691,7 +1745,8 @@
         <ul><li>The only sure way is to attack. That is the whole game: spend weak pieces to find their strong ones, and hide your own strong ones until they matter.</li>
           <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}.</li>
           <li><b>Pencil marks</b> on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
-          <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves).</li></ul>
+          <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves).</li>
+          <li><b>Trades</b> (Sleight; Counterintelligence on I): pieces that may have traded places go face down, and what each side knew of them is kept only where it is still true of all of them, with a note that at least one of them is the rank it had seen. A <b>Feint</b> (V) puts them face down untraded; nobody else can tell. A trap or a book is never traded. Under False Colors any face shown at the start may be a trap: the marks say so.</li></ul>
         <h3>Nerve</h3>
         <ul><li>${spr('i_steel', '', '')} <b>Steel</b> (E): once a fight, before you attack, pay sanity (${C.SANITY.steel[0]} on Floors I and II, ${C.SANITY.steel[2]} on III and IV, ${C.SANITY.steel[4]} on V and VI). If this turn’s attack would lose, your piece draws back instead, and both are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends. At zero sanity you cannot steel yourself. While you carry the Bull’s-eye Lantern you are not offered Steel: the Lantern already draws back every losing attack, for less.</li>
           <li><b>Sanity does not come back with a new floor</b> (the limit rises by ${C.SANITY.maxPerFloor}). Rest sites, the inn, a fallen master and a few relics and events give it back. Under a quarter of the limit you are <b>shaken</b>: one of your pieces (never the ${P('banner')}) starts every fight face up. At zero your pencil marks go too.</li></ul>
@@ -2088,8 +2143,16 @@
         else { const r = $('.report'); if (r) showTip(r, 'pin'); }
         return;
       }
-      case 'sleight': ui.sleightMode = !ui.sleightMode; ui.sleightFirst = null; ui.sel = null; ui.prodMode = false; return render();
-      case 'prod': ui.prodMode = !ui.prodMode; ui.prodBy = ui.prodMode && ui.sel ? ui.sel : null; ui.sel = null; ui.sleightMode = false; return render();
+      case 'sleight': ui.sleightMode = !ui.sleightMode; ui.sleightFirst = null; ui.sel = null; ui.prodMode = false; ui.tradeMode = false; return render();
+      case 'prod': ui.prodMode = !ui.prodMode; ui.prodBy = ui.prodMode && ui.sel ? ui.sel : null; ui.sel = null; ui.sleightMode = false; ui.tradeMode = false; return render();
+      case 'trade': {
+        ui.tradeMode = !ui.tradeMode; ui.tradeB = null; ui.sleightMode = false; ui.prodMode = false;
+        // A revealed piece already selected is taken as the one to trade.
+        ui.tradeA = ui.tradeMode && ui.sel && tradeTargets().some(t => t.a === ui.sel) ? ui.sel : null;
+        ui.sel = null;
+        return render();
+      }
+      case 'trade-go': return tradeGo(id === '1');
       case 'steel': {
         const ev = Run.useAction(run, 'steel', null);
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); ruleTips(fired); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); }
@@ -2209,7 +2272,7 @@
   function cancelAll() {
     if (modal) { modal = null; return; }
     if (tab === 'army') { tab = 'game'; return; }
-    ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
+    ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.

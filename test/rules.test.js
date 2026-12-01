@@ -1156,19 +1156,20 @@ test('review: Sleight never offers a trade that leaves its holder no legal move;
     return { s, cap: at(4, 3), corner: at(5, 0), edge: at(5, 1) };
   };
   const { s, cap, corner, edge } = mk();
-  const pair = (a, b) => { const [x, y] = [a, b].sort(); return { a: x, b: y }; };
+  // Roguelike pass 5 changed this deliberately: a trap is never a Sleight partner (the partner rules, docs/ROGUELIKE.md
+  // 3.6), so the trap with a way out is no longer offered either, and a Sleight never boxes its holder in.
   const offered = Engine.ACTIONS.sleight.targets(Engine.viewFor(s, 'player'), 'player').map(t => t.a + t.b);
-  assert.ok(!offered.includes(pair(cap, corner).a + pair(cap, corner).b), 'the boxed-in corner is not offered');
-  assert.ok(offered.includes(pair(cap, edge).a + pair(cap, edge).b), 'the mine with a way out is');
+  assert.deepEqual(offered, [], 'no trap is offered');
   assert.equal(Engine.sleight(s, 'player', cap, corner), false);
+  assert.equal(Engine.sleight(s, 'player', cap, edge), false);
   assert.equal(s.uses.player.sleight, 1, 'the use is kept');
-  assert.ok(Engine.sleight(s, 'player', cap, edge));
   assert.equal(s.phase, 'battle');
   assert.ok(Engine.legalMoves(s, 'player').length > 0);
-  // The guard behind it: any action that leaves the side to move with no legal move ends the fight, stuck.
+  // The guard behind it: any action that leaves the side to move with no legal move ends the fight, stuck (a trade
+  // the rules allow with a trap: Covered Pit's).
   const t = mk();
   Engine.defineAction({ id: 'testBoxIn', kind: 'free', canUse: (v, side) => v.phase === 'battle' && v.turn === side, targets: () => [null],
-    apply(st, side, target, fx) { fx.trade(t.cap, t.corner); return { data: { kind: 'testBoxIn' } }; } });
+    apply(st, side, target, fx) { fx.trade(t.cap, t.corner, null, { trap: true }); return { data: { kind: 'testBoxIn' } }; } });
   try {
     assert.ok(Engine.useAction(t.s, 'player', 'testBoxIn', null));
     assert.equal(t.s.phase, 'over');

@@ -111,6 +111,9 @@
     raise: 0,               // times a fight a fallen piece of this side may rise again (the Order; the run pays its sanity)
     steel: 0,               // once a fight this side may steel itself: its turn's first losing attack draws back (Nerve; the run pays its sanity)
     shaken: false,          // one random own piece (never the book) starts revealed: nerve under a quarter (Nerve)
+    // Roguelike pass 5: deception
+    falseColors: false,     // this side's traps wear disguises free of its count, and one may wear the Volume's face (False Colors)
+    counterintel: false,    // once a fight a revealed piece and an unmoved hidden one beside it go face down, maybe traded (Counterintelligence)
   };
 
   /* The weight of each kind in the turn limit's score (docs/ROGUELIKE.md, the owner's decision of 1 December 2026):
@@ -152,7 +155,7 @@
       lastMoved: { player: null, enemy: null },
       facts: { player: {}, enemy: {} },   // facts[observer][pieceId] = types ruled out (written only by learn, forget, trade)
       factWhy: { player: {}, enemy: {} }, // factWhy[observer][pieceId] = [{ rule, out }]: why each fact holds (for the cards)
-      zones: { player: [], enemy: [] },   // zones[observer] = [{ ids, type, n, why }]: exactly n of those pieces are of type
+      zones: { player: [], enemy: [] },   // zones[observer] = [{ ids, type, n, why, atLeast? }]: exactly n (atLeast: n or more) of those pieces are of type
       uses: { player: {}, enemy: {} },    // uses[side][ruleId]: what each rule has left this fight (filled by startBattle)
       extra: { player: null, enemy: null }, // an extra move in this turn (Forward! and its kind): { armed | primed, lock, src, ... }
       movedThisTurn: { player: [], enemy: [] }, // the pieces that have moved in the turn being played
@@ -309,7 +312,9 @@
   const scopeOf = s => (SCOPE && SCOPE.s === s ? SCOPE : null);
 
   function entryOf(rule, side, e) {
-    return { rule: rule.id, side, ids: (e.ids || []).slice(), data: Object.assign({}, e.data), seen: e.seen || rule.seen };
+    // An action that fires for a rule of its own (the Trade action, for Counterintelligence and its kind) names it.
+    const r = e.rule && RULES[e.rule] ? RULES[e.rule] : rule;
+    return { rule: r.id, side, ids: (e.ids || []).slice(), data: Object.assign({}, e.data), seen: e.seen || r.seen };
   }
   /* Fire an event: the acting side's rules first (ctx.side, else whose turn it is), then the other side's, each
    * in the order they were defined. Effects a rule causes emit their own events one level deeper; rules run at
@@ -354,7 +359,8 @@
       zone: (obs, ids, type, n, why) => q('zone', obs, ids, type, n, why || g.rule.id),
       reveal: (id, cause) => q('reveal', id, cause || 'rule'),
       hide: id => q('hide', id),
-      trade: (aId, bId, eligible) => q('trade', aId, bId, eligible),
+      // opts: { swap: false (a feint: both face down, nothing traded), known: [types none of eligible is], why }.
+      trade: (aId, bId, eligible, opts) => q('trade', aId, bId, eligible, opts || {}),
       enter: (side, spec, opts) => q('enter', side, spec, opts || {}),
       arm: (side, extra) => q('arm', side, extra),
       // What a rule keeps between events for a side (s.memo[side][key]; null forgets it). Public: both views hold it.
@@ -385,7 +391,7 @@
       else if (k === 'zone') learn(s, a, { ids: b, type: c, n: d }, null, w);
       else if (k === 'reveal') { const p = byId(s, a); if (p && p.alive && !p.revealed) { reveal(s, p, b, depth + 1); checkMaskContradictions(s, ev.notes); } }
       else if (k === 'hide') { const p = byId(s, a); if (p) { p.revealed = false; p.seen = null; p.mask = null; forget(s, [p.id]); ev.shaded = p.id; } }
-      else if (k === 'trade') trade(s, g.side, a, b, c, g.rule.id);
+      else if (k === 'trade') trade(s, g.side, a, b, c, (d && d.why) || g.rule.id, d);
       else if (k === 'enter') enterPiece(s, a, b, c);
       else if (k === 'arm') armExtra(s, a, b);
       else if (k === 'memo') { if (c == null) delete s.memo[a][b]; else s.memo[a][b] = JSON.parse(JSON.stringify(c)); }
@@ -406,7 +412,7 @@
   function learn(s, obs, what, types, why) {
     ensureRuleState(s);
     if (what && typeof what === 'object' && Array.isArray(what.ids)) {
-      s.zones[obs].push({ ids: what.ids.slice(), type: what.type, n: what.n, why: why || null });
+      s.zones[obs].push(Object.assign({ ids: what.ids.slice(), type: what.type, n: what.n, why: why || null }, what.atLeast ? { atLeast: true } : {}));
       return;
     }
     const cur = s.facts[obs][what] || [];
@@ -440,30 +446,47 @@
         z.ids.splice(i, 1);
         if (p.type === z.type) z.n--;
       }
-      s.zones[obs] = zs.filter(z => z.ids.length > 0);
+      // An "at least" zone whose count has run out says nothing more.
+      s.zones[obs] = zs.filter(z => z.ids.length > 0 && !(z.atLeast && z.n <= 0));
     }
   }
-  /* An unseen trade (the Burglars' sleight, and later Counterintelligence and the rest): a and b swap identities
-   * at fixed squares (ids stay on their squares) and both are face down. Disguises stay on their squares, as the
-   * other side saw them, so nothing in its view changes. The other side keeps exactly what is still true, over
-   * the public set `eligible` (the pieces that could have traded, as it sees them):
+  /* An unseen trade (the Burglars' sleight, Counterintelligence, and later Covered Pit, Elastic Defense and Shell
+   * Game; docs/ROGUELIKE.md 3.6). a and b swap identities at fixed squares (ids stay on their squares) and both are
+   * face down. Disguises stay on their squares, as the other side saw them, so nothing in its view changes. The other
+   * side keeps exactly what is still true, over the public set `eligible` (the pieces that could have traded, as it
+   * sees them):
    *   1. each eligible piece's exclusions become the intersection of the exclusions of all of them (a revealed
-   *      piece counts as "every type but its own"): each now holds the old type of some eligible piece;
-   *   2. for each type that was revealed among them, a zone over the hidden ones with that count;
-   *   3. a zone that held some of them but not all is void.
-   * Wiping only a's and b's facts would tell which two traded. */
-  function trade(s, side, aId, bId, eligible, why) {
+   *      piece counts as "every type but its own"): each now holds the old type of some eligible piece; with
+   *      opts.known, the kinds the rule's own public partner rule says none of them is (Counterintelligence: never a
+   *      trap or the Volume, where the pair is public);
+   *   2. for each type that was revealed among them, a zone over the hidden ones: at least that many are of it (a
+   *      partner that was hidden may be of the same kind);
+   *   3. a zone that held some of them but not all is void;
+   *   4. a long move seen on one of them is kept only if every one of them made one (a runner's square may now hold
+   *      a 4): the marks loosen and never lie. "Moved" stays with the square: a partner is never a trap or the Volume.
+   * Wiping only a's and b's facts would tell which two traded.
+   * opts.swap === false: a feint. Nothing is traded, but both go face down and the other side's notes are
+   * rewritten exactly as for a trade, so it cannot tell the two apart.
+   * The partner rules (3.6): a trap or the Volume is never traded unless opts.trap or opts.volume (Covered Pit's
+   * trap, Elastic Defense's Volume) says so. Returns false (nothing done) for a trade the rules refuse. */
+  function trade(s, side, aId, bId, eligible, why, opts) {
     ensureRuleState(s);
+    opts = opts || {};
     const a = byId(s, aId), b = byId(s, bId);
-    if (!a || !b || a === b || a.owner !== side || b.owner !== side) return false;
+    if (!a || !b || a === b || a.owner !== side || b.owner !== side || !a.alive || !b.alive) return false;
+    for (const p of [a, b]) {
+      if (p.type === 'mine' && !opts.trap) return false;
+      if (p.type === 'banner' && !opts.volume) return false;
+    }
     const obs = opponent(side);
     const elig = (eligible || [aId, bId]).map(id => byId(s, id)).filter(p => p && p.owner === side && p.alive);
     for (const p of [a, b]) if (elig.indexOf(p) < 0) elig.push(p);
     const exOf = p => p.revealed ? TYPES.filter(t => t !== p.type) : (s.facts[obs][p.id] || []);
-    const inter = TYPES.filter(t => elig.every(p => exOf(p).indexOf(t) >= 0));
+    const known = opts.known || [];
+    const inter = TYPES.filter(t => known.indexOf(t) >= 0 || elig.every(p => exOf(p).indexOf(t) >= 0));
     const shown = {};
     for (const p of elig) if (p.revealed) shown[p.type] = (shown[p.type] || 0) + 1;
-    for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'withdrawFrom', 'moveOnce']) { const t = a[k]; a[k] = b[k]; b[k] = t; }
+    if (opts.swap !== false) for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'withdrawFrom', 'moveOnce']) { const t = a[k]; a[k] = b[k]; b[k] = t; }
     for (const p of [a, b]) { p.revealed = false; p.seen = null; }
     const ids = elig.map(p => p.id);
     s.zones[obs] = s.zones[obs].filter(z => !(z.ids.some(id => ids.indexOf(id) >= 0) && !ids.every(id => z.ids.indexOf(id) >= 0 || byId(s, id).revealed)));
@@ -474,8 +497,11 @@
     const hiddenIds = elig.filter(p => !p.revealed).map(p => p.id);
     for (const t in shown) {
       const still = elig.filter(p => p.revealed && p.type === t).length;
-      if (shown[t] - still > 0 && hiddenIds.length) s.zones[obs].push({ ids: hiddenIds.slice(), type: t, n: shown[t] - still, why: why || 'trade' });
+      if (shown[t] - still > 0 && hiddenIds.length) s.zones[obs].push({ ids: hiddenIds.slice(), type: t, n: shown[t] - still, why: why || 'trade', atLeast: true });
     }
+    if (!elig.every(p => p.movedFar)) for (const p of elig) if (p.movedFar || (p.far || 0) > 1) { p.movedFar = false; p.far = Math.min(p.far || 0, 1); }
+    // A fallen piece's killer is named while it stands known: one of these is no longer what it was.
+    for (const q of s.pieces) if (!q.alive && q.killerId && ids.indexOf(q.killerId) >= 0) q.killerId = null;
     return true;
   }
 
@@ -668,7 +694,9 @@
   /* The disguises a side's count is charged for: a Two-faced piece's face is free, whether it drew it or was given
    * it by hand. masksOwed: how many of them A Borrowed Face (maskDebt) will make the side pay for as the fight
    * starts, one piece shown for each (js/rules.js, maskDebt; the deploy hint reads the same number). */
-  function masksUsed(s, side) { return s.pieces.filter(p => p.owner === side && p.mask && !hasQuirk(p, 'twofaced')).length; }
+  // False Colors: a trap's disguise is free of the count, and is not counted by it.
+  const freeFace = (s, p) => hasQuirk(p, 'twofaced') || (p.type === 'mine' && !!(s.mods[p.owner] || {}).falseColors);
+  function masksUsed(s, side) { return s.pieces.filter(p => p.owner === side && p.mask && !freeFace(s, p)).length; }
   function masksOwed(s, side) {
     const m = s.mods[side] || {};
     return m.maskDebt ? Math.max(0, masksUsed(s, side) - (m.masks || 0)) : 0;
@@ -677,13 +705,15 @@
     if (s.phase !== 'deploy' || !p) return false;
     if (type === null) return true;
     // Never the book's face: a false Volume would send the other side after the wrong square for the whole fight.
-    if (type === 'banner' || type === p.type || !(s.armies[p.owner][type] > 0)) return false;
+    // The one exception is False Colors: a trap of its holder may wear it, and the other side knows that any face it
+    // sees may hide a trap (Deduce's opts.shownMay); the count below still allows one false Volume at most.
+    if ((type === 'banner' && !(p.type === 'mine' && s.mods[p.owner].falseColors)) || type === p.type || !(s.armies[p.owner][type] > 0)) return false;
     // No more faces of a rank than the army holds: two false Veterans in an army of one would give each other away.
     if (maskRoom(s, p, type) <= 0) return false;
     // A Borrowed Face (maskDebt): any number of disguises; those past the free ones are paid for when the fight
     // starts (js/rules.js, maskDebt).
-    // A Two-faced piece's face is free of the count, whichever face it wears.
-    return p.mask || hasQuirk(p, 'twofaced') ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks || !!s.mods[p.owner].maskDebt;
+    // A Two-faced piece's face is free of the count, whichever face it wears, and so is a trap's under False Colors.
+    return p.mask || freeFace(s, p) ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks || !!s.mods[p.owner].maskDebt;
   }
   /* How many more pieces could show as `type` without the count giving the disguise away. */
   function maskRoom(s, p, type) {
@@ -1111,7 +1141,8 @@
           }
           if (result === 'withdrew') { ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true; }
         }
-        fire(s, 'attackResolved', { side: me, attacker: p, defender: q, result, would: ev.attack.would || null, by: fx.by });
+        // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
+        fire(s, 'attackResolved', { side: me, attacker: p, defender: q, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null });
         const fallen = [];
         if (result === 'withdrew') { /* both stay where they stood */ }
         else if (result === 'capture' || result === 'attacker') {
@@ -1169,9 +1200,10 @@
    * The action itself is in js/rules.js; these are the old names for it. */
   function canForward(s, side) { return canAction(s, side, 'forward'); }
   function useForward(s, side) { return !!useAction(s, side, 'forward', null); }
-  /* Sleight (the Burglars): two of your pieces that haven't moved trade identities, unseen. */
+  /* Sleight (the Burglars): two of your pieces that haven't moved trade identities, unseen. Never a trap or the
+   * Volume (the partner rules, docs/ROGUELIKE.md 3.6, roguelike pass 5). */
   function sleightPieces(s, side) {
-    return s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.moved && p.type !== 'banner');
+    return s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.moved && p.type !== 'banner' && p.type !== 'mine');
   }
   /* The pieces the other side must count as possible partners in a sleight: what it sees of the unmoved, hidden
    * pieces (a disguise looks the same as a face known from the start, so both count; an unreadable side's pieces
@@ -1451,7 +1483,7 @@
       memo: { player: JSON.parse(JSON.stringify((s.memo && s.memo.player) || {})), enemy: JSON.parse(JSON.stringify((s.memo && s.memo.enemy) || {})) },
       moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
       facts, factWhy,
-      zones: ((s.zones && s.zones[side]) || []).map(z => ({ ids: z.ids.slice(), type: z.type, n: z.n, why: z.why })),
+      zones: ((s.zones && s.zones[side]) || []).map(z => Object.assign({ ids: z.ids.slice(), type: z.type, n: z.n, why: z.why }, z.atLeast ? { atLeast: true } : {})),
       pieces: s.pieces.map(p => {
         const killedBy = p.killedBy && killerKnown(p) ? p.killedBy : null;
         if (p.owner === side) {

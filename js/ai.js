@@ -133,7 +133,8 @@
         case 'captain': return 7;
         case 'colonel': return 5;
         case 'major': return 4;
-        case 'sapper': return left(other, 'mine') > 0 ? 3.6 : 2.5;
+        // A 3 clears traps; against False Colors any face from the start may be one, so it is worth more.
+        case 'sapper': return (left(other, 'mine') > 0 ? 3.6 : 2.5) + (owner === me && view.mods[other] && view.mods[other].falseColors ? 0.4 : 0);
         case 'runner': return 1.6;
         case 'seer': return 2.2;
         case 'assassin': return left(other, 'warlord') > 0 ? 4 : 1;
@@ -323,6 +324,8 @@
    * bot use it, so neither reads anything the view does not hold. */
   function chooseAction(view, opts) {
     opts = opts || {};
+    const tr = chooseTrade(view, opts);
+    if (tr) return tr;
     const me = view.side, A = Engine.ACTIONS.prod;
     if (!A || !A.canUse(view, me)) return null;
     const ts = A.targets(view, me);
@@ -341,5 +344,66 @@
     return best ? { id: 'prod', target: best } : null;
   }
 
-  return { chooseSetup, chooseMove, chooseAction, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  /* Counterintelligence (and every trade through the Trade action) from the view alone: when a revealed piece of
+   * the side's worth 4 or more stands where a piece of the other side's could take it next turn, it and an unmoved
+   * hidden piece beside it go face down. Whether they trade: towards the square the other side threatens less (a
+   * known piece stays where it is safer), with a feint now and then whatever (opts.rng, a third of the time) so that
+   * the choice tells nothing. The threat is read from the marks (Deduce), never from hidden state: the chance that
+   * a piece beside the square, or able to reach it in a line, beats the revealed piece (opts.near: one two squares
+   * off counts at half). Returns { id, target } or null. Both the horrors (a master that carries it) and the
+   * playtest bot use it (the bot with near, a lower bar and opts.late). */
+  function threatOn(view, belief, type, r, c, ignore, near) {
+    const me = view.side, opp = Engine.opponent(me);
+    let t = 0;
+    for (const q of view.pieces) {
+      if (q.owner !== opp || !q.alive || q.id === ignore) continue;
+      const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+      if (d === 0 || (d > 2 && q.r !== r && q.c !== c)) continue;
+      // In a clear line: a runner (or a kind the other side's public rules let step that far) strikes from there.
+      let line = q.r === r || q.c === c;
+      if (line && d > 1) {
+        const dr = Math.sign(r - q.r), dc = Math.sign(c - q.c);
+        for (let rr = q.r + dr, cc = q.c + dc; rr !== r || cc !== c; rr += dr, cc += dc) if (Engine.isLake(view, rr, cc) || Engine.pieceAt(view, rr, cc)) { line = false; break; }
+      }
+      const dq = Deduce.distOf(belief, q);
+      let pr = 0;
+      for (const ty in dq) {
+        if (!INFO[ty] || !INFO[ty].mover) continue;
+        // Beside it, or a clear line it can run; near: two squares off, a step and then the attack, at half.
+        const w = d === 1 || (line && Engine.stepReach(view.mods[opp], ty) >= d) ? 1 : near && d === 2 ? 0.5 : 0;
+        if (!w) continue;
+        const res = Engine.outcome(ty, type, Engine.fightOpts(view, q, Engine.pieceAt(view, r, c), { attType: ty, defType: type }));
+        if (res === 'attacker') pr += w * dq[ty];
+      }
+      t = Math.max(t, pr);
+    }
+    return t;
+  }
+  function chooseTrade(view, opts) {
+    opts = opts || {};
+    const me = view.side, A = Engine.ACTIONS.trade;
+    if (!A || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const rng = opts.rng || Math.random;
+    const belief = opts.belief || beliefs(view);
+    const val = makeValuer(view);
+    let best = null, bv = 0;
+    for (const t of ts) {
+      if (t.swap === false) continue;
+      const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
+      if (!a || !b || !a.revealed || val(a.type, me) < (opts.minWorth != null ? opts.minWorth : 4)) continue;
+      const here = threatOn(view, belief, a.type, a.r, a.c, null, opts.near), there = threatOn(view, belief, a.type, b.r, b.c, null, opts.near);
+      // opts.late (the bot): from that turn on, a revealed piece worth 5 or more is hidden even unthreatened.
+      const late = opts.late != null && (view.turnCount || 0) >= opts.late && val(a.type, me) >= 5;
+      if (here < (opts.minThreat != null ? opts.minThreat : 0.25) && !late) continue;
+      const v = val(a.type, me) * Math.max(here, late ? 0.05 : 0);
+      if (v > bv) { bv = v; best = { t, swap: there < here }; }
+    }
+    if (!best) return null;
+    const swap = rng() < (opts.feint != null ? opts.feint : 1 / 3) ? !best.swap : best.swap;
+    return { id: 'trade', target: ts.find(x => x.a === best.t.a && x.b === best.t.b && x.swap === swap) };
+  }
+
+  return { chooseSetup, chooseMove, chooseAction, chooseTrade, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

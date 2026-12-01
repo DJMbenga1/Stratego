@@ -26,10 +26,13 @@
   /* pieces: the opponent's pieces as seen by the observer
    *   {id, alive, revealed, type (null unless revealed), moved, movedFar, seen}
    * army: that side's composition. facts: optional {pieceId: [types ruled out]} (what rules taught, s.facts).
-   * opts.zones: optional [{ids, type, n}]: exactly n of those pieces are of type (s.zones; revealed and fallen
+   * opts.zones: optional [{ids, type, n, atLeast?}]: exactly n (atLeast: n or more) of those pieces are of type (s.zones; revealed and fallen
    * members already taken out by the engine, with n lowered for each that was of the type).
    * opts.farTypes: optional { type: span } (Engine.farTypes of that side's mods: Soft Shoes): a piece whose
    * longest move (far) is within a type's span may be that type as well as a runner.
+   * opts.shownMay: optional [types] (False Colors: ['mine']): a face known from the start (seen 'start') may hide one
+   * of these as well as being what it shows, so it counts as a hidden piece that is its face or one of them. Read
+   * only from the other side's public mods (ofView), never from a piece.
    * Returns { pieces: {id: {cands, probs}}, remaining, hiddenCount, consistent, relaxed, dropped }. */
   function deduce(pieces, army, facts, opts) {
     opts = opts || {};
@@ -47,7 +50,7 @@
     const DROPPED = [[], ['far'], ['far', 'moved'], ['far', 'moved', 'start'], ['far', 'moved', 'start', 'rules']];
     let res;
     for (let i = 0; i < tries.length; i++) {
-      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i], opts.farTypes || {});
+      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i], opts.farTypes || {}, opts.shownMay || []);
       if (res.consistent) { res.relaxed = i > 0; res.dropped = DROPPED[i]; return res; }
     }
     res.relaxed = true;
@@ -55,11 +58,13 @@
     return res;
   }
 
-  function solve(pieces, army, exclude, zones, use, farTypes) {
+  function solve(pieces, army, exclude, zones, use, farTypes, shownMay) {
     // A long move marks a runner, or a kind a public rule lets step that far (Soft Shoes: a 1, up to two squares).
     const farOk = (p, t) => INFO[t].far || (farTypes[t] > 0 && (p.far || 0) <= farTypes[t]);
-    // A face known from the start (seen 'start') is dropped in the fourth try: the piece counts as hidden.
-    const shown = p => p.revealed && p.type && (use.start || p.seen !== 'start' || !p.alive);
+    // A face known from the start (seen 'start') is dropped in the fourth try: the piece counts as hidden. Under
+    // False Colors (shownMay) it is doubted before that: a hidden piece that is its face or one of shownMay.
+    const doubt = p => use.start && shownMay.length > 0 && p.alive && p.revealed && p.type && p.seen === 'start';
+    const shown = p => p.revealed && p.type && !doubt(p) && (use.start || p.seen !== 'start' || !p.alive);
     const remaining = {};
     for (const t of TYPES) remaining[t] = army[t] || 0;
     for (const p of pieces) if (shown(p)) remaining[p.type] = Math.max(0, remaining[p.type] - 1);
@@ -72,8 +77,8 @@
     const zs = use.ex ? zones.map(z => {
       let n = z.n;
       for (const id of z.ids) { const p = byId[id]; if (p && shown(p) && p.type === z.type) n--; }
-      return { type: z.type, n, members: new Set(z.ids.filter(id => byId[id] && byId[id].alive && !shown(byId[id]))) };
-    }) : [];
+      return { type: z.type, n, atLeast: !!z.atLeast, members: new Set(z.ids.filter(id => byId[id] && byId[id].alive && !shown(byId[id]))) };
+    }).filter(z => !(z.atLeast && z.n <= 0)) : [];
     if (zs.some(z => z.n < 0 || z.n > z.members.size)) return { pieces: {}, remaining, hiddenCount: hidden.length, consistent: false };
 
     // Group hidden pieces by their allowed set: pieces in one class are interchangeable.
@@ -81,7 +86,8 @@
     const classOf = {};
     for (const p of hidden) {
       const ex = use.ex ? (exclude[p.id] || []) : [];
-      const allowed = types.filter(t =>
+      const face = doubt(p) ? [p.type].concat(shownMay) : null;
+      const allowed = types.filter(t => (!face || face.indexOf(t) >= 0) &&
         (!use.moved || !p.moved || INFO[t].mover) && (!use.far || !p.movedFar || farOk(p, t)) && ex.indexOf(t) < 0);
       // Pieces of one class are interchangeable: the same allowed set and the same zones.
       const inZones = zs.map((z, i) => (z.members.has(p.id) ? i : -1)).filter(i => i >= 0);
@@ -119,7 +125,7 @@
           for (const z of zl) {
             let n = 0;
             for (let c = 0; c < C; c++) if (classes[c].zones.indexOf(z) >= 0) n += k[c];
-            if (n !== zs[z].n) return;
+            if (zs[z].atLeast ? n < zs[z].n : n !== zs[z].n) return;
           }
           const next = caps.map((x, c) => x - k[c]);
           const child = rest(ti + 1, next);
@@ -159,7 +165,7 @@
         const pr = consistent ? (E[c][t] || 0) / (W * classes[c].n) : 1 / classes[c].allowed.length;
         if (pr > 1e-9) { probs[t] = pr; cands.push(t); }
       }
-      out[p.id] = { cands, probs };
+      out[p.id] = doubt(p) ? { cands, probs, doubted: true } : { cands, probs };
     }
     for (const p of pieces) {
       if (shown(p) && p.alive) out[p.id] = { cands: [p.type], probs: { [p.type]: 1 }, known: true };
@@ -172,15 +178,19 @@
   function ofView(view, opts) {
     const opp = Engine.opponent(view.side);
     return deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts,
-      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]) }, opts || {}));
+      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]), shownMay: shownMayOf(view.mods[opp]) }, opts || {}));
   }
+  /* What a face known from the start may hide, by the other side's public rules (False Colors: a trap). */
+  function shownMayOf(mods) { return mods && mods.falseColors ? ['mine'] : []; }
 
-  /* Probability distribution over an opponent piece's type. */
+  /* Probability distribution over an opponent piece's type. A face known from the start that the marks doubt (False
+   * Colors) reads from the marks; any other face is what it shows. */
   function distOf(belief, piece) {
-    if (piece.revealed && piece.type) return { [piece.type]: 1 };
     const b = belief.pieces[piece.id];
+    if (piece.revealed && piece.type && !(b && b.doubted)) return { [piece.type]: 1 };
     return b ? b.probs : {};
   }
+
 
   /* Attack odds for an attacker type against a distribution of defender types. */
   function attackOdds(attType, dist, opts) {
@@ -195,5 +205,5 @@
     return o;
   }
 
-  return { deduce, ofView, distOf, attackOdds };
+  return { deduce, ofView, distOf, attackOdds, shownMayOf };
 });
