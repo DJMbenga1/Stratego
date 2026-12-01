@@ -496,6 +496,20 @@
     if (add > 0) army.assassin = (army.assassin || 0) + add;
     return army;
   }
+  /* For the playtest bot's telemetry only (never shown, never read by a player or the bot's choices): the strength a
+   * lineup fields (S), the budget it buys (H), what bound it (the scale, OVER_S, or the floor's minimum host, when
+   * the movers met weigh more than H), and the strength of the movers met. */
+  function hostBudget(run, uids) {
+    const f = run.fight;
+    if (!f || !f.host) return null;
+    const units = unitsOf(run, uids || f.lineup || []), S = units.reduce((a, u) => a + unitStrength(u), 0);
+    const met = armyStrength(hostFor(run, uids) || {});
+    if (f.host.copy) return { S, H: null, met, bound: 'copy' };
+    const { kind: k, act } = f.host, d = run.depth >= 1 ? C.DEPTH_S : 0;
+    const scaled = Math.round(S * (C.SCALE_S[k][act - 1] || 0)) + d, over = S + (C.OVER_S[k][act - 1] || 0) + d;
+    const H = budget(run, k, act, S, units.length);
+    return { S, H, met, bound: armyStrength(f.host.base) > H ? 'min' : over < scaled ? 'over' : 'scale' };
+  }
   /* The Floor VI masters (the Sleeper, the Mare) dream your locked lineup back at you, piece for piece, and add their
    * one or two. Every 7 and every assassin you field is copied; a board too full gives up runners first. */
   function copyArmy(bossId, fielded) {
@@ -1111,7 +1125,7 @@
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, ROSTER_CAP: C.ROSTER_CAP, ROSTER_FULL, hasRoom, dismiss, dismissWhy, dismissPay, offerWhy,
-    defaultFielded, hostFor, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
+    defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
     bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,

@@ -143,7 +143,7 @@ Where the line would leave one kind above it (above a 6 there is only the 7), it
 | `js/audio.js` | Synthesized sound effects |
 | `js/ui.js`, `css/style.css` | Screens, HUD, input, animation |
 | `tools/sprite-sheet.html` | Every sprite at 1×, 2× and 3× |
-| `tools/playbot/` | Playtest bots: a look-ahead player that samples boards from the deduction odds (it weighs Prodding Rod's prods and Forward! in its search, values relics by their tags and by what its army feeds them, and plays to each relic's strengths), a naive player, a batch runner on all cores, and a summariser |
+| `tools/playbot/` | Playtest bots: a look-ahead player that samples boards from the deduction odds (it chooses who takes the field from the horrors' army each lineup meets, weighs Prodding Rod's prods and Forward! in its search, goes for the likeliest Volume as the turn limit nears, values relics by their tags and by what its army feeds them, and plays to each relic's strengths), a naive player, a batch runner on all cores, a summariser (with fielding and styles), and `lineups.js`, which plays each army style of `docs/ROGUELIKE.md` 4.6 as a fixed lineup |
 | `test/` | Unit tests, full-run autoplay tests, simulators |
 
 The game logic files load as plain scripts in the browser and as CommonJS modules in Node, so the same code is tested and played.

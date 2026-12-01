@@ -5,7 +5,7 @@ const Deduce = require('../../js/deduce.js');
 const AI = require('../../js/ai.js');
 const C = require('../../js/content.js');
 const Run = require('../../js/run.js');
-const { makePlayer, playerBelief, pieceValue, entropy } = require('./players.js');
+const { makePlayer, playerBelief, pieceValue, entropy, styleOf } = require('./players.js');
 const { INFO } = Engine;
 
 function material(g, side) {
@@ -37,6 +37,7 @@ function playFight(run, player, rng) {
   };
   const known = new Set();   // horrors the player has identified this fight (revealed, or one candidate left)
   t.masks = player.deploy(run, rng);
+  fielding(t, run);
   const start = Run.beginFight(run);
   t.eyeSeen += (start.eyeSeen || []).length;
   t.hiddenAtStart = g.pieces.filter(p => p.owner === 'enemy' && !p.revealed).length;
@@ -109,6 +110,24 @@ function playFight(run, player, rng) {
   t.minLead = Math.min(0, ...t.leads); t.maxLead = Math.max(0, ...t.leads);
   delete t.leads;
   return t;
+}
+
+/* Fielding telemetry (pass 3): pieces fielded, places of the cap left empty, traps fielded and owned, the roster's
+ * size, the strength fielded and the strength of the horror movers met (S and met; H the budget and what bound it:
+ * the scale, OVER_S, the floor's minimum host, or a Floor VI copy), and the lineup's style (players.styleOf). Read
+ * after the lineup is locked and the disguises are set. */
+function fielding(t, run) {
+  const f = run.fight, uids = run.lineup || f.lineup || [];
+  const units = uids.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
+  t.fielded = units.length; t.empty = Math.max(0, C.CAP - units.length);
+  t.traps = units.filter(u => u.type === 'mine').length;
+  t.rosterTraps = run.army.filter(u => u.type === 'mine').length;
+  t.roster = run.army.length;
+  t.sevens = units.filter(u => u.type === 'warlord').length;
+  const b = f.host ? Run.hostBudget(run, uids) : null;
+  if (b) { t.S = b.S; t.H = b.H; t.met = b.met; t.bound = b.bound; }
+  t.style = styleOf(units, run.relics, t.masks);
+  t.lineupTypes = units.map(u => u.type + ((u.quirks || []).length ? '+' + u.quirks.join('+') : ''));
 }
 
 function meanCands(g) {

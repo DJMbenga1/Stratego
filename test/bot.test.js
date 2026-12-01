@@ -87,9 +87,10 @@ test('the run fields its trap on a full board, and with Tripwire the bot sets it
     Run.enterNode(run, run.map.rows[0][0].id);
     return run;
   };
-  // Without Tripwire the default lineup keeps the trap too; the bot leaves it as it is, with no face.
+  // Without Tripwire the default lineup keeps the trap too; the bot leaves it as it is, with no face. (These keep the
+  // run's default lineup, field: 'default', to test the bait alone; the bot's own fielding is test/fielding.test.js.)
   const plain = setup([]);
-  Players.makePlayer('smart', { mask: 'none' }).lineup(plain);
+  Players.makePlayer('smart', { mask: 'none', field: 'default' }).lineup(plain);
   Run.lockLineup(plain);
   const pt = plain.fight.game.pieces.find(p => p.owner === 'player' && p.type === 'mine');
   assert.ok(pt, 'the trap takes the field on Floor III');
@@ -98,7 +99,7 @@ test('the run fields its trap on a full board, and with Tripwire the bot sets it
   assert.equal(pt.mask, null);
 
   const run = setup(['tripwire']);
-  Players.makePlayer('smart', { mask: 'none' }).lineup(run);
+  Players.makePlayer('smart', { mask: 'none', field: 'default' }).lineup(run);
   Run.lockLineup(run);
   const g = run.fight.game;
   assert.ok(g.pieces.find(p => p.owner === 'player' && p.type === 'mine'), 'Tripwire held: the trap is fielded');
@@ -125,7 +126,7 @@ test('the run fields its trap on a full board, and with Tripwire the bot sets it
   const kinds = () => deep.fight.lineup.map(uid => deep.army.find(u => u.uid === uid).type);
   assert.ok(kinds().indexOf('assassin') < 0 && kinds().filter(t => t === 'mine').length === 1);
   const runners = kinds().filter(t => t === 'runner').length;
-  Players.makePlayer('smart', { mask: 'none' }).lineup(deep);
+  Players.makePlayer('smart', { mask: 'none', field: 'default' }).lineup(deep);
   assert.equal(kinds().filter(t => t === 'assassin').length, 1);
   assert.equal(kinds().filter(t => t === 'runner').length, runners - 1);
   Run.lockLineup(deep);

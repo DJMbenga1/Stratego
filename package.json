@@ -4,7 +4,7 @@
   "private": true,
   "description": "A hidden-rank tactics roguelike set under Wrenhaven: six floors, Wrenhaven's horrors, deduction and bluffing.",
   "scripts": {
-    "test": "node --test test/engine.test.js test/run.test.js test/rules.test.js test/intel.test.js test/tools.test.js test/tempo.test.js test/bot.test.js test/army.test.js test/lineup.test.js",
+    "test": "node --test test/engine.test.js test/run.test.js test/rules.test.js test/intel.test.js test/tools.test.js test/tempo.test.js test/bot.test.js test/army.test.js test/lineup.test.js test/fielding.test.js",
     "sim": "node test/sim.js",
     "runsim": "node test/runsim.js",
     "build": "node tools/build-artifact.js"

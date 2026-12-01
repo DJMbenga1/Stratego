@@ -185,6 +185,36 @@ function pickRates(ok) {
   }
 }
 
+/* fielding (pass 3): per floor, pieces fielded, places left empty, traps fielded (and the share of lineups with one
+ * when the roster owns one), the strength fielded and met, and what bound the budget; per style (players.styleOf),
+ * fights, wins and timeouts (STALL above 10%); and the styles of won descents (each descent's most common style), per
+ * party. */
+function fielding(ok, F) {
+  const T = F.filter(f => f.fielded != null);
+  if (!T.length) return;
+  console.log(`  fielding (${T.length} fights): floor: pieces fielded | places empty | traps fielded (lineups with a trap when the roster owns one) | strength fielded -> horror movers met (budget) | bound by`);
+  for (let fl = 1; fl <= 6; fl++) {
+    const x = T.filter(f => f.floor === fl);
+    if (!x.length) continue;
+    const own = x.filter(f => f.rosterTraps > 0), bound = {};
+    for (const f of x) add(bound, f.bound || '?');
+    const H = x.filter(f => f.H != null);
+    console.log(`   F${fl} (${x.length}): ${f1(avg(x.map(f => f.fielded)))} | ${f1(avg(x.map(f => f.empty)))} (none empty ${pct(x.filter(f => !f.empty).length, x.length)}) | ${f1(avg(x.map(f => f.traps)))} (${pct(own.filter(f => f.traps > 0).length, own.length)} of ${own.length}) | S ${f1(avg(x.map(f => f.S || 0)))} -> met ${f1(avg(x.map(f => f.met || 0)))}${H.length ? ` (H ${f1(avg(H.map(f => f.H)))})` : ''} | ${top(bound).map(([k, n]) => `${k} ${n}`).join(', ')} | roster ${f1(avg(x.map(f => f.roster || 0)))}`);
+  }
+  const by = {};
+  for (const f of T) { const s = by[f.style || '?'] = by[f.style || '?'] || { n: 0, w: 0, t: 0 }; s.n++; if (f.won) s.w++; if (f.timeout) s.t++; }
+  console.log('  styles (fights, won, timeouts): ' + top(Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.n]))).map(([k]) => { const v = by[k]; return `${k} ${v.n} won ${pct(v.w, v.n)} timeouts ${pct(v.t, v.n)}${v.n >= 10 && v.t / v.n > 0.1 ? ' STALL' : ''}`; }).join(' | '));
+  if (!ok) return;
+  const styleOfRun = r => { const c = {}; for (const f of r.fights) if (f.style) add(c, f.style); return (top(c)[0] || ['?'])[0]; };
+  const W = ok.filter(r => r.result.won);
+  if (!W.length) return;
+  const all = {}, party = {};
+  for (const r of W) { const s = styleOfRun(r); add(all, s); const p = party[r.party || '?'] = party[r.party || '?'] || {}; add(p, s); }
+  const line = o => { const n = Object.values(o).reduce((a, b) => a + b, 0); return top(o).map(([k, v]) => `${k} ${pct(v, n)}`).join(', ') + ` (${Object.values(o).filter(v => v / n >= 0.1).length} at 10%+)`; };
+  console.log(`  styles of won descents (${W.length}): ${line(all)}`);
+  for (const [p, o] of Object.entries(party)) console.log(`   ${p}: ${line(o)}`);
+}
+
 function telemetry(label, ok, F) {
   if (!F.some(f => f.fired)) return;
   console.log(`\n--- ${label}: telemetry ---`);
@@ -192,10 +222,11 @@ function telemetry(label, ok, F) {
   ruleFires(F);
   infoSources(F);
   timeouts(F);
+  fielding(ok, F);
   if (ok) pickRates(ok);
 }
 
-module.exports = { ruleFires };
+module.exports = { ruleFires, fielding };
 if (require.main === module) {
   const sets = process.argv.slice(2).map(a => { const [label, file] = a.split('='); return { label, R: JSON.parse(fs.readFileSync(file, 'utf8')) }; });
   for (const { label, R } of sets) {

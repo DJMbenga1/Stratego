@@ -72,6 +72,26 @@ function evaluate(s, cfg) {
       })) v += cfg.pairWeight != null ? cfg.pairWeight : 0.15;
     }
   }
+  // The clock (pass 3): the turn limit scores the share of strength standing, and a fight that reaches it is a stall.
+  // With cfg.hunt, from cfg.huntFrom of the limit (0.35) the mover of yours nearest the Volume of the world is drawn
+  // to it, more as the limit nears (cfg.hunt at the limit, e.g. 8), so the look-ahead, which cannot see that far,
+  // goes for the book in time. Each sampled world puts the book where the player's notes allow, so on average the
+  // pull is toward the likeliest squares. Off by default: in 48 fixed fights each on Floors II and III it did not
+  // cut the stalls (HANDOFF.md, pass 3 bot stage).
+  const lim = s.maxTurns || 60, from = (cfg.huntFrom != null ? cfg.huntFrom : 0.35) * lim;
+  const clock = Math.max(0, Math.min(1, ((s.turnCount || 0) - from) / Math.max(1, lim - from)));
+  if (cfg.hunt && clock > 0 && eb) {
+    let dmin = Infinity;
+    for (const p of s.pieces) if (p.alive && p.owner === 'player' && INFO[p.type].mover) dmin = Math.min(dmin, Math.abs(p.r - eb.r) + Math.abs(p.c - eb.c));
+    if (dmin < Infinity) v += cfg.hunt * clock * (1 - dmin / (s.rows + s.cols));
+  }
+  // With cfg.shareWeight (e.g. 30), the score the limit would give: the share of strength each side still has
+  // standing, through a curve steep near level shares, so that behind near the end the bot takes the risk and ahead
+  // it keeps its lead. Off by default for the same reason.
+  if (cfg.shareWeight && clock > 0 && s.phase === 'battle') {
+    const diff = Engine.strengthShare(s, 'player') - Engine.strengthShare(s, 'enemy');
+    v += cfg.shareWeight * clock * clock * Math.tanh(8 * diff);
+  }
   for (const p of s.pieces) {
     if (!p.alive) continue;
     const val = pieceValue(p.type, p.owner, s);
@@ -175,6 +195,8 @@ function searchCore(g, cfg, rng, tele) {
   for (const m of prodApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   // With Pincer, the moves that close a hammer and anvil round a horror are looked at too.
   for (const m of pincerApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
+  // Late in the fight, the moves that go for the Volume.
+  for (const m of huntApproach(view, belief, scored, cfg)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   const K = cfg.samples || 8, depth = cfg.depth || 8;
   const worlds = [];
   for (let k = 0; k < K; k++) { const w = sampleWorld(g, belief, rng); if (w) worlds.push({ w, seed: (rng() * 4e9) >>> 0 }); }
@@ -290,6 +312,37 @@ function prodApproach(view, belief, scored) {
   return best ? [best] : [];
 }
 
+/* The hunt (pass 3; cfg.hunt, off by default): from cfg.huntFrom of the turn limit on, the moves that go for the
+ * Volume are looked at too: an attack on the hidden horror most likely to be it, and the step that brings a mover
+ * (a 3 first) nearer it. The look-ahead of a few plies never sees the book. */
+function huntApproach(view, belief, scored, cfg) {
+  const lim = view.maxTurns || 60;
+  if (!cfg.hunt || (view.turnCount || 0) < (cfg.huntFrom != null ? cfg.huntFrom : 0.35) * lim) return [];
+  let target = null, tp = 0;
+  for (const q of view.pieces) {
+    if (q.owner !== 'enemy' || !q.alive || q.revealed && q.type !== 'banner') continue;
+    const pb = q.revealed ? 1 : ((belief.pieces[q.id] || {}).probs || {}).banner || 0;
+    if (pb > tp) { tp = pb; target = q; }
+  }
+  if (!target) return [];
+  const out = [];
+  const hit = scored.find(x => x.m.attack === target.id);
+  if (hit) out.push(hit);
+  const d = (r, c) => Math.abs(target.r - r) + Math.abs(target.c - c);
+  let best = null, bd = 0;
+  for (const x of scored) {
+    if (x.m.attack) continue;
+    const p = view.pieces.find(q => q.id === x.m.pieceId);
+    const clears = p.type === 'sapper' || (p.quirks || []).indexOf('sense') >= 0;
+    const closer = d(p.r, p.c) - d(x.m.r, x.m.c);
+    if (closer <= 0) continue;
+    const gain = closer + (clears ? 0.5 : 0) + 0.01 * (INFO[p.type].rank || 0);
+    if (gain > bd) { bd = gain; best = x; }
+  }
+  if (best && out.indexOf(best) < 0) out.push(best);
+  return out;
+}
+
 function entropy(dist) { let h = 0; for (const t in dist) if (dist[t] > 0) h -= dist[t] * Math.log2(dist[t]); return h; }
 
 /* ---------- Disguises ---------- */
@@ -362,6 +415,107 @@ function baitLineup(run, faces) {
   const count = t => units.filter(u => u.type === t).length;
   const out = units.filter(u => u.type !== 'mine' && count(u.type) > 1).sort((a, b) => UNIT_WORTH[a.type] - UNIT_WORTH[b.type])[0];
   return out && Run.benchSwap(run, out.uid, uid) ? 1 : 0;
+}
+/* ---------- Fielding (docs/ROGUELIKE.md 4.3, pass 3) ----------
+ * Which of the roster takes the field. The bot reads only what the lineup step shows a player: its own roster, its
+ * relics, the floor, and the horrors' army each lineup would meet (Run.hostFor, the live column). It never reads a
+ * weight or a budget. A lineup is scored by what its pieces are worth in a fight against what the host it meets is
+ * worth (the same piece values the search plays with), plus a few needs: a 3 to clear the traps round their Volume, a
+ * trap of its own to guard ours, and the kinds each relic it holds reads. From the run's own offer and from the
+ * strongest pieces, it climbs one change at a time (add, take out, swap) while the score rises. The search is
+ * deterministic: no dice. */
+const FIELD_WORTH = { warlord: 11, captain: 7, colonel: 5, major: 4, sapper: 3, seer: 2.4, runner: 1.6, assassin: 1, martyr: 2, mine: 1.5 };
+const fieldAbility = qs => (qs || []).reduce((a, q) => a + (C.QUIRKS[q] && !C.QUIRKS[q].curse && C.QUIRKS[q].tier ? 0.6 * C.QUIRKS[q].tier : q === 'marked' ? -0.8 : 0), 0);
+// What n pieces of `type` are worth in a fight against an army (counts by type), as pieceValue reads the board: a 1
+// is worth more while the other side has a 7 and a 3 while it has a trap, but only as many of them as there are 7s or
+// traps to answer (seven 3s against one trap are one trap-clearer and six 3s).
+function worthAgainst(type, n, foe) {
+  if (type === 'assassin') return n + 3 * Math.min(n, foe.warlord || 0);
+  if (type === 'sapper') return 2.5 * n + 1.1 * Math.min(n, foe.mine || 0);
+  return (FIELD_WORTH[type] || 0) * n;
+}
+function lineupScore(run, units, host, cfg) {
+  cfg = cfg || {};
+  const mine = {};
+  for (const u of units) mine[u.type] = (mine[u.type] || 0) + 1;
+  let own = 0, foe = 0;
+  for (const [t, n] of Object.entries(mine)) own += worthAgainst(t, n, host);
+  for (const u of units) own += fieldAbility(u.quirks);
+  for (const [t, n] of Object.entries(host)) if (t !== 'banner') foe += worthAgainst(t, n, mine);
+  let v = own * (cfg.fieldEdge != null ? cfg.fieldEdge : 1) - foe * (cfg.fieldFoe != null ? cfg.fieldFoe : 1);
+  // Needs: a piece that clears traps (their Volume stands among them), a trap to guard ours, and each relic's kinds.
+  const clears = units.filter(u => u.type === 'sapper' || (u.quirks || []).indexOf('sense') >= 0).length;
+  if (!clears) v -= cfg.fieldNoSapper != null ? cfg.fieldNoSapper : 6;
+  const mods = Run.effects(run).mods;
+  const traps = mine.mine || 0;
+  if (traps) v += (cfg.fieldTrap != null ? cfg.fieldTrap : 2) + (mods.tripwire ? 3 : 0);
+  if (traps >= 2) v += cfg.fieldTrap2 != null ? cfg.fieldTrap2 : 0.5;
+  for (const id of run.relics) {
+    const need = RELIC_NEEDS[id];
+    if (need && !units.some(u => need.indexOf(u.type) >= 0)) v -= 2;
+  }
+  // Movers: too few and the fight stalls on the turn limit, which scores what stands.
+  const movers = units.filter(u => INFO[u.type].mover).length;
+  if (movers < 7) v -= (7 - movers) * 1.5;
+  return v;
+}
+function fieldLineup(run, cfg) {
+  if (!Run.inLineup(run)) return null;
+  cfg = cfg || {};
+  const f = run.fight, cap = Run.CAP;
+  const unit = uid => run.army.find(u => u.uid === uid);
+  const key = uids => uids.slice().sort().join(',');
+  const seen = new Map();
+  const score = uids => {
+    const k = key(uids);
+    if (seen.has(k)) return seen.get(k);
+    const units = uids.map(unit), v = units.some(u => INFO[u.type].mover) ? lineupScore(run, units, Run.hostFor(run, uids), cfg) : -Infinity;
+    seen.set(k, v);
+    return v;
+  };
+  const byWorth = run.army.slice().sort((a, b) => (UNIT_WORTH[b.type] + abilityWorth(b.quirks)) - (UNIT_WORTH[a.type] + abilityWorth(a.quirks)));
+  const starts = [f.lineup.slice(), byWorth.slice(0, cap).map(u => u.uid)];
+  let best = null, bv = -Infinity;
+  for (const s0 of starts) {
+    let cur = s0.slice(0, cap), cv = score(cur);
+    for (let step = 0; step < 40; step++) {
+      const bench = run.army.map(u => u.uid).filter(uid => cur.indexOf(uid) < 0);
+      let nb = null, nv = cv;
+      const consider = c => { const v = score(c); if (v > nv + 1e-9) { nv = v; nb = c; } };
+      if (cur.length < cap) for (const b of bench) consider(cur.concat([b]));
+      if (cur.length > 1) for (const o of cur) consider(cur.filter(x => x !== o));
+      // One swap per kind of piece (two pieces of a kind with the same abilities are the same swap).
+      const kinds = new Map();
+      for (const b of bench) { const u = unit(b), k = u.type + '+' + (u.quirks || []).join('+'); if (!kinds.has(k)) kinds.set(k, b); }
+      for (const o of cur) for (const b of kinds.values()) consider(cur.map(x => x === o ? b : x));
+      if (!nb) break;
+      cur = nb; cv = nv;
+    }
+    if (cv > bv) { bv = cv; best = cur; }
+  }
+  if (!best) return null;
+  // Into the lineup step: out with what is not chosen, in with what is.
+  for (const uid of f.lineup.slice()) if (best.indexOf(uid) < 0) Run.benchRemove(run, uid);
+  for (const uid of best) if (f.lineup.indexOf(uid) < 0) Run.benchAdd(run, uid);
+  return f.lineup.slice();
+}
+/* A lineup's style (docs/ROGUELIKE.md 4.6), for telemetry: what fills its places and what the run holds. In order: a
+ * fortress (three or more traps), an elite (two or more places left empty, three or more officers of rank 5 or more),
+ * a swarm (12 or more pieces, at most two officers and no 7), liars (more disguises than the start's Pallid Mask gives:
+ * Many Faces, three or more worn, or a Two-faced piece), raiders (two tempo or flank relics, or two Light-footed or
+ * Fleet pieces), scouts (two intel or probe relics, or six runners and seers), else the line (the starting parties'
+ * mix of every rank). */
+function styleOf(units, relics, masks) {
+  const n = units.length, has = t => units.filter(u => u.type === t).length;
+  const tags = t => (relics || []).filter(id => C.RELICS[id] && (C.RELICS[id].tags || []).some(x => t.indexOf(x) >= 0)).length;
+  const officers = units.filter(u => INFO[u.type].rank >= 5).length;
+  if (has('mine') >= 3) return 'fortress';
+  if (n <= Run.CAP - 2 && officers >= 3) return 'elite';
+  if (n >= 12 && officers <= 2 && !has('warlord')) return 'swarm';
+  if ((masks || 0) >= 3 || (relics || []).indexOf('many_faces') >= 0 || units.some(u => (u.quirks || []).indexOf('twofaced') >= 0)) return 'liars';
+  if (tags(['tempo', 'flank']) >= 2 || units.filter(u => (u.quirks || []).some(q => q === 'quick' || q === 'fleet')).length >= 2) return 'raiders';
+  if (tags(['intel', 'probe']) >= 2 || has('runner') + has('seer') >= 6) return 'scouts';
+  return 'line';
 }
 function baitTrap(g, faces) {
   if (!g.mods.player.tripwire || g.phase !== 'deploy' || !(g.mods.player.masks > 0)) return 0;
@@ -538,13 +692,15 @@ const naiveChoices = {
 
 /* ---------- Players ---------- */
 function makePlayer(kind, cfg) {
-  cfg = Object.assign({ mask: kind === 'smart' ? 'combo' : 'none', search: kind === 'smart', choices: kind === 'smart' ? 'smart' : 'naive' }, cfg || {});
+  cfg = Object.assign({ mask: kind === 'smart' ? 'combo' : 'none', search: kind === 'smart', choices: kind === 'smart' ? 'smart' : 'naive', field: kind === 'smart' ? 'smart' : 'default' }, cfg || {});
   const choices = cfg.choices === 'smart' ? smartChoices : naiveChoices;
   return {
     kind, cfg,
-    // The lineup step: the run's default lineup (the last one locked, new pieces on the bench, a trap kept when a
-    // place is filled), with the Tripwire bait's face brought in.
+    // The lineup step: the smart bot chooses who takes the field against the horrors each lineup meets
+    // (fieldLineup); the naive one keeps the run's default (the last one locked, new pieces on the bench, a trap
+    // kept when a place is filled). Then the Tripwire bait's face is brought in.
     lineup(run) {
+      if (cfg.field === 'smart') fieldLineup(run, cfg);
       if (cfg.bait !== false) baitLineup(run, cfg.baitFaces);
     },
     deploy(run, rng) {
@@ -582,4 +738,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach };
+module.exports = { makePlayer, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
