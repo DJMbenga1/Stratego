@@ -52,8 +52,8 @@
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
     lineup: () => `Choose who takes the field: up to ${C.CAP} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Lock the lineup (F) and they take their places; then you arrange yours.`,
     roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
-    deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start.`,
-    battle: () => 'Your move: one piece, one square, never diagonally. Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
+    deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start. Your setup is remembered for the next fight, so from the lineup you can go straight to the fight (Fight, F) or arrange first (Arrange, R).`,
+    battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square; a square only one of your pieces can reach takes one click. Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
     attack: () => 'Red rings are attacks; clicking one attacks at once. The badge on each shows your odds, and the letters on a hidden horror are what it could still be. Point at one to see what your attack would do against each.',
     reveal: () => 'Now you know that one, and the pencil letters on the others narrow. Attacking is the only sure way to learn what a horror is.',
@@ -193,7 +193,7 @@
    * horrors (they never see your pieces); then you arrange yours (step two). */
   function lineupOpening() {
     const f = run.fight;
-    return `Choose who takes the field: up to ${C.CAP}. Tap a piece to bench it or field it.`;
+    return `Choose who takes the field (up to ${C.CAP}), then Fight, or Arrange your pieces first.`;
   }
   const lineupUnits = () => run.fight.lineup.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
   const benchUnits = () => run.army.filter(u => run.fight.lineup.indexOf(u.uid) < 0);
@@ -249,8 +249,8 @@
     if (why) { say(why, 'warn'); return render(); }
     Run.lockLineup(run);
     ui.luSel = null; ui.luCur = null; ui.hostFresh = null; preview = null;
-    const f = run.fight, g = f.game;
-    say(`${Engine.armySize(g.armies.enemy)} horrors against your ${Engine.armySize(g.armies.player)}. Tap two of your pieces to swap them, then start.`, f.kind === 'boss' ? 'eld' : '');
+    const f = run.fight, g = f.game, kept = restoreSetup();
+    say(`${Engine.armySize(g.armies.enemy)} horrors against your ${Engine.armySize(g.armies.player)}. ${kept ? 'Your pieces stand as they did last fight.' : 'Tap two of your pieces to swap them.'}`, f.kind === 'boss' ? 'eld' : '');
     SND.play('select');
     render();
   }
@@ -274,8 +274,41 @@
     return row[Math.min(ui.luCur.i, row.length - 1)] || null;
   }
 
+  /* Your setup is remembered from fight to fight (run.lastSetup: each piece's square by its unit), so a good
+   * arrangement need not be made again: after the lineup is locked, every piece that fought last time goes back to
+   * its square if it can; the rest keep the squares the shuffle gave them, or take the first free ones. */
+  function rememberSetup() {
+    const g = game();
+    if (!g || run.mode !== 'run') return;
+    run.lastSetup = {};
+    for (const p of g.pieces) if (p.owner === 'player' && p.unit) run.lastSetup[p.unit] = [p.r, p.c];
+  }
+  function restoreSetup() {
+    const g = run.fight && run.fight.game, last = run.lastSetup;
+    if (!g || !last || g.phase !== 'deploy') return false;
+    const mine = g.pieces.filter(p => p.owner === 'player');
+    const ok = (r, c) => Engine.inZone(g, 'player', r, c) && !Engine.isLake(g, r, c);
+    const taken = new Set(), at = new Map();
+    let kept = 0;
+    for (const p of mine) {
+      const sq = last[p.unit];
+      if (sq && ok(sq[0], sq[1]) && !taken.has(sq.join())) { at.set(p, sq); taken.add(sq.join()); kept++; }
+    }
+    if (!kept) return false;
+    const free = [];
+    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) if (ok(r, c) && !taken.has(r + ',' + c)) free.push([r, c]);
+    for (const p of mine) {
+      if (at.has(p)) continue;
+      const i = free.findIndex(([r, c]) => r === p.r && c === p.c);
+      at.set(p, free.splice(i >= 0 ? i : 0, 1)[0]);
+    }
+    Engine.placeArmy(g, 'player', mine.map(p => ({ type: p.type, r: at.get(p)[0], c: at.get(p)[1], unit: p.unit, quirks: p.quirks.slice() })));
+    return true;
+  }
+
   /* ---------- Fight: deploy ---------- */
   function beginFight() {
+    rememberSetup();
     const res = Run.beginFight(run);
     ui.deploySel = null; ui.benchSel = null; ui.maskFor = null; ui.maskMode = false;
     // What happened as the fight began goes into the report: the firings first (a reveal leads), then the rest.
@@ -339,6 +372,8 @@
       const mv = moves.find(m => m.r === r && m.c === c);
       if (mv) return playerMove(mv);
     }
+    // One click: an empty square only one of your pieces can step to moves that piece there (never an attack).
+    if (!p && !ui.sel) { const mv = onlyMove(g, r, c); if (mv) return playerMove(mv); }
     if (p && p.owner === 'player') {
       ui.inspect = p.id;
       const can = Engine.movesFor(g, p).length > 0;
@@ -347,6 +382,19 @@
     } else if (p) ui.inspect = p.id;
     else ui.sel = null;
     render();
+  }
+
+  // The one move onto an empty square (r, c), if exactly one of your pieces can make it.
+  function onlyMove(g, r, c) {
+    let found = null;
+    for (const q of g.pieces) {
+      if (q.owner !== 'player' || !q.alive) continue;
+      const mv = Engine.movesFor(g, q).find(m => m.r === r && m.c === c && !m.attack);
+      if (!mv) continue;
+      if (found) return null;
+      found = mv;
+    }
+    return found;
   }
 
   /* Vengeance's avengers on the turn it is live for you (none once one has moved or an extra move is pending). */
@@ -1032,7 +1080,7 @@
     if (ui.luSel) hint = 'Now the piece it replaces.';
     else if (why) hint = why;
     return { hint: hint ? `<span class="hint warn">${esc(hint)}</span>` : '', extra: '',
-      buttons: `<button type="button" class="btn" data-act="lock" ${why ? 'disabled' : ''}>Lock lineup</button>` };
+      buttons: `<button type="button" class="btn ghost" data-act="lock" ${why ? 'disabled' : ''}>Arrange</button><button type="button" class="btn" data-act="go" ${why ? 'disabled' : ''}>Fight</button>` };
   }
   /* The army columns in the lineup step: yours as the lineup stands, theirs as that lineup would meet them, by rank
    * (their kinds and counts, never their squares: they are not placed until the lineup is locked). */
@@ -1759,7 +1807,7 @@
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
         <h3>Controls</h3>
-        <ul><li><b>Mouse or touch.</b> Click a piece, then a square. Every action has a button. Right-click the board, or click outside a box, to cancel.</li>
+        <ul><li><b>Mouse or touch.</b> Click a piece, then a square; an empty square only one of your pieces can reach moves it in one click. Every action has a button. Your setup is remembered from fight to fight: in the lineup, Fight (F) starts at once, Arrange (R) lets you change it first. Right-click the board, or click outside a box, to cancel.</li>
           <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; Esc cancels. Every button shows its key.</li>
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
       </div>`;
@@ -2179,6 +2227,7 @@
       case 'start': return beginFight();
       case 'lu': lineupToggle(id); return render();
       case 'lock': return lockLineup();
+      case 'go': { if (Run.lockWhy(run)) return lockLineup(); lockLineup(); return beginFight(); }
       // Battle
       case 'result': ui.showEnd = true; return render();
       case 'board': ui.showEnd = false; return render();
@@ -2263,7 +2312,7 @@
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
-    begin: 'Enter', continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'F',
+    begin: 'Enter', continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'R', go: 'F',
     'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
