@@ -100,7 +100,7 @@
 
   function beliefs(view) {
     const opp = Engine.opponent(view.side);
-    return Deduce.deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts);
+    return Deduce.deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts, { zones: view.zones });
   }
 
   /* From the view's side: probability that the attacker beats the defender. One of the two is the viewer's
@@ -180,7 +180,7 @@
       if (!o) { o = Engine.fightOpts(view, att, def, { attType: a, defType: d, attAt, defAt, gone }); optCache.set(key, o); }
       return Engine.outcome(a, d, o);
     };
-    const myPool = view.withdrawLeft ? view.withdrawLeft[me] : (myMods.anyWithdraw || 0);
+    const myPool = view.uses && view.uses[me] && 'anyWithdraw' in view.uses[me] ? view.uses[me].anyWithdraw : (myMods.anyWithdraw || 0);
 
     function clearLine(r1, c1, r2, c2) {
       const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);

@@ -6,6 +6,7 @@ const Engine = require('../js/engine.js');
 const Deduce = require('../js/deduce.js');
 const AI = require('../js/ai.js');
 const Players = require('../tools/playbot/players.js');
+const C = require('../js/content.js');
 
 const ARMY16 = { warlord: 1, captain: 1, colonel: 1, major: 2, sapper: 2, runner: 3, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 };
 const QUIRK_POOL = ['steady', 'sense', 'quick', 'wary', 'fleet', 'grudge', 'rally', 'twofaced', 'creeping', 'barbed', 'slayer', 'iron', 'shade', 'marked'];
@@ -327,4 +328,600 @@ test('the bot samples its worlds from the player’s view, never the true state'
   // The world plays: a rollout runs on it.
   let n = 0;
   while (w.phase === 'battle' && n++ < 20) Engine.applyMove(w, AI.chooseMove(Engine.viewFor(w, w.turn), { rng: Engine.makeRng(n) }));
+});
+
+/* ---------- Stage 2: the rule registry (docs/ROGUELIKE.md 3.2-3.9, 7, 8) ---------- */
+
+// Probe rules for the tests below: each is active only on a side whose mods carry its id, which no game but
+// these tests sets, so they change nothing elsewhere.
+const PROBE = { calls: [] };
+Engine.defineRule({
+  id: 'probeCount',
+  on: Object.fromEntries(Engine.EVENTS.map(e => [e, (s, ctx, side) => { PROBE.calls.push({ e, side, ctx }); }])),
+});
+Engine.defineRule({
+  id: 'probeOnce', on: { revealed: (s, ctx) => ({ ids: [ctx.piece.id] }) },
+});
+Engine.defineRule({
+  id: 'probeArm', uses: () => 2,
+  on: {
+    moved(s, ctx, side, fx) {
+      if (ctx.side !== side) return;
+      fx.arm(side, { lock: { only: s.mods[side].probeArm }, src: 'probeArm' });
+      fx.spend(side, 'probeArm');
+      return { ids: [s.mods[side].probeArm] };
+    },
+  },
+});
+// A chain: probeChainA reveals one piece after a move (its reveal fires at depth 1); probeChainB answers that
+// reveal by revealing another (depth 2 would follow); probeChainC answers only the second, which is cut.
+Engine.defineRule({ id: 'probeChainA', depth: 1, on: { afterMove(s, ctx, side, fx) { if (ctx.side === side) { fx.reveal(s.mods[side].probeChainA[0]); return {}; } } } });
+Engine.defineRule({ id: 'probeChainB', depth: 1, on: { revealed(s, ctx, side, fx) { if (ctx.piece.id === s.mods[side].probeChainB[0]) { fx.reveal(s.mods[side].probeChainB[1]); return {}; } } } });
+Engine.defineRule({ id: 'probeChainC', depth: 1, on: { revealed(s, ctx, side) { if (ctx.piece.id === s.mods[side].probeChainC) return { ids: [ctx.piece.id] }; } } });
+
+test('registry: defineRule refuses a rule that would chain too deep, a repeated id and an unknown event', () => {
+  assert.throws(() => Engine.defineRule({ id: 'tooDeepRule', depth: 2, on: {} }), /chain too deep/);
+  assert.throws(() => Engine.defineRule({ id: 'shade' }), /twice/);
+  assert.throws(() => Engine.defineRule({ id: 'noSuchEvent', on: { lunch() {} } }), /no such event/);
+});
+
+test('registry: each event fires once per occurrence, acting side first', () => {
+  const s = hand([['captain', 3, 2], ['runner', 5, 0], ['banner', 5, 5]], [['major', 2, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  s.phase = 'deploy';
+  s.armies = { player: { captain: 1, runner: 1, banner: 1 }, enemy: { major: 1, runner: 1, banner: 1 } };
+  s.mods.player.probeCount = true; s.mods.enemy.probeCount = true;
+  const count = (e, side) => PROBE.calls.filter(c => c.e === e && (!side || c.side === side)).length;
+  PROBE.calls = [];
+  Engine.startBattle(s);
+  for (const e of ['deploy', 'fightStart']) assert.equal(count(e), 2, e + ' reaches each side once');
+  assert.equal(PROBE.calls[0].side, 'player');
+  // A plain move: moved, afterMove and turnEnd, once each (per side holding the rule).
+  PROBE.calls = [];
+  Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 0 });
+  assert.deepEqual(['moved', 'afterMove', 'turnEnd'].map(e => count(e)), [2, 2, 2]);
+  assert.equal(count('attackResolved') + count('killed') + count('revealed'), 0);
+  assert.equal(PROBE.calls[0].side, 'player', 'the acting side’s rules first');
+  // An attack: both revealed (once each), attackResolved once, killed once for the one that fell.
+  PROBE.calls = [];
+  Engine.applyMove(s, { pieceId: 'e1', r: 1, c: 0 });
+  PROBE.calls = [];
+  Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 });
+  assert.equal(count('revealed'), 4);   // two pieces, each seen by both sides' probe
+  assert.equal(count('attackResolved'), 2);
+  assert.equal(count('killed'), 2);
+  assert.equal(PROBE.calls.find(c => c.e === 'killed').ctx.piece.id, 'e0');
+  // The fight's end: fightEnd once.
+  const u = hand([['captain', 1, 5], ['banner', 5, 5]], [['runner', 3, 0], ['banner', 0, 5]]);
+  u.mods.player.probeCount = true;
+  PROBE.calls = [];
+  Engine.applyMove(u, { pieceId: 'p0', r: 0, c: 5 });
+  assert.equal(u.reason, 'banner');
+  assert.equal(count('fightEnd'), 1);
+  assert.equal(count('turnEnd'), 0, 'a fight that ends ends no turn');
+  // A rule that fires (returns an entry) does so once an event per move, however often the event comes.
+  const t = hand([['captain', 3, 2], ['banner', 5, 5]], [['major', 2, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  t.mods.player.probeOnce = true;
+  const e2 = Engine.applyMove(t, { pieceId: 'p0', r: 2, c: 2 });
+  assert.equal(e2.reveals.length, 2);
+  assert.equal(e2.fired.filter(f => f.rule === 'probeOnce').length, 1);
+});
+
+test('registry: every reveal passes through reveal(), so ev.reveals is complete', () => {
+  const t = hand([['captain', 4, 1], ['runner', 6, 1], ['banner', 7, 7]], [['sapper', 1, 1], ['banner', 0, 7]], 'battle');
+  t.eyes = [[3, 1]]; t.lakeGrid[3 * 8 + 1] = 1;
+  t.tide = 2; t.turnCount = 1;
+  const a = Engine.applyMove(t, { pieceId: 'p1', r: 6, c: 2 });
+  assert.deepEqual(a.reveals, ['p0'], 'the Eye');
+  const b = Engine.applyMove(t, { pieceId: 'e0', r: 2, c: 1 });
+  assert.deepEqual(b.reveals.slice().sort(), ['e1', 'p2'], 'the tide');
+  const c = Engine.applyMove(t, { pieceId: 'p0', r: 4, c: 0 });
+  assert.deepEqual(c.reveals, [], 'a plain move');
+});
+
+test('registry: fx.arm refuses when no legal move exists under the lock, and the use is kept', () => {
+  // The lock names a piece that is boxed in: nothing is armed, the use stays, the turn passes, the report says why.
+  const s = hand([['captain', 3, 2], ['sapper', 5, 0], ['mine', 4, 0], ['mine', 5, 1], ['banner', 5, 5]], [['major', 0, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  s.mods.player.probeArm = 'p1';
+  Engine.fillUses(s);
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 });
+  const f = ev.fired.find(e => e.rule === 'probeArm');
+  assert.equal(f.data.refused, 'no legal move');
+  assert.equal(s.uses.player.probeArm, 2);
+  assert.equal(s.extra.player, null);
+  assert.equal(s.turn, 'enemy');
+  assert.ok(!ev.free);
+  // Locked to a piece that can move: armed, spent, and only that piece may make the extra move.
+  const t = hand([['captain', 3, 2], ['runner', 5, 0], ['banner', 5, 5]], [['major', 0, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  t.mods.player.probeArm = 'p1';
+  Engine.fillUses(t);
+  const e2 = Engine.applyMove(t, { pieceId: 'p0', r: 2, c: 2 });
+  assert.ok(e2.free);
+  assert.equal(t.turn, 'player');
+  assert.equal(t.uses.player.probeArm, 1);
+  assert.deepEqual(Engine.legalMoves(t, 'player').map(m => m.pieceId).filter((x, i, a) => a.indexOf(x) === i), ['p1']);
+  // The view agrees with the engine on the lock (the AI picks only legal moves).
+  const v = Engine.viewFor(t, 'player');
+  assert.deepEqual(Engine.legalMoves(v, 'player').length, Engine.legalMoves(t, 'player').length);
+  assert.equal(AI.chooseMove(v, { rng: Engine.makeRng(1) }).pieceId, 'p1');
+  // The extra move is a move like any other; then the turn passes. At most three moves a turn.
+  const e3 = Engine.applyMove(t, { pieceId: 'p1', r: 4, c: 0 });
+  assert.ok(e3.free, 'the rule arms again on its own move (a different event occurrence)');
+  Engine.applyMove(t, { pieceId: 'p1', r: 3, c: 0 });
+  assert.equal(t.turn, 'enemy', 'the third move ends the turn: three moves a turn at most, and no use was left');
+});
+
+test('registry: a firing cut at depth 2 is reported as chained too deep, never dropped', () => {
+  const s = hand([['captain', 5, 2], ['banner', 5, 5]], [['major', 0, 2], ['runner', 0, 0], ['sapper', 1, 4], ['banner', 0, 5]]);
+  s.mods.player.probeChainA = ['e0'];
+  s.mods.player.probeChainB = ['e0', 'e1'];
+  s.mods.player.probeChainC = 'e1';
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 2 });
+  const deep = ev.fired.filter(e => e.data.tooDeep);
+  assert.equal(deep.length, 1);
+  assert.equal(deep[0].rule, 'probeChainC');
+  assert.equal(C.firedText(deep[0], 'player', s), 'probeChainC: no effect, chained too deep.');
+  assert.deepEqual(ev.reveals, ['e0', 'e1']);
+});
+
+test('the shipped rules never chain too deep, never throw, and every fight ends (200 fights, every rule on both sides)', () => {
+  const ALL = { anyWithdraw: 2, sapperWithdraw: true, extraWithdraw: 1, exposeOne: true, caseFiles: 3, forward: 2, sleight: 2, raise: 2, formation: true, masks: 2 };
+  let fired = 0;
+  for (let g = 0; g < 200; g++) {
+    const rng = Engine.makeRng(31337 + g);
+    const s = Engine.createGame(Object.assign({}, Engine.BOARDS.f2b, { armies: { player: ARMY16, enemy: ARMY16 }, mods: { player: ALL, enemy: ALL }, seed: (rng() * 4e9) >>> 0 }));
+    for (const side of ['enemy', 'player']) {
+      Engine.placeArmy(s, side, AI.chooseSetup(s, side, rng));
+      for (const p of s.pieces.filter(q => q.owner === side)) if (rng() < 0.5) p.quirks.push(['shade', 'marked', 'wary'][Math.floor(rng() * 3)]);
+    }
+    const start = { fired: [] };
+    Engine.startBattle(s, start);
+    let all = start.fired.slice(), plies = 0, perTurn = 0, lastTurn = null;
+    while (s.phase === 'battle' && plies++ < 400) {
+      const side = s.turn;
+      for (const id of ['forward', 'sleight', 'raise']) {
+        if (!Engine.canAction(s, side, id) || rng() < 0.6) continue;
+        const ts = Engine.ACTIONS[id].targets(Engine.viewFor(s, side), side);
+        const ev = Engine.useAction(s, side, id, ts[Math.floor(rng() * ts.length)]);
+        assert.ok(ev, id + ' with a target its own view offered');
+        all = all.concat(ev.fired);
+      }
+      if (s.phase !== 'battle') break;
+      const m = plies % 7 === 0 ? AI.chooseMove(Engine.viewFor(s, side), { rng }) : randomMove(s, rng);
+      if (!m) break;
+      const ev = Engine.applyMove(s, m);
+      all = all.concat(ev.fired);
+      perTurn = lastTurn === side ? perTurn + 1 : 1; lastTurn = side;
+      assert.ok(perTurn <= 3, 'more than three moves in one turn');
+    }
+    assert.equal(s.phase, 'over', 'the fight ends by the turn limit');
+    assert.ok(!all.some(e => e.data.tooDeep), 'chained too deep with the shipped rules');
+    for (const e of all) for (const o of ['player', 'enemy']) {
+      const t = C.firedText(e, o, s);
+      assert.ok(t && t.length <= 100, `${e.rule}: "${t}" (${t.length})`);
+    }
+    fired += all.length;
+  }
+  assert.ok(fired > 1000);
+});
+
+test('ported rules: Shade hides its piece after a kill and the horrors forget it; not on a capture, not defending', () => {
+  const s = hand([['captain', 3, 2], ['banner', 5, 5], ['runner', 5, 0]], [['major', 2, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  Engine.byId(s, 'p0').quirks = ['shade'];
+  Engine.learn(s, 'enemy', 'p0', ['mine'], 'test');
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 });
+  const p = Engine.byId(s, 'p0');
+  assert.equal(p.revealed, false); assert.equal(p.seen, null);
+  assert.equal(ev.shaded, 'p0');
+  assert.equal(s.facts.enemy.p0, undefined, 'forgotten');
+  assert.equal(s.factWhy.enemy.p0, undefined);
+  const f = ev.fired.find(e => e.rule === 'shade');
+  assert.ok(f && f.seen === 'all');
+  assert.match(C.firedText(f, 'enemy', s), /their piece/);
+  // Defending, a Shade that wins stays seen.
+  const t = hand([['major', 3, 2], ['banner', 5, 5]], [['captain', 2, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  Engine.byId(t, 'e0').quirks = ['shade'];
+  Engine.applyMove(t, { pieceId: 'p0', r: 2, c: 2 });
+  assert.equal(Engine.byId(t, 'e0').revealed, true);
+});
+
+test('ported rules: withdrawals (the seer, Wary, the sappers, the shared pool) as before, the pool public in uses', () => {
+  const s = hand([['seer', 7, 0], ['sapper', 7, 3], ['runner', 7, 6], ['banner', 0, 7]], [['major', 6, 0], ['major', 6, 3], ['major', 6, 6], ['banner', 0, 0]], 'battle');
+  Engine.byId(s, 'p2').quirks = ['wary'];
+  s.phase = 'deploy';
+  s.armies = { player: { seer: 1, sapper: 1, runner: 1, banner: 1 }, enemy: { major: 3, banner: 1 } };
+  s.mods.player.extraWithdraw = 1; s.mods.player.sapperWithdraw = true; s.mods.player.anyWithdraw = 1;
+  Engine.startBattle(s);
+  assert.deepEqual(['p0', 'p1', 'p2'].map(id => Engine.byId(s, id).withdraws), [2, 1, 1]);
+  assert.equal(s.uses.player.anyWithdraw, 1);
+  assert.equal(Engine.viewFor(s, 'enemy').uses.player.anyWithdraw, 1, 'the pool is public');
+  const go = (id, r, c) => { s.turn = 'player'; return Engine.applyMove(s, { pieceId: id, r, c }); };
+  let ev = go('p1', 6, 3);
+  assert.equal(ev.attack.result, 'withdrew'); assert.ok(!ev.attack.byLantern);
+  assert.equal(ev.fired.find(e => e.rule === 'withdraw').ids[0], 'p1');
+  ev = go('p1', 6, 3);
+  assert.equal(ev.attack.result, 'withdrew'); assert.ok(ev.attack.byLantern, 'the sapper’s own is spent: the pool saves it');
+  assert.equal(ev.fired.find(e => e.rule === 'anyWithdraw').data.left, 0);
+  assert.equal(s.uses.player.anyWithdraw, 0);
+  ev = go('p1', 6, 3);
+  assert.equal(ev.attack.result, 'defender');
+  ev = go('p2', 6, 6);
+  assert.equal(ev.attack.result, 'withdrew', 'Wary');
+});
+
+test('ported rules: Marked and the Leaf reveal at the start (seen start); the Leaf never picks a Marked or disguised piece', () => {
+  for (let k = 0; k < 40; k++) {
+    const s = hand([['captain', 5, 0], ['runner', 5, 1], ['major', 5, 2], ['sapper', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+    s.armies.player = { captain: 1, runner: 1, major: 1, sapper: 1, banner: 1 };
+    s.phase = 'deploy'; s.ruleRng = 1000 + k;
+    s.mods.player.exposeOne = true; s.mods.player.masks = 1;
+    Engine.byId(s, 'p0').quirks = ['marked'];
+    Engine.setMask(s, 'p1', 'captain');
+    const ev = { fired: [] };
+    const notes = Engine.startBattle(s, ev);
+    assert.equal(Engine.byId(s, 'p0').seen, 'start');
+    const exp = notes.find(n => n.kind === 'exposed');
+    assert.ok(exp && ['p2', 'p3', 'p4'].includes(exp.id), 'the Leaf picks a piece that is neither Marked nor disguised');
+    assert.equal(Engine.byId(s, exp.id).seen, 'start');
+    assert.ok(notes.find(n => n.kind === 'marked' && n.id === 'p0' && n.rule === 'marked'));
+    assert.deepEqual(ev.reveals.slice().sort(), ['p0', exp.id].sort());
+  }
+});
+
+test('ported rules: the Asylum’s Case files reveal that many horrors at the start, never the Volume, with no budget', () => {
+  for (let n = 0; n <= 3; n++) {
+    const s = hand([['captain', 5, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['runner', 0, 1], ['major', 0, 2], ['seer', 0, 3], ['banner', 0, 5]]);
+    s.armies.enemy = { sapper: 1, runner: 1, major: 1, seer: 1, banner: 1 };
+    s.phase = 'deploy'; s.mods.player.caseFiles = n; s.mods.player.exposeOne = true;
+    Engine.byId(s, 'p0').quirks = ['marked'];
+    const rng0 = s.rngState;
+    const ev = { fired: [] };
+    const notes = Engine.startBattle(s, ev);
+    const files = notes.filter(x => x.kind === 'casefile');
+    assert.equal(files.length, n);
+    for (const f of files) {
+      const p = Engine.byId(s, f.id);
+      assert.equal(p.owner, 'enemy'); assert.notEqual(p.type, 'banner'); assert.equal(p.seen, 'rule');
+      assert.equal(Engine.viewFor(s, 'enemy').pieces.find(q => q.id === f.id).seen, 'rule', 'the horrors know it is known');
+    }
+    assert.equal(new Set(files.map(f => f.id)).size, n);
+    assert.equal(s.rngState, rng0, 'the rules’ dice, not nextRand');
+    assert.equal(ev.reveals.filter(id => id[0] === 'e').length, n);
+  }
+  assert.equal(Engine.createGame('skirmish').ruleRng === Engine.createGame(Object.assign({}, Engine.PRESETS.skirmish, { armies: { player: {}, enemy: {} }, seed: 5 })).ruleRng, false);
+});
+
+test('ported rules: through the Run, Case files come from a fightStart rule and still cost sanity', () => {
+  const Run = require('../js/run.js');
+  const run = Run.newRun({ seed: 4, start: 'asylum' });
+  run.mastersSlain = 2;
+  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+  assert.equal(run.fight.game.mods.player.caseFiles, 2);
+  const s0 = run.sanity;
+  const res = Run.beginFight(run);
+  assert.equal(res.notes.filter(n => n.kind === 'casefile').length, 2);
+  assert.ok(res.reveals.length >= 2);
+  assert.ok(run.sanity <= s0);
+  assert.equal(run.fight.game.mods.enemy.caseFiles, 0, 'a track, never the horrors’');
+});
+
+test('facts and zones: learn writes facts with their reasons; forget deletes zones whole (the Lodger’s shuffle)', () => {
+  const s = hand([['captain', 5, 0], ['banner', 5, 5]], [['sapper', 0, 0], ['runner', 0, 1], ['major', 0, 2], ['mine', 0, 3], ['banner', 0, 5]]);
+  Engine.learn(s, 'player', 'e0', ['banner', 'mine'], 'test');
+  assert.deepEqual(s.facts.player.e0, ['banner', 'mine']);
+  assert.deepEqual(s.factWhy.player.e0, [{ rule: 'test', out: ['banner', 'mine'] }]);
+  Engine.learn(s, 'player', { ids: ['e0', 'e1', 'e2'], type: 'runner', n: 1 }, null, 'test');
+  Engine.learn(s, 'player', { ids: ['e3', 'e4'], type: 'mine', n: 1 }, null, 'test');
+  assert.equal(Engine.viewFor(s, 'player').zones.length, 2);
+  assert.equal(Engine.viewFor(s, 'enemy').zones.length, 0, 'a side sees only its own zones');
+  // The Lodger's shuffle: its hidden horrors trade places, so every zone over them goes whole.
+  s.rngState = 5;
+  assert.ok(Engine.shuffleHidden(s, 'enemy'));
+  assert.deepEqual(s.zones.player, []);
+  assert.equal(s.facts.player.e0, undefined);
+  // A cleared trap leaves the zone and lowers its count.
+  const t = hand([['sapper', 1, 3], ['banner', 5, 5]], [['mine', 0, 3], ['runner', 0, 1], ['banner', 0, 5]]);
+  Engine.learn(t, 'player', { ids: ['e0', 'e1', 'e2'], type: 'mine', n: 1 }, null, 'test');
+  Engine.applyMove(t, { pieceId: 'p0', r: 0, c: 3 });
+  assert.deepEqual(t.zones.player, [{ ids: ['e1', 'e2'], type: 'mine', n: 0, why: 'test' }]);
+});
+
+/* Brute force over every arrangement of the hidden pieces, with facts and zones. */
+function bruteZones(pieces, army, facts, zones) {
+  const remaining = Object.assign({}, army);
+  for (const p of pieces) if (p.revealed) remaining[p.type]--;
+  const hidden = pieces.filter(p => p.alive && !p.revealed);
+  const counts = {}; let total = 0;
+  for (const p of hidden) counts[p.id] = {};
+  const pick = {};
+  (function rec(i) {
+    if (i === hidden.length) {
+      for (const z of zones) if (z.ids.filter(id => pick[id] === z.type).length !== z.n) return;
+      total++;
+      for (const p of hidden) counts[p.id][pick[p.id]] = (counts[p.id][pick[p.id]] || 0) + 1;
+      return;
+    }
+    const p = hidden[i];
+    for (const t of Engine.TYPES) {
+      if (!(remaining[t] > 0)) continue;
+      if (p.moved && !Engine.INFO[t].mover) continue;
+      if ((facts[p.id] || []).includes(t)) continue;
+      remaining[t]--; pick[p.id] = t; rec(i + 1); remaining[t]++;
+    }
+  })(0);
+  for (const id in counts) for (const t in counts[id]) counts[id][t] /= total;
+  return counts;
+}
+
+test('Deduce with zones matches brute force', () => {
+  const army = { captain: 1, sapper: 2, runner: 2, mine: 2, banner: 1 };
+  const bag = Object.entries(army).flatMap(([t, n]) => Array.from({ length: n }, () => t));
+  const rng = Engine.makeRng(11);
+  let checked = 0;
+  for (let trial = 0; trial < 60; trial++) {
+    const truth = bag.slice().sort(() => rng() - 0.5);
+    const pieces = truth.map((t, i) => ({ id: 'x' + i, alive: true, revealed: false, type: null, moved: Engine.INFO[t].mover && rng() < 0.3, movedFar: false, _t: t }));
+    for (const p of pieces) if (rng() < 0.15) { p.revealed = true; p.type = p._t; }
+    const facts = {};
+    for (const p of pieces) if (!p.revealed && rng() < 0.3) facts[p.id] = Engine.TYPES.filter(t => t !== p._t && rng() < 0.3);
+    const zones = [];
+    for (let z = 0; z < 2; z++) {
+      const ids = pieces.filter(p => !p.revealed && rng() < 0.5).map(p => p.id);
+      if (!ids.length) continue;
+      const type = ['runner', 'mine', 'sapper'][Math.floor(rng() * 3)];
+      zones.push({ ids, type, n: ids.filter(id => pieces.find(p => p.id === id)._t === type).length });
+    }
+    const fast = Deduce.deduce(pieces, army, facts, { zones });
+    assert.equal(fast.relaxed, false);
+    const slow = bruteZones(pieces, army, facts, zones);
+    for (const id in slow) for (const t of Engine.TYPES) {
+      assert.ok(Math.abs((fast.pieces[id].probs[t] || 0) - (slow[id][t] || 0)) < 1e-9, `trial ${trial} ${id} ${t}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 1000);
+});
+
+test('Deduce relaxes movement first, then faces from the start, and keeps rule facts and zones', () => {
+  const army = { captain: 1, runner: 1, mine: 1, banner: 1 };
+  // A trap that moved (a bluff): the movement fact goes, the rule fact (not the captain) stays.
+  const pieces = [
+    { id: 'a', alive: true, revealed: false, type: null, moved: true },
+    { id: 'b', alive: true, revealed: false, type: null, moved: true },
+    { id: 'c', alive: true, revealed: false, type: null, moved: true },
+    { id: 'd', alive: true, revealed: false, type: null, moved: false },
+  ];
+  const d = Deduce.deduce(pieces, army, { a: ['captain'] });
+  assert.equal(d.relaxed, true);
+  assert.deepEqual(d.dropped, ['far', 'moved']);
+  assert.equal(d.pieces.a.probs.captain || 0, 0, 'the rule fact is kept');
+  // A false face from the start (a disguise) that contradicts a zone: the face goes, the zone stays.
+  const q = [
+    { id: 'a', alive: true, revealed: true, type: 'captain', seen: 'start' },
+    { id: 'b', alive: true, revealed: false, type: null },
+    { id: 'c', alive: true, revealed: false, type: null },
+    { id: 'd', alive: true, revealed: false, type: null },
+  ];
+  const e = Deduce.deduce(q, army, {}, { zones: [{ ids: ['a', 'b'], type: 'captain', n: 0 }] });
+  assert.deepEqual(e.dropped, ['far', 'moved', 'start']);
+  assert.equal(e.pieces.a.probs.captain || 0, 0);
+  assert.equal(e.pieces.b.probs.captain || 0, 0);
+});
+
+/* Every fact and zone the player holds is true of the true state. */
+function checkTruth(s) {
+  for (const id in s.facts.player) {
+    const p = Engine.byId(s, id);
+    if (!p.alive || p.revealed) continue;
+    if (s.facts.player[id].includes(p.type)) return `fact on ${id} excludes its true type ${p.type}`;
+  }
+  for (const z of s.zones.player) {
+    const n = z.ids.filter(id => Engine.byId(s, id).type === z.type).length;
+    if (n !== z.n) return `zone over ${z.ids} holds ${n} ${z.type}, not ${z.n}`;
+  }
+  const v = Engine.viewFor(s, 'player');
+  const d = Deduce.deduce(v.pieces.filter(p => p.owner === 'enemy'), v.armies.enemy, v.facts, { zones: v.zones });
+  if (d.relaxed) return 'deduce relaxed';
+  for (const p of s.pieces) if (p.owner === 'enemy' && p.alive && !p.revealed && !(d.pieces[p.id].probs[p.type] > 0)) return `true type ${p.type} of ${p.id} has no weight`;
+  return null;
+}
+function tradeFight(seed, naive) {
+  const rng = Engine.makeRng(seed);
+  const s = Engine.createGame(Object.assign({}, Engine.BOARDS.f1a, { armies: { player: ARMY16, enemy: ARMY16 }, mods: { player: {}, enemy: { sleight: 6 } }, seed: (rng() * 4e9) >>> 0 }));
+  for (const side of ['enemy', 'player']) Engine.placeArmy(s, side, AI.chooseSetup(s, side, rng));
+  Engine.startBattle(s);
+  let plies = 0, trades = 0;
+  while (s.phase === 'battle' && plies++ < 120) {
+    // The player learns true things: a few exclusions and a zone now and then.
+    const hidden = s.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed);
+    if (hidden.length && rng() < 0.3) {
+      const p = hidden[Math.floor(rng() * hidden.length)];
+      // A few coarse kinds of fact (as rules give them: "a mover", "rank 4 or lower", ...), so the classes stay few.
+      const kinds = [['mine', 'banner'], ['warlord', 'captain', 'colonel'], ['runner', 'seer', 'assassin', 'martyr'], ['mine']].filter(k => !k.includes(p.type));
+      Engine.learn(s, 'player', p.id, kinds[Math.floor(rng() * kinds.length)], 'test');
+    }
+    if (hidden.length > 2 && s.zones.player.length < 2 && rng() < 0.1) {
+      const ids = hidden.filter(() => rng() < 0.5).map(p => p.id);
+      const type = ['runner', 'mine', 'major', 'sapper'][Math.floor(rng() * 4)];
+      if (ids.length) Engine.learn(s, 'player', { ids, type, n: ids.filter(id => Engine.byId(s, id).type === type).length }, null, 'test');
+    }
+    if (s.turn === 'enemy' && Engine.canAction(s, 'enemy', 'sleight') && rng() < 0.3) {
+      const ts = Engine.ACTIONS.sleight.targets(Engine.viewFor(s, 'enemy'), 'enemy');
+      const t = ts[Math.floor(rng() * ts.length)];
+      if (naive) { const a = Engine.byId(s, t.a), b = Engine.byId(s, t.b); [a.type, b.type] = [b.type, a.type]; }
+      else assert.ok(Engine.useAction(s, 'enemy', 'sleight', t));
+      trades++;
+    }
+    const bad = checkTruth(s);
+    if (bad) return { bad, trades };
+    const m = randomMove(s, rng);
+    if (!m) break;
+    Engine.applyMove(s, m);
+  }
+  return { bad: checkTruth(s), trades };
+}
+
+test('Deduce never contradicts the truth with facts, zones and the Burglars’ unseen trades (and the check catches stale facts)', () => {
+  let trades = 0;
+  for (let g = 0; g < 40; g++) {
+    const r = tradeFight(777 + g, false);
+    assert.equal(r.bad, null, `fight ${g}: ${r.bad}`);
+    trades += r.trades;
+  }
+  assert.ok(trades > 40, 'only ' + trades + ' trades');
+  // With the facts not rewritten (a bare swap), the same check finds a stale fact or zone.
+  let caught = 0;
+  for (let g = 0; g < 40; g++) if (tradeFight(777 + g, true).bad) caught++;
+  assert.ok(caught > 5, 'the stale-fact check caught only ' + caught);
+});
+
+test('trade: the other side’s notes become the intersection over the public set; disguises stay on their squares', () => {
+  const s = hand([['captain', 5, 0], ['runner', 5, 1], ['major', 5, 2], ['seer', 4, 2], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  s.mods.player.sleight = 1; Engine.fillUses(s);
+  Engine.byId(s, 'p3').moved = true;   // moved: not in the public set, its facts untouched
+  Engine.learn(s, 'enemy', 'p0', ['mine', 'banner', 'runner'], 'x');
+  Engine.learn(s, 'enemy', 'p1', ['mine', 'banner'], 'x');
+  Engine.learn(s, 'enemy', 'p3', ['mine', 'banner', 'captain'], 'x');
+  assert.deepEqual(Engine.sleightEligible(s, 'player').sort(), ['p0', 'p1', 'p2', 'p4']);
+  assert.ok(Engine.sleight(s, 'player', 'p0', 'p1'));
+  // p2 and the book held no facts, so the intersection is empty: every note on the set is void.
+  for (const id of ['p0', 'p1', 'p2', 'p4']) assert.equal(s.facts.enemy[id], undefined);
+  assert.deepEqual(s.facts.enemy.p3, ['mine', 'banner', 'captain']);
+  // With facts on every piece of the set, what all of them shared survives.
+  const t = hand([['captain', 5, 0], ['runner', 5, 1], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  t.mods.player.sleight = 1; Engine.fillUses(t);
+  for (const id of ['p0', 'p1', 'p2']) Engine.learn(t, 'enemy', id, ['seer', 'martyr'], 'x');
+  Engine.learn(t, 'enemy', 'p1', ['captain'], 'x');
+  Engine.sleight(t, 'player', 'p0', 'p1');
+  for (const id of ['p0', 'p1', 'p2']) assert.deepEqual(t.facts.enemy[id], ['seer', 'martyr']);
+  assert.equal(t.factWhy.enemy.p0[0].rule, 'sleight');
+  // Targets are checked against the side's own view: a piece that moved cannot trade.
+  const u = hand([['captain', 5, 0], ['runner', 5, 1], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
+  u.mods.player.sleight = 1; Engine.fillUses(u);
+  Engine.byId(u, 'p0').moved = true;
+  assert.equal(Engine.useAction(u, 'player', 'sleight', { a: 'p0', b: 'p1' }), null);
+  assert.equal(Engine.useAction(u, 'player', 'sleight', { a: 'p1', b: 'p2' }), null, 'never the book');
+});
+
+test('actions: Forward! through the registry; a free move that empties the other side ends the fight at once', () => {
+  const s = hand([['captain', 3, 2], ['runner', 5, 0], ['banner', 5, 5]], [['runner', 2, 2], ['mine', 0, 0], ['banner', 0, 5]]);
+  s.mods.player.forward = 1; Engine.fillUses(s);
+  assert.ok(Engine.canAction(s, 'player', 'forward'));
+  const ev = Engine.useAction(s, 'player', 'forward', null);
+  assert.equal(ev.fired[0].rule, 'forward');
+  assert.equal(s.uses.player.forward, 0);
+  assert.equal(Engine.viewFor(s, 'enemy').extra.player.src, 'forward', 'the extra-move state is public');
+  const e2 = Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 });   // the horrors' last mover falls
+  assert.equal(s.phase, 'over');
+  assert.equal(s.winner, 'player'); assert.equal(s.reason, 'movers');
+  assert.ok(!e2.free);
+  // Raise: a fallen piece rises face down on the back row; the target is checked (never the book).
+  const t = hand([['captain', 3, 2], ['runner', 5, 0], ['banner', 5, 5]], [['major', 2, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  t.mods.player.raise = 1; Engine.fillUses(t);
+  Engine.byId(t, 'p0').alive = false; Engine.byId(t, 'p0').revealed = true;
+  Engine.learn(t, 'enemy', 'p0', ['mine'], 'x');
+  assert.equal(Engine.useAction(t, 'player', 'raise', 'p2'), null);
+  const r = Engine.useAction(t, 'player', 'raise', 'p0');
+  assert.ok(r);
+  const p = Engine.byId(t, 'p0');
+  assert.ok(p.alive && !p.revealed && p.r === 5);
+  assert.equal(t.facts.enemy.p0, undefined, 'forgotten');
+  assert.equal(t.uses.player.raise, 0);
+  assert.equal(Engine.canAction(t, 'player', 'raise'), false);
+});
+
+test('explain names what decided a fight, and ev.attack.by carries it', () => {
+  const by = (a, d, o) => Engine.explain(a, d, o).by;
+  assert.deepEqual(by('assassin', 'warlord'), ['exception']);
+  assert.deepEqual(by('sapper', 'mine'), ['sapper']);
+  assert.deepEqual(by('warlord', 'assassin', { defQuirks: ['iron'] }), []);
+  assert.deepEqual(by('assassin', 'warlord', { defQuirks: ['iron'] }), ['exception', 'iron']);
+  assert.deepEqual(by('major', 'major', { attQuirks: ['steady'], attSteady: ['formation'] }), ['formation']);
+  assert.deepEqual(by('major', 'major', { defMods: Object.assign({}, Engine.MOD_DEFAULTS, { tiesWin: true }) }), ['tiesWin']);
+  assert.deepEqual(by('major', 'martyr'), ['martyr']);
+  assert.deepEqual(by('sapper', 'mine', { defQuirks: ['barbed'] }), ['sapper', 'barbed']);
+  const s = hand([['captain', 3, 2], ['runner', 3, 3], ['banner', 5, 5]], [['captain', 2, 2], ['runner', 0, 0], ['banner', 0, 5]]);
+  s.mods.player.formation = true;
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 });
+  assert.equal(ev.attack.result, 'attacker');
+  assert.deepEqual(ev.attack.by, ['formation']);
+});
+
+test('firedFor drops a rule seen only by its holder for the other side; every shipped rule has its sentence', () => {
+  const ev = { fired: [{ rule: 'x', side: 'player', ids: [], data: {}, seen: 'owner' }, { rule: 'y', side: 'player', ids: [], data: {}, seen: 'all' }] };
+  assert.deepEqual(Engine.firedFor(ev, 'player').map(e => e.rule), ['x', 'y']);
+  assert.deepEqual(Engine.firedFor(ev, 'enemy').map(e => e.rule), ['y']);
+  for (const id of ['withdraw', 'anyWithdraw', 'shade', 'marked', 'exposeOne', 'caseFiles', 'forward', 'sleight', 'raise']) assert.equal(typeof C.FIRED[id], 'function', id);
+});
+
+test('the turn limit scores the share of strength still standing: a swarm hiding its pieces no longer wins on count', () => {
+  const play = (playerArmy, enemyArmy, playerLost, enemyLost) => {
+    const cols = 8, rows = 8;
+    const s = Engine.createGame({ cols, rows, deployRows: 2, maxTurns: 1, lakes: [], armies: { player: playerArmy, enemy: enemyArmy } });
+    const lay = (side, army) => {
+      const out = []; let i = 0;
+      const rowsOf = side === 'enemy' ? [0, 1] : [7, 6];
+      for (const t of Engine.TYPES) for (let k = 0; k < (army[t] || 0); k++, i++) out.push({ type: t, r: rowsOf[Math.floor(i / cols)], c: i % cols });
+      return out;
+    };
+    Engine.placeArmy(s, 'enemy', lay('enemy', enemyArmy)); Engine.placeArmy(s, 'player', lay('player', playerArmy));
+    Engine.startBattle(s);
+    const kill = (side, types) => { for (const t of types) Engine.byId(s, s.pieces.find(p => p.owner === side && p.alive && p.type === t).id).alive = false; };
+    kill('player', playerLost); kill('enemy', enemyLost);
+    // One round to the limit: the player moves, the horrors move, and dawn breaks.
+    const mv = side => Engine.legalMoves(s, side).find(m => !m.attack);
+    Engine.applyMove(s, mv('player'));
+    const ev = Engine.applyMove(s, mv('enemy'));
+    assert.equal(s.reason, 'turns');
+    return { winner: s.winner, shares: ev.shares };
+  };
+  // A host of officers (5+4+1 = 10) loses its 2; a swarm of runners (10) loses two. More movers stand on the swarm's
+  // side (8 to 2), but the host keeps 9/10 of its strength and the swarm 8/10.
+  let r = play({ warlord: 1, captain: 1, runner: 1, banner: 1 }, { runner: 10, banner: 1 }, ['runner'], ['runner', 'runner']);
+  assert.equal(r.winner, 'player');
+  assert.ok(Math.abs(r.shares.player - 0.9) < 1e-9 && Math.abs(r.shares.enemy - 0.8) < 1e-9);
+  // A wave of 15 that has lost a third of its strength loses to a host that has lost a quarter.
+  r = play({ major: 4, banner: 1 }, { runner: 15, banner: 1 }, ['major'], ['runner', 'runner', 'runner', 'runner', 'runner']);
+  assert.equal(r.winner, 'player', JSON.stringify(r.shares));
+  // Equal shares are a draw.
+  r = play({ major: 2, banner: 1 }, { runner: 4, banner: 1 }, ['major'], ['runner', 'runner']);
+  assert.equal(r.winner, 'draw');
+  // Higher ranks weigh more: losing the 7 costs more than losing three 2s.
+  r = play({ warlord: 1, runner: 5, banner: 1 }, { warlord: 1, runner: 5, banner: 1 }, ['warlord'], ['runner', 'runner', 'runner']);
+  assert.equal(r.winner, 'enemy');
+  // A piece that enters mid-fight counts from its entry.
+  const s = Engine.createGame({ cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: [], armies: { player: { runner: 1, banner: 1 }, enemy: { runner: 1, banner: 1 } } });
+  Engine.placeArmy(s, 'player', [{ type: 'runner', r: 5, c: 0 }, { type: 'banner', r: 5, c: 5 }]);
+  Engine.placeArmy(s, 'enemy', [{ type: 'runner', r: 0, c: 0 }, { type: 'banner', r: 0, c: 5 }]);
+  Engine.startBattle(s);
+  assert.equal(s.strength.player, Engine.STRENGTH.runner);
+  Engine.enterPiece(s, 'player', { type: 'captain' });
+  assert.equal(s.strength.player, Engine.STRENGTH.runner + Engine.STRENGTH.captain);
+  assert.equal(Engine.strengthShare(s, 'player'), 1);
+});
+
+test('fx: learn, zone and terrain are queued and applied after the hook, and each is reported with its rule', () => {
+  if (!Engine.RULES.probeFx) Engine.defineRule({
+    id: 'probeFx',
+    on: {
+      afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side) return;
+        fx.learn(side, 'e0', ['banner'], 'probeFx');
+        fx.zone(side, ['e0', 'e1'], 'runner', 1);
+        fx.terrain(4, 4, true);
+        fx.terrain(5, 0, true);   // occupied: refused
+        // Effects are queued: nothing has changed yet while the hook runs.
+        return { data: { factsNow: !!s.facts[side].e0, lakeNow: s.lakeGrid[4 * s.cols + 4] } };
+      },
+    },
+  });
+  const s = hand([['captain', 3, 2], ['runner', 5, 0], ['banner', 5, 5]], [['major', 0, 2], ['runner', 0, 0], ['banner', 0, 4]]);
+  s.mods.player.probeFx = true;
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 });
+  const f = ev.fired.find(e => e.rule === 'probeFx');
+  assert.deepEqual(f.data, { factsNow: false, lakeNow: 0 });
+  assert.deepEqual(s.facts.player.e0, ['banner']);
+  assert.deepEqual(s.factWhy.player.e0, [{ rule: 'probeFx', out: ['banner'] }]);
+  assert.deepEqual(s.zones.player, [{ ids: ['e0', 'e1'], type: 'runner', n: 1, why: 'probeFx' }]);
+  assert.equal(s.lakeGrid[4 * s.cols + 4], 1);
+  assert.equal(s.lakeGrid[5 * s.cols + 0], 0);
 });

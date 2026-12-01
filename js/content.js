@@ -636,9 +636,40 @@
       ] },
   ];
 
+  /* One rules-first sentence for each rule firing (an ev.fired entry, docs/ROGUELIKE.md 3.9), as `observer` reads
+   * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
+   * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
+   * every rule shares ("chained too deep"). */
+  const RULE_NAMES = { withdraw: 'Draw back', anyWithdraw: 'Draw back', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise' };
+  const FIRED = (() => {
+    const pc = (g, id) => (g && id ? Engine.byId(g, id) : null);
+    const nm = (g, id) => { const p = pc(g, id); return p ? short(p.owner, p.type) : 'piece'; };
+    const whose = (side, observer) => (side === observer ? 'your' : 'their');
+    return {
+      withdraw: (e, o, g) => `${whose(e.side, o) === 'your' ? 'Your' : 'Their'} ${nm(g, e.ids[0])} would have lost, and draws back.` +
+        (e.data.pool ? ` (${e.data.left} shared draw-back${e.data.left === 1 ? '' : 's'} left.)` : ''),
+      shade: (e, o, g) => e.side === o ? `Shade: your ${nm(g, e.ids[0])} slips back into the dark. The horrors forget it.` : 'Shade: their piece slips back into the dark. What you saw of it is forgotten.',
+      marked: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} ${nm(g, e.ids[0])} is Marked: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
+      exposeOne: (e, o, g) => `The Leaf betrays ${whose(e.side, o)} ${nm(g, e.ids[0])}: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
+      caseFiles: (e, o, g) => { const p = pc(g, e.ids[0]); return e.side === o ? `Case files: you know the ${nm(g, e.ids[0])}${p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : ''}.` : `Case files: they know your ${nm(g, e.ids[0])}.`; },
+      forward: (e, o) => `Forward!: ${e.side === o ? 'two of your pieces move' : 'two of theirs move'} this turn.`,
+      sleight: (e, o) => e.side === o ? 'Sleight of hand: two of your pieces trade places, unseen.' : 'Sleight of hand: two of their unmoved pieces may have traded places.',
+      raise: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} fallen ${nm(g, e.ids[0])} rises again, face down, on the back row.`,
+    };
+  })();
+  FIRED.anyWithdraw = FIRED.withdraw;
+  function firedText(entry, observer, g) {
+    const n = RULE_NAMES[entry.rule] || entry.rule;
+    if (entry.data && entry.data.tooDeep) return `${n}: no effect, chained too deep.`;
+    const f = FIRED[entry.rule];
+    let t = f ? f(entry, observer, g) : `${n}.`;
+    if (entry.data && entry.data.refused) t = `${n}: no effect (${entry.data.refused}).`;
+    return t;
+  }
+
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
     SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
-    enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME,
+    enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
   };
 });

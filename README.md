@@ -24,7 +24,7 @@ node tools/playbot/analyze.js smart=smart.json                                  
 
 ## How a fight works
 
-- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby, or every piece that can move, and you lose. At the turn limit (60) the side with more pieces that can move wins; an even count is a draw. **A lost or drawn fight ends the descent.**
+- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby, or every piece that can move, and you lose. At the turn limit (60) the side with the larger share of its strength still standing wins (each side is measured against what it brought, higher ranks weighing more, so a crowd of small pieces hiding at the back does not win); equal shares are a draw. **A lost or drawn fight ends the descent.**
 - **Move** one piece one square a turn, up, down, left or right. Scouts (rank 2 runners) go any distance in a straight line. Traps and books never move.
 - **Attack** by moving onto an enemy piece. Both turn face up; the higher rank wins, equal ranks both fall.
 - **Seven ranks**, Stratego's ten folded down: 7 down to 1, plus traps and the book.

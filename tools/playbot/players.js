@@ -66,7 +66,7 @@ function playerBelief(g, blind) {
   let opp = view.pieces.filter(p => p.owner === 'enemy');
   // blind: knows the army list and what has been revealed, but draws no conclusions from movement.
   if (blind) opp = opp.map(p => Object.assign({}, p, { moved: false, movedFar: false }));
-  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts);
+  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones });
 }
 
 /* A full game state built from the player's view, with each hidden horror given a type drawn from the belief.
@@ -104,8 +104,11 @@ function worldFromView(view, pick, rng) {
     lastMoved: { player: null, enemy: null }, facts: { player: view.facts, enemy: {} },
     rngState: ((rng() * 4294967295) >>> 0) || 1, phase: view.phase, turn: view.turn, turnCount: view.turnCount,
     // Both counted from public facts: the horrors move once a round, and the tide turns at a known turn.
-    enemyMoves: Math.max(0, view.turnCount - 1), tideTurned: !!(view.tide && view.turnCount >= view.tide), winner: null, reason: null, lastMove: null, history: [],
-    withdrawLeft: view.withdrawLeft, forwardFirst: view.forwardFirst,
+    moves: { player: Math.max(0, view.turnCount - 1), enemy: Math.max(0, view.turnCount - 1) }, tideTurned: !!(view.tide && view.turnCount >= view.tide), winner: null, reason: null, lastMove: null, history: [],
+    // The rules' counters and the extra-move state are public; zones and fact reasons are the player's own.
+    uses: view.uses, extra: view.extra, movedThisTurn: view.movedThisTurn,
+    factWhy: { player: view.factWhy, enemy: {} }, zones: { player: view.zones, enemy: [] }, deployChoices: { player: [], enemy: [] },
+    ruleRng: ((rng() * 4294967295) >>> 0) || 1,
     pieces: view.pieces,
   });
   for (const p of w.pieces) {

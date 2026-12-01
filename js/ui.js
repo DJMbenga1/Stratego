@@ -62,6 +62,7 @@
     ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field at deployment.',
     doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of the strip above the board, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
     mad: () => 'Your sanity is gone, and your pencil marks with it. Rest at a camp to recover.',
+    dawn: () => 'Dawn is near. If neither book has fallen at the turn limit, the side with the larger share of its strength still standing wins, measured against what it brought (higher ranks weigh more). Equal shares are a draw, and a draw ends the descent.',
   };
   function tip(id) {
     if (!settings.coach || !TIPS[id]) return;
@@ -118,7 +119,8 @@
 
   function playerBelief() {
     const g = game();
-    return Deduce.deduce(Engine.viewFor(g, 'player').pieces.filter(p => p.owner === 'enemy'), g.armies.enemy, g.facts.player);
+    const v = Engine.viewFor(g, 'player');
+    return Deduce.deduce(v.pieces.filter(p => p.owner === 'enemy'), v.armies.enemy, v.facts, { zones: v.zones });
   }
   const enemyBelief = () => AI.beliefs(Engine.viewFor(game(), 'enemy'));
   // The odds of p attacking q, built by the engine's own Engine.fightOpts on the player's view, so they count
@@ -299,6 +301,7 @@
     ui.arrive = !ev.attack ? ev.pieceId : null;
     let text, cls = '';
     if (ev.attack) ({ text, cls } = describeClash(ev));
+    if (ev.attack) text += clashBy(ev);
     else text = describeMove(ev);
     for (const n of ev.notes) {
       const p = byId(n.id);
@@ -309,6 +312,8 @@
     if (ev.deathSilver) text += ` (+${ev.deathSilver} silver)`;
     if (ev.shuffled) { text += ' The dream shifts: its hidden horrors have traded places, and your notes on them are void.'; cls = 'eld'; }
     text += twistText(ev);
+    // Rule firings the lines above do not already tell (ev.fired, Content.FIRED): Shade, and any firing cut short.
+    for (const e of Engine.firedFor(ev, 'player')) if (e.rule === 'shade' || e.data.tooDeep || e.data.refused) text += ' ' + C.firedText(e, 'player', g);
     if (ev.mended || ev.called || ev.followed || ev.tide || (ev.lamped && ev.lamped.length)) cls = cls || 'eld';
     text += note;
     ui.report = { text, cls };
@@ -376,6 +381,18 @@
     if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
     return `A hidden horror moved ${from} → ${to}.`;
   }
+  /* What decided a clash beyond rank (ev.attack.by, from Engine.explain): tie rules and abilities, named. */
+  const BY_TEXT = {
+    formation: 'Formation won the tie', rally: 'Rallying won the tie', pack: 'The pack won the tie', steady: 'Steady won the tie',
+    tiesWin: 'A rule of theirs won the tie', captainTies: 'A rule won the tie for the 6', warlordTies: 'A rule won the tie for the 7',
+    iron: 'Ironclad: no exception fells it', slayer: 'Giant-killer struck the 7 down', grudge: 'A Grudge took its killer along',
+    barbed: 'The barbed trap took the 3 with it', engineFive: 'The Walking Engine has no eye to put out', tomeWarded: 'The warded book kills the 1',
+    wardsHold: 'The wards hold against the 3', assassinKillsCaptain: 'The 1 struck the 6 down first',
+  };
+  function clashBy(ev) {
+    const said = (ev.attack.by || []).filter(id => BY_TEXT[id]).map(id => BY_TEXT[id] + '.');
+    return said.length ? ' ' + said.join(' ') : '';
+  }
   function describeClash(ev) {
     const A = ev.type, D = ev.attack.defType, r = ev.attack.result, at = sq(ev.to);
     const martyr = r === 'both' && (INFO[A].martyr || INFO[D].martyr) && A !== D;
@@ -408,7 +425,7 @@
     else if (r === 'climb') reason = 'The Climber reached the stair, and went on up toward the town.';
     else if (r === 'movers') reason = w === 'player' ? 'Nothing that can move is left on their side.' : w === 'enemy' ? 'None of your pieces can move.' : 'Neither side has anything left that can move.';
     else if (r === 'stuck') reason = w === 'player' ? 'The horrors have nowhere left to go.' : 'You have no legal move left.';
-    else if (r === 'turns') reason = `Dawn breaks after ${g.maxTurns} turns. ` + (w === 'player' ? 'You have more pieces still standing.' : w === 'enemy' ? 'More of them are still moving.' : 'Neither side has the edge.');
+    else if (r === 'turns') reason = `Dawn breaks after ${g.maxTurns} turns. ` + (w === 'player' ? 'More of your strength is still standing than of theirs.' : w === 'enemy' ? 'More of their strength is still standing than of yours.' : 'Both sides have the same share of their strength left.');
     return { title, reason };
   }
 
@@ -642,6 +659,7 @@
       if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
       if (g.phase === 'battle') {
         tip('battle');
+        if (g.turnCount >= g.maxTurns - 10 && !g.twists.some(t => t.kind === 'timer')) tip('dawn');
         const sel = ui.sel && byId(ui.sel);
         if (sel && sel.type === 'runner') tip('runner');
         if (sel && Engine.movesFor(g, sel).some(m => m.attack)) tip('attack');
@@ -805,24 +823,25 @@
       : canHover ? 'Click a piece, then a square. Red rings are attacks. Point at any piece to read it.' : 'Tap a piece, then a square. Red rings are attacks.';
     if (mad()) hint = 'Your sanity is gone: your pencil marks no longer make sense. Rest to recover.';
     const myTurn = g.phase === 'battle' && g.turn === 'player' && !ui.busy;
-    let action = '';
+    // One button per action the side holds (Engine.ACTIONS): Forward!, Sleight, Raise.
+    const acts = [];
     if (run.mode === 'run' && g.phase === 'battle') {
-      const m = g.mods.player;
+      const m = g.mods.player, uses = (g.uses && g.uses.player) || {}, ex = g.extra && g.extra.player;
       if (m.forward) {
-        const armed = g.forwardArmed && g.forwardArmed.player, left = g.forwardLeft ? g.forwardLeft.player : m.forward;
-        if (armed || g.forwardFirst) hint = g.forwardFirst ? 'Forward!: now move a different piece.' : 'Forward!: move two different pieces this turn.';
-        action = `<button type="button" class="btn ${armed || g.forwardFirst ? 'on' : 'eld'}" data-act="forward" ${myTurn && Engine.canForward(g, 'player') ? '' : 'disabled'}>Forward! (${left})</button>`;
+        const on = !!ex && ex.src === 'forward';
+        if (on) hint = ex.armed ? 'Forward!: now move a different piece.' : 'Forward!: move two different pieces this turn.';
+        acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="forward" ${myTurn && Engine.canForward(g, 'player') ? '' : 'disabled'}>Forward! (${uses.forward || 0})</button>`);
       }
       if (m.sleight) {
-        const left = g.sleightLeft ? g.sleightLeft.player : m.sleight;
         if (ui.sleightMode) hint = ui.sleightFirst ? 'Sleight: now the second piece to trade with.' : 'Sleight: choose one of your pieces that hasn’t moved.';
-        action = `<button type="button" class="btn ${ui.sleightMode ? 'on' : 'eld'}" data-act="sleight" ${myTurn && Engine.canSleight(g, 'player') ? '' : 'disabled'}>Sleight (${left})</button>`;
+        acts.push(`<button type="button" class="btn ${ui.sleightMode ? 'on' : 'eld'}" data-act="sleight" ${myTurn && Engine.canSleight(g, 'player') ? '' : 'disabled'}>Sleight (${uses.sleight || 0})</button>`);
       }
-      if (C.STARTS[run.startId].run.raise) {
+      if (m.raise || C.STARTS[run.startId].run.raise) {
         const t = Run.raiseTarget(run);
-        action = `<button type="button" class="btn eld" data-act="raise" ${myTurn && t ? '' : 'disabled'}>Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${run.fight.raisesLeft})</button>`;
+        acts.push(`<button type="button" class="btn eld" data-act="raise" ${myTurn && t ? '' : 'disabled'}>Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${Run.raisesLeft(run)})</button>`);
       }
     }
+    const action = acts.join('');
     return { hint: `<span class="hint">${hint}</span>`, buttons: action, extra: '' };
   }
 
@@ -1062,7 +1081,7 @@
       body = `<h2>How to play</h2><div class="rules-page">
         <p class="lead">A game of hidden ranks, like Stratego. Both sides set their pieces face down. You know what the horrors brought, never where each one stands.</p>
         <h3>Win a fight</h3>
-        <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. At the turn limit (60) the side with more pieces that can move wins, and an even count is a draw. <b>A lost or drawn fight ends the descent.</b></p>
+        <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. At the turn limit (60) the side with the larger share of its strength still standing wins: each side is measured against what it brought, its higher ranks weighing more, so hiding a crowd of small pieces does not win. Equal shares are a draw. <b>A lost or drawn fight ends the descent.</b></p>
         <h3>Your turn</h3>
         <ul><li>Move one piece one square: up, down, left or right. Never diagonally.</li>
           <li>${C.plural('player', 'runner')} (and their ${C.plural('enemy', 'runner')}) run any distance in a straight line.</li>
@@ -1171,7 +1190,7 @@
     const g = game(), sel = ui.sel && byId(ui.sel);
     if (!g || g.phase !== 'battle' || ui.lastFight || !sel || sel.owner !== 'player' || !q.alive) return '';
     if (!Engine.movesFor(g, sel).some(m => m.attack === q.id)) return '';
-    const back = sel.withdraws > 0 || (g.withdrawLeft ? g.withdrawLeft.player : g.mods.player.anyWithdraw) > 0;
+    const back = sel.withdraws > 0 || ((g.uses && g.uses.player.anyWithdraw) || 0) > 0;
     const word = t => {
       const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
       return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [back ? 'draws back' : 'both fall', 'amb'];

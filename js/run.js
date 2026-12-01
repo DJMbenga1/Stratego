@@ -280,9 +280,15 @@
       enemyArmy[t]--; theirs--;
     }
     const fx = effects(run);
+    // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
+    // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
+    const pmods = Object.assign({}, fx.mods);
+    const raises = (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0);
+    if (raises) pmods.raise = raises;
+    if (run.mode === 'run' && fx.run.caseFiles) pmods.caseFiles = Math.min(3, run.mastersSlain || 0);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: playerArmy, enemy: enemyArmy }, maxTurns,
-      mods: { player: fx.mods, enemy: bossId ? C.bossDoctrine(bossId, run.startId) : {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
+      mods: { player: pmods, enemy: bossId ? C.bossDoctrine(bossId, run.startId) : {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
       tide: node.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));
@@ -290,7 +296,6 @@
     run.fight = {
       kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
-      raisesLeft: (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0),   // the Order
       game: g, bench: run.army.filter(u => fielded.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
@@ -349,24 +354,20 @@
 
   function beginFight(run) {
     const f = run.fight, g = f.game;
-    const before = revealedSet(g);
-    f.startNotes = Engine.startBattle(g);
-    // The Asylum's case files: one hidden horror (never the Volume) is known from the start for each master destroyed, up to 3.
-    const files = run.mode === 'run' && effects(run).run.caseFiles ? Math.min(3, run.mastersSlain || 0) : 0;
-    for (let i = 0; i < files; i++) {
-      const hidden = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed && p.type !== 'banner');
-      if (!hidden.length) break;
-      const p = hidden[Math.floor(rand(run) * hidden.length)];
-      Engine.reveal(g, p, 'rule'); f.startNotes.push({ kind: 'casefile', id: p.id });
-    }
-    if (files) Engine.checkMaskContradictions(g, f.startNotes);
-    if (run.depth >= 5 && f.kind === 'boss') {
-      for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player', 'start'); if (id) f.startNotes.push({ kind: 'known', id }); }
-      Engine.checkMaskContradictions(g, f.startNotes);
-    }
-    const res = { notes: f.startNotes, sanityLoss: 0, reveals: [] };
-    applyRevealCosts(run, before, res);
-    res.eyeSeen = Engine.eyesLook(g);
+    // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
+    // files fire on fightStart (js/rules.js); depth 5's masters and the Eyes look right after.
+    const sev = { fired: [], reveals: [], notes: [] };
+    f.startNotes = Engine.startBattle(g, sev);
+    const res = Engine.withEvent(g, sev, () => {
+      if (run.depth >= 5 && f.kind === 'boss') {
+        for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player', 'start'); if (id) f.startNotes.push({ kind: 'known', id }); }
+        Engine.checkMaskContradictions(g, f.startNotes);
+      }
+      const r = { notes: f.startNotes, sanityLoss: 0, reveals: [], fired: sev.fired };
+      r.eyeSeen = Engine.eyesLook(g);
+      return r;
+    });
+    applyRevealCosts(run, sev.reveals, res);
     if (res.eyeSeen.length && run.mode === 'run') {
       const cost = res.eyeSeen.length * C.SANITY.eye;
       sanity(run, -cost); res.sanityLoss += cost; f.sanityLost += cost;
@@ -375,15 +376,15 @@
     return res;
   }
 
-  function revealedSet(g) { return new Set(g.pieces.filter(p => p.owner === 'enemy' && p.revealed).map(p => p.id)); }
-
-  function applyRevealCosts(run, before, res) {
-    if (run.mode !== 'run') return;
+  /* Sanity for every horror seen for what it is: ids are the event's reveals (Engine.reveal reports every piece
+   * newly found out), of which the horrors' count. */
+  function applyRevealCosts(run, ids, res) {
     const g = run.fight.game;
+    const seen = ids.map(id => Engine.byId(g, id)).filter(p => p && p.owner === 'enemy');
+    for (const p of seen) if (res.reveals.indexOf(p.id) < 0) res.reveals.push(p.id);
+    if (run.mode !== 'run') return;
     const fx = effects(run);
-    for (const p of g.pieces) {
-      if (p.owner !== 'enemy' || !p.revealed || before.has(p.id)) continue;
-      res.reveals.push(p.id);
+    for (const p of seen) {
       run.stats.horrors++;
       const base = C.revealCost(p.type, run.act || 1);
       const cost = fx.run.noRevealSanity ? 0 : Math.max(0, base + (run.depth >= 4 ? 1 : 0) - (base ? fx.run.revealDiscount || 0 : 0));
@@ -394,12 +395,11 @@
   /* Wraps Engine.applyMove with ambush detection, sanity costs and silver. */
   function act(run, move, estimate) {
     const g = run.fight.game;
-    const before = revealedSet(g);
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
     const ev = Engine.applyMove(g, move);
     ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
     const res = { reveals: [], sanityLoss: 0 };
-    applyRevealCosts(run, before, res);
+    applyRevealCosts(run, ev.reveals, res);
     if (ev.eyeSeen && ev.eyeSeen.length && run.mode === 'run') {
       const cost = ev.eyeSeen.length * C.SANITY.eye;
       sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost;
@@ -430,22 +430,23 @@
 
   /* The Order: spend sanity to raise your strongest fallen piece, face down, on your back row. Free of the turn. */
   function raiseCost(run) { return effects(run).run.raiseCost || 6; }
+  function raisesLeft(run) { const g = run.fight && run.fight.game; return (g && g.uses && g.uses.player.raise) || 0; }
   function raiseTarget(run) {
     const f = run.fight, g = f && f.game;
-    if (!g || g.phase !== 'battle' || g.turn !== 'player' || !(f.raisesLeft > 0) || run.sanity <= raiseCost(run)) return null;
-    const fallen = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type !== 'banner');
+    if (!g || run.sanity <= raiseCost(run) || !Engine.canAction(g, 'player', 'raise')) return null;
+    const ok = Engine.ACTIONS.raise.targets(Engine.viewFor(g, 'player'), 'player');
+    const fallen = g.pieces.filter(p => ok.indexOf(p.id) >= 0);
     fallen.sort((a, b) => (INFO[b.type].rank || 0.5) - (INFO[a.type].rank || 0.5));
     return fallen[0] || null;
   }
   function raise(run) {
     const p = raiseTarget(run);
     if (!p) return null;
-    const id = Engine.raiseOne(run.fight.game, 'player', p.id);
-    if (!id) return null;
-    run.fight.raisesLeft--;
+    const ev = Engine.useAction(run.fight.game, 'player', 'raise', p.id);
+    if (!ev || !p.alive) return null;
     const cost = raiseCost(run);
     sanity(run, -cost); run.fight.sanityLost += cost;
-    const res = { raised: id, sanityLoss: cost };
+    const res = { raised: p.id, sanityLoss: cost, fired: ev.fired };
     grieve(run, res);
     return res;
   }
@@ -455,8 +456,12 @@
     if (!run.fight || !run.fight.grief || !(res.sanityLoss > 0)) return;
     const g = run.fight.game;
     if (g.phase === 'over') return;
-    res.grief = Engine.callOne(g, 'player');
-    if (res.grief) Engine.checkMaskContradictions(g, []);
+    const gev = Engine.withEvent(g, {}, e => {
+      res.grief = Engine.callOne(g, 'player');
+      if (res.grief) Engine.checkMaskContradictions(g, []);
+      return e;
+    });
+    if (gev.fired.length) res.fired = (res.fired || []).concat(gev.fired);
   }
 
   function playerMove(run, move) {
@@ -741,7 +746,7 @@
   return {
     newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
-    bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
+    bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };
