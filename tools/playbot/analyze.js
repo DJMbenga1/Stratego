@@ -205,6 +205,12 @@ function fielding(ok, F) {
   for (const f of T) { const s = by[f.style || '?'] = by[f.style || '?'] || { n: 0, w: 0, t: 0 }; s.n++; if (f.won) s.w++; if (f.timeout) s.t++; }
   console.log('  styles (fights, won, timeouts): ' + top(Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.n]))).map(([k]) => { const v = by[k]; return `${k} ${v.n} won ${pct(v.w, v.n)} timeouts ${pct(v.t, v.n)}${v.n >= 10 && v.t / v.n > 0.1 ? ' STALL' : ''}`; }).join(' | '));
   if (!ok) return;
+  // Dismiss (pass 3): pieces the bot sent home, per descent, by screen and by floor, and the silver they brought.
+  const D = ok.flatMap(r => r.dismissals || []);
+  if (ok.some(r => r.dismissals)) {
+    const scr = {}, fl = {}; for (const d of D) { add(scr, d.screen); add(fl, 'F' + d.floor); }
+    console.log(`  dismissed: ${f1(D.length / ok.length)} a descent (${D.length}); by screen ${top(scr).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}; by floor ${top(fl).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}; silver ${D.reduce((a, d) => a + (d.pay || 0), 0)}`);
+  }
   const styleOfRun = r => { const c = {}; for (const f of r.fights) if (f.style) add(c, f.style); return (top(c)[0] || ['?'])[0]; };
   const W = ok.filter(r => r.result.won);
   if (!W.length) return;

@@ -234,7 +234,7 @@ function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
   const run = Run.newRun({ seed, start: (cfg && cfg.start) || 'library', depth: cfg && cfg.runDepth });
-  const out = { seed, kind, cfg: player.cfg, party: run.startId, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], offers: [], ms: Date.now() };
+  const out = { seed, kind, cfg: player.cfg, party: run.startId, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], offers: [], dismissals: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
   while (run.screen !== 'over' && steps++ < 4000) {
     if (run.act !== floorSeen && run.screen === 'map') {
@@ -248,23 +248,23 @@ function playDescent(seed, kind, cfg) {
     } else if (run.screen === 'fight') {
       out.fights.push(playFight(run, player, rng));
     } else if (run.screen === 'reward') {
-      const i = player.choices.reward(run, rng);
+      const i = player.choices.reward(run, rng, out);
       out.offers.push({ screen: run.pending.boss ? 'reward-master' : 'reward', floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i] });
       out.rewards.push(i == null ? 'skip' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
       if (Run.chooseReward(run, i) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (roster full): move on
     } else if (run.screen === 'recruit') {
-      const i = player.choices.recruit(run, rng);
+      const i = player.choices.recruit(run, rng, out);
       out.offers.push({ screen: 'recruit', floor: run.act, cards: run.pending.offers.map(card), pick: i == null ? [] : [i] });
       if (Run.recruitPick(run, i) == null && run.screen === 'recruit') Run.recruitPick(run, null);
     } else if (run.screen === 'shop') {
       const before = run.silver, p = run.pending, cards = p.units.concat(p.relics).map(card);
-      player.choices.shop(run, rng);
+      player.choices.shop(run, rng, out);
       out.shop.push(before - run.silver);
       // The trader's hands and relics, and which were bought (p.sold: 'unit0', 'relic2'...).
       const sold = (p.sold || []).map(k => { const m = /^(unit|relic)(\d+)$/.exec(k); return m ? (m[1] === 'unit' ? +m[2] : p.units.length + +m[2]) : -1; }).filter(i => i >= 0);
       out.offers.push({ screen: 'shop', floor: run.act, cards, pick: sold });
     } else if (run.screen === 'camp') {
-      player.choices.camp(run, rng);
+      player.choices.camp(run, rng, out);
     } else if (run.screen === 'event') {
       const i = player.choices.event(run, rng);
       out.events.push(Run.eventOf(run).id + ':' + i);

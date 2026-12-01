@@ -585,6 +585,43 @@ function runValue(run) {
 }
 const movers = run => run.army.filter(u => INFO[u.type].mover).length;
 
+/* Dismiss (pass 3): what the smart bot loses by sending a piece away. Its worth with its abilities (a curse counts
+ * against it), more if it is the last of a kind the army needs (its last 3, 7, 1, 2 or trap) and a little more if it
+ * stands in the locked lineup. Run.dismissWhy keeps the last mover. */
+function keepWorth(run, u) {
+  const rest = run.army.filter(x => x !== u);
+  const need = rest.some(x => x.type === u.type) ? 0 : (armyNeeds({ army: rest })[u.type] || 0);
+  return UNIT_WORTH[u.type] + abilityWorth(u.quirks) + need + ((run.lineup || []).indexOf(u.uid) >= 0 ? 1 : 0);
+}
+// The piece the bot would part with first, among those it may dismiss here, and what it is worth to keep.
+function weakest(run) {
+  let best = null;
+  for (const u of run.army) {
+    if (Run.dismissWhy(run, u.uid)) continue;
+    const v = keepWorth(run, u);
+    if (!best || v < best.v) best = { u, v };
+  }
+  return best;
+}
+// Dismiss the weakest piece and note it in the descent's telemetry (log.dismissals). True when one went.
+function botDismiss(run, log, why) {
+  const w = weakest(run);
+  if (!w) return false;
+  const pay = Run.dismissPay(w.u), type = w.u.type, screen = run.screen;
+  if (!Run.dismiss(run, w.u.uid)) return false;
+  if (log) (log.dismissals = log.dismissals || []).push({ floor: run.act, screen, why, type, pay });
+  return true;
+}
+// What a unit offer is worth: as before with room; with the roster full, only what it adds over the piece it would
+// replace (less a margin, so the bot does not churn), and then it dismisses that piece first.
+const DISMISS_MARGIN = 1.5;
+function offerGain(run, o) {
+  if (!Run.offerWhy(run, o)) return { v: unitWorth(run, o.type, o.quirks), swap: false };
+  if (Run.offerWhy(run, o) !== Run.ROSTER_FULL) return { v: 0, swap: false };
+  const w = weakest(run);
+  return w ? { v: unitWorth(run, o.type, o.quirks) - w.v - DISMISS_MARGIN, swap: true } : { v: 0, swap: false };
+}
+
 const smartChoices = {
   node(run, rng) {
     const ids = Run.availableNodes(run);
@@ -607,38 +644,47 @@ const smartChoices = {
     };
     return ids.slice().sort((a, b) => want(b) - want(a))[0];
   },
-  reward(run) {
+  reward(run, rng, log) {
     const opts = run.pending.options;
-    let best = null, bv = 1;
+    let best = null, bv = 1, swap = false;
     opts.forEach((o, i) => {
-      let v = 0;
-      if (o.kind === 'unit') v = Run.offerWhy(run, o) ? 0 : unitWorth(run, o.type, o.quirks) * (movers(run) < C.CAP ? 1 : 0.4);
+      let v = 0, sw = false;
+      if (o.kind === 'unit') { const g = offerGain(run, o); v = g.v * (movers(run) < C.CAP ? 1 : 0.4); sw = g.swap; }
       if (o.kind === 'relic') v = relicWorth(o.id, run);
-      if (o.kind === 'promote') { const u = run.army.find(x => x.uid === o.uid); v = UNIT_WORTH[C.PROMOTE[u.type]] - UNIT_WORTH[u.type] + 1; }
-      if (v > bv) { bv = v; best = i; }
+      if (o.kind === 'promote' && !Run.offerWhy(run, o)) { const u = run.army.find(x => x.uid === o.uid); v = UNIT_WORTH[C.PROMOTE[u.type]] - UNIT_WORTH[u.type] + 1; }
+      if (v > bv) { bv = v; best = i; swap = sw; }
     });
+    if (best != null && swap && !botDismiss(run, log, 'reward')) return null;
     return best;
   },
-  recruit(run) {
-    let best = null, bv = 0;
-    run.pending.offers.forEach((o, i) => { const v = Run.offerWhy(run, o) ? 0 : unitWorth(run, o.type, o.quirks); if (v > bv) { bv = v; best = i; } });
+  recruit(run, rng, log) {
+    let best = null, bv = 0, swap = false;
+    run.pending.offers.forEach((o, i) => { const g = offerGain(run, o); if (g.v > bv) { bv = g.v; best = i; swap = g.swap; } });
+    if (best != null && swap && !botDismiss(run, log, 'recruit')) return null;
     return best;
   },
-  shop(run) {
+  shop(run, rng, log) {
     const p = run.pending, ratio = run.sanity / run.maxSanity;
     if (ratio < 0.55 && run.silver >= Run.SERVICES.rest.price) Run.buy(run, 'rest');
     for (let pass = 0; pass < 4; pass++) {
       const items = [];
-      p.units.forEach((o, i) => { if (p.sold.indexOf('unit' + i) < 0 && run.silver >= o.price && !Run.offerWhy(run, o)) items.push({ kind: 'unit', i, v: unitWorth(run, o.type, o.quirks) * (movers(run) < C.CAP ? 1 : 0.3), cost: o.price }); });
+      p.units.forEach((o, i) => {
+        if (p.sold.indexOf('unit' + i) >= 0 || run.silver < o.price) return;
+        const g = offerGain(run, o);
+        if (g.v > 0) items.push({ kind: 'unit', i, v: g.v * (movers(run) < C.CAP ? 1 : 0.3), cost: o.price, swap: g.swap });
+      });
       p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run), cost: o.price }); });
       items.sort((a, b) => b.v / b.cost - a.v / a.cost);
       const it = items.find(x => x.v / x.cost > 0.075);
       if (!it) break;
+      if (it.swap && !botDismiss(run, log, 'shop')) break;
       Run.buy(run, it.kind, it.i);
     }
     Run.leave(run);
   },
-  camp(run) {
+  camp(run, rng, log) {
+    // A full roster at a rest site: send the weakest piece home, so the next good offer has room.
+    if (!Run.hasRoom(run)) botDismiss(run, log, 'camp');
     const ratio = run.sanity / run.maxSanity;
     const pr = run.army.filter(Run.canPromote).sort((a, b) => (UNIT_WORTH[C.PROMOTE[b.type]] - UNIT_WORTH[b.type]) - (UNIT_WORTH[C.PROMOTE[a.type]] - UNIT_WORTH[a.type]));
     if (ratio >= 0.75 && pr.length) Run.campTrain(run, pr[0].uid); else Run.campRest(run);
@@ -738,4 +784,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { makePlayer, keepWorth, weakest, botDismiss, offerGain, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

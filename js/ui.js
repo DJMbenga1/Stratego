@@ -1351,6 +1351,9 @@
       if (o.quirks && o.quirks.length) { extra = quirkLines(o.quirks); kind += ` · ${C.TIER_NAME[C.QUIRKS[o.quirks[0]].tier || 1]} ability`; tip('ability'); }
     }
     else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = C.relicKind(r); text = r.text; }
+    else if (!run.army.some(x => x.uid === o.uid)) {   // the piece a promotion or a refit named is gone: the card stays, and cannot be taken
+      art = spr('i_star', '', '★'); title = o.kind === 'refit' ? 'A refit' : 'A promotion'; kind = 'No piece to take it'; text = '';
+    }
     else if (o.kind === 'refit') {
       const u = run.army.find(x => x.uid === o.uid); const to = o.what === 'rank' ? C.PROMOTE[u.type] : u.type;
       art = unitSpr('player', to); title = `Refit your ${pl('player', u.type)}`; kind = `3 parts${o.what === 'rank' ? ' · becomes ' + pl('player', to) : ''}${unitNote(u) ? ' · ' + unitNote(u) : ''}`;
@@ -1358,11 +1361,12 @@
     }
     else { const u = run.army.find(x => x.uid === o.uid); const to = C.PROMOTE[u.type]; art = unitSpr('player', to); title = `Promote your ${pl('player', u.type)}`; kind = `Becomes ${pl('player', to)}${unitNote(u) ? ' · ' + unitNote(u) : ''}`; text = C.rulesLine('player', to); }
     const afford = price == null || run.silver >= price;
-    // A full roster: the card says so, and waits until one is dismissed (docs/ROGUELIKE.md 4.4).
+    // A full roster: the card says so, and waits until one is dismissed (docs/ROGUELIKE.md 4.4). A promotion or a
+    // refit that cannot be made says why.
     const full = !sold && run.mode === 'run' && Run.offerWhy(run, o);
-    if (full) extra += `<p class="full-line">${esc(full)}.</p>`;
-    return `<article class="box card paper ${sold ? 'sold' : ''}" data-tip="offer:${action}:${idx}"><span class="art">${art}</span><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>${extra}
-      <button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford || full ? 'disabled' : ''}>${sold ? 'Sold' : full ? 'Roster full' : price != null ? `${spr('i_silver', '', '$')}${price}` : 'Take'}</button></article>`;
+    if (full) extra += `<p class="full-line">${esc(full.replace(/\.$/, ''))}.</p>`;
+    return `<article class="box card paper ${sold ? 'sold' : ''}" data-tip="offer:${action}:${idx}"><span class="art">${art}</span><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
+      <button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford || full ? 'disabled' : ''}>${sold ? 'Sold' : full ? (full === Run.ROSTER_FULL ? 'Roster full' : 'Cannot') : price != null ? `${spr('i_silver', '', '$')}${price}` : 'Take'}</button></article>`;
   }
   // The offer behind a card, for its details card.
   function offerOf(action, idx) {
@@ -1418,7 +1422,7 @@
     const e = Run.eventOf(run);
     const out = run.pending.outcome;
     const opts = Run.eventOptions(run);
-    return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>${out == null ? rosterFull() : ''}
+    return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>${out == null && Run.eventAddsUnit(run) ? rosterFull() : ''}
       <div class="box paper"><p class="story">${esc(e.text)}</p>
       ${out != null ? `<p class="story eldt">${esc(out)}</p><div class="center"><button type="button" class="btn" data-act="event-done">Continue</button></div>`
         : `<div style="display:grid;gap:10px">${opts.map((o, i) => `<button type="button" class="btn ${i ? 'ghost' : ''} opt" data-act="event" data-id="${i}" ${o.ok ? '' : 'disabled'}><span>${esc(o.label)}</span><small>${esc(o.hint || '')}</small></button>`).join('')}</div>`}
@@ -1504,9 +1508,9 @@
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>Who takes the field</h3>
         <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster holds up to ${C.ROSTER_CAP}; the rest wait on the bench.</li>
-          <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two. A place left empty takes a little off their answer.</li>
+          <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer.</li>
           <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
-          <li>When the roster is full, a new piece waits until you <b>dismiss</b> one: at a rest site, at the trader, or on the screen that offers it. A piece that has fought goes with ${C.DISMISS_SILVER} silver. A 6 or a 7 carries at most two abilities, and Ironclad fits ranks 3 to 6.</li></ul>
+          <li>When the roster is full, a new piece waits until you <b>dismiss</b> one: at a rest site, at the trader, or on the screen that offers it. A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. A 6 or a 7 carries at most two abilities, whatever gives them, and Ironclad fits ranks 3 to 6.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
@@ -1535,7 +1539,7 @@
       } else {
         const list = run.army.slice().sort(byUnit);
         body = `<h2>Dismiss whom?</h2><p class="muted">Roster ${run.army.length}/${C.ROSTER_CAP}. A dismissed piece goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought.</p>
-          <div class="roster">${list.map(u => { const why = Run.dismissWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="dismiss-ask" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u) || 'No kills yet')}${Run.dismissPay(u) ? ` · ${Run.dismissPay(u)} silver` : ''}</span></span></button>`; }).join('')}</div>`;
+          <div class="roster">${list.map(u => { const why = Run.dismissWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="dismiss-ask" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${why ? esc(why) : esc(unitNote(u) || 'No kills yet') + (Run.dismissPay(u) ? ` · ${Run.dismissPay(u)} silver` : '')}</span></span></button>`; }).join('')}</div>`;
       }
     } else if (modal.kind === 'pick-cleanse') {
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);

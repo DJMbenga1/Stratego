@@ -217,3 +217,31 @@ test('analyze: the player’s Forward! is called DEAD only where the bot weighed
   assert.deepEqual(Sim.playFloorFight(31, 1, 'basic', { start: 'grandarmy' }).weighs, []);
   assert.deepEqual(Sim.playFloorFight(31, 1, 'smart', { start: 'grandarmy', samples: 1, depth: 2, width: 3 }).weighs, ['forward']);
 });
+
+test('the smart bot dismisses its weakest piece for an offer worth more, and at a rest site with a full roster', () => {
+  const smart = Players.makePlayer('smart').choices;
+  const run = Run.newRun({ seed: 8, start: 'grandarmy' });
+  run.newFloor = false;
+  while (Run.hasRoom(run)) Run.addUnit(run, 'runner');
+  const promoted = run.army.find(u => u.type === 'seer');
+  run.screen = 'reward';
+  run.pending = { options: [{ kind: 'unit', type: 'captain', quirks: ['slayer'] }, { kind: 'promote', uid: promoted.uid }] };
+  const log = { dismissals: [] };
+  const i = smart.reward(run, () => 0.5, log);
+  assert.equal(i, 0, 'the 6 is worth more than the weakest piece');
+  assert.equal(log.dismissals.length, 1);
+  assert.equal(log.dismissals[0].type, 'runner', 'a spare runner goes, never the named 2');
+  assert.ok(run.army.some(u => u.uid === promoted.uid));
+  assert.ok(Run.chooseReward(run, i));
+  assert.equal(run.army.length, C.ROSTER_CAP);
+  // A poor offer is not worth a dismissal.
+  run.screen = 'recruit'; run.pending = { offers: [{ kind: 'unit', type: 'runner', quirks: [] }] };
+  assert.equal(smart.recruit(run, () => 0.5, log), null);
+  assert.equal(log.dismissals.length, 1);
+  // At a rest site with a full roster, the weakest goes home.
+  run.screen = 'camp'; run.pending = { used: false };
+  smart.camp(run, () => 0.5, log);
+  assert.equal(log.dismissals.length, 2);
+  assert.equal(log.dismissals[1].screen, 'camp');
+  assert.equal(run.army.length, C.ROSTER_CAP - 1);
+});
