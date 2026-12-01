@@ -274,8 +274,9 @@
 
       const q = view.pieces.find(x => x.id === m.attack);
       const dq = dist(q);
-      // A piece that can still draw back loses nothing by an attack that goes wrong; it only shows itself.
-      const safe = Engine.drawsBack(view, p);
+      // A piece that can still draw back loses nothing by an attack that goes wrong; it only shows itself. A rule
+      // with no count draws back from a loss only, never from a trade (js/rules.js), so the two are asked apart.
+      const safe = Engine.drawsBack(view, p, 'defender'), safeTie = Engine.drawsBack(view, p, 'both');
       let ev = 0, survive = 0;   // survive: the chance the attacker ends up standing on the target square
       for (const ty in dq) {
         const pr = dq[ty];
@@ -283,7 +284,7 @@
         if (res === 'capture') { ev += pr * 1000; survive += pr; }
         else if (res === 'attacker') { ev += pr * val(ty, opp); survive += pr; }
         else if (res === 'defender') { if (!safe) ev -= pr * pv * 1.25; }   // a withdrawal stays where it was
-        else if (!safe) ev += pr * (val(ty, opp) - pv);
+        else if (!safeTie) ev += pr * (val(ty, opp) - pv);
       }
       let s = ev;
       if (!q.revealed) s += entropy(dq) * 0.55 + (pv <= 2 ? 0.4 : 0);

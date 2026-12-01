@@ -32,9 +32,12 @@
       // A seer (the Medium, the Listener) can draw back from one attack that goes wrong each fight; the Lodger's
       // doctrine (extraWithdraw) gives its seers more.
       withdraws: (s, p) => INFO[p.type].withdraw ? INFO[p.type].withdraw + (s.mods[p.owner].extraWithdraw || 0) : 0,
-      rescue(s, ctx) {
+      rescue(s, ctx, side) {
         const p = ctx.attacker;
         if (!(p.withdraws > 0)) return null;
+        // An attack it would lose outright is left to a free draw-back with no count (the Planchette, the Catalogue),
+        // so the piece's own is kept for a trade, which those do not draw back from.
+        if (ctx.result === 'defender' && Engine.RULE_ORDER.some(id => { const r = Engine.RULES[id]; return r.free && r.drawsBack && Engine.ruleHeld(s, id, side) && r.drawsBack(s, p, 'defender'); })) return null;
         p.withdraws--;
         // Report under the rule that gave this draw-back (an older save or a hand-set count: this rule's own).
         const from = Array.isArray(p.withdrawFrom) && p.withdrawFrom.length ? p.withdrawFrom.shift() : 'withdraw';
@@ -44,23 +47,26 @@
     defineRule({ id: 'sapperWithdraw', withdraws: (s, p) => (p.type === 'sapper' ? 1 : 0) });
     defineRule({ id: 'wary', quirk: 'wary', withdraws: () => 1 });
     /* Draw-backs with no count (no caps, the owner's decision of 1 December 2026): the Planchette's seers and the
-     * Annotated Catalogue's 3s draw back from every attack that goes wrong, all fight. A piece's own counted
-     * draw-backs (above) are asked first and kept for when these do not apply. drawsBack(s, p): whether the rule
-     * would save p (Engine.drawsBack, for the odds on screen and the AI; positions, types and mods are what the
-     * owner knows). */
+     * Annotated Catalogue's 3s draw back from every attack they would lose, all fight, free (free: a piece's own
+     * counted draw-back is not spent where one of these applies, and is kept for a trade); the Bull's-eye Lantern
+     * (below) the same for every mover, at a price. None of the three draws back from a trade (lossOnly): an attack
+     * where both fall (a tie, a martyr's or a Grudge piece's revenge) still trades, so a martyr still drags its
+     * killer down and the Lantern charges nothing for it. A piece's own counted draw-backs (above) still do, once
+     * each. drawsBack(s, p, result): whether the rule would save p from that result ('defender' when omitted), for
+     * Engine.drawsBack, the odds on screen and the AI (positions, types and mods are what the owner knows). */
     defineRule({
-      id: 'planchette',
-      drawsBack: (s, p) => p.type === 'seer',
+      id: 'planchette', free: true, lossOnly: true,
+      drawsBack: (s, p, result) => p.type === 'seer' && result !== 'both',
       rescue(s, ctx) {
-        if (ctx.attacker.type !== 'seer') return null;
+        if (ctx.attacker.type !== 'seer' || ctx.result !== 'defender') return null;
         return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', type: 'seer', source: 'planchette' } };
       },
     });
     defineRule({
-      id: 'catalogue',
-      drawsBack: (s, p) => p.type === 'sapper',
+      id: 'catalogue', free: true, lossOnly: true,
+      drawsBack: (s, p, result) => p.type === 'sapper' && result !== 'both',
       rescue(s, ctx) {
-        if (ctx.attacker.type !== 'sapper') return null;
+        if (ctx.attacker.type !== 'sapper' || ctx.result !== 'defender') return null;
         return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', type: 'sapper', source: 'catalogue' } };
       },
     });
@@ -68,7 +74,7 @@
       id: 'anyWithdraw',
       // A pool shared by the whole side (the Watchman's doctrine), counted in s.uses.
       uses: m => m.anyWithdraw || 0,
-      drawsBack: (s, p) => ((s.uses && s.uses[p.owner] && s.uses[p.owner].anyWithdraw) || 0) > 0,
+      drawsBack: (s, p) => INFO[p.type].mover && ((s.uses && s.uses[p.owner] && s.uses[p.owner].anyWithdraw) || 0) > 0,
       rescue(s, ctx, side) {
         const u = s.uses[side];
         if (!(u.anyWithdraw > 0)) return null;
@@ -76,18 +82,19 @@
         return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', pool: true, left: u.anyWithdraw } };
       },
     });
-    /* The Bull's-eye Lantern: every attack of the holder's that goes wrong draws back instead, all fight. The
-     * first each fight is free; each after it is paid for in sanity by the run (Run: C.LANTERN_SANITY, from the
-     * entry's data.paid; a fight outside a run, or a side with no sanity, pays nothing). A price per use, not a
-     * count (the owner's decision of 1 December 2026). HANDOFF.md has the measurement: unlimited and free, it lifted
-     * the forced-hold win rate by 12 points, and the two prices a fight could feel (a piece of the holder's shown,
-     * a double move for the other side) did not bring it down, so it costs what the run carries from fight to fight.
-     * Kept in s.memo[side].lanternBack (public): { used }. */
+    /* The Bull's-eye Lantern: every attack of the holder's that would lose draws back instead, all fight (not a
+     * trade: lossOnly, above). The first each fight is free; each after it is paid for in sanity by the run (Run:
+     * C.LANTERN_SANITY, from the entry's data.paid; a fight outside a run, or a side with no sanity, pays nothing).
+     * A price per use, not a count (the owner's decision of 1 December 2026). HANDOFF.md has the measurement:
+     * unlimited and free, it lifted the forced-hold win rate by 12 points, and the two prices a fight could feel (a
+     * piece of the holder's shown, a double move for the other side) did not bring it down, so it costs what the
+     * run carries from fight to fight. Kept in s.memo[side].lanternBack (public): { used }. */
     defineRule({
-      id: 'lanternBack', seen: 'all',
-      drawsBack: () => true,
+      id: 'lanternBack', seen: 'all', lossOnly: true,
+      drawsBack: (s, p, result) => !!INFO[p.type].mover && result !== 'both',
       rescue(s, ctx, side) {
         const a = ctx.attacker;
+        if (ctx.result !== 'defender') return null;
         if (!s.memo) s.memo = { player: {}, enemy: {} };
         if (!s.memo[side]) s.memo[side] = {};
         const used = ((s.memo[side].lanternBack && s.memo[side].lanternBack.used) || 0);
@@ -95,14 +102,16 @@
         return { ids: [a.id, ctx.defender.id], data: { kind: 'withdraw', lantern: true, n: used + 1, paid: used >= 1 } };
       },
     });
-    /* Whether piece p (of s or its owner's view) would draw back from an attack that goes wrong: its own counted
-     * draw-backs, or a rule with no count its side holds. */
-    Engine.drawsBack = (s, p) => {
-      if (!p) return false;
+    /* Whether piece p (of s or its owner's view) would draw back from an attack whose result would be `result`
+     * ('defender': it would lose, the default; 'both': a trade): its own counted draw-backs (any result), or a rule
+     * its side holds (the shared pool for any result; the Planchette, the Catalogue and the Lantern for a loss). */
+    Engine.drawsBack = (s, p, result) => {
+      if (!p || !p.type || !INFO[p.type]) return false;
+      result = result || 'defender';
       if (p.withdraws > 0) return true;
       for (const id of Engine.RULE_ORDER) {
         const r = Engine.RULES[id];
-        if (r.drawsBack && Engine.ruleHeld(s, id, p.owner) && r.drawsBack(s, p)) return true;
+        if (r.drawsBack && Engine.ruleHeld(s, id, p.owner) && r.drawsBack(s, p, result)) return true;
       }
       return false;
     };
@@ -146,26 +155,49 @@
     });
 
     /* A Borrowed Face (maskDebt): disguises past the side's free ones (mods.masks) are paid for as the fight starts,
-     * one of the holder's pieces shown to the other side for each: a hidden piece wearing no face (first one of a kind no disguise wears), chosen by the
-     * rules' dice (never the Volume); when none is left, a disguised one, whose face comes off. A Two-faced
-     * piece's own face is free. A price per disguise, not a count (the owner's decision of 1 December 2026). */
+     * one of the holder's pieces shown to the other side for each (Engine.masksOwed; a Two-faced piece's own face is
+     * free), chosen by the rules' dice, never the Volume. Paying never gives a disguise away by the count: the price
+     * is paid first by a hidden, undisguised piece of a kind no face is worn as (Two-faced faces included), then by
+     * one of a kind whose count still has room for it beside the faces worn as that kind; when none is left, by a
+     * disguised piece, whose face comes off; only then by a piece whose showing breaks a face by the count. A piece
+     * already going to be shown as this fight starts (Marked, the piece the Leaf picks: fx.pending) never pays.
+     * A price per disguise, not a count (the owner's decision of 1 December 2026). */
     defineRule({
       id: 'maskDebt', depth: 1,
       on: {
         fightStart(s, ctx, side, fx) {
-          const worn = s.pieces.filter(p => p.owner === side && p.alive && p.mask && !Engine.hasQuirk(p, 'twofaced'));
-          let n = worn.length - (s.mods[side].masks || 0);
+          let n = Engine.masksOwed(s, side);
           if (n <= 0) return;
-          const bare = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && p.type !== 'banner');
-          // A piece of a kind no disguise is wearing goes first, so the price does not give a face away by the count.
-          const faces = worn.map(p => p.mask);
-          const safe = bare.filter(p => faces.indexOf(p.type) < 0), risky = bare.filter(p => faces.indexOf(p.type) >= 0);
-          const masked = worn.slice();
+          const going = fx.pending();
+          const mine = s.pieces.filter(p => p.owner === side && p.alive);
+          const bare = mine.filter(p => !p.revealed && !p.mask && p.type !== 'banner' && !Engine.hasQuirk(p, 'marked') && going.indexOf(p.id) < 0);
+          // The face each piece will wear once this fight starts (a piece about to be shown wears none), and how many
+          // will show as each kind: seen, about to be shown, or worn as a face.
+          const face = {}, shownAs = {};
+          for (const p of mine) face[p.id] = going.indexOf(p.id) < 0 && !p.revealed ? p.mask : null;
+          for (const p of s.pieces) if (p.owner === side) {
+            if (p.revealed || going.indexOf(p.id) >= 0) shownAs[p.type] = (shownAs[p.type] || 0) + 1;
+            if (face[p.id]) shownAs[face[p.id]] = (shownAs[face[p.id]] || 0) + 1;
+          }
+          const faced = t => mine.some(p => face[p.id] === t);
+          const room = t => (s.armies[side][t] || 0) - (shownAs[t] || 0) > 0;
+          const masked = mine.filter(p => face[p.id]);
+          // Tiers, best first; each draw re-reads the counts, since a piece shown fills its kind's room.
+          const tiers = [
+            () => bare.filter(p => !faced(p.type)),
+            () => bare.filter(p => faced(p.type) && room(p.type)),
+            () => masked.filter(p => !Engine.hasQuirk(p, 'twofaced')),
+            () => masked,
+            () => bare,
+          ];
           const out = [];
           while (n-- > 0) {
-            const from = safe.length ? safe : risky.length ? risky : masked;
-            if (!from.length) break;
-            const q = from.splice(Math.floor(fx.rand() * from.length), 1)[0];
+            const from = tiers.map(f => f()).find(l => l.length);
+            if (!from) break;
+            const q = from[Math.floor(fx.rand() * from.length)];
+            for (const l of [bare, masked]) { const i = l.indexOf(q); if (i >= 0) l.splice(i, 1); }
+            if (face[q.id]) { shownAs[face[q.id]]--; face[q.id] = null; }
+            shownAs[q.type] = (shownAs[q.type] || 0) + 1;
             fx.reveal(q.id, 'start');
             out.push({ ids: [q.id], data: { kind: 'maskDebt', type: q.type } });
           }

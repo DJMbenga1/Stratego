@@ -310,7 +310,7 @@
         const key = id + '|' + event + '|' + side + '|' + (piece ? piece.id : '');
         if (sc.keys.has(key)) continue;
         const g = { rule, side, effects: [], entries: [] };
-        const out = hook(s, piece ? Object.assign({}, ctx, { piece }) : ctx, side, makeFx(s, g));
+        const out = hook(s, piece ? Object.assign({}, ctx, { piece }) : ctx, side, makeFx(s, g, groups));
         const outs = out == null || out === false ? [] : Array.isArray(out) ? out : [out];
         if (!outs.length && !g.effects.length) continue;
         sc.keys.add(key);
@@ -324,9 +324,13 @@
     }
     for (const g of groups) applyGroup(s, g, depth);
   }
-  function makeFx(s, g) {
+  function makeFx(s, g, groups) {
     const q = (...a) => { g.effects.push(a); };
     return {
+      // The pieces the rules that tested this hook before this one have queued to reveal (their effects apply only
+      // after every rule has run): a rule that pays with a piece shown (A Borrowed Face) does not pick one already
+      // going to be shown (Marked, the Leaf).
+      pending: () => (groups || []).concat([g]).reduce((ids, x) => ids.concat(x.effects.filter(e => e[0] === 'reveal').map(e => e[1])), []),
       // why: the rule's id (the default), or { rule?, cmp } for a comparison the cards can word ("rank 4 or higher").
       learn: (obs, id, types, why) => q('learn', obs, id, types, why && typeof why === 'object' ? Object.assign({ rule: g.rule.id }, why) : why || g.rule.id),
       zone: (obs, ids, type, n, why) => q('zone', obs, ids, type, n, why || g.rule.id),
@@ -640,7 +644,14 @@
   }
 
   /* Disguises: a masked piece looks to the opponent like it has been seen as `type`. */
-  function masksUsed(s, side) { return s.pieces.filter(p => p.owner === side && p.mask).length; }
+  /* The disguises a side's count is charged for: a Two-faced piece's face is free, whether it drew it or was given
+   * it by hand. masksOwed: how many of them A Borrowed Face (maskDebt) will make the side pay for as the fight
+   * starts, one piece shown for each (js/rules.js, maskDebt; the deploy hint reads the same number). */
+  function masksUsed(s, side) { return s.pieces.filter(p => p.owner === side && p.mask && !hasQuirk(p, 'twofaced')).length; }
+  function masksOwed(s, side) {
+    const m = s.mods[side] || {};
+    return m.maskDebt ? Math.max(0, masksUsed(s, side) - (m.masks || 0)) : 0;
+  }
   function canMask(s, p, type) {
     if (s.phase !== 'deploy' || !p) return false;
     if (type === null) return true;
@@ -650,7 +661,8 @@
     if (maskRoom(s, p, type) <= 0) return false;
     // A Borrowed Face (maskDebt): any number of disguises; those past the free ones are paid for when the fight
     // starts (js/rules.js, maskDebt).
-    return p.mask ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks || !!s.mods[p.owner].maskDebt;
+    // A Two-faced piece's face is free of the count, whichever face it wears.
+    return p.mask || hasQuirk(p, 'twofaced') ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks || !!s.mods[p.owner].maskDebt;
   }
   /* How many more pieces could show as `type` without the count giving the disguise away. */
   function maskRoom(s, p, type) {
@@ -1392,7 +1404,7 @@
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
-    pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
+    pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     backSquareNear, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden,
   };

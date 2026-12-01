@@ -270,3 +270,92 @@ test('the bot: prods with no count left to watch, and pays for a disguise only a
   // The smart bot's default plan pays for none.
   assert.equal(Players.makePlayer('smart').cfg.paidMasks, undefined);
 });
+
+/* ---------- Review fixes (no caps pass): the prices and draw-backs say and do the same thing ---------- */
+
+test('A Borrowed Face never gives a Two-faced face away by the count: its face is counted with the others when a piece is shown', () => {
+  let broke = 0;
+  for (let k = 0; k < 40; k++) {
+    const s = hand([['major', 6, 0, ['twofaced']], ['captain', 6, 1], ['sapper', 6, 2], ['runner', 6, 3], ['seer', 6, 4], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1, maskDebt: true } }, 'count');
+    s.ruleRng = 1 + 97 * k; s.rngState = 5 + 31 * k; s.phase = 'deploy';
+    assert.ok(Engine.setMask(s, 'p2', 'runner')); assert.ok(Engine.setMask(s, 'p3', 'sapper'));
+    const notes = Engine.startBattle(s);
+    if (notes.some(n => n.kind === 'maskBroken' && n.why === 'count')) broke++;
+    assert.equal(s.pieces.filter(p => p.owner === 'player' && p.revealed).length, 1, 'one disguise owed, one piece shown');
+    const tf = Engine.byId(s, 'p0');
+    assert.ok(tf.mask, 'the Two-faced piece keeps its face');
+    assert.ok(!s.pieces.some(p => p.owner === 'player' && p.revealed && p.type === tf.mask), 'the kind it wears is not the one shown');
+  }
+  assert.equal(broke, 0);
+});
+
+test('A Borrowed Face is never paid by a piece already shown as the fight starts (Marked, the Leaf’s pick)', () => {
+  for (const leaf of [false, true]) for (let k = 0; k < 30; k++) {
+    const s = hand([['major', 6, 0], ['captain', 6, 1], ['sapper', 6, 2], ['runner', 6, 3], ['seer', 6, 4, leaf ? [] : ['marked']], ['banner', 7, 7]],
+      [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1, maskDebt: true, exposeOne: leaf } }, { player: ARMY16, enemy: ARMY16 });
+    s.ruleRng = 1 + 97 * k; s.phase = 'deploy';
+    assert.ok(Engine.setMask(s, 'p0', 'colonel')); assert.ok(Engine.setMask(s, 'p1', 'warlord'));
+    const ev = {};
+    Engine.startBattle(s, ev);
+    assert.equal(s.pieces.filter(p => p.owner === 'player' && p.revealed).length, 2, (leaf ? 'the Leaf' : 'Marked') + ': its piece and one paid for');
+    const paid = fired(ev, 'maskDebt');
+    assert.equal(paid.length, 1);
+    assert.ok(!fired(ev, leaf ? 'exposeOne' : 'marked').some(e => e.ids[0] === paid[0].ids[0]), 'two different pieces');
+  }
+});
+
+test('the disguise price on screen is the engine’s: a Two-faced piece disguised by hand is free (Engine.masksOwed)', () => {
+  const s = hand([['major', 6, 0, ['twofaced']], ['sapper', 6, 1], ['runner', 6, 2], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1, maskDebt: true } }, { player: ARMY16, enemy: ARMY16 });
+  s.phase = 'deploy';
+  assert.ok(Engine.setMask(s, 'p0', 'captain')); assert.ok(Engine.setMask(s, 'p1', 'colonel'));
+  assert.equal(Engine.masksUsed(s, 'player'), 1, 'the Two-faced face is not counted');
+  assert.equal(Engine.masksOwed(s, 'player'), 0);
+  assert.ok(Engine.setMask(s, 'p2', 'warlord'));
+  assert.equal(Engine.masksOwed(s, 'player'), 1);
+  Engine.startBattle(s);
+  assert.equal(s.pieces.filter(p => p.owner === 'player' && p.revealed).length, 1, 'what the screen said: one shown');
+  // Without A Borrowed Face, a Two-faced piece may still be given its face by hand when the free one is spent.
+  const t = hand([['major', 6, 0, ['twofaced']], ['sapper', 6, 1], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1 } }, { player: ARMY16, enemy: ARMY16 });
+  t.phase = 'deploy';
+  assert.ok(Engine.setMask(t, 'p1', 'colonel'));
+  assert.ok(Engine.setMask(t, 'p0', 'captain'));
+  assert.equal(Engine.masksOwed(t, 'player'), 0);
+});
+
+test('the Lantern, the Planchette and the Catalogue draw back from a loss, never a trade: a martyr, a tie and Grudge still trade, and cost no sanity', () => {
+  const one = (mods, me, foe, q, w) => {
+    const s = hand([[me, 5, 0, q], ['banner', 7, 7], ['runner', 7, 0]], [[foe, 4, 0], ['banner', 0, 0], ['runner', 0, 7]], { player: mods }, { player: ARMY16, enemy: ARMY16 });
+    if (w) { Engine.byId(s, 'p0').withdraws = w; Engine.byId(s, 'p0').withdrawFrom = Array(w).fill('withdraw'); }
+    return { s, ev: att(s, 'p0', 4, 0) };
+  };
+  for (const mods of [{ lanternBack: true }, { planchette: true }, { catalogue: true }]) {
+    let r = one(mods, 'martyr', 'major');
+    assert.equal(r.ev.attack.result, 'both', JSON.stringify(mods) + ': the martyr drags its killer down');
+    assert.equal(Engine.byId(r.s, 'e0').alive, false);
+    r = one(mods, 'captain', 'captain');
+    assert.equal(r.ev.attack.result, 'both', 'a tie trades');
+    r = one(mods, 'seer', 'captain', ['grudge']);
+    assert.equal(r.ev.attack.result, 'both', 'Grudge trades');
+    r = one(mods, 'sapper', 'captain', ['grudge']);
+    assert.equal(r.ev.attack.result, 'both', 'a Grudge 3 trades');
+    assert.ok(!r.s.memo.player.lanternBack, 'the Lantern spent nothing');
+  }
+  // A loss still draws back, and the odds and the AI read the same: a loss yes, a trade no.
+  const r = one({ lanternBack: true }, 'major', 'captain');
+  assert.equal(r.ev.attack.result, 'withdrew');
+  const s = hand([['major', 5, 0], ['mine', 6, 0], ['banner', 7, 7], ['seer', 5, 1]], [['major', 0, 3], ['banner', 0, 0]], { player: { lanternBack: true, planchette: true } });
+  assert.equal(Engine.drawsBack(s, Engine.byId(s, 'p0')), true);
+  assert.equal(Engine.drawsBack(s, Engine.byId(s, 'p0'), 'both'), false);
+  assert.equal(Engine.drawsBack(s, Engine.byId(s, 'p1')), false, 'a trap never attacks');
+  assert.equal(Engine.drawsBack(s, Engine.byId(s, 'p2')), false, 'nor the Volume');
+  // A seer's own counted draw-back still covers a trade, and under the Planchette it is kept for one.
+  let w = one({ planchette: true }, 'seer', 'captain', [], 1);
+  assert.equal(w.ev.attack.result, 'withdrew');
+  assert.equal(fired(w.ev, 'planchette').length, 1, 'the Planchette took the loss');
+  assert.equal(Engine.byId(w.s, 'p0').withdraws, 1, 'its own is kept');
+  w = one({ planchette: true }, 'seer', 'seer', [], 1);
+  assert.equal(w.ev.attack.result, 'withdrew', 'its own draws it back from a tie');
+  assert.equal(fired(w.ev, 'withdraw').length, 1);
+  // The Lantern still comes after a piece's own (the test above), and the relic says a trade still trades.
+  for (const id of ['lantern', 'telescope', 'grimoire']) assert.match(C.RELICS[id].text + C.RELICS[id].howto, /trade still trades/, id);
+});

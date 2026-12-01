@@ -1166,7 +1166,8 @@
       let maskUi = '';
       if (ui.maskMode) {
         // A Borrowed Face (maskDebt): as many disguises as you like; past the free ones, each shows one of yours.
-        const debt = g.mods.player.maskDebt, free = Math.max(0, masks - used), owed = Math.max(0, used - masks);
+        // used and owed are the engine's own counts (Engine.masksUsed, masksOwed): a Two-faced piece's face is free.
+        const debt = g.mods.player.maskDebt, free = Math.max(0, masks - used), owed = Engine.masksOwed(g, 'player');
         hint = `<span class="hint">Disguise: tap one of your pieces, then choose what the horrors will think it is. ${debt
           ? (free ? `(${free} free left; each one more shows the horrors one of your other pieces)` : `(no free one left: ${owed ? `${owed} of your pieces will be shown` : 'each one more shows the horrors one of your other pieces'})`)
           : `(${free} left)`}</span>`;
@@ -1276,6 +1277,25 @@
   }
 
   /* What you know about a piece, for its details card: a hidden horror shows only what you have learned of it. */
+  /* What a piece of yours draws back from, for its card. The rules with no count come first (the Planchette's seers,
+   * the Catalogue's 3s, the Lantern's movers: every attack it would lose, never a trade), then its own counted
+   * draw-backs, which the Planchette and the Catalogue leave for a trade and the Lantern spends first (js/rules.js).
+   * A trap or the Volume never attacks, so it draws back from nothing. */
+  function drawBackFacts(g, p) {
+    if (!INFO[p.type] || !INFO[p.type].mover) return [];
+    const n = p.withdraws || 0, more = n === 1 ? 'one more attack' : n + ' more attacks', go = n === 1 ? 'goes' : 'go';
+    const m = (g && g.phase === 'battle' && g.mods.player) || {};
+    const free = (p.type === 'seer' && m.planchette) || (p.type === 'sapper' && m.catalogue);
+    if (free) return ['It draws back from every attack it would lose this fight (a trade still trades).'
+      + (n ? ` Its own draw-back is kept for a trade: ${n === 1 ? 'one' : n} this fight.` : '')];
+    if (m.lanternBack) {
+      const spent = g.memo && g.memo.player && g.memo.player.lanternBack;
+      return [(n ? `It can draw back from ${more} that ${go} wrong this fight, free; after that, the` : 'The')
+        + ` Lantern draws it back from any attack it would lose (a trade still trades)${spent ? `: the free draw-back is spent, so the next costs ${C.LANTERN_SANITY} sanity` : ''}.`];
+    }
+    if (n) return [`It can draw back from ${more} that ${go} wrong this fight.`];
+    return g && g.phase === 'battle' && Engine.drawsBack(g, p) ? ['It can draw back from an attack that goes wrong this fight.'] : [];
+  }
   function myFacts(p) {
     const g = game(), facts = [];
     if (p.revealed) facts.push('The horrors have seen this piece.');
@@ -1289,10 +1309,7 @@
     // What the horrors know of it by a rule, and why (s.factWhy, s.zones).
     for (const t of ruleKnown('enemy', p)) facts.push('The horrors know: ' + t);
     const g0 = game();
-    if (p.withdraws) facts.push(`It can draw back from ${p.withdraws === 1 ? 'one more attack' : p.withdraws + ' more attacks'} that go wrong this fight.`);
-    else if (g0 && g0.phase === 'battle' && Engine.drawsBack(g0, p)) facts.push(g0.mods.player.lanternBack && !(p.type === 'seer' && g0.mods.player.planchette) && !(p.type === 'sapper' && g0.mods.player.catalogue)
-      ? `The Lantern draws it back from an attack that goes wrong${g0.memo && g0.memo.player && g0.memo.player.lanternBack ? `: the free draw-back is spent, so the next costs ${C.LANTERN_SANITY} sanity` : ''}.`
-      : 'It draws back from every attack that goes wrong this fight.');
+    for (const t of drawBackFacts(g0, p)) facts.push(t);
     if (p.moveOnce) facts.push(p.type === 'mine' && game() && game().mods.player.wardsMove ? 'It can step one square at a time, as often as you like (Chalk in the Pocket).' : 'It can step one square, once, this fight.');
     return facts;
   }
@@ -1625,7 +1642,7 @@
         <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster has no limit; the rest wait on the bench.</li>
           <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer. Their host has no limit either: a strong enough lineup meets any number of their 7s.</li>
           <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
-          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and no relic counts its uses: where using one freely would break a fight, each use has a price instead (the Lantern, A Borrowed Face, Conscription: see Relics above). Forward!, Sleight and Raise stay once a fight. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
+          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and no relic counts its uses: where using one freely would break a fight, each use has a price instead (the Lantern, A Borrowed Face, Conscription: see Relics above). Forward!, Sleight and Raise keep their counted uses a fight (Forced March and rites add to them). You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
@@ -1779,10 +1796,11 @@
     const g = game(), sel = ui.sel && byId(ui.sel);
     if (!g || g.phase !== 'battle' || ui.lastFight || !sel || sel.owner !== 'player' || !q.alive) return '';
     if (!Engine.movesFor(g, sel).some(m => m.attack === q.id)) return '';
-    const back = Engine.drawsBack(g, sel);
+    // A draw-back with no count (the Planchette, the Catalogue, the Lantern) saves a loss, never a trade.
+    const back = Engine.drawsBack(g, sel, 'defender'), backTie = Engine.drawsBack(g, sel, 'both');
     const word = t => {
       const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
-      return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [back ? 'draws back' : 'both fall', 'amb'];
+      return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [backTie ? 'draws back' : 'both fall', 'amb'];
     };
     // Pincer's note, only where a tie could happen (q known to be of sel's rank, or one of its candidates) and only
     // where the engine gives that tie to you by Pincer: a horror that wins ties too (a doctrine's Steady) leaves
