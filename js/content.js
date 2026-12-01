@@ -537,21 +537,93 @@
     return out;
   }
 
-  /* A master's twist, told from the rules it actually runs with. Its doctrine (the horrors' mods) comes first. */
-  function twistRules(boss, twists, maxTurns, doctrine) {
+  /* A master's twist, told from the rules it actually runs with. Its doctrine (the horrors' mods) comes first.
+   * wake (a master that wakes, docs/VARIETY.md item 2): { when, burst, twists, doctrine, asleep, need, left, awake,
+   * turn } (wakeOf); its box then has two lines, Asleep and Awake, the Awake one with the live counter in it. */
+  function twistSentence(t, maxTurns) {
+    if (t.kind === 'mend') return `Every ${ORD(t.every)} turn, one destroyed horror comes back, face down, in its rows.`;
+    if (t.kind === 'vigil') return `Every ${ORD(t.every)} turn, one of your hidden pieces is revealed to the horrors.`;
+    if (t.kind === 'shuffle') return `Every ${ORD(t.every)} turn, its hidden pieces swap places, and what you had worked out about them is gone.`;
+    if (t.kind === 'lamp') return `Every ${ORD(t.every)} turn, a lamp reveals the 3×3 of your side that hides the most pieces.`;
+    if (t.kind === 'follow') return `Every ${ORD(t.every)} turn, the piece you moved last is revealed to the horrors.`;
+    if (t.kind === 'timer') return `Take its Volume by turn ${maxTurns}, or you lose.`;
+    return null;
+  }
+  function twistRules(boss, twists, maxTurns, doctrine, wake) {
     const out = doctrineLines(doctrine);
     if (boss.wall) out.push('Its Volume starts with traps (Counterfeits) around it. Bring a 3 to clear them.');
     if (boss.army.length) out.push('Its host copies the party you bring, and adds more.');
-    for (const t of twists || []) {
-      if (t.kind === 'mend') out.push(`Every ${ORD(t.every)} turn, one destroyed horror comes back, face down, in its rows.`);
-      if (t.kind === 'vigil') out.push(`Every ${ORD(t.every)} turn, one of your hidden pieces is revealed to the horrors.`);
-      if (t.kind === 'shuffle') out.push(`Every ${ORD(t.every)} turn, its hidden pieces swap places, and what you had worked out about them is gone.`);
-      if (t.kind === 'lamp') out.push(`Every ${ORD(t.every)} turn, a lamp reveals the 3×3 of your side that hides the most pieces.`);
-      if (t.kind === 'follow') out.push(`Every ${ORD(t.every)} turn, the piece you moved last is revealed to the horrors.`);
-      if (t.kind === 'timer') out.push(`Take its Volume by turn ${maxTurns}, or you lose.`);
-    }
+    if (wake) out.push(...wakeLines(wake, maxTurns));
+    else for (const t of twists || []) { const x = twistSentence(t, maxTurns); if (x) out.push(x); }
     if (boss.grief) out.push('Each time you lose sanity, it learns one of your hidden pieces.');
     return out;
+  }
+
+  /* ---------- Masters that wake (docs/VARIETY.md item 2) ---------- */
+  const WAKE_BURST = {
+    shuffle: 'its hidden pieces swap places, and what you had worked out about them is gone',
+    mend: 'one destroyed horror comes back, face down, in its rows',
+    call: 'one of your hidden pieces is revealed to the horrors',
+    call2: 'two of your hidden pieces are revealed to the horrors',
+    lamp: 'a lamp reveals the 3×3 of your side that hides the most pieces',
+    follow: 'the piece you moved last is revealed to the horrors',
+  };
+  // The twist that repeats what a burst did, so "at once…, then again every 3rd turn" reads as one rule.
+  const BURST_TWIST = { shuffle: 'shuffle', mend: 'mend', call: 'vigil', lamp: 'lamp', follow: 'follow' };
+  const NUM_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const numWord = n => NUM_WORD[n] || String(n);
+  /* What wakes a master, with its live counter in the words: "when 4 of its movers have fallen", then "when 2 more
+   * of its movers fall". left: what is still to come (null before the fight, when the count is not yet known). */
+  function wakeWhen(w, left) {
+    const wh = w.when, side = wh.side || w.side || 'enemy', its = side === 'player' ? 'your' : 'its';
+    const need = wh.kind === 'fallen' ? (w.need || (wh.half ? null : wh.n || 1)) : wh.n || 1;
+    const fresh = left == null || need == null || left >= need;
+    if (wh.kind === 'turn') return fresh || left > 1 ? `on turn ${wh.n}${left != null && left < need ? ` (${left} turn${left > 1 ? 's' : ''} to go)` : ''}` : left === 1 ? `on turn ${wh.n} (next turn)` : `on turn ${wh.n}`;
+    const what = wh.kind === 'moversLost' ? `${its} movers` : `${its} ${plural(side, wh.type)}`;
+    const more = left === 1 ? `when one more of ${what} falls` : `when ${numWord(left)} more of ${what} fall`;
+    if (wh.kind === 'moversLost') return fresh ? `when ${numWord(need)} of ${what} have fallen` : more;
+    if (wh.half) return fresh ? `when half ${what}${need ? ` (${numWord(need)})` : ''} have fallen` : more;
+    if (need === 1) return `when the first of ${what} falls`;
+    return fresh ? `when ${numWord(need)} of ${what} have fallen` : more;
+  }
+  /* The counter as a short label for the fight bar, beside the turn: "3 turns to wake", "2 falls to wake", "Awake". */
+  function wakeCounter(w) {
+    if (!w) return '';
+    if (w.awake) return 'Awake';
+    if (w.left == null) return 'Asleep';
+    const unit = w.when.kind === 'turn' ? 'turn' : 'fall';
+    return w.left > 0 ? `${w.left} ${unit}${w.left > 1 ? 's' : ''} to wake` : 'Waking';
+  }
+  const lower1 = t => t.charAt(0).toLowerCase() + t.slice(1);
+  /* The box's two lines: Asleep (the twists it has now) and Awake (its trigger with the counter, the burst and the
+   * twists it will have). Once awake, one line: what it does now. */
+  function wakeLines(w, maxTurns) {
+    const plain = t => lower1((twistSentence(t, maxTurns) || '').replace(/\.$/, ''));
+    const doc = w.doctrine ? doctrineLines(w.doctrine).filter(l => !/^If your piece wins ties too/.test(l)) : [];
+    if (w.awake) {
+      const now = (w.twists || []).map(t => twistSentence(t, maxTurns)).filter(Boolean);
+      return [`Awake since turn ${w.turn || '?'}: ${now.length ? now.join(' ') : 'its twists are done.'}`];
+    }
+    const asleep = (w.asleep || []).map(t => twistSentence(t, maxTurns)).filter(Boolean);
+    // A twist that repeats the burst is told with it ("…, and again every 3rd turn"); the rest follow it.
+    const again = (w.twists || []).filter(t => BURST_TWIST[w.burst] === t.kind);
+    const rest = (w.twists || []).filter(t => again.indexOf(t) < 0).map(plain).filter(Boolean);
+    const awake = `Awake, ${wakeWhen(w, w.left)}: at once, ${WAKE_BURST[w.burst]}`
+      + again.map(t => `, and again every ${ORD(t.every)} turn`).join('')
+      + (rest.length ? `; then ${rest.join('; and ')}` : '') + '.'
+      + (doc.length ? ` Its horrors also: ${doc.map(lower1).join(' ')}` : '');
+    return [`Asleep: ${asleep.length ? asleep.join(' ') : 'no twist.'}`, awake];
+  }
+  /* A master's wake as its box reads it: from a game (its live count), or from the record alone (the map, before
+   * the fight: the count is the whole need). */
+  function wakeOf(g, boss, plan) {
+    if (g && g.wake) {
+      const left = g.phase === 'deploy' && g.wake.when.half && !g.wake.need ? null : Engine.wakeLeft(g);
+      return Object.assign({}, g.wake, { left, awake: !!g.awake, turn: g.wokeTurn || 0 });
+    }
+    const w = (plan && plan.wake) || (boss && boss.wake);
+    if (!w) return null;
+    return Object.assign({ side: 'enemy', asleep: (plan && plan.twists) || (boss && boss.twists) || [], doctrine: null }, JSON.parse(JSON.stringify(w)), { left: null, awake: false });
   }
 
   const ENCOUNTERS = [
@@ -591,20 +663,29 @@
     { act: 6, name: 'Obadiah’s Wall', text: 'A man has grown into the wall here, and his lips are moving.', bias: { seer: 2, assassin: 2, captain: 1 } },
   ];
 
-  /* The masters of the floors. Each has a twist the fight is built around. */
+  /* The masters of the floors. Each has a twist the fight is built around, and most wake (docs/VARIETY.md item 2):
+   * wake = { when, burst, twists[, doctrine] }. when: { kind: 'turn', n } (on that turn), { kind: 'moversLost', n,
+   * side? } (when n movers of its side, or of yours with side 'player', have fallen), { kind: 'fallen', type, n | half }
+   * (when n, or half, of its pieces of that kind have fallen). burst, at once: 'shuffle' | 'mend' | 'call' | 'call2' |
+   * 'lamp' | 'follow'. twists: what it has awake, counted from the turn it woke. The Climber and the Moth-Mother,
+   * already the hardest, have none yet. A master gets a wake or (later) a keeper, never both. */
   const BOSSES = {
     curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator', doctrine: { formation: true },
+      wake: { when: { kind: 'fallen', type: 'mine', n: 1 }, burst: 'shuffle', twists: [{ kind: 'shuffle', every: 4 }] },
       text: 'It keeps every shelf in order, and its Volume is walled in with Counterfeits. Bring an Antiquarian, who knows a forgery.',
       army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
     restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer', doctrine: { captainTies: true },
+      wake: { when: { kind: 'fallen', type: 'warlord', n: 1 }, burst: 'mend', twists: [{ kind: 'mend', every: 3 }] },
       text: 'A brass thing that mends what breaks. Every fifth turn it rebinds one fallen horror and sets it back, face down, among its own.',
       army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }),
       twists: [{ kind: 'mend', every: 5 }] },
     vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil', doctrine: { assassinKillsCaptain: true },
+      wake: { when: { kind: 'fallen', type: 'martyr', half: true }, burst: 'call2', twists: [{ kind: 'vigil', every: 3 }] },
       text: 'It calls its singers. Every fourth turn the hymn finds one of your hidden pieces, and the horrors learn what it is.',
       army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }),
       twists: [{ kind: 'vigil', every: 4 }] },
     mourner: { act: 4, name: 'The Mourner', sprite: 'b_mourner', doctrine: { tiesWin: true },
+      wake: { when: { kind: 'moversLost', n: 3, side: 'player' }, burst: 'call', twists: [{ kind: 'vigil', every: 4 }] },
       text: 'She cannot see or hear. She feels grief: every time you lose sanity, she learns what one of your hidden pieces is.',
       army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
     climber: { act: 5, name: 'The Climber', sprite: 'b_climber', doctrine: { engineFive: true },
@@ -612,6 +693,7 @@
       army: () => ({ warlord: 2, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'timer' }], maxTurns: 40 },
     sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper', doctrine: 'party',
+      wake: { when: { kind: 'turn', n: 15 }, burst: 'call2', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'vigil', every: 3 }] },
       text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and two more. Every third turn the dream shifts, and every fourth it dreams one of your pieces true.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
@@ -625,18 +707,22 @@
   // Each floor has two masters; a descent meets one of them, dealt when it sets out.
   Object.assign(BOSSES, {
     watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true, doctrine: { anyWithdraw: 2 },
+      wake: { when: { kind: 'turn', n: 20 }, burst: 'lamp', twists: [{ kind: 'lamp', every: 3 }] },
       text: 'It keeps the stacks at night with a lamp on a pole. Every fifth turn the lamp goes round, and whatever of yours stands in its light is seen.',
       army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'lamp', every: 5 }] },
     lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true, doctrine: { extraWithdraw: 1 },
+      wake: { when: { kind: 'moversLost', n: 4 }, burst: 'mend', twists: [{ kind: 'shuffle', every: 4 }, { kind: 'mend', every: 6 }] },
       text: 'It has taken a room over the bindery and will not be put out. Its Volume is walled in with Counterfeits, and every fifth turn it moves its things about.',
       army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true,
       twists: [{ kind: 'shuffle', every: 5 }] },
     follower: { act: 3, name: 'The Follower', sprite: 'b_follower', alt: true, doctrine: { sapperWithdraw: true },
+      wake: { when: { kind: 'moversLost', n: 4 }, burst: 'follow', twists: [{ kind: 'follow', every: 2 }] },
       text: 'It walks where you have walked, a step behind. Every third turn the horrors learn which of your pieces moved last.',
       army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'follow', every: 3 }] },
     unpicker: { act: 4, name: 'The Unpicker', sprite: 'b_unpicker', alt: true, doctrine: { warlordTies: true },
+      wake: { when: { kind: 'moversLost', n: 3 }, burst: 'shuffle', twists: [{ kind: 'vigil', every: 4 }, { kind: 'mend', every: 4 }] },
       text: 'It unpicks what was sewn and sews it again. Every fifth turn one of your hidden pieces comes undone before the horrors, and one of its fallen is stitched up and set back.',
       army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'vigil', every: 5 }, { kind: 'mend', every: 5 }] },
@@ -645,6 +731,7 @@
       army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }),
       twists: [{ kind: 'lamp', every: 3 }] },
     mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true, doctrine: { captainTies: true, warlordTies: true },
+      wake: { when: { kind: 'fallen', type: 'captain', n: 1 }, burst: 'lamp', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'lamp', every: 5 }] },
       text: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more; it feels every loss of your sanity and learns one of your pieces by it; and every fourth turn the dream shifts.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
@@ -891,7 +978,7 @@
     const files = g && g.mods && g.mods.player.caseFiles;
     if (files) yours.push({ name: 'Case files', text: `${Math.min(3, files)} hidden horror${Math.min(3, files) > 1 ? 's are' : ' is'} known from the first move.`, icon: 'i_eye', kind: 'track' });
     const m = g && g.mods ? g.mods.enemy : {};
-    const lines = ctx.boss ? twistRules(ctx.boss, g ? g.twists : [], g ? g.maxTurns : 60, m) : doctrineLines(m);
+    const lines = ctx.boss ? twistRules(ctx.boss, g ? g.twists : [], g ? g.maxTurns : 60, m, wakeOf(g, ctx.boss)) : doctrineLines(m);
     for (const t of lines) theirs.push({ name: ctx.boss ? ctx.boss.name : 'Their doctrine', text: t, kind: 'doctrine' });
     for (const t of FLOOR_RULES[ctx.act] || []) theirs.push({ name: 'The floor', text: t, kind: 'floor' });
     return { yours, theirs };
@@ -907,10 +994,10 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -981,9 +1068,10 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
+    wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. You choose when to set it off: get into place first, or force it early while your army is whole.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
     sapperWithdraw: 'Draw back (rank 3): every rank 3 piece of the side that holds this can draw back from one attack that goes wrong each fight, as a rank 2 seer does. Both pieces are still revealed.',
     wary: 'Wary: a piece with this ability draws back from one attack that goes wrong each fight, instead of being lost. Both pieces are still revealed.',
@@ -1093,6 +1181,10 @@
     return `${N}: ${head} beside ${ref} ${yes(d.hi === 1 || d.hi === 0)}.`;
   }
   FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = compareText;
+  // The master wakes: the report line says so; the burst's own lines (a shuffle, a mend, a reveal) follow it.
+  const WAKE_SHORT = { shuffle: 'its hidden pieces swap places', mend: 'a fallen horror comes back', call: 'one of your pieces is revealed',
+    call2: 'two of your pieces are revealed', lamp: 'a lamp goes round your side', follow: 'your last mover is revealed' };
+  FIRED.wake = e => `The master wakes, and at once ${WAKE_SHORT[e.data.burst] || 'its rules change'}.`;
   function firedText(entry, observer, g) {
     const n = RULE_NAMES[entry.rule] || entry.rule;
     if (entry.data && entry.data.tooDeep) return `${n}: no effect, chained too deep.`;
@@ -1150,6 +1242,7 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    WAKE_BURST, wakeWhen, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,

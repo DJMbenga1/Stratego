@@ -1211,13 +1211,15 @@ test('review: a draw-back given by Wary or the sappers’ rule fires as that rul
 });
 
 test('review: the Mourner’s grief reveals reach the telemetry as twists', () => {
-  let grief = 0, twist = 0;
+  // The Mourner wakes (docs/VARIETY.md item 2): her awake hymn reveals by 'twist' too, and her waking under the wake
+  // rule ('rule:wake'), one piece each (twists.called), so every such reveal is a grief or a call.
+  let grief = 0, twist = 0, called = 0;
   for (let seed = 1; seed <= 3; seed++) {
     const t = Sim.playFloorFight(seed, 0, 'naive', { boss: 'mourner' }, 'boss');
-    grief += t.twists.grief; twist += t.reveals['player|twist'] || 0;
+    grief += t.twists.grief; called += t.twists.called; twist += (t.reveals['player|twist'] || 0) + (t.reveals['player|rule:wake'] || 0);
   }
   assert.ok(grief > 0, 'grief found something out');
-  assert.equal(twist, grief, 'every grief reveal is counted, by cause');
+  assert.equal(twist, grief + called, 'every grief and hymn reveal is counted, by cause');
 });
 
 test('review: a horror found out again after a mend counts as identified again', () => {

@@ -77,6 +77,23 @@ Six floors, each on an 8×8 board set up two rows deep, with three layouts per f
 | V The Tide Engine | iron, two Eyes, the tide | **The Climber**: no 1 destroys its 7, which moves every other turn; take its Volume within 40 turns or lose | **The Moth-Mother**: its Moths win ties attacking beside another Moth; every 3rd turn her lamp reveals a 3×3 of yours |
 | VI The Sleeper's Vault | flesh, three Eyes, the tide | **The Sleeper**: fights by your expedition's own rule; copies your party plus two, shifting and dreaming yours true | **The Mare**: its 6s and 7s win ties; copies your party plus one, and feels your sanity |
 
+**Most masters wake.** Their box has two lines, **Asleep** (what it does now) and **Awake** (what wakes it, with a live counter beside the turn), and when the trigger is met, after either side's move, the fight stops on its banner: something happens at once and its twists change for the rest of the fight, counted from that turn. You choose when to set it off: get into place first, or force it early while your army is whole. The Climber and the Moth-Mother, already the hardest, do not wake yet.
+
+| Master | Wakes | At once | Awake |
+| --- | --- | --- | --- |
+| The Tall Curator | when the first of its Counterfeits falls | its hidden pieces swap | they swap every 4th turn |
+| The Watchman | on turn 20 | the lamp goes round | the lamp every 3rd turn |
+| The Restorer | when the first of its Cyclopes falls | a fallen horror returns | it mends every 3rd turn |
+| The Lodger | when 4 of its movers have fallen | a fallen horror returns | it shuffles every 4th turn and mends every 6th |
+| The Vigil | when half its Drowned have fallen | two of your pieces are revealed | the hymn every 3rd turn |
+| The Follower | when 4 of its movers have fallen | your last mover is revealed | it follows every 2nd turn |
+| The Mourner | when 3 of **your** movers have fallen | one of your pieces is revealed | one every 4th turn |
+| The Unpicker | when 3 of its movers have fallen | its hidden pieces swap | one of yours revealed and one of its own returns, every 4th turn |
+| The Sleeper | on turn 15 | two of your pieces are dreamed true | it shifts and dreams one true every 3rd turn |
+| The Mare | when the first of its Tall Curators falls | its eyes open: a 3×3 of yours is revealed | it shifts every 3rd turn and looks every 5th |
+
+From depth 3 the awake twists, like the asleep ones, come a turn sooner.
+
 **The Eye in the Wall** reveals any piece of yours that stands beside it. **The tide** turns at turn 35 of ordinary fights on floors V and VI: both books are revealed. **Sanity** drains when you see horrors, more the deeper you go; at zero your pencil marks stop making sense until you rest. **Depth:** come back up from the Vault and a deeper descent opens, with one more rule against you, five in all.
 
 ## Building your army

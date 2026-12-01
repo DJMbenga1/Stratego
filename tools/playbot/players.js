@@ -158,6 +158,9 @@ function worldFromView(view, pick, rng) {
   const w = clone({
     presetId: null, cols: view.cols, rows: view.rows, deployRows: view.deployRows, maxTurns: view.maxTurns,
     lakeGrid: view.lakeGrid, armies: view.armies, mods: view.mods, twists: view.twists, eyes: view.eyes, tide: view.tide,
+    // A waking master is public (its box): the bot's sampled worlds wake it as the real fight would, so the look-ahead
+    // weighs setting it off (a kill that wakes it) against the burst and the awake twists it brings.
+    wake: view.wake || null, awake: !!view.awake, awakeAt: view.awakeAt || 0, wokeTurn: view.wokeTurn || 0, falls: view.falls || { player: {}, enemy: {} },
     lastMoved: { player: null, enemy: null }, facts: { player: view.facts, enemy: {} },
     rngState: ((rng() * 4294967295) >>> 0) || 1, phase: view.phase, turn: view.turn, turnCount: view.turnCount,
     // Both counted from public facts: the horrors move once a round, and the tide turns at a known turn.

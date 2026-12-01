@@ -120,6 +120,9 @@ const MAP = {
   i_stair: ['stairs.down', null],            // The stair after a master
   i_provisions: ['furn.jarshelf', null],     // The trader's Provisions shelf: a shelf of jars
   i_find: ['item.spade', null],              // The Dig's find: a spade
+  // Variety pass: masters that wake
+  i_wake: ['item.alarm272', null],           // A master's Awake line, its counter and its banner: an alarm clock
+  i_asleep: ['odd.snuffer', null],           // A master's Asleep line: a candle snuffer, the light put out
   // The floors' masters
   b_curator: ['fig.curator', RIM],
   b_restorer: ['fig.restorer', RIM],

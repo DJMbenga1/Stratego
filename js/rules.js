@@ -495,6 +495,23 @@
       return { all: false, ids: v && v.on === ((view.moves && view.moves[side]) || 0) ? v.among.slice() : [] };
     };
 
+    /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
+     * A master's wake is printed in its box: its trigger (a turn, or so many falls), the burst that comes at once and
+     * the twists it has awake. At the end of every turn, either side's, the master's side checks its trigger from
+     * public counts (Engine.wakeLeft: the turn, s.falls); once it is met the master wakes, once a fight, and the fight
+     * goes on under its awake twists (fx.wake: Engine.wakeUp runs the burst through the twists' own paths). */
+    defineRule({
+      id: 'wake', always: true, seen: 'all', depth: 1,
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          const w = s.wake;
+          if (!w || s.awake || w.side !== side || s.phase !== 'battle' || Engine.wakeLeft(s) !== 0) return;
+          fx.wake(side);
+          return { ids: [], data: { kind: 'woke', burst: w.burst, when: Object.assign({}, w.when), turn: s.turnCount } };
+        },
+      },
+    });
+
     /* ---------- Actions ---------- */
     const mine = (view, side) => view.pieces.filter(p => p.owner === side && p.alive);
     const myTurn = (view, side) => view.phase === 'battle' && view.turn === side;

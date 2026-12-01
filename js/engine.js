@@ -140,6 +140,11 @@
       armies: { player: Object.assign({}, cfg.armies.player), enemy: Object.assign({}, cfg.armies.enemy) },
       mods,
       twists: cfg.twists || (cfg.twist ? [cfg.twist] : []),
+      // A master that wakes (docs/VARIETY.md item 2): { side, when, burst, twists, doctrine, asleep, need }. When its
+      // trigger is met (wakeLeft 0) the wake rule (js/rules.js) wakes it: s.awake, the burst, the awake twists.
+      wake: cfg.wake ? makeWake(cfg.wake, cfg.twists || (cfg.twist ? [cfg.twist] : [])) : null,
+      awake: false, awakeAt: 0, wokeTurn: 0,
+      falls: { player: {}, enemy: {} },   // falls[side][type]: how many of that side's pieces of a type have fallen (public)
       eyes: (cfg.eyes || []).map(([r, c]) => [r, c]),
       tide: cfg.tide || 0,         // on this turn the tide turns and both books are found out (deep floors)
       lastMoved: { player: null, enemy: null },
@@ -164,6 +169,16 @@
       lastMove: null,
       history: [],
     };
+  }
+
+  /* A wake as the game keeps it: plain JSON, copied so the master's record is never changed. */
+  const WAKE_WHEN = ['turn', 'moversLost', 'fallen'];
+  const WAKE_BURSTS = ['shuffle', 'mend', 'call', 'call2', 'lamp', 'follow'];
+  function makeWake(w, asleep) {
+    if (!w.when || WAKE_WHEN.indexOf(w.when.kind) < 0) throw new Error('A wake needs a trigger: ' + JSON.stringify(w.when));
+    if (WAKE_BURSTS.indexOf(w.burst) < 0) throw new Error('No such burst: ' + w.burst);
+    return JSON.parse(JSON.stringify({ side: w.side || 'enemy', when: w.when, burst: w.burst, twists: w.twists || [],
+      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null }));
   }
 
   function nextRand(s) {
@@ -265,6 +280,7 @@
     if (!s.memo) s.memo = two(() => ({}));
     if (!s.moves) s.moves = { player: 0, enemy: 0 };
     if (!s.strength) s.strength = { player: 0, enemy: 0 };
+    if (!s.falls) s.falls = { player: {}, enemy: {} };
     if (!s.deployChoices) s.deployChoices = two(() => []);
     if (!s.ruleRng) s.ruleRng = ((s.rngState >>> 0) ^ 0x5bd1e995) >>> 0 || 1;
     return s;
@@ -343,6 +359,8 @@
       memo: (side, key, value) => q('memo', side, key, value),
       terrain: (r, c, lake) => q('terrain', r, c, lake),
       spend: (side, id) => q('spend', side, id || g.rule.id),
+      // A master wakes (the wake rule): its burst, its awake twists and doctrine (wakeUp).
+      wake: side => q('wake', side),
       rand: () => ruleRand(s),   // a draw now, from the rules' own dice
     };
   }
@@ -371,6 +389,7 @@
       else if (k === 'memo') { if (c == null) delete s.memo[a][b]; else s.memo[a][b] = JSON.parse(JSON.stringify(c)); }
       else if (k === 'terrain') { const i = a * s.cols + b; if (inBounds(s, a, b) && !(c && pieceAt(s, a, b))) s.lakeGrid[i] = c ? 1 : 0; }
       else if (k === 'spend') { const u = s.uses[a]; if (u && u[b] > 0) u[b]--; }
+      else if (k === 'wake') wakeUp(s, a, ev);
     }
     for (const en of g.entries) { if (refused) en.data.refused = refused; ev.fired.push(en); }
   }
@@ -702,6 +721,11 @@
       }
       fillUses(s);
       for (const side of ['player', 'enemy']) s.strength[side] = strengthOf(s, side);
+      // A wake on half of a kind ("half its Drowned") counts how many of that kind stood as the fight began.
+      if (s.wake && s.wake.when.kind === 'fallen' && s.wake.when.half && !s.wake.need) {
+        const n = s.pieces.filter(p => p.owner === s.wake.side && p.type === s.wake.when.type).length;
+        s.wake.need = Math.max(1, Math.ceil(n / 2));
+      }
       const from = ev.fired.length;
       fire(s, 'fightStart', { side: 'player' });
       checkMaskContradictions(s, ev.notes);
@@ -1006,6 +1030,10 @@
   function fall(s, p, killer, ctx) {
     p.alive = false;
     p.killedBy = killer ? killer.type : null; p.killerId = killer ? killer.id : null;
+    // Every fall is counted, by side and kind (a fall is public: the piece is face up as it falls). A piece that
+    // stands up again (a mend, a raise) does not take its fall back.
+    if (!s.falls) s.falls = { player: {}, enemy: {} };
+    s.falls[p.owner][p.type] = (s.falls[p.owner][p.type] || 0) + 1;
     zoneDrop(s, p);
     return Object.assign({ piece: p, killer: killer || null, cause: 'fight' }, ctx);
   }
@@ -1192,8 +1220,10 @@
     fire(s, 'turnEnd', { side: me });
     if (s.phase !== 'battle') return;
     if (me === 'enemy') {
+      // An awake master's twists count from the turn it woke, so the burst is never doubled on that turn.
+      const since = s.moves.enemy - (s.awake ? s.awakeAt || 0 : 0);
       for (const t of s.twists) {
-        if (!t.every || s.moves.enemy % t.every !== 0) continue;
+        if (!t.every || since <= 0 || since % t.every !== 0) continue;
         if (t.kind === 'shuffle') ev.shuffled = shuffleHidden(s, 'enemy');
         if (t.kind === 'mend') ev.mended = mendOne(s, 'enemy');
         if (t.kind === 'vigil') ev.called = callOne(s, 'player', 'twist');
@@ -1227,6 +1257,64 @@
       return finish(s, a > b + 1e-9 ? 'player' : b > a + 1e-9 ? 'enemy' : 'draw', 'turns');
     }
     if (!hasRealMove(s, them)) return finish(s, me, 'stuck');
+  }
+
+  /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
+   * How much is left before the master wakes: turns to its turn, or falls still to come. null with no wake, 0 once
+   * it is met (or awake). Read from public counts only (the turn, s.falls), so both views give the same number. */
+  function wakeNeed(s) {
+    const w = s.wake;
+    if (!w) return 0;
+    if (w.when.kind === 'fallen') return w.need || (w.when.half ? null : w.when.n || 1);
+    return w.when.n || 1;
+  }
+  function wakeDone(s) {
+    const w = s.wake;
+    if (!w) return 0;
+    const falls = (s.falls && s.falls[w.when.side || w.side]) || {};
+    if (w.when.kind === 'turn') return s.turnCount;
+    if (w.when.kind === 'moversLost') { let n = 0; for (const t in falls) if (INFO[t] && INFO[t].mover) n += falls[t]; return n; }
+    return falls[w.when.type] || 0;
+  }
+  function wakeLeft(s) {
+    if (!s.wake) return null;
+    if (s.awake) return 0;
+    const need = wakeNeed(s);
+    if (need == null) return null;   // half of a kind, before the fight has begun
+    return Math.max(0, need - wakeDone(s));
+  }
+  /* The master wakes (the wake rule's fx.wake): its twists become the awake ones, counted from now; its doctrine
+   * gains the awake part; and the burst happens at once, through the twists' own paths. ev.woke says what woke and
+   * what the burst did; the burst also sets the twist's own ev field (shuffled, mended, called, lamped, followed),
+   * so everything that reads those reads a burst as a twist. */
+  function wakeUp(s, side, ev) {
+    const w = s.wake;
+    if (!w || s.awake || s.phase !== 'battle') return null;
+    const foe = opponent(side);
+    s.awake = true;
+    s.awakeAt = (s.moves && s.moves[side]) || 0;
+    s.wokeTurn = s.turnCount;
+    s.twists = w.twists.map(t => Object.assign({}, t));
+    if (w.doctrine) {
+      Object.assign(s.mods[side], w.doctrine);
+      // A counted rule the awake doctrine brings starts with its full count; one already held keeps what is left.
+      for (const id of RULE_ORDER) {
+        const r = RULES[id];
+        if (r.uses && !(id in s.uses[side]) && holders(s, r, side).length) s.uses[side][id] = Math.max(0, r.uses(s.mods[side], s, side) || 0);
+      }
+    }
+    let ids = [];
+    if (w.burst === 'shuffle') { ev.shuffled = shuffleHidden(s, side); }
+    else if (w.burst === 'mend') { ev.mended = mendOne(s, side); if (ev.mended) ids = [ev.mended]; }
+    else if (w.burst === 'call') { ev.called = callOne(s, foe, 'twist'); if (ev.called) ids = [ev.called]; }
+    else if (w.burst === 'call2') {
+      for (let i = 0; i < 2; i++) { const id = callOne(s, foe, 'twist'); if (id) ids.push(id); }
+      if (ids.length) ev.called = ids.length > 1 ? ids : ids[0];
+    } else if (w.burst === 'lamp') { ev.lamped = lampSweep(s, foe); ids = ev.lamped.slice(); }
+    else if (w.burst === 'follow') { ev.followed = followOne(s, foe); if (ev.followed) ids = [ev.followed]; }
+    if (ev.called || ev.mended || ev.followed || (ev.lamped && ev.lamped.length)) checkMaskContradictions(s, ev.notes || (ev.notes = []));
+    ev.woke = { side, burst: w.burst, ids, turn: s.turnCount };
+    return ev.woke;
   }
 
   /* The Eye in the Wall: a piece of the other side standing next to an open Eye is seen for what it is.
@@ -1321,7 +1409,7 @@
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
   const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'seen', 'quirks', 'killedBy'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom']);
-  const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'eyes', 'tide',
+  const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces'];
   const copyMods = m => Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
   function viewFor(s, side) {
@@ -1345,6 +1433,10 @@
       armies: { player: Object.assign({}, s.armies.player), enemy: Object.assign({}, s.armies.enemy) },
       mods: { player: copyMods(s.mods.player), enemy: copyMods(s.mods.enemy) },
       twists: (s.twists || []).map(t => Object.assign({}, t)),
+      // A master's wake is printed in its box, and so is its counter: the trigger, the burst and what it becomes.
+      wake: s.wake ? JSON.parse(JSON.stringify(s.wake)) : null,
+      awake: !!s.awake, awakeAt: s.awakeAt || 0, wokeTurn: s.wokeTurn || 0,
+      falls: { player: Object.assign({}, s.falls && s.falls.player), enemy: Object.assign({}, s.falls && s.falls.enemy) },
       eyes: (s.eyes || []).map(e => e.slice()),
       tide: s.tide || 0,
       phase: s.phase, turn: s.turn, turnCount: s.turnCount,
@@ -1406,6 +1498,6 @@
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     backSquareNear, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
-    makeRng, squareName, nextRand, shuffleHidden,
+    makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS,
   };
 });

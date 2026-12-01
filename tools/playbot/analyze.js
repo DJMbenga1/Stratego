@@ -66,6 +66,9 @@ function fightSummary(label, F) {
   const tw = F.filter(f => f.boss);
   if (tw.length) console.log(`  twists per boss fight: ` + ['called', 'mended', 'grief', 'shuffled', 'lamped', 'followed', 'moths'].map(k => `${k} ${f1(avg(tw.map(f => f.twists[k] || 0)))}`).join(' '));
   if (tw.length) {
+    // Masters that wake: the share of their fights that woke, the win rate after waking, the mean turn it woke.
+    const wk = tw.filter(f => f.hasWake), woke = wk.filter(f => f.woke);
+    if (wk.length) console.log(`  waking masters: woke ${pct(woke.length, wk.length)} (${wk.length} fights) | won after waking ${pct(woke.filter(f => f.won).length, woke.length)} | woke on turn ${f1(avg(woke.map(f => f.turnWoke || 0)))} | lead changes ${f1(avg(wk.map(f => f.leadChanges)))}`);
     const ids = [...new Set(tw.map(f => f.boss))];
     console.log('  masters (won/tries, lead changes, median turns): ' + ids.map(id => { const x = tw.filter(f => f.boss === id); return `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length}) lc ${f1(avg(x.map(f => f.leadChanges)))} t${med(x.map(f => f.turns))}`; }).join(' | '));
   }

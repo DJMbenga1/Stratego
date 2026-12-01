@@ -689,7 +689,7 @@
       if (a.fill) st.setProperty('--sk-' + k + '-open', `url(${u}) ${t} ${r} ${b} ${l} / ${t * U}px ${r * U}px ${b * U}px ${l * U}px repeat`);
     }
     // Icons the stylesheet draws itself (list markers, labels): --ic-<name>, at 2x.
-    if (FD.Sprites) for (const n of ['i_twist', 'i_gear', 'i_rite', 'i_turn', 'i_silver', 'i_sanity', 'i_seen', 'i_mask', 'i_star', 'i_eye', 'i_skull']) {
+    if (FD.Sprites) for (const n of ['i_twist', 'i_gear', 'i_rite', 'i_turn', 'i_silver', 'i_sanity', 'i_seen', 'i_mask', 'i_star', 'i_eye', 'i_skull', 'i_wake', 'i_asleep']) {
       const u = FD.Sprites.url(n);
       if (u) st.setProperty('--ic-' + n.slice(2), `url(${u})`);
     }

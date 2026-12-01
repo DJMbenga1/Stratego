@@ -999,3 +999,45 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .shelf-head .spr { width: 48px; height: 48px; flex: none; }
 .screen-head h1 .spr { width: 64px; height: 64px; vertical-align: middle; }
 @media (max-width: 640px) { .shelf-head .spr { width: 32px; height: 32px; } .screen-head h1 .spr { width: 40px; height: 40px; } }
+
+/* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
+ * The box's two lines (Asleep, Awake) carry their own marks, the counter sits beside the turn in a sunk violet
+ * slot, and the banner when it wakes stands over the board in the horrors' violet-stained panel until it is read. */
+.fight-rules li.asleep { background-image: var(--ic-asleep); color: var(--muted); }
+.fight-rules li.awake { background-image: var(--ic-wake); }
+.fight-rules li.awake.now { color: var(--glow); }
+.wake-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px 0 2px; white-space: nowrap;
+  border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
+  color: var(--glow); letter-spacing: .06em; text-transform: uppercase; font-size: 15px;
+}
+.wake-chip .ic { width: 16px; height: 16px; flex: none; background: var(--ic-asleep) 0 0 / 16px 16px no-repeat; image-rendering: pixelated; }
+.wake-chip.on { color: #fff4fd; }
+.wake-chip.on .ic { background-image: var(--ic-wake); }
+.wakecard {
+  position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; padding: 12px;
+  background: rgba(13, 6, 16, .62);
+}
+.wakebox { width: min(100%, 440px); max-height: 100%; overflow-y: auto; border-image: var(--sk-panel-foe); animation: rise calc(var(--tick) * 4) steps(4); }
+.wake-head { display: flex; align-items: center; gap: 10px; }
+.wake-head .tile { width: 50px; height: 50px; flex: none; background: var(--sk-medal) 0 0 / 50px 50px no-repeat; border: 0; border-image: none; display: grid; place-items: center; }
+.wake-head .tile .spr { width: 32px; height: 32px; margin: -2px 0 0 -2px; }
+.wake-head h2 { flex: 1; margin: 0; font-size: 36px; color: var(--glow); line-height: 1.05; }
+.wake-head .wake-ic .spr { width: 32px; height: 32px; }
+.wakebox p, .wakebox li { font-size: 17px; line-height: 1.3; }
+.wake-burst { color: var(--ink); margin: 8px 0 4px; }
+.wake-what { margin: 0 0 6px; padding: 0; list-style: none; }
+.wake-what li { padding-left: 22px; background: var(--ic-twist) 0 2px / 16px 16px no-repeat; color: var(--glow); }
+.wake-now { margin: 4px 0 8px; color: var(--ink); }
+.wake-now b { color: var(--glow); }
+.wakebox .row { justify-content: center; }
+@media (max-width: 640px) {
+  .wakecard { padding: 4px; }
+  .wake-head { gap: 6px; }
+  .wake-head h2 { font-size: 24px; }
+  .wake-head .wake-ic { display: none; }
+  .wakebox p, .wakebox li { font-size: 15px; line-height: 1.2; }
+  .wakebox.has-what .wake-burst { display: none; }
+  .wake-now { margin: 2px 0 4px; }
+}
+@media (max-width: 699px) { .fight-id .turn { flex-wrap: wrap; row-gap: 2px; white-space: normal; } }

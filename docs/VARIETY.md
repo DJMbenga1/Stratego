@@ -126,6 +126,8 @@ First guesses. Every rule below already exists in `MOD_DEFAULTS` and is passive;
 
 ### 2. Masters that wake (M)
 
+**Built** (wake stage of the variety pass, 1 December 2026; HANDOFF.md has the details and the decisions taken). The Mourner, Unpicker, Sleeper and Mare got wakes of their own; `Run.hear` is gone with the sounds, so nothing clears a heard sound.
+
 **What the player sees.** The master's box has two parts:
 - **Asleep:** today's twist and doctrine.
 - **Awake:** the trigger with a counter ("Wakes when 2 more of its movers fall"), and the new twist.

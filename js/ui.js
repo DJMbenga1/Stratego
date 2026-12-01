@@ -316,7 +316,7 @@
   /* ---------- Fight: battle ---------- */
   function onCell(r, c) {
     const g = game();
-    if (!g || inLineup()) return;   // the board is empty until the lineup is locked
+    if (!g || inLineup() || ui.woke) return;   // the board is empty until the lineup is locked; a master's banner holds it
     if (Engine.isLake(g, r, c)) {
       if ((g.eyes || []).some(([er, ec]) => er === r && ec === c)) { ui.inspect = 'eye'; render(); }
       return;
@@ -382,7 +382,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy') { const t = ++fightToken; setTimeout(() => enemyTurn(t), 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; setTimeout(() => enemyTurn(t), 900); }
   }
 
   function playerMove(mv) {
@@ -407,7 +407,7 @@
     // Forward!'s first move does not end the turn: the turn is still yours.
     if (g.phase === 'battle' && g.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, note);
-    if (g.phase === 'battle' && g.turn === 'enemy') {
+    if (g.phase === 'battle' && g.turn === 'enemy' && !ui.woke) {
       const t = ++fightToken;
       setTimeout(() => enemyTurn(t), ev.attack ? 1350 : 600);
     }
@@ -422,7 +422,7 @@
     const again = g.phase === 'battle' && g.turn === 'enemy';
     ui.busy = again;
     handleEvent(ev, before, '');
-    if (again) setTimeout(() => enemyTurn(t), 1100);
+    if (again && !ui.woke) setTimeout(() => enemyTurn(t), 1100);
   }
 
   function snapshot() {
@@ -456,23 +456,33 @@
     for (const e of fired || []) if (!(e.data && (e.data.tooDeep || e.data.refused))) tip('rule_' + e.rule);
   }
 
+  /* How a master's shuffle is told: the dream shifts for the floor VI masters, the shelves for the others. */
+  function shuffleWords() {
+    const boss = (run && run.fight && run.fight.boss) || (ui.lastFight && ui.lastFight.boss);
+    return boss === 'curator' ? 'The Tall Curator puts its shelves in order' : boss === 'lodger' ? 'The Lodger moves its things about'
+      : boss === 'unpicker' ? 'The Unpicker unpicks its own and sews them again' : 'The dream shifts';
+  }
   /* What the Eye, the Vigil, the Restorer and the Mourner did this move, as report lines. */
   function twistLines(ev) {
     const out = [], add = (text, kind) => out.push(line(text, kind || 'reveal', 'eld'));
-    const name = id => { const p = byId(id); return p ? pl('player', p.type) : 'piece'; };
+    const name = id => Array.isArray(id) ? id.map(name).join(' and ') : (p => (p ? pl('player', p.type) : 'piece'))(byId(id));
     if (ev.eyeSeen && ev.eyeSeen.length) add(`The Eye in the Wall sees your ${ev.eyeSeen.map(name).join(' and ')}.`);
     const boss = (run && run.fight && run.fight.boss) || (ui.lastFight && ui.lastFight.boss);
-    if (ev.called) add(boss === 'sleeper' ? `The Sleeper dreams your ${name(ev.called)} true: the horrors know it now.`
-      : boss === 'unpicker' ? `The Unpicker pulls a thread, and your ${name(ev.called)} comes undone before the horrors.`
-      : `The Vigil calls its singers, and the hymn finds your ${name(ev.called)}: the horrors know it now.`);
-    const lamp = boss === 'mothmother' ? 'The moths go round with their lamp' : 'The Watchman’s lamp goes round';
+    const know = Array.isArray(ev.called) && ev.called.length > 1 ? 'them' : 'it';
+    if (ev.called) add(boss === 'sleeper' ? `The Sleeper dreams your ${name(ev.called)} true: the horrors know ${know} now.`
+      : boss === 'unpicker' ? `The Unpicker pulls a thread, and your ${name(ev.called)} ${know === 'it' ? 'comes' : 'come'} undone before the horrors.`
+      : boss === 'mourner' ? `The Mourner turns her face to you, and knows your ${name(ev.called)} now.`
+      : `The Vigil calls its singers, and the hymn finds your ${name(ev.called)}: the horrors know ${know} now.`);
+    const lamp = boss === 'mothmother' ? 'The moths go round with their lamp' : boss === 'mare' ? 'The Mare opens its eyes in the dark' : 'The Watchman’s lamp goes round';
     if (ev.lamped && ev.lamped.length) add(`${lamp}, and it finds your ${ev.lamped.map(name).join(' and ')}.`);
     else if (ev.lamped) add(`${lamp}, and finds nothing of yours still hidden.`, 'other');
     if (ev.followed) add(`The Follower comes on a step behind, and the horrors know your ${name(ev.followed)} now.`);
     if (ev.moths) add(`Moths come to the light, and they settle on your ${name(ev.moths)}.`);
     if (ev.litCorner) { const q = byId(ev.litCorner); add(`A candle at the corner of your chalk shows it: ${q ? articleFor(nm('enemy', q.type)) + ' ' + pl('enemy', q.type) : 'a horror'}.`); }
     if (ev.tide) add('The tide turns. Both books lie open now, the horrors’ and yours, and every piece on the board knows where they are.');
-    if (ev.mended) add(boss === 'unpicker' ? 'The Unpicker stitches up one of its fallen and sets it back, face down, among its own.' : 'The Restorer’s key turns: a fallen horror is rebound and set back, face down, among its own.', 'other');
+    if (ev.mended) add(boss === 'unpicker' ? 'The Unpicker stitches up one of its fallen and sets it back, face down, among its own.'
+      : boss === 'lodger' ? 'The Lodger brings one of its fallen back up the stair and sets it, face down, among its own.'
+      : 'The Restorer’s key turns: a fallen horror is rebound and set back, face down, among its own.', 'other');
     if (ev.grief) add(`${boss === 'mare' ? 'The Mare' : 'The Mourner'} feels it, and knows your ${name(ev.grief)} now.`);
     return out;
   }
@@ -507,8 +517,8 @@
     }
     if (ev.ambush) items.push(line(`Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`, 'other', 'good'));
     if (ev.deathSilver) items.push(line(`+${ev.deathSilver} silver for the fallen.`, 'other'));
-    if (ev.shuffled) items.push(line('The dream shifts: its hidden horrors have traded places, and your notes on them are void.', 'fact', 'eld'));
-    items.push(...twistLines(ev));
+    const burst = (ev.shuffled ? [line(`${shuffleWords()}: its hidden horrors have traded places, and your notes on them are void.`, 'fact', 'eld')] : []).concat(twistLines(ev));
+    items.push(...burst);
     for (const e of fired) if (!(e.data && e.data.kind === 'withdraw' && !e.data.tooDeep)) items.push(firedLine(e));
     setReport(items);
     ui.fresh = true;
@@ -533,7 +543,14 @@
     if (ev.ambush) { bigText('Ambush!'); setTimeout(() => SND.play('ambush'), 250); }
     if (ev.called || ev.mended || ev.grief || ev.followed || ev.moths || ev.litCorner || (ev.lamped && ev.lamped.length) || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
     if (ev.tide) { bigText('The tide turns', 'eld'); setTimeout(() => SND.play('reveal'), 200); }
-    if (ev.shuffled) { bigText('It shifts', 'eld'); SND.play('shuffle'); }
+    if (ev.shuffled && !ev.woke) { bigText('It shifts', 'eld'); SND.play('shuffle'); }
+    // A master wakes: the fight stops on its banner until it is read (Enter, or the button).
+    if (ev.woke && run.fight && run.fight.boss) {
+      ui.woke = { boss: run.fight.boss, burst: ev.woke.burst, lines: burst.map(it => it.text).slice(0, 3) };
+      setTimeout(() => SND.play('reveal'), 150);
+      if (ev.shuffled) SND.play('shuffle');
+      tip('rule_wake');
+    }
     if (ev.sanityLoss) floatSanity(-ev.sanityLoss);
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
@@ -548,6 +565,7 @@
     ui.busy = false;
     const f = run.fight;
     const summary = Run.endFight(run);
+    ui.woke = null;
     ui.lastFight = { game: g, name: f.name, kind: f.kind, boss: f.boss };
     ui.summary = summary;
     ui.showEnd = true;
@@ -937,8 +955,8 @@
     const isBoss = f.kind === 'boss';
     const lu = inLineup();
     if (run.mode === 'run' && !ui.lastFight) {
-      if (lu) { tip('lineup'); if (run.army.length > C.CAP) tip('roster'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
-      else if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
+      if (lu) { tip('lineup'); if (run.army.length > C.CAP) tip('roster'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); if (isBoss && g.wake) tip('rule_wake'); }
+      else if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); if (isBoss && g.wake) tip('rule_wake'); }
       if (g.phase === 'battle') {
         tip('battle');
         if (g.turnCount >= g.maxTurns - 10 && !g.twists.some(t => t.kind === 'timer')) tip('dawn');
@@ -956,20 +974,24 @@
     const acts = renderActions();
     // The rules of this fight that are not the usual ones: a master's twists, or the horrors' doctrine.
     // They stay in sight above the board, before deployment and after.
-    const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy) : C.doctrineLines(g.mods.enemy);
+    const wake = isBoss ? C.wakeOf(g, C.BOSSES[f.boss]) : null;
+    const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy, wake) : C.doctrineLines(g.mods.enemy);
+    const ruleCls = x => /^Asleep:/.test(x) ? ' class="asleep"' : /^Awake/.test(x) ? ` class="awake${wake && wake.awake ? ' now' : ''}"` : '';
+    // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
+    const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
     return `<div class="fight">
       <div class="fight-top">
         <section class="box fight-bar ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span></span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}</span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more} more</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
           <div class="acts row">${acts.buttons}${ui.lastFight ? '' : `<button type="button" class="btn ghost chip-rules ${rulesOpen(g) ? 'on' : ''}" data-act="rulesin" aria-expanded="${rulesOpen(g)}">Rules in force</button>`}</div>
-          ${rules.length ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${rules.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${rules.length ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${rules.map(x => `<li${ruleCls(x)}>${esc(x)}</li>`).join('')}</ul>` : ''}
         </section>
         ${coachBox()}${rulesBox(g, f, isBoss)}${acts.extra}
       </div>
       <section class="arena" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
         ${lu ? lineupRoster('player') : renderRoster('player')}
-        <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderEndcard()}</div></div>
+        <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderWake()}${renderEndcard()}</div></div>
         ${lu ? lineupRoster('enemy') : renderRoster('enemy')}
       </div></section></div>`;
   }
@@ -1234,6 +1256,31 @@
     }
     const action = acts.join('');
     return { hint: `<span class="hint">${hint}</span>`, buttons: action, extra: '' };
+  }
+
+  /* The banner when a master wakes (docs/VARIETY.md item 2): over the board, like the end card, until it is read.
+   * Its portrait in the violet medallion, what woke it, what happened at once, and what it does from now on. */
+  function renderWake() {
+    const w = ui.woke, g = game();
+    if (!w || !g || ui.lastFight) return '';
+    const b = C.BOSSES[w.boss], wk = C.wakeOf(g, b);
+    const now = wk ? C.wakeLines(wk, g.maxTurns)[0].replace(/^Awake since turn \d+: /, '') : '';
+    return `<div class="wakecard"><div class="box wakebox ${w.lines.length ? 'has-what' : ''}" role="dialog" aria-label="${esc(b.name)} wakes">
+      <div class="wake-head"><span class="tile foe">${spr(b.sprite, '', '')}</span><h2>${esc(b.name)} wakes</h2><span class="wake-ic">${spr('i_wake', '', '')}</span></div>
+      <p class="wake-burst">At once, ${esc(C.WAKE_BURST[w.burst] || '')}.</p>
+      ${w.lines.length ? `<ul class="wake-what">${w.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      <p class="wake-now"><b>From now on:</b> ${esc(now)}</p>
+      <div class="row"><button type="button" class="btn eld" data-act="wake-ok">Go on</button></div>
+    </div></div>`;
+  }
+  /* The banner is read: the fight goes on, and if it is the horrors' turn they move. */
+  function wakeDone() {
+    if (!ui.woke) return;
+    ui.woke = null;
+    const g = game();
+    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; setTimeout(() => enemyTurn(t), 500); }
+    else ui.busy = false;
+    render();
   }
 
   function renderEndcard() {
@@ -1645,6 +1692,7 @@
           <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and no relic counts its uses: where using one freely would break a fight, each use has a price instead (the Lantern, A Borrowed Face, Conscription: see Relics above). Forward!, Sleight and Raise keep their counted uses a fight (Forced March and rites add to them). You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
+          <li><b>Most masters wake.</b> The strip above the board has two lines for one: <b>Asleep</b>, what it does now, and <b>Awake</b>, what wakes it (a turn, or so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and its twists change for the rest of the fight. You choose when to set it off.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
           <li><b>After a won fight</b> take one of three cards, one from each lane: <b>Recruit</b> (a piece), <b>Relic</b> (a rule) or <b>Drill</b> (teach a piece an ability, promote it, retrain it, or for the Works a refit; a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench), or <b>take silver</b> instead (${C.TAKE_SILVER[0]}, ${C.TAKE_SILVER[2]} or ${C.TAKE_SILVER[4]}, deeper floors paying more). Elites offer two relics, uncommon or better, and a piece with an uncommon ability, sometimes a lesson instead of a relic; masters a relic, a piece with a rare ability and a rare or legendary relic. The last master gives no spoils: the descent is won.</li>
           <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
@@ -2012,6 +2060,7 @@
       case 'starts': page = 'starts'; modal = null; return render();
       case 'begin': return startRun(id);
       case 'coach-ok': coachDone(); return render();
+      case 'wake-ok': return wakeDone();
       case 'forward': case 'action': {
         const ev = Run.useAction(run, act === 'forward' ? 'forward' : id, null);
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); ruleTips(fired); }
@@ -2146,7 +2195,7 @@
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'F',
-    'coach-ok': 'O', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'coach-reset': 'R', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    'coach-ok': 'O', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'coach-reset': 'R', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
   const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
@@ -2230,6 +2279,8 @@
     if (boardShown() && ARROWS[e.key]) { e.preventDefault(); moveCursor(...ARROWS[e.key]); return; }
     if (boardShown() && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nextPiece(e.shiftKey ? -1 : 1); return; }
     const onButton = t && t.tagName === 'BUTTON';
+    // A master's banner holds the fight until it is read: Enter or Space goes on.
+    if (ui.woke && boardShown() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); wakeDone(); return; }
     if (e.key === 'Enter' || e.key === ' ') {
       if (onButton) return;   // the browser presses the focused button
       if (boardShown() && ui.kbd && ui.cursor && !(ui.lastFight && ui.showEnd)) { e.preventDefault(); onCell(ui.cursor.r, ui.cursor.c); return; }

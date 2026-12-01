@@ -101,6 +101,8 @@ function playFight(run, player, rng) {
   t.enemyDead = g.pieces.filter(p => p.owner === 'enemy' && !p.alive).length;
   t.turns = g.turnCount;
   t.timeout = g.reason === 'turns';
+  // Masters that wake (docs/VARIETY.md item 2): whether it woke, and on which turn.
+  if (g.wake) { t.hasWake = true; t.woke = !!g.awake; t.turnWoke = g.awake ? g.wokeTurn || null : null; }
   const sum = Run.endFight(run);
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;
@@ -146,6 +148,7 @@ function tally(t, ev) {
   if (ev.shuffled) t.twists.shuffled++;
   if (ev.lamped && ev.lamped.length) t.twists.lamped = (t.twists.lamped || 0) + 1;
   if (ev.followed) t.twists.followed = (t.twists.followed || 0) + 1;
+  if (ev.woke) t.twists.woke = (t.twists.woke || 0) + 1;
   if (ev.moths) t.twists.moths = (t.twists.moths || 0) + 1;
   if (ev.tide) t.tide = true;
   if (ev.litCorner) t.litCorners = (t.litCorners || 0) + 1;

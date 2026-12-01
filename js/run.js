@@ -147,11 +147,20 @@
     return run;
   }
   function bossOf(run, act) { return (run.bosses && run.bosses[act]) || C.BOSS_BY_ACT[act]; }
+  /* A floor's master as this descent meets it: its twists, its turn limit and its wake. Depth 3 brings every twist,
+   * asleep and awake, a turn sooner, and the Climber's limit 5 turns sooner. */
+  function masterPlan(run, act) {
+    const id = bossOf(run, act), b = C.BOSSES[id];
+    const sooner = list => (list || []).map(t => t.every && run.depth >= 3 ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : Object.assign({}, t));
+    const twists = sooner(b.twists);
+    let maxTurns = b.maxTurns || 0;
+    if (run.depth >= 3 && maxTurns) maxTurns -= 5;
+    const wake = b.wake ? Object.assign(JSON.parse(JSON.stringify(b.wake)), { twists: sooner(b.wake.twists), asleep: twists.map(t => Object.assign({}, t)) }) : null;
+    return { id, boss: b, twists, maxTurns, wake };
+  }
   function masterRules(run, act) {
-    const b = C.BOSSES[bossOf(run, act)];
-    let twists = b.twists || [], maxTurns = b.maxTurns || 0;
-    if (run.depth >= 3) { twists = twists.map(t => t.every ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : t); if (maxTurns) maxTurns -= 5; }
-    return C.twistRules(b, twists, maxTurns, C.bossDoctrine(bossOf(run, act), run.startId)).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
+    const m = masterPlan(run, act);
+    return C.twistRules(m.boss, m.twists, m.maxTurns, C.bossDoctrine(m.id, run.startId), C.wakeOf(null, m.boss, m)).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
   }
 
   /* ---------- API for events and the UI ---------- */
@@ -690,17 +699,14 @@
    * moves between the lineup and the bench. */
   function setupFight(run, node) {
     const act = run.act, board = boardOf(act, run), cap = capacity(act);
-    let enc, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns, host;
+    let enc, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns, host, wake = null;
     const k = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'fight';
     if (node.kind === 'boss') {
       bossId = bossOf(run, act);
       const b = C.BOSSES[bossId];
       enc = { name: b.name, text: b.text };
-      twists = b.twists || []; wall = !!b.wall; maxTurns = b.maxTurns || maxTurns;
-      if (run.depth >= 3) {
-        twists = twists.map(t => t.every ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : t);
-        if (b.maxTurns) maxTurns -= 5;
-      }
+      const plan = masterPlan(run, act);
+      twists = plan.twists; wall = !!b.wall; maxTurns = plan.maxTurns || maxTurns; wake = plan.wake;
     } else {
       const pool = (node.kind === 'elite' ? C.ELITES : C.ENCOUNTERS).filter(e => e.act === act);
       enc = pool[Math.floor(rand(run) * pool.length)];
@@ -724,7 +730,7 @@
     run.fight = {
       stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
-      board: board.id, maxTurns, twists, wall, seed: (rand(run) * 4294967295) >>> 0,
+      board: board.id, maxTurns, twists, wake, wall, seed: (rand(run) * 4294967295) >>> 0,
       host, lineup, game: null, bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
@@ -781,7 +787,7 @@
     const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy: enemyArmy }, maxTurns: f.maxTurns,
-      mods: { player: pmods, enemy: f.boss ? C.bossDoctrine(f.boss, run.startId) : {} }, twists: f.twists, seed: f.seed,
+      mods: { player: pmods, enemy: f.boss ? C.bossDoctrine(f.boss, run.startId) : {} }, twists: f.twists, wake: f.wake || null, seed: f.seed,
       tide: f.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
     return g;
@@ -1033,7 +1039,8 @@
     const won = g.winner === 'player';
     const summary = { won, draw: g.winner === 'draw', reason: g.reason, kind: f.kind, boss: f.boss, name: f.name,
       fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost,
-      beliefs: enemyBeliefs(g), turns: g.turnCount, fired: firedList(f) };
+      beliefs: enemyBeliefs(g), turns: g.turnCount, fired: firedList(f),
+      woke: !!g.awake, turnWoke: g.awake ? g.wokeTurn || null : null };
     if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
 
     run.stats.fights++;
@@ -1587,7 +1594,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
-    bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
+    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionPrice, doctrineGives, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
