@@ -1312,15 +1312,18 @@
   }
   // What the Trade screen asks for: first the piece (a), then its partner (b), for each source.
   const TRADE_HINT = {
-    counterintel: { a: 'a revealed piece of yours to hide again', b: 'an unmoved hidden piece of yours within two squares (no disguise)' },
-    coveredPit: { a: 'your trap that has just taken a piece', b: 'an unmoved hidden piece of yours within two squares (no disguise)' },
+    counterintel: { a: 'a revealed piece of yours to hide again', b: 'an unmoved hidden piece of yours within two squares (no trap, no Lullaby, no disguise)' },
+    coveredPit: { a: 'your trap that has just taken a piece', b: 'an unmoved hidden piece of yours beside it (no trap, no Lullaby, no disguise)' },
     elasticDefense: { a: 'your Lullaby', b: 'an unmoved hidden piece of yours within two squares (no trap, no disguise)' },
-    shellGame: { a: 'a piece of yours revealed without a fight', b: 'an unmoved hidden piece of yours within two squares (no disguise)' },
+    shellGame: { a: 'a piece of yours revealed without a fight', b: 'an unmoved hidden piece of yours within two squares (no trap, no Lullaby, no disguise)' },
   };
-  // False Colors: e.ids [the trap, its attacker]; e.data { face, att, held: the trap took it }.
+  // False Colors: e.ids [the trap, its attacker]; e.data { face, att, held: the trap took it, drew: the attacker drew
+  // back from it (a draw-back rule), and the trap stands }.
   FIRED.falseColors = (e, o) => {
     const d = e.data || {}, mine = e.side === o, foe = e.side === 'player' ? 'enemy' : 'player';
     const face = short(e.side, d.face), att = short(foe, d.att);
+    if (d.drew) return mine ? `False Colors: the ${att} draws back from your trap dressed as ${articleOf(face)} ${face}. The trap stands.`
+      : `False Colors: their ${face} is a trap; your ${att} draws back from it, and the trap stands.`;
     if (mine) return d.held ? `False Colors: your trap dressed as ${articleOf(face)} ${face} takes the ${att}.` : `False Colors: the ${att} clears your trap dressed as ${articleOf(face)} ${face}.`;
     return d.held ? `False Colors: their ${face} was a trap, and takes your ${att}.` : `False Colors: their ${face} was a trap; your ${att} clears it.`;
   };

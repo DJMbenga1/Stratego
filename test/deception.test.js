@@ -305,7 +305,7 @@ test('False Colors fires when a dressed trap is attacked: the report names the f
   assert.equal(ev.attack.result, 'defender');
   const f = fired(ev, 'falseColors');
   assert.equal(f.length, 1);
-  assert.deepEqual(f[0].data, { kind: 'falseColors', face: 'assassin', att: 'major', held: true });
+  assert.deepEqual(f[0].data, { kind: 'falseColors', face: 'assassin', att: 'major', held: true, drew: false });
   C.setParty('grandarmy');
   assert.equal(C.firedText(f[0], 'player', s), `False Colors: your trap dressed as a ${C.short('player', 'assassin')} takes the Sitter.`);
   assert.equal(C.firedText(f[0], 'enemy', s), `False Colors: their ${C.short('player', 'assassin')} was a trap, and takes your Sitter.`);

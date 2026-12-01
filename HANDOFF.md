@@ -697,6 +697,21 @@ Two reviews of the wake, nerve and bot stages found six issues (two were the sam
 - **The horrors weigh a doubted face as one still to learn** (`scoreMoves`): only a face the marks doubt (False Colors) changes; every other face scores as before.
 - **Shell Game's 89% pick rate is left OBVIOUS** for pass 9: it is the only legendary, fires in three held fights in four and lifts the masters it is for; lowering its worth by hand would hide that.
 
+### Roguelike pass 5, review fixes (1 Dec 2026)
+Two reviewers found nine issues; all nine were reproduced and fixed, each with a regression test (`test/deception-review.test.js`, 8 tests, now in `npm test`).
+- **A trade between Forward!'s two moves could lock the fight** (Covered Pit, Elastic Defense: the swap boxed the only piece the armed move's lock allowed, and nothing passed the turn). The trades and Sleight now try a swap under the armed lock (`swapKeepsMove` in `js/rules.js`), so one that leaves the second move nothing is never offered; and `Engine.useAction` lets an armed move lapse and passes the turn when any action leaves it nothing (`ev.lapsed`; a Raise onto the only open square does).
+- **A trade mid-turn broke the "different piece" lock** (the warlord moved twice). Between a turn's moves a trade never touches a piece that moved this turn or one the armed lock names (Forward!'s `not`, Vengeance's `only`, any `among`), feint included, since a lone feint would tell.
+- **Shell Game lost this turn's chance** when a reveal in the holder's own turn readied the next: the new one now waits in `memo.shellGame.later`, and takes the live one's place when the turn ends or the live one is used up.
+- **The horrors' trade rule traded onto squares an Eye watches**, re-exposing the partner and swapping back each turn: `AI.eyeWatched` (public: the Eyes and the Hand Mirror), skipped by `AI.chooseTrade` and the bot's `tradePairs`.
+- **False Colors said a trap was cleared when the attacker drew back** (a Listener, the Watchman's or the Lodger's draw-backs): the entry carries `drew`, with its own sentence for both sides ("draws back from your trap dressed as ... The trap stands."). `test/deception.test.js`'s data check now includes `drew: false` (a deliberate change).
+- **Covered Pit's trade hint said within two squares**; it offers only beside it. Every trade hint now names its partner rules alike ("no trap, no Lullaby, no disguise"), and a test checks each hint's reach against what its source offers.
+- **How to play said no relic counts its uses**: it now names the once-a-fight actions and trades (Counterintelligence, Covered Pit, Elastic Defense) and Shell Game's lack of a count; the README's relic totals are 30 relics and 24 card rules (13 common, 7 uncommon, 3 rare, 1 legendary), checked against the content by a test.
+- **The Trade buttons showed the first held source's icon**: once a pair is chosen, "Trade them" and the hint show the source `Engine.tradePick` will use; before that, the source that has something to offer, uncounted first (seen at 1400x1000 and 390x844 with Shell Game and Counterintelligence held).
+
+### Decisions taken without the owner (review fixes)
+- **Trades between Forward!'s moves are narrowed, not barred**: a trade of two pieces neither of which moved or is named by the lock still may be made mid-turn (the reviewers offered both; barring all mid-turn trades would also have lost Shell Game chances readied for the turn).
+- **An armed move with nothing left lapses and the turn passes** rather than ending the fight on stuck, as after a move (`applyMove` already did this).
+
 ## Known issues and loose ends
 - **Bug review of the rework:** see "Review findings" below.
 - On a 390-wide phone, a fight bar with three action buttons (Prod, Forward!, Rules in force) wraps them over the report line (seen in the relics stage; not looked into).

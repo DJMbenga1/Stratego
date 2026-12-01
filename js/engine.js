@@ -640,6 +640,14 @@
       // also leave the side to move with movers and no legal move (a trade that boxes its only free piece in;
       // Sleight's targets never offer one): the stuck check runs too, as after a move.
       if (!endChecks(s, ev, side) && s.turn === side && !hasRealMove(Object.assign({}, s, { extra: null }), side)) finish(s, opponent(side), 'stuck');
+      // Between a turn's two moves, an action that leaves the armed extra move nothing its lock allows (a Raise onto
+      // the only open square) lets it lapse, and the turn passes, as after a move (applyMove); the trades and Sleight
+      // never offer one that would.
+      else if (s.phase === 'battle' && s.turn === side && s.extra[side] && s.extra[side].armed && !hasRealMove(s, side)) {
+        s.extra[side] = null;
+        ev.lapsed = true;
+        checkEnd(s, ev);
+      }
       return ev;
     });
   }

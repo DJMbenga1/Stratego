@@ -372,7 +372,8 @@ function tradePairs(view, belief, cfg) {
     const k = t.src + '|' + t.a + '|' + t.b;
     if (pairs.has(k) || (LAPSING[t.src] && cfg.tradeLapse !== 'search')) continue;
     const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
-    if (!a || !b) continue;
+    // Never onto a square an open Eye watches: the piece there is shown after the next move (AI.eyeWatched).
+    if (!a || !b || AI.eyeWatched(view, me, a.r, a.c) || AI.eyeWatched(view, me, b.r, b.c)) continue;
     let h = null, away = 0;
     if (t.src === 'elasticDefense') {
       // The Volume is worth moving only with a horror near it (cfg.volumeNear, 5 squares), to a square farther off.

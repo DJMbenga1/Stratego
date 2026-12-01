@@ -1285,9 +1285,15 @@
           for (const t of srcs) if (offered.some(x => x.src === t.id)) tip('rule_' + t.id);
           const live = srcs.filter(t => offered.some(x => x.src === t.id && (!ui.tradeA || x.a === ui.tradeA)));
           const H = (k) => (live.length ? live : srcs).map(t => C.TRADE_HINT[t.id] && C.TRADE_HINT[t.id][k]).filter((x, i, a) => x && a.indexOf(x) === i).join(', or ');
+          // The source the button stands for: once the pair is chosen, the one the trade will use (Engine.tradePick: a
+          // source with no count before a counted one); before that, the one with something to offer, uncounted first.
+          const picked = ui.tradeMode && ui.tradeA && ui.tradeB ? Engine.tradePick(Engine.viewFor(g, 'player'), 'player', ui.tradeA, ui.tradeB, true) : null;
+          const lead = picked ? picked.src : ((live.length ? live : srcs).slice().sort((x, y) => (x.id in uses) - (y.id in uses))[0] || {}).id;
+          const icon = spr(C.RULE_ICON[lead || ''] || 'i_mask', '', '');
           if (ui.tradeMode && ui.tradeA && ui.tradeB) {
-            hint = `${name}: trade them (${key}), or feint (V): both go face down either way, and the horrors cannot tell which you chose.`;
-            acts.push(`<button type="button" class="btn on" data-act="trade-go" data-id="1"${k}>${spr(C.RULE_ICON[srcs[0] ? srcs[0].id : ''] || 'i_mask', '', '')}Trade them</button>`,
+            const nm = picked ? C.RULE_NAMES[picked.src] : name;
+            hint = `${nm}: trade them (${key}), or feint (V): both go face down either way, and the horrors cannot tell which you chose.`;
+            acts.push(`<button type="button" class="btn on" data-act="trade-go" data-id="1"${k}>${icon}Trade them</button>`,
               `<button type="button" class="btn eld" data-act="trade-go" data-id="0" data-k="V">Feint</button>`);
             keys.push('V');
             continue;
@@ -1298,7 +1304,7 @@
             if (offered.some(x => x.src === 'coveredPit')) hint = `Covered Pit: your trap may slip aside this turn (${key}). The chance lapses when the turn ends.`;
             else if (offered.some(x => x.src === 'shellGame')) hint = `Shell Game: a piece of yours that was revealed may trade places this turn (${key}). The chance lapses when the turn ends.`;
           }
-          acts.push(`<button type="button" class="btn ${ui.tradeMode ? 'on' : 'eld'}" data-act="trade"${k} ${can ? '' : 'disabled'}>${spr(C.RULE_ICON[srcs[0] ? srcs[0].id : ''] || 'i_mask', '', '')}${esc(name)}${counted ? ` (${left})` : ''}</button>`);
+          acts.push(`<button type="button" class="btn ${ui.tradeMode ? 'on' : 'eld'}" data-act="trade"${k} ${can ? '' : 'disabled'}>${icon}${esc(name)}${counted ? ` (${left})` : ''}</button>`);
         } else if (A.id === 'prod') {
           const can = myTurn && Engine.canAction(g, 'player', 'prod');
           if (can) tip('rule_prod');
@@ -1767,7 +1773,7 @@
         <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster has no limit; the rest wait on the bench.</li>
           <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer. Their host has no limit either: a strong enough lineup meets any number of their 7s.</li>
           <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
-          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and no relic counts its uses: where using one freely would break a fight, each use has a price instead (the Lantern, A Borrowed Face, Conscription: see Relics above). Forward!, Sleight and Raise keep their counted uses a fight (Forced March and rites add to them). You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
+          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, A Borrowed Face, Conscription: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (Forced March and rites add to them), Steel, and the trades Counterintelligence, Covered Pit and Elastic Defense (the Trade button shows what is left). Shell Game has no count: every reveal without a fight readies it. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Most masters wake.</b> The strip above the board has two lines for one: <b>Asleep</b>, what it does now, and <b>Awake</b>, what wakes it (a turn, or so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and its twists change for the rest of the fight. A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when: get into place first, or force it early.</li>

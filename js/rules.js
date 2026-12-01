@@ -554,14 +554,15 @@
 
     // False Colors: the holder's traps wear disguises free of its count, and one may wear the Volume's face
     // (Engine.canMask); the other side's marks doubt every face from the start (Deduce's opts.shownMay, from the
-    // public mod). The rule fires when a dressed trap is attacked, so the report names the face that was a trap.
+    // public mod). The rule fires when a dressed trap is attacked, so the report names the face that was a trap: it
+    // took the attacker (held), the attacker drew back from it (drew: the trap stands), or the attacker cleared it.
     defineRule({
       id: 'falseColors', seen: 'all',
       on: {
         attackResolved(s, ctx, side) {
           const q = ctx.defender;
           if (!q || q.owner !== side || q.type !== 'mine' || !ctx.defMask) return;
-          return { ids: [q.id, ctx.attacker.id], data: { kind: 'falseColors', face: ctx.defMask, att: ctx.attacker.type, held: ctx.result === 'defender' } };
+          return { ids: [q.id, ctx.attacker.id], data: { kind: 'falseColors', face: ctx.defMask, att: ctx.attacker.type, held: ctx.result === 'defender', drew: ctx.result === 'withdrew' } };
         },
       },
     });
@@ -610,9 +611,12 @@
       const m = view.memo && view.memo[side] && view.memo[side][key];
       return m && m.on === ((view.moves && view.moves[side]) || 0) && myTurn(view, side) ? m : null;
     };
+    // A chance readied during the holder's own turn while one is live (Shell Game: an Eye or a rule shows a piece
+    // between Forward!'s two moves) is for the next turn, and waits beside the live one in `later`, so the live one
+    // is not lost before its turn ends; when that turn ends, `later` takes its place.
     const lapse = key => function (s, ctx, side, fx) {
-      const m = s.memo && s.memo[side] && s.memo[side][key];
-      if (ctx.side === side && m && m.on < ((s.moves && s.moves[side]) || 0)) fx.memo(side, key, null);
+      const m = s.memo && s.memo[side] && s.memo[side][key], now = (s.moves && s.moves[side]) || 0;
+      if (ctx.side === side && m && m.on < now) fx.memo(side, key, m.later && m.later.on >= now ? m.later : null);
     };
 
     // Covered Pit: once a fight, when one of the holder's traps destroys an attacker, on the holder's next turn it may
@@ -684,8 +688,12 @@
           const p = ctx.piece;
           if (!p || p.owner !== side || ctx.cause === 'fight' || ctx.cause === 'tide' || p.type === 'mine' || p.type === 'banner') return;
           const on = nextTurn(s, side, ctx.cause === 'start'), cur = s.memo && s.memo[side] && s.memo[side].shellGame;
-          const ids = cur && cur.on === on ? cur.ids.filter(id => id !== p.id).concat([p.id]) : [p.id];
-          fx.memo(side, 'shellGame', { ids: ids.sort(), on });
+          const add = m => ({ ids: (m && m.on === on ? m.ids.filter(id => id !== p.id) : []).concat([p.id]).sort(), on });
+          // The live chance (this turn's) stays while its turn lasts; the new one waits for the next (lapse).
+          const live = cur && cur.on < on && cur.on === ((s.moves && s.moves[side]) || 0) && s.turn === side;
+          if (cur && cur.on === on) fx.memo(side, 'shellGame', Object.assign({}, cur, add(cur)));
+          else if (live) fx.memo(side, 'shellGame', Object.assign({}, cur, { later: add(cur.later) }));
+          else fx.memo(side, 'shellGame', add(null));
         },
         turnEnd: lapse('shellGame'),
       },
@@ -694,7 +702,7 @@
       id: 'shellGame', held: m => !!m.shellGame,
       used(s, side, t, fx) {
         const m = s.memo[side] && s.memo[side].shellGame, ids = m ? m.ids.filter(id => id !== t.a) : [];
-        fx.memo(side, 'shellGame', ids.length ? { ids, on: m.on } : null);
+        fx.memo(side, 'shellGame', ids.length ? Object.assign({}, m, { ids }) : (m && m.later) || null);
       },
       targets(view, side) {
         const m = readyOn(view, side, 'shellGame');
@@ -752,6 +760,22 @@
       },
     });
 
+    /* Does swapping the faces of a and b (two pieces of `side`) leave it a legal move? The holder knows its own
+     * pieces, so the view can try it. An extra move armed this turn (Forward!'s second, Vengeance's) counts with its
+     * lock: a swap between a turn's two moves must leave a move the lock allows, or the turn would have none (the
+     * engine would pass it, but a swap is never offered that throws the armed move away). A side with a free piece
+     * outside the pair keeps its moves (squares do not change, only faces). */
+    const swapKeepsMove = (view, side, a, b) => {
+      const ex = view.extra && view.extra[side];
+      const v0 = ex && ex.armed && view.turn === side ? view : Object.assign({}, view, { extra: null });
+      const free = mine(view, side).filter(p => Engine.movesFor(v0, p).length).map(p => p.id);
+      if (free.some(id => id !== a && id !== b)) return true;
+      const pa = view.pieces.find(p => p.id === a), pb = view.pieces.find(p => p.id === b);
+      // Both end face down (a lock that only revealed pieces may move under counts that).
+      const qa = Object.assign({}, pa, { type: pb.type, quirks: pb.quirks, moveOnce: pb.moveOnce, revealed: false });
+      const qb = Object.assign({}, pb, { type: pa.type, quirks: pa.quirks, moveOnce: pa.moveOnce, revealed: false });
+      return Engine.legalMoves(Object.assign({}, v0, { pieces: view.pieces.map(p => (p === pa ? qa : p === pb ? qb : p)) }), side).length > 0;
+    };
     // Sleight (the Burglars): two of the holder's unmoved hidden pieces trade identities, unseen. The other side
     // is told that a trade happened (the counter is public) but not which pieces: its notes are rewritten over
     // every piece that could have traded (Engine.trade).
@@ -766,16 +790,7 @@
       // pair needs the trial; a piece outside it keeps its moves (squares do not change, only faces).
       targets(view, side) {
         const ids = sleightIds(view, side), out = [];
-        const v0 = Object.assign({}, view, { extra: null });
-        const free = mine(view, side).filter(p => Engine.movesFor(v0, p).length).map(p => p.id);
-        const keeps = (a, b) => {
-          if (free.some(id => id !== a && id !== b)) return true;
-          const pa = view.pieces.find(p => p.id === a), pb = view.pieces.find(p => p.id === b);
-          const qa = Object.assign({}, pa, { type: pb.type, quirks: pb.quirks, moveOnce: pb.moveOnce });
-          const qb = Object.assign({}, pb, { type: pa.type, quirks: pa.quirks, moveOnce: pa.moveOnce });
-          const v = Object.assign({}, v0, { pieces: view.pieces.map(p => (p === pa ? qa : p === pb ? qb : p)) });
-          return Engine.legalMoves(v, side).length > 0;
-        };
+        const keeps = (a, b) => swapKeepsMove(view, side, a, b);
         for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (keeps(ids[i], ids[j])) out.push({ a: ids[i], b: ids[j] });
         return out;
       },
@@ -794,15 +809,21 @@
     // A trade that would leave the holder no legal move (the only free piece traded onto a boxed-in square) is never
     // offered: the holder knows its own pieces, so the view can try it, as Sleight's targets do. A feint changes no
     // face, and a side with a free piece outside the pair keeps its moves.
+    // Between a turn's two moves (an armed extra move), a trade never touches a piece that has moved this turn or one
+    // the armed move's lock names: the locks and the turn's moves are kept by piece, and a trade moves faces, so it
+    // would let one rank move twice where the rule says a different piece (Forward!), or hand Vengeance's second
+    // move to another rank (roguelike pass 5, review fixes).
+    const lockIds = ex => {
+      const l = ex && ex.lock;
+      return !l || typeof l !== 'object' ? [] : [].concat(l.only ? [l.only] : [], l.among || [], l.not || []);
+    };
     const tradeKeeps = (view, side, t) => {
-      if (t.swap === false) return true;
-      const v0 = Object.assign({}, view, { extra: null });
-      const free = mine(view, side).filter(p => Engine.movesFor(v0, p).length).map(p => p.id);
-      if (free.some(id => id !== t.a && id !== t.b)) return true;
-      const pa = view.pieces.find(p => p.id === t.a), pb = view.pieces.find(p => p.id === t.b);
-      const qa = Object.assign({}, pa, { type: pb.type, quirks: pb.quirks, moveOnce: pb.moveOnce });
-      const qb = Object.assign({}, pb, { type: pa.type, quirks: pa.quirks, moveOnce: pa.moveOnce });
-      return Engine.legalMoves(Object.assign({}, v0, { pieces: view.pieces.map(p => (p === pa ? qa : p === pb ? qb : p)) }), side).length > 0;
+      const ex = view.extra && view.extra[side];
+      if (view.movedThisTurn[side].length || (ex && ex.armed)) {
+        const held = view.movedThisTurn[side].concat(lockIds(ex));
+        if (held.indexOf(t.a) >= 0 || held.indexOf(t.b) >= 0) return false;
+      }
+      return t.swap === false || swapKeepsMove(view, side, t.a, t.b);
     };
     defineAction({
       id: 'trade', key: 'I', kind: 'free', held: m => tradesHeld(m).length > 0,

@@ -383,6 +383,12 @@
     }
     return t;
   }
+  // Does an open Eye watch square (r, c) for `side`'s pieces? (Eyes watch the player's side, from beside them, unless
+  // the Hand Mirror shuts them: engine eyesLook.) Public: the Eyes and the mirror are in every view.
+  function eyeWatched(view, side, r, c) {
+    return side === 'player' && !(view.mods.player && view.mods.player.mirror) &&
+      (view.eyes || []).some(([er, ec]) => Math.abs(er - r) + Math.abs(ec - c) === 1);
+  }
   function chooseTrade(view, opts) {
     opts = opts || {};
     const me = view.side, A = Engine.ACTIONS.trade;
@@ -399,13 +405,17 @@
       for (const q of view.pieces) if (q.owner === opp && q.alive && (!q.revealed || (INFO[q.type] && INFO[q.type].mover))) d = Math.min(d, Math.abs(q.r - r) + Math.abs(q.c - c));
       return d;
     };
+    // A square an open Eye watches (beside one, the player's side, no Hand Mirror): a hidden piece there is revealed
+    // after the holder's next move, so a trade onto it only shows the partner, and the chance it readies swaps the
+    // pair back the turn after. Never traded onto (either square of the pair ends face down).
+    const watched = (r, c) => eyeWatched(view, me, r, c);
     let best = null, bv = 0;
     for (const t of ts) {
       if (t.swap === false) continue;
       // opts.only: the sources to weigh (the playtest bot weighs the counted ones in its own search).
       if (opts.only && opts.only.indexOf(t.src) < 0) continue;
       const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
-      if (!a || !b) continue;
+      if (!a || !b || watched(a.r, a.c) || watched(b.r, b.c)) continue;
       if (t.src === 'elasticDefense') {
         // The Volume moves away from a threat: when a piece of the other side stands within two squares of it, to
         // the partner square farthest from the other side (worth more than any piece, so it comes first).
@@ -442,5 +452,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { chooseSetup, chooseMove, chooseAction, chooseTrade, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { chooseSetup, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });
