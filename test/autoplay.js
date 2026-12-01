@@ -41,7 +41,7 @@ function autoplay(seed, opts) {
       }
       if (g.mods.player.masks) {
         const p = g.pieces.find(x => x.owner === 'player' && x.type !== 'warlord' && x.type !== 'banner');
-        const fake = p && Object.keys(g.armies.player).find(t => t !== p.type);
+        const fake = p && Object.keys(g.armies.player).find(t => t !== p.type && t !== 'banner');   // no disguise shows the book
         if (fake) assert.ok(Engine.setMask(g, p.id, fake));
       }
       Run.beginFight(run);

@@ -1,12 +1,12 @@
 'use strict';
 /* Playtest players for None of Us May Wake.
  *
- * naive: the game's own one-ply AI moves its pieces; simple, sensible run choices; no disguises or lantern.
+ * naive: the game's own one-ply AI moves its pieces; simple, sensible run choices; no disguises.
  * smart: Perfect-Information Monte Carlo search. For each move it samples K worlds consistent with what
  *        the player has seen (the deduction layer's distribution), plays every candidate move forward a few
  *        plies in each world with both sides on the game AI, and picks the best average outcome. It also
- *        plans its disguises, uses the lantern where it learns most, and looks ahead on run choices.
- * Every player only ever reads the player's view of a fight: sampled worlds overwrite every hidden enemy type.
+ *        plans its disguises and looks ahead on run choices.
+ * Every player only ever reads the player's view of a fight: sampled worlds are built from it (sampleWorld).
  */
 const Engine = require('../../js/engine.js');
 const Deduce = require('../../js/deduce.js');
@@ -59,15 +59,23 @@ function evaluate(s, cfg) {
 }
 
 /* ---------- Worlds consistent with what the player knows ---------- */
+/* Everything here starts from the player's view (Engine.viewFor), never the true state: the sampled worlds
+ * can hold nothing the player has not seen. */
 function playerBelief(g, blind) {
-  let opp = Engine.viewFor(g, 'player').pieces.filter(p => p.owner === 'enemy');
+  const view = Engine.viewFor(g, 'player');
+  let opp = view.pieces.filter(p => p.owner === 'enemy');
   // blind: knows the army list and what has been revealed, but draws no conclusions from movement.
   if (blind) opp = opp.map(p => Object.assign({}, p, { moved: false, movedFar: false }));
-  return Deduce.deduce(opp, g.armies.enemy, blind ? {} : g.facts.player);
+  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts);
 }
 
+/* A full game state built from the player's view, with each hidden horror given a type drawn from the belief.
+ * The horrors' hidden fields are guesses from public rules (an unseen seer still has its withdrawal, an
+ * unmoved trap of a side with walking traps may still step), the rule stream is reseeded from rng, and the
+ * horrors' own notes on the player are left empty. */
 function sampleWorld(g, belief, rng) {
-  const hidden = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed);
+  const view = Engine.viewFor(g, 'player');
+  const hidden = view.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed);
   for (let attempt = 0; attempt < 30; attempt++) {
     const rem = Object.assign({}, belief.remaining);
     const order = hidden.slice().sort(() => rng() - 0.5);
@@ -83,17 +91,34 @@ function sampleWorld(g, belief, rng) {
       pick[p.id] = t; rem[t]--;
     }
     if (!ok) continue;
-    const w = clone(g);
-    for (const p of w.pieces) {
-      if (!(p.id in pick)) continue;
-      p.type = pick[p.id];
-      p.gazes = 0;
-      p.withdraws = INFO[p.type].withdraw && !p.revealed ? INFO[p.type].withdraw : 0;   // a guess: an unseen seer still has its withdrawal
-      p.kills = 0; p.quirks = [];
-    }
-    return w;
+    return worldFromView(view, pick, rng);
   }
   return null;
+}
+
+function worldFromView(view, pick, rng) {
+  const em = view.mods.enemy;
+  const w = clone({
+    presetId: null, cols: view.cols, rows: view.rows, deployRows: view.deployRows, maxTurns: view.maxTurns,
+    lakeGrid: view.lakeGrid, armies: view.armies, mods: view.mods, twists: view.twists, eyes: view.eyes, tide: view.tide,
+    lastMoved: { player: null, enemy: null }, facts: { player: view.facts, enemy: {} },
+    rngState: ((rng() * 4294967295) >>> 0) || 1, phase: view.phase, turn: view.turn, turnCount: view.turnCount,
+    // Both counted from public facts: the horrors move once a round, and the tide turns at a known turn.
+    enemyMoves: Math.max(0, view.turnCount - 1), tideTurned: !!(view.tide && view.turnCount >= view.tide), winner: null, reason: null, lastMove: null, history: [],
+    withdrawLeft: view.withdrawLeft, forwardFirst: view.forwardFirst,
+    pieces: view.pieces,
+  });
+  for (const p of w.pieces) {
+    if (p.owner !== 'enemy') continue;
+    const guessed = p.id in pick;
+    if (guessed) p.type = pick[p.id];
+    // A dead or unknown horror's type stays as the view has it; a dead one is always known (it fell in a fight).
+    if (!p.type) p.type = 'runner';
+    p.mask = null; p.unit = null; p.kills = 0; p.lastFrom = null;
+    p.withdraws = INFO[p.type].withdraw && !p.revealed ? INFO[p.type].withdraw + (em.extraWithdraw || 0) : 0;
+    p.moveOnce = p.type === 'mine' && em.wardsMove && !p.moved ? 1 : 0;
+  }
+  return w;
 }
 
 function rngFrom(seed) { return Engine.makeRng(seed >>> 0); }
@@ -124,8 +149,6 @@ function searchMove(g, cfg, rng, tele) {
       total += evaluate(s, cfg);
     }
     let avg = total / worlds.length;
-    // Sampling assumes the hidden pieces are known later, so it undervalues learning: pay for information.
-    if (c.m.gaze) { const q = g.pieces.find(p => p.id === c.m.gaze); const b = belief.pieces[q.id]; if (b) avg += entropy(b.probs) * (cfg.infoValue || 0.8); }
     return { m: c.m, v: avg, one: c.s };
   }).sort((a, b) => b.v - a.v);
   if (tele) {
@@ -136,19 +159,6 @@ function searchMove(g, cfg, rng, tele) {
 }
 
 function entropy(dist) { let h = 0; for (const t in dist) if (dist[t] > 0) h -= dist[t] * Math.log2(dist[t]); return h; }
-
-/* The lantern: light the 3x3 that hides the most uncertainty, once it is worth it. */
-function lanternSpot(g, minBits) {
-  if (!(g.lanternLeft.player > 0)) return null;
-  const b = playerBelief(g);
-  let best = null, bestBits = 0;
-  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
-    let bits = 0;
-    for (const p of g.pieces) if (p.owner === 'enemy' && p.alive && !p.revealed && Math.abs(p.r - r) <= 1 && Math.abs(p.c - c) <= 1 && b.pieces[p.id]) bits += entropy(b.pieces[p.id].probs);
-    if (bits > bestBits) { bestBits = bits; best = { r, c }; }
-  }
-  return bestBits >= minBits ? best : null;
-}
 
 /* ---------- Disguises ---------- */
 const MASK_PLANS = {
@@ -313,13 +323,12 @@ const naiveChoices = {
 
 /* ---------- Players ---------- */
 function makePlayer(kind, cfg) {
-  cfg = Object.assign({ mask: kind === 'smart' ? 'combo' : 'none', lantern: kind === 'smart', search: kind === 'smart', choices: kind === 'smart' ? 'smart' : 'naive', lanternBits: 4,
-    stare: kind === 'smart', stareBits: 1.2, stareReserve: 0.45 }, cfg || {});
+  cfg = Object.assign({ mask: kind === 'smart' ? 'combo' : 'none', search: kind === 'smart', choices: kind === 'smart' ? 'smart' : 'naive' }, cfg || {});
   const choices = cfg.choices === 'smart' ? smartChoices : naiveChoices;
   return {
     kind, cfg,
     deploy(run, rng) { return applyMasks(run.fight.game, cfg.mask, rng); },
-    // Returns { lantern: {r,c} } or { move }.
+    // Returns { move }.
     act(run, rng, tele) {
       const g = run.fight.game;
       if (cfg.search) return { move: searchMove(g, cfg, rng, tele) };
@@ -329,4 +338,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, evaluate, playerBelief, sampleWorld, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH };
+module.exports = { makePlayer, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH };

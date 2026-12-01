@@ -312,12 +312,14 @@ test('disguises break when the piece does something its false rank cannot', () =
   Engine.placeArmy(s, 'enemy', [
     { type: 'runner', r: 1, c: 0 }, { type: 'runner', r: 1, c: 2 }, { type: 'warlord', r: 1, c: 3 },
     { type: 'captain', r: 1, c: 5 }, { type: 'mine', r: 0, c: 0 }, { type: 'banner', r: 0, c: 3 }]);
-  Engine.setMask(s, 'p1', 'captain');      // runner on c2 dressed as a captain
+  // Ids are shuffled (an id never names a piece), so find the runner on c2 by its square.
+  const id = Engine.pieceAt(s, 4, 2).id;
+  Engine.setMask(s, id, 'captain');      // runner on c2 dressed as a captain
   Engine.startBattle(s);
-  const ev = Engine.applyMove(s, { pieceId: 'p1', r: 2, c: 2 });   // runs two squares: no captain can
-  assert.equal(Engine.byId(s, 'p1').mask, null);
-  assert.ok(ev.notes.some(n => n.kind === 'maskBroken' && n.id === 'p1'));
-  assert.equal(Engine.byId(s, 'p1').revealed, false);
+  const ev = Engine.applyMove(s, { pieceId: id, r: 2, c: 2 });   // runs two squares: no captain can
+  assert.equal(Engine.byId(s, id).mask, null);
+  assert.ok(ev.notes.some(n => n.kind === 'maskBroken' && n.id === id));
+  assert.equal(Engine.byId(s, id).revealed, false);
 });
 
 test('quick quirk moves two squares; the enemy reads it as a Runner', () => {

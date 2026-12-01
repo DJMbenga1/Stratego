@@ -357,11 +357,11 @@
       const hidden = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed && p.type !== 'banner');
       if (!hidden.length) break;
       const p = hidden[Math.floor(rand(run) * hidden.length)];
-      Engine.reveal(g, p); f.startNotes.push({ kind: 'casefile', id: p.id });
+      Engine.reveal(g, p, 'rule'); f.startNotes.push({ kind: 'casefile', id: p.id });
     }
     if (files) Engine.checkMaskContradictions(g, f.startNotes);
     if (run.depth >= 5 && f.kind === 'boss') {
-      for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player'); if (id) f.startNotes.push({ kind: 'known', id }); }
+      for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player', 'start'); if (id) f.startNotes.push({ kind: 'known', id }); }
       Engine.checkMaskContradictions(g, f.startNotes);
     }
     const res = { notes: f.startNotes, sanityLoss: 0, reveals: [] };

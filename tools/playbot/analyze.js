@@ -47,7 +47,7 @@ function fightSummary(label, F) {
   console.log(`  attacks: blind ${pct(blind.length, A.length)} (won ${pct(blind.filter(won).length, blind.length)}) | coin-flip ${pct(coin.length, A.length)} | sure ${pct(sure.length, A.length)} | hopeless ${pct(bad.length, A.length)} | on a known piece ${pct(A.filter(a => a.known).length, A.length)}`);
   const byAtt = {}; for (const a of A) { byAtt[a.att] = byAtt[a.att] || { n: 0, w: 0 }; byAtt[a.att].n++; if (won(a)) byAtt[a.att].w++; }
   console.log('  attacker use: ' + Object.entries(byAtt).sort((a, b) => b[1].n - a[1].n).map(([t, v]) => `${t} ${v.n} (${pct(v.w, v.n)})`).join(', '));
-  console.log(`  info: enemy pieces known at end ${f1(avg(F.map(f => f.revealedAtEnd)))} revealed + ${f1(avg(F.map(f => f.deducedAtEnd)))} deduced | studies ${f1(avg(F.map(f => f.studies)))} stares ${f1(avg(F.map(f => f.stares || 0)))} lantern ${f1(avg(F.map(f => f.lantern)))} eye-seen ${f1(avg(F.map(f => f.eyeSeen)))}`);
+  console.log(`  info: enemy pieces known at end ${f1(avg(F.map(f => f.revealedAtEnd)))} revealed + ${f1(avg(F.map(f => f.deducedAtEnd)))} deduced | eye-seen ${f1(avg(F.map(f => f.eyeSeen)))}`);
   console.log(`  bluff: masks ${f1(avg(F.map(f => f.masks)))} | fooled at end ${f1(avg(F.map(f => f.fooled)))} | ambushes ${f1(avg(F.map(f => f.ambushes)))}`);
   const lc = x => x.length ? `${f1(avg(x.map(f => f.leadChanges)))} (${x.length})` : '-';
   console.log(`  lead changes by kind: ordinary ${lc(F.filter(f => f.kind === 'fight'))} | elite ${lc(F.filter(f => f.kind === 'elite'))} | master ${lc(F.filter(f => f.kind === 'boss'))}`);

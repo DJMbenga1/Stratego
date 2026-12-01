@@ -101,10 +101,6 @@
     pack: null,             // types that move two squares and win ties attacking beside one another (the Kennel)
     unreadable: false,      // the other side learns nothing from this side's movement (the Asylum)
     engineFive: false,      // this side's 5 can't be killed by a 1, but moves only on odd turns (the Works)
-    extraGaze: 0,           // seers get extra gazes
-    sapperGaze: false,      // sappers can gaze once
-    lantern: 0,             // lantern uses per fight (reveal a 3x3 area)
-
     exposeOne: false,       // one random own piece starts revealed to the enemy
   };
 
@@ -133,7 +129,6 @@
       mods,
       twists: cfg.twists || (cfg.twist ? [cfg.twist] : []),
       eyes: (cfg.eyes || []).map(([r, c]) => [r, c]),
-      lanternLeft: { player: mods.player.lantern, enemy: mods.enemy.lantern },
       tide: cfg.tide || 0,         // on this turn the tide turns and both books are found out (deep floors)
       lastMoved: { player: null, enemy: null },
       facts: { player: {}, enemy: {} }, // facts[observer][pieceId] = types ruled out
@@ -196,17 +191,26 @@
     }
     s.pieces = s.pieces.filter(p => p.owner !== side);
     const prefix = side === 'player' ? 'p' : 'e';
+    // Ids are dealt by a seeded permutation, not in layout order (which puts the book first), so an id never
+    // names a piece. The seed mixes the game's seed with the layout itself and draws nothing from nextRand.
+    let h = (s.rngState ^ (side === 'player' ? 0x9e3779b9 : 0x85ebca6b)) >>> 0;
+    for (const it of layout) h = Math.imul(h ^ (TYPES.indexOf(it.type) * 131 + it.r * 17 + it.c + 1), 2654435761) >>> 0;
+    const rng = makeRng(h), order = layout.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     layout.forEach((it, i) => {
       s.pieces.push({
-        id: prefix + i, owner: side, type: it.type, r: it.r, c: it.c,
+        id: prefix + order[i], owner: side, type: it.type, r: it.r, c: it.c,
         unit: it.unit || null, quirks: (it.quirks || []).slice(),
         alive: true,
         revealed: false,  // the opponent knows its true type
+        seen: null,       // how the opponent came to see it: 'start' | 'fight' | 'rule'
         mask: null,       // a false type the opponent believes it saw
         moved: false,     // has moved: the opponent knows it isn't static
         movedFar: false,  // moved more than one square: the opponent thinks it's a Runner
+        far: 0,           // the longest move it has made, as the opponent read it
+        steps: 0,         // how many times it has moved
         lastFrom: null,
-        gazes: 0, moveOnce: 0, kills: 0,
+        moveOnce: 0, kills: 0,
       });
     });
   }
@@ -225,7 +229,8 @@
   function canMask(s, p, type) {
     if (s.phase !== 'deploy' || !p) return false;
     if (type === null) return true;
-    if (type === p.type || !(s.armies[p.owner][type] > 0)) return false;
+    // Never the book's face: a false Volume would send the other side after the wrong square for the whole fight.
+    if (type === 'banner' || type === p.type || !(s.armies[p.owner][type] > 0)) return false;
     // No more faces of a rank than the army holds: two false Veterans in an army of one would give each other away.
     if (maskRoom(s, p, type) <= 0) return false;
     return p.mask ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks;
@@ -256,11 +261,10 @@
     const notes = [];
     for (const p of s.pieces) {
       const m = s.mods[p.owner];
-      p.gazes = 0;
       // A seer (the Medium, the Listener) can draw back from one attack that goes wrong each fight.
       p.withdraws = (INFO[p.type].withdraw ? INFO[p.type].withdraw + (m.extraWithdraw || 0) : 0) + (p.type === 'sapper' && m.sapperWithdraw ? 1 : 0) + (hasQuirk(p, 'wary') ? 1 : 0);
       p.moveOnce = p.type === 'mine' && (m.wardsMove || hasQuirk(p, 'creeping')) ? 1 : 0;
-      if (hasQuirk(p, 'marked')) { p.revealed = true; p.mask = null; notes.push({ kind: 'marked', id: p.id }); }
+      if (hasQuirk(p, 'marked')) { reveal(s, p, 'start'); notes.push({ kind: 'marked', id: p.id }); }
     }
     for (const side of ['player', 'enemy']) {
       const m = s.mods[side], opp = opponent(side);
@@ -268,7 +272,7 @@
         const mine = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask);
         if (mine.length) {
           const q = mine[Math.floor(nextRand(s) * mine.length)];
-          reveal(s, q);
+          reveal(s, q, 'start');
           notes.push({ kind: 'exposed', side, id: q.id });
         }
       }
@@ -277,24 +281,13 @@
     return notes;
   }
 
-  function reveal(s, p) {
+  /* cause: 'fight' (an attack), 'start' (known when the fight begins), or what found it out mid-fight:
+   * 'eye', 'twist', 'tide', 'rule'. The opponent's view keeps it as p.seen: 'start', 'fight' or 'rule'. */
+  const SEEN_OF = { fight: 'fight', start: 'start' };
+  function reveal(s, p, cause) {
     p.revealed = true;
     p.mask = null;
-  }
-
-  /* Ward-sense quirk: learn whether adjacent hidden enemies are Mines. */
-  function senseAround(s, p) {
-    const found = [];
-    for (const [dr, dc] of DIRS) {
-      const q = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc);
-      if (!q || q.owner === p.owner || q.revealed) continue;
-      if (q.type === 'mine') { reveal(s, q); found.push(q.id); }
-      else {
-        const f = s.facts[p.owner][q.id] = s.facts[p.owner][q.id] || [];
-        if (f.indexOf('mine') < 0) f.push('mine');
-      }
-    }
-    return found;
+    p.seen = SEEN_OF[cause] || 'rule';
   }
 
   /* If the opponent has now seen more of a type than the army holds, disguises of that type are exposed. */
@@ -352,13 +345,6 @@
         r += dr; c += dc; n++;
       }
     }
-    if (p.gazes > 0) {
-      for (const [dr, dc] of DIRS) {
-        const r = p.r + dr, c = p.c + dc;
-        const q = inBounds(s, r, c) && pieceAt(s, r, c);
-        if (q && q.owner !== p.owner && !q.revealed) out.push({ pieceId: p.id, r, c, gaze: q.id });
-      }
-    }
     return out;
   }
 
@@ -409,16 +395,46 @@
   }
 
   function resolve(s, p, q) {
-    return outcome(p.type, q.type, { attMods: s.mods[p.owner], defMods: s.mods[q.owner], attQuirks: fightQuirks(s, p, q, true), defQuirks: fightQuirks(s, q, p, false) });
+    return outcome(p.type, q.type, fightOpts(s, p, q));
   }
-  /* A piece's quirks for one fight: the doctrines that win ties count as Steady. */
-  function fightQuirks(s, p, foe, attacking) {
-    const m = s.mods[p.owner], out = p.quirks.slice();
-    const friendNear = pred => DIRS.some(([dr, dc]) => { const f = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc); return f && f !== foe && f.owner === p.owner && f.alive && pred(f); });
-    if (m.formation && friendNear(() => true)) out.push('steady');
-    if (friendNear(f => f.quirks && f.quirks.indexOf('rally') >= 0)) out.push('steady');   // Rallying: pieces beside it win ties
-    if (attacking !== false && m.pack && m.pack.indexOf(p.type) >= 0 && friendNear(f => m.pack.indexOf(f.type) >= 0)) out.push('steady');
+  /* A piece's quirks for one fight: its own, plus Steady from the doctrines and abilities that win ties by
+   * who stands beside it (formation, Rallying, the pack when attacking). Works on the state and on a view:
+   * on a view an opponent piece carries only the abilities that view may see, and a friend of unknown type
+   * counts for formation but never for the pack.
+   * hyp (optional): { type, at: [r, c], gone: id } to ask about a piece of a guessed type, standing on another
+   * square, with one piece taken off the board (the AI's look at a move before it makes it). */
+  function fightQuirks(s, p, foe, attacking, hyp) {
+    hyp = hyp || {};
+    const m = (s.mods && s.mods[p.owner]) || MOD_DEFAULTS, out = (p.quirks || []).slice();
+    const type = hyp.type || p.type, r = hyp.at ? hyp.at[0] : p.r, c = hyp.at ? hyp.at[1] : p.c;
+    const foeId = foe ? (typeof foe === 'string' ? foe : foe.id) : null;
+    const packed = attacking !== false && m.pack && m.pack.indexOf(type) >= 0;
+    // The friends beside that square (one look round, read by every rule below).
+    const near = [];
+    for (const [dr, dc] of DIRS) {
+      const f = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
+      if (f && f.id !== p.id && f.id !== foeId && f.id !== hyp.gone && f.owner === p.owner && f.alive) near.push(f);
+    }
+    if (!near.length) return out;
+    if (m.formation) out.push('steady');
+    if (near.some(f => f.quirks && f.quirks.length && hasQuirk(f, 'rally'))) out.push('steady');   // Rallying: pieces beside it win ties
+    if (packed && near.some(f => f.type && m.pack.indexOf(f.type) >= 0)) out.push('steady');
     return out;
+  }
+  /* The one builder of everything outcome() reads for an attack by att on def, on the state or on a view.
+   * applyMove, the odds on screen, the AI and Deduce.attackOdds all come through here, so they agree.
+   * att, def: pieces or ids. hyp (optional): { attType, defType, attAt, defAt, gone } for a guessed type or
+   * square (see fightQuirks). */
+  function fightOpts(s, att, def, hyp) {
+    hyp = hyp || {};
+    if (typeof att === 'string') att = byId(s, att);
+    if (typeof def === 'string') def = byId(s, def);
+    const mods = side => (s.mods && s.mods[side]) || MOD_DEFAULTS;
+    return {
+      attMods: mods(att.owner), defMods: def ? mods(def.owner) : MOD_DEFAULTS,
+      attQuirks: fightQuirks(s, att, def, true, { type: hyp.attType, at: hyp.attAt, gone: hyp.gone }),
+      defQuirks: def ? fightQuirks(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone }) : [],
+    };
   }
 
   function moverCount(s, side) {
@@ -431,45 +447,23 @@
     s.winner = winner; s.reason = reason; s.phase = 'over';
   }
 
-  /* Lantern: reveal the opponent's pieces in the 3x3 around (r, c). Free action. */
-  function useLantern(s, side, r, c) {
-    if (s.phase !== 'battle' || s.turn !== side || !(s.lanternLeft[side] > 0)) return null;   // kept for old saves; no relic grants it now
-    s.lanternLeft[side]--;
-    const ids = [];
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      const q = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
-      if (q && q.owner !== side && !q.revealed) { reveal(s, q); ids.push(q.id); }
-    }
-    const notes = [];
-    checkMaskContradictions(s, notes);
-    return { ids, notes };
-  }
-
   /* Apply a move. Mutates state; returns an event describing what happened. */
   function applyMove(s, move) {
     if (s.phase !== 'battle') throw new Error('Not in battle');
     const p = byId(s, move.pieceId);
     if (!p || !p.alive || p.owner !== s.turn) throw new Error('Not your piece to move');
-    const legal = movesFor(s, p).find(m => m.r === move.r && m.c === move.c && !!m.gaze === !!move.gaze);
+    const legal = movesFor(s, p).find(m => m.r === move.r && m.c === move.c);
     if (!legal) throw new Error('Illegal move');
     if (s.forwardFirst && s.forwardFirst === p.id) throw new Error('Forward! moves two different pieces');
 
     const from = [p.r, p.c], to = [move.r, move.c];
     const ev = {
       side: p.owner, pieceId: p.id, type: p.type, from, to, far: false,
-      wasRevealed: p.revealed, wasMask: p.mask, firstMove: !p.moved, attack: null, gaze: null,
+      wasRevealed: p.revealed, wasMask: p.mask, firstMove: !p.moved, attack: null,
       reveals: [], notes: [], turnCount: s.turnCount, shuffled: false,
     };
 
-    if (legal.gaze) {
-      // A study is free: it does not use the turn.
-      const q = byId(s, legal.gaze);
-      p.gazes--;
-      ev.gaze = { targetId: q.id, type: q.type, wasMask: q.mask };
-      ev.free = true;
-      reveal(s, q);
-      ev.reveals.push(q.id);
-    } else {
+    {
       // A pack dog's two squares are its doctrine, open to the other side: they don't mark it as a runner.
       // Where a side's pack walks two squares, any two-square step of that side reads the same way, runners'
       // included, or a runner going exactly two would give itself away against the dogs.
@@ -479,6 +473,8 @@
       ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.packStep = !!packStep;
       p.moved = true;
       if (dist > 1) p.movedFar = true;
+      p.steps = (p.steps || 0) + 1;
+      p.far = Math.max(p.far || 0, dist);
       if (p.type === 'mine') p.moveOnce = 0;
       // A disguise can't survive doing something its false rank can't do.
       const maskPack = s.mods[p.owner].pack && p.mask && s.mods[p.owner].pack.indexOf(p.mask) >= 0;
@@ -494,7 +490,7 @@
         ev.attack = { defenderId: q.id, defType: q.type, defWasRevealed: q.revealed, defMask: q.mask, result };
         if (p.mask) ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'fight' });
         if (q.mask) ev.notes.push({ kind: 'maskBroken', id: q.id, why: 'fight' });
-        reveal(s, p); reveal(s, q);
+        reveal(s, p, 'fight'); reveal(s, q, 'fight');
         // An attack that goes wrong: a piece that can withdraw draws back, and both stand revealed.
         if (result === 'defender' || result === 'both') {
           const pool = s.withdrawLeft || (s.withdrawLeft = { player: s.mods.player.anyWithdraw || 0, enemy: s.mods.enemy.anyWithdraw || 0 });
@@ -504,13 +500,13 @@
         }
         if (result === 'withdrew') { /* both stay where they stood */ }
         else if (result === 'capture' || result === 'attacker') {
-          q.alive = false; q.killedBy = p.type; p.kills++; p.lastFrom = from; p.r = to[0]; p.c = to[1];
+          q.alive = false; q.killedBy = p.type; q.killerId = p.id; p.kills++; p.lastFrom = from; p.r = to[0]; p.c = to[1];
           // Shade: after it destroys a piece it slips back into the dark. The other side forgets what it saw.
-          if (hasQuirk(p, 'shade') && result !== 'capture') { p.revealed = false; p.mask = null; if (s.facts[opponent(p.owner)]) delete s.facts[opponent(p.owner)][p.id]; ev.shaded = p.id; }
+          if (hasQuirk(p, 'shade') && result !== 'capture') { p.revealed = false; p.seen = null; p.mask = null; if (s.facts[opponent(p.owner)]) delete s.facts[opponent(p.owner)][p.id]; ev.shaded = p.id; }
         } else if (result === 'defender') {
-          p.alive = false; p.killedBy = q.type; q.kills++;
+          p.alive = false; p.killedBy = q.type; p.killerId = q.id; q.kills++;
         } else {
-          p.alive = false; q.alive = false; p.killedBy = q.type; q.killedBy = p.type;
+          p.alive = false; q.alive = false; p.killedBy = q.type; p.killerId = q.id; q.killedBy = p.type; q.killerId = p.id;
         }
       }
       if (s.lastMoved) s.lastMoved[p.owner] = p.id;
@@ -519,15 +515,15 @@
     ev.eyeSeen = eyesLook(s);
     checkMaskContradictions(s, ev.notes);
     s.lastMove = ev;
-    s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack, gaze: ev.gaze });
-    if (!ev.free && s.forwardArmed && s.forwardArmed[ev.side]) {
+    s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
+    if (s.forwardArmed && s.forwardArmed[ev.side]) {
       // Forward!: the first of two moves keeps the turn, if another piece can make the second.
       s.forwardArmed[ev.side] = false; s.forwardFirst = p.id;
       const me = ev.side, them = opponent(me);
       const over = (ev.attack && ev.attack.result === 'capture') || moverCount(s, me) === 0 || moverCount(s, them) === 0;
       if (!over && hasRealMove(s, me)) { ev.free = true; ev.forward = true; }
       else s.forwardFirst = null;   // nothing else could move, or the fight is decided: the turn ends as usual
-    } else if (!ev.free) s.forwardFirst = null;
+    } else s.forwardFirst = null;
     if (ev.free) {
       if (!hasRealMove(s, ev.side)) finish(s, opponent(ev.side), 'stuck');
       return ev;
@@ -560,7 +556,7 @@
     const ok = sleightPieces(s, side), a = ok.find(p => p.id === aId), b = ok.find(p => p.id === bId);
     if (!a || !b) return false;
     // Identities trade; disguises stay where the horrors saw them, so nothing in their view changes.
-    for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'moveOnce', 'gazes']) { const t = a[k]; a[k] = b[k]; b[k] = t; }
+    for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'moveOnce']) { const t = a[k]; a[k] = b[k]; b[k] = t; }
     s.sleightLeft = s.sleightLeft || { player: s.mods.player.sleight || 0, enemy: s.mods.enemy.sleight || 0 };
     s.sleightLeft[side]--;
     return true;
@@ -575,11 +571,11 @@
     const back = free.filter(f => f.r === backRow(s, side));
     const pool = back.length ? back : free;
     const sq = pool[Math.floor(nextRand(s) * pool.length)];
-    Object.assign(p, { alive: true, revealed: false, mask: null, moved: false, movedFar: false, lastFrom: null, r: sq.r, c: sq.c, killedBy: null });
+    Object.assign(p, { alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0, lastFrom: null, r: sq.r, c: sq.c, killedBy: null, killerId: null });
     delete s.facts[opponent(side)][p.id];
     return p.id;
   }
-  function hasRealMove(s, side) { return legalMoves(s, side).some(m => !m.gaze); }
+  function hasRealMove(s, side) { return legalMoves(s, side).length > 0; }
 
 
   function checkEnd(s, ev) {
@@ -597,7 +593,7 @@
         if (!t.every || s.enemyMoves % t.every !== 0) continue;
         if (t.kind === 'shuffle') ev.shuffled = shuffleHidden(s, 'enemy');
         if (t.kind === 'mend') ev.mended = mendOne(s, 'enemy');
-        if (t.kind === 'vigil') ev.called = callOne(s, 'player');
+        if (t.kind === 'vigil') ev.called = callOne(s, 'player', 'twist');
         if (t.kind === 'lamp') ev.lamped = lampSweep(s, 'player');
         if (t.kind === 'follow') ev.followed = followOne(s, 'player');
       }
@@ -609,7 +605,7 @@
     if (me === 'enemy' && s.tide && s.turnCount === s.tide && !s.tideTurned) {
       s.tideTurned = true;
       ev.tide = [];
-      for (const p of s.pieces) if (p.type === 'banner' && p.alive && !p.revealed) { reveal(s, p); ev.tide.push(p.id); }
+      for (const p of s.pieces) if (p.type === 'banner' && p.alive && !p.revealed) { reveal(s, p, 'tide'); ev.tide.push(p.id); }
       checkMaskContradictions(s, ev.notes);
     }
     if (s.turnCount > s.maxTurns && s.twists.some(t => t.kind === 'timer')) {
@@ -635,7 +631,7 @@
     for (const [r, c] of s.eyes) {
       for (const [dr, dc] of DIRS) {
         const p = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
-        if (p && p.owner === 'player' && !p.revealed) { reveal(s, p); seen.push(p.id); }
+        if (p && p.owner === 'player' && !p.revealed) { reveal(s, p, 'eye'); seen.push(p.id); }
       }
     }
     return seen;
@@ -652,17 +648,18 @@
     const back = free.filter(f => f.r === backRow(s, side));
     const sq = (back.length ? back : free)[Math.floor(nextRand(s) * (back.length ? back : free).length)];
     const p = fallen[Math.floor(nextRand(s) * fallen.length)];
-    Object.assign(p, { alive: true, revealed: false, mask: null, moved: false, movedFar: false, lastFrom: null, r: sq.r, c: sq.c, killedBy: null });
+    Object.assign(p, { alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0, lastFrom: null, r: sq.r, c: sq.c, killedBy: null, killerId: null });
     delete s.facts[opponent(side)][p.id];
     return p.id;
   }
 
-  /* Boss twist (the Vigil): the hymn finds one of the other side's hidden pieces. */
-  function callOne(s, side) {
+  /* Boss twist (the Vigil): the hymn finds one of the other side's hidden pieces. cause: 'twist' mid-fight
+   * (the default), 'start' when it is known as the fight begins (depth 5's masters). */
+  function callOne(s, side, cause) {
     const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed);
     if (!hidden.length) return null;
     const p = hidden[Math.floor(nextRand(s) * hidden.length)];
-    reveal(s, p);
+    reveal(s, p, cause || 'twist');
     return p.id;
   }
 
@@ -681,7 +678,7 @@
     const ids = [];
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       const q = inBounds(s, best.r + dr, best.c + dc) && pieceAt(s, best.r + dr, best.c + dc);
-      if (q && q.owner === side && !q.revealed) { reveal(s, q); ids.push(q.id); }
+      if (q && q.owner === side && !q.revealed) { reveal(s, q, 'twist'); ids.push(q.id); }
     }
     return ids;
   }
@@ -689,7 +686,7 @@
   function followOne(s, side) {
     const p = s.lastMoved && s.lastMoved[side] && byId(s, s.lastMoved[side]);
     if (!p || !p.alive || p.revealed) return null;
-    reveal(s, p);
+    reveal(s, p, 'twist');
     return p.id;
   }
 
@@ -703,35 +700,65 @@
       [types[i], types[j]] = [types[j], types[i]];
     }
     hidden.forEach((p, i) => {
-      p.type = types[i].type; p.withdraws = types[i].withdraws; p.moved = false; p.movedFar = false; p.lastFrom = null; p.gazes = 0;
+      p.type = types[i].type; p.withdraws = types[i].withdraws; p.moved = false; p.movedFar = false; p.far = 0; p.steps = 0; p.lastFrom = null;
       delete s.facts[opponent(side)][p.id];
     });
     return true;
   }
 
-  /* What one side is allowed to know. Opponent types are removed unless revealed;
-   * a disguised opponent piece shows its false type as if revealed.
-   * The AI only ever receives a view, never the state. */
+  /* What one side is allowed to know, as a whitelist: nothing reaches a view unless it is listed here.
+   * Opponent types are removed unless known; a disguised opponent piece shows its false type as if revealed
+   * (seen 'start', like every face that stands when the fight begins). The AI only ever receives a view.
+   * Public per piece: id, owner, r, c, alive, revealed, type when known, moved and movedFar (unless the side
+   * is unreadable), far, steps, pinned, seen. An opponent piece's abilities show only once a fight has
+   * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
+   * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
+  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'seen', 'quirks', 'killedBy'];
+  const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom']);
+  const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'eyes', 'tide',
+    'phase', 'turn', 'turnCount', 'withdrawLeft', 'extra', 'forwardFirst', 'facts', 'pieces'];
+  const copyMods = m => Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
   function viewFor(s, side) {
+    const facts = {};
+    for (const id in (s.facts && s.facts[side]) || {}) facts[id] = s.facts[side][id].slice();
+    // A dead piece's killer is named only while that killer stands known to this side.
+    const killerKnown = p => { const k = p.killerId && byId(s, p.killerId); return !!k && (k.owner === side || k.revealed); };
     return {
       side,
       cols: s.cols, rows: s.rows, deployRows: s.deployRows, maxTurns: s.maxTurns,
-      lakeGrid: s.lakeGrid, armies: s.armies, mods: s.mods, twists: s.twists, eyes: s.eyes,
+      lakeGrid: s.lakeGrid.slice(),
+      armies: { player: Object.assign({}, s.armies.player), enemy: Object.assign({}, s.armies.enemy) },
+      mods: { player: copyMods(s.mods.player), enemy: copyMods(s.mods.enemy) },
+      twists: (s.twists || []).map(t => Object.assign({}, t)),
+      eyes: (s.eyes || []).map(e => e.slice()),
+      tide: s.tide || 0,
       phase: s.phase, turn: s.turn, turnCount: s.turnCount,
       withdrawLeft: s.withdrawLeft ? { player: s.withdrawLeft.player, enemy: s.withdrawLeft.enemy } : null,
-      facts: s.facts[side],
+      extra: null,                         // the extra-move state (Forward! and its kind), public; filled in by a later pass
+      forwardFirst: s.forwardFirst || null, // the piece that made a Forward! first move this turn: both sides watched it
+      facts,
       pieces: s.pieces.map(p => {
-        const q = Object.assign({}, p, { lastFrom: p.lastFrom && p.lastFrom.slice(), quirks: p.quirks.slice() });
-        if (p.owner !== side) {
-          q.quirks = [];
-          if (s.mods[p.owner].unreadable && !p.revealed) { q.moved = false; q.movedFar = false; q.lastFrom = null; }
-          if (!p.revealed) {
-            if (p.mask && p.alive) { q.type = p.mask; q.revealed = true; }
-            else q.type = null;
-          }
-          delete q.mask; delete q.unit; delete q.gazes; delete q.moveOnce; delete q.kills; delete q.withdraws;
+        const killedBy = p.killedBy && killerKnown(p) ? p.killedBy : null;
+        if (p.owner === side) {
+          return { id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!p.revealed, type: p.type,
+            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!p.pinned, seen: p.seen || null,
+            quirks: (p.quirks || []).slice(), killedBy,
+            mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
+            lastFrom: p.lastFrom ? p.lastFrom.slice() : null };
         }
-        return q;
+        const masked = !p.revealed && p.mask && p.alive;
+        const known = p.revealed || masked;
+        const blind = s.mods[p.owner] && s.mods[p.owner].unreadable && !p.revealed;
+        const seen = p.revealed ? (p.seen || 'rule') : masked ? 'start' : null;
+        return {
+          id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
+          type: p.revealed ? p.type : masked ? p.mask : null,
+          moved: blind ? false : !!p.moved, movedFar: blind ? false : !!p.movedFar,
+          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!p.pinned, seen,
+          // Abilities are public once a fight has revealed the piece, hidden otherwise (a disguise shows none).
+          quirks: p.revealed && seen === 'fight' ? (p.quirks || []).slice() : [],
+          killedBy,
+        };
       }),
     };
   }
@@ -755,8 +782,8 @@
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
-    pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks,
-    movesFor, legalMoves, combat, outcome, resolve, moverCount, useLantern, applyMove, viewFor, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
+    pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
+    movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden,
   };
 });

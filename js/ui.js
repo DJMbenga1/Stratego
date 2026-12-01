@@ -94,7 +94,7 @@
   let fightToken = 0;
   function fresh() {
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
-      gazeMode: false, lampMode: false, stareMode: false, lampAt: null, busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
+      busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
       fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false };
   }
 
@@ -121,9 +121,9 @@
     return Deduce.deduce(Engine.viewFor(g, 'player').pieces.filter(p => p.owner === 'enemy'), g.armies.enemy, g.facts.player);
   }
   const enemyBelief = () => AI.beliefs(Engine.viewFor(game(), 'enemy'));
-  // q: the target. Its tie rules that hang on position (a master's formation) are public, so the odds count them.
-  const oddsOpts = (p, q) => ({ attMods: game().mods.player, defMods: game().mods.enemy, attQuirks: Engine.fightQuirks(game(), p, q || null, true),
-    defQuirks: q ? Engine.fightQuirks(game(), q, p, false).filter(x => x === 'steady' && q.quirks.indexOf('steady') < 0) : [] });
+  // The odds of p attacking q, built by the engine's own Engine.fightOpts on the player's view, so they count
+  // only what the player may know (a horror's abilities once a fight has shown it, tie rules by position).
+  const oddsOpts = (p, q) => { const v = Engine.viewFor(game(), 'player'); return Engine.fightOpts(v, p.id, q ? q.id : null); };
 
   /* ---------- Flow ---------- */
   function startRun(startId) {
@@ -221,17 +221,16 @@
     }
     if (ui.sel) {
       const moves = Engine.movesFor(g, byId(ui.sel));
-      const mv = moves.find(m => m.r === r && m.c === c && (ui.gazeMode ? !!m.gaze : !m.gaze));
+      const mv = moves.find(m => m.r === r && m.c === c);
       if (mv) return playerMove(mv);
     }
     if (p && p.owner === 'player') {
       ui.inspect = p.id;
       const can = Engine.movesFor(g, p).length > 0;
       ui.sel = ui.sel === p.id ? null : can ? p.id : null;
-      ui.gazeMode = false;
       if (ui.sel) SND.play('tick');
     } else if (p) ui.inspect = p.id;
-    else { ui.sel = null; ui.gazeMode = false; }
+    else ui.sel = null;
     render();
   }
 
@@ -245,8 +244,8 @@
     }
     const before = snapshot();
     const ev = Run.playerMove(run, mv);
-    ui.sel = null; ui.gazeMode = false;
-    // A study is free: the turn is still yours.
+    ui.sel = null;
+    // Forward!'s first move does not end the turn: the turn is still yours.
     if (g.phase === 'battle' && g.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, note);
     if (g.phase === 'battle' && g.turn === 'enemy') {
@@ -260,7 +259,7 @@
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
     const before = snapshot();
     const ev = Run.enemyMove(run);
-    // A seer's study (or Forward!) does not use the turn, so the horrors may still have their move to make.
+    // Forward!'s first move does not use the turn, so the horrors may still have their move to make.
     const again = g.phase === 'battle' && g.turn === 'enemy';
     ui.busy = again;
     handleEvent(ev, before, '');
@@ -297,10 +296,9 @@
     ui.flips = g.pieces.filter(p => p.alive && p.revealed && !before.revealed.has(p.id)).map(p => p.id);
     ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id)).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type }));
     ui.clashAt = ev.attack ? ev.to : null;
-    ui.arrive = !ev.attack && !ev.gaze ? ev.pieceId : null;
+    ui.arrive = !ev.attack ? ev.pieceId : null;
     let text, cls = '';
-    if (ev.gaze) ({ text, cls } = describeGaze(ev));
-    else if (ev.attack) ({ text, cls } = describeClash(ev));
+    if (ev.attack) ({ text, cls } = describeClash(ev));
     else text = describeMove(ev);
     for (const n of ev.notes) {
       const p = byId(n.id);
@@ -322,8 +320,7 @@
       if (ev.side === 'enemy' && !ev.attack && !ev.wasRevealed && ev.firstMove) tip('moved');
       if (g.pieces.some(p => p.owner === 'player' && !p.alive && p.type !== 'banner') && g.phase === 'battle') tip('fallen');
     }
-    if (ev.gaze) SND.play('gaze');
-    else if (ev.attack) {
+    if (ev.attack) {
       const r = ev.attack.result, mine = ev.side === 'player';
       if (ev.attack.defType === 'mine' && r !== 'attacker') SND.play('boom');
       else if (r === 'both') SND.play('trade');
@@ -378,14 +375,6 @@
     if (ev.far) return `A hidden horror flew ${from} → ${to}.` + (help ? ` Only a ${E('runner')} can do that.` : '');
     if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
     return `A hidden horror moved ${from} → ${to}.`;
-  }
-  function describeGaze(ev) {
-    const t = byId(ev.gaze.targetId), at = sq(ev.to);
-    if (ev.side === 'player') {
-      const who = P(ev.type);
-      return { text: `Your ${who} ${ev.type === 'seer' ? 'sits with the thing on' : 'studies the thing on'} ${at}: it is ${articleFor(nm('enemy', t.type))} ${pl('enemy', t.type)}.`, cls: 'eld' };
-    }
-    return { text: `A ${E('seer')} studies your ${pl('player', t.type)} on ${at}. Now it knows.${ev.gaze.wasMask ? ' It saw through the disguise.' : ''}`, cls: 'bad' };
   }
   function describeClash(ev) {
     const A = ev.type, D = ev.attack.defType, r = ev.attack.result, at = sq(ev.to);
@@ -688,10 +677,9 @@
     const pb = playerBelief();
     const eb = settings.enemyView && g.phase !== 'deploy' ? enemyBelief() : null;
     const sel = ui.sel ? byId(ui.sel) : null;
-    const moves = sel ? Engine.movesFor(g, sel).filter(m => ui.gazeMode ? !!m.gaze : !m.gaze) : [];
+    const moves = sel ? Engine.movesFor(g, sel) : [];
     const lm = g.lastMove;
     const ds = ui.deploySel;
-    const lamp = ui.lampMode && ui.lampAt;
     const floor = run && run.mode === 'run' ? run.act : 1;
     const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
@@ -717,14 +705,12 @@
           if (ds && !(ds.r === r && ds.c === c) && !Engine.pieceAt(g, r, c)) cls.push('can-move');
         }
         if (lm && g.phase !== 'deploy') {
-          if (lm.from[0] === r && lm.from[1] === c && !lm.gaze) cls.push('last-from');
+          if (lm.from[0] === r && lm.from[1] === c) cls.push('last-from');
           if (lm.to[0] === r && lm.to[1] === c) cls.push('last-to');
         }
         const mv = moves.find(m => m.r === r && m.c === c);
-        if (mv) cls.push(mv.gaze ? 'can-gaze' : mv.attack ? 'can-attack' : 'can-move');
+        if (mv) cls.push(mv.attack ? 'can-attack' : 'can-move');
         if (ui.sleightMode) { const sp = Engine.pieceAt(g, r, c); if (sp && Engine.sleightPieces(g, 'player').includes(sp)) cls.push(ui.sleightFirst === sp.id ? 'cursor' : 'can-gaze'); }
-        if (ui.lampMode) cls.push('lamp-target');
-        if (lamp && Math.abs(lamp.r - r) <= 1 && Math.abs(lamp.c - c) <= 1) cls.push('lamp');
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         let inner = '';
@@ -758,7 +744,7 @@
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
       return `<div class="piece you ${extra.join(' ')}">${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
     }
-    const badge = mv && sel && (mv.attack || mv.gaze) ? oddsBadge(sel, p, pb, mv) : '';
+    const badge = mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '';
     if (p.revealed) return `<div class="piece foe ${extra.join(' ')}">${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
     if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}">${unitSpr('enemy', p.type)}${rk}</div>`;
     const mode = deduceMode();
@@ -773,7 +759,6 @@
   }
 
   function oddsBadge(sel, q, pb, mv) {
-    if (mv.gaze) return '<span class="odds eld">Study</span>';
     const mode = deduceMode();
     if (mode === 'off') return '';
     const o = Deduce.attackOdds(sel.type, Deduce.distOf(pb, q), oddsOpts(sel, q));
@@ -802,7 +787,7 @@
         hint = `<span class="hint">Disguise: tap one of your pieces, then choose what the horrors will think it is. (${masks - used} left)</span>`;
         const p = ui.maskFor && byId(ui.maskFor);
         if (p) {
-          const types = TYPES.filter(t => g.armies.player[t] && t !== p.type);
+          const types = TYPES.filter(t => g.armies.player[t] && t !== p.type && t !== 'banner');   // never the book's face
           maskUi = `<div class="box bench"><b>Your ${esc(nm('player', p.type))} will look like:</b><div class="mask-pick">${types.map(t => `<button type="button" class="unit-chip ${p.mask === t ? 'sel' : ''}" data-act="mask" data-id="${t}" data-tip="type:player:${t}" ${Engine.canMask(g, p, t) ? '' : 'disabled'}>${unitSpr('player', t)}${esc(pl('player', t))}</button>`).join('')}
             ${p.mask ? '<button type="button" class="unit-chip" data-act="mask" data-id="">No disguise</button>' : ''}</div>
             <span class="dim">A disguise holds until the piece fights, moves in a way its false rank can’t, or the horrors see the real one. You can’t show them more of a rank than your party has.</span></div>`;
@@ -1437,13 +1422,13 @@
   function cancelAll() {
     if (modal) { modal = null; return; }
     if (tab === 'army') { tab = 'game'; return; }
-    ui.sel = null; ui.deploySel = null; ui.gazeMode = false; ui.lampMode = false; ui.stareMode = false; ui.sleightMode = false; ui.sleightFirst = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null;
+    ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null;
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F',
-    gaze: 'E', lamp: 'L', stare: 'V', 'coach-ok': 'O', 'camp-whelp': 'W', 'coach-reset': 'R', forward: 'Q', sleight: 'Q', raise: 'Q', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    'coach-ok': 'O', 'camp-whelp': 'W', 'coach-reset': 'R', forward: 'Q', sleight: 'Q', raise: 'Q', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', abandon: 'A', 'abandon-yes': 'Y',
   };
   const NUMBERED = ['node', 'begin', 'reward', 'recruit', 'buy-unit', 'buy-relic', 'service', 'camp-rest', 'pick-unit', 'event', 'mask', 'bench', 'promote', 'cleanse'];
@@ -1490,7 +1475,6 @@
     ui.kbd = true;
     const p = Engine.pieceAt(g, ui.cursor.r, ui.cursor.c);
     if (p && !ui.maskMode) ui.inspect = p.id;
-    if (ui.lampMode) ui.lampAt = { r: ui.cursor.r, c: ui.cursor.c };
     render();
   }
   // N: the next of your pieces that can move, in reading order.
@@ -1501,7 +1485,7 @@
     if (!list.length) return;
     const i = list.findIndex(p => p.id === ui.sel);
     const p = list[(i + dir + list.length) % list.length];
-    ui.sel = p.id; ui.inspect = p.id; ui.gazeMode = false; ui.cursor = { r: p.r, c: p.c }; ui.kbd = true;
+    ui.sel = p.id; ui.inspect = p.id; ui.cursor = { r: p.r, c: p.c }; ui.kbd = true;
     SND.play('tick');
     render();
   }
@@ -1547,15 +1531,6 @@
       SND.muted = !settings.sound;
       saveSettings();
       render();
-    });
-    document.addEventListener('mouseover', e => {
-      if (!ui.lampMode) return;
-      const cell = e.target.closest('.cell');
-      if (!cell) return;
-      const at = { r: +cell.dataset.r, c: +cell.dataset.c };
-      if (ui.lampAt && ui.lampAt.r === at.r && ui.lampAt.c === at.c) return;
-      ui.lampAt = at;
-      document.querySelectorAll('.cell').forEach(x => x.classList.toggle('lamp', Math.abs(+x.dataset.r - at.r) <= 1 && Math.abs(+x.dataset.c - at.c) <= 1));
     });
     document.addEventListener('keydown', onKey);
     bindTips();
