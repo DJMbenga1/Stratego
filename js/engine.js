@@ -113,7 +113,7 @@
     shaken: false,          // one random own piece (never the book) starts revealed: nerve under a quarter (Nerve)
     // Roguelike pass 5: deception
     falseColors: false,     // this side's traps wear disguises free of its count, and one may wear the Volume's face (False Colors)
-    counterintel: false,    // once a fight a revealed piece and an unmoved hidden one beside it go face down, maybe traded (Counterintelligence)
+    counterintel: false,    // once a fight a revealed piece and an unmoved hidden one within two squares go face down, maybe traded (Counterintelligence)
     coveredPit: false,      // once a fight a trap that destroys an attacker may trade places unseen with an unmoved piece beside it (Covered Pit)
     elasticDefense: false,  // once a fight the hidden Volume may trade places unseen with an unmoved piece within two squares (Elastic Defense)
     shellGame: false,       // a piece revealed without a fight may trade, on its side's next turn, with an unmoved piece within two squares (Shell Game)

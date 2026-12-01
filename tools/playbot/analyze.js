@@ -138,9 +138,30 @@ function ruleFires(F) {
     const used = A && !R && (A.kind === 'turn' || (id === 'forward' && k.endsWith('|player') && weighed('player')));
     // A price (A Borrowed Face's maskDebt) fires only when a disguise past the free ones is bought, which the bot
     // does only with cfg.paidMasks: not flagged.
+    // The Trade action fires under its source's rule (counterintel, coveredPit, elasticDefense, shellGame), never its own.
+    if (id === 'trade') { console.log(`   ${k}: held in ${h}  (fires under its source; see trades below)`); continue; }
     const note = A && !R && !used ? '  (an action: the bots use none)' : R && R.always ? '' : id === 'maskDebt' ? '  (a price: fires only for a disguise bought, cfg.paidMasks)' : n / h < 1 / 3 ? '  DEAD' : '';
     console.log(`   ${k}: ${n}/${h} (${pct(n, h)})${n ? ` x${f1(total[k] / n)}` : ''}${note}`);
   }
+}
+
+/* trades (roguelike pass 5): per source, the fights it was held in (its rule held), the fights the player traded
+ * in, trades per such fight, and the share that were real swaps (the rest feints). DEAD under 1 fight in 3. */
+const TRADE_SRC = ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'];
+function trades(F) {
+  const T = F.filter(f => f.held);
+  const rows = [];
+  for (const src of TRADE_SRC) {
+    const H = T.filter(f => f.held.indexOf(src + '|player') >= 0);
+    if (!H.length) continue;
+    const U = H.filter(f => f.trades && f.trades[src]);
+    const n = U.reduce((a, f) => a + f.trades[src], 0);
+    rows.push(`   ${src}: traded in ${U.length}/${H.length} (${pct(U.length, H.length)})${U.length ? ` x${f1(n / U.length)}` : ''}${U.length / H.length < 1 / 3 ? '  DEAD' : ''}`);
+  }
+  if (!rows.length) return;
+  const all = T.reduce((a, f) => a + Object.values(f.trades || {}).reduce((x, y) => x + y, 0), 0), sw = T.reduce((a, f) => a + (f.tradeSwaps || 0), 0);
+  console.log(`  trades by the player, per source (fights traded in / fights held; ${all} trades, ${pct(sw, all)} real swaps, the rest feints):`);
+  for (const r of rows) console.log(r);
 }
 
 /* infoSources: pieces found out by cause, both sides, and horrors identified by the cause of their last narrowing. */
@@ -314,6 +335,7 @@ function telemetry(label, ok, F) {
   console.log(`\n--- ${label}: telemetry ---`);
   if (ok) partySummary(ok);
   ruleFires(F);
+  trades(F);
   infoSources(F);
   timeouts(F);
   fielding(ok, F);

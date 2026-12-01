@@ -52,7 +52,8 @@ function playFight(run, player, rng) {
   }
   // Which free actions this player's bot ever weighs (Forward! only in the smart bot's search), so the analysis
   // does not call a rule dead that the bot never tried.
-  t.weighs = player.cfg && player.cfg.search && player.cfg.actions !== false ? ['forward', 'steel'] : [];
+  // Every bot trades (roguelike pass 5: the search for counted sources, the horrors' rule otherwise) when it holds a source.
+  t.weighs = player.cfg && player.cfg.actions !== false ? (player.cfg.search ? ['forward', 'steel'] : []).concat(player.cfg.trade !== false && Engine.actionHeld(g, 'player', 'trade') ? ['trade'] : []) : [];
   let plies = 0;
   while (g.phase === 'battle' && plies++ < 400) {
     // The lead as the master woke (the first player turn after it), and where in the leads it woke, so that the
@@ -65,6 +66,12 @@ function playFight(run, player, rng) {
       if (a.action) {
         const ev = Run.useAction(run, a.action.id, a.action.target);
         if (!ev) t.illegal++;
+        // A trade (roguelike pass 5) by its source, and how many were real swaps rather than feints.
+        if (ev && a.action.id === 'trade' && a.action.target) {
+          t.trades = t.trades || {}; const src = a.action.target.src;
+          t.trades[src] = (t.trades[src] || 0) + 1;
+          if (a.action.target.swap !== false) t.tradeSwaps = (t.tradeSwaps || 0) + 1;
+        }
         if (ev) { t.actions = t.actions || {}; t.actions[a.action.id] = (t.actions[a.action.id] || 0) + 1; tally(t, ev); record(t, g, ev, known); continue; }
       }
       const mv = a.move;

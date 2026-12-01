@@ -367,7 +367,7 @@
   }
 
   /* Trade (I; Counterintelligence, roguelike pass 5): pick the piece to trade (a revealed piece of yours), then its
-   * partner beside it; then Trade or Feint (buttons under the bar, I and V). Anything else cancels. Free of the turn. */
+   * partner (where each source allows: C.TRADE_HINT); then Trade or Feint (buttons under the bar, I and V). Anything else cancels. Free of the turn. */
   const tradeTargets = () => Engine.ACTIONS.trade.targets(Engine.viewFor(game(), 'player'), 'player');
   function tradeClick(p) {
     const ts = tradeTargets();

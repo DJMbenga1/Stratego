@@ -90,7 +90,7 @@
     if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
     if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
     if (r >= 5 && MS.vengeance) out.push(`Vengeance: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
-    if (MS.counterintel) out.push(`Counterintelligence: once a fight, once it is revealed, it and an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} beside it may go face down, traded or not, unseen.`);
+    if (MS.counterintel) out.push(`Counterintelligence: once a fight, once it is revealed, it and an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares may go face down, traded or not, unseen.`);
     if (MS.shellGame) out.push(`Shell Game: when it is revealed without a fight, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece within two squares.`);
     if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer.`);
     return out;
@@ -314,9 +314,9 @@
       links: { with: ['pallid_mask', 'many_faces', 'tripwire', 'elder_sign', 'u:mine'], against: [] },
       mods: { falseColors: true } },
     counterintelligence: { name: 'Counterintelligence', icon: 'r_counter', rarity: 'uncommon', price: 85, tags: ['deceive'],
-      text: 'Once a fight, free of your turn, a revealed piece of yours and an unmoved hidden piece of yours beside it go face down, and you choose, unseen, whether they trade places. Neither may be a trap or your Lullaby. The horrors know the revealed rank is one of the two.',
+      text: 'Once a fight, free of your turn, a revealed piece of yours and an unmoved hidden piece of yours within two squares of it (counting steps) go face down, and you choose, unseen, whether they trade places. Neither may be a trap or your Lullaby. The horrors know the revealed rank is one of the two.',
       works: 'Masters that reveal your pieces; the Leaf; Marked pieces; the Burglars (their Sleight never touches a revealed piece; this does).', against: 'A front that has all moved: the partner must not have moved, and must wear no disguise.',
-      howto: 'Counterintelligence (I): once a fight, free of your turn, choose a revealed piece of yours, then an unmoved hidden piece beside it, then Trade or Feint. Both go face down; the horrors know only that the revealed rank is one of the two.',
+      howto: 'Counterintelligence (I): once a fight, free of your turn, choose a revealed piece of yours, then an unmoved hidden piece within two squares, then Trade or Feint. Both go face down; the horrors know only that the revealed rank is one of the two.',
       links: { with: ['torn_page', 'p:burglars', 'q:marked'], against: [] },
       mods: { counterintel: true } },
     covered_pit:    { name: 'Covered Pit', icon: 'r_pit', rarity: 'uncommon', price: 85, tags: ['fort', 'trap', 'deceive'],
@@ -559,7 +559,7 @@
     if (m.lanternBack) out.push('Every losing attack of its draws back instead.');
     if (m.maskDebt) out.push('Its disguises past the free ones each show you one of its pieces as the fight starts.');
     if (m.falseColors) out.push(`False Colors: its ${plural('enemy', 'mine')} may wear any face, one the Volume’s: any face of its you see as the fight starts may be a trap.`);
-    if (m.counterintel) out.push('Counterintelligence: once a fight, a revealed horror and an unmoved hidden one beside it go face down, traded or not: one of the two is the revealed rank.');
+    if (m.counterintel) out.push('Counterintelligence: once a fight, a revealed horror and an unmoved hidden one within two squares go face down, traded or not: one of the two is the revealed rank.');
     if (m.coveredPit) out.push('Covered Pit: once a fight, when one of its traps destroys a piece of yours, on its next turn it may trade places with an unmoved hidden horror beside it: a trap is still among them.');
     if (m.elasticDefense) out.push('Elastic Defense: once a fight, while its Volume is hidden, it may trade places with an unmoved hidden horror within two squares.');
     if (m.shellGame) out.push('Shell Game: a horror revealed without a fight may, on its next turn, trade places with an unmoved hidden horror within two squares: the revealed rank is still among them.');
@@ -1176,7 +1176,7 @@
     forcedMarch: 'Forced March: one more Forward! a fight, and a Forward! whose first move is not an attack may give its second move to the same piece: step up, then strike, with no reply between. Both sides see it.',
     conscription: 'Conscription: every third piece of a side’s that falls (the third, the sixth…), its lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of its back row nearest where it fell. With the back row full, the rising waits for a later fall.',
     vengeance: 'Vengeance: when a 5, 6 or 7 falls, one piece that stood beside it may move twice on its side’s next turn: its first move arms the second. The chance lapses when that turn ends, and two officers falling still give one.',
-    counterintel: 'Counterintelligence (I): once a fight, free of the turn, a revealed piece and an unmoved hidden piece of its side beside it go face down, and its holder chooses, unseen, whether they trade places. The other side knows only that the revealed rank is one of the two (both cards say so), and keeps everything else it knew of either. Neither may be a trap or the Volume.',
+    counterintel: 'Counterintelligence (I): once a fight, free of the turn, a revealed piece and an unmoved hidden piece of its side within two squares go face down, and its holder chooses, unseen, whether they trade places. The other side knows only that the revealed rank is one of the two (both cards say so), and keeps everything else it knew of either. Neither may be a trap or the Volume.',
     falseColors: 'False Colors: the holder’s traps wear disguises free of its count (G at placement), and one may wear its Volume’s face. Both sides know it, so every face its side shows as the fight starts may hide a trap: the pencil marks say “this face, or a trap”. Only a fight, a 3 or a count that does not add up breaks such a face.',
     coveredPit: 'Covered Pit (I): once a fight, when a trap destroys an attacker, on its side’s next turn it may trade places, unseen, with an unmoved hidden piece beside it, or feint. The other side keeps only that a trap is still among the pieces round that square, and what it knew of all of them.',
     elasticDefense: 'Elastic Defense (I, the Burglars): once a fight, while the Volume is hidden, it may trade places, unseen, with an unmoved hidden piece within two squares, or feint. The other side’s notes on every unmoved piece loosen to what is true of all of them, so the move tells nothing of where the Volume stood.',
@@ -1282,8 +1282,8 @@
   FIRED.counterintel = (e, o) => {
     const t = (e.data && e.data.shown && e.data.shown[0]) || null, I = t && Engine.INFO[t];
     const n = t ? `${short(e.side, t)}${I && I.mover ? ` (${I.rank})` : ''}` : 'piece';
-    return e.side === o ? `Counterintelligence: your ${n} and a piece beside it go face down, unseen.`
-      : `Counterintelligence: their ${n} and a piece beside it go face down; one is it.`;
+    return e.side === o ? `Counterintelligence: your ${n} and a piece near it go face down, unseen.`
+      : `Counterintelligence: their ${n} and a piece near it go face down; one is it.`;
   };
   // Covered Pit, Elastic Defense, Shell Game: e.ids the public set the other side's notes were rewritten over;
   // e.data { src, shown: the revealed type, if any, n }. Never whether they traded, nor where the Volume stood.
@@ -1312,8 +1312,8 @@
   }
   // What the Trade screen asks for: first the piece (a), then its partner (b), for each source.
   const TRADE_HINT = {
-    counterintel: { a: 'a revealed piece of yours to hide again', b: 'an unmoved hidden piece of yours beside it (no disguise)' },
-    coveredPit: { a: 'your trap that has just taken a piece', b: 'an unmoved hidden piece of yours beside it (no disguise)' },
+    counterintel: { a: 'a revealed piece of yours to hide again', b: 'an unmoved hidden piece of yours within two squares (no disguise)' },
+    coveredPit: { a: 'your trap that has just taken a piece', b: 'an unmoved hidden piece of yours within two squares (no disguise)' },
     elasticDefense: { a: 'your Lullaby', b: 'an unmoved hidden piece of yours within two squares (no trap, no disguise)' },
     shellGame: { a: 'a piece of yours revealed without a fight', b: 'an unmoved hidden piece of yours within two squares (no disguise)' },
   };

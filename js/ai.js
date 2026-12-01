@@ -288,7 +288,10 @@
         else if (!safeTie) ev += pr * (val(ty, opp) - pv);
       }
       let s = ev;
-      if (!q.revealed) s += entropy(dq) * 0.55 + (pv <= 2 ? 0.4 : 0);
+      // What the attack would teach: a hidden piece's spread of kinds, and a face the marks doubt (the other side holds
+      // False Colors: a face from the start may be a trap) as much as a hidden one. A face the marks trust has none.
+      const h = entropy(dq);
+      if (!q.revealed || h > 0) s += h * 0.55 + (pv <= 2 ? 0.4 : 0);
       if (!p.revealed) s -= (HIDE_COST[p.type] || 0) * survive;
       if (myBanner) {
         const db = Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c);
@@ -324,7 +327,8 @@
    * bot use it, so neither reads anything the view does not hold. */
   function chooseAction(view, opts) {
     opts = opts || {};
-    const tr = chooseTrade(view, opts);
+    // opts.trade === false: the caller weighs trades itself (the playtest bot's search).
+    const tr = opts.trade === false ? null : chooseTrade(view, opts);
     if (tr) return tr;
     const me = view.side, A = Engine.ACTIONS.prod;
     if (!A || !A.canUse(view, me)) return null;
@@ -398,6 +402,8 @@
     let best = null, bv = 0;
     for (const t of ts) {
       if (t.swap === false) continue;
+      // opts.only: the sources to weigh (the playtest bot weighs the counted ones in its own search).
+      if (opts.only && opts.only.indexOf(t.src) < 0) continue;
       const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
       if (!a || !b) continue;
       if (t.src === 'elasticDefense') {

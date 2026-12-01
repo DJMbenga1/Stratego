@@ -344,6 +344,92 @@ function prodCall(g, cfg, core, belief) {
   return best && bv > core.value ? { action: { id: 'prod', target: best } } : null;
 }
 
+/* The Trade action (roguelike pass 5) as candidates of the search, for the sources with a count kept for later
+ * (Counterintelligence, Elastic Defense: once a fight, the chance never lapses). The pairs the Trade action offers are
+ * ranked by what each is for (tradePairs: a revealed piece under threat, or any revealed piece worth 2 or more from
+ * cfg.tradeLate, turn 20; the Lullaby with a horror within cfg.volumeNear, 5 squares), and the best few (cfg.tradeWidth,
+ * 3) are played out on the search's own worlds, each as a trade and as a feint, followed by the search's best moves
+ * when they are still legal (the faces on two squares changed, so a move of either may not be) or the game AI's move
+ * when not. In each world the trade is made by the engine, so the horrors' notes are rewritten exactly as in the real
+ * fight, and their AI plays on from what is still true. A trade is free of the turn: the best is called when it beats
+ * the plain best move by cfg.tradeMargin (0.05), falling to nothing at the turn limit. A Lullaby moved away from a horror
+ * gets cfg.volumeInfo, which a sampled world cannot see (its horrors keep no notes on your pieces).
+ * A chance that lapses with the turn (Covered Pit, Shell Game) is taken by the horrors' own rule instead (AI.chooseTrade,
+ * in act()): played out here (cfg.tradeLapse 'search', always taken, the look-ahead choosing pair and feint) it won fewer
+ * fights against the reveal masters (HANDOFF.md, roguelike pass 5 bot stage). Returns { action } or null. */
+const LAPSING = { coveredPit: true, shellGame: true }, LAPSING_SRC = Object.keys(LAPSING);
+function tradePairs(view, belief, cfg) {
+  const A = Engine.ACTIONS.trade, me = 'player', opp = 'enemy';
+  const ts = A.targets(view, me);
+  const nearest = (r, c) => {
+    let d = 99;
+    for (const q of view.pieces) if (q.owner === opp && q.alive && (!q.revealed || (INFO[q.type] && INFO[q.type].mover))) d = Math.min(d, Math.abs(q.r - r) + Math.abs(q.c - c));
+    return d;
+  };
+  const val = t => pieceValue(t, me, view);
+  const pairs = new Map();
+  for (const t of ts) {
+    const k = t.src + '|' + t.a + '|' + t.b;
+    if (pairs.has(k) || (LAPSING[t.src] && cfg.tradeLapse !== 'search')) continue;
+    const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
+    if (!a || !b) continue;
+    let h = null, away = 0;
+    if (t.src === 'elasticDefense') {
+      // The Volume is worth moving only with a horror near it (cfg.volumeNear, 5 squares), to a square farther off.
+      const here = nearest(a.r, a.c), there = nearest(b.r, b.c);
+      if (here <= (cfg.volumeNear != null ? cfg.volumeNear : 5)) { h = 10 + there - here; away = there - here; }
+    } else if (t.src === 'coveredPit') {
+      h = 5 + 1 / (1 + val(b.type));   // the chance lapses: every partner is worth a look, the cheapest first
+    } else if (a.revealed) {
+      // A revealed piece (Counterintelligence, Shell Game): its worth times how much the horrors threaten it, from
+      // beside it or a line it can be run down, and at half from two squares off (AI.threatOn, from the marks).
+      const here = AI.threatOn(view, belief, a.type, a.r, a.c, null, true), there = AI.threatOn(view, belief, a.type, b.r, b.c, null, true);
+      const late = (view.turnCount || 0) >= (cfg.tradeLate != null ? cfg.tradeLate : 20) && val(a.type) >= (cfg.tradeLateWorth != null ? cfg.tradeLateWorth : 2);
+      if (LAPSING[t.src] || here >= (cfg.tradeThreat != null ? cfg.tradeThreat : 0.1) || late) h = val(a.type) * (0.1 + here + Math.max(0, here - there));
+    }
+    if (h != null) pairs.set(k, { src: t.src, a: t.a, b: t.b, h, away });
+  }
+  return Array.from(pairs.values()).sort((x, y) => y.h - x.h);
+}
+function tradeCall(g, cfg, core, belief) {
+  const A = Engine.ACTIONS.trade;
+  if (cfg.trade === false || !A || !core || !core.worlds || !core.worlds.length || !Engine.canAction(g, 'player', 'trade')) return null;
+  const view = Engine.viewFor(g, 'player');
+  const pairs = tradePairs(view, belief || core.belief || playerBelief(g, cfg.blind), cfg).slice(0, cfg.tradeWidth || 3);
+  if (!pairs.length) return null;
+  const depth = cfg.depth || 8;
+  const moves = [core.move].concat((core.top || []).slice(1, cfg.tradeMoves || 2).map(c => c.m)).filter(Boolean);
+  const same = (x, m) => x.pieceId === m.pieceId && x.r === m.r && x.c === m.c;
+  let best = null, bv = -Infinity;
+  for (const p of pairs) {
+    // A counted use kept for later is worth less as the turn limit nears: the margin falls to nothing at the limit.
+    const left = Math.max(0, 1 - (view.turnCount || 0) / (view.maxTurns || 60));
+    const margin = LAPSING[p.src] ? 0 : (cfg.tradeMargin != null ? cfg.tradeMargin : 0.05) * left;
+    for (const swap of [true, false]) {
+      const t = Engine.tradePick(view, 'player', p.a, p.b, swap);
+      if (!t || t.src !== p.src && !LAPSING[t.src]) continue;
+      for (const m of moves.length ? moves : [null]) {
+        const pre = s => {
+          if (!Engine.useAction(s, 'player', 'trade', t)) return false;
+          const mm = m && Engine.legalMoves(Engine.viewFor(s, 'player'), 'player').find(x => same(x, m));
+          if (mm) Engine.applyMove(s, mm);
+          return true;
+        };
+        // What a sampled world cannot see: its horrors keep no notes on your pieces, so a Lullaby that moves away from
+        // a horror gains nothing there that it gains in the real fight, where their notes narrow its square; such a
+        // move is worth cfg.volumeInfo (0.5) more.
+        const info = p.src === 'elasticDefense' && swap && p.away > 0 ? (cfg.volumeInfo != null ? cfg.volumeInfo : 0.5) : 0;
+        const v = playOut(core.worlds, null, cfg, depth, pre) - margin + info;
+        if (v > bv) { bv = v; best = t; }
+      }
+    }
+  }
+  // A chance that lapses with the turn is always taken (cfg.tradeLapse true): it costs nothing, and what a hidden piece
+  // is worth over the rest of the fight lies past the look-ahead; the look-ahead chooses the pair and trade or feint.
+  if (best && LAPSING[best.src] && cfg.tradeLapse === 'search') return { action: { id: 'trade', target: best } };
+  return best && bv > core.value ? { action: { id: 'trade', target: best } } : null;
+}
+
 function prodApproach(view, belief, scored) {
   if (!view.mods.player.prod || !(Engine.usesLeft(view, 'player', 'prod') > 0)) return [];
   const sus = view.pieces.filter(q => q.owner === 'enemy' && q.alive && !q.revealed && ((belief.pieces[q.id] || {}).probs || {}).mine >= 0.15);
@@ -429,8 +515,11 @@ function applyMasks(g, plan, rng, paid) {
 /* Tripwire turns a trap into a sensor where the horrors come: with it held, one trap goes to the front row (one
  * that is not beside the Volume when there is one; the plan's price: it no longer guards the book), in place of the
  * piece standing nearest the middle there (the lowest of the two middle ones), where the horrors come most. */
-function forwardTrap(g) {
-  if (!g.mods.player.tripwire || g.phase !== 'deploy') return false;
+function forwardTrap(g, cfg) {
+  // False Colors (roguelike pass 5, bot stage): a trap in the front row wearing a 1's face is attacked by anything, so
+  // with it held one trap goes forward too (cfg.colorsForward false keeps them back).
+  const colors = g.mods.player.falseColors && !(cfg && cfg.colorsForward === false);
+  if (!(g.mods.player.tripwire || colors) || g.phase !== 'deploy') return false;
   const front = Engine.zoneRows(g, 'player')[0], mid = (g.cols - 1) / 2;
   const mine = g.pieces.filter(p => p.owner === 'player' && p.alive);
   const book = mine.find(p => p.type === 'banner');
@@ -631,6 +720,9 @@ const RELIC_NEEDS = {
   grimoire: ['sapper'], telescope: ['seer'], silver_dagger: ['assassin'], dynamite: ['mine'], elder_sign: ['mine'],
   false_colors: ['mine'], covered_pit: ['mine'],
 };
+// How many of RELIC_NEEDS' kinds a rule wants to fire as often as its tags promise, and what each one short costs.
+const RELIC_MIN = { covered_pit: 2 };
+const RELIC_SHORT = 1.5;
 // How much of a link (a relic id, 'u:' a kind, 'q:' an ability, 'p:' an expedition) the run holds: a count.
 function linkHeld(run, link) {
   const [k, x] = link.indexOf(':') > 0 ? link.split(':') : ['r', link];
@@ -676,6 +768,10 @@ function relicWorth(id, run) {
   if (need) {
     const n = run.army.filter(u => need.indexOf(u.type) >= 0).length;
     v += n ? Math.min(1, 0.25 * (n - 1)) : -3;
+    // A rule that wants several of those pieces (Covered Pit: a trap that kills with an unmoved piece beside it, which
+    // a lone trap seldom does; roguelike pass 5 bot stage measured it) is worth RELIC_SHORT less for each one short.
+    const want = RELIC_MIN[id] || 0;
+    if (n && n < want) v -= RELIC_SHORT * (want - n);
   }
   if (R.order) { const old = (run.relics || []).find(h => h !== id && C.RELICS[h] && C.RELICS[h].order); if (old) v -= relicWorth(old, Object.assign({}, run, { relics: run.relics.filter(h => h !== old) })); }
   return v;
@@ -1036,7 +1132,7 @@ function makePlayer(kind, cfg) {
     },
     deploy(run, rng) {
       const g = run.fight.game;
-      forwardTrap(g);
+      forwardTrap(g, cfg);
       const bait = cfg.bait === false ? 0 : baitTrap(g, cfg.baitFaces);
       const colors = cfg.falseColors === false ? 0 : falseColorsMasks(g);
       return bait + colors + applyMasks(g, cfg.mask, rng, cfg.paidMasks);
@@ -1051,12 +1147,16 @@ function makePlayer(kind, cfg) {
       const acts = cfg.actions !== false;
       const canProd = acts && Engine.canAction(g, 'player', 'prod');
       const canFwd = acts && Engine.canAction(g, 'player', 'forward');
-      // Counterintelligence (roguelike pass 5): free of the turn, by the horrors' own rule (AI.chooseTrade): a revealed
-      // officer a horror could take soon (beside it, in a line, or two squares off at half) goes face down with a
-      // hidden partner beside it, traded towards the safer square, or feinted a third of the time; from turn 20 a
-      // revealed 5, 6 or 7 is hidden whatever. The move follows on the same turn.
-      if (acts && cfg.trade !== false && Engine.canAction(g, 'player', 'trade')) {
-        const a = AI.chooseTrade(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20 });
+      // The Trade action (roguelike pass 5): free of the turn. The smart player weighs it in its search (tradeCall);
+      // without a search, or with cfg.tradeMode 'heuristic', it trades by the horrors' own rule (AI.chooseTrade, with
+      // the bot's looser bars: a revealed officer a horror could take soon, from two squares off at half, or from turn
+      // 20 a revealed 5, 6 or 7 whatever; the Volume with a horror two squares off; Covered Pit and Shell Game at once).
+      const canTrade = acts && cfg.trade !== false && Engine.canAction(g, 'player', 'trade');
+      // A chance that lapses with the turn (Covered Pit, Shell Game) is taken by that rule in every mode (cfg.tradeLapse
+      // 'search' weighs it in the search instead: measured worse, HANDOFF.md, roguelike pass 5 bot stage).
+      const ruleOnly = !cfg.search || cfg.tradeMode === 'heuristic' ? null : cfg.tradeLapse === 'search' ? [] : LAPSING_SRC;
+      if (canTrade && (!ruleOnly || ruleOnly.length)) {
+        const a = AI.chooseTrade(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, only: ruleOnly || undefined });
         if (a) return { action: a };
       }
       const canSteel = acts && cfg.search && run.mode === 'run' && !Run.steelWhy(run);
@@ -1067,12 +1167,15 @@ function makePlayer(kind, cfg) {
       }
       this.steelThen = null;
       if (canProd) {
-        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
+        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
         if (a) return { action: a };
       }
       if (cfg.search) {
-        if (canProd || canFwd || canSteel) {
+        const lookTrade = canTrade && cfg.tradeMode !== 'heuristic';
+        if (canProd || canFwd || canSteel || lookTrade) {
           const core = searchCore(g, Object.assign({}, cfg, { always: true }), rng, tele);
+          const tr = lookTrade && tradeCall(g, cfg, core, core.belief);
+          if (tr) return tr;
           const a = (canProd && prodCall(g, cfg, core, core.belief || playerBelief(g, cfg.blind))) || (canFwd && forwardCall(g, cfg, core)) || (canSteel && steelCall(run, g, cfg, core));
           if (a && a.then) { this.steelThen = a.then; return { action: a.action }; }
           if (a) return a;
@@ -1086,4 +1189,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { RELIC_MIN, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

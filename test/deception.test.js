@@ -103,7 +103,7 @@ test('Engine.trade: a long move seen on one square is dropped unless every eligi
   assert.ok(d.pieces.p0.probs.major > 0, 'the 4 on the runner’s square keeps its weight');
 });
 
-test('Counterintelligence: which pieces it offers (a revealed piece, an unmoved hidden undisguised partner beside it, never a trap or the Volume)', () => {
+test('Counterintelligence: which pieces it offers (a revealed piece, an unmoved hidden undisguised partner within two squares, never a trap or the Volume)', () => {
   const s = hand([['warlord', 5, 3], ['major', 6, 3], ['mine', 5, 2], ['banner', 5, 4], ['seer', 4, 3], ['runner', 7, 0], ['sapper', 6, 6], ['colonel', 6, 5]],
     [['captain', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { counterintel: true, masks: 2 } });
   assert.deepEqual(targets(s, 'player'), [], 'nothing revealed, nothing offered');
@@ -144,8 +144,8 @@ test('Counterintelligence: its report line for both sides (never whether they tr
   assert.equal(f[0].seen, 'all');
   assert.ok(!('swap' in f[0].data), 'the entry never says whether they traded');
   C.setParty('order');
-  assert.equal(C.firedText(f[0], 'player', s), 'Counterintelligence: your Cultist (6) and a piece beside it go face down, unseen.');
-  assert.equal(C.firedText(f[0], 'enemy', s), 'Counterintelligence: their Cultist (6) and a piece beside it go face down; one is it.');
+  assert.equal(C.firedText(f[0], 'player', s), 'Counterintelligence: your Cultist (6) and a piece near it go face down, unseen.');
+  assert.equal(C.firedText(f[0], 'enemy', s), 'Counterintelligence: their Cultist (6) and a piece near it go face down; one is it.');
   assert.equal(C.zoneLine('player', s.zones.enemy[0]), 'Counterintelligence: one of these two, or both, is a Cultist (6).');
   assert.equal(C.factLine('player', s.factWhy.enemy.p0[0]), 'Counterintelligence: not a Chalk Sign or the Lullaby.');
   assert.equal(C.ruleIcon('counterintel', 'player', ['counterintelligence']), 'r_counter');
@@ -180,7 +180,7 @@ test('Counterintelligence runs mirrored: the horrors trade through the same acti
   assert.ok(ev);
   assert.equal(Engine.byId(s, 'e1').type, 'captain');
   assert.deepEqual(s.zones.player, [{ ids: ['e0', 'e1'], type: 'captain', n: 1, why: 'counterintel', atLeast: true }]);
-  assert.equal(C.firedText(fired(ev, 'counterintel')[0], 'player', s), 'Counterintelligence: their Curator (6) and a piece beside it go face down; one is it.');
+  assert.equal(C.firedText(fired(ev, 'counterintel')[0], 'player', s), 'Counterintelligence: their Curator (6) and a piece near it go face down; one is it.');
   // Your marks: one of the two is the 6, nothing else is lost.
   assert.equal(s.turn, 'enemy', 'their move still to come');
   // Not threatened, no trade: the 7 far off.

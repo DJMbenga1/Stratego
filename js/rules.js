@@ -567,13 +567,16 @@
     });
 
     // Counterintelligence: once a fight, free of the turn, a revealed piece of the holder's and an unmoved hidden
-    // piece of its beside it go face down, traded or not as the holder chooses, unseen. Neither may be a trap or the
+    // piece of its within two squares go face down, traded or not as the holder chooses, unseen. Neither may be a trap or the
     // Volume, and the partner wears no disguise (a face that came off would show which). The pair is public, so the
     // other side keeps "one of these two is the revealed rank" (a zone), what it knew of both, and the partner rule
     // itself (neither is a trap or the Volume: opts.known). It differs from the Burglars' sleight, which never
     // touches a revealed piece.
     defineRule({ id: 'counterintel', seen: 'all', uses: m => (m.counterintel ? 1 : 0) });
     const CI_NOT = ['mine', 'banner'];
+    // The partner stands within two squares, counting steps (roguelike pass 5, bot stage: beside it alone, the bot
+    // found a partner in under a fight in five; within two, in one in three; HANDOFF.md).
+    const CI_REACH = 2;
     Engine.defineTrade({
       id: 'counterintel', held: m => !!m.counterintel, known: CI_NOT,
       targets(view, side) {
@@ -581,9 +584,9 @@
         const out = [];
         for (const a of mine(view, side)) {
           if (!a.revealed || CI_NOT.indexOf(a.type) >= 0) continue;
-          for (const [dr, dc] of Engine.DIRS) {
-            const b = Engine.pieceAt(view, a.r + dr, a.c + dc);
-            if (!b || b.owner !== side || !b.alive || b.revealed || b.moved || b.mask || CI_NOT.indexOf(b.type) >= 0) continue;
+          for (const b of view.pieces) {
+            if (b === a || b.owner !== side || !b.alive || b.revealed || b.moved || b.mask || CI_NOT.indexOf(b.type) >= 0) continue;
+            if (Math.abs(a.r - b.r) + Math.abs(a.c - b.c) > CI_REACH) continue;
             out.push(tradeTarget('counterintel', a.id, b.id, true), tradeTarget('counterintel', a.id, b.id, false));
           }
         }
