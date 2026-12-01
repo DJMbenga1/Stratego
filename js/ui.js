@@ -40,13 +40,14 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
-  const settings = Object.assign({ deduce: 'marks', enemyView: false, sound: true, coach: true }, store.get('facedown.settings', {}));
+  const settings = Object.assign({ deduce: 'marks', enemyView: false, sound: true, }, store.get('facedown.settings', {}));
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {} }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
   const saveSettings = () => store.set('facedown.settings', settings);
   const saveMeta = () => store.set('facedown.meta', meta);
 
-  /* ---------- The coach: each rule explained once, the first time it comes up in play ---------- */
+  /* ---------- Tips: every rule explained, on its own page (How to play, Tips), never over the play ----------
+   * (owner, 1 Dec 2026: the coach that popped up in play is gone; whoever wants to learn more opens the page). */
   const TIPS = {
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
     lineup: () => `Choose who takes the field: up to ${C.CAP} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Lock the lineup (F) and they take their places; then you arrange yours.`,
@@ -79,21 +80,29 @@
   TIPS.rule_wake = () => { const g = game(), how = g && g.wake ? C.wakeHow(g.wake) : ''; return C.RULE_TIPS.wake + (how ? ' ' + how : ''); };
   TIPS.rule_withdraw = () => `Drawn back instead of lost. A seer (your ${P('seer')}, their ${E('seer')}) can do that once a fight, and some abilities and relics give more (the Planchette, every attack): both pieces are still revealed, so she can attack where nothing else dares.`;
   TIPS.maskDebt = () => 'A Borrowed Face has no limit: disguise as many pieces as you like. The free ones cost nothing; each one more shows the horrors one of your other pieces, at random, as the fight starts (never your Volume).';
-  function tip(id) {
-    if (!settings.coach || !TIPS[id]) return;
-    meta.tips = meta.tips || {};
-    if (meta.tips[id] || (ui.coach && ui.coach.id === id)) return;
-    if (ui.coach) { ui.coachQueue = (ui.coachQueue || []).filter(x => x !== id).concat(id); return; }
-    ui.coach = { id, text: TIPS[id]() };
+  // The Tips page, by subject. Each entry is [TIPS id, title].
+  const TIP_GROUPS = [
+    ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'The turn limit'], ['deploy', 'Setting up']]],
+    ['Masters', [['master', 'Masters'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
+    ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
+    ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['mad', 'Sanity at zero']]],
+  ];
+  // Rules, relics and actions, A to Z, one entry a name (the three ways to draw back share one).
+  function ruleTipList() {
+    const seen = new Set(), out = [];
+    for (const id of Object.keys(C.RULE_TIPS)) {
+      if (id === 'wake') continue;
+      const name = C.RULE_NAMES[id] || id;
+      if (seen.has(name)) continue;
+      seen.add(name);
+      out.push([id === 'withdraw' || /Withdraw$/.test(id) ? 'rule_withdraw' : 'rule_' + id, name]);
+    }
+    return out.sort((a, b) => a[1].localeCompare(b[1]));
   }
-  function coachDone() {
-    if (ui.coach) { meta.tips = meta.tips || {}; meta.tips[ui.coach.id] = true; saveMeta(); }
-    ui.coach = null;
-    while (ui.coachQueue && ui.coachQueue.length) { const n = ui.coachQueue.shift(); if (!(meta.tips || {})[n]) { ui.coach = { id: n, text: TIPS[n]() }; break; } }
-  }
-  function coachBox() {
-    if (!ui.coach || !settings.coach) return '';
-    return `<div class="box coach paper" role="note"><span class="coach-tag">How it works</span><span class="coach-text">${esc(ui.coach.text)}</span><button type="button" class="btn ghost" data-act="coach-ok">Got it</button></div>`;
+  function tipsPage() {
+    const card = ([id, title]) => { let t = ''; try { t = TIPS[id](); } catch (e) { t = ''; } return t ? `<li><b>${esc(title)}.</b> ${esc(t)}</li>` : ''; };
+    return TIP_GROUPS.map(([h, list]) => `<h3>${esc(h)}</h3><ul class="tips">${list.map(card).join('')}</ul>`).join('')
+      + `<h3>Rules, relics and actions</h3><ul class="tips">${ruleTipList().map(card).join('')}</ul>`;
   }
   function saveRun() {
     if (!run || run.mode !== 'run') return;
@@ -112,7 +121,7 @@
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
       busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
       fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false,
-      rules: null };   // the Rules in force card: null = as the phase has it (open while deploying), else open or shut
+    };
   }
 
   /* In the lineup step the fight has no game yet: the board, the rules and the horrors this lineup meets come from
@@ -182,10 +191,9 @@
    * Up to C.CAP pieces of the roster take the field; the rest wait on the bench. The horrors' army column shows, by
    * rank, the host this lineup would meet, and changes with every piece moved across. Locking the lineup places the
    * horrors (they never see your pieces); then you arrange yours (step two). */
-  const kindOf = f => f.kind === 'boss' ? 'A master: ' : f.kind === 'elite' ? 'An elite fight: ' : '';
   function lineupOpening() {
     const f = run.fight;
-    return `${kindOf(f)}${f.name}. Choose who takes the field: up to ${C.CAP} of your ${run.army.length} pieces.`;
+    return `Choose who takes the field: up to ${C.CAP}. Tap a piece to bench it or field it.`;
   }
   const lineupUnits = () => run.fight.lineup.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
   const benchUnits = () => run.army.filter(u => run.fight.lineup.indexOf(u.uid) < 0);
@@ -194,19 +202,6 @@
   const hostNow = () => Run.hostFor(run, run.fight.lineup) || {};
   const NUM_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
   const numWord = n => NUM_WORD[n] || String(n);
-  // "Horrors: one 7, three officers, seven others": their movers, the 7s, the ranks 4 to 6 and the rest.
-  function hostSummary(army) {
-    let sevens = 0, officers = 0, others = 0;
-    for (const [t, n] of Object.entries(army)) {
-      if (!INFO[t] || !INFO[t].mover) continue;
-      if (INFO[t].rank >= 7) sevens += n; else if (INFO[t].rank >= 4) officers += n; else others += n;
-    }
-    const bits = [];
-    if (sevens) bits.push(`${numWord(sevens)} 7${sevens > 1 ? 's' : ''}`);
-    if (officers) bits.push(`${numWord(officers)} officer${officers > 1 ? 's' : ''}`);
-    if (others) bits.push(`${numWord(others)} other${others > 1 ? 's' : ''}`);
-    return bits.join(', ') || 'none that move';
-  }
   // What changed in the horrors' army when a piece moved across: one more of a kind, one fewer, or one raised.
   function hostChange(before, after) {
     const more = [], fewer = [];
@@ -245,7 +240,6 @@
       ui.luSel = null;
     }
     if (!did) return;
-    tip('lineup');
     say(`${did} ${hostChange(before, hostNow())}`);
     ui.hostFresh = { before };
     SND.play('move');
@@ -256,7 +250,7 @@
     Run.lockLineup(run);
     ui.luSel = null; ui.luCur = null; ui.hostFresh = null; preview = null;
     const f = run.fight, g = f.game;
-    say(`${kindOf(f)}${Engine.armySize(g.armies.enemy)} horrors against your ${Engine.armySize(g.armies.player)}. They have taken their places. Take their ${E('banner')} or destroy every horror that can move. Arrange your pieces, then start.`, f.kind === 'boss' ? 'eld' : '');
+    say(`${Engine.armySize(g.armies.enemy)} horrors against your ${Engine.armySize(g.armies.player)}. Tap two of your pieces to swap them, then start.`, f.kind === 'boss' ? 'eld' : '');
     SND.play('select');
     render();
   }
@@ -285,7 +279,7 @@
     const res = Run.beginFight(run);
     ui.deploySel = null; ui.benchSel = null; ui.maskFor = null; ui.maskMode = false;
     // What happened as the fight began goes into the report: the firings first (a reveal leads), then the rest.
-    const items = [line('The fight is on. Probe with cheap pieces; strike when you’re sure.')];
+    const items = [line('The fight is on.')];
     const fired = Engine.firedFor({ fired: res.fired }, 'player');
     for (const e of fired) items.push(firedLine(e));
     for (const n of res.notes) {
@@ -295,7 +289,6 @@
     }
     items.push(...twistLines(res));
     setReport(items, 'As the fight began');
-    ruleTips(fired);
     if (res.sanityLoss) floatSanity(-res.sanityLoss);
     if (res.reveals.length) { ui.flips = res.reveals.slice(); SND.play('reveal'); }
     render();
@@ -336,8 +329,7 @@
       const ev = x !== y && Run.useAction(run, 'sleight', { a: x, b: y });
       if (ev) {
         const a = byId(ui.sleightFirst), e = Engine.firedFor(ev, 'player').find(f => f.rule === 'sleight');
-        setReport([firedLine(e, `Sleight of hand: your ${nm('player', a.type)} and ${nm('player', p.type)} trade places. The horrors saw nothing.`)]);
-        ruleTips(Engine.firedFor(ev, 'player')); SND.play('shuffle');
+        setReport([firedLine(e, `Sleight of hand: your ${nm('player', a.type)} and ${nm('player', p.type)} trade places. The horrors saw nothing.`)]); SND.play('shuffle');
       }
       ui.sleightMode = false; ui.sleightFirst = null;
       return render();
@@ -386,8 +378,7 @@
     ui.tradeA = null; ui.tradeB = null;
     if (ev) {
       const fired = Engine.firedFor(ev, 'player'), e = fired.find(f => f.rule === t.src);
-      setReport([firedLine(e, C.tradeReport(t.src, at, bt, swap))].concat(fired.filter(f => f !== e).map(f => firedLine(f))));
-      ruleTips(fired); SND.play('shuffle');
+      setReport([firedLine(e, C.tradeReport(t.src, at, bt, swap))].concat(fired.filter(f => f !== e).map(f => firedLine(f)))); SND.play('shuffle');
     }
     return render();
   }
@@ -479,12 +470,6 @@
     if (!e) return text ? line(text, 'other', 'rule') : null;
     return line(text || C.firedText(e, 'player', game()), C.firedKind(e), 'rule', { icon: C.ruleIcon(e.rule, e.side, run && run.relics), rule: e.rule });
   }
-  // The coach explains each rule the first time it fires, whichever side holds it.
-  function ruleTips(fired) {
-    if (!run || run.mode !== 'run') return;
-    for (const e of fired || []) if (!(e.data && (e.data.tooDeep || e.data.refused))) tip('rule_' + e.rule);
-  }
-
   /* How a master's shuffle is told: the dream shifts for the floor VI masters, the shelves for the others. */
   function shuffleWords() {
     const boss = (run && run.fight && run.fight.boss) || (ui.lastFight && ui.lastFight.boss);
@@ -553,14 +538,7 @@
     setReport(items);
     ui.fresh = true;
     if (run.mode === 'run') {
-      ruleTips(fired);
-      if (ev.attack && ev.side === 'player' && !ev.attack.defWasRevealed) tip('reveal');
-      if (ev.attack && ev.attack.defType === 'mine' && ev.side === 'player') tip('trap');
-      if (ev.attack && (ev.attack.by || []).indexOf('pincer') >= 0) tip('rule_pincer');
       // Soft Shoes: a 1's two-square move, or any two-square move by a side that holds it, read as "a runner or a 1".
-      if (ev.far && !ev.attack && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) === 2 && g.mods[ev.side].softShoes) tip('rule_softShoes');
-      if (ev.side === 'enemy' && !ev.attack && !ev.wasRevealed && ev.firstMove) tip('moved');
-      if (g.pieces.some(p => p.owner === 'player' && !p.alive && p.type !== 'banner') && g.phase === 'battle') tip('fallen');
     }
     if (ev.attack) {
       const r = ev.attack.result, mine = ev.side === 'player';
@@ -579,7 +557,6 @@
       ui.woke = { boss: run.fight.boss, burst: ev.woke.burst, lines: burst.map(it => it.text).slice(0, 3) };
       setTimeout(() => SND.play('reveal'), 150);
       if (ev.shuffled) SND.play('shuffle');
-      tip('rule_wake');
     }
     if (ev.sanityLoss) floatSanity(-ev.sanityLoss);
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
@@ -806,7 +783,7 @@
     return `<section class="title-screen">
       <div class="title-art" aria-hidden="true"><div class="scene"></div></div>
       <h1 class="logo">None of Us<br>May Wake</h1>
-      <p class="tagline">A game of hidden ranks, like Stratego, six floors deep. Every piece starts face down: attack to find out what the horrors are, and keep them guessing about yours. Lose a fight and the descent is over.</p>
+      <p class="tagline">Stratego against hidden horrors, six floors deep. Lose a fight and the descent is over.</p>
       <div class="menu-list">
         ${canContinue ? `<button type="button" class="btn" data-act="continue">Resume the descent</button>` : ''}
         <button type="button" class="btn ${canContinue ? 'ghost' : ''}" data-act="starts">Begin a new descent</button>
@@ -827,27 +804,56 @@
     return true;
   }
   function unlockText(u) { return u.floor ? `Reach Floor ${ROMAN[u.floor - 1]} to unlock.` : 'Come back up from the Vault to unlock.'; }
+  /* The expedition wheel: one expedition at a time in the middle, its neighbours to either side, turned by the
+   * arrows (or the arrow keys, A and D, or a click on a neighbour). It goes round: past the last comes the first. */
+  const startIds = () => Object.keys(C.STARTS).filter(id => id !== 'library');
+  let wheelAt = null, wheelDir = 0;
+  function wheelIndex() {
+    const ids = startIds();
+    if (wheelAt == null) wheelAt = Math.max(0, ids.indexOf(meta.startPick));
+    return (wheelAt % ids.length + ids.length) % ids.length;
+  }
+  function turnWheel(d, to) {
+    const n = startIds().length;
+    wheelAt = to != null ? to : (wheelIndex() + d + n) % n;
+    wheelDir = d;
+    SND.play('tick');
+    render();
+  }
+  function wheelCard(id, k, idx) {
+    const s = C.STARTS[id], open = partyOpen(id);
+    const units = `<div class="units">${s.units.slice().sort(byRank).map(t => `<span>${unitSpr('player', t, '', id)}</span>`).join('')}</div>`;
+    if (k) return `<article class="box start-card wheel-card side-card pos${k} ${open ? '' : 'locked'}" data-act="wheel-to" data-id="${idx}" aria-label="${esc(s.name)}"><h2>${esc(s.name)}</h2>${units}</article>`;
+    return `<article class="box start-card wheel-card pos0 ${open ? '' : 'locked'}" aria-live="polite">
+      <h2>${esc(s.name)}</h2>
+      <p class="party-short">${esc(s.short)}</p>
+      ${units}
+      <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
+      <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p>
+      <p class="dim">${s.units.length} pieces · ${s.silver} silver · ${s.sanity} sanity</p>
+      ${open ? `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>` : `<p class="amb lock-line">${unlockText(s.unlock)}</p>`}
+    </article>`;
+  }
   function renderStarts() {
-    const ids = Object.keys(C.STARTS).filter(id => id !== 'library');
-    const cards = ids.map(id => {
-      const s = C.STARTS[id], open = partyOpen(id);
-      return `<article class="box start-card ${open ? '' : 'locked'}">
-        <h2>${esc(s.name)}</h2>
-        <p class="party-short">${esc(s.short)}</p>
-        <div class="units">${s.units.slice().sort(byRank).map(t => `<span title="${esc(s.names[t])} (${INFO[t].mover ? INFO[t].rank : esc(rankOf(t).toLowerCase())})">${unitSpr('player', t, '', id)}</span>`).join('')}</div>
-        <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
-        <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p>
-        <p class="dim">${s.units.length} pieces · ${s.silver} silver · ${s.sanity} sanity</p>
-        ${open ? `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>` : `<p class="amb">${unlockText(s.unlock)}</p>`}
-      </article>`;
-    }).join('');
+    const ids = startIds(), n = ids.length, at = wheelIndex();
+    const reach = Math.min(2, Math.floor((n - 1) / 2));
+    let cards = '';
+    for (let k = -reach; k <= reach; k++) { const i = (at + k + n) % n; cards += wheelCard(ids[i], k, i); }
+    const dots = ids.map((id, i) => `<span class="wheel-dot ${i === at ? 'on' : ''} ${partyOpen(id) ? '' : 'locked'}"></span>`).join('');
+    const spin = wheelDir < 0 ? 'spin-l' : wheelDir > 0 ? 'spin-r' : '';
+    wheelDir = 0;
     const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
     const depthUi = maxD ? `<section class="box depth-box"><div class="depth-head"><h2>Depth ${d}</h2>
-        <span class="row"><button type="button" class="btn ghost" data-act="depth-down" ${d <= 0 ? 'disabled' : ''}>Shallower</button><button type="button" class="btn ghost" data-act="depth-up" ${d >= maxD ? 'disabled' : ''}>Deeper</button></span></div>
-        ${d ? `<ol class="depth-rules">${C.DEPTHS.slice(0, d).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="muted">The descent as it was first made.</p>'}
-        <p class="dim">Each time you come back up from the Vault, the next depth opens.</p></section>` : '';
-    return `<section class="screen-head"><h1>Choose your expedition</h1><p>Every party plays the same ranks (${maxRank()} down to 1, traps and the book) but changes one rule of the fight, and grows its own way during the descent.</p></section>
-      ${depthUi}<div class="starts">${cards}</div><div class="center"><button type="button" class="btn ghost" data-act="title">Back</button></div>`;
+        <span class="row"><button type="button" class="btn ghost small" data-act="depth-down" ${d <= 0 ? 'disabled' : ''}>Shallower</button><button type="button" class="btn ghost small" data-act="depth-up" ${d >= maxD ? 'disabled' : ''}>Deeper</button></span></div>
+        ${d ? `<ol class="depth-rules">${C.DEPTHS.slice(0, d).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}</section>` : '';
+    return `<section class="screen-head compact"><h1>Choose your expedition</h1></section>
+      <div class="wheel" role="group" aria-label="Expeditions">
+        <button type="button" class="btn ghost wheel-arrow" data-act="wheel" data-id="-1" aria-label="Previous expedition">${spr('i_left', '', '<')}</button>
+        <div class="wheel-track ${spin}">${cards}</div>
+        <button type="button" class="btn ghost wheel-arrow" data-act="wheel" data-id="1" aria-label="Next expedition">${spr('i_right', '', '>')}</button>
+      </div>
+      <div class="wheel-dots" aria-hidden="true">${dots}</div>
+      ${depthUi}<div class="center"><button type="button" class="btn ghost" data-act="title">Back</button></div>`;
   }
 
   /* ---------- Map ---------- */
@@ -909,30 +915,24 @@
       nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'} title="${esc(label)}">
         <span class="plate">${icon}</span><span class="lbl">${esc(label)}</span></button>`;
     }
-    const help = !run.pos ? 'Choose where to begin. Paths lead down to the master of the floor.' : 'Choose your next step.';
     const A = C.ACTS[run.act - 1];
-    const came = (run.reinforced || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
-    const master = C.BOSSES[Run.bossOf(run, run.act)];
-    const intro = run.newFloor ? `<section class="box floor-intro"><h2>Floor ${ROMAN[run.act - 1]}: ${esc(A.name)}</h2>
-      <ul class="rules">${(C.FLOOR_RULES[run.act] || []).map(x => `<li>${esc(x)}</li>`).join('')}<li>Its master: <b>${esc(master.name)}</b>. ${esc(Run.masterRules(run, run.act)[0] || '')}</li></ul>
-      ${came.length && run.act > 1 ? `<p class="amb">Word went up the stair, and more of the town came down after you: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${articleFor(nm('player', u.type))} ${esc(pl('player', u.type))}</span>`).join(', ')}.</p>` : ''}</section>` : '';
+    const came = run.newFloor && run.act > 1 ? (run.reinforced || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean) : [];
     const r = run.result;
-    tip('map');
-    const cap = C.CAP;
-    return `<div class="map-wrap ${intro || ui.coach ? 'has-top' : ''}">
-      ${intro || ui.coach ? `<div class="map-top">${coachBox()}${intro}</div>` : ''}
+    // One side box: the floor's rule, its master and what the master does, and the last fight's result.
+    return `<div class="map-wrap">
       <section class="box map-box">
-        <div class="map-head"><h2>${intro ? 'The way down' : `Floor ${ROMAN[run.act - 1]}: ${esc(C.ACTS[run.act - 1].name)}`}</h2><span class="muted">${help}</span></div>
+        <div class="map-head"><h2>Floor ${ROMAN[run.act - 1]}: ${esc(A.name)}</h2></div>
         ${ui.outcome ? `<p class="good outcome">${esc(ui.outcome)}</p>` : ''}
         <div class="map"><canvas class="paths" aria-hidden="true" data-paths='${JSON.stringify(paths)}'></canvas>${nodes}</div>
         <div class="legend">${Object.entries(NODE_INFO).filter(([k]) => k !== 'boss').map(([, v]) => `<span>${spr(v.icon, '', v.name[0])}${v.name}</span>`).join('')}</div>
       </section>
       <aside class="side">
-        <section class="box"><h2>The master of the floor</h2>
-          <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><h3>${esc(boss.name)}</h3></div><ul class="rules">${Run.masterRules(run, run.act).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        <section class="box">
+          <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><div><h3>${esc(boss.name)}</h3><span class="muted">The master of the floor</span></div></div>
+          <ul class="rules">${Run.masterRules(run, run.act).map(x => `<li>${esc(x)}</li>`).join('')}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}</ul>
         </section>
-        ${r ? `<section class="box"><h2>Last fight</h2><p class="${r.won ? 'good' : 'bad'}" style="margin:0">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke, and you fell back.' : '.'}</p></section>` : ''}
-        <p class="dim party-line">${run.army.length} pieces and the ${esc(P('banner'))}; up to ${cap} take the field. See them in the Army tab.</p>
+        ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}
+        ${r ? `<p class="${r.won ? 'good' : 'bad'} party-line">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke.' : ''}</p>` : ''}
       </aside></div>`;
   }
 
@@ -964,9 +964,8 @@
     const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(id)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
-      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} piece${run.army.length === 1 ? '' : 's'}, and the ${esc(P('banner'))}. The roster has no limit; up to ${cap} take the field; the lineup you lock stays from fight to fight, and new pieces wait on the bench.</p>
+      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} piece${run.army.length === 1 ? '' : 's'} and the ${esc(P('banner'))} · up to ${cap} take the field</p>
         ${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}
-        <p class="muted">${canDismiss ? `You can dismiss a piece here: it goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought. It cannot be undone.` : 'You can dismiss a piece at a rest site, at the trader, or on a screen that offers pieces.'}</p>
         ${canDismiss ? '<div class="row"><button type="button" class="btn ghost small" data-act="dismiss-pick">Dismiss a piece</button></div>' : ''}</div>
         <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
         <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p></div>
@@ -984,19 +983,6 @@
     const f = ui.lastFight || run.fight;
     const isBoss = f.kind === 'boss';
     const lu = inLineup();
-    if (run.mode === 'run' && !ui.lastFight) {
-      if (lu) { tip('lineup'); if (run.army.length > C.CAP) tip('roster'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); if (isBoss && g.wake) tip('rule_wake'); }
-      else if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); if (isBoss && g.wake) tip('rule_wake'); }
-      if (g.phase === 'battle') {
-        tip('battle');
-        if (g.turnCount >= g.maxTurns - 10 && !g.twists.some(t => t.kind === 'timer')) tip('dawn');
-        const sel = ui.sel && byId(ui.sel);
-        if (sel && sel.type === 'runner') tip('runner');
-        if (sel && Engine.movesFor(g, sel).some(m => m.attack)) tip('attack');
-      }
-      if (mad()) tip('mad');
-      if (g.mods && g.mods.player.shaken && (lu || g.phase === 'deploy')) tip('rule_shaken');
-    }
     const status = lu ? 'Lineup' : g.phase === 'deploy' ? 'Deploy' : g.phase === 'over' ? endTitle(g).title : ui.busy || g.turn === 'enemy' ? 'The horrors move…' : ui.sel ? `Move your ${nm('player', byId(ui.sel).type)}` : 'Your move';
     const turn = lu ? 'Step 1 of 2' : g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}/${g.maxTurns}`;
     const rep = ui.report && ui.report.items ? ui.report : { items: [] };
@@ -1010,17 +996,19 @@
     const ruleCls = x => /^Asleep:/.test(x) ? ' class="asleep"' : /^Awake/.test(x) ? ` class="awake${wake && wake.awake ? ' now' : ''}"` : '';
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
+    /* The board fills the height. On a wide screen the fight's name, the report and the hint stand above your army
+     * (left), the buttons and the fight's own rules above theirs (right); on a phone they stack above the board. */
     return `<div class="fight">
-      <div class="fight-top">
-        <section class="box fight-bar ${isBoss ? 'boss' : ''}" aria-label="The fight">
+      <section class="arena ${lu ? 'lu' : ''}" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
+        <section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
           <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}</span></div></div>
-          <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more} more</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
-          <div class="acts row">${acts.buttons}${ui.lastFight ? '' : `<button type="button" class="btn ghost chip-rules ${rulesOpen(g) ? 'on' : ''}" data-act="rulesin" aria-expanded="${rulesOpen(g)}">Rules in force</button>`}</div>
-          ${rules.length ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${rules.map(x => `<li${ruleCls(x)}>${esc(x)}</li>`).join('')}</ul>` : ''}
+          <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more}</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
         </section>
-        ${coachBox()}${rulesBox(g, f, isBoss)}${acts.extra}
-      </div>
-      <section class="arena" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
+        <section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
+          <div class="acts row">${acts.buttons}${ui.lastFight ? '' : `<button type="button" class="btn ghost" data-act="rulesin">Fight rules</button>`}</div>
+          ${rules.length ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${rules.map(x => `<li${ruleCls(x)}>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${acts.extra}
+        </section>
         ${lu ? lineupRoster('player') : renderRoster('player')}
         <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderWake()}${renderEndcard()}</div></div>
         ${lu ? lineupRoster('enemy') : renderRoster('enemy')}
@@ -1039,17 +1027,11 @@
     return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${pl('player', u.type)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}`)}">${unitSpr('player', u.type)}${rk}${badge}</button>`;
   }
   function lineupActions() {
-    const f = run.fight, n = f.lineup.length, empty = Math.max(0, C.CAP - n), why = Run.lockWhy(run);
-    const line = lineupUnits().sort(byUnit), bench = benchUnits().sort(byUnit);
-    let hint = ui.kbd ? 'Arrows choose a piece, Enter moves it across. F locks the lineup.'
-      : 'Tap a piece to move it between the lineup and the bench. Lock the lineup, then arrange your pieces.';
-    if (ui.luSel) hint = ui.kbd ? 'Enter on a piece in the lineup swaps it out; Esc lets the bench piece go.' : 'Tap a piece in the lineup to swap it out, or the bench piece again to let it go.';
+    const why = Run.lockWhy(run);
+    let hint = '';
+    if (ui.luSel) hint = 'Now the piece it replaces.';
     else if (why) hint = why;
-    const bar = `<div class="lu-bar"><b class="lu-count ${rolled('lineup', n)}">Pieces ${n}/${C.CAP}</b>${empty ? `<span class="lu-empty">${numWord(empty)} place${empty > 1 ? 's' : ''} left empty</span>` : '<span class="lu-empty">every place filled</span>'}<span class="lu-host">Horrors: ${esc(hostSummary(hostNow()))}</span></div>`;
-    const extra = `<section class="box lineup" aria-label="Who takes the field">${bar}
-      <div class="lu-row"><span class="lu-label">Taking the field</span><div class="lu-tray">${line.map((u, i) => lineupChip(u, 0, i)).join('') || '<span class="muted">Nobody yet.</span>'}</div></div>
-      <div class="lu-row lu-bench"><span class="lu-label">Bench</span><div class="lu-tray">${bench.map((u, i) => lineupChip(u, 1, i)).join('') || '<span class="muted">Nobody waits on the bench.</span>'}</div></div></section>`;
-    return { hint: `<span class="hint ${ui.luSel || why ? 'warn' : ''}">${esc(hint)}</span>`, extra,
+    return { hint: hint ? `<span class="hint warn">${esc(hint)}</span>` : '', extra: '',
       buttons: `<button type="button" class="btn" data-act="lock" ${why ? 'disabled' : ''}>Lock lineup</button>` };
   }
   /* The army columns in the lineup step: yours as the lineup stands, theirs as that lineup would meet them, by rank
@@ -1063,27 +1045,29 @@
     const groups = TYPES.filter(t => army[t]).sort(byRank).map(t => {
       const n = army[t], fresh = before ? Math.max(0, n - (before[t] || 0)) : 0, name = nm(side, t);
       let chips = '';
-      if (you && t !== 'banner') for (const u of lineupUnits().filter(x => x.type === t).sort(byUnit)) chips += `<span class="pc you" data-tip="unit:${u.uid}" tabindex="0" role="img" aria-label="${esc('Your ' + name + ', in the lineup')}">${unitSpr(side, t)}${rkTag(t)}</span>`;
+      if (you && t !== 'banner') for (const u of lineupUnits().filter(x => x.type === t).sort(byUnit)) chips += lineupChip(u, 0);
       else for (let i = 0; i < n; i++) chips += `<span class="pc ${R.cls} ${you ? '' : 'hidden'} ${i >= n - fresh ? 'new' : ''}" data-tip="type:${side}:${t}" tabindex="0" role="img" aria-label="${esc(name)}">${unitSpr(side, t)}${rkTag(t)}</span>`;
       const star = ruled.indexOf(t) >= 0 ? '<span class="ruled">✦</span>' : '';
       return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}</div><div class="rg-pcs">${chips}</div></div>`;
     }).join('');
     const total = Object.values(army).reduce((a, b) => a + b, 0);
-    const small = you ? `${run.fight.lineup.length} fielded · ${benchUnits().length} on the bench` : `${total} pieces · as this lineup meets them`;
-    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${small}</small></div>${groups}</section>`;
+    const small = you ? `<span class="${rolled('lineup', run.fight.lineup.length)}">${run.fight.lineup.length}/${C.CAP}</span> fielded` : `${total} pieces`;
+    const bench = you ? benchUnits().sort(byUnit) : [];
+    // The bench stands first, so a piece sent there stays in sight; tap it to bring it back.
+    const benchUi = bench.length ? `<div class="rg lu-bench"><div class="rg-head"><span class="rg-rk word">Bench</span></div><div class="rg-pcs">${bench.map(u => lineupChip(u, 1)).join('')}</div></div>` : '';
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${small}</small></div>${benchUi}${groups}</section>`;
   }
 
-  /* The Rules in force card (docs/ROGUELIKE.md 3.9): both sides' rules for this fight, under the bar, never over
-   * the board. Open while you deploy (on a wide screen); the "Rules in force" chip (T) opens and shuts it. */
-  // On a phone the card would push the board off the screen, so there it waits for its button even at deployment.
-  // In the lineup step it waits for its button too, so the lineup's rows and the board keep the room.
-  const rulesOpen = g => !ui.lastFight && (ui.rules != null ? ui.rules : !inLineup() && g.phase === 'deploy' && window.innerWidth >= 700 && window.innerHeight >= 640);
-  function rulesBox(g, f, isBoss) {
-    if (!rulesOpen(g)) return '';
+  /* The Rules in force card (docs/ROGUELIKE.md 3.9): both sides' rules for this fight, in its own window (the
+   * Fight rules button, T), so it never pushes the board about. */
+  function rulesBox() {
+    const g = game(), f = ui.lastFight || run.fight;
+    if (!g || !f) return '';
+    const isBoss = f.kind === 'boss';
     const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
     const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`;
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
-    return `<section class="box rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>`;
+    return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>`;
   }
 
   function renderBoard() {
@@ -1213,7 +1197,7 @@
   function renderActions() {
     const g = game();
     if (ui.lastFight) {
-      return { hint: '<span class="hint">Every horror is shown now.</span>', extra: '',
+      return { hint: '', extra: '',
         buttons: `${ui.showEnd ? '' : '<button type="button" class="btn ghost" data-act="result">Result</button>'}
         <button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button>` };
     }
@@ -1223,17 +1207,16 @@
       const lanes = AI.openLanes(g, 'player').map(c => 'abcdefghij'[c]);
       let hint = AI.bannerExposed(g, 'player') ? `<span class="hint warn">Nothing stands in front of your ${P('banner')}. A ${E('runner')} could fly straight at it.</span>`
         : lanes.length ? `<span class="hint warn">Open lane${lanes.length > 1 ? 's' : ''} at ${lanes.join(', ')}: ${C.plural('enemy', 'runner')} can fly into your back row there.</span>`
-          : `<span class="hint">${ui.kbd ? 'Press Enter on two of your squares to swap them. F starts the fight.' : 'Tap two of your squares to swap them.'}</span>`;
+          : '';
       let maskUi = '';
       if (ui.maskMode) {
         // A Borrowed Face (maskDebt): as many disguises as you like; past the free ones, each shows one of yours.
         // used and owed are the engine's own counts (Engine.masksUsed, masksOwed): a Two-faced piece's face is free.
         const debt = g.mods.player.maskDebt, free = Math.max(0, masks - used), owed = Engine.masksOwed(g, 'player');
-        hint = `<span class="hint">Disguise: tap one of your pieces, then choose what the horrors will think it is. ${debt
+        hint = `<span class="hint">Disguise: choose one of your pieces, then its false face. ${debt
           ? (free ? `(${free} free left; each one more shows the horrors one of your other pieces)` : `(no free one left: ${owed ? `${owed} of your pieces will be shown` : 'each one more shows the horrors one of your other pieces'})`)
           : `(${free} left)`}</span>`;
-        if (debt && !free) tip('maskDebt');
-        if (g.mods.player.falseColors) { tip('rule_falseColors'); hint = hint.replace('</span>', ' False Colors: your traps’ disguises are free, and one may wear your Lullaby’s face.</span>'); }
+        if (g.mods.player.falseColors) { hint = hint.replace('</span>', ' False Colors: your traps’ disguises are free, and one may wear your Lullaby’s face.</span>'); }
         const p = ui.maskFor && byId(ui.maskFor);
         if (p) {
           // Never the book's face, but under False Colors a trap may wear it (Engine.canMask has the last word).
@@ -1250,9 +1233,8 @@
         <button type="button" class="btn" data-act="start">Start fight</button>` };
     }
     const sel = ui.sel && byId(ui.sel);
-    let hint = ui.kbd ? 'Arrows move the cursor, Enter acts, N picks your next piece, Esc cancels. Red rings are attacks.'
-      : canHover ? 'Click a piece, then a square. Red rings are attacks. Point at any piece to read it.' : 'Tap a piece, then a square. Red rings are attacks.';
-    if (mad()) hint = 'Your sanity is gone: your pencil marks no longer make sense, and you cannot steel yourself. Rest to recover.';
+    let hint = '';
+    if (mad()) hint = 'Sanity gone: no pencil marks, no Steel. Rest to recover.';
     const myTurn = g.phase === 'battle' && g.turn === 'player' && !ui.busy;
     // One button per action the side holds (Engine.ACTIONS: Forward!, Sleight, Raise), each with its key: the
     // action's own (Q), or the next free one when two actions share it.
@@ -1269,7 +1251,6 @@
           // Forced March: after a step that was not an attack, the same piece may move again (the lock is lifted).
           if (on) hint = ex.armed ? (ex.lock == null ? 'Forced March: move again, the same piece or another.' : 'Forward!: now move a different piece.')
             : m.forcedMarch ? 'Forward!: make the first of two moves. After a step that is not an attack, the same piece may move again.' : 'Forward!: move two different pieces this turn.';
-          if (myTurn && m.forcedMarch && Engine.canForward(g, 'player')) tip('rule_forcedMarch');
           acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="forward"${k} ${myTurn && Engine.canForward(g, 'player') ? '' : 'disabled'}>Forward! (${uses.forward || 0})</button>`);
         } else if (A.id === 'sleight') {
           if (ui.sleightMode) hint = ui.sleightFirst ? 'Sleight: now the second piece to trade with.' : 'Sleight: choose one of your pieces that hasn’t moved.';
@@ -1281,9 +1262,7 @@
           const counted = srcs.every(t => t.id in uses), left = srcs.reduce((n, t) => n + (uses[t.id] || 0), 0);
           const can = myTurn && Engine.canAction(g, 'player', 'trade');
           const offered = can ? tradeTargets() : [];
-          // The coach explains each source the first time it has something to offer.
-          for (const t of srcs) if (offered.some(x => x.src === t.id)) tip('rule_' + t.id);
-          const live = srcs.filter(t => offered.some(x => x.src === t.id && (!ui.tradeA || x.a === ui.tradeA)));
+                    const live = srcs.filter(t => offered.some(x => x.src === t.id && (!ui.tradeA || x.a === ui.tradeA)));
           const H = (k) => (live.length ? live : srcs).map(t => C.TRADE_HINT[t.id] && C.TRADE_HINT[t.id][k]).filter((x, i, a) => x && a.indexOf(x) === i).join(', or ');
           // The source the button stands for: once the pair is chosen, the one the trade will use (Engine.tradePick: a
           // source with no count before a counted one); before that, the one with something to offer, uncounted first.
@@ -1307,7 +1286,6 @@
           acts.push(`<button type="button" class="btn ${ui.tradeMode ? 'on' : 'eld'}" data-act="trade"${k} ${can ? '' : 'disabled'}>${icon}${esc(name)}${counted ? ` (${left})` : ''}</button>`);
         } else if (A.id === 'prod') {
           const can = myTurn && Engine.canAction(g, 'player', 'prod');
-          if (can) tip('rule_prod');
           if (ui.prodMode) hint = prodBy() ? 'Prodding Rod: now the hidden horror beside it to prod. It costs your turn and shows your piece.' : 'Prodding Rod: choose your 3 (or a piece with Forgery-sense) to prod with.';
           acts.push(`<button type="button" class="btn ${ui.prodMode ? 'on' : 'eld'}" data-act="prod"${k} ${can ? '' : 'disabled'}>${spr('r_rod', '', '')}Prod</button>`);
         } else if (A.id === 'steel') {
@@ -1315,7 +1293,6 @@
           const on = Engine.steeled(g, 'player'), why = run.mode === 'run' ? Run.steelWhy(run) : (Engine.canAction(g, 'player', 'steel') ? null : 'Not now.');
           const can = myTurn && !why, cost = run.mode === 'run' ? Run.steelCost(run) : 0, spent = !on && !(Engine.usesLeft(g, 'player', 'steel') > 0);
           if (on) hint = 'Steeled: if this turn’s attack would lose, your piece draws back instead. Both are still revealed.';
-          if (can) tip('rule_steel');
           acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="steel"${k} ${can || (on && myTurn) ? '' : 'disabled'} aria-pressed="${on}" title="${esc(why || 'Steel yourself: this turn’s attack, if it would lose, draws back.')}">${spr('i_steel', '', '')}${on ? 'Steeled' : spent ? 'Steel spent' : 'Steel'}${cost && !on && !spent ? ` <span class="cost">−${cost}</span>` : ''}</button>`);
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run);
@@ -1334,7 +1311,7 @@
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
     }
     const action = acts.join('');
-    return { hint: `<span class="hint">${hint}</span>`, buttons: action, extra: '' };
+    return { hint: hint ? `<span class="hint">${hint}</span>` : '', buttons: action, extra: '' };
   }
 
   /* The banner when a master wakes (docs/VARIETY.md item 2): over the board, like the end card, until it is read.
@@ -1520,9 +1497,9 @@
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') {
       art = unitSpr('player', o.type); title = pl('player', o.type); kind = (o.slot === 'specialist' ? 'A specialist' : 'A new piece') + (INFO[o.type].mover ? '' : ` · ${rankOf(o.type)}`); text = C.rulesLine('player', o.type);
-      if (o.quirks && o.quirks.length) { extra = quirkLines(o.quirks); kind += ` · ${C.TIER_NAME[C.QUIRKS[o.quirks[0]].tier || 1]} ability`; tip('ability'); }
+      if (o.quirks && o.quirks.length) { extra = quirkLines(o.quirks); kind += ` · ${C.TIER_NAME[C.QUIRKS[o.quirks[0]].tier || 1]} ability`; }
     }
-    else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = C.relicKind(r); text = r.text; extra = relicNotes(o.id); tip('rarity'); }
+    else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = C.relicKind(r); text = r.text; extra = relicNotes(o.id); }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
       art = spr('i_star', '', '★'); title = 'A refit'; kind = `3 parts · you have ${run.parts || 0}`; text = 'Rebuild one piece:';
@@ -1547,13 +1524,11 @@
       const qs = (o.choices || [{ q: o.q }]).map(c => c.q);
       extra = quirkLines(qs);
       choices = qs.map((q, i) => ({ i, label: C.QUIRKS[q].name, why: Run.offerWhy(run, o, i) }));
-      tip('teach');
     }
     else if (o.kind === 'retrain') {
       const to = C.RETRAIN[u.type];
       art = badgeArt(to, 'i_retrain'); title = `Retrain your ${pl('player', u.type)}`; kind = `Becomes ${pl('player', to)} · keeps its abilities`; text = C.rulesLine('player', to);
       if (u.quirks.length) extra = quirkLines(u.quirks);
-      tip('calling');
     }
     else {
       // A promotion: the next rank, or a calling; where two roles are above it, a button for each.
@@ -1562,7 +1537,6 @@
       kind = `${tos.length > 1 ? 'Choose its calling' : 'Becomes ' + pl('player', tos[0])}${unitNote(u) ? ' · ' + unitNote(u) : ''}`;
       text = tos.length > 1 ? '' : (tos[0] ? C.rulesLine('player', tos[0]) : '');
       if (tos.length > 1) { extra = `<ul class="callings">${tos.map(t => `<li><b>${esc(pl('player', t))}</b> ${esc(C.rulesLine('player', t))}</li>`).join('')}</ul>`; choices = tos.map((t, i) => ({ i, label: pl('player', t), why: Run.offerWhy(run, o, i) })); }
-      if (!INFO[u.type].mover || !C.PROMOTE[u.type]) tip('calling');
     }
     const afford = price == null || run.silver >= price;
     // A card that cannot be taken (its piece gone, or nothing left it can take) says why.
@@ -1590,26 +1564,22 @@
   const dismissBtn = () => (run.army.some(u => !Run.dismissWhy(run, u.uid)) ? '<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss a piece</button>' : '');
   function renderReward() {
     const p = run.pending;
-    tip('lanes');
-    const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');   // then: an offered ability calls the coach
+    const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.boss ? ['It is dead', 'Something precious lies where it fell. Take one card, or take silver.']
-      : elite ? ['Spoils', 'The elite guarded more than the others. Take one card, or take silver.']
-        : ['Spoils', 'More pieces, a new rule, or better pieces? Take one card, or take silver.'];
+    const head = p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p></section>
-      ${coachBox()}${dismissedNote()}<div class="cards">${cards}</div>
+      ${dismissedNote()}<div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver</button>${dismissBtn()}</div>`;
   }
   /* The stair after a master (docs/ROGUELIKE.md 6): take 2 of 4 who came down after you (3 of 5 from Floor V), or
    * spend one pick on the lesson. */
   function renderStair() {
     const p = run.pending, left = Run.stairLeft(run);
-    tip('stair');
     const cards = p.offers.map((o, i) => offerCard(o, 'stair', i, null, p.taken.indexOf(i) >= 0)).join('')
       + (p.teach ? offerCard(p.teach, 'stair', 'teach', null, p.taken.indexOf('teach') >= 0) : '');
     const took = (run.reinforced || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
-    return `<section class="screen-head"><h1>The stair</h1><p>Word went up the stair, and more of the town came down after you. Take ${left} more${p.teach ? ', or spend a pick on the lesson' : ''}. New pieces wait on the bench.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
-      ${coachBox()}${dismissedNote()}
+    return `<section class="screen-head"><h1>The stair</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section>
+      ${dismissedNote()}
       <div class="stair-art">${spr('i_stair', '', '#')}<span class="stair-left"><b>${left}</b> of ${p.picks} picks left${took.length ? ` · came down: ${took.map(u => esc(pl('player', u.type))).join(', ')}` : ''}</span></div>
       <div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="stair-done">Go down${left < p.picks ? ' with these' : ' alone'}</button>${dismissBtn()}</div>`;
@@ -1617,15 +1587,14 @@
   /* The Dig's find (docs/ROGUELIKE.md 6): keep one of two relics, or leave both; the reward screen follows. */
   function renderFind() {
     const p = run.pending;
-    tip('find');
-    return `<section class="screen-head"><h1>${spr('i_find', '', '#')} A find</h1><p>The diggers turned something up in the spoil. Keep one; the spoils of the fight come next.</p></section>
-      ${coachBox()}<div class="cards">${p.find.map((id, i) => offerCard({ kind: 'relic', id }, 'find', i)).join('')}</div>
+    return `<section class="screen-head"><h1>${spr('i_find', '', '#')} A find</h1><p>Keep one, or leave both.</p></section>
+      <div class="cards">${p.find.map((id, i) => offerCard({ kind: 'relic', id }, 'find', i)).join('')}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="find" data-id="">Leave ${p.find.length > 1 ? 'both' : 'it'}</button></div>`;
   }
   function renderRecruit() {
     const cards = run.pending.offers.map((o, i) => offerCard(o, 'recruit', i)).join('');
-    return `<section class="screen-head"><h1>Lantern in the fog</h1><p>Survivors have found your camp. One of them can join you.</p></section>
-      ${coachBox()}${dismissedNote()}<div class="cards">${cards}</div>
+    return `<section class="screen-head"><h1>Lantern in the fog</h1><p>One of them can join you.</p></section>
+      ${dismissedNote()}<div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="recruit" data-id="">Turn them away</button>${dismissBtn()}</div>`;
   }
   function renderShop() {
@@ -1635,11 +1604,10 @@
       .filter(([k]) => k !== 'teach' || run.army.some(u => !Run.studyWhy(run, u)));
     const hands = p.units.map((o, i) => offerCard(o, 'buy-unit', i, o.price, p.sold.indexOf('unit' + i) >= 0)).join('');
     const prov = p.provisions || [];
-    if (prov.length || p.units.some(o => o.slot === 'specialist')) tip('provisions');
-    return `<section class="screen-head"><h1>The trader</h1><p>A wagon with its lamps lit, parked where no road should be. He takes silver and doesn’t ask questions.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
-      ${coachBox()}${dismissedNote()}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one, a trap and a specialist.</p><div class="cards">${hands}</div>
+    return `<section class="screen-head"><h1>The trader</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section>
+      ${dismissedNote()}<h2 class="section">Hands for hire</h2><div class="cards">${hands}</div>
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
-      ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><p class="muted" style="margin:0 6px">Silver and sanity, not new rules. Two on the shelf this visit.</p><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
+      ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
       <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
       <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
@@ -1647,9 +1615,8 @@
     const canStudy = run.army.some(u => !Run.studyWhy(run, u));
     const canTrain = run.army.some(u => Run.canPromote(u, run));
     const reWhy = run.pending && run.pending.retrained ? 'One piece retrains a night.' : run.sanity < C.SANITY.retrain ? `It takes ${C.SANITY.retrain} sanity.` : !run.army.some(u => !Run.retrainWhy(run, u)) ? 'No 2 or 1 can retrain.' : '';
-    if (canStudy || !reWhy) tip('camp');
-    return `<section class="screen-head"><h1>A fire in the dark</h1><p>For one night, nothing comes. Choose how to spend it.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
-      ${coachBox()}<div class="cards">
+    return `<section class="screen-head"><h1>A fire in the dark</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : '<p>One night: choose how to spend it.</p>'}</section>
+      <div class="cards">
         <article class="box card paper"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${Run.restAmount(run)} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
         <article class="box card paper"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank. A 1 takes up the calling of either 2, a runner becomes a 3.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${canTrain ? '' : 'disabled'}>Choose who</button></article>
         <article class="box card paper"><span class="art">${spr('i_teach', '', '?')}</span><h3>Study</h3><p>Teach one piece one of two abilities, common or uncommon.</p><button type="button" class="btn" data-act="study-pick" data-id="camp" ${canStudy ? '' : 'disabled'}>Choose who</button></article>
@@ -1658,7 +1625,7 @@
       <h2 class="section">Before you sleep</h2>
       <div class="cards camp-extra">
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
-        <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece back up the stair. One that has fought goes with ${C.DISMISS_SILVER} silver. Your roster holds ${run.army.length}, with no limit.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
+        <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
   }
   function renderEvent() {
@@ -1717,6 +1684,8 @@
     if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
       body = `<div class="insp-head"><span class="tile">${spr(r.icon, '', '◆')}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicNotes(modal.id)}`;
+    } else if (modal.kind === 'rif') {
+      body = rulesBox();
     } else if (modal.kind === 'menu') {
       const inRun = page === 'run' && run;
       body = `<h2>Settings</h2>
@@ -1726,8 +1695,6 @@
           <option value="odds" ${settings.deduce === 'odds' ? 'selected' : ''}>Pencil marks and odds</option></select></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
-        <label class="check" for="opt-coach"><input type="checkbox" id="opt-coach" data-set="coach" ${settings.coach ? 'checked' : ''}><span>Coach: explain each rule the first time it comes up</span></label>
-        <button type="button" class="btn ghost" data-act="coach-reset">Show every tip again</button>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
           ${run.mode === 'run' ? '<p class="dim">The descent is saved in this browser. Resume it from the title screen.</p>' : ''}` : ''}`;
     } else if (modal.kind === 'sanity') {
@@ -1740,7 +1707,11 @@
     } else if (modal.kind === 'howto') {
       const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
       const rankRows = TYPES.slice().sort(byRank).map(t => `<tr><td class="rk">${rankOf(t)}</td><td>${esc(P(t))}</td><td>${esc(E(t))}</td><td>${esc(C.rules('player', t, game() ? game().mods : undefined).slice(1).join(' '))}</td></tr>`).join('');
-      body = `<h2>How to play</h2><div class="rules-page">
+      const sec = modal.sec === 'tips' ? 'tips' : 'rules';
+      const stab = (id, label, k) => sec === id ? `<span class="tab on" role="tab" aria-selected="true">${label}</span>` : `<button type="button" class="tab" role="tab" aria-selected="false" data-act="howto-sec" data-id="${id}" data-k="${k}">${label}</button>`;
+      const head = `<div class="howto-head"><h2>How to play</h2><div class="tabs" role="tablist" aria-label="Section">${stab('rules', 'Rules', 'R')}${stab('tips', 'Tips', 'T')}</div></div>`;
+      if (sec === 'tips') body = `${head}<div class="rules-page">${tipsPage()}</div>`;
+      else body = `${head}<div class="rules-page">
         <p class="lead">A game of hidden ranks, like Stratego. Both sides set their pieces face down. You know what the horrors brought, never where each one stands.</p>
         <h3>Win a fight</h3>
         <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. At the turn limit (60) the side with the larger share of its strength still standing wins: each side is measured against what it brought, its higher ranks weighing more, so hiding a crowd of small pieces does not win. Equal shares are a draw. <b>A lost or drawn fight ends the descent.</b></p>
@@ -2034,8 +2005,9 @@
         const right = roomR >= 260 && (onLeft || roomL < 260);
         fit(right ? roomR : roomL); x = right ? b.right + m : b.left - m - tw;
       } else x = onLeft ? b.right - tw : b.left;
-      // Never over the bar above the arena (its buttons and the coach) when the card fits below it.
-      y = Math.max(arena.getBoundingClientRect().top, r.top + r.height / 2 - th / 2);
+      // Never over the panels above the armies (the report and the buttons) when the card fits below them.
+      const top = Math.max(arena.getBoundingClientRect().top, ...[...arena.querySelectorAll('.fight-info, .fight-acts')].map(e => e.getBoundingClientRect().bottom + m));
+      y = Math.max(top, r.top + r.height / 2 - th / 2);
     }
     // An offer card's details go below it, so the cards beside it (and their buttons) stay in sight.
     if (x == null && el.classList.contains('card') && r.bottom + m + th <= vh) { x = r.left; y = r.bottom + m; }
@@ -2142,15 +2114,16 @@
         resumeFight(); render(); return;
       }
       case 'starts': page = 'starts'; modal = null; return render();
-      case 'begin': return startRun(id);
-      case 'coach-ok': coachDone(); return render();
+      case 'begin': meta.startPick = id; return startRun(id);
+      case 'wheel': return turnWheel(+id);
+      case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
       case 'wake-ok': return wakeDone();
       case 'forward': case 'action': {
         const ev = Run.useAction(run, act === 'forward' ? 'forward' : id, null);
-        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); ruleTips(fired); }
+        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); }
         return render();
       }
-      case 'rulesin': ui.rules = !rulesOpen(game()); return render();
+      case 'rulesin': modal = { kind: 'rif' }; hideTip(); return render();
       case 'report-more': {
         // The move's whole report, beside the board; pressed again (or a click elsewhere), it closes.
         if (tipFrom && tipFrom.key === 'report' && tipFrom.src === 'pin') hideTip();
@@ -2169,7 +2142,7 @@
       case 'trade-go': return tradeGo(id === '1');
       case 'steel': {
         const ev = Run.useAction(run, 'steel', null);
-        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); ruleTips(fired); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); }
+        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); }
         return render();
       }
       case 'raise': {
@@ -2177,12 +2150,11 @@
         if (out) {
           const p = byId(out.raised), fired = Engine.firedFor(out, 'player');
           const others = fired.filter(e => e.rule !== 'raise').map(e => firedLine(e));
-          setReport([firedLine(fired.find(e => e.rule === 'raise'), `The tide gives back: your ${pl('player', p.type)} rises on your back row, face down.`), ...twistLines(out), ...others]);
-          ruleTips(fired); floatSanity(-out.sanityLoss); SND.play('gaze');
+          setReport([firedLine(fired.find(e => e.rule === 'raise'), `The tide gives back: your ${pl('player', p.type)} rises on your back row, face down.`), ...twistLines(out), ...others]); floatSanity(-out.sanityLoss); SND.play('gaze');
         }
         return render();
       }
-      case 'coach-reset': meta.tips = {}; saveMeta(); ui.coach = null; ui.coachQueue = []; return render();
+      case 'howto-sec': modal.sec = id; { const d = document.querySelector('#modal .rules-page'); if (d) d.scrollTop = 0; } return render();
       case 'depth-up': case 'depth-down': {
         const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
         meta.depthPick = Math.max(0, Math.min(maxD, d + (act === 'depth-up' ? 1 : -1))); saveMeta(); SND.play('tick'); return render();
@@ -2204,7 +2176,7 @@
       case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; return render();
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
-      case 'start': ui.rules = null; return beginFight();
+      case 'start': return beginFight();
       case 'lu': lineupToggle(id); return render();
       case 'lock': return lockLineup();
       // Battle
@@ -2291,8 +2263,8 @@
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
-    continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'F',
-    'coach-ok': 'O', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'coach-reset': 'R', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    begin: 'Enter', continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'F',
+    'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
   const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
@@ -2373,6 +2345,8 @@
       const onBtn = t && t.tagName === 'BUTTON';   // a focused button (a chip reached by Tab) is pressed by the browser
       if ((e.key === 'Enter' || e.key === ' ') && !onBtn && ui.kbd && luCursorUid()) { e.preventDefault(); lineupToggle(luCursorUid()); render(); return; }
     }
+    // The expedition wheel turns on the left and right arrows (or A and D).
+    if (page === 'starts' && !modal && ARROWS[e.key] && ARROWS[e.key][1]) { e.preventDefault(); turnWheel(ARROWS[e.key][1]); return; }
     if (boardShown() && ARROWS[e.key]) { e.preventDefault(); moveCursor(...ARROWS[e.key]); return; }
     if (boardShown() && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nextPiece(e.shiftKey ? -1 : 1); return; }
     const onButton = t && t.tagName === 'BUTTON';
@@ -2412,6 +2386,15 @@
       render();
     });
     document.addEventListener('keydown', onKey);
+    // A swipe across the expedition wheel turns it.
+    let swipe = null;
+    document.addEventListener('touchstart', e => { swipe = e.target.closest('.wheel') && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+    document.addEventListener('touchend', e => {
+      if (!swipe || page !== 'starts') return;
+      const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) turnWheel(dx < 0 ? 1 : -1);
+    }, { passive: true });
     bindTips();
     // Right-click on the board cancels whatever is half done, as Escape does.
     document.addEventListener('contextmenu', e => {

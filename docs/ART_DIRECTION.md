@@ -12,7 +12,7 @@ frames round it are quiet, and supporting panels never outshine it.
 | --- | --- | --- |
 | **Oak and brass** | panels (`.box`), the HUD, army columns, dialogs' frames | the party's own equipment |
 | **Violet-stained metal** | anything that belongs to the horrors (their column, their tokens, a master's medallion) | the horrors' side is always recognisable by material, not only by colour |
-| **Catalogue card** (paper) | details cards, the coach, offers (rewards, recruits, trader), event pages, the rules and settings | information you read: dark ink on bone, the most legible surface |
+| **Catalogue card** (paper) | details cards, offers (rewards, recruits, trader), event pages, the rules and settings | information you read: dark ink on bone, the most legible surface |
 | **Carved stone** | the board's housing; coordinates are engraved in it | the board is a floor of the dungeon |
 | **Brass plate** | primary buttons, rank plaques on your pieces | things you press or own |
 | **Iron plate** | secondary buttons | quieter than brass |

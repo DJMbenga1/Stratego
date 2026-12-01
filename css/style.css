@@ -225,26 +225,60 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .start-card .btn { margin-top: auto; }
 .start-card .units .spr { width: 32px; height: 32px; }
 
+/* The expedition wheel: the chosen expedition in the middle, its neighbours to either side, smaller and darker the
+ * farther round they are. A turn slides the cards in from the side it came from, in a few steps. */
+.screen-head.compact { margin-bottom: 8px; }
+.screen-head.compact h1 { font-size: 56px; }
+.wheel { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.wheel-arrow { flex: none; min-width: 52px; min-height: 72px; padding: 0 6px; }
+.wheel-arrow .spr { width: 32px; height: 32px; }
+.wheel-track { flex: 0 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.wheel-card { text-align: left; }
+.wheel-card.pos0 { flex: none; width: min(420px, 100%); min-height: 460px; z-index: 2; }
+.wheel-card.pos0 .units .spr { width: 40px; height: 40px; }
+.wheel-card.side-card { flex: none; width: 170px; cursor: pointer; opacity: .62; filter: brightness(.8); }
+.wheel-card.side-card h2 { font-size: 20px; }
+.wheel-card.side-card .units .spr { width: 24px; height: 24px; }
+.wheel-card.side-card:hover { opacity: .9; filter: none; transform: translateY(-2px); }
+.wheel-card.side-card { min-height: 300px; }
+.wheel-card.pos-2, .wheel-card.pos2 { width: 130px; min-height: 240px; opacity: .35; filter: brightness(.6); }
+.wheel-card.pos-2 .units, .wheel-card.pos2 .units { display: none; }
+.wheel-card.side-card.locked::after { width: 40px; height: 40px; background-size: 40px 40px; }
+.wheel-track.spin-r > .wheel-card { animation: wheel-r calc(var(--tick) * 3) steps(3); }
+.wheel-track.spin-l > .wheel-card { animation: wheel-l calc(var(--tick) * 3) steps(3); }
+@keyframes wheel-r { from { transform: translateX(48px); } }
+@keyframes wheel-l { from { transform: translateX(-48px); } }
+.wheel-dots { display: flex; justify-content: center; gap: 8px; margin: 12px 0; }
+.wheel-dot { width: 10px; height: 10px; background: #3d3150; box-shadow: 0 2px 0 var(--void); }
+.wheel-dot.on { background: var(--brass-l); }
+.wheel-dot.locked:not(.on) { background: #241d30; }
+.lock-line { margin-top: auto !important; }
+@media (max-width: 1180px) { .wheel-card.pos-2, .wheel-card.pos2 { display: none; } }
+@media (max-width: 760px) {
+  .wheel-card.side-card { display: none; }
+  .wheel-card.pos0 { min-height: 0; }
+  .wheel-arrow { min-width: 40px; }
+  .wheel { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .wheel-track > .wheel-card { animation: none !important; } }
+
 /* ---------- Map: a dark survey chart ---------- */
-.map-wrap { display: grid; gap: 10px; grid-template-areas: "top" "map" "side"; grid-template-columns: minmax(0, 1fr); }
-.map-top { grid-area: top; display: grid; gap: 10px; }
+.map-wrap { display: grid; gap: 10px; grid-template-areas: "map" "side"; grid-template-columns: minmax(0, 1fr); }
 .map-box { grid-area: map; padding: 6px 10px; display: flex; flex-direction: column; border-image: var(--sk-panel-open); background: var(--sk-tex-chart) 0 0 / 128px 128px; background-clip: padding-box; }
 .map-wrap > .side { grid-area: side; align-content: start; }
+.map-wrap > .side .insp-head h3 { margin: 0 0 2px; }
+.map-wrap > .side .rules .floor-rule { color: var(--muted); }
 .map-head { display: flex; justify-content: space-between; gap: 4px 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
 .map-head h2 { margin: 0; color: #e6dcbc; }
-.map-head .muted { color: #b3a37f; font-size: 15px; text-transform: uppercase; letter-spacing: .1em; }
 .map-box .outcome { margin: 2px 6px; }
 .map { position: relative; height: max(460px, calc(100svh - 300px)); max-height: 760px; margin: 8px 6px 4px; background: var(--sk-compass) 100% 100% / 124px 124px no-repeat; }
-.party-line { margin: 0; font-size: 15px; }
-.floor-intro .rules { margin-bottom: 0; }
+.party-line { margin: 0; font-size: 15px; padding: 0 6px; }
 @media (min-width: 900px) {
-  .map-wrap { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); grid-template-areas: "map top" "map side"; grid-template-rows: auto minmax(0, 1fr); align-items: start; }
-  .map-wrap:not(.has-top) { grid-template-areas: "map side" "map side"; }
-  .map-top .floor-intro { margin-bottom: 0; }
+  .map-wrap { grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); grid-template-areas: "map side"; align-items: start; }
 }
 @media (min-width: 900px) and (min-height: 620px) {
-  body.fit .map-wrap { flex: 1 1 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
-  body.fit .map-wrap > .side, body.fit .map-top { overflow-y: auto; min-height: 0; }
+  body.fit .map-wrap { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  body.fit .map-wrap > .side { overflow-y: auto; min-height: 0; }
   body.fit .map-box { min-height: 0; }
   body.fit .map { flex: 1 1 0; height: auto; max-height: none; min-height: 380px; }
 }
@@ -285,73 +319,60 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 
 /* ---------- Fight layout ---------- */
 .fight { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.fight-top { display: grid; gap: 6px; min-width: 0; }
-.fight-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 2px 6px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
-.fight-bar > .report { flex: 1 1 460px; }
-@media (max-width: 699px) { .fight-bar > .report { flex-basis: 100%; } }
-.fight-id { display: flex; gap: 10px; align-items: center; flex: 0 1 auto; min-width: 0; }
+/* The fight's name, the report and the hint (above your army on a wide screen), and the buttons with the fight's own
+ * rules (above theirs). On a phone they stack above the board. */
+.fight-info { grid-area: info; display: grid; gap: 4px; align-content: start; min-width: 0; padding: 2px 6px 4px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
+.fight-acts { grid-area: acts; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.fight-id { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .fight-id > div { display: grid; gap: 4px; min-width: 0; }
 .fight-id .name { font: 400 24px/1 var(--title); color: var(--ink); text-shadow: 0 2px 0 var(--void); }
-.fight-bar.boss .fight-id .name { color: var(--glow); }
-.fight-id .turn { color: var(--muted); white-space: nowrap; font-size: 15px; text-transform: uppercase; letter-spacing: .1em; display: flex; gap: 8px; align-items: center; }
-.fight-id .turn .tc { color: var(--ink); padding-left: 20px; background: var(--ic-turn) 0 50% / 16px 16px no-repeat; }
+.fight-info.boss .fight-id .name { color: var(--glow); }
+.fight-id .turn { color: var(--muted); font-size: 15px; text-transform: uppercase; letter-spacing: .1em; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+.fight-id .turn .tc { color: var(--ink); padding-left: 20px; background: var(--ic-turn) 0 50% / 16px 16px no-repeat; white-space: nowrap; }
 /* A master's portrait sits in a violet medallion. */
-.fight-id .tile, .fight-id .tile.foe { width: 50px; height: 50px; background: var(--sk-medal) 0 0 / 50px 50px no-repeat; border: 0; border-image: none; }
-.fight-id .tile .spr { width: 32px; height: 32px; margin: -2px 0 0 -2px; }
-.fight-bar .acts { flex: 0 1 auto; min-width: 0; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.fight-bar .acts .btn { min-height: 44px; }
-/* A master's rules (or the horrors' doctrine): the bar's last row, each behind a broken red seal. */
+.fight-id .tile, .fight-id .tile.foe { width: 44px; height: 44px; background: var(--sk-medal) 0 0 / 44px 44px no-repeat; border: 0; border-image: none; }
+.fight-id .tile .spr { width: 28px; height: 28px; margin: -2px 0 0 -2px; }
+.fight-acts .acts { min-width: 0; flex-wrap: wrap; gap: 6px; }
+.fight-acts .acts .btn { min-height: 40px; flex: 1 1 auto; }
+/* A master's rules (or the horrors' doctrine), each behind a broken red seal. */
 .fight-rules {
-  flex: 1 1 100%; margin: 2px 0 0; padding: 6px 0 2px; list-style: none;
-  border-top: 2px solid #2b2438; box-shadow: 0 -2px 0 #07060b;
-  display: flex; flex-wrap: wrap; gap: 2px 22px; font-size: 15px; line-height: 1.3; color: var(--ink);
+  margin: 0; padding: 4px 6px; list-style: none; display: grid; gap: 2px; font-size: 15px; line-height: 1.25; color: var(--ink);
+  border-width: var(--sk-rail-bw); border-image: var(--sk-rail); border-style: solid;
 }
 .fight-rules li { padding-left: 22px; background: var(--ic-twist) 0 0 / 16px 16px no-repeat; }
-/* A short window: the bar and the coach close up, so the board keeps the height. */
-@media (min-width: 900px) and (max-height: 900px) {
-  .fight-bar { gap: 2px 12px; }
-  .fight-bar > .report { flex-basis: 340px; font-size: 15px; line-height: 1.25; }
-  .fight-id .tile, .fight-id .tile.foe { width: 44px; height: 44px; background-size: 44px 44px; }
-  .fight-id .tile .spr { width: 28px; height: 28px; }
-  .fight-bar .acts .btn { min-height: 40px; }
-  .fight-rules { padding-top: 4px; gap: 0 18px; }
-  .fight-top > .coach .coach-text { font-size: 15px; line-height: 1.3; }
-  .fight-top > .coach .btn { min-height: 30px; font-size: 15px; padding: 0 6px; }
-.coach .btn .hk { font-size: 15px; }
-}
-@media (max-width: 699px) {
-  .fight-bar { gap: 4px 10px; }
-  .fight-bar > .acts { order: 1; }
-  .fight-bar > .report { order: 2; font-size: 15px; line-height: 1.25; }
-  .fight-bar > .fight-rules { order: 3; }
-  .fight-bar .acts .btn { min-height: 40px; }
-  .fight-top > .coach .coach-text { font-size: 15px; line-height: 1.3; }
-}
 .arena { --rw: 0px; --rwmax: 168px; --gap: 6px; min-width: 0; }
-.arena-in { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); grid-template-areas: "theirs" "stage" "yours"; }
+.arena-in { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); grid-template-areas: "info" "acts" "theirs" "stage" "yours"; }
 .arena-in > .stage { grid-area: stage; }
 .arena-in > .armycol.you { grid-area: yours; }
 .arena-in > .armycol.foe { grid-area: theirs; }
 .stage { display: grid; justify-items: center; }
 .housing { width: min(100%, max(300px, calc(100svh - 150px))); }
 @media (min-width: 900px) {
-  .arena { --rw: 108px; }
-  .arena-in { grid-template-columns: var(--rw) minmax(0, 1fr) var(--rw); grid-template-areas: "yours stage theirs"; align-items: start; }
+  .arena { --rw: 150px; }
+  .arena-in { grid-template-columns: var(--rw) minmax(0, 1fr) var(--rw); grid-template-areas: "info info info" "acts acts acts" "yours stage theirs"; align-items: start; }
 }
 @media (min-width: 1240px) { .arena { --rw: 156px; --rwmax: 220px; } }
 @media (min-width: 900px) and (min-height: 620px) {
   body.fit .fight { flex: 1 1 0; min-height: 0; }
-  body.fit .fight-top { flex: none; }
-  body.fit .arena { flex: 1 1 0; min-height: 300px; container-type: size; }
+  body.fit .arena { --rw: 190px; --rwmax: 280px; flex: 1 1 0; min-height: 300px; container-type: size; }
   body.fit .arena-in {
     --side: clamp(var(--rw), calc((100cqw - 100cqh * var(--cols) / var(--rows)) / 2 - var(--gap)), var(--rwmax));
     --bw: min(calc(100cqw - 2 * var(--side) - 2 * var(--gap)), calc(100cqh * var(--cols) / var(--rows)));
-    height: 100%; grid-template-columns: var(--side) var(--bw) var(--side); grid-template-rows: calc(var(--bw) * var(--rows) / var(--cols));
-    justify-content: center; align-content: center; align-items: stretch;
+    height: 100%; grid-template-columns: var(--side) var(--bw) var(--side); grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "info stage acts" "yours stage theirs";
+    justify-content: center; align-content: stretch; align-items: stretch;
   }
-  body.fit .stage { min-height: 0; place-items: center; }
+  body.fit .arena-in > .fight-info, body.fit .arena-in > .fight-acts { align-self: start; }
+  body.fit .stage { grid-row: 1 / span 2; min-height: 0; place-items: center; }
   body.fit .housing { width: 100%; }
   body.fit .armycol { overflow-y: auto; overscroll-behavior: contain; }
+  /* In a side column the report may take three lines, so nothing is cut short; it keeps two lines' room. */
+  body.fit .fight-info .rep-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  body.fit .fight-info .report { min-height: 56px; font-size: 16px; line-height: 1.25; }
+}
+@media (min-width: 1240px) and (min-height: 620px) { body.fit .arena { --rw: 230px; --rwmax: 400px; } }
+@media (max-width: 699px) {
+  .fight-info .report { font-size: 15px; line-height: 1.25; }
 }
 .arena.shake .arena-in { animation: shake calc(var(--tick) * 4) steps(4); }
 @keyframes shake { 25% { transform: translate(-4px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-2px, 0); } }
@@ -412,10 +433,8 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   .rg-nm { display: none; }
   .pc { --pc: 28px; }
 }
-@media (min-width: 900px) and (max-width: 1239px) {
-  .rg { display: grid; }
-  .rg-nm { display: none; }
-}
+@media (min-width: 900px) and (max-width: 1239px) { .rg { display: grid; } }
+@media (min-width: 1240px) and (min-height: 620px) { body.fit .armycol .pc { --pc: 44px; } }
 .tile.hidden-kind .spr { filter: grayscale(1) brightness(.6); }
 .report { min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 20px; line-height: 1.25; padding: 2px 8px; border-style: solid; border-width: var(--sk-slot-bw); border-image: var(--sk-slot); }
 .rep-body { display: grid; gap: 2px; min-width: 0; }
@@ -597,41 +616,27 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .unit-chip.sel .muted { color: #5c3f16; }
 .unit-chip[disabled] { border-image: var(--sk-btn-off); color: #5d5568; cursor: not-allowed; }
 .mask-pick { display: flex; flex-wrap: wrap; gap: 6px; }
-.fight-top .bench { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 6px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
-.fight-top .bench > .dim, .fight-top .bench > .muted { font-size: 15px; }
-.fight-top .bench > .dim { flex: 1 1 100%; }
-.fight-top .bench .tray, .fight-top .mask-pick { gap: 4px; }
-.fight-top .unit-chip { font-size: 15px; line-height: 1.15; }
-.fight-top .unit-chip .spr { width: 32px; height: 32px; }
+.fight-acts .bench { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 6px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
+.fight-acts .bench > .dim, .fight-acts .bench > .muted { font-size: 15px; }
+.fight-acts .bench > .dim { flex: 1 1 100%; }
+.fight-acts .bench .tray, .fight-acts .mask-pick { gap: 4px; }
+.fight-acts .unit-chip { font-size: 15px; line-height: 1.15; }
+.fight-acts .unit-chip .spr { width: 32px; height: 32px; }
 
-/* ---------- The lineup (step one of the deploy): a rail with the bar, then the lineup's row and the bench's ---------- */
-.fight-top .lineup { display: grid; gap: 2px; padding: 2px 6px 4px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
-.lu-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.lu-count { font: 400 20px/1 var(--px); color: var(--brass-l); letter-spacing: .04em; }
-.lu-count.roll { animation: roll calc(var(--tick) * 4) steps(4); }
-.lu-host { color: var(--glow); }
-.lu-row { display: flex; align-items: center; gap: 4px 10px; min-width: 0; }
-.lu-label { flex: none; width: 9.5em; font-size: 15px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
-.lu-tray { display: flex; flex-wrap: wrap; gap: 4px 4px; padding: 4px 4px 0; min-width: 0; flex: 1 1 auto; border-style: solid; border-width: 0 6px 8px 6px; border-image: var(--sk-shelf); }
-.lu-tray .muted { font-size: 15px; padding: 6px 0; }
+/* ---------- The lineup (step one of the deploy): your army column is the lineup, with the bench below it ---------- */
 /* A chip in the lineup is a button: brass for yours, lifted under the pointer; the bench's are quieter. */
-.pc.lu-chip { padding: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: pointer; --pc: 36px; }
-.lu-row.lu-bench .pc.lu-chip { border-image: var(--sk-chip-hidden); }
-.lu-row.lu-bench .pc.lu-chip .spr { filter: brightness(.8); }
+.pc.lu-chip { padding: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rg.lu-bench .pc.lu-chip { border-image: var(--sk-chip-hidden); }
+.rg.lu-bench .pc.lu-chip .spr { filter: brightness(.8); }
 .pc.lu-chip:hover { transform: translateY(-2px); }
 .pc.lu-chip:active { transform: translateY(2px); }
 .pc.lu-chip.sel::after, .pc.lu-chip.cursor::after { content: ''; position: absolute; inset: -6px; border-style: solid; border-width: 12px; border-image: var(--sk-brk-sel); z-index: 3; pointer-events: none; }
-.lu-row.lu-bench .pc.lu-chip.sel { border-image: var(--sk-chip-you); transform: translateY(-4px); }
-.lu-row.lu-bench .pc.lu-chip.sel .spr { filter: none; }
+.rg.lu-bench .pc.lu-chip.sel { border-image: var(--sk-chip-you); transform: translateY(-4px); }
+.rg.lu-bench .pc.lu-chip.sel .spr { filter: none; }
 .pc.lu-chip.cursor::after { border-image: var(--sk-brk-cur); }
 /* A horror the last change brought: its chip flashes amber for a few frames. */
 .pc.new { animation: newfoe calc(var(--tick) * 8) steps(4); }
 @keyframes newfoe { 0%, 50% { filter: brightness(2.2) sepia(1) saturate(3); } }
-@media (max-width: 699px) {
-  .lu-row { display: grid; gap: 0; }
-  .lu-label { width: auto; }
-  .pc.lu-chip { --pc: 32px; }
-}
 
 /* ---------- Side cards ---------- */
 .side { display: grid; gap: 10px; }
@@ -786,8 +791,6 @@ body.blink .spr.f2.blinker { display: block; }
 .wall-eye { position: absolute; inset: 8%; display: grid; place-items: center; z-index: 2; pointer-events: none; }
 .wall-eye .spr { width: 100%; height: 100%; }
 .cell.eye { cursor: help; }
-.floor-intro { margin-bottom: 10px; }
-.floor-intro p { margin: 0 0 6px; max-width: 70ch; }
 .cell.lake::after { box-shadow: inset 2px 2px 0 rgba(7, 6, 11, .6), inset -2px -2px 0 rgba(255, 255, 255, .04); }
 
 /* ---------- Controls: the keyboard cursor, clickable stats ---------- */
@@ -803,7 +806,7 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 
 /* Depth: the harder descents that open after coming back up */
 .depth-tag { font: 400 15px/1 var(--px); color: var(--glow); margin-left: 6px; letter-spacing: .1em; text-transform: uppercase; vertical-align: middle; }
-.depth-box { max-width: 760px; margin: 0 auto 14px; }
+.depth-box { max-width: 560px; margin: 0 auto 14px; }
 .depth-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .depth-head h2 { margin: 0; }
 .depth-rules { margin: 8px 0; padding-left: 22px; }
@@ -839,18 +842,6 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .howto-ranks td:last-child { color: var(--p-muted); }
 .howto-ranks th:last-child, .howto-ranks td:last-child { text-align: left; }
 
-/* The coach: a note pinned above the board, on older paper. */
-.coach {
-  display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; position: relative;
-  border-width: var(--sk-slip-bw); border-image: var(--sk-slip); color: var(--pink); padding: 2px 4px 2px 26px; margin-bottom: 0;
-  animation: rise calc(var(--tick) * 4) steps(4);
-}
-.coach::before { content: ''; position: absolute; left: 4px; top: -8px; width: 18px; height: 20px; background: var(--sk-pin) 0 0 / 18px 20px no-repeat; }
-.coach-tag { font: 400 24px/1 var(--title); color: #8f1f27; white-space: nowrap; }
-.coach-text { flex: 1 1 260px; font-size: 15px; line-height: 1.3; }
-.coach .btn { min-height: 30px; font-size: 15px; padding: 0 6px; }
-.coach .btn .hk { font-size: 15px; }
-.coach .btn { margin-left: auto; }
 .party-short { font-size: 20px; margin: 2px 0 6px; color: var(--ink); }
 .start-card p { margin: 6px 0; }
 
@@ -975,17 +966,16 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 
 
 /* Rules in force (roguelike pass 2): both sides' rules, under the fight bar, never over the board. */
-.rules-in-force { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 16px; padding: 4px 12px; max-height: 21vh; overflow-y: auto; }
-.rules-in-force h3 { margin: 0 0 1px; font-size: 16px; color: var(--amber-l); }
-.rules-in-force .rif-col:last-child h3 { color: #f4b6f4; }
-.rules-in-force ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.rules-in-force li { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; line-height: 1.25; }
+.rules-in-force { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 20px; padding: 0; }
+.rules-in-force h3 { margin: 0 0 4px; font-size: 20px; color: var(--p-amb); }
+.rules-in-force .rif-col:last-child h3 { color: var(--p-eld); }
+.rules-in-force ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rules-in-force li { display: flex; gap: 6px; align-items: flex-start; font-size: 15px; line-height: 1.3; }
 .rules-in-force li .rep-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
 .rules-in-force li .rep-icon .spr { width: 18px; height: 18px; }
-.rules-in-force li .dot { flex: none; width: 8px; height: 8px; margin: 6px 5px 0; background: var(--dim); }
+.rules-in-force li .dot { flex: none; width: 8px; height: 8px; margin: 6px 5px 0; background: var(--p-muted); }
 .rules-in-force p { margin: 0; font-size: 14px; }
-@media (max-width: 600px) { .rules-in-force { grid-template-columns: minmax(0, 1fr); max-height: 30vh; } }
-.btn.chip-rules.on { border-color: var(--amber-l); color: var(--amber-l); }
+@media (max-width: 600px) { .rules-in-force { grid-template-columns: minmax(0, 1fr); } }
 /* A comparison a rule taught about a hidden horror ("≥4"), bottom left of the piece. */
 .fbadge {
   position: absolute; left: 3%; bottom: 3%; z-index: 4; padding: 0 .25em;
@@ -1041,3 +1031,15 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
   .wake-now { margin: 2px 0 4px; }
 }
 @media (max-width: 699px) { .fight-id .turn { flex-wrap: wrap; row-gap: 2px; white-space: normal; } }
+@media (max-width: 640px) {
+  .screen-head.compact h1 { font-size: 40px; }
+  .wheel-arrow { min-width: 36px; padding: 0 2px; }
+  .wheel-card.pos0 .units .spr { width: 32px; height: 32px; }
+}
+/* The Tips page: each subject a short entry. */
+.howto-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 6px; }
+.howto-head h2 { margin: 0; }
+.rules-page ul.tips { display: grid; gap: 6px; }
+/* On a phone the lineup (your column) comes before the board, so the pieces to choose are in sight. */
+@media (max-width: 899px) { .arena.lu .arena-in { grid-template-areas: "info" "acts" "yours" "theirs" "stage"; } }
+.rg.lu-bench { margin-bottom: 6px; }

@@ -657,6 +657,12 @@
         '................', '.......f........', '......fFf.......', '......fFf.......', '.......F........', '.......b........',
         '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......',
         '....bbbbbbb.....', '...bbbbbbbbb....', '................', '................'] },
+    // The expedition wheel's arrows: a brass wedge (the right one is the left one turned round).
+    i_left: { w: 16, h: 16, outline: '#140c06', pal: { d: '#5c3f16', m: '#946b2a', l: '#c89c48', h: '#f0d98c' },
+      rows: [
+        '................', '.........hl.....', '........hlm.....', '.......hlmm.....', '......hlmmm.....', '.....hlmmmm.....',
+        '....hlmmmmm.....', '...hlmmmmmd.....', '...lmmmmmdd.....', '....mmmmmdd.....', '.....mmmmdd.....', '......mmmdd.....',
+        '.......mmdd.....', '........mdd.....', '.........dd.....', '................'] },
     // The turn: an hourglass.
     i_turn: { w: 16, h: 16, outline: '#140c06', pal: { b: '#946b2a', B: '#c89c48', g: '#2a2338', s: '#e6dcbc', S: '#c9b994' },
       rows: [
@@ -664,6 +670,8 @@
         '.......g........', '......gsg.......', '.....g.s.g......', '....g.sSs.g.....', '....gsSSSsg.....', '....bbbbbbb.....',
         '...BBBBBBBBB....', '................', '................', '................'] },
   });
+
+  D.i_right = Object.assign({}, D.i_left, { rows: D.i_left.rows.map(r => [...r].reverse().join('')) });
 
   /* ---------- Output ---------- */
   function toURL(g) {
