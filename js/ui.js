@@ -49,6 +49,8 @@
   /* ---------- The coach: each rule explained once, the first time it comes up in play ---------- */
   const TIPS = {
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
+    lineup: () => `Choose who takes the field: up to ${C.CAP} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Lock the lineup (F) and they take their places; then you arrange yours.`,
+    roster: () => `Your roster holds ${C.ROSTER_CAP} pieces. When it is full, a new piece waits until you dismiss one: at a rest site, at the trader, or on the screen that offers it. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start.`,
     battle: () => 'Your move: one piece, one square, never diagonally. Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
@@ -58,7 +60,7 @@
     trap: () => `${articleFor(E('mine'))} ${E('mine')}: only your 3, the ${P('sapper')}, can clear one. Anything else that attacks it is destroyed.`,
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
     master: () => 'A floor’s master has a twist, told in the strip above the board. The fight is won the same way.',
-    ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field at deployment.',
+    ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field before each fight.',
     doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of the strip above the board, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
     mad: () => 'Your sanity is gone, and your pencil marks with it. Rest at a camp to recover.',
     dawn: () => 'Dawn is near. If neither book has fallen at the turn limit, the side with the larger share of its strength still standing wins, measured against what it brought (higher ranks weigh more). Equal shares are a draw, and a draw ends the descent.',
@@ -102,7 +104,16 @@
       rules: null };   // the Rules in force card: null = as the phase has it (open while deploying), else open or shut
   }
 
-  const game = () => ui.lastFight ? ui.lastFight.game : run && run.fight && run.fight.game;
+  /* In the lineup step the fight has no game yet: the board, the rules and the horrors this lineup meets come from
+   * Run.previewGame, a picture with no piece on it, rebuilt only when the lineup changes. */
+  let preview = null;
+  function lineupGame() {
+    const f = run.fight, key = `${f.nodeId}|${f.seed}|${f.lineup.join(',')}`;
+    if (!preview || preview.key !== key) preview = { key, game: Run.previewGame(run) };
+    return preview.game;
+  }
+  const inLineup = () => !ui.lastFight && !!run && Run.inLineup(run);
+  const game = () => ui.lastFight ? ui.lastFight.game : run && run.fight && (run.fight.game || (inLineup() ? lineupGame() : null));
   const byId = id => Engine.byId(game(), id);
   const unitOf = p => run && run.army && p && p.unit ? run.army.find(u => u.uid === p.unit) : null;
   const sq = rc => Engine.squareName(game(), rc[0], rc[1]);
@@ -148,19 +159,114 @@
   }
   function toTitle() { page = 'title'; modal = null; tab = 'game'; ui = fresh(); fightToken++; render(); }
 
-  /* The lineup step (Run.inLineup) has no screen of its own yet: the lineup is locked as the run offers it
-   * (Run.defaultFielded: the last one you locked, new pieces on the bench), as before pass 3. */
-  function lockOpenLineup() { if (run && Run.inLineup(run)) Run.lockLineup(run); }
   function enterNode(id) {
     Run.enterNode(run, id);
-    lockOpenLineup();
     ui = fresh();
-    if (run.screen === 'fight') {
-      const f = run.fight;
-      say(`${f.kind === 'boss' ? 'A master: ' : f.kind === 'elite' ? 'An elite fight: ' : ''}${Engine.armySize(f.game.armies.enemy)} horrors against your ${Engine.armySize(f.game.armies.player)}. Take their ${E('banner')} or destroy every horror that can move. Arrange your pieces, then start.`, f.kind === 'boss' ? 'eld' : '');
-    }
+    if (run.screen === 'fight') say(lineupOpening(), run.fight.kind === 'boss' ? 'eld' : '');
     SND.play('select');
     render();
+  }
+
+  /* ---------- Fight: the lineup (step one of two) ----------
+   * Up to C.CAP pieces of the roster take the field; the rest wait on the bench. The horrors' army column shows, by
+   * rank, the host this lineup would meet, and changes with every piece moved across. Locking the lineup places the
+   * horrors (they never see your pieces); then you arrange yours (step two). */
+  const kindOf = f => f.kind === 'boss' ? 'A master: ' : f.kind === 'elite' ? 'An elite fight: ' : '';
+  function lineupOpening() {
+    const f = run.fight;
+    return `${kindOf(f)}${f.name}. Choose who takes the field: up to ${C.CAP} of your ${run.army.length} pieces.`;
+  }
+  const lineupUnits = () => run.fight.lineup.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
+  const benchUnits = () => run.army.filter(u => run.fight.lineup.indexOf(u.uid) < 0);
+  const byUnit = (a, b) => byRank(a.type, b.type) || b.kills - a.kills || (a.uid < b.uid ? -1 : 1);
+  // The horrors' army a lineup meets, as a { type: count } table (Run.hostFor; the Floor VI masters copy it).
+  const hostNow = () => Run.hostFor(run, run.fight.lineup) || {};
+  const NUM_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
+  const numWord = n => NUM_WORD[n] || String(n);
+  // "Horrors: one 7, three officers, seven others": their movers, the 7s, the ranks 4 to 6 and the rest.
+  function hostSummary(army) {
+    let sevens = 0, officers = 0, others = 0;
+    for (const [t, n] of Object.entries(army)) {
+      if (!INFO[t] || !INFO[t].mover) continue;
+      if (INFO[t].rank >= 7) sevens += n; else if (INFO[t].rank >= 4) officers += n; else others += n;
+    }
+    const bits = [];
+    if (sevens) bits.push(`${numWord(sevens)} 7${sevens > 1 ? 's' : ''}`);
+    if (officers) bits.push(`${numWord(officers)} officer${officers > 1 ? 's' : ''}`);
+    if (others) bits.push(`${numWord(others)} other${others > 1 ? 's' : ''}`);
+    return bits.join(', ') || 'none that move';
+  }
+  // What changed in the horrors' army when a piece moved across: one more of a kind, one fewer, or one raised.
+  function hostChange(before, after) {
+    const more = [], fewer = [];
+    for (const t of TYPES) {
+      const d = (after[t] || 0) - (before[t] || 0);
+      if (d > 0) more.push([t, d]); else if (d < 0) fewer.push([t, -d]);
+    }
+    if (!more.length && !fewer.length) return 'The horrors’ army does not change.';
+    if (more.length === 1 && fewer.length === 1 && more[0][1] === 1 && fewer[0][1] === 1)
+      return `One of their ${C.plural('enemy', fewer[0][0])} becomes ${articleFor(E(more[0][0]))} ${E(more[0][0])}.`;
+    const say1 = (word, [t, n]) => `${numWord(n)} ${word} ${n > 1 ? C.plural('enemy', t) : E(t)}`;
+    const bits = more.map(x => say1('more', x)).concat(fewer.map(x => say1('fewer', x)));
+    return `The horrors bring ${bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] : bits[0]}.`;
+  }
+  function lineupToggle(uid) {
+    const f = run.fight, before = hostNow(), u = run.army.find(x => x.uid === uid);
+    if (!u) return;
+    const inLine = f.lineup.indexOf(uid) >= 0;
+    let did = null;
+    if (inLine && ui.luSel) {
+      const inU = run.army.find(x => x.uid === ui.luSel);
+      if (Run.benchSwap(run, uid, ui.luSel)) did = `Your ${pl('player', inU.type)} takes the field in place of your ${pl('player', u.type)}.`;
+      ui.luSel = null;
+    } else if (inLine) {
+      if (Run.benchRemove(run, uid)) did = `Your ${pl('player', u.type)} goes to the bench.`;
+    } else {
+      const why = Run.benchAddWhy(run, uid);
+      if (why) {
+        // The lineup is full: this piece waits, chosen, for the lineup piece it will replace.
+        ui.luSel = ui.luSel === uid ? null : uid;
+        if (ui.luSel) { say(`All ${C.CAP} places are filled: choose the piece in the lineup that your ${pl('player', u.type)} replaces.`, 'warn'); SND.play('tick'); }
+        else say('Nothing moved.');
+        return;
+      }
+      if (Run.benchAdd(run, uid)) did = `Your ${pl('player', u.type)} takes the field.`;
+      ui.luSel = null;
+    }
+    if (!did) return;
+    tip('lineup');
+    say(`${did} ${hostChange(before, hostNow())}`);
+    ui.hostFresh = { before };
+    SND.play('move');
+  }
+  function lockLineup() {
+    const why = Run.lockWhy(run);
+    if (why) { say(why, 'warn'); return render(); }
+    Run.lockLineup(run);
+    ui.luSel = null; ui.luCur = null; ui.hostFresh = null; preview = null;
+    const f = run.fight, g = f.game;
+    say(`${kindOf(f)}${Engine.armySize(g.armies.enemy)} horrors against your ${Engine.armySize(g.armies.player)}. They have taken their places. Take their ${E('banner')} or destroy every horror that can move. Arrange your pieces, then start.`, f.kind === 'boss' ? 'eld' : '');
+    SND.play('select');
+    render();
+  }
+  // The keyboard's cursor over the lineup's chips: two rows, the lineup and the bench.
+  function lineupRows() { return [lineupUnits().sort(byUnit).map(u => u.uid), benchUnits().sort(byUnit).map(u => u.uid)]; }
+  function moveLuCursor(dr, dc) {
+    const rows = lineupRows();
+    let c = ui.luCur || { row: rows[0].length ? 0 : 1, i: 0 };
+    if (ui.luCur) {
+      let row = Math.max(0, Math.min(1, c.row + dr));
+      if (!rows[row].length) row = c.row;
+      c = { row, i: Math.max(0, Math.min(rows[row].length - 1, c.i + dc)) };
+    }
+    c.i = Math.max(0, Math.min(rows[c.row].length - 1, c.i));
+    ui.luCur = c; ui.kbd = true;
+    render();
+  }
+  function luCursorUid() {
+    if (!ui.luCur) return null;
+    const rows = lineupRows(), row = rows[ui.luCur.row] || [];
+    return row[Math.min(ui.luCur.i, row.length - 1)] || null;
   }
 
   /* ---------- Fight: deploy ---------- */
@@ -201,7 +307,7 @@
   /* ---------- Fight: battle ---------- */
   function onCell(r, c) {
     const g = game();
-    if (!g) return;
+    if (!g || inLineup()) return;   // the board is empty until the lineup is locked
     if (Engine.isLake(g, r, c)) {
       if ((g.eyes || []).some(([er, ec]) => er === r && ec === c)) { ui.inspect = 'eye'; render(); }
       return;
@@ -776,13 +882,17 @@
     const s = C.STARTS[run.startId];
     const g = run.fight && run.fight.game;
     const bench = (run.fight && run.fight.bench) || [];
+    const lu = !!(run.fight && run.fight.stage === 'lineup');
     const status = u => {
+      if (lu) return run.fight.lineup.indexOf(u.uid) >= 0 ? 'In the lineup' : 'On the bench';
       if (!g) return '';
       if (bench.indexOf(u.uid) >= 0) return 'In reserve this fight';
       const p = g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
       return p ? (p.alive ? 'On the board' : 'Fallen this fight') : '';
     };
     const cap = C.CAP;
+    // Dismiss (docs/ROGUELIKE.md 4.4): offered where the run allows it (a rest site, the trader, a full roster).
+    const canDismiss = run.army.some(u => !Run.dismissWhy(run, u.uid));
     const types = run.army.map(u => u.type).filter((t, i, a) => a.indexOf(t) === i).sort(byRank);
     const groups = types.map(t => {
       const us = run.army.filter(u => u.type === t).sort((a, b) => b.kills - a.kills);
@@ -790,12 +900,15 @@
         <ul class="rules">${C.rules('player', t, g ? g.mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
         <div class="army-units">${us.map(u => `<div class="army-unit" data-tip="unit:${u.uid}" tabindex="0"><span class="art">${unitSpr('player', u.type)}</span><span class="who"><b>${esc(pl('player', u.type))}</b>
           <span class="dim">${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : 'No kills yet'}${status(u) ? ' · ' + status(u) : ''}</span>
-          ${u.quirks.map(q => `<span class="q-line">${quirkChips([q])} <span class="muted">${esc(C.QUIRKS[q].text)}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
+          ${u.quirks.map(q => `<span class="q-line">${quirkChips([q])} <span class="muted">${esc(C.QUIRKS[q].text)}</span></span>`).join('')}</span>
+          ${canDismiss ? `<button type="button" class="btn ghost small dismiss" data-act="dismiss-ask" data-id="${u.uid}" ${Run.dismissWhy(run, u.uid) ? `disabled title="${esc(Run.dismissWhy(run, u.uid))}"` : ''}>Dismiss</button>` : ''}</div>`).join('')}</div></section>`;
     }).join('');
     const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(r)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
-      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} pieces and the ${esc(P('banner'))}. Up to ${cap} take the field; the lineup you field stays from fight to fight, and new pieces wait in reserve.</p></div>
+      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} of ${C.ROSTER_CAP} pieces, and the ${esc(P('banner'))}. Up to ${cap} take the field; the lineup you lock stays from fight to fight, and new pieces wait on the bench.</p>
+        ${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}
+        <p class="muted">${canDismiss ? `You can dismiss a piece here: it goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought. It cannot be undone.` : 'You can dismiss a piece at a rest site, at the trader, or when your roster is full.'}</p></div>
         <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
         <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p></div>
       <h2 class="section">Your pieces, by rank</h2>
@@ -811,8 +924,10 @@
     const g = game();
     const f = ui.lastFight || run.fight;
     const isBoss = f.kind === 'boss';
+    const lu = inLineup();
     if (run.mode === 'run' && !ui.lastFight) {
-      if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
+      if (lu) { tip('lineup'); if (!Run.hasRoom(run)) tip('roster'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
+      else if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
       if (g.phase === 'battle') {
         tip('battle');
         if (g.turnCount >= g.maxTurns - 10 && !g.twists.some(t => t.kind === 'timer')) tip('dawn');
@@ -822,8 +937,8 @@
       }
       if (mad()) tip('mad');
     }
-    const status = g.phase === 'deploy' ? 'Deploy' : g.phase === 'over' ? endTitle(g).title : ui.busy || g.turn === 'enemy' ? 'The horrors move…' : ui.sel ? `Move your ${nm('player', byId(ui.sel).type)}` : 'Your move';
-    const turn = g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}/${g.maxTurns}`;
+    const status = lu ? 'Lineup' : g.phase === 'deploy' ? 'Deploy' : g.phase === 'over' ? endTitle(g).title : ui.busy || g.turn === 'enemy' ? 'The horrors move…' : ui.sel ? `Move your ${nm('player', byId(ui.sel).type)}` : 'Your move';
+    const turn = lu ? 'Step 1 of 2' : g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}/${g.maxTurns}`;
     const rep = ui.report && ui.report.items ? ui.report : { items: [] };
     const first = rep.items[0], more = rep.items.length - 1;
     const lead = first && first.icon ? `<span class="rep-icon">${spr(first.icon, '', '◆')}</span>` : '<span class="dot"></span>';
@@ -842,16 +957,63 @@
         ${coachBox()}${rulesBox(g, f, isBoss)}${acts.extra}
       </div>
       <section class="arena" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
-        ${renderRoster('player')}
+        ${lu ? lineupRoster('player') : renderRoster('player')}
         <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderEndcard()}</div></div>
-        ${renderRoster('enemy')}
+        ${lu ? lineupRoster('enemy') : renderRoster('enemy')}
       </div></section></div>`;
+  }
+
+  /* The lineup step's bar and its two rows of chips, the lineup and the bench: a chip moves across when it is
+   * tapped (or Enter on the keyboard's cursor). With all places full, a bench piece waits, chosen, for the lineup
+   * piece it replaces. No weight or price is shown anywhere: what a piece brings shows in the horrors' column. */
+  function lineupChip(u, row, i) {
+    const cur = ui.kbd && ui.luCur && ui.luCur.row === row && luCursorUid() === u.uid;
+    const ab = (u.quirks || []).filter(q => q !== 'marked');
+    const badge = ab.length ? `<span class="pc-badge">${spr('i_star', '', '★')}</span>` : u.quirks.indexOf('marked') >= 0 ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : '';
+    const rk = INFO[u.type].mover ? `<span class="pc-rk">${INFO[u.type].rank}</span>` : '';
+    const where = row === 0 ? 'in the lineup: send to the bench' : 'on the bench: take the field';
+    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${pl('player', u.type)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}`)}">${unitSpr('player', u.type)}${rk}${badge}</button>`;
+  }
+  function lineupActions() {
+    const f = run.fight, n = f.lineup.length, empty = Math.max(0, C.CAP - n), why = Run.lockWhy(run);
+    const line = lineupUnits().sort(byUnit), bench = benchUnits().sort(byUnit);
+    let hint = ui.kbd ? 'Arrows choose a piece, Enter moves it across. F locks the lineup.'
+      : 'Tap a piece to move it between the lineup and the bench. Lock the lineup, then arrange your pieces.';
+    if (ui.luSel) hint = ui.kbd ? 'Enter on a piece in the lineup swaps it out; Esc lets the bench piece go.' : 'Tap a piece in the lineup to swap it out, or the bench piece again to let it go.';
+    else if (why) hint = why;
+    const bar = `<div class="lu-bar"><b class="lu-count ${rolled('lineup', n)}">Pieces ${n}/${C.CAP}</b>${empty ? `<span class="lu-empty">${numWord(empty)} place${empty > 1 ? 's' : ''} left empty</span>` : '<span class="lu-empty">every place filled</span>'}<span class="lu-host">Horrors: ${esc(hostSummary(hostNow()))}</span></div>`;
+    const extra = `<section class="box lineup" aria-label="Who takes the field">${bar}
+      <div class="lu-row"><span class="lu-label">Taking the field</span><div class="lu-tray">${line.map((u, i) => lineupChip(u, 0, i)).join('') || '<span class="muted">Nobody yet.</span>'}</div></div>
+      <div class="lu-row lu-bench"><span class="lu-label">Bench</span><div class="lu-tray">${bench.map((u, i) => lineupChip(u, 1, i)).join('') || '<span class="muted">Nobody waits on the bench.</span>'}</div></div></section>`;
+    return { hint: `<span class="hint ${ui.luSel || why ? 'warn' : ''}">${esc(hint)}</span>`, extra,
+      buttons: `<button type="button" class="btn" data-act="lock" ${why ? 'disabled' : ''}>Lock lineup</button>` };
+  }
+  /* The army columns in the lineup step: yours as the lineup stands, theirs as that lineup would meet them, by rank
+   * (their kinds and counts, never their squares: they are not placed until the lineup is locked). */
+  function lineupRoster(side) {
+    const you = side === 'player', R = ROSTER[side];
+    const army = you ? lineupUnits().reduce((a, u) => { a[u.type] = (a[u.type] || 0) + 1; return a; }, { banner: 1 }) : hostNow();
+    const before = !you && ui.hostFresh ? ui.hostFresh.before : null;
+    const rkTag = t => INFO[t].mover ? `<span class="pc-rk">${INFO[t].rank}</span>` : '';
+    const ruled = you ? [] : C.doctrineTypes(game().mods.enemy);
+    const groups = TYPES.filter(t => army[t]).sort(byRank).map(t => {
+      const n = army[t], fresh = before ? Math.max(0, n - (before[t] || 0)) : 0, name = nm(side, t);
+      let chips = '';
+      if (you && t !== 'banner') for (const u of lineupUnits().filter(x => x.type === t).sort(byUnit)) chips += `<span class="pc you" data-tip="unit:${u.uid}" tabindex="0" role="img" aria-label="${esc('Your ' + name + ', in the lineup')}">${unitSpr(side, t)}${rkTag(t)}</span>`;
+      else for (let i = 0; i < n; i++) chips += `<span class="pc ${R.cls} ${you ? '' : 'hidden'} ${i >= n - fresh ? 'new' : ''}" data-tip="type:${side}:${t}" tabindex="0" role="img" aria-label="${esc(name)}">${unitSpr(side, t)}${rkTag(t)}</span>`;
+      const star = ruled.indexOf(t) >= 0 ? '<span class="ruled">✦</span>' : '';
+      return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}</div><div class="rg-pcs">${chips}</div></div>`;
+    }).join('');
+    const total = Object.values(army).reduce((a, b) => a + b, 0);
+    const small = you ? `${run.fight.lineup.length} fielded · ${benchUnits().length} on the bench` : `${total} pieces · as this lineup meets them`;
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${small}</small></div>${groups}</section>`;
   }
 
   /* The Rules in force card (docs/ROGUELIKE.md 3.9): both sides' rules for this fight, under the bar, never over
    * the board. Open while you deploy (on a wide screen); the "Rules in force" chip (T) opens and shuts it. */
   // On a phone the card would push the board off the screen, so there it waits for its button even at deployment.
-  const rulesOpen = g => !ui.lastFight && (ui.rules != null ? ui.rules : g.phase === 'deploy' && window.innerWidth >= 700 && window.innerHeight >= 640);
+  // In the lineup step it waits for its button too, so the lineup's rows and the board keep the room.
+  const rulesOpen = g => !ui.lastFight && (ui.rules != null ? ui.rules : !inLineup() && g.phase === 'deploy' && window.innerWidth >= 700 && window.innerHeight >= 640);
   function rulesBox(g, f, isBoss) {
     if (!rulesOpen(g)) return '';
     const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
@@ -983,6 +1145,7 @@
         buttons: `${ui.showEnd ? '' : '<button type="button" class="btn ghost" data-act="result">Result</button>'}
         <button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button>` };
     }
+    if (inLineup()) return lineupActions();
     if (g.phase === 'deploy') {
       const masks = g.mods.player.masks || 0, used = Engine.masksUsed(g, 'player');
       const lanes = AI.openLanes(g, 'player').map(c => 'abcdefghij'[c]);
@@ -1195,8 +1358,11 @@
     }
     else { const u = run.army.find(x => x.uid === o.uid); const to = C.PROMOTE[u.type]; art = unitSpr('player', to); title = `Promote your ${pl('player', u.type)}`; kind = `Becomes ${pl('player', to)}${unitNote(u) ? ' · ' + unitNote(u) : ''}`; text = C.rulesLine('player', to); }
     const afford = price == null || run.silver >= price;
+    // A full roster: the card says so, and waits until one is dismissed (docs/ROGUELIKE.md 4.4).
+    const full = !sold && run.mode === 'run' && Run.offerWhy(run, o);
+    if (full) extra += `<p class="full-line">${esc(full)}.</p>`;
     return `<article class="box card paper ${sold ? 'sold' : ''}" data-tip="offer:${action}:${idx}"><span class="art">${art}</span><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>${extra}
-      <button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford ? 'disabled' : ''}>${sold ? 'Sold' : price != null ? `${spr('i_silver', '', '$')}${price}` : 'Take'}</button></article>`;
+      <button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford || full ? 'disabled' : ''}>${sold ? 'Sold' : full ? 'Roster full' : price != null ? `${spr('i_silver', '', '$')}${price}` : 'Take'}</button></article>`;
   }
   // The offer behind a card, for its details card.
   function offerOf(action, idx) {
@@ -1206,17 +1372,24 @@
     return list ? list[+idx] : null;
   }
 
+  /* Roster 20/20 on a screen that offers a piece: say so, and offer Dismiss (D) beside the way to decline. */
+  function rosterFull(offers) {
+    const done = ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : '';
+    if (Run.hasRoom(run) || (offers && !offers.some(o => o && o.kind === 'unit'))) return done ? `<div class="box roster-full">${done}</div>` : '';
+    tip('roster');
+    return `<div class="box roster-full">${done}<p><b>Roster ${run.army.length}/${C.ROSTER_CAP}.</b> Dismiss one to make room, or turn the new piece down.</p><button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></div>`;
+  }
   function renderReward() {
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');   // first: an offered ability calls the coach
     return `<section class="screen-head"><h1>${p.boss ? 'It is dead' : 'Spoils'}</h1><p>${p.boss ? 'Something precious lies where it fell. Take one.' : 'Choose one.'}</p></section>
-      ${coachBox()}<div class="cards">${cards}</div>
+      ${coachBox()}${rosterFull(p.options)}<div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">Take nothing</button></div>`;
   }
   function renderRecruit() {
     const cards = run.pending.offers.map((o, i) => offerCard(o, 'recruit', i)).join('');
     return `<section class="screen-head"><h1>Lantern in the fog</h1><p>Survivors have found your camp. One of them can join you.</p></section>
-      ${coachBox()}<div class="cards">${cards}</div>
+      ${coachBox()}${rosterFull(run.pending.offers)}<div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="recruit" data-id="">Turn them away</button></div>`;
   }
   function renderShop() {
@@ -1225,10 +1398,10 @@
       .filter(([k]) => k !== 'promote' || run.army.some(Run.canPromote));
     const hands = p.units.map((o, i) => offerCard(o, 'buy-unit', i, o.price, p.sold.indexOf('unit' + i) >= 0)).join('');
     return `<section class="screen-head"><h1>The trader</h1><p>A wagon with its lamps lit, parked where no road should be. He takes silver and doesn’t ask questions.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
-      ${coachBox()}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one and a trap.</p><div class="cards">${hands}</div>
+      ${coachBox()}${rosterFull(p.units.filter((o, i) => p.sold.indexOf('unit' + i) < 0))}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one and a trap.</p><div class="cards">${hands}</div>
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
       <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
-      <div class="center"><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
+      <div class="center">${Run.hasRoom(run) ? '<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss a piece</button>' : ''}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
   function renderCamp() {
     return `<section class="screen-head"><h1>A fire in the dark</h1><p>For one night, nothing comes. Choose how to spend it.</p></section>
@@ -1236,13 +1409,16 @@
         <article class="box card paper"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${Run.restAmount(run)} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
         <article class="box card paper"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank: ${Object.keys(C.PROMOTE).sort(byRank).reverse().map(t => `${esc(pl('player', t))} to ${esc(pl('player', C.PROMOTE[t]))}`).join(', ')}.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${run.army.some(Run.canPromote) ? '' : 'disabled'}>Choose who</button></article>
         ${Run.canWhelp(run) ? `<article class="box card paper"><span class="art">${unitSpr('player', 'runner')}</span><h3>Litters</h3><p>Two of your dogs whelp: a new ${esc(P('runner'))} joins the pack.</p><button type="button" class="btn" data-act="camp-whelp">Let them</button></article>` : ''}
-      </div>`;
+      </div>
+      ${ui.dismissed ? `<p class="center good">${esc(ui.dismissed)}</p>` : ''}
+      <div class="center"><button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss a piece</button></div>
+      <p class="center dim">Roster ${run.army.length}/${C.ROSTER_CAP}. Dismissing costs the night nothing; a piece that has fought goes with ${C.DISMISS_SILVER} silver.</p>`;
   }
   function renderEvent() {
     const e = Run.eventOf(run);
     const out = run.pending.outcome;
     const opts = Run.eventOptions(run);
-    return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>
+    return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>${out == null ? rosterFull() : ''}
       <div class="box paper"><p class="story">${esc(e.text)}</p>
       ${out != null ? `<p class="story eldt">${esc(out)}</p><div class="center"><button type="button" class="btn" data-act="event-done">Continue</button></div>`
         : `<div style="display:grid;gap:10px">${opts.map((o, i) => `<button type="button" class="btn ${i ? 'ghost' : ''} opt" data-act="event" data-id="${i}" ${o.ok ? '' : 'disabled'}><span>${esc(o.label)}</span><small>${esc(o.hint || '')}</small></button>`).join('')}</div>`}
@@ -1326,6 +1502,11 @@
           <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ doctrine, twists and floor. In the fight its button (T) opens it again.</li></ul>
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
+        <h3>Who takes the field</h3>
+        <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster holds up to ${C.ROSTER_CAP}; the rest wait on the bench.</li>
+          <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two. A place left empty takes a little off their answer.</li>
+          <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
+          <li>When the roster is full, a new piece waits until you <b>dismiss</b> one: at a rest site, at the trader, or on the screen that offers it. A piece that has fought goes with ${C.DISMISS_SILVER} silver. A 6 or a 7 carries at most two abilities, and Ironclad fits ranks 3 to 6.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
@@ -1338,8 +1519,24 @@
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
       </div>`;
     } else if (modal.kind === 'pick-unit') {
-      const list = run.army.filter(Run.canPromote);
-      body = `<h2>Who trains?</h2>${modal.from === 'shop' ? `<p class="muted">Costs ${Run.priceOf(run, Run.SERVICES.promote.price)} silver.</p>` : ''}<div class="roster">${list.slice().sort((a, b) => byRank(a.type, b.type) || b.kills - a.kills).map(u => `<button type="button" class="unit-chip" data-act="promote" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b> → ${esc(pl('player', C.PROMOTE[u.type]))}<br><span class="muted">${esc(unitNote(u) || 'No kills yet')}</span></span></button>`).join('')}</div>`;
+      // Every piece that has a rank above it; one an ability limit holds back says why (Run.promoteWhy).
+      const list = run.army.filter(u => C.PROMOTE[u.type]);
+      body = `<h2>Who trains?</h2>${modal.from === 'shop' ? `<p class="muted">Costs ${Run.priceOf(run, Run.SERVICES.promote.price)} silver.</p>` : ''}<div class="roster">${list.slice().sort((a, b) => byRank(a.type, b.type) || b.kills - a.kills).map(u => { const why = Run.promoteWhy(u); return `<button type="button" class="unit-chip" data-act="promote" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b> to ${esc(pl('player', C.PROMOTE[u.type]))}<br><span class="muted">${esc(why || unitNote(u) || 'No kills yet')}</span></span></button>`; }).join('')}</div>`;
+    } else if (modal.kind === 'dismiss') {
+      // Dismiss: choose whom (when it came from a full roster), then confirm. It is the only lasting loss, and chosen.
+      const u = modal.uid && run.army.find(x => x.uid === modal.uid);
+      if (u) {
+        const pay = Run.dismissPay(u), why = Run.dismissWhy(run, u.uid);
+        body = `<h2>Dismiss your ${esc(pl('player', u.type))}?</h2>
+          <div class="dismiss-who"><span class="tile you">${unitSpr('player', u.type)}</span><span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u) || 'No kills yet')}${run.lineup && run.lineup.indexOf(u.uid) >= 0 ? ' · in your lineup' : ''}</span></span></div>
+          <p>It goes back up the stair${pay ? ` with ${pay} silver for the road` : ' with nothing: it has not fought yet'}. It cannot be undone.${run.lineup && run.lineup.indexOf(u.uid) >= 0 ? ' Its place in the lineup falls free.' : ''}</p>
+          ${why ? `<p class="bad">${esc(why)}</p>` : ''}
+          <div class="row"><button type="button" class="btn eld" data-act="dismiss-yes" ${why ? 'disabled' : ''}>Yes, dismiss it</button>${modal.picked ? '<button type="button" class="btn ghost" data-act="dismiss-pick">Someone else</button>' : ''}</div>`;
+      } else {
+        const list = run.army.slice().sort(byUnit);
+        body = `<h2>Dismiss whom?</h2><p class="muted">Roster ${run.army.length}/${C.ROSTER_CAP}. A dismissed piece goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought.</p>
+          <div class="roster">${list.map(u => { const why = Run.dismissWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="dismiss-ask" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u) || 'No kills yet')}${Run.dismissPay(u) ? ` · ${Run.dismissPay(u)} silver` : ''}</span></span></button>`; }).join('')}</div>`;
+      }
     } else if (modal.kind === 'pick-cleanse') {
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
       body = `<h2>Cleanse whom?</h2><div class="roster">${list.map(u => `<button type="button" class="unit-chip" data-act="cleanse" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`).join('')}</div>`;
@@ -1625,8 +1822,8 @@
         if (!Run.canResume(saved)) return;
         run = Run.sanitize(saved); page = 'run'; ui = fresh(); modal = null; tab = 'game';
         C.setParty(run.startId);
-        lockOpenLineup();
-        if (run.fight) {
+        if (inLineup()) say(lineupOpening(), run.fight.kind === 'boss' ? 'eld' : '');
+        else if (run.fight) {
           // The report as it stood is saved with the fight (run.fight.report), so a reload shows it.
           const g = run.fight.game, rep = run.fight.report;
           if (rep && Array.isArray(rep.items) && rep.items.length) ui.report = rep;
@@ -1684,6 +1881,8 @@
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
       case 'start': ui.rules = null; return beginFight();
+      case 'lu': lineupToggle(id); return render();
+      case 'lock': return lockLineup();
       // Battle
       case 'result': ui.showEnd = true; return render();
       case 'board': ui.showEnd = false; return render();
@@ -1708,6 +1907,14 @@
         if (t) { if (from === 'camp') ui = fresh(); ui.outcome = t; SND.play('coin'); }
         return render();
       }
+      case 'dismiss-pick': modal = { kind: 'dismiss' }; hideTip(); return render();
+      case 'dismiss-ask': modal = { kind: 'dismiss', uid: id, picked: !!(modal && modal.kind === 'dismiss') }; hideTip(); return render();
+      case 'dismiss-yes': {
+        const t = modal && Run.dismiss(run, modal.uid);
+        modal = null;
+        if (t) { ui.dismissed = t; SND.play('coin'); }
+        return render();
+      }
       case 'cleanse': modal = null; { const t = Run.buy(run, 'cleanse', id); if (t) ui.outcome = t; } return render();
       case 'event': { const before = run.sanity; Run.eventChoose(run, +id); render(); if (run.sanity !== before) floatSanity(run.sanity - before); return; }
       case 'event-done': Run.eventDone(run); if (run.screen === 'over') recordRunEnd(); ui = fresh(); return render();
@@ -1723,16 +1930,18 @@
   function cancelAll() {
     if (modal) { modal = null; return; }
     if (tab === 'army') { tab = 'game'; return; }
-    ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null;
+    ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
-    continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F',
+    continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'F',
     'coach-ok': 'O', 'camp-whelp': 'W', 'coach-reset': 'R', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
-    close: 'Escape', abandon: 'A', 'abandon-yes': 'Y',
+    close: 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D',
   };
-  const NUMBERED = ['node', 'begin', 'reward', 'recruit', 'buy-unit', 'buy-relic', 'service', 'camp-rest', 'pick-unit', 'event', 'mask', 'bench', 'promote', 'cleanse'];
+  const NUMBERED = ['node', 'begin', 'reward', 'recruit', 'buy-unit', 'buy-relic', 'service', 'camp-rest', 'pick-unit', 'event', 'mask', 'bench', 'promote', 'cleanse', 'dismiss-ask'];
+  // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
+  const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };
   function keyFor(el) {
     const act = el.dataset.act, id = el.dataset.id;
@@ -1746,12 +1955,15 @@
     if (!scope) return;
     // Two buttons that do the same thing (the bar's Continue and the end card's) both show the key.
     const used = new Map();
+    const els = [...scope.querySelectorAll('[data-act]')];
+    const fixed = new Set(els.map(keyFor).filter(Boolean));
+    const spare = MORE_KEYS.filter(k => !fixed.has(k));
     let n = 0;
-    for (const el of scope.querySelectorAll('[data-act]')) {
+    for (const el of els) {
       const act = el.dataset.act;
-      if (act === 'cell' || act === 'relic') continue;
+      if (act === 'cell' || act === 'relic' || act === 'lu') continue;   // the board's squares and the lineup's chips go by the arrows
       let key = keyFor(el);
-      if (!key && NUMBERED.indexOf(act) >= 0 && !el.disabled && !((act === 'reward' || act === 'recruit') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : null;
+      if (!key && NUMBERED.indexOf(act) >= 0 && !el.disabled && !((act === 'reward' || act === 'recruit') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : (n++, spare.shift() || null);
       if (!key) continue;
       const same = `${act}:${el.dataset.id || ''}`;
       if (used.has(key) && used.get(key) !== same) continue;
@@ -1799,6 +2011,12 @@
     if (e.key === 'Escape') { hideTip(); cancelAll(); if (!modal && page === 'starts') page = 'title'; render(); e.preventDefault(); return; }
     if (typing) return;
     SND.unlock();
+    // The lineup step: the arrows walk the chips (the lineup's row and the bench's), Enter or Space moves one across.
+    if (boardShown() && inLineup()) {
+      if (ARROWS[e.key]) { e.preventDefault(); moveLuCursor(...ARROWS[e.key]); return; }
+      const onBtn = t && t.tagName === 'BUTTON';   // a focused button (a chip reached by Tab) is pressed by the browser
+      if ((e.key === 'Enter' || e.key === ' ') && !onBtn && ui.kbd && luCursorUid()) { e.preventDefault(); lineupToggle(luCursorUid()); render(); return; }
+    }
     if (boardShown() && ARROWS[e.key]) { e.preventDefault(); moveCursor(...ARROWS[e.key]); return; }
     if (boardShown() && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nextPiece(e.shiftKey ? -1 : 1); return; }
     const onButton = t && t.tagName === 'BUTTON';
@@ -1905,7 +2123,7 @@
 
   function start(data) {
     bind();
-    if (data && data.run) { run = Run.sanitize(data.run); page = data.page || 'run'; C.setParty(run.startId || 'grandarmy'); lockOpenLineup(); resumeFight(); }
+    if (data && data.run) { run = Run.sanitize(data.run); page = data.page || 'run'; C.setParty(run.startId || 'grandarmy'); resumeFight(); }
     render();
   }
 

@@ -218,7 +218,18 @@
   }
   function quirkName(q) { return C.QUIRKS[q].name; }
   function articleOf(word) { return /^[AEIOU]/.test(word) ? 'An' : 'A'; }
-  function canPromote(u) { return !!C.PROMOTE[u.type]; }
+  /* Why a piece cannot go up a rank, or null. The ability limits (docs/ROGUELIKE.md 4.4) hold for a promotion too:
+   * Ironclad fits ranks 3 to 6, so an Ironclad 6 stays a 6; a 6 or a 7 carries at most two abilities, so a 5 with
+   * three stays a 5 (a curse is not an ability). */
+  function promoteWhy(u) {
+    const to = u && C.PROMOTE[u.type];
+    if (!to) return 'Already the highest rank.';
+    const qs = (u.quirks || []).filter(q => C.QUIRKS[q] && !C.QUIRKS[q].curse);
+    if (qs.indexOf('iron') >= 0 && !C.QUIRKS.iron.fits(to)) return `${C.QUIRKS.iron.name} fits ranks 3 to 6: it cannot be a ${INFO[to].rank}.`;
+    if (INFO[to].rank >= 6 && qs.length > 2) return 'A 6 or a 7 carries at most two abilities.';
+    return null;
+  }
+  function canPromote(u) { return !promoteWhy(u); }
   /* One rank up. A track's promotion (the Grand Army's field promotions, the Works' rank refit) is counted in
    * u.trackSteps, so the horrors weigh the piece as it was before the track (docs/ROGUELIKE.md 4.1); a promotion you
    * choose (Train, Training, a reward) weighs in full. */
@@ -583,13 +594,9 @@
     if (!units.some(u => INFO[u.type].mover)) return 'Field at least one piece that moves.';
     return null;
   }
-  function lockLineup(run) {
-    if (lockWhy(run)) return false;
-    const f = run.fight, act = run.act;
-    f.lineup = f.lineup.filter(uid => run.army.some(u => u.uid === uid));
-    const units = unitsOf(run, f.lineup);
-    const enemyArmy = hostFor(run, f.lineup);
-    const fx = effects(run);
+  /* The fight's game for a lineup and the host it meets, with no piece on it yet. */
+  function fightGame(run, units, enemyArmy) {
+    const f = run.fight, fx = effects(run);
     // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
     // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
     const pmods = Object.assign({}, fx.mods);
@@ -602,6 +609,20 @@
       mods: { player: pmods, enemy: f.boss ? C.bossDoctrine(f.boss, run.startId) : {} }, twists: f.twists, seed: f.seed,
       tide: f.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
+    return g;
+  }
+  /* The lineup step's picture of the fight: the board, both sides' rules, and the army this lineup would meet, with
+   * no piece placed. It draws nothing from the run, so looking changes nothing. */
+  function previewGame(run) {
+    if (!inLineup(run)) return null;
+    return fightGame(run, unitsOf(run, run.fight.lineup), hostFor(run, run.fight.lineup));
+  }
+  function lockLineup(run) {
+    if (lockWhy(run)) return false;
+    const f = run.fight;
+    f.lineup = f.lineup.filter(uid => run.army.some(u => u.uid === uid));
+    const units = unitsOf(run, f.lineup);
+    const g = fightGame(run, units, hostFor(run, f.lineup));
     // The horrors are placed first, on a board that holds none of your pieces, so they can never read your layout.
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall }));
     Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
@@ -1088,9 +1109,9 @@
 
   return {
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
-    canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
+    canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, ROSTER_CAP: C.ROSTER_CAP, ROSTER_FULL, hasRoom, dismiss, dismissWhy, dismissPay, offerWhy,
-    defaultFielded, hostFor, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup,
+    defaultFielded, hostFor, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
     bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,

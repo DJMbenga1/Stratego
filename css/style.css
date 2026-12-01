@@ -604,6 +604,35 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .fight-top .unit-chip { font-size: 15px; line-height: 1.15; }
 .fight-top .unit-chip .spr { width: 32px; height: 32px; }
 
+/* ---------- The lineup (step one of the deploy): a rail with the bar, then the lineup's row and the bench's ---------- */
+.fight-top .lineup { display: grid; gap: 2px; padding: 2px 6px 4px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
+.lu-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.lu-count { font: 400 20px/1 var(--px); color: var(--brass-l); letter-spacing: .04em; }
+.lu-count.roll { animation: roll calc(var(--tick) * 4) steps(4); }
+.lu-host { color: var(--glow); }
+.lu-row { display: flex; align-items: center; gap: 4px 10px; min-width: 0; }
+.lu-label { flex: none; width: 9.5em; font-size: 15px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.lu-tray { display: flex; flex-wrap: wrap; gap: 4px 4px; padding: 4px 4px 0; min-width: 0; flex: 1 1 auto; border-style: solid; border-width: 0 6px 8px 6px; border-image: var(--sk-shelf); }
+.lu-tray .muted { font-size: 15px; padding: 6px 0; }
+/* A chip in the lineup is a button: brass for yours, lifted under the pointer; the bench's are quieter. */
+.pc.lu-chip { padding: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: pointer; --pc: 36px; }
+.lu-row.lu-bench .pc.lu-chip { border-image: var(--sk-chip-hidden); }
+.lu-row.lu-bench .pc.lu-chip .spr { filter: brightness(.8); }
+.pc.lu-chip:hover { transform: translateY(-2px); }
+.pc.lu-chip:active { transform: translateY(2px); }
+.pc.lu-chip.sel::after, .pc.lu-chip.cursor::after { content: ''; position: absolute; inset: -6px; border-style: solid; border-width: 12px; border-image: var(--sk-brk-sel); z-index: 3; pointer-events: none; }
+.lu-row.lu-bench .pc.lu-chip.sel { border-image: var(--sk-chip-you); transform: translateY(-4px); }
+.lu-row.lu-bench .pc.lu-chip.sel .spr { filter: none; }
+.pc.lu-chip.cursor::after { border-image: var(--sk-brk-cur); }
+/* A horror the last change brought: its chip flashes amber for a few frames. */
+.pc.new { animation: newfoe calc(var(--tick) * 8) steps(4); }
+@keyframes newfoe { 0%, 50% { filter: brightness(2.2) sepia(1) saturate(3); } }
+@media (max-width: 699px) {
+  .lu-row { display: grid; gap: 0; }
+  .lu-label { width: auto; }
+  .pc.lu-chip { --pc: 32px; }
+}
+
 /* ---------- Side cards ---------- */
 .side { display: grid; gap: 10px; }
 .insp-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
@@ -853,7 +882,7 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .army-type .rules { font-size: 15px; }
 .army-units { display: grid; gap: 6px; margin-top: 8px; }
 .army-unit {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; padding: 2px 4px;
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 2px 4px;
   border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
 }
 .army-unit:hover { background: rgba(200, 156, 72, .06); }
@@ -862,6 +891,17 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .army-unit .who { display: grid; gap: 1px; font-size: 15px; }
 .army-unit .who b { font-size: 20px; font-weight: 400; }
 .army-unit .q-line { font-size: 15px; }
+.btn.small { min-height: 34px; font-size: 15px; padding: 0 8px; }
+/* Roster 20/20 on a screen that offers a piece: a slip with the count and Dismiss. */
+.roster-full { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; max-width: 760px; margin: 0 auto 10px; padding: 4px 10px; }
+.roster-full p { margin: 0; }
+.card .full-line { color: var(--p-bad, #8f1f27); font-size: 15px; margin: 4px 0 0; }
+.modal .roster { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+/* A chip is iron even on a card: its words keep the dark interface's inks. */
+.paper .unit-chip b { color: inherit; }
+.paper .unit-chip .muted { color: var(--muted); }
+.paper .unit-chip[disabled] .muted { color: #5d5568; }
+.dismiss-who { display: flex; gap: 12px; align-items: center; margin: 4px 0 8px; }
 .relic-card .art .spr { width: 64px; height: 64px; }
 
 /* Scrollbars: a dark rail and a brass knob. */
