@@ -75,7 +75,8 @@
   };
   // Each rule's one explanation, the first time it fires (Content.RULE_TIPS).
   for (const id of Object.keys(C.RULE_TIPS)) TIPS['rule_' + id] = () => C.RULE_TIPS[id];
-  TIPS.rule_withdraw = () => `Drawn back instead of lost. A seer (your ${P('seer')}, their ${E('seer')}) can do that once a fight, and some abilities and relics give more: both pieces are still revealed, so she can attack where nothing else dares.`;
+  TIPS.rule_withdraw = () => `Drawn back instead of lost. A seer (your ${P('seer')}, their ${E('seer')}) can do that once a fight, and some abilities and relics give more (the Planchette, every attack): both pieces are still revealed, so she can attack where nothing else dares.`;
+  TIPS.maskDebt = () => 'A Borrowed Face has no limit: disguise as many pieces as you like. The free ones cost nothing; each one more shows the horrors one of your other pieces, at random, as the fight starts (never your Volume).';
   function tip(id) {
     if (!settings.coach || !TIPS[id]) return;
     meta.tips = meta.tips || {};
@@ -1164,7 +1165,12 @@
           : `<span class="hint">${ui.kbd ? 'Press Enter on two of your squares to swap them. F starts the fight.' : 'Tap two of your squares to swap them.'}</span>`;
       let maskUi = '';
       if (ui.maskMode) {
-        hint = `<span class="hint">Disguise: tap one of your pieces, then choose what the horrors will think it is. (${masks - used} left)</span>`;
+        // A Borrowed Face (maskDebt): as many disguises as you like; past the free ones, each shows one of yours.
+        const debt = g.mods.player.maskDebt, free = Math.max(0, masks - used), owed = Math.max(0, used - masks);
+        hint = `<span class="hint">Disguise: tap one of your pieces, then choose what the horrors will think it is. ${debt
+          ? (free ? `(${free} free left; each one more shows the horrors one of your other pieces)` : `(no free one left: ${owed ? `${owed} of your pieces will be shown` : 'each one more shows the horrors one of your other pieces'})`)
+          : `(${free} left)`}</span>`;
+        if (debt && !free) tip('maskDebt');
         const p = ui.maskFor && byId(ui.maskFor);
         if (p) {
           const types = TYPES.filter(t => g.armies.player[t] && t !== p.type && t !== 'banner');   // never the book's face
@@ -1176,7 +1182,7 @@
       // Reserves stay off the board once the lineup is locked (pass 3): nothing moves between them at placement.
       const benchUi = '';
       return { hint, extra: maskUi + benchUi, buttons: `<button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
-        ${masks ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${used}/${masks}</button>` : ''}
+        ${masks ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${masks} free)` : `${used}/${masks}`}</button>` : ''}
         <button type="button" class="btn" data-act="start">Start fight</button>` };
     }
     const sel = ui.sel && byId(ui.sel);
@@ -1190,7 +1196,7 @@
     if (g.phase === 'battle') {
       const m = g.mods.player, uses = (g.uses && g.uses.player) || {}, ex = g.extra && g.extra.player;
       for (const A of Object.values(Engine.ACTIONS)) {
-        if (!(A.uses && A.uses(m) > 0)) continue;
+        if (!Engine.actionHeld(g, 'player', A.id)) continue;
         const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
         keys.push(key);
         const k = key ? ` data-k="${key}"` : '';
@@ -1208,14 +1214,14 @@
           const can = myTurn && Engine.canAction(g, 'player', 'prod');
           if (can) tip('rule_prod');
           if (ui.prodMode) hint = prodBy() ? 'Prodding Rod: now the hidden horror beside it to prod. It costs your turn and shows your piece.' : 'Prodding Rod: choose your 3 (or a piece with Forgery-sense) to prod with.';
-          acts.push(`<button type="button" class="btn ${ui.prodMode ? 'on' : 'eld'}" data-act="prod"${k} ${can ? '' : 'disabled'}>${spr('r_rod', '', '')}Prod (${uses.prod || 0})</button>`);
+          acts.push(`<button type="button" class="btn ${ui.prodMode ? 'on' : 'eld'}" data-act="prod"${k} ${can ? '' : 'disabled'}>${spr('r_rod', '', '')}Prod</button>`);
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run);
           acts.push(`<button type="button" class="btn eld" data-act="raise"${k} ${myTurn && t ? '' : 'disabled'}>Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${Run.raisesLeft(run)})</button>`);
         } else if (A.id !== 'raise') {
           // An action with no screen of its own yet: one target or none, used at once.
           const can = myTurn && Engine.canAction(g, 'player', A.id);
-          acts.push(`<button type="button" class="btn eld" data-act="action" data-id="${A.id}"${k} ${can ? '' : 'disabled'}>${esc(C.RULE_NAMES[A.id] || A.id)} (${uses[A.id] || 0})</button>`);
+          acts.push(`<button type="button" class="btn eld" data-act="action" data-id="${A.id}"${k} ${can ? '' : 'disabled'}>${esc(C.RULE_NAMES[A.id] || A.id)}${A.uses ? ` (${uses[A.id] || 0})` : ''}</button>`);
         }
       }
     }
@@ -1282,8 +1288,12 @@
     }
     // What the horrors know of it by a rule, and why (s.factWhy, s.zones).
     for (const t of ruleKnown('enemy', p)) facts.push('The horrors know: ' + t);
+    const g0 = game();
     if (p.withdraws) facts.push(`It can draw back from ${p.withdraws === 1 ? 'one more attack' : p.withdraws + ' more attacks'} that go wrong this fight.`);
-    if (p.moveOnce) facts.push('It can step one square, once, this fight.');
+    else if (g0 && g0.phase === 'battle' && Engine.drawsBack(g0, p)) facts.push(g0.mods.player.lanternBack && !(p.type === 'seer' && g0.mods.player.planchette) && !(p.type === 'sapper' && g0.mods.player.catalogue)
+      ? `The Lantern draws it back from an attack that goes wrong${g0.memo && g0.memo.player && g0.memo.player.lanternBack ? `: the free draw-back is spent, so the next costs ${C.LANTERN_SANITY} sanity` : ''}.`
+      : 'It draws back from every attack that goes wrong this fight.');
+    if (p.moveOnce) facts.push(p.type === 'mine' && game() && game().mods.player.wardsMove ? 'It can step one square at a time, as often as you like (Chalk in the Pocket).' : 'It can step one square, once, this fight.');
     return facts;
   }
   /* What `obs` knows of piece p by a rule (Engine.learn and trade): each fact with its reason (s.factWhy) and each
@@ -1615,7 +1625,7 @@
         <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster has no limit; the rest wait on the bench.</li>
           <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer. Their host has no limit either: a strong enough lineup meets any number of their 7s.</li>
           <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
-          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
+          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and no relic counts its uses: where using one freely would break a fight, each use has a price instead (the Lantern, A Borrowed Face, Conscription: see Relics above). Forward!, Sleight and Raise stay once a fight. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
@@ -1769,7 +1779,7 @@
     const g = game(), sel = ui.sel && byId(ui.sel);
     if (!g || g.phase !== 'battle' || ui.lastFight || !sel || sel.owner !== 'player' || !q.alive) return '';
     if (!Engine.movesFor(g, sel).some(m => m.attack === q.id)) return '';
-    const back = sel.withdraws > 0 || ((g.uses && g.uses.player.anyWithdraw) || 0) > 0;
+    const back = Engine.drawsBack(g, sel);
     const word = t => {
       const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
       return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [back ? 'draws back' : 'both fall', 'amb'];

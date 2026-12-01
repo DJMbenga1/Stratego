@@ -119,7 +119,9 @@ function ruleFires(F) {
     const id = k.split('|')[0], R = Engine.RULES[id], A = Engine.ACTIONS[id];
     const weighed = side => T.some(f => (f.held || []).indexOf(id + '|' + side) >= 0 && (f.weighs || []).indexOf(id) >= 0);
     const used = A && !R && (A.kind === 'turn' || (id === 'forward' && k.endsWith('|player') && weighed('player')));
-    const note = A && !R && !used ? '  (an action: the bots use none)' : R && R.always ? '' : n / h < 1 / 3 ? '  DEAD' : '';
+    // A price (A Borrowed Face's maskDebt) fires only when a disguise past the free ones is bought, which the bot
+    // does only with cfg.paidMasks: not flagged.
+    const note = A && !R && !used ? '  (an action: the bots use none)' : R && R.always ? '' : id === 'maskDebt' ? '  (a price: fires only for a disguise bought, cfg.paidMasks)' : n / h < 1 / 3 ? '  DEAD' : '';
     console.log(`   ${k}: ${n}/${h} (${pct(n, h)})${n ? ` x${f1(total[k] / n)}` : ''}${note}`);
   }
 }

@@ -46,8 +46,12 @@ function evaluate(s, cfg) {
   // hidden trap, is a prod waiting to be made; a piece beside a horror of its own rank with a friend beyond it
   // (Pincer's anvil) wins that tie.
   const pm = s.mods && s.mods.player;
+  // The Bull's-eye Lantern (the no-caps pass): each draw-back after the first costs the run sanity, which a sampled
+  // world cannot see; each is weighed at cfg.lanternPrice (half a runner), so a probe with nothing to learn waits.
+  const lb = pm && pm.lanternBack && s.memo && s.memo.player && s.memo.player.lanternBack;
+  if (lb && lb.used > 1) v -= (cfg.lanternPrice != null ? cfg.lanternPrice : 0.8) * (lb.used - 1);
   if (pm && (pm.prod || pm.pincer || pm.vengeance)) {
-    const prodLeft = pm.prod && s.uses && s.uses.player && s.uses.player.prod > 0;
+    const prodLeft = pm.prod && Engine.usesLeft(s, 'player', 'prod') > 0;
     for (const p of s.pieces) {
       if (!p.alive || p.owner !== 'player' || !INFO[p.type].mover) continue;
       const canProd = prodLeft && (p.type === 'sapper' || (p.quirks || []).indexOf('sense') >= 0);
@@ -172,7 +176,8 @@ function worldFromView(view, pick, rng) {
     if (!p.type) p.type = 'runner';
     p.mask = null; p.unit = null; p.kills = 0; p.lastFrom = null;
     p.withdraws = INFO[p.type].withdraw && !p.revealed ? INFO[p.type].withdraw + (em.extraWithdraw || 0) : 0;
-    p.moveOnce = p.type === 'mine' && em.wardsMove && !p.moved ? 1 : 0;
+    // Chalk in the Pocket: a trap steps as often as it likes, so one that has moved may still step.
+    p.moveOnce = p.type === 'mine' && em.wardsMove ? 1 : 0;
   }
   return w;
 }
@@ -296,8 +301,7 @@ function prodCall(g, cfg, core, belief) {
 }
 
 function prodApproach(view, belief, scored) {
-  const u = view.uses && view.uses.player;
-  if (!view.mods.player.prod || !u || !(u.prod > 0)) return [];
+  if (!view.mods.player.prod || !(Engine.usesLeft(view, 'player', 'prod') > 0)) return [];
   const sus = view.pieces.filter(q => q.owner === 'enemy' && q.alive && !q.revealed && ((belief.pieces[q.id] || {}).probs || {}).mine >= 0.15);
   if (!sus.length) return [];
   const d = (r, c) => Math.min(...sus.map(q => Math.abs(q.r - r) + Math.abs(q.c - c)));
@@ -353,8 +357,12 @@ const MASK_PLANS = {
   hideVet: [['warlord', 'runner'], ['warlord', 'sapper']],                            // the Veteran looks ordinary
   random: null,
 };
-function applyMasks(g, plan, rng) {
-  const masks = g.mods.player.masks || 0;
+/* With A Borrowed Face (mods.maskDebt) a disguise past the free ones is allowed and paid for by one of your pieces
+ * shown as the fight starts; the bot pays for `paid` of them (cfg.paidMasks, default 0: the relics stage measured two
+ * paid random disguises at no gain over one free one, HANDOFF.md). The bait trap's face, if any, is a free one. */
+function applyMasks(g, plan, rng, paid) {
+  const used0 = Engine.masksUsed(g, 'player');
+  const masks = Math.max(0, (g.mods.player.masks || 0) + (g.mods.player.maskDebt ? paid || 0 : 0) - used0);
   const mine = g.pieces.filter(p => p.owner === 'player');
   let used = 0;
   if (plan === 'random') {
@@ -967,7 +975,7 @@ function makePlayer(kind, cfg) {
       const g = run.fight.game;
       forwardTrap(g);
       const bait = cfg.bait === false ? 0 : baitTrap(g, cfg.baitFaces);
-      return bait + applyMasks(g, cfg.mask, rng);
+      return bait + applyMasks(g, cfg.mask, rng, cfg.paidMasks);
     },
     // Returns { move }, or { action: { id, target } } for an action. A prod the horrors' own rule would make
     // (AI.chooseAction: a likely trap beside a 3 that would risk itself attacking it) is made first; otherwise the
@@ -998,4 +1006,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { makePlayer, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

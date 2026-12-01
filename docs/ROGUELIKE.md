@@ -362,14 +362,14 @@ Each entry: rule (the card text), mechanism, what it changes, synergies. Tags dr
 ### Common (15)
 
 **1. Final Transmission** (new; probe, intel)
-- *Rule.* Twice a fight, when your 2 is destroyed by a horror of rank k, you learn for each hidden horror beside that horror whether it outranks it. If a trap destroyed your 2, nothing is learned.
+- *Rule.* When your 2 is destroyed by a horror of rank k (no count since the no-caps pass), you learn for each hidden horror beside that horror whether it outranks it. If a trap destroyed your 2, nothing is learned.
 - *Mechanism.* `killed`, when the fallen piece is the holder's rank-2 piece and the killer has a rank (not a trap; the Volume never destroys anything). A draw-back is not a death, so it does not fire. For each hidden opponent piece orthogonally beside the killer: `fx.learn(owner, id, outranks ? typesAtOrBelow(k) : typesAbove(k))`, where traps and the Volume count as not outranking. `seen: 'all'`, so the public counter (2 a fight) tells the horrors how much is left. No randomness.
 - *FIRED.* "Final Transmission: of the two horrors beside the Hive (5), one outranks it and one does not."
 - *Changes.* A 2's death buys a map of the killer's neighbourhood. Probing into a cluster beats probing a lone piece. A seer that draws back learns nothing extra, so the choice between a runner and a seer as the probe gets sharper.
 - *Synergies.* Signaller, Signal Picket, Conscription (a returned 2 can die again), Captured Orders (it reads a won exchange as this reads a lost one), Tripwire, the Kennel's runners. *Against:* the walled masters, whose traps destroy most probes.
 
 **2. Tripwire** (new; replaces Listening Post; intel, fort, trap)
-- *Rule.* Up to three times a fight, when one of your traps destroys a horror that attacked it, you learn for each hidden horror beside the square that horror attacked from whether it is rank 4 or higher.
+- *Rule.* When one of your traps destroys a horror (no count since the no-caps pass) that attacked it, you learn for each hidden horror beside the square that horror attacked from whether it is rank 4 or higher.
 - *Mechanism.* `killed`, when the fallen piece is the opponent's, the killer is a trap of the holder and `cause` is `'fight'`. The square is the attacker's `from` square (`ctx.from`, which `applyMove` adds to the `killed` context from the move). For each hidden opponent piece orthogonally beside it, not counting the trap's own square: `fx.learn(owner, id, high ? typesBelow(4) : typesAtOrAbove(4))`, where traps and the Volume count as below 4. `seen: 'all'`: the kill is a public fight and leaves the trap revealed, so the public counter (3 a fight) tells the horrors nothing they could not see. No randomness.
 - *FIRED.* "Tripwire: of the three horrors behind the fallen Sitter, one is rank 4 or higher."
 - *Changes.* A trap in the front line becomes a sensor as well as a wall: the horror that walks into it maps the formation behind it. Fielding a trap forward pays twice, at the cost of not guarding the Volume. It is defensive intelligence with no sacrifice, but the horrors must come to you, and their 3 clears a trap without firing it, so their 3 becomes the piece to find.
@@ -382,7 +382,7 @@ Each entry: rule (the card text), mechanism, what it changes, synergies. Tags dr
 - *Synergies.* Dynamite, Giant-killer, Chain of Command, Human Wave, Last Dispatch.
 
 **4. Prodding Rod** (new; engineer, probe, trap)
-- *Rule.* Twice a fight, instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed; anything else is marked "not a trap". The prodding piece is revealed.
+- *Rule.* Instead of moving, as often as you like (no count since the no-caps pass; each prod is a turn and the prodder's face), your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed; anything else is marked "not a trap". The prodding piece is revealed.
 - *Mechanism.* A turn-using action (key K). New `Engine.prodOne(s, p, targetId)` prods exactly one target, through `fx.reveal(id, 'rule')` for a trap (spending a Sight, at most 2 trap reveals a fight across all pieces) or `fx.learn(side, id, ['mine'])`. The prodder is revealed (3.4), so the horrors see a 3, or a piece with Forgery-sense, honestly. `senseAround` (engine.js:286-298, which sensed all four neighbours and wrote `s.facts` directly) is deleted with the other dead code. `seen: 'all'`. With no Sight left (Case files can spend them all), the action is not offered. It was called Sounding Rod in the first draft; renamed so that nothing in the game speaks of sounds.
 - *Changes.* The 3 stops gambling on which back-row piece is the trap and maps a wall one turn at a time, at the price of showing itself. The walled masters (Curator, Lodger) become a puzzle instead of a coin flip.
 - *Synergies.* Annotated Catalogue, Cartographer, Deep Reconnaissance, the Dig's tunnels, Forced March (prod, then act on the answer). *Against:* Case files at three (no Sight left for a trap).
@@ -406,7 +406,7 @@ Each entry: rule (the card text), mechanism, what it changes, synergies. Tags dr
 - *Synergies.* Pinning Fire (a pinned horror is always pincered), Forced March, the Dig's tunnels, the Kennel's two-square dogs, Colour Guard.
 
 **8. Conscription** (new; attrition, swarm)
-- *Rule.* Once a fight, when your third piece falls, your lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of your back row nearest where it fell.
+- *Rule.* Every third piece of yours that falls (the no-caps pass: three falls pay for each rising, where it was once a fight), your lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of your back row nearest where it fell.
 - *Mechanism.* `killed` counts losses per side. On the third, `fx.enter(side, fallen, { revealed: true, near })`. It is face up because the horrors saw it fall and the choice is public. If the back row is full it does nothing and keeps the use. Then `checkMaskContradictions`.
 - *Changes.* The first probes are partly refunded, so trading early stops costing tempo. A returned martyr takes a second killer; a returned runner probes again.
 - *Synergies.* Final Transmission, Last Dispatch (a runner that dies twice), Recruiter, Human Wave, the Order's raise.
@@ -422,7 +422,7 @@ Each entry: rule (the card text), mechanism, what it changes, synergies. Tags dr
 - *Changes and synergies.* Scout Report and Final Transmission now tell you where the officers are. With Soft Shoes the 1 arrives a turn sooner.
 
 **11. Chalk in the Pocket** (kept; `wardsMove`)
-- *Rule.* Each of your traps may move one square once a fight.
+- *Rule.* Each of your traps may move one square at a time, as often as you like (the no-caps pass; it was once a fight).
 - *Fix.* Deduce must allow a trap for a piece that stepped once on a side holding it (`opts.staticSteps`, section 7). Today the AI's marks are wrong when a trap walks.
 - *Synergies.* False Colors, Covered Pit, Tripwire (a trap that walks forward to be attacked), Walking Wards (its legendary form).
 
@@ -431,11 +431,11 @@ Each entry: rule (the card text), mechanism, what it changes, synergies. Tags dr
 - *Synergies.* Salt Circle, False Colors. Its card says Barbed traps are partly redundant with it.
 
 **13. Annotated Catalogue** (kept; `sapperWithdraw`)
-- *Rule.* Your 3s can draw back from one attack that goes wrong each fight.
+- *Rule.* Every attack of your 3s that goes wrong draws back instead (the no-caps pass; it was once a fight, `catalogue`).
 - *Synergies.* Prodding Rod, Cartographer, Mason (a 3 that survives to engineer).
 
 **14. Planchette** (kept; `extraWithdraw`)
-- *Rule.* Your seers can draw back from two attacks each fight instead of one.
+- *Rule.* Every attack of your seers that goes wrong draws back instead (the no-caps pass; it was twice a fight, `planchette`).
 - *Synergies.* Scout Report (probe the marked officer twice), Bull's-eye Lantern.
 
 **15. Hand Mirror** (kept; `mirror`; offered from Floor III, where the Eyes are)
@@ -445,11 +445,11 @@ Each entry: rule (the card text), mechanism, what it changes, synergies. Tags dr
 ### Uncommon (11)
 
 **16. A Second Face** (kept; was rare; `masks: 1`)
-- *Rule.* One more disguise a fight.
+- *Rule.* One more free disguise a fight (since the no-caps pass, A Borrowed Face allows any number, each past the free ones showing one of your other pieces).
 - *Synergies.* False Colors, Counterintelligence, the Burglars.
 
 **17. Bull's-eye Lantern** (kept; was rare; `anyWithdraw: 1`)
-- *Rule.* Once a fight, your first attack that goes wrong draws back instead. Both pieces are still revealed.
+- *Rule.* Every attack of yours that goes wrong draws back instead. Both pieces are still revealed. The first each fight is free; each after it costs a turn: the horrors make two moves, by different pieces, on their next (the no-caps pass: a price per use where it was once a fight; `lanternBack`, `turnOwed`).
 - *Synergies.* Scout Report (probe the marked officer safely).
 
 **18. Vengeance** (new; tempo, elite)
@@ -877,7 +877,7 @@ Each pass ends with `npm test` green, the build working, a browser check of anyt
 ## 10. Open questions for the owner
 
 ### The owner's decisions (1 December 2026), which override the sections above where they differ
-- **No caps** (later on 1 December 2026): "I don't like caps on things, we shouldn't have any caps. If players want to break the game, they should be allowed." Asked which limits go: "Relics as long as it's balanced, horror limit, ability limit. Keep once a fight and the 13 piece cap for now." So: **nothing limits how many pieces you own, how many abilities a piece holds, or what the horrors may field; a relic's use is limited only where it would break a fight, and then by a price per use rather than a count. The 13-piece field cap and once-a-fight actions stay for now.** Gone: the roster cap of 20 (`C.ROSTER_CAP`, the full-roster refusals, the stair's "only what fits", events closing when full, the bot's dismissals); "a 6 or a 7 carries at most two abilities" and every count of abilities (Teach, rolls, refits, the Order Book, gifts, kills); the horrors' "at most two 7s" (in the build and in `C.enemyArmy`), "never raise an assassin" and "no 6 raised beside two 7s". Kept: Dismiss, a free choice at a rest site, the trader and every screen that offers pieces; the host's strength scaling (`SCALE_S`, `OVER_S`, the build and its prefix, the kept assassins), which is the answer to what you field and not a cap; an ability's fit, which still decides what is offered (Ironclad to 3s to 6s, trap abilities to traps). **A promotion is never refused for an ability**: the piece keeps every ability the engine can run on its new role (`C.abilityRuns`; every mover ability runs on every mover, so an Ironclad 6 becomes an Ironclad 7, a Fleet 5 a Fleet 6), and one it cannot run is turned into another of the same tier, told on screen (`Run.keepAbilities`); Retrain and the Order Book's jump keep them the same way. The relics' per-use counts are a separate stage of the same pass.
+- **No caps** (later on 1 December 2026): "I don't like caps on things, we shouldn't have any caps. If players want to break the game, they should be allowed." Asked which limits go: "Relics as long as it's balanced, horror limit, ability limit. Keep once a fight and the 13 piece cap for now." So: **nothing limits how many pieces you own, how many abilities a piece holds, or what the horrors may field; a relic's use is limited only where it would break a fight, and then by a price per use rather than a count. The 13-piece field cap and once-a-fight actions stay for now.** Gone: the roster cap of 20 (`C.ROSTER_CAP`, the full-roster refusals, the stair's "only what fits", events closing when full, the bot's dismissals); "a 6 or a 7 carries at most two abilities" and every count of abilities (Teach, rolls, refits, the Order Book, gifts, kills); the horrors' "at most two 7s" (in the build and in `C.enemyArmy`), "never raise an assassin" and "no 6 raised beside two 7s". Kept: Dismiss, a free choice at a rest site, the trader and every screen that offers pieces; the host's strength scaling (`SCALE_S`, `OVER_S`, the build and its prefix, the kept assassins), which is the answer to what you field and not a cap; an ability's fit, which still decides what is offered (Ironclad to 3s to 6s, trap abilities to traps). **A promotion is never refused for an ability**: the piece keeps every ability the engine can run on its new role (`C.abilityRuns`; every mover ability runs on every mover, so an Ironclad 6 becomes an Ironclad 7, a Fleet 5 a Fleet 6), and one it cannot run is turned into another of the same tier, told on screen (`Run.keepAbilities`); Retrain and the Order Book's jump keep them the same way. **The relics' counts** (the relics stage, measured with the forced-hold bot, HANDOFF.md): gone where the count never bound a fight (Final Transmission, Tripwire, Captured Orders, Prodding Rod, the Planchette, the Annotated Catalogue, Chalk in the Pocket); replaced by a price per use where no count broke a fight (the Bull's-eye Lantern: every losing attack draws back, the first each fight free, each after it costing a turn (the other side's next turn has two moves); A Borrowed Face: any number of disguises, each past the free ones showing one of the holder's other pieces as the fight starts; Conscription: a rising at every third fall). Kept: Forward! (Forced March adds a second), Sleight and Raise, as once-a-fight actions; the masters' doctrines (the Watchman's two shared draw-backs, the Lodger's, the Follower's); the Asylum's Case files (up to three, a track); the Witch Bottle (once a descent, a provision).
 - **No cap on reveals.** There is no "Sights" budget: each reveal power-up works on its own printed limits (uses a fight, price), and stacking reveal relics may light up much of the board. Drop `s.uses` Sights, the three-a-fight cap and every "spends a Sight" clause; keep each power-up's own uses and price.
 - **The Asylum's Case files stand on their own** (no budget to count against).
 - **The turn limit scores the share of strength still standing** (question 3: yes; the weights are `Engine.STRENGTH`, now that Command is gone). A draw is still a loss.

@@ -29,8 +29,8 @@
      * themselves. */
     defineRule({
       id: 'withdraw', always: true,
-      // A seer (the Medium, the Listener) can draw back from one attack that goes wrong each fight; the
-      // Planchette (extraWithdraw) gives her more.
+      // A seer (the Medium, the Listener) can draw back from one attack that goes wrong each fight; the Lodger's
+      // doctrine (extraWithdraw) gives its seers more.
       withdraws: (s, p) => INFO[p.type].withdraw ? INFO[p.type].withdraw + (s.mods[p.owner].extraWithdraw || 0) : 0,
       rescue(s, ctx) {
         const p = ctx.attacker;
@@ -43,10 +43,32 @@
     });
     defineRule({ id: 'sapperWithdraw', withdraws: (s, p) => (p.type === 'sapper' ? 1 : 0) });
     defineRule({ id: 'wary', quirk: 'wary', withdraws: () => 1 });
+    /* Draw-backs with no count (no caps, the owner's decision of 1 December 2026): the Planchette's seers and the
+     * Annotated Catalogue's 3s draw back from every attack that goes wrong, all fight. A piece's own counted
+     * draw-backs (above) are asked first and kept for when these do not apply. drawsBack(s, p): whether the rule
+     * would save p (Engine.drawsBack, for the odds on screen and the AI; positions, types and mods are what the
+     * owner knows). */
+    defineRule({
+      id: 'planchette',
+      drawsBack: (s, p) => p.type === 'seer',
+      rescue(s, ctx) {
+        if (ctx.attacker.type !== 'seer') return null;
+        return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', type: 'seer', source: 'planchette' } };
+      },
+    });
+    defineRule({
+      id: 'catalogue',
+      drawsBack: (s, p) => p.type === 'sapper',
+      rescue(s, ctx) {
+        if (ctx.attacker.type !== 'sapper') return null;
+        return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', type: 'sapper', source: 'catalogue' } };
+      },
+    });
     defineRule({
       id: 'anyWithdraw',
-      // A pool shared by the whole side (the Lantern relic; the Watchman's doctrine), counted in s.uses.
+      // A pool shared by the whole side (the Watchman's doctrine), counted in s.uses.
       uses: m => m.anyWithdraw || 0,
+      drawsBack: (s, p) => ((s.uses && s.uses[p.owner] && s.uses[p.owner].anyWithdraw) || 0) > 0,
       rescue(s, ctx, side) {
         const u = s.uses[side];
         if (!(u.anyWithdraw > 0)) return null;
@@ -54,6 +76,36 @@
         return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', pool: true, left: u.anyWithdraw } };
       },
     });
+    /* The Bull's-eye Lantern: every attack of the holder's that goes wrong draws back instead, all fight. The
+     * first each fight is free; each after it is paid for in sanity by the run (Run: C.LANTERN_SANITY, from the
+     * entry's data.paid; a fight outside a run, or a side with no sanity, pays nothing). A price per use, not a
+     * count (the owner's decision of 1 December 2026). HANDOFF.md has the measurement: unlimited and free, it lifted
+     * the forced-hold win rate by 12 points, and the two prices a fight could feel (a piece of the holder's shown,
+     * a double move for the other side) did not bring it down, so it costs what the run carries from fight to fight.
+     * Kept in s.memo[side].lanternBack (public): { used }. */
+    defineRule({
+      id: 'lanternBack', seen: 'all',
+      drawsBack: () => true,
+      rescue(s, ctx, side) {
+        const a = ctx.attacker;
+        if (!s.memo) s.memo = { player: {}, enemy: {} };
+        if (!s.memo[side]) s.memo[side] = {};
+        const used = ((s.memo[side].lanternBack && s.memo[side].lanternBack.used) || 0);
+        s.memo[side].lanternBack = { used: used + 1 };
+        return { ids: [a.id, ctx.defender.id], data: { kind: 'withdraw', lantern: true, n: used + 1, paid: used >= 1 } };
+      },
+    });
+    /* Whether piece p (of s or its owner's view) would draw back from an attack that goes wrong: its own counted
+     * draw-backs, or a rule with no count its side holds. */
+    Engine.drawsBack = (s, p) => {
+      if (!p) return false;
+      if (p.withdraws > 0) return true;
+      for (const id of Engine.RULE_ORDER) {
+        const r = Engine.RULES[id];
+        if (r.drawsBack && Engine.ruleHeld(s, id, p.owner) && r.drawsBack(s, p)) return true;
+      }
+      return false;
+    };
 
     /* ---------- Shade: after it destroys a piece, it slips back into the dark; the other side forgets it. ---------- */
     defineRule({
@@ -93,6 +145,35 @@
       },
     });
 
+    /* A Borrowed Face (maskDebt): disguises past the side's free ones (mods.masks) are paid for as the fight starts,
+     * one of the holder's pieces shown to the other side for each: a hidden piece wearing no face (first one of a kind no disguise wears), chosen by the
+     * rules' dice (never the Volume); when none is left, a disguised one, whose face comes off. A Two-faced
+     * piece's own face is free. A price per disguise, not a count (the owner's decision of 1 December 2026). */
+    defineRule({
+      id: 'maskDebt', depth: 1,
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const worn = s.pieces.filter(p => p.owner === side && p.alive && p.mask && !Engine.hasQuirk(p, 'twofaced'));
+          let n = worn.length - (s.mods[side].masks || 0);
+          if (n <= 0) return;
+          const bare = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && p.type !== 'banner');
+          // A piece of a kind no disguise is wearing goes first, so the price does not give a face away by the count.
+          const faces = worn.map(p => p.mask);
+          const safe = bare.filter(p => faces.indexOf(p.type) < 0), risky = bare.filter(p => faces.indexOf(p.type) >= 0);
+          const masked = worn.slice();
+          const out = [];
+          while (n-- > 0) {
+            const from = safe.length ? safe : risky.length ? risky : masked;
+            if (!from.length) break;
+            const q = from.splice(Math.floor(fx.rand() * from.length), 1)[0];
+            fx.reveal(q.id, 'start');
+            out.push({ ids: [q.id], data: { kind: 'maskDebt', type: q.type } });
+          }
+          return out;
+        },
+      },
+    });
+
     /* ---------- The Asylum's Case files (a run track, 3.8) ----------
      * One hidden enemy piece, never the book, is known as the fight starts for each master destroyed, up to three
      * (Run sets mods.caseFiles). Each is marked seen 'rule' in both views, so the horrors know it is known. No
@@ -120,8 +201,9 @@
      * pencil marks only ever get tighter and never lie, and it never names a piece on its own: a line that would
      * leave one kind on its high side (above a 6 there is only the 7) is drawn at the piece's own rank instead
      * ("rank 6 or higher"), and a line with nothing above it (a 7's) tells nothing and does not fire. Traps and
-     * the Volume count as below every line. Each is seen by both sides with a public count of uses; a firing with
-     * no hidden piece beside the square spends nothing. */
+     * the Volume count as below every line. Each is seen by both sides, and none has a count of uses: it fires every
+     * time its moment comes (no caps, the owner's decision of 1 December 2026; the forced-hold measurement in
+     * HANDOFF.md found the old counts of two and three never bound a fight). */
     const MOVERS = Engine.TYPES.filter(t => INFO[t].mover);
     const kindsFrom = at => MOVERS.filter(t => INFO[t].rank >= at);
     // The line for "outranks rank k": rank k+1 or higher, or rank k or higher when only one kind is above k.
@@ -149,20 +231,19 @@
         if (high) hi++;
         fx.learn(side, q.id, high ? below(at) : kindsFrom(at), { cmp: { at, high, ref: ref ? ref.type : null } });
       }
-      fx.spend(side);
       return { ids: (ref ? [ref.id] : []).concat(list.map(q => q.id)),
         data: Object.assign({ kind: 'compare', at, n: list.length, hi, ref: ref ? ref.type : null, rank: ref ? INFO[ref.type].rank : null }, data || {}) };
     }
 
-    // Final Transmission: twice a fight, when your 2 is destroyed by a horror that has a rank (never a trap), you
+    // Final Transmission: when your 2 is destroyed by a horror that has a rank (never a trap), you
     // learn for each hidden horror beside that horror whether it outranks it. A draw-back is not a death.
     defineRule({
-      id: 'transmission', uses: () => 2, seen: 'all',
+      id: 'transmission', seen: 'all',
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece, k = ctx.killer;
           if (p.owner !== side || INFO[p.type].rank !== 2 || !INFO[p.type].mover) return;
-          if (!k || k.owner === side || !INFO[k.type].mover || !(s.uses[side].transmission > 0)) return;
+          if (!k || k.owner === side || !INFO[k.type].mover) return;
           const at = lineAbove(INFO[k.type].rank);
           if (at == null) return;
           const list = hiddenBeside(s, k.owner, k.r, k.c, [p.id]);
@@ -172,15 +253,14 @@
       },
     });
 
-    // Tripwire: up to three times a fight, when one of your traps destroys a horror that attacked it, you learn
+    // Tripwire: when one of your traps destroys a horror that attacked it, you learn
     // for each hidden horror beside the square it attacked from whether it is rank 4 or higher.
     defineRule({
-      id: 'tripwire', uses: () => 3, seen: 'all',
+      id: 'tripwire', seen: 'all',
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece, k = ctx.killer;
           if (p.owner === side || !k || k.owner !== side || k.type !== 'mine' || ctx.attacked || !ctx.from) return;
-          if (!(s.uses[side].tripwire > 0)) return;
           const list = hiddenBeside(s, p.owner, ctx.from[0], ctx.from[1], [p.id]);
           if (!list.length) return;
           return compare(s, side, list, 4, p, fx, { trap: k.id });
@@ -188,16 +268,16 @@
       },
     });
 
-    // Captured Orders: twice a fight, when your piece wins an attack on a horror that has a rank, you learn for
+    // Captured Orders: when your piece wins an attack on a horror that has a rank, you learn for
     // each hidden horror beside the square it fell on whether it outranks it. A trap's kill, a draw-back, a tie
     // or a piece that takes its killer with it (both fall) does not fire it.
     defineRule({
-      id: 'capturedOrders', uses: () => 2, seen: 'all',
+      id: 'capturedOrders', seen: 'all',
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece, k = ctx.killer;
           if (p.owner === side || !k || k.owner !== side || !ctx.attacked || ctx.result !== 'attacker') return;
-          if (!INFO[p.type].mover || !(s.uses[side].capturedOrders > 0)) return;
+          if (!INFO[p.type].mover) return;
           const at = lineAbove(INFO[p.type].rank);
           if (at == null) return;
           const list = hiddenBeside(s, p.owner, p.r, p.c, [p.id]);
@@ -247,13 +327,14 @@
       return x.result === 'attacker' && x.by.indexOf('pincer') >= 0;
     };
 
-    // Prodding Rod: twice a fight, instead of moving, the holder's 3 (or a piece with Forgery-sense) prods one hidden
-    // enemy piece beside it. A trap is revealed; anything else is marked "not a trap" (a fact, so the pencil marks
-    // only tighten). The prodding piece is revealed: the act shows what it is. Uses public; the turn passes.
+    // Prodding Rod: instead of moving, the holder's 3 (or a piece with Forgery-sense) prods one hidden enemy piece
+    // beside it. A trap is revealed; anything else is marked "not a trap" (a fact, so the pencil marks only tighten).
+    // The prodding piece is revealed: the act shows what it is, and the turn passes. No count of uses (no caps, the
+    // owner's decision of 1 December 2026): each prod is priced by the turn and the prodder's face.
     const prodders = (view, side) => mine(view, side).filter(p => p.type === 'sapper' || Engine.hasQuirk(p, 'sense'));
     defineAction({
-      id: 'prod', key: 'K', kind: 'turn', uses: m => (m.prod ? 2 : 0),
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].prod || 0) > 0,
+      id: 'prod', key: 'K', kind: 'turn', held: m => !!m.prod,
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && !!view.mods[side].prod,
       targets(view, side) {
         const out = [];
         for (const p of prodders(view, side)) for (const [dr, dc] of Engine.DIRS) {
@@ -268,8 +349,7 @@
         fx.reveal(p.id, 'act');
         if (trap) fx.reveal(q.id, 'rule');
         else fx.learn(side, q.id, ['mine'], 'prod');
-        fx.spend(side, 'prod');
-        return { ids: [p.id, q.id], data: { kind: 'prod', trap, by: p.type, sense: p.type !== 'sapper', left: Math.max(0, (s.uses[side].prod || 0) - 1) } };
+        return { ids: [p.id, q.id], data: { kind: 'prod', trap, by: p.type, sense: p.type !== 'sapper' } };
       },
     });
 
@@ -293,23 +373,27 @@
       },
     });
 
-    // Conscription: once a fight, when the holder's third piece falls (or a later one, while the use is kept), its
+    // Conscription: every third piece of the holder's that falls (the third, the sixth, the ninth...), its
     // lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of its back row nearest where it fell.
-    // Face up because both sides saw it fall. With the back row full, or no 1 or 2 fallen, nothing happens and the
-    // use is kept. Among several of the lowest rank, the piece that has just fallen, else the first by id.
+    // Face up because both sides saw it fall. No count of uses (no caps, the owner's decision of 1 December 2026):
+    // each rising is paid for by three falls. With the back row full, or no 1 or 2 fallen, the rising is owed and
+    // comes with a later fall. Among several of the lowest rank, the piece that has just fallen, else the first by id.
     const RISERS = Engine.TYPES.filter(t => INFO[t].mover && (INFO[t].rank === 1 || INFO[t].rank === 2));
+    const CONSCRIPT_EVERY = 3;
     defineRule({
-      id: 'conscription', uses: () => 1, seen: 'all',
+      id: 'conscription', seen: 'all',
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
-          if (p.owner !== side || p.type === 'banner' || s.phase !== 'battle' || !(s.uses[side].conscription > 0)) return;
+          if (p.owner !== side || p.type === 'banner' || s.phase !== 'battle') return;
           // Falls are counted as they happen (kept in s.memo; a fall is public), not as the dead now lying, so a
-          // piece raised in between (Raise, the Restorer's mend) does not undo one of the three.
+          // piece raised in between (Raise, the Restorer's mend) does not undo one of the three. owed: risings
+          // earned and not yet stood up.
           const cm = (s.memo && s.memo[side] && s.memo[side].conscription) || null;
           const falls = ((cm && cm.falls) || 0) + 1;
-          fx.memo(side, 'conscription', { falls });
-          if (falls < 3) return;
+          const owed = ((cm && cm.owed) || 0) + (falls % CONSCRIPT_EVERY === 0 ? 1 : 0);
+          fx.memo(side, 'conscription', { falls, owed });
+          if (!owed) return;
           const dead = s.pieces.filter(q => q.owner === side && !q.alive && q.type !== 'banner');
           const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0);
           if (!pool.length) return;
@@ -319,11 +403,12 @@
           const at = Engine.backSquareNear(s, side, q.r, q.c);
           if (!at) return;
           fx.enter(side, q.id, { revealed: true, at });
-          fx.spend(side);
-          return { ids: [q.id], data: { kind: 'conscript', type: q.type, at } };
+          fx.memo(side, 'conscription', { falls, owed: owed - 1 });
+          return { ids: [q.id], data: { kind: 'conscript', type: q.type, at, falls } };
         },
       },
     });
+    Engine.CONSCRIPT_EVERY = CONSCRIPT_EVERY;
 
     // Vengeance: when one of the holder's 5s, 6s or 7s is destroyed, on the holder's next turn one of its pieces that
     // stood beside it may move twice (one avenger; it does not stack: a second officer falling before then only adds

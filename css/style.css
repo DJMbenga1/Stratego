@@ -965,6 +965,8 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .tooltip .rep-list li.warn .dot { background-image: var(--sk-gem-warn); }
 .tooltip .rep-list li.eld .dot, .tooltip .rep-list li.rule .dot { background-image: var(--sk-gem-eld); }
 .tooltip .rep-list li.rule { color: var(--p-eld); }
+/* A firing in a list (the move's list, "As the fight began") is a line of text, not the brass separator that .rule draws. */
+.rep-list li.rule { height: auto; margin: 0; background: none; }
 .rulet { color: var(--glow); }
 .paper .rulet { color: var(--p-eld); }
 .fired-tally { font-size: 15px; }

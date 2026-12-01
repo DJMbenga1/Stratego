@@ -38,7 +38,8 @@ test('Final Transmission: a 2 destroyed by a horror tells, for each hidden horro
   // The Sitter (4) at d5 takes the runner; a Hive (5) and a Hound (3) stand hidden beside d5 after it moves there.
   const s = hand([['runner', 5, 3], ['banner', 7, 7], ['major', 7, 0]],
     [['major', 4, 3], ['colonel', 5, 2], ['sapper', 5, 4], ['banner', 0, 0], ['runner', 0, 7]], { player: { transmission: true } });
-  assert.equal(s.uses.player.transmission, 2);
+  assert.equal(s.uses.player.transmission, undefined, 'no count of uses (no caps)');
+  assert.equal(Engine.usesLeft(s, 'player', 'transmission'), Infinity);
   s.turn = 'enemy';
   const ev = Engine.applyMove(s, { pieceId: 'e0', r: 5, c: 3 });
   const f = fired(ev, 'transmission');
@@ -46,7 +47,6 @@ test('Final Transmission: a 2 destroyed by a horror tells, for each hidden horro
   assert.deepEqual(f[0].ids, ['e0', 'e1', 'e2']);
   assert.equal(f[0].data.n, 2); assert.equal(f[0].data.hi, 1); assert.equal(f[0].data.at, 5);
   assert.equal(f[0].seen, 'all');
-  assert.equal(s.uses.player.transmission, 1, 'one use spent');
   // The Hive outranks the Sitter: everything rank 4 and below (and traps, the Volume) is struck off.
   assert.deepEqual(kinds(s.facts.player.e1).sort(), ['captain', 'colonel', 'warlord']);
   assert.deepEqual(kinds(s.facts.player.e2).sort(), ['assassin', 'banner', 'major', 'martyr', 'mine', 'runner', 'sapper', 'seer']);
@@ -61,7 +61,7 @@ test('Final Transmission: a 2 destroyed by a horror tells, for each hidden horro
   assert.equal(s.facts.player.e0, undefined);
 });
 
-test('Final Transmission: also when the 2 attacks and loses; never for a trap, a draw-back, the 7, a lone killer, or a third time', () => {
+test('Final Transmission: also when the 2 attacks and loses; never for a trap, a draw-back, the 7 or a lone killer; and every time, with no count', () => {
   const mods = { player: { transmission: true } };
   // Attacking and losing: the killer is the defender, on its own square.
   let s = hand([['runner', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['major', 5, 3], ['sapper', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], mods);
@@ -71,7 +71,7 @@ test('Final Transmission: also when the 2 attacks and loses; never for a trap, a
   // A trap's kill tells nothing, and spends nothing.
   s = hand([['runner', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['mine', 5, 3], ['sapper', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], mods);
   ev = Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 3 });
-  assert.equal(fired(ev, 'transmission').length, 0); assert.equal(s.uses.player.transmission, 2);
+  assert.equal(fired(ev, 'transmission').length, 0);
   // A seer that draws back has not fallen.
   s = hand([['seer', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['major', 5, 3], ['sapper', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], mods);
   for (const p of s.pieces) p.withdraws = Engine.withdrawsOf(s, p), p.withdrawFrom = [];
@@ -80,20 +80,19 @@ test('Final Transmission: also when the 2 attacks and loses; never for a trap, a
   // The 7 has nothing above it: no line tells anything there.
   s = hand([['runner', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['warlord', 5, 3], ['sapper', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], mods);
   ev = Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 3 });
-  assert.equal(fired(ev, 'transmission').length, 0); assert.equal(s.uses.player.transmission, 2);
+  assert.equal(fired(ev, 'transmission').length, 0);
   // A killer with nothing hidden beside it: nothing to tell, nothing spent.
   s = hand([['runner', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['major', 5, 3], ['banner', 0, 0], ['runner', 0, 7]], mods);
   ev = Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 3 });
-  assert.equal(fired(ev, 'transmission').length, 0); assert.equal(s.uses.player.transmission, 2);
-  // Twice a fight, then no more: three runners walk into the same Curator, each with a Hound hidden beside it.
+  assert.equal(fired(ev, 'transmission').length, 0);
+  // No count (no caps, 1 December 2026): three runners walk into the same Curator, each with a Hound hidden beside it.
   s = hand([['runner', 6, 3], ['runner', 6, 2], ['runner', 6, 4], ['banner', 7, 7], ['major', 7, 0]],
     [['captain', 5, 3], ['sapper', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], mods);
   const hit = id => { s.turn = 'player'; return fired(Engine.applyMove(s, { pieceId: id, r: 5, c: 3 }), 'transmission').length; };
   const step = id => { s.turn = 'player'; Engine.applyMove(s, { pieceId: id, r: 6, c: 3 }); };
   assert.equal(hit('p0'), 1);
   step('p1'); assert.equal(hit('p1'), 1);
-  step('p2'); assert.equal(hit('p2'), 0, 'no third transmission');
-  assert.equal(s.uses.player.transmission, 0, 'both uses spent');
+  step('p2'); assert.equal(hit('p2'), 1, 'a third transmission: there is no count');
 });
 
 test('Final Transmission: against a 6 the line is drawn at the 6 itself (above it is only the 7, which would name a piece)', () => {
@@ -125,8 +124,8 @@ test('Final Transmission mirrored: held by the horrors, it teaches them about yo
   assert.equal(s.facts.player.p1, undefined);
   assert.equal(C.firedText(f, 'enemy', s), `Final Transmission: one of the two pieces beside the ${C.short('player', 'major')} (4) outranks it.`);
   assert.match(C.firedText(f, 'player', s), /they learn which of the 2 beside your/);
-  // The other side sees the public count.
-  assert.equal(Engine.viewFor(s, 'player').uses.enemy.transmission, 1);
+  // No count to show: the rule fires every time its moment comes, for the horrors as for you.
+  assert.equal(Engine.usesLeft(Engine.viewFor(s, 'player'), 'enemy', 'transmission'), Infinity);
 });
 
 /* ---------- Tripwire ---------- */
@@ -134,7 +133,7 @@ test('Tripwire: a trap that destroys an attacker tells which hidden horrors besi
   // The Sitter attacks the trap at d6 from d5; beside d5: a Hive (5) at c5 and a Lamp-Moth (2) at e5, and the trap.
   const s = hand([['mine', 6, 3], ['banner', 7, 7], ['major', 7, 0]],
     [['major', 5, 3], ['colonel', 5, 2], ['runner', 5, 4], ['sapper', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { tripwire: true } });
-  assert.equal(s.uses.player.tripwire, 3);
+  assert.equal(s.uses.player.tripwire, undefined, 'no count of uses (no caps)');
   s.turn = 'enemy';
   const ev = Engine.applyMove(s, { pieceId: 'e0', r: 6, c: 3 });
   assert.equal(ev.attack.result, 'defender');
@@ -142,7 +141,6 @@ test('Tripwire: a trap that destroys an attacker tells which hidden horrors besi
   assert.ok(f, 'fired');
   assert.deepEqual(f.ids, ['e0', 'e1', 'e2', 'e3']);
   assert.equal(f.data.n, 3); assert.equal(f.data.hi, 1); assert.equal(f.data.at, 4);
-  assert.equal(s.uses.player.tripwire, 2);
   assert.deepEqual(kinds(s.facts.player.e1).sort(), ['captain', 'colonel', 'major', 'warlord']);
   assert.deepEqual(kinds(s.facts.player.e2).sort(), ['assassin', 'banner', 'martyr', 'mine', 'runner', 'sapper', 'seer']);
   assert.equal(C.factLine('enemy', s.factWhy.player.e1[0]), 'Tripwire: rank 4 or higher.');
@@ -152,17 +150,17 @@ test('Tripwire: a trap that destroys an attacker tells which hidden horrors besi
   assert.equal(C.firedText(f, 'player', s), 'Tripwire: one of the three horrors beside the fallen Sitter is rank 4 or higher.');
 });
 
-test('Tripwire: not when a 3 clears the trap, not for a trap that is not yours, and three times a fight', () => {
+test('Tripwire: not when a 3 clears the trap, not for a trap that is not yours; and every time, with no count', () => {
   const mods = { player: { tripwire: true } };
   let s = hand([['mine', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['sapper', 5, 3], ['colonel', 5, 2], ['banner', 0, 0], ['runner', 0, 7]], mods);
   s.turn = 'enemy';
   let ev = Engine.applyMove(s, { pieceId: 'e0', r: 6, c: 3 });
-  assert.equal(ev.attack.result, 'attacker'); assert.equal(fired(ev, 'tripwire').length, 0); assert.equal(s.uses.player.tripwire, 3);
+  assert.equal(ev.attack.result, 'attacker'); assert.equal(fired(ev, 'tripwire').length, 0);
   // Your piece walking into their trap does not set off your wire.
   s = hand([['major', 5, 3], ['banner', 7, 7], ['runner', 7, 0]], [['mine', 4, 3], ['colonel', 4, 2], ['banner', 0, 0], ['runner', 0, 7]], mods);
   ev = Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
   assert.equal(fired(ev, 'tripwire').length, 0);
-  // Three uses, then no more.
+  // Four wires in a fight: there is no count (no caps, 1 December 2026).
   s = hand([['mine', 6, 3], ['mine', 6, 4], ['banner', 7, 7], ['major', 7, 0]],
     [['major', 5, 3], ['major', 5, 4], ['runner', 4, 4], ['colonel', 5, 2], ['runner', 4, 3], ['banner', 0, 0], ['runner', 0, 7], ['assassin', 5, 5]], mods);
   const go = (id, r, c) => { s.turn = 'enemy'; return Engine.applyMove(s, { pieceId: id, r, c }); };
@@ -170,9 +168,8 @@ test('Tripwire: not when a 3 clears the trap, not for a trap that is not yours, 
   assert.equal(fired(go('e1', 6, 4), 'tripwire').length, 1);
   go('e2', 5, 4);                                                  // a Lamp-Moth steps down, then walks in
   assert.equal(fired(go('e2', 6, 4), 'tripwire').length, 1);
-  assert.equal(s.uses.player.tripwire, 0);
   go('e4', 5, 3);
-  assert.equal(fired(go('e4', 6, 3), 'tripwire').length, 0, 'no fourth wire');
+  assert.equal(fired(go('e4', 6, 3), 'tripwire').length, 1, 'a fourth wire');
 });
 
 /* ---------- Captured Orders ---------- */
@@ -185,14 +182,13 @@ test('Captured Orders: a won attack tells, for each hidden horror beside the fal
   assert.ok(f);
   assert.deepEqual(f.ids, ['e0', 'e1', 'e2']);
   assert.equal(f.data.at, 4); assert.equal(f.data.hi, 1);
-  assert.equal(s.uses.player.capturedOrders, 1);
   assert.deepEqual(kinds(s.facts.player.e1).sort(), ['captain', 'colonel', 'major', 'warlord']);
   assert.deepEqual(kinds(s.facts.player.e2).sort(), ['assassin', 'banner', 'martyr', 'mine', 'runner', 'sapper', 'seer']);
   assert.equal(C.factLine('enemy', s.factWhy.player.e1[0]), 'Captured Orders: outranks the Hound (3).');
   assert.equal(C.firedText(f, 'player', s), 'Captured Orders: one of the two horrors beside the fallen Hound (3) outranks it.');
 });
 
-test('Captured Orders: not for a tie, a martyr taking its killer, a cleared trap, a defence, or a third time', () => {
+test('Captured Orders: not for a tie, a martyr taking its killer, a cleared trap or a defence; and every time, with no count', () => {
   const mods = { player: { capturedOrders: true } };
   const once = (mine, theirs, mover, to, turn) => {
     const s = hand(mine, theirs, mods);
@@ -206,12 +202,12 @@ test('Captured Orders: not for a tie, a martyr taking its killer, a cleared trap
   assert.equal(once([['sapper', 5, 3], ...B], [['mine', 4, 3], ['colonel', 3, 3], ...EB], 'p0', [4, 3]).n, 0, 'a trap has no rank');
   const d = once([['major', 5, 3], ...B], [['sapper', 4, 3], ['colonel', 3, 3], ...EB], 'e0', [5, 3], 'enemy');
   assert.equal(d.ev.attack.result, 'defender'); assert.equal(d.n, 0, 'winning a defence is not an attack');
-  // Twice a fight.
+  // A third won attack still reads the line: no count.
   const s = hand([['captain', 5, 3], ['banner', 7, 7], ['runner', 7, 0]],
     [['sapper', 4, 3], ['runner', 3, 3], ['major', 2, 3], ['colonel', 2, 2], ['colonel', 3, 2], ['banner', 0, 0], ['runner', 0, 7]], mods);
   const go = (r, c) => { s.turn = 'player'; return fired(Engine.applyMove(s, { pieceId: 'p0', r, c }), 'capturedOrders').length; };
-  assert.equal(go(4, 3), 1); assert.equal(go(3, 3), 1); assert.equal(go(2, 3), 0);
-  assert.equal(s.uses.player.capturedOrders, 0);
+  assert.equal(go(4, 3), 1); assert.equal(go(3, 3), 1); assert.equal(go(2, 3), 1);
+  assert.equal(s.uses.player.capturedOrders, undefined);
 });
 
 test('the three in one exchange: a 2 that trades with a 2 beside crowds fires Transmission, and a trap and a won attack the others', () => {
@@ -290,7 +286,7 @@ test('the relic pool keeps a relic back for its floor or its expedition', () => 
   } finally { delete C.RELICS.__test_late; delete C.RELICS.__test_dig; }
 });
 
-test('a run holding the relics carries their rules into its fights, with their uses public', () => {
+test('a run holding the relics carries their rules into its fights, with no count of uses', () => {
   const run = Run.newRun({ seed: 21, start: 'grandarmy' });
   for (const id of ['transmission', 'tripwire', 'captured_orders']) Run.giveRelic(run, id);
   const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind)) || Run.availableNodes(run)[0];
@@ -299,12 +295,12 @@ test('a run holding the relics carries their rules into its fights, with their u
   Run.beginFight(run);
   const g = run.fight.game;
   assert.equal(g.mods.player.transmission, true);
-  assert.deepEqual([g.uses.player.transmission, g.uses.player.tripwire, g.uses.player.capturedOrders], [2, 3, 2]);
-  assert.equal(Engine.viewFor(g, 'enemy').uses.player.tripwire, 3, 'the count is public');
+  assert.deepEqual([g.uses.player.transmission, g.uses.player.tripwire, g.uses.player.capturedOrders], [undefined, undefined, undefined]);
+  assert.equal(Engine.usesLeft(Engine.viewFor(g, 'enemy'), 'player', 'tripwire'), Infinity, 'held, with no count');
   const R = C.rulesInForce({ g, startId: run.startId, relics: run.relics, act: run.act });
   const names = R.yours.map(x => x.name);
   for (const n of ['Formation', 'Field promotions', 'Final Transmission', 'Tripwire', 'Captured Orders']) assert.ok(names.includes(n), n);
-  assert.match(R.yours.find(x => x.name === 'Tripwire').text, /\(3 left\)$/);
+  assert.doesNotMatch(R.yours.find(x => x.name === 'Tripwire').text, /left\)|a fight/);
   assert.ok(R.theirs.some(x => x.name === 'The floor'));
 });
 

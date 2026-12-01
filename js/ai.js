@@ -179,7 +179,6 @@
       if (!o) { o = Engine.fightOpts(view, att, def, { attType: a, defType: d, attAt, defAt, gone }); optCache.set(key, o); }
       return Engine.outcome(a, d, o);
     };
-    const myPool = view.uses && view.uses[me] && 'anyWithdraw' in view.uses[me] ? view.uses[me].anyWithdraw : (myMods.anyWithdraw || 0);
 
     function clearLine(r1, c1, r2, c2) {
       const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
@@ -276,7 +275,7 @@
       const q = view.pieces.find(x => x.id === m.attack);
       const dq = dist(q);
       // A piece that can still draw back loses nothing by an attack that goes wrong; it only shows itself.
-      const safe = p.withdraws > 0 || myPool > 0;
+      const safe = Engine.drawsBack(view, p);
       let ev = 0, survive = 0;   // survive: the chance the attacker ends up standing on the target square
       for (const ty in dq) {
         const pr = dq[ty];

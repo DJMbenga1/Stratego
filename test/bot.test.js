@@ -159,7 +159,7 @@ test('a prod is a candidate of the search: played out on the same worlds, and ch
   assert.equal(Players.prodCall(s, Object.assign({}, cfg, { prodInfo: 20, minTrap: 0.5 }), core, core.belief), null, 'no target is likely enough');
   assert.equal(Players.prodCall(s, Object.assign({}, cfg, { prod: false }), core, core.belief), null);
   // The search left the real fight as it was.
-  assert.equal(s.uses.player.prod, 2);
+  assert.equal(s.turn, 'player');
   assert.ok(!Engine.byId(s, 'e0').revealed && !Engine.byId(s, 'p0').revealed && !s.facts.player.e0);
   // The bot's act returns it, and it is legal.
   const a = Players.makePlayer('smart', Object.assign({ prodInfo: 20, minHidden: 0.9 }, cfg)).act({ fight: { game: s } }, Engine.makeRng(3), []);

@@ -895,6 +895,12 @@
       const cost = ev.eyeSeen.length * C.SANITY.eye;
       sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost;
     }
+    // The Bull's-eye Lantern's price (the no-caps pass): each draw-back after the first in a fight costs sanity.
+    const lamp = (ev.fired || []).filter(e => e.rule === 'lanternBack' && e.side === 'player' && e.data && e.data.paid).length;
+    if (lamp && run.mode === 'run') {
+      const cost = lamp * C.LANTERN_SANITY;
+      sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; ev.lanternSanity = cost;
+    }
     ev.sanityLoss = res.sanityLoss;
     grieve(run, ev);
     tally(run, ev.fired);

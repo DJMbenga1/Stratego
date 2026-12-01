@@ -81,18 +81,22 @@
 
   /* Rule changes a side can carry (from relics). All default off. */
   const MOD_DEFAULTS = {
-    masks: 0,               // disguises available at deployment
+    masks: 0,               // disguises free at deployment
+    maskDebt: false,        // more disguises than masks may be worn, each paid for by a piece shown (A Borrowed Face)
     tiesWin: false,         // this side wins tied fights
     captainTies: false,     // this side's captains win tied fights
     warlordTies: false,     // this side's warlords win tied fights
     mirror: false,          // an Eye in the Wall cannot see this side's pieces
     assassinKillsCaptain: false,
-    wardsMove: false,       // each mine may step once per fight
+    wardsMove: false,       // each mine may step one square at a time, as often as it likes (Chalk in the Pocket)
     wardsHold: false,       // mines also stop sappers
     tomeWarded: false,      // the banner kills an attacking assassin
     extraWithdraw: 0,       // seers withdraw this many more times a fight
     sapperWithdraw: false,  // sappers withdraw once a fight, as seers do
-    anyWithdraw: 0,         // this many attacks a fight, by any piece, withdraw instead of losing
+    anyWithdraw: 0,         // this many attacks a fight, by any piece, withdraw instead of losing (the Watchman)
+    planchette: false,      // seers draw back from every attack that goes wrong (the Planchette)
+    catalogue: false,       // sappers draw back from every attack that goes wrong (the Annotated Catalogue)
+    lanternBack: false,     // every attack that goes wrong draws back; each after the first shows a piece (the Lantern)
     // The expeditions' doctrines
     formation: false,       // a piece with a friend beside it wins tied fights (the Grand Army)
     forward: 0,             // times a fight two pieces move in one turn (the Grand Army)
@@ -230,6 +234,24 @@
     return m && m[rule.mod || rule.id] ? [null] : [];
   }
   function ruleHeld(s, id, side) { const r = RULES[id]; return !!r && holders(s, r, side).length > 0; }
+  /* What a side has left of a rule or an action this fight (s or a view): its count in s.uses for a counted one,
+   * Infinity for one held with no count (no caps, the owner's decision of 1 December 2026: an action with `held`
+   * and no `uses`, a rule with no `uses`), and 0 for one not held. Infinity is never stored: a save keeps only
+   * the counts. */
+  function usesLeft(s, side, id) {
+    const u = s.uses && s.uses[side];
+    if (u && id in u) return u[id];
+    const A = ACTIONS[id], m = (s.mods && s.mods[side]) || {};
+    if (A) return !A.uses && A.held && A.held(m) ? Infinity : 0;
+    const r = RULES[id];
+    return r && !r.uses && holders(s, r, side).length ? Infinity : 0;
+  }
+  /* Whether a side holds an action this fight (a button to show), counted or not. */
+  function actionHeld(s, side, id) {
+    const A = ACTIONS[id], m = (s.mods && s.mods[side]) || {};
+    if (!A) return false;
+    return A.uses ? A.uses(m, s, side) > 0 : !!(A.held && A.held(m));
+  }
 
   /* Older games (and the bot's sampled worlds) may lack the registry's state: fill in what is missing. */
   function ensureRuleState(s) {
@@ -626,7 +648,9 @@
     if (type === 'banner' || type === p.type || !(s.armies[p.owner][type] > 0)) return false;
     // No more faces of a rank than the army holds: two false Veterans in an army of one would give each other away.
     if (maskRoom(s, p, type) <= 0) return false;
-    return p.mask ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks;
+    // A Borrowed Face (maskDebt): any number of disguises; those past the free ones are paid for when the fight
+    // starts (js/rules.js, maskDebt).
+    return p.mask ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks || !!s.mods[p.owner].maskDebt;
   }
   /* How many more pieces could show as `type` without the count giving the disguise away. */
   function maskRoom(s, p, type) {
@@ -1006,7 +1030,8 @@
       if (dist > 1) p.movedFar = true;
       p.steps = (p.steps || 0) + 1;
       p.far = Math.max(p.far || 0, dist);
-      if (p.type === 'mine') p.moveOnce = 0;
+      // Chalk in the Pocket: a trap steps as often as it likes (no count); Creeping alone is once a fight.
+      if (p.type === 'mine' && !s.mods[me].wardsMove) p.moveOnce = 0;
       // A disguise can't survive doing something its false rank can't do.
       const maskPack = pk && p.mask && pk.indexOf(p.mask) >= 0;
       // A rule that lets the false rank step that far (Soft Shoes for a false 1) keeps it, and so does a pack's
@@ -1037,7 +1062,7 @@
             // A rescue may report under the rule that paid for it (a draw-back given by Wary or the sappers'
             // doctrine is spent by the one withdraw rescue, and fires as Wary or sapperWithdraw).
             ev.fired.push(entryOf(out.rule && RULES[out.rule] ? RULES[out.rule] : ru, me, out));
-            if (out.data && out.data.pool) ev.attack.byLantern = true;
+            if (out.data && (out.data.pool || out.data.lantern)) ev.attack.byLantern = true;
             result = 'withdrew';
             break;
           }
@@ -1364,7 +1389,7 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, canAction, ruleHeld, ruleRand,
+    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,

@@ -41,8 +41,8 @@ const moveSet = (s, p) => Engine.movesFor(s, p).map(m => `${m.r},${m.c}${m.attac
 test('Prodding Rod: your 3 prods a hidden trap beside it: the trap is revealed, the 3 is revealed, and the turn passes', () => {
   const s = hand([['sapper', 5, 3], ['banner', 7, 7], ['major', 7, 0]],
     [['mine', 4, 3], ['major', 5, 2], ['banner', 0, 0], ['runner', 0, 7]], { player: { prod: true } });
-  assert.equal(s.uses.player.prod, 2);
-  assert.equal(Engine.viewFor(s, 'enemy').uses.player.prod, 2, 'the count is public');
+  assert.equal(s.uses.player.prod, undefined, 'no count of uses (no caps)');
+  assert.equal(Engine.usesLeft(Engine.viewFor(s, 'enemy'), 'player', 'prod'), Infinity, 'held, as both sides see');
   const ts = Engine.ACTIONS.prod.targets(Engine.viewFor(s, 'player'), 'player');
   assert.deepEqual(ts, [{ by: 'p0', at: 'e0' }, { by: 'p0', at: 'e1' }]);
   const ev = Engine.prodOne(s, 'p0', 'e0');
@@ -55,7 +55,6 @@ test('Prodding Rod: your 3 prods a hidden trap beside it: the trap is revealed, 
   assert.equal(Engine.byId(s, 'p0').revealed, true, 'the prodder shows itself');
   assert.equal(Engine.byId(s, 'e1').revealed, false, 'exactly one target');
   assert.equal(s.facts.player.e1, undefined);
-  assert.equal(s.uses.player.prod, 1);
   assert.equal(s.turn, 'enemy', 'the prod was the turn');
   assert.equal(s.moves.player, 1);
   assert.deepEqual(ev.revealCause, { p0: 'act:prod', e0: 'act:prod' });
@@ -81,7 +80,7 @@ test('Prodding Rod: anything but a trap is marked "not a trap" and stays hidden;
   assert.equal(s.turn, 'enemy');
 });
 
-test('Prodding Rod: blocked without the relic, without a prodder, on a known piece, mid-turn, out of turn, and after two uses', () => {
+test('Prodding Rod: blocked without the relic, without a prodder, on a known piece, mid-turn and out of turn; never by a count', () => {
   // No relic: no uses, no action.
   let s = hand([['sapper', 5, 3], ['banner', 7, 7]], [['mine', 4, 3], ['banner', 0, 0], ['runner', 0, 7]]);
   assert.equal(Engine.canAction(s, 'player', 'prod'), false);
@@ -101,12 +100,12 @@ test('Prodding Rod: blocked without the relic, without a prodder, on a known pie
   Engine.applyMove(s, { pieceId: 'p1', r: 6, c: 0 });
   assert.equal(s.turn, 'player');
   assert.equal(Engine.canAction(s, 'player', 'prod'), false, 'a prod is a whole turn');
-  // Twice a fight, and no more: at most two traps found this way.
+  // No count (no caps, 1 December 2026): a third prod in a fight, each one a turn.
   s = hand([['sapper', 5, 3], ['banner', 7, 7], ['runner', 7, 0]], [['mine', 4, 3], ['mine', 5, 2], ['major', 5, 4], ['banner', 0, 0], ['runner', 0, 7]], { player: { prod: true } });
-  for (const at of ['e0', 'e1']) { assert.ok(Engine.prodOne(s, 'p0', at)); s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; }
-  assert.equal(s.uses.player.prod, 0);
-  assert.equal(Engine.prodOne(s, 'p0', 'e2'), null);
-  assert.equal(s.pieces.filter(p => p.owner === 'enemy' && p.revealed).length, 2);
+  for (const at of ['e0', 'e1', 'e2']) { assert.ok(Engine.prodOne(s, 'p0', at)); assert.equal(s.turn, 'enemy'); s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; }
+  assert.equal(s.uses.player.prod, undefined);
+  assert.equal(s.pieces.filter(p => p.owner === 'enemy' && p.revealed).length, 2, 'two traps shown; the 4 is marked not a trap');
+  assert.deepEqual(s.facts.player.e2, ['mine']);
 });
 
 test('Prodding Rod runs mirrored: the horrors prod through the same action, and their AI picks a likely trap from its view', () => {
@@ -144,7 +143,7 @@ test('Prodding Rod in a run: a prodded trap costs the sighting’s sanity and is
   Run.enterNode(run, id); Run.lockLineup(run);
   Run.beginFight(run);
   const g = run.fight.game;
-  assert.equal(g.uses.player.prod, 2);
+  assert.equal(Engine.usesLeft(g, 'player', 'prod'), Infinity);
   // Set a horror's trap down beside your 3, on a square that is free.
   // A 3 with a free square beside it (pass 3: 13 fielded, so which 3 has room depends on the layout).
   const room = x => Engine.DIRS.map(([dr, dc]) => [x.r + dr, x.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));

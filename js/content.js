@@ -51,8 +51,8 @@
     if (type === 'banner') return ['Never moves.', yours ? 'If the horrors take it, you lose the fight.' : 'Take it and you win the fight.'];
     if (type === 'mine') return ['Never moves.', yours && MP.wardsHold ? 'Destroys any piece that attacks it, a Hound of the Angles too.'
       : `Destroys any piece that attacks it, except ${articleOf(N('sapper'))} ${N('sapper')}, which clears it safely.`]
-      .concat(yours && MP.wardsMove ? ['Once a fight it may be moved one square.'] : [])
-      .concat(MS.tripwire ? [`Tripwire: when it destroys an attacker, ${yours ? 'you learn which hidden horrors' : 'the horrors learn which hidden pieces of yours'} beside the attacker’s square are rank 4 or higher (three times a fight).`] : []);
+      .concat(yours && MP.wardsMove ? ['Chalk in the Pocket: it may be moved one square at a time, as often as you like. It never attacks.'] : [])
+      .concat(MS.tripwire ? [`Tripwire: when it destroys an attacker, ${yours ? 'you learn which hidden horrors' : 'the horrors learn which hidden pieces of yours'} beside the attacker’s square are rank 4 or higher.`] : []);
     const out = [];
     const dog = MS.pack && MS.pack.indexOf(type) >= 0;
     const its = yours ? 'your' : 'its';
@@ -71,8 +71,11 @@
     if (type === 'assassin' && MS.assassinKillsCaptain) out.push(`Attacking first, it destroys ${articleOf(N('captain'))} ${N('captain')} too.`);
     if (type === 'sapper') out.push(yours || !MP.wardsHold ? `Clears ${articleOf(N('mine'))} ${N('mine')} safely. Every other piece that attacks one is destroyed.` : `Your traps hold it too.`);
     if (type === 'martyr') out.push(MO.engineFive ? `Whatever destroys it is destroyed too, except ${yours ? 'their' : 'your'} ${N('warlord')}.` : 'Whatever destroys it is destroyed too.');
-    if (type === 'seer') out.push(`${MS.extraWithdraw ? (MS.extraWithdraw === 1 ? 'Twice' : `${MS.extraWithdraw + 1} times`) + ' a fight' : 'Once a fight'}${yours && MS.extraWithdraw ? ' (with the Planchette)' : ''}, if its attack would lose, it draws back instead. Both pieces are still revealed.`);
-    if (type === 'sapper' && MS.sapperWithdraw) out.push('Once a fight, if its attack would lose, it draws back instead.');
+    if (type === 'seer') out.push(MS.planchette ? `${yours ? 'With the Planchette, e' : 'E'}very attack of its that would lose draws back instead. Both pieces are still revealed.`
+      : `${MS.extraWithdraw ? (MS.extraWithdraw === 1 ? 'Twice' : `${MS.extraWithdraw + 1} times`) + ' a fight' : 'Once a fight'}, if its attack would lose, it draws back instead. Both pieces are still revealed.`);
+    if (type === 'sapper' && MS.catalogue) out.push(`${yours ? 'With the Annotated Catalogue, e' : 'E'}very attack of its that would lose draws back instead. Both pieces are still revealed.`);
+    else if (type === 'sapper' && MS.sapperWithdraw) out.push('Once a fight, if its attack would lose, it draws back instead.');
+    if (yours && MS.lanternBack) out.push(`Bull’s-eye Lantern: if its attack would lose, it draws back instead. The first draw-back each fight is free; each after it costs ${LANTERN_SANITY} sanity.`);
     if (!yours && MS.anyWithdraw) out.push(`${MS.anyWithdraw === 1 ? 'Once' : MS.anyWithdraw === 2 ? 'Twice' : MS.anyWithdraw + ' times'} a fight, shared by all the horrors (and besides a Listener’s own), an attack that would lose draws back instead.`);
     if (MS.formation) out.push(`Wins tied fights when another of ${its} pieces stands beside it, unless the other piece wins ties too.`);
     if (MO.formation) out.push(`Loses tied fights to ${yours ? 'a horror' : 'a piece of yours'} with another of ${yours ? 'its' : 'yours'} beside it, unless it wins ties too.`);
@@ -81,10 +84,10 @@
     if (MS.pincer) out.push(`Pincer: wins a tied fight it starts when another of ${yours ? 'your pieces' : 'its pieces'} stands just beyond the ${yours ? 'horror' : 'piece'} it attacks, in the line of the attack.`);
     if (MO.pincer) out.push(`Loses a tied fight to ${yours ? 'a horror' : 'a piece of yours'} that attacks it with another of ${yours ? 'its' : 'yours'} standing just beyond it, in the line of the attack (Pincer).`);
     if (r === 1 && MS.softShoes) out.push(`Soft Shoes: its two squares cross an empty square, and it can attack at the end. A two-square move marks it only as a runner or a 1.`);
-    if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: twice a fight, instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
-    if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: once a fight, when ${yours ? 'your' : 'its'} third piece falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
+    if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
+    if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
     if (r >= 5 && MS.vengeance) out.push(`Vengeance: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
-    if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer (twice a fight).`);
+    if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer.`);
     return out;
   }
   function rulesLine(side, type) {
@@ -172,16 +175,18 @@
      * party say who may be offered it, order makes it a Standing Order (one held at a time), nerve holds it back
      * until VARIETY's Nerve is built (C.NERVE). A provision (rarity 'provision') is sold on the trader's shelf only. */
     pallid_mask:    { name: 'A Borrowed Face', icon: 'r_mask', rarity: 'start', price: 80, tags: ['deceive'],
-      text: 'One disguise per fight: before the fight, one of your pieces can show the horrors a false rank.', mods: { masks: 1 },
-      works: 'A Second Face; Two-faced pieces; a trap dressed as an officer, to be attacked.', against: 'A piece that moves unlike its false rank shows the lie (the Burglars’ disguises hold).',
+      text: 'Before each fight, any of your pieces may show the horrors a false rank. One disguise is free; each one more costs a truth: as the fight starts, one of your other pieces is shown to the horrors.', mods: { masks: 1, maskDebt: true },
+      works: 'A Second Face; Two-faced pieces; a trap dressed as an officer, to be attacked.', against: 'A piece that moves unlike its false rank shows the lie (the Burglars’ disguises hold); every disguise past the free ones shows one of yours.',
+      howto: 'A Borrowed Face (every expedition starts with it): disguise as many pieces as you like before a fight. The free ones cost nothing (one, more with A Second Face or the Burglars); each one more shows the horrors one of your other pieces as the fight starts, chosen at random, never your Volume.',
       links: { with: ['many_faces', 'q:twofaced', 'u:mine'], against: [] } },
     many_faces:     { name: 'A Second Face', icon: 'r_mask2', rarity: 'uncommon', price: 95, tags: ['deceive'],
-      text: 'One more disguise per fight.', mods: { masks: 1 },
+      text: 'One more free disguise a fight: a disguise it pays for shows none of your pieces.', mods: { masks: 1 },
       works: 'A Borrowed Face; the Burglars’ crew, whose disguises survive moving; Two-faced pieces.', against: 'The count: you cannot show more of a rank than you field.',
       links: { with: ['pallid_mask', 'p:burglars', 'q:twofaced'], against: [] } },
     lantern:        { name: 'Bull’s-eye Lantern', icon: 'r_lantern', rarity: 'uncommon', price: 100, tags: ['probe'],
-      text: 'Once per fight, the first of your attacks that goes wrong: your piece draws back instead of falling. Both pieces are still revealed.', mods: { anyWithdraw: 1 },
-      works: 'An officer sent to probe; Planchette; Wary pieces, which draw back once more.', against: 'Only the first attack that goes wrong: after it, every probe is a risk again.',
+      text: 'Every attack of yours that goes wrong: your piece draws back instead of falling. Both pieces are still revealed. The first each fight is free; each after it costs 2 sanity.', mods: { lanternBack: true },
+      works: 'An officer sent to probe; Planchette; Wary pieces and seers, whose own draw-backs are spent first and show nothing.', against: 'A long probe: each draw-back after the first costs sanity, and a mind at zero cannot read its pencil marks.',
+      howto: 'Bull’s-eye Lantern: every attack of yours that goes wrong draws back instead. The first each fight is free; each after it costs 2 sanity (the lamp shows you more than you wished to see). A piece’s own draw-backs (a seer’s, Wary, the Planchette, the Catalogue) are spent first and cost nothing.',
       links: { with: ['telescope', 'q:wary'], against: [] } },
     iron_resolve:   { name: 'Flanders Medal', icon: 'r_medal', rarity: 'rare', price: 110, tags: ['elite'],
       text: 'Ties go to you: when ranks are equal, only the horror dies.', mods: { tiesWin: true },
@@ -192,7 +197,8 @@
       works: 'Soft Shoes; Final Transmission and Captured Orders, which tell where the officers stand.', against: 'An army with no 1 left to strike.',
       links: { with: ['soft_shoes', 'transmission', 'captured_orders', 'u:assassin'], against: [] } },
     dynamite:       { name: 'Chalk in the Pocket', icon: 'r_chalk', rarity: 'common', price: 60, tags: ['fort', 'trap', 'deceive'],
-      text: 'Each of your traps may be moved one square, once a fight. The horrors will take it for something that walks.', mods: { wardsMove: true },
+      text: 'Your traps may be moved one square at a time, as often as you like. They never attack. The horrors will take a trap that walks for something that fights.', mods: { wardsMove: true },
+      howto: 'Chalk in the Pocket: your traps may step one square at a time (choose the trap, then the square), as often as you like. They never attack, and they still destroy whatever attacks them.',
       works: 'Tripwire (a trap walked forward to be attacked); Creeping traps.', against: 'A trap that has stepped loses the cover of never having moved.',
       links: { with: ['tripwire', 'q:creeping', 'u:mine'], against: [] } },
     elder_sign:     { name: 'Lit Corners', icon: 'r_candle', rarity: 'common', price: 70, tags: ['fort', 'trap'],
@@ -216,11 +222,13 @@
       works: 'A descent that must risk its masters.', against: 'Once only: it breaks, and the shelf never holds another.',
       links: { with: [], against: [] } },
     grimoire:       { name: 'Annotated Catalogue', icon: 'r_tome', rarity: 'common', price: 70, tags: ['engineer', 'probe'],
-      text: 'Your rank 3 pieces can draw back from one attack that goes wrong each fight, as a rank 2 seer does.', mods: { sapperWithdraw: true },
+      text: 'Every attack of your rank 3 pieces that goes wrong draws back instead. Both pieces are still revealed.', mods: { catalogue: true },
+      howto: 'Annotated Catalogue: every attack of your 3s that goes wrong draws back instead; both pieces are still revealed.',
       works: 'Prodding Rod; 3s sent ahead to clear the way.', against: 'An army with few 3s.',
       links: { with: ['prodding_rod', 'u:sapper'], against: [] } },
     telescope:      { name: 'Planchette', icon: 'r_telescope', rarity: 'common', price: 55, tags: ['probe'],
-      text: 'From a talking board of 1890. Your seers can draw back from two attacks each fight instead of one.', mods: { extraWithdraw: 1 },
+      text: 'From a talking board of 1890. Every attack of your seers that goes wrong draws back instead. Both pieces are still revealed.', mods: { planchette: true },
+      howto: 'Planchette: every attack of your seers that goes wrong draws back instead; both pieces are still revealed.',
       works: 'Seers sent to probe the officers; Bull’s-eye Lantern.', against: 'An army with few seers.',
       links: { with: ['lantern', 'u:seer'], against: [] } },
     psalm:          { name: 'Hand Mirror', icon: 'r_mirror', rarity: 'common', price: 65, tags: ['deceive', 'engineer'], floorMin: 3,
@@ -239,27 +247,27 @@
      * the card), floorMin and party (who may be offered it), and howto (its line in How to play). The rules are
      * in js/rules.js under the mod's name. */
     transmission:   { name: 'Final Transmission', icon: 'r_transmission', rarity: 'common', price: 60, tags: ['probe', 'intel'],
-      text: 'Twice a fight, when your 2 is destroyed by a horror (not a trap), you learn for each hidden horror beside that horror whether it outranks it.',
+      text: 'When your 2 is destroyed by a horror (not a trap), you learn for each hidden horror beside that horror whether it outranks it.',
       works: 'Runners and seers sent into a crowd; Captured Orders.', against: 'Masters walled in traps: a trap’s kill tells nothing.',
       howto: 'Final Transmission: when your 2 falls to a horror, you learn which hidden horrors beside its killer outrank the killer.',
       links: { with: ['captured_orders', 'conscription', 'u:runner', 'u:seer'], against: [] },
       mods: { transmission: true } },
     tripwire:       { name: 'Tripwire', icon: 'r_tripwire', rarity: 'common', price: 60, tags: ['intel', 'fort', 'trap'],
-      text: 'Up to three times a fight, when one of your traps destroys a horror that attacked it, you learn for each hidden horror beside the square it attacked from whether it is rank 4 or higher.',
+      text: 'When one of your traps destroys a horror that attacked it, you learn for each hidden horror beside the square it attacked from whether it is rank 4 or higher.',
       works: 'Traps set forward; Final Transmission; Chalk in the Pocket.', against: 'Hosts rich in 3s, which clear a trap without setting it off.',
       howto: 'Tripwire: when your trap destroys an attacker, you learn which hidden horrors beside the attacker’s square are rank 4 or higher. When a place in your lineup falls free, a trap goes in first; a lineup you lock without one stays as you left it.',
       links: { with: ['transmission', 'dynamite', 'u:mine'], against: [] },
       mods: { tripwire: true } },
     captured_orders: { name: 'Captured Orders', icon: 'r_orders', rarity: 'uncommon', price: 85, tags: ['intel', 'elite'],
-      text: 'Twice a fight, when your piece wins an attack on a horror that has a rank, you learn for each hidden horror beside the square it fell on whether it outranks it.',
+      text: 'When your piece wins an attack on a horror that has a rank, you learn for each hidden horror beside the square it fell on whether it outranks it.',
       works: 'Attacking into a crowd; Final Transmission; Dynamite.', against: 'Lone horrors: with none hidden beside the fallen one, nothing is learned.',
       howto: 'Captured Orders: when your attack destroys a horror, you learn which hidden horrors beside it outrank it.',
       links: { with: ['transmission', 'silver_dagger'], against: [] },
       mods: { capturedOrders: true } },
     prodding_rod:   { name: 'Prodding Rod', icon: 'r_rod', rarity: 'common', price: 60, tags: ['engineer', 'probe', 'trap'],
-      text: 'Twice a fight, instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. The prodding piece is revealed.',
+      text: 'Instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. Each prod costs your turn and shows the horrors your prodding piece.',
       works: 'Masters walled in traps; Annotated Catalogue; the Dig’s tunnels.', against: 'A hurried fight: each prod costs your turn and shows the horrors your 3.',
-      howto: 'Prodding Rod (K): instead of moving, your 3 prods a hidden horror beside it. A trap is revealed; anything else is marked “not a trap”. Your 3 is revealed.',
+      howto: 'Prodding Rod (K): instead of moving, your 3 prods a hidden horror beside it, as often as you like. A trap is revealed; anything else is marked “not a trap”. Each prod costs your turn and reveals your 3.',
       links: { with: ['grimoire', 'p:dig', 'u:sapper', 'q:sense'], against: [] },
       mods: { prod: true } },
     soft_shoes:     { name: 'Soft Shoes', icon: 'r_shoes', rarity: 'common', price: 55, tags: ['deceive', 'tempo'],
@@ -281,9 +289,9 @@
       links: { with: ['pincer', 'vengeance'], against: [] },
       mods: { forward: 1, forcedMarch: true } },
     conscription:   { name: 'Conscription', icon: 'r_conscript', rarity: 'common', price: 55, tags: ['attrition', 'swarm'],
-      text: 'Once a fight, when your third piece falls, your lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of your back row nearest where it fell.',
+      text: 'Every third piece of yours that falls (the third, the sixth, the ninth…), your lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of your back row nearest where it fell.',
       works: 'Runners and martyrs spent early; Final Transmission (a returned 2 can fall again).', against: 'A full back row: with no empty square there, nobody stands up until one is free.',
-      howto: 'Conscription: once a fight, when your third piece falls, your lowest fallen 1 or 2 stands up again, face up, on your back row.',
+      howto: 'Conscription: every third piece of yours that falls (the third, the sixth…), your lowest fallen 1 or 2 stands up again, face up, on your back row. Three falls pay for each rising.',
       links: { with: ['transmission', 'u:runner', 'u:martyr'], against: [] },
       mods: { conscription: true } },
     vengeance:      { name: 'Vengeance', icon: 'r_vengeance', rarity: 'uncommon', price: 85, tags: ['tempo', 'elite'],
@@ -338,6 +346,8 @@
   // How dreadful each horror is to look upon (Wrenhaven's own 'horror' figures).
   const DREAD = { captain: 5, warlord: 4, colonel: 4, major: 4, sapper: 4, martyr: 3, assassin: 3, seer: 3, runner: 3, mine: 3, banner: 0 };
   const SANITY = { max: 40, loss: 10, eliteLoss: 12, rest: 15, bossWin: 10, eye: 1, retrain: 4 };   // retrain: a sideways change at a rest site
+  // The Bull's-eye Lantern's price: sanity for each draw-back after the first in a fight (the no-caps pass).
+  const LANTERN_SANITY = 2;
   // The deeper the floor, the worse it is to see them. Floors 1-2: only the Curator; 5-6: nearly everything.
   function revealCost(type, floor) {
     const ramp = floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
@@ -487,15 +497,15 @@
       out.push(`Its ${list(m.pack)} win tied fights when they attack beside another of them.` + (walkers.length ? ` Its ${list(walkers)} move one or two squares in a line.` : ''));
     }
     if (m.tunnel) out.push('Its pieces can tunnel under one square of shelving, water or rock (never an Eye) to the open square beyond.');
-    if (m.transmission) out.push(`Final Transmission: when one of its 2s falls to a piece of yours, it learns which of your hidden pieces beside your piece outrank it. Twice a fight.`);
-    if (m.tripwire) out.push(`Tripwire: when one of its traps destroys a piece of yours, it learns which of your hidden pieces beside that piece’s square are rank 4 or higher. Three times a fight.`);
-    if (m.prod) out.push(`Prodding Rod: twice a fight, instead of moving, one of its ${E('sapper')} prods a hidden piece of yours beside it: a trap is revealed, anything else is marked “not a trap”. The prodder is revealed.`);
+    if (m.transmission) out.push(`Final Transmission: when one of its 2s falls to a piece of yours, it learns which of your hidden pieces beside your piece outrank it.`);
+    if (m.tripwire) out.push(`Tripwire: when one of its traps destroys a piece of yours, it learns which of your hidden pieces beside that piece’s square are rank 4 or higher.`);
+    if (m.prod) out.push(`Prodding Rod: instead of moving, one of its ${E('sapper')} prods a hidden piece of yours beside it: a trap is revealed, anything else is marked “not a trap”. The prodder is revealed.`);
     if (m.softShoes) out.push(`Soft Shoes: its ${list1(Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank === 1).map(E))} may move two squares in a line. A two-square move of its marks a runner or a 1.`);
     if (m.pincer) out.push('Pincer: its attacking piece wins a tied fight when another of its pieces stands just beyond yours, in the line of the attack.');
     if (m.forcedMarch) out.push(`Forced March: ${times(m.forward || 1).toLowerCase()} a fight, two of its moves come in one turn, and one piece may make both if the first is not an attack.`);
-    if (m.conscription) out.push(`Conscription: once a fight, when its third piece falls, its lowest-ranked fallen 1 or 2 stands up again, face up, on its back row.`);
+    if (m.conscription) out.push(`Conscription: every third piece of its that falls, its lowest-ranked fallen 1 or 2 stands up again, face up, on its back row.`);
     if (m.vengeance) out.push(`Vengeance: when one of its 5s, 6s or 7s falls, one of its pieces that stood beside it may move twice on its next turn.`);
-    if (m.capturedOrders) out.push(`Captured Orders: when it wins an attack, it learns which of your hidden pieces beside the fallen one outrank it. Twice a fight.`);
+    if (m.capturedOrders) out.push(`Captured Orders: when it wins an attack, it learns which of your hidden pieces beside the fallen one outrank it.`);
     if (m.captainTies && m.warlordTies) out.push(`Its ${E('captain')} and its ${E('warlord')} win tied fights.`);
     else if (m.captainTies) out.push(`Its ${E('captain')} win tied fights.`);
     else if (m.warlordTies) out.push(`Its ${E('warlord')} win tied fights.`);
@@ -503,6 +513,10 @@
     if (m.anyWithdraw) out.push(`${times(m.anyWithdraw)} a fight, an attack of its that would lose draws back instead. Both pieces are still revealed.`);
     if (m.extraWithdraw) out.push(`Its ${E('seer')} can draw back from ${m.extraWithdraw + 1} losing attacks a fight, not one.`);
     if (m.sapperWithdraw) out.push(`Its ${E('sapper')} can draw back from one losing attack a fight.`);
+    if (m.planchette) out.push(`Every losing attack of its ${E('seer')} draws back instead.`);
+    if (m.catalogue) out.push(`Every losing attack of its ${E('sapper')} draws back instead.`);
+    if (m.lanternBack) out.push('Every losing attack of its draws back instead.');
+    if (m.maskDebt) out.push('Its disguises past the free ones each show you one of its pieces as the fight starts.');
     if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies || m.pincer) out.push('If your piece wins ties too, the tie stands: both fall.');
     return out;
   }
@@ -517,8 +531,9 @@
     if (m.pack) m.pack.forEach(add);
     if (m.assassinKillsCaptain) add('assassin');
     if (m.anyWithdraw) Engine.TYPES.filter(t => Engine.INFO[t].mover).forEach(add);
-    if (m.extraWithdraw) add('seer');
-    if (m.sapperWithdraw) add('sapper');
+    if (m.lanternBack) Engine.TYPES.filter(t => Engine.INFO[t].mover).forEach(add);
+    if (m.extraWithdraw || m.planchette) add('seer');
+    if (m.sapperWithdraw || m.catalogue) add('sapper');
     return out;
   }
 
@@ -705,7 +720,7 @@
     burglars: { name: 'The Burglars’ Crew', unlock: { floor: 2 }, short: 'Cracksmen who lie about every face.',
       text: 'Cracksmen off the Boston boats, paid to carry the book back out.',
       names: { warlord: 'Fence', captain: 'Cracksman', colonel: 'Bruiser', major: 'Dipper', sapper: 'Housebreaker', runner: 'Linkboy', seer: 'Lookout', assassin: 'Cat-burglar', martyr: 'Stooge', mine: 'Bell-wire' },
-      doctrine: { name: 'Every face a lie', text: 'Three disguises a fight, and a disguise survives moving. Once a fight, two of your hidden pieces that have not moved trade places unseen.' },
+      doctrine: { name: 'Every face a lie', text: 'Three free disguises a fight, and a disguise survives moving. Once a fight, two of your hidden pieces that have not moved trade places unseen.' },
       track: { name: 'The take', text: 'Half again as much silver from every fight, and traders charge a fifth less.' },
       tags: ['deceive'],
       mods: { masks: 1, masksHold: true, sleight: 1 }, run: { silverMult: 1.5, discount: 0.2 },
@@ -851,7 +866,7 @@
 
   /* ---------- Rules in force (docs/ROGUELIKE.md 3.9) ----------
    * Both sides' rules for one fight, from the same records the engine reads: your doctrine and track, each relic
-   * that bends a fight (with its uses left once the fight is on), the Asylum's Case files; the horrors' master
+   * that bends a fight (with its uses left once the fight is on, for the few that still count: Forward!), the Asylum's Case files; the horrors' master
    * twists or doctrine, and the floor's own rules. ctx = { g, startId, relics, boss (a BOSSES entry), act }.
    * Returns { yours: [{ name, text, icon }], theirs: [...] }. */
   function rulesInForce(ctx) {
@@ -869,7 +884,9 @@
       const key = Object.keys(r.mods).find(k => Engine.RULES[k] || Engine.ACTIONS[k]);
       // A relic that adds to another rule's uses (Forced March: Forward!) says whose uses are left.
       const l = key ? left(key) : '', other = key && RULE_NAMES[key] && RULE_NAMES[key] !== r.name ? RULE_NAMES[key] + ' ' : '';
-      yours.push({ name: r.name, text: r.text + (l && other ? l.replace(' left)', ` ${other.trim()} left)`) : l), icon: r.icon, kind: 'relic' });
+      // The Lantern has no count: once the fight is on, it says whether this fight's free draw-back is spent.
+      const lamp = id === 'lantern' && g && g.phase !== 'deploy' && g.memo && g.memo.player && g.memo.player.lanternBack ? ' (the free draw-back is spent)' : '';
+      yours.push({ name: r.name, text: r.text + (l && other ? l.replace(' left)', ` ${other.trim()} left)`) : l) + lamp, icon: r.icon, kind: 'relic' });
     }
     const files = g && g.mods && g.mods.player.caseFiles;
     if (files) yours.push({ name: 'Case files', text: `${Math.min(3, files)} hidden horror${Math.min(3, files) > 1 ? 's are' : ' is'} known from the first move.`, icon: 'i_eye', kind: 'track' });
@@ -890,10 +907,10 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
+  const FIRED_KIND = { forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
+  const RULE_ICON = { forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -964,13 +981,17 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
+  const RULE_NAMES = { forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
     sapperWithdraw: 'Draw back (rank 3): every rank 3 piece of the side that holds this can draw back from one attack that goes wrong each fight, as a rank 2 seer does. Both pieces are still revealed.',
     wary: 'Wary: a piece with this ability draws back from one attack that goes wrong each fight, instead of being lost. Both pieces are still revealed.',
-    anyWithdraw: 'A shared draw-back: the first attack of the side’s that goes wrong is drawn back instead of lost, once a fight. Both pieces are still revealed. The count left shows on the side’s button and in its rules.',
+    anyWithdraw: 'A shared draw-back: an attack of the side’s that goes wrong is drawn back instead of lost, as many times a fight as its doctrine says. Both pieces are still revealed. The count left shows in its rules.',
+    planchette: 'Planchette: every attack of the holder’s seers that goes wrong draws back instead of being lost, all fight. Both pieces are still revealed.',
+    catalogue: 'Annotated Catalogue: every attack of the holder’s 3s that goes wrong draws back instead of being lost, all fight. Both pieces are still revealed.',
+    lanternBack: 'Bull’s-eye Lantern: every attack that goes wrong draws back instead of being lost. The first each fight is free; each after it costs its holder 2 sanity in a descent.',
+    maskDebt: 'A Borrowed Face: disguises past the free ones are paid for as the fight starts, one piece of the holder’s shown to the other side for each, chosen at random, never the Volume.',
     shade: 'Shade: a piece with this ability, after it destroys a piece by attacking, turns face down again, and the other side forgets what it was. Its pencil marks are wiped back to what movement shows.',
     marked: 'Marked: a cursed piece starts every fight face up, so the other side knows what it is from the first move. A cleansing rite at a trader lifts the curse.',
     exposeOne: 'The Leaf of the Forty-first Volume: one random piece of its holder’s starts every fight face up. Seeing horrors costs its holder no sanity.',
@@ -978,15 +999,15 @@
     forward: 'Forward!: once a fight, two different pieces move in the same turn. Press it before your first move of the turn.',
     sleight: 'Sleight: two hidden pieces that have not moved trade places, unseen. The other side is told a trade happened, not which pieces: its pencil marks keep only what is true of all the pieces that could have traded.',
     raise: 'Raise: a fallen piece stands up again, face down, on the back row. Free of the turn; the Order pays in sanity.',
-    transmission: 'Final Transmission: a 2 that falls to a ranked piece sends word of the pieces round its killer: each hidden one beside it outranks the killer, or does not. It never names a piece, it is always true, and it stays on each piece’s card, with a badge on the board (≥5: rank 5 or higher). Twice a fight.',
-    tripwire: 'Tripwire: a trap that destroys an attacker tells which hidden pieces beside the attacker’s square are rank 4 or higher. A 3 clears a trap without setting the wire off. What it told stays on each piece’s card, with a badge on the board. Three times a fight.',
-    prod: 'Prodding Rod (K): instead of moving, a 3 (or a piece with Forgery-sense) prods a hidden piece beside it. A trap is turned face up; anything else is marked “not a trap” on its card. The prodder is revealed, and the turn passes. Twice a fight.',
+    transmission: 'Final Transmission: a 2 that falls to a ranked piece sends word of the pieces round its killer: each hidden one beside it outranks the killer, or does not. It never names a piece, it is always true, and it stays on each piece’s card, with a badge on the board (≥5: rank 5 or higher). Every time a 2 falls so.',
+    tripwire: 'Tripwire: a trap that destroys an attacker tells which hidden pieces beside the attacker’s square are rank 4 or higher. A 3 clears a trap without setting the wire off. What it told stays on each piece’s card, with a badge on the board. Every time a trap kills so.',
+    prod: 'Prodding Rod (K): instead of moving, a 3 (or a piece with Forgery-sense) prods a hidden piece beside it. A trap is turned face up; anything else is marked “not a trap” on its card. The prodder is revealed, and the turn passes. As often as you like: each prod is a turn and a face shown.',
     softShoes: 'Soft Shoes: the holder’s 1s may move two squares in a straight line across an empty square. Both sides know it, so a two-square move marks “a runner or a 1” in the pencil marks; a longer run still marks a runner.',
     pincer: 'Pincer: an attacker wins a tied fight when another of its side’s pieces stands on the square just beyond the defender, in the line of the attack. Hammer and anvil: slip a cheap piece behind a horror, then strike from the other side.',
     forcedMarch: 'Forced March: one more Forward! a fight, and a Forward! whose first move is not an attack may give its second move to the same piece: step up, then strike, with no reply between. Both sides see it.',
-    conscription: 'Conscription: once a fight, when a side’s third piece falls, its lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of its back row nearest where it fell. With the back row full, it waits for a later fall.',
+    conscription: 'Conscription: every third piece of a side’s that falls (the third, the sixth…), its lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of its back row nearest where it fell. With the back row full, the rising waits for a later fall.',
     vengeance: 'Vengeance: when a 5, 6 or 7 falls, one piece that stood beside it may move twice on its side’s next turn: its first move arms the second. The chance lapses when that turn ends, and two officers falling still give one.',
-    capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Twice a fight.',
+    capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
   };
   const FIRED = (() => {
     const pc = (g, id) => (g && id ? Engine.byId(g, id) : null);
@@ -1005,7 +1026,17 @@
       raise: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} fallen ${nm(g, e.ids[0])} rises again, face down, on the back row.`,
     };
   })();
-  FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.withdraw;
+  FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.withdraw;
+  // The Bull's-eye Lantern: e.ids [attacker, defender]; e.data { n (draw-backs this fight), paid (a sanity price) }.
+  FIRED.lanternBack = (e, o, g) => {
+    const d = e.data || {}, mine = e.side === o, w = mine ? 'your' : 'their';
+    const a = g && e.ids[0] ? Engine.byId(g, e.ids[0]) : null, an = a ? short(a.owner, a.type) : 'piece';
+    if (!d.paid) return `Lantern: ${w} ${an} would have lost, and draws back (free).`;
+    return `Lantern: ${w} ${an} draws back, for ${LANTERN_SANITY} sanity.`;
+  };
+  // A Borrowed Face's price: e.ids [the piece shown]; e.data { type }.
+  FIRED.maskDebt = (e, o) => e.side === o ? `A Borrowed Face: a disguise paid for: the horrors know your ${short(e.side, e.data.type)}.`
+    : `A Borrowed Face: a disguise paid for: you know their ${short(e.side, e.data.type)}.`;
   /* The tempo relics. A piece of the other side's is named only when the observer has seen it. */
   const seenName = (g, id, o) => { const p = g && id ? Engine.byId(g, id) : null; return p && (p.owner === o || p.revealed) ? short(p.owner, p.type) : 'piece'; };
   // Forced March: e.ids [the mover]; e.data { same, bonus }.
@@ -1119,7 +1150,7 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
-    SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    SANITY, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
   };
