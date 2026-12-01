@@ -293,7 +293,7 @@ test('a run holding the relics carries their rules into its fights, with their u
   const run = Run.newRun({ seed: 21, start: 'grandarmy' });
   for (const id of ['transmission', 'tripwire', 'captured_orders']) Run.giveRelic(run, id);
   const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind)) || Run.availableNodes(run)[0];
-  Run.enterNode(run, id);
+  Run.enterNode(run, id); Run.lockLineup(run);
   if (!run.fight) return;   // the first row held no fight on this seed
   Run.beginFight(run);
   const g = run.fight.game;

@@ -130,20 +130,26 @@ function fightAt(seed, act, extra, kind) {
   run.act = act; run.newFloor = false;
   for (const t of extra) Run.addUnit(run, t);
   run.map.rows[0][0].kind = kind || 'fight';
-  Run.enterNode(run, run.map.rows[0][0].id);
+  Run.enterNode(run, run.map.rows[0][0].id); Run.lockLineup(run);
   return run;
 }
 const movers = (g, side) => g.pieces.filter(p => p.owner === side && Engine.INFO[p.type].mover).length;
 
-test('the horrors keep pace with a growing party', () => {
+// Pass 3: the horrors answer the strength fielded (C.SCALE_S, C.OVER_S), not the head count (the old C.SCALE).
+test('the horrors keep pace with a growing party, in strength', () => {
   const big = ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'captain', 'sapper'];
+  const W = army => Object.entries(army).filter(([t]) => Engine.INFO[t].mover).reduce((a, [t, n]) => a + Engine.STRENGTH[t] * n, 0);
   for (const act of [3, 4, 5, 6]) for (let seed = 1; seed <= 8; seed++) {
     const run = fightAt(seed, act, big);
-    const g = run.fight.game, mine = movers(g, 'player'), theirs = movers(g, 'enemy');
-    const want = Math.min(Math.round(mine * C.SCALE.fight[act - 1]), mine + C.OVER.fight[act - 1]);
-    const room = Run.capacity(act) - (Engine.armySize(g.armies.enemy) - theirs);
-    assert.ok(theirs >= Math.min(want, room), `floor ${act}: ${theirs} horrors for ${mine} movers`);
-    assert.ok(theirs <= mine + C.OVER.fight[act - 1]);
+    const g = run.fight.game;
+    const S = run.lineup.reduce((a, uid) => a + Run.unitStrength(run.army.find(u => u.uid === uid)), 0);
+    const H = Math.min(Math.round(S * C.SCALE_S.fight[act - 1]), S + C.OVER_S.fight[act - 1]);
+    const theirs = Object.assign({}, g.armies.enemy);
+    theirs.assassin = Math.max(0, (theirs.assassin || 0) - 1);   // the kept assassin for a fielded 7 sits outside the budget
+    const floor = W(run.fight.host.base);
+    assert.ok(W(theirs) <= Math.max(H, floor), `floor ${act}: ${W(theirs)} within ${H} (minimum ${floor})`);
+    assert.ok(W(theirs) >= Math.min(H, floor) - 5, `floor ${act}: the budget is spent to within one horror`);
+    assert.ok(Engine.armySize(g.armies.enemy) <= Run.capacity(act));
   }
 });
 
@@ -170,7 +176,7 @@ test('every master, both of each floor, fights to an end', () => {
     run.act = b.act; run.newFloor = false; run.bosses[b.act] = id;
     for (const t of extra.slice(0, b.act + 1)) Run.addUnit(run, t);
     run.pos = run.map.rows[2][0].id;
-    Run.enterNode(run, run.map.rows[3][0].id);
+    Run.enterNode(run, run.map.rows[3][0].id); Run.lockLineup(run);
     assert.equal(run.fight.boss, id);
     const g = run.fight.game;
     Run.beginFight(run);
@@ -187,7 +193,7 @@ test('the Asylum’s case files: one more hidden horror known at the start of a 
   for (const [slain, want] of [[0, 0], [1, 1], [2, 2], [5, 3]]) {
     const run = Run.newRun({ seed: 5, start: 'asylum' });
     run.mastersSlain = slain;
-    Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+    Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id); Run.lockLineup(run);
     const g = run.fight.game;
     const before = g.pieces.filter(p => p.owner === 'enemy' && p.revealed).length;
     Run.beginFight(run);
@@ -200,7 +206,7 @@ test('the Asylum’s case files: one more hidden horror known at the start of a 
   const run = Run.newRun({ seed: 5, start: 'dig' });
   run.mastersSlain = 3;
   assert.equal(run.sounds, undefined);
-  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id); Run.lockLineup(run);
   Run.beginFight(run);
   assert.equal(run.fight.startNotes.filter(n => n.kind === 'casefile').length, 0);
 });
@@ -211,12 +217,12 @@ test('depth: each level adds its rule', () => {
   assert.equal(Run.restAmount(Run.newRun({ seed: 3, depth: 2 })), C.SANITY.rest - 5);
   assert.equal(Run.restAmount(r0), C.SANITY.rest);
   // Depth 1: one more horror mover in a fight than at depth 0, on the same seed.
-  const a = fightAt(5, 2, []), b = (() => { const run = Run.newRun({ seed: 5, depth: 1 }); run.act = 2; run.newFloor = false; run.map.rows[0][0].kind = 'fight'; Run.enterNode(run, run.map.rows[0][0].id); return run; })();
+  const a = fightAt(5, 2, []), b = (() => { const run = Run.newRun({ seed: 5, depth: 1 }); run.act = 2; run.newFloor = false; run.map.rows[0][0].kind = 'fight'; Run.enterNode(run, run.map.rows[0][0].id); Run.lockLineup(run); return run; })();
   assert.ok(movers(b.fight.game, 'enemy') >= movers(a.fight.game, 'enemy'));
   // Depth 3: the masters' twists come sooner.
   const r3 = Run.newRun({ seed: 6, depth: 3 });
   r3.act = 2; r3.newFloor = false; r3.bosses[2] = 'restorer';
-  r3.pos = r3.map.rows[2][0].id; Run.enterNode(r3, r3.map.rows[3][0].id);
+  r3.pos = r3.map.rows[2][0].id; Run.enterNode(r3, r3.map.rows[3][0].id); Run.lockLineup(r3);
   assert.equal(r3.fight.game.twists[0].every, C.BOSSES.restorer.twists[0].every - 1);
 });
 
@@ -243,7 +249,7 @@ test('the Witch Bottle turns one lost fight into a retreat, and then it is gone'
   Run.giveRelic(run, 'witch_bottle');
   run.fight = null; run.screen = 'map'; run.pos = null;
   run.map.rows[0][1].kind = 'fight';
-  Run.enterNode(run, run.map.rows[0][1].id);
+  Run.enterNode(run, run.map.rows[0][1].id); Run.lockLineup(run);
   Run.beginFight(run);
   run.fight.game.phase = 'over'; run.fight.game.winner = 'enemy'; run.fight.game.reason = 'banner';
   const sum = Run.endFight(run);
@@ -259,7 +265,7 @@ test('every expedition sets out, names its pieces and fights a fight to the end'
     assert.equal(run.startId, id);
     assert.equal(C.name('player', 'warlord'), C.STARTS[id].names.warlord);
     run.map.rows[0][0].kind = 'fight';
-    Run.enterNode(run, run.map.rows[0][0].id);
+    Run.enterNode(run, run.map.rows[0][0].id); Run.lockLineup(run);
     const g = run.fight.game;
     Run.beginFight(run);
     let n = 0;
@@ -274,7 +280,7 @@ test('every expedition sets out, names its pieces and fights a fight to the end'
 
 test('the Order raises its fallen for sanity; the Kennel whelps; the Works refits; the Dig finds', () => {
   const order = Run.newRun({ seed: 5, start: 'order' });
-  order.map.rows[0][0].kind = 'fight'; Run.enterNode(order, order.map.rows[0][0].id); Run.beginFight(order);
+  order.map.rows[0][0].kind = 'fight'; Run.enterNode(order, order.map.rows[0][0].id); Run.lockLineup(order); Run.beginFight(order);
   const g = order.fight.game;
   const fallen = g.pieces.find(p => p.owner === 'player' && p.type === 'captain');
   fallen.alive = false;
@@ -306,7 +312,7 @@ test('review fixes: boss armies trim safely, the Witch Bottle once, the retreat 
     run.act = C.BOSSES[id].act; run.newFloor = false; run.bosses[run.act] = id;
     run.army = run.army.slice(0, 3);
     run.pos = run.map.rows[2][0].id;
-    Run.enterNode(run, run.map.rows[3][0].id);
+    Run.enterNode(run, run.map.rows[3][0].id); Run.lockLineup(run);
     const g = run.fight.game;
     assert.ok(Engine.armySize(g.armies.enemy) <= Run.capacity(run.act), id);
     assert.ok(!Object.keys(g.armies.enemy).includes('undefined'), id);
@@ -316,7 +322,7 @@ test('review fixes: boss armies trim safely, the Witch Bottle once, the retreat 
   const run = Run.newRun({ seed: 8 });
   Run.giveRelic(run, 'witch_bottle');
   run.map.rows[0][0].kind = 'fight';
-  Run.enterNode(run, run.map.rows[0][0].id);
+  Run.enterNode(run, run.map.rows[0][0].id); Run.lockLineup(run);
   Run.beginFight(run);
   run.fight.game.phase = 'over'; run.fight.game.winner = 'enemy'; run.fight.game.reason = 'banner';
   Run.endFight(run);
@@ -331,7 +337,7 @@ test('review fixes: boss armies trim safely, the Witch Bottle once, the retreat 
 
 test('review fixes: the Order raises once a fight; the Dig finds relics', () => {
   const order = Run.newRun({ seed: 5, start: 'order' });
-  order.map.rows[0][0].kind = 'fight'; Run.enterNode(order, order.map.rows[0][0].id); Run.beginFight(order);
+  order.map.rows[0][0].kind = 'fight'; Run.enterNode(order, order.map.rows[0][0].id); Run.lockLineup(order); Run.beginFight(order);
   const mine = order.fight.game.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && p.type !== 'mine');
   mine[0].alive = false; mine[1].alive = false;
   assert.ok(Run.raise(order));
@@ -340,7 +346,7 @@ test('review fixes: the Order raises once a fight; the Dig finds relics', () => 
   let finds = 0;
   for (let i = 0; i < 12; i++) {
     dig.screen = 'map'; dig.pos = null; dig.map.rows[0][0].kind = 'fight';
-    Run.enterNode(dig, dig.map.rows[0][0].id); Run.beginFight(dig);
+    Run.enterNode(dig, dig.map.rows[0][0].id); Run.lockLineup(dig); Run.beginFight(dig);
     dig.fight.game.phase = 'over'; dig.fight.game.winner = 'player'; dig.fight.game.reason = 'banner';
     const sum = Run.endFight(dig); if (sum.find) finds++;
     dig.pending = null; dig.screen = 'map';
@@ -357,7 +363,7 @@ test('master doctrines: every master fights by a rule of its own, stated first i
     assert.ok(doc.length >= 1, id + ' has no doctrine');
     assert.deepEqual(lines.slice(0, doc.length), doc, id + ': the doctrine is not first');
     run.pos = run.map.rows[2][0].id;
-    Run.enterNode(run, run.map.rows[3][0].id);
+    Run.enterNode(run, run.map.rows[3][0].id); Run.lockLineup(run);
     const m = run.fight.game.mods.enemy;
     // the fight runs the same rule the box prints
     assert.deepEqual(C.doctrineLines(m), doc, id);
@@ -368,7 +374,7 @@ test('master doctrines: every master fights by a rule of its own, stated first i
   assert.match(C.twistRules(C.BOSSES.climber, [], 40, C.bossDoctrine('climber'))[0], /No 1/);
   // Ordinary fights carry no doctrine.
   const run = Run.newRun({ seed: 4 });
-  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id); Run.lockLineup(run);
   assert.deepEqual(C.doctrineLines(run.fight.game.mods.enemy), []);
 });
 
@@ -387,15 +393,23 @@ test('master doctrines: the Sleeper takes the passive part of your expedition’
   assert.ok(C.rules('enemy', 'seer', { player: {}, enemy: { extraWithdraw: 1 } }).some(x => /^Twice a fight/.test(x)));
 });
 
+// Pass 3: a master of Floors I-V grows from its printed army on C.SCALE_S.boss; a stronger lineup meets more of it.
 test('master doctrines: floor I masters bring a host to match the party', () => {
-  for (const id of C.BOSS_POOL[1]) for (const start of ['grandarmy', 'kennel']) for (const extra of [0, 3]) {
-    const run = Run.newRun({ seed: 11, start });
-    run.bosses[1] = id;
-    for (let i = 0; i < extra; i++) Run.addUnit(run, 'runner');
-    run.pos = run.map.rows[2][0].id;
-    Run.enterNode(run, run.map.rows[3][0].id);
-    const g = run.fight.game, movers = side => Object.entries(g.armies[side]).filter(([t]) => Engine.INFO[t].mover).reduce((a, [, n]) => a + n, 0);
-    assert.ok(movers('enemy') >= Math.min(movers('player'), Run.capacity(1) - 3), `${id} ${start} +${extra}: ${movers('enemy')} vs ${movers('player')}`);
+  const W = army => Object.entries(army).filter(([t]) => Engine.INFO[t].mover).reduce((a, [t, n]) => a + Engine.STRENGTH[t] * n, 0);
+  for (const id of C.BOSS_POOL[1]) for (const start of ['grandarmy', 'kennel']) {
+    const host = extra => {
+      const run = Run.newRun({ seed: 11, start });
+      run.bosses[1] = id;
+      for (const t of extra) Run.addUnit(run, t);
+      // A stronger lineup: the extra officers in place of the cheapest pieces.
+      run.lineup = run.army.slice().sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a)).slice(0, 13).map(u => u.uid);
+      run.pos = run.map.rows[2][0].id;
+      Run.enterNode(run, run.map.rows[3][0].id); Run.lockLineup(run);
+      return run.fight.game.armies.enemy;
+    };
+    const plain = host([]), strong = host(['captain', 'captain', 'colonel']);
+    assert.ok(W(plain) >= W(C.BOSSES[id].army({})), `${id} ${start}: never less than its printed army`);
+    assert.ok(W(strong) > W(plain), `${id} ${start}: ${W(strong)} > ${W(plain)}`);
   }
 });
 

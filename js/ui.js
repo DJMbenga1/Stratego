@@ -148,8 +148,12 @@
   }
   function toTitle() { page = 'title'; modal = null; tab = 'game'; ui = fresh(); fightToken++; render(); }
 
+  /* The lineup step (Run.inLineup) has no screen of its own yet: the lineup is locked as the run offers it
+   * (Run.defaultFielded: the last one you locked, new pieces on the bench), as before pass 3. */
+  function lockOpenLineup() { if (run && Run.inLineup(run)) Run.lockLineup(run); }
   function enterNode(id) {
     Run.enterNode(run, id);
+    lockOpenLineup();
     ui = fresh();
     if (run.screen === 'fight') {
       const f = run.fight;
@@ -185,11 +189,6 @@
     const g = game();
     if (ui.maskMode) {
       if (p && p.owner === 'player' && p.type !== 'banner') { ui.maskFor = p.id; ui.inspect = p.id; SND.play('tick'); }
-      return render();
-    }
-    if (ui.benchSel) {
-      if (p && p.owner === 'player' && p.type !== 'banner') { Run.benchSwap(run, p.id, ui.benchSel); ui.inspect = p.id; SND.play('move'); }
-      ui.benchSel = null;
       return render();
     }
     if (!Engine.inZone(g, 'player', r, c)) { if (p) ui.inspect = p.id; return render(); }
@@ -637,7 +636,8 @@
   /* ---------- Title and party picker ---------- */
   function renderTitle() {
     const saved = store.get('facedown.run', null);
-    const canContinue = saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= Run.VERSION;
+    const canContinue = Run.canResume(saved);
+    const oldSave = saved && saved.mode === 'run' && saved.screen !== 'over' && !canContinue;
     return `<section class="title-screen">
       <div class="title-art" aria-hidden="true"><div class="scene"></div></div>
       <h1 class="logo">None of Us<br>May Wake</h1>
@@ -649,6 +649,7 @@
         <button type="button" class="btn ghost" data-act="howto">How to play</button>
         <button type="button" class="btn ghost" data-act="menu">Settings</button>
       </div>
+      ${oldSave ? `<p class="meta-line">${esc(Run.OLD_SAVE)}</p>` : ''}
       <p class="meta-line">${meta.runs ? `Descents: ${meta.runs} · Deepest: Floor ${ROMAN[Math.min(6, meta.bestAct) - 1]} · Came back up: ${meta.wins}${meta.depth ? ` · Depth ${meta.depth} open` : ''}` : 'The service stair is behind the circulation desk.'}</p>
     </section>`;
   }
@@ -752,7 +753,7 @@
       ${came.length && run.act > 1 ? `<p class="amb">Word went up the stair, and more of the town came down after you: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${articleFor(nm('player', u.type))} ${esc(pl('player', u.type))}</span>`).join(', ')}.</p>` : ''}</section>` : '';
     const r = run.result;
     tip('map');
-    const cap = Run.capacity(run.act) - 1;
+    const cap = C.CAP;
     return `<div class="map-wrap ${intro || ui.coach ? 'has-top' : ''}">
       ${intro || ui.coach ? `<div class="map-top">${coachBox()}${intro}</div>` : ''}
       <section class="box map-box">
@@ -766,7 +767,7 @@
           <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><h3>${esc(boss.name)}</h3></div><ul class="rules">${Run.masterRules(run, run.act).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
         </section>
         ${r ? `<section class="box"><h2>Last fight</h2><p class="${r.won ? 'good' : 'bad'}" style="margin:0">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke, and you fell back.' : '.'}</p></section>` : ''}
-        <p class="dim party-line">${run.army.length} pieces and the ${esc(P('banner'))}; up to ${cap} take the field on this floor. See them in the Army tab.</p>
+        <p class="dim party-line">${run.army.length} pieces and the ${esc(P('banner'))}; up to ${cap} take the field. See them in the Army tab.</p>
       </aside></div>`;
   }
 
@@ -781,7 +782,7 @@
       const p = g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
       return p ? (p.alive ? 'On the board' : 'Fallen this fight') : '';
     };
-    const cap = Run.capacity(run.act) - 1;
+    const cap = C.CAP;
     const types = run.army.map(u => u.type).filter((t, i, a) => a.indexOf(t) === i).sort(byRank);
     const groups = types.map(t => {
       const us = run.army.filter(u => u.type === t).sort((a, b) => b.kills - a.kills);
@@ -794,7 +795,7 @@
     const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(r)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
-      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} pieces and the ${esc(P('banner'))}. Up to ${cap} take the field on this floor; the strongest go first, and you can swap reserves in before a fight starts.</p></div>
+      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} pieces and the ${esc(P('banner'))}. Up to ${cap} take the field; the lineup you field stays from fight to fight, and new pieces wait in reserve.</p></div>
         <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
         <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p></div>
       <h2 class="section">Your pieces, by rank</h2>
@@ -999,9 +1000,8 @@
             <span class="dim">A disguise holds until the piece fights, moves in a way its false rank can’t, or the horrors see the real one. You can’t show them more of a rank than your party has.</span></div>`;
         }
       }
-      const bench = (run.fight.bench || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
-      const benchUi = bench.length ? `<div class="box bench"><b>Reserves</b> <span class="muted">Tap a reserve, then a piece on the board, to swap them.</span>
-        <div class="tray">${bench.map(u => `<button type="button" class="unit-chip ${ui.benchSel === u.uid ? 'sel' : ''}" data-act="bench" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span>${esc(pl('player', u.type))}<br><span class="muted">${esc(unitNote(u) || 'In reserve')}</span></span></button>`).join('')}</div></div>` : '';
+      // Reserves stay off the board once the lineup is locked (pass 3): nothing moves between them at placement.
+      const benchUi = '';
       return { hint, extra: maskUi + benchUi, buttons: `<button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
         ${masks ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${used}/${masks}</button>` : ''}
         <button type="button" class="btn" data-act="start">Start fight</button>` };
@@ -1622,9 +1622,10 @@
       case 'cell': return onCell(+el.dataset.r, +el.dataset.c);
       case 'continue': {
         const saved = store.get('facedown.run', null);
-        if (!saved || (saved.version || 1) < Run.VERSION) return;
+        if (!Run.canResume(saved)) return;
         run = Run.sanitize(saved); page = 'run'; ui = fresh(); modal = null; tab = 'game';
         C.setParty(run.startId);
+        lockOpenLineup();
         if (run.fight) {
           // The report as it stood is saved with the fight (run.fight.report), so a reload shows it.
           const g = run.fight.game, rep = run.fight.report;
@@ -1904,7 +1905,7 @@
 
   function start(data) {
     bind();
-    if (data && data.run) { run = Run.sanitize(data.run); page = data.page || 'run'; C.setParty(run.startId || 'grandarmy'); resumeFight(); }
+    if (data && data.run) { run = Run.sanitize(data.run); page = data.page || 'run'; C.setParty(run.startId || 'grandarmy'); lockOpenLineup(); resumeFight(); }
     render();
   }
 

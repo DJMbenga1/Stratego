@@ -16,6 +16,11 @@ function material(g, side) {
 
 /* Fights one prepared fight to its end. run.fight must be in deploy. */
 function playFight(run, player, rng) {
+  // The lineup step (pass 3): the player may change who fields, then the lineup is locked and the horrors placed.
+  if (Run.inLineup(run)) {
+    if (player.lineup) player.lineup(run, rng);
+    if (!Run.lockLineup(run)) throw new Error('lineup refused: ' + Run.lockWhy(run));
+  }
   const f = run.fight, g = f.game;
   const t = {
     floor: run.act || 1, kind: f.kind, boss: f.boss, name: f.name,
@@ -227,11 +232,11 @@ function playDescent(seed, kind, cfg) {
       const i = player.choices.reward(run, rng);
       out.offers.push({ screen: run.pending.boss ? 'reward-master' : 'reward', floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i] });
       out.rewards.push(i == null ? 'skip' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
-      Run.chooseReward(run, i);
+      if (Run.chooseReward(run, i) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (roster full): move on
     } else if (run.screen === 'recruit') {
       const i = player.choices.recruit(run, rng);
       out.offers.push({ screen: 'recruit', floor: run.act, cards: run.pending.offers.map(card), pick: i == null ? [] : [i] });
-      Run.recruitPick(run, i);
+      if (Run.recruitPick(run, i) == null && run.screen === 'recruit') Run.recruitPick(run, null);
     } else if (run.screen === 'shop') {
       const before = run.silver, p = run.pending, cards = p.units.concat(p.relics).map(card);
       player.choices.shop(run, rng);

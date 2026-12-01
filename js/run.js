@@ -35,13 +35,17 @@
 
   /* ---------- Run creation ---------- */
   // The save's shape (docs/ROGUELIKE.md 3.10): 4 since the rule registry (s.uses, s.extra, run.fight.report and
-  // run.fight.fired). An older save is not resumed.
-  const VERSION = 4;
+  // run.fight.fired); 5 since the cap of 13 (run.lineup, run.fight.host and its lineup step, u.trackSteps, u.fights).
+  // A save of version 4 is carried over by sanitize (MIN_VERSION); an older one is not resumed (OLD_SAVE says why).
+  const VERSION = 5, MIN_VERSION = 4;
+  const OLD_SAVE = 'That descent was saved by an older version of the game and cannot be resumed.';
+  const canResume = saved => !!(saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= MIN_VERSION);
   /* A save, made safe to load: relic and ability ids this build does not know are dropped (from the relics, the
    * army, a fight's pieces, the offers waiting on a screen and the last fight's summary), so no screen looks up
    * a missing record. Returns the run. */
   function sanitize(run) {
     if (!run || typeof run !== 'object') return run;
+    if (run.mode === 'run' && (run.version || 1) >= MIN_VERSION && (run.version || 1) < VERSION) migrate(run);
     const okRelic = id => !!C.RELICS[id], okQuirk = q => !!C.QUIRKS[q];
     const quirks = list => (Array.isArray(list) ? list.filter(okQuirk) : []);
     const offer = o => { if (o && o.quirks) o.quirks = quirks(o.quirks); return o; };
@@ -67,7 +71,34 @@
       }
     }
     if (run.result && Array.isArray(run.result.quirks)) run.result.quirks = run.result.quirks.filter(q => q && okQuirk(q.quirk));
+    if (run.mode === 'run') {
+      // The lineup and the bench name only pieces still on the roster; a fight's lineup step keeps a host to show.
+      const on = uid => typeof uid === 'string' && (run.army || []).some(u => u.uid === uid);
+      if (run.lineup != null) run.lineup = Array.isArray(run.lineup) ? run.lineup.filter(on) : null;
+      const f = run.fight;
+      if (f && typeof f === 'object') {
+        if (Array.isArray(f.bench)) f.bench = f.bench.filter(on);
+        if (f.stage === 'lineup') {
+          f.lineup = Array.isArray(f.lineup) ? f.lineup.filter(on) : defaultFielded(run);
+          const h = f.host;
+          const okHost = h && typeof h === 'object' && (h.copy ? !!C.BOSSES[h.copy] : h.base && typeof h.base === 'object' && Array.isArray(h.steps) && C.SCALE_S[h.kind]);
+          if (!okHost || !Engine.BOARDS[f.board]) { run.fight = null; run.screen = 'map'; run.pos = run.prevPos || null; }
+          else syncBench(run);
+        }
+      }
+    }
     return run;
+  }
+  /* A save of version 4 (before the cap of 13): its fight, if any, is already placed, so the lineup is read off the
+   * board; nothing was raised by a track that the save can tell, and a piece with a kill has fought. */
+  function migrate(run) {
+    for (const u of run.army || []) {
+      if (!(u.fights >= 0)) u.fights = u.kills > 0 ? 1 : 0;
+      if (!(u.trackSteps >= 0)) u.trackSteps = 0;
+    }
+    const g = run.fight && run.fight.game;
+    if (g && Array.isArray(g.pieces)) run.lineup = g.pieces.filter(p => p.owner === 'player' && p.unit && p.unit !== 'tome').map(p => p.unit);
+    run.version = VERSION;
   }
   function newRun(opts) {
     opts = opts || {};
@@ -104,12 +135,37 @@
   /* ---------- API for events and the UI ---------- */
   function sanity(run, d) { run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d)); return run.sanity; }
   function silver(run, d) { run.silver = Math.max(0, run.silver + d); return run.silver; }
+  /* A new piece joins the roster (and waits on the bench: the lineup changes only by your choosing). Refused, with
+   * null, when the roster already holds C.ROSTER_CAP. */
+  const hasRoom = run => run.army.length < C.ROSTER_CAP;
+  const ROSTER_FULL = `Roster ${C.ROSTER_CAP}/${C.ROSTER_CAP}: dismiss one to take it`;
   function addUnit(run, type) {
-    const u = { uid: 'u' + run.nextUid++, type, name: C.unitName(type, rngOf(run)), kills: 0, quirks: [], joinedAct: run.act };
+    if (!hasRoom(run)) return null;
+    const u = { uid: 'u' + run.nextUid++, type, name: C.unitName(type, rngOf(run)), kills: 0, quirks: [], joinedAct: run.act, fights: 0, trackSteps: 0 };
     run.army.push(u);
     return u;
   }
   function removeUnit(run, uid) { run.army = run.army.filter(u => u.uid !== uid); }
+  /* Dismiss (docs/ROGUELIKE.md 4.4): at a rest site, at the trader, or whenever the roster is full and something
+   * waits to be taken. It pays C.DISMISS_SILVER for a piece that has fought a fight, nothing for one that has not,
+   * and never sends away the last piece that moves. A dismissed lineup piece frees its place. */
+  function dismissWhy(run, uid) {
+    const u = run.army.find(x => x.uid === uid);
+    if (!u) return 'Not in the expedition.';
+    if (run.fight || run.screen === 'fight' || run.screen === 'over') return 'Not during a fight.';
+    const where = run.screen === 'camp' || run.screen === 'shop' || (!hasRoom(run) && ['reward', 'recruit', 'event'].indexOf(run.screen) >= 0);
+    if (!where) return 'Only at a rest site, at the trader, or when the roster is full.';
+    if (INFO[u.type].mover && run.army.filter(x => INFO[x.type].mover).length <= 1) return 'Your last piece that moves stays.';
+    return null;
+  }
+  const dismissPay = u => (u && u.fights > 0 ? C.DISMISS_SILVER : 0);
+  function dismiss(run, uid) {
+    if (dismissWhy(run, uid)) return null;
+    const u = run.army.find(x => x.uid === uid), pay = dismissPay(u);
+    removeUnit(run, uid);
+    if (pay) silver(run, pay);
+    return `Your ${C.label('player', u.type)} goes back up the stair${pay ? ` with ${pay} silver for the road` : ''}.`;
+  }
   function giveRelic(run, id) { if (run.relics.indexOf(id) < 0) run.relics.push(id); return id; }
   // A relic may wait for a floor (floorMin) or belong to one expedition's doctrine (party): docs/ROGUELIKE.md 5.
   const relicOpen = (run, R) => (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId);
@@ -132,6 +188,8 @@
   const TIER_WEIGHT = { 1: 6, 2: 3, 3: 1 };
   function rollAbility(run, type, have, minTier) {
     const w = {};
+    // A 6 or a 7 carries at most two abilities (docs/ROGUELIKE.md 4.4); a curse is not one.
+    if (INFO[type] && INFO[type].rank >= 6 && (have || []).filter(q => C.QUIRKS[q] && !C.QUIRKS[q].curse).length >= 2) return null;
     for (const q of C.EARNABLE) {
       const Q = C.QUIRKS[q];
       if ((have || []).indexOf(q) >= 0 || !Q.fits(type) || (Q.tier || 1) < (minTier || 1)) continue;
@@ -152,25 +210,31 @@
     return { kind: 'unit', type, quirks: q ? [q] : [] };
   }
   function recruitUnit(run, type, chance) {
-    const u = addUnit(run, type), o = newcomer(run, type, chance == null ? 0.3 : chance);
+    const u = addUnit(run, type);
+    if (!u) return null;
+    const o = newcomer(run, type, chance == null ? 0.3 : chance);
     u.quirks = o.quirks.slice();
     return u;
   }
   function quirkName(q) { return C.QUIRKS[q].name; }
   function articleOf(word) { return /^[AEIOU]/.test(word) ? 'An' : 'A'; }
   function canPromote(u) { return !!C.PROMOTE[u.type]; }
-  function promote(run, uid) {
+  /* One rank up. A track's promotion (the Grand Army's field promotions, the Works' rank refit) is counted in
+   * u.trackSteps, so the horrors weigh the piece as it was before the track (docs/ROGUELIKE.md 4.1); a promotion you
+   * choose (Train, Training, a reward) weighs in full. */
+  function promote(run, uid, byTrack) {
     const u = run.army.find(x => x.uid === uid);
     if (!u || !canPromote(u)) return null;
     const from = u.type;
     u.type = C.PROMOTE[u.type];
+    if (byTrack) u.trackSteps = (u.trackSteps || 0) + 1;
     const P = C.STARTS[run.startId] || {}, kind = t => (P.animals || []).indexOf(t) >= 0 ? 'animal' : (P.machines || []).indexOf(t) >= 0 ? 'machine' : 'person';
     u.name = C.unitName(u.type);   // a piece is called by its role
     return { from, to: u.type, unit: u };
   }
   const roleName = u => C.name('player', u.type), roleOf = t => C.name('player', t);
   const articleCap = w => /^[AEIOU]/.test(w) ? 'An' : 'A';
-  const R = { roleName, roleOf, sanity, silver, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rand };
+  const R = { roleName, roleOf, sanity, silver, hasRoom, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rand };
 
   /* ---------- Map ---------- */
   // Each floor: three rows of rooms, then the floor's master.
@@ -260,21 +324,73 @@
     const id = run ? ids[Math.floor(rand(run) * ids.length)] : ids[0];
     return Object.assign({ id }, Engine.BOARDS[id]);
   }
+  // The deploy squares of a floor's boards (16 on every floor): the horrors keep all of them, you field up to C.CAP.
   function capacity(act) {
     const b = boardOf(act);
     return b.cols * b.deployRows - b.lakes.filter(([r]) => r < b.deployRows).length;
   }
+
+  /* ---------- Strength: the hidden weights the horrors answer (docs/ROGUELIKE.md 4.2) ----------
+   * Nothing here is ever shown: the player sees only the host his lineup meets (hostFor). */
+  const UNPROMOTE = {};
+  for (const [from, to] of Object.entries(C.PROMOTE)) UNPROMOTE[to] = from;
+  // A piece a track raised (the Grand Army's field promotions, the Works' rank refit) weighs as its rank before the
+  // track: u.trackSteps counts those ranks, and the type is lowered that many steps along C.PROMOTE.
+  function weighedType(u) {
+    let t = u.type;
+    for (let i = 0; i < (u.trackSteps || 0) && UNPROMOTE[t]; i++) t = UNPROMOTE[t];
+    return t;
+  }
+  function unitStrength(u) {
+    if (!u || u.type === 'banner') return 0;
+    const base = u.type === 'mine' ? C.TRAP_STRENGTH : (Engine.STRENGTH[weighedType(u)] || 0);
+    const rare = (u.quirks || []).filter(q => C.QUIRKS[q] && C.QUIRKS[q].tier === 3).length;
+    return base + rare * C.STRENGTH_RARE;
+  }
+  const typeStrength = t => Engine.STRENGTH[t] || 0;   // the horrors' movers weigh on the same table
+  function armyStrength(army) {
+    let n = 0;
+    for (const [t, k] of Object.entries(army)) if (INFO[t] && INFO[t].mover) n += typeStrength(t) * k;
+    return n;
+  }
+  const fieldCap = () => C.CAP;   // Human Wave (pass 7) bends this for 1s and 2s
+  // The strongest lineup the roster can field: its heaviest fieldCap pieces.
+  function strongestStrength(run) {
+    return run.army.map(unitStrength).sort((a, b) => b - a).slice(0, fieldCap(run)).reduce((a, b) => a + b, 0);
+  }
+  const unitsOf = (run, uids) => uids.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
+  // The movers' budget for a lineup of n pieces and strength S: round(S x SCALE_S) + d, at most S + OVER_S + d, less
+  // EMPTY_S for each place of the cap left empty. More pieces or more strength only ever raise it.
+  function budget(run, k, act, S, n) {
+    const d = run.depth >= 1 ? C.DEPTH_S : 0;
+    const ratio = C.SCALE_S[k][act - 1] || 0, over = C.OVER_S[k][act - 1] || 0;
+    return Math.min(Math.round(S * ratio) + d, S + over + d) - C.EMPTY_S * Math.max(0, fieldCap(run) - n);
+  }
+  // A kept assassin answers a fielded 7, two answer three or more.
+  const keptFor = sevens => sevens >= 3 ? 2 : sevens >= 1 ? 1 : 0;
+
+  /* ---------- Fielding (4.3) ---------- */
   const FIELD_ORDER = ['warlord', 'captain', 'colonel', 'major', 'sapper', 'seer', 'runner', 'assassin', 'martyr', 'mine'];
-  // Tripwire reads only a trap that stands on the board: while it is held, the default lineup keeps one trap fielded
-  // (in place of the last piece the order would field), so the relic is not left dead by a full board (pass 2).
-  const keepsTrap = run => (run.relics || []).some(id => C.RELICS[id] && C.RELICS[id].mods && C.RELICS[id].mods.tripwire);
+  const byField = (a, b) => FIELD_ORDER.indexOf(a.type) - FIELD_ORDER.indexOf(b.type);
+  /* The lineup offered at a fight: the last one you locked (run.lineup, the pieces still on the roster), at its size.
+   * A place is filled only when one has fallen free (the first fight, or a lineup piece dismissed or lost), strongest
+   * first by FIELD_ORDER; and when it fills one and the army owns a trap but the lineup holds none, the first trap
+   * goes in. New pieces wait on the bench, so the horrors never change without your choosing. A lineup you locked
+   * without a trap is kept as you left it. */
   function defaultFielded(run) {
-    const cap = capacity(run.act) - 1;
-    const sorted = run.army.slice().sort((a, b) => FIELD_ORDER.indexOf(a.type) - FIELD_ORDER.indexOf(b.type));
-    const out = sorted.slice(0, cap);
-    const trap = sorted.find(u => u.type === 'mine');
-    if (keepsTrap(run) && trap && cap > 0 && out.indexOf(trap) < 0) out[out.length - 1] = trap;
-    return out.map(u => u.uid);
+    const cap = fieldCap(run);
+    const locked = Array.isArray(run.lineup) ? run.lineup : null;
+    const kept = locked ? locked.filter(uid => run.army.some(u => u.uid === uid)).slice(0, cap) : [];
+    const size = Math.min(cap, locked ? Math.max(locked.length, 1) : cap);
+    const out = kept.slice();
+    if (out.length < size) {
+      const bench = run.army.filter(u => out.indexOf(u.uid) < 0).sort(byField);
+      const hasTrap = out.some(uid => run.army.find(u => u.uid === uid).type === 'mine');
+      const trap = bench.find(u => u.type === 'mine');
+      if (!hasTrap && trap) { out.push(trap.uid); bench.splice(bench.indexOf(trap), 1); }
+      while (out.length < size && bench.length) out.push(bench.shift().uid);
+    }
+    return out;
   }
   function composition(units) {
     const army = { banner: 1 };
@@ -282,22 +398,118 @@
     return army;
   }
 
+  /* ---------- The horrors' host (4.2) ----------
+   * hostList builds, once a fight and from its own seed, the floor's minimum host and an ordered list of steps (add a
+   * mover drawn from the floor's mix, or, once the squares are full, raise the lowest-ranked mover a rank) until the
+   * budget of the strongest lineup the roster can field is spent. The host a lineup meets is the longest prefix of
+   * those steps whose movers weigh its budget or less (shrinkSteps reads the list backwards), plus the kept assassins
+   * its 7s call for, in squares the build left free. So one more strength only ever adds or raises a horror, and a
+   * lineup is a choice of strength, never a fresh roll. */
+  const TRIM = ['runner', 'martyr', 'seer', 'sapper', 'major', 'colonel', 'captain'];
+  const RAISE = ['martyr', 'runner', 'seer', 'sapper', 'major', 'colonel', 'captain'];
+  const KEEP_3 = 2;
+  function hostList(run, k, act, seed, enc, base) {
+    const rng = Engine.makeRng(seed >>> 0), cap = capacity(act);
+    const army = Object.assign({}, base || C.enemyArmy(act, k === 'elite' ? 'elite' : 'fight', enc, rng, cap));
+    // The squares a kept assassin will need: one if the roster owns a 7, two if it owns three or more (less any
+    // assassin the minimum host already has). The minimum host gives up its cheapest movers to leave them free.
+    const sevens = run.army.filter(u => u.type === 'warlord').length;
+    const reserve = Math.max(0, keptFor(sevens) - (army.assassin || 0));
+    while (Engine.armySize(army) > cap - reserve) {
+      const t = TRIM.find(x => (army[x] || 0) > 1) || TRIM.find(x => (army[x] || 0) > 0) || ((army.mine || 0) > 1 ? 'mine' : null);
+      if (!t) break;
+      army[t]--; if (!army[t]) delete army[t];
+    }
+    const max = budget(run, k, act, strongestStrength(run), Math.min(run.army.length, fieldCap(run)));
+    const w = Object.assign({}, C.MOVER_WEIGHTS[act]);
+    for (const [t, b] of Object.entries((enc && enc.bias) || {})) w[t] = (w[t] || 0) + b;
+    const draw = () => {
+      let roll = rng() * Object.values(w).reduce((a, b) => a + b, 0);
+      for (const t in w) { roll -= w[t]; if (roll <= 0 && w[t] > 0) return t; }
+      return Object.keys(w).filter(t => w[t] > 0).pop();
+    };
+    // What a raise never touches: a master's printed army is its own (the Vigil's singers, the Moth-Mother's moths),
+    // and an ordinary host keeps two of its 3s, so a lineup of traps still meets the horrors that clear them (3 to 4
+    // costs nothing on the table, so without this a full host would raise every 3 at once).
+    const protect = base ? Object.assign({}, army) : { sapper: Math.min(KEEP_3, army.sapper || 0) };
+    const cur = Object.assign({}, army), steps = [];
+    let weight = armyStrength(cur), guard = 0;
+    while (guard++ < 400) {
+      let step = null;
+      if (Engine.armySize(cur) < cap - reserve) {
+        for (let tries = 0; tries < 30 && !step; tries++) {
+          let t = draw();
+          if (t === 'warlord' && (cur.warlord || 0) >= 2) t = 'captain';   // never more than two 7s
+          if (weight + typeStrength(t) <= max) step = { add: t };
+        }
+      } else {
+        const from = RAISE.find(t => (cur[t] || 0) > (protect[t] || 0) && !(t === 'captain' && (cur.warlord || 0) >= 2));
+        const to = from && (from === 'martyr' || from === 'runner' || from === 'seer' ? 'sapper' : C.PROMOTE[from]);
+        if (to && weight + typeStrength(to) - typeStrength(from) <= max) step = { from, to };
+      }
+      if (!step) break;
+      applyStep(cur, step);
+      weight = armyStrength(cur);
+      steps.push(step);
+    }
+    return { seed: seed >>> 0, kind: k, act, base: army, steps, reserve };
+  }
+  function applyStep(army, step) {
+    if (step.add) army[step.add] = (army[step.add] || 0) + 1;
+    else { army[step.from]--; if (!army[step.from]) delete army[step.from]; army[step.to] = (army[step.to] || 0) + 1; }
+    return army;
+  }
+  /* The host's build read backwards: the army after each prefix of the steps, longest first. */
+  function shrinkSteps(host) {
+    const out = [], cur = Object.assign({}, host.base);
+    const all = [Object.assign({}, cur)];
+    for (const st of host.steps) all.push(Object.assign({}, applyStep(cur, st)));
+    for (let i = all.length - 1; i >= 0; i--) out.push(all[i]);
+    return out;
+  }
+  /* The army a lineup (a list of uids) meets: the longest prefix within its budget, never less than the minimum
+   * host, plus its kept assassins. The Floor VI masters copy the lineup instead. */
+  function hostFor(run, uids) {
+    const f = run.fight;
+    if (!f || !f.host) return null;
+    const units = unitsOf(run, uids || f.lineup || []);
+    if (f.host.copy) return copyArmy(f.host.copy, composition(units));
+    const host = f.host, S = units.reduce((a, u) => a + unitStrength(u), 0);
+    const H = budget(run, host.kind, host.act, S, units.length);
+    let army = null;
+    for (const a of shrinkSteps(host)) if (armyStrength(a) <= H) { army = a; break; }
+    army = army || Object.assign({}, host.base);
+    const need = keptFor(units.filter(u => u.type === 'warlord').length);
+    const room = capacity(host.act) - Engine.armySize(army);
+    const add = Math.min(room, Math.max(0, need - (army.assassin || 0)));
+    if (add > 0) army.assassin = (army.assassin || 0) + add;
+    return army;
+  }
+  /* The Floor VI masters (the Sleeper, the Mare) dream your locked lineup back at you, piece for piece, and add their
+   * one or two. Every 7 and every assassin you field is copied; a board too full gives up runners first. */
+  function copyArmy(bossId, fielded) {
+    const a = C.BOSSES[bossId].army(Object.assign({}, fielded)), cap = capacity(6);
+    while (Engine.armySize(a) > cap) {
+      const t = ['runner', 'martyr', 'seer', 'sapper', 'major', 'colonel', 'captain'].find(x => (a[x] || 0) > 0) || ((a.mine || 0) > 1 ? 'mine' : null);
+      if (!t) break;
+      a[t]--; if (!a[t]) delete a[t];
+    }
+    return a;
+  }
+
+  /* ---------- A fight: the lineup step, then placement ----------
+   * setupFight deals the floor's board and encounter and builds the host list; the fight waits in its lineup step
+   * (run.fight.stage 'lineup', no game yet), where pieces move between the lineup and the bench. lockLineup fixes the
+   * host for the lineup, places the horrors on a board with none of your pieces, then lays yours out; after it nothing
+   * moves between the lineup and the bench. */
   function setupFight(run, node) {
     const act = run.act, board = boardOf(act, run), cap = capacity(act);
-    const fielded = defaultFielded(run);
-    const units = fielded.map(uid => run.army.find(u => u.uid === uid));
-    const playerArmy = composition(units);
-    let enc, enemyArmy, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns;
+    let enc, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns, host;
+    const k = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'fight';
     if (node.kind === 'boss') {
       bossId = bossOf(run, act);
       const b = C.BOSSES[bossId];
       enc = { name: b.name, text: b.text };
-      enemyArmy = b.army(playerArmy);
-      while (Engine.armySize(enemyArmy) > cap) {
-        const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'major', 'colonel', 'captain', 'mine', 'warlord'].find(x => (enemyArmy[x] || 0) > (x === 'mine' || x === 'warlord' ? 1 : 0));
-        if (!t) break;
-        enemyArmy[t]--;
-      }
       twists = b.twists || []; wall = !!b.wall; maxTurns = b.maxTurns || maxTurns;
       if (run.depth >= 3) {
         twists = twists.map(t => t.every ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : t);
@@ -306,57 +518,98 @@
     } else {
       const pool = (node.kind === 'elite' ? C.ELITES : C.ENCOUNTERS).filter(e => e.act === act);
       enc = pool[Math.floor(rand(run) * pool.length)];
-      enemyArmy = C.enemyArmy(act, node.kind, enc, rngOf(run), cap);
     }
-    // The horrors keep pace with the party (C.SCALE), but never bring more than a mover or two beyond yours (C.OVER).
-    const myMovers = units.filter(u => INFO[u.type].mover).length;
-    const k = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'fight';
-    const ratio = C.SCALE[k][act - 1];
-    const deeper = run.depth >= 1 ? 1 : 0;
-    if (ratio || deeper) growArmy(run, enemyArmy, Math.max(Math.round(myMovers * ratio), ratio ? 0 : moversOf(enemyArmy)) + deeper, act, cap);
-    const limit = myMovers + C.OVER[k][act - 1] + deeper;
-    const order = ['runner', 'martyr', 'assassin', 'seer', 'sapper', 'major', 'colonel', 'captain'];
-    let theirs = Object.entries(enemyArmy).filter(([t]) => INFO[t].mover).reduce((a, [, n]) => a + n, 0);
-    while (theirs > Math.max(limit, 3)) {
-      const t = order.find(x => (enemyArmy[x] || 0) > 0 && !(x === 'sapper' && enemyArmy.sapper === 1 && (playerArmy.mine || 0) > 0));
-      if (!t) break;
-      enemyArmy[t]--; theirs--;
+    const hostSeed = (rand(run) * 4294967295) >>> 0;
+    if (bossId && !C.SCALE_S.boss[act - 1]) host = { copy: bossId, kind: 'boss', act, seed: hostSeed };
+    else {
+      let base = null;
+      if (bossId) {
+        // A master of Floors I-V keeps its printed army as its minimum host.
+        base = C.BOSSES[bossId].army({});
+        while (Engine.armySize(base) > cap) {
+          const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'major', 'colonel', 'captain', 'mine', 'warlord'].find(x => (base[x] || 0) > (x === 'mine' || x === 'warlord' ? 1 : 0));
+          if (!t) break;
+          base[t]--;
+        }
+      }
+      host = hostList(run, k, act, hostSeed, enc, base);
     }
+    const lineup = defaultFielded(run);
+    run.fight = {
+      stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
+      grief: !!(bossId && C.BOSSES[bossId].grief),
+      board: board.id, maxTurns, twists, wall, seed: (rand(run) * 4294967295) >>> 0,
+      host, lineup, game: null, bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
+      ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
+    };
+    run.screen = 'fight';
+  }
+  const inLineup = run => !!(run && run.mode === 'run' && run.fight && run.fight.stage === 'lineup');
+  function syncBench(run) {
+    const f = run.fight;
+    f.bench = run.army.filter(u => f.lineup.indexOf(u.uid) < 0).map(u => u.uid);
+  }
+  /* Why a bench piece cannot join the lineup now, or null. */
+  function benchAddWhy(run, uid) {
+    if (!inLineup(run)) return 'The lineup is locked.';
+    const f = run.fight;
+    if (!run.army.some(u => u.uid === uid) || f.lineup.indexOf(uid) >= 0) return 'Not on the bench.';
+    if (f.lineup.length >= fieldCap(run)) return `${f.lineup.length} of ${fieldCap(run)}: take one out first`;
+    return null;
+  }
+  function benchAdd(run, uid) {
+    if (benchAddWhy(run, uid)) return false;
+    run.fight.lineup.push(uid); syncBench(run);
+    return true;
+  }
+  function benchRemove(run, uid) {
+    if (!inLineup(run) || run.fight.lineup.indexOf(uid) < 0) return false;
+    run.fight.lineup = run.fight.lineup.filter(x => x !== uid); syncBench(run);
+    return true;
+  }
+  /* One lineup piece out, one bench piece in, in its place in the lineup. */
+  function benchSwap(run, outUid, inUid) {
+    if (!inLineup(run)) return false;
+    const f = run.fight, i = f.lineup.indexOf(outUid);
+    if (i < 0 || f.lineup.indexOf(inUid) >= 0 || !run.army.some(u => u.uid === inUid)) return false;
+    f.lineup[i] = inUid; syncBench(run);
+    return true;
+  }
+  /* Why the lineup cannot be locked as it stands, or null. */
+  function lockWhy(run) {
+    if (!inLineup(run)) return 'The lineup is locked.';
+    const units = unitsOf(run, run.fight.lineup);
+    if (units.length > fieldCap(run)) return `${units.length} of ${fieldCap(run)}: take one out first`;
+    if (!units.some(u => INFO[u.type].mover)) return 'Field at least one piece that moves.';
+    return null;
+  }
+  function lockLineup(run) {
+    if (lockWhy(run)) return false;
+    const f = run.fight, act = run.act;
+    f.lineup = f.lineup.filter(uid => run.army.some(u => u.uid === uid));
+    const units = unitsOf(run, f.lineup);
+    const enemyArmy = hostFor(run, f.lineup);
     const fx = effects(run);
     // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
     // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
     const pmods = Object.assign({}, fx.mods);
     const raises = (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0);
     if (raises) pmods.raise = raises;
-    if (run.mode === 'run' && fx.run.caseFiles) pmods.caseFiles = Math.min(3, run.mastersSlain || 0);
+    if (fx.run.caseFiles) pmods.caseFiles = Math.min(3, run.mastersSlain || 0);
+    const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
     const g = Engine.createGame(Object.assign({}, board, {
-      armies: { player: playerArmy, enemy: enemyArmy }, maxTurns,
-      mods: { player: pmods, enemy: bossId ? C.bossDoctrine(bossId, run.startId) : {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
-      tide: node.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
+      armies: { player: composition(units), enemy: enemyArmy }, maxTurns: f.maxTurns,
+      mods: { player: pmods, enemy: f.boss ? C.bossDoctrine(f.boss, run.startId) : {} }, twists: f.twists, seed: f.seed,
+      tide: f.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
-    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));
+    // The horrors are placed first, on a board that holds none of your pieces, so they can never read your layout.
+    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall }));
     Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
-    run.fight = {
-      kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
-      grief: !!(bossId && C.BOSSES[bossId].grief),
-      game: g, bench: run.army.filter(u => fielded.indexOf(u.uid) < 0).map(u => u.uid),
-      ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
-    };
-    run.screen = 'fight';
-  }
-
-  function moversOf(army) { return Object.entries(army).filter(([t]) => INFO[t].mover).reduce((a, [, n]) => a + n, 0); }
-  /* Add horror movers, by the floor's own mix, until the army has `want` of them or the board is full. */
-  function growArmy(run, army, want, act, cap) {
-    const w = C.MOVER_WEIGHTS[act];
-    let movers = Object.entries(army).filter(([t]) => INFO[t].mover).reduce((a, [, n]) => a + n, 0);
-    let guard = 0;
-    while (movers < want && Engine.armySize(army) < cap && guard++ < 200) {
-      const t = pickWeighted(run, w);
-      if (t === 'warlord' && (army.warlord || 0) >= 2) continue;
-      army[t] = (army[t] || 0) + 1; movers++;
-    }
-    return army;
+    f.game = g;
+    delete f.stage;
+    run.lineup = f.lineup.slice();
+    syncBench(run);
+    return true;
   }
 
   function withUnits(layout, units) {
@@ -367,22 +620,6 @@
       const u = left.splice(i, 1)[0];
       return Object.assign({}, it, { unit: u.uid, quirks: u.quirks.slice() });
     });
-  }
-
-  /* Swap a bench unit onto the board in place of a fielded piece (deploy only). */
-  function benchSwap(run, pieceId, uid) {
-    const f = run.fight, g = f.game;
-    if (g.phase !== 'deploy') return false;
-    const p = Engine.byId(g, pieceId), u = run.army.find(x => x.uid === uid);
-    if (!p || p.owner !== 'player' || p.type === 'banner' || !u || f.bench.indexOf(uid) < 0) return false;
-    g.armies.player[p.type]--;
-    if (!g.armies.player[p.type]) delete g.armies.player[p.type];
-    g.armies.player[u.type] = (g.armies.player[u.type] || 0) + 1;
-    f.bench = f.bench.filter(x => x !== uid).concat([p.unit]);
-    p.type = u.type; p.unit = u.uid; p.quirks = u.quirks.slice(); p.mask = null;
-    // A mask that no longer names a type in the army is dropped.
-    for (const q of g.pieces) if (q.owner === 'player' && q.mask && !(g.armies.player[q.mask] > 0)) q.mask = null;
-    return true;
   }
 
   function reshuffle(run) {
@@ -396,6 +633,7 @@
   }
 
   function beginFight(run) {
+    if (inLineup(run) && !lockLineup(run)) return null;   // a lineup still open is locked as it stands
     const f = run.fight, g = f.game;
     // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
     // files fire on fightStart (js/rules.js); depth 5's masters and the Eyes look right after.
@@ -604,6 +842,7 @@
       if (!u) continue;
       const before = u.kills;
       u.kills += p.kills;
+      u.fights = (u.fights || 0) + 1;
       run.stats.kills += p.kills;
       if (!p.alive) {
         // As in Stratego, a fight is a fight: whoever fell in it stands up again after it.
@@ -613,7 +852,7 @@
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
       const every = fx.run.fieldPromote;
       if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
-        const r = promote(run, u.uid); if (r) (summary.promoted = summary.promoted || []).push({ name: roleOf(r.from), from: r.from, to: r.to });
+        const r = promote(run, u.uid, true); if (r) (summary.promoted = summary.promoted || []).push({ name: roleOf(r.from), from: r.from, to: r.to });
       }
     }
     if (won) {
@@ -714,7 +953,9 @@
 
   function takeOffer(run, o) {
     if (o.kind === 'unit') {
-      const u = addUnit(run, o.type); u.quirks = (o.quirks || []).slice();
+      const u = addUnit(run, o.type);
+      if (!u) return null;
+      u.quirks = (o.quirks || []).slice();
       return `${articleCap(u.name)} ${C.label('player', u.type)}${u.quirks.length ? ` (${u.quirks.map(quirkName).join(', ')})` : ''} joins the expedition.`;
     }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
@@ -723,7 +964,7 @@
       const u = run.army.find(x => x.uid === o.uid);
       if (!u || (run.parts || 0) < 3) return '';
       run.parts -= 3;
-      if (o.what === 'rank') { const p = promote(run, u.uid); return p ? `Refitted: your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.` : ''; }
+      if (o.what === 'rank') { const p = promote(run, u.uid, true); return p ? `Refitted: your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.` : ''; }
       const q = o.what === 'armour' ? 'steady' : 'quick';
       if (u.quirks.indexOf(q) < 0) u.quirks.push(q);
       return `Refitted: your ${C.label('player', u.type)} has ${o.what === 'armour' ? 'armour (wins tied fights)' : 'gears (moves two squares)'}.`;
@@ -731,8 +972,11 @@
     return '';
   }
 
+  // Why an offer cannot be taken now (a piece when the roster is full), or null.
+  const offerWhy = (run, o) => (o && o.kind === 'unit' && !hasRoom(run) ? ROSTER_FULL : null);
   function chooseReward(run, idx) {
     const pend = run.pending;
+    if (idx != null && offerWhy(run, pend.options[idx])) return null;   // the screen waits: dismiss one first
     const text = idx == null ? 'You move on.' : takeOffer(run, pend.options[idx]);
     afterReward(run);
     return text;
@@ -751,12 +995,14 @@
       // Word goes up the stair, and more of the town comes down after you.
       run.reinforced = [];
       const n = run.act >= 5 ? 3 : 2;
-      for (const o of unitOffers(run, n, ABILITY_CHANCE.stair)) { const u = addUnit(run, o.type); u.quirks = o.quirks.slice(); run.reinforced.push(u.uid); }
+      // Only as many as the roster has room for (C.ROSTER_CAP); they wait on the bench.
+      for (const o of unitOffers(run, n, ABILITY_CHANCE.stair)) { const u = addUnit(run, o.type); if (!u) break; u.quirks = o.quirks.slice(); run.reinforced.push(u.uid); }
     }
     run.screen = 'map';
   }
 
   function recruitPick(run, idx) {
+    if (idx != null && offerWhy(run, run.pending.offers[idx])) return null;
     const text = idx == null ? 'You go on alone.' : takeOffer(run, run.pending.offers[idx]);
     run.pending = null; run.screen = 'map';
     return text;
@@ -779,7 +1025,7 @@
     let price, text;
     if (what === 'unit' || what === 'relic') {
       const o = (what === 'unit' ? p.units : p.relics)[arg];
-      if (!o || p.sold.indexOf(what + arg) >= 0) return null;
+      if (!o || p.sold.indexOf(what + arg) >= 0 || offerWhy(run, o)) return null;
       price = o.price;
       if (run.silver < price) return null;
       silver(run, -price); p.sold.push(what + arg);
@@ -797,7 +1043,7 @@
   function leave(run) { run.pending = null; run.screen = 'map'; }
 
   function restAmount(run) { return C.SANITY.rest - (run.depth >= 2 ? 5 : 0); }
-  function canWhelp(run) { return !!effects(run).run.litters && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
+  function canWhelp(run) { return !!effects(run).run.litters && hasRoom(run) && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
   function campWhelp(run) {
     if (!canWhelp(run)) return null;
     const u = recruitUnit(run, 'runner', ABILITY_CHANCE.stair); leave(run);
@@ -841,8 +1087,10 @@
   }
 
   return {
-    VERSION, sanitize, useAction, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
+    CAP: C.CAP, ROSTER_CAP: C.ROSTER_CAP, ROSTER_FULL, hasRoom, dismiss, dismissWhy, dismissPay, offerWhy,
+    defaultFielded, hostFor, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup,
     bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,

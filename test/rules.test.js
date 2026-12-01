@@ -596,7 +596,7 @@ test('ported rules: through the Run, Case files come from a fightStart rule and 
   const Run = require('../js/run.js');
   const run = Run.newRun({ seed: 4, start: 'asylum' });
   run.mastersSlain = 2;
-  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id); Run.lockLineup(run);
   assert.equal(run.fight.game.mods.player.caseFiles, 2);
   const s0 = run.sanity;
   const res = Run.beginFight(run);
@@ -933,7 +933,7 @@ const Run = require('../js/run.js');
 const fightRun = (start, seed, setup) => {
   const run = Run.newRun({ seed, start });
   if (setup) setup(run);
-  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id); Run.lockLineup(run);
   return run;
 };
 
@@ -1015,10 +1015,10 @@ test('endcard: each rule’s firings are counted for the fight, through the Run 
   assert.deepEqual(cf, { rule: 'caseFiles', side: 'player', n: 3 });
 });
 
-test('saves: version 4; sanitize drops unknown relic and ability ids everywhere a screen looks them up', () => {
-  assert.equal(Run.VERSION, 4);
+test('saves: version 5 (pass 3); sanitize drops unknown relic and ability ids everywhere a screen looks them up', () => {
+  assert.equal(Run.VERSION, 5);
   const run = fightRun('burglars', 9);
-  assert.equal(run.version, 4);
+  assert.equal(run.version, 5);
   run.relics.push('no_such_relic');
   run.army[0].quirks = ['steady', 'no_such_quirk'];
   run.fight.game.pieces.find(p => p.owner === 'player').quirks = ['ghostly'];
@@ -1044,10 +1044,10 @@ test('saves: the report and the fight’s firings ride on run.fight, plain JSON,
   const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
   assert.deepEqual(back.fight.report, run.fight.report);
   assert.equal(back.fight.fired['caseFiles|player'], 2);
-  // The screen turns away an older save and loads through sanitize.
+  // The screen turns away an older save (Run.canResume, which carries version 4 over) and loads through sanitize.
   const ui = require('fs').readFileSync(require('path').join(__dirname, '../js/ui.js'), 'utf8');
   assert.ok(!/version \|\| 1\) (<|>=) 3/.test(ui), 'no gate left at version 3');
-  assert.equal((ui.match(/Run\.VERSION/g) || []).length, 2);
+  assert.equal((ui.match(/Run\.canResume\(saved\)/g) || []).length, 2);
   assert.ok(/Run\.sanitize\(saved\)/.test(ui));
 });
 

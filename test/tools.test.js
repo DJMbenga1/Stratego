@@ -141,14 +141,16 @@ test('Prodding Rod in a run: a prodded trap costs the sighting’s sanity and is
   Run.giveRelic(run, 'prodding_rod');
   run.act = 5;
   const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
-  Run.enterNode(run, id);
+  Run.enterNode(run, id); Run.lockLineup(run);
   Run.beginFight(run);
   const g = run.fight.game;
   assert.equal(g.uses.player.prod, 2);
   // Set a horror's trap down beside your 3, on a square that is free.
-  const p = g.pieces.find(x => x.owner === 'player' && x.alive && x.type === 'sapper');
+  // A 3 with a free square beside it (pass 3: 13 fielded, so which 3 has room depends on the layout).
+  const room = x => Engine.DIRS.map(([dr, dc]) => [x.r + dr, x.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
+  const p = g.pieces.find(x => x.owner === 'player' && x.alive && x.type === 'sapper' && room(x));
   const q = g.pieces.find(x => x.owner === 'enemy' && x.alive && x.type === 'mine' && !x.revealed);
-  const sq = Engine.DIRS.map(([dr, dc]) => [p.r + dr, p.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
+  const sq = p && room(p);
   assert.ok(p && q && sq, 'the fight has a 3, a trap and room');
   q.r = sq[0]; q.c = sq[1];
   const horrors = run.stats.horrors, sanity = run.sanity;

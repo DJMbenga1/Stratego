@@ -152,7 +152,7 @@
     creeping: { name: 'Creeping', tier: 1, text: 'Once a fight, it may move one square.', fits: t => t === 'mine' },
     barbed:   { name: 'Barbed', tier: 2, text: 'A piece that clears it falls with it.', fits: t => t === 'mine' },
     slayer:   { name: 'Giant-killer', tier: 3, text: `Attacking first, it destroys the 7, as a 1 does.`, fits: t => I_(t).mover && I_(t).rank >= 2 && I_(t).rank <= 4 },
-    iron:     { name: 'Ironclad', tier: 3, text: 'Only a higher rank can destroy it (an equal one ties): not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.', fits: t => I_(t).mover && I_(t).rank >= 3 },
+    iron:     { name: 'Ironclad', tier: 3, text: 'Only a higher rank can destroy it (an equal one ties): not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.', fits: t => I_(t).mover && I_(t).rank >= 3 && I_(t).rank <= 6 },   // not the 7 (pass 3)
     shade:    { name: 'Shade', tier: 3, text: 'After it destroys a piece, it is hidden again: the horrors forget what it is.', fits: t => I_(t).mover },
     marked:   { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true, fits: () => true },
   };
@@ -271,19 +271,31 @@
     const ramp = floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
     return Math.max(0, (DREAD[type] || 0) - 6 + ramp);
   }
-  // The horrors keep pace with the party: an ordinary fight brings about this many movers for each of yours
-  // (never fewer than the floor's own number), an elite a little more, and the masters of floors III to V
-  // fill out their armies the same way.
-  const SCALE = {
-    fight: [0.85, 0.95, 1.05, 1.1, 1.15, 1.2],
-    elite: [0.95, 1.05, 1.1, 1.15, 1.2, 1.25],
-    boss:  [1.0, 1.05, 1.05, 1.1, 1.0, 0],   // floor VI's masters copy the party instead
+  /* ---------- The army: the cap of 13 and the horrors' answer (docs/ROGUELIKE.md 4, pass 3) ----------
+   * You field up to CAP pieces of any kind, plus the Volume, on every floor; the roster holds up to ROSTER_CAP.
+   * The horrors answer the strength you field: every fielded piece has a hidden weight (Engine.STRENGTH for a mover,
+   * TRAP_STRENGTH for a trap, the Volume nothing, STRENGTH_RARE more for each tier-3 ability), and the host's movers
+   * may weigh round(S x SCALE_S[kind][floor]) + d, never more than S + OVER_S[kind][floor] + d, where d is DEPTH_S at
+   * depth 1 and deeper, less EMPTY_S for each of the CAP places left empty, and never less than the floor's own
+   * minimum host. None of these numbers is ever shown. */
+  const CAP = 13;
+  const ROSTER_CAP = 20;
+  const TRAP_STRENGTH = 1;
+  const STRENGTH_RARE = 1;
+  const DEPTH_S = 2;           // depth 1 and deeper: the old extra mover, in strength
+  const DISMISS_SILVER = 5;    // paid for a dismissed piece that has fought at least one fight
+  // Each place of the 13 left empty lowers the horrors' budget by this much (docs/ROGUELIKE.md 4.6, the elite's lever:
+  // pass 3's fixed-lineup fights put a 9-piece elite 38 points under the starting party on Floor II without it).
+  const EMPTY_S = 1;
+  const SCALE_S = {
+    fight: [0.80, 0.85, 0.95, 1.0, 1.05, 1.1],
+    elite: [0.9, 0.95, 1.05, 1.1, 1.15, 1.2],
+    boss:  [0.9, 0.95, 1.0, 1.05, 1.1],      // floor VI's masters copy your locked lineup instead
   };
-  // How many movers beyond yours the horrors may ever bring, by kind of fight and floor.
-  const OVER = {
-    fight: [1, 1, 1, 2, 2, 2],
-    elite: [1, 2, 2, 2, 2, 3],
-    boss:  [1, 1, 2, 2, 2, 3],
+  const OVER_S = {
+    fight: [2, 2, 2, 4, 4, 4],
+    elite: [2, 4, 4, 4, 4, 6],
+    boss:  [2, 2, 4, 4, 4, 6],
   };
   const SILVER = { win: [14, 24], elite: [30, 40], boss: 45, ambush: 6 };
   const UNIT_PRICE = { runner: 25, assassin: 30, martyr: 30, mine: 35, seer: 40, sapper: 40, major: 50, colonel: 65, captain: 80, warlord: 120 };
@@ -658,7 +670,7 @@
     { id: 'congregant', title: 'A Woman on the Stair',
       text: 'A woman in Sunday black sits on the stair, humming. "We listen, that it need not speak," she says. "We go down singing, that the town may stay."',
       options: [
-        { label: 'Take her with you', hint: 'A Congregant joins you', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
+        { label: 'Take her with you', hint: run => run.army.length >= ROSTER_CAP ? `Roster ${ROSTER_CAP}/${ROSTER_CAP}: no room for her` : 'A Congregant joins you', when: (run, R) => R.hasRoom(run), apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
         { label: 'Send her up to the town', hint: 'Recover 3 sanity', apply: (run, R) => { R.sanity(run, 3); return 'She goes up without a word. The humming goes up with her, a long way.'; } },
       ] },
     { id: 'niche', title: 'The Empty Niche',
@@ -693,7 +705,7 @@
     { id: 'defector', title: 'A Binder in the Dark',
       text: 'A man in a plum-black robe, a Binder by the cord at his wrist, wants to come down with you. He wants paying first. "The Order pays in years," he says. "I would rather silver."',
       options: [
-        { label: 'Pay 40 silver', hint: 'A Cultist joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
+        { label: 'Pay 40 silver', hint: run => run.army.length >= ROSTER_CAP ? `Roster ${ROSTER_CAP}/${ROSTER_CAP}: no room for him` : 'A Cultist joins you', when: (run, R) => run.silver >= 40 && R.hasRoom(run), apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
         { label: 'Walk past', hint: 'Nothing happens', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
       ] },
     { id: 'mirrorpool', title: 'The Mirror Pool',
@@ -975,7 +987,7 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
-    SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    SANITY, DREAD, revealCost, CAP, ROSTER_CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
   };

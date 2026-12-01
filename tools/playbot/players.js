@@ -345,20 +345,23 @@ function forwardTrap(g) {
  * and Tripwire reads the horrors beside the square it came from. One disguise is spent on it (before the plan's
  * others). Returns 1 when a disguise was used. */
 const BAIT_FACES = ['assassin', 'martyr', 'runner', 'seer'];
-/* A face needs a piece of that kind in the army on the board (no false faces of a kind the army does not field). With
- * the run's lineup full, the 1s are the first left in reserve; for the bait the bot brings one back in place of a
- * piece of a kind it fields twice or more (the cheapest). Returns 1 when it swapped. */
+/* A face needs a piece of that kind in the army on the board (no false faces of a kind the army does not field). In
+ * the lineup step (pass 3), with Tripwire and a disguise held and a trap in the lineup, the bot brings a piece of the
+ * bait's kind in from the bench in place of a piece of a kind it fields twice or more (the cheapest). Returns 1 when
+ * it swapped. */
 function baitLineup(run, faces) {
-  const f = run.fight, g = f && f.game;
-  if (!g || g.phase !== 'deploy' || !g.mods.player.tripwire || !(g.mods.player.masks > 0) || !f.bench) return 0;
+  if (!Run.inLineup(run)) return 0;
+  const fx = Run.effects(run).mods, f = run.fight;
+  if (!fx.tripwire || !(fx.masks > 0)) return 0;
+  const units = f.lineup.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
+  if (!units.some(u => u.type === 'mine')) return 0;
   const want = (faces || BAIT_FACES)[0];
-  if ((g.armies.player[want] || 0) > 0) return 0;
+  if (units.some(u => u.type === want)) return 0;
   const uid = f.bench.find(u => { const x = run.army.find(a => a.uid === u); return x && x.type === want; });
   if (!uid) return 0;
-  const mine = g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && p.type !== 'mine');
-  const count = t => mine.filter(p => p.type === t).length;
-  const out = mine.filter(p => count(p.type) > 1).sort((a, b) => UNIT_WORTH[a.type] - UNIT_WORTH[b.type])[0];
-  return out && Run.benchSwap(run, out.id, uid) ? 1 : 0;
+  const count = t => units.filter(u => u.type === t).length;
+  const out = units.filter(u => u.type !== 'mine' && count(u.type) > 1).sort((a, b) => UNIT_WORTH[a.type] - UNIT_WORTH[b.type])[0];
+  return out && Run.benchSwap(run, out.uid, uid) ? 1 : 0;
 }
 function baitTrap(g, faces) {
   if (!g.mods.player.tripwire || g.phase !== 'deploy' || !(g.mods.player.masks > 0)) return 0;
@@ -431,7 +434,7 @@ const movers = run => run.army.filter(u => INFO[u.type].mover).length;
 const smartChoices = {
   node(run, rng) {
     const ids = Run.availableNodes(run);
-    const ratio = run.sanity / run.maxSanity, m = movers(run), cap = Run.capacity(run.act) - 1;
+    const ratio = run.sanity / run.maxSanity, m = movers(run), cap = C.CAP;
     const want = id => {
       const k = Run.nodeById(run, id).kind;
       // Look one row ahead: a node that leads to a rest site is worth more when shaken.
@@ -455,7 +458,7 @@ const smartChoices = {
     let best = null, bv = 1;
     opts.forEach((o, i) => {
       let v = 0;
-      if (o.kind === 'unit') v = unitWorth(run, o.type, o.quirks) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.4);
+      if (o.kind === 'unit') v = Run.offerWhy(run, o) ? 0 : unitWorth(run, o.type, o.quirks) * (movers(run) < C.CAP ? 1 : 0.4);
       if (o.kind === 'relic') v = relicWorth(o.id, run);
       if (o.kind === 'promote') { const u = run.army.find(x => x.uid === o.uid); v = UNIT_WORTH[C.PROMOTE[u.type]] - UNIT_WORTH[u.type] + 1; }
       if (v > bv) { bv = v; best = i; }
@@ -464,7 +467,7 @@ const smartChoices = {
   },
   recruit(run) {
     let best = null, bv = 0;
-    run.pending.offers.forEach((o, i) => { const v = unitWorth(run, o.type, o.quirks); if (v > bv) { bv = v; best = i; } });
+    run.pending.offers.forEach((o, i) => { const v = Run.offerWhy(run, o) ? 0 : unitWorth(run, o.type, o.quirks); if (v > bv) { bv = v; best = i; } });
     return best;
   },
   shop(run) {
@@ -472,7 +475,7 @@ const smartChoices = {
     if (ratio < 0.55 && run.silver >= Run.SERVICES.rest.price) Run.buy(run, 'rest');
     for (let pass = 0; pass < 4; pass++) {
       const items = [];
-      p.units.forEach((o, i) => { if (p.sold.indexOf('unit' + i) < 0 && run.silver >= o.price) items.push({ kind: 'unit', i, v: unitWorth(run, o.type, o.quirks) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.3), cost: o.price }); });
+      p.units.forEach((o, i) => { if (p.sold.indexOf('unit' + i) < 0 && run.silver >= o.price && !Run.offerWhy(run, o)) items.push({ kind: 'unit', i, v: unitWorth(run, o.type, o.quirks) * (movers(run) < C.CAP ? 1 : 0.3), cost: o.price }); });
       p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run), cost: o.price }); });
       items.sort((a, b) => b.v / b.cost - a.v / a.cost);
       const it = items.find(x => x.v / x.cost > 0.075);
@@ -520,8 +523,8 @@ const naiveChoices = {
     };
     return ids.slice().sort((a, b) => score(b) - score(a) + (rng() - 0.5))[0];
   },
-  reward(run, rng) { const o = run.pending.options; if (!o.length) return null; const u = o.findIndex(x => x.kind === 'unit'); return movers(run) < 7 && u >= 0 ? u : Math.floor(rng() * o.length); },
-  recruit(run, rng) { return Math.floor(rng() * run.pending.offers.length); },
+  reward(run, rng) { const o = run.pending.options; if (!o.length) return null; const u = o.findIndex(x => x.kind === 'unit'); const i = movers(run) < 7 && u >= 0 ? u : Math.floor(rng() * o.length); return Run.offerWhy(run, o[i]) ? null : i; },
+  recruit(run, rng) { return Run.hasRoom(run) ? Math.floor(rng() * run.pending.offers.length) : null; },
   shop(run, rng) {
     const p = run.pending;
     if (run.sanity < run.maxSanity * 0.55) Run.buy(run, 'rest');
@@ -539,9 +542,13 @@ function makePlayer(kind, cfg) {
   const choices = cfg.choices === 'smart' ? smartChoices : naiveChoices;
   return {
     kind, cfg,
+    // The lineup step: the run's default lineup (the last one locked, new pieces on the bench, a trap kept when a
+    // place is filled), with the Tripwire bait's face brought in.
+    lineup(run) {
+      if (cfg.bait !== false) baitLineup(run, cfg.baitFaces);
+    },
     deploy(run, rng) {
       const g = run.fight.game;
-      if (cfg.bait !== false) baitLineup(run, cfg.baitFaces);
       forwardTrap(g);
       const bait = cfg.bait === false ? 0 : baitTrap(g, cfg.baitFaces);
       return bait + applyMasks(g, cfg.mask, rng);

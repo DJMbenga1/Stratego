@@ -33,12 +33,14 @@ function autoplay(seed, opts) {
         pick = nodes.slice().sort((x, y) => score(y) - score(x) + (rng() - 0.5))[0];
       }
       Run.enterNode(run, pick);
+      // The lineup step: swap one bench piece in for the first of the lineup (Run.benchSwap works only here), then lock.
+      if (Run.inLineup(run)) {
+        if (run.fight.bench.length) assert.ok(Run.benchSwap(run, run.fight.lineup[0], run.fight.bench[0]));
+        if (Run.lockWhy(run)) assert.ok(Run.benchSwap(run, run.fight.lineup[0], run.army.find(u => u.type !== 'mine' && run.fight.bench.indexOf(u.uid) >= 0).uid));
+        assert.ok(Run.lockLineup(run), Run.lockWhy(run) || '');
+      }
     } else if (run.screen === 'fight') {
       const f = run.fight, g = f.game;
-      if (f.bench.length) {
-        const p = g.pieces.find(x => x.owner === 'player' && x.type !== 'banner');
-        Run.benchSwap(run, p.id, f.bench[0]);
-      }
       if (g.mods.player.masks) {
         const p = g.pieces.find(x => x.owner === 'player' && x.type !== 'warlord' && x.type !== 'banner');
         const fake = p && Object.keys(g.armies.player).find(t => t !== p.type && t !== 'banner');   // no disguise shows the book

@@ -75,7 +75,9 @@ test('the smart bot takes the relic its army can use', () => {
 });
 
 /* ---------- Tripwire: the trap fielded, forward and baited ---------- */
-test('with Tripwire the run fields its trap on a full board, and the bot sets it forward wearing a cheap face', () => {
+// Pass 3 generalised pass 2's Tripwire-only rule: whenever the default lineup fills a place, it keeps one trap, with
+// Tripwire or without. The bot's bait still brings the face it wears in from the bench, now in the lineup step.
+test('the run fields its trap on a full board, and with Tripwire the bot sets it forward wearing a cheap face', () => {
   const setup = relics => {
     const run = Run.newRun({ seed: 11, start: 'grandarmy' });
     run.act = 3; run.newFloor = false;
@@ -85,20 +87,23 @@ test('with Tripwire the run fields its trap on a full board, and the bot sets it
     Run.enterNode(run, run.map.rows[0][0].id);
     return run;
   };
-  // Without Tripwire the run fields by rank and leaves its only trap in reserve on Floor III; the bot keeps it so.
+  // Without Tripwire the default lineup keeps the trap too; the bot leaves it as it is, with no face.
   const plain = setup([]);
-  assert.ok(!plain.fight.game.pieces.some(p => p.owner === 'player' && p.type === 'mine'), 'the run benches its trap on Floor III');
-  assert.ok(plain.fight.bench.some(uid => plain.army.find(u => u.uid === uid).type === 'mine'));
+  Players.makePlayer('smart', { mask: 'none' }).lineup(plain);
+  Run.lockLineup(plain);
+  const pt = plain.fight.game.pieces.find(p => p.owner === 'player' && p.type === 'mine');
+  assert.ok(pt, 'the trap takes the field on Floor III');
+  assert.ok(!plain.fight.bench.some(uid => plain.army.find(u => u.uid === uid).type === 'mine'));
   Players.makePlayer('smart', { mask: 'none' }).deploy(plain, Engine.makeRng(1));
-  assert.ok(!plain.fight.game.pieces.some(p => p.owner === 'player' && p.type === 'mine'));
+  assert.equal(pt.mask, null);
 
   const run = setup(['tripwire']);
+  Players.makePlayer('smart', { mask: 'none' }).lineup(run);
+  Run.lockLineup(run);
   const g = run.fight.game;
-  const before = g.pieces.find(p => p.owner === 'player' && p.type === 'mine');
-  assert.ok(before, 'Tripwire held: the trap is fielded by default');
+  assert.ok(g.pieces.find(p => p.owner === 'player' && p.type === 'mine'), 'Tripwire held: the trap is fielded');
   assert.equal(Engine.armySize(g.armies.player), g.pieces.filter(p => p.owner === 'player').length, 'the army list matches the board');
-  assert.equal(Engine.armySize(g.armies.player), plain.fight.game.pieces.filter(p => p.owner === 'player').length, 'as many pieces as without it');
-  assert.ok(!run.fight.bench.some(uid => run.army.find(u => u.uid === uid).type === 'mine'));
+  assert.equal(Engine.armySize(g.armies.player), C.CAP + 1, 'thirteen and the Volume');
   const used = Players.makePlayer('smart', { mask: 'none' }).deploy(run, Engine.makeRng(1));
   const trap = g.pieces.find(p => p.owner === 'player' && p.type === 'mine');
   assert.equal(trap.r, Engine.zoneRows(g, 'player')[0], 'in the front row');
@@ -109,19 +114,23 @@ test('with Tripwire the run fields its trap on a full board, and the bot sets it
   const v = Engine.viewFor(g, 'enemy').pieces.find(p => p.id === trap.id);
   assert.equal(v.type, 'assassin');
 
-  // On Floor IV the kept trap takes the 1's place; the bot brings the 1 back for a runner, so the face can be worn.
+  // On Floor IV the kept trap takes the 1's place in the lineup; the bot brings the 1 back for a runner in the lineup
+  // step, so the face can be worn.
   const deep = Run.newRun({ seed: 11, start: 'grandarmy' });
   deep.act = 4; deep.newFloor = false;
   Run.giveRelic(deep, 'tripwire');
   for (const t of ['seer', 'runner', 'martyr', 'captain', 'sapper']) Run.addUnit(deep, t);
   deep.map.rows[0][0].kind = 'fight';
   Run.enterNode(deep, deep.map.rows[0][0].id);
+  const kinds = () => deep.fight.lineup.map(uid => deep.army.find(u => u.uid === uid).type);
+  assert.ok(kinds().indexOf('assassin') < 0 && kinds().filter(t => t === 'mine').length === 1);
+  const runners = kinds().filter(t => t === 'runner').length;
+  Players.makePlayer('smart', { mask: 'none' }).lineup(deep);
+  assert.equal(kinds().filter(t => t === 'assassin').length, 1);
+  assert.equal(kinds().filter(t => t === 'runner').length, runners - 1);
+  Run.lockLineup(deep);
   const h = deep.fight.game;
-  assert.ok(!(h.armies.player.assassin > 0) && h.armies.player.mine === 1);
-  const runners = h.armies.player.runner;
   Players.makePlayer('smart', { mask: 'none' }).deploy(deep, Engine.makeRng(1));
-  assert.equal(h.armies.player.assassin, 1);
-  assert.equal(h.armies.player.runner, runners - 1);
   assert.equal(h.pieces.find(p => p.owner === 'player' && p.type === 'mine').mask, 'assassin');
 });
 
