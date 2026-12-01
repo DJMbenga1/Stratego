@@ -634,7 +634,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .screen-head p { margin: 8px auto 0; color: var(--muted); max-width: 40em; }
 .cards { display: grid; gap: 14px 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .card {
-  display: grid; gap: 6px; align-content: start; justify-items: start; position: relative;
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start; position: relative;
   border-width: var(--sk-paper-bw); border-image: var(--sk-paper); color: var(--pink); padding: 6px 10px 26px;
 }
 .card::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 16px; height: 12px; margin-left: -8px; background: var(--sk-hole) 0 0 / 16px 12px no-repeat; }
@@ -645,7 +645,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .card h3 { margin: 0; font-size: 20px; color: #140e1a; line-height: 1.15; }
 .card .kind { font-size: 15px; color: var(--p-muted); text-transform: uppercase; letter-spacing: .08em; border-bottom: 2px solid #b0303a; box-shadow: 0 2px 0 #e6dcbc; padding-bottom: 2px; align-self: stretch; }
 .card p { margin: 0; font-size: 20px; color: #3a3040; line-height: 1.25; }
-.card .btn { margin-top: 6px; }
+.card .btn { margin-top: auto; }
 .card.sold { filter: grayscale(.6) brightness(.7); }
 .card.sold::before { content: 'SOLD'; position: absolute; right: 14px; top: 18px; z-index: 2; font: 400 30px/1 var(--px); letter-spacing: .1em; color: #8f1f27; border: 4px solid #8f1f27; padding: 2px 8px 0; transform: none; }
 .section {
