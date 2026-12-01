@@ -33,7 +33,7 @@ node tools/playbot/analyze.js smart=smart.json                                  
 - **Bluffing:** the horrors reason from what you have shown them. A disguise shows them a false rank until that piece fights or moves in a way the false rank can't.
 - Pieces that fall in a fight are back for the next one.
 
-The game teaches itself: a coach explains each rule the first time it comes up, both armies stand beside the board in every fight, rank by rank (yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out), and How to play is one key away.
+The game teaches itself: a coach explains each rule the first time it comes up, both armies stand beside the board in every fight, rank by rank (yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out), and How to play is one key away. The line above the board says what just happened, the most important first; when a move did more it ends “+n more” (point at it, tap it or press L for the whole move). What you know of a piece, and which rule told you, stays on its card, and the end card counts every rule that fired.
 
 | Rank | Horrors | What it does |
 | --- | --- | --- |

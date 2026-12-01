@@ -367,6 +367,37 @@ button.tab:focus-visible { outline: 3px solid var(--glow); outline-offset: -3px;
 .report.warn .dot { background: var(--amber); }
 .report.eld .dot { background: var(--glow); }
 .report.fresh { animation: pop .3s steps(3); }
+/* The one-line report: the move's most important sentence, clipped with an ellipsis when it does not fit, then
+ * "+n more" (the move's whole list opens in the details-card slot). A rule's firing has its icon and its colour. */
+.report { --rule: #d8b4ff; }
+.rep-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rep-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.report.rule .rep-text { color: var(--rule); }
+.report.rule .dot { background: var(--rule); }
+.rep-icon { flex: none; display: inline-flex; width: 24px; height: 24px; }
+.rep-icon .spr { width: 24px; height: 24px; }
+.rep-more {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 1px 6px; border: 0; cursor: pointer;
+  background: var(--panel2); color: var(--amber-l); font-size: 15px; box-shadow: inset 0 0 0 1px var(--edge2);
+}
+.rep-more:hover { background: #2a2338; }
+.rep-more:focus-visible { outline: 3px solid var(--glow); outline-offset: 1px; }
+.rep-more .hk { font-size: 12px; }
+.report:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.tooltip .rep-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 6px; }
+.tooltip .rep-list li { display: flex; gap: 8px; align-items: flex-start; }
+.tooltip .rep-list li .dot { flex: none; width: 8px; height: 8px; margin: 6px 8px 0; background: var(--dim); }
+.tooltip .rep-list li.good .dot { background: var(--moss); }
+.tooltip .rep-list li.bad .dot { background: var(--blood); }
+.tooltip .rep-list li.warn .dot { background: var(--amber); }
+.tooltip .rep-list li.eld .dot { background: var(--glow); }
+.tooltip .rep-list li.rule { color: #d8b4ff; }
+.tooltip .rep-list li.rule .dot { background: #d8b4ff; }
+.rulet { color: #d8b4ff; }
+.fired-tally { font-size: 16px; }
+/* The other pieces of a count the pointed-at piece is part of ("1 of these 4 is a 3"). */
+.cell.zone-mate::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px #d8b4ff, inset 0 0 0 5px var(--void); z-index: 4; pointer-events: none; }
 @keyframes pop { from { transform: translateY(-3px); opacity: .4; } }
 
 .housing {

@@ -636,11 +636,102 @@
       ] },
   ];
 
+  /* ---------- How a firing is shown (docs/ROGUELIKE.md 3.9) ----------
+   * Each report line is { text, kind, cls, icon, rule }. kind ranks a sentence for the one-line report: a reveal
+   * first, then a fact, then the rest; the line shows the first and "+n more", and the move's full list opens
+   * beside the board. */
+  const REPORT_RANK = { reveal: 0, fact: 1, other: 2 };
+  function orderReport(items) {
+    return (items || []).map((it, i) => [it, i])
+      .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
+  }
+  // What each rule's firing tells, for the order of the report.
+  const FIRED_KIND = { withdraw: 'reveal', anyWithdraw: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
+  const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
+  // The icon a firing carries when no relic of the holder's is behind it.
+  const RULE_ICON = { anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
+  /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
+  function ruleIcon(rule, side, relics) {
+    const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
+    const key = R && (R.mod || R.id);
+    if (side === 'player' && key) for (const id of relics || []) { const r = RELICS[id]; if (r && r.mods && r.mods[key] != null) return r.icon; }
+    return RULE_ICON[rule] || null;
+  }
+  /* Where a side's rule comes from, by its engine mod: the party's doctrine or a relic for yours, a master's
+   * doctrine for theirs. ctx = { relics, startId, bossId }. Returns a name, or null when none is known. */
+  function modSource(side, key, ctx) {
+    ctx = ctx || {};
+    if (side === 'player') {
+      const P = STARTS[ctx.startId];
+      if (P && P.mods && P.mods[key] != null) return P.doctrine.name;
+      for (const id of ctx.relics || []) { const r = RELICS[id]; if (r && r.mods && r.mods[key] != null) return r.name; }
+      return null;
+    }
+    const B = ctx.bossId && BOSSES[ctx.bossId];
+    if (B && bossDoctrine(ctx.bossId, ctx.startId)[key] != null) return `${B.name}’s doctrine`;
+    return null;
+  }
+  /* What decided a clash beyond rank (Engine.explain's `by`), one rules-first sentence each, as `observer` reads
+   * it. ctx = { attSide, result, attType, defType, observer, relics, startId, bossId }. The tie rules belong to the side that won,
+   * the exceptions to the attacker, the protections to the defender. */
+  const BY_OWNER = { exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def' };
+  const BY_TIE = ['formation', 'rally', 'pack', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
+  function clashBy(by, ctx) {
+    ctx = ctx || {};
+    const def = ctx.attSide === 'player' ? 'enemy' : 'player';
+    const out = [];
+    for (const id of by || []) {
+      // A tie won and then undone by a piece that takes its killer down (both fell): the tie went to the side
+      // whose piece was not the martyr (by type; a Grudge may not say which).
+      const undone = ctx.result === 'both' && BY_TIE.indexOf(id) >= 0;
+      const M = t => !!(t && Engine.INFO[t] && Engine.INFO[t].martyr);
+      const tieSide = !undone ? (ctx.result === 'attacker' || ctx.result === 'capture' ? ctx.attSide : def)
+        : M(ctx.attType) && !M(ctx.defType) ? def : M(ctx.defType) && !M(ctx.attType) ? ctx.attSide : null;
+      const side = BY_TIE.indexOf(id) >= 0 ? tieSide : BY_OWNER[id] === 'att' ? ctx.attSide : BY_OWNER[id] === 'def' ? def : null;
+      const w = side ? (side === ctx.observer ? 'your' : 'their') : 'the';
+      const src = side && modSource(side, id, ctx);
+      const named = d => src || d;
+      const S = {
+        exception: () => `The exception: a 1 that attacks the 7 strikes it down.`,
+        formation: () => `${named('Formation')}: ${w} piece with a friend beside it won the tie.`,
+        rally: () => `Rallying: ${w} piece beside a Rallying piece won the tie.`,
+        pack: () => `${named('The pack')}: ${w} dog beside another dog won the tie.`,
+        steady: () => `Steady: ${w} piece won the tie.`,
+        tiesWin: () => `${named('Ties win')}: ${w} piece won the tie.`,
+        captainTies: () => `${named('Ties win')}: ${w} 6 won the tie.`,
+        warlordTies: () => `${named('Ties win')}: ${w} 7 won the tie.`,
+        iron: () => `Ironclad: ${w} piece falls to no exception.`,
+        slayer: () => `Giant-killer: ${w} piece struck the 7 down.`,
+        grudge: () => `Grudge: the piece that fell took its killer down with it.`,
+        barbed: () => `Barbed: ${w} trap took the 3 down with it.`,
+        engineFive: () => `${named('The Walking Engine')}: ${w} 7 has no eye for a 1 to put out.`,
+        tomeWarded: () => `${named('Warded book')}: the 1 is stopped dead at ${w} book.`,
+        wardsHold: () => `${named('Lit Corners')}: ${w} trap holds against the 3.`,
+        sense: () => `Forgery-sense: ${w} piece cleared the trap.`,
+        assassinKillsCaptain: () => `${named('The 1 strikes first')}: ${w} 1 struck the 6 down.`,
+      };
+      if (S[id]) out.push(S[id]().replace(/^./, c => c.toUpperCase()).replace(/\.$/, undone ? ', but fell with its killer all the same.' : '.'));
+    }
+    return out;
+  }
+
   /* One rules-first sentence for each rule firing (an ev.fired entry, docs/ROGUELIKE.md 3.9), as `observer` reads
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { withdraw: 'Draw back', anyWithdraw: 'Draw back', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise' };
+  const RULE_NAMES = { withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
+  // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
+  const RULE_TIPS = {
+    withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
+    anyWithdraw: 'A shared draw-back: the first attack of the side’s that goes wrong is drawn back instead of lost, once a fight. Both pieces are still revealed. The count left shows on the side’s button and in its rules.',
+    shade: 'Shade: a piece with this ability, after it destroys a piece by attacking, turns face down again, and the other side forgets what it was. Its pencil marks are wiped back to what movement shows.',
+    marked: 'Marked: a cursed piece starts every fight face up, so the other side knows what it is from the first move. A cleansing rite at a trader lifts the curse.',
+    exposeOne: 'The Leaf of the Forty-first Volume: one random piece of its holder’s starts every fight face up. Seeing horrors costs its holder no sanity.',
+    caseFiles: 'Case files: the Asylum knows one hidden horror for every master it has destroyed, up to three, from the first move of every fight. The horrors know which of theirs are known.',
+    forward: 'Forward!: once a fight, two different pieces move in the same turn. Press it before your first move of the turn.',
+    sleight: 'Sleight: two hidden pieces that have not moved trade places, unseen. The other side is told a trade happened, not which pieces: its pencil marks keep only what is true of all the pieces that could have traded.',
+    raise: 'Raise: a fallen piece stands up again, face down, on the back row. Free of the turn; the Order pays in sanity.',
+  };
   const FIRED = (() => {
     const pc = (g, id) => (g && id ? Engine.byId(g, id) : null);
     const nm = (g, id) => { const p = pc(g, id); return p ? short(p.owner, p.type) : 'piece'; };
@@ -667,9 +758,33 @@
     return t;
   }
 
+  /* What a side knows of a piece and why, for its details card: each fact (s.factWhy) as "Rule: not a trap or the
+   * book", each zone it is in as "Rule: 1 of these 4 is a 3". owner: whose piece it is (the names it is told in). */
+  function listOr(words) { return words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' or ' + words[words.length - 1]; }
+  function typeWord(owner, t) {
+    const I = Engine.INFO[t];
+    return t === 'banner' ? `the ${name(owner, t)}` : `${/^[AEIOU]/.test(name(owner, t)) ? 'an' : 'a'} ${short(owner, t)}${I.mover ? ` (${I.rank})` : ''}`;
+  }
+  function factLine(owner, why) {
+    const out = (why.out || []).filter(t => Engine.INFO[t]);
+    const n = RULE_NAMES[why.rule] || (why.rule ? why.rule : 'Seen');
+    const movers = Engine.TYPES.filter(t => Engine.INFO[t].mover);
+    // "rank k or higher" when the facts strike off every kind below k and nothing else that moves.
+    const kept = movers.filter(t => out.indexOf(t) < 0);
+    const low = kept.length ? Math.min(...kept.map(t => Engine.INFO[t].rank)) : 0;
+    if (kept.length && kept.length < movers.length && movers.every(t => (Engine.INFO[t].rank < low) === (out.indexOf(t) >= 0)))
+      return `${n}: rank ${low} or higher${out.some(t => !Engine.INFO[t].mover) ? '' : ', or a piece that never moves'}.`;
+    return `${n}: not ${listOr(out.map(t => typeWord(owner, t)))}.`;
+  }
+  function zoneLine(owner, z) {
+    const n = RULE_NAMES[z.why] || (z.why || 'Seen');
+    return `${n}: ${z.n} of these ${z.ids.length} ${z.n === 1 ? 'is' : 'are'} ${z.n === 1 ? typeWord(owner, z.type) : plural(owner, z.type)}.`;
+  }
+
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
     SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
+    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine,
   };
 });

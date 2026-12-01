@@ -925,3 +925,126 @@ test('fx: learn, zone and terrain are queued and applied after the hook, and eac
   assert.equal(s.lakeGrid[4 * s.cols + 4], 1);
   assert.equal(s.lakeGrid[5 * s.cols + 0], 0);
 });
+
+/* ---------- How a firing is shown, and saves (docs/ROGUELIKE.md 3.9, 3.10) ---------- */
+const Run = require('../js/run.js');
+const fightRun = (start, seed, setup) => {
+  const run = Run.newRun({ seed, start });
+  if (setup) setup(run);
+  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+  return run;
+};
+
+test('report: a reveal leads, then a fact, then the rest, each kind keeping its order', () => {
+  const items = [{ text: 'a', kind: 'other' }, { text: 'b', kind: 'fact' }, { text: 'c', kind: 'reveal' }, { text: 'd', kind: 'other' }, { text: 'e', kind: 'reveal' }, { text: 'f' }];
+  assert.deepEqual(C.orderReport(items).map(x => x.text), ['c', 'e', 'b', 'a', 'd', 'f']);
+  assert.deepEqual(C.orderReport([]), []);
+  // Every rule that can fire has its kind, its sentence (at most 100 characters) and its coach tip.
+  const g = Engine.createGame('skirmish');
+  for (const id of ['withdraw', 'anyWithdraw', 'shade', 'marked', 'exposeOne', 'caseFiles', 'forward', 'sleight', 'raise']) {
+    const e = { rule: id, side: 'player', ids: [], data: { left: 1 }, seen: 'all' };
+    assert.ok(['reveal', 'fact', 'other'].indexOf(C.firedKind(e)) >= 0, id);
+    for (const o of ['player', 'enemy']) assert.ok(C.firedText(e, o, g).length <= 100, id + ' ' + o);
+    assert.equal(typeof C.RULE_TIPS[id], 'string', id + ' has a coach tip');
+    assert.ok(C.RULE_NAMES[id], id + ' has a name');
+  }
+  assert.equal(C.firedKind({ rule: 'caseFiles', data: { tooDeep: true } }), 'other', 'a firing cut short tells nothing');
+});
+
+test('report: a firing carries the icon of the relic of yours behind it, else its own', () => {
+  assert.equal(C.ruleIcon('anyWithdraw', 'player', ['lantern']), 'r_lantern');
+  assert.equal(C.ruleIcon('exposeOne', 'player', ['torn_page']), 'r_page');
+  assert.equal(C.ruleIcon('anyWithdraw', 'enemy', ['lantern']), C.RULE_ICON.anyWithdraw, 'the Watchman’s pool: the rule’s own');
+  assert.equal(C.ruleIcon('caseFiles', 'player', []), 'i_eye');
+  assert.equal(C.ruleIcon('withdraw', 'player', []), null);
+});
+
+test('describeClash names what decided it: tie rules by their source, exceptions and abilities by the side that held them', () => {
+  const ctx = (o) => Object.assign({ attSide: 'player', result: 'attacker', observer: 'player', relics: [], startId: 'grandarmy' }, o);
+  // Formation won the tie for the attacker: named by the Grand Army's doctrine.
+  assert.deepEqual(C.clashBy(['formation'], ctx()), ['Formation: your piece with a friend beside it won the tie.']);
+  // The defender won the tie by the Flanders Medal (yours, defending).
+  assert.deepEqual(C.clashBy(['tiesWin'], ctx({ attSide: 'enemy', result: 'defender', relics: ['iron_resolve'] })), ['Flanders Medal: your piece won the tie.']);
+  // A master's doctrine is named as such.
+  assert.deepEqual(C.clashBy(['tiesWin'], ctx({ attSide: 'player', result: 'defender', bossId: 'mourner' })), ['The Mourner’s doctrine: their piece won the tie.']);
+  assert.deepEqual(C.clashBy(['iron'], ctx({ result: 'defender' })), ['Ironclad: their piece falls to no exception.']);
+  // A tie won and then undone by the martyr (both fell) says so, and gives the tie to the side that was not the martyr.
+  assert.deepEqual(C.clashBy(['tiesWin', 'martyr'], ctx({ attSide: 'enemy', result: 'both', attType: 'martyr', defType: 'assassin', relics: ['iron_resolve'] })),
+    ['Flanders Medal: your piece won the tie, but fell with its killer all the same.']);
+  assert.match(C.clashBy(['exception'], ctx())[0], /a 1 that attacks the 7/);
+  // Every stage explain() can name beyond the plain clash has its sentence.
+  for (const id of ['exception', 'formation', 'rally', 'pack', 'steady', 'tiesWin', 'captainTies', 'warlordTies', 'iron', 'slayer', 'grudge', 'barbed', 'engineFive', 'tomeWarded', 'wardsHold', 'sense', 'assassinKillsCaptain'])
+    assert.equal(C.clashBy([id], ctx()).length, 1, id);
+  // explain() and clashBy agree on a real tie won by formation.
+  const s = hand([['major', 4, 3], ['runner', 4, 2]], [['major', 3, 3], ['banner', 0, 0]]);
+  s.mods.player.formation = true;
+  const by = Engine.explain('major', 'major', Engine.fightOpts(s, 'p0', 'e0')).by;
+  assert.deepEqual(by, ['formation']);
+  assert.equal(C.clashBy(by, ctx()).length, 1);
+});
+
+test('details cards: a fact reads with its reason, a zone with its count', () => {
+  assert.equal(C.factLine('enemy', { rule: 'sleight', out: ['mine', 'banner'] }), 'Sleight: not a Counterfeit or the Volume.');
+  assert.equal(C.factLine('enemy', { rule: 'sleight', out: ['assassin', 'martyr', 'runner', 'seer', 'sapper', 'mine', 'banner'] }), 'Sleight: rank 4 or higher.');
+  assert.equal(C.factLine('enemy', { rule: 'caseFiles', out: ['assassin', 'martyr', 'runner', 'seer', 'sapper'] }), 'Case files: rank 4 or higher, or a piece that never moves.');
+  assert.equal(C.zoneLine('enemy', { why: 'sleight', ids: ['a', 'b', 'c'], type: 'mine', n: 1 }), 'Sleight: 1 of these 3 is a Counterfeit.');
+  assert.match(C.zoneLine('enemy', { why: 'sleight', ids: ['a', 'b', 'c', 'd'], type: 'runner', n: 2 }), /^Sleight: 2 of these 4 are /);
+});
+
+test('endcard: each rule’s firings are counted for the fight, through the Run (Case files, Forward!, Raise)', () => {
+  const run = fightRun('asylum', 4, r => { r.mastersSlain = 3; });
+  Run.beginFight(run);
+  assert.equal(run.fight.fired['caseFiles|player'], 3);
+  const ga = fightRun('grandarmy', 5);
+  Run.beginFight(ga);
+  assert.ok(Run.useAction(ga, 'forward'));
+  assert.equal(ga.fight.fired['forward|player'], 1);
+  assert.equal(Run.useAction(ga, 'forward'), null, 'spent: refused, not counted');
+  assert.equal(ga.fight.fired['forward|player'], 1);
+  // Played to the end: the summary lists them.
+  const g = run.fight.game;
+  let n = 0;
+  while (g.phase === 'battle' && n++ < 400) {
+    if (g.turn === 'player') { const v = Engine.viewFor(g, 'player'); Run.playerMove(run, AI.chooseMove(v, { rng: Engine.makeRng(n) })); }
+    else Run.enemyMove(run);
+  }
+  const sum = Run.endFight(run);
+  const cf = sum.fired.find(f => f.rule === 'caseFiles');
+  assert.deepEqual(cf, { rule: 'caseFiles', side: 'player', n: 3 });
+});
+
+test('saves: version 4; sanitize drops unknown relic and ability ids everywhere a screen looks them up', () => {
+  assert.equal(Run.VERSION, 4);
+  const run = fightRun('burglars', 9);
+  assert.equal(run.version, 4);
+  run.relics.push('no_such_relic');
+  run.army[0].quirks = ['steady', 'no_such_quirk'];
+  run.fight.game.pieces.find(p => p.owner === 'player').quirks = ['ghostly'];
+  run.result = { quirks: [{ quirk: 'gone' }, { quirk: 'wary' }] };
+  run.pending = { units: [{ kind: 'unit', type: 'runner', quirks: ['gone', 'quick'] }], relics: [{ kind: 'relic', id: 'gone' }, { kind: 'relic', id: 'lantern' }, { kind: 'relic', id: 'funds' }], sold: ['relic2', 'unit0'] };
+  const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  assert.ok(back.relics.every(id => C.RELICS[id]));
+  assert.deepEqual(back.army[0].quirks, ['steady']);
+  assert.ok(back.fight.game.pieces.every(p => p.quirks.every(q => C.QUIRKS[q])));
+  assert.deepEqual(back.result.quirks, [{ quirk: 'wary' }]);
+  assert.deepEqual(back.pending.units[0].quirks, ['quick']);
+  assert.deepEqual(back.pending.relics.map(o => o.id), ['lantern', 'funds']);
+  assert.deepEqual(back.pending.sold.sort(), ['relic1', 'unit0'], 'what was sold still points at the same goods');
+  const opts = Run.sanitize({ pending: { options: [{ kind: 'relic', id: 'gone' }, { kind: 'unit', type: 'major', quirks: ['gone'] }] } });
+  assert.deepEqual(opts.pending.options, [{ kind: 'unit', type: 'major', quirks: [] }]);
+  assert.equal(Run.sanitize(null), null);
+});
+
+test('saves: the report and the fight’s firings ride on run.fight, plain JSON, and survive a reload', () => {
+  const run = fightRun('asylum', 4, r => { r.mastersSlain = 2; });
+  Run.beginFight(run);
+  run.fight.report = { items: [{ text: 'Case files: you know the Hound on b8.', kind: 'reveal', cls: 'rule', icon: 'i_eye', rule: 'caseFiles' }], cls: 'rule', head: 'As the fight began' };
+  const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  assert.deepEqual(back.fight.report, run.fight.report);
+  assert.equal(back.fight.fired['caseFiles|player'], 2);
+  // The screen turns away an older save and loads through sanitize.
+  const ui = require('fs').readFileSync(require('path').join(__dirname, '../js/ui.js'), 'utf8');
+  assert.ok(!/version \|\| 1\) (<|>=) 3/.test(ui), 'no gate left at version 3');
+  assert.equal((ui.match(/Run\.VERSION/g) || []).length, 2);
+  assert.ok(/Run\.sanitize\(saved\)/.test(ui));
+});
