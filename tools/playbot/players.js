@@ -46,17 +46,30 @@ function evaluate(s, cfg) {
   // hidden trap, is a prod waiting to be made; a piece beside a horror of its own rank with a friend beyond it
   // (Pincer's anvil) wins that tie.
   const pm = s.mods && s.mods.player;
-  if (pm && (pm.prod || pm.pincer)) {
+  if (pm && (pm.prod || pm.pincer || pm.vengeance)) {
     const prodLeft = pm.prod && s.uses && s.uses.player && s.uses.player.prod > 0;
     for (const p of s.pieces) {
       if (!p.alive || p.owner !== 'player' || !INFO[p.type].mover) continue;
       const canProd = prodLeft && (p.type === 'sapper' || (p.quirks || []).indexOf('sense') >= 0);
+      // A prodder is drawn toward the nearest trap of the world (each sampled world puts them elsewhere, so on
+      // average toward where traps are likely): half the prod's worth at two squares, a third at three...
+      if (canProd) {
+        let d = Infinity;
+        for (const q of s.pieces) if (q.alive && q.owner === 'enemy' && q.type === 'mine') d = Math.min(d, Math.abs(q.r - p.r) + Math.abs(q.c - p.c));
+        if (d > 1 && d < Infinity) v += (cfg.prodWeight != null ? cfg.prodWeight : 0.5) / d;
+      }
       for (const [dr, dc] of Engine.DIRS) {
         const q = Engine.inBounds(s, p.r + dr, p.c + dc) && Engine.pieceAt(s, p.r + dr, p.c + dc);
         if (!q || q.owner !== 'enemy') continue;
-        if (canProd && q.type === 'mine' && !q.revealed) { v += cfg.prodWeight != null ? cfg.prodWeight : 0.5; break; }
+        // A trap found by the prod is still a clear waiting to be made, so prodding does not throw the term away.
+        if (canProd && q.type === 'mine') { v += cfg.prodWeight != null ? cfg.prodWeight : 0.5; break; }
         if (pm.pincer && INFO[q.type].mover && INFO[q.type].rank === INFO[p.type].rank && Engine.pincerAnvil(s, p, q)) v += (cfg.pincerWeight != null ? cfg.pincerWeight : 0.15) * pieceValue(q.type, 'enemy', s);
       }
+      // Vengeance: an officer (a 5, 6 or 7) with a mover of yours beside it is avenged if it falls.
+      if (pm.vengeance && INFO[p.type].rank >= 5 && Engine.DIRS.some(([dr, dc]) => {
+        const f = Engine.inBounds(s, p.r + dr, p.c + dc) && Engine.pieceAt(s, p.r + dr, p.c + dc);
+        return f && f.alive && f.owner === 'player' && INFO[f.type].mover;
+      })) v += cfg.pairWeight != null ? cfg.pairWeight : 0.15;
     }
   }
   for (const p of s.pieces) {
@@ -160,6 +173,8 @@ function searchCore(g, cfg, rng, tele) {
   // With prods left, the move that brings a 3 (or a piece with Forgery-sense) nearest a hidden horror that may be a
   // trap is always looked at too: the one-ply scores never send a 3 to stand beside a suspected trap.
   for (const m of prodApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
+  // With Pincer, the moves that close a hammer and anvil round a horror are looked at too.
+  for (const m of pincerApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   const K = cfg.samples || 8, depth = cfg.depth || 8;
   const worlds = [];
   for (let k = 0; k < K; k++) { const w = sampleWorld(g, belief, rng); if (w) worlds.push({ w, seed: (rng() * 4e9) >>> 0 }); }
@@ -169,16 +184,17 @@ function searchCore(g, cfg, rng, tele) {
     const vs = results.map(r => r.v);
     tele.push({ n: scored.length, best: vs[0], second: vs[1], worst: vs[vs.length - 1], oneplyAgrees: results[0].m === cands[0].m });
   }
-  return { move: results[0].m, value: results[0].v, worlds, top: results };
+  return { move: results[0].m, value: results[0].v, worlds, top: results, belief };
 }
 /* One candidate's average over the worlds: the move, then both sides on the game AI for `depth` plies (a free
- * extra move of either side is just another ply). pre(s): something done first in each world (a free action). */
+ * extra move of either side is just another ply). pre(s): something done first in each world (a free action, or a
+ * turn-using one with m null). */
 function playOut(worlds, m, cfg, depth, pre) {
   let total = 0;
   for (const { w, seed } of worlds) {
     const s = clone(w);
     const r = rngFrom(seed);
-    try { if (pre && !pre(s)) { total += -999; continue; } Engine.applyMove(s, m); } catch (e) { total += -999; continue; }
+    try { if (pre && !pre(s)) { total += -999; continue; } if (m) Engine.applyMove(s, m); } catch (e) { total += -999; continue; }
     for (let ply = 0; ply < depth && s.phase === 'battle'; ply++) {
       const mv = AI.chooseMove(Engine.viewFor(s, s.turn), { rng: r, temperature: s.turn === 'player' && s.extra && s.extra.player ? 0 : 0.25 });
       if (!mv) break;
@@ -201,6 +217,60 @@ function forwardCall(g, cfg, core) {
   for (const c of core.top.slice(0, width)) best = Math.max(best, playOut(core.worlds, c.m, cfg, depth, pre));
   const margin = cfg.forwardMargin != null ? cfg.forwardMargin : 1;
   return best > core.value + margin ? { action: { id: 'forward', target: null } } : null;
+}
+
+/* Pincer (docs/ROGUELIKE.md 5): the step that closes a hammer and anvil round a horror. A move that ends beside a
+ * hidden or known horror with another of yours on the far side of it, in line, is worth looking at when that other
+ * piece (or the one moving) may tie it: the chance the horror is of its rank is at least 0.2. The best
+ * two by that chance join the search's candidates (the one-ply scores never plan the anvil). */
+function pincerApproach(view, belief, scored) {
+  if (!view.mods.player.pincer) return [];
+  const at = (r, c) => Engine.inBounds(view, r, c) && Engine.pieceAt(view, r, c);
+  const rankOf = p => INFO[p.type] ? INFO[p.type].rank : -1;
+  const tieChance = (q, rank) => {
+    const d = q.revealed ? { [q.type]: 1 } : Deduce.distOf(belief, q);
+    let pr = 0; for (const t in d) if (INFO[t] && INFO[t].mover && INFO[t].rank === rank) pr += d[t];
+    return pr;
+  };
+  const out = [];
+  for (const x of scored) {
+    if (x.m.attack) continue;
+    const p = view.pieces.find(q => q.id === x.m.pieceId);
+    let best = 0;
+    for (const [dr, dc] of Engine.DIRS) {
+      const q = at(x.m.r + dr, x.m.c + dc);
+      if (!q || q.owner !== 'enemy' || !q.alive) continue;
+      const f = at(q.r + dr, q.c + dc);
+      if (!f || f.owner !== 'player' || f.id === p.id || !INFO[f.type].mover) continue;
+      // Either piece may be the hammer: the one that moved, or the friend already beyond.
+      best = Math.max(best, tieChance(q, rankOf(p)), tieChance(q, rankOf(f)));
+    }
+    if (best >= 0.2) out.push({ x, best });
+  }
+  return out.sort((a, b) => b.best - a.best).slice(0, 2).map(o => o.x);
+}
+
+/* Prodding Rod as a candidate of the search: each prod of a horror that may be a trap is played out on the search's
+ * own worlds (the prod, then both sides on the game AI), and its value gets the worth of what the prod tells, which a
+ * sampled world cannot see (in each world the bot already "knows" the trap): cfg.prodInfo times the chance it is a
+ * trap times what the 3 would risk attacking it blind. Called when that beats the best move. Returns { action } or
+ * null. */
+function prodCall(g, cfg, core, belief) {
+  const A = Engine.ACTIONS.prod;
+  if (cfg.prod === false || !A || !core || !core.worlds || !Engine.canAction(g, 'player', 'prod')) return null;
+  const view = Engine.viewFor(g, 'player');
+  const depth = cfg.depth || 8, minTrap = cfg.minTrap != null ? cfg.minTrap : 0.12;
+  let best = null, bv = -Infinity;
+  for (const t of A.targets(view, 'player')) {
+    const p = view.pieces.find(x => x.id === t.by), q = view.pieces.find(x => x.id === t.at);
+    const dq = Deduce.distOf(belief, q), trap = dq.mine || 0;
+    if (trap < minTrap) continue;
+    const odds = Deduce.attackOdds(p.type, dq, Engine.fightOpts(view, p, q));
+    const info = (cfg.prodInfo != null ? cfg.prodInfo : 2) * trap * (0.5 + odds.lose + odds.tie) * pieceValue(p.type, 'player', g);
+    const v = playOut(core.worlds, null, cfg, depth, s => !!Engine.useAction(s, 'player', 'prod', t)) + info;
+    if (v > bv) { bv = v; best = t; }
+  }
+  return best && bv > core.value ? { action: { id: 'prod', target: best } } : null;
 }
 
 function prodApproach(view, belief, scored) {
@@ -253,7 +323,7 @@ function applyMasks(g, plan, rng) {
 
 /* Tripwire turns a trap into a sensor where the horrors come: with it held, one trap goes to the front row (one
  * that is not beside the Volume when there is one; the plan's price: it no longer guards the book), in place of the
- * lowest piece standing nearest the middle there. */
+ * piece standing nearest the middle there (the lowest of the two middle ones), where the horrors come most. */
 function forwardTrap(g) {
   if (!g.mods.player.tripwire || g.phase !== 'deploy') return false;
   const front = Engine.zoneRows(g, 'player')[0], mid = (g.cols - 1) / 2;
@@ -266,24 +336,78 @@ function forwardTrap(g) {
   const trap = free[0];
   if (!trap) return false;
   const swap = mine.filter(p => p.r === front && p.type !== 'banner' && p.type !== 'mine' && !p.mask)
-    .sort((a, b) => INFO[a.type].rank - INFO[b.type].rank || Math.abs(a.c - mid) - Math.abs(b.c - mid))[0];
+    .sort((a, b) => Math.abs(a.c - mid) - Math.abs(b.c - mid) || INFO[a.type].rank - INFO[b.type].rank)[0];
   return !!swap && Engine.swapInZone(g, 'player', { r: trap.r, c: trap.c }, { r: swap.r, c: swap.c });
+}
+
+/* Tripwire's bait: a trap in the front row wearing the face of a 1 (or another cheap piece) draws the horrors' attacks,
+ * since a 1 that stands still loses to anything that attacks it. The trap destroys whatever comes, unless a 3 comes,
+ * and Tripwire reads the horrors beside the square it came from. One disguise is spent on it (before the plan's
+ * others). Returns 1 when a disguise was used. */
+const BAIT_FACES = ['assassin', 'martyr', 'runner', 'seer'];
+/* A face needs a piece of that kind in the army on the board (no false faces of a kind the army does not field). With
+ * the run's lineup full, the 1s are the first left in reserve; for the bait the bot brings one back in place of a
+ * piece of a kind it fields twice or more (the cheapest). Returns 1 when it swapped. */
+function baitLineup(run, faces) {
+  const f = run.fight, g = f && f.game;
+  if (!g || g.phase !== 'deploy' || !g.mods.player.tripwire || !(g.mods.player.masks > 0) || !f.bench) return 0;
+  const want = (faces || BAIT_FACES)[0];
+  if ((g.armies.player[want] || 0) > 0) return 0;
+  const uid = f.bench.find(u => { const x = run.army.find(a => a.uid === u); return x && x.type === want; });
+  if (!uid) return 0;
+  const mine = g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && p.type !== 'mine');
+  const count = t => mine.filter(p => p.type === t).length;
+  const out = mine.filter(p => count(p.type) > 1).sort((a, b) => UNIT_WORTH[a.type] - UNIT_WORTH[b.type])[0];
+  return out && Run.benchSwap(run, out.id, uid) ? 1 : 0;
+}
+function baitTrap(g, faces) {
+  if (!g.mods.player.tripwire || g.phase !== 'deploy' || !(g.mods.player.masks > 0)) return 0;
+  const front = Engine.zoneRows(g, 'player')[0];
+  const trap = g.pieces.find(p => p.owner === 'player' && p.alive && p.type === 'mine' && p.r === front && !p.mask);
+  if (!trap) return 0;
+  for (const f of faces || BAIT_FACES) if (Engine.setMask(g, trap.id, f)) return 1;
+  return 0;
 }
 
 /* ---------- Run choices ---------- */
 const UNIT_WORTH = { warlord: 16, captain: 11, colonel: 9, major: 7.5, sapper: 7, seer: 6, runner: 4.5, assassin: 5.5, martyr: 4.5, mine: 3 };
+// Hand values for the relics that came before tags. A relic with tags (docs/ROGUELIKE.md 5, from pass 2) is worth what
+// its tags promise (tagWorth), filled in below, so a new one needs no hand value.
 const RELIC_WORTH = {
   pallid_mask: 8, many_faces: 7, lantern: 9, iron_resolve: 9, silver_dagger: 4, dynamite: 3, hounds_nose: 6, elder_sign: 4,
   funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 4, grimoire: 5, telescope: 3,
   psalm: 5, torn_page: 6, smelling_salts: 6,
-  transmission: 5, tripwire: 4, captured_orders: 6,
-  prodding_rod: 4, soft_shoes: 4.5, pincer: 5,
-  forced_march: 5.5, conscription: 4.5, vengeance: 5,
 };
-// A relic the table above does not know is worth what its tags promise (docs/ROGUELIKE.md 5: reward affinity).
 const TAG_WORTH = { probe: 1, intel: 1.5, deceive: 1.5, fort: 1, engineer: 1, tempo: 2, flank: 1.5, swarm: 1, elite: 1.5, attrition: 1, trap: 0.5 };
-const relicWorth = id => RELIC_WORTH[id] != null ? RELIC_WORTH[id]
-  : C.RELICS[id] && C.RELICS[id].tags ? 3 + C.RELICS[id].tags.reduce((a, t) => a + (TAG_WORTH[t] || 0), 0) : 4;
+const RARITY_WORTH = { common: 0, uncommon: 0.5, rare: 1, legendary: 2 };
+const tagWorth = id => { const R = C.RELICS[id]; return 3 + R.tags.reduce((a, t) => a + (TAG_WORTH[t] || 0), 0) + (RARITY_WORTH[R.rarity] || 0); };
+for (const id of Object.keys(C.RELICS)) if (C.RELICS[id].tags && RELIC_WORTH[id] == null) RELIC_WORTH[id] = tagWorth(id);
+// A party's doctrine already gives these tags, so they add no affinity there (docs/ROGUELIKE.md 5, reward affinity).
+const DOCTRINE_TAGS = { grandarmy: ['tempo'], library: ['tempo'], burglars: ['deceive'] };
+// What each tagged relic's rule needs in the army to fire at all: the kinds it reads. With none, it is dead weight.
+const RELIC_NEEDS = {
+  transmission: ['runner', 'seer'], tripwire: ['mine'], prodding_rod: ['sapper'], soft_shoes: ['assassin', 'martyr'],
+  conscription: ['assassin', 'martyr', 'runner', 'seer'], vengeance: ['colonel', 'captain', 'warlord'],
+};
+/* What a relic is worth to this run: its own worth (from its tags), plus half a point for each tag it shares with
+ * the relics already held (the doctrine's own tags left out; at most 1.5 in all), plus how well the army feeds its
+ * rule (3 less when the army holds none of the kinds it reads, a quarter more for each such piece past the first, at
+ * most 1). Without a run, the relic's own worth. */
+function relicWorth(id, run) {
+  const R = C.RELICS[id];
+  let v = RELIC_WORTH[id] != null ? RELIC_WORTH[id] : 4;
+  if (!run || !R || !R.tags) return v;
+  const skip = DOCTRINE_TAGS[run.startId] || [];
+  const held = new Set();
+  for (const h of run.relics || []) if (h !== id && C.RELICS[h] && C.RELICS[h].tags) for (const t of C.RELICS[h].tags) if (skip.indexOf(t) < 0) held.add(t);
+  v += Math.min(1.5, 0.5 * R.tags.filter(t => held.has(t)).length);
+  const need = RELIC_NEEDS[id];
+  if (need) {
+    const n = run.army.filter(u => need.indexOf(u.type) >= 0).length;
+    v += n ? Math.min(1, 0.25 * (n - 1)) : -3;
+  }
+  return v;
+}
 function armyNeeds(run) {
   const have = t => run.army.filter(u => u.type === t).length;
   return {
@@ -332,7 +456,7 @@ const smartChoices = {
     opts.forEach((o, i) => {
       let v = 0;
       if (o.kind === 'unit') v = unitWorth(run, o.type, o.quirks) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.4);
-      if (o.kind === 'relic') v = relicWorth(o.id);
+      if (o.kind === 'relic') v = relicWorth(o.id, run);
       if (o.kind === 'promote') { const u = run.army.find(x => x.uid === o.uid); v = UNIT_WORTH[C.PROMOTE[u.type]] - UNIT_WORTH[u.type] + 1; }
       if (v > bv) { bv = v; best = i; }
     });
@@ -349,7 +473,7 @@ const smartChoices = {
     for (let pass = 0; pass < 4; pass++) {
       const items = [];
       p.units.forEach((o, i) => { if (p.sold.indexOf('unit' + i) < 0 && run.silver >= o.price) items.push({ kind: 'unit', i, v: unitWorth(run, o.type, o.quirks) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.3), cost: o.price }); });
-      p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id), cost: o.price }); });
+      p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run), cost: o.price }); });
       items.sort((a, b) => b.v / b.cost - a.v / a.cost);
       const it = items.find(x => x.v / x.cost > 0.075);
       if (!it) break;
@@ -415,26 +539,32 @@ function makePlayer(kind, cfg) {
   const choices = cfg.choices === 'smart' ? smartChoices : naiveChoices;
   return {
     kind, cfg,
-    deploy(run, rng) { forwardTrap(run.fight.game); return applyMasks(run.fight.game, cfg.mask, rng); },
-    // Returns { move }, or { action: { id, target } } for a turn-using action (Prodding Rod), chosen from the
-    // player's view by the same rule the horrors use (AI.chooseAction): prod a likely trap beside a 3 rather than
-    // gamble the 3 on it.
+    deploy(run, rng) {
+      const g = run.fight.game;
+      if (cfg.bait !== false) baitLineup(run, cfg.baitFaces);
+      forwardTrap(g);
+      const bait = cfg.bait === false ? 0 : baitTrap(g, cfg.baitFaces);
+      return bait + applyMasks(g, cfg.mask, rng);
+    },
+    // Returns { move }, or { action: { id, target } } for an action. A prod the horrors' own rule would make
+    // (AI.chooseAction: a likely trap beside a 3 that would risk itself attacking it) is made first; otherwise the
+    // smart player weighs the actions in its search (docs/ROGUELIKE.md 9, pass 2): each prod of a possible trap and
+    // Forward! (with Forced March, one piece may make both moves) are candidates beside the moves, played out on the
+    // same sampled worlds.
     act(run, rng, tele) {
       const g = run.fight.game;
-      if (cfg.actions !== false) {
-        const view = Engine.viewFor(g, 'player');
-        if (Object.values(Engine.ACTIONS).some(A => A.kind === 'turn' && A.canUse(view, 'player'))) {
-          const a = AI.chooseAction(view, { belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1 });
-          if (a) return { action: a };
-        }
+      const acts = cfg.actions !== false;
+      const canProd = acts && Engine.canAction(g, 'player', 'prod');
+      const canFwd = acts && Engine.canAction(g, 'player', 'forward');
+      if (canProd) {
+        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
+        if (a) return { action: a };
       }
       if (cfg.search) {
-        // Forward! is a free action: with it to call (and the turn's first move still to make), the search weighs
-        // the turn with it against the turn without.
-        if (cfg.actions !== false && Engine.canAction(g, 'player', 'forward')) {
+        if (canProd || canFwd) {
           const core = searchCore(g, Object.assign({}, cfg, { always: true }), rng, tele);
-          const f = forwardCall(g, cfg, core);
-          if (f) return f;
+          const a = (canProd && prodCall(g, cfg, core, core.belief || playerBelief(g, cfg.blind))) || (canFwd && forwardCall(g, cfg, core));
+          if (a) return a;
           return { move: core.move };
         }
         return { move: searchMove(g, cfg, rng, tele) };
@@ -445,4 +575,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, forwardTrap };
+module.exports = { makePlayer, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach };

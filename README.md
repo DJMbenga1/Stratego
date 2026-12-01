@@ -109,7 +109,7 @@ The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without
 | Relic | Rarity | Rule |
 | --- | --- | --- |
 | Final Transmission | common | Twice a fight, when your 2 falls to a horror (not a trap), you learn for each hidden horror beside the killer whether it outranks it. |
-| Tripwire | common | Three times a fight, when your trap destroys an attacker, you learn for each hidden horror beside the attacker's square whether it is rank 4 or higher. |
+| Tripwire | common | Three times a fight, when your trap destroys an attacker, you learn for each hidden horror beside the attacker's square whether it is rank 4 or higher. While you hold it, your lineup keeps a trap on the board when the board is full. |
 | Captured Orders | uncommon | Twice a fight, when your attack destroys a horror, you learn for each hidden horror beside it whether it outranks it. |
 | Prodding Rod | common | Twice a fight, instead of moving (key K), your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked "not a trap". The prodder is revealed, and the turn passes. |
 | Soft Shoes | common | Your 1s may move two squares in a straight line across an empty square. Both sides know it: a two-square move marks "a runner or a 1"; a longer run still marks a runner. |
@@ -137,7 +137,7 @@ Where the line would leave one kind above it (above a 6 there is only the 7), it
 | `js/audio.js` | Synthesized sound effects |
 | `js/ui.js`, `css/style.css` | Screens, HUD, input, animation |
 | `tools/sprite-sheet.html` | Every sprite at 1×, 2× and 3× |
-| `tools/playbot/` | Playtest bots: a look-ahead player that samples boards from the deduction odds, a naive player, a batch runner on all cores, and a summariser |
+| `tools/playbot/` | Playtest bots: a look-ahead player that samples boards from the deduction odds (it weighs Prodding Rod's prods and Forward! in its search, values relics by their tags and by what its army feeds them, and plays to each relic's strengths), a naive player, a batch runner on all cores, and a summariser |
 | `test/` | Unit tests, full-run autoplay tests, simulators |
 
 The game logic files load as plain scripts in the browser and as CommonJS modules in Node, so the same code is tested and played.

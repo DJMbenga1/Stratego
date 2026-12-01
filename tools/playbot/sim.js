@@ -26,6 +26,9 @@ function playFight(run, player, rng) {
     // Telemetry (pass 1): every rule firing, 'rule|side' -> n (both sides, whoever could see it); every piece
     // found out, 'owner|cause' -> n; every horror identified, cause -> n (see identify()).
     fired: {}, reveals: {}, identified: {}, timeout: false, shares: null,
+    // Pass 2: a move or action the player chose that its own view did not offer (none is ever expected), and the
+    // mean count of candidate kinds per hidden horror at the player's 15th turn (null if the fight ended before).
+    illegal: 0, cands15: null,
   };
   const known = new Set();   // horrors the player has identified this fight (revealed, or one candidate left)
   t.masks = player.deploy(run, rng);
@@ -43,13 +46,17 @@ function playFight(run, player, rng) {
   while (g.phase === 'battle' && plies++ < 400) {
     if (g.turn === 'player') {
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
+      if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
       const a = player.act(run, rng, t.decisions);
       if (a.action) {
         const ev = Run.useAction(run, a.action.id, a.action.target);
+        if (!ev) t.illegal++;
         if (ev) { t.actions = t.actions || {}; t.actions[a.action.id] = (t.actions[a.action.id] || 0) + 1; tally(t, ev); record(t, g, ev, known); continue; }
       }
       const mv = a.move;
       if (!mv) break;
+      const legal = Engine.legalMoves(Engine.viewFor(g, 'player'), 'player');
+      if (!legal.some(m => m.pieceId === mv.pieceId && m.r === mv.r && m.c === mv.c)) { t.illegal++; break; }
       if (mv.attack) {
         const q = g.pieces.find(p => p.id === mv.attack), me = g.pieces.find(p => p.id === mv.pieceId);
         const b = playerBelief(g);
@@ -94,6 +101,13 @@ function playFight(run, player, rng) {
   t.minLead = Math.min(0, ...t.leads); t.maxLead = Math.max(0, ...t.leads);
   delete t.leads;
   return t;
+}
+
+function meanCands(g) {
+  const b = playerBelief(g);
+  const hid = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed);
+  if (!hid.length) return 0;
+  return +(hid.reduce((a, p) => a + ((b.pieces[p.id] && b.pieces[p.id].cands.length) || 0), 0) / hid.length).toFixed(2);
 }
 
 function tally(t, ev) {

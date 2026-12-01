@@ -204,7 +204,7 @@
     tripwire:       { name: 'Tripwire', icon: 'r_tripwire', rarity: 'common', price: 60, tags: ['intel', 'fort', 'trap'],
       text: 'Up to three times a fight, when one of your traps destroys a horror that attacked it, you learn for each hidden horror beside the square it attacked from whether it is rank 4 or higher.',
       works: 'Traps set forward; Final Transmission; Chalk in the Pocket.', against: 'Hosts rich in 3s, which clear a trap without setting it off.',
-      howto: 'Tripwire: when your trap destroys an attacker, you learn which hidden horrors beside the attacker’s square are rank 4 or higher.',
+      howto: 'Tripwire: when your trap destroys an attacker, you learn which hidden horrors beside the attacker’s square are rank 4 or higher. While you hold it, your lineup keeps a trap on the board.',
       mods: { tripwire: true } },
     captured_orders: { name: 'Captured Orders', icon: 'r_orders', rarity: 'uncommon', price: 85, tags: ['intel', 'elite'],
       text: 'Twice a fight, when your piece wins an attack on a horror that has a rank, you learn for each hidden horror beside the square it fell on whether it outranks it.',

@@ -319,7 +319,7 @@
   /* A turn-using action instead of a move, from the view alone (Engine.ACTIONS), or null. Today only Prodding Rod:
    * prod the hidden piece beside a 3 that is likeliest to be a trap, when the 3 has nothing better to do than
    * gamble on it: the odds of a trap are real (a quarter or more), an attack on it would risk the 3, and the 3 is
-   * already known or the chance of a trap is high. Both the horrors (a master that carries it) and the playtest
+   * already known or the chance of a trap is high (opts.minTrap, opts.minRisk and opts.minHidden set the three bars). Both the horrors (a master that carries it) and the playtest
    * bot use it, so neither reads anything the view does not hold. */
   function chooseAction(view, opts) {
     opts = opts || {};
@@ -336,7 +336,7 @@
       const odds = Deduce.attackOdds(p.type, dq, Engine.fightOpts(view, p, q));
       const risk = odds.lose + odds.tie;   // a 3 never loses to a trap: the risk is the rest of what it may be
       const v = trap * (0.5 + risk) - (p.revealed ? 0 : 0.2);
-      if (risk >= (opts.minRisk != null ? opts.minRisk : 0.2) && v > bv && (p.revealed || trap >= 0.4)) { bv = v; best = t; }
+      if (risk >= (opts.minRisk != null ? opts.minRisk : 0.2) && v > bv && (p.revealed || trap >= (opts.minHidden != null ? opts.minHidden : 0.4))) { bv = v; best = t; }
     }
     return best ? { id: 'prod', target: best } : null;
   }

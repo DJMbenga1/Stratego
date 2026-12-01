@@ -265,10 +265,16 @@
     return b.cols * b.deployRows - b.lakes.filter(([r]) => r < b.deployRows).length;
   }
   const FIELD_ORDER = ['warlord', 'captain', 'colonel', 'major', 'sapper', 'seer', 'runner', 'assassin', 'martyr', 'mine'];
+  // Tripwire reads only a trap that stands on the board: while it is held, the default lineup keeps one trap fielded
+  // (in place of the last piece the order would field), so the relic is not left dead by a full board (pass 2).
+  const keepsTrap = run => (run.relics || []).some(id => C.RELICS[id] && C.RELICS[id].mods && C.RELICS[id].mods.tripwire);
   function defaultFielded(run) {
     const cap = capacity(run.act) - 1;
     const sorted = run.army.slice().sort((a, b) => FIELD_ORDER.indexOf(a.type) - FIELD_ORDER.indexOf(b.type));
-    return sorted.slice(0, cap).map(u => u.uid);
+    const out = sorted.slice(0, cap);
+    const trap = sorted.find(u => u.type === 'mine');
+    if (keepsTrap(run) && trap && cap > 0 && out.indexOf(trap) < 0) out[out.length - 1] = trap;
+    return out.map(u => u.uid);
   }
   function composition(units) {
     const army = { banner: 1 };

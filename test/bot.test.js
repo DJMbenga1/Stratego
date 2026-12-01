@@ -1,0 +1,196 @@
+'use strict';
+/* Roguelike pass 2, the bot stage (docs/ROGUELIKE.md 9): the playtest bot (tools/playbot) values the nine relics by
+ * their tags and by what its army feeds them, weighs Prodding Rod's prods and Forward! (Forced March) in its search,
+ * sets its trap forward and baits it for Tripwire (and the run keeps that trap fielded), looks at the hammer-and-anvil step for Pincer, keeps officers paired for
+ * Vengeance, and records every illegal choice (none is expected). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Engine = require('../js/engine.js');
+const C = require('../js/content.js');
+const Run = require('../js/run.js');
+const AI = require('../js/ai.js');
+const Players = require('../tools/playbot/players.js');
+const Sim = require('../tools/playbot/sim.js');
+const { INFO } = Engine;
+
+const NINE = ['transmission', 'tripwire', 'captured_orders', 'prodding_rod', 'soft_shoes', 'pincer', 'forced_march', 'conscription', 'vengeance'];
+
+/* A hand-set fight, as in tools.test.js: each side's army is exactly what stands. */
+function hand(player, enemy, mods) {
+  const s = Engine.createGame('battle');
+  s.pieces = [];
+  const mk = (id, owner, [type, r, c]) => ({ id, owner, type, r, c, alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false,
+    far: 0, steps: 0, lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: null, withdraws: 0, withdrawFrom: [] });
+  player.forEach((x, i) => s.pieces.push(mk('p' + i, 'player', x)));
+  enemy.forEach((x, i) => s.pieces.push(mk('e' + i, 'enemy', x)));
+  const count = side => { const a = {}; for (const p of s.pieces) if (p.owner === side) a[p.type] = (a[p.type] || 0) + 1; return a; };
+  s.armies = { player: count('player'), enemy: count('enemy') };
+  Object.assign(s.mods.player, (mods && mods.player) || {});
+  Object.assign(s.mods.enemy, (mods && mods.enemy) || {});
+  s.phase = 'battle'; s.turn = 'player';
+  Engine.fillUses(s);
+  return s;
+}
+
+/* ---------- Worth by tags ---------- */
+test('every tagged relic is worth what its tags promise, with no hand value', () => {
+  for (const id of NINE) {
+    assert.ok(C.RELICS[id].tags && C.RELICS[id].tags.length, id + ' has tags');
+    assert.equal(Players.RELIC_WORTH[id], Players.tagWorth(id), id);
+    assert.ok(Players.relicWorth(id) >= 4 && Players.relicWorth(id) <= 8, id + ' ' + Players.relicWorth(id));
+  }
+  // An uncommon one is worth a little more than the same tags on a common one.
+  assert.ok(Players.tagWorth('vengeance') > 3 + 2 + 1.5 - 1e-9);
+});
+
+test('a relic is worth less to an army that cannot feed its rule, and more beside relics that share its tags', () => {
+  const run = Run.newRun({ seed: 3, start: 'dig' });
+  const rod = Players.relicWorth('prodding_rod', run);
+  const noSappers = Object.assign({}, run, { army: run.army.filter(u => u.type !== 'sapper') });
+  assert.equal(Players.relicWorth('prodding_rod', noSappers), Players.RELIC_WORTH.prodding_rod - 3, 'no 3 to prod with');
+  assert.ok(rod > Players.relicWorth('prodding_rod', noSappers));
+  // Captured Orders shares "intel" with Final Transmission: half a point more once it is held.
+  const co = Players.relicWorth('captured_orders', run);
+  assert.equal(Players.relicWorth('captured_orders', Object.assign({}, run, { relics: run.relics.concat(['transmission']) })), co + 0.5);
+  // A doctrine's own tags add nothing: Vengeance (tempo, elite) beside Soft Shoes (deceive, tempo) adds half a point
+  // to the Dig, none to the Grand Army, whose Forward! is already tempo.
+  const ga = Run.newRun({ seed: 3, start: 'grandarmy' });
+  const shoes = r => Players.relicWorth('soft_shoes', r);
+  assert.equal(shoes(Object.assign({}, run, { relics: ['vengeance'] })), shoes(Object.assign({}, run, { relics: [] })) + 0.5);
+  assert.equal(shoes(Object.assign({}, ga, { relics: ['vengeance'] })), shoes(Object.assign({}, ga, { relics: [] })));
+  // The affinity is capped.
+  const many = Object.assign({}, run, { relics: ['transmission', 'captured_orders', 'tripwire', 'prodding_rod', 'vengeance'] });
+  assert.ok(Players.relicWorth('captured_orders', many) - Players.relicWorth('captured_orders', Object.assign({}, run, { relics: [] })) <= 1.5);
+});
+
+test('the smart bot takes the relic its army can use', () => {
+  const run = Run.newRun({ seed: 4, start: 'grandarmy' });
+  run.army = run.army.filter(u => u.type !== 'sapper');
+  run.pending = { options: [{ kind: 'relic', id: 'prodding_rod' }, { kind: 'relic', id: 'conscription' }] };
+  const bot = Players.makePlayer('smart', {});
+  assert.equal(bot.choices.reward(run), 1, 'Conscription, not a rod with no 3 to hold it');
+  run.army.push({ uid: 'x1', type: 'sapper', quirks: [] }, { uid: 'x2', type: 'sapper', quirks: [] });
+  run.army = run.army.filter(u => ['assassin', 'martyr', 'runner', 'seer'].indexOf(u.type) < 0);
+  assert.equal(bot.choices.reward(run), 0, 'the rod, with 3s and no 1s or 2s to raise');
+});
+
+/* ---------- Tripwire: the trap fielded, forward and baited ---------- */
+test('with Tripwire the run fields its trap on a full board, and the bot sets it forward wearing a cheap face', () => {
+  const setup = relics => {
+    const run = Run.newRun({ seed: 11, start: 'grandarmy' });
+    run.act = 3; run.newFloor = false;
+    for (const r of relics) Run.giveRelic(run, r);
+    for (const t of ['seer', 'runner', 'martyr', 'captain']) Run.addUnit(run, t);
+    run.map.rows[0][0].kind = 'fight';
+    Run.enterNode(run, run.map.rows[0][0].id);
+    return run;
+  };
+  // Without Tripwire the run fields by rank and leaves its only trap in reserve on Floor III; the bot keeps it so.
+  const plain = setup([]);
+  assert.ok(!plain.fight.game.pieces.some(p => p.owner === 'player' && p.type === 'mine'), 'the run benches its trap on Floor III');
+  assert.ok(plain.fight.bench.some(uid => plain.army.find(u => u.uid === uid).type === 'mine'));
+  Players.makePlayer('smart', { mask: 'none' }).deploy(plain, Engine.makeRng(1));
+  assert.ok(!plain.fight.game.pieces.some(p => p.owner === 'player' && p.type === 'mine'));
+
+  const run = setup(['tripwire']);
+  const g = run.fight.game;
+  const before = g.pieces.find(p => p.owner === 'player' && p.type === 'mine');
+  assert.ok(before, 'Tripwire held: the trap is fielded by default');
+  assert.equal(Engine.armySize(g.armies.player), g.pieces.filter(p => p.owner === 'player').length, 'the army list matches the board');
+  assert.equal(Engine.armySize(g.armies.player), plain.fight.game.pieces.filter(p => p.owner === 'player').length, 'as many pieces as without it');
+  assert.ok(!run.fight.bench.some(uid => run.army.find(u => u.uid === uid).type === 'mine'));
+  const used = Players.makePlayer('smart', { mask: 'none' }).deploy(run, Engine.makeRng(1));
+  const trap = g.pieces.find(p => p.owner === 'player' && p.type === 'mine');
+  assert.equal(trap.r, Engine.zoneRows(g, 'player')[0], 'in the front row');
+  assert.equal(trap.mask, 'assassin', 'wearing the face of a 1');
+  assert.equal(used, 1);
+  // The fight starts and the face holds.
+  Run.beginFight(run);
+  const v = Engine.viewFor(g, 'enemy').pieces.find(p => p.id === trap.id);
+  assert.equal(v.type, 'assassin');
+
+  // On Floor IV the kept trap takes the 1's place; the bot brings the 1 back for a runner, so the face can be worn.
+  const deep = Run.newRun({ seed: 11, start: 'grandarmy' });
+  deep.act = 4; deep.newFloor = false;
+  Run.giveRelic(deep, 'tripwire');
+  for (const t of ['seer', 'runner', 'martyr', 'captain', 'sapper']) Run.addUnit(deep, t);
+  deep.map.rows[0][0].kind = 'fight';
+  Run.enterNode(deep, deep.map.rows[0][0].id);
+  const h = deep.fight.game;
+  assert.ok(!(h.armies.player.assassin > 0) && h.armies.player.mine === 1);
+  const runners = h.armies.player.runner;
+  Players.makePlayer('smart', { mask: 'none' }).deploy(deep, Engine.makeRng(1));
+  assert.equal(h.armies.player.assassin, 1);
+  assert.equal(h.armies.player.runner, runners - 1);
+  assert.equal(h.pieces.find(p => p.owner === 'player' && p.type === 'mine').mask, 'assassin');
+});
+
+/* ---------- Prodding Rod in the search ---------- */
+test('a prod is a candidate of the search: played out on the same worlds, and chosen when the trap is likely enough', () => {
+  // A hidden 3 beside an unmoved horror that is a trap one time in three: under the bar the horrors' rule sets for a
+  // hidden prodder, so only the search can choose it.
+  const s = hand([['sapper', 5, 3], ['banner', 7, 7], ['major', 7, 1]], [['mine', 4, 3], ['banner', 0, 0], ['runner', 0, 7], ['colonel', 0, 3]], { player: { prod: true } });
+  // The Volume is known, so no attack on the unmoved horror can be a capture.
+  Engine.reveal(s, Engine.byId(s, 'e1'), 'fight');
+  const view = Engine.viewFor(s, 'player');
+  assert.equal(AI.chooseAction(view), null, 'the horrors\' rule waits for a likelier trap');
+  // minHidden lowers that bar: a trap one time in three, beside a hidden 3.
+  const t = hand([['sapper', 5, 3], ['banner', 7, 7], ['runner', 7, 0]], [['mine', 4, 3], ['banner', 0, 0], ['colonel', 0, 3]], { player: { prod: true } });
+  assert.equal(AI.chooseAction(Engine.viewFor(t, 'player')), null);
+  assert.deepEqual(AI.chooseAction(Engine.viewFor(t, 'player'), { minHidden: 0.3 }), { id: 'prod', target: { by: 'p0', at: 'e0' } });
+  const cfg = { samples: 4, depth: 1, width: 3 };
+  const core = Players.searchCore(s, Object.assign({}, cfg, { always: true }), Engine.makeRng(2), []);
+  assert.ok(core.worlds.length && core.belief);
+  const big = Players.prodCall(s, Object.assign({}, cfg, { prodInfo: 20 }), core, core.belief);
+  assert.deepEqual(big, { action: { id: 'prod', target: { by: 'p0', at: 'e0' } } });
+  assert.equal(Players.prodCall(s, Object.assign({}, cfg, { prodInfo: 20, minTrap: 0.5 }), core, core.belief), null, 'no target is likely enough');
+  assert.equal(Players.prodCall(s, Object.assign({}, cfg, { prod: false }), core, core.belief), null);
+  // The search left the real fight as it was.
+  assert.equal(s.uses.player.prod, 2);
+  assert.ok(!Engine.byId(s, 'e0').revealed && !Engine.byId(s, 'p0').revealed && !s.facts.player.e0);
+  // The bot's act returns it, and it is legal.
+  const a = Players.makePlayer('smart', Object.assign({ prodInfo: 20, minHidden: 0.9 }, cfg)).act({ fight: { game: s } }, Engine.makeRng(3), []);
+  assert.equal(a.action.id, 'prod');
+  assert.ok(Engine.useAction(s, 'player', 'prod', a.action.target));
+});
+
+/* ---------- Pincer and Vengeance in the search's eyes ---------- */
+test('the search looks at the step that closes a hammer and anvil round a horror', () => {
+  // A known horror runner (2) on row 3; your runner (2) below it can be the hammer, and your seer's step to the
+  // square above it makes the anvil.
+  const s = hand([['runner', 4, 3], ['seer', 2, 2], ['banner', 7, 7]], [['runner', 3, 3], ['banner', 0, 0], ['major', 0, 7]], { player: { pincer: true } });
+  Engine.reveal(s, Engine.byId(s, 'e0'), 'fight');
+  const view = Engine.viewFor(s, 'player');
+  const scored = AI.scoreMoves(view, { noise: false });
+  const out = Players.pincerApproach(view, Players.playerBelief(s), scored);
+  assert.ok(out.some(x => x.m.pieceId === 'p1' && x.m.r === 2 && x.m.c === 3), JSON.stringify(out.map(x => x.m)));
+  // Without Pincer, nothing.
+  const t = hand([['runner', 4, 3], ['seer', 2, 2], ['banner', 7, 7]], [['runner', 3, 3], ['banner', 0, 0], ['major', 0, 7]]);
+  assert.deepEqual(Players.pincerApproach(Engine.viewFor(t, 'player'), Players.playerBelief(t), AI.scoreMoves(Engine.viewFor(t, 'player'), { noise: false })), []);
+  // The anvil is worth something in the position score once closed.
+  const u = hand([['runner', 4, 3], ['seer', 2, 3], ['banner', 7, 7]], [['runner', 3, 3], ['banner', 0, 0], ['major', 0, 7]], { player: { pincer: true } });
+  const w = hand([['runner', 4, 3], ['seer', 2, 3], ['banner', 7, 7]], [['runner', 3, 3], ['banner', 0, 0], ['major', 0, 7]]);
+  assert.ok(Players.evaluate(u, {}) > Players.evaluate(w, {}));
+});
+
+test('with Vengeance an officer with a mover beside it is worth a little more', () => {
+  const pair = mods => hand([['colonel', 6, 3], ['runner', 6, 4], ['banner', 7, 7]], [['runner', 1, 1], ['banner', 0, 0]], mods);
+  const apart = mods => hand([['colonel', 6, 3], ['runner', 6, 6], ['banner', 7, 7]], [['runner', 1, 1], ['banner', 0, 0]], mods);
+  const V = { player: { vengeance: true } };
+  const gain = Players.evaluate(pair(V), {}) - Players.evaluate(apart(V), {});
+  const base = Players.evaluate(pair(), {}) - Players.evaluate(apart(), {});
+  assert.ok(Math.abs(gain - base - 0.15) < 1e-9, `${gain} ${base}`);
+});
+
+/* ---------- Forced-hold fights ---------- */
+test('a forced-hold fight with all nine relics: every rule held, no illegal choice, telemetry recorded', () => {
+  for (let i = 0; i < 2; i++) {
+    const t = Sim.playFloorFight(800 + i, 3, 'smart', { samples: 1, depth: 2, width: 3, relics: NINE });
+    assert.ok(typeof t.won === 'boolean');
+    for (const id of ['transmission', 'tripwire', 'capturedOrders', 'prod', 'softShoes', 'pincer', 'forcedMarch', 'conscription', 'vengeance']) {
+      assert.ok(t.held.includes(id + '|player'), id + ' held');
+    }
+    assert.equal(t.illegal, 0, 'no illegal move or action');
+    if (t.turns >= 15) assert.ok(t.cands15 > 0 && t.cands15 <= Object.keys(INFO).length, String(t.cands15));
+  }
+});
