@@ -843,6 +843,14 @@ Each pass ends with `npm test` green, the build working, a browser check of anyt
 
 ## 10. Open questions for the owner
 
+### The owner's decisions (1 December 2026), which override the sections above where they differ
+- **No cap on reveals.** There is no "Sights" budget: each reveal power-up works on its own printed limits (uses a fight, price), and stacking reveal relics may light up much of the board. Drop `s.uses` Sights, the three-a-fight cap and every "spends a Sight" clause; keep each power-up's own uses and price.
+- **The Asylum's Case files stand on their own** (no budget to count against).
+- **The turn limit scores Command share** (question 3: yes). A draw is still a loss.
+- **Abilities become public once a fight reveals the piece** (question 2: yes).
+- Questions 5 to 10 take this plan's recommendation unless the owner says otherwise.
+
+
 1. **The standing rule's wording.** CLAUDE.md says "Learn by attacking. No tool reveals a hidden piece outright." Proposed: "**Learn by attacking.** Attacking is the main and surest way to learn a hidden piece. A few earned, limited power-ups may reveal one outright (at most three a fight, the Asylum's Case files included); movement and other partial hints never name a piece on their own." Approve, or reword? Pass 2 ships it only with approval. The current text ("movement and sounds are hints") is already stale: sounds are gone, and Case files already reveal outright.
 2. **Abilities public once a fight reveals the piece** (7, item 6). Today they stay hidden even after a reveal. Make them public?
 3. **The time limit.** Today the side with more movers wins at turn 60. This plan scores the share of Command each side still has on the board, so a swarm cannot win by hiding. Agree? (A draw is still a loss.)

@@ -37,6 +37,7 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 4. **Then a fundamental change:** play like Stratego; learn only by attacking; no permanent deaths; a lost fight ends the run; piece info is rules only; parties must be thematically consistent and **play fundamentally differently**, with unlocks inside and outside a run; the Machinist expedition; the game must explain how to play, lore second; boards consistent (8×8 chosen over 10×10 for fight length and phones).
 5. Everything goes to GitHub; a playable public link.
 6. (30 Nov 2026) A drawn fight stays a loss. Seven ranks (plain officers at 5 and 4). No personal names: pieces go by role. Army building is the roguelike core: new pieces with random abilities, many build styles. Sprites: one figure, one prop, unique across the whole game. **Revealing hidden pieces is allowed as a power-up**, limited and earned; attacking stays the main way to learn.
+7. (1 Dec 2026) The listening mechanic (sounds) is removed; the Asylum's track is Case files. Reveal power-ups have no per-fight cap. The turn limit will score Command share; abilities become public once a piece is revealed. The fight screen is the board with an army column on each side. The deeper roguelike layer is planned in `docs/ROGUELIKE.md` (start at its pass 1).
 
 ## Code map
 | File | What |
