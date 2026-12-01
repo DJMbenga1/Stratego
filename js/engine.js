@@ -396,7 +396,7 @@
     const inter = TYPES.filter(t => elig.every(p => exOf(p).indexOf(t) >= 0));
     const shown = {};
     for (const p of elig) if (p.revealed) shown[p.type] = (shown[p.type] || 0) + 1;
-    for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'moveOnce']) { const t = a[k]; a[k] = b[k]; b[k] = t; }
+    for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'withdrawFrom', 'moveOnce']) { const t = a[k]; a[k] = b[k]; b[k] = t; }
     for (const p of [a, b]) { p.revealed = false; p.seen = null; }
     const ids = elig.map(p => p.id);
     s.zones[obs] = s.zones[obs].filter(z => !(z.ids.some(id => ids.indexOf(id) >= 0) && !ids.every(id => z.ids.indexOf(id) >= 0 || byId(s, id).revealed)));
@@ -430,7 +430,7 @@
     } else {
       const n = s.pieces.filter(q => q.owner === side).length;
       p = { id: spec.id || (side === 'player' ? 'p' : 'e') + 'n' + n, owner: side, type: spec.type, r: sq.r, c: sq.c,
-        unit: spec.unit || null, quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0 };
+        unit: spec.unit || null, quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0, withdrawFrom: [] };
       s.pieces.push(p);
       s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
       // A piece that enters mid-fight counts in the turn limit's score from its entry.
@@ -503,8 +503,10 @@
       g.entries = outs.map(e => entryOf(g.rule, side, e));
       applyGroup(s, g, 0);
       if (ev.fired.some(e => e.data.refused)) return null;
-      // An action can empty a side of movers (a raise never does, a later one might): the end checks run.
-      endChecks(s, ev, side);
+      // An action can empty a side of movers (a raise never does, a later one might): the end checks run. It can
+      // also leave the side to move with movers and no legal move (a trade that boxes its only free piece in;
+      // Sleight's targets never offer one): the stuck check runs too, as after a move.
+      if (!endChecks(s, ev, side) && s.turn === side && !hasRealMove(Object.assign({}, s, { extra: null }), side)) finish(s, opponent(side), 'stuck');
       return ev;
     });
   }
@@ -538,9 +540,13 @@
     for (const it of layout) h = Math.imul(h ^ (TYPES.indexOf(it.type) * 131 + it.r * 17 + it.c + 1), 2654435761) >>> 0;
     const rng = makeRng(h), order = layout.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-    layout.forEach((it, i) => {
+    // The pieces go into s.pieces in id order too, not layout order: every view lists them in s.pieces's order,
+    // and layout order would name the book (always laid first) by its place in the list.
+    const byNum = [];
+    layout.forEach((it, i) => { byNum[order[i]] = it; });
+    byNum.forEach((it, i) => {
       s.pieces.push({
-        id: prefix + order[i], owner: side, type: it.type, r: it.r, c: it.c,
+        id: prefix + i, owner: side, type: it.type, r: it.r, c: it.c,
         unit: it.unit || null, quirks: (it.quirks || []).slice(),
         alive: true,
         revealed: false,  // the opponent knows its true type
@@ -607,7 +613,8 @@
       s.phase = 'battle';
       s.turn = 'player';
       for (const p of s.pieces) {
-        p.withdraws = withdrawsOf(s, p);
+        p.withdrawFrom = withdrawSources(s, p);
+        p.withdraws = p.withdrawFrom.length;
         const m = s.mods[p.owner];
         p.moveOnce = p.type === 'mine' && (m.wardsMove || hasQuirk(p, 'creeping')) ? 1 : 0;
       }
@@ -635,17 +642,20 @@
     }
     return s.uses;
   }
-  /* A piece's withdrawals for one fight: the sum of what every withdrawal rule it falls under gives it. */
-  function withdrawsOf(s, p) {
-    let n = 0;
+  /* A piece's withdrawals for one fight: one entry per draw-back, naming the rule that gives it, in rule order
+   * (p.withdrawFrom; the rescue spends them from the front and reports each under its own rule). */
+  function withdrawSources(s, p) {
+    const out = [];
     for (const id of RULE_ORDER) {
       const r = RULES[id];
       if (!r.withdraws) continue;
       if (r.quirk ? !hasQuirk(p, r.quirk) : !holders(s, r, p.owner).length) continue;
-      n += r.withdraws(s, p) || 0;
+      for (let n = r.withdraws(s, p) || 0; n > 0; n--) out.push(id);
     }
-    return n;
+    return out;
   }
+  /* The sum of what every withdrawal rule it falls under gives it. */
+  function withdrawsOf(s, p) { return withdrawSources(s, p).length; }
 
   /* cause: 'fight' (an attack), 'start' (known when the fight begins), or what found it out mid-fight:
    * 'eye', 'twist', 'tide', 'rule'. The opponent's view keeps it as p.seen: 'start', 'fight' or 'rule'.
@@ -943,7 +953,9 @@
             if (!ru.rescue || !holders(s, ru, me).length) continue;
             const out = ru.rescue(s, { attacker: p, defender: q, result }, me);
             if (!out) continue;
-            ev.fired.push(entryOf(ru, me, out));
+            // A rescue may report under the rule that paid for it (a draw-back given by Wary or the sappers'
+            // doctrine is spent by the one withdraw rescue, and fires as Wary or sapperWithdraw).
+            ev.fired.push(entryOf(out.rule && RULES[out.rule] ? RULES[out.rule] : ru, me, out));
             if (out.data && out.data.pool) ev.attack.byLantern = true;
             result = 'withdrew';
             break;
@@ -1160,13 +1172,13 @@
   function shuffleHidden(s, side) {
     const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed);
     if (hidden.length < 2) return false;
-    const types = hidden.map(p => ({ type: p.type, withdraws: p.withdraws || 0 }));
+    const types = hidden.map(p => ({ type: p.type, withdraws: p.withdraws || 0, withdrawFrom: p.withdrawFrom }));
     for (let i = types.length - 1; i > 0; i--) {
       const j = Math.floor(nextRand(s) * (i + 1));
       [types[i], types[j]] = [types[j], types[i]];
     }
     hidden.forEach((p, i) => {
-      p.type = types[i].type; p.withdraws = types[i].withdraws; p.moved = false; p.movedFar = false; p.far = 0; p.steps = 0; p.lastFrom = null;
+      p.type = types[i].type; p.withdraws = types[i].withdraws; p.withdrawFrom = types[i].withdrawFrom; p.moved = false; p.movedFar = false; p.far = 0; p.steps = 0; p.lastFrom = null;
     });
     forget(s, hidden.map(p => p.id));
     return true;
@@ -1259,7 +1271,7 @@
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, canAction, ruleHeld, ruleRand,
-    learn, forget, trade, enterPiece, armExtra, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, ensureRuleState,
+    learn, forget, trade, enterPiece, armExtra, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,

@@ -212,7 +212,7 @@ Hooks that are not events:
 - **Public, per side:** `mods`, `uses` (except rules with `seen: 'owner'`; Sights are always public), `extra`, `withdrawLeft`, `lakeGrid`.
 - **Hidden:** `quirks` (but see section 7: abilities of a piece revealed by a fight become public, if the owner agrees; Bodyguard's always does), `mask`, `unit`, `kills`, `withdraws`, `moveOnce`, and `killedBy` once the killer has gone face down again.
 - `opts.shownMay` (False Colors) reads only the holder's public mods, never a per-piece flag: with False Colors held, every `'start'` face of a non-mover kind may also be a trap.
-- `placeArmy` numbers pieces by a seeded permutation, not by layout order, so ids stop naming the banner.
+- `placeArmy` numbers pieces by a seeded permutation, not by layout order, so ids stop naming the banner, and lists them in `s.pieces` in id order, so a view's piece order does not name it either.
 - `viewFor` copies `mods` and `lakeGrid` instead of passing them by reference.
 
 ### 3.8 Run-level rules

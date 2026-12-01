@@ -646,7 +646,7 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { withdraw: 'reveal', anyWithdraw: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
+  const FIRED_KIND = { withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
   const RULE_ICON = { anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
@@ -723,6 +723,8 @@
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
+    sapperWithdraw: 'Draw back (rank 3): every rank 3 piece of the side that holds this can draw back from one attack that goes wrong each fight, as a rank 2 seer does. Both pieces are still revealed.',
+    wary: 'Wary: a piece with this ability draws back from one attack that goes wrong each fight, instead of being lost. Both pieces are still revealed.',
     anyWithdraw: 'A shared draw-back: the first attack of the side’s that goes wrong is drawn back instead of lost, once a fight. Both pieces are still revealed. The count left shows on the side’s button and in its rules.',
     shade: 'Shade: a piece with this ability, after it destroys a piece by attacking, turns face down again, and the other side forgets what it was. Its pencil marks are wiped back to what movement shows.',
     marked: 'Marked: a cursed piece starts every fight face up, so the other side knows what it is from the first move. A cleansing rite at a trader lifts the curse.',
@@ -748,7 +750,7 @@
       raise: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} fallen ${nm(g, e.ids[0])} rises again, face down, on the back row.`,
     };
   })();
-  FIRED.anyWithdraw = FIRED.withdraw;
+  FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.withdraw;
   function firedText(entry, observer, g) {
     const n = RULE_NAMES[entry.rule] || entry.rule;
     if (entry.data && entry.data.tooDeep) return `${n}: no effect, chained too deep.`;

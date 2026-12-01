@@ -537,7 +537,8 @@ test('ported rules: withdrawals (the seer, Wary, the sappers, the shared pool) a
   const go = (id, r, c) => { s.turn = 'player'; return Engine.applyMove(s, { pieceId: id, r, c }); };
   let ev = go('p1', 6, 3);
   assert.equal(ev.attack.result, 'withdrew'); assert.ok(!ev.attack.byLantern);
-  assert.equal(ev.fired.find(e => e.rule === 'withdraw').ids[0], 'p1');
+  // The sapper's draw-back is spent by the one withdraw rescue and fires as the rule that gave it (review fix).
+  assert.equal(ev.fired.find(e => e.rule === 'sapperWithdraw').ids[0], 'p1');
   ev = go('p1', 6, 3);
   assert.equal(ev.attack.result, 'withdrew'); assert.ok(ev.attack.byLantern, 'the sapper’s own is spent: the pool saves it');
   assert.equal(ev.fired.find(e => e.rule === 'anyWithdraw').data.left, 0);
@@ -546,6 +547,7 @@ test('ported rules: withdrawals (the seer, Wary, the sappers, the shared pool) a
   assert.equal(ev.attack.result, 'defender');
   ev = go('p2', 6, 6);
   assert.equal(ev.attack.result, 'withdrew', 'Wary');
+  assert.equal(ev.fired[0].rule, 'wary');
 });
 
 test('ported rules: Marked and the Leaf reveal at the start (seen start); the Leaf never picks a Marked or disguised piece', () => {
@@ -1106,7 +1108,9 @@ test('telemetry: a played fight and descent record firings, held rules, reveals,
   assert.ok(revealed >= f.revealedAtEnd);
   assert.equal(f.timeout, f.reason === 'turns');
   if (f.timeout) assert.ok(f.shares && f.shares.player >= 0 && f.shares.enemy >= 0);
-  const r = Sim.playDescent(2, 'naive', { start: 'asylum' });
+  // A descent that gets past its first fight (searched for: what a seed's descent holds moves with every change).
+  let r = null;
+  for (let seed = 2; seed < 12 && !(r && r.offers.length); seed++) r = Sim.playDescent(seed, 'naive', { start: 'asylum' });
   assert.equal(r.party, 'asylum');
   assert.ok(r.offers.length > 0);
   for (const o of r.offers) {
@@ -1115,4 +1119,124 @@ test('telemetry: a played fight and descent record firings, held rules, reveals,
     for (const i of o.pick) assert.ok(i >= 0 && i < o.cards.length);
   }
   JSON.parse(JSON.stringify(r));
+});
+
+/* ---------- Review fixes (pass 1) ---------- */
+
+test('review: a view lists the pieces in id order, so the book is not first (it is always laid first)', () => {
+  const N = 200, at = { enemy: {}, player: {} };
+  for (let i = 0; i < N; i++) {
+    const s = Engine.createGame(Object.assign({}, Engine.BOARDS.f1a, { armies: { player: ARMY16, enemy: ARMY16 }, seed: 4242 + i * 7919 }));
+    const rng = Engine.makeRng(77 + i);
+    Engine.placeArmy(s, 'enemy', AI.chooseSetup(s, 'enemy', rng));
+    Engine.placeArmy(s, 'player', AI.chooseSetup(s, 'player', rng));
+    Engine.startBattle(s);
+    for (const [side, opp] of [['player', 'enemy'], ['enemy', 'player']]) {
+      const theirs = Engine.viewFor(s, side).pieces.filter(p => p.owner === opp);
+      const k = theirs.findIndex(p => Engine.byId(s, p.id).type === 'banner');
+      at[opp][k] = (at[opp][k] || 0) + 1;
+    }
+  }
+  // One place in 16: about 12.5 of 200 at each index; no index holds the book much more often than chance.
+  for (const opp of ['enemy', 'player']) {
+    assert.ok((at[opp][0] || 0) <= 30, `${opp}: the book was first ${at[opp][0] || 0} times of ${N}`);
+    assert.ok(Math.max(...Object.values(at[opp])) <= 30, opp);
+    assert.ok(Object.keys(at[opp]).length >= 12, opp);
+  }
+});
+
+test('review: Sleight never offers a trade that leaves its holder no legal move; an action that does loses on stuck', () => {
+  const mk = () => {
+    const s = Engine.createGame({ cols: 6, rows: 6, deployRows: 2, armies: { player: { captain: 1, mine: 2, banner: 1 }, enemy: { captain: 1, mine: 2, banner: 1 } },
+      mods: { player: { sleight: 1 } }, seed: 5 });
+    Engine.placeArmy(s, 'player', [{ type: 'mine', r: 5, c: 0 }, { type: 'banner', r: 4, c: 0 }, { type: 'mine', r: 5, c: 1 }, { type: 'captain', r: 4, c: 3 }]);
+    Engine.placeArmy(s, 'enemy', [{ type: 'mine', r: 0, c: 0 }, { type: 'banner', r: 0, c: 1 }, { type: 'mine', r: 0, c: 2 }, { type: 'captain', r: 1, c: 3 }]);
+    Engine.startBattle(s);
+    const at = (r, c) => s.pieces.find(p => p.owner === 'player' && p.r === r && p.c === c).id;
+    return { s, cap: at(4, 3), corner: at(5, 0), edge: at(5, 1) };
+  };
+  const { s, cap, corner, edge } = mk();
+  const pair = (a, b) => { const [x, y] = [a, b].sort(); return { a: x, b: y }; };
+  const offered = Engine.ACTIONS.sleight.targets(Engine.viewFor(s, 'player'), 'player').map(t => t.a + t.b);
+  assert.ok(!offered.includes(pair(cap, corner).a + pair(cap, corner).b), 'the boxed-in corner is not offered');
+  assert.ok(offered.includes(pair(cap, edge).a + pair(cap, edge).b), 'the mine with a way out is');
+  assert.equal(Engine.sleight(s, 'player', cap, corner), false);
+  assert.equal(s.uses.player.sleight, 1, 'the use is kept');
+  assert.ok(Engine.sleight(s, 'player', cap, edge));
+  assert.equal(s.phase, 'battle');
+  assert.ok(Engine.legalMoves(s, 'player').length > 0);
+  // The guard behind it: any action that leaves the side to move with no legal move ends the fight, stuck.
+  const t = mk();
+  Engine.defineAction({ id: 'testBoxIn', kind: 'free', canUse: (v, side) => v.phase === 'battle' && v.turn === side, targets: () => [null],
+    apply(st, side, target, fx) { fx.trade(t.cap, t.corner); return { data: { kind: 'testBoxIn' } }; } });
+  try {
+    assert.ok(Engine.useAction(t.s, 'player', 'testBoxIn', null));
+    assert.equal(t.s.phase, 'over');
+    assert.equal(t.s.winner, 'enemy');
+    assert.equal(t.s.reason, 'stuck');
+  } finally { delete Engine.ACTIONS.testBoxIn; }
+});
+
+test('review: a draw-back given by Wary or the sappers’ rule fires as that rule, and telemetry counts it there', () => {
+  // A Wary Major that attacks a Captain and would lose.
+  const s = hand([['major', 3, 2], ['banner', 7, 7]], [['captain', 2, 2], ['banner', 0, 7]], 'battle');
+  s.armies = { player: { major: 1, banner: 1 }, enemy: { captain: 1, banner: 1 } };
+  Engine.byId(s, 'p0').quirks = ['wary'];
+  s.phase = 'deploy'; Engine.startBattle(s);
+  assert.deepEqual(Engine.byId(s, 'p0').withdrawFrom, ['wary']);
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 });
+  assert.equal(ev.attack.result, 'withdrew');
+  assert.deepEqual(ev.fired.map(e => e.rule), ['wary']);
+  assert.equal(ev.fired[0].data.kind, 'withdraw', 'still a draw-back for the report');
+  const t = blankTele();
+  Sim.record(t, s, ev, new Set());
+  assert.equal(t.fired['wary|player'], 1);
+  assert.ok(!t.fired['withdraw|player']);
+  assert.match(C.firedText(ev.fired[0], 'player', s), /draws back/);
+  assert.equal(C.firedKind(ev.fired[0]), 'reveal');
+  assert.ok(C.RULE_TIPS.wary && C.RULE_TIPS.sapperWithdraw);
+  // A Wary seer with the Planchette: her own two first, then Wary's; each fires as its rule.
+  const w = hand([['seer', 3, 2], ['banner', 7, 7]], [['captain', 2, 2], ['banner', 0, 7]], 'battle');
+  w.armies = { player: { seer: 1, banner: 1 }, enemy: { captain: 1, banner: 1 } };
+  w.mods.player.extraWithdraw = 1;
+  Engine.byId(w, 'p0').quirks = ['wary'];
+  w.phase = 'deploy'; Engine.startBattle(w);
+  const rules = [];
+  for (let i = 0; i < 3; i++) { w.turn = 'player'; rules.push(Engine.applyMove(w, { pieceId: 'p0', r: 2, c: 2 }).fired[0].rule); }
+  assert.deepEqual(rules, ['withdraw', 'withdraw', 'wary']);
+  // A count with no sources (an older save, a hand-set count) is the withdraw rule's own.
+  const o = hand([['major', 3, 2], ['banner', 7, 7]], [['captain', 2, 2], ['banner', 0, 7]], 'battle');
+  Engine.byId(o, 'p0').withdraws = 1;
+  assert.equal(Engine.applyMove(o, { pieceId: 'p0', r: 2, c: 2 }).fired[0].rule, 'withdraw');
+});
+
+test('review: the Mourner’s grief reveals reach the telemetry as twists', () => {
+  let grief = 0, twist = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    const t = Sim.playFloorFight(seed, 0, 'naive', { boss: 'mourner' }, 'boss');
+    grief += t.twists.grief; twist += t.reveals['player|twist'] || 0;
+  }
+  assert.ok(grief > 0, 'grief found something out');
+  assert.equal(twist, grief, 'every grief reveal is counted, by cause');
+});
+
+test('review: a horror found out again after a mend counts as identified again', () => {
+  const s = hand([['captain', 3, 2], ['captain', 6, 4], ['banner', 7, 7]], [['runner', 2, 2], ['sapper', 1, 5], ['mine', 0, 3], ['banner', 0, 7]], 'battle');
+  s.armies = { player: { captain: 2, banner: 1 }, enemy: { runner: 1, sapper: 1, mine: 1, banner: 1 } };
+  const t = blankTele(), known = new Set();
+  Sim.record(t, s, Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 }), known);
+  assert.ok(known.has('e0'), 'the runner, found out by the fight');
+  const before = t.identified.fight;
+  // The Restorer mends it: it stands again, face down, and what was known of it is forgotten.
+  const id = Engine.mendOne(s, 'enemy');
+  assert.equal(id, 'e0');
+  Sim.record(t, s, { fired: [], reveals: [], mended: id }, known);
+  assert.ok(!known.has('e0'), 'unknown again');
+  // A fight finds it out again: a new identification.
+  // (It has walked out to a3, unmarked; the second Captain meets it there.)
+  const e0 = Engine.byId(s, 'e0'), p1 = Engine.byId(s, 'p1');
+  e0.r = 3; e0.c = 0; p1.r = 4; p1.c = 0;
+  s.turn = 'player';
+  Sim.record(t, s, Engine.applyMove(s, { pieceId: 'p1', r: 3, c: 0 }), known);
+  assert.equal(t.identified.fight, before + 1);
 });

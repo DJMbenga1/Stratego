@@ -108,8 +108,9 @@ function tally(t, ev) {
 }
 
 /* Telemetry for one event (a move, or the fight's start): its rule firings, what it found out and why, and which
- * horrors the player can now name. A horror counts as identified the first time it is revealed or Deduce leaves
- * it one candidate. The credit goes to the cause of that last narrowing:
+ * horrors the player can now name. A horror counts as identified each time it is revealed or Deduce leaves it one
+ * candidate after being unknown (at first, or again after a shuffle, a mend or Shade undid what was known). The
+ * credit goes to the cause of that last narrowing:
  *   revealed: what revealed it (ev.revealCause: 'fight', 'start', 'eye', 'twist', 'tide', 'rule:<id>', 'act:<id>');
  *   deduced: a rule whose firing names the piece, else 'move' when its own move narrowed it, else the cause of the
  *   event's first reveal of a horror (a count closing after a fight elsewhere credits 'fight'), else 'fight' after
@@ -128,9 +129,18 @@ function record(t, g, ev, known, label) {
     const k = p.owner + '|' + (causeOf[id] || label || 'rule');
     t.reveals[k] = (t.reveals[k] || 0) + 1;
   }
+  // A horror known before can be unknown again: a shuffle or Shade wipes the notes on it, a mend or a raise
+  // stands it up face down, an unseen trade rewrites them. It leaves `known`, so finding it out again counts.
+  let b = null;
+  for (const id of Array.from(known)) {
+    const p = g.pieces.find(x => x.id === id);
+    if (!p || !p.alive || p.revealed) continue;
+    if (!b) b = playerBelief(g);
+    const bp = b.pieces[p.id];
+    if (!bp || bp.cands.length !== 1) known.delete(id);
+  }
   const horrors = g.pieces.filter(p => p.owner === 'enemy' && !known.has(p.id));
   if (!horrors.length) return;
-  let b = null;
   const firstHorrorReveal = reveals.find(id => { const p = g.pieces.find(x => x.id === id); return p && p.owner === 'enemy'; });
   const realFired = (ev.fired || []).filter(e => !(e.data && (e.data.tooDeep || e.data.refused)));
   for (const p of horrors) {

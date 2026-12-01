@@ -519,6 +519,13 @@
       return e;
     });
     if (gev.fired.length) res.fired = (res.fired || []).concat(gev.fired);
+    // What grief found out joins the event's reveals and their causes, as every other reveal does (a fight's
+    // start keeps every piece in res.allReveals, a move in ev.reveals), so the telemetry counts it.
+    if (gev.reveals.length) {
+      const into = res.allReveals || (res.reveals = res.reveals || []);
+      for (const id of gev.reveals) if (into.indexOf(id) < 0) into.push(id);
+      res.revealCause = Object.assign(res.revealCause || {}, gev.revealCause);
+    }
   }
 
   function playerMove(run, move) {

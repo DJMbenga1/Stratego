@@ -24,7 +24,9 @@
 
     /* ---------- Withdrawals ----------
      * A piece's own withdrawals (p.withdraws) are the sum of what these rules give it as the fight starts; the
-     * first rule with a rescue that can save a losing attacker does, in this order. */
+     * first rule with a rescue that can save a losing attacker does, in this order. The withdraw rescue spends
+     * them all and reports each under the rule that gave it (p.withdrawFrom), so Wary and sapperWithdraw fire as
+     * themselves. */
     defineRule({
       id: 'withdraw', always: true,
       // A seer (the Medium, the Listener) can draw back from one attack that goes wrong each fight; the
@@ -34,7 +36,9 @@
         const p = ctx.attacker;
         if (!(p.withdraws > 0)) return null;
         p.withdraws--;
-        return { ids: [p.id, ctx.defender.id], data: { kind: 'withdraw', type: p.type } };
+        // Report under the rule that gave this draw-back (an older save or a hand-set count: this rule's own).
+        const from = Array.isArray(p.withdrawFrom) && p.withdrawFrom.length ? p.withdrawFrom.shift() : 'withdraw';
+        return { rule: from, ids: [p.id, ctx.defender.id], data: { kind: 'withdraw', type: p.type, source: from } };
       },
     });
     defineRule({ id: 'sapperWithdraw', withdraws: (s, p) => (p.type === 'sapper' ? 1 : 0) });
@@ -134,9 +138,22 @@
     defineAction({
       id: 'sleight', key: 'Q', kind: 'free', uses: m => m.sleight || 0,
       canUse: (view, side) => myTurn(view, side) && (view.uses[side].sleight || 0) > 0 && sleightIds(view, side).length >= 2,
+      // A trade that would leave the holder no legal move (it boxes the only free piece in) is never offered: the
+      // holder knows its own pieces, so the view can try each trade. Only a side whose every free piece is in the
+      // pair needs the trial; a piece outside it keeps its moves (squares do not change, only faces).
       targets(view, side) {
         const ids = sleightIds(view, side), out = [];
-        for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) out.push({ a: ids[i], b: ids[j] });
+        const v0 = Object.assign({}, view, { extra: null });
+        const free = mine(view, side).filter(p => Engine.movesFor(v0, p).length).map(p => p.id);
+        const keeps = (a, b) => {
+          if (free.some(id => id !== a && id !== b)) return true;
+          const pa = view.pieces.find(p => p.id === a), pb = view.pieces.find(p => p.id === b);
+          const qa = Object.assign({}, pa, { type: pb.type, quirks: pb.quirks, moveOnce: pb.moveOnce });
+          const qb = Object.assign({}, pb, { type: pa.type, quirks: pa.quirks, moveOnce: pa.moveOnce });
+          const v = Object.assign({}, v0, { pieces: view.pieces.map(p => (p === pa ? qa : p === pb ? qb : p)) });
+          return Engine.legalMoves(v, side).length > 0;
+        };
+        for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (keeps(ids[i], ids[j])) out.push({ a: ids[i], b: ids[j] });
         return out;
       },
       apply(s, side, t, fx) {
