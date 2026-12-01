@@ -312,12 +312,14 @@ test('disguises break when the piece does something its false rank cannot', () =
   Engine.placeArmy(s, 'enemy', [
     { type: 'runner', r: 1, c: 0 }, { type: 'runner', r: 1, c: 2 }, { type: 'warlord', r: 1, c: 3 },
     { type: 'captain', r: 1, c: 5 }, { type: 'mine', r: 0, c: 0 }, { type: 'banner', r: 0, c: 3 }]);
-  Engine.setMask(s, 'p1', 'captain');      // runner on c2 dressed as a captain
+  // Ids are shuffled (an id never names a piece), so find the runner on c2 by its square.
+  const id = Engine.pieceAt(s, 4, 2).id;
+  Engine.setMask(s, id, 'captain');      // runner on c2 dressed as a captain
   Engine.startBattle(s);
-  const ev = Engine.applyMove(s, { pieceId: 'p1', r: 2, c: 2 });   // runs two squares: no captain can
-  assert.equal(Engine.byId(s, 'p1').mask, null);
-  assert.ok(ev.notes.some(n => n.kind === 'maskBroken' && n.id === 'p1'));
-  assert.equal(Engine.byId(s, 'p1').revealed, false);
+  const ev = Engine.applyMove(s, { pieceId: id, r: 2, c: 2 });   // runs two squares: no captain can
+  assert.equal(Engine.byId(s, id).mask, null);
+  assert.ok(ev.notes.some(n => n.kind === 'maskBroken' && n.id === id));
+  assert.equal(Engine.byId(s, id).revealed, false);
 });
 
 test('quick quirk moves two squares; the enemy reads it as a Runner', () => {
@@ -425,7 +427,7 @@ test('a seer draws back from one attack that goes wrong, and both pieces are rev
 
 test('the Lantern lets any piece draw back once a fight; Forgery-sense wins against a Counterfeit', () => {
   const s = setup([['captain', 2, 0], ['runner', 4, 4], ['banner', 5, 5]], [['warlord', 1, 0], ['mine', 3, 4], ['banner', 0, 5]]);
-  s.mods.player.anyWithdraw = 1;
+  s.mods.player.anyWithdraw = 1; Engine.fillUses(s);   // uses are filled as a fight starts (no lazy counters)
   const ev = Engine.applyMove(s, { pieceId: 'p0', r: 1, c: 0 });
   assert.equal(ev.attack.result, 'withdrew');
   assert.ok(ev.attack.byLantern);
@@ -459,7 +461,7 @@ test('doctrines: formation and the pack win ties; the Walking Engine; disguises 
 
 test('doctrines: Forward! moves two different pieces in one turn', () => {
   const s = setup([['captain', 5, 0], ['runner', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5], ['runner', 0, 3]]);
-  s.mods.player.forward = 1;
+  s.mods.player.forward = 1; Engine.fillUses(s);   // uses are filled as a fight starts (no lazy counters)
   assert.ok(Engine.useForward(s, 'player'));
   const ev = Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
   assert.ok(ev.forward);
@@ -488,7 +490,7 @@ test('doctrines: tunnels go under shelving without looking like a run; sleight t
   Engine.applyMove(s, mv);
   assert.equal(p.movedFar, false);
   const t = setup([['captain', 5, 0], ['runner', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
-  t.mods.player.sleight = 1;
+  t.mods.player.sleight = 1; Engine.fillUses(t);
   assert.ok(Engine.sleight(t, 'player', 'p0', 'p1'));
   assert.equal(Engine.byId(t, 'p0').type, 'runner');
   assert.equal(Engine.byId(t, 'p1').type, 'captain');
@@ -507,14 +509,14 @@ test('doctrines: the horrors learn nothing from an unreadable side’s movement'
 test('review fixes: Forward! never locks a fight; the resting engine never loses by being stuck', () => {
   // The first piece's move takes the only square the other could use: the turn ends as usual.
   const s = setup([['captain', 5, 0], ['sapper', 3, 0], ['banner', 5, 1], ['mine', 4, 1]], [['runner', 0, 5], ['banner', 0, 4]]);
-  s.mods.player.forward = 1;
+  s.mods.player.forward = 1; Engine.fillUses(s);   // uses are filled as a fight starts (no lazy counters)
   assert.ok(Engine.useForward(s, 'player'));
   Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 0 });   // the captain is now boxed in
   assert.equal(s.turn, 'enemy');
   assert.equal(s.phase, 'battle');
   // After a free first move, the same piece offers no moves.
   const t = setup([['captain', 5, 0], ['runner', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
-  t.mods.player.forward = 1; Engine.useForward(t, 'player');
+  t.mods.player.forward = 1; Engine.fillUses(t); Engine.useForward(t, 'player');
   Engine.applyMove(t, { pieceId: 'p0', r: 4, c: 0 });
   assert.equal(Engine.movesFor(t, Engine.byId(t, 'p0')).length, 0);
   // The engine moves on an even turn when it is the last piece that can move.
@@ -535,7 +537,7 @@ test('review fixes: shuffles carry withdrawals; sleight leaves disguises where t
   }
   for (const p of s.pieces.filter(p => p.owner === 'enemy' && p.type !== 'banner')) assert.equal(p.withdraws || 0, p.type === 'seer' ? 1 : 0);
   const t = setup([['seer', 5, 0], ['captain', 5, 1], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5]]);
-  t.mods.player.sleight = 1; Engine.byId(t, 'p0').mask = 'captain';
+  t.mods.player.sleight = 1; Engine.fillUses(t); Engine.byId(t, 'p0').mask = 'captain';
   const before = JSON.stringify(Engine.viewFor(t, 'enemy').pieces.map(p => [p.id, p.type]));
   Engine.sleight(t, 'player', 'p0', 'p1');
   assert.equal(JSON.stringify(Engine.viewFor(t, 'enemy').pieces.map(p => [p.id, p.type])), before);
@@ -565,7 +567,7 @@ test('master doctrines: every tie and draw-back rule works on the horror side', 
   assert.equal(R(s, 'p0', 2, 2), 'both');
   // anyWithdraw 2: twice a fight a losing horror attack draws back; the third falls
   s = setup([['captain', 3, 2], ['banner', 5, 5]], [['runner', 2, 2], ['seer', 0, 0], ['banner', 0, 5]]);
-  s.mods.enemy.anyWithdraw = 2;
+  s.mods.enemy.anyWithdraw = 2; Engine.fillUses(s);
   for (const want of ['withdrew', 'withdrew', 'defender']) { s.turn = 'enemy'; assert.equal(R(s, 'e0', 3, 2), want); }
   assert.equal(Engine.byId(s, 'e0').alive, false);
   // captainTies, warlordTies, tiesWin

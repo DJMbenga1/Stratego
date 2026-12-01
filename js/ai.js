@@ -100,27 +100,11 @@
 
   function beliefs(view) {
     const opp = Engine.opponent(view.side);
-    return Deduce.deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts);
+    return Deduce.deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts, { zones: view.zones });
   }
 
-  /* From the view's side: probability that the attacker beats the defender.
-   * One of the two is the viewer's own piece (type known), the other is guessed. */
-  /* A piece's quirks for a fight it would have standing at (r, c): its own (when the viewer can see them)
-   * plus the tie-winning doctrines that depend on who stands beside it (formation; pack when attacking).
-   * `type` is the piece's type, or a guess at it for a hidden opponent. Friends of unknown type count
-   * for formation, never for pack. */
-  function posQuirks(view, p, type, r, c, attacking, foeId, goneId) {
-    const m = view.mods[p.owner] || {}, out = (p.quirks || []).slice();
-    if (!m.formation && !(attacking && m.pack)) return out;
-    const near = pred => Engine.DIRS.some(([dr, dc]) => {
-      const f = Engine.inBounds(view, r + dr, c + dc) && Engine.pieceAt(view, r + dr, c + dc);
-      return f && f.id !== p.id && f.id !== foeId && f.id !== goneId && f.owner === p.owner && f.alive && pred(f);
-    });
-    if (m.formation && near(() => true)) out.push('steady');
-    else if (attacking && m.pack && m.pack.indexOf(type) >= 0 && near(f => f.type && m.pack.indexOf(f.type) >= 0)) out.push('steady');
-    return out;
-  }
-
+  /* From the view's side: probability that the attacker beats the defender. One of the two is the viewer's
+   * own piece (type known), the other is guessed. The odds go through Engine.fightOpts, as the engine's do. */
   function estimate(view, attackerId, defenderId, belief) {
     belief = belief || beliefs(view);
     const att = view.pieces.find(p => p.id === attackerId), def = view.pieces.find(p => p.id === defenderId);
@@ -128,9 +112,7 @@
     const distD = def.owner === view.side ? { [def.type]: 1 } : Deduce.distOf(belief, def);
     let win = 0;
     for (const a in distA) for (const d in distD) {
-      const opts = { attMods: view.mods[att.owner], defMods: view.mods[def.owner],
-        attQuirks: posQuirks(view, att, a, att.r, att.c, true, def.id), defQuirks: posQuirks(view, def, d, def.r, def.c, false, att.id) };
-      const r = Engine.outcome(a, d, opts);
+      const r = Engine.outcome(a, d, Engine.fightOpts(view, att, def, { attType: a, defType: d }));
       if (r === 'attacker' || r === 'capture') win += distA[a] * distD[d];
     }
     return win;
@@ -184,13 +166,21 @@
     const val = makeValuer(view);
     const oppAlive = view.pieces.filter(p => p.owner === opp && p.alive);
     const dist = q => Deduce.distOf(belief, q);
-    const myMods = view.mods[me], oppMods = view.mods[opp];
+    const myMods = view.mods[me];
     const myBanner = view.pieces.find(p => p.owner === me && p.alive && p.type === 'banner');
-    // oq: the opponent piece's quirks in that fight (its formation or pack ties), when known.
-    const out = (a, d, attMine, quirks, oq) => Engine.outcome(a, d, attMine
-      ? { attMods: myMods, defMods: oppMods, attQuirks: quirks, defQuirks: oq }
-      : { attMods: oppMods, defMods: myMods, defQuirks: quirks, attQuirks: oq });
-    const myPool = view.withdrawLeft ? view.withdrawLeft[me] : (myMods.anyWithdraw || 0);
+    // One fight, through the engine's own builder: att of type a on def of type d, either standing on another
+    // square (attAt, defAt) and with one piece gone from the board (the target of the move being scored).
+    // The options depend on the attacker's type only through the pack, and on the defender's not at all (a pack
+    // wins ties only attacking), so they are kept per fight and per pack membership.
+    const optCache = new Map();
+    const inPack = (q, t) => { const m = view.mods[q.owner]; return m && m.pack && m.pack.indexOf(t) >= 0 ? 1 : 0; };
+    const out = (att, def, a, d, attAt, defAt, gone) => {
+      const key = att.id + '>' + def.id + '|' + (attAt || '') + '|' + (defAt || '') + '|' + (gone || '') + '|' + inPack(att, a);
+      let o = optCache.get(key);
+      if (!o) { o = Engine.fightOpts(view, att, def, { attType: a, defType: d, attAt, defAt, gone }); optCache.set(key, o); }
+      return Engine.outcome(a, d, o);
+    };
+    const myPool = view.uses && view.uses[me] && 'anyWithdraw' in view.uses[me] ? view.uses[me].anyWithdraw : (myMods.anyWithdraw || 0);
 
     function clearLine(r1, c1, r2, c2) {
       const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
@@ -214,12 +204,11 @@
         else if ((q.r === r || q.c === c) && clearLine(q.r, q.c, r, c)) reach = -1;
         if (!reach) continue;
         const dq = dist(q);
-        const mine = posQuirks(view, p, p.type, r, c, false, q.id);
         let pr = 0;
         for (const ty in dq) {
           if (!INFO[ty].mover) continue;
           if (reach === -1 && !INFO[ty].far) continue;
-          const res = out(ty, p.type, false, mine, posQuirks(view, q, ty, q.r, q.c, true, p.id, ignoreId));
+          const res = out(q, p, ty, p.type, null, [r, c], ignoreId);
           if (res === 'attacker' || res === 'capture') pr += dq[ty];
           else if (res === 'both') pr += dq[ty] * 0.5;
         }
@@ -240,17 +229,15 @@
         v += (dq.banner || 0) * 2.2 * w;
         let prey = 0, danger = 0, win = 0, lose = 0;
         if (q.id === goneId) continue;
-        const atk = posQuirks(view, p, p.type, r, c, true, q.id), def = posQuirks(view, p, p.type, r, c, false, q.id);
         for (const ty in dq) {
-          const res = out(p.type, ty, true, atk, posQuirks(view, q, ty, q.r, q.c, false, p.id, goneId));
+          const res = out(p, q, p.type, ty, [r, c], null, goneId);
           if (res === 'attacker' && ty !== 'banner') prey += dq[ty] * val(ty, opp);
           if (res === 'attacker' || res === 'capture') win += dq[ty];
           if (res === 'defender') lose += dq[ty];
-          if (INFO[ty].mover && out(ty, p.type, false, def, posQuirks(view, q, ty, q.r, q.c, true, p.id, goneId)) === 'attacker') danger += dq[ty];
+          if (INFO[ty].mover && out(q, p, ty, p.type, null, [r, c], goneId) === 'attacker') danger += dq[ty];
         }
         v += prey * 0.25 * w;
         v -= danger * val(p.type, me) * 0.12 * w;
-        if (p.gazes > 0 && !q.revealed) v += entropy(dq) * 0.25 * w;
         if (myBanner) {
           const db = Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c);
           if (db <= 3) v += (win - lose) * 1.2 * w * (4 - db) / 3;
@@ -263,13 +250,6 @@
       const p = view.pieces.find(x => x.id === m.pieceId);
       const pv = val(p.type, me);
       const noise = opts.noise === false ? 0 : (rng() - 0.5) * 0.3;
-      if (m.gaze) {
-        const q = view.pieces.find(x => x.id === m.gaze);
-        const dq = dist(q);
-        let worth = 0;
-        for (const ty in dq) worth += dq[ty] * Math.min(val(ty, opp), 9);
-        return entropy(dq) * 0.9 + worth * 0.12 + 0.2 + noise;
-      }
       const here = threatAt(p.r, p.c, p, p.revealed, null);
       const back = p.lastFrom && p.lastFrom[0] === m.r && p.lastFrom[1] === m.c ? -0.35 : 0;
       const far = Math.abs(m.r - p.r) + Math.abs(m.c - p.c) > 1;
@@ -283,11 +263,10 @@
       const dq = dist(q);
       // A piece that can still draw back loses nothing by an attack that goes wrong; it only shows itself.
       const safe = p.withdraws > 0 || myPool > 0;
-      const atk = posQuirks(view, p, p.type, p.r, p.c, true, q.id);
       let ev = 0, survive = 0;   // survive: the chance the attacker ends up standing on the target square
       for (const ty in dq) {
         const pr = dq[ty];
-        const res = out(p.type, ty, true, atk, posQuirks(view, q, ty, q.r, q.c, false, p.id));
+        const res = out(p, q, p.type, ty);
         if (res === 'capture') { ev += pr * 1000; survive += pr; }
         else if (res === 'attacker') { ev += pr * val(ty, opp); survive += pr; }
         else if (res === 'defender') { if (!safe) ev -= pr * pv * 1.25; }   // a withdrawal stays where it was
@@ -305,8 +284,7 @@
       return s + noise;
     }
 
-    // h: how uncertain a study's target is (bits), so a free study can be taken first.
-    return moves.map(m => ({ m, s: score(m), h: m.gaze ? entropy(dist(view.pieces.find(x => x.id === m.gaze))) : 0 }));
+    return moves.map(m => ({ m, s: score(m) }));
   }
 
   function chooseMove(view, opts) {
@@ -315,9 +293,6 @@
     const temperature = opts.temperature == null ? 0.3 : opts.temperature;
     const scored = scoreMoves(view, opts);
     if (!scored.length) return null;
-    // A study costs no turn: take it first when the piece beside us is still a question.
-    const free = scored.filter(x => x.m.gaze && x.h > 0.3);
-    if (free.length) return free.reduce((a, b) => (b.s > a.s ? b : a)).m;
     const best = Math.max(...scored.map(x => x.s));
     if (temperature <= 0) return scored.find(x => x.s === best).m;
     let total = 0;
@@ -327,5 +302,5 @@
     return scored[scored.length - 1].m;
   }
 
-  return { chooseSetup, chooseMove, scoreMoves, beliefs, estimate, posQuirks, bannerExposed, openLanes, laneColumns };
+  return { chooseSetup, chooseMove, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

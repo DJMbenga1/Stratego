@@ -1,6 +1,6 @@
 # The roguelike layer: armies, modifiers and rewards
 
-This plan turns the descent into an army-building roguelike without loosening the Stratego at its centre. It answers the owner's nine-point brief and his later ruling that **revealing hidden pieces is allowed as a power-up**. It merges three design angles (intelligence and deception; fortification and engineering; mobility and the army economy), written on 30 November 2026. It was revised the same day after two reviews, and again on 1 December 2026, after the owner removed the listening mechanic (horrors make no sounds) and took the Ranks box, the Inspect panel and the Field notes off the fight screen. Both sets of changes are listed at the end of section 10. Nothing in it is built yet.
+This plan turns the descent into an army-building roguelike without loosening the Stratego at its centre. It answers the owner's nine-point brief and his later ruling that **revealing hidden pieces is allowed as a power-up**. It merges three design angles (intelligence and deception; fortification and engineering; mobility and the army economy), written on 30 November 2026. It was revised the same day after two reviews; again on 1 December 2026, after the owner removed the listening mechanic (horrors make no sounds) and took the Ranks box, the Inspect panel and the Field notes off the fight screen; and a third time the same day, after the owner replaced the Command budget with a flat cap of 13 pieces and horrors that scale on the strength you field (section 4). All three sets of changes are listed at the end of section 10. Nothing in it is built yet.
 
 Each item names the files and functions it touches. Line numbers are as of commit c19e5c2 (the sounds' removal) and will drift; the function names are the anchor. `js/ui.js` numbers are the least reliable, because the fight screen is being reworked. Each pass in section 9 fits in one session.
 
@@ -102,12 +102,12 @@ One rule registry, one engine path, both sides.
 | File | Change |
 |---|---|
 | `js/rules.js` (new) | The registry: every rule's mechanics, as `install(Engine)`. Loaded right after `engine.js` in `index.html`. In Node, `engine.js` calls `require('./rules.js')(Engine)` after setting `module.exports`. `tools/build-artifact.js` inlines it with no change, because it inlines every `<script src>`. |
-| `js/engine.js` | `defineRule`, `fire`, `ACTIONS`, `useAction`, `explain`, `fightOpts`, a shared `fightQuirks`, `reachOf`, `learn`, `forget`, `trade`, `enterPiece`, `prodOne`; `reveal(s, p, cause)`; counters (including Sights) in `startBattle`; a whitelist `viewFor`; shuffled ids in `placeArmy`; the Command-share time limit in `checkEnd`. Deletes `senseAround`. |
+| `js/engine.js` | `defineRule`, `fire`, `ACTIONS`, `useAction`, `explain`, `fightOpts`, a shared `fightQuirks`, `reachOf`, `learn`, `forget`, `trade`, `enterPiece`, `prodOne`; `reveal(s, p, cause)`; counters (including Sights) in `startBattle`; a whitelist `viewFor`; shuffled ids in `placeArmy`; the time limit scored by the share of strength standing (`Engine.STRENGTH`) in `checkEnd`. Deletes `senseAround`. |
 | `js/deduce.js` | `deduce(pieces, army, facts, opts)` with `opts.zones`, `opts.staticSteps`, `opts.shownMay`, `opts.farTypes`; relaxation reordered (section 7). |
 | `js/ai.js` | Uses `Engine.fightOpts` and `Engine.reachOf`; `makeValuer` reads each rule's `ai.value`; `chooseSetup` takes `avoid` and `spreadTraps`; new `AI.freeActions(view)` and `AI.chooseDeploy(view)`; handles extra-move states and passes. |
-| `js/run.js` | `Run.TRIGGERS` for run-level rules; Command (`commandCost`, `commandLimit`, `hostList`, `shrinkSteps`, a greedy `defaultFielded`, `benchAdd`/`benchRemove`, the two-step deploy); reward lanes, pity, the stair choice, camp Study and Dismiss; `relicDraw(run, source)` replacing bare `giveRandomRelic`; Case files moved out of `beginFight` into the registry (3.8); `sanitize` on load. |
-| `js/content.js` | Relic records gain `tags`, `works`, `against`, `floorMin`, `party`, `order`; `FIRED[rule](entry, observer)` sentences; new `QUIRKS`; `SPECIALISTS`; `COMMAND`, `COST`, `OVER_C`, `RARITY_ODDS`, `PROVISIONS`. `C.rules` lists player relic effects on a rank. |
-| `js/ui.js`, `css/style.css` | `handleEvent` loops over `ev.fired` into the one-line report; one button per action in the row under the board; the two-step deploy with the Command bar; new offer cards; a "Rules in force" card; the Sights counter under each army column; fact badges and per-ability badges on the board; the details card shows why each fact holds, and scrolls. Nothing is added back to the side of the screen: the board stays the largest thing on it. |
+| `js/run.js` | `Run.TRIGGERS` for run-level rules; the cap and strength scaling (`strengthOf`, `hostList`, `shrinkSteps`, `defaultFielded` from `run.lineup`, `benchAdd`/`benchRemove`/`benchSwap`, the roster cap, the two-step deploy); reward lanes, pity, the stair choice, camp Study and Dismiss; `relicDraw(run, source)` replacing bare `giveRandomRelic`; Case files moved out of `beginFight` into the registry (3.8); `sanitize` on load. |
+| `js/content.js` | Relic records gain `tags`, `works`, `against`, `floorMin`, `party`, `order`; `FIRED[rule](entry, observer)` sentences; new `QUIRKS`; `SPECIALISTS`; `CAP`, `ROSTER_CAP`, `SCALE_S`, `OVER_S`, `TRAP_STRENGTH`, `STRENGTH_RARE`, `RARITY_ODDS`, `PROVISIONS`. `C.rules` lists player relic effects on a rank. |
+| `js/ui.js`, `css/style.css` | `handleEvent` loops over `ev.fired` into the one-line report; one button per action in the row under the board; the two-step deploy with the lineup bar ("Pieces 13/13 · Horrors: ...") and the horrors' army column updated live; new offer cards; a "Rules in force" card; the Sights counter under each army column; fact badges and per-ability badges on the board; the details card shows why each fact holds, and scrolls. Nothing is added back to the side of the screen: the board stays the largest thing on it. |
 | `js/art-icons.js` | One `r_*` icon per new relic, one badge per ability, a barricade tile, a Sight pip. |
 | `tools/playbot/*` | Action candidates, deploy actions, fielding, reward scoring, a view-built `sampleWorld`, telemetry (section 8). |
 | `test/rules.test.js` (new) | Added to `npm test`. |
@@ -212,11 +212,11 @@ Hooks that are not events:
 - **Public, per side:** `mods`, `uses` (except rules with `seen: 'owner'`; Sights are always public), `extra`, `withdrawLeft`, `lakeGrid`.
 - **Hidden:** `quirks` (but see section 7: abilities of a piece revealed by a fight become public, if the owner agrees; Bodyguard's always does), `mask`, `unit`, `kills`, `withdraws`, `moveOnce`, and `killedBy` once the killer has gone face down again.
 - `opts.shownMay` (False Colors) reads only the holder's public mods, never a per-piece flag: with False Colors held, every `'start'` face of a non-mover kind may also be a trap.
-- `placeArmy` numbers pieces by a seeded permutation, not by layout order, so ids stop naming the banner.
+- `placeArmy` numbers pieces by a seeded permutation, not by layout order, so ids stop naming the banner, and lists them in `s.pieces` in id order, so a view's piece order does not name it either.
 - `viewFor` copies `mods` and `lakeGrid` instead of passing them by reference.
 
 ### 3.8 Run-level rules
-`Run.TRIGGERS` covers rules that live outside a fight: `fieldCost` (Human Wave, Professional Army's cap), `fightSetup`, `fightWon`, `reward`, `stair`, `camp`. Same shape (`{ id, run: flag, on: {...} }`), read through `effects(run).run`. These are player-only, like silver and sanity. A run-level rule that changes what happens in a fight sets an engine mod at fight start, so the horrors' view and the "Rules in force" card show it: Professional Army sets `armyWithdraw`, and the Asylum's Case files set `caseFiles: min(3, run.mastersSlain)`.
+`Run.TRIGGERS` covers rules that live outside a fight: `fieldCap` (Human Wave's two extra places for 1s and 2s, and its limit on 6s and 7s), `fightSetup` (Professional Army's check on the lineup's size), `fightWon`, `reward`, `stair`, `camp`. Same shape (`{ id, run: flag, on: {...} }`), read through `effects(run).run`. These are player-only, like silver and sanity. A run-level rule that changes what happens in a fight sets an engine mod at fight start, so the horrors' view and the "Rules in force" card show it: Professional Army sets `armyWithdraw` when you field 10 pieces or fewer, and the Asylum's Case files set `caseFiles: min(3, run.mastersSlain)`.
 
 **Case files move into the registry (pass 1).** A `fightStart` rule, `caseFiles` (`reveals: true`, `seen: 'all'`), reveals that many hidden horrors, never the Volume, through `fx.reveal(id, 'rule')`. Each spends a Sight and is marked `seen: 'rule'` in both views, so the horrors know those pieces are known. It picks with `s.ruleRng` instead of `rand(run)`. The start note keeps its `casefile` kind for the report, Run still charges each sighting's ordinary sanity (`applyRevealCosts`), and `beginFight` loses its loop. It is a track, so it stays player-only and is never given to a master.
 
@@ -232,57 +232,71 @@ Hooks that are not events:
 - **The endcard** counts each relic's firings that fight.
 
 ### 3.10 Saves
-- All new state is plain JSON on `g`, `g.mods` or `run`: `s.uses`, `s.extra`, `s.moves`, `s.movedThisTurn`, `s.factWhy`, `s.zones`, `s.deployChoices`, `s.ruleRng`, `p.seen`, `p.steps`, `p.far`, `p.pinned`, `run.command`, `run.commandBonus`, `run.commission`, `run.lineup`, `run.pity`, `run.raresOffered`, `run.order` (Standing Order), `run.fight.host`, `run.fight.report`, `u.drill`.
+- All new state is plain JSON on `g`, `g.mods` or `run`: `s.uses`, `s.extra`, `s.moves`, `s.movedThisTurn`, `s.factWhy`, `s.zones`, `s.deployChoices`, `s.ruleRng`, `p.seen`, `p.steps`, `p.far`, `p.pinned`, `u.trackSteps`, `run.lineup`, `run.pity`, `run.raresOffered`, `run.order` (Standing Order), `run.fight.host`, `run.fight.report`, `u.drill`.
 - `run.version` goes to 4 (run.js:43; gates at ui.js:522 and 1425). Older saves are not resumed, as today.
 - `Run.sanitize(run)` drops unknown relic and quirk ids on load. Today an unknown id crashes rendering at a dozen `C.RELICS[id]` / `C.QUIRKS[q]` lookups.
 - The report line and the last move's firings are saved on `run.fight.report`, so a reload shows them. What was learned needs no log: it is saved as facts and zones on the game.
 
 ## 4. Army building
 
-### 4.1 Command
-Squares stay as they are: 15 pieces and the Volume, two rows deep. A second limit is added: **Command**. Prices follow what a piece trades for, not its rank: the martyr trades with anything that beats it, the trap destroys everything but a 3, the assassin kills the 7.
+The owner's decisions of 1 December 2026, after the audit (`docs/AUDIT-ARMY-LIMIT.md`), replace the Command budget of the earlier revisions. There is no Command, no price on a piece and no limit that grows. You field up to 13 pieces from a roster that keeps growing, and the horrors answer the strength of the 13 you chose. The player counts one thing, pieces, as in Stratego; the horrors' answer is shown, not calculated.
+
+### 4.1 The cap
+- **Up to 13 pieces of any kind, plus the Volume, on every floor.** `C.CAP = 13`. Any mix: 13 movers, or 9 movers and 4 traps, or fewer than 13. The 16 deploy squares stay as they are, so two or more squares of your two rows stay empty; the horrors keep all 16 (15 pieces and their Volume).
+- **The cap never grows.** No reward, relic, floor or track raises it. Only Human Wave bends it, for 1s and 2s alone (section 5, 32). Collecting pieces means choosing, never fielding more.
+- **Every starting party is 13 pieces**, so the first recruit already makes a choice. The audit's walks (the smart bot's choices, every fight counted as won, so upper bounds) put rosters at 17.9 pieces at Floor II, 20.7 at III, 23.6 at IV and 27.9 at V; with the roster cap of 20 (4.4), a quarter of the roster sits out each fight from Floor II and a third from Floor III.
+- **No limit on 7s.** You may field as many as you own. The horrors answer each one (4.2), and a lineup with three or more 7s meets a second assassin. (Human Wave, a Standing Order the player chooses, limits his 6s and 7s to two as its price.)
+- **Promotions you choose** (Promote, camp Train, the trader's Training) need no room and are never refused for strength. The promoted piece weighs more, so the horrors answer it at the next lineup. It still pays: a higher rank wins fights the old rank lost, and on Floors I-III an ordinary fight answers less than the whole gain (4.2's fight ratio is below 1 there).
+- **Track promotions are never answered.** The Grand Army's `fieldPromote` and the Works' rank refit were free under Command because they raised the limit by their cost; with no limit to raise, they keep that intent another way: `u.trackSteps` counts the ranks a track gave a piece, and the scaling weighs the piece as its rank lowered by that many steps along `C.PROMOTE` (a 4 the Grand Army raised to a 5 weighs as a 4). A chosen promotion of that piece then weighs from there up. A track is never a penalty. The turn limit still scores the piece at its real rank, because it measures what stands on the board.
+- **Commission is dropped.** It was Command toward your limit that the horrors did not scale on. With a flat cap it has nothing to act on, and either adaptation breaks a decision: "+1 to the cap" would make the field grow over a descent, which the cap exists to stop, and "a piece the horrors do not answer" would be hidden free strength the live preview could not explain. Its places on reward screens go to Teach (section 6).
+- **The Levy is adapted, not dropped** (4.5): a Marked runner that weighs nothing in the horrors' scaling. Its old "costs no Command" made it a free body; under the cap it costs a place, and its face, which starts every fight known, is the price for a body the horrors do not answer.
+
+### 4.2 The horrors scale on strength
+- **Strength.** Every piece you field has a hidden weight. The movers use `Engine.STRENGTH`, the table pass 1 builds in `js/engine.js` for the turn limit (`{ warlord: 5, captain: 4, colonel: 3, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1.5, martyr: 1.5 }`). It has no trap entry, because the turn limit counts movers only, so the scaling adds a trap weight of 1 (`C.TRAP_STRENGTH`) and counts the Volume as 0.
 
 | Piece | 7 | 6 | 5 | 4 | 3 | runner | seer | assassin | martyr | trap | Volume |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Command | 4 | 3 | 3 | 2 | 2 | 1 | 1 | 2 | 2 | 2 | 0 |
+| Weight | 5 | 4 | 3 | 2 | 2 | 1 | 1 | 1.5 | 1.5 | 1 | 0 |
 
-- A rare (tier-3) ability adds 1.
-- Starting parties cost 25-27 (checked against `STARTS`: grandarmy 26, dig 27, burglars 26, order 27, kennel 25, asylum 26, works 27; each has 13 pieces).
-- **Limit by floor:** `C.COMMAND = [28, 30, 33, 35, 38, 40]`. Commission adds to it (4.4).
-- Floor I lets a starting party add a 3 or two cheap pieces. From Floor II-III the roster is worth more Command than the limit, so every fight starts with a real choice of who goes.
-- A promotion you choose (Promote, camp Train, the trader's Training) costs Command at the new price (a 6 becoming a 7 costs 1 more).
-- **A promotion the expedition's track gives is free:** the Grand Army's `fieldPromote` and the Works' rank refit raise the descent's limit (`run.commandBonus`) by exactly the Command they add. A track is never a penalty. The horrors still scale on the piece's full price.
-- At most two 7s in an army. Promote, camp and Training refuse a third. Today there is no cap.
-
-### 4.2 The horrors scale on Command, not heads
-- **Scaling Command.** `C_f` is the Command you field at base prices: a piece that costs you less (a Levy, Human Wave's 1s and 2s) still counts at its base price, and a rare ability counts its +1. Commission's Command is subtracted (4.4). Traps count; the Volume does not.
-- **The horrors' budget.** `H = round(C_f × C.SCALE[k][act]) + depth`, never more than `C_f + C.OVER_C[k][act]` and never below the floor's own minimum host. `C.OVER_C` replaces the head-count `C.OVER` and is counted in Command: fight `[2, 2, 2, 4, 4, 4]`, elite `[2, 4, 4, 4, 4, 6]`, master `[2, 2, 4, 4, 4, 6]` (tuned in pass 3). The horrors' movers are priced on the same table; their traps and Volume come from the encounter, as today.
-- **Building the host.** `hostList(run, k, act, seed)` at `setupFight` draws movers from `MOVER_WEIGHTS` until the budget for the **largest** lineup you could field (`H_max`) is spent. If their squares fill first, it upgrades the cheapest drawn movers one price step at a time until the budget is spent. The old cheapest-first deletion (run.js:277-281) is gone.
-- **Shrinking it, monotonically.** `shrinkSteps(host, seed)` is a fixed, seeded list of one-Command steps: first remove a runner or seer, then (when none is left) lower the dearest officer one price step (7 → 6, 5 → 4, 3 → runner). Your actual lineup's budget `H` takes the first `H_max − H` steps. So one more Command on your side only ever adds a horror or raises one, and one less only ever removes or lowers one: toggling the bench is choosing a strength, never re-rolling an encounter.
-- **The assassin is kept.** If you field a 7, the host keeps at least one assassin: `hostList` adds one if the draw has none, and `shrinkSteps` never removes the last.
-- **What this means.** With the floor-I horror mix averaging about 1.8 Command a mover, a 15-piece swarm of about 24 Command meets about 11 horror movers, and a 9-piece elite of about 27 Command meets about 13. The elite faces more heads because its Command buys them, not because a trim strips their 1s. The host's shape follows its own draw.
-- **Two-step deploy.**
-  1. *Lineup:* you choose who fields. The bar shows "Command 26/28 · Squares 13/15 · Horrors: 22 Command". The horrors' Command updates live. Their army column shows the kinds it will hold, as every fight already does.
-  2. *Placement:* when you lock the lineup, the host is fixed and placed by `AI.chooseSetup`, called on a copy of the board that holds **no player pieces**, so it can never read your layout. Then you place your pieces, set disguises, pick Scout Report targets and switch Turned Eye. The horrors are never placed again.
-- Today a bench swap is unseen by the scaling; afterwards every lineup is priced.
+  - A tier-3 ability adds 1 to the scaling only (`C.STRENGTH_RARE`); the turn limit reads the table alone.
+  - A track-raised piece weighs as its rank before the track (4.1); a Levy weighs 0 (4.5).
+  - The audit's case for these values (its fights used the plan's old prices, 7=4, 6=3 and trap 2): a fortress of five traps fell from 83% to 25% of its fights when the host followed strength, and came back to 55% at the same trap weight once the turn limit was scored by strength share; a trap weight of 1 is proposed so that a wall costs places rather than horrors, and was not measured in fights. 13 officers still won 75-78% under those flatter top weights, which is why the 7 and the 6 weigh 5 and 4.
+  - Starting parties weigh 25 to 27 (the Grand Army 26, the Dig 27, the Burglars 25.5, the Order 25.5, the Kennel 25, the Asylum 25, the Works 26), close to their old Command, so the scale of every number below carries over.
+- **The horrors' budget.** `S_f` is the strength you field. The host's movers may weigh `H = round(S_f × C.SCALE_S[k][act]) + d`, where `d` is 2 at depth 1 and deeper (today's one extra mover, in strength). `H` is never more than `S_f + C.OVER_S[k][act] + d` (today's limit adds the depth's extra mover too, run.js:274) and never below the floor's own minimum host (the encounter's base army from `C.enemyArmy`: its 7, its traps, its Volume and the floor's mover count). The horrors' movers weigh on the same table; their traps and Volume come from the encounter, as today, and do not count against `H`.
+  - `C.SCALE_S` replaces the head-count `C.SCALE`. First values: fight `[0.80, 0.85, 0.95, 1.0, 1.05, 1.1]`, elite `[0.9, 0.95, 1.05, 1.1, 1.15, 1.2]`, master (Floors I-V) `[0.9, 0.95, 1.0, 1.05, 1.1]`. The fight row keeps today's host for a starting party: today the Grand Army's 13 meet horror movers weighing 20.6, 22.3, 24.2, 24.9, 27.4 and 27.6 on Floors I to VI, ratios 0.79, 0.86, 0.93, 0.96, 1.05 and 1.06 (Floors IV and VI sit a little above today's, which today's 12-mover ceiling holds down). The elite row is a first guess and is harder than today from Floor III: today's elite host for the Grand Army weighs 24.9, 24.5, 23.7, 23.8, 26.6 and 27.0 (ratios 0.96, 0.94, 0.91, 0.92, 1.02, 1.04; its extra trap takes a mover's square), so the row gives about 1.5 less on Floor I, the same on II and 3 to 5 more on III to VI. Pass 3 checks it against the elites' win rates.
+  - `C.OVER_S` replaces the head-count `C.OVER` and is counted in strength: fight `[2, 2, 2, 4, 4, 4]`, elite `[2, 4, 4, 4, 4, 6]`, master `[2, 2, 4, 4, 4, 6]` (the old `OVER_C` values, since strength and Command sit on nearly the same scale). It binds only for strong lineups deep down: ordinary fights on Floor VI from about 40 strength; elites on Floor V from about 27 (a starting party's Floor V elite sits right at it) and Floor VI from about 30, and on Floor IV from about 40; masters on Floor V from about 40.
+  - Tuned in pass 3. The player never counts these numbers, so retuning them changes nothing he has learned.
+- **Building the host for the strongest lineup.** `hostList(run, k, act, seed)` at `setupFight` starts from the floor's minimum host and records an ordered, seeded list of build steps until the budget `H_max` is spent, where `H_max` is the budget of the **strongest lineup the roster can field** (its 13 heaviest pieces; 15 under Human Wave). Each step adds one mover drawn from `MOVER_WEIGHTS[act]` (with the encounter's bias), or, when their 16 squares are full, raises its lowest-ranked mover one rank, never an assassin (a 2 or a martyr becomes a 3, then 3 → 4 → 5 → 6 → 7). The horrors keep at most two 7s, as today: with two, a 6 is not raised and a drawn 7 becomes a 6. If the roster owns a 7, the build leaves one square free for a kept assassin, two if it owns three or more (below). The old cheapest-first deletion (run.js:276-281) and `growArmy` are gone. The list and its seed are saved on `run.fight.host`.
+- **Shrinking it, monotonically.** `shrinkSteps(host)` is that same list read backwards. The host for your lineup's budget `H` is the longest prefix of the build whose movers weigh `H` or less, never shorter than the floor's minimum. So one more strength on your side only ever adds a horror or raises one, and one less only ever removes or lowers one. Toggling a piece in the lineup is choosing a strength, never re-rolling an encounter. This is the audit's measured host (draw until the budget is spent, raise when the squares are full), read as a prefix.
+- **What a lineup meets** (first values, by script against `C.enemyArmy` and `MOVER_WEIGHTS`, not fights; Floor II): the Grand Army's 13 (26) meet about 11 horror movers, as today; 13 cheap pieces (18) about 7 or 8, which is already the floor's minimum host; a 9-piece elite (25.5) about 11, against its 8 movers; a 13-piece fortress with four traps (25.5) about 11, against its 9 movers; 13 officers (37.5) the full 13, raised until about three in four of them are 4s or better. The audit measured the same shape in its fights' hosts: 7.7 horror movers for 13 cheap pieces, 12.9 for 13 officers.
+- **The kept assassin.** If you field a 7, the host keeps an assassin; if you field three or more 7s, it keeps two (assassins already in the prefix count). A missing one is added after the prefix, in the square the build left free for it, and does not count against `H`. So the prefix follows your strength alone and the kept assassins follow your 7s alone, and neither re-rolls anything. (Counted against `H`, an assassin added for a 6 swapped to a 7, one more strength, could cost the prefix its last step, which would break the rule above.) With no limit on 7s, the assassin is Stratego's own answer to a stack of them: more of the piece that kills a 7, not a rule against owning one.
+- **The masters.** A master of Floors I-V keeps its printed army as its minimum host and grows on `C.SCALE_S.boss` with the same build and prefix. The Floor VI masters (the Sleeper, the Mare) copy your **locked** lineup piece for piece and add their one or two, which is monotone by construction; today they copy `defaultFielded` before you choose. The copy keeps every 7 you field (it is your army, so the build's two-7 limit does not apply) and adds no kept assassin: it has exactly your assassins, and its 16 squares are already full.
+- **What is shown.** The count of your pieces, and the horrors' army as your lineup would meet it, updated live: the bar reads "Pieces 13/13 · Horrors: one 7, three officers, seven others", and their army column lists every kind with its count, traps and Volume included, as every fight already shows it. The coach explains it once ("The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones"), and How to play has the same line.
+- **What stays hidden.** The weights, `S_f`, `H`, `H_max`, the ratios and the build list. No chip, card or screen prints a weight or a price. The player learns what a piece costs by watching the horrors' column move when he fields it.
+- **Two-step deploy.** Because the horrors depend on the lineup, deployment has two steps.
+  1. *Lineup:* the board is empty. You choose who fields from the roster (4.3); the bar and the horrors' army column update with every change. The "Rules in force" card fills the details slot while nothing is hovered.
+  2. *Placement:* when you lock the lineup, the host is fixed (the prefix for your `H`) and placed by `AI.chooseSetup`, called on a copy of the board that holds **no player pieces**, so it can never read your layout. Your pieces then take the default layout, as today, and you place them, set disguises, pick Scout Report targets and switch Turned Eye. The lock is final for that fight: there is no going back to the lineup, and the horrors are never placed again.
+- Today a bench swap is unseen by the scaling; afterwards every lineup meets its own host.
 
 ### 4.3 Fielding
-- `defaultFielded` (run.js:231) becomes a greedy fill within Command and squares. It remembers the last lineup (`run.lineup`) and always keeps at least one trap if the army owns one (fixing the zero-trap default).
-- Each bench chip shows its cost.
-- `benchSwap` (325) and new `benchAdd` / `benchRemove` refuse a change over the limit, and the button says why.
+- **The default lineup.** `defaultFielded(run)` (run.js:231) starts from `run.lineup`, the last lineup you locked (the uids still on the roster), and keeps its size, so an elite that fielded 10 is offered 10 again. It fills a place only when one has fallen free (the first fight, or a lineup piece dismissed), by `FIELD_ORDER`, strongest first.
+- **New pieces go to the bench**, so the horrors never change without your choosing.
+- **The bench** is the roster less the lineup. The lineup step shows two rows of chips, the lineup and the bench, with no prices. Tapping a chip moves it across; `benchAdd`, `benchRemove` and `benchSwap` (325) work only in the lineup step. `benchAdd` refuses a 14th piece and the button says why ("13 of 13: take one out first"). After the lock, nothing moves between them.
+- **Keeping a trap.** When the default fills a place and the army owns a trap but the lineup holds none, the first trap goes in. This fixes the zero-trap default: under today's fielding no trap took the field in 204 of 210 lineups on Floor II and 210 of 210 from Floor III. A lineup the player locked without a trap is kept as he left it. A trap weighs 1, as a runner does, so it costs a place and little in horrors.
+- **`run.lineup`** is saved with the run; `run.fight.host` saves the build list, so a reload in the lineup step shows the same preview.
 
 ### 4.4 Recruiting, replacing, dismissing
-- **Roster cap: 20.** Taking a 21st piece asks the player to dismiss one first, so "take a unit" competes with the bench.
-- **Dismiss:** at camp, at the trader, or when over the cap. It pays a flat 5 silver for a piece that has fought at least one fight, and nothing for one that has not, so a reward card cannot be turned straight into silver. It is the only lasting loss, and it is chosen.
+- **Roster cap: 20** (`C.ROSTER_CAP`). Taking a 21st piece asks the player to dismiss one first, so "take a unit" competes with the bench. This counts every source: rewards, recruit rooms, the trader, the stair, events and the Kennel's Whelp. A recruit card says so when the roster is full ("Roster 20/20: dismiss one to take it").
+- **Dismiss:** at camp, at the trader, or when over the roster cap. It pays a flat 5 silver for a piece that has fought at least one fight, and nothing for one that has not, so a reward card cannot be turned straight into silver. It is the only lasting loss, and it is chosen. A dismissed lineup piece frees its place (4.3).
 - **Take silver** (the decline option on a reward screen) pays 10 on Floors I-II, 15 on III-IV and 20 on V-VI, so declining stays a real option deep down.
 - **Retrain** (VARIETY item 13, callings): sideways within a rank (runner and seer, assassin and martyr) at camp. It keeps abilities. Animals and machines stay their kind.
 - **Teach:** pick one of two rolled abilities for a piece you name (reward Drill lane, camp Study, trader service at 45 silver). **Teach offers tiers 1 and 2 only.** Tier 3 comes only from master gifts and from abilities earned by kills.
 - **Ability limits:** Ironclad fits ranks 3-6 (not the 7). A 6 or 7 carries at most two abilities; Teach and every roll skip a full piece.
-- **Commission** (Drill lane, elites, the stair): +2 Command toward your limit **that the horrors do not scale on** (`run.commission`, subtracted from `C_f`). At most 4 a descent; a card that would pass it is not dealt.
+- **No price in strength on a recruit.** A card names the piece and any ability and prints no weight (the trader still sells its pieces for silver, as today). What it brings shows in the horrors' column when you field it.
 - **Where pieces come from:** the Recruit lane of every fight reward, recruit rooms (3 offers, at least one specialist), the trader (five unit slots: light, middle, heavy, trap, specialist), the stair (a choice, section 6), events.
 
 ### 4.5 Specialists
-A specialist is an existing rank plus a named ability. It is offered under its role name ("Picket (2) · Signaller"), costs Command like its rank (+1 for a rare ability), and uses its party's sprite for the rank plus the ability's badge. No new ranks, so `INFO`, `makeValuer`, `UNIT_WORTH` and the host lists stay intact.
+A specialist is an existing rank plus a named ability. It is offered under its role name ("Picket (2) · Signaller"), weighs like its rank in the horrors' scaling (+1 for a tier-3 ability), takes one place like any piece, and uses its party's sprite for the rank plus the ability's badge. No new ranks, so `INFO`, `makeValuer`, `UNIT_WORTH`, `Engine.STRENGTH` and the host lists stay intact.
 
 **New abilities** (added to `Content.QUIRKS`, so they also roll on ordinary newcomers):
 | Ability | Tier | Fits | Rule |
@@ -304,21 +318,33 @@ Ghost (a mover whose movement the horrors could not read) is cut: it was the Asy
 | Lancer | 4 or 5 with Light-footed | shock troops that bluff as runners |
 | Vedette | seer with Fleet | a long scout that still draws back once |
 | Colour Guard | 5 with Rallying | the anchor of a tie-winning line |
-| Levy | runner, Marked, **0 Command toward your limit** (it counts at its base 1 for the horrors' scaling) | a body whose cost is information: fills a square, probes as a known piece. Never a martyr or assassin. |
+| Levy | runner, Marked, **weighs 0 in the horrors' scaling** | a body whose cost is a place and its face: it starts every fight known, probes as a known piece and brings no horror. Never a martyr or assassin. The floor's minimum host bounds a lineup of many Levies. |
 | Pioneer Charge | trap with Creeping | a trap that walks into place |
 | Signal Picket | runner with Signaller | the probe for a reconnaissance army |
 
 ### 4.6 How compositions play
-These emerge from what the player is dealt; none is a class. The "best value" column names the piece that buys the most for its Command in that style; no style's best value may be a 1 (assassin or martyr). Pass 3 checks it with the bot's fielding choices.
+These emerge from what the player is dealt; none is a class. Under a flat cap every style has the same 13 places, so a style is a choice of **what fills them and what the horrors answer**. "First to a place" names the piece the style keeps when places are short. The old rule that no style's best value may be a 1 is dropped: 1s weigh 1.5, more than a 2, so they are never a cheap filler.
 
-| Style | Typical army | Best value per Command | How it plays |
-|---|---|---|---|
-| Swarm | 15 pieces, many 2s, a few 1s, two officers | runner, seer (1) | Probe everything; trade cheaply; anvils and pinners everywhere. The turn limit scores Command left, so stalling does not pay. |
-| Elite | 9-11 pieces, three or four officers, specialists | 5 (3) | Few, strong pieces facing more heads; withdrawals and abilities carry it; a small army is easier for the horrors to read |
-| Liars | disguises, Decoys, traps that look like movers | Decoy trap (2) | Make the horrors waste attacks; keep an unmoved reserve to trade identities |
-| Fortress | four or five traps, Barbed and Creeping traps | trap (2) | Make the Volume costly to reach, punish their 3s, sense from traps |
-| Raiders | runners, Fleet and Light-footed pieces, extra moves | Lancer 4 (2) | Strike before they can answer; win fast |
-| Scouts | runners, seers, 3s with tools, intelligence relics | 3 (2) | Narrow every hidden horror before committing anything; partial facts and a few earned reveals carry it |
+| Style | Typical lineup | Strength (start ≈ 26) | Meets (Floor II, first values) | First to a place | How it plays |
+|---|---|---|---|---|---|
+| Swarm | 13 pieces, many 2s, a few 1s, one or two officers | about 18 | about 7-8 horror movers | runner, seer | **Outnumbers a smaller host**, not "more pieces than anyone": 13 cheap pieces against 7 or 8 horrors. Probe everything; trade cheaply; anvils and pinners everywhere. The turn limit scores the share of strength left, so stalling with bodies does not pay. Human Wave adds two places for 1s and 2s. |
+| Elite | 9-11 pieces, three or four officers, specialists, places left empty | 25-30 | about 11 to 13, more than its own movers | 5 | **Meets more and stronger horrors** than it has pieces. Withdrawals and abilities carry it; a small army is easier for the horrors to read. Professional Army rewards fielding 10 or fewer. |
+| Fortress | four or five traps, Barbed and Creeping traps | about 25 | about 11, against 8 or 9 movers | trap | Make the Volume costly to reach, punish their 3s, sense from traps. Traps weigh 1, so walls cost places, not horrors. |
+| Raiders | runners, Fleet and Light-footed pieces, extra moves | about 21 | about 8-9 | Lancer 4 | Strike before they can answer; win fast. |
+| Scouts | runners, seers, 3s with tools, intelligence relics | about 21 | about 8-9 | 3 | Narrow every hidden horror before committing anything; partial facts and a few earned reveals carry it. |
+| Liars | disguises, Decoys, traps that look like movers | about 25 | about 11 | Decoy trap | Make the horrors waste attacks; keep an unmoved reserve to trade identities. |
+
+**Targets** (pass 3, then pass 9):
+- Fixed-lineup fights as the audit ran them (the game's AI on both sides, 40 fights a lineup on Floors II and III, the turn limit scored by strength share), with its 15-piece swarm, fortress and fast lineups cut to 13: every style within 15 points of the starting party's win rate, and at most 25 points between the best and the worst style. On Floor II the audit measured 58 points under today's head-count scaling and turn limit, and 32 under strength scaling with flatter weights and the turn limit scored by share.
+- Timeouts at 10% or less for every style (section 8).
+- In the smart bot's descents, at least 3 of the 6 styles each make up 10% or more of won descents, per expedition as well as overall (section 8).
+- The bot's own fielding puts a trap on the board in at least half its lineups when the roster owns one (under today's fielding: 6 of 210 on Floor II, none after).
+
+**Shapes to watch:**
+- **The elite.** It meets the host its strength buys with fewer bodies. The audit's 9-piece elite fell from 88% to 40% of its fights when the host followed strength, and the steeper top weights may push it lower. If pass 3 confirms it, the first lever is a small allowance for places left empty (each empty place lowers `H` by a fixed amount, `C.EMPTY_S`, first value 1), before any weight changes.
+- **The swarm deep down.** A swarm of about 18 meets the floor's minimum host on every floor at depth 0. On Floors I-III the two are close (it buys 14, 15 and 17; the minimums weigh about 14, 16 and 18). From Floor IV the minimum binds outright (about 21, 24 and 26 on Floors IV to VI, against the 18, 19 and 20 it buys; `d` adds 2 at depth 1 and deeper), so there a swarm stops meeting a smaller host than the floor's own. Pass 3 decides whether to lower the minimum for Floors IV-VI.
+- **The officer wall.** Deep floors may answer a strong lineup with ten officers out of twelve horrors. That is the scaling working; the check is that such fights stay winnable (section 8's masters and timeouts), not that they are rare.
+- **Stacked 7s.** With no limit on 7s, three or four of them meet at most two horror 7s and two assassins. Watch fights won by lineups with three or more 7s (section 8).
 
 ## 5. The modifier pool
 
@@ -510,14 +536,14 @@ Each entry: rule (the card text), mechanism, what it changes, synergies. Tags dr
 - *Synergies.* False Colors, Covered Pit, the Burglars' sleight (which stays banner-free). *Against:* Salt Circle (after it fires, the Lullaby is revealed and cannot move).
 
 **32. Human Wave** (new; a Standing Order; swarm)
-- *Rule.* Your 1s and 2s cost no Command toward your limit; your 6s and 7s cost two more. The horrors still scale on what your pieces are worth.
-- *Mechanism.* `Run.TRIGGERS.fieldCost` in `commandCost` changes only the limit check. `C_f` keeps base prices (4.2), so a free 1 still brings its share of horrors. **Standing Orders:** you hold at most one, and taking another replaces it.
-- *Changes.* 15 pieces, mostly cheap, with a few 5s. Officers turn from the core into a luxury; Giant-killer and Grudge 2s become stars. It fields more pieces, not a weaker host, and the time limit counts Command left, so it must fight to win.
+- *Rule.* You may field two pieces beyond the cap (15 and your Lullaby, every deploy square) if every piece past the 13th is a 1 or a 2. You field at most two 6s and 7s together. The horrors still answer the strength of every piece you field.
+- *Mechanism.* `Run.TRIGGERS.fieldCap` in `benchAdd` and `defaultFielded`: the 14th and 15th places take only runners, seers, assassins and martyrs, and a third 6 or 7 is refused with the reason on the button. The extra pieces weigh as any piece (4.2), so they bring their share of horrors, and `H_max` is built for 15. It is the one rule that bends the cap, and only for the cheapest ranks. **Standing Orders:** you hold at most one, and taking another replaces it.
+- *Changes.* 15 pieces, mostly cheap, with a few 5s. Officers turn from the core into a luxury; Giant-killer and Grudge 2s become stars. It fields more pieces, not a weaker host, and the time limit scores the share of strength left, so it must fight to win.
 - *Synergies.* Final Transmission, Conscription, Last Dispatch, Pinning Fire, Pincer, Levy.
 
 **33. Professional Army** (new; a Standing Order; elite)
-- *Rule.* You field at most 10 pieces besides your Lullaby. Three times a fight, a piece of yours that loses an attack draws back instead, unless a trap destroyed it.
-- *Mechanism.* `fieldCost` caps the squares at 10. At fight start, Run sets the engine mod `armyWithdraw: 3`, a public pool spent in `applyMove`'s losing branch after the piece's own withdrawals, and never against a trap. Because it is an engine mod, the horrors' view, their threat model and the "Rules in force" card all show it. The horrors still scale on Command, so they bring a full host against your few.
+- *Rule.* When you field 10 pieces or fewer besides your Lullaby, three times a fight a piece of yours that loses an attack draws back instead, unless a trap destroyed it.
+- *Mechanism.* A `fightSetup` trigger reads the locked lineup: at 10 pieces or fewer, Run sets the engine mod `armyWithdraw: 3`, a public pool spent in `applyMove`'s losing branch after the piece's own withdrawals, and never against a trap. At 11 or more it sets nothing, and the lineup bar says so ("Professional Army: field 10 or fewer"). Because it is an engine mod, the horrors' view, their threat model and the "Rules in force" card all show it. The horrors still scale on the strength you field, so a few strong pieces meet a host their strength buys, more horrors than they have pieces.
 - *Changes.* Few pieces; three probes a fight that survive but reveal themselves. Abilities and Teach matter more. A small army is easier to read, which is the built-in cost.
 - *Synergies.* Breakthrough, Vengeance, Ironclad, Bodyguard, Scout Report (three safe probes at the marked officers).
 
@@ -578,23 +604,24 @@ Legendaries cut across groups. Walking Wards turns a fortress into a raider. Cha
 | Screen | Today | New |
 |---|---|---|
 | Ordinary fight | 2 units + relic/promote/unit + refits | **3 cards, one per lane**, plus "Take silver" (10/15/20 by floor) |
-| Elite | 2 relics + gifted piece | 3 cards: two relics (at least one uncommon or better) and a specialist (tier 2+); 30% of the time a Commission replaces one relic |
+| Elite | 2 relics + gifted piece | 3 cards: two relics (at least one uncommon or better) and a specialist (tier 2+); 30% of the time a Teach card (tier 2) replaces one relic |
 | Master, Floors I-V | 2 relics + gifted tier-3 piece | 3 cards: a relic (uncommon or rare, 50/50), a gifted tier-3 specialist, and a rare-or-legendary card |
 | Master, Floor VI | 2 relics + gifted tier-3 piece | none: the descent is won (`afterReward` already ends it); a score screen shows the relics' firings over the descent |
 | Recruit room | 1 of 3 units | 1 of 3, at least one a specialist; one card offers a choice of two abilities (tiers 1-2) |
-| Stair | 2-3 units, automatic | take 2 of 4 (3 of 5 from Floor V); any one may be swapped for a Commission |
+| Stair | 2-3 units, automatic | take 2 of 4 (3 of 5 from Floor V); any one may be swapped for a Teach card (tiers 1-2), shaping a piece instead of adding one |
 | Camp | Rest or Train | one of Rest, Train, Study (Teach), Retrain, Dismiss; Whelp for the Kennel |
 | Trader | 4 units, 3 relics, services | 5 unit slots (adds specialist), 3 relics (never legendary), the Provisions shelf, services: inn, Training, Cleanse, Teach (45), Dismiss (5 silver) |
 
 **The three lanes of an ordinary fight's reward:**
-1. **Recruit:** a piece. Any ability is named, and its Command cost and the horrors' scaling change are printed on the card.
+1. **Recruit:** a piece. Any ability is named. The card prints no price and no weight: what the piece brings shows in the horrors' army column when you field it (4.2). When the roster is full, the card says so (4.4).
 2. **Relic:** a modifier.
 3. **Drill:** shape what you have. One of:
    - Teach: one of two abilities (tiers 1-2) for a piece the card names;
    - Promote: a named piece, with the calling choice (VARIETY 13);
    - Retrain sideways;
-   - Commission (+2 Command the horrors do not scale on);
    - Refit (the Works).
+
+   (Commission is gone with Command: 4.1 says why.)
 
 "Take silver" replaces "Take nothing", so declining is a real option. The same screen always asks "more pieces, a new rule, or better pieces?"
 
@@ -646,9 +673,9 @@ A Standing Order is only ever taken from a card the player chose, so a find or a
 - Telemetry tracks the share of descents that buy each provision; target at most 60% for each.
 
 ### Avoiding obvious picks
-- Every recruit card shows its Command cost. A Promote card shows the Command change ("4 → 5: +1 Command").
+- No card prints a weight or a price in strength (the trader's silver prices stay). The cost of a stronger piece is the stronger host it meets, which the lineup step shows live; the cost of any new piece is a place among 13 and a slot on a roster of 20.
 - Lanes make the choice a different kind of thing, not a bigger number.
-- Take silver puts a price on every card, and Dismiss pays too little to turn a card into silver.
+- Take silver makes every card cost the silver passed up, and Dismiss pays too little to turn a card into silver.
 - Telemetry logs every offer and pick. A card picked more than 70% or less than 10% of the times it is offered gets retuned.
 - Retiring the economy relics to the Provisions shelf removes the most common dead picks.
 
@@ -690,9 +717,9 @@ A Standing Order is only ever taken from a card the player chose, so a find or a
 | Tie and stage rules | Pincer, Salt Circle, Flanders Medal | mods, positions, public counters | odds via `explain(fightOpts)` | the same |
 | Defender swap | Bodyguard | the guard is revealed and its ability public | none | odds through `fightOpts` |
 | Terrain | Engineer's Kit, Turned Eye | `lakeGrid` (copied), `eyesClosed` | none | already plays on `lakeGrid`; `clearLine` reads it |
-| Run-level | Command, Standing Orders, Case files | not in the fight (Professional Army and Case files as mods) | Case files as `seen: 'rule'` reveals | scaling; a case-file piece is known, as after any reveal |
+| Run-level | The cap, strength scaling, Standing Orders, Case files | not in the fight (Professional Army and Case files as mods) | Case files as `seen: 'rule'` reveals | the host is built from strength, before the AI places it; a case-file piece is known, as after any reveal |
 
-**Symmetry checks.** Every engine rule must run identically with the mod on the enemy side: a mirrored position gives a mirrored result. Rules that stay deliberately one-sided (Shade, the Asylum's unreadable, Case files, Command, rewards) are listed as such.
+**Symmetry checks.** Every engine rule must run identically with the mod on the enemy side: a mirrored position gives a mirrored result. Rules that stay deliberately one-sided (Shade, the Asylum's unreadable, Case files, the cap and strength scaling, rewards) are listed as such.
 
 ## 8. Balance and testing
 
@@ -728,8 +755,8 @@ An exceptional run is allowed: a top build may win far more often. The target is
   - search candidates for every action in `Engine.ACTIONS`, including the existing Forward!, sleight and raise, which the bot ignores today, and the pass;
   - deploy actions (targets by uncertainty), the Turned Eye switch;
   - extra-move turns.
-- **Fielding:** greedy by worth within Command, then compare two lineups by short rollouts.
-- **Rewards:** replace the stale `RELIC_WORTH` (it still lists `hounds_nose` and `field_glasses`) with a tag scorer plus short rollouts, as the bot already does for events. Learn Teach, Dismiss, Commission, Standing Orders and the Provisions shelf.
+- **Fielding:** choose up to 13 from the roster. `hostList` is deterministic, so the bot can price a lineup exactly by the host it meets: greedy by worth against that host, then compare two lineups by short rollouts. It must sometimes field fewer than 13 or a trap when that wins (the target in 4.6).
+- **Rewards:** replace the stale `RELIC_WORTH` (it still lists `hounds_nose` and `field_glasses`) with a tag scorer plus short rollouts, as the bot already does for events. Learn Teach, Dismiss, Standing Orders and the Provisions shelf.
 - **`sampleWorld` from the view.** Today it clones the true game (players.js:69, the `clone(g)` at 85), so it copies `rngState`, `s.ruleRng`, the horrors' owner-only counters, `s.deployChoices`, `s.shellReady` and the true enemy `extra` locks. It is rebuilt from `viewFor(g, 'player')` plus the sampled types. It reseeds `rngState` and `ruleRng`, and sets the opponent's hidden counters to their maximum. A test checks that two true states with the same player view give identical sampled worlds.
 
 ### Telemetry to add
@@ -739,7 +766,7 @@ An exceptional run is allowed: a top build may win far more often. The target is
   - identities by cause of last narrowing; candidates per hidden horror at turn 15; Volume candidates at the first attack on it;
   - the most moves in one turn; chained turns;
   - ties decided by each stage (`ev.attack.by`);
-  - Command spent, pieces fielded, the style (from tags held);
+  - pieces fielded, places left empty, traps fielded, the strength fielded and the horrors' strength met (`S_f`, `H`, and whether the floor minimum or `OVER_S` bound it), the style (from tags held);
   - timeouts and their scores;
   - the horrors' attacks per turn;
   - the party (not only `cfg.start`).
@@ -788,17 +815,21 @@ An exceptional run is allowed: a top build may win far more often. The target is
   - rule depth never exceeds 1, and the "chained too deep" entry never appears.
 - **Caps:** never more than 3 power-up reveals a fight per side; never more than one Volume relocation; Last Dispatch never offers a back-row piece; Shell Game, Counterintelligence and Covered Pit never take a trap or the Volume as partner; a tide- or Salt-Circle-revealed Volume never goes face down; Case files spend one Sight each, never reveal the Volume, and with three files no other rule reveals that fight.
 - **Zones:** the Lodger's shuffle across a live zone deletes it; a cleared trap lowers `n`.
-- **Time limit:** scored by Command share; a 15-piece wave that has lost a third of its Command loses to a host that has lost a quarter.
+- **Time limit:** scored by the share of strength standing; a 13-piece swarm that has lost a third of its strength loses to a host that has lost a quarter.
 - **Saves:** mid-fight `JSON.parse(JSON.stringify(run))` with every rule active, then continue: identical results. `sanitize` drops unknown ids.
 - **Terrain:** Engineer's Kit never disconnects the zones (exhaustive over every layout and square).
-- **Command:**
-  - every start fits Floor I's limit;
-  - default fielding keeps a trap;
-  - a bench swap over the limit is refused;
-  - the host is monotonic in Command (one more Command never removes or lowers a horror), and deterministic;
-  - a fielded 7 always faces an assassin;
-  - a third 7 is refused; a third ability on a 6 or 7 is refused; Ironclad never rolls on a 7;
-  - track promotions raise the limit by their cost.
+- **The cap and strength:**
+  - every start is 13 pieces and fields whole;
+  - default fielding keeps a trap, and keeps the size of the last locked lineup;
+  - a 14th piece is refused (Human Wave: a 14th and 15th only if they are 1s or 2s, and a third 6 or 7 refused);
+  - a 21st piece on the roster asks for a Dismiss first;
+  - the host's prefix is monotonic in strength (one more strength never removes or lowers a horror), the kept assassins follow the count of 7s alone and always find their reserved square, and the host is deterministic for the same seed and lineup;
+  - the preview shown in the lineup step is the host placed at the lock;
+  - a fielded 7 always faces an assassin, and three or more 7s face two (Floor VI's copies aside, which mirror your own);
+  - a third and fourth 7 are allowed; a third ability on a 6 or 7 is refused; Ironclad never rolls on a 7;
+  - a track-raised piece weighs as its rank before the track; a Levy weighs 0; a tier-3 ability adds 1;
+  - no lineup is moved after the lock, and `AI.chooseSetup` at the lock gives the same placement whatever the player's pieces are;
+  - Professional Army's mod is set at 10 pieces or fewer and never at 11.
 - **Rewards:**
   - lane structure;
   - pity fires at 8, and only on reward screens;
@@ -819,6 +850,8 @@ An exceptional run is allowed: a top build may win far more often. The target is
 | Chain of Command, Forced March | one-turn wins; the one-ply AI's blind spot | fights decided in a single chained turn; the Climber's and the Restorer's win rates |
 | Human Wave, Engineer's Kit | stalling to the limit | timeouts per style |
 | Professional Army | risk-free probing | Volume candidates at the first attack; walled masters' win rates |
+| Stacked 7s (no limit on 7s) | three or four 7s overrun a host that keeps at most two 7s | win rate and fight length of lineups with three or more 7s; the host's assassins |
+| Levies | a lineup of known runners meets only the floor's minimum host | fights won by lineups holding three or more Levies |
 | Turned Eye, Last Dispatch with grief masters | feeding the Mourner and the Mare | their win rates, held against not |
 | Pinning Fire | zugzwang endgames | passes per fight; fights won right after a pass |
 
@@ -828,14 +861,14 @@ Each pass ends with `npm test` green, the build working, a browser check of anyt
 
 | Pass | Work | Check |
 |---|---|---|
-| 1 | **Groundwork, no new content.** Hygiene: shuffled ids, whitelist `viewFor` (no `killedBy` leak, `seen: 'start'` for every start face, public `steps` for every piece, copies of `mods` and `lakeGrid`), `sleight` through `Engine.trade` (facts rewritten, not kept), no Volume face for disguises, `fightOpts` replacing all four builders (fixes Rallying in the AI and the bot's odds), dead mods and `senseAround` removed, the **time limit scored by Command share**, `sampleWorld` from the view, and the sounds' leftovers brought in line with their removal if that work has not done it: README's "Finding out" line (32) and Asylum row (63), HANDOFF's lines 16, 26, 29, 36, 47 and 48, `js/ui.js`'s dead sound text and its How to play bullet (section 1), and the dead gaze path (`p.gazes`, its `movesFor` branch at engine.js:355-360 and ui.js:399's "A seer listens" line), which nothing turns on since `extraGaze` and `sapperGaze` are deleted. Machinery: `js/rules.js` with `defineRule` and `fire` (depth check); `s.uses` set in `startBattle` (replacing three lazy counters) with Sights; `s.extra` (Forward! moved onto it) with the arm guard and end checks after every move; `reveal(s, p, cause)` with a complete `ev.reveals`; zones in `s.zones` and Deduce; the relaxation order; `explain()` and `ev.attack.by`; `ev.fired`, `Content.FIRED`, the `handleEvent` loop into the one-line report ("+n more" and the move's list in the details-card slot), named tie rules in the report; Shade, withdrawals, exposeOne, Marked and Case files (spending Sights, on `s.ruleRng`) ported to the registry as proof; one button per action; save version 4 with `sanitize` and the saved report (`run.fight.report`). Telemetry: `ev.fired` tally, offers logged, party, reveals by cause, identities by cause, timeouts. | The new leak, view-agreement, odds and save tests; bot win rates within noise of today's (ids reshuffle seeds, so compare at 40 descents); timeouts recorded. |
+| 1 | **Groundwork, no new content.** Hygiene: shuffled ids, whitelist `viewFor` (no `killedBy` leak, `seen: 'start'` for every start face, public `steps` for every piece, copies of `mods` and `lakeGrid`), `sleight` through `Engine.trade` (facts rewritten, not kept), no Volume face for disguises, `fightOpts` replacing all four builders (fixes Rallying in the AI and the bot's odds), dead mods and `senseAround` removed, the **time limit scored by the share of strength standing** (`Engine.STRENGTH`), `sampleWorld` from the view, and the sounds' leftovers brought in line with their removal if that work has not done it: README's "Finding out" line (32) and Asylum row (63), HANDOFF's lines 16, 26, 29, 36, 47 and 48, `js/ui.js`'s dead sound text and its How to play bullet (section 1), and the dead gaze path (`p.gazes`, its `movesFor` branch at engine.js:355-360 and ui.js:399's "A seer listens" line), which nothing turns on since `extraGaze` and `sapperGaze` are deleted. Machinery: `js/rules.js` with `defineRule` and `fire` (depth check); `s.uses` set in `startBattle` (replacing three lazy counters) with Sights; `s.extra` (Forward! moved onto it) with the arm guard and end checks after every move; `reveal(s, p, cause)` with a complete `ev.reveals`; zones in `s.zones` and Deduce; the relaxation order; `explain()` and `ev.attack.by`; `ev.fired`, `Content.FIRED`, the `handleEvent` loop into the one-line report ("+n more" and the move's list in the details-card slot), named tie rules in the report; Shade, withdrawals, exposeOne, Marked and Case files (spending Sights, on `s.ruleRng`) ported to the registry as proof; one button per action; save version 4 with `sanitize` and the saved report (`run.fight.report`). Telemetry: `ev.fired` tally, offers logged, party, reveals by cause, identities by cause, timeouts. | The new leak, view-agreement, odds and save tests; bot win rates within noise of today's (ids reshuffle seeds, so compare at 40 descents); timeouts recorded. |
 | 2 | **First batch of nine modifiers:** Final Transmission, Tripwire, Prodding Rod, Soft Shoes, Forced March, Pincer, Conscription, Vengeance, Captured Orders. Retire the Revolver and Salt Line. Each with an `r_*` icon, a `FIRED` sentence, a coach tip, a How to play line, a test, and the bot (action candidates for Prodding Rod and Forced March, worth by tags). The "Rules in force" card, fact badges and fact reasons on the details cards. **Texts:** propose to the owner the new CLAUDE.md wording for "Learn by attacking" (section 10) and ship it only with his approval, updating `README.md` ("Finding out...") and `HANDOFF.md` ("All reveal tools were removed", which Case files already contradict) in the same commit. | Forced-hold runs (`playFloorFight` with `cfg.relics`): each fires in at least 1 fight in 3; identities by attack at 65% or more; candidates at turn 15; no illegal move; the never-misleading tests with these rules. |
-| 3 | **Command and fielding:** `C.COMMAND` and the costs, `commandCost`, a greedy `defaultFielded` with `run.lineup` and a kept trap, `benchAdd`/`benchRemove`, `hostList` and `shrinkSteps`, `C.OVER_C`, the kept assassin, the two-step deploy (horrors placed at lineup lock, no player pieces on the board), the Command bar, the roster cap of 20, Dismiss, the two-7 cap, track promotions raising the limit, the ability limits. The bot learns fielding. | Descents at 40-55%; ordinary fights at 96-98%; pieces fielded and Command spent per floor; no zero-trap default; **timeouts at 10% or less for every style**; best value per Command per style (4.6). |
-| 4 | **Reward choices:** the three lanes, Teach (tiers 1-2), Commission, Take silver by floor, the elite and master screens (none on Floor VI), the stair choice, camp Study, Retrain (VARIETY 13) and Dismiss, rarity tables, pity at 8 on reward screens, rare rotation, legendary cadence, `relicDraw` for every caller (finds, events), capped affinity with doctrine tags left out, Works-with and Works-against lines, the Provisions shelf (two a visit, the Witch Bottle from Floor III), the trader's specialist slot. The bot's tag scorer and rollouts. | Pick rates 10-70%; relics taken 6-8 per descent; distinct rares 4-5; first legendary by Floor III; Train no longer taken at over 80% of camps; provisions at 60% or less; build spread per expedition. |
+| 3 | **The cap and fielding:** `C.CAP` (13) and `C.ROSTER_CAP` (20), Dismiss, `defaultFielded` from `run.lineup` with a kept trap, new pieces to the bench, `benchAdd`/`benchRemove`/`benchSwap` in the lineup step only, `run.lineup` and `run.fight.host` saved, strength (`Engine.STRENGTH`, `C.TRAP_STRENGTH`, `C.STRENGTH_RARE`, `u.trackSteps`; the Levy's 0 comes with the Levy in pass 8), `hostList` and `shrinkSteps` (the build list and its prefix), `C.SCALE_S` and `C.OVER_S` (both with the depth's `d`) replacing `C.SCALE` and `C.OVER`, the kept assassins outside `H` in reserved squares, `C.EMPTY_S` only if the elite check calls for it, the masters on the same build (Floor VI copying the locked lineup), the two-step deploy (horrors placed at lineup lock, no player pieces on the board), the lineup bar and the horrors' live army column, the coach tip and How to play line, the ability limits; Commission and the 7s cap are not built. The bot learns fielding. | Descents at 40-55%; ordinary fights at 96-98%; pieces fielded, places left empty, strength fielded and met per floor; no zero-trap default; **timeouts at 10% or less for every style**; the style targets in 4.6 (fixed-lineup fights first, then the elite and the deep swarm checked). |
+| 4 | **Reward choices:** the three lanes, Teach (tiers 1-2, also in the elite's and the stair's old Commission places), Take silver by floor, the elite and master screens (none on Floor VI), the stair choice, camp Study, Retrain (VARIETY 13) and Dismiss, rarity tables, pity at 8 on reward screens, rare rotation, legendary cadence, `relicDraw` for every caller (finds, events), capped affinity with doctrine tags left out, Works-with and Works-against lines, the Provisions shelf (two a visit, the Witch Bottle from Floor III), the trader's specialist slot. The bot's tag scorer and rollouts. | Pick rates 10-70%; relics taken 6-8 per descent; distinct rares 4-5; first legendary by Floor III; Train no longer taken at over 80% of camps; provisions at 60% or less; build spread per expedition. |
 | 5 | **Deception:** False Colors (with `shownMay`), Counterintelligence, Covered Pit, Elastic Defense (Burglars), Shell Game (legendary). Trades with zones, the partner rules, the one Volume relocation, the Trade action (I). | Never-misleading tests with trades; reveal-twist masters' win rates with Shell Game; legendary pick rate. |
 | 6 | **Fortification, engineering and the reveal power-ups** (after VARIETY's Nerve pass is built and tuned): Deep Reconnaissance (Survey, key Y, row zones, `spreadTraps`), Scout Report (deploy actions, key U), Engineer's Kit (Fortify, key J, connectivity test, barricade art), Salt Circle, Walking Wards (deduce `staticSteps`, which also fixes Chalk in the Pocket's marks), Last Dispatch, Turned Eye (the switch, closing Eyes, `avoid` in `chooseSetup`). | Deduce time per move on a phone under 50 ms; fights won by Volume capture; Volume candidates at first attack; horrors' attack rate with Walking Wards; reveals per fight within the targets; the grief masters with and without the two power-ups. |
-| 7 | **Mobility and composition:** Pinning Fire (with pass), Breakthrough (Stay, key Z), Chain of Command (`reachOf` budget test first, then the rule; three-link and three-move tests), Human Wave, Professional Army (`armyWithdraw`). | Standing Orders within ±8 points; fights decided in one chained turn; median turns 26-36; **timeouts at 10% or less for every style**; the Climber's and the Restorer's win rates. |
-| 8 | **Specialists:** the seven new abilities, an ability badge for every ability (replacing the generic star), the named specialists at recruit rooms and the trader, abilities public once revealed by a fight (if the owner agrees). | Specialist pick rates; build spread (3 of 6 styles at 10% or more of wins, per expedition). |
+| 7 | **Mobility and composition:** Pinning Fire (with pass), Breakthrough (Stay, key Z), Chain of Command (`reachOf` budget test first, then the rule; three-link and three-move tests), Human Wave (`fieldCap`: two extra places for 1s and 2s, at most two 6s and 7s), Professional Army (`armyWithdraw` at 10 pieces or fewer). | Standing Orders within ±8 points; fights decided in one chained turn; median turns 26-36; **timeouts at 10% or less for every style**; the Climber's and the Restorer's win rates. |
+| 8 | **Specialists:** the seven new abilities, an ability badge for every ability (replacing the generic star), the named specialists at recruit rooms and the trader (the Levy weighing 0 in the scaling, 4.5), abilities public once revealed by a fight (if the owner agrees). | Specialist pick rates; build spread (3 of 6 styles at 10% or more of wins, per expedition). |
 | 9 | **Checkpoint:** all seven expeditions, 14 descents each, at depth 0 and 2. Run `relicLift`, the DOMINANT, DEAD, OBVIOUS, IGNORED and STALL flags. Retune rarities, uses and odds. Record everything in `HANDOFF.md`. | The targets table in section 8. |
 | 10 | **Second wave**, only after the checkpoint: one or two of Field Headquarters, The Mole, Powder Train, Interior Lines, Swift Victory, Garrison Drill. Then give masters rules from the pool as doctrines (for example the Moth-Mother with Last Dispatch, a master with Pinning Fire), never Shade, the Asylum's unreadable or Case files. | As pass 9, per addition. |
 
@@ -846,14 +879,15 @@ Each pass ends with `npm test` green, the build working, a browser check of anyt
 ### The owner's decisions (1 December 2026), which override the sections above where they differ
 - **No cap on reveals.** There is no "Sights" budget: each reveal power-up works on its own printed limits (uses a fight, price), and stacking reveal relics may light up much of the board. Drop `s.uses` Sights, the three-a-fight cap and every "spends a Sight" clause; keep each power-up's own uses and price.
 - **The Asylum's Case files stand on their own** (no budget to count against).
-- **The turn limit scores Command share** (question 3: yes). A draw is still a loss.
+- **The turn limit scores the share of strength still standing** (question 3: yes; the weights are `Engine.STRENGTH`, now that Command is gone). A draw is still a loss.
 - **Abilities become public once a fight reveals the piece** (question 2: yes).
 - Questions 5 to 10 take this plan's recommendation unless the owner says otherwise.
+- **No Command (1 December 2026, after an audit).** The army limit is a **flat cap: up to 13 pieces of any kind, plus the Volume, on every floor**, picked and swapped from a roster that keeps growing. The horrors **scale on the strength you field** (a hidden weight per piece; the horrors' resulting army is shown live while you choose your lineup), so swarms and traps stay worth fielding. **No limit on 7s.** The turn limit is scored by the **share of strength still standing**, on the same weights. Section 4 is rewritten for this, and every other section now speaks of the cap or strength (the third revision, below).
 
 
 1. **The standing rule's wording.** CLAUDE.md says "Learn by attacking. No tool reveals a hidden piece outright." Proposed: "**Learn by attacking.** Attacking is the main and surest way to learn a hidden piece. A few earned, limited power-ups may reveal one outright (at most three a fight, the Asylum's Case files included); movement and other partial hints never name a piece on their own." Approve, or reword? Pass 2 ships it only with approval. The current text ("movement and sounds are hints") is already stale: sounds are gone, and Case files already reveal outright.
 2. **Abilities public once a fight reveals the piece** (7, item 6). Today they stay hidden even after a reveal. Make them public?
-3. **The time limit.** Today the side with more movers wins at turn 60. This plan scores the share of Command each side still has on the board, so a swarm cannot win by hiding. Agree? (A draw is still a loss.)
+3. **The time limit.** Today the side with more movers wins at turn 60. This plan scores the share of strength each side still has on the board, so a swarm cannot win by hiding. Agree? (A draw is still a loss.) *Answered: yes.*
 4. **Case files and the Sights.** This plan counts Case files as outright reveals: each spends one of the fight's three Sights when the fight starts, so an Asylum with three files cannot use Last Dispatch, Turned Eye or Prodding Rod's trap reveal that fight. The alternative is to leave the track outside the Sights (up to six outright reveals a fight for an Asylum holding the power-ups). Count them, or exempt the track?
 5. **The Asylum's doctrine.** "The horrors see none of your movement" hides a move both sides watched, so the AI is blinder than a human against the Asylum. Keep it as is (player-only, never given to a master), or narrow it to "a run never marks a runner"?
 6. **Sanity as the price of a reveal.** Last Dispatch and Turned Eye cost 2 sanity a sight, which feeds the Mourner and the Mare. Keep sanity as the currency once Nerve lands, or use a separate per-descent stock?
@@ -861,6 +895,17 @@ Each pass ends with `npm test` green, the build working, a browser check of anyt
 8. **Bodyguard swaps squares** with the piece it guards. That is the only rule in the plan that moves a piece in the other side's turn. Keep it, or cut it?
 9. **The one-line report.** With the Field notes gone, a move that fires several rules shows its first sentence and "+n more"; the full list, for that move only, opens beside the board. Is one move enough, or should that list keep the last few turns?
 10. **Tripwire's threshold.** It tells "rank 4 or higher", as Scout Report does. "Is it a 3" would be the sharper answer for a fortress, but a yes names a piece, so it would be an outright reveal and spend a Sight. Keep the rank-4 comparison?
+11. **Track promotions keep their old weight** (4.1): a piece the Grand Army or the Works raised is weighed by the horrors at its rank before the track, so a track is never answered. The alternative is to weigh every piece at its rank and let the track pay for itself in fights. Keep the old weight?
+12. **Commission dropped, Levy weighing nothing** (4.1, 4.5). Commission has no limit to act on and its places go to Teach; the Levy is a Marked runner the horrors do not answer. Agree, or cut the Levy too?
+13. **Human Wave and Professional Army under the cap** (section 5): Human Wave lets the 14th and 15th places hold 1s and 2s and limits 6s and 7s to two; Professional Army gives its three draw-backs when you field 10 or fewer, instead of capping you at 10. Agree?
+
+### What changed in the third revision (1 December 2026)
+- **Command removed** by the owner's decision after the audit (`docs/AUDIT-ARMY-LIMIT.md`). Section 4 is rewritten: a flat cap of 13 pieces plus the Volume on every floor (`C.CAP`), the roster cap of 20 and Dismiss kept, no prices on any piece or card, no limit on 7s.
+- **The horrors scale on strength** (4.2): hidden weights (`Engine.STRENGTH`, a trap 1, the Volume 0, a tier-3 ability +1); `H = round(S_f × C.SCALE_S) + 2 at depth 1+`, capped by `C.OVER_S` and floored at the floor's minimum host; `hostList` records a seeded build list up to the strongest lineup the roster can field, and `shrinkSteps` reads it backwards, so the host for a lineup is a prefix and a stronger lineup only adds or raises a horror; one kept assassin for a fielded 7, two for three or more, outside `H` in squares the build leaves free; the masters of Floors I-V grow on the same build, and Floor VI's copy the locked lineup; the horrors' army is shown live at lineup ("Pieces 13/13 · Horrors: one 7, three officers, seven others") and every number stays hidden; the two-step deploy kept.
+- **Fielding** (4.3): `defaultFielded` keeps the last locked lineup and its size, fills only places that fell free, keeps a trap; new pieces go to the bench; bench moves only before the lock.
+- **Dropped:** the Command table and limits, `commandCost`, `run.command`, `run.commandBonus`, `run.commission`, Commission (its elite and stair places go to Teach), the two-7 cap, track promotions raising the limit, the price on every chip and card. **Adapted:** track promotions keep their pre-track weight (`u.trackSteps`); the Levy weighs 0; Human Wave's two extra places for 1s and 2s with at most two 6s and 7s; Professional Army's draw-backs at 10 pieces or fewer.
+- **Compositions** (4.6) restated for 13 places: the swarm outnumbers a smaller host, the elite meets more and stronger horrors; a strength and a host per style; targets for fixed-lineup fights (every style within 15 points of the starting party, best-to-worst at most 25), a trap-fielding target, and shapes to watch (the elite, with an empty-place allowance as the first lever; the swarm against the floor minimum from Floor IV; the officer wall; stacked 7s).
+- **Elsewhere:** the turn limit is scored by the share of strength standing (3.1, pass 1, tests, section 10); `Run.TRIGGERS.fieldCap` replaces `fieldCost` (3.8); saves drop the Command fields and add `u.trackSteps` (3.10); reward cards print no price (section 6); the bot fields by pricing each lineup's host, telemetry records strength fielded and met (section 8); tests for the cap and strength replace the Command tests; trivialised-encounter rows for stacked 7s and Levies; pass 3 rewritten; open questions 11 to 13.
 
 ### What changed in the second revision (1 December 2026)
 - **Sounds removed** with the listening mechanic. Gone: every sound in the hints (1, 2), the `learnSounds` drift item and its group inference, the `hear` change in 3.3 (replaced by "an extra move is an ordinary move to an observer"), the `run.fight.sounds` hook in `forget`, `learnSound` in `Run.TRIGGERS`, `SOUND_KINDS` in 4.5, sounds in Deduce's relaxation order, the identification cause "a sound", the Cipher Book exclusions and tests, and the old open question 4 (sounds per floor).
@@ -874,6 +919,7 @@ Each pass ends with `npm test` green, the build working, a browser check of anyt
 - **Checked against the code at c19e5c2** (same day): Case files' flag is `STARTS.asylum.run.caseFiles` through `effects(run).run`, not a field on `run`; Dynamite makes a 1 win against a 6, it is not a double kill, so Captured Orders' Dynamite clause was rewritten; the pool is 10 kept relics and 26 new, not 11 and 25 (the pass list confirms 26); `Content.RELICS` holds 18, not 19; eight modifiers missing from the synergy map's rows added to its "Grows with" column (Planchette, Bull's-eye Lantern, Elastic Defense, the Leaf, Chalk in the Pocket, Flanders Medal, Dynamite, Hand Mirror), so every non-legendary modifier sits in a row (the claim that most sit in two was false); Case files' ordinary sighting sanity still follows the Leaf and Salts; `AI.out` named the `out` helper in `scoreMoves`; anchors fixed (`sampleWorld` players.js:69, save gate ui.js:1425); "log" wording moved to the report; leftover sounds noted in `ui.js`, HANDOFF, README and VARIETY; and the fight screen's three removed boxes noted as still drawn at c19e5c2 (`ui.js:690-692`). `STARTS.library` is an alias of the Grand Army for old saves, so seven parties is right.
 
 ### What changed in the first revision (30 November 2026)
+Where these entries speak of Command, prices or limits, the third revision has replaced them with the cap and strength.
 - **Time limit** scores Command share, not heads; free pieces count at base price for scaling; a per-style timeout gate at passes 3 and 7.
 - **Scaling:** `C.OVER_C` in Command; the host built once, shrunk by a fixed monotonic sequence (no bench scumming); a kept assassin against a 7; the horrors placed at lineup lock on a board with no player pieces; a two-step deploy so Scout Report targets are stable. The "elite faces cheaper horrors" claim is restated on Command alone.
 - **Prices:** martyr, assassin and trap 2; runner and seer 1; limits raised to `[28, 30, 33, 35, 38, 40]`; Levies are runners only; track promotions are free of Command; Commission is Command the horrors do not scale on, at most 4.

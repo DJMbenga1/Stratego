@@ -877,3 +877,36 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 /* A ledger: each line ruled to its figure. */
 .bars > span { border-bottom: 2px dotted #3d3150; padding-bottom: 2px; color: var(--muted); }
 .bars > b { text-align: right; font-weight: 400; color: var(--brass-l); border-bottom: 2px dotted #3d3150; padding-bottom: 2px; }
+
+/* The one-line report: the move's most important sentence, clipped with an ellipsis when it does not fit, then
+ * "+n more" (the move's whole list opens in the details card). A rule's firing has its icon and its colour. */
+.report { --rule: #e0a0e8; }
+.rep-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rep-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.report.rule .rep-text { color: var(--rule); }
+.report.rule .dot { background-image: var(--sk-gem-eld); }
+.rep-icon { flex: none; display: inline-flex; width: 32px; height: 32px; }
+.rep-icon .spr { width: 32px; height: 32px; }
+.rep-more {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 2px; cursor: pointer; background: none;
+  font: 400 15px/12px var(--px); color: #23160a; border-style: solid; border-width: var(--sk-tag-warn-bw); border-image: var(--sk-tag-warn);
+}
+.rep-more:hover { transform: translateY(-2px); }
+.rep-more:active { transform: translateY(2px); }
+.rep-more:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
+.rep-more .hk { font-size: 15px; min-width: 18px; }
+.report:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.tooltip .rep-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 6px; }
+.tooltip .rep-list li { display: flex; gap: 6px; align-items: flex-start; }
+.tooltip .rep-list li .dot { flex: none; width: 16px; height: 16px; margin: 0; background: var(--sk-gem-dim) 0 0 / 16px 16px no-repeat; }
+.tooltip .rep-list li.good .dot { background-image: var(--sk-gem-good); }
+.tooltip .rep-list li.bad .dot { background-image: var(--sk-gem-bad); }
+.tooltip .rep-list li.warn .dot { background-image: var(--sk-gem-warn); }
+.tooltip .rep-list li.eld .dot, .tooltip .rep-list li.rule .dot { background-image: var(--sk-gem-eld); }
+.tooltip .rep-list li.rule { color: var(--p-eld); }
+.rulet { color: var(--glow); }
+.paper .rulet { color: var(--p-eld); }
+.fired-tally { font-size: 15px; }
+/* The other pieces of a count the pointed-at piece is part of ("1 of these 4 is a 3"). */
+.cell.zone-mate::after { content: ''; position: absolute; inset: 2px; border-style: solid; border-width: 12px; border-image: var(--sk-brk-alt); z-index: 4; pointer-events: none; box-shadow: none; }

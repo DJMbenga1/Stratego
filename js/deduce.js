@@ -24,34 +24,53 @@
   function fact(n) { for (let i = FACT.length; i <= n; i++) FACT[i] = FACT[i - 1] * i; return FACT[n]; }
 
   /* pieces: the opponent's pieces as seen by the observer
-   *   {id, alive, revealed, type (null unless revealed), moved, movedFar}
-   * army: that side's composition. exclude: optional {pieceId: [types ruled out]}.
-   * Returns { pieces: {id: {cands, probs}}, remaining, hiddenCount, consistent, relaxed }. */
-  function deduce(pieces, army, exclude) {
-    // Bluffs (a quick-footed non-Runner, a Mine that moved) can make the evidence
-    // contradictory. Then drop the weakest facts first and say so.
+   *   {id, alive, revealed, type (null unless revealed), moved, movedFar, seen}
+   * army: that side's composition. facts: optional {pieceId: [types ruled out]} (what rules taught, s.facts).
+   * opts.zones: optional [{ids, type, n}]: exactly n of those pieces are of type (s.zones; revealed and fallen
+   * members already taken out by the engine, with n lowered for each that was of the type).
+   * Returns { pieces: {id: {cands, probs}}, remaining, hiddenCount, consistent, relaxed, dropped }. */
+  function deduce(pieces, army, facts, opts) {
+    opts = opts || {};
+    // Bluffs (a quick-footed non-Runner, a Mine that moved, a disguise) can make the evidence contradictory.
+    // Then drop the weakest facts first and say so (docs/ROGUELIKE.md 7): movement first (a long move, then any
+    // move), then the faces known from the start (a disguise looks like one), and only last what rules taught
+    // (facts and zones), which are always true and so only fail on their own when something else was a bluff.
     const tries = [
-      { far: true, moved: true, ex: true },
-      { far: false, moved: true, ex: true },
-      { far: false, moved: false, ex: true },
-      { far: false, moved: false, ex: false },
+      { far: true, moved: true, start: true, ex: true },
+      { far: false, moved: true, start: true, ex: true },
+      { far: false, moved: false, start: true, ex: true },
+      { far: false, moved: false, start: false, ex: true },
+      { far: false, moved: false, start: false, ex: false },
     ];
+    const DROPPED = [[], ['far'], ['far', 'moved'], ['far', 'moved', 'start'], ['far', 'moved', 'start', 'rules']];
     let res;
     for (let i = 0; i < tries.length; i++) {
-      res = solve(pieces, army, exclude || {}, tries[i]);
-      if (res.consistent) { res.relaxed = i > 0; return res; }
+      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i]);
+      if (res.consistent) { res.relaxed = i > 0; res.dropped = DROPPED[i]; return res; }
     }
     res.relaxed = true;
+    res.dropped = DROPPED[DROPPED.length - 1];
     return res;
   }
 
-  function solve(pieces, army, exclude, use) {
+  function solve(pieces, army, exclude, zones, use) {
+    // A face known from the start (seen 'start') is dropped in the fourth try: the piece counts as hidden.
+    const shown = p => p.revealed && p.type && (use.start || p.seen !== 'start' || !p.alive);
     const remaining = {};
     for (const t of TYPES) remaining[t] = army[t] || 0;
-    for (const p of pieces) if (p.revealed && p.type) remaining[p.type] = Math.max(0, remaining[p.type] - 1);
+    for (const p of pieces) if (shown(p)) remaining[p.type] = Math.max(0, remaining[p.type] - 1);
 
-    const hidden = pieces.filter(p => p.alive && !p.revealed);
+    const hidden = pieces.filter(p => p.alive && !shown(p));
     const types = TYPES.filter(t => remaining[t] > 0);
+    // Zones over this solve's hidden pieces: a member shown here (a face from the start) counts for its face.
+    const byId = {};
+    for (const p of pieces) byId[p.id] = p;
+    const zs = use.ex ? zones.map(z => {
+      let n = z.n;
+      for (const id of z.ids) { const p = byId[id]; if (p && shown(p) && p.type === z.type) n--; }
+      return { type: z.type, n, members: new Set(z.ids.filter(id => byId[id] && byId[id].alive && !shown(byId[id]))) };
+    }) : [];
+    if (zs.some(z => z.n < 0 || z.n > z.members.size)) return { pieces: {}, remaining, hiddenCount: hidden.length, consistent: false };
 
     // Group hidden pieces by their allowed set: pieces in one class are interchangeable.
     const classes = [];
@@ -60,45 +79,71 @@
       const ex = use.ex ? (exclude[p.id] || []) : [];
       const allowed = types.filter(t =>
         (!use.moved || !p.moved || INFO[t].mover) && (!use.far || !p.movedFar || INFO[t].far) && ex.indexOf(t) < 0);
-      const key = allowed.join(',');
+      // Pieces of one class are interchangeable: the same allowed set and the same zones.
+      const inZones = zs.map((z, i) => (z.members.has(p.id) ? i : -1)).filter(i => i >= 0);
+      const key = allowed.join(',') + '|' + inZones.join(',');
       let k = classes.findIndex(c => c.key === key);
-      if (k < 0) { k = classes.length; classes.push({ key, allowed, ids: [], n: 0 }); }
+      if (k < 0) { k = classes.length; classes.push({ key, allowed, zones: inZones, ids: [], n: 0 }); }
       classes[k].ids.push(p.id); classes[k].n++;
       classOf[p.id] = k;
     }
 
     // Sum over every way to split each type's remaining count across classes.
     // Weight of a split = product over classes of n_c! / prod_t k_ct!  (number of arrangements).
+    // Types are placed one at a time; what is left to place depends only on the type reached and each class's
+    // remaining room, so that sum is kept (memo) and shared between the many ways of reaching the same point.
+    // A zone concerns one type, so it is checked when that type is split: the zone's classes take exactly n.
     const C = classes.length;
-    const caps = classes.map(c => c.n);
-    const ks = classes.map(() => ({}));
-    const E = classes.map(() => ({}));   // weighted sum of k_ct
-    let W = 0;
-
-    function placeType(ti, w) {
-      if (ti === types.length) {
-        if (caps.some(x => x !== 0)) return;
-        W += w;
-        for (let c = 0; c < C; c++) for (const t in ks[c]) E[c][t] = (E[c][t] || 0) + w * ks[c][t];
-        return;
-      }
+    const zonesOf = types.map(t => zs.map((z, i) => (z.type === t ? i : -1)).filter(i => i >= 0));
+    const memo = new Map();
+    // rest(ti, caps) = { w: sum of prod 1/k! over completions, e: per class, per type index >= ti, sum of w * k }.
+    function rest(ti, caps) {
+      if (ti === types.length) return caps.every(x => x === 0) ? { w: 1, e: null } : { w: 0, e: null };
+      const key = ti + ':' + caps.join(',');
+      const hit = memo.get(key);
+      if (hit) return hit;
       const t = types[ti];
       const cls = [];
       for (let c = 0; c < C; c++) if (classes[c].allowed.indexOf(t) >= 0) cls.push(c);
-      split(t, cls, 0, remaining[t], w, ti);
+      const out = { w: 0, e: [] };
+      for (let c = 0; c < C; c++) out.e.push(new Float64Array(types.length));
+      const k = new Array(C).fill(0);
+      const zl = zonesOf[ti];
+      (function split(i, left, a) {
+        if (i === cls.length) {
+          if (left !== 0) return;
+          for (const z of zl) {
+            let n = 0;
+            for (let c = 0; c < C; c++) if (classes[c].zones.indexOf(z) >= 0) n += k[c];
+            if (n !== zs[z].n) return;
+          }
+          const next = caps.map((x, c) => x - k[c]);
+          const child = rest(ti + 1, next);
+          if (!child.w) return;
+          out.w += a * child.w;
+          for (let c = 0; c < C; c++) {
+            if (k[c]) out.e[c][ti] += a * k[c] * child.w;
+            if (child.e) for (let u = ti + 1; u < types.length; u++) out.e[c][u] += a * child.e[c][u];
+          }
+          return;
+        }
+        const c = cls[i];
+        const max = Math.min(left, caps[c]);
+        const min = i === cls.length - 1 ? left : 0;
+        for (let x = min; x <= max; x++) { k[c] = x; split(i + 1, left - x, a / fact(x)); }
+        k[c] = 0;
+      })(0, remaining[t], 1);
+      memo.set(key, out);
+      return out;
     }
-    function split(t, cls, i, left, w, ti) {
-      if (i === cls.length) { if (left === 0) placeType(ti + 1, w); return; }
-      const c = cls[i];
-      const max = Math.min(left, caps[c]);
-      const min = i === cls.length - 1 ? left : 0;
-      for (let k = min; k <= max; k++) {
-        caps[c] -= k; ks[c][t] = k;
-        split(t, cls, i + 1, left - k, w / fact(k), ti);
-        caps[c] += k; delete ks[c][t];
-      }
-    }
-    placeType(0, classes.reduce((w, c) => w * fact(c.n), 1));
+    const top = rest(0, classes.map(c => c.n));
+    const mult = classes.reduce((w, c) => w * fact(c.n), 1);
+    const W = top.w * mult;
+    const E = classes.map((cl, c) => {
+      const o = {};
+      if (top.e) types.forEach((t, ti) => { if (top.e[c][ti]) o[t] = top.e[c][ti] * mult; });
+      return o;
+    });
 
     const consistent = W > 0;
     const out = {};
@@ -113,7 +158,7 @@
       out[p.id] = { cands, probs };
     }
     for (const p of pieces) {
-      if (p.revealed && p.type && p.alive) out[p.id] = { cands: [p.type], probs: { [p.type]: 1 }, known: true };
+      if (shown(p) && p.alive) out[p.id] = { cands: [p.type], probs: { [p.type]: 1 }, known: true };
     }
     return { pieces: out, remaining, hiddenCount: hidden.length, consistent };
   }

@@ -1,6 +1,7 @@
 'use strict';
 /* Summarises playtest records. node tools/playbot/analyze.js label=file.json [label=file.json ...] */
 const fs = require('fs');
+const Engine = require('../../js/engine.js');
 
 const pct = (a, b) => b ? (100 * a / b).toFixed(0) + '%' : '-';
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -47,7 +48,7 @@ function fightSummary(label, F) {
   console.log(`  attacks: blind ${pct(blind.length, A.length)} (won ${pct(blind.filter(won).length, blind.length)}) | coin-flip ${pct(coin.length, A.length)} | sure ${pct(sure.length, A.length)} | hopeless ${pct(bad.length, A.length)} | on a known piece ${pct(A.filter(a => a.known).length, A.length)}`);
   const byAtt = {}; for (const a of A) { byAtt[a.att] = byAtt[a.att] || { n: 0, w: 0 }; byAtt[a.att].n++; if (won(a)) byAtt[a.att].w++; }
   console.log('  attacker use: ' + Object.entries(byAtt).sort((a, b) => b[1].n - a[1].n).map(([t, v]) => `${t} ${v.n} (${pct(v.w, v.n)})`).join(', '));
-  console.log(`  info: enemy pieces known at end ${f1(avg(F.map(f => f.revealedAtEnd)))} revealed + ${f1(avg(F.map(f => f.deducedAtEnd)))} deduced | studies ${f1(avg(F.map(f => f.studies)))} stares ${f1(avg(F.map(f => f.stares || 0)))} lantern ${f1(avg(F.map(f => f.lantern)))} eye-seen ${f1(avg(F.map(f => f.eyeSeen)))}`);
+  console.log(`  info: enemy pieces known at end ${f1(avg(F.map(f => f.revealedAtEnd)))} revealed + ${f1(avg(F.map(f => f.deducedAtEnd)))} deduced | eye-seen ${f1(avg(F.map(f => f.eyeSeen)))}`);
   console.log(`  bluff: masks ${f1(avg(F.map(f => f.masks)))} | fooled at end ${f1(avg(F.map(f => f.fooled)))} | ambushes ${f1(avg(F.map(f => f.ambushes)))}`);
   const lc = x => x.length ? `${f1(avg(x.map(f => f.leadChanges)))} (${x.length})` : '-';
   console.log(`  lead changes by kind: ordinary ${lc(F.filter(f => f.kind === 'fight'))} | elite ${lc(F.filter(f => f.kind === 'elite'))} | master ${lc(F.filter(f => f.kind === 'boss'))}`);
@@ -84,14 +85,121 @@ function relicSummary(ok) {
   console.log('  event choices: ' + Object.entries(ev).sort().map(([k, n]) => `${k} ${n}`).join(', '));
 }
 
+/* ---------- Telemetry (pass 1): rules, offers, party, what was found out and how, timeouts ---------- */
+const add = (o, k, n) => { o[k] = (o[k] || 0) + (n == null ? 1 : n); };
+const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n || 99);
+
+function partySummary(ok) {
+  const by = {};
+  for (const r of ok) { const k = r.party || (r.cfg && r.cfg.start) || '?'; (by[k] = by[k] || []).push(r); }
+  console.log('\n  party (descents, won, mean floor reached, fights/descent): ' + Object.entries(by).map(([k, R]) =>
+    `${k} ${R.length} won ${pct(R.filter(r => r.result.won).length, R.length)} floor ${f1(avg(R.map(r => r.result.floor)))} f/d ${f1(avg(R.map(r => r.fights.length)))}`).join(' | '));
+}
+
+/* ruleFires: per rule and side, the fights that held it, the fights it fired in, and how often; DEAD when it fires
+ * in fewer than 1 fight in 3 of those that held it. */
+function ruleFires(F) {
+  const T = F.filter(f => f.fired);
+  if (!T.length) return;
+  const held = {}, fights = {}, total = {};
+  for (const f of T) {
+    for (const k of f.held || []) add(held, k);
+    for (const [k, n] of Object.entries(f.fired)) { add(fights, k); add(total, k, n); if (!f.held) add(held, k); }
+  }
+  console.log(`  rule firings (${T.length} fights; rule|side: fired in / held in, firings per fight when fired):`);
+  const keys = Object.keys(held).sort((a, b) => (fights[b] || 0) - (fights[a] || 0) || held[b] - held[a]);
+  if (!keys.length) { console.log('   none held'); return; }
+  for (const k of keys) {
+    const n = fights[k] || 0, h = Math.max(held[k], n);
+    // A rule held by every side ('always': the seer's draw-back) has no fair denominator, and the playtest bots
+    // use no actions (Forward!, Sleight, Raise), so neither is flagged.
+    const id = k.split('|')[0], R = Engine.RULES[id];
+    const note = Engine.ACTIONS[id] && !R ? '  (an action: the bots use none)' : R && R.always ? '' : n / h < 1 / 3 ? '  DEAD' : '';
+    console.log(`   ${k}: ${n}/${h} (${pct(n, h)})${n ? ` x${f1(total[k] / n)}` : ''}${note}`);
+  }
+}
+
+/* infoSources: pieces found out by cause, both sides, and horrors identified by the cause of their last narrowing. */
+function infoSources(F) {
+  const T = F.filter(f => f.reveals);
+  if (!T.length) return;
+  const rev = { enemy: {}, player: {} }, id = {};
+  for (const f of T) {
+    for (const [k, n] of Object.entries(f.reveals)) { const [side, cause] = k.split('|'); add(rev[side] || (rev[side] = {}), cause, n); }
+    for (const [k, n] of Object.entries(f.identified || {})) add(id, k, n);
+  }
+  const line = o => { const sum = Object.values(o).reduce((a, b) => a + b, 0); return sum ? top(o).map(([k, n]) => `${k} ${f1(n / T.length)} (${pct(n, sum)})`).join(', ') : 'none'; };
+  console.log(`  horrors found out, per fight by cause: ${line(rev.enemy)}`);
+  console.log(`  yours found out, per fight by cause: ${line(rev.player)}`);
+  const idn = Object.values(id).reduce((a, b) => a + b, 0);
+  console.log(`  horrors identified ${f1(idn / T.length)}/fight of ${f1(avg(T.map(f => f.theirs || 0)))} fielded, by last narrowing: ${line(id)}`);
+}
+
+/* timeouts: fights ended by the turn limit, how they were scored, per party. */
+function timeouts(F) {
+  const T = F.filter(f => 'timeout' in f);
+  if (!T.length) return;
+  const X = T.filter(f => f.timeout);
+  const res = { won: X.filter(f => f.won).length, draw: X.filter(f => !f.won && f.shares && Math.abs(f.shares.player - f.shares.enemy) < 1e-9).length };
+  res.lost = X.length - res.won - res.draw;
+  const sh = X.filter(f => f.shares);
+  console.log(`  timeouts ${X.length}/${T.length} (${pct(X.length, T.length)}): won ${res.won} drawn ${res.draw} lost ${res.lost}` +
+    (sh.length ? ` | mean share standing yours ${pct(avg(sh.map(f => f.shares.player)), 1)} theirs ${pct(avg(sh.map(f => f.shares.enemy)), 1)}` : ''));
+  const by = {};
+  for (const f of T) { const k = f.party || '?'; by[k] = by[k] || { n: 0, t: 0 }; by[k].n++; if (f.timeout) by[k].t++; }
+  console.log('   by party: ' + Object.entries(by).map(([k, v]) => `${k} ${pct(v.t, v.n)} (${v.t}/${v.n})${v.n >= 10 && v.t / v.n > 0.1 ? ' STALL' : ''}`).join(' | '));
+  const byKind = {};
+  for (const f of T) { byKind[f.kind] = byKind[f.kind] || { n: 0, t: 0 }; byKind[f.kind].n++; if (f.timeout) byKind[f.kind].t++; }
+  console.log('   by kind: ' + Object.entries(byKind).map(([k, v]) => `${k} ${pct(v.t, v.n)}`).join(' | '));
+}
+
+/* pickRates: every card offered and taken, by screen; OBVIOUS above 70%, IGNORED below 10% (offered 5+ times). */
+function pickRates(ok) {
+  const O = ok.flatMap(r => r.offers || []);
+  if (!O.length) return;
+  const screens = {};
+  for (const o of O) {
+    const s = screens[o.screen] = screens[o.screen] || { n: 0, skip: 0, cards: {} };
+    s.n++; if (!o.pick.length) s.skip++;
+    o.cards.forEach((c, i) => {
+      const k = c.kind === 'unit' ? `${c.id}${c.quirks && c.quirks.length ? '+' + c.quirks.join('+') : ''}` : c.id || c.kind;
+      const name = c.kind === 'unit' ? 'unit:' + c.id : k;
+      const e = s.cards[name] = s.cards[name] || { off: 0, took: 0, gifted: 0, giftedTook: 0 };
+      e.off++; if (o.pick.indexOf(i) >= 0) e.took++;
+      if (c.quirks && c.quirks.length) { e.gifted++; if (o.pick.indexOf(i) >= 0) e.giftedTook++; }
+    });
+  }
+  console.log(`\n  offers (${O.length} screens; card offered/taken):`);
+  for (const [name, s] of Object.entries(screens)) {
+    console.log(`   ${name}: ${s.n} screens, nothing taken ${pct(s.skip, s.n)}`);
+    const rows = Object.entries(s.cards).sort((a, b) => b[1].off - a[1].off);
+    console.log('    ' + rows.map(([k, e]) => {
+      const r = e.took / e.off, flag = e.off >= 5 ? (r > 0.7 ? ' OBVIOUS' : r < 0.1 ? ' IGNORED' : '') : '';
+      return `${k} ${e.took}/${e.off} (${pct(e.took, e.off)})${e.gifted ? ` with ability ${e.giftedTook}/${e.gifted}` : ''}${flag}`;
+    }).join(', '));
+  }
+}
+
+function telemetry(label, ok, F) {
+  if (!F.some(f => f.fired)) return;
+  console.log(`\n--- ${label}: telemetry ---`);
+  if (ok) partySummary(ok);
+  ruleFires(F);
+  infoSources(F);
+  timeouts(F);
+  if (ok) pickRates(ok);
+}
+
 const sets = process.argv.slice(2).map(a => { const [label, file] = a.split('='); return { label, R: JSON.parse(fs.readFileSync(file, 'utf8')) }; });
 for (const { label, R } of sets) {
   if (R[0] && R[0].fights) {
     const { ok, F } = descentSummary(label, R);
     fightSummary(label + ' (all fights)', F);
     relicSummary(ok);
+    telemetry(label, ok, F);
   } else {
     fightSummary(label, R.filter(r => !r.error));
+    telemetry(label, null, R.filter(r => !r.error));
     const errs = R.filter(r => r.error); if (errs.length) console.log('  ERRORS', errs.length, errs[0].error.split('\n')[0]);
   }
 }

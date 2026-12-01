@@ -20,40 +20,39 @@ function playFight(run, player, rng) {
   const t = {
     floor: run.act || 1, kind: f.kind, boss: f.boss, name: f.name,
     mine: Engine.armySize(g.armies.player), theirs: Engine.armySize(g.armies.enemy),
-    attacks: [], enemyAttacks: 0, enemyAttackWins: 0, masks: 0, lantern: 0, studies: 0, stares: 0, eyeSeen: 0, twists: { called: 0, mended: 0, grief: 0, shuffled: 0 },
+    attacks: [], enemyAttacks: 0, enemyAttackWins: 0, masks: 0, eyeSeen: 0, twists: { called: 0, mended: 0, grief: 0, shuffled: 0 },
     ambushes: 0, leads: [], decisions: [], deducedAtEnd: 0, revealedAtEnd: 0, hiddenAtStart: 0, turnsToFirstContact: null,
+    party: run.startId,
+    // Telemetry (pass 1): every rule firing, 'rule|side' -> n (both sides, whoever could see it); every piece
+    // found out, 'owner|cause' -> n; every horror identified, cause -> n (see identify()).
+    fired: {}, reveals: {}, identified: {}, timeout: false, shares: null,
   };
+  const known = new Set();   // horrors the player has identified this fight (revealed, or one candidate left)
   t.masks = player.deploy(run, rng);
   const start = Run.beginFight(run);
   t.eyeSeen += (start.eyeSeen || []).length;
   t.hiddenAtStart = g.pieces.filter(p => p.owner === 'enemy' && !p.revealed).length;
+  record(t, g, start, known, 'start');
+  // Which rules and actions each side holds as the fight begins (the denominator for a rule's firing rate).
+  t.held = [];
+  for (const side of ['player', 'enemy']) {
+    for (const id of Engine.RULE_ORDER) if (Engine.ruleHeld(g, id, side)) t.held.push(id + '|' + side);
+    for (const id of Object.keys(Engine.ACTIONS)) if (g.uses && g.uses[side] && g.uses[side][id] > 0 && t.held.indexOf(id + '|' + side) < 0) t.held.push(id + '|' + side);
+  }
   let plies = 0;
   while (g.phase === 'battle' && plies++ < 400) {
     if (g.turn === 'player') {
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       const a = player.act(run, rng, t.decisions);
-      if (a.lantern) {
-        const out = Run.lantern(run, a.lantern.r, a.lantern.c);
-        if (out) { t.lantern++; tally(t, out); continue; }
-        player.cfg.lantern = false; // could not use it: stop asking this fight
-        continue;
-      }
-      if (a.stare) {
-        const out = Run.stare(run, a.stare);
-        if (out) { t.stares++; tally(t, out); }
-        else player.cfg.stare = false;
-        continue;
-      }
       const mv = a.move;
       if (!mv) break;
       if (mv.attack) {
         const q = g.pieces.find(p => p.id === mv.attack), me = g.pieces.find(p => p.id === mv.pieceId);
         const b = playerBelief(g);
         const dist = Deduce.distOf(b, q);
-        const o = Deduce.attackOdds(me.type, dist, { attMods: g.mods.player, defMods: g.mods.enemy, attQuirks: me.quirks });
+        const o = Deduce.attackOdds(me.type, dist, Engine.fightOpts(Engine.viewFor(g, 'player'), me.id, q.id));
         t.attacks.push({ att: me.type, cands: Object.keys(dist).length, known: !!q.revealed, winp: o.win, losep: o.lose, turn: g.turnCount });
       }
-      if (mv.gaze) t.studies++;
       const ev = Run.playerMove(run, mv);
       if (ev.attack) {
         const last = t.attacks[t.attacks.length - 1];
@@ -61,6 +60,7 @@ function playFight(run, player, rng) {
         if (t.turnsToFirstContact == null) t.turnsToFirstContact = g.turnCount;
       }
       tally(t, ev);
+      record(t, g, ev, known);
     } else {
       const ev = Run.enemyMove(run, rng);
       if (ev.attack) {
@@ -69,6 +69,7 @@ function playFight(run, player, rng) {
         if (t.turnsToFirstContact == null) t.turnsToFirstContact = g.turnCount;
       }
       tally(t, ev);
+      record(t, g, ev, known);
     }
   }
   const b = playerBelief(g);
@@ -79,6 +80,7 @@ function playFight(run, player, rng) {
   t.myDead = g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.type);
   t.enemyDead = g.pieces.filter(p => p.owner === 'enemy' && !p.alive).length;
   t.turns = g.turnCount;
+  t.timeout = g.reason === 'turns';
   const sum = Run.endFight(run);
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;
@@ -102,6 +104,78 @@ function tally(t, ev) {
   if (ev.moths) t.twists.moths = (t.twists.moths || 0) + 1;
   if (ev.tide) t.tide = true;
   if (ev.litCorner) t.litCorners = (t.litCorners || 0) + 1;
+  if (ev.shares) t.shares = { player: +ev.shares.player.toFixed(3), enemy: +ev.shares.enemy.toFixed(3) };
+}
+
+/* Telemetry for one event (a move, or the fight's start): its rule firings, what it found out and why, and which
+ * horrors the player can now name. A horror counts as identified each time it is revealed or Deduce leaves it one
+ * candidate after being unknown (at first, or again after a shuffle, a mend or Shade undid what was known). The
+ * credit goes to the cause of that last narrowing:
+ *   revealed: what revealed it (ev.revealCause: 'fight', 'start', 'eye', 'twist', 'tide', 'rule:<id>', 'act:<id>');
+ *   deduced: a rule whose firing names the piece, else 'move' when its own move narrowed it, else the cause of the
+ *   event's first reveal of a horror (a count closing after a fight elsewhere credits 'fight'), else 'fight' after
+ *   an attack, a firing rule, the event's own label ('start'), and 'move' (another piece's movement) last. */
+function record(t, g, ev, known, label) {
+  if (!ev) return;
+  for (const e of ev.fired || []) {
+    const k = e.rule + '|' + e.side;
+    t.fired[k] = (t.fired[k] || 0) + 1;
+  }
+  const causeOf = ev.revealCause || {};
+  const reveals = ev.allReveals || ev.reveals || [];
+  for (const id of reveals) {
+    const p = g.pieces.find(x => x.id === id);
+    if (!p) continue;
+    const k = p.owner + '|' + (causeOf[id] || label || 'rule');
+    t.reveals[k] = (t.reveals[k] || 0) + 1;
+  }
+  // A horror known before can be unknown again: a shuffle or Shade wipes the notes on it, a mend or a raise
+  // stands it up face down, an unseen trade rewrites them. It leaves `known`, so finding it out again counts.
+  let b = null;
+  for (const id of Array.from(known)) {
+    const p = g.pieces.find(x => x.id === id);
+    if (!p || !p.alive || p.revealed) continue;
+    if (!b) b = playerBelief(g);
+    const bp = b.pieces[p.id];
+    if (!bp || bp.cands.length !== 1) known.delete(id);
+  }
+  const horrors = g.pieces.filter(p => p.owner === 'enemy' && !known.has(p.id));
+  if (!horrors.length) return;
+  const firstHorrorReveal = reveals.find(id => { const p = g.pieces.find(x => x.id === id); return p && p.owner === 'enemy'; });
+  const realFired = (ev.fired || []).filter(e => !(e.data && (e.data.tooDeep || e.data.refused)));
+  for (const p of horrors) {
+    let cause = null;
+    if (p.revealed) cause = causeOf[p.id] || label || 'rule';
+    else if (p.alive) {
+      if (!b) b = playerBelief(g);
+      const bp = b.pieces[p.id];
+      if (!bp || bp.cands.length !== 1) continue;
+      const named = realFired.find(e => (e.ids || []).indexOf(p.id) >= 0);
+      if (named) cause = 'rule:' + named.rule;
+      else if (ev.pieceId === p.id) cause = 'move';
+      else if (firstHorrorReveal) cause = causeOf[firstHorrorReveal] || label || 'rule';
+      else if (ev.attack) cause = 'fight';
+      else if (realFired.length) cause = 'rule:' + realFired[0].rule;
+      else cause = label || 'move';
+    } else continue;
+    known.add(p.id);
+    t.identified[cause] = (t.identified[cause] || 0) + 1;
+  }
+}
+
+/* One card on an offer screen, as the telemetry logs it. */
+function card(o) {
+  const c = { kind: o.kind };
+  if (o.kind === 'relic') { c.id = o.id; c.rarity = (C.RELICS[o.id] && C.RELICS[o.id].rarity) || 'common'; }
+  if (o.kind === 'unit') {
+    c.id = o.type; c.rank = INFO[o.type] && INFO[o.type].rank; c.quirks = (o.quirks || []).slice();
+    const tier = c.quirks.reduce((a, q) => Math.max(a, (C.QUIRKS[q] && C.QUIRKS[q].tier) || 1), 0);
+    c.rarity = tier >= 3 ? 'rare' : tier === 2 ? 'uncommon' : tier === 1 ? 'common' : 'plain';
+  }
+  if (o.kind === 'promote') c.id = 'promote';
+  if (o.kind === 'refit') c.id = 'refit:' + o.what;
+  if (o.price != null) c.price = o.price;
+  return c;
 }
 
 /* A whole descent. */
@@ -109,7 +183,7 @@ function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
   const run = Run.newRun({ seed, start: (cfg && cfg.start) || 'library', depth: cfg && cfg.runDepth });
-  const out = { seed, kind, cfg: player.cfg, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], ms: Date.now() };
+  const out = { seed, kind, cfg: player.cfg, party: run.startId, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], offers: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
   while (run.screen !== 'over' && steps++ < 4000) {
     if (run.act !== floorSeen && run.screen === 'map') {
@@ -121,19 +195,23 @@ function playDescent(seed, kind, cfg) {
       out.nodes.push({ floor: run.act, kind: Run.nodeById(run, id).kind });
       Run.enterNode(run, id);
     } else if (run.screen === 'fight') {
-      const cfgLantern = player.cfg.lantern, cfgStare = player.cfg.stare;
       out.fights.push(playFight(run, player, rng));
-      player.cfg.lantern = cfgLantern; player.cfg.stare = cfgStare;
     } else if (run.screen === 'reward') {
       const i = player.choices.reward(run, rng);
+      out.offers.push({ screen: run.pending.boss ? 'reward-master' : 'reward', floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i] });
       out.rewards.push(i == null ? 'skip' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
       Run.chooseReward(run, i);
     } else if (run.screen === 'recruit') {
-      Run.recruitPick(run, player.choices.recruit(run, rng));
+      const i = player.choices.recruit(run, rng);
+      out.offers.push({ screen: 'recruit', floor: run.act, cards: run.pending.offers.map(card), pick: i == null ? [] : [i] });
+      Run.recruitPick(run, i);
     } else if (run.screen === 'shop') {
-      const before = run.silver;
+      const before = run.silver, p = run.pending, cards = p.units.concat(p.relics).map(card);
       player.choices.shop(run, rng);
       out.shop.push(before - run.silver);
+      // The trader's hands and relics, and which were bought (p.sold: 'unit0', 'relic2'...).
+      const sold = (p.sold || []).map(k => { const m = /^(unit|relic)(\d+)$/.exec(k); return m ? (m[1] === 'unit' ? +m[2] : p.units.length + +m[2]) : -1; }).filter(i => i >= 0);
+      out.offers.push({ screen: 'shop', floor: run.act, cards, pick: sold });
     } else if (run.screen === 'camp') {
       player.choices.camp(run, rng);
     } else if (run.screen === 'event') {
@@ -171,4 +249,4 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   return playFight(run, player, rng);
 }
 
-module.exports = { playDescent, playFight, playFloorFight };
+module.exports = { playDescent, playFight, playFloorFight, record, card };

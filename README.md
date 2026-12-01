@@ -24,7 +24,7 @@ node tools/playbot/analyze.js smart=smart.json                                  
 
 ## How a fight works
 
-- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby, or every piece that can move, and you lose. At the turn limit (60) the side with more pieces that can move wins; an even count is a draw. **A lost or drawn fight ends the descent.**
+- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby, or every piece that can move, and you lose. At the turn limit (60) the side with the larger share of its strength still standing wins (each side is measured against what it brought, higher ranks weighing more, so a crowd of small pieces hiding at the back does not win); equal shares are a draw. **A lost or drawn fight ends the descent.**
 - **Move** one piece one square a turn, up, down, left or right. Scouts (rank 2 runners) go any distance in a straight line. Traps and books never move.
 - **Attack** by moving onto an enemy piece. Both turn face up; the higher rank wins, equal ranks both fall.
 - **Seven ranks**, Stratego's ten folded down: 7 down to 1, plus traps and the book.
@@ -33,7 +33,7 @@ node tools/playbot/analyze.js smart=smart.json                                  
 - **Bluffing:** the horrors reason from what you have shown them. A disguise shows them a false rank until that piece fights or moves in a way the false rank can't.
 - Pieces that fall in a fight are back for the next one.
 
-The game teaches itself: a coach explains each rule the first time it comes up, both armies stand beside the board in every fight, rank by rank (yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out), and How to play is one key away.
+The game teaches itself: a coach explains each rule the first time it comes up, both armies stand beside the board in every fight, rank by rank (yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out), and How to play is one key away. The line above the board says what just happened, the most important first; when a move did more it ends “+n more” (point at it, tap it or press L for the whole move). What you know of a piece, and which rule told you, stays on its card, and the end card counts every rule that fired.
 
 | Rank | Horrors | What it does |
 | --- | --- | --- |

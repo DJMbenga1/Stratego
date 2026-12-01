@@ -34,13 +34,44 @@
   const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? run.startId : null);
 
   /* ---------- Run creation ---------- */
+  // The save's shape (docs/ROGUELIKE.md 3.10): 4 since the rule registry (s.uses, s.extra, run.fight.report and
+  // run.fight.fired). An older save is not resumed.
+  const VERSION = 4;
+  /* A save, made safe to load: relic and ability ids this build does not know are dropped (from the relics, the
+   * army, a fight's pieces, the offers waiting on a screen and the last fight's summary), so no screen looks up
+   * a missing record. Returns the run. */
+  function sanitize(run) {
+    if (!run || typeof run !== 'object') return run;
+    const okRelic = id => !!C.RELICS[id], okQuirk = q => !!C.QUIRKS[q];
+    const quirks = list => (Array.isArray(list) ? list.filter(okQuirk) : []);
+    const offer = o => { if (o && o.quirks) o.quirks = quirks(o.quirks); return o; };
+    if (Array.isArray(run.relics)) run.relics = run.relics.filter(okRelic);
+    for (const u of run.army || []) u.quirks = quirks(u.quirks);
+    const g = run.fight && run.fight.game;
+    if (g) for (const p of g.pieces || []) p.quirks = quirks(p.quirks);
+    const pend = run.pending;
+    if (pend && typeof pend === 'object') {
+      if (Array.isArray(pend.options)) pend.options = pend.options.filter(o => o && (o.kind !== 'relic' || okRelic(o.id))).map(offer);
+      if (Array.isArray(pend.offers)) pend.offers = pend.offers.map(offer);
+      if (Array.isArray(pend.units)) pend.units = pend.units.map(offer);
+      if (Array.isArray(pend.relics)) {
+        // The trader's shelf: an unknown relic leaves it, and what was sold keeps pointing at the same goods.
+        const keep = [], sold = Array.isArray(pend.sold) ? pend.sold : [], relicSold = [];
+        pend.relics.forEach((o, i) => { if (o && okRelic(o.id)) { if (sold.indexOf('relic' + i) >= 0) relicSold.push('relic' + keep.length); keep.push(o); } });
+        pend.relics = keep;
+        pend.sold = sold.filter(k => k.indexOf('relic') !== 0).concat(relicSold);
+      }
+    }
+    if (run.result && Array.isArray(run.result.quirks)) run.result.quirks = run.result.quirks.filter(q => q && okQuirk(q.quirk));
+    return run;
+  }
   function newRun(opts) {
     opts = opts || {};
     const startId = C.STARTS[opts.start] ? (opts.start === 'library' ? 'grandarmy' : opts.start) : 'grandarmy';
     const start = C.STARTS[startId];
     C.setParty(startId);
     const run = {
-      version: 3, mode: 'run', startId, startName: start.name,
+      version: VERSION, mode: 'run', startId, startName: start.name,
       depth: Math.max(0, Math.min(C.DEPTHS.length, opts.depth | 0)),
       rngState: (opts.seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1,
       act: 1, map: null, pos: null,
@@ -280,9 +311,15 @@
       enemyArmy[t]--; theirs--;
     }
     const fx = effects(run);
+    // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
+    // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
+    const pmods = Object.assign({}, fx.mods);
+    const raises = (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0);
+    if (raises) pmods.raise = raises;
+    if (run.mode === 'run' && fx.run.caseFiles) pmods.caseFiles = Math.min(3, run.mastersSlain || 0);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: playerArmy, enemy: enemyArmy }, maxTurns,
-      mods: { player: fx.mods, enemy: bossId ? C.bossDoctrine(bossId, run.startId) : {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
+      mods: { player: pmods, enemy: bossId ? C.bossDoctrine(bossId, run.startId) : {} }, twists, seed: (rand(run) * 4294967295) >>> 0,
       tide: node.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall }));
@@ -290,7 +327,6 @@
     run.fight = {
       kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
-      raisesLeft: (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0),   // the Order
       game: g, bench: run.army.filter(u => fielded.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
@@ -349,41 +385,51 @@
 
   function beginFight(run) {
     const f = run.fight, g = f.game;
-    const before = revealedSet(g);
-    f.startNotes = Engine.startBattle(g);
-    // The Asylum's case files: one hidden horror (never the Volume) is known from the start for each master destroyed, up to 3.
-    const files = run.mode === 'run' && effects(run).run.caseFiles ? Math.min(3, run.mastersSlain || 0) : 0;
-    for (let i = 0; i < files; i++) {
-      const hidden = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed && p.type !== 'banner');
-      if (!hidden.length) break;
-      const p = hidden[Math.floor(rand(run) * hidden.length)];
-      Engine.reveal(g, p); f.startNotes.push({ kind: 'casefile', id: p.id });
-    }
-    if (files) Engine.checkMaskContradictions(g, f.startNotes);
-    if (run.depth >= 5 && f.kind === 'boss') {
-      for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player'); if (id) f.startNotes.push({ kind: 'known', id }); }
-      Engine.checkMaskContradictions(g, f.startNotes);
-    }
-    const res = { notes: f.startNotes, sanityLoss: 0, reveals: [] };
-    applyRevealCosts(run, before, res);
-    res.eyeSeen = Engine.eyesLook(g);
+    // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
+    // files fire on fightStart (js/rules.js); depth 5's masters and the Eyes look right after.
+    const sev = { fired: [], reveals: [], notes: [] };
+    f.startNotes = Engine.startBattle(g, sev);
+    const res = Engine.withEvent(g, sev, () => {
+      if (run.depth >= 5 && f.kind === 'boss') {
+        for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player', 'start'); if (id) f.startNotes.push({ kind: 'known', id }); }
+        Engine.checkMaskContradictions(g, f.startNotes);
+      }
+      const r = { notes: f.startNotes, sanityLoss: 0, reveals: [], fired: sev.fired };
+      r.eyeSeen = Engine.eyesLook(g);
+      return r;
+    });
+    applyRevealCosts(run, sev.reveals, res);
+    // res.reveals holds the horrors (their sanity); the playtest bot's telemetry reads every piece found out.
+    res.allReveals = sev.reveals.slice(); res.revealCause = Object.assign({}, sev.revealCause);
     if (res.eyeSeen.length && run.mode === 'run') {
       const cost = res.eyeSeen.length * C.SANITY.eye;
       sanity(run, -cost); res.sanityLoss += cost; f.sanityLost += cost;
     }
     grieve(run, res);
+    tally(run, res.fired);
     return res;
   }
 
-  function revealedSet(g) { return new Set(g.pieces.filter(p => p.owner === 'enemy' && p.revealed).map(p => p.id)); }
-
-  function applyRevealCosts(run, before, res) {
-    if (run.mode !== 'run') return;
+  /* Every rule firing the player saw this fight, counted for the end card: run.fight.fired['rule|side'] = n. */
+  function tally(run, fired) {
+    const f = run.fight;
+    if (!f || !fired || !fired.length) return;
+    f.fired = f.fired || {};
+    for (const e of Engine.firedFor({ fired }, 'player')) {
+      if (e.data && (e.data.tooDeep || e.data.refused)) continue;
+      const k = e.rule + '|' + e.side;
+      f.fired[k] = (f.fired[k] || 0) + 1;
+    }
+  }
+  /* Sanity for every horror seen for what it is: ids are the event's reveals (Engine.reveal reports every piece
+   * newly found out), of which the horrors' count. */
+  function applyRevealCosts(run, ids, res) {
     const g = run.fight.game;
+    const seen = ids.map(id => Engine.byId(g, id)).filter(p => p && p.owner === 'enemy');
+    for (const p of seen) if (res.reveals.indexOf(p.id) < 0) res.reveals.push(p.id);
+    if (run.mode !== 'run') return;
     const fx = effects(run);
-    for (const p of g.pieces) {
-      if (p.owner !== 'enemy' || !p.revealed || before.has(p.id)) continue;
-      res.reveals.push(p.id);
+    for (const p of seen) {
       run.stats.horrors++;
       const base = C.revealCost(p.type, run.act || 1);
       const cost = fx.run.noRevealSanity ? 0 : Math.max(0, base + (run.depth >= 4 ? 1 : 0) - (base ? fx.run.revealDiscount || 0 : 0));
@@ -394,18 +440,18 @@
   /* Wraps Engine.applyMove with ambush detection, sanity costs and silver. */
   function act(run, move, estimate) {
     const g = run.fight.game;
-    const before = revealedSet(g);
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
     const ev = Engine.applyMove(g, move);
     ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
     const res = { reveals: [], sanityLoss: 0 };
-    applyRevealCosts(run, before, res);
+    applyRevealCosts(run, ev.reveals, res);
     if (ev.eyeSeen && ev.eyeSeen.length && run.mode === 'run') {
       const cost = ev.eyeSeen.length * C.SANITY.eye;
       sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost;
     }
     ev.sanityLoss = res.sanityLoss;
     grieve(run, ev);
+    tally(run, ev.fired);
     if (ev.attack && estimate != null) {
       const r = ev.attack.result;
       const surprise = (ev.side === 'player' && (r === 'attacker' || r === 'capture') && estimate < 0.4) ||
@@ -430,24 +476,36 @@
 
   /* The Order: spend sanity to raise your strongest fallen piece, face down, on your back row. Free of the turn. */
   function raiseCost(run) { return effects(run).run.raiseCost || 6; }
+  function raisesLeft(run) { const g = run.fight && run.fight.game; return (g && g.uses && g.uses.player.raise) || 0; }
   function raiseTarget(run) {
     const f = run.fight, g = f && f.game;
-    if (!g || g.phase !== 'battle' || g.turn !== 'player' || !(f.raisesLeft > 0) || run.sanity <= raiseCost(run)) return null;
-    const fallen = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type !== 'banner');
+    if (!g || run.sanity <= raiseCost(run) || !Engine.canAction(g, 'player', 'raise')) return null;
+    const ok = Engine.ACTIONS.raise.targets(Engine.viewFor(g, 'player'), 'player');
+    const fallen = g.pieces.filter(p => ok.indexOf(p.id) >= 0);
     fallen.sort((a, b) => (INFO[b.type].rank || 0.5) - (INFO[a.type].rank || 0.5));
     return fallen[0] || null;
   }
   function raise(run) {
     const p = raiseTarget(run);
     if (!p) return null;
-    const id = Engine.raiseOne(run.fight.game, 'player', p.id);
-    if (!id) return null;
-    run.fight.raisesLeft--;
+    const ev = Engine.useAction(run.fight.game, 'player', 'raise', p.id);
+    if (!ev || !p.alive) return null;
     const cost = raiseCost(run);
     sanity(run, -cost); run.fight.sanityLost += cost;
-    const res = { raised: id, sanityLoss: cost };
+    const res = { raised: p.id, sanityLoss: cost, fired: ev.fired };
     grieve(run, res);
+    tally(run, res.fired);
     return res;
+  }
+
+  /* A free action of the player's (Engine.ACTIONS: Forward!, Sleight), counted for the end card. Returns the
+   * event, or null when it is not allowed. (Raise goes through Run.raise, which pays its sanity.) */
+  function useAction(run, id, target) {
+    const g = run.fight && run.fight.game;
+    if (!g) return null;
+    const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
+    if (ev) tally(run, ev.fired);
+    return ev;
   }
 
   /* The Mourner feels every loss of sanity, and learns what one of your hidden pieces is. */
@@ -455,8 +513,19 @@
     if (!run.fight || !run.fight.grief || !(res.sanityLoss > 0)) return;
     const g = run.fight.game;
     if (g.phase === 'over') return;
-    res.grief = Engine.callOne(g, 'player');
-    if (res.grief) Engine.checkMaskContradictions(g, []);
+    const gev = Engine.withEvent(g, {}, e => {
+      res.grief = Engine.callOne(g, 'player');
+      if (res.grief) Engine.checkMaskContradictions(g, []);
+      return e;
+    });
+    if (gev.fired.length) res.fired = (res.fired || []).concat(gev.fired);
+    // What grief found out joins the event's reveals and their causes, as every other reveal does (a fight's
+    // start keeps every piece in res.allReveals, a move in ev.reveals), so the telemetry counts it.
+    if (gev.reveals.length) {
+      const into = res.allReveals || (res.reveals = res.reveals || []);
+      for (const id of gev.reveals) if (into.indexOf(id) < 0) into.push(id);
+      res.revealCause = Object.assign(res.revealCause || {}, gev.revealCause);
+    }
   }
 
   function playerMove(run, move) {
@@ -486,12 +555,17 @@
     });
   }
 
+  /* The fight's firings for the end card, most first: [{ rule, side, n }]. */
+  function firedList(f) {
+    return Object.entries((f && f.fired) || {}).map(([k, n]) => { const [rule, side] = k.split('|'); return { rule, side, n }; })
+      .sort((a, b) => b.n - a.n || (a.side === 'player' ? -1 : 1));
+  }
   function endFight(run) {
     const f = run.fight, g = f.game;
     const won = g.winner === 'player';
     const summary = { won, draw: g.winner === 'draw', reason: g.reason, kind: f.kind, boss: f.boss, name: f.name,
       fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost,
-      beliefs: enemyBeliefs(g), turns: g.turnCount };
+      beliefs: enemyBeliefs(g), turns: g.turnCount, fired: firedList(f) };
     if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
 
     run.stats.fights++;
@@ -739,9 +813,9 @@
   }
 
   return {
-    newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, sanitize, useAction, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
-    bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
+    bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };
