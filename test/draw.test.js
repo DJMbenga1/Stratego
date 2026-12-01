@@ -404,12 +404,11 @@ test('the interface: the find screen, the shelf, the lines on every relic card, 
   assert.match(ui, /<b>Relic cards<\/b> come common, uncommon, rare or legendary/);
   assert.match(ui, /<b>The trader<\/b> sells five hands/);
   assert.match(ui, /<b>The Dig’s finds<\/b>/);
-  // The army's list, the details card and the modal print a relic's lines in full; an offer card (owner, 1 Dec 2026:
-  // less text on rewards) only what of yours it fits or clashes with.
+  // What a relic works with or against is the player's to find out (owner, 1 Dec 2026): no card prints it; a card
+  // still says when taking it replaces a Standing Order.
   const card = ui.slice(ui.indexOf('function offerCard'), ui.indexOf('function offerOf'));
-  assert.match(card, /extra = relicFit\(o\.id\)/);
-  assert.match(ui, /relicNotes\(modal\.id\)/);
-  assert.match(ui, /Works against:/);
+  assert.match(card, /extra = relicNotes\(o\.id\)/);
+  assert.doesNotMatch(ui, /Works with:|Works against:/);
   assert.doesNotMatch(card, /STRENGTH|unitStrength|weigh/);
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');
   for (const s of ['i_provisions', 'i_find']) assert.match(art, new RegExp(`"${s}"`), `${s} is drawn`);

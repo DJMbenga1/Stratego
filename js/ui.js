@@ -69,7 +69,7 @@
     calling: () => `A promotion you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. Retraining moves a 2 or a 1 sideways (a ${C.name('player', 'runner')} to a ${C.name('player', 'seer')}, one 1 to the other) and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. The piece keeps every ability; one its new role cannot use becomes another of the same rarity, and the screen says so.`,
     stair: () => 'After a master, more of the town comes down the stair. Take the pieces you want (they wait on the bench), or spend one pick on the lesson: teach a piece an ability instead of adding one. Go down (X) when you are done.',
     camp: () => `A rest site gives one night: rest, train a piece (promote it), or study (teach it one of two abilities). Retraining one piece sideways costs ${C.SANITY.retrain} sanity and leaves the night free; so does dismissing.`,
-    rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others. Each card says what it works with and against, and which of those you have.`,
+    rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others.`,
     provisions: () => `The Provisions shelf: things that pay in silver or sanity rather than change a rule. The trader shows ${C.PROVISION_SHELF} a visit; the Witch Bottle (a lost fight that does not end the descent) only from Floor III. The fifth hand for hire is a specialist: a piece with an ability for certain.`,
     find: () => 'The Dig turned something up. Keep one of the two relics, or leave both; the reward screen comes next as usual.',
     dawn: () => 'Dawn is near. If neither book has fallen at the turn limit, the side with the larger share of its strength still standing wins, measured against what it brought (higher ranks weigh more). Equal shares are a draw, and a draw ends the descent.',
@@ -1252,10 +1252,7 @@
     if (inLineup()) return lineupActions();
     if (g.phase === 'deploy') {
       const masks = g.mods.player.masks || 0, used = Engine.masksUsed(g, 'player');
-      const lanes = AI.openLanes(g, 'player').map(c => 'abcdefghij'[c]);
-      let hint = AI.bannerExposed(g, 'player') ? `<span class="hint warn">Nothing stands in front of your ${P('banner')}. A ${E('runner')} could fly straight at it.</span>`
-        : lanes.length ? `<span class="hint warn">Open lane${lanes.length > 1 ? 's' : ''} at ${lanes.join(', ')}: ${C.plural('enemy', 'runner')} can fly into your back row there.</span>`
-          : '';
+      let hint = '';
       let maskUi = '';
       if (ui.maskMode) {
         // A Borrowed Face (maskDebt): as many disguises as you like; past the free ones, each shows one of yours.
@@ -1562,7 +1559,7 @@
     else if (o.kind === 'relic') {
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       head = r.rarity === 'provision' ? cardHead('provision') : cardHead('relic', RARITY_TAG[r.rarity] ? r.rarity : 'common');
-      extra = relicFit(o.id);
+      extra = relicNotes(o.id);
     }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
@@ -1816,7 +1813,7 @@
           <li><b>After a won fight</b> take one of three cards, one from each lane: <b>Recruit</b> (a piece), <b>Relic</b> (a rule) or <b>Drill</b> (teach a piece an ability, promote it, retrain it, or for the Works a refit; a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench), or <b>take silver</b> instead (${C.TAKE_SILVER[0]}, ${C.TAKE_SILVER[2]} or ${C.TAKE_SILVER[4]}, deeper floors paying more). Elites offer two relics, uncommon or better, and a piece with an uncommon ability, sometimes a lesson instead of a relic; masters a relic, a piece with a rare ability and a rare or legendary relic. The last master gives no spoils: the descent is won.</li>
           <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
           <li><b>The stair</b> after each master: take ${2} of the 4 who came down after you (3 of 5 from Floor V), or spend one pick on the lesson.</li>
-          <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare you have been offered comes back only after every other rare has been; each legendary is offered once a descent, at most one to a screen, and once you hold one they come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out). Every relic card says what it <b>works with</b> and <b>against</b>, and which of those you have.</li>
+          <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare you have been offered comes back only after every other rare has been; each legendary is offered once a descent, at most one to a screen, and once you hold one they come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out).</li>
           <li><b>The trader</b> sells five hands (a light piece, a middle one, a heavy one, a trap and a <b>specialist</b>, a piece with an ability for certain), three relics (two common, one uncommon or rare, never legendary) and two things from the <b>Provisions</b> shelf: silver and sanity rather than rules (Library Stipend, dearer each floor; Laudanum; Ratcatcher’s Bounty; Smelling Salts; and from Floor III the Witch Bottle, once a descent). Provisions are never offered as a reward.</li>
           <li><b>The Dig’s finds</b> turn up two relics after a won fight: keep one, or leave both, before the fight’s spoils.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
@@ -1901,25 +1898,12 @@
   function typeTip(side, t, extra) {
     return tipHead(side === 'player' ? 'you' : 'foe', unitSpr(side, t), esc(pl(side, t)), sideWord(side, t)) + rulesList(side, t) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
   }
-  /* What a relic works with and against, printed on every relic card (docs/ROGUELIKE.md 6), with what of yours each
-   * line means ("you have Captured Orders"), and the Standing Order it would replace. */
+  /* The one line a relic card adds to its rule: a Standing Order replaces the one you hold. What a relic works with
+   * or against is left for the player to find out (owner, 1 Dec 2026); the data stays for the bot (relicWorth). */
   function relicNotes(id) {
-    const r = C.RELICS[id];
-    if (!r) return '';
-    const held = run && run.mode === 'run' ? { relics: run.relics, quirks: [].concat(...run.army.map(u => u.quirks)), types: run.army.map(u => u.type), party: run.startId } : {};
-    const L = C.relicLinks(id, held);
-    const have = list => list.length ? ` <span class="have">(you have ${esc(list.join(', '))})</span>` : '';
-    return (r.works ? `<p class="rnote"><b class="good">Works with:</b> ${esc(r.works)}${have(L.with)}</p>` : '')
-      + (r.against ? `<p class="rnote"><b class="bad">Works against:</b> ${esc(r.against)}${have(L.against)}</p>` : '')
-      + (L.replaces ? `<p class="rnote"><b class="amb">Standing Order:</b> replaces your ${esc(L.replaces)}.</p>` : '');
-  }
-  // A relic card's one short line: what of yours it works with, or against, only when you hold any (relicNotes in full).
-  function relicFit(id) {
-    if (!run || run.mode !== 'run' || !C.RELICS[id]) return '';
-    const L = C.relicLinks(id, { relics: run.relics, quirks: [].concat(...run.army.map(u => u.quirks)), types: run.army.map(u => u.type), party: run.startId });
-    return (L.with.length ? `<p class="rnote"><b class="good">Fits:</b> ${esc(L.with.join(', '))}</p>` : '')
-      + (L.against.length ? `<p class="rnote"><b class="bad">Clashes:</b> ${esc(L.against.join(', '))}</p>` : '')
-      + (L.replaces ? `<p class="rnote"><b class="amb">Replaces</b> your ${esc(L.replaces)}</p>` : '');
+    if (!C.RELICS[id] || !run || run.mode !== 'run') return '';
+    const L = C.relicLinks(id, { relics: run.relics, quirks: [], types: [], party: run.startId });
+    return L.replaces ? `<p class="rnote"><b class="amb">Replaces</b> your ${esc(L.replaces)}.</p>` : '';
   }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
