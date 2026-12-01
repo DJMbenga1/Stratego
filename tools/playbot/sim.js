@@ -50,7 +50,7 @@ function playFight(run, player, rng) {
   }
   // Which free actions this player's bot ever weighs (Forward! only in the smart bot's search), so the analysis
   // does not call a rule dead that the bot never tried.
-  t.weighs = player.cfg && player.cfg.search && player.cfg.actions !== false ? ['forward'] : [];
+  t.weighs = player.cfg && player.cfg.search && player.cfg.actions !== false ? ['forward', 'steel'] : [];
   let plies = 0;
   while (g.phase === 'battle' && plies++ < 400) {
     if (g.turn === 'player') {
@@ -106,7 +106,9 @@ function playFight(run, player, rng) {
   const sum = Run.endFight(run);
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;
-  t.sanityAfter = run.sanity; t.maxSanity = run.maxSanity;   // a master's fight ends its floor: this is the floor's closing sanity
+  t.sanityAfter = run.sanity; t.maxSanity = run.maxSanity;
+  // Nerve (docs/VARIETY.md item 3): Steels called, the sanity they cost, and whether the fight began shaken.
+  t.steels = sum.steels || 0; t.steelPaid = sum.steelPaid || 0; t.shaken = !!sum.shaken;   // a master's fight ends its floor: this is the floor's closing sanity
   t.leadChanges = 0;
   for (let i = 1; i < t.leads.length; i++) if (Math.sign(t.leads[i]) !== Math.sign(t.leads[i - 1]) && t.leads[i] !== 0) t.leadChanges++;
   t.minLead = Math.min(0, ...t.leads); t.maxLead = Math.max(0, ...t.leads);

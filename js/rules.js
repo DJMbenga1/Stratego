@@ -70,6 +70,29 @@
         return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', type: 'sapper', source: 'catalogue' } };
       },
     });
+    /* Steel (docs/VARIETY.md item 3, Nerve): once a fight a side steels itself (the action below; in a descent the
+     * run pays C.SANITY.steel by floor, Run.steel). Until its turn ends, the first attack of its that would lose
+     * draws back instead, and both pieces are still revealed. It is spent on that attack whatever the result, or
+     * at the turn's end if no attack came: a wasted Steel is the bet. A trade still trades (lossOnly), as with the
+     * Lantern. It is free in the withdraw rule's sense: a piece's own counted draw-back is kept where Steel saves it,
+     * and it is asked before the Lantern, which then charges nothing. Kept in s.memo[side].steel (public: the press
+     * is seen): { armed }. */
+    const steeled = (s, side) => !!(s.memo && s.memo[side] && s.memo[side].steel && s.memo[side].steel.armed);
+    Engine.steeled = steeled;
+    defineRule({
+      id: 'steel', free: true, lossOnly: true,
+      drawsBack: (s, p, result) => !!INFO[p.type].mover && result !== 'both' && steeled(s, p.owner),
+      rescue(s, ctx, side) {
+        if (ctx.result !== 'defender' || !steeled(s, side)) return null;
+        s.memo[side].steel = { armed: false };
+        return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', steel: true, type: ctx.attacker.type } };
+      },
+      on: {
+        // Spent by the turn's first attack whatever it gave, and lapsed at the turn's end.
+        attackResolved(s, ctx, side, fx) { if (ctx.side === side && steeled(s, side)) fx.memo(side, 'steel', { armed: false }); },
+        turnEnd(s, ctx, side, fx) { if (ctx.side === side && steeled(s, side)) fx.memo(side, 'steel', { armed: false }); },
+      },
+    });
     defineRule({
       id: 'anyWithdraw',
       // A pool shared by the whole side (the Watchman's doctrine), counted in s.uses.
@@ -150,6 +173,22 @@
           const q = mine[Math.floor(fx.rand() * mine.length)];
           fx.reveal(q.id, 'start');
           return { ids: [q.id], data: { kind: 'exposed' } };
+        },
+      },
+    });
+    // Shaken (Nerve, docs/VARIETY.md item 3): a side whose nerve is low (in a descent, sanity under a quarter of its
+    // limit as the fight is set up: Run sets mods.shaken) starts the fight with one random piece shown, never the
+    // Volume and never one already going to be shown (the Leaf's pick, Marked).
+    defineRule({
+      id: 'shaken', depth: 1,
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const going = fx.pending();
+          const mine = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && p.type !== 'banner' && !Engine.hasQuirk(p, 'marked') && going.indexOf(p.id) < 0);
+          if (!mine.length) return;
+          const q = mine[Math.floor(fx.rand() * mine.length)];
+          fx.reveal(q.id, 'start');
+          return { ids: [q.id], data: { kind: 'shaken', type: q.type } };
         },
       },
     });
@@ -581,6 +620,19 @@
         fx.enter(side, id);
         fx.spend(side, 'raise');
         return { ids: [id], data: { kind: 'raise' } };
+      },
+    });
+
+    // Steel (Nerve): once a fight, free of the turn, the side steels itself for this turn's attack (the steel rule
+    // above). In a descent the run pays its sanity (Run.useAction checks and pays it); mods.steel is set only there.
+    defineAction({
+      id: 'steel', key: 'E', kind: 'free', uses: m => (m.steel ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].steel || 0) > 0 && !steeled(view, side),
+      targets: () => [null],
+      apply(s, side, target, fx) {
+        fx.spend(side, 'steel');
+        fx.memo(side, 'steel', { armed: true });
+        return { data: { kind: 'steel' } };
       },
     });
 

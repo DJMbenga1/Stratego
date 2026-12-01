@@ -72,6 +72,12 @@ function fightSummary(label, F) {
     const ids = [...new Set(tw.map(f => f.boss))];
     console.log('  masters (won/tries, lead changes, median turns): ' + ids.map(id => { const x = tw.filter(f => f.boss === id); return `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length}) lc ${f1(avg(x.map(f => f.leadChanges)))} t${med(x.map(f => f.turns))}`; }).join(' | '));
   }
+  // Nerve (docs/VARIETY.md item 3): Steels a fight, their price, fights begun shaken, and the grief masters' win rates.
+  const nv = F.filter(f => f.steels != null);
+  if (nv.length) {
+    const grief = id => { const x = F.filter(f => f.boss === id); return x.length ? `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length})` : `${id} -`; };
+    console.log(`  nerve: steels/fight ${f1(avg(nv.map(f => f.steels)))} (fights with one ${pct(nv.filter(f => f.steels > 0).length, nv.length)}) | sanity on steel ${f1(avg(nv.map(f => f.steelPaid || 0)))} | begun shaken ${pct(nv.filter(f => f.shaken).length, nv.length)} | ${grief('mourner')} | ${grief('mare')}`);
+  }
   const deep = F.filter(f => f.floor >= 5);
   if (deep.length) console.log(`  deep floors: tide turned in ${pct(deep.filter(f => f.tide).length, deep.length)} of fights | lit corners ${f1(avg(F.map(f => f.litCorners || 0)))}`);
 }

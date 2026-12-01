@@ -214,7 +214,7 @@ function searchCore(g, cfg, rng, tele) {
     const vs = results.map(r => r.v);
     tele.push({ n: scored.length, best: vs[0], second: vs[1], worst: vs[vs.length - 1], oneplyAgrees: results[0].m === cands[0].m });
   }
-  return { move: results[0].m, value: results[0].v, worlds, top: results, belief };
+  return { move: results[0].m, value: results[0].v, worlds, top: results, belief, scored };
 }
 /* One candidate's average over the worlds: the move, then both sides on the game AI for `depth` plies (a free
  * extra move of either side is just another ply). pre(s): something done first in each world (a free action, or a
@@ -247,6 +247,26 @@ function forwardCall(g, cfg, core) {
   for (const c of core.top.slice(0, width)) best = Math.max(best, playOut(core.worlds, c.m, cfg, depth, pre));
   const margin = cfg.forwardMargin != null ? cfg.forwardMargin : 1;
   return best > core.value + margin ? { action: { id: 'forward', target: null } } : null;
+}
+
+/* Steel (Nerve, docs/VARIETY.md item 3): once a fight, for sanity, this turn's attack that would lose draws back.
+ * The attacks the search looked at, and the best few by the one-ply scores beside them (Steel is for the risky
+ * probe the one-ply scores turn down), are played again on the search's own worlds with Steel called first; the
+ * bot steels when the best of them beats the plain best move by the price, cfg.steelPrice (0.2) a point of sanity,
+ * and only while the run keeps cfg.steelReserve (0.3) of its limit after paying. A sampled world cannot see the
+ * run's sanity, hence the price. Returns { action, then } (the attack to make once steeled) or null. */
+function steelCall(run, g, cfg, core) {
+  if (cfg.steel === false || !core || !core.worlds || !core.top || Run.steelWhy(run)) return null;
+  const cost = Run.steelCost(run), reserve = (cfg.steelReserve != null ? cfg.steelReserve : 0.3) * run.maxSanity;
+  if (run.sanity - cost < reserve) return null;
+  const depth = cfg.depth || 8, width = cfg.steelWidth || 4;
+  const atk = core.top.filter(c => c.m.attack).map(c => c.m);
+  for (const x of core.scored || []) { if (atk.length >= width * 2) break; if (x.m.attack && atk.indexOf(x.m) < 0) atk.push(x.m); }
+  const pre = s => !!Engine.useAction(s, 'player', 'steel', null);
+  let best = -Infinity, then = null;
+  for (const m of atk.slice(0, width * 2)) { const v = playOut(core.worlds, m, cfg, depth, pre); if (v > best) { best = v; then = m; } }
+  const price = (cfg.steelPrice != null ? cfg.steelPrice : 0.2) * cost;
+  return then && best > core.value + price ? { action: { id: 'steel', target: null }, then } : null;
 }
 
 /* Pincer (docs/ROGUELIKE.md 5): the step that closes a hammer and anvil round a horror. A move that ends beside a
@@ -990,14 +1010,22 @@ function makePlayer(kind, cfg) {
       const acts = cfg.actions !== false;
       const canProd = acts && Engine.canAction(g, 'player', 'prod');
       const canFwd = acts && Engine.canAction(g, 'player', 'forward');
+      const canSteel = acts && cfg.search && run.mode === 'run' && !Run.steelWhy(run);
+      // Steeled last call: the attack it was called for, while it is still legal.
+      if (this.steelThen && Engine.steeled(g, 'player')) {
+        const m = this.steelThen; this.steelThen = null;
+        if (Engine.legalMoves(Engine.viewFor(g, 'player'), 'player').some(x => x.pieceId === m.pieceId && x.r === m.r && x.c === m.c)) return { move: m };
+      }
+      this.steelThen = null;
       if (canProd) {
         const a = AI.chooseAction(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
         if (a) return { action: a };
       }
       if (cfg.search) {
-        if (canProd || canFwd) {
+        if (canProd || canFwd || canSteel) {
           const core = searchCore(g, Object.assign({}, cfg, { always: true }), rng, tele);
-          const a = (canProd && prodCall(g, cfg, core, core.belief || playerBelief(g, cfg.blind))) || (canFwd && forwardCall(g, cfg, core));
+          const a = (canProd && prodCall(g, cfg, core, core.belief || playerBelief(g, cfg.blind))) || (canFwd && forwardCall(g, cfg, core)) || (canSteel && steelCall(run, g, cfg, core));
+          if (a && a.then) { this.steelThen = a.then; return { action: a.action }; }
           if (a) return a;
           return { move: core.move };
         }
@@ -1009,4 +1037,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { makePlayer, steelCall, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

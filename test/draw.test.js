@@ -281,7 +281,9 @@ test('exclusions: Hand Mirror from Floor III, a party’s own relic, the Nerve r
   assert.ok(Run.relicPool(fresh(1, 'dig', 1)).indexOf('forced_march') < 0);
   withStubs({ __nerve: { rarity: 'rare', nerve: true }, __given: { rarity: 'common', mods: { tunnel: true } }, __more: { rarity: 'common', mods: { masks: 1 } } }, () => {
     const dig = fresh(2, 'dig', 3);
-    assert.ok(Run.relicPool(dig).indexOf('__nerve') < 0, 'not dealt before the Nerve pass');
+    // The Nerve stage built VARIETY item 3, so a relic held back for it is dealt now (C.NERVE).
+    assert.equal(Run.relicPool(dig).indexOf('__nerve') >= 0, C.NERVE, 'dealt once Nerve is built');
+    assert.equal(C.NERVE, true);
     assert.ok(Run.relicPool(dig).indexOf('__given') < 0, 'the Dig already tunnels');
     assert.ok(Run.relicPool(fresh(2, 'grandarmy', 3)).indexOf('__given') >= 0, 'another party may be offered it');
     assert.ok(Run.relicPool(fresh(2, 'burglars', 3)).indexOf('__more') >= 0, 'a number adds: more disguises are not what the doctrine gives');

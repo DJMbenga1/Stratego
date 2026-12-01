@@ -216,9 +216,10 @@ test('analyze: the player’s Forward! is called DEAD only where the bot weighed
   assert.match(basic, /forward\|player: 0\/2 \(0%\)  \(an action: the bots use none\)/);
   assert.doesNotMatch(basic, /DEAD/);
   assert.match(lines([fight(['forward']), fight(['forward'])]), /forward\|player: 0\/2 \(0%\)  DEAD/);
-  // The telemetry records what the bot weighs: the smart bot's search weighs Forward!, the basic bot nothing.
+  // The telemetry records what the bot weighs: the smart bot's search weighs Forward! and Steel (the Nerve stage),
+  // the basic bot nothing.
   assert.deepEqual(Sim.playFloorFight(31, 1, 'basic', { start: 'grandarmy' }).weighs, []);
-  assert.deepEqual(Sim.playFloorFight(31, 1, 'smart', { start: 'grandarmy', samples: 1, depth: 2, width: 3 }).weighs, ['forward']);
+  assert.deepEqual(Sim.playFloorFight(31, 1, 'smart', { start: 'grandarmy', samples: 1, depth: 2, width: 3 }).weighs, ['forward', 'steel']);
 });
 
 test('no roster cap: the smart bot never dismisses; with 30 pieces it takes a good offer, keeps everyone, and fields 13 or fewer quickly', () => {

@@ -173,7 +173,7 @@
      * against" lines, printed on every card), and links: what of yours each line means, as relic ids, 'q:' an
      * ability, 'u:' a kind of piece and 'p:' an expedition, so a card can say which of them you have. floorMin and
      * party say who may be offered it, order makes it a Standing Order (one held at a time), nerve holds it back
-     * until VARIETY's Nerve is built (C.NERVE). A provision (rarity 'provision') is sold on the trader's shelf only. */
+     * until VARIETY's Nerve is built (C.NERVE, true since the Nerve stage). A provision (rarity 'provision') is sold on the trader's shelf only. */
     pallid_mask:    { name: 'A Borrowed Face', icon: 'r_mask', rarity: 'start', price: 80, tags: ['deceive'],
       text: 'Before each fight, any of your pieces may show the horrors a false rank. One disguise is free; each one more costs a truth: as the fight starts, one of your other pieces is shown to the horrors.', mods: { masks: 1, maskDebt: true },
       works: 'A Second Face; Two-faced pieces; a trap dressed as an officer, to be attacked.', against: 'A piece that moves unlike its false rank shows the lie (the Burglars’ disguises hold); every disguise past the free ones shows one of yours.',
@@ -186,7 +186,7 @@
     lantern:        { name: 'Bull’s-eye Lantern', icon: 'r_lantern', rarity: 'uncommon', price: 100, tags: ['probe'],
       text: 'Every attack of yours that would lose: your piece draws back instead of falling (a trade still trades). Both pieces are still revealed. The first each fight is free; each after it costs 2 sanity.', mods: { lanternBack: true },
       works: 'An officer sent to probe; Planchette; Wary pieces and seers, whose own draw-backs are spent first and show nothing.', against: 'A long probe: each draw-back after the first costs sanity, and a mind at zero cannot read its pencil marks.',
-      howto: 'Bull’s-eye Lantern: every attack of yours that would lose draws back instead; one where both would fall (a tie, a martyr’s revenge) still trades. The first each fight is free; each after it costs 2 sanity (the lamp shows you more than you wished to see). A piece’s own draw-backs (a seer’s, Wary, the Planchette, the Catalogue) are spent first and cost nothing.',
+      howto: 'Bull’s-eye Lantern: every attack of yours that would lose draws back instead; one where both would fall (a tie, a martyr’s revenge) still trades. The first each fight is free; each after it costs 2 sanity (the lamp shows you more than you wished to see). A piece’s own draw-backs (a seer’s, Wary, the Planchette, the Catalogue) are spent first and cost nothing. While you carry it you are not offered Steel: the Lantern already draws back every losing attack, for less.',
       links: { with: ['telescope', 'q:wary'], against: [] } },
     iron_resolve:   { name: 'Flanders Medal', icon: 'r_medal', rarity: 'rare', price: 110, tags: ['elite'],
       text: 'Ties go to you: when ranks are equal, only the horror dies.', mods: { tiesWin: true },
@@ -345,7 +345,11 @@
   /* ---------- Numbers ---------- */
   // How dreadful each horror is to look upon (Wrenhaven's own 'horror' figures).
   const DREAD = { captain: 5, warlord: 4, colonel: 4, major: 4, sapper: 4, martyr: 3, assassin: 3, seer: 3, runner: 3, mine: 3, banner: 0 };
-  const SANITY = { max: 40, loss: 10, eliteLoss: 12, rest: 15, bossWin: 10, eye: 1, retrain: 4 };   // retrain: a sideways change at a rest site
+  // rest: a rest site's night; bossWin: a fallen master; eye: an Eye's sighting; retrain: a sideways change at a rest site;
+  // steel: Steel's price on Floors I-VI (Nerve, docs/VARIETY.md item 3); shaken: under this share of the limit, one
+  // of your pieces starts every fight shown. A new floor raises the limit by maxPerFloor and restores nothing.
+  const SANITY = { rest: 15, bossWin: 10, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4 };
+  const steelCost = act => SANITY.steel[Math.max(0, Math.min(SANITY.steel.length - 1, (act || 1) - 1))];
   // The Bull's-eye Lantern's price: sanity for each draw-back after the first in a fight (the no-caps pass).
   const LANTERN_SANITY = 2;
   // The deeper the floor, the worse it is to see them. Floors 1-2: only the Curator; 5-6: nearly everything.
@@ -440,8 +444,8 @@
     witch_bottle: { price: 110, floorMin: 3 },           // a lost fight ends the descent: never a Floor I default
   };
   const PROVISION_SHELF = 2;
-  // VARIETY's Nerve pass: until it is built, a relic marked nerve (Last Dispatch, Turned Eye) is not dealt.
-  const NERVE = false;
+  // VARIETY's Nerve pass is built (Steel, no free refill): a relic marked nerve (Last Dispatch, Turned Eye) may be dealt.
+  const NERVE = true;
 
   /* ---------- The six floors ---------- */
   const ACTS = [
@@ -977,6 +981,13 @@
     }
     const files = g && g.mods && g.mods.player.caseFiles;
     if (files) yours.push({ name: 'Case files', text: `${Math.min(3, files)} hidden horror${Math.min(3, files) > 1 ? 's are' : ' is'} known from the first move.`, icon: 'i_eye', kind: 'track' });
+    // Nerve (docs/VARIETY.md item 3): Steel while it is held, and Shaken when the fight began with sanity low.
+    const pm = g && g.mods ? g.mods.player : {};
+    if (pm.steel) {
+      const used = g.phase !== 'deploy' && g.uses && g.uses.player && !(g.uses.player.steel > 0);
+      yours.push({ name: 'Steel', text: `Once a fight (E), for ${steelCost(ctx.act)} sanity: this turn’s attack, if it would lose, draws back instead; both are revealed.${used ? ' (Spent.)' : ''}`, icon: 'i_steel', kind: 'nerve' });
+    }
+    if (pm.shaken) yours.push({ name: 'Shaken', text: 'Your sanity is under a quarter: one of your pieces starts this fight face up.', icon: 'i_seen', kind: 'nerve' });
     const m = g && g.mods ? g.mods.enemy : {};
     const lines = ctx.boss ? twistRules(ctx.boss, g ? g.twists : [], g ? g.maxTurns : 60, m, wakeOf(g, ctx.boss)) : doctrineLines(m);
     for (const t of lines) theirs.push({ name: ctx.boss ? ctx.boss.name : 'Their doctrine', text: t, kind: 'doctrine' });
@@ -994,10 +1005,10 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal' };
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1068,7 +1079,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. You choose when to set it off: get into place first, or force it early while your army is whole.',
@@ -1087,6 +1098,8 @@
     forward: 'Forward!: once a fight, two different pieces move in the same turn. Press it before your first move of the turn.',
     sleight: 'Sleight: two hidden pieces that have not moved trade places, unseen. The other side is told a trade happened, not which pieces: its pencil marks keep only what is true of all the pieces that could have traded.',
     raise: 'Raise: a fallen piece stands up again, face down, on the back row. Free of the turn; the Order pays in sanity.',
+    steel: 'Steel (E): once a fight, pay sanity (3 on Floors I and II, 4 on III and IV, 5 on V and VI) before you attack. If this turn’s attack would lose, your piece draws back instead, and both pieces are still revealed; a trade still trades. It is spent on the attack whatever happens, or at the end of the turn: a wasted Steel is the bet. At zero sanity you cannot steel yourself.',
+    shaken: 'Shaken: with sanity under a quarter of its limit, one of your pieces (never the Volume) starts every fight face up. Rest to steady your nerve.',
     transmission: 'Final Transmission: a 2 that falls to a ranked piece sends word of the pieces round its killer: each hidden one beside it outranks the killer, or does not. It never names a piece, it is always true, and it stays on each piece’s card, with a badge on the board (≥5: rank 5 or higher). Every time a 2 falls so.',
     tripwire: 'Tripwire: a trap that destroys an attacker tells which hidden pieces beside the attacker’s square are rank 4 or higher. A 3 clears a trap without setting the wire off. What it told stays on each piece’s card, with a badge on the board. Every time a trap kills so.',
     prod: 'Prodding Rod (K): instead of moving, a 3 (or a piece with Forgery-sense) prods a hidden piece beside it. A trap is turned face up; anything else is marked “not a trap” on its card. The prodder is revealed, and the turn passes. As often as you like: each prod is a turn and a face shown.',
@@ -1115,6 +1128,16 @@
     };
   })();
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.withdraw;
+  // Steel: the press (e.data.kind 'steel') and the draw-back it buys (kind 'withdraw': e.ids [attacker, defender]).
+  FIRED.steel = (e, o, g) => {
+    const mine = e.side === o;
+    if (e.data && e.data.kind === 'steel') return mine ? 'Steel: you steel yourself. This turn’s attack, if it would lose, draws back.' : 'Steel: they steel themselves for this turn’s attack.';
+    const a = g && e.ids[0] ? Engine.byId(g, e.ids[0]) : null, an = a ? short(a.owner, a.type) : 'piece';
+    return `Steel: ${mine ? 'your' : 'their'} ${an} would have lost, and draws back.`;
+  };
+  // Shaken: e.ids [the piece shown]; e.data { type }.
+  FIRED.shaken = (e, o) => e.side === o ? `Shaken: your nerve fails; the horrors know your ${short(e.side, e.data.type)}.`
+    : `Shaken: their nerve fails; you know their ${short(e.side, e.data.type)}.`;
   // The Bull's-eye Lantern: e.ids [attacker, defender]; e.data { n (draw-backs this fight), paid (a sanity price) }.
   FIRED.lanternBack = (e, o, g) => {
     const d = e.data || {}, mine = e.side === o, w = mine ? 'your' : 'their';
@@ -1243,7 +1266,7 @@
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     WAKE_BURST, wakeWhen, wakeCounter, wakeLines, wakeOf, twistSentence,
-    SANITY, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    SANITY, steelCost, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
   };

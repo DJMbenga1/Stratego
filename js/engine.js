@@ -96,7 +96,7 @@
     anyWithdraw: 0,         // this many attacks a fight, by any piece, withdraw instead of losing (the Watchman)
     planchette: false,      // seers draw back from every attack that goes wrong (the Planchette)
     catalogue: false,       // sappers draw back from every attack that goes wrong (the Annotated Catalogue)
-    lanternBack: false,     // every attack that goes wrong draws back; each after the first shows a piece (the Lantern)
+    lanternBack: false,     // every attack that would lose draws back; each after the first a fight costs the run sanity (the Lantern)
     // The expeditions' doctrines
     formation: false,       // a piece with a friend beside it wins tied fights (the Grand Army)
     forward: 0,             // times a fight two pieces move in one turn (the Grand Army)
@@ -109,6 +109,8 @@
     exposeOne: false,       // one random own piece starts revealed to the enemy
     caseFiles: 0,           // this many hidden enemy pieces (never the book) are known as the fight starts (the Asylum's track)
     raise: 0,               // times a fight a fallen piece of this side may rise again (the Order; the run pays its sanity)
+    steel: 0,               // once a fight this side may steel itself: its turn's first losing attack draws back (Nerve; the run pays its sanity)
+    shaken: false,          // one random own piece (never the book) starts revealed: nerve under a quarter (Nerve)
   };
 
   /* The weight of each kind in the turn limit's score (docs/ROGUELIKE.md, the owner's decision of 1 December 2026):
@@ -1103,6 +1105,7 @@
             // doctrine is spent by the one withdraw rescue, and fires as Wary or sapperWithdraw).
             ev.fired.push(entryOf(out.rule && RULES[out.rule] ? RULES[out.rule] : ru, me, out));
             if (out.data && (out.data.pool || out.data.lantern)) ev.attack.byLantern = true;
+            if (out.data && out.data.steel) ev.attack.bySteel = true;
             result = 'withdrew';
             break;
           }

@@ -61,6 +61,16 @@ function toSprite(keys, opts) {
   const px = new Array(1024).fill(null);
   // A layer is a tile name, or [name, { material: newMaterial }] to recolour it (the man's coat and trousers).
   for (const k0 of [].concat(keys)) { const [k, remap] = Array.isArray(k0) ? k0 : [k0, null]; decode(k, remap).forEach((c, i) => { if (c) px[i] = c; }); }
+  // opts.zoom: a small object (a phial on the floor) is cut to its own box and drawn whole pixels larger (up to
+  // zoom times, as large as the tile holds), centred, so an icon reads at a button's size.
+  if (opts && opts.zoom) {
+    let x0 = 32, y0 = 32, x1 = -1, y1 = -1;
+    for (let i = 0; i < 1024; i++) if (px[i]) { const x = i % 32, y = (i / 32) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, f = Math.max(1, Math.min(opts.zoom, Math.floor(32 / w), Math.floor(32 / h)));
+    const ox = Math.floor((32 - w * f) / 2), oy = Math.floor((32 - h * f) / 2), src = px.slice();
+    px.fill(null);
+    for (let y = 0; y < h * f; y++) for (let x = 0; x < w * f; x++) px[(oy + y) * 32 + ox + x] = src[(y0 + ((y / f) | 0)) * 32 + x0 + ((x / f) | 0)];
+  }
   const pal = {}, back = {};
   const rows = [];
   for (let y = 0; y < 32; y++) {
@@ -123,6 +133,8 @@ const MAP = {
   // Variety pass: masters that wake
   i_wake: ['item.alarm272', null],           // A master's Awake line, its counter and its banner: an alarm clock
   i_asleep: ['odd.snuffer', null],           // A master's Asleep line: a candle snuffer, the light put out
+  // Variety pass: Nerve
+  i_steel: ['item.salts', { zoom: 3 }],      // Steel (E): a phial of salts, to steady the nerve before an attack (cut and drawn larger)
   // The floors' masters
   b_curator: ['fig.curator', RIM],
   b_restorer: ['fig.restorer', RIM],

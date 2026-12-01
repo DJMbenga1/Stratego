@@ -784,6 +784,13 @@
     const raises = (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0);
     if (raises) pmods.raise = raises;
     if (fx.run.caseFiles) pmods.caseFiles = Math.min(3, run.mastersSlain || 0);
+    // Nerve (docs/VARIETY.md item 3): Steel once a fight (the run pays its sanity: steelWhy, useAction), never with
+    // the Bull's-eye Lantern, which already draws back every losing attack for less; and under a quarter of the
+    // limit, one of your pieces starts the fight shown (the shaken rule).
+    if (run.mode === 'run') {
+      if (!pmods.lanternBack) pmods.steel = 1;
+      if (shaken(run)) pmods.shaken = true;
+    }
     const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy: enemyArmy }, maxTurns: f.maxTurns,
@@ -893,7 +900,10 @@
   function act(run, move, estimate) {
     const g = run.fight.game;
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
+    const steeled = Engine.steeled(g, 'player');
     const ev = Engine.applyMove(g, move);
+    // Steel is spent by this turn's first attack whatever it gave, and lapses with the turn: the report says which.
+    if (steeled && !Engine.steeled(g, 'player') && !(ev.attack && ev.attack.bySteel)) ev.steelSpent = ev.attack ? 'attack' : 'turn';
     ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
     const res = { reveals: [], sanityLoss: 0 };
     applyRevealCosts(run, ev.reveals, res);
@@ -956,20 +966,42 @@
     return res;
   }
 
-  /* An action of the player's (Engine.ACTIONS: Forward!, Sleight, Prod), counted for the end card. A horror it
+  /* Nerve (docs/VARIETY.md item 3). Steel: once a fight, for C.SANITY.steel by floor, this turn's attack that would
+   * lose draws back instead (the steel rule and action, js/rules.js). It needs more sanity than it costs, so at zero
+   * there is none. Shaken: sanity under C.SANITY.shaken of the limit as a fight is set up. */
+  function steelCost(run) { return C.steelCost(run.act || 1); }
+  const shaken = run => run.mode === 'run' && run.sanity < run.maxSanity * C.SANITY.shaken;
+  function steelWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !(g.mods.player.steel)) return 'No Steel in this fight.';
+    if (Engine.steeled(g, 'player')) return 'Steeled: this turn’s attack draws back if it would lose.';
+    if (!(Engine.usesLeft(g, 'player', 'steel') > 0)) return 'Steel is spent this fight.';
+    if (run.mode === 'run' && run.sanity <= steelCost(run)) return `It takes more than ${steelCost(run)} sanity.`;
+    if (!Engine.canAction(g, 'player', 'steel')) return 'Only on your turn.';
+    return null;
+  }
+
+  /* An action of the player's (Engine.ACTIONS: Forward!, Sleight, Prod, Steel), counted for the end card. A horror it
    * shows (a prodded trap) costs the sighting's sanity, as every sighting does. Returns the event, or null when it
    * is not allowed. (Raise goes through Run.raise, which pays its sanity.) A turn-using action (Prod) passes the
    * turn: the horrors move next. */
   function useAction(run, id, target) {
     const g = run.fight && run.fight.game;
     if (!g) return null;
+    // Steel's price is the run's: refused when the sanity is not there, paid when it is used (the Mourner feels it).
+    if (id === 'steel' && steelWhy(run)) return null;
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
+    if (id === 'steel' && run.mode === 'run') {
+      const cost = steelCost(run);
+      sanity(run, -cost); ev.steelSanity = cost;
+      run.fight.steels = (run.fight.steels || 0) + 1; run.fight.steelPaid = (run.fight.steelPaid || 0) + cost;
+    }
     actionCosts(run, ev);
     return ev;
   }
   function actionCosts(run, ev) {
-    const res = { reveals: [], sanityLoss: 0 };
+    const res = { reveals: [], sanityLoss: ev.steelSanity || 0 };
     applyRevealCosts(run, ev.reveals, res);
     ev.sanityLoss = res.sanityLoss;
     grieve(run, ev);
@@ -1038,7 +1070,7 @@
     const f = run.fight, g = f.game;
     const won = g.winner === 'player';
     const summary = { won, draw: g.winner === 'draw', reason: g.reason, kind: f.kind, boss: f.boss, name: f.name,
-      fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost,
+      fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost, steels: f.steels || 0, steelPaid: f.steelPaid || 0, shaken: !!(f.game && f.game.mods && f.game.mods.player.shaken),
       beliefs: enemyBeliefs(g), turns: g.turnCount, fired: firedList(f),
       woke: !!g.awake, turnWoke: g.awake ? g.wokeTurn || null : null };
     if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
@@ -1393,8 +1425,9 @@
       run.act++;
       run.pos = null;
       run.map = generateMap(run);
-      run.maxSanity += 4;
-      sanity(run, 8);
+      // Nerve (docs/VARIETY.md item 3): a new floor raises the limit and restores nothing; rest sites, the inn, a
+      // fallen master and some relics give sanity back.
+      run.maxSanity += C.SANITY.maxPerFloor;
       run.newFloor = true;
       run.reinforced = [];
       return openStair(run);
@@ -1590,7 +1623,7 @@
   }
 
   return {
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,

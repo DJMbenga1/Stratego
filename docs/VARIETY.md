@@ -184,6 +184,8 @@ First guesses. The Climber and the Moth-Mother get no wake until the rest are tu
 
 ### 3. Nerve: sanity buys a safe attack, and stops refilling (M)
 
+**Built** (nerve stage of the variety pass, 1 December 2026; HANDOFF.md has the details and the decisions taken). Steel is a once-a-fight action and a rule of the registry (`steel` in `js/rules.js`), not a branch in `applyMove`; low sanity is its own rule (`shaken`), not the Leaf's `exposeOne`; the Bull's-eye Lantern's holder is not offered Steel.
+
 **What the player sees.**
 - **Steel.** Once a fight, press E (Steel yourself) and pay 3 to 5 sanity, more on deeper floors. If this turn's attack would lose, your piece draws back instead, and both pieces are still revealed.
 - **No free refill.** Sanity no longer comes back with each new floor. It comes back at rest sites, at the inn, when a master falls, and from a few relics.
