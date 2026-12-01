@@ -52,16 +52,15 @@
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start.`,
     battle: () => 'Your move: one piece, one square, never diagonally. Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
-    attack: () => 'Red rings are attacks; clicking one attacks at once. The badge on each shows your odds, and the letters on a hidden horror are what it could still be.',
+    attack: () => 'Red rings are attacks; clicking one attacks at once. The badge on each shows your odds, and the letters on a hidden horror are what it could still be. Point at one to see what your attack would do against each.',
     reveal: () => 'Now you know that one, and the pencil letters on the others narrow. Attacking is the only sure way to learn what a horror is.',
     moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}: those letters are struck off it.`,
-    sound: () => 'Every kind of horror moves with one of three sounds, dealt fresh each descent. See one that you heard, and you know its kind’s sound: then a horror making another sound can’t be that kind.',
     trap: () => `${articleFor(E('mine'))} ${E('mine')}: only your 3, the ${P('sapper')}, can clear one. Anything else that attacks it is destroyed.`,
     withdraw: () => `Drawn back instead of lost. A ${P('seer')} can do that once a fight, so she can attack where you dare not send anyone else.`,
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
-    master: () => 'A floor’s master has a twist, told in the box at the right. The fight is won the same way.',
+    master: () => 'A floor’s master has a twist, told in the strip above the board. The fight is won the same way.',
     ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field at deployment.',
-    doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of its box, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
+    doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of the strip above the board, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
     mad: () => 'Your sanity is gone, and your pencil marks with it. Rest at a camp to recover.',
   };
   function tip(id) {
@@ -96,7 +95,7 @@
   function fresh() {
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
       gazeMode: false, lampMode: false, stareMode: false, lampAt: null, busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
-      fresh: false, report: null, log: [], lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false };
+      fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false };
   }
 
   const game = () => ui.lastFight ? ui.lastFight.game : run && run.fight && run.fight.game;
@@ -159,17 +158,19 @@
   function beginFight() {
     const res = Run.beginFight(run);
     ui.deploySel = null; ui.benchSel = null; ui.maskFor = null; ui.maskMode = false;
-    ui.report = { text: 'The fight is on. Probe with cheap pieces; strike when you’re sure.', cls: '' };
-    addLog('The fight begins.');
+    // What happened as the fight began goes into the report line, after the opening words.
+    const said = [], cls = new Set();
+    const note = (text, c) => { said.push(text); cls.add(c); };
     for (const n of res.notes) {
       const p = byId(n.id);
-      if (n.kind === 'glimpse') addLog(`Field glasses: you spot ${articleFor(nm('enemy', p.type))} ${pl('enemy', p.type)} on ${sq([p.r, p.c])}.`, 'eld');
-      if (n.kind === 'exposed') addLog(`The Leaf of the Forty-first Volume betrays your ${pl('player', p.type)}: the horrors know what it is.`, 'bad');
-      if (n.kind === 'known') addLog(`The master already knows your ${pl('player', p.type)}.`, 'bad');
-      if (n.kind === 'marked') addLog(`Your ${pl('player', p.type)} is Marked. The horrors know what it is.`, 'bad');
-      if (n.kind === 'maskBroken') addLog('A disguise could not hold: the horrors have already seen the real thing.', 'bad');
+      if (n.kind === 'glimpse') note(`Field glasses: you spot ${articleFor(nm('enemy', p.type))} ${pl('enemy', p.type)} on ${sq([p.r, p.c])}.`, 'eld');
+      if (n.kind === 'exposed') note(`The Leaf of the Forty-first Volume betrays your ${pl('player', p.type)}: the horrors know what it is.`, 'bad');
+      if (n.kind === 'known') note(`The master already knows your ${pl('player', p.type)}.`, 'bad');
+      if (n.kind === 'marked') note(`Your ${pl('player', p.type)} is Marked. The horrors know what it is.`, 'bad');
+      if (n.kind === 'maskBroken') note('A disguise could not hold: the horrors have already seen the real thing.', 'bad');
     }
-    if (res.eyeSeen && res.eyeSeen.length || res.grief) addLog(twistText(res).trim(), 'eld');
+    if (res.eyeSeen && res.eyeSeen.length || res.grief) note(twistText(res).trim(), 'eld');
+    ui.report = { text: ['The fight is on. Probe with cheap pieces; strike when you’re sure.', ...said].join(' '), cls: cls.has('bad') ? 'bad' : cls.has('eld') ? 'eld' : '' };
     if (res.sanityLoss) floatSanity(-res.sanityLoss);
     if (res.reveals.length) { ui.flips = res.reveals.slice(); SND.play('reveal'); }
     render();
@@ -212,7 +213,7 @@
       if (ui.sleightFirst !== p.id && Engine.sleight(g, 'player', ui.sleightFirst, p.id)) {
         const a = byId(ui.sleightFirst);
         const text = `Sleight of hand: your ${nm('player', a.type)} and ${nm('player', p.type)} trade places. The horrors saw nothing.`;
-        ui.report = { text, cls: 'eld' }; addLog(text, 'eld'); SND.play('shuffle');
+        ui.report = { text, cls: 'eld' }; SND.play('shuffle');
       }
       ui.sleightMode = false; ui.sleightFirst = null;
       return render();
@@ -285,7 +286,6 @@
     if (ev.moths) t += ` Moths come to the light, and they settle on your ${name(ev.moths)}.`;
     if (ev.litCorner) { const q = byId(ev.litCorner); t += ` A candle at the corner of your chalk shows it: ${q ? articleFor(nm('enemy', q.type)) + ' ' + pl('enemy', q.type) : 'a horror'}.`; }
     if (ev.tide) t += ' The tide turns. Both books lie open now, the horrors’ and yours, and every piece on the board knows where they are.';
-    if (ev.learned) for (const l of ev.learned) t += ` Now you know the sound of ${C.plural('enemy', l.type)}: ${C.SOUNDS[l.sound]}.`;
     if (ev.mended) t += boss === 'unpicker' ? ' The Unpicker stitches up one of its fallen and sets it back, face down, among its own.' : ' The Restorer’s key turns: a fallen horror is rebound and set back, face down, among its own.';
     if (ev.grief) t += ` ${boss === 'mare' ? 'The Mare' : 'The Mourner'} feels it, and knows your ${name(ev.grief)} now.`;
     return t;
@@ -314,13 +314,11 @@
     text += note;
     ui.report = { text, cls };
     ui.fresh = true;
-    addLog(text, cls);
     if (run.mode === 'run') {
       if (ev.attack && ev.side === 'player' && !ev.attack.defWasRevealed) tip('reveal');
       if (ev.attack && ev.attack.defType === 'mine' && ev.side === 'player') tip('trap');
       if (ev.attack && ev.attack.result === 'withdrew' && ev.side === 'player') tip('withdraw');
       if (ev.side === 'enemy' && !ev.attack && !ev.wasRevealed && ev.firstMove) tip('moved');
-      if (ev.sound) tip('sound');
       if (g.pieces.some(p => p.owner === 'player' && !p.alive && p.type !== 'banner') && g.phase === 'battle') tip('fallen');
     }
     if (ev.gaze) SND.play('gaze');
@@ -352,8 +350,6 @@
     ui.lastFight = { game: g, name: f.name, kind: f.kind, boss: f.boss };
     ui.summary = summary;
     ui.showEnd = true;
-    const t = endTitle(g);
-    addLog(`${t.title}. ${t.reason}`, summary.won ? 'good' : 'bad');
     setTimeout(() => SND.play(summary.won ? 'victory' : 'defeat'), 500);
     if (run.mode === 'run' && run.screen === 'over') recordRunEnd();
   }
@@ -371,24 +367,16 @@
     store.del('facedown.run');
   }
 
-  function addLog(text, cls) {
-    const g = game();
-    ui.log.unshift({ t: g && g.phase !== 'deploy' ? (g.lastMove ? g.lastMove.turnCount : g.turnCount) : '', text, cls: cls || '' });
-    if (ui.log.length > 80) ui.log.length = 80;
-  }
-
   /* ---------- Words ---------- */
   function articleFor(word) { return /^[AEIOU]/.test(word) ? 'an' : 'a'; }
-  const SOUND_LINE = { drag: 'You hear a wet drag.', scratch: 'You hear a dry scratching.', hush: 'It makes no sound at all.' };
   function describeMove(ev) {
     const from = sq(ev.from), to = sq(ev.to);
     if (ev.side === 'player') return `You moved your ${pl('player', ev.type)} ${from} → ${to}.`;
-    const heard = ev.sound ? ' ' + SOUND_LINE[ev.sound] : '';
-    if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.${heard}`;
+    if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.`;
     const help = deduceMode() !== 'off';
-    if (ev.far) return `A hidden horror flew ${from} → ${to}.${heard}` + (help ? ` Only a ${E('runner')} can do that.` : '');
-    if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.${heard}` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
-    return `A hidden horror moved ${from} → ${to}.${heard}`;
+    if (ev.far) return `A hidden horror flew ${from} → ${to}.` + (help ? ` Only a ${E('runner')} can do that.` : '');
+    if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
+    return `A hidden horror moved ${from} → ${to}.`;
   }
   function describeGaze(ev) {
     const t = byId(ev.gaze.targetId), at = sq(ev.to);
@@ -396,7 +384,7 @@
       const who = P(ev.type);
       return { text: `Your ${who} ${ev.type === 'seer' ? 'sits with the thing on' : 'studies the thing on'} ${at}: it is ${articleFor(nm('enemy', t.type))} ${pl('enemy', t.type)}.`, cls: 'eld' };
     }
-    return { text: `A ${E('seer')} listens at your ${pl('player', t.type)} on ${at}. Now it knows.${ev.gaze.wasMask ? ' It heard through the disguise.' : ''}`, cls: 'bad' };
+    return { text: `A ${E('seer')} studies your ${pl('player', t.type)} on ${at}. Now it knows.${ev.gaze.wasMask ? ' It saw through the disguise.' : ''}`, cls: 'bad' };
   }
   function describeClash(ev) {
     const A = ev.type, D = ev.attack.defType, r = ev.attack.result, at = sq(ev.to);
@@ -673,24 +661,25 @@
     const status = g.phase === 'deploy' ? 'Deploy' : g.phase === 'over' ? endTitle(g).title : ui.busy || g.turn === 'enemy' ? 'The horrors move…' : ui.sel ? `Move your ${nm('player', byId(ui.sel).type)}` : 'Your move';
     const turn = g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}/${g.maxTurns}`;
     const rep = ui.report || { text: '', cls: '' };
+    const acts = renderActions();
+    // The rules of this fight that are not the usual ones: a master's twists, or the horrors' doctrine.
+    // They stay in sight above the board, before deployment and after.
+    const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy) : C.doctrineLines(g.mods.enemy);
     return `<div class="fight">
-      <section class="play" aria-label="Board">
-        <div class="fight-head"><span class="name">${esc(f.name)}</span><span class="turn">${esc(status)} · ${turn}</span></div>
-        ${coachBox()}
-        <div class="box report ${rep.cls} ${ui.fresh ? 'fresh' : ''}" aria-live="polite"><span class="dot"></span><span>${esc(rep.text)}</span></div>
-        <div class="arena" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
-          ${renderRoster('player')}
-          <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderEndcard()}</div></div>
-          ${renderRoster('enemy')}
-        </div></div>
-        ${renderActions()}
-      </section>
-      <aside class="side">
-        ${isBoss ? `<section class="box"><div class="insp-head"><span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span><h2>${esc(f.name)}</h2></div><ul class="rules">${C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
-        <section class="box" aria-live="polite">${renderInspect()}</section>
-        <section class="box">${renderRanksBox()}</section>
-        <section class="box"><h2>Field notes</h2><ol class="log">${ui.log.length ? ui.log.slice(0, 60).map(e => `<li><span class="t">${esc(e.t)}</span><span class="${e.cls === 'eld' ? 'eldt' : e.cls === 'warn' ? 'amb' : e.cls}">${esc(e.text)}</span></li>`).join('') : '<li><span class="t"></span><span class="muted">Nothing yet.</span></li>'}</ol></section>
-      </aside></div>`;
+      <div class="fight-top">
+        <section class="box fight-bar ${isBoss ? 'boss' : ''}" aria-label="The fight">
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn">${esc(status)} · ${turn}</span></div></div>
+          <div class="report ${rep.cls} ${ui.fresh ? 'fresh' : ''}"><span class="dot"></span><div class="rep-body"><span class="rep-text" aria-live="polite">${esc(rep.text)}</span>${acts.hint}</div></div>
+          ${acts.buttons ? `<div class="acts row">${acts.buttons}</div>` : ''}
+          ${rules.length ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${rules.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        </section>
+        ${coachBox()}${acts.extra}
+      </div>
+      <section class="arena" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
+        ${renderRoster('player')}
+        <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderEndcard()}</div></div>
+        ${renderRoster('enemy')}
+      </div></section></div>`;
   }
 
   function renderBoard() {
@@ -797,9 +786,9 @@
   function renderActions() {
     const g = game();
     if (ui.lastFight) {
-      return `<div class="actions"><span class="hint">Every horror is shown now.</span><span class="row">
-        ${ui.showEnd ? '' : '<button type="button" class="btn ghost" data-act="result">Result</button>'}
-        <button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button></span></div>`;
+      return { hint: '<span class="hint">Every horror is shown now.</span>', extra: '',
+        buttons: `${ui.showEnd ? '' : '<button type="button" class="btn ghost" data-act="result">Result</button>'}
+        <button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button>` };
     }
     if (g.phase === 'deploy') {
       const masks = g.mods.player.masks || 0, used = Engine.masksUsed(g, 'player');
@@ -821,13 +810,13 @@
       const bench = (run.fight.bench || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
       const benchUi = bench.length ? `<div class="box bench"><b>Reserves</b> <span class="muted">Tap a reserve, then a piece on the board, to swap them.</span>
         <div class="tray">${bench.map(u => `<button type="button" class="unit-chip ${ui.benchSel === u.uid ? 'sel' : ''}" data-act="bench" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span>${esc(pl('player', u.type))}<br><span class="muted">${esc(unitNote(u) || 'In reserve')}</span></span></button>`).join('')}</div></div>` : '';
-      return `<div class="actions">${hint}<span class="row">
-        <button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
+      return { hint, extra: maskUi + benchUi, buttons: `<button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
         ${masks ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${used}/${masks}</button>` : ''}
-        <button type="button" class="btn" data-act="start">Start fight</button></span></div>${maskUi}${benchUi}`;
+        <button type="button" class="btn" data-act="start">Start fight</button>` };
     }
     const sel = ui.sel && byId(ui.sel);
-    let hint = ui.kbd ? 'Arrows move the cursor, Enter acts, N picks your next piece, Esc cancels. Red rings are attacks.' : 'Tap a piece, then a square. Red rings are attacks.';
+    let hint = ui.kbd ? 'Arrows move the cursor, Enter acts, N picks your next piece, Esc cancels. Red rings are attacks.'
+      : canHover ? 'Click a piece, then a square. Red rings are attacks. Point at any piece to read it.' : 'Tap a piece, then a square. Red rings are attacks.';
     if (mad()) hint = 'Your sanity is gone: your pencil marks no longer make sense. Rest to recover.';
     const myTurn = g.phase === 'battle' && g.turn === 'player' && !ui.busy;
     let action = '';
@@ -848,8 +837,7 @@
         action = `<button type="button" class="btn eld" data-act="raise" ${myTurn && t ? '' : 'disabled'}>Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${run.fight.raisesLeft})</button>`;
       }
     }
-    return `<div class="actions"><span class="hint">${hint}</span><span class="row">${action}
-      </span></div>`;
+    return { hint: `<span class="hint">${hint}</span>`, buttons: action, extra: '' };
   }
 
   function renderEndcard() {
@@ -891,16 +879,7 @@
     </div></div>`;
   }
 
-  function bars(probs, side, present) {
-    const o = side === 'you' ? 'player' : 'enemy';
-    return '<div class="bars">' + present.map(t => {
-      const v = probs[t] || 0;
-      return `<span class="lbl ${v ? '' : 'off'}">${unitSpr(o, t)}${esc(nm(o, t))}</span><span class="track ${v ? '' : 'off'}"><span class="fill ${side}" style="width:${(v * 100).toFixed(1)}%;display:block"></span></span><span class="pct ${v ? '' : 'off'}">${v ? pct(v) : '–'}</span>`;
-    }).join('') + '</div>';
-  }
-
-  /* What you know about a piece. The inspect panel and the details card read the same facts, so a card
-   * never tells more than the panel does: a hidden horror shows only what you have learned of it. */
+  /* What you know about a piece, for its details card: a hidden horror shows only what you have learned of it. */
   function myFacts(p) {
     const g = game(), facts = [];
     if (p.revealed) facts.push('The horrors have seen this piece.');
@@ -921,9 +900,7 @@
     else if (p.moved) facts.push(help ? `It has moved, so it can’t be a ${E('mine')} or the ${E('banner')}.` : 'It has moved.');
     else facts.push('It hasn’t moved yet.');
     const f = g.facts.player[p.id];
-    const heard = run && run.fight && run.fight.sounds && run.fight.sounds[p.id];
-    if (f && f.indexOf('mine') >= 0 && !heard) facts.push(`Your Forgery-sense says it is not a ${E('mine')}.`);
-    if (heard) facts.push(`You heard it move: ${C.SOUNDS[heard]}.`);
+    if (f && f.indexOf('mine') >= 0) facts.push(`Your Forgery-sense says it is not a ${E('mine')}.`);
     return facts;
   }
   const kills = (u, p) => {
@@ -935,60 +912,6 @@
   const rulesList = (side, t) => `<ul class="rules">${C.rules(side, t, game() ? game().mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const candsHtml = b => `<div class="cands">${b.cands.map(t => `<span class="cand">${unitSpr('enemy', t)}${esc(pl('enemy', t))} <b>${C.MARKS.enemy[t]}</b></span>`).join('')}</div>`;
 
-  function renderInspect() {
-    const g = game();
-    if (ui.inspect === 'eye') {
-      return `<div class="insp-head"><span class="tile foe">${spr(game().mods.player.mirror ? 'x_eye_shut' : 'x_eye', '', 'O')}</span><div><h3>The Eye in the Wall</h3><span class="muted">set in the masonry, and open</span></div></div>
-        <p>${eyeText()}</p>
-        <p class="muted">${game().mods.player.mirror ? 'Your Hand Mirror has shut it.' : 'A Hand Mirror would shut it.'}</p>`;
-    }
-    const p = ui.inspect ? byId(ui.inspect) : null;
-    if (!p || !p.alive) {
-      if (g.phase === 'deploy') return `<h2>Before the fight</h2><p>If the horrors take your ${P('banner')}, you lose the fight. A ${P('mine')} beside it makes it costly to reach, but a ${E('sapper')} goes round chalk by the corners.</p><p class="muted">You know what they brought (their army column, grey until found), not where it stands. Point at or tap any piece to read it.</p>`;
-      return `<h2>Inspect</h2><p class="muted">Point at or tap any piece to see what is known about it. Tap one of yours to see where it can go.</p>`;
-    }
-    const where = sq([p.r, p.c]);
-    if (p.owner === 'player') {
-      const u = unitOf(p);
-      let body = `<div class="insp-head"><span class="tile you">${unitSpr('player', p.type)}</span><div><h3>Your ${esc(pl('player', p.type))}</h3><span class="muted">on ${where} · ${kills(u, p)}</span></div></div>
-        ${rulesList('player', p.type)}${quirkLines(p.quirks)}
-        <ul class="facts">${myFacts(p).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`;
-      if (settings.enemyView && !p.revealed && !p.mask && g.phase !== 'deploy') {
-        const b = enemyBelief().pieces[p.id];
-        if (b) body += `<h3>What the horrors think it is</h3>${bars(b.probs, 'you', TYPES.filter(t => g.armies.player[t]))}`;
-      }
-      return body;
-    }
-    if (p.revealed || g.phase === 'over') {
-      return `<div class="insp-head"><span class="tile foe">${unitSpr('enemy', p.type)}</span><div><h3>${esc(pl('enemy', p.type))}</h3><span class="muted">on ${where}</span></div></div>
-        ${rulesList('enemy', p.type)}<ul class="facts"><li>${p.revealed ? 'Revealed.' : 'Never revealed during the fight.'}</li></ul>`;
-    }
-    const mode = deduceMode();
-    let body = `<div class="insp-head"><span class="tile foe">${spr('e_hidden', '', '?')}</span><div><h3>A hidden horror</h3><span class="muted">on ${where}</span></div></div>
-      <ul class="facts">${hiddenFacts(p).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-    const pb = playerBelief();
-    const b = pb.pieces[p.id];
-    const present = TYPES.filter(t => g.armies.enemy[t]);
-    if (mode === 'marks' && b) {
-      body += `<h3>${b.cands.length === 1 ? 'Deduced' : 'It could be'}</h3>${candsHtml(b)}`;
-      const sel = ui.sel ? byId(ui.sel) : null;
-      if (sel && Engine.movesFor(g, sel).some(m => m.attack === p.id)) {
-        const word = t => { const r = Engine.outcome(sel.type, t, oddsOpts(sel, p)); const back = sel.withdraws > 0 || (g.withdrawLeft ? g.withdrawLeft.player : g.mods.player.anyWithdraw) > 0;
-          return r === 'attacker' || r === 'capture' ? ['win', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [back ? 'draws back' : 'both fall', back ? 'amb' : 'amb']; };
-        body += `<h3>If your ${esc(nm('player', sel.type))} attacks</h3><ul class="vs">${b.cands.map(t => { const [w, c] = word(t); return `<li>${esc(nm('enemy', t))}: <b class="${c}">${w}</b></li>`; }).join('')}</ul>`;
-      }
-    }
-    else if (mode === 'odds' && b) {
-      body += `<h3>Odds, from what you’ve seen</h3>${bars(b.probs, '', present)}`;
-      const sel = ui.sel ? byId(ui.sel) : null;
-      if (sel && Engine.movesFor(g, sel).some(m => m.attack === p.id)) {
-        const o = Deduce.attackOdds(sel.type, b.probs, oddsOpts(sel, p));
-        body += `<p style="margin-top:10px">If your ${esc(nm('player', sel.type))} attacks: <b>win ${pct(o.win)}</b>, lose ${pct(o.lose)}, both die ${pct(o.tie)}.</p>`;
-      }
-    } else if (mad()) body += '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
-    else body += '<p class="muted">Deduction help is off. Turn on pencil marks in the Menu.</p>';
-    return body;
-  }
   const eyeText = () => `An eye that has grown in the stone. It cannot move, and nothing can stand on it, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.`;
 
   /* The two armies beside the board: yours at its left, the horrors' at its right (above and below it on a
@@ -1029,25 +952,6 @@
     const up = all.filter(p => p.alive);
     return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}</small></div>${groups}</section>`;
   }
-  // Beside the armies: the rule they follow, a master's doctrine (its kinds carry a ✦), and the sounds you have learned.
-  function renderRanksBox() {
-    const g = game();
-    const theirRule = C.doctrineLines(g.mods.enemy);
-    let sounds = '';
-    if (run && run.mode === 'run' && run.sounds) {
-      const heard = run.heard || {};
-      sounds = `<div class="army sounds"><div class="army-head"><span>What you have heard</span></div>${Object.keys(C.SOUNDS).map(sd => {
-        const kinds = C.SOUND_KINDS.filter(k => heard[k] === sd);
-        return `<div class="sound"><span class="muted">${esc(C.SOUNDS[sd])}</span> ${kinds.length ? kinds.map(k => `<span class="chip foe known" data-tip="type:enemy:${k}" tabindex="0">${unitSpr('enemy', k)}</span>`).join('') : '<span class="dim">nothing learned yet</span>'}</div>`;
-      }).join('')}</div>`;
-    }
-    return `<h2>Ranks</h2>
-      <p class="thumb">Higher rank wins; equal ranks both fall. A ${INFO.assassin.rank} that attacks the ${maxRank()} destroys it. A ${INFO.sapper.rank} clears traps; anything else that attacks a trap is destroyed.</p>
-      ${theirRule.length ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${theirRule.map(esc).join(' ')}</p>` : ''}
-      ${sounds}
-      <p class="dim legend-note">Beside the board: your army and theirs, every piece. Grey: a horror you haven’t found. Struck out: destroyed. <span class="eye-mark">${spr('i_seen', '', '◉')}</span> one of yours the horrors have seen. Point at any piece for its rules.</p>`;
-  }
-
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
   function offerCard(o, action, idx, price, sold) {
     let art, title, kind, text, extra = '';
@@ -1187,12 +1091,11 @@
         <h3>Finding out what they are</h3>
         <ul><li>The only sure way is to attack. That is the whole game: spend weak pieces to find their strong ones, and hide your own strong ones until they matter.</li>
           <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}.</li>
-          <li>Each kind of horror moves with one of three sounds, dealt fresh each descent, so two or three kinds share each sound. Once you have seen one you heard, you know its kind’s sound, and a horror making a different sound can’t be that kind.</li>
-          <li><b>Pencil marks</b> on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, a horror you can attack shows what would happen against each of them.</li></ul>
+          <li><b>Pencil marks</b> on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li></ul>
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>The descent</h3>
-        <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of its box, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
+        <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors, more the deeper you go. At zero your pencil marks stop making sense until you rest.</li>
@@ -1214,7 +1117,8 @@
   /* ---------- Details cards: point at (or focus) any piece to read it ----------
    * One floating card, styled like the boxes. Targets are board cells and anything with data-tip:
    * "unit:<uid>" (a piece of your party), "type:<side>:<type>" (a rank), "offer:<action>:<index>".
-   * A hidden horror's card says only what the inspect panel says: the facts and the pencil marks. */
+   * A hidden horror's card says only what you have learned of it: the facts and the pencil marks. With one of
+   * your pieces selected, a horror it can attack also shows what that attack would do. */
   const canHover = !!(window.matchMedia && window.matchMedia('(hover: hover)').matches);
   let tipFrom = null;      // { el, key, src: hover | focus | cursor | tap }
   let hoverEl = null, hoverTimer = 0;
@@ -1258,17 +1162,43 @@
     const where = sq([r, c]);
     if (p.owner === 'player') {
       const u = unitOf(p);
+      let belief = '';
+      if (settings.enemyView && !p.revealed && !p.mask && g.phase !== 'deploy') {
+        const b = enemyBelief().pieces[p.id];
+        if (b) belief = `<div class="tip-sub">What the horrors think it is</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0.005).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(nm('player', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
+      }
       return tipHead('you', unitSpr('player', p.type), 'Your ' + esc(pl('player', p.type)), `On ${where} · ${INFO[p.type].mover ? 'rank ' + INFO[p.type].rank : kindWord(p.type)}`)
-        + rulesList('player', p.type) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul><p class="tip-kills">${kills(u, p)}</p>`;
+        + rulesList('player', p.type) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}<p class="tip-kills">${kills(u, p)}</p>`;
     }
-    if (p.revealed || g.phase === 'over') return typeTip('enemy', p.type, `<ul class="facts"><li>${p.revealed ? 'Revealed' : 'Never revealed during the fight'}, on ${where}.</li></ul>`);
+    if (p.revealed || g.phase === 'over') return typeTip('enemy', p.type, `<ul class="facts"><li>${p.revealed ? 'Revealed' : 'Never revealed during the fight'}, on ${where}.</li></ul>${attackTip(p, null)}`);
     const mode = deduceMode(), b = playerBelief().pieces[p.id];
     let body = tipHead('foe', spr('e_hidden', '', '?'), 'A hidden horror', `On ${where}`) + `<ul class="facts">${hiddenFacts(p).map(li).join('')}</ul>`;
     if (mode === 'marks' && b) body += `<div class="tip-sub">${b.cands.length === 1 ? 'Deduced' : 'It could be'}</div>${candsHtml(b)}`;
     else if (mode === 'odds' && b) body += `<div class="tip-sub">Odds, from what you’ve seen</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(pl('enemy', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
     else if (mad()) body += '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
     else body += '<p class="muted">Deduction help is off. Attack it to find out.</p>';
-    return body;
+    return body + attackTip(p, b);
+  }
+  /* With one of your pieces selected and this horror in its reach: what the attack would do. Against a
+   * hidden horror, what happens against each thing it could be (pencil marks) or the odds (odds mode). */
+  function attackTip(q, b) {
+    const g = game(), sel = ui.sel && byId(ui.sel);
+    if (!g || g.phase !== 'battle' || ui.lastFight || !sel || sel.owner !== 'player' || !q.alive) return '';
+    if (!Engine.movesFor(g, sel).some(m => m.attack === q.id)) return '';
+    const back = sel.withdraws > 0 || (g.withdrawLeft ? g.withdrawLeft.player : g.mods.player.anyWithdraw) > 0;
+    const word = t => {
+      const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
+      return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [back ? 'draws back' : 'both fall', 'amb'];
+    };
+    const head = `<div class="tip-sub">If your ${esc(nm('player', sel.type))} attacks</div>`;
+    if (q.revealed) { const [w, c] = word(q.type); return `${head}<p>It <b class="${c}">${w}</b>.</p>`; }
+    const mode = deduceMode();
+    if (!b || mode === 'off') return '';
+    if (mode === 'odds') {
+      const o = Deduce.attackOdds(sel.type, b.probs, oddsOpts(sel, q));
+      return `${head}<p>Win <b class="good">${pct(o.win)}</b> · lose <b class="bad">${pct(o.lose)}</b> · both fall <b class="amb">${pct(o.tie)}</b></p>`;
+    }
+    return `${head}<ul class="vs">${b.cands.map(t => { const [w, c] = word(t); return `<li>${esc(nm('enemy', t))}: <b class="${c}">${w}</b></li>`; }).join('')}</ul>`;
   }
   // A piece in the army columns. One on the board reads as its square does; a fallen one as its rank, struck.
   function pieceTip(id) {
@@ -1327,22 +1257,24 @@
     t.style.width = '';
     const r = el.getBoundingClientRect();
     let tw = t.offsetWidth, th = t.offsetHeight, x = null, y = null;
-    // On the board, or in the army columns beside it, the card stands outside the board and both columns,
-    // level with the piece, so it never hides the play. It takes the inspect panel's side when it can: that
-    // panel says the same things (the keyboard cursor's card stays up for a while).
+    // On the board, or in the army columns beside it, the card stands beside the arena, level with the piece,
+    // when the window leaves room there. Otherwise it lies over the far side of the arena from the piece,
+    // so the piece and the squares round it stay in sight. On a phone it takes the top or bottom of the screen.
     const arena = (el.classList.contains('cell') || el.closest('.armycol')) && el.closest('.arena');
-    if (arena) {
+    if (arena && vw < 600) {
+      t.style.width = (vw - 2 * m) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; x = m;
+      y = r.top + r.height / 2 < vh / 2 ? vh - th - m : m;
+    } else if (arena) {
       const rs = [...arena.querySelectorAll('.housing, .armycol')].map(x => x.getBoundingClientRect()).filter(x => x.width);
       const b = { left: Math.min(...rs.map(x => x.left)), right: Math.max(...rs.map(x => x.right)) };
-      const insp = $('.side [aria-live]'), ir = insp && insp.getBoundingClientRect();
-      const right = b.right + m + tw <= vw, left = b.left - m - tw >= 0;
-      const inspLeft = ir && ir.width && ir.right <= b.left, inspRight = ir && ir.width && ir.left >= b.right;
-      if (inspLeft && !left && b.left - 2 * m >= 240) {   // a narrow left column: the card takes its width
-        t.style.width = (b.left - 2 * m) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; x = m;
-      } else if (inspRight && !right && vw - b.right - 2 * m >= 240) {   // the same, on the right
-        t.style.width = (vw - b.right - 2 * m) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; x = b.right + m;
-      } else if (left && (inspLeft || !right)) x = b.left - m - tw; else if (right) x = b.right + m;
-      if (x != null) y = r.top + r.height / 2 - th / 2;
+      const roomL = b.left - 2 * m, roomR = vw - b.right - 2 * m, onLeft = r.left + r.width / 2 < (b.left + b.right) / 2;
+      const fit = w => { t.style.width = Math.min(340, w) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; };
+      if (Math.max(roomL, roomR) >= 260) {
+        const right = roomR >= 260 && (onLeft || roomL < 260);
+        fit(right ? roomR : roomL); x = right ? b.right + m : b.left - m - tw;
+      } else x = onLeft ? b.right - tw : b.left;
+      // Never over the bar above the arena (its buttons and the coach) when the card fits below it.
+      y = Math.max(arena.getBoundingClientRect().top, r.top + r.height / 2 - th / 2);
     }
     // An offer card's details go below it, so the cards beside it (and their buttons) stay in sight.
     if (x == null && el.classList.contains('card') && r.bottom + m + th <= vh) { x = r.left; y = r.bottom + m; }
@@ -1439,7 +1371,7 @@
       case 'raise': {
         const out = Run.raise(run);
         if (out) { const p = byId(out.raised); const text = `The tide gives back: your ${pl('player', p.type)} rises on your back row, face down.` + twistText(out);
-          ui.report = { text, cls: 'eld' }; addLog(text, 'eld'); floatSanity(-out.sanityLoss); SND.play('gaze'); }
+          ui.report = { text, cls: 'eld' }; floatSanity(-out.sanityLoss); SND.play('gaze'); }
         return render();
       }
       case 'coach-reset': meta.tips = {}; saveMeta(); ui.coach = null; ui.coachQueue = []; return render();
@@ -1597,8 +1529,12 @@
       if (tapTip(e)) return;
       const el = e.target.closest('[data-act]');
       if (!el || el.disabled) return;
-      if (el.dataset.act === 'cell') { ui.cursor = { r: +el.dataset.r, c: +el.dataset.c }; ui.kbd = false; }
-      onAct(el.dataset.act, el.dataset.id, el);
+      if (el.dataset.act !== 'cell') return onAct(el.dataset.act, el.dataset.id, el);
+      ui.cursor = { r: +el.dataset.r, c: +el.dataset.c }; ui.kbd = false;
+      // On a touch screen there is no pointing: a tap that looks at a piece (rather than moving one) shows its card.
+      ui.inspect = null;
+      onAct('cell', null, el);
+      if (!canHover && ui.inspect) { const cell = findTip(`cell:${ui.cursor.r}:${ui.cursor.c}`); if (cell) showTip(cell, 'tap'); }
     });
     document.addEventListener('change', e => {
       const k = e.target.dataset && e.target.dataset.set;
