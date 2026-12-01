@@ -308,6 +308,12 @@
   }
   function applyGroup(s, g, depth) {
     const sc = scopeOf(s), ev = sc.ev;
+    // What found a piece out, for ev.revealCause: a rule's firing ('rule:<id>') or an action ('act:<id>').
+    const byWas = sc.by;
+    sc.by = (ACTIONS[g.rule.id] && !RULES[g.rule.id] ? 'act:' : 'rule:') + g.rule.id;
+    try { applyEffects(s, g, depth, sc, ev); } finally { sc.by = byWas; }
+  }
+  function applyEffects(s, g, depth, sc, ev) {
     // An extra move is granted only if a legal move exists under its lock; otherwise nothing is armed and the
     // rule's use is not spent, and the report says why.
     let refused = null;
@@ -655,7 +661,13 @@
     zoneDrop(s, p, [opponent(p.owner)]);
     const sc = scopeOf(s);
     if (sc) {
-      if (sc.ev.reveals.indexOf(p.id) < 0) sc.ev.reveals.push(p.id);
+      if (sc.ev.reveals.indexOf(p.id) < 0) {
+        sc.ev.reveals.push(p.id);
+        // Telemetry: what found each piece out, finer than p.seen: 'fight', 'start', 'eye', 'twist', 'tide',
+        // 'rule:<id>' or 'act:<id>'. Read by the playtest bot only.
+        if (!sc.ev.revealCause) sc.ev.revealCause = {};
+        sc.ev.revealCause[p.id] = sc.by || cause || 'rule';
+      }
       fire(s, 'revealed', { piece: p, cause }, depth || 0);
     }
     return true;

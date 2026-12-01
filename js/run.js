@@ -399,6 +399,8 @@
       return r;
     });
     applyRevealCosts(run, sev.reveals, res);
+    // res.reveals holds the horrors (their sanity); the playtest bot's telemetry reads every piece found out.
+    res.allReveals = sev.reveals.slice(); res.revealCause = Object.assign({}, sev.revealCause);
     if (res.eyeSeen.length && run.mode === 'run') {
       const cost = res.eyeSeen.length * C.SANITY.eye;
       sanity(run, -cost); res.sanityLoss += cost; f.sanityLost += cost;

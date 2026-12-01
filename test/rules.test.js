@@ -1048,3 +1048,71 @@ test('saves: the report and the fight’s firings ride on run.fight, plain JSON,
   assert.equal((ui.match(/Run\.VERSION/g) || []).length, 2);
   assert.ok(/Run\.sanitize\(saved\)/.test(ui));
 });
+
+/* ---------- Stage 4: telemetry (docs/ROGUELIKE.md 8, "Telemetry to add") ---------- */
+const Sim = require('../tools/playbot/sim.js');
+const blankTele = () => ({ fired: {}, reveals: {}, identified: {} });
+
+test('telemetry: ev.revealCause says what found each piece out (a fight, a rule, an Eye, a twist)', () => {
+  // A fight.
+  const s = hand([['captain', 3, 2], ['banner', 5, 5]], [['runner', 2, 2], ['banner', 0, 5]], 'battle');
+  s.armies = { player: { captain: 1, banner: 1 }, enemy: { runner: 1, banner: 1 } };
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 2 });
+  assert.deepEqual(ev.revealCause, { p0: 'fight', e0: 'fight' });
+  // An Eye, and a twist, outside any rule.
+  const t = hand([['captain', 4, 1], ['runner', 6, 1], ['banner', 7, 7]], [['sapper', 1, 1], ['banner', 0, 7]], 'battle');
+  t.eyes = [[3, 1]]; t.lakeGrid[3 * 8 + 1] = 1;
+  const e1 = Engine.withEvent(t, {}, e => { Engine.eyesLook(t); Engine.callOne(t, 'player'); return e; });
+  assert.equal(e1.revealCause.p0, 'eye');
+  assert.equal(Object.values(e1.revealCause).filter(c => c === 'twist').length, 1);
+  // A rule, named: the Asylum's Case files as the fight begins, through the Run (every piece found out, both sides).
+  const run = fightRun('asylum', 4, r => { r.mastersSlain = 2; });
+  const res = Run.beginFight(run);
+  const causes = res.allReveals.map(id => res.revealCause[id]);
+  assert.equal(causes.filter(c => c === 'rule:caseFiles').length, 2);
+  for (const c of causes) assert.match(c, /^(fight|start|eye|twist|tide|rule:\w+|act:\w+)$/);
+});
+
+test('telemetry: a horror counts as identified when Deduce leaves one candidate, credited to the last narrowing', () => {
+  // A fight reveals the runner; the count then closes on the other two: all three are the fight's.
+  const s = hand([['captain', 3, 0], ['banner', 7, 7]], [['runner', 2, 0], ['mine', 0, 1], ['major', 0, 2], ['banner', 0, 7]], 'battle');
+  s.armies = { player: { captain: 1, banner: 1 }, enemy: { runner: 1, mine: 1, major: 1, banner: 1 } };
+  s.pieces.find(p => p.id === 'e2').moved = true; s.pieces.find(p => p.id === 'e3').revealed = true;
+  const t = blankTele(), known = new Set(['e3']);
+  Sim.record(t, s, Engine.applyMove(s, { pieceId: 'p0', r: 2, c: 0 }), known);
+  assert.deepEqual(t.identified, { fight: 3 });
+  assert.deepEqual(t.reveals, { 'player|fight': 1, 'enemy|fight': 1 });
+  // A horror's own move narrows it, and the count closes on the one that stayed still: both are 'move'.
+  const m = hand([['captain', 6, 0], ['banner', 7, 7]], [['runner', 1, 0], ['mine', 0, 1], ['banner', 0, 7]], 'battle');
+  m.armies = { player: { captain: 1, banner: 1 }, enemy: { runner: 1, mine: 1, banner: 1 } };
+  m.pieces.find(p => p.id === 'e2').revealed = true;
+  m.turn = 'enemy';
+  const t2 = blankTele(), known2 = new Set(['e2']);
+  Sim.record(t2, m, Engine.applyMove(m, { pieceId: 'e0', r: 2, c: 0 }), known2);
+  assert.deepEqual(t2.identified, { move: 2 });
+  // Once identified, a horror is not counted again.
+  Sim.record(t2, m, { fired: [], reveals: [] }, known2);
+  assert.deepEqual(t2.identified, { move: 2 });
+});
+
+test('telemetry: a played fight and descent record firings, held rules, reveals, identities, timeouts, the party and every offer', () => {
+  const f = Sim.playFloorFight(3, 2, 'naive', { start: 'grandarmy' });
+  assert.equal(f.party, 'grandarmy');
+  assert.ok(f.held.includes('withdraw|player'));
+  for (const k of Object.keys(f.fired)) assert.match(k, /^\w+\|(player|enemy)$/);
+  const revealed = Object.entries(f.reveals).filter(([k]) => k.startsWith('enemy|')).reduce((a, [, n]) => a + n, 0);
+  const ids = Object.values(f.identified).reduce((a, n) => a + n, 0);
+  assert.ok(ids >= f.revealedAtEnd + f.deducedAtEnd && ids <= f.theirs, 'every horror named at the end was counted, none twice');
+  assert.ok(revealed >= f.revealedAtEnd);
+  assert.equal(f.timeout, f.reason === 'turns');
+  if (f.timeout) assert.ok(f.shares && f.shares.player >= 0 && f.shares.enemy >= 0);
+  const r = Sim.playDescent(2, 'naive', { start: 'asylum' });
+  assert.equal(r.party, 'asylum');
+  assert.ok(r.offers.length > 0);
+  for (const o of r.offers) {
+    assert.ok(['reward', 'reward-master', 'recruit', 'shop'].includes(o.screen));
+    assert.ok(o.cards.length > 0 && o.cards.every(c => c.kind));
+    for (const i of o.pick) assert.ok(i >= 0 && i < o.cards.length);
+  }
+  JSON.parse(JSON.stringify(r));
+});
