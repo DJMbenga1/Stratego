@@ -294,12 +294,12 @@
     const face = hov ? m.l : m.m, line = hov ? m.m : m.d, lip = hov ? m.h : m.l;
     // An engraved border runs round the face, one pixel in: dark on the groove, lit on the lip inside it.
     const p = {
-      top: down ? [null, null, m.o, m.d, line, face] : [m.o, hov ? m.h : m.h, face, line, lip, face],
+      top: down ? [m.o, m.d, face, line, lip, face] : [m.o, m.h, face, line, lip, face],
       left: [m.o, down ? m.m : (hov ? m.h : m.l), line, lip],
       right: [m.o, m.d, face, line],
       bottom: down ? [null, null, m.o, face, line, face] : [m.o, T, T, m.d, line, face],
     };
-    return frame({ t: 6, r: 4, b: 6, l: 4, e: 8, fill: face, p, post: g => notch(g, 1, [[0, 0], [1, 0], [0, 1], [1, 1]], null, g.w, down ? g.h - 2 : g.h) });
+    return frame({ t: 6, r: 4, b: 6, l: 4, e: 8, fill: face, p, post: g => { notch(g, 1, [[0, 0], [1, 0]], null, g.w, g.h); notch(g, 1, [[0, 1], [1, 1]], null, g.w, down ? g.h - 2 : g.h); } });
   }
   for (const [k, m] of [['brass', M.brass], ['iron', M.iron], ['violet', M.violet], ['blood', M.blood]]) {
     A['btn-' + k] = plate(m, 'up'); A['btn-' + k + '-hover'] = plate(m, 'hover'); A['btn-' + k + '-down'] = plate(m, 'down');
@@ -308,14 +308,14 @@
   A['btn-on'] = frame({
     t: 6, r: 4, b: 6, l: 4, e: 8, fill: M.violet.l,
     p: {
-      top: [null, null, M.violet.o, M.violet.h, M.violet.m, M.violet.h], left: [M.violet.o, M.violet.h, M.violet.m, M.violet.h],
+      top: [M.violet.o, M.violet.h, M.violet.l, M.violet.m, M.violet.h, M.violet.l], left: [M.violet.o, M.violet.h, M.violet.m, M.violet.h],
       right: [M.violet.o, M.violet.h, M.violet.l, M.violet.m], bottom: [null, null, M.violet.o, M.violet.h, M.violet.m, M.violet.l],
     },
   });
   A['btn-off'] = frame({
     t: 6, r: 4, b: 6, l: 4, e: 8, fill: '#1b1823',
     p: {
-      top: [null, null, '#0b0a10', '#14121a', '#1b1823', '#1b1823'], left: ['#0b0a10', '#24202e', '#1b1823', '#1b1823'],
+      top: ['#0b0a10', '#14121a', '#1b1823', '#1b1823', '#1b1823', '#1b1823'], left: ['#0b0a10', '#24202e', '#1b1823', '#1b1823'],
       right: ['#0b0a10', '#14121a', '#1b1823', '#1b1823'], bottom: [null, null, '#0b0a10', '#14121a', '#1b1823', '#1b1823'],
     },
   });
