@@ -112,9 +112,11 @@ function ruleFires(F) {
   for (const k of keys) {
     const n = fights[k] || 0, h = Math.max(held[k], n);
     // A rule held by every side ('always': the seer's draw-back) has no fair denominator, and the playtest bots
-    // use no free actions (Forward!, Sleight, Raise), so neither is flagged. They do use Prod (a turn action).
+    // use no Sleight or Raise, so neither is flagged. They do use Prod (a turn action) and the player's Forward!
+    // (the smart bot weighs it in its search; the horrors' AI calls no free action).
     const id = k.split('|')[0], R = Engine.RULES[id], A = Engine.ACTIONS[id];
-    const note = A && !R && A.kind !== 'turn' ? '  (an action: the bots use none)' : R && R.always ? '' : n / h < 1 / 3 ? '  DEAD' : '';
+    const used = A && !R && (A.kind === 'turn' || (id === 'forward' && k.endsWith('|player')));
+    const note = A && !R && !used ? '  (an action: the bots use none)' : R && R.always ? '' : n / h < 1 / 3 ? '  DEAD' : '';
     console.log(`   ${k}: ${n}/${h} (${pct(n, h)})${n ? ` x${f1(total[k] / n)}` : ''}${note}`);
   }
 }

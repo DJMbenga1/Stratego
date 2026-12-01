@@ -240,6 +240,13 @@
     render();
   }
 
+  /* Vengeance's avengers on the turn it is live for you (none once one has moved or an extra move is pending). */
+  function avengersNow(g) {
+    const v = g.memo && g.memo.player && g.memo.player.vengeance;
+    if (!v || v.on !== ((g.moves && g.moves.player) || 0) || (g.extra && g.extra.player)) return [];
+    return v.among.filter(id => { const p = byId(id); return p && p.alive; });
+  }
+
   /* Prodding Rod (K): pick the prodder (your 3, or a piece with Forgery-sense; chosen for you when only one can
    * prod), then the hidden horror beside it. Anything else cancels. The prod is your turn. */
   const prodTargets = () => Engine.ACTIONS.prod.targets(Engine.viewFor(game(), 'player'), 'player');
@@ -273,6 +280,14 @@
     const before = snapshot();
     const ev = Run.playerMove(run, mv);
     ui.sel = null;
+    // A second move armed for one piece (Vengeance's avenger), or free for the same piece (Forced March): it stays
+    // picked, so the next click is its move.
+    const ex = g.phase === 'battle' && g.turn === 'player' && g.extra && g.extra.player;
+    if (ex && ex.armed) {
+      const keep = ex.lock && ex.lock.only ? ex.lock.only : ex.lock == null && ex.src === 'forward' ? mv.pieceId : null;
+      const kp = keep && byId(keep);
+      if (kp && kp.alive && Engine.movesFor(g, kp).length) ui.sel = keep;
+    }
     // Forward!'s first move does not end the turn: the turn is still yours.
     if (g.phase === 'battle' && g.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, note);
@@ -779,6 +794,8 @@
       for (const t of ts) if (!by) prodLit[t.by] = 'can-gaze'; else if (t.by === by) prodLit[t.at] = 'can-attack';
       if (by) prodLit[by] = 'cursor';
     }
+    // Vengeance: on the turn it is live, the pieces that may avenge are lit until one has moved.
+    const avengers = g.phase === 'battle' && g.turn === 'player' && !ui.sel && !prodLit ? avengersNow(g) : [];
     const floor = run && run.mode === 'run' ? run.act : 1;
     const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
@@ -811,6 +828,7 @@
         if (mv) cls.push(mv.attack ? 'can-attack' : 'can-move');
         if (ui.sleightMode) { const sp = Engine.pieceAt(g, r, c); if (sp && Engine.sleightPieces(g, 'player').includes(sp)) cls.push(ui.sleightFirst === sp.id ? 'cursor' : 'can-gaze'); }
         if (prodLit) { const sp = Engine.pieceAt(g, r, c); if (sp && prodLit[sp.id]) cls.push(prodLit[sp.id]); }
+        if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         let inner = '';
@@ -923,7 +941,10 @@
         const k = key ? ` data-k="${key}"` : '';
         if (A.id === 'forward') {
           const on = !!ex && ex.src === 'forward';
-          if (on) hint = ex.armed ? 'Forward!: now move a different piece.' : 'Forward!: move two different pieces this turn.';
+          // Forced March: after a step that was not an attack, the same piece may move again (the lock is lifted).
+          if (on) hint = ex.armed ? (ex.lock == null ? 'Forced March: move again, the same piece or another.' : 'Forward!: now move a different piece.')
+            : m.forcedMarch ? 'Forward!: make the first of two moves. After a step that is not an attack, the same piece may move again.' : 'Forward!: move two different pieces this turn.';
+          if (myTurn && m.forcedMarch && Engine.canForward(g, 'player')) tip('rule_forcedMarch');
           acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="forward"${k} ${myTurn && Engine.canForward(g, 'player') ? '' : 'disabled'}>Forward! (${uses.forward || 0})</button>`);
         } else if (A.id === 'sleight') {
           if (ui.sleightMode) hint = ui.sleightFirst ? 'Sleight: now the second piece to trade with.' : 'Sleight: choose one of your pieces that hasn’t moved.';
@@ -942,6 +963,12 @@
           acts.push(`<button type="button" class="btn eld" data-act="action" data-id="${A.id}"${k} ${can ? '' : 'disabled'}>${esc(C.RULE_NAMES[A.id] || A.id)} (${uses[A.id] || 0})</button>`);
         }
       }
+    }
+    // Vengeance: the second move armed for the avenger, or the chance waiting this turn for one of the lit pieces.
+    if (g.phase === 'battle' && g.turn === 'player') {
+      const ex = g.extra && g.extra.player;
+      if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `Vengeance: your ${nm('player', a.type)} moves again.`; }
+      else if (!ui.prodMode && !ui.sleightMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
     }
     const action = acts.join('');
     return { hint: `<span class="hint">${hint}</span>`, buttons: action, extra: '' };

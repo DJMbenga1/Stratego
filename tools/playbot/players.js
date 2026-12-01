@@ -124,9 +124,9 @@ function worldFromView(view, pick, rng) {
     lastMoved: { player: null, enemy: null }, facts: { player: view.facts, enemy: {} },
     rngState: ((rng() * 4294967295) >>> 0) || 1, phase: view.phase, turn: view.turn, turnCount: view.turnCount,
     // Both counted from public facts: the horrors move once a round, and the tide turns at a known turn.
-    moves: { player: Math.max(0, view.turnCount - 1), enemy: Math.max(0, view.turnCount - 1) }, tideTurned: !!(view.tide && view.turnCount >= view.tide), winner: null, reason: null, lastMove: null, history: [],
+    moves: view.moves ? { player: view.moves.player, enemy: view.moves.enemy } : { player: Math.max(0, view.turnCount - 1), enemy: Math.max(0, view.turnCount - 1) }, tideTurned: !!(view.tide && view.turnCount >= view.tide), winner: null, reason: null, lastMove: null, history: [],
     // The rules' counters and the extra-move state are public; zones and fact reasons are the player's own.
-    uses: view.uses, extra: view.extra, movedThisTurn: view.movedThisTurn,
+    uses: view.uses, extra: view.extra, movedThisTurn: view.movedThisTurn, memo: view.memo || { player: {}, enemy: {} },
     factWhy: { player: view.factWhy, enemy: {} }, zones: { player: view.zones, enemy: [] }, deployChoices: { player: [], enemy: [] },
     ruleRng: ((rng() * 4294967295) >>> 0) || 1,
     pieces: view.pieces,
@@ -147,11 +147,14 @@ function worldFromView(view, pick, rng) {
 function rngFrom(seed) { return Engine.makeRng(seed >>> 0); }
 
 /* ---------- Smart fight play ---------- */
-function searchMove(g, cfg, rng, tele) {
+function searchMove(g, cfg, rng, tele) { return searchCore(g, cfg, rng, tele).move; }
+/* The search: the best move by its average over sampled worlds. Returns { move, value, worlds, top } (top: the
+ * candidates with their values, best first), so a free action can be weighed on the same worlds. */
+function searchCore(g, cfg, rng, tele) {
   const view = Engine.viewFor(g, 'player');
   const scored = AI.scoreMoves(view, { rng, noise: false }).sort((a, b) => b.s - a.s);
-  if (!scored.length) return null;
-  if (scored.length === 1) return scored[0].m;
+  if (!scored.length) return { move: null };
+  if (scored.length === 1 && !cfg.always) return { move: scored[0].m };
   const cands = scored.slice(0, cfg.width || 10);
   const belief = playerBelief(g, cfg.blind);
   // With prods left, the move that brings a 3 (or a piece with Forgery-sense) nearest a hidden horror that may be a
@@ -160,28 +163,44 @@ function searchMove(g, cfg, rng, tele) {
   const K = cfg.samples || 8, depth = cfg.depth || 8;
   const worlds = [];
   for (let k = 0; k < K; k++) { const w = sampleWorld(g, belief, rng); if (w) worlds.push({ w, seed: (rng() * 4e9) >>> 0 }); }
-  if (!worlds.length) return cands[0].m;
-  const results = cands.map(c => {
-    let total = 0;
-    for (const { w, seed } of worlds) {
-      const s = clone(w);
-      const r = rngFrom(seed);
-      try { Engine.applyMove(s, c.m); } catch (e) { total += -999; continue; }
-      for (let ply = 0; ply < depth && s.phase === 'battle'; ply++) {
-        const mv = AI.chooseMove(Engine.viewFor(s, s.turn), { rng: r, temperature: 0.25 });
-        if (!mv) break;
-        Engine.applyMove(s, mv);
-      }
-      total += evaluate(s, cfg);
-    }
-    let avg = total / worlds.length;
-    return { m: c.m, v: avg, one: c.s };
-  }).sort((a, b) => b.v - a.v);
+  if (!worlds.length) return { move: cands[0].m };
+  const results = cands.map(c => ({ m: c.m, v: playOut(worlds, c.m, cfg, depth), one: c.s })).sort((a, b) => b.v - a.v);
   if (tele) {
     const vs = results.map(r => r.v);
     tele.push({ n: scored.length, best: vs[0], second: vs[1], worst: vs[vs.length - 1], oneplyAgrees: results[0].m === cands[0].m });
   }
-  return results[0].m;
+  return { move: results[0].m, value: results[0].v, worlds, top: results };
+}
+/* One candidate's average over the worlds: the move, then both sides on the game AI for `depth` plies (a free
+ * extra move of either side is just another ply). pre(s): something done first in each world (a free action). */
+function playOut(worlds, m, cfg, depth, pre) {
+  let total = 0;
+  for (const { w, seed } of worlds) {
+    const s = clone(w);
+    const r = rngFrom(seed);
+    try { if (pre && !pre(s)) { total += -999; continue; } Engine.applyMove(s, m); } catch (e) { total += -999; continue; }
+    for (let ply = 0; ply < depth && s.phase === 'battle'; ply++) {
+      const mv = AI.chooseMove(Engine.viewFor(s, s.turn), { rng: r, temperature: s.turn === 'player' && s.extra && s.extra.player ? 0 : 0.25 });
+      if (!mv) break;
+      Engine.applyMove(s, mv);
+    }
+    total += evaluate(s, cfg);
+  }
+  return total / worlds.length;
+}
+
+/* Forward! (and Forced March, which lets one piece make both moves): weighed on the search's own worlds. The best
+ * few first moves are played again with Forward! called first, the second move chosen by the game AI in each world;
+ * it is called when the best of them beats the plain best move by cfg.forwardMargin (a use is worth keeping for a
+ * better turn). Returns { action } or null. */
+function forwardCall(g, cfg, core) {
+  if (cfg.forward === false || !core || !core.worlds || !core.top || !Engine.canAction(g, 'player', 'forward')) return null;
+  const depth = cfg.depth || 8, width = cfg.forwardWidth || 4;
+  const pre = s => !!Engine.useAction(s, 'player', 'forward', null);
+  let best = -Infinity;
+  for (const c of core.top.slice(0, width)) best = Math.max(best, playOut(core.worlds, c.m, cfg, depth, pre));
+  const margin = cfg.forwardMargin != null ? cfg.forwardMargin : 1;
+  return best > core.value + margin ? { action: { id: 'forward', target: null } } : null;
 }
 
 function prodApproach(view, belief, scored) {
@@ -255,10 +274,11 @@ function forwardTrap(g) {
 const UNIT_WORTH = { warlord: 16, captain: 11, colonel: 9, major: 7.5, sapper: 7, seer: 6, runner: 4.5, assassin: 5.5, martyr: 4.5, mine: 3 };
 const RELIC_WORTH = {
   pallid_mask: 8, many_faces: 7, lantern: 9, iron_resolve: 9, silver_dagger: 4, dynamite: 3, hounds_nose: 6, elder_sign: 4,
-  funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 4, revolver: 4, grimoire: 5, telescope: 3, salt: 4,
+  funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 4, grimoire: 5, telescope: 3,
   psalm: 5, torn_page: 6, smelling_salts: 6,
   transmission: 5, tripwire: 4, captured_orders: 6,
   prodding_rod: 4, soft_shoes: 4.5, pincer: 5,
+  forced_march: 5.5, conscription: 4.5, vengeance: 5,
 };
 // A relic the table above does not know is worth what its tags promise (docs/ROGUELIKE.md 5: reward affinity).
 const TAG_WORTH = { probe: 1, intel: 1.5, deceive: 1.5, fort: 1, engineer: 1, tempo: 2, flank: 1.5, swarm: 1, elite: 1.5, attrition: 1, trap: 0.5 };
@@ -408,11 +428,21 @@ function makePlayer(kind, cfg) {
           if (a) return { action: a };
         }
       }
-      if (cfg.search) return { move: searchMove(g, cfg, rng, tele) };
+      if (cfg.search) {
+        // Forward! is a free action: with it to call (and the turn's first move still to make), the search weighs
+        // the turn with it against the turn without.
+        if (cfg.actions !== false && Engine.canAction(g, 'player', 'forward')) {
+          const core = searchCore(g, Object.assign({}, cfg, { always: true }), rng, tele);
+          const f = forwardCall(g, cfg, core);
+          if (f) return f;
+          return { move: core.move };
+        }
+        return { move: searchMove(g, cfg, rng, tele) };
+      }
       return { move: AI.chooseMove(Engine.viewFor(g, 'player'), { rng }) };
     },
     choices,
   };
 }
 
-module.exports = { makePlayer, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, forwardTrap };
+module.exports = { makePlayer, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, forwardTrap };

@@ -45,7 +45,11 @@
     const okRelic = id => !!C.RELICS[id], okQuirk = q => !!C.QUIRKS[q];
     const quirks = list => (Array.isArray(list) ? list.filter(okQuirk) : []);
     const offer = o => { if (o && o.quirks) o.quirks = quirks(o.quirks); return o; };
-    if (Array.isArray(run.relics)) run.relics = run.relics.filter(okRelic);
+    if (Array.isArray(run.relics)) {
+      // A retired relic (the Service Revolver, the Salt Line: Content.RETIRED_RELICS) is paid back at its price.
+      for (const id of run.relics) if (C.RETIRED_RELICS[id] && !C.RELICS[id]) run.silver = (run.silver || 0) + C.RETIRED_RELICS[id].price;
+      run.relics = run.relics.filter(okRelic);
+    }
     for (const u of run.army || []) u.quirks = quirks(u.quirks);
     const g = run.fight && run.fight.game;
     if (g) for (const p of g.pieces || []) p.quirks = quirks(p.quirks);
@@ -831,7 +835,7 @@
   }
 
   return {
-    VERSION, sanitize, useAction, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, sanitize, useAction, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,

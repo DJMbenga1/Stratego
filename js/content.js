@@ -82,6 +82,8 @@
     if (MO.pincer) out.push(`Loses a tied fight to ${yours ? 'a horror' : 'a piece of yours'} that attacks it with another of ${yours ? 'its' : 'yours'} standing just beyond it, in the line of the attack (Pincer).`);
     if (r === 1 && MS.softShoes) out.push(`Soft Shoes: its two squares cross an empty square, and it can attack at the end. A two-square move marks it only as a runner or a 1.`);
     if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: twice a fight, instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
+    if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: once a fight, when ${yours ? 'your' : 'its'} third piece falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
+    if (r >= 5 && MS.vengeance) out.push(`Vengeance: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
     if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer (twice a fight).`);
     return out;
   }
@@ -181,14 +183,10 @@
       text: 'Ambushes pay 10 more silver.', run: { ambushSilver: 10 } },
     witch_bottle:   { name: 'Witch Bottle', icon: 'r_bottle', rarity: 'common', price: 60,
       text: 'Nails, pins and a lock of hair, corked in glass. Once in a descent, a lost fight does not end it: you fall back to the map, and the bottle breaks.', run: { secondChance: 1 } },
-    revolver:       { name: 'Service Revolver', icon: 'r_revolver', rarity: 'common', price: 60,
-      text: 'Your 7 wins tied fights.', mods: { warlordTies: true } },
     grimoire:       { name: 'Annotated Catalogue', icon: 'r_tome', rarity: 'common', price: 70,
       text: 'Your rank 3 pieces can draw back from one attack that goes wrong each fight, as a rank 2 seer does.', mods: { sapperWithdraw: true } },
     telescope:      { name: 'Planchette', icon: 'r_telescope', rarity: 'common', price: 55,
       text: 'From a talking board of 1890. Your seers can draw back from two attacks each fight instead of one.', mods: { extraWithdraw: 1 } },
-    salt:           { name: 'Salt Line', icon: 'r_salt', rarity: 'common', price: 50,
-      text: 'A Whisperer that reaches your Lullaby is stopped dead.', mods: { tomeWarded: true } },
     psalm:          { name: 'Hand Mirror', icon: 'r_mirror', rarity: 'common', price: 65,
       text: 'Held up, it shuts the Eye in the Wall: Eyes cannot see your pieces.', mods: { mirror: true } },
     torn_page:      { name: 'Leaf of the Forty-first Volume', icon: 'r_page', rarity: 'rare', price: 80,
@@ -228,7 +226,26 @@
       works: 'Runners slipped behind the horror line; the Dig’s tunnels; the Kennel’s dogs.', against: 'Flanders Medal and the Grand Army’s formation, which already win many of the same ties.',
       howto: 'Pincer: your attacker wins a tie when another of your pieces stands just beyond the horror, in the line of the attack (hammer and anvil).',
       mods: { pincer: true } },
+    forced_march:   { name: 'Forced March', icon: 'r_march', rarity: 'common', price: 60, tags: ['tempo'], party: 'grandarmy',
+      text: 'One more Forward! a fight. Your Forward! may move the same piece twice if its first move is not an attack.',
+      works: 'Pincer; Vengeance; a revealed 7 two squares from its prey.', against: 'A trap in the path: a piece that marches into one is lost all the same.',
+      howto: 'Forced March (the Grand Army; Q): one more Forward! a fight, and one piece may make both moves if its first is not an attack: step, then strike.',
+      mods: { forward: 1, forcedMarch: true } },
+    conscription:   { name: 'Conscription', icon: 'r_conscript', rarity: 'common', price: 55, tags: ['attrition', 'swarm'],
+      text: 'Once a fight, when your third piece falls, your lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of your back row nearest where it fell.',
+      works: 'Runners and martyrs spent early; Final Transmission (a returned 2 can fall again).', against: 'A full back row: with no empty square there, nobody stands up until one is free.',
+      howto: 'Conscription: once a fight, when your third piece falls, your lowest fallen 1 or 2 stands up again, face up, on your back row.',
+      mods: { conscription: true } },
+    vengeance:      { name: 'Vengeance', icon: 'r_vengeance', rarity: 'uncommon', price: 85, tags: ['tempo', 'elite'],
+      text: 'When one of your 5s, 6s or 7s is destroyed, on your next turn one of your pieces that stood beside it may move twice. It does not stack.',
+      works: 'Officers that stand together; Pincer; Forced March.', against: 'An officer that walks alone: with no piece of yours beside it, nobody avenges it.',
+      howto: 'Vengeance: when your 5, 6 or 7 falls, on your next turn one piece that stood beside it may move twice.',
+      mods: { vengeance: true } },
   };
+  /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
+   * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
+   * Unpicker and the Mare; tomeWarded is kept for Salt Circle). */
+  const RETIRED_RELICS = { revolver: { name: 'Service Revolver', price: 60 }, salt: { name: 'Salt Line', price: 50 } };
   // What a relic's card calls it.
   const RARITY_WORD = { rare: 'Rare relic', uncommon: 'Uncommon relic', legendary: 'Legendary relic' };
   const relicKind = r => RARITY_WORD[r.rarity] || 'Relic';
@@ -333,6 +350,9 @@
     if (m.prod) out.push(`Prodding Rod: twice a fight, instead of moving, one of its ${E('sapper')} prods a hidden piece of yours beside it: a trap is revealed, anything else is marked “not a trap”. The prodder is revealed.`);
     if (m.softShoes) out.push(`Soft Shoes: its ${list1(Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank === 1).map(E))} may move two squares in a line. A two-square move of its marks a runner or a 1.`);
     if (m.pincer) out.push('Pincer: its attacking piece wins a tied fight when another of its pieces stands just beyond yours, in the line of the attack.');
+    if (m.forcedMarch) out.push(`Forced March: ${times(m.forward || 1).toLowerCase()} a fight, two of its moves come in one turn, and one piece may make both if the first is not an attack.`);
+    if (m.conscription) out.push(`Conscription: once a fight, when its third piece falls, its lowest-ranked fallen 1 or 2 stands up again, face up, on its back row.`);
+    if (m.vengeance) out.push(`Vengeance: when one of its 5s, 6s or 7s falls, one of its pieces that stood beside it may move twice on its next turn.`);
     if (m.capturedOrders) out.push(`Captured Orders: when it wins an attack, it learns which of your hidden pieces beside the fallen one outrank it. Twice a fight.`);
     if (m.captainTies && m.warlordTies) out.push(`Its ${E('captain')} and its ${E('warlord')} win tied fights.`);
     else if (m.captainTies) out.push(`Its ${E('captain')} win tied fights.`);
@@ -703,7 +723,9 @@
       const r = RELICS[id];
       if (!r || !r.mods) continue;
       const key = Object.keys(r.mods).find(k => Engine.RULES[k] || Engine.ACTIONS[k]);
-      yours.push({ name: r.name, text: r.text + (key ? left(key) : ''), icon: r.icon, kind: 'relic' });
+      // A relic that adds to another rule's uses (Forced March: Forward!) says whose uses are left.
+      const l = key ? left(key) : '', other = key && RULE_NAMES[key] && RULE_NAMES[key] !== r.name ? RULE_NAMES[key] + ' ' : '';
+      yours.push({ name: r.name, text: r.text + (l && other ? l.replace(' left)', ` ${other.trim()} left)`) : l), icon: r.icon, kind: 'relic' });
     }
     const files = g && g.mods && g.mods.player.caseFiles;
     if (files) yours.push({ name: 'Case files', text: `${Math.min(3, files)} hidden horror${Math.min(3, files) > 1 ? 's are' : ' is'} known from the first move.`, icon: 'i_eye', kind: 'track' });
@@ -724,10 +746,10 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
+  const FIRED_KIND = { forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
+  const RULE_ICON = { forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -798,7 +820,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
+  const RULE_NAMES = { forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
@@ -817,6 +839,9 @@
     prod: 'Prodding Rod (K): instead of moving, a 3 (or a piece with Forgery-sense) prods a hidden piece beside it. A trap is turned face up; anything else is marked “not a trap” on its card. The prodder is revealed, and the turn passes. Twice a fight.',
     softShoes: 'Soft Shoes: the holder’s 1s may move two squares in a straight line across an empty square. Both sides know it, so a two-square move marks “a runner or a 1” in the pencil marks; a longer run still marks a runner.',
     pincer: 'Pincer: an attacker wins a tied fight when another of its side’s pieces stands on the square just beyond the defender, in the line of the attack. Hammer and anvil: slip a cheap piece behind a horror, then strike from the other side.',
+    forcedMarch: 'Forced March: one more Forward! a fight, and a Forward! whose first move is not an attack may give its second move to the same piece: step up, then strike, with no reply between. Both sides see it.',
+    conscription: 'Conscription: once a fight, when a side’s third piece falls, its lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of its back row nearest where it fell. With the back row full, it waits for a later fall.',
+    vengeance: 'Vengeance: when a 5, 6 or 7 falls, one piece that stood beside it may move twice on its side’s next turn: its first move arms the second. The chance lapses when that turn ends, and two officers falling still give one.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Twice a fight.',
   };
   const FIRED = (() => {
@@ -830,12 +855,35 @@
       marked: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} ${nm(g, e.ids[0])} is Marked: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
       exposeOne: (e, o, g) => `The Leaf betrays ${whose(e.side, o)} ${nm(g, e.ids[0])}: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
       caseFiles: (e, o, g) => { const p = pc(g, e.ids[0]); return e.side === o ? `Case files: you know the ${nm(g, e.ids[0])}${p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : ''}.` : `Case files: they know your ${nm(g, e.ids[0])}.`; },
-      forward: (e, o) => `Forward!: ${e.side === o ? 'two of your pieces move' : 'two of theirs move'} this turn.`,
+      forward: (e, o) => e.data && e.data.march ? `Forward!: two ${e.side === o ? 'moves of yours' : 'moves of theirs'} this turn; one piece may make both if the first is not an attack.`
+        : `Forward!: ${e.side === o ? 'two of your pieces move' : 'two of theirs move'} this turn.`,
       sleight: (e, o) => e.side === o ? 'Sleight of hand: two of your pieces trade places, unseen.' : 'Sleight of hand: two of their unmoved pieces may have traded places.',
       raise: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} fallen ${nm(g, e.ids[0])} rises again, face down, on the back row.`,
     };
   })();
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.withdraw;
+  /* The tempo relics. A piece of the other side's is named only when the observer has seen it. */
+  const seenName = (g, id, o) => { const p = g && id ? Engine.byId(g, id) : null; return p && (p.owner === o || p.revealed) ? short(p.owner, p.type) : 'piece'; };
+  // Forced March: e.ids [the mover]; e.data { same, bonus }.
+  FIRED.forcedMarch = (e, o, g) => {
+    const w = e.side === o ? 'your' : 'their', n = seenName(g, e.ids[0], o), d = e.data || {};
+    if (d.same && d.bonus) return `Forced March: a second Forward!, and ${w} ${n} makes both moves.`;
+    if (d.same) return `Forced March: ${w} ${n} makes both moves of the Forward!.`;
+    return `Forced March: ${e.side === o ? 'your' : 'their'} second Forward! this fight.`;
+  };
+  // Conscription: e.ids [the piece that stands up]; e.data { type, at }. It is face up, so both sides name it.
+  FIRED.conscription = (e, o, g) => {
+    const sq = g && e.data && e.data.at ? ', on ' + Engine.squareName(g, e.data.at[0], e.data.at[1]) : '';
+    return `Conscription: ${e.side === o ? 'your' : 'their'} fallen ${short(e.side, e.data.type)} stands up again, face up${sq}.`;
+  };
+  // Vengeance: kind 'vengeance' (an officer fell: e.ids [fallen, then the pieces beside it]) or 'avenge' (e.ids [avenger]).
+  FIRED.vengeance = (e, o, g) => {
+    const d = e.data || {}, mine = e.side === o;
+    if (d.kind === 'avenge') return mine ? `Vengeance: your ${seenName(g, e.ids[0], o)} may move again this turn.` : `Vengeance: their ${seenName(g, e.ids[0], o)} moves again this turn.`;
+    const fell = short(e.side, d.fell), who = d.n === 1 ? 'the piece' : `one of the ${NUM_W[d.n] || d.n}`;
+    return mine ? `Vengeance: your ${fell} falls; ${who} beside it may move twice next turn.`
+      : `Vengeance: their ${fell} falls; ${who} beside it may move twice on their turn.`;
+  };
   /* Prodding Rod: e.ids [prodder, target]; e.data { trap, by, sense }. The prodder is revealed, so both sides
    * may name it; the target is named only by its square. */
   FIRED.prod = (e, o, g) => {
@@ -926,7 +974,7 @@
   }
 
   return {
-    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
+    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,

@@ -56,7 +56,7 @@ Every party plays the same ranks, but each calls them by its own names, looks li
 
 | Expedition | Unlocked by | Doctrine | Track |
 | --- | --- | --- | --- |
-| The Grand Army Post | start | Formation: a piece with a friend beside it wins ties. "Forward!": once a fight, two pieces move in one turn | Field promotions: every third horror a seer, 3, 4 or 5 destroys raises it a rank, up to 6 |
+| The Grand Army Post | start | Formation: a piece with a friend beside it wins ties. "Forward!": once a fight, two pieces move in one turn (Forced March, its own relic, adds a second and lets one piece make both moves) | Field promotions: every third horror a seer, 3, 4 or 5 destroys raises it a rank, up to 6 |
 | The Antiquarian Society's Dig | start | Tunnels: step under one square of shelving or water to the square beyond | Finds: one won fight in three turns up a relic |
 | The Burglars' Crew | reaching Floor II | One more disguise, and disguises survive moving; once a fight two unmoved pieces trade places unseen | The take: half again the silver, and traders charge less |
 | The Order of the Quiet Tide | reaching Floor III | The tide gives back: spend sanity to raise a fallen piece, face down, once a fight | Rites: each master destroyed adds a raising |
@@ -103,7 +103,7 @@ Fight rewards bring an ability 35% of the time, recruits 60%, the trader 45% (it
 
 ## Relics and events
 
-24 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Each card says what it works with and against. Ten events drawn from the house.
+25 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Each card says what it works with and against. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Ten events drawn from the house.
 
 The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without naming a piece:
 | Relic | Rarity | Rule |
@@ -114,8 +114,11 @@ The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without
 | Prodding Rod | common | Twice a fight, instead of moving (key K), your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked "not a trap". The prodder is revealed, and the turn passes. |
 | Soft Shoes | common | Your 1s may move two squares in a straight line across an empty square. Both sides know it: a two-square move marks "a runner or a 1"; a longer run still marks a runner. |
 | Pincer | common | Your attacking piece wins a tied fight if another of your pieces stands on the square just beyond the horror, in the line of the attack. The odds on screen count it. |
+| Forced March | common, the Grand Army only | One more Forward! a fight. Your Forward! may move the same piece twice if its first move is not an attack: step, then strike. |
+| Conscription | common | Once a fight, when your third piece falls, your lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of your back row nearest where it fell. |
+| Vengeance | uncommon | When one of your 5s, 6s or 7s is destroyed, on your next turn one of your pieces that stood beside it may move twice (the pieces are lit). It does not stack. |
 
-The last three are tools: Prodding Rod is the first action that costs the turn; Soft Shoes and Pincer are public rules the horrors read as you do (their pencil marks on you stay exact, their odds count your anvil).
+Prodding Rod, Soft Shoes and Pincer are tools: Prodding Rod is the first action that costs the turn; Soft Shoes and Pincer are public rules the horrors read as you do (their pencil marks on you stay exact, their odds count your anvil). Forced March, Conscription and Vengeance are tempo: every extra move is an ordinary one-square move both sides watch, and the horrors count a double move two squares off as a threat.
 
 Where the line would leave one kind above it (above a 6 there is only the 7), it is drawn at the piece's own rank ("rank 6 or higher"); a 7's line tells nothing and does not fire. Uses are public; a master may carry the same rules.
 

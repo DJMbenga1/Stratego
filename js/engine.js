@@ -145,6 +145,7 @@
       uses: { player: {}, enemy: {} },    // uses[side][ruleId]: what each rule has left this fight (filled by startBattle)
       extra: { player: null, enemy: null }, // an extra move in this turn (Forward! and its kind): { armed | primed, lock, src, ... }
       movedThisTurn: { player: [], enemy: [] }, // the pieces that have moved in the turn being played
+      memo: { player: {}, enemy: {} },    // memo[side][ruleId]: what a rule keeps between events (fx.memo; public, e.g. Vengeance's avengers)
       moves: { player: 0, enemy: 0 },     // turns each side has finished (the masters' twists count the horrors')
       strength: { player: 0, enemy: 0 },  // fielded movers' strength, counted at the fight's start (and as pieces enter)
       deployChoices: { player: [], enemy: [] },
@@ -239,6 +240,7 @@
     if (!s.uses) s.uses = two(() => ({}));
     if (!s.extra) s.extra = { player: null, enemy: null };
     if (!s.movedThisTurn) s.movedThisTurn = two(() => []);
+    if (!s.memo) s.memo = two(() => ({}));
     if (!s.moves) s.moves = { player: 0, enemy: 0 };
     if (!s.strength) s.strength = { player: 0, enemy: 0 };
     if (!s.deployChoices) s.deployChoices = two(() => []);
@@ -311,6 +313,8 @@
       trade: (aId, bId, eligible) => q('trade', aId, bId, eligible),
       enter: (side, spec, opts) => q('enter', side, spec, opts || {}),
       arm: (side, extra) => q('arm', side, extra),
+      // What a rule keeps between events for a side (s.memo[side][key]; null forgets it). Public: both views hold it.
+      memo: (side, key, value) => q('memo', side, key, value),
       terrain: (r, c, lake) => q('terrain', r, c, lake),
       spend: (side, id) => q('spend', side, id || g.rule.id),
       rand: () => ruleRand(s),   // a draw now, from the rules' own dice
@@ -338,6 +342,7 @@
       else if (k === 'trade') trade(s, g.side, a, b, c, g.rule.id);
       else if (k === 'enter') enterPiece(s, a, b, c);
       else if (k === 'arm') armExtra(s, a, b);
+      else if (k === 'memo') { if (c == null) delete s.memo[a][b]; else s.memo[a][b] = JSON.parse(JSON.stringify(c)); }
       else if (k === 'terrain') { const i = a * s.cols + b; if (inBounds(s, a, b) && !(c && pieceAt(s, a, b))) s.lakeGrid[i] = c ? 1 : 0; }
       else if (k === 'spend') { const u = s.uses[a]; if (u && u[b] > 0) u[b]--; }
     }
@@ -429,17 +434,27 @@
 
   /* A piece stands up on the back rows of its side: a fallen piece rising (spec: its id) or a new one (spec:
    * { type, unit, quirks, id }). Face down, on an empty square of the back row if there is one. rng: the dice to
-   * place it with (nextRand by default, as the Order's raise and the Restorer's mend always used). */
+   * place it with (nextRand by default, as the Order's raise and the Restorer's mend always used). opts.at: that
+   * square exactly (it must be empty; Conscription names it). opts.revealed: face up; a fallen piece whose face
+   * both sides saw as it fell keeps it without a new sighting (nothing is learned). */
   function enterPiece(s, side, spec, opts) {
     opts = opts || {};
     const rng = opts.rng || (() => nextRand(s));
-    const [a, b] = zoneRows(s, side), free = [];
-    for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c) && !pieceAt(s, r, c)) free.push({ r, c });
-    if (!free.length) return null;
-    const back = free.filter(f => f.r === backRow(s, side));
-    const pool = back.length ? back : free;
-    const sq = pool[Math.floor(rng() * pool.length)];
+    let sq = null;
+    if (opts.at) {
+      const [r, c] = opts.at;
+      if (!inBounds(s, r, c) || isLake(s, r, c) || pieceAt(s, r, c)) return null;
+      sq = { r, c };
+    } else {
+      const [a, b] = zoneRows(s, side), free = [];
+      for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c) && !pieceAt(s, r, c)) free.push({ r, c });
+      if (!free.length) return null;
+      const back = free.filter(f => f.r === backRow(s, side));
+      const pool = back.length ? back : free;
+      sq = pool[Math.floor(rng() * pool.length)];
+    }
     let p = typeof spec === 'string' ? byId(s, spec) : null;
+    const wasShown = !!(p && p.revealed && p.seen !== 'start');
     if (typeof spec === 'string') {
       if (!p || p.owner !== side || p.alive || p.type === 'banner') return null;
     } else {
@@ -452,9 +467,23 @@
       if (s.strength) s.strength[side] += STRENGTH[p.type] || 0;
     }
     Object.assign(p, { alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0, lastFrom: null, r: sq.r, c: sq.c, killedBy: null, killerId: null });
-    if (opts.revealed) reveal(s, p, 'rule');
     forget(s, [p.id]);
+    if (opts.revealed && wasShown) { p.revealed = true; p.seen = 'rule'; }
+    else if (opts.revealed) reveal(s, p, 'rule');
     return p.id;
+  }
+
+  /* The empty square of side's back row nearest [r, c] (fewest columns away, then nearest the middle), or null when
+   * the back row is full. */
+  function backSquareNear(s, side, r, c) {
+    const br = backRow(s, side), mid = (s.cols - 1) / 2;
+    let best = null;
+    for (let cc = 0; cc < s.cols; cc++) {
+      if (isLake(s, br, cc) || pieceAt(s, br, cc)) continue;
+      const k = [Math.abs(cc - c), Math.abs(cc - mid), cc];
+      if (!best || k[0] < best.k[0] || (k[0] === best.k[0] && (k[1] < best.k[1] || (k[1] === best.k[1] && k[2] < best.k[2])))) best = { r: br, c: cc, k };
+    }
+    return best ? [best.r, best.c] : null;
   }
 
   /* ---------- Extra moves (3.5) ----------
@@ -963,7 +992,8 @@
     return withEvent(s, ev, () => {
       const me = p.owner;
       // An armed extra move is spent by this move; a primed one (Forward!) waits for the move to end.
-      if (s.extra[me] && s.extra[me].armed) { ev.extraMove = s.extra[me].src || true; s.extra[me] = null; }
+      let spent = null;
+      if (s.extra[me] && s.extra[me].armed) { spent = s.extra[me]; ev.extraMove = s.extra[me].src || true; s.extra[me] = null; }
       s.movedThisTurn[me].push(p.id);
       // A pack dog's two squares are its doctrine, open to the other side: they don't mark it as a runner.
       // Where a side's pack walks two squares, any two-square step of that side reads the same way, runners'
@@ -1030,14 +1060,17 @@
 
       ev.eyeSeen = eyesLook(s);
       checkMaskContradictions(s, ev.notes);
-      fire(s, 'afterMove', { side: me, mover: p });
+      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null });
       s.lastMove = ev;
       s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
       // Forward!: the first of two moves keeps the turn, if another piece can make the second (the arm guard).
       const primed = s.extra[me] && s.extra[me].primed ? s.extra[me] : null;
       if (primed) {
         s.extra[me] = null;
-        if (!endChecks(s, ev, me) && armExtra(s, me, { lock: primed.lock || 'different', src: primed.src })) ev.forward = primed.src === 'forward';
+        // A primed move that may follow with the same piece after a step that was not an attack (Forced March:
+        // primed.freeAfterStep) lifts its lock; otherwise it is 'different'.
+        const lock = primed.freeAfterStep && !ev.attack ? null : primed.lock || 'different';
+        if (!endChecks(s, ev, me) && armExtra(s, me, { lock, src: primed.src, bonus: !!primed.bonus })) ev.forward = primed.src === 'forward';
       }
       // End checks run after every move, free or not.
       if (endChecks(s, ev, me)) return ev;
@@ -1251,7 +1284,7 @@
   const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'seen', 'quirks', 'killedBy'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'eyes', 'tide',
-    'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'facts', 'factWhy', 'zones', 'pieces'];
+    'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces'];
   const copyMods = m => Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
   function viewFor(s, side) {
     const facts = {}, factWhy = {};
@@ -1281,6 +1314,9 @@
       // The extra-move state (Forward! and its kind) and who has moved this turn: both sides watched it.
       extra: { player: copyExtra(s.extra && s.extra.player), enemy: copyExtra(s.extra && s.extra.enemy) },
       movedThisTurn: { player: ((s.movedThisTurn && s.movedThisTurn.player) || []).slice(), enemy: ((s.movedThisTurn && s.movedThisTurn.enemy) || []).slice() },
+      // What the rules keep between events (Vengeance's avengers) and how many turns each side has played: public.
+      memo: { player: JSON.parse(JSON.stringify((s.memo && s.memo.player) || {})), enemy: JSON.parse(JSON.stringify((s.memo && s.memo.enemy) || {})) },
+      moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
       facts, factWhy,
       zones: ((s.zones && s.zones[side]) || []).map(z => ({ ids: z.ids.slice(), type: z.type, n: z.n, why: z.why })),
       pieces: s.pieces.map(p => {
@@ -1331,7 +1367,7 @@
     learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
-    movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
+    backSquareNear, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden,
   };
 });

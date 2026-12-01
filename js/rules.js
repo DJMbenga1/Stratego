@@ -265,20 +265,123 @@
       },
     });
 
+    /* ---------- Tempo (docs/ROGUELIKE.md 5: Forced March, Conscription, Vengeance) ---------- */
+
+    // Forced March (the Grand Army's relic): one more Forward! a fight (the relic's mods.forward), and Forward! may
+    // move the same piece twice when its first move is not an attack (the action's freeAfterStep). Each step is one
+    // square, so nothing about either move is hidden. It fires when it made the difference: the same piece made both
+    // moves, or the Forward! was the one only Forced March gave.
+    defineRule({
+      id: 'forcedMarch', seen: 'all',
+      on: {
+        afterMove(s, ctx, side) {
+          const x = ctx.extra;
+          if (ctx.side !== side || !x || x.src !== 'forward') return;
+          const moved = s.movedThisTurn[side] || [];
+          const same = moved.length >= 2 && moved[moved.length - 1] === ctx.mover.id && moved[moved.length - 2] === ctx.mover.id;
+          if (!same && !x.bonus) return;
+          return { ids: [ctx.mover.id], data: { kind: 'march', same, bonus: !!x.bonus, type: ctx.mover.type } };
+        },
+      },
+    });
+
+    // Conscription: once a fight, when the holder's third piece falls (or a later one, while the use is kept), its
+    // lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of its back row nearest where it fell.
+    // Face up because both sides saw it fall. With the back row full, or no 1 or 2 fallen, nothing happens and the
+    // use is kept. Among several of the lowest rank, the piece that has just fallen, else the first by id.
+    const RISERS = Engine.TYPES.filter(t => INFO[t].mover && (INFO[t].rank === 1 || INFO[t].rank === 2));
+    defineRule({
+      id: 'conscription', uses: () => 1, seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (p.owner !== side || p.type === 'banner' || s.phase !== 'battle' || !(s.uses[side].conscription > 0)) return;
+          const dead = s.pieces.filter(q => q.owner === side && !q.alive && q.type !== 'banner');
+          if (dead.length < 3) return;
+          const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0);
+          if (!pool.length) return;
+          const low = Math.min(...pool.map(q => INFO[q.type].rank));
+          const lows = pool.filter(q => INFO[q.type].rank === low).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+          const q = lows.indexOf(p) >= 0 ? p : lows[0];
+          const at = Engine.backSquareNear(s, side, q.r, q.c);
+          if (!at) return;
+          fx.enter(side, q.id, { revealed: true, at });
+          fx.spend(side);
+          return { ids: [q.id], data: { kind: 'conscript', type: q.type, at } };
+        },
+      },
+    });
+
+    // Vengeance: when one of the holder's 5s, 6s or 7s is destroyed, on the holder's next turn one of its pieces that
+    // stood beside it may move twice (one avenger; it does not stack: a second officer falling before then only adds
+    // its neighbours to the same chance). Kept in s.memo (public): { among, on }, live on the holder's turn whose
+    // count of finished turns is `on`. After the avenger's first move that turn the second is armed (the arm guard
+    // grants it only with a legal move); the chance lapses at the end of that turn.
+    const OFFICER = t => INFO[t].mover && INFO[t].rank >= 5;
+    const vengeanceOf = (s, side) => (s.memo && s.memo[side] && s.memo[side].vengeance) || null;
+    const liveTurn = (s, side) => ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 1 : 0);
+    defineRule({
+      id: 'vengeance', seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (p.owner !== side || !OFFICER(p.type) || s.phase !== 'battle') return;
+          const ids = [];
+          for (const [dr, dc] of Engine.DIRS) {
+            const q = Engine.pieceAt(s, p.r + dr, p.c + dc);
+            if (q && q.alive && q.owner === side && INFO[q.type].mover) ids.push(q.id);
+          }
+          if (!ids.length) return;
+          const on = liveTurn(s, side), cur = vengeanceOf(s, side);
+          const among = cur && cur.on === on ? cur.among.concat(ids.filter(id => cur.among.indexOf(id) < 0)) : ids;
+          fx.memo(side, 'vengeance', { among: among.sort(), on, fell: p.type });
+          return { ids: [p.id].concat(ids.sort()), data: { kind: 'vengeance', fell: p.type, n: ids.length, stacked: !!(cur && cur.on === on) } };
+        },
+        afterMove(s, ctx, side, fx) {
+          const v = vengeanceOf(s, side), m = ctx.mover;
+          if (ctx.side !== side || !v || s.turn !== side || v.on !== ((s.moves && s.moves[side]) || 0)) return;
+          if (!m.alive || v.among.indexOf(m.id) < 0 || s.extra[side]) return;
+          if ((s.movedThisTurn[side] || []).filter(id => id === m.id).length !== 1) return;
+          fx.memo(side, 'vengeance', null);
+          fx.arm(side, { lock: { only: m.id }, src: 'vengeance' });
+          return { ids: [m.id], data: { kind: 'avenge', type: m.type } };
+        },
+        turnEnd(s, ctx, side, fx) {
+          const v = vengeanceOf(s, side);
+          if (ctx.side === side && v && v.on < ((s.moves && s.moves[side]) || 0)) fx.memo(side, 'vengeance', null);
+        },
+      },
+    });
+    /* The pieces of `side` that may move twice in its next turn by public rules (for the AI's threat count, which
+     * reads only a view): every piece while Forced March has a Forward! left, else Vengeance's avengers. Returns
+     * { all: bool, ids: [] }. */
+    Engine.doubleMovers = (view, side) => {
+      const m = view.mods && view.mods[side], u = view.uses && view.uses[side];
+      if (m && m.forcedMarch && u && u.forward > 0) return { all: true, ids: [] };
+      // The side's next (or current) turn is the one whose count of finished turns is view.moves[side].
+      const v = view.memo && view.memo[side] && view.memo[side].vengeance;
+      return { all: false, ids: v && v.on === ((view.moves && view.moves[side]) || 0) ? v.among.slice() : [] };
+    };
+
     /* ---------- Actions ---------- */
     const mine = (view, side) => view.pieces.filter(p => p.owner === side && p.alive);
     const myTurn = (view, side) => view.phase === 'battle' && view.turn === side;
 
-    // Forward! (the Grand Army): the next move this turn is followed by a second, by a different piece.
+    // Forward! (the Grand Army): the next move this turn is followed by a second, by a different piece. Forced March
+    // (its relic adds one Forward! a fight through mods.forward) lets the same piece make both moves when the first
+    // is not an attack (freeAfterStep: the engine lifts the lock after such a step), so one piece that can move is
+    // enough to call it. The use that only Forced March gave is the bonus one (the last of two or more).
     defineAction({
       id: 'forward', key: 'Q', kind: 'free', uses: m => m.forward || 0,
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].forward || 0) > 0 &&
-        mine(view, side).filter(p => Engine.movesFor(view, p).length).length >= 2,
+        mine(view, side).filter(p => Engine.movesFor(view, p).length).length >= (view.mods[side].forcedMarch ? 1 : 2),
       targets: () => [null],
       apply(s, side, target, fx) {
+        const march = !!s.mods[side].forcedMarch;
+        const bonus = march && (s.mods[side].forward || 0) >= 2 && (s.uses[side].forward || 0) === 1;
         fx.spend(side, 'forward');
-        fx.arm(side, { primed: true, lock: 'different', src: 'forward' });
-        return { data: { kind: 'forward' } };
+        fx.arm(side, { primed: true, lock: 'different', src: 'forward', freeAfterStep: march, bonus });
+        return { data: { kind: 'forward', march, bonus } };
       },
     });
 

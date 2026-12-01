@@ -110,6 +110,10 @@ const MAP = {
   r_rod: ['item.lamppole83', null],          // Prodding Rod: a long hooked pole
   r_shoes: ['item.slippers', null],          // Soft Shoes
   r_pincer: ['item.firetongs165', null],     // Pincer: the tongs
+  // Roguelike pass 2: tempo
+  r_march: ['item.brogans', null],           // Forced March: a marching boot
+  r_conscript: ['item.crierbell83', null],   // Conscription: the bell that calls men up
+  r_vengeance: ['item.sabre103', null],      // Vengeance: the fallen officer's sabre
   // The floors' masters
   b_curator: ['fig.curator', RIM],
   b_restorer: ['fig.restorer', RIM],

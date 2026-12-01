@@ -191,6 +191,17 @@
       return true;
     }
 
+    // The opponent's pieces that may move twice in its next turn by public rules (Forced March with a Forward!
+    // left; Vengeance's avengers): from two squares off, by an empty square between, they step and strike.
+    const dbl = Engine.doubleMovers ? Engine.doubleMovers(view, opp) : { all: false, ids: [] };
+    const twoSteps = (q, r, c) => {
+      if (!(dbl.all || dbl.ids.indexOf(q.id) >= 0)) return false;
+      for (const [dr, dc] of Engine.DIRS) {
+        const mr = q.r + dr, mc = q.c + dc;
+        if (Math.abs(mr - r) + Math.abs(mc - c) === 1 && Engine.inBounds(view, mr, mc) && !Engine.isLake(view, mr, mc) && !Engine.pieceAt(view, mr, mc)) return true;
+      }
+      return false;
+    };
     // Expected loss if my piece p stands at (r,c) and the opponent attacks it.
     function threatAt(r, c, p, revealed, ignoreId) {
       const v = val(p.type, me);
@@ -201,6 +212,8 @@
         let reach = 0;
         if (d === 1) reach = 1;
         else if ((q.r === r || q.c === c) && clearLine(q.r, q.c, r, c)) reach = d;
+        // A step and then the attack: every mover can, so it counts as one square's reach.
+        if (d === 2 && twoSteps(q, r, c)) reach = 1;
         if (!reach) continue;
         const dq = dist(q);
         let pr = 0;
