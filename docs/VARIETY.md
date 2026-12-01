@@ -20,7 +20,7 @@ Why the numbers look like this:
   - Most twists only reveal your pieces (vigil, lamp, follow, grief), and a one-ply AI makes little use of a revealed piece.
   - Floor I's masters bring six or seven movers whatever you field, because `C.SCALE.boss[0]` is 0.
 - **Nothing spends sanity, and it keeps coming back.**
-  - Gains: every new floor gives +8 sanity and +4 to the maximum (`afterReward`), a master's fall gives +10 (`C.SANITY.bossWin`), and a rest gives 15.
+  - Gains: every new floor gives +8 sanity and +4 to the maximum (`afterReward`), a master's fall gives +10 (`C.SANITY.bossWin`), and a rest gives 15. (Since the variety pass: a new floor gives only the +4 to the maximum, and a master's fall +5.)
   - Costs: only sights on deep floors, the Eye and the Order's raise spend it.
   - `C.SANITY.loss` and `eliteLoss` no longer do anything, because a lost fight ends the descent.
 - **Every run has the same shapes.**
@@ -126,7 +126,7 @@ First guesses. Every rule below already exists in `MOD_DEFAULTS` and is passive;
 
 ### 2. Masters that wake (M)
 
-**Built** (wake stage of the variety pass, 1 December 2026; HANDOFF.md has the details and the decisions taken). The Mourner, Unpicker, Sleeper and Mare got wakes of their own; `Run.hear` is gone with the sounds, so nothing clears a heard sound.
+**Built** (wake stage of the variety pass, 1 December 2026; HANDOFF.md has the details and the decisions taken). The Mourner, Unpicker, Sleeper and Mare got wakes of their own; `Run.hear` is gone with the sounds, so nothing clears a heard sound. **Measured** (bot stage, HANDOFF.md "Variety pass, bot stage"): the wakes fire in about half of master fights but move no master's win rate by more than 7 points against the same seeds asleep.
 
 **What the player sees.** The master's box has two parts:
 - **Asleep:** today's twist and doctrine.
@@ -184,7 +184,7 @@ First guesses. The Climber and the Moth-Mother get no wake until the rest are tu
 
 ### 3. Nerve: sanity buys a safe attack, and stops refilling (M)
 
-**Built** (nerve stage of the variety pass, 1 December 2026; HANDOFF.md has the details and the decisions taken). Steel is a once-a-fight action and a rule of the registry (`steel` in `js/rules.js`), not a branch in `applyMove`; low sanity is its own rule (`shaken`), not the Leaf's `exposeOne`; the Bull's-eye Lantern's holder is not offered Steel.
+**Built** (nerve stage of the variety pass, 1 December 2026; HANDOFF.md has the details and the decisions taken). Steel is a once-a-fight action and a rule of the registry (`steel` in `js/rules.js`), not a branch in `applyMove`; low sanity is its own rule (`shaken`), not the Leaf's `exposeOne`; the Bull's-eye Lantern's holder is not offered Steel. **Measured** (bot stage): the bot steels in about half its fights and seven Steels in ten save a losing attack; a fallen master now gives back 5 sanity (was 10), which brings Floor IV's start sanity to about two thirds of the limit (few descents reach it at the reduced settings).
 
 **What the player sees.**
 - **Steel.** Once a fight, press E (Steel yourself) and pay 3 to 5 sanity, more on deeper floors. If this turn's attack would lose, your piece draws back instead, and both pieces are still revealed.

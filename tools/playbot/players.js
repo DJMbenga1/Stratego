@@ -48,6 +48,12 @@ function evaluate(s, cfg) {
   const pm = s.mods && s.mods.player;
   // The Bull's-eye Lantern (the no-caps pass): each draw-back after the first costs the run sanity, which a sampled
   // world cannot see; each is weighed at cfg.lanternPrice (half a runner), so a probe with nothing to learn waits.
+  // A waking master (docs/VARIETY.md item 2): a look-ahead of a few plies sees the burst but not the awake twists
+  // that run for the rest of the fight, so a world that woke during the play-out is charged cfg.wakePrice (in piece
+  // values; 0 by default, see HANDOFF.md, variety pass bot stage) times the share of the turn limit still to play.
+  // The root's state is kept on the sampled world (awakeAtRoot), so a master already awake costs nothing more.
+  const wp = cfg.wakePrice || 0;
+  if (wp && s.wake && s.awake && !s.awakeAtRoot && s.phase === 'battle') v -= wp * Math.max(0, 1 - (s.turnCount || 0) / (s.maxTurns || 60));
   const lb = pm && pm.lanternBack && s.memo && s.memo.player && s.memo.player.lanternBack;
   if (lb && lb.used > 1) v -= (cfg.lanternPrice != null ? cfg.lanternPrice : 0.8) * (lb.used - 1);
   if (pm && (pm.prod || pm.pincer || pm.vengeance)) {
@@ -160,7 +166,7 @@ function worldFromView(view, pick, rng) {
     lakeGrid: view.lakeGrid, armies: view.armies, mods: view.mods, twists: view.twists, eyes: view.eyes, tide: view.tide,
     // A waking master is public (its box): the bot's sampled worlds wake it as the real fight would, so the look-ahead
     // weighs setting it off (a kill that wakes it) against the burst and the awake twists it brings.
-    wake: view.wake || null, awake: !!view.awake, awakeAt: view.awakeAt || 0, wokeTurn: view.wokeTurn || 0, falls: view.falls || { player: {}, enemy: {} },
+    wake: view.wake || null, awake: !!view.awake, awakeAtRoot: !!view.awake, awakeAt: view.awakeAt || 0, wokeTurn: view.wokeTurn || 0, falls: view.falls || { player: {}, enemy: {} },
     lastMoved: { player: null, enemy: null }, facts: { player: view.facts, enemy: {} },
     rngState: ((rng() * 4294967295) >>> 0) || 1, phase: view.phase, turn: view.turn, turnCount: view.turnCount,
     // Both counted from public facts: the horrors move once a round, and the tide turns at a known turn.
@@ -260,13 +266,28 @@ function steelCall(run, g, cfg, core) {
   const cost = Run.steelCost(run), reserve = (cfg.steelReserve != null ? cfg.steelReserve : 0.3) * run.maxSanity;
   if (run.sanity - cost < reserve) return null;
   const depth = cfg.depth || 8, width = cfg.steelWidth || 4;
-  const atk = core.top.filter(c => c.m.attack).map(c => c.m);
-  for (const x of core.scored || []) { if (atk.length >= width * 2) break; if (x.m.attack && atk.indexOf(x.m) < 0) atk.push(x.m); }
+  // Only an attack the player's own notes give under cfg.steelMaxWin (0.5) to win is steeled: one that should win
+  // has nothing for Steel to save. The estimate is the one the fight screen shows (Deduce over the player's view).
+  const view = Engine.viewFor(g, 'player'), belief = core.belief || playerBelief(g, cfg.blind);
+  const maxWin = cfg.steelMaxWin != null ? cfg.steelMaxWin : 0.5;
+  const risky = m => steelEstimate(g, view, belief, m) < maxWin;
+  const atk = core.top.filter(c => c.m.attack && risky(c.m)).map(c => c.m);
+  for (const x of core.scored || []) { if (atk.length >= width * 2) break; if (x.m.attack && atk.indexOf(x.m) < 0 && risky(x.m)) atk.push(x.m); }
+  if (!atk.length) return null;
   const pre = s => !!Engine.useAction(s, 'player', 'steel', null);
   let best = -Infinity, then = null;
   for (const m of atk.slice(0, width * 2)) { const v = playOut(core.worlds, m, cfg, depth, pre); if (v > best) { best = v; then = m; } }
   const price = (cfg.steelPrice != null ? cfg.steelPrice : 0.2) * cost;
   return then && best > core.value + price ? { action: { id: 'steel', target: null }, then } : null;
+}
+
+/* The chance the player's notes give an attack to win, as the fight screen shows it (1 for a move that is not one). */
+function steelEstimate(g, view, belief, m) {
+  if (!m || !m.attack) return 1;
+  const me = g.pieces.find(p => p.id === m.pieceId), q = g.pieces.find(p => p.id === m.attack);
+  if (!me || !q) return 1;
+  const o = Deduce.attackOdds(me.type, Deduce.distOf(belief, q), Engine.fightOpts(view, me.id, q.id));
+  return o && o.win != null ? o.win : 1;
 }
 
 /* Pincer (docs/ROGUELIKE.md 5): the step that closes a hammer and anvil round a horror. A move that ends beside a
@@ -1037,4 +1058,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, steelCall, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

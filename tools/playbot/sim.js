@@ -22,6 +22,8 @@ function playFight(run, player, rng) {
     if (!Run.lockLineup(run)) throw new Error('lineup refused: ' + Run.lockWhy(run));
   }
   const f = run.fight, g = f.game;
+  // A control for measuring wakes (docs/VARIETY.md item 2): cfg.noWake fights the master asleep all fight.
+  if (player.cfg && player.cfg.noWake && g.wake) { g.wake = null; f.wake = null; }
   const t = {
     floor: run.act || 1, kind: f.kind, boss: f.boss, name: f.name,
     mine: Engine.armySize(g.armies.player), theirs: Engine.armySize(g.armies.enemy),
@@ -53,6 +55,9 @@ function playFight(run, player, rng) {
   t.weighs = player.cfg && player.cfg.search && player.cfg.actions !== false ? ['forward', 'steel'] : [];
   let plies = 0;
   while (g.phase === 'battle' && plies++ < 400) {
+    // The lead as the master woke (the first player turn after it), and where in the leads it woke, so that the
+    // lead changes after waking can be counted.
+    if (g.awake && t.wakeIdx == null) { t.wakeIdx = t.leads.length; t.leadAtWake = +(material(g, 'player') - material(g, 'enemy')).toFixed(1); }
     if (g.turn === 'player') {
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
@@ -77,6 +82,7 @@ function playFight(run, player, rng) {
       if (ev.attack) {
         const last = t.attacks[t.attacks.length - 1];
         last.result = ev.attack.result; last.def = ev.attack.defType;
+        if (ev.attack.bySteel) t.steelSaved = (t.steelSaved || 0) + 1;   // a losing attack Steel drew back
         if (t.turnsToFirstContact == null) t.turnsToFirstContact = g.turnCount;
       }
       tally(t, ev);
@@ -110,7 +116,12 @@ function playFight(run, player, rng) {
   // Nerve (docs/VARIETY.md item 3): Steels called, the sanity they cost, and whether the fight began shaken.
   t.steels = sum.steels || 0; t.steelPaid = sum.steelPaid || 0; t.shaken = !!sum.shaken;   // a master's fight ends its floor: this is the floor's closing sanity
   t.leadChanges = 0;
-  for (let i = 1; i < t.leads.length; i++) if (Math.sign(t.leads[i]) !== Math.sign(t.leads[i - 1]) && t.leads[i] !== 0) t.leadChanges++;
+  t.leadChangesAwake = 0;
+  for (let i = 1; i < t.leads.length; i++) if (Math.sign(t.leads[i]) !== Math.sign(t.leads[i - 1]) && t.leads[i] !== 0) {
+    t.leadChanges++;
+    if (t.wakeIdx != null && i >= t.wakeIdx) t.leadChangesAwake++;
+  }
+  delete t.wakeIdx;
   t.minLead = Math.min(0, ...t.leads); t.maxLead = Math.max(0, ...t.leads);
   delete t.leads;
   return t;

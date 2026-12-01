@@ -20,6 +20,9 @@ function descentSummary(label, R) {
   console.log(`  won ${pct(won, ok.length)} | reached floor ` + [2, 3, 4, 5, 6].map(n => `${n}:${pct(reach(n), ok.length)}`).join(' ') + ` | ended by ${JSON.stringify(causes)}`);
   console.log(`  fights per descent ${f1(avg(ok.map(r => r.fights.length)))}, wall time ${f1(avg(ok.map(r => r.ms)) / 1000)}s`);
   const F = ok.flatMap(r => r.fights);
+  // VARIETY item 3's target: sanity at the start of Floors IV-VI at 40-70% of the limit.
+  const st4 = ok.flatMap(r => (r.floorStarts || []).filter(x => x.floor >= 4));
+  if (st4.length) console.log(`  start sanity Floors IV-VI: ${pct(avg(st4.map(x => x.sanity / x.max)), 1)} of the limit (${st4.length} floor starts; target 40-70%) | ` + [4, 5, 6].map(fl => { const y = st4.filter(x => x.floor === fl); return `F${fl} ${y.length ? pct(avg(y.map(x => x.sanity / x.max)), 1) : '-'}`; }).join(' '));
   console.log('  by floor: kind win% (n) | sanity & movers at floor start');
   for (let fl = 1; fl <= 6; fl++) {
     const row = ['fight', 'elite', 'boss'].map(k => { const x = F.filter(f => f.floor === fl && f.kind === k); return `${k} ${pct(x.filter(f => f.won).length, x.length)} (${x.length})`; }).join('  ');
@@ -68,15 +71,20 @@ function fightSummary(label, F) {
   if (tw.length) {
     // Masters that wake: the share of their fights that woke, the win rate after waking, the mean turn it woke.
     const wk = tw.filter(f => f.hasWake), woke = wk.filter(f => f.woke);
-    if (wk.length) console.log(`  waking masters: woke ${pct(woke.length, wk.length)} (${wk.length} fights) | won after waking ${pct(woke.filter(f => f.won).length, woke.length)} | woke on turn ${f1(avg(woke.map(f => f.turnWoke || 0)))} | lead changes ${f1(avg(wk.map(f => f.leadChanges)))}`);
+    if (wk.length) console.log(`  waking masters: woke ${pct(woke.length, wk.length)} (${wk.length} fights) | won after waking ${pct(woke.filter(f => f.won).length, woke.length)} | woke on turn ${f1(avg(woke.map(f => f.turnWoke || 0)))} | lead at waking ${f1(avg(woke.filter(f => f.leadAtWake != null).map(f => f.leadAtWake)))} | lead changes ${f1(avg(wk.map(f => f.leadChanges)))} (after waking ${f1(avg(woke.map(f => f.leadChangesAwake || 0)))})`);
     const ids = [...new Set(tw.map(f => f.boss))];
-    console.log('  masters (won/tries, lead changes, median turns): ' + ids.map(id => { const x = tw.filter(f => f.boss === id); return `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length}) lc ${f1(avg(x.map(f => f.leadChanges)))} t${med(x.map(f => f.turns))}`; }).join(' | '));
+    console.log('  masters (won/tries, lead changes, median turns; woke, won after waking): ' + ids.map(id => {
+      const x = tw.filter(f => f.boss === id), w = x.filter(f => f.woke);
+      const wake = x.some(f => f.hasWake) ? ` woke ${pct(w.length, x.length)} won ${pct(w.filter(f => f.won).length, w.length)}` : '';
+      return `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length}) lc ${f1(avg(x.map(f => f.leadChanges)))} t${med(x.map(f => f.turns))}${wake}`;
+    }).join(' | '));
   }
   // Nerve (docs/VARIETY.md item 3): Steels a fight, their price, fights begun shaken, and the grief masters' win rates.
   const nv = F.filter(f => f.steels != null);
   if (nv.length) {
     const grief = id => { const x = F.filter(f => f.boss === id); return x.length ? `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length})` : `${id} -`; };
-    console.log(`  nerve: steels/fight ${f1(avg(nv.map(f => f.steels)))} (fights with one ${pct(nv.filter(f => f.steels > 0).length, nv.length)}) | sanity on steel ${f1(avg(nv.map(f => f.steelPaid || 0)))} | begun shaken ${pct(nv.filter(f => f.shaken).length, nv.length)} | ${grief('mourner')} | ${grief('mare')}`);
+    const nb = nv.filter(f => f.kind === 'boss');
+    console.log(`  nerve: steels/fight ${f1(avg(nv.map(f => f.steels)))} (fights with one ${pct(nv.filter(f => f.steels > 0).length, nv.length)}; masters ${f1(avg(nb.map(f => f.steels)))}) | saved a losing attack ${pct(nv.reduce((a, f) => a + (f.steelSaved || 0), 0), nv.reduce((a, f) => a + f.steels, 0))} of steels | sanity on steel ${f1(avg(nv.map(f => f.steelPaid || 0)))} | begun shaken ${pct(nv.filter(f => f.shaken).length, nv.length)} | ${grief('mourner')} | ${grief('mare')}`);
   }
   const deep = F.filter(f => f.floor >= 5);
   if (deep.length) console.log(`  deep floors: tide turned in ${pct(deep.filter(f => f.tide).length, deep.length)} of fights | lit corners ${f1(avg(F.map(f => f.litCorners || 0)))}`);

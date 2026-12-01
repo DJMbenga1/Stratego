@@ -345,10 +345,10 @@
   /* ---------- Numbers ---------- */
   // How dreadful each horror is to look upon (Wrenhaven's own 'horror' figures).
   const DREAD = { captain: 5, warlord: 4, colonel: 4, major: 4, sapper: 4, martyr: 3, assassin: 3, seer: 3, runner: 3, mine: 3, banner: 0 };
-  // rest: a rest site's night; bossWin: a fallen master; eye: an Eye's sighting; retrain: a sideways change at a rest site;
+  // rest: a rest site's night; bossWin: a fallen master (10 until the variety pass bot stage, 5 since: HANDOFF.md); eye: an Eye's sighting; retrain: a sideways change at a rest site;
   // steel: Steel's price on Floors I-VI (Nerve, docs/VARIETY.md item 3); shaken: under this share of the limit, one
   // of your pieces starts every fight shown. A new floor raises the limit by maxPerFloor and restores nothing.
-  const SANITY = { rest: 15, bossWin: 10, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4 };
+  const SANITY = { rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4 };
   const steelCost = act => SANITY.steel[Math.max(0, Math.min(SANITY.steel.length - 1, (act || 1) - 1))];
   // The Bull's-eye Lantern's price: sanity for each draw-back after the first in a fight (the no-caps pass).
   const LANTERN_SANITY = 2;
