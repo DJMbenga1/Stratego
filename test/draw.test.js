@@ -114,9 +114,11 @@ test('legendaries: each once a descent, at most one a screen, never at the trade
   withStubs(stubs(3, 'legendary'), () => {
     const run = fresh(41, 'grandarmy', 4);
     const got = [];
-    for (let k = 0; k < 6; k++) { const id = Run.relicDraw(run, 'master3', { rarity: 'legendary' }); if (rarity(id) === 'legendary') got.push(id); }
-    assert.equal(got.length, 3);
-    assert.equal(new Set(got).size, 3, 'each legendary offered once a descent');
+    // Every legendary in the game: the three stubs and the real ones (Shell Game, roguelike pass 5).
+    const all = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary').length;
+    for (let k = 0; k < all + 3; k++) { const id = Run.relicDraw(run, 'master3', { rarity: 'legendary' }); if (rarity(id) === 'legendary') got.push(id); }
+    assert.equal(got.length, all);
+    assert.equal(new Set(got).size, all, 'each legendary offered once a descent');
     assert.deepEqual(run.legendsOffered.slice().sort(), got.slice().sort());
     for (let s = 1; s <= 200; s++) {
       const r = fresh(s, 'grandarmy', 5);
@@ -139,8 +141,10 @@ test('legendary pity: none offered by the end of Floor II, so Floor III’s mast
     const c = count(400, s => { const r = fresh(s, 'grandarmy', 3); r.legendsOffered = ['__legendary_0']; return rarity(Run.rewardOptions(r, 'boss')[2].id); });
     near((c.legendary || 0) / 400, C.MASTER_LEGENDARY[2], 0.07, 'Floor III after an offer');
   });
-  // With no legendary in the game, the pity falls back to a rare.
+  // With no legendary left to offer (each has been offered this descent), the pity falls back to a rare. (Roguelike
+  // pass 5 added the first real legendary, Shell Game, so the test offers every one first.)
   const run = fresh(5, 'grandarmy', 3);
+  run.legendsOffered = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary');
   assert.equal(rarity(Run.rewardOptions(run, 'boss')[2].id), 'rare');
 });
 

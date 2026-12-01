@@ -127,6 +127,9 @@ const MAP = {
   // Roguelike pass 5: deception
   r_colors: ['item.banner', { zoom: 2 }],    // False Colors: a furled flag, the colours a ship need not be sailing under
   r_counter: ['item.card129', { zoom: 2 }],  // Counterintelligence: a card turned face down
+  r_pit: ['way.boards', null],               // Covered Pit: boards laid over a hole in the floor
+  r_elastic: ['item.spring', { zoom: 2 }],   // Elastic Defense: a coiled spring, the line that gives and comes back
+  r_shell: ['item.ef194_thimble', { zoom: 3 }], // Shell Game: the thimble of the thimblerig, the old shell game
   // Roguelike pass 4: the reward choices
   i_teach: ['furn.dr.slate', null],          // Teach, Study, the tutor: a school slate
   i_retrain: ['furn.coatpegs', null],        // Retrain: two coats on their pegs

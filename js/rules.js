@@ -592,6 +592,124 @@
       eligible: (s, side, t) => [t.a, t.b],
     });
 
+    // What the other side sees as a piece of `side` that may have traded: unmoved and hidden as far as it knows (a
+    // disguise looks like a face known from the start, an unreadable side's pieces all look unmoved). The partner
+    // rules are the holder's own, so traps and the Volume are counted too (Engine.sleightEligible).
+    const unseenIds = (s, side) => Engine.sleightEligible(s, side);
+    const dist = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
+    // A partner: an unmoved, hidden, undisguised piece of the holder's, never a trap or the Volume (the partner rules).
+    const partnerOk = (b, side) => b && b.owner === side && b.alive && !b.revealed && !b.moved && !b.mask && b.type !== 'mine' && b.type !== 'banner';
+    // A chance a rule readies for the holder's next turn (Covered Pit, Shell Game): kept in s.memo (public), live on
+    // the holder's turn whose count of finished turns is `on`, and lapsing when that turn ends. A piece shown as the
+    // fight starts is ready on its side's first turn.
+    const nextTurn = (s, side, start) => start ? ((s.moves && s.moves[side]) || 0) : liveTurn(s, side);
+    const readyOn = (view, side, key) => {
+      const m = view.memo && view.memo[side] && view.memo[side][key];
+      return m && m.on === ((view.moves && view.moves[side]) || 0) && myTurn(view, side) ? m : null;
+    };
+    const lapse = key => function (s, ctx, side, fx) {
+      const m = s.memo && s.memo[side] && s.memo[side][key];
+      if (ctx.side === side && m && m.on < ((s.moves && s.moves[side]) || 0)) fx.memo(side, key, null);
+    };
+
+    // Covered Pit: once a fight, when one of the holder's traps destroys an attacker, on the holder's next turn it may
+    // trade places, unseen, with an unmoved hidden piece of the holder's beside it (never another trap or the Volume;
+    // no disguise). The other side's notes are rewritten over the trap and every piece beside it that it sees as
+    // unmoved and hidden: at least one of them is a trap, and what it knew of them is kept where true of all.
+    defineRule({
+      id: 'coveredPit', seen: 'all', uses: m => (m.coveredPit ? 1 : 0),
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const q = ctx.defender;
+          if (!q || q.owner !== side || q.type !== 'mine' || ctx.result !== 'defender' || s.phase !== 'battle') return;
+          if (!(Engine.usesLeft(s, side, 'coveredPit') > 0)) return;
+          fx.memo(side, 'coveredPit', { id: q.id, on: nextTurn(s, side) });
+        },
+        turnEnd: lapse('coveredPit'),
+      },
+    });
+    Engine.defineTrade({
+      id: 'coveredPit', held: m => !!m.coveredPit, trap: true,
+      used: (s, side, t, fx) => fx.memo(side, 'coveredPit', null),
+      targets(view, side) {
+        const m = readyOn(view, side, 'coveredPit');
+        if (!m || !(Engine.usesLeft(view, side, 'coveredPit') > 0)) return [];
+        const a = view.pieces.find(p => p.id === m.id);
+        if (!a || !a.alive || a.owner !== side || a.type !== 'mine') return [];
+        const out = [];
+        for (const [dr, dc] of Engine.DIRS) {
+          const b = Engine.pieceAt(view, a.r + dr, a.c + dc);
+          if (partnerOk(b, side)) out.push(tradeTarget('coveredPit', a.id, b.id, true), tradeTarget('coveredPit', a.id, b.id, false));
+        }
+        return out;
+      },
+      eligible(s, side, t) {
+        const a = Engine.byId(s, t.a), u = unseenIds(s, side);
+        return [t.a].concat(s.pieces.filter(p => p.owner === side && p.alive && p !== a && dist(p, a) === 1 && u.indexOf(p.id) >= 0).map(p => p.id));
+      },
+    });
+
+    // Elastic Defense (the Burglars): once a fight, while the holder's Volume is hidden, it trades places unseen with
+    // an unmoved hidden piece of the holder's within two squares (counting steps; never a trap; no disguise). The
+    // other side's notes are rewritten over every piece it sees as unmoved and hidden, wherever the Volume stands, so
+    // the set tells nothing of its square. The one Volume relocation a fight (Engine.trade counts it). A Volume the
+    // tide has shown stays where it is.
+    defineRule({ id: 'elasticDefense', seen: 'all', uses: m => (m.elasticDefense ? 1 : 0) });
+    Engine.defineTrade({
+      id: 'elasticDefense', held: m => !!m.elasticDefense, volume: true,
+      targets(view, side) {
+        if (!(Engine.usesLeft(view, side, 'elasticDefense') > 0)) return [];
+        const a = view.pieces.find(p => p.owner === side && p.alive && p.type === 'banner' && !p.revealed);
+        if (!a) return [];
+        const out = [];
+        for (const b of mine(view, side)) if (b !== a && dist(a, b) <= 2 && partnerOk(b, side)) out.push(tradeTarget('elasticDefense', a.id, b.id, true), tradeTarget('elasticDefense', a.id, b.id, false));
+        return out;
+      },
+      eligible: (s, side) => unseenIds(s, side),
+    });
+
+    // Shell Game: when one of the holder's pieces is revealed without a fight (as the fight starts, by an Eye, a
+    // twist or a rule; never the tide, which shows only the Volume), on the holder's next turn it may trade places,
+    // unseen, with an unmoved hidden piece of the holder's within two squares (never a trap or the Volume, on either
+    // side; no disguise). No count: every such reveal readies one. The other side's notes are rewritten over the
+    // revealed piece and every piece within two squares of it that it sees as unmoved and hidden: at least one of
+    // them is the revealed rank.
+    defineRule({
+      id: 'shellGame', seen: 'all', each: 'piece',
+      on: {
+        revealed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || ctx.cause === 'fight' || ctx.cause === 'tide' || p.type === 'mine' || p.type === 'banner') return;
+          const on = nextTurn(s, side, ctx.cause === 'start'), cur = s.memo && s.memo[side] && s.memo[side].shellGame;
+          const ids = cur && cur.on === on ? cur.ids.filter(id => id !== p.id).concat([p.id]) : [p.id];
+          fx.memo(side, 'shellGame', { ids: ids.sort(), on });
+        },
+        turnEnd: lapse('shellGame'),
+      },
+    });
+    Engine.defineTrade({
+      id: 'shellGame', held: m => !!m.shellGame,
+      used(s, side, t, fx) {
+        const m = s.memo[side] && s.memo[side].shellGame, ids = m ? m.ids.filter(id => id !== t.a) : [];
+        fx.memo(side, 'shellGame', ids.length ? { ids, on: m.on } : null);
+      },
+      targets(view, side) {
+        const m = readyOn(view, side, 'shellGame');
+        if (!m) return [];
+        const out = [];
+        for (const id of m.ids) {
+          const a = view.pieces.find(p => p.id === id);
+          if (!a || !a.alive || a.owner !== side || !a.revealed || a.type === 'mine' || a.type === 'banner') continue;
+          for (const b of mine(view, side)) if (b !== a && dist(a, b) <= 2 && partnerOk(b, side)) out.push(tradeTarget('shellGame', a.id, b.id, true), tradeTarget('shellGame', a.id, b.id, false));
+        }
+        return out;
+      },
+      eligible(s, side, t) {
+        const a = Engine.byId(s, t.a), u = unseenIds(s, side);
+        return [t.a].concat(s.pieces.filter(p => p.owner === side && p.alive && p !== a && dist(p, a) <= 2 && u.indexOf(p.id) >= 0).map(p => p.id));
+      },
+    });
+
     /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
      * A master's wake is printed in its box: its trigger (a turn, or so many falls), the burst that comes at once and
      * the twists it has awake. At the end of every turn, either side's, the master's side checks its trigger from
@@ -670,12 +788,25 @@
     // once a fight). The entry fires under the source's rule, so its sentence, icon and tally are its own; it says
     // which pieces (a public pair or set) and the revealed rank, never whether they traded.
     const tradesHeld = (m) => TRADES.filter(t => t.held(m || {}));
+    // A trade that would leave the holder no legal move (the only free piece traded onto a boxed-in square) is never
+    // offered: the holder knows its own pieces, so the view can try it, as Sleight's targets do. A feint changes no
+    // face, and a side with a free piece outside the pair keeps its moves.
+    const tradeKeeps = (view, side, t) => {
+      if (t.swap === false) return true;
+      const v0 = Object.assign({}, view, { extra: null });
+      const free = mine(view, side).filter(p => Engine.movesFor(v0, p).length).map(p => p.id);
+      if (free.some(id => id !== t.a && id !== t.b)) return true;
+      const pa = view.pieces.find(p => p.id === t.a), pb = view.pieces.find(p => p.id === t.b);
+      const qa = Object.assign({}, pa, { type: pb.type, quirks: pb.quirks, moveOnce: pb.moveOnce });
+      const qb = Object.assign({}, pb, { type: pa.type, quirks: pa.quirks, moveOnce: pa.moveOnce });
+      return Engine.legalMoves(Object.assign({}, v0, { pieces: view.pieces.map(p => (p === pa ? qa : p === pb ? qb : p)) }), side).length > 0;
+    };
     defineAction({
       id: 'trade', key: 'I', kind: 'free', held: m => tradesHeld(m).length > 0,
       canUse: (view, side) => myTurn(view, side) && tradesHeld(view.mods[side]).some(t => Engine.usesLeft(view, side, t.id) > 0),
       targets(view, side) {
         const out = [];
-        for (const t of tradesHeld(view.mods[side])) if (Engine.usesLeft(view, side, t.id) > 0) out.push(...t.targets(view, side));
+        for (const t of tradesHeld(view.mods[side])) if (Engine.usesLeft(view, side, t.id) > 0) out.push(...t.targets(view, side).filter(x => tradeKeeps(view, side, x)));
         return out;
       },
       apply(s, side, t, fx) {
@@ -683,9 +814,14 @@
         if (!src) return false;
         const a = Engine.byId(s, t.a), b = Engine.byId(s, t.b);
         const shown = [a, b].filter(p => p.revealed).map(p => p.type);
-        fx.trade(t.a, t.b, src.eligible(s, side, t), { swap: t.swap !== false, known: src.known || null, why: src.id, trap: !!src.trap, volume: !!src.volume });
+        const elig = src.eligible(s, side, t);
+        fx.trade(t.a, t.b, elig, { swap: t.swap !== false, known: src.known || null, why: src.id, trap: !!src.trap, volume: !!src.volume });
         if (src.uses !== false && s.uses[side] && src.id in s.uses[side]) fx.spend(side, src.id);
-        return { rule: src.id, ids: [t.a, t.b], data: { kind: 'trade', src: src.id, shown } };
+        if (src.used) src.used(s, side, t, fx);
+        // The entry names the public set (the pieces the other side's notes were rewritten over), never the pair
+        // where the pair is the holder's secret (Elastic Defense's Volume, Shell Game's partner), and the revealed
+        // rank; never whether they traded.
+        return { rule: src.id, ids: elig.slice(), data: { kind: 'trade', src: src.id, shown, n: elig.length } };
       },
       // One sentence for the holder, for a target (the screen's hint and the bot's notes): what it will do.
       explain(view, side, t) {
@@ -694,6 +830,14 @@
         return t.swap === false ? `${n(a)} and ${n(b)} go face down, untraded` : `${n(a)} and ${n(b)} trade places, face down`;
       },
     });
+    /* The target for a pair and a choice (trade or feint) when more than one source offers it (a revealed piece
+     * Counterintelligence and Shell Game could both hide): a source with no count first, so a counted use is kept;
+     * then the order the sources were defined in. */
+    Engine.tradePick = (view, side, a, b, swap) => {
+      const ts = Engine.ACTIONS.trade.targets(view, side).filter(t => t.a === a && t.b === b && t.swap === (swap !== false));
+      const free = ts.find(t => Engine.usesLeft(view, side, t.src) === Infinity);
+      return free || ts[0] || null;
+    };
 
     // Raise (the Order): a fallen piece rises, face down, on the back row. The run pays its sanity.
     defineAction({

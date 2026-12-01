@@ -114,6 +114,9 @@
     // Roguelike pass 5: deception
     falseColors: false,     // this side's traps wear disguises free of its count, and one may wear the Volume's face (False Colors)
     counterintel: false,    // once a fight a revealed piece and an unmoved hidden one beside it go face down, maybe traded (Counterintelligence)
+    coveredPit: false,      // once a fight a trap that destroys an attacker may trade places unseen with an unmoved piece beside it (Covered Pit)
+    elasticDefense: false,  // once a fight the hidden Volume may trade places unseen with an unmoved piece within two squares (Elastic Defense)
+    shellGame: false,       // a piece revealed without a fight may trade, on its side's next turn, with an unmoved piece within two squares (Shell Game)
   };
 
   /* The weight of each kind in the turn limit's score (docs/ROGUELIKE.md, the owner's decision of 1 December 2026):
@@ -330,7 +333,9 @@
       const rule = RULES[id], hook = rule.on && rule.on[event];
       if (!hook) continue;
       for (const piece of holders(s, rule, side)) {
-        const key = id + '|' + event + '|' + side + '|' + (piece ? piece.id : '');
+        // A rule with `each: 'piece'` fires once for each piece an event is about (ctx.piece), not once an event:
+        // Shell Game readies every piece a burst reveals at once (the Vigil's wake shows two).
+        const key = id + '|' + event + '|' + side + '|' + (piece ? piece.id : '') + (rule.each === 'piece' && ctx.piece ? '#' + ctx.piece.id : '');
         if (sc.keys.has(key)) continue;
         const g = { rule, side, effects: [], entries: [] };
         const out = hook(s, piece ? Object.assign({}, ctx, { piece }) : ctx, side, makeFx(s, g, groups));
@@ -477,6 +482,15 @@
     for (const p of [a, b]) {
       if (p.type === 'mine' && !opts.trap) return false;
       if (p.type === 'banner' && !opts.volume) return false;
+    }
+    // At most one Volume relocation a fight, from every source together (docs/ROGUELIKE.md 2): only Elastic Defense
+    // passes opts.volume, once a fight, and this count (hidden: a feint does not move it) holds the line for any later
+    // source. A feint relocates nothing and is never refused for it.
+    const movesBook = opts.swap !== false && (a.type === 'banner' || b.type === 'banner');
+    if (movesBook) {
+      if (!s.volumeMoves) s.volumeMoves = { player: 0, enemy: 0 };
+      if ((s.volumeMoves[side] || 0) >= 1) return false;
+      s.volumeMoves[side] = (s.volumeMoves[side] || 0) + 1;
     }
     const obs = opponent(side);
     const elig = (eligible || [aId, bId]).map(id => byId(s, id)).filter(p => p && p.owner === side && p.alive);

@@ -388,21 +388,52 @@
     const rng = opts.rng || Math.random;
     const belief = opts.belief || beliefs(view);
     const val = makeValuer(view);
+    const opp = Engine.opponent(me);
+    // How close the other side's nearest piece that can move (or may: a hidden one) stands to a square.
+    const nearest = (r, c) => {
+      let d = 99;
+      for (const q of view.pieces) if (q.owner === opp && q.alive && (!q.revealed || (INFO[q.type] && INFO[q.type].mover))) d = Math.min(d, Math.abs(q.r - r) + Math.abs(q.c - c));
+      return d;
+    };
     let best = null, bv = 0;
     for (const t of ts) {
       if (t.swap === false) continue;
       const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
-      if (!a || !b || !a.revealed || val(a.type, me) < (opts.minWorth != null ? opts.minWorth : 4)) continue;
+      if (!a || !b) continue;
+      if (t.src === 'elasticDefense') {
+        // The Volume moves away from a threat: when a piece of the other side stands within two squares of it, to
+        // the partner square farthest from the other side (worth more than any piece, so it comes first).
+        const here = nearest(a.r, a.c), there = nearest(b.r, b.c);
+        if (here > (opts.volumeNear != null ? opts.volumeNear : 2) || there <= here) continue;
+        const v = 50 + there - here;
+        if (v > bv) { bv = v; best = { t, swap: true, feint: 0 }; }
+        continue;
+      }
+      if (t.src === 'coveredPit') {
+        // The trap slips aside whenever it can (the chance lapses with the turn): the cheapest partner takes the square
+        // the other side knows held a trap, which it now doubts and must clear with a 3 or test again.
+        const v = 1 + 1 / (1 + val(b.type, me));
+        if (v > bv) { bv = v; best = { t, swap: true }; }
+        continue;
+      }
+      if (!a.revealed) continue;
+      // Shell Game: the chance lapses with the turn and costs nothing, so any revealed piece worth 2 or more is hidden;
+      // Counterintelligence (once a fight) waits for a threat. Either way towards the square the other side threatens less.
+      const shell = t.src === 'shellGame';
+      if (val(a.type, me) < (shell ? 2 : opts.minWorth != null ? opts.minWorth : 4)) continue;
       const here = threatOn(view, belief, a.type, a.r, a.c, null, opts.near), there = threatOn(view, belief, a.type, b.r, b.c, null, opts.near);
       // opts.late (the bot): from that turn on, a revealed piece worth 5 or more is hidden even unthreatened.
       const late = opts.late != null && (view.turnCount || 0) >= opts.late && val(a.type, me) >= 5;
-      if (here < (opts.minThreat != null ? opts.minThreat : 0.25) && !late) continue;
-      const v = val(a.type, me) * Math.max(here, late ? 0.05 : 0);
-      if (v > bv) { bv = v; best = { t, swap: there < here }; }
+      if (!shell && here < (opts.minThreat != null ? opts.minThreat : 0.25) && !late) continue;
+      const v = val(a.type, me) * Math.max(here, late || shell ? 0.05 : 0) + (shell ? 2 + 0.5 * (here - there) : 0);
+      if (v > bv) { bv = v; best = { t, swap: shell ? there <= here : there < here }; }
     }
     if (!best) return null;
-    const swap = rng() < (opts.feint != null ? opts.feint : 1 / 3) ? !best.swap : best.swap;
-    return { id: 'trade', target: ts.find(x => x.a === best.t.a && x.b === best.t.b && x.swap === swap) };
+    const feint = best.feint != null ? best.feint : opts.feint != null ? opts.feint : 1 / 3;
+    const swap = rng() < feint ? !best.swap : best.swap;
+    // Where two sources offer the pair (Counterintelligence and Shell Game), the one with no count is used.
+    const target = Engine.tradePick(view, me, best.t.a, best.t.b, swap);
+    return target ? { id: 'trade', target } : null;
   }
 
   return { chooseSetup, chooseMove, chooseAction, chooseTrade, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };

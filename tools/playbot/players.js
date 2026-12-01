@@ -629,7 +629,7 @@ const RELIC_NEEDS = {
   transmission: ['runner', 'seer'], tripwire: ['mine'], prodding_rod: ['sapper'], soft_shoes: ['assassin', 'martyr'],
   conscription: ['assassin', 'martyr', 'runner', 'seer'], vengeance: ['colonel', 'captain', 'warlord'],
   grimoire: ['sapper'], telescope: ['seer'], silver_dagger: ['assassin'], dynamite: ['mine'], elder_sign: ['mine'],
-  false_colors: ['mine'],
+  false_colors: ['mine'], covered_pit: ['mine'],
 };
 // How much of a link (a relic id, 'u:' a kind, 'q:' an ability, 'p:' an expedition) the run holds: a count.
 function linkHeld(run, link) {

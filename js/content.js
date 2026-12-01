@@ -48,12 +48,14 @@
     const ME = (mods && mods.enemy) || {};         // the horrors' (a master's doctrine)
     const MS = yours ? MP : ME;                    // this piece's side's
     const MO = yours ? ME : MP;                    // the other side's
-    if (type === 'banner') return ['Never moves.', yours ? 'If the horrors take it, you lose the fight.' : 'Take it and you win the fight.'];
+    if (type === 'banner') return ['Never moves.', yours ? 'If the horrors take it, you lose the fight.' : 'Take it and you win the fight.']
+      .concat(MS.elasticDefense ? [`Elastic Defense: once a fight, while it is hidden, it may trade places, unseen, with an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares.`] : []);
     if (type === 'mine') return ['Never moves.', yours && MP.wardsHold ? 'Destroys any piece that attacks it, a Hound of the Angles too.'
       : `Destroys any piece that attacks it, except ${articleOf(N('sapper'))} ${N('sapper')}, which clears it safely.`]
       .concat(yours && MP.wardsMove ? ['Chalk in the Pocket: it may be moved one square at a time, as often as you like. It never attacks.'] : [])
       .concat(MS.tripwire ? [`Tripwire: when it destroys an attacker, ${yours ? 'you learn which hidden horrors' : 'the horrors learn which hidden pieces of yours'} beside the attacker’s square are rank 4 or higher.`] : [])
-      .concat(MS.falseColors ? [`False Colors: it may wear any face, free of ${yours ? 'your' : 'their'} disguise count, and one may wear the ${yours ? 'Lullaby' : 'Volume'}’s. Any face ${yours ? 'of yours the horrors see' : 'of theirs you see'} as the fight starts may be one.`] : []);
+      .concat(MS.falseColors ? [`False Colors: it may wear any face, free of ${yours ? 'your' : 'their'} disguise count, and one may wear the ${yours ? 'Lullaby' : 'Volume'}’s. Any face ${yours ? 'of yours the horrors see' : 'of theirs you see'} as the fight starts may be one.`] : [])
+      .concat(MS.coveredPit ? [`Covered Pit: once a fight, when it destroys an attacker, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece beside it.`] : []);
     const out = [];
     const dog = MS.pack && MS.pack.indexOf(type) >= 0;
     const its = yours ? 'your' : 'its';
@@ -89,6 +91,7 @@
     if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
     if (r >= 5 && MS.vengeance) out.push(`Vengeance: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
     if (MS.counterintel) out.push(`Counterintelligence: once a fight, once it is revealed, it and an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} beside it may go face down, traded or not, unseen.`);
+    if (MS.shellGame) out.push(`Shell Game: when it is revealed without a fight, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece within two squares.`);
     if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer.`);
     return out;
   }
@@ -316,6 +319,24 @@
       howto: 'Counterintelligence (I): once a fight, free of your turn, choose a revealed piece of yours, then an unmoved hidden piece beside it, then Trade or Feint. Both go face down; the horrors know only that the revealed rank is one of the two.',
       links: { with: ['torn_page', 'p:burglars', 'q:marked'], against: [] },
       mods: { counterintel: true } },
+    covered_pit:    { name: 'Covered Pit', icon: 'r_pit', rarity: 'uncommon', price: 85, tags: ['fort', 'trap', 'deceive'],
+      text: 'Once a fight, when one of your traps destroys an attacker, on your next turn it may trade places, unseen, with an unmoved hidden piece of yours beside it (no trap, no Lullaby, no disguise). The horrors know a trap is still among the pieces round that square.',
+      works: 'Tripwire (the kill fires the wire, then the trap slips aside); Chalk in the Pocket; three or four traps fielded together.', against: 'A trap standing alone: with no unmoved piece beside it, it has nowhere to go.',
+      howto: 'Covered Pit (I): once a fight, when your trap destroys an attacker, on your next turn choose it, then an unmoved hidden piece beside it, then Trade or Feint. The horrors know only that a trap is still among the pieces round that square.',
+      links: { with: ['tripwire', 'dynamite', 'u:mine'], against: [] },
+      mods: { coveredPit: true } },
+    elastic_defense: { name: 'Elastic Defense', icon: 'r_elastic', rarity: 'rare', price: 110, tags: ['deceive', 'fort'], party: 'burglars',
+      text: 'Once a fight, while your Lullaby is hidden, it trades places unseen with an unmoved hidden piece of yours within two squares of it (counting steps, not diagonals; no trap, no disguise). The horrors know only that it may have moved.',
+      works: 'The Burglars’ Sleight; Covered Pit; a back line that stays still.', against: 'The tide of the deep floors, which shows your Lullaby: a revealed Lullaby cannot move. A back line that has all moved.',
+      howto: 'Elastic Defense (the Burglars; I): once a fight, while your Lullaby is hidden, choose it, then an unmoved hidden piece within two squares, then Trade or Feint. The horrors’ notes on every unmoved piece of yours loosen, wherever it stood.',
+      links: { with: ['p:burglars', 'covered_pit'], against: [] },
+      mods: { elasticDefense: true } },
+    shell_game:     { name: 'Shell Game', icon: 'r_shell', rarity: 'legendary', price: 160, tags: ['deceive'],
+      text: 'Whenever one of your pieces is revealed without a fight (as the fight starts, by an Eye, a master or a rule), on your next turn it may trade places, unseen and free of your turn, with an unmoved hidden piece of yours within two squares. Neither may be a trap or your Lullaby. The horrors know the revealed rank is still among the pieces near it.',
+      works: 'Masters that reveal your pieces (the Vigil, the Watchman, the Follower); the Eyes; the Leaf; Marked pieces; Counterintelligence.', against: 'The Hand Mirror, which shuts the Eyes that would give it pieces to hide. A front that has all moved.',
+      howto: 'Shell Game (I): whenever a piece of yours is revealed without a fight, on your next turn choose it, then an unmoved hidden piece within two squares, then Trade or Feint. A curse that shows your pieces becomes a way to move them.',
+      links: { with: ['torn_page', 'counterintelligence', 'q:marked'], against: ['psalm'] },
+      mods: { shellGame: true } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -539,6 +560,9 @@
     if (m.maskDebt) out.push('Its disguises past the free ones each show you one of its pieces as the fight starts.');
     if (m.falseColors) out.push(`False Colors: its ${plural('enemy', 'mine')} may wear any face, one the Volume’s: any face of its you see as the fight starts may be a trap.`);
     if (m.counterintel) out.push('Counterintelligence: once a fight, a revealed horror and an unmoved hidden one beside it go face down, traded or not: one of the two is the revealed rank.');
+    if (m.coveredPit) out.push('Covered Pit: once a fight, when one of its traps destroys a piece of yours, on its next turn it may trade places with an unmoved hidden horror beside it: a trap is still among them.');
+    if (m.elasticDefense) out.push('Elastic Defense: once a fight, while its Volume is hidden, it may trade places with an unmoved hidden horror within two squares.');
+    if (m.shellGame) out.push('Shell Game: a horror revealed without a fight may, on its next turn, trade places with an unmoved hidden horror within two squares: the revealed rank is still among them.');
     if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies || m.pincer) out.push('If your piece wins ties too, the tie stands: both fall.');
     return out;
   }
@@ -1049,10 +1073,10 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal' };
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact' };
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1123,7 +1147,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
@@ -1154,6 +1178,9 @@
     vengeance: 'Vengeance: when a 5, 6 or 7 falls, one piece that stood beside it may move twice on its side’s next turn: its first move arms the second. The chance lapses when that turn ends, and two officers falling still give one.',
     counterintel: 'Counterintelligence (I): once a fight, free of the turn, a revealed piece and an unmoved hidden piece of its side beside it go face down, and its holder chooses, unseen, whether they trade places. The other side knows only that the revealed rank is one of the two (both cards say so), and keeps everything else it knew of either. Neither may be a trap or the Volume.',
     falseColors: 'False Colors: the holder’s traps wear disguises free of its count (G at placement), and one may wear its Volume’s face. Both sides know it, so every face its side shows as the fight starts may hide a trap: the pencil marks say “this face, or a trap”. Only a fight, a 3 or a count that does not add up breaks such a face.',
+    coveredPit: 'Covered Pit (I): once a fight, when a trap destroys an attacker, on its side’s next turn it may trade places, unseen, with an unmoved hidden piece beside it, or feint. The other side keeps only that a trap is still among the pieces round that square, and what it knew of all of them.',
+    elasticDefense: 'Elastic Defense (I, the Burglars): once a fight, while the Volume is hidden, it may trade places, unseen, with an unmoved hidden piece within two squares, or feint. The other side’s notes on every unmoved piece loosen to what is true of all of them, so the move tells nothing of where the Volume stood.',
+    shellGame: 'Shell Game (I): whenever a piece is revealed without a fight (as the fight starts, by an Eye, a master or a rule), on its side’s next turn it may trade places, unseen, with an unmoved hidden piece within two squares, or feint. The other side keeps only that the revealed rank is among the pieces near it.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
   };
   const FIRED = (() => {
@@ -1258,6 +1285,38 @@
     return e.side === o ? `Counterintelligence: your ${n} and a piece beside it go face down, unseen.`
       : `Counterintelligence: their ${n} and a piece beside it go face down; one is it.`;
   };
+  // Covered Pit, Elastic Defense, Shell Game: e.ids the public set the other side's notes were rewritten over;
+  // e.data { src, shown: the revealed type, if any, n }. Never whether they traded, nor where the Volume stood.
+  FIRED.coveredPit = (e, o) => e.side === o ? 'Covered Pit: your trap and a piece beside it go face down, unseen.'
+    : 'Covered Pit: their trap goes face down; a trap is still among the pieces round it.';
+  FIRED.elasticDefense = (e, o) => e.side === o ? `Elastic Defense: your ${short(e.side, 'banner')} may have changed places, unseen.`
+    : `Elastic Defense: their ${short(e.side, 'banner')} may have moved to another unmoved square.`;
+  FIRED.shellGame = (e, o) => {
+    const t = (e.data && e.data.shown && e.data.shown[0]) || null, I = t && Engine.INFO[t];
+    const n = t ? `${short(e.side, t)}${I && I.mover ? ` (${I.rank})` : ''}` : 'piece';
+    return e.side === o ? `Shell Game: your ${n} and a piece near it go face down, unseen.`
+      : `Shell Game: their ${n} goes face down; it is among the pieces near it.`;
+  };
+  /* The holder's own words for a trade it has just made (its screen knows which pieces): a, b the types before. */
+  function tradeReport(src, a, b, swap) {
+    const N = t => short('player', t), I = Engine.INFO[a], rank = I && I.mover ? ` (${I.rank})` : '';
+    const name = RULE_NAMES[src] || 'Trade';
+    if (src === 'coveredPit') return swap ? `Covered Pit: your trap and ${N(b)} trade places, face down. The horrors know a trap is still among the pieces round it.`
+      : `Covered Pit: your trap and ${N(b)} go face down, untraded. The horrors cannot tell.`;
+    if (src === 'elasticDefense') return swap ? `Elastic Defense: your ${N('banner')} and ${N(b)} trade places, unseen. The horrors know only that it may have moved.`
+      : `Elastic Defense: your ${N('banner')} stays where it stood, and the horrors cannot tell.`;
+    if (src === 'shellGame') return swap ? `Shell Game: your ${N(a)}${rank} and ${N(b)} trade places, face down. The horrors know your ${N(a)} is among the pieces near it.`
+      : `Shell Game: your ${N(a)}${rank} and ${N(b)} go face down, untraded. The horrors cannot tell.`;
+    return swap ? `${name}: your ${N(a)} and ${N(b)} trade places, face down. The horrors know one of the two is your ${I && I.rank || N(a)}.`
+      : `${name}: your ${N(a)}${rank} and ${N(b)} go face down, untraded. The horrors cannot tell.`;
+  }
+  // What the Trade screen asks for: first the piece (a), then its partner (b), for each source.
+  const TRADE_HINT = {
+    counterintel: { a: 'a revealed piece of yours to hide again', b: 'an unmoved hidden piece of yours beside it (no disguise)' },
+    coveredPit: { a: 'your trap that has just taken a piece', b: 'an unmoved hidden piece of yours beside it (no disguise)' },
+    elasticDefense: { a: 'your Lullaby', b: 'an unmoved hidden piece of yours within two squares (no trap, no disguise)' },
+    shellGame: { a: 'a piece of yours revealed without a fight', b: 'an unmoved hidden piece of yours within two squares (no disguise)' },
+  };
   // False Colors: e.ids [the trap, its attacker]; e.data { face, att, held: the trap took it }.
   FIRED.falseColors = (e, o) => {
     const d = e.data || {}, mine = e.side === o, foe = e.side === 'player' ? 'enemy' : 'player';
@@ -1331,6 +1390,6 @@
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
-    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
+    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce, tradeReport, TRADE_HINT,
   };
 });

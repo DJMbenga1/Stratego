@@ -377,7 +377,8 @@
     return render();
   }
   function tradeGo(swap) {
-    const t = tradeTargets().find(x => x.a === ui.tradeA && x.b === ui.tradeB && x.swap === swap);
+    // When two sources offer the same pair (Counterintelligence and Shell Game), the one with no count is used.
+    const t = ui.tradeA && ui.tradeB ? Engine.tradePick(Engine.viewFor(game(), 'player'), 'player', ui.tradeA, ui.tradeB, swap) : null;
     ui.tradeMode = false;
     if (!t) { ui.tradeA = null; ui.tradeB = null; return render(); }
     const a = byId(t.a), b = byId(t.b), at = a.type, bt = b.type;
@@ -385,10 +386,7 @@
     ui.tradeA = null; ui.tradeB = null;
     if (ev) {
       const fired = Engine.firedFor(ev, 'player'), e = fired.find(f => f.rule === t.src);
-      const name = C.RULE_NAMES[t.src] || 'Trade', rank = INFO[at].mover ? ` (${INFO[at].rank})` : '';
-      const text = swap ? `${name}: your ${nm('player', at)} and ${nm('player', bt)} trade places, face down. The horrors know one of the two is your ${INFO[at].rank || nm('player', at)}.`
-        : `${name}: your ${nm('player', at)}${rank} and ${nm('player', bt)} go face down, untraded. The horrors cannot tell.`;
-      setReport([firedLine(e, text)].concat(fired.filter(f => f !== e).map(f => firedLine(f))));
+      setReport([firedLine(e, C.tradeReport(t.src, at, bt, swap))].concat(fired.filter(f => f !== e).map(f => firedLine(f))));
       ruleTips(fired); SND.play('shuffle');
     }
     return render();
@@ -1277,11 +1275,16 @@
           if (ui.sleightMode) hint = ui.sleightFirst ? 'Sleight: now the second piece to trade with.' : 'Sleight: choose one of your pieces that hasn’t moved.';
           acts.push(`<button type="button" class="btn ${ui.sleightMode ? 'on' : 'eld'}" data-act="sleight"${k} ${myTurn && Engine.canSleight(g, 'player') ? '' : 'disabled'}>Sleight (${uses.sleight || 0})</button>`);
         } else if (A.id === 'trade') {
-          // Trade (I): Counterintelligence, and every unseen trade to come. One source: the button carries its name.
+          // Trade (I): Counterintelligence, Covered Pit, Elastic Defense and Shell Game. One source: the button
+          // carries its name. The count is the counted sources' uses left (Shell Game has none, and shows none).
           const srcs = Engine.TRADES.filter(t => t.held(m)), name = srcs.length === 1 ? C.RULE_NAMES[srcs[0].id] : 'Trade';
-          const left = srcs.reduce((n, t) => n + (uses[t.id] || 0), 0);
+          const counted = srcs.every(t => t.id in uses), left = srcs.reduce((n, t) => n + (uses[t.id] || 0), 0);
           const can = myTurn && Engine.canAction(g, 'player', 'trade');
-          if (can) for (const t of srcs) tip('rule_' + t.id);
+          const offered = can ? tradeTargets() : [];
+          // The coach explains each source the first time it has something to offer.
+          for (const t of srcs) if (offered.some(x => x.src === t.id)) tip('rule_' + t.id);
+          const live = srcs.filter(t => offered.some(x => x.src === t.id && (!ui.tradeA || x.a === ui.tradeA)));
+          const H = (k) => (live.length ? live : srcs).map(t => C.TRADE_HINT[t.id] && C.TRADE_HINT[t.id][k]).filter((x, i, a) => x && a.indexOf(x) === i).join(', or ');
           if (ui.tradeMode && ui.tradeA && ui.tradeB) {
             hint = `${name}: trade them (${key}), or feint (V): both go face down either way, and the horrors cannot tell which you chose.`;
             acts.push(`<button type="button" class="btn on" data-act="trade-go" data-id="1"${k}>${spr(C.RULE_ICON[srcs[0] ? srcs[0].id : ''] || 'i_mask', '', '')}Trade them</button>`,
@@ -1289,8 +1292,13 @@
             keys.push('V');
             continue;
           }
-          if (ui.tradeMode) hint = ui.tradeA ? `${name}: now an unmoved hidden piece of yours beside it (no disguise).` : `${name}: choose a revealed piece of yours to hide again.`;
-          acts.push(`<button type="button" class="btn ${ui.tradeMode ? 'on' : 'eld'}" data-act="trade"${k} ${can ? '' : 'disabled'}>${spr(C.RULE_ICON[srcs[0] ? srcs[0].id : ''] || 'i_mask', '', '')}${esc(name)} (${left})</button>`);
+          if (ui.tradeMode) hint = ui.tradeA ? `${name}: now ${H('b')}.` : `${name}: choose ${H('a')}.`;
+          // A chance readied for this turn only (Covered Pit, Shell Game): said under the board until it is used.
+          else if (myTurn && !ui.prodMode && !ui.sleightMode) {
+            if (offered.some(x => x.src === 'coveredPit')) hint = `Covered Pit: your trap may slip aside this turn (${key}). The chance lapses when the turn ends.`;
+            else if (offered.some(x => x.src === 'shellGame')) hint = `Shell Game: a piece of yours that was revealed may trade places this turn (${key}). The chance lapses when the turn ends.`;
+          }
+          acts.push(`<button type="button" class="btn ${ui.tradeMode ? 'on' : 'eld'}" data-act="trade"${k} ${can ? '' : 'disabled'}>${spr(C.RULE_ICON[srcs[0] ? srcs[0].id : ''] || 'i_mask', '', '')}${esc(name)}${counted ? ` (${left})` : ''}</button>`);
         } else if (A.id === 'prod') {
           const can = myTurn && Engine.canAction(g, 'player', 'prod');
           if (can) tip('rule_prod');
@@ -1746,7 +1754,7 @@
           <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}.</li>
           <li><b>Pencil marks</b> on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
           <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves).</li>
-          <li><b>Trades</b> (Sleight; Counterintelligence on I): pieces that may have traded places go face down, and what each side knew of them is kept only where it is still true of all of them, with a note that at least one of them is the rank it had seen. A <b>Feint</b> (V) puts them face down untraded; nobody else can tell. A trap or a book is never traded. Under False Colors any face shown at the start may be a trap: the marks say so.</li></ul>
+          <li><b>Trades</b> (Sleight; Counterintelligence, Covered Pit, Elastic Defense and Shell Game on I): pieces that may have traded places go face down, and what each side knew of them is kept only where it is still true of all of them, with a note that at least one of them is the rank it had seen. A <b>Feint</b> (V) puts them face down untraded; nobody else can tell. A trap trades only by Covered Pit, and a book only by Elastic Defense, once a fight, while it is hidden. Under False Colors any face shown at the start may be a trap: the marks say so.</li></ul>
         <h3>Nerve</h3>
         <ul><li>${spr('i_steel', '', '')} <b>Steel</b> (E): once a fight, before you attack, pay sanity (${C.SANITY.steel[0]} on Floors I and II, ${C.SANITY.steel[2]} on III and IV, ${C.SANITY.steel[4]} on V and VI). If this turn’s attack would lose, your piece draws back instead, and both are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends. At zero sanity you cannot steel yourself. While you carry the Bull’s-eye Lantern you are not offered Steel: the Lantern already draws back every losing attack, for less.</li>
           <li><b>Sanity does not come back with a new floor</b> (the limit rises by ${C.SANITY.maxPerFloor}). Rest sites, the inn, a fallen master and a few relics and events give it back. Under a quarter of the limit you are <b>shaken</b>: one of your pieces (never the ${P('banner')}) starts every fight face up. At zero your pencil marks go too.</li></ul>
