@@ -67,7 +67,7 @@ function fightSummary(label, F) {
     console.log('  masters (won/tries, lead changes, median turns): ' + ids.map(id => { const x = tw.filter(f => f.boss === id); return `${id} ${pct(x.filter(f => f.won).length, x.length)} (${x.length}) lc ${f1(avg(x.map(f => f.leadChanges)))} t${med(x.map(f => f.turns))}`; }).join(' | '));
   }
   const deep = F.filter(f => f.floor >= 5);
-  if (deep.length) console.log(`  deep floors: tide turned in ${pct(deep.filter(f => f.tide).length, deep.length)} of fights | sounds learned/fight ${f1(avg(F.map(f => f.learned || 0)))} | lit corners ${f1(avg(F.map(f => f.litCorners || 0)))}`);
+  if (deep.length) console.log(`  deep floors: tide turned in ${pct(deep.filter(f => f.tide).length, deep.length)} of fights | lit corners ${f1(avg(F.map(f => f.litCorners || 0)))}`);
 }
 
 function relicSummary(ok) {

@@ -183,34 +183,26 @@ test('every master, both of each floor, fights to an end', () => {
   }
 });
 
-test('sounds: dealt three ways, heard on every horror move, learned by seeing, and used by the pencil marks', () => {
-  const d = C.dealSounds(Engine.makeRng(4));
-  const counts = {};
-  for (const k of C.SOUND_KINDS) counts[d[k]] = (counts[d[k]] || 0) + 1;
-  assert.deepEqual(Object.values(counts).sort(), [3, 3, 3]);
-  const run = fightAt(12, 2, ['runner', 'captain']);
-  const g = run.fight.game;
+test('the Asylum’s case files: one more hidden horror known at the start of a fight for each master destroyed, up to 3', () => {
+  for (const [slain, want] of [[0, 0], [1, 1], [2, 2], [5, 3]]) {
+    const run = Run.newRun({ seed: 5, start: 'asylum' });
+    run.mastersSlain = slain;
+    Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
+    const g = run.fight.game;
+    const before = g.pieces.filter(p => p.owner === 'enemy' && p.revealed).length;
+    Run.beginFight(run);
+    const files = run.fight.startNotes.filter(n => n.kind === 'casefile');
+    assert.equal(files.length, want);
+    for (const n of files) { const p = Engine.byId(g, n.id); assert.ok(p.revealed); assert.notEqual(p.type, 'banner'); }
+    assert.equal(g.pieces.filter(p => p.owner === 'enemy' && p.revealed).length, before + want);
+  }
+  // Other expeditions get none, and no descent deals sounds any more.
+  const run = Run.newRun({ seed: 5, start: 'dig' });
+  run.mastersSlain = 3;
+  assert.equal(run.sounds, undefined);
+  Run.enterNode(run, run.map.rows[0].find(n => n.kind === 'fight').id);
   Run.beginFight(run);
-  const rng = Engine.makeRng(8);
-  let heardOne = null;
-  for (let i = 0; i < 80 && g.phase === 'battle'; i++) {
-    if (g.turn === 'player') Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
-    else { const ev = Run.enemyMove(run, rng); if (ev.sound && !ev.free) { heardOne = ev; assert.equal(ev.sound, run.sounds[ev.type]); } }
-    if (heardOne) break;
-  }
-  assert.ok(heardOne, 'a horror moved');
-  // Show it, and its kind's sound is learned.
-  const p = Engine.byId(g, heardOne.pieceId);
-  p.revealed = true;
-  Run.learnSounds(run);
-  assert.equal(run.heard[p.type], run.sounds[p.type]);
-  // A hidden horror heard making another sound can no longer be that kind.
-  const other = g.pieces.find(q => q.owner === 'enemy' && q.alive && !q.revealed && run.sounds[q.type] && run.sounds[q.type] !== run.sounds[p.type]);
-  if (other) {
-    run.fight.sounds[other.id] = run.sounds[other.type];
-    Run.learnSounds(run);
-    assert.ok(g.facts.player[other.id].includes(p.type));
-  }
+  assert.equal(run.fight.startNotes.filter(n => n.kind === 'casefile').length, 0);
 });
 
 test('depth: each level adds its rule', () => {
@@ -305,12 +297,6 @@ test('the Order raises its fallen for sanity; the Kennel whelps; the Works refit
   Run.chooseReward(works, offers.findIndex(o => o.what === 'armour'));
   assert.equal(works.parts, 0);
   assert.equal(Run.refitOffers(works).length, 0);
-  const asylum = Run.newRun({ seed: 5, start: 'asylum' });
-  asylum.map.rows[0][0].kind = 'fight'; Run.enterNode(asylum, asylum.map.rows[0][0].id); Run.beginFight(asylum);
-  const foe = asylum.fight.game.pieces.find(p => p.owner === 'enemy' && p.type === 'warlord');
-  foe.revealed = true;
-  Run.learnSounds(asylum);
-  assert.equal(asylum.heard.warlord, asylum.sounds.warlord);   // case notes: seen, not heard
 });
 
 test('review fixes: boss armies trim safely, the Witch Bottle once, the retreat goes back, depth 5 knows two', () => {

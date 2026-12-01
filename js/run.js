@@ -52,11 +52,9 @@
     };
     for (const t of start.units) addUnit(run, t);
     run.map = generateMap(run);
-    // Dealt once for the descent: which master keeps each floor, and which sound each kind of horror makes.
+    // Dealt once for the descent: which master keeps each floor.
     run.bosses = {};
     for (const act of Object.keys(C.BOSS_POOL)) { const pool = C.BOSS_POOL[act]; run.bosses[act] = pool[Math.floor(rand(run) * pool.length)]; }
-    run.sounds = C.dealSounds(rngOf(run));
-    run.heard = {};
     if (run.depth >= 4) { run.maxSanity -= 6; run.sanity -= 6; }
     return run;
   }
@@ -292,7 +290,6 @@
     run.fight = {
       kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
-      sounds: {},                  // pieceId -> the sound it was heard to make
       raisesLeft: (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0),   // the Order
       game: g, bench: run.army.filter(u => fielded.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
@@ -354,6 +351,15 @@
     const f = run.fight, g = f.game;
     const before = revealedSet(g);
     f.startNotes = Engine.startBattle(g);
+    // The Asylum's case files: one hidden horror (never the Volume) is known from the start for each master destroyed, up to 3.
+    const files = run.mode === 'run' && effects(run).run.caseFiles ? Math.min(3, run.mastersSlain || 0) : 0;
+    for (let i = 0; i < files; i++) {
+      const hidden = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed && p.type !== 'banner');
+      if (!hidden.length) break;
+      const p = hidden[Math.floor(rand(run) * hidden.length)];
+      Engine.reveal(g, p); f.startNotes.push({ kind: 'casefile', id: p.id });
+    }
+    if (files) Engine.checkMaskContradictions(g, f.startNotes);
     if (run.depth >= 5 && f.kind === 'boss') {
       for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player'); if (id) f.startNotes.push({ kind: 'known', id }); }
       Engine.checkMaskContradictions(g, f.startNotes);
@@ -392,7 +398,6 @@
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
     const ev = Engine.applyMove(g, move);
     ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
-    hear(run, ev);
     const res = { reveals: [], sanityLoss: 0 };
     applyRevealCosts(run, before, res);
     if (ev.eyeSeen && ev.eyeSeen.length && run.mode === 'run') {
@@ -421,45 +426,6 @@
       if (died.length && fx.run.silverPerDeath) { silver(run, died.length * fx.run.silverPerDeath); ev.deathSilver = died.length * fx.run.silverPerDeath; }
     }
     return ev;
-  }
-
-  /* The horrors' tells. Every move a horror makes has its kind's sound; once you have seen a kind you heard,
-   * you know its sound, and the pencil marks rule out every kind whose sound you know to be another. */
-  function hear(run, ev) {
-    const f = run.fight;
-    if (!f || run.mode !== 'run' || !run.sounds) return;
-    f.sounds = f.sounds || {};
-    const g = f.game;
-    if (ev && ev.shuffled) for (const p of g.pieces) if (p.owner === 'enemy' && !p.revealed) delete f.sounds[p.id];
-    if (ev && ev.mended) delete f.sounds[ev.mended];
-    if (ev && ev.side === 'enemy' && !ev.free && INFO[ev.type].mover && run.sounds[ev.type]) {
-      f.sounds[ev.pieceId] = run.sounds[ev.type];
-      ev.sound = run.sounds[ev.type];
-    }
-    const learned = learnSounds(run);
-    if (ev && learned.length) ev.learned = learned;
-    return learned;
-  }
-  function learnSounds(run) {
-    const f = run.fight, g = f.game, learned = [];
-    run.heard = run.heard || {};
-    const notes = effects(run).run.caseNotes;   // the Asylum writes up every horror it sees
-    for (const p of g.pieces) {
-      if (p.owner !== 'enemy' || !p.revealed || run.heard[p.type]) continue;
-      const sd = f.sounds[p.id] || (notes && C.SOUND_KINDS.indexOf(p.type) >= 0 ? run.sounds[p.type] : null);
-      if (!sd) continue;
-      run.heard[p.type] = sd;
-      learned.push({ type: p.type, sound: sd });
-    }
-    for (const p of g.pieces) {
-      const sd = f.sounds[p.id];
-      if (p.owner !== 'enemy' || p.revealed || !p.alive || !sd) continue;
-      const out = C.SOUND_KINDS.filter(k => run.heard[k] && run.heard[k] !== sd);
-      if (!out.length) continue;
-      const facts = g.facts.player[p.id] = g.facts.player[p.id] || [];
-      for (const k of out) if (facts.indexOf(k) < 0) facts.push(k);
-    }
-    return learned;
   }
 
   /* The Order: spend sanity to raise your strongest fallen piece, face down, on your back row. Free of the turn. */
@@ -554,6 +520,7 @@
       silver(run, total); summary.silver = total;
       const heal = (fx.run.sanityPerWin || 0) + (f.kind === 'boss' ? C.SANITY.bossWin : 0);
       if (fx.run.finds && rand(run) < fx.run.finds) { const id = giveRandomRelic(run); summary.find = relicName(id); }
+      if (f.kind === 'boss') run.mastersSlain = (run.mastersSlain || 0) + 1;
       if (fx.run.rites && f.kind === 'boss') { run.rites = (run.rites || 0) + 1; summary.rite = true; }
       if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner').length; run.parts = (run.parts || 0) + n; summary.parts = n; }
       if (heal) { sanity(run, heal); summary.sanity += heal; }
@@ -774,7 +741,7 @@
   return {
     newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
-    bossOf, masterRules, restAmount, learnSounds, raise, raiseTarget, raiseCost, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
+    bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };

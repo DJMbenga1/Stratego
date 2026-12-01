@@ -431,18 +431,6 @@
   const BOSS_BY_ACT = { 1: 'curator', 2: 'restorer', 3: 'vigil', 4: 'mourner', 5: 'climber', 6: 'sleeper' };
   const BOSS_POOL = { 1: ['curator', 'watchman'], 2: ['restorer', 'lodger'], 3: ['vigil', 'follower'], 4: ['mourner', 'unpicker'], 5: ['climber', 'mothmother'], 6: ['sleeper', 'mare'] };
 
-  /* The horrors' tells: each kind moves with one of three sounds, dealt fresh for every descent.
-   * You learn which kind makes which sound by seeing one that you heard move. */
-  const SOUNDS = { drag: 'a wet drag', scratch: 'a dry scratching', hush: 'no sound at all' };
-  const SOUND_KINDS = ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'seer', 'assassin', 'martyr'];
-  function dealSounds(rng) {
-    const kinds = SOUND_KINDS.slice();
-    for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
-    const ids = Object.keys(SOUNDS), out = {};
-    kinds.forEach((k, i) => { out[k] = ids[i % ids.length]; });
-    return out;
-  }
-
   /* Depth: each return from the Vault opens a harder descent, one more rule against you each time. */
   const DEPTHS = [
     'The horrors bring one more mover to every fight.',
@@ -530,8 +518,8 @@
       text: 'An alienist from the asylum on the hill, his attendants, and the patients who heard the singing too.',
       names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Warder', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
       doctrine: { name: 'Unreadable', text: 'The horrors learn nothing from how your pieces move: to them, every piece of yours could be anything until it fights.' },
-      track: { name: 'Case notes', text: 'Every horror you see teaches you its kind’s sound, whether you heard it or not.' },
-      mods: { unreadable: true }, run: { caseNotes: true },
+      track: { name: 'Case files', text: 'Each master you destroy opens a case file: every fight then starts with one more hidden horror (never the Volume) revealed to you, up to 3.' },
+      mods: { unreadable: true }, run: { caseFiles: true },
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
     works: { name: 'The Machinist’s Works', unlock: { win: true }, short: 'Machines that are rebuilt between fights.',
       text: 'Machinists from the Tide Engine’s own shop, with the walking engine they built to carry the book.',
@@ -650,7 +638,7 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
-    SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, SOUNDS, SOUND_KINDS, dealSounds, DEPTHS,
+    SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME,
   };
 });

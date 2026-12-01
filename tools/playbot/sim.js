@@ -102,7 +102,6 @@ function tally(t, ev) {
   if (ev.moths) t.twists.moths = (t.twists.moths || 0) + 1;
   if (ev.tide) t.tide = true;
   if (ev.litCorner) t.litCorners = (t.litCorners || 0) + 1;
-  if (ev.learned) t.learned = (t.learned || 0) + ev.learned.length;
 }
 
 /* A whole descent. */
