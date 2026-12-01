@@ -244,7 +244,9 @@
   function avengersNow(g) {
     const v = g.memo && g.memo.player && g.memo.player.vengeance;
     if (!v || v.on !== ((g.moves && g.moves.player) || 0) || (g.extra && g.extra.player)) return [];
-    return v.among.filter(id => { const p = byId(id); return p && p.alive; });
+    // The memo lists every piece that stood beside the officer (so it tells nothing of their kinds); you know your
+    // own, so only those that can move are lit.
+    return v.among.filter(id => { const p = byId(id); return p && p.alive && Engine.INFO[p.type].mover; });
   }
 
   /* Prodding Rod (K): pick the prodder (your 3, or a piece with Forgery-sense; chosen for you when only one can
@@ -1345,11 +1347,16 @@
       const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
       return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [back ? 'draws back' : 'both fall', 'amb'];
     };
-    // Pincer's note, only where a tie could happen: q known to be of sel's rank, or one of its candidates.
+    // Pincer's note, only where a tie could happen (q known to be of sel's rank, or one of its candidates) and only
+    // where the engine gives that tie to you by Pincer: a horror that wins ties too (a doctrine's Steady) leaves
+    // it a tie, and both fall. Read from the same fight options as the odds below, so the two never disagree.
     const ties = t => INFO[t] && INFO[t].mover && INFO[t].rank === INFO[sel.type].rank;
-    const anvil = g.mods.player.pincer && (q.revealed ? ties(q.type) : !!b && b.cands.some(ties)) && Engine.pincerAnvil(g, sel, q);
+    const tying = !g.mods.player.pincer ? [] : q.revealed ? [q.type].filter(ties) : b ? b.cands.filter(ties) : [];
+    const v = tying.length ? Engine.viewFor(g, 'player') : null;
+    const won = tying.filter(t => Engine.pincerWins(v, Engine.byId(v, sel.id), Engine.byId(v, q.id), t));
+    const anvil = won.length && Engine.pincerAnvil(g, sel, q);
     const head = `<div class="tip-sub">If your ${esc(nm('player', sel.type))} attacks</div>` +
-      (anvil ? `<p class="rnote"><b class="good">Pincer:</b> your ${esc(nm('player', anvil.type))} stands just beyond it, so a tie is yours.</p>` : '');
+      (anvil ? `<p class="rnote"><b class="good">Pincer:</b> your ${esc(nm('player', anvil.type))} stands just beyond it, so a tie is yours${won.length < tying.length ? ' unless the horror wins ties too' : ''}.</p>` : '');
     if (q.revealed) { const [w, c] = word(q.type); return `${head}<p>It <b class="${c}">${w}</b>.</p>`; }
     const mode = deduceMode();
     if (!b || mode === 'off') return '';

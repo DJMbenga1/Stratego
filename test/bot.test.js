@@ -194,3 +194,16 @@ test('a forced-hold fight with all nine relics: every rule held, no illegal choi
     if (t.turns >= 15) assert.ok(t.cands15 > 0 && t.cands15 <= Object.keys(INFO).length, String(t.cands15));
   }
 });
+
+test('analyze: the player’s Forward! is called DEAD only where the bot weighed it (the smart bot’s search), never for a bot that never tries it', () => {
+  const { ruleFires } = require('../tools/playbot/analyze.js');
+  const lines = F => { const out = [], log = console.log; console.log = (...a) => out.push(a.join(' ')); try { ruleFires(F); } finally { console.log = log; } return out.join('\n'); };
+  const fight = weighs => ({ fired: {}, held: ['forward|player'], weighs });
+  const basic = lines([fight([]), fight([])]);
+  assert.match(basic, /forward\|player: 0\/2 \(0%\)  \(an action: the bots use none\)/);
+  assert.doesNotMatch(basic, /DEAD/);
+  assert.match(lines([fight(['forward']), fight(['forward'])]), /forward\|player: 0\/2 \(0%\)  DEAD/);
+  // The telemetry records what the bot weighs: the smart bot's search weighs Forward!, the basic bot nothing.
+  assert.deepEqual(Sim.playFloorFight(31, 1, 'basic', { start: 'grandarmy' }).weighs, []);
+  assert.deepEqual(Sim.playFloorFight(31, 1, 'smart', { start: 'grandarmy', samples: 1, depth: 2, width: 3 }).weighs, ['forward']);
+});

@@ -42,6 +42,9 @@ function playFight(run, player, rng) {
     for (const id of Engine.RULE_ORDER) if (Engine.ruleHeld(g, id, side)) t.held.push(id + '|' + side);
     for (const id of Object.keys(Engine.ACTIONS)) if (g.uses && g.uses[side] && g.uses[side][id] > 0 && t.held.indexOf(id + '|' + side) < 0) t.held.push(id + '|' + side);
   }
+  // Which free actions this player's bot ever weighs (Forward! only in the smart bot's search), so the analysis
+  // does not call a rule dead that the bot never tried.
+  t.weighs = player.cfg && player.cfg.search && player.cfg.actions !== false ? ['forward'] : [];
   let plies = 0;
   while (g.phase === 'battle' && plies++ < 400) {
     if (g.turn === 'player') {

@@ -483,3 +483,44 @@ test('the bot calls Forward! when a step and a strike win what one move cannot, 
   }
   assert.ok(forwards >= 1, 'the bot called Forward! in a forced-hold fight');
 });
+
+/* ---------- Review fixes (pass 2) ---------- */
+test('Vengeance lists every piece beside the fallen officer, traps and the Volume too, so its public list tells no kind', () => {
+  // Your Drum Major at f3 (5,2) has a trap at g3 (6,2), the Volume at f2 (5,1) and a runner at f4 (5,3) beside it.
+  const s = hand([['colonel', 5, 2], ['mine', 6, 2], ['banner', 5, 1], ['runner', 5, 3], ['runner', 7, 7]],
+    [['captain', 4, 2], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } }, { player: ARMY16, enemy: ARMY16 });
+  s.turn = 'enemy';
+  const ev = mv(s, 'e0', 5, 2);
+  const f = fired(ev, 'vengeance')[0];
+  assert.equal(f.data.n, 3, 'the count is of every piece beside it');
+  assert.deepEqual(f.ids, ['p0', 'p1', 'p2', 'p3']);
+  const v = Engine.viewFor(s, 'enemy');
+  assert.deepEqual(v.memo.player.vengeance.among, ['p1', 'p2', 'p3']);
+  assert.deepEqual(Engine.doubleMovers(v, 'player').ids, ['p1', 'p2', 'p3']);
+  assert.equal(C.firedText(f, 'enemy', s), 'Vengeance: their Drum Major falls; one of the three beside it may move twice on their turn.');
+  // Only the runner can move; it is the avenger.
+  const a = mv(s, 'p3', 6, 3);
+  assert.equal(fired(a, 'vengeance').length, 1);
+  assert.equal(s.turn, 'player');
+});
+
+test('Conscription counts falls, not the dead now lying: a piece raised in between does not undo one of the three', () => {
+  const s = threeFalls();
+  s.mods.player.raise = 1; Engine.fillUses(s);
+  assert.equal(s.uses.player.raise, 1);
+  const att = (id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return mv(s, id, r, c); };
+  att('p1', 4, 1);
+  att('p0', 4, 0);
+  for (const p of s.pieces) p.withdraws = 0;
+  // Raise the runner (a free action), then the third falls.
+  s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] };
+  assert.ok(Engine.useAction(s, 'player', 'raise', 'p1'));
+  assert.equal(Engine.byId(s, 'p1').alive, true);
+  assert.equal(s.pieces.filter(q => q.owner === 'player' && !q.alive).length, 1);
+  const ev = mv(s, 'p2', 4, 3);
+  const f = fired(ev, 'conscription');
+  assert.equal(f.length, 1, 'the third fall still fires it');
+  assert.equal(f[0].data.type, 'assassin');
+  assert.equal(s.uses.player.conscription, 0);
+  assert.deepEqual(s.memo.player.conscription, { falls: 3 });
+});

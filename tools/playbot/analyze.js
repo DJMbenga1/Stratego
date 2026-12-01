@@ -115,9 +115,10 @@ function ruleFires(F) {
     const n = fights[k] || 0, h = Math.max(held[k], n);
     // A rule held by every side ('always': the seer's draw-back) has no fair denominator, and the playtest bots
     // use no Sleight or Raise, so neither is flagged. They do use Prod (a turn action) and the player's Forward!
-    // (the smart bot weighs it in its search; the horrors' AI calls no free action).
+    // where the bot weighs it (the smart bot's search: telemetry's `weighs`; the horrors' AI calls no free action).
     const id = k.split('|')[0], R = Engine.RULES[id], A = Engine.ACTIONS[id];
-    const used = A && !R && (A.kind === 'turn' || (id === 'forward' && k.endsWith('|player')));
+    const weighed = side => T.some(f => (f.held || []).indexOf(id + '|' + side) >= 0 && (f.weighs || []).indexOf(id) >= 0);
+    const used = A && !R && (A.kind === 'turn' || (id === 'forward' && k.endsWith('|player') && weighed('player')));
     const note = A && !R && !used ? '  (an action: the bots use none)' : R && R.always ? '' : n / h < 1 / 3 ? '  DEAD' : '';
     console.log(`   ${k}: ${n}/${h} (${pct(n, h)})${n ? ` x${f1(total[k] / n)}` : ''}${note}`);
   }
@@ -194,16 +195,19 @@ function telemetry(label, ok, F) {
   if (ok) pickRates(ok);
 }
 
-const sets = process.argv.slice(2).map(a => { const [label, file] = a.split('='); return { label, R: JSON.parse(fs.readFileSync(file, 'utf8')) }; });
-for (const { label, R } of sets) {
-  if (R[0] && R[0].fights) {
-    const { ok, F } = descentSummary(label, R);
-    fightSummary(label + ' (all fights)', F);
-    relicSummary(ok);
-    telemetry(label, ok, F);
-  } else {
-    fightSummary(label, R.filter(r => !r.error));
-    telemetry(label, null, R.filter(r => !r.error));
-    const errs = R.filter(r => r.error); if (errs.length) console.log('  ERRORS', errs.length, errs[0].error.split('\n')[0]);
+module.exports = { ruleFires };
+if (require.main === module) {
+  const sets = process.argv.slice(2).map(a => { const [label, file] = a.split('='); return { label, R: JSON.parse(fs.readFileSync(file, 'utf8')) }; });
+  for (const { label, R } of sets) {
+    if (R[0] && R[0].fights) {
+      const { ok, F } = descentSummary(label, R);
+      fightSummary(label + ' (all fights)', F);
+      relicSummary(ok);
+      telemetry(label, ok, F);
+    } else {
+      fightSummary(label, R.filter(r => !r.error));
+      telemetry(label, null, R.filter(r => !r.error));
+      const errs = R.filter(r => r.error); if (errs.length) console.log('  ERRORS', errs.length, errs[0].error.split('\n')[0]);
+    }
   }
 }

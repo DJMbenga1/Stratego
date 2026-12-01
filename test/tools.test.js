@@ -451,3 +451,46 @@ test('the bot prods a likely trap beside its 3 rather than gamble the 3, and pla
     for (const id of ['prod', 'softShoes', 'pincer']) assert.ok(t.held.includes(id + '|player'), id + ' held');
   }
 });
+
+/* ---------- Review fixes (pass 2) ---------- */
+test('Soft Shoes with the Kennel: a runner in the Assassin’s face keeps it on a two-square step, as a true 1 in shoes may make it', () => {
+  // The Kennel's pack makes any two-square step of the side read as a pack step; a face that may itself step two
+  // by the side's public rules (a 1 in Soft Shoes, a runner) is not given away by it. A 4's face still breaks.
+  const s = hand([['runner', 6, 3], ['runner', 6, 6], ['assassin', 7, 0], ['major', 7, 1], ['banner', 7, 7]],
+    [['major', 1, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { softShoes: true, masks: 2, pack: ['warlord', 'runner', 'martyr'] } });
+  s.phase = 'deploy';
+  assert.ok(Engine.setMask(s, 'p0', 'assassin'));
+  assert.ok(Engine.setMask(s, 'p1', 'major'));
+  s.phase = 'battle';
+  let ev = Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
+  assert.equal(ev.packStep, true, 'the step reads as the pack’s');
+  assert.equal(Engine.byId(s, 'p0').mask, 'assassin', 'the disguise holds');
+  assert.ok(!ev.notes.some(n => n.kind === 'maskBroken'));
+  s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] };
+  ev = Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 6 });
+  assert.equal(Engine.byId(s, 'p1').mask, null, 'a 4 may not step two: its face breaks');
+  // Without Soft Shoes a 1 may not step two either: the Assassin's face breaks on the same move.
+  const t = hand([['runner', 6, 3], ['assassin', 7, 0], ['banner', 7, 7]], [['major', 1, 3], ['banner', 0, 0], ['runner', 0, 7]],
+    { player: { masks: 1, pack: ['warlord', 'runner', 'martyr'] } });
+  t.phase = 'deploy'; assert.ok(Engine.setMask(t, 'p0', 'assassin')); t.phase = 'battle';
+  Engine.applyMove(t, { pieceId: 'p0', r: 4, c: 3 });
+  assert.equal(Engine.byId(t, 'p0').mask, null);
+});
+
+test('Pincer’s note on the attack card shows only where the engine gives the tie to you: not against a horror that wins ties too', () => {
+  // Your 4 at e4 (4,3) attacks the Sitter at d4 (3,3); your other 4 stands beyond it at c4 (2,3); a second horror
+  // stands beside the defender. Against a master whose doctrine wins ties (formation), the tie stands: both fall.
+  const mk = enemyMods => hand([['major', 4, 3], ['major', 2, 3], ['banner', 7, 7]], [['major', 3, 3], ['runner', 3, 2], ['banner', 0, 0], ['seer', 0, 7]],
+    { player: { pincer: true }, enemy: enemyMods });
+  let s = mk({ formation: true });
+  const v = Engine.viewFor(s, 'player');
+  assert.ok(Engine.pincerAnvil(v, Engine.byId(v, 'p0'), Engine.byId(v, 'e0')), 'the anvil stands');
+  assert.equal(Engine.pincerWins(v, Engine.byId(v, 'p0'), Engine.byId(v, 'e0'), 'major'), false, 'no note: the horror wins ties too');
+  assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 }).attack.result, 'both');
+  // Without the horror's tie rule the note shows, and the engine agrees.
+  s = mk({});
+  const w = Engine.viewFor(s, 'player');
+  assert.equal(Engine.pincerWins(w, Engine.byId(w, 'p0'), Engine.byId(w, 'e0'), 'major'), true);
+  assert.equal(Engine.pincerWins(w, Engine.byId(w, 'p0'), Engine.byId(w, 'e0'), 'colonel'), false, 'no tie with another rank');
+  assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 }).attack.result, 'attacker');
+});

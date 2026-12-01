@@ -1009,8 +1009,9 @@
       if (p.type === 'mine') p.moveOnce = 0;
       // A disguise can't survive doing something its false rank can't do.
       const maskPack = pk && p.mask && pk.indexOf(p.mask) >= 0;
-      // A rule that lets the false rank step that far (Soft Shoes for a false 1) keeps it.
-      if (p.mask && !s.mods[me].masksHold && (!INFO[p.mask].mover || (dist > 1 && stepReach(s.mods[me], p.mask) < dist) || (packStep && !maskPack))) {
+      // A rule that lets the false rank step that far (Soft Shoes for a false 1) keeps it, and so does a pack's
+      // two-square step when the false rank may itself step two by the side's public rules (a runner, a 1 in shoes).
+      if (p.mask && !s.mods[me].masksHold && (!INFO[p.mask].mover || (dist > 1 && stepReach(s.mods[me], p.mask) < dist) || (packStep && !maskPack && stepReach(s.mods[me], p.mask) < 2))) {
         ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' });
         p.mask = null;
       }

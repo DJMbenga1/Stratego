@@ -238,6 +238,14 @@
       const f = Engine.inBounds(s, def.r + dr, def.c + dc) && Engine.pieceAt(s, def.r + dr, def.c + dc);
       return f && f.alive && f.owner === att.owner && f.id !== att.id ? f : null;
     };
+    // Whether att attacking def wins a tie against a defender of type t by Pincer (for the attack card's note): the
+    // same pipeline as the fight, on the same options, so a defender that wins ties too (formation, tiesWin, a
+    // captain's or warlord's Steady) leaves it a tie in both. s may be a view; positions and mods are public.
+    Engine.pincerWins = (s, att, def, t) => {
+      if (!INFO[t] || !INFO[t].mover || INFO[t].rank !== INFO[att.type].rank) return false;
+      const x = Engine.explain(att.type, t, Engine.fightOpts(s, att.id, def.id, { defType: t }));
+      return x.result === 'attacker' && x.by.indexOf('pincer') >= 0;
+    };
 
     // Prodding Rod: twice a fight, instead of moving, the holder's 3 (or a piece with Forgery-sense) prods one hidden
     // enemy piece beside it. A trap is revealed; anything else is marked "not a trap" (a fact, so the pencil marks
@@ -296,8 +304,13 @@
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
           if (p.owner !== side || p.type === 'banner' || s.phase !== 'battle' || !(s.uses[side].conscription > 0)) return;
+          // Falls are counted as they happen (kept in s.memo; a fall is public), not as the dead now lying, so a
+          // piece raised in between (Raise, the Restorer's mend) does not undo one of the three.
+          const cm = (s.memo && s.memo[side] && s.memo[side].conscription) || null;
+          const falls = ((cm && cm.falls) || 0) + 1;
+          fx.memo(side, 'conscription', { falls });
+          if (falls < 3) return;
           const dead = s.pieces.filter(q => q.owner === side && !q.alive && q.type !== 'banner');
-          if (dead.length < 3) return;
           const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0);
           if (!pool.length) return;
           const low = Math.min(...pool.map(q => INFO[q.type].rank));
@@ -314,7 +327,9 @@
 
     // Vengeance: when one of the holder's 5s, 6s or 7s is destroyed, on the holder's next turn one of its pieces that
     // stood beside it may move twice (one avenger; it does not stack: a second officer falling before then only adds
-    // its neighbours to the same chance). Kept in s.memo (public): { among, on }, live on the holder's turn whose
+    // its neighbours to the same chance). Every living piece of the holder beside it is listed, traps and the Volume
+    // too (one that cannot move simply never moves): the list and its count are public, and leaving out the ones
+    // that cannot move would tell the other side which hidden pieces are traps. Kept in s.memo (public): { among, on }, live on the holder's turn whose
     // count of finished turns is `on`. After the avenger's first move that turn the second is armed (the arm guard
     // grants it only with a legal move); the chance lapses at the end of that turn.
     const OFFICER = t => INFO[t].mover && INFO[t].rank >= 5;
@@ -329,7 +344,7 @@
           const ids = [];
           for (const [dr, dc] of Engine.DIRS) {
             const q = Engine.pieceAt(s, p.r + dr, p.c + dc);
-            if (q && q.alive && q.owner === side && INFO[q.type].mover) ids.push(q.id);
+            if (q && q.alive && q.owner === side) ids.push(q.id);
           }
           if (!ids.length) return;
           const on = liveTurn(s, side), cur = vengeanceOf(s, side);
