@@ -28,6 +28,8 @@
    * army: that side's composition. facts: optional {pieceId: [types ruled out]} (what rules taught, s.facts).
    * opts.zones: optional [{ids, type, n}]: exactly n of those pieces are of type (s.zones; revealed and fallen
    * members already taken out by the engine, with n lowered for each that was of the type).
+   * opts.farTypes: optional { type: span } (Engine.farTypes of that side's mods: Soft Shoes): a piece whose
+   * longest move (far) is within a type's span may be that type as well as a runner.
    * Returns { pieces: {id: {cands, probs}}, remaining, hiddenCount, consistent, relaxed, dropped }. */
   function deduce(pieces, army, facts, opts) {
     opts = opts || {};
@@ -45,7 +47,7 @@
     const DROPPED = [[], ['far'], ['far', 'moved'], ['far', 'moved', 'start'], ['far', 'moved', 'start', 'rules']];
     let res;
     for (let i = 0; i < tries.length; i++) {
-      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i]);
+      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i], opts.farTypes || {});
       if (res.consistent) { res.relaxed = i > 0; res.dropped = DROPPED[i]; return res; }
     }
     res.relaxed = true;
@@ -53,7 +55,9 @@
     return res;
   }
 
-  function solve(pieces, army, exclude, zones, use) {
+  function solve(pieces, army, exclude, zones, use, farTypes) {
+    // A long move marks a runner, or a kind a public rule lets step that far (Soft Shoes: a 1, up to two squares).
+    const farOk = (p, t) => INFO[t].far || (farTypes[t] > 0 && (p.far || 0) <= farTypes[t]);
     // A face known from the start (seen 'start') is dropped in the fourth try: the piece counts as hidden.
     const shown = p => p.revealed && p.type && (use.start || p.seen !== 'start' || !p.alive);
     const remaining = {};
@@ -78,7 +82,7 @@
     for (const p of hidden) {
       const ex = use.ex ? (exclude[p.id] || []) : [];
       const allowed = types.filter(t =>
-        (!use.moved || !p.moved || INFO[t].mover) && (!use.far || !p.movedFar || INFO[t].far) && ex.indexOf(t) < 0);
+        (!use.moved || !p.moved || INFO[t].mover) && (!use.far || !p.movedFar || farOk(p, t)) && ex.indexOf(t) < 0);
       // Pieces of one class are interchangeable: the same allowed set and the same zones.
       const inZones = zs.map((z, i) => (z.members.has(p.id) ? i : -1)).filter(i => i >= 0);
       const key = allowed.join(',') + '|' + inZones.join(',');
@@ -163,6 +167,14 @@
     return { pieces: out, remaining, hiddenCount: hidden.length, consistent };
   }
 
+  /* The pencil marks of `view.side` on the other side's pieces, from that view alone: its facts, zones and the
+   * movement the other side's public rules allow (Engine.farTypes). Every caller that reads a view uses this. */
+  function ofView(view, opts) {
+    const opp = Engine.opponent(view.side);
+    return deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts,
+      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]) }, opts || {}));
+  }
+
   /* Probability distribution over an opponent piece's type. */
   function distOf(belief, piece) {
     if (piece.revealed && piece.type) return { [piece.type]: 1 };
@@ -183,5 +195,5 @@
     return o;
   }
 
-  return { deduce, distOf, attackOdds };
+  return { deduce, ofView, distOf, attackOdds };
 });

@@ -44,6 +44,10 @@ function playFight(run, player, rng) {
     if (g.turn === 'player') {
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       const a = player.act(run, rng, t.decisions);
+      if (a.action) {
+        const ev = Run.useAction(run, a.action.id, a.action.target);
+        if (ev) { t.actions = t.actions || {}; t.actions[a.action.id] = (t.actions[a.action.id] || 0) + 1; tally(t, ev); record(t, g, ev, known); continue; }
+      }
       const mv = a.move;
       if (!mv) break;
       if (mv.attack) {
@@ -121,6 +125,12 @@ function record(t, g, ev, known, label) {
     const k = e.rule + '|' + e.side;
     t.fired[k] = (t.fired[k] || 0) + 1;
   }
+  // Rules that bend a move or a clash without a firing of their own: a tie Pincer won (named in the clash), and a
+  // 1's two-square move under Soft Shoes. Counted here so the rule tables see them.
+  const bump = k => { t.fired[k] = (t.fired[k] || 0) + 1; };
+  if (ev.attack && (ev.attack.by || []).indexOf('pincer') >= 0) bump('pincer|' + ev.side);
+  if (ev.from && ev.to && ev.type && INFO[ev.type] && INFO[ev.type].rank === 1 && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) === 2 &&
+      !ev.tunnel && g.mods[ev.side] && g.mods[ev.side].softShoes) bump('softShoes|' + ev.side);
   const causeOf = ev.revealCause || {};
   const reveals = ev.allReveals || ev.reveals || [];
   for (const id of reveals) {

@@ -56,8 +56,8 @@
     const out = [];
     const dog = MS.pack && MS.pack.indexOf(type) >= 0;
     const its = yours ? 'your' : 'its';
-    out.push(I.far ? 'Moves any distance in a straight line, and can attack at the end of the run.' : dog ? 'Moves one or two squares in a line: up, down, left or right.' : 'Moves one square: up, down, left or right.');
     const r = I.rank;
+    out.push(I.far ? 'Moves any distance in a straight line, and can attack at the end of the run.' : dog || (r === 1 && MS.softShoes) ? 'Moves one or two squares in a line: up, down, left or right.' : 'Moves one square: up, down, left or right.');
     const below = r > 1 ? (r === 2 ? 'rank 1' : `ranks ${r - 1} and below`) : null;
     const tieRule = M => M.tiesWin || (type === 'warlord' && M.warlordTies) || (type === 'captain' && M.captainTies);
     const winsTies = tieRule(MS), losesTies = tieRule(MO);
@@ -78,6 +78,10 @@
     if (MO.formation) out.push(`Loses tied fights to ${yours ? 'a horror' : 'a piece of yours'} with another of ${yours ? 'its' : 'yours'} beside it, unless it wins ties too.`);
     if (dog) out.push(yours ? 'Wins tied fights when it attacks beside another of your dogs.' : `Wins tied fights when it attacks beside another of its ${MS.pack.map(t => plural('enemy', t)).join(' or ')}.`);
     if (MS.tunnel) out.push('Can tunnel under one square of shelving, water or rock (never an Eye) to the open square beyond.');
+    if (MS.pincer) out.push(`Pincer: wins a tied fight it starts when another of ${yours ? 'your pieces' : 'its pieces'} stands just beyond the ${yours ? 'horror' : 'piece'} it attacks, in the line of the attack.`);
+    if (MO.pincer) out.push(`Loses a tied fight to ${yours ? 'a horror' : 'a piece of yours'} that attacks it with another of ${yours ? 'its' : 'yours'} standing just beyond it, in the line of the attack (Pincer).`);
+    if (r === 1 && MS.softShoes) out.push(`Soft Shoes: its two squares cross an empty square, and it can attack at the end. A two-square move marks it only as a runner or a 1.`);
+    if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: twice a fight, instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
     if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer (twice a fight).`);
     return out;
   }
@@ -209,6 +213,21 @@
       works: 'Attacking into a crowd; Final Transmission; Dynamite.', against: 'Lone horrors: with none hidden beside the fallen one, nothing is learned.',
       howto: 'Captured Orders: when your attack destroys a horror, you learn which hidden horrors beside it outrank it.',
       mods: { capturedOrders: true } },
+    prodding_rod:   { name: 'Prodding Rod', icon: 'r_rod', rarity: 'common', price: 60, tags: ['engineer', 'probe', 'trap'],
+      text: 'Twice a fight, instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. The prodding piece is revealed.',
+      works: 'Masters walled in traps; Annotated Catalogue; the Dig’s tunnels.', against: 'A hurried fight: each prod costs your turn and shows the horrors your 3.',
+      howto: 'Prodding Rod (K): instead of moving, your 3 prods a hidden horror beside it. A trap is revealed; anything else is marked “not a trap”. Your 3 is revealed.',
+      mods: { prod: true } },
+    soft_shoes:     { name: 'Soft Shoes', icon: 'r_shoes', rarity: 'common', price: 55, tags: ['deceive', 'tempo'],
+      text: 'Your 1s may move two squares in a straight line across an empty square. The horrors know it: a piece of yours that moved two squares may be a 1 or a runner.',
+      works: 'The 1 that hunts the 7; Dynamite; martyrs sent deep.', against: 'Light-footed 1s, which move two squares already.',
+      howto: 'Soft Shoes: your 1s may move two squares in a line. A two-square move then marks “a runner or a 1”; a longer run still marks a runner.',
+      mods: { softShoes: true } },
+    pincer:         { name: 'Pincer', icon: 'r_pincer', rarity: 'common', price: 60, tags: ['flank', 'swarm'],
+      text: 'Your attacking piece wins a tied fight if another of your pieces stands on the square just beyond the horror, in the line of the attack.',
+      works: 'Runners slipped behind the horror line; the Dig’s tunnels; the Kennel’s dogs.', against: 'Flanders Medal and the Grand Army’s formation, which already win many of the same ties.',
+      howto: 'Pincer: your attacker wins a tie when another of your pieces stands just beyond the horror, in the line of the attack (hammer and anvil).',
+      mods: { pincer: true } },
   };
   // What a relic's card calls it.
   const RARITY_WORD = { rare: 'Rare relic', uncommon: 'Uncommon relic', legendary: 'Legendary relic' };
@@ -293,6 +312,7 @@
     for (const k of PASSIVE_DOCTRINE) if (P.mods && P.mods[k]) out[k] = Array.isArray(P.mods[k]) ? P.mods[k].slice() : P.mods[k];
     return Object.keys(out).length ? out : { formation: true };
   }
+  const list1 = k => (k.length > 1 ? k.slice(0, -1).join(', ') + ' and ' + k[k.length - 1] : k[0]);
   /* The horrors' doctrine in rules, one line each, from the mods they actually carry. */
   function doctrineLines(m) {
     if (!m) return [];
@@ -310,6 +330,9 @@
     if (m.tunnel) out.push('Its pieces can tunnel under one square of shelving, water or rock (never an Eye) to the open square beyond.');
     if (m.transmission) out.push(`Final Transmission: when one of its 2s falls to a piece of yours, it learns which of your hidden pieces beside your piece outrank it. Twice a fight.`);
     if (m.tripwire) out.push(`Tripwire: when one of its traps destroys a piece of yours, it learns which of your hidden pieces beside that piece’s square are rank 4 or higher. Three times a fight.`);
+    if (m.prod) out.push(`Prodding Rod: twice a fight, instead of moving, one of its ${E('sapper')} prods a hidden piece of yours beside it: a trap is revealed, anything else is marked “not a trap”. The prodder is revealed.`);
+    if (m.softShoes) out.push(`Soft Shoes: its ${list1(Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank === 1).map(E))} may move two squares in a line. A two-square move of its marks a runner or a 1.`);
+    if (m.pincer) out.push('Pincer: its attacking piece wins a tied fight when another of its pieces stands just beyond yours, in the line of the attack.');
     if (m.capturedOrders) out.push(`Captured Orders: when it wins an attack, it learns which of your hidden pieces beside the fallen one outrank it. Twice a fight.`);
     if (m.captainTies && m.warlordTies) out.push(`Its ${E('captain')} and its ${E('warlord')} win tied fights.`);
     else if (m.captainTies) out.push(`Its ${E('captain')} win tied fights.`);
@@ -318,7 +341,7 @@
     if (m.anyWithdraw) out.push(`${times(m.anyWithdraw)} a fight, an attack of its that would lose draws back instead. Both pieces are still revealed.`);
     if (m.extraWithdraw) out.push(`Its ${E('seer')} can draw back from ${m.extraWithdraw + 1} losing attacks a fight, not one.`);
     if (m.sapperWithdraw) out.push(`Its ${E('sapper')} can draw back from one losing attack a fight.`);
-    if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies) out.push('If your piece wins ties too, the tie stands: both fall.');
+    if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies || m.pincer) out.push('If your piece wins ties too, the tie stands: both fall.');
     return out;
   }
   /* Which horror kinds a doctrine changes, for marking the Ranks ladder. */
@@ -701,10 +724,10 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
+  const FIRED_KIND = { prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
+  const RULE_ICON = { prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -730,7 +753,7 @@
    * it. ctx = { attSide, result, attType, defType, observer, relics, startId, bossId }. The tie rules belong to the side that won,
    * the exceptions to the attacker, the protections to the defender. */
   const BY_OWNER = { exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def' };
-  const BY_TIE = ['formation', 'rally', 'pack', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
+  const BY_TIE = ['formation', 'rally', 'pack', 'pincer', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
   function clashBy(by, ctx) {
     ctx = ctx || {};
     const def = ctx.attSide === 'player' ? 'enemy' : 'player';
@@ -750,6 +773,7 @@
         exception: () => `The exception: a 1 that attacks the 7 strikes it down.`,
         formation: () => `${named('Formation')}: ${w} piece with a friend beside it won the tie.`,
         rally: () => `Rallying: ${w} piece beside a Rallying piece won the tie.`,
+        pincer: () => `${named('Pincer')}: ${w} piece won the tie, with a friend just beyond its foe.`,
         pack: () => `${named('The pack')}: ${w} dog beside another dog won the tie.`,
         steady: () => `Steady: ${w} piece won the tie.`,
         tiesWin: () => `${named('Ties win')}: ${w} piece won the tie.`,
@@ -774,7 +798,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
+  const RULE_NAMES = { prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
@@ -790,6 +814,9 @@
     raise: 'Raise: a fallen piece stands up again, face down, on the back row. Free of the turn; the Order pays in sanity.',
     transmission: 'Final Transmission: a 2 that falls to a ranked piece sends word of the pieces round its killer: each hidden one beside it outranks the killer, or does not. It never names a piece, it is always true, and it stays on each piece’s card, with a badge on the board (≥5: rank 5 or higher). Twice a fight.',
     tripwire: 'Tripwire: a trap that destroys an attacker tells which hidden pieces beside the attacker’s square are rank 4 or higher. A 3 clears a trap without setting the wire off. What it told stays on each piece’s card, with a badge on the board. Three times a fight.',
+    prod: 'Prodding Rod (K): instead of moving, a 3 (or a piece with Forgery-sense) prods a hidden piece beside it. A trap is turned face up; anything else is marked “not a trap” on its card. The prodder is revealed, and the turn passes. Twice a fight.',
+    softShoes: 'Soft Shoes: the holder’s 1s may move two squares in a straight line across an empty square. Both sides know it, so a two-square move marks “a runner or a 1” in the pencil marks; a longer run still marks a runner.',
+    pincer: 'Pincer: an attacker wins a tied fight when another of its side’s pieces stands on the square just beyond the defender, in the line of the attack. Hammer and anvil: slip a cheap piece behind a horror, then strike from the other side.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Twice a fight.',
   };
   const FIRED = (() => {
@@ -809,6 +836,14 @@
     };
   })();
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.withdraw;
+  /* Prodding Rod: e.ids [prodder, target]; e.data { trap, by, sense }. The prodder is revealed, so both sides
+   * may name it; the target is named only by its square. */
+  FIRED.prod = (e, o, g) => {
+    const p = g && Engine.byId(g, e.ids[1]), at = p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : '';
+    const holder = e.side === o, by = short(e.side, e.data.by) + (e.data.sense ? ' (Forgery-sense)' : '');
+    const what = e.data.trap ? 'a trap, now face up' : 'not a trap';
+    return holder ? `Prodding Rod: your ${by} prods the horror${at}: ${what}.` : `Prodding Rod: their ${by} prods your piece${at}: ${what}.`;
+  };
   /* A comparison (Final Transmission, Tripwire, Captured Orders): its holder is told how many of the hidden pieces
    * beside a square stand on each side of the line, never which; the other side is told only that it was asked.
    * e.data: { at, n, hi, ref, rank }; the reference piece (the killer, or the fallen) is always the other side's. */

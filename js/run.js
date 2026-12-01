@@ -500,14 +500,24 @@
     return res;
   }
 
-  /* A free action of the player's (Engine.ACTIONS: Forward!, Sleight), counted for the end card. Returns the
-   * event, or null when it is not allowed. (Raise goes through Run.raise, which pays its sanity.) */
+  /* An action of the player's (Engine.ACTIONS: Forward!, Sleight, Prod), counted for the end card. A horror it
+   * shows (a prodded trap) costs the sighting's sanity, as every sighting does. Returns the event, or null when it
+   * is not allowed. (Raise goes through Run.raise, which pays its sanity.) A turn-using action (Prod) passes the
+   * turn: the horrors move next. */
   function useAction(run, id, target) {
     const g = run.fight && run.fight.game;
     if (!g) return null;
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
-    if (ev) tally(run, ev.fired);
+    if (!ev) return null;
+    actionCosts(run, ev);
     return ev;
+  }
+  function actionCosts(run, ev) {
+    const res = { reveals: [], sanityLoss: 0 };
+    applyRevealCosts(run, ev.reveals, res);
+    ev.sanityLoss = res.sanityLoss;
+    grieve(run, ev);
+    tally(run, ev.fired);
   }
 
   /* The Mourner feels every loss of sanity, and learns what one of your hidden pieces is. */
@@ -539,6 +549,12 @@
   function enemyMove(run, rng) {
     const g = run.fight.game;
     const view = Engine.viewFor(g, 'enemy');
+    // A turn-using action, when the horrors hold one and it is worth more than a move (AI.chooseAction).
+    const a = AI.chooseAction(view);
+    if (a) {
+      const ev = Engine.useAction(g, 'enemy', a.id, a.target);
+      if (ev) { actionCosts(run, ev); return ev; }
+    }
     const move = AI.chooseMove(view, { rng: rng || rngOf(run) });
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
     return act(run, move, estimate);

@@ -42,6 +42,23 @@ function evaluate(s, cfg) {
   let v = 0;
   const pb = s.pieces.find(p => p.owner === 'player' && p.type === 'banner');
   const eb = s.pieces.find(p => p.owner === 'enemy' && p.type === 'banner');
+  // The tools (docs/ROGUELIKE.md 5), valued in each sampled world: a 3 that can still prod, standing beside a
+  // hidden trap, is a prod waiting to be made; a piece beside a horror of its own rank with a friend beyond it
+  // (Pincer's anvil) wins that tie.
+  const pm = s.mods && s.mods.player;
+  if (pm && (pm.prod || pm.pincer)) {
+    const prodLeft = pm.prod && s.uses && s.uses.player && s.uses.player.prod > 0;
+    for (const p of s.pieces) {
+      if (!p.alive || p.owner !== 'player' || !INFO[p.type].mover) continue;
+      const canProd = prodLeft && (p.type === 'sapper' || (p.quirks || []).indexOf('sense') >= 0);
+      for (const [dr, dc] of Engine.DIRS) {
+        const q = Engine.inBounds(s, p.r + dr, p.c + dc) && Engine.pieceAt(s, p.r + dr, p.c + dc);
+        if (!q || q.owner !== 'enemy') continue;
+        if (canProd && q.type === 'mine' && !q.revealed) { v += cfg.prodWeight != null ? cfg.prodWeight : 0.5; break; }
+        if (pm.pincer && INFO[q.type].mover && INFO[q.type].rank === INFO[p.type].rank && Engine.pincerAnvil(s, p, q)) v += (cfg.pincerWeight != null ? cfg.pincerWeight : 0.15) * pieceValue(q.type, 'enemy', s);
+      }
+    }
+  }
   for (const p of s.pieces) {
     if (!p.alive) continue;
     const val = pieceValue(p.type, p.owner, s);
@@ -69,7 +86,7 @@ function playerBelief(g, blind) {
   let opp = view.pieces.filter(p => p.owner === 'enemy');
   // blind: knows the army list and what has been revealed, but draws no conclusions from movement.
   if (blind) opp = opp.map(p => Object.assign({}, p, { moved: false, movedFar: false }));
-  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones });
+  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones, farTypes: Engine.farTypes(view.mods.enemy) });
 }
 
 /* A full game state built from the player's view, with each hidden horror given a type drawn from the belief.
@@ -137,6 +154,9 @@ function searchMove(g, cfg, rng, tele) {
   if (scored.length === 1) return scored[0].m;
   const cands = scored.slice(0, cfg.width || 10);
   const belief = playerBelief(g, cfg.blind);
+  // With prods left, the move that brings a 3 (or a piece with Forgery-sense) nearest a hidden horror that may be a
+  // trap is always looked at too: the one-ply scores never send a 3 to stand beside a suspected trap.
+  for (const m of prodApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   const K = cfg.samples || 8, depth = cfg.depth || 8;
   const worlds = [];
   for (let k = 0; k < K; k++) { const w = sampleWorld(g, belief, rng); if (w) worlds.push({ w, seed: (rng() * 4e9) >>> 0 }); }
@@ -162,6 +182,23 @@ function searchMove(g, cfg, rng, tele) {
     tele.push({ n: scored.length, best: vs[0], second: vs[1], worst: vs[vs.length - 1], oneplyAgrees: results[0].m === cands[0].m });
   }
   return results[0].m;
+}
+
+function prodApproach(view, belief, scored) {
+  const u = view.uses && view.uses.player;
+  if (!view.mods.player.prod || !u || !(u.prod > 0)) return [];
+  const sus = view.pieces.filter(q => q.owner === 'enemy' && q.alive && !q.revealed && ((belief.pieces[q.id] || {}).probs || {}).mine >= 0.15);
+  if (!sus.length) return [];
+  const d = (r, c) => Math.min(...sus.map(q => Math.abs(q.r - r) + Math.abs(q.c - c)));
+  let best = null, bd = 0;
+  for (const x of scored) {
+    if (x.m.attack) continue;
+    const p = view.pieces.find(q => q.id === x.m.pieceId);
+    if (!(p.type === 'sapper' || (p.quirks || []).indexOf('sense') >= 0)) continue;
+    const gain = d(p.r, p.c) - d(x.m.r, x.m.c);
+    if (gain > bd) { bd = gain; best = x; }
+  }
+  return best ? [best] : [];
 }
 
 function entropy(dist) { let h = 0; for (const t in dist) if (dist[t] > 0) h -= dist[t] * Math.log2(dist[t]); return h; }
@@ -221,6 +258,7 @@ const RELIC_WORTH = {
   funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 4, revolver: 4, grimoire: 5, telescope: 3, salt: 4,
   psalm: 5, torn_page: 6, smelling_salts: 6,
   transmission: 5, tripwire: 4, captured_orders: 6,
+  prodding_rod: 4, soft_shoes: 4.5, pincer: 5,
 };
 // A relic the table above does not know is worth what its tags promise (docs/ROGUELIKE.md 5: reward affinity).
 const TAG_WORTH = { probe: 1, intel: 1.5, deceive: 1.5, fort: 1, engineer: 1, tempo: 2, flank: 1.5, swarm: 1, elite: 1.5, attrition: 1, trap: 0.5 };
@@ -358,9 +396,18 @@ function makePlayer(kind, cfg) {
   return {
     kind, cfg,
     deploy(run, rng) { forwardTrap(run.fight.game); return applyMasks(run.fight.game, cfg.mask, rng); },
-    // Returns { move }.
+    // Returns { move }, or { action: { id, target } } for a turn-using action (Prodding Rod), chosen from the
+    // player's view by the same rule the horrors use (AI.chooseAction): prod a likely trap beside a 3 rather than
+    // gamble the 3 on it.
     act(run, rng, tele) {
       const g = run.fight.game;
+      if (cfg.actions !== false) {
+        const view = Engine.viewFor(g, 'player');
+        if (Object.values(Engine.ACTIONS).some(A => A.kind === 'turn' && A.canUse(view, 'player'))) {
+          const a = AI.chooseAction(view, { belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1 });
+          if (a) return { action: a };
+        }
+      }
       if (cfg.search) return { move: searchMove(g, cfg, rng, tele) };
       return { move: AI.chooseMove(Engine.viewFor(g, 'player'), { rng }) };
     },

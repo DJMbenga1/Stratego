@@ -123,7 +123,7 @@
   function playerBelief() {
     const g = game();
     const v = Engine.viewFor(g, 'player');
-    return Deduce.deduce(v.pieces.filter(p => p.owner === 'enemy'), v.armies.enemy, v.facts, { zones: v.zones });
+    return Deduce.ofView(v);
   }
   const enemyBelief = () => AI.beliefs(Engine.viewFor(game(), 'enemy'));
   // The odds of p attacking q, built by the engine's own Engine.fightOpts on the player's view, so they count
@@ -210,6 +210,7 @@
     const p = Engine.pieceAt(g, r, c);
     if (g.phase === 'deploy') return deployClick(r, c, p);
     if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') { if (p) ui.inspect = p.id; return render(); }
+    if (ui.prodMode) return prodClick(p);
     if (ui.sleightMode) {
       const ok = Engine.sleightPieces(g, 'player');
       if (!p || !ok.includes(p)) { ui.sleightMode = false; ui.sleightFirst = null; return render(); }
@@ -237,6 +238,28 @@
     } else if (p) ui.inspect = p.id;
     else ui.sel = null;
     render();
+  }
+
+  /* Prodding Rod (K): pick the prodder (your 3, or a piece with Forgery-sense; chosen for you when only one can
+   * prod), then the hidden horror beside it. Anything else cancels. The prod is your turn. */
+  const prodTargets = () => Engine.ACTIONS.prod.targets(Engine.viewFor(game(), 'player'), 'player');
+  function prodBy() {
+    const ts = prodTargets(), bys = [...new Set(ts.map(t => t.by))];
+    return ui.prodBy && bys.indexOf(ui.prodBy) >= 0 ? ui.prodBy : bys.length === 1 ? bys[0] : null;
+  }
+  function prodClick(p) {
+    const ts = prodTargets(), by = prodBy();
+    if (p && p.owner === 'player' && ts.some(t => t.by === p.id)) { ui.prodBy = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
+    const pick = p && ts.filter(t => t.at === p.id && (!by || t.by === by));
+    if (!pick || pick.length !== 1) { ui.prodMode = false; ui.prodBy = null; return render(); }
+    ui.prodMode = false; ui.prodBy = null; ui.sel = null;
+    const before = snapshot();
+    const ev = Run.useAction(run, 'prod', pick[0]);
+    if (!ev) return render();
+    const gm = game();
+    if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
+    handleEvent(ev, before, '');
+    if (gm.phase === 'battle' && gm.turn === 'enemy') { const t = ++fightToken; setTimeout(() => enemyTurn(t), 900); }
   }
 
   function playerMove(mv) {
@@ -334,10 +357,11 @@
     ui.flips = g.pieces.filter(p => p.alive && p.revealed && !before.revealed.has(p.id)).map(p => p.id);
     ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id)).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type }));
     ui.clashAt = ev.attack ? ev.to : null;
-    ui.arrive = !ev.attack ? ev.pieceId : null;
+    ui.arrive = !ev.attack && !ev.action ? ev.pieceId : null;
     const fired = Engine.firedFor(ev, 'player');
     const items = [];
-    if (ev.attack) {
+    if (ev.action) { /* an action (Prod): its firings say it all */ }
+    else if (ev.attack) {
       // A draw-back is told by the clash itself; the line carries the rule's icon (the Lantern, say).
       const { text, cls } = describeClash(ev), by = clashByLines(ev), w = fired.find(e => e.data && e.data.kind === 'withdraw');
       items.push(line([text, ...by].join(' ') + note, 'reveal', cls, w ? { icon: C.ruleIcon(w.rule, w.side, run.relics), rule: w.rule } : null));
@@ -361,6 +385,9 @@
       ruleTips(fired);
       if (ev.attack && ev.side === 'player' && !ev.attack.defWasRevealed) tip('reveal');
       if (ev.attack && ev.attack.defType === 'mine' && ev.side === 'player') tip('trap');
+      if (ev.attack && (ev.attack.by || []).indexOf('pincer') >= 0) tip('rule_pincer');
+      // Soft Shoes: a 1's two-square move, or any two-square move by a side that holds it, read as "a runner or a 1".
+      if (ev.far && !ev.attack && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) === 2 && g.mods[ev.side].softShoes) tip('rule_softShoes');
       if (ev.side === 'enemy' && !ev.attack && !ev.wasRevealed && ev.firstMove) tip('moved');
       if (g.pieces.some(p => p.owner === 'player' && !p.alive && p.type !== 'banner') && g.phase === 'battle') tip('fallen');
     }
@@ -370,7 +397,7 @@
       else if (r === 'both') SND.play('trade');
       else if ((r === 'attacker' || r === 'capture') === mine) SND.play('win');
       else SND.play('lose');
-    } else SND.play('move');
+    } else SND.play(ev.action ? 'select' : 'move');
     if (ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('reveal'), 120);
     if (ev.ambush) { bigText('Ambush!'); setTimeout(() => SND.play('ambush'), 250); }
     if (ev.called || ev.mended || ev.grief || ev.followed || ev.moths || ev.litCorner || (ev.lamped && ev.lamped.length) || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
@@ -416,7 +443,12 @@
     if (ev.side === 'player') return `You moved your ${pl('player', ev.type)} ${from} → ${to}.`;
     if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.`;
     const help = deduceMode() !== 'off';
-    if (ev.far) return `A hidden horror flew ${from} → ${to}.` + (help ? ` Only a ${E('runner')} can do that.` : '');
+    if (ev.far) {
+      // Soft Shoes on their side: a two-square move may be one of their 1s as well (Engine.farTypes).
+      const span = Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]), g = game();
+      const also = Object.keys(Engine.farTypes(g && g.mods.enemy)).filter(t => Engine.farTypes(g.mods.enemy)[t] >= span);
+      return `A hidden horror flew ${from} → ${to}.` + (help ? ` Only a ${E('runner')}${also.length ? ' or ' + also.map(E).join(' or ') : ''} can do that.` : '');
+    }
     if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
     return `A hidden horror moved ${from} → ${to}.`;
   }
@@ -739,6 +771,14 @@
     const moves = sel ? Engine.movesFor(g, sel) : [];
     const lm = g.lastMove;
     const ds = ui.deploySel;
+    // Prodding Rod: the chosen prodder ringed, the pieces it may prod (or the pieces that may prod) lit.
+    let prodLit = null;
+    if (ui.prodMode && g.phase === 'battle') {
+      const ts = prodTargets(), by = prodBy();
+      prodLit = {};
+      for (const t of ts) if (!by) prodLit[t.by] = 'can-gaze'; else if (t.by === by) prodLit[t.at] = 'can-attack';
+      if (by) prodLit[by] = 'cursor';
+    }
     const floor = run && run.mode === 'run' ? run.act : 1;
     const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
@@ -770,6 +810,7 @@
         const mv = moves.find(m => m.r === r && m.c === c);
         if (mv) cls.push(mv.attack ? 'can-attack' : 'can-move');
         if (ui.sleightMode) { const sp = Engine.pieceAt(g, r, c); if (sp && Engine.sleightPieces(g, 'player').includes(sp)) cls.push(ui.sleightFirst === sp.id ? 'cursor' : 'can-gaze'); }
+        if (prodLit) { const sp = Engine.pieceAt(g, r, c); if (sp && prodLit[sp.id]) cls.push(prodLit[sp.id]); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         let inner = '';
@@ -887,6 +928,11 @@
         } else if (A.id === 'sleight') {
           if (ui.sleightMode) hint = ui.sleightFirst ? 'Sleight: now the second piece to trade with.' : 'Sleight: choose one of your pieces that hasn’t moved.';
           acts.push(`<button type="button" class="btn ${ui.sleightMode ? 'on' : 'eld'}" data-act="sleight"${k} ${myTurn && Engine.canSleight(g, 'player') ? '' : 'disabled'}>Sleight (${uses.sleight || 0})</button>`);
+        } else if (A.id === 'prod') {
+          const can = myTurn && Engine.canAction(g, 'player', 'prod');
+          if (can) tip('rule_prod');
+          if (ui.prodMode) hint = prodBy() ? 'Prodding Rod: now the hidden horror beside it to prod. It costs your turn and shows your piece.' : 'Prodding Rod: choose your 3 (or a piece with Forgery-sense) to prod with.';
+          acts.push(`<button type="button" class="btn ${ui.prodMode ? 'on' : 'eld'}" data-act="prod"${k} ${can ? '' : 'disabled'}>${spr('r_rod', '', '')}Prod (${uses.prod || 0})</button>`);
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run);
           acts.push(`<button type="button" class="btn eld" data-act="raise"${k} ${myTurn && t ? '' : 'disabled'}>Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${Run.raisesLeft(run)})</button>`);
@@ -1272,7 +1318,11 @@
       const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
       return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [back ? 'draws back' : 'both fall', 'amb'];
     };
-    const head = `<div class="tip-sub">If your ${esc(nm('player', sel.type))} attacks</div>`;
+    // Pincer's note, only where a tie could happen: q known to be of sel's rank, or one of its candidates.
+    const ties = t => INFO[t] && INFO[t].mover && INFO[t].rank === INFO[sel.type].rank;
+    const anvil = g.mods.player.pincer && (q.revealed ? ties(q.type) : !!b && b.cands.some(ties)) && Engine.pincerAnvil(g, sel, q);
+    const head = `<div class="tip-sub">If your ${esc(nm('player', sel.type))} attacks</div>` +
+      (anvil ? `<p class="rnote"><b class="good">Pincer:</b> your ${esc(nm('player', anvil.type))} stands just beyond it, so a tie is yours.</p>` : '');
     if (q.revealed) { const [w, c] = word(q.type); return `${head}<p>It <b class="${c}">${w}</b>.</p>`; }
     const mode = deduceMode();
     if (!b || mode === 'off') return '';
@@ -1484,7 +1534,8 @@
         else { const r = $('.report'); if (r) showTip(r, 'pin'); }
         return;
       }
-      case 'sleight': ui.sleightMode = !ui.sleightMode; ui.sleightFirst = null; ui.sel = null; return render();
+      case 'sleight': ui.sleightMode = !ui.sleightMode; ui.sleightFirst = null; ui.sel = null; ui.prodMode = false; return render();
+      case 'prod': ui.prodMode = !ui.prodMode; ui.prodBy = ui.prodMode && ui.sel ? ui.sel : null; ui.sel = null; ui.sleightMode = false; return render();
       case 'raise': {
         const out = Run.raise(run);
         if (out) {
@@ -1557,7 +1608,7 @@
   function cancelAll() {
     if (modal) { modal = null; return; }
     if (tab === 'army') { tab = 'game'; return; }
-    ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null;
+    ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null;
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.

@@ -99,8 +99,7 @@
   /* ---------- Beliefs ---------- */
 
   function beliefs(view) {
-    const opp = Engine.opponent(view.side);
-    return Deduce.deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts, { zones: view.zones });
+    return Deduce.ofView(view);
   }
 
   /* From the view's side: probability that the attacker beats the defender. One of the two is the viewer's
@@ -201,13 +200,15 @@
         const d = Math.abs(q.r - r) + Math.abs(q.c - c);
         let reach = 0;
         if (d === 1) reach = 1;
-        else if ((q.r === r || q.c === c) && clearLine(q.r, q.c, r, c)) reach = -1;
+        else if ((q.r === r || q.c === c) && clearLine(q.r, q.c, r, c)) reach = d;
         if (!reach) continue;
         const dq = dist(q);
         let pr = 0;
         for (const ty in dq) {
           if (!INFO[ty].mover) continue;
-          if (reach === -1 && !INFO[ty].far) continue;
+          // Beyond one square: a runner, or a kind the other side's public rules let step that far (the pack's
+          // dogs, Soft Shoes' 1s: Engine.stepReach).
+          if (reach > 1 && Engine.stepReach(view.mods[opp], ty) < reach) continue;
           const res = out(q, p, ty, p.type, null, [r, c], ignoreId);
           if (res === 'attacker' || res === 'capture') pr += dq[ty];
           else if (res === 'both') pr += dq[ty] * 0.5;
@@ -302,5 +303,30 @@
     return scored[scored.length - 1].m;
   }
 
-  return { chooseSetup, chooseMove, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  /* A turn-using action instead of a move, from the view alone (Engine.ACTIONS), or null. Today only Prodding Rod:
+   * prod the hidden piece beside a 3 that is likeliest to be a trap, when the 3 has nothing better to do than
+   * gamble on it: the odds of a trap are real (a quarter or more), an attack on it would risk the 3, and the 3 is
+   * already known or the chance of a trap is high. Both the horrors (a master that carries it) and the playtest
+   * bot use it, so neither reads anything the view does not hold. */
+  function chooseAction(view, opts) {
+    opts = opts || {};
+    const me = view.side, A = Engine.ACTIONS.prod;
+    if (!A || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const belief = opts.belief || beliefs(view);
+    let best = null, bv = 0;
+    for (const t of ts) {
+      const p = view.pieces.find(x => x.id === t.by), q = view.pieces.find(x => x.id === t.at);
+      const dq = Deduce.distOf(belief, q), trap = dq.mine || 0;
+      if (trap < (opts.minTrap != null ? opts.minTrap : 0.25)) continue;
+      const odds = Deduce.attackOdds(p.type, dq, Engine.fightOpts(view, p, q));
+      const risk = odds.lose + odds.tie;   // a 3 never loses to a trap: the risk is the rest of what it may be
+      const v = trap * (0.5 + risk) - (p.revealed ? 0 : 0.2);
+      if (risk >= (opts.minRisk != null ? opts.minRisk : 0.2) && v > bv && (p.revealed || trap >= 0.4)) { bv = v; best = t; }
+    }
+    return best ? { id: 'prod', target: best } : null;
+  }
+
+  return { chooseSetup, chooseMove, chooseAction, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

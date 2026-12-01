@@ -29,7 +29,7 @@ node tools/playbot/analyze.js smart=smart.json                                  
 - **Attack** by moving onto an enemy piece. Both turn face up; the higher rank wins, equal ranks both fall.
 - **Seven ranks**, Stratego's ten folded down: 7 down to 1, plus traps and the book.
 - **The exceptions:** a 1 that attacks the enemy 7 destroys it; a 3 clears traps, and anything else that attacks a trap is destroyed; the martyr (rank 1) takes its killer with it; the seer (rank 2) can draw back from one losing attack a fight.
-- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout. Some relics teach a **comparison** when a piece falls (Final Transmission, Tripwire, Captured Orders: "rank 4 or higher", "outranks the fallen Sitter"): it never names a piece, it is always true, and it stays on the horror's card with its reason and as a badge on the board (≥4, ≤3). The Asylum's Case files reveal pieces outright. Pencil marks on every hidden horror show what it could still be.
+- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout. Some relics teach a **comparison** when a piece falls (Final Transmission, Tripwire, Captured Orders: "rank 4 or higher", "outranks the fallen Sitter"): it never names a piece, it is always true, and it stays on the horror's card with its reason and as a badge on the board (≥4, ≤3). The Asylum's Case files reveal pieces outright, and Prodding Rod turns up a trap beside your 3. Pencil marks on every hidden horror show what it could still be.
 - **Rules in force:** before a fight a card under the bar lists both sides' rules (your doctrine, track and relics; the horrors' doctrine, twists and floor). In the fight the **Rules in force** button (T) opens it again; it never covers the board.
 - **Bluffing:** the horrors reason from what you have shown them. A disguise shows them a false rank until that piece fights or moves in a way the false rank can't.
 - Pieces that fall in a fight are back for the next one.
@@ -103,7 +103,7 @@ Fight rewards bring an ability 35% of the time, recruits 60%, the trader 45% (it
 
 ## Relics and events
 
-21 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Each card says what it works with and against. Ten events drawn from the house.
+24 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Each card says what it works with and against. Ten events drawn from the house.
 
 The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without naming a piece:
 | Relic | Rarity | Rule |
@@ -111,6 +111,11 @@ The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without
 | Final Transmission | common | Twice a fight, when your 2 falls to a horror (not a trap), you learn for each hidden horror beside the killer whether it outranks it. |
 | Tripwire | common | Three times a fight, when your trap destroys an attacker, you learn for each hidden horror beside the attacker's square whether it is rank 4 or higher. |
 | Captured Orders | uncommon | Twice a fight, when your attack destroys a horror, you learn for each hidden horror beside it whether it outranks it. |
+| Prodding Rod | common | Twice a fight, instead of moving (key K), your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked "not a trap". The prodder is revealed, and the turn passes. |
+| Soft Shoes | common | Your 1s may move two squares in a straight line across an empty square. Both sides know it: a two-square move marks "a runner or a 1"; a longer run still marks a runner. |
+| Pincer | common | Your attacking piece wins a tied fight if another of your pieces stands on the square just beyond the horror, in the line of the attack. The odds on screen count it. |
+
+The last three are tools: Prodding Rod is the first action that costs the turn; Soft Shoes and Pincer are public rules the horrors read as you do (their pencil marks on you stay exact, their odds count your anvil).
 
 Where the line would leave one kind above it (above a 6 there is only the 7), it is drawn at the piece's own rank ("rank 6 or higher"); a 7's line tells nothing and does not fire. Uses are public; a master may carry the same rules.
 

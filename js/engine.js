@@ -199,6 +199,10 @@
    * every rule has tested the hook. */
   const RULES = {};
   const RULE_ORDER = [];
+  // Rules with a movement hook (moves: { span, types }: those kinds may step that many squares in a line) and rules
+  // with a positional hook (positional(s, ctx): extra quirks for one fight, from public positions only).
+  const MOVE_RULES = [];
+  const POS_RULES = [];
   const EVENTS = ['deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
@@ -210,6 +214,11 @@
     RULES[rule.id] = Object.assign({ seen: 'all' }, rule, { depth });
     RULE_ORDER.push(rule.id);
     if (rule.combat) (COMBAT_STAGES[rule.combat.stage] = COMBAT_STAGES[rule.combat.stage] || []).push(RULES[rule.id]);
+    if (rule.moves) {
+      if (!(rule.moves.span >= 2) || !Array.isArray(rule.moves.types)) throw new Error(`Rule ${rule.id}: moves needs a span of 2 or more and a list of types`);
+      MOVE_RULES.push(RULES[rule.id]);
+    }
+    if (rule.positional) POS_RULES.push(RULES[rule.id]);
     return RULES[rule.id];
   }
   /* Who holds a rule on a side: [] (inactive), [null] (the side holds it) or the living pieces that carry it. */
@@ -509,6 +518,8 @@
       g.entries = outs.map(e => entryOf(g.rule, side, e));
       applyGroup(s, g, 0);
       if (ev.fired.some(e => e.data.refused)) return null;
+      // A turn-using action (Prod) is the side's move: the turn passes, with every check a move's end runs.
+      if (A.kind === 'turn') { if (s.phase === 'battle') checkEnd(s, ev); return ev; }
       // An action can empty a side of movers (a raise never does, a later one might): the end checks run. It can
       // also leave the side to move with movers and no legal move (a trade that boxes its only free piece in;
       // Sleight's targets never offer one): the stuck check runs too, as after a move.
@@ -721,9 +732,9 @@
     // so two engines never ask each other).
     if (p.type === 'warlord' && m.engineFive && s.phase === 'battle' && s.turnCount % 2 === 0 &&
         s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && q.type !== 'warlord' && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && movesFor(s, q).length)) return out;
-    const packed = m.pack && m.pack.indexOf(p.type) >= 0;
     const far = INFO[p.type].far || hasQuirk(p, 'fleet');   // Fleet: runs like a 2
-    const reach = far ? 99 : hasQuirk(p, 'quick') || packed ? 2 : 1;
+    // The pack's dogs and the kinds a movement rule names (Soft Shoes: the 1s) step two squares; Light-footed too.
+    const reach = far ? 99 : Math.max(hasQuirk(p, 'quick') ? 2 : 1, stepReach(m, p.type));
     const attacks = INFO[p.type].mover;
     // Tunnels: under one square of shelving, water or rock (never an Eye) to the open square beyond.
     if (m.tunnel && INFO[p.type].mover) {
@@ -748,6 +759,26 @@
         r += dr; c += dc; n++;
       }
     }
+    return out;
+  }
+
+  /* How far a piece of `type` may step in a straight line by its side's public rules alone (abilities aside): 99
+   * for a runner, 2 for the pack's dogs, and the span of any registry rule that names the kind (Soft Shoes: the
+   * 1s). Reads only mods, so it is the same on the state and on any view (the AI's reach, Deduce, disguises). */
+  function stepReach(mods, type) {
+    const m = mods || MOD_DEFAULTS;
+    if (INFO[type] && INFO[type].far) return 99;
+    let n = m.pack && m.pack.indexOf(type) >= 0 ? 2 : 1;
+    for (const r of MOVE_RULES) if (m[r.mod || r.id] && r.moves.types.indexOf(type) >= 0) n = Math.max(n, r.moves.span);
+    return n;
+  }
+  /* What a side's straight moves of more than one square may be beside its runners, from its public rules:
+   * { type: the longest span } (Soft Shoes: { assassin: 2, martyr: 2 }). Deduce reads it as opts.farTypes, so a
+   * two-square move by the holder's side marks "a runner or a 1" and a longer one still "a runner". The pack is
+   * not here: its two-square steps read as single steps (applyMove). */
+  function farTypes(mods) {
+    const out = {};
+    for (const r of MOVE_RULES) if (mods && mods[r.mod || r.id]) for (const t of r.moves.types) out[t] = Math.max(out[t] || 0, r.moves.span);
     return out;
   }
 
@@ -852,6 +883,16 @@
     const type = hyp.type || p.type, r = hyp.at ? hyp.at[0] : p.r, c = hyp.at ? hyp.at[1] : p.c;
     const foeId = foe ? (typeof foe === 'string' ? foe : foe.id) : null;
     const packed = attacking !== false && m.pack && m.pack.indexOf(type) >= 0;
+    // Positional rules (Pincer): from public positions only, so the odds on any view agree with the engine.
+    if (POS_RULES.length && m) {
+      const fp = hyp.foeAt ? { r: hyp.foeAt[0], c: hyp.foeAt[1] } : foe && typeof foe === 'object' ? foe : foeId ? byId(s, foeId) : null;
+      const ctx = { piece: p, type, at: [r, c], foe: foeId, foeAt: fp ? [fp.r, fp.c] : null, attacking: attacking !== false, gone: hyp.gone || null };
+      for (const ru of POS_RULES) {
+        if (!m[ru.mod || ru.id]) continue;
+        const qs = ru.positional(s, ctx);
+        for (const q of [].concat(qs || [])) { out.push(q); if (q === 'steady') why.push(ru.id); }
+      }
+    }
     // The friends beside that square (one look round, read by every rule below).
     const near = [];
     for (const [dr, dc] of DIRS) {
@@ -873,8 +914,8 @@
     if (typeof att === 'string') att = byId(s, att);
     if (typeof def === 'string') def = byId(s, def);
     const mods = side => (s.mods && s.mods[side]) || MOD_DEFAULTS;
-    const a = steadyOf(s, att, def, true, { type: hyp.attType, at: hyp.attAt, gone: hyp.gone });
-    const d = def ? steadyOf(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone }) : { quirks: [], steady: [] };
+    const a = steadyOf(s, att, def, true, { type: hyp.attType, at: hyp.attAt, gone: hyp.gone, foeAt: hyp.defAt });
+    const d = def ? steadyOf(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone, foeAt: hyp.attAt }) : { quirks: [], steady: [] };
     return {
       attMods: mods(att.owner), defMods: def ? mods(def.owner) : MOD_DEFAULTS,
       attQuirks: a.quirks, defQuirks: d.quirks, attSteady: a.steady, defSteady: d.steady,
@@ -938,7 +979,8 @@
       if (p.type === 'mine') p.moveOnce = 0;
       // A disguise can't survive doing something its false rank can't do.
       const maskPack = pk && p.mask && pk.indexOf(p.mask) >= 0;
-      if (p.mask && !s.mods[me].masksHold && (!INFO[p.mask].mover || (dist > 1 && !INFO[p.mask].far) || (packStep && !maskPack))) {
+      // A rule that lets the false rank step that far (Soft Shoes for a false 1) keeps it.
+      if (p.mask && !s.mods[me].masksHold && (!INFO[p.mask].mover || (dist > 1 && stepReach(s.mods[me], p.mask) < dist) || (packStep && !maskPack))) {
         ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' });
         p.mask = null;
       }
@@ -1049,6 +1091,13 @@
     return enterPiece(s, side, pieceId);
   }
   function hasRealMove(s, side) { return legalMoves(s, side).length > 0; }
+  /* Prodding Rod: piece p (a 3, or a piece with Forgery-sense) prods one hidden enemy piece beside it, instead of
+   * moving. The action and its checks are in js/rules.js (ACTIONS.prod); returns the event, or null. */
+  function prodOne(s, p, targetId) {
+    if (typeof p === 'string') p = byId(s, p);
+    if (!p) return null;
+    return useAction(s, p.owner, 'prod', { by: p.id, at: targetId });
+  }
 
   /* Each side's movers' strength now, and its share of what it fielded (the turn limit's score). */
   function strengthOf(s, side) {
@@ -1279,7 +1328,7 @@
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, canAction, ruleHeld, ruleRand,
-    learn, forget, trade, enterPiece, armExtra, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,

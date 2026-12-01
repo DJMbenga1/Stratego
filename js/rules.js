@@ -208,6 +208,63 @@
     });
     Engine.lineAbove = lineAbove;
 
+    /* ---------- The tools (docs/ROGUELIKE.md 5: Prodding Rod, Soft Shoes, Pincer) ---------- */
+
+    // Soft Shoes: the holder's 1s may move two squares in a straight line across an empty square (and attack at the
+    // end, as every two-square step does). Public: Deduce reads Engine.farTypes, so a two-square move by the
+    // holder's side marks "a runner or a 1", and a longer one still marks a runner.
+    defineRule({ id: 'softShoes', seen: 'all', moves: { span: 2, types: Engine.TYPES.filter(t => INFO[t].mover && INFO[t].rank === 1) } });
+
+    // Pincer: the holder's attacking piece wins a tied fight if another of its pieces stands on the square just
+    // beyond the defender, in the line of the attack (a run or a tunnel gives the same line). Positions are public,
+    // so the odds on screen, the AI and the bot count it (Engine.fightOpts); the tie is named 'pincer'.
+    defineRule({
+      id: 'pincer', seen: 'all',
+      positional(s, ctx) {
+        if (!ctx.attacking || !ctx.foeAt) return null;
+        const dr = Math.sign(ctx.foeAt[0] - ctx.at[0]), dc = Math.sign(ctx.foeAt[1] - ctx.at[1]);
+        if ((dr !== 0) === (dc !== 0)) return null;   // not in a straight line (or the same square)
+        const r = ctx.foeAt[0] + dr, c = ctx.foeAt[1] + dc;
+        if (!Engine.inBounds(s, r, c)) return null;
+        const f = Engine.pieceAt(s, r, c);
+        if (!f || !f.alive || f.owner !== ctx.piece.owner || f.id === ctx.piece.id || f.id === ctx.foe || f.id === ctx.gone) return null;
+        return 'steady';
+      },
+    });
+    Engine.pincerAnvil = (s, att, def) => {
+      // The friend that makes the anvil for att attacking def, or null (for the screen: which piece to light).
+      const dr = Math.sign(def.r - att.r), dc = Math.sign(def.c - att.c);
+      if ((dr !== 0) === (dc !== 0)) return null;
+      const f = Engine.inBounds(s, def.r + dr, def.c + dc) && Engine.pieceAt(s, def.r + dr, def.c + dc);
+      return f && f.alive && f.owner === att.owner && f.id !== att.id ? f : null;
+    };
+
+    // Prodding Rod: twice a fight, instead of moving, the holder's 3 (or a piece with Forgery-sense) prods one hidden
+    // enemy piece beside it. A trap is revealed; anything else is marked "not a trap" (a fact, so the pencil marks
+    // only tighten). The prodding piece is revealed: the act shows what it is. Uses public; the turn passes.
+    const prodders = (view, side) => mine(view, side).filter(p => p.type === 'sapper' || Engine.hasQuirk(p, 'sense'));
+    defineAction({
+      id: 'prod', key: 'K', kind: 'turn', uses: m => (m.prod ? 2 : 0),
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].prod || 0) > 0,
+      targets(view, side) {
+        const out = [];
+        for (const p of prodders(view, side)) for (const [dr, dc] of Engine.DIRS) {
+          const q = Engine.pieceAt(view, p.r + dr, p.c + dc);
+          if (q && q.alive && q.owner !== side && !q.revealed) out.push({ by: p.id, at: q.id });
+        }
+        return out.sort((a, b) => (a.by + a.at < b.by + b.at ? -1 : 1));
+      },
+      apply(s, side, t, fx) {
+        const p = Engine.byId(s, t.by), q = Engine.byId(s, t.at);
+        const trap = q.type === 'mine';
+        fx.reveal(p.id, 'act');
+        if (trap) fx.reveal(q.id, 'rule');
+        else fx.learn(side, q.id, ['mine'], 'prod');
+        fx.spend(side, 'prod');
+        return { ids: [p.id, q.id], data: { kind: 'prod', trap, by: p.type, sense: p.type !== 'sapper', left: Math.max(0, (s.uses[side].prod || 0) - 1) } };
+      },
+    });
+
     /* ---------- Actions ---------- */
     const mine = (view, side) => view.pieces.filter(p => p.owner === side && p.alive);
     const myTurn = (view, side) => view.phase === 'battle' && view.turn === side;

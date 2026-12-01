@@ -106,6 +106,10 @@ const MAP = {
   r_transmission: ['odd.telephone', null],   // Final Transmission
   r_tripwire: ['item.snare', null],          // Tripwire
   r_orders: ['item.sealed81', null],         // Captured Orders
+  // Roguelike pass 2: the tools
+  r_rod: ['item.lamppole83', null],          // Prodding Rod: a long hooked pole
+  r_shoes: ['item.slippers', null],          // Soft Shoes
+  r_pincer: ['item.firetongs165', null],     // Pincer: the tongs
   // The floors' masters
   b_curator: ['fig.curator', RIM],
   b_restorer: ['fig.restorer', RIM],
