@@ -259,7 +259,7 @@ function playDescent(seed, kind, cfg) {
       out.offers.push(Object.assign({ screen, floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub }, out.worth ? { worth: out.worth } : {}));
       delete out.worth;
       out.rewards.push(i == null ? 'silver' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
-      if (Run.chooseReward(run, i, sub) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (roster full): move on
+      if (Run.chooseReward(run, i, sub) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (the card's piece gone): move on
     } else if (run.screen === 'find') {
       // The Dig's find (pass 4): keep one of two relics, or leave both.
       const i = player.choices.find(run, rng, out);

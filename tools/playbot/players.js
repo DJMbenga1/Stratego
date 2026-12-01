@@ -484,11 +484,12 @@ function bestLineup(run, cfg) {
       const bench = run.army.map(u => u.uid).filter(uid => cur.indexOf(uid) < 0);
       let nb = null, nv = cv;
       const consider = c => { const v = score(c); if (v > nv + 1e-9) { nv = v; nb = c; } };
-      if (cur.length < cap) for (const b of bench) consider(cur.concat([b]));
-      if (cur.length > 1) for (const o of cur) consider(cur.filter(x => x !== o));
-      // One swap per kind of piece (two pieces of a kind with the same abilities are the same swap).
+      // One add and one swap per kind of piece on the bench (two pieces of a kind with the same abilities are the same
+      // choice), so a roster of any size costs the search only as much as the kinds it holds.
       const kinds = new Map();
-      for (const b of bench) { const u = unit(b), k = u.type + '+' + (u.quirks || []).join('+'); if (!kinds.has(k)) kinds.set(k, b); }
+      for (const b of bench) { const u = unit(b), k = u.type + '+' + (u.quirks || []).slice().sort().join('+'); if (!kinds.has(k)) kinds.set(k, b); }
+      if (cur.length < cap) for (const b of kinds.values()) consider(cur.concat([b]));
+      if (cur.length > 1) for (const o of cur) consider(cur.filter(x => x !== o));
       for (const o of cur) for (const b of kinds.values()) consider(cur.map(x => x === o ? b : x));
       if (!nb) break;
       cur = nb; cv = nv;
@@ -628,42 +629,8 @@ function runValue(run) {
 }
 const movers = run => run.army.filter(u => INFO[u.type].mover).length;
 
-/* Dismiss (pass 3): what the smart bot loses by sending a piece away. Its worth with its abilities (a curse counts
- * against it), more if it is the last of a kind the army needs (its last 3, 7, 1, 2 or trap) and a little more if it
- * stands in the locked lineup. Run.dismissWhy keeps the last mover. */
-function keepWorth(run, u) {
-  const rest = run.army.filter(x => x !== u);
-  const need = rest.some(x => x.type === u.type) ? 0 : (armyNeeds({ army: rest })[u.type] || 0);
-  return UNIT_WORTH[u.type] + abilityWorth(u.quirks) + need + ((run.lineup || []).indexOf(u.uid) >= 0 ? 1 : 0);
-}
-// The piece the bot would part with first, among those it may dismiss here, and what it is worth to keep.
-function weakest(run) {
-  let best = null;
-  for (const u of run.army) {
-    if (Run.dismissWhy(run, u.uid)) continue;
-    const v = keepWorth(run, u);
-    if (!best || v < best.v) best = { u, v };
-  }
-  return best;
-}
-// Dismiss the weakest piece and note it in the descent's telemetry (log.dismissals). True when one went.
-function botDismiss(run, log, why) {
-  const w = weakest(run);
-  if (!w) return false;
-  const pay = Run.dismissPay(w.u), type = w.u.type, screen = run.screen;
-  if (!Run.dismiss(run, w.u.uid)) return false;
-  if (log) (log.dismissals = log.dismissals || []).push({ floor: run.act, screen, why, type, pay });
-  return true;
-}
-// What a unit offer is worth: as before with room; with the roster full, only what it adds over the piece it would
-// replace (less a margin, so the bot does not churn), and then it dismisses that piece first.
-const DISMISS_MARGIN = 1.5;
-function offerGain(run, o) {
-  if (!Run.offerWhy(run, o)) return { v: unitWorth(run, o.type, o.quirks), swap: false };
-  if (Run.offerWhy(run, o) !== Run.ROSTER_FULL) return { v: 0, swap: false };
-  const w = weakest(run);
-  return w ? { v: unitWorth(run, o.type, o.quirks) - w.v - DISMISS_MARGIN, swap: true } : { v: 0, swap: false };
-}
+/* Dismiss: the roster has no limit (no caps: the owner's decision of 1 December 2026), so the smart bot never has
+ * to send a piece home and never does; a piece it will not field waits on the bench. */
 
 /* What shaping a piece is worth (pass 4): a promotion by the worth it adds (a calling too), a lesson by the
  * ability's tier (a little more on a piece in the lineup), a retraining by the gap it fills less the gap it opens,
@@ -708,8 +675,6 @@ function shapeWorth(run, o) {
  * The probes are dealt from fixed seeds by floor, never from the run's own stream, so the bot never sees the dice of
  * a fight to come. Knobs (cfg): rwRelic, rwSilver, rwSpend, rwBench, rwSanity (a point of sanity, for Retrain at camp),
  * probes (the kinds of probe fight). */
-// A piece that comes in only by sending another home must be worth this much more (so the bot does not churn).
-const SWAP_MARGIN = 0.3;
 const RW = { rwRelic: 0.2, rwSilver: 0.025, rwSpend: 0.018, rwBench: 0.1, rwSanity: 0.08, probes: ['fight', 'boss'] };
 const rw = (cfg, k) => (cfg && cfg[k] != null ? cfg[k] : RW[k]);
 function probeWorth(run, cfg) {
@@ -725,12 +690,10 @@ function probeWorth(run, cfg) {
   });
   return n ? tot / n : 0;
 }
-/* Make one offer (a card's choice) on a copy of the run, as takeOffer would; a piece with the roster full first sends
- * the weakest home (botDismiss's choice). False when it cannot be made. */
+/* Make one offer (a card's choice) on a copy of the run, as takeOffer would. False when it cannot be made. */
 function applyOffer(r, o) {
   const u = o.uid != null ? r.army.find(x => x.uid === o.uid) : null;
   if (o.kind === 'unit') {
-    if (!Run.hasRoom(r)) { const w = weakest(r); if (!w) return false; r.army = r.army.filter(x => x !== w.u); }
     const n = Run.addUnit(r, o.type);
     if (!n) return false;
     n.quirks = (o.quirks || []).slice();
@@ -748,13 +711,13 @@ function applyOffer(r, o) {
   return false;
 }
 /* What a piece or a shaping adds, in lineup points: the probes' best lineups with it less without it (base), plus a
- * piece's worth as a reserve while the roster has room. */
+ * piece's worth as a reserve on the bench. */
 function rolloutGain(run, o, cfg, base) {
   const r = clone(run);
   if (!applyOffer(r, o)) return -Infinity;
   if (base == null) base = probeWorth(run, cfg);
   let v = probeWorth(r, cfg) - base;
-  if (o.kind === 'unit') v += Run.hasRoom(run) ? rw(cfg, 'rwBench') * (FIELD_WORTH[o.type] || 0) : -SWAP_MARGIN;
+  if (o.kind === 'unit') v += rw(cfg, 'rwBench') * (FIELD_WORTH[o.type] || 0);
   return v;
 }
 // A card's choice, in lineup points (a relic by the tag scorer; anything else by its rollout).
@@ -797,22 +760,21 @@ const smartChoices = {
    * the telemetry. */
   reward(run, rng, log) {
     const cfg = this.cfg, opts = run.pending.options, base = probeWorth(run, cfg);
-    let best = null, bv = Run.takeSilver(run) * rw(cfg, 'rwSilver'), swap = false;
+    let best = null, bv = Run.takeSilver(run) * rw(cfg, 'rwSilver');
     const worth = [];
     opts.forEach((o, i) => {
       const subs = o.choices ? o.choices.map((c, k) => k) : [null];
       const row = [];
       for (const k of subs) {
         const c = Run.choiceOf(o, k);
-        if (o.kind !== 'unit' && Run.offerWhy(run, o, k)) { row.push(null); continue; }
+        if (Run.offerWhy(run, o, k)) { row.push(null); continue; }
         const v = offerWorth(run, c, cfg, base);
         row.push(+v.toFixed(2));
-        if (v > bv) { bv = v; best = k == null ? i : { i, sub: k }; swap = o.kind === 'unit' && !Run.hasRoom(run); }
+        if (v > bv) { bv = v; best = k == null ? i : { i, sub: k }; }
       }
       worth.push(o.choices ? row : row[0]);
     });
     if (log) log.worth = { cards: worth, silver: +(Run.takeSilver(run) * rw(cfg, 'rwSilver')).toFixed(2) };
-    if (best != null && swap && !botDismiss(run, log, 'reward')) return null;
     return best;
   },
   /* The stair (pass 4): the picks are free, so it takes the best piece or lesson by rollout, one at a time, while
@@ -821,18 +783,18 @@ const smartChoices = {
     const cfg = this.cfg;
     for (let guard = 0; guard < 8 && run.screen === 'stair'; guard++) {
       const p = run.pending, base = probeWorth(run, cfg);
-      let best = null, bv = 0.05, swap = false;
+      let best = null, bv = 0.05;
       p.offers.forEach((o, i) => {
         if (p.taken.indexOf(i) >= 0) return;
         const v = rolloutGain(run, o, cfg, base);
-        if (v > bv) { bv = v; best = { i }; swap = !Run.hasRoom(run); }
+        if (v > bv) { bv = v; best = { i }; }
       });
       if (p.teach && p.taken.indexOf('teach') < 0) p.teach.choices.forEach((c, k) => {
         if (Run.stairWhy(run, 'teach', k)) return;
         const v = rolloutGain(run, Run.choiceOf(p.teach, k), cfg, base);
-        if (v > bv) { bv = v; best = { i: 'teach', sub: k }; swap = false; }
+        if (v > bv) { bv = v; best = { i: 'teach', sub: k }; }
       });
-      if (!best || (swap && !botDismiss(run, log, 'stair'))) break;
+      if (!best) break;
       if (!Run.stairPick(run, best.i, best.sub)) break;
       if (log) (log.stair = log.stair || []).push({ floor: run.act, pick: best.i === 'teach' ? 'teach' : p.offers[best.i].type });
     }
@@ -846,9 +808,8 @@ const smartChoices = {
   },
   recruit(run, rng, log) {
     const cfg = this.cfg, base = probeWorth(run, cfg);
-    let best = null, bv = 0, swap = false;
-    run.pending.offers.forEach((o, i) => { const v = rolloutGain(run, o, cfg, base); if (v > bv) { bv = v; best = i; swap = !Run.hasRoom(run); } });
-    if (best != null && swap && !botDismiss(run, log, 'recruit')) return null;
+    let best = null, bv = 0;
+    run.pending.offers.forEach((o, i) => { const v = rolloutGain(run, o, cfg, base); if (v > bv) { bv = v; best = i; } });
     return best;
   },
   /* The trader: everything on one scale, bought best worth-for-price first while it is worth more than its silver:
@@ -862,7 +823,7 @@ const smartChoices = {
       const items = [], base = probeWorth(run, cfg);
       p.units.forEach((o, i) => {
         if (p.sold.indexOf('unit' + i) >= 0 || run.silver < o.price) return;
-        items.push({ kind: 'unit', i, v: rolloutGain(run, o, cfg, base), cost: o.price, swap: !Run.hasRoom(run) });
+        items.push({ kind: 'unit', i, v: rolloutGain(run, o, cfg, base), cost: o.price });
       });
       p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run) * rw(cfg, 'rwRelic'), cost: o.price }); });
       (p.provisions || []).forEach((o, i) => {
@@ -885,7 +846,6 @@ const smartChoices = {
       items.sort((a, b) => (b.v - b.cost * coin) - (a.v - a.cost * coin));
       const it = items.find(x => x.v > x.cost * coin);
       if (!it) break;
-      if (it.swap && !botDismiss(run, log, 'shop')) break;
       if (it.kind === 'teach' || it.kind === 'promote') {
         used[it.kind] = true;
         if (!Run.buy(run, it.kind, it.o.uid, it.kind === 'teach' ? it.o.q : it.o.to)) continue;
@@ -894,12 +854,11 @@ const smartChoices = {
     }
     Run.leave(run);
   },
-  /* A rest site: send the weakest piece home with the roster full; Retrain beside the night when its rollout is worth
+  /* A rest site: Retrain beside the night when its rollout is worth
    * the sanity; then rest when shaken (below 75%), else Train or Study, whichever rollout adds more (resting when
    * neither adds anything). */
   camp(run, rng, log) {
     const cfg = this.cfg;
-    if (!Run.hasRoom(run)) botDismiss(run, log, 'camp');
     const ratio = run.sanity / run.maxSanity;
     const note = act => { if (log) (log.camp = log.camp || []).push({ floor: run.act, act }); };
     let base = probeWorth(run, cfg);
@@ -971,7 +930,7 @@ const naiveChoices = {
     }
     if (run.screen === 'stair') Run.stairDone(run);
   },
-  recruit(run, rng) { return Run.hasRoom(run) ? Math.floor(rng() * run.pending.offers.length) : null; },
+  recruit(run, rng) { return Math.floor(rng() * run.pending.offers.length); },
   find(run, rng) { return Math.floor(rng() * run.pending.find.length); },
   shop(run, rng) {
     const p = run.pending;
@@ -1039,4 +998,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, keepWorth, weakest, botDismiss, offerGain, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { makePlayer, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

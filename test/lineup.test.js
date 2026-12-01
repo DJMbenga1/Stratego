@@ -55,28 +55,29 @@ test('the preview carries both sides\' rules, as the locked fight does', () => {
   assert.equal(JSON.stringify(run.fight.game.twists), twists);
 });
 
-test('ability limits hold for a promotion: an Ironclad 6 stays a 6, a 5 with three abilities stays a 5', () => {
+test('no ability blocks a promotion (1 Dec 2026): an Ironclad 6 becomes a 7 and keeps it, a 5 with three abilities becomes a 6 with three', () => {
   const run = Run.newRun({ seed: 3, start: 'grandarmy' });
   const six = Run.addUnit(run, 'captain'); six.quirks = ['iron'];
   const five = Run.addUnit(run, 'colonel'); five.quirks = ['iron'];
   const crowded = Run.addUnit(run, 'colonel'); crowded.quirks = ['steady', 'rally', 'wary'];
   const cursed = Run.addUnit(run, 'colonel'); cursed.quirks = ['steady', 'rally', 'marked'];
-  assert.match(Run.promoteWhy(six), /Ironclad/);
-  assert.equal(Run.canPromote(six), false);
-  assert.equal(Run.promote(run, six.uid), null);
-  assert.equal(six.type, 'captain');
-  assert.equal(Run.promoteWhy(five), null, 'an Ironclad 5 may become a 6');
-  assert.match(Run.promoteWhy(crowded), /two abilities/);
-  assert.equal(Run.campTrain(run, crowded.uid), null);
-  assert.equal(Run.promoteWhy(cursed), null, 'a curse is not an ability');
+  for (const u of [six, five, crowded, cursed]) assert.equal(Run.promoteWhy(u), null);
+  assert.equal(Run.canPromote(six), true);
+  const r = Run.promote(run, six.uid);
+  assert.equal(six.type, 'warlord');
+  assert.deepEqual(six.quirks, ['iron'], 'the engine runs Ironclad on a 7, so it keeps it');
+  assert.deepEqual(r.changed, []);
+  assert.ok(Run.campTrain(Object.assign(run, { screen: 'camp', pending: {} }), crowded.uid));
+  assert.equal(crowded.type, 'captain');
+  assert.deepEqual(crowded.quirks, ['steady', 'rally', 'wary']);
   assert.match(Run.promoteWhy(Run.addUnit(run, 'warlord')), /highest/);
-  // The rewards and the trader offer only what may be promoted.
-  run.screen = 'shop';
+  // The trader trains it as well.
+  run.screen = 'shop'; run.pending = { units: [], relics: [], sold: [] };
   run.silver = 999;
-  assert.equal(Run.buy(run, 'promote', six.uid), null);
-  assert.equal(run.silver, 999, 'a refused Training costs nothing');
+  assert.ok(Run.buy(run, 'promote', five.uid));
+  assert.equal(five.type, 'captain');
+  assert.deepEqual(five.quirks, ['iron']);
 });
-
 test('the lineup screen: keys, the coach tip, How to play, and no weight named', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   assert.match(ui, /lock: 'F'/, 'Lock lineup has its key');
@@ -84,7 +85,7 @@ test('the lineup screen: keys, the coach tip, How to play, and no weight named',
   assert.match(ui, /'dismiss-pick': 'D'/);
   assert.match(ui, /'dismiss-ask'\]/, 'each Dismiss button is numbered');
   assert.match(ui, /lineup: \(\) => `Choose who takes the field/, 'the coach explains the lineup once');
-  assert.match(ui, /roster: \(\) => `Your roster holds/, 'and the full roster');
+  assert.match(ui, /roster: \(\) => `Your roster has no limit/, 'and the roster, which has none');
   assert.match(ui, /<h3>Who takes the field<\/h3>/, 'How to play has the lineup');
   assert.match(ui, /The horrors answer the strength you field/);
   for (const name of ['unitStrength', 'hostList', 'shrinkSteps', 'STRENGTH', 'budget(']) assert.ok(ui.indexOf(name) < 0, name);
@@ -93,27 +94,25 @@ test('the lineup screen: keys, the coach tip, How to play, and no weight named',
   assert.ok(!/[←-⇿☀-➿]/.test(block.replace(/'★'|'◉'/g, '')), 'no arrows or symbols as icons');
 });
 
-test('Dismiss from a full roster frees room for the piece that waits', () => {
+test('Dismiss on a recruit screen is a free choice: the piece is taken whether or not one goes', () => {
   const run = Run.newRun({ seed: 8, start: 'grandarmy' });
-  while (Run.hasRoom(run)) Run.addUnit(run, 'runner');
+  while (run.army.length < 25) Run.addUnit(run, 'runner');
   run.screen = 'recruit';
   run.pending = { offers: [{ kind: 'unit', type: 'colonel', quirks: [] }] };
-  assert.equal(Run.offerWhy(run, run.pending.offers[0]), Run.ROSTER_FULL);
-  assert.equal(Run.recruitPick(run, 0), null, 'the screen waits');
+  assert.equal(Run.offerWhy(run, run.pending.offers[0]), null);
   const u = run.army.find(x => x.type === 'runner');
   assert.equal(Run.dismissWhy(run, u.uid), null);
   assert.ok(Run.dismiss(run, u.uid));
   assert.equal(Run.offerWhy(run, run.pending.offers[0]), null);
   assert.ok(Run.recruitPick(run, 0));
-  assert.equal(run.army.length, C.ROSTER_CAP);
+  assert.equal(run.army.length, 25);
   assert.ok(run.army.some(x => x.type === 'colonel'));
 });
-
 /* ---------- Pass 3 review fixes ---------- */
 function fullRun(start, seed) {
   const run = Run.newRun({ seed: seed || 8, start: start || 'grandarmy' });
   run.newFloor = false;
-  while (Run.hasRoom(run)) Run.addUnit(run, 'runner');
+  while (run.army.length < 25) Run.addUnit(run, 'runner');   // a big roster (there is no cap)
   return run;
 }
 
@@ -134,50 +133,53 @@ test('review: a piece a reward card names cannot be dismissed, and a card whose 
   assert.ok(run.pending, 'the reward waits');
 });
 
-test('review: a 6 or a 7 with two abilities is offered no armour or gears refit, and a stale refit is refused unspent', () => {
+test('no ability limit: a 6 or a 7 with two abilities is offered armour and gears like any piece; a refit of one it has is refused unspent', () => {
   for (const type of ['captain', 'warlord']) {
+    let armour = 0, gears = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const run = Run.newRun({ seed, start: 'works' });
-      run.army = [];   // the full piece is the only one a refit could name
+      run.army = [];   // the piece with two abilities is the only one a refit could name
       const u = Run.addUnit(run, type); u.quirks = ['slayer', 'sense'];
       run.parts = 9;
-      assert.deepEqual(Run.refitOffers(run).filter(o => o.what !== 'rank'), []);
-      for (const o of Run.refitOffers(run)) if (o.what !== 'rank') assert.notEqual(o.uid, u.uid, `${type} offered ${o.what}`);
+      for (const o of Run.refitOffers(run)) { if (o.what === 'armour') armour++; if (o.what === 'gears') gears++; assert.equal(o.uid, u.uid); }
     }
+    assert.ok(armour > 0 && gears > 0, `${type}: offered armour ${armour}, gears ${gears}`);
     const run = Run.newRun({ seed: 3, start: 'works' });
-    const u = Run.addUnit(run, type); u.quirks = ['quick', 'fleet'].filter(q => C.QUIRKS[q].fits(type)).concat(['slayer', 'sense']).slice(0, 2);
+    const u = Run.addUnit(run, type); u.quirks = ['steady', 'quick', 'slayer', 'sense'];
     run.parts = 3; run.screen = 'reward';
     run.pending = { options: [{ kind: 'refit', what: 'armour', uid: u.uid }, { kind: 'refit', what: 'gears', uid: u.uid }] };
     for (const i of [0, 1]) {
-      assert.match(Run.offerWhy(run, run.pending.options[i]), /two abilities|never go together|already/);
+      assert.match(Run.offerWhy(run, run.pending.options[i]), /already/);
       assert.equal(Run.chooseReward(run, i), null);
     }
     assert.equal(run.parts, 3, 'no parts spent');
-    assert.equal(u.quirks.length, 2);
+    assert.equal(u.quirks.length, 4);
   }
-  assert.match(Run.gainWhy('captain', ['slayer', 'sense'], 'steady'), /two abilities/);
-  assert.equal(Run.gainWhy('captain', ['slayer', 'marked'], 'steady'), null, 'a curse is not an ability');
+  assert.equal(Run.gainWhy('captain', ['slayer', 'sense'], 'steady'), null);
+  // Gears (Light-footed) add nothing to a Fleet piece, so they are never offered to one.
+  for (let seed = 1; seed <= 12; seed++) {
+    const run = Run.newRun({ seed, start: 'works' });
+    run.army = [];
+    const u = Run.addUnit(run, 'major'); u.quirks = ['fleet'];
+    run.parts = 9;
+    assert.ok(!Run.refitOffers(run).some(o => o.what === 'gears'));
+  }
 });
-
-test('review: the Order Book turns only a 3 that may be a 6', () => {
+test('the Order Book turns any 3 into a 6, keeping its abilities (no limit holds it back)', () => {
   const run = Run.newRun({ seed: 4, start: 'grandarmy' });
   run.relics.push('grimoire');
   run.army = run.army.filter(u => u.type !== 'sapper');
   const full = Run.addUnit(run, 'sapper'); full.quirks = ['steady', 'slayer', 'sense'];
   run.screen = 'event'; run.pending = { id: 'orderbook', outcome: null };
-  assert.equal(Run.eventOptions(run)[0].ok, false, 'a 3 with three abilities cannot become a 6');
-  assert.equal(Run.eventChoose(run, 0), null);
-  const fit = Run.addUnit(run, 'sapper'); fit.quirks = ['steady'];
-  assert.equal(Run.eventOptions(run)[0].ok, true);
+  assert.equal(Run.eventOptions(run)[0].ok, true, 'a 3 with three abilities may become a 6');
   assert.ok(Run.eventChoose(run, 0));
-  assert.equal(fit.type, 'captain');
-  assert.equal(full.type, 'sapper');
+  assert.equal(full.type, 'captain');
+  assert.deepEqual(full.quirks, ['steady', 'slayer', 'sense']);
 });
-
-test('review: on an event, Dismiss is open only when a choice adds a piece; the Kennel cannot lose its Terrier first', () => {
+test('on an event Dismiss is never open (nothing needs room); the Kennel cannot lose its Terrier first; an event that adds a piece is open with any roster', () => {
   const run = fullRun('kennel', 5);
   run.screen = 'event'; run.pending = { id: 'kennel', outcome: null };
-  assert.equal(Run.eventAddsUnit(run), false);
+  assert.equal(Run.eventAddsUnit, undefined);
   for (const u of run.army) assert.ok(Run.dismissWhy(run, u.uid), 'nothing may be dismissed at the Kennel Door');
   // Should every runner go, both choices close rather than throw, and no sanity is taken.
   const s0 = run.sanity;
@@ -186,18 +188,17 @@ test('review: on an event, Dismiss is open only when a choice adds a piece; the 
   assert.equal(Run.eventChoose(run, 0), null);
   assert.equal(Run.eventChoose(run, 1), null);
   assert.equal(run.sanity, s0);
-  // The woman on the stair adds a piece: there a full roster may make room.
+  // The woman on the stair adds a piece, however many the roster holds.
   const r2 = fullRun('grandarmy', 6);
   r2.screen = 'event'; r2.pending = { id: 'congregant', outcome: null };
-  assert.equal(Run.eventAddsUnit(r2), true);
-  const u = r2.army.find(x => x.type === 'runner');
-  assert.equal(Run.dismissWhy(r2, u.uid), null);
-  assert.ok(Run.dismiss(r2, u.uid));
+  assert.equal(Run.dismissWhy(r2, r2.army[0].uid), Run.DISMISS_WHERE);
   assert.equal(Run.eventOptions(r2)[0].ok, true);
-  // Every event option that adds a piece says so.
-  for (const e of C.EVENTS) for (const o of e.options) if (/addUnit\(/.test(String(o.apply))) assert.ok(o.addsUnit, `${e.id}: ${o.label}`);
+  const n = r2.army.length;
+  assert.ok(Run.eventChoose(r2, 0));
+  assert.equal(r2.army.length, n + 1);
+  // No event option speaks of a roster limit.
+  for (const e of C.EVENTS) for (const o of e.options) { assert.ok(!o.addsUnit); assert.ok(!/Roster|no room/.test(String(o.hint))); }
 });
-
 test('review: the printed lines say what the code does (depth 1, Floor VI 7s, Tripwire), and the slip shows only where a piece is offered', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
@@ -206,6 +207,7 @@ test('review: the printed lines say what the code does (depth 1, Floor VI 7s, Tr
   for (const t of [ui, readme]) assert.match(t, /three 7s meet two \(the Floor VI masters copy your own lineup instead\)/);
   for (const t of [C.RELICS.tripwire.howto, readme]) { assert.ok(!/keeps a trap on the board/.test(t)); }
   assert.match(C.RELICS.tripwire.howto, /lineup you lock without one stays/);
-  assert.match(ui, /Run\.eventAddsUnit\(run\) \? rosterFull\(\)/);
+  assert.ok(!/rosterFull|eventAddsUnit|ROSTER_CAP|hasRoom/.test(ui), 'no roster limit is drawn anywhere');
+  assert.match(ui, /dismissBtn\(\)/, 'Dismiss sits beside the way to decline');
   assert.match(ui, /No piece to take it/);
 });

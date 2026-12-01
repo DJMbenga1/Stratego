@@ -1,5 +1,6 @@
 'use strict';
-/* Roguelike pass 4, review fixes: a promotion asks that every ability fit the new role (as Retrain does); the
+/* Roguelike pass 4, review fixes (and the no-caps pass of 1 December 2026: a promotion keeps every ability its new
+ * role runs, and is never refused for one); the
  * printed lines about kinds say what the code does; Study rolls for the piece's role now and the tutor teaches one
  * lesson a piece; the elite's heading reads the fight's kind; the Floor VI master turns up no find; the Drill's
  * Retrain card leans toward the lineup; the bot values a camp by its callings and Study. */
@@ -13,38 +14,65 @@ const Run = require('../js/run.js');
 const fresh = (seed, start, act) => { const r = Run.newRun({ seed, start: start || 'grandarmy' }); r.act = act || 1; r.newFloor = false; return r; };
 const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
 
-test('a promotion refuses a role an ability does not fit: Light-footed or Fleet 1 to runner, Forgery-sense to a 3', () => {
+test('no caps (1 Dec 2026): a promotion is never refused for an ability; it keeps every one its new role runs, and turns one it cannot', () => {
   const ga = fresh(1, 'grandarmy', 2);
   const one = ga.army.find(x => x.type === 'assassin');
   one.quirks = ['quick'];
-  assert.deepEqual(Run.promoteTargets(one, ga), ['seer'], 'Light-footed fits the seer and not the runner');
-  assert.match(Run.promoteWhy(one, ga, 'runner'), /Light-footed does not fit/);
-  assert.equal(Run.promote(ga, one.uid, false, 'runner'), null);
-  assert.equal(one.type, 'assassin');
+  assert.deepEqual(Run.promoteTargets(one, ga), ['runner', 'seer'], 'Light-footed holds back no calling');
+  assert.equal(Run.promoteWhy(one, ga, 'runner'), null);
   ga.screen = 'camp'; ga.pending = {};
-  assert.equal(Run.campTrain(ga, one.uid, 'runner'), null, 'camp Train refuses it too');
+  assert.match(Run.campTrain(ga, one.uid, 'runner'), /now a/);
+  assert.equal(one.type, 'runner');
+  assert.deepEqual(one.quirks, ['quick'], 'kept: the engine runs it on a runner');
   const two = Run.addUnit(ga, 'martyr'); two.quirks = ['fleet'];
-  assert.deepEqual(Run.promoteTargets(two, ga), ['seer']);
-  const rn = ga.army.find(x => x.type === 'runner'); rn.quirks = ['sense'];
-  assert.match(Run.promoteWhy(rn, ga, 'sapper'), /Forgery-sense does not fit an /);
-  assert.equal(Run.canPromote(rn, ga), false);
-  // The line of rank asks the same: a Fleet 5 stays a 5 (Fleet fits ranks 5 and below), a track included.
+  assert.deepEqual(Run.promoteTargets(two, ga), ['runner', 'seer']);
+  const rn = ga.army.find(x => x.type === 'runner' && x !== one); rn.quirks = ['sense'];
+  assert.equal(Run.promoteWhy(rn, ga, 'sapper'), null, 'a Forgery-sense runner may become a 3');
+  assert.ok(Run.promote(ga, rn.uid, false, 'sapper'));
+  assert.deepEqual(rn.quirks, ['sense']);
+  // The line of rank too: a Fleet 5 becomes a 6, a Giant-killer 4 a 5, by a track as well.
   const five = ga.army.find(x => x.type === 'colonel'); five.quirks = ['fleet'];
-  assert.match(Run.promoteWhy(five), /Fleet does not fit/);
-  assert.equal(Run.promote(ga, five.uid, true), null);
-  // A curse is not an ability: Marked fits every role.
+  assert.equal(Run.promoteWhy(five), null);
+  const r5 = Run.promote(ga, five.uid, true);
+  assert.equal(five.type, 'captain'); assert.deepEqual(five.quirks, ['fleet']); assert.deepEqual(r5.changed, []);
+  const four = ga.army.find(x => x.type === 'major'); four.quirks = ['slayer'];
+  assert.ok(Run.promote(ga, four.uid));
+  assert.equal(four.type, 'colonel'); assert.deepEqual(four.quirks, ['slayer']);
+  // An ability the engine cannot run on the new role (only a trap's run on a trap) becomes another of its tier.
+  const odd = Run.addUnit(ga, 'runner'); odd.quirks = ['barbed', 'creeping', 'steady'];
+  const r = Run.promote(ga, odd.uid, false, 'sapper');
+  assert.equal(odd.type, 'sapper');
+  assert.equal(r.changed.length, 2);
+  for (const c of r.changed) {
+    assert.ok(c.to, `${c.from} turned`);
+    assert.equal(C.QUIRKS[c.to].tier, C.QUIRKS[c.from].tier, 'of the same tier');
+    assert.ok(C.QUIRKS[c.to].fits('sapper') && C.abilityRuns(c.to, 'sapper'));
+  }
+  assert.ok(odd.quirks.indexOf('steady') >= 0 && odd.quirks.indexOf('barbed') < 0 && odd.quirks.indexOf('creeping') < 0);
+  assert.equal(new Set(odd.quirks).size, odd.quirks.length, 'no ability twice');
+  assert.match(Run.changedText(r), /does not work for its new role: it becomes/);
+  // The screens tell it: the reward card, camp Train and the trader's Training all add the line.
+  const g2 = fresh(2, 'grandarmy', 2), o2 = Run.addUnit(g2, 'runner'); o2.quirks = ['barbed'];
+  g2.screen = 'reward'; g2.pending = { options: [{ kind: 'promote', uid: o2.uid, choices: [{ to: 'sapper' }] }] };
+  assert.match(Run.chooseReward(g2, 0, 0), /Barbed does not work for its new role: it becomes /);
+  // A curse is not an ability: Marked runs on every role and stays.
   const cursed = Run.addUnit(ga, 'assassin'); cursed.quirks = ['marked'];
   assert.deepEqual(Run.promoteTargets(cursed, ga), ['runner', 'seer']);
-  // The Drill card never offers a refused calling.
-  for (let s = 1; s <= 60; s++) {
-    const r = fresh(s, 'grandarmy', 2);
-    for (const u of r.army) if (u.type === 'assassin' || u.type === 'martyr') u.quirks = ['quick'];
-    for (const u of r.army) if (u.type === 'runner') u.quirks = ['sense'];
-    const o = Run.drillOffer(r);
-    if (o && o.kind === 'promote') for (const c of o.choices) assert.equal(Run.promoteWhy(r.army.find(x => x.uid === o.uid), r, c.to), null);
+  assert.ok(Run.promote(ga, cursed.uid, false, 'runner'));
+  assert.deepEqual(cursed.quirks, ['marked']);
+  // The Drill card offers every calling.
+  for (let s = 1; s <= 30; s++) {
+    const r1 = fresh(s, 'grandarmy', 2);
+    for (const u of r1.army) if (u.type === 'assassin' || u.type === 'martyr') u.quirks = ['quick'];
+    const o = Run.drillOffer(r1);
+    if (o && o.kind === 'promote') for (const c of o.choices) assert.equal(Run.promoteWhy(r1.army.find(x => x.uid === o.uid), r1, c.to), null);
   }
+  // Retrain keeps them the same way: a Fleet seer becomes a runner.
+  const s2 = Run.addUnit(ga, 'seer'); s2.quirks = ['fleet'];
+  assert.equal(Run.retrainWhy(ga, s2), null);
+  assert.ok(Run.retrain(ga, s2.uid));
+  assert.deepEqual(s2.quirks, ['fleet']);
 });
-
 test('kinds: a calling keeps its kind, the line of rank does not, and the printed lines say so', () => {
   const dig = fresh(1, 'dig', 2);
   const jackdaw = dig.army.find(x => x.type === 'seer');

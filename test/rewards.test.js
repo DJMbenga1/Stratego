@@ -165,7 +165,7 @@ test('the Floor VI master gives no screen: the descent is won, and the score scr
 });
 
 /* ---------- Teach ---------- */
-test('Teach: two different abilities of tiers 1-2 that fit, one taken for good; the limits hold', () => {
+test('Teach: two different abilities of tiers 1-2 that fit, one taken for good; no count limits it', () => {
   for (let seed = 1; seed <= 100; seed++) {
     const run = fresh(seed, 'grandarmy', 2);
     const o = Run.teachOffer(run);
@@ -178,7 +178,7 @@ test('Teach: two different abilities of tiers 1-2 that fit, one taken for good; 
   const run = fresh(2, 'grandarmy', 2);
   const six = run.army.find(x => x.type === 'captain');
   six.quirks = ['steady', 'wary'];
-  assert.match(Run.teachWhy(run, six), /two abilities/);
+  assert.equal(Run.teachWhy(run, six), null, 'no limit: a 6 with two may learn a third');
   six.quirks = ['steady'];
   const qs = Run.teachChoices(run, six);
   assert.equal(qs.length, 2, 'a 6 with one ability still has two to choose from');
@@ -223,7 +223,7 @@ test('callings: a 1 rises to either 2, a runner to a 3, within its kind; a track
   assert.equal(a.type, 'runner');
 });
 
-test('Retrain: sideways within a rank, keeping its abilities, which must fit; animals and machines stay their kind', () => {
+test('Retrain: sideways within a rank, keeping its abilities (none holds it back); animals and machines stay their kind', () => {
   const run = fresh(5, 'grandarmy', 2);
   const seer = run.army.find(x => x.type === 'seer');
   seer.quirks = ['wary'];
@@ -233,7 +233,7 @@ test('Retrain: sideways within a rank, keeping its abilities, which must fit; an
   assert.deepEqual(seer.quirks, ['wary']);
   const s2 = run.army.find(x => x.type === 'seer') || Run.addUnit(run, 'seer');
   s2.quirks = ['fleet'];
-  assert.match(Run.retrainWhy(run, s2), /Fleet does not fit/);
+  assert.equal(Run.retrainWhy(run, s2), null, 'a Fleet seer may become a runner');
   assert.match(Run.retrainWhy(run, run.army.find(x => x.type === 'major')), /Only a 2 or a 1/);
   const kennel = fresh(5, 'kennel', 2);
   assert.match(Run.retrainWhy(kennel, kennel.army.find(x => x.type === 'runner')), /animal stays one/, 'a Terrier never becomes a Canary');
@@ -314,19 +314,20 @@ test('the stair: take 2 of 4 (3 of 5 from Floor V), or spend a pick on the lesso
   assert.equal(deep.screen, 'map');
 });
 
-test('the stair with a full roster: a piece waits for a dismissal; the lesson’s piece cannot be dismissed', () => {
+test('the stair with a big roster (no cap): every pick is taken; Dismiss stays a free choice, never the lesson’s piece', () => {
   const run = fresh(13, 'grandarmy', 1);
-  while (Run.hasRoom(run)) Run.addUnit(run, 'runner');
+  while (run.army.length < 30) Run.addUnit(run, 'runner');
   for (const u of run.army) u.fights = 1;
   run.screen = 'reward'; run.pending = { options: [], boss: true };
   Run.chooseReward(run, null);
   assert.equal(run.screen, 'stair');
-  assert.equal(Run.stairWhy(run, 0), Run.ROSTER_FULL);
-  assert.equal(Run.stairPick(run, 0), null);
+  assert.equal(Run.stairWhy(run, 0), null);
   if (run.pending.teach) assert.match(Run.dismissWhy(run, run.pending.teach.uid), /A card here names it/);
   const other = run.army.find(u => u.type === 'runner' && (!run.pending.teach || u.uid !== run.pending.teach.uid));
   assert.ok(Run.dismiss(run, other.uid));
   assert.ok(Run.stairPick(run, 0));
+  assert.ok(Run.stairPick(run, 1));
+  assert.equal(run.army.length, 31);
 });
 
 /* ---------- Saves ---------- */

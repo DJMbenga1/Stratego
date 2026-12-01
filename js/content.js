@@ -137,8 +137,11 @@
 
   /* ---------- Quirks (earned by kills, or by events) ---------- */
   /* Abilities: any new piece may come with one (rewards, recruits, the trader, the stair, events), and kills teach
-   * them. Each is a rule of its own, stated in one line. `tier` sets how rare it is; `fits(type)` which pieces can
-   * carry it. Only your pieces carry them, so a hidden horror never breaks the printed rules. */
+   * them. Each is a rule of its own, stated in one line. `tier` sets how rare it is; `fits(type)` which pieces it is
+   * offered to; `runs(type)` which pieces the engine can run it on (every mover, unless it says otherwise). There is
+   * no limit on how many a piece holds (the owner's decision of 1 December 2026: no caps), and a promotion keeps every
+   * one its new role runs (Run.keepAbilities). Only your pieces carry them, so a hidden horror never breaks the
+   * printed rules. */
   const I_ = t => Engine.INFO[t];
   const QUIRKS = {
     steady:   { name: 'Steady', tier: 1, tags: ['elite'], text: 'Wins tied fights.', fits: t => I_(t).mover },
@@ -149,13 +152,15 @@
     grudge:   { name: 'Grudge', tier: 2, tags: ['attrition'], text: 'Whatever destroys it is destroyed too.', fits: t => I_(t).mover && !I_(t).martyr },
     rally:    { name: 'Rallying', tier: 2, tags: ['swarm', 'elite'], text: 'Your pieces standing beside it win tied fights.', fits: t => I_(t).mover },
     twofaced: { name: 'Two-faced', tier: 2, tags: ['deceive'], text: 'Starts every fight disguised as another of your ranks, free of your disguise count.', fits: t => I_(t).mover },
-    creeping: { name: 'Creeping', tier: 1, tags: ['trap', 'fort'], text: 'Once a fight, it may move one square.', fits: t => t === 'mine' },
-    barbed:   { name: 'Barbed', tier: 2, tags: ['trap', 'fort'], text: 'A piece that clears it falls with it.', fits: t => t === 'mine' },
+    creeping: { name: 'Creeping', tier: 1, tags: ['trap', 'fort'], text: 'Once a fight, it may move one square.', fits: t => t === 'mine', runs: t => t === 'mine' },
+    barbed:   { name: 'Barbed', tier: 2, tags: ['trap', 'fort'], text: 'A piece that clears it falls with it.', fits: t => t === 'mine', runs: t => t === 'mine' },
     slayer:   { name: 'Giant-killer', tier: 3, tags: ['elite'], text: `Attacking first, it destroys the 7, as a 1 does.`, fits: t => I_(t).mover && I_(t).rank >= 2 && I_(t).rank <= 4 },
-    iron:     { name: 'Ironclad', tier: 3, tags: ['elite'], text: 'Only a higher rank can destroy it (an equal one ties): not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.', fits: t => I_(t).mover && I_(t).rank >= 3 && I_(t).rank <= 6 },   // not the 7 (pass 3)
+    iron:     { name: 'Ironclad', tier: 3, tags: ['elite'], text: 'Only a higher rank can destroy it (an equal one ties): not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.', fits: t => I_(t).mover && I_(t).rank >= 3 && I_(t).rank <= 6 },   // offered to 3s to 6s; a 6 promoted keeps it
     shade:    { name: 'Shade', tier: 3, tags: ['deceive'], text: 'After it destroys a piece, it is hidden again: the horrors forget what it is.', fits: t => I_(t).mover },
-    marked:   { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true, fits: () => true },
+    marked:   { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true, fits: () => true, runs: () => true },
   };
+  // Whether the engine can run ability q on a piece of this type (QUIRKS[q].runs, every mover by default).
+  const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
   const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse);
   const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Rare' };
 
@@ -339,14 +344,14 @@
     return Math.max(0, (DREAD[type] || 0) - 6 + ramp);
   }
   /* ---------- The army: the cap of 13 and the horrors' answer (docs/ROGUELIKE.md 4, pass 3) ----------
-   * You field up to CAP pieces of any kind, plus the Volume, on every floor; the roster holds up to ROSTER_CAP.
+   * You field up to CAP pieces of any kind, plus the Volume, on every floor; the roster has no limit (no caps: the
+   * owner's decision of 1 December 2026).
    * The horrors answer the strength you field: every fielded piece has a hidden weight (Engine.STRENGTH for a mover,
    * TRAP_STRENGTH for a trap, the Volume nothing, STRENGTH_RARE more for each tier-3 ability), and the host's movers
    * may weigh round(S x SCALE_S[kind][floor]) + d, never more than S + OVER_S[kind][floor] + d, where d is DEPTH_S at
    * depth 1 and deeper, less EMPTY_S for each of the CAP places left empty, and never less than the floor's own
    * minimum host. None of these numbers is ever shown. */
   const CAP = 13;
-  const ROSTER_CAP = 20;
   const TRAP_STRENGTH = 1;
   const STRENGTH_RARE = 1;
   const DEPTH_S = 2;           // depth 1 and deeper: the old extra mover, in strength
@@ -376,7 +381,7 @@
    * (STARTS[party].animals, .machines), so a Rat may become a Terrier and not a person; the line of rank (PROMOTE)
    * goes up to whatever stands above, whatever its kind. A track never takes up a calling: it follows PROMOTE alone. */
   const CALLINGS = { assassin: ['runner', 'seer'], martyr: ['runner', 'seer'], runner: ['sapper'] };
-  // Retraining: sideways within a rank, keeping every ability (each must still fit), within the piece's own kind.
+  // Retraining: sideways within a rank, keeping every ability its new role can run, within the piece's own kind.
   const RETRAIN = { runner: 'seer', seer: 'runner', assassin: 'martyr', martyr: 'assassin' };
   // Take silver, the way to decline a reward screen, by floor (docs/ROGUELIKE.md 4.4): 10 on I-II, 15, then 20.
   const TAKE_SILVER = [10, 10, 15, 15, 20, 20];
@@ -667,7 +672,6 @@
     while (movers-- > 0) {
       let roll = rng() * total();
       for (const t in w) { roll -= w[t]; if (roll <= 0) { army[t] = (army[t] || 0) + 1; break; } }
-      if (army.warlord > 2) { army.warlord = 2; army.captain = (army.captain || 0) + 1; }
     }
     if (!army.runner) army.runner = 1;
     while (Engine.armySize(army) > capacity) {
@@ -790,15 +794,15 @@
       text: 'An order book from the bindery. In every year since 1801 it has made up one volume to the account of "the Below", for delivery at a high tide. One of your Antiquarians wants to read it.',
       options: [
         { label: 'Read it', hint: run => run.relics.indexOf('grimoire') < 0 ? 'Lose 8 sanity, gain the Annotated Catalogue' : 'Lose 8 sanity, an Antiquarian takes up the Cultist’s calling',
-          // With the Catalogue held, a 3 becomes a 6, so the ability limits hold (a 6 carries at most two).
-          when: (run, R) => run.army.some(u => u.type === 'sapper' && (run.relics.indexOf('grimoire') < 0 || !R.rankWhy(u, 'captain'))),
-          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper' && !R.rankWhy(x, 'captain')); u.type = 'captain'; u.name = R.roleName(u); return `Your ${name('player', 'sapper')} reads until the tide turns, and ties a cord at the wrist: now a ${label('player', u.type)}.`; } },
+          // With the Catalogue held, a 3 becomes a 6, keeping every ability the 6 can run (R.becomes, as a promotion).
+          when: run => run.army.some(u => u.type === 'sapper'),
+          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper'); const r = R.becomes(run, u, 'captain'); return `Your ${name('player', 'sapper')} reads until the tide turns, and ties a cord at the wrist: now a ${label('player', u.type)}.${R.changedText(r)}`; } },
         { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It burns slowly, page by page, as if it had time. You sleep well, after.'; } },
       ] },
     { id: 'congregant', title: 'A Woman on the Stair',
       text: 'A woman in Sunday black sits on the stair, humming. "We listen, that it need not speak," she says. "We go down singing, that the town may stay."',
       options: [
-        { label: 'Take her with you', addsUnit: true, hint: run => run.army.length >= ROSTER_CAP ? `Roster ${ROSTER_CAP}/${ROSTER_CAP}: no room for her` : 'A Congregant joins you', when: (run, R) => R.hasRoom(run), apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
+        { label: 'Take her with you', hint: 'A Congregant joins you', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
         { label: 'Send her up to the town', hint: 'Recover 3 sanity', apply: (run, R) => { R.sanity(run, 3); return 'She goes up without a word. The humming goes up with her, a long way.'; } },
       ] },
     { id: 'niche', title: 'The Empty Niche',
@@ -833,7 +837,7 @@
     { id: 'defector', title: 'A Binder in the Dark',
       text: 'A man in a plum-black robe, a Binder by the cord at his wrist, wants to come down with you. He wants paying first. "The Order pays in years," he says. "I would rather silver."',
       options: [
-        { label: 'Pay 40 silver', addsUnit: true, hint: run => run.army.length >= ROSTER_CAP ? `Roster ${ROSTER_CAP}/${ROSTER_CAP}: no room for him` : 'A Cultist joins you', when: (run, R) => run.silver >= 40 && R.hasRoom(run), apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
+        { label: 'Pay 40 silver', hint: 'A Cultist joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
         { label: 'Walk past', hint: 'Nothing happens', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
       ] },
     { id: 'mirrorpool', title: 'The Mirror Pool',
@@ -1114,8 +1118,8 @@
   }
 
   return {
-    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
-    SANITY, DREAD, revealCost, CAP, ROSTER_CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
   };

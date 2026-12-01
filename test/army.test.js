@@ -27,9 +27,10 @@ function fightRun(opts) {
 }
 
 /* ---------- The numbers ---------- */
-test('the cap: 13 pieces of any kind and the Volume, a roster of 20; the head-count scaling is gone', () => {
+test('the cap: 13 pieces of any kind and the Volume, a roster with no limit; the head-count scaling is gone', () => {
   assert.equal(C.CAP, 13);
-  assert.equal(C.ROSTER_CAP, 20);
+  assert.equal(C.ROSTER_CAP, undefined, 'no roster cap (no caps, 1 Dec 2026)');
+  assert.equal(Run.ROSTER_CAP, undefined); assert.equal(Run.hasRoom, undefined);
   assert.equal(C.SCALE, undefined);
   assert.equal(C.OVER, undefined);
   assert.deepEqual(C.SCALE_S.fight, [0.80, 0.85, 0.95, 1.0, 1.05, 1.1]);
@@ -108,7 +109,6 @@ test('the host is a prefix of one build: more strength only adds or raises a hor
         assert.ok(weight(core) >= lastW);
         last = i; lastW = weight(core);
         assert.ok(Engine.armySize(host) <= Run.capacity(act), 'fits the 16 squares');
-        assert.ok((host.warlord || 0) <= 2, 'at most two 7s');
         // Within the budget, unless at the floor's minimum.
         const S = lineupStrength(run, uids), d = run.depth >= 1 ? C.DEPTH_S : 0;
         const H = Math.min(Math.round(S * C.SCALE_S[f.host.kind][act - 1]) + d, S + C.OVER_S[f.host.kind][act - 1] + d) - C.EMPTY_S * (C.CAP - n);
@@ -272,43 +272,55 @@ test('the horrors are placed before your pieces and never read them', () => {
 });
 
 /* ---------- The roster ---------- */
-test('the roster holds 20: a 21st piece waits for a dismissal, from every source', () => {
+test('no roster cap (1 Dec 2026): a roster of 30 takes a piece from every source', () => {
   const run = Run.newRun({ seed: 6, start: 'grandarmy' });
-  while (run.army.length < C.ROSTER_CAP) Run.addUnit(run, 'runner');
-  assert.equal(Run.addUnit(run, 'runner'), null);
-  assert.equal(Run.recruitUnit(run, 'seer'), null);
-  // A reward screen waits.
+  while (run.army.length < 30) assert.ok(Run.addUnit(run, 'runner'));
+  assert.equal(run.army.length, 30);
+  assert.ok(Run.recruitUnit(run, 'seer'));
+  // A reward screen takes the piece.
   run.screen = 'reward'; run.pending = { options: [{ kind: 'unit', type: 'captain', quirks: [] }] };
-  assert.equal(Run.offerWhy(run, run.pending.options[0]), 'Roster 20/20: dismiss one to take it');
-  assert.equal(Run.chooseReward(run, 0), null);
-  assert.equal(run.screen, 'reward');
-  // Dismiss one (a full roster allows it here), then take it.
-  const runner = run.army.find(u => u.type === 'runner' && !u.fights);
-  assert.equal(Run.dismissWhy(run, runner.uid), null);
-  const silver = run.silver;
-  assert.ok(Run.dismiss(run, runner.uid));
-  assert.equal(run.silver, silver, 'a piece that never fought pays nothing');
+  assert.equal(Run.offerWhy(run, run.pending.options[0]), null);
   assert.ok(Run.chooseReward(run, 0));
-  assert.equal(run.army.length, C.ROSTER_CAP);
-  // The trader and recruit rooms refuse; the events that bring a piece are closed.
+  assert.equal(run.army.length, 32);
+  // The trader and recruit rooms sell and take; the events that bring a piece stay open.
   run.screen = 'shop'; run.pending = { units: [{ kind: 'unit', type: 'major', quirks: [], price: 1 }], relics: [], sold: [] };
-  assert.equal(Run.buy(run, 'unit', 0), null);
+  assert.ok(Run.buy(run, 'unit', 0));
   run.screen = 'recruit'; run.pending = { offers: [{ kind: 'unit', type: 'major', quirks: [] }] };
-  assert.equal(Run.recruitPick(run, 0), null);
+  assert.ok(Run.recruitPick(run, 0));
   run.screen = 'event'; run.pending = { id: 'congregant', outcome: null };
-  assert.equal(Run.eventOptions(run)[0].ok, false);
-  // The stair brings only what there is room for.
+  assert.equal(Run.eventOptions(run)[0].ok, true);
+  assert.ok(Run.eventChoose(run, 0));
+  assert.equal(run.army.length, 35);
+  // The stair brings what you take, whatever the roster holds.
   run.pending = { boss: true }; run.screen = 'reward';
   Run.chooseReward(run, null);
-  assert.equal(run.army.length, C.ROSTER_CAP);
-  assert.deepEqual(run.reinforced, []);
+  assert.equal(run.screen, 'stair');
+  assert.ok(Run.stairPick(run, 0));
+  assert.equal(run.army.length, 36);
+  assert.equal(run.reinforced.length, 1);
+  // The Kennel's litters whelp however many dogs the roster holds.
+  const k = Run.newRun({ seed: 6, start: 'kennel' });
+  while (k.army.length < 30) Run.addUnit(k, 'runner');
+  k.screen = 'camp'; k.pending = {};
+  assert.ok(Run.canWhelp(k));
+  // The field stays capped at 13.
+  run.screen = 'map'; run.pending = null; run.lineup = null;
+  run.map.rows[0][0].kind = 'fight'; run.act = 1; run.newFloor = false;
+  Run.enterNode(run, run.map.rows[0][0].id);
+  assert.equal(run.fight.lineup.length, C.CAP);
+  assert.equal(run.fight.bench.length, run.army.length - C.CAP);
+  assert.ok(Run.benchAddWhy(run, run.fight.bench[0]), 'a 14th piece cannot take the field');
 });
 
-test('Dismiss: 5 silver for a piece that has fought, at camp or the trader, never the last mover, never in a fight', () => {
+test('Dismiss: free and never forced; 5 silver for a piece that has fought, at camp, the trader or a screen that offers pieces, never the last mover, never in a fight', () => {
   const run = Run.newRun({ seed: 6, start: 'grandarmy' });
   const u = run.army.find(x => x.type === 'runner');
-  assert.equal(Run.dismissWhy(run, u.uid), 'Only at a rest site, at the trader, or when the roster is full.');
-  run.screen = 'camp';
+  assert.equal(Run.dismissWhy(run, u.uid), Run.DISMISS_WHERE);
+  assert.equal(Run.dismissWhy(run, u.uid), 'Only at a rest site, at the trader, or on a screen that offers pieces.');
+  for (const sc of ['reward', 'recruit', 'stair', 'camp', 'shop']) { run.screen = sc; run.pending = { options: [], offers: [], taken: [] }; assert.equal(Run.dismissWhy(run, u.uid), null, sc); }
+  run.screen = 'event'; run.pending = { id: 'congregant', outcome: null };
+  assert.equal(Run.dismissWhy(run, u.uid), Run.DISMISS_WHERE, 'an event never needs room');
+  run.screen = 'camp'; run.pending = {};
   u.fights = 1;
   const s0 = run.silver;
   assert.ok(Run.dismiss(run, u.uid));
@@ -326,15 +338,66 @@ test('Dismiss: 5 silver for a piece that has fought, at camp or the trader, neve
   assert.equal(Run.dismissWhy(f, f.army[0].uid), 'Not during a fight.');
 });
 
-test('ability limits: Ironclad fits ranks 3 to 6; a 6 or a 7 carries at most two abilities', () => {
-  assert.equal(C.QUIRKS.iron.fits('warlord'), false);
+test('no ability limit (1 Dec 2026): a 6 or a 7 takes a third ability and more; a piece holds five; Ironclad is still offered to 3s to 6s only', () => {
+  assert.equal(C.QUIRKS.iron.fits('warlord'), false, 'Ironclad is not offered to a 7');
   assert.equal(C.QUIRKS.iron.fits('captain'), true);
   assert.equal(C.QUIRKS.iron.fits('sapper'), true);
   const run = Run.newRun({ seed: 2 });
-  for (let i = 0; i < 40; i++) assert.equal(Run.rollAbility(run, 'warlord', ['steady', 'wary']), null);
-  assert.equal(Run.rollAbility(run, 'captain', ['steady', 'wary', 'marked']), null);
-  assert.ok(Run.rollAbility(run, 'captain', ['steady', 'marked']));
-  assert.ok(Run.rollAbility(run, 'major', ['steady', 'wary']), 'a 4 is not limited');
+  assert.ok(Run.rollAbility(run, 'warlord', ['steady', 'wary']), 'a 7 with two is offered a third');
+  assert.ok(Run.rollAbility(run, 'captain', ['steady', 'wary', 'marked']));
+  assert.equal(Run.gainWhy('captain', ['slayer', 'sense', 'wary'], 'steady'), null, 'a 6 with three takes a fourth');
+  // A piece with five abilities: Teach, kills and gifts keep giving while any is left that fits.
+  const u = Run.addUnit(run, 'warlord');
+  u.quirks = ['steady', 'wary', 'rally', 'grudge', 'shade'];
+  assert.equal(Run.teachWhy(run, u), null);
+  assert.ok(Run.teach(run, u.uid, 'sense'));
+  assert.equal(u.quirks.length, 6);
+  assert.ok(Run.giveQuirk(run, u), 'a kill still teaches');
+  assert.equal(u.quirks.length, 7);
+  assert.equal(Run.gainWhy('warlord', u.quirks, 'steady'), 'It has Steady already.', 'only what it has is refused');
+  // Light-footed and Fleet: the engine runs both, so a piece may hold both; Light-footed is never offered to a Fleet piece.
+  assert.equal(Run.gainWhy('major', ['fleet'], 'quick'), null);
+  assert.equal(Run.gainWhy('major', ['quick'], 'fleet'), null);
+  for (let i = 0; i < 60; i++) assert.notEqual(Run.rollAbility(run, 'major', ['fleet'], 1, 1), 'quick');
+  // Strength: a tier-3 ability still adds to the scaling, however many it holds.
+  assert.equal(Run.unitStrength({ type: 'major', quirks: ['slayer', 'shade', 'iron', 'steady', 'wary'] }), 2 + 3 * C.STRENGTH_RARE);
+});
+
+/* ---------- No horror limit (1 Dec 2026) ---------- */
+test('no horror limit: a strong lineup meets a host with four 7s and more, and the build raises an assassin like any 1', () => {
+  let most = 0;
+  for (const act of [4, 5, 6]) for (const kind of ['fight', 'elite']) for (const seed of [1, 4, 8]) {
+    const run = fightRun({ act, kind, seed, add: Array(12).fill('warlord') });
+    const sevens = run.army.filter(u => u.type === 'warlord').map(u => u.uid);
+    const host = Run.hostFor(run, sevens.slice(0, C.CAP));
+    assert.ok(Engine.armySize(host) <= Run.capacity(act));
+    most = Math.max(most, host.warlord || 0);
+    // The build raises a 6 into a 7 beside any number of 7s, and an assassin into a 3.
+    const steps = run.fight.host.steps;
+    for (const st of steps) if (st.to === 'warlord') assert.equal(st.from, 'captain');
+  }
+  assert.ok(most >= 4, `a host of 7s answers thirteen 7s: ${most}`);
+  // The kept assassins still answer the 7s fielded: two for three or more, never raised away.
+  for (const act of [3, 6]) {
+    const run = fightRun({ act, kind: 'elite', seed: 4, add: Array(12).fill('warlord') });
+    const h = Run.hostFor(run, run.army.filter(u => u.type === 'warlord').slice(0, C.CAP).map(u => u.uid));
+    assert.equal(h.assassin, 2, `Floor ${act}: ${JSON.stringify(h)}`);
+    assert.ok(h.warlord >= 4);
+  }
+  // A roster with no 7 keeps no assassin back, and a full host raises its assassins as any 1 (no rule spares one).
+  let raised = 0;
+  for (const seed of [1, 2, 5]) {
+    const run = Run.newRun({ seed, start: 'grandarmy' });
+    run.army = run.army.filter(u => u.type !== 'warlord');
+    run.act = 6; run.newFloor = false;
+    for (let i = 0; i < 12; i++) Run.addUnit(run, 'captain');
+    run.map.rows[0][0].kind = 'fight'; Run.enterNode(run, run.map.rows[0][0].id);
+    raised += run.fight.host.steps.filter(st => st.from === 'assassin').length;
+  }
+  assert.ok(raised > 0, 'an assassin is raised');
+  // The encounter's own minimum host may draw any number of 7s too.
+  const big = C.enemyArmy(6, 'fight', { bias: { warlord: 1000 } }, Engine.makeRng(5), Run.capacity(6));
+  assert.ok(big.warlord > 2, `the minimum host draws ${big.warlord} 7s`);
 });
 
 /* ---------- Saves ---------- */
@@ -392,4 +455,31 @@ test('the hidden weights never reach the view or the interface, only the host th
     assert.ok(ui.indexOf(name) < 0, `ui.js names ${name}`);
   // No card or rules text prints a weight: the rule lines and How-to text never carry the table's numbers by name.
   for (const t of Engine.TYPES) for (const line of C.rules('player', t)) assert.ok(!/weigh|strength \d/i.test(line), line);
+});
+
+/* ---------- A big roster (no caps, 1 Dec 2026) ---------- */
+test('a roster of 40: the lineup step, every bench move, the host preview, the lock and a save stay quick and whole', () => {
+  const kinds = ['runner', 'seer', 'sapper', 'major', 'colonel', 'captain', 'warlord', 'assassin', 'martyr', 'mine'];
+  for (const act of [1, 4, 6]) {
+    const run = Run.newRun({ seed: 11 + act, start: 'grandarmy' });
+    run.act = act; run.newFloor = false;
+    for (let i = 0; run.army.length < 40; i++) { const u = Run.addUnit(run, kinds[i % kinds.length]); if (i % 4 === 0) u.quirks = ['steady', 'wary', 'rally']; }
+    const t0 = Date.now();
+    run.map.rows[0][0].kind = act === 6 ? 'elite' : 'fight';
+    Run.enterNode(run, run.map.rows[0][0].id);
+    const f = run.fight;
+    assert.equal(f.lineup.length, C.CAP);
+    assert.equal(f.bench.length, 27);
+    // Every swap of a lineup piece for a bench piece previews a host that fits.
+    for (const out of f.lineup.slice(0, 4)) for (const inn of f.bench) {
+      const uids = f.lineup.filter(x => x !== out).concat([inn]);
+      assert.ok(Engine.armySize(Run.hostFor(run, uids)) <= Run.capacity(act));
+    }
+    assert.ok(Run.benchSwap(run, f.lineup[0], f.bench[f.bench.length - 1]));
+    const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
+    assert.equal(back.army.length, 40);
+    assert.ok(Run.lockLineup(run));
+    assert.ok(Run.beginFight(run));
+    assert.ok(Date.now() - t0 < 2000, `Floor ${act}: ${Date.now() - t0} ms`);
+  }
 });

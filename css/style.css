@@ -911,10 +911,11 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .army-unit .q-line { font-size: 15px; }
 .btn.small { min-height: 34px; font-size: 15px; padding: 0 8px; }
 /* Roster 20/20 on a screen that offers a piece: a slip with the count and Dismiss. */
-.roster-full { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; max-width: 760px; margin: 0 auto 10px; padding: 4px 10px; }
-.roster-full p { margin: 0; }
+.dismissed-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; max-width: 760px; margin: 0 auto 10px; padding: 4px 10px; }
+.dismissed-note p { margin: 0; }
 .card .full-line { color: var(--p-bad, #8f1f27); font-size: 15px; margin: 4px 0 0; }
 .modal .roster { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.modal .roster .page-row { grid-column: 1 / -1; justify-content: center; }
 /* A chip is iron even on a card: its words keep the dark interface's inks. */
 .paper .unit-chip b { color: inherit; }
 .paper .unit-chip .muted { color: var(--muted); }

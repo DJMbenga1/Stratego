@@ -50,7 +50,7 @@
   const TIPS = {
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
     lineup: () => `Choose who takes the field: up to ${C.CAP} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Lock the lineup (F) and they take their places; then you arrange yours.`,
-    roster: () => `Your roster holds ${C.ROSTER_CAP} pieces. When it is full, a new piece waits until you dismiss one: at a rest site, at the trader, or on the screen that offers it. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
+    roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start.`,
     battle: () => 'Your move: one piece, one square, never diagonally. Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
@@ -64,8 +64,8 @@
     doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of the strip above the board, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
     mad: () => 'Your sanity is gone, and your pencil marks with it. Rest at a camp to recover.',
     lanes: () => `A won fight offers three cards, one from each lane: Recruit (a new piece), Relic (a new rule) or Drill (shape a piece you have: teach it, promote it or retrain it). Take one, or take silver instead (X): ${C.TAKE_SILVER[0]} on the first floors, up to ${C.TAKE_SILVER[C.TAKE_SILVER.length - 1]} on the last. Elites and masters offer rarer relics and pieces with rarer abilities.`,
-    teach: () => 'Teach: the named piece learns the ability you choose, for good. Teaching gives only common and uncommon abilities; a rare one comes from a master’s gift or from kills. A 6 or a 7 carries at most two.',
-    calling: () => `A promotion you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. Retraining moves a 2 or a 1 sideways (a ${C.name('player', 'runner')} to a ${C.name('player', 'seer')}, one 1 to the other) and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Every ability must fit the new role.`,
+    teach: () => 'Teach: the named piece learns the ability you choose, for good. Teaching gives only common and uncommon abilities; a rare one comes from a master’s gift or from kills. A piece may hold any number of abilities.',
+    calling: () => `A promotion you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. Retraining moves a 2 or a 1 sideways (a ${C.name('player', 'runner')} to a ${C.name('player', 'seer')}, one 1 to the other) and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. The piece keeps every ability; one its new role cannot use becomes another of the same rarity, and the screen says so.`,
     stair: () => 'After a master, more of the town comes down the stair. Take the pieces you want (they wait on the bench), or spend one pick on the lesson: teach a piece an ability instead of adding one. Go down (X) when you are done.',
     camp: () => `A rest site gives one night: rest, train a piece (promote it), or study (teach it one of two abilities). Retraining one piece sideways costs ${C.SANITY.retrain} sanity and leaves the night free; so does dismissing.`,
     rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others. Each card says what it works with and against, and which of those you have.`,
@@ -901,7 +901,7 @@
       return p ? (p.alive ? 'On the board' : 'Fallen this fight') : '';
     };
     const cap = C.CAP;
-    // Dismiss (docs/ROGUELIKE.md 4.4): offered where the run allows it (a rest site, the trader, a full roster).
+    // Dismiss (docs/ROGUELIKE.md 4.4): a free choice where the run allows it (a rest site, the trader, a screen that offers pieces).
     const canDismiss = run.army.some(u => !Run.dismissWhy(run, u.uid));
     const types = run.army.map(u => u.type).filter((t, i, a) => a.indexOf(t) === i).sort(byRank);
     const groups = types.map(t => {
@@ -910,15 +910,15 @@
         <ul class="rules">${C.rules('player', t, g ? g.mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
         <div class="army-units">${us.map(u => `<div class="army-unit" data-tip="unit:${u.uid}" tabindex="0"><span class="art">${unitSpr('player', u.type)}</span><span class="who"><b>${esc(pl('player', u.type))}</b>
           <span class="dim">${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : 'No kills yet'}${status(u) ? ' · ' + status(u) : ''}</span>
-          ${u.quirks.map(q => `<span class="q-line">${quirkChips([q])} <span class="muted">${esc(C.QUIRKS[q].text)}</span></span>`).join('')}</span>
-          ${canDismiss ? `<button type="button" class="btn ghost small dismiss" data-act="dismiss-ask" data-id="${u.uid}" ${Run.dismissWhy(run, u.uid) ? `disabled title="${esc(Run.dismissWhy(run, u.uid))}"` : ''}>Dismiss</button>` : ''}</div>`).join('')}</div></section>`;
+          ${u.quirks.map(q => `<span class="q-line">${quirkChips([q])} <span class="muted">${esc(C.QUIRKS[q].text)}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
     }).join('');
     const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(id)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
-      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} of ${C.ROSTER_CAP} pieces, and the ${esc(P('banner'))}. Up to ${cap} take the field; the lineup you lock stays from fight to fight, and new pieces wait on the bench.</p>
+      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} piece${run.army.length === 1 ? '' : 's'}, and the ${esc(P('banner'))}. The roster has no limit; up to ${cap} take the field; the lineup you lock stays from fight to fight, and new pieces wait on the bench.</p>
         ${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}
-        <p class="muted">${canDismiss ? `You can dismiss a piece here: it goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought. It cannot be undone.` : 'You can dismiss a piece at a rest site, at the trader, or when your roster is full.'}</p></div>
+        <p class="muted">${canDismiss ? `You can dismiss a piece here: it goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought. It cannot be undone.` : 'You can dismiss a piece at a rest site, at the trader, or on a screen that offers pieces.'}</p>
+        ${canDismiss ? '<div class="row"><button type="button" class="btn ghost small" data-act="dismiss-pick">Dismiss a piece</button></div>' : ''}</div>
         <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
         <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p></div>
       <h2 class="section">Your pieces, by rank</h2>
@@ -936,7 +936,7 @@
     const isBoss = f.kind === 'boss';
     const lu = inLineup();
     if (run.mode === 'run' && !ui.lastFight) {
-      if (lu) { tip('lineup'); if (!Run.hasRoom(run)) tip('roster'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
+      if (lu) { tip('lineup'); if (run.army.length > C.CAP) tip('roster'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
       else if (g.phase === 'deploy') { tip('deploy'); if (isBoss) tip('master'); if (isBoss && C.doctrineLines(g.mods.enemy).length) tip('doctrine'); }
       if (g.phase === 'battle') {
         tip('battle');
@@ -1253,7 +1253,7 @@
     const fallen = s.fallen.length ? `<p><b class="bad">Lost for good:</b> ${roles(s.fallen)}</p>` : '';
     const wounded = s.won && s.wounded && s.wounded.length ? `<p><b class="amb">Fell, and will be back for the next fight:</b> ${roles(s.wounded)}</p>` : '';
     const quirks = (s.quirks.length ? `<p><b class="amb">Hardened:</b> ${s.quirks.map(q => `${cap1(role(q.type))} learned <span class="quirk">${esc(C.QUIRKS[q.quirk].name)}</span> <span class="muted">${esc(C.QUIRKS[q.quirk].text)}</span>`).join(', ')}</p>` : '')
-      + (s.promoted ? `<p><b class="good">Field promotion:</b> ${s.promoted.map(x => `${cap1(role(x.from))} is now a ${esc(pl('player', x.to))}`).join(', ')}</p>` : '')
+      + (s.promoted ? `<p><b class="good">Field promotion:</b> ${s.promoted.map(x => `${cap1(role(x.from))} is now a ${esc(pl('player', x.to))}`).join(', ')}${esc(Run.changedText({ changed: [].concat(...s.promoted.map(x => x.changed || [])) }))}</p>` : '')
       + (s.find ? `<p><b class="good">A find:</b> ${esc(s.find)}</p>` : '')
       + (s.rite ? '<p><b class="eldt">A rite learned:</b> one more raising every fight.</p>' : '')
       + (s.parts ? `<p><b class="amb">Parts:</b> +${s.parts} from the horrors destroyed.</p>` : '')
@@ -1412,13 +1412,12 @@
       if (!INFO[u.type].mover || !C.PROMOTE[u.type]) tip('calling');
     }
     const afford = price == null || run.silver >= price;
-    // A full roster: the card says so, and waits until one is dismissed (docs/ROGUELIKE.md 4.4). A card that cannot
-    // be taken says why.
+    // A card that cannot be taken (its piece gone, or nothing left it can take) says why.
     const full = !sold && run.mode === 'run' && Run.offerWhy(run, o);
     if (full) extra += `<p class="full-line">${esc(full.replace(/\.$/, ''))}.</p>`;
     const btns = choices && !sold
       ? `<div class="choices">${choices.map(c => `<button type="button" class="btn choice" data-act="${action}" data-id="${idx}.${c.i}" ${c.why || !afford ? `disabled title="${esc(c.why || '')}"` : ''}>${price != null ? `${spr('i_silver', '', '$')}${price} ` : ''}${esc(c.label)}</button>`).join('')}</div>`
-      : `<button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford || full ? 'disabled' : ''}>${sold ? (action === 'stair' ? 'Taken' : 'Sold') : full ? (full === Run.ROSTER_FULL ? 'Roster full' : 'Cannot') : price != null ? `${spr('i_silver', '', '$')}${price}` : o.kind === 'retrain' ? 'Retrain' : 'Take'}</button>`;
+      : `<button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford || full ? 'disabled' : ''}>${sold ? (action === 'stair' ? 'Taken' : 'Sold') : full ? 'Cannot' : price != null ? `${spr('i_silver', '', '$')}${price}` : o.kind === 'retrain' ? 'Retrain' : 'Take'}</button>`;
     return `<article class="box card paper ${sold ? (action === 'stair' ? 'sold taken' : 'sold') : ''}${o.lane ? ' laned' : ''}" data-tip="offer:${action}:${idx}">${laneTag(o)}<span class="art">${art}</span><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
       ${btns}</article>`;
   }
@@ -1432,13 +1431,10 @@
     return list ? list[+idx] : null;
   }
 
-  /* Roster 20/20 on a screen that offers a piece: say so, and offer Dismiss (D) beside the way to decline. */
-  function rosterFull(offers) {
-    const done = ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : '';
-    if (Run.hasRoom(run) || (offers && !offers.some(o => o && o.kind === 'unit'))) return done ? `<div class="box roster-full">${done}</div>` : '';
-    tip('roster');
-    return `<div class="box roster-full">${done}<p><b>Roster ${run.army.length}/${C.ROSTER_CAP}.</b> Dismiss one to make room, or turn the new piece down.</p><button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></div>`;
-  }
+  /* Dismiss (D) on a screen that offers pieces or sells them: a free choice, never forced (the roster has no limit).
+   * The line it left, once one has gone, and the button that sits beside the way to decline. */
+  const dismissedNote = () => (ui.dismissed ? `<div class="box dismissed-note"><p class="good">${esc(ui.dismissed)}</p></div>` : '');
+  const dismissBtn = () => (run.army.some(u => !Run.dismissWhy(run, u.uid)) ? '<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss a piece</button>' : '');
   function renderReward() {
     const p = run.pending;
     tip('lanes');
@@ -1448,8 +1444,8 @@
       : elite ? ['Spoils', 'The elite guarded more than the others. Take one card, or take silver.']
         : ['Spoils', 'More pieces, a new rule, or better pieces? Take one card, or take silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p></section>
-      ${coachBox()}${rosterFull(p.options)}<div class="cards">${cards}</div>
-      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver</button></div>`;
+      ${coachBox()}${dismissedNote()}<div class="cards">${cards}</div>
+      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver</button>${dismissBtn()}</div>`;
   }
   /* The stair after a master (docs/ROGUELIKE.md 6): take 2 of 4 who came down after you (3 of 5 from Floor V), or
    * spend one pick on the lesson. */
@@ -1460,10 +1456,10 @@
       + (p.teach ? offerCard(p.teach, 'stair', 'teach', null, p.taken.indexOf('teach') >= 0) : '');
     const took = (run.reinforced || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
     return `<section class="screen-head"><h1>The stair</h1><p>Word went up the stair, and more of the town came down after you. Take ${left} more${p.teach ? ', or spend a pick on the lesson' : ''}. New pieces wait on the bench.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
-      ${coachBox()}${rosterFull(p.offers.filter((o, i) => p.taken.indexOf(i) < 0))}
+      ${coachBox()}${dismissedNote()}
       <div class="stair-art">${spr('i_stair', '', '#')}<span class="stair-left"><b>${left}</b> of ${p.picks} picks left${took.length ? ` · came down: ${took.map(u => esc(pl('player', u.type))).join(', ')}` : ''}</span></div>
       <div class="cards">${cards}</div>
-      <div class="center"><button type="button" class="btn ghost" data-act="stair-done">Go down${left < p.picks ? ' with these' : ' alone'}</button></div>`;
+      <div class="center"><button type="button" class="btn ghost" data-act="stair-done">Go down${left < p.picks ? ' with these' : ' alone'}</button>${dismissBtn()}</div>`;
   }
   /* The Dig's find (docs/ROGUELIKE.md 6): keep one of two relics, or leave both; the reward screen follows. */
   function renderFind() {
@@ -1476,8 +1472,8 @@
   function renderRecruit() {
     const cards = run.pending.offers.map((o, i) => offerCard(o, 'recruit', i)).join('');
     return `<section class="screen-head"><h1>Lantern in the fog</h1><p>Survivors have found your camp. One of them can join you.</p></section>
-      ${coachBox()}${rosterFull(run.pending.offers)}<div class="cards">${cards}</div>
-      <div class="center"><button type="button" class="btn ghost" data-act="recruit" data-id="">Turn them away</button></div>`;
+      ${coachBox()}${dismissedNote()}<div class="cards">${cards}</div>
+      <div class="center"><button type="button" class="btn ghost" data-act="recruit" data-id="">Turn them away</button>${dismissBtn()}</div>`;
   }
   function renderShop() {
     const p = run.pending;
@@ -1488,11 +1484,11 @@
     const prov = p.provisions || [];
     if (prov.length || p.units.some(o => o.slot === 'specialist')) tip('provisions');
     return `<section class="screen-head"><h1>The trader</h1><p>A wagon with its lamps lit, parked where no road should be. He takes silver and doesn’t ask questions.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
-      ${coachBox()}${rosterFull(p.units.filter((o, i) => p.sold.indexOf('unit' + i) < 0))}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one, a trap and a specialist.</p><div class="cards">${hands}</div>
+      ${coachBox()}${dismissedNote()}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one, a trap and a specialist.</p><div class="cards">${hands}</div>
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
       ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><p class="muted" style="margin:0 6px">Silver and sanity, not new rules. Two on the shelf this visit.</p><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
       <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
-      <div class="center">${Run.hasRoom(run) ? '<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss a piece</button>' : ''}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
+      <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
   function renderCamp() {
     const canStudy = run.army.some(u => !Run.studyWhy(run, u));
@@ -1509,14 +1505,14 @@
       <h2 class="section">Before you sleep</h2>
       <div class="cards camp-extra">
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
-        <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece back up the stair. One that has fought goes with ${C.DISMISS_SILVER} silver. Roster ${run.army.length}/${C.ROSTER_CAP}.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
+        <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece back up the stair. One that has fought goes with ${C.DISMISS_SILVER} silver. Your roster holds ${run.army.length}, with no limit.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
   }
   function renderEvent() {
     const e = Run.eventOf(run);
     const out = run.pending.outcome;
     const opts = Run.eventOptions(run);
-    return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>${out == null && Run.eventAddsUnit(run) ? rosterFull() : ''}
+    return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>
       <div class="box paper"><p class="story">${esc(e.text)}</p>
       ${out != null ? `<p class="story eldt">${esc(out)}</p><div class="center"><button type="button" class="btn" data-act="event-done">Continue</button></div>`
         : `<div style="display:grid;gap:10px">${opts.map((o, i) => `<button type="button" class="btn ${i ? 'ghost' : ''} opt" data-act="event" data-id="${i}" ${o.ok ? '' : 'disabled'}><span>${esc(o.label)}</span><small>${esc(o.hint || '')}</small></button>`).join('')}</div>`}
@@ -1551,6 +1547,15 @@
   }
 
   /* ---------- Modals ---------- */
+  /* A list of chips in a modal, PAGE at a time (the roster has no limit, and a page of PAGE keeps a key on every
+   * chip: 1 to 0, then letters). Earlier ([) and More (]) turn the page. */
+  const PAGE = 20;
+  function paged(rows) {
+    if (rows.length <= PAGE) return rows.join('');
+    const pages = Math.ceil(rows.length / PAGE), at = Math.max(0, Math.min(pages - 1, (modal && modal.page) | 0));
+    return rows.slice(at * PAGE, at * PAGE + PAGE).join('')
+      + `<div class="row page-row"><button type="button" class="btn ghost small" data-act="page-prev" ${at ? '' : 'disabled'}>Earlier</button><span class="muted">${at * PAGE + 1}-${Math.min(rows.length, at * PAGE + PAGE)} of ${rows.length}</span><button type="button" class="btn ghost small" data-act="page-next" ${at < pages - 1 ? '' : 'disabled'}>More</button></div>`;
+  }
   function renderModal() {
     let el = $('#modal');
     if (!modal) { if (el) el.remove(); return; }
@@ -1607,15 +1612,15 @@
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>Who takes the field</h3>
-        <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster holds up to ${C.ROSTER_CAP}; the rest wait on the bench.</li>
-          <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer.</li>
+        <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster has no limit; the rest wait on the bench.</li>
+          <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer. Their host has no limit either: a strong enough lineup meets any number of their 7s.</li>
           <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
-          <li>When the roster is full, a new piece waits until you <b>dismiss</b> one: at a rest site, at the trader, or on the screen that offers it. A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. A 6 or a 7 carries at most two abilities, whatever gives them, and Ironclad fits ranks 3 to 6.</li></ul>
+          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits, the trader and the stair bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
           <li><b>After a won fight</b> take one of three cards, one from each lane: <b>Recruit</b> (a piece), <b>Relic</b> (a rule) or <b>Drill</b> (teach a piece an ability, promote it, retrain it, or for the Works a refit; a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench), or <b>take silver</b> instead (${C.TAKE_SILVER[0]}, ${C.TAKE_SILVER[2]} or ${C.TAKE_SILVER[4]}, deeper floors paying more). Elites offer two relics, uncommon or better, and a piece with an uncommon ability, sometimes a lesson instead of a relic; masters a relic, a piece with a rare ability and a rare or legendary relic. The last master gives no spoils: the descent is won.</li>
-          <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way every ability must fit the new role. <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
+          <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
           <li><b>The stair</b> after each master: take ${2} of the 4 who came down after you (3 of 5 from Floor V), or spend one pick on the lesson.</li>
           <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare you have been offered comes back only after every other rare has been; each legendary is offered once a descent, at most one to a screen, and once you hold one they come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out). Every relic card says what it <b>works with</b> and <b>against</b>, and which of those you have.</li>
           <li><b>The trader</b> sells five hands (a light piece, a middle one, a heavy one, a trap and a <b>specialist</b>, a piece with an ability for certain), three relics (two common, one uncommon or rare, never legendary) and two things from the <b>Provisions</b> shelf: silver and sanity rather than rules (Library Stipend, dearer each floor; Laudanum; Ratcatcher’s Bounty; Smelling Salts; and from Floor III the Witch Bottle, once a descent). Provisions are never offered as a reward.</li>
@@ -1629,8 +1634,8 @@
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
       </div>`;
     } else if (modal.kind === 'pick-unit') {
-      // Every piece with a rank or a calling above it, a line for each result (a 1 has two callings); one an ability
-      // limit or its kind holds back says why (Run.promoteWhy).
+      // Every piece with a rank or a calling above it, a line for each result (a 1 has two callings); one its kind
+      // holds back says why (Run.promoteWhy). Abilities never hold one back.
       const list = run.army.filter(u => C.PROMOTE[u.type] || C.CALLINGS[u.type]).slice().sort((a, b) => byRank(a.type, b.type) || b.kills - a.kills);
       const rows = [];
       for (const u of list) {
@@ -1638,7 +1643,7 @@
         if (!tos.length) { rows.push(`<button type="button" class="unit-chip" data-act="promote" data-id="${u.uid}:" data-tip="unit:${u.uid}" disabled>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(Run.promoteWhy(u, run))}</span></span></button>`); continue; }
         for (const to of tos) { const why = Run.promoteWhy(u, run, to); rows.push(`<button type="button" class="unit-chip" data-act="promote" data-id="${u.uid}:${to}" data-tip="unit:${u.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', to)}<span><b>${esc(pl('player', u.type))}</b> to ${esc(pl('player', to))}<br><span class="muted">${esc(why || unitNote(u) || 'No kills yet')}</span></span></button>`); }
       }
-      body = `<h2>Who trains?</h2>${modal.from === 'shop' ? `<p class="muted">Costs ${Run.priceOf(run, Run.SERVICES.promote.price)} silver.</p>` : '<p class="muted">A 1 may take up either 2; a runner becomes a 3; an animal or a machine takes up a calling only of its kind. Every ability must fit the new role.</p>'}<div class="roster">${rows.join('')}</div>`;
+      body = `<h2>Who trains?</h2>${modal.from === 'shop' ? `<p class="muted">Costs ${Run.priceOf(run, Run.SERVICES.promote.price)} silver.</p>` : '<p class="muted">A 1 may take up either 2; a runner becomes a 3; an animal or a machine takes up a calling only of its kind. It keeps its abilities.</p>'}<div class="roster">${paged(rows)}</div>`;
     } else if (modal.kind === 'study') {
       // Study (a rest site) or the trader's tutor: choose the piece, then one of its two abilities.
       const u = modal.uid && run.army.find(x => x.uid === modal.uid);
@@ -1650,15 +1655,15 @@
           <div class="row"><button type="button" class="btn ghost" data-act="study-back">Someone else</button></div>`;
       } else {
         const list = run.army.slice().sort(byUnit);
-        body = `<h2>Who studies?</h2>${cost}<p class="muted">Each is offered two abilities, common or uncommon. A 6 or a 7 carries at most two.</p>
-          <div class="roster">${list.map(v => { const why = Run.studyWhy(run, v); return `<button type="button" class="unit-chip" data-act="study-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b><br><span class="muted">${esc(why || unitNote(v) || 'No abilities yet')}</span></span></button>`; }).join('')}</div>`;
+        body = `<h2>Who studies?</h2>${cost}<p class="muted">Each is offered two abilities, common or uncommon. A piece may hold any number.</p>
+          <div class="roster">${paged(list.map(v => { const why = Run.studyWhy(run, v); return `<button type="button" class="unit-chip" data-act="study-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b><br><span class="muted">${esc(why || unitNote(v) || 'No abilities yet')}</span></span></button>`; }))}</div>`;
       }
     } else if (modal.kind === 'retrain') {
       const list = run.army.filter(u => C.RETRAIN[u.type]).sort(byUnit);
       body = `<h2>Who retrains?</h2><p class="muted">Costs ${C.SANITY.retrain} sanity; the night stays yours. It keeps its abilities, and animals and machines stay their kind.</p>
-        <div class="roster">${list.map(u => { const why = Run.campRetrainWhy(run, u.uid), to = C.RETRAIN[u.type]; return `<button type="button" class="unit-chip" data-act="retrain" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', to)}<span><b>${esc(pl('player', u.type))}</b> to ${esc(pl('player', to))}<br><span class="muted">${esc(why || unitNote(u) || 'No kills yet')}</span></span></button>`; }).join('')}</div>`;
+        <div class="roster">${paged(list.map(u => { const why = Run.campRetrainWhy(run, u.uid), to = C.RETRAIN[u.type]; return `<button type="button" class="unit-chip" data-act="retrain" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', to)}<span><b>${esc(pl('player', u.type))}</b> to ${esc(pl('player', to))}<br><span class="muted">${esc(why || unitNote(u) || 'No kills yet')}</span></span></button>`; }))}</div>`;
     } else if (modal.kind === 'dismiss') {
-      // Dismiss: choose whom (when it came from a full roster), then confirm. It is the only lasting loss, and chosen.
+      // Dismiss: choose whom (when it came from the button that asks), then confirm. It is the only lasting loss, and chosen.
       const u = modal.uid && run.army.find(x => x.uid === modal.uid);
       if (u) {
         const pay = Run.dismissPay(u), why = Run.dismissWhy(run, u.uid);
@@ -1669,12 +1674,12 @@
           <div class="row"><button type="button" class="btn eld" data-act="dismiss-yes" ${why ? 'disabled' : ''}>Yes, dismiss it</button>${modal.picked ? '<button type="button" class="btn ghost" data-act="dismiss-pick">Someone else</button>' : ''}</div>`;
       } else {
         const list = run.army.slice().sort(byUnit);
-        body = `<h2>Dismiss whom?</h2><p class="muted">Roster ${run.army.length}/${C.ROSTER_CAP}. A dismissed piece goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought.</p>
-          <div class="roster">${list.map(u => { const why = Run.dismissWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="dismiss-ask" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${why ? esc(why) : esc(unitNote(u) || 'No kills yet') + (Run.dismissPay(u) ? ` · ${Run.dismissPay(u)} silver` : '')}</span></span></button>`; }).join('')}</div>`;
+        body = `<h2>Dismiss whom?</h2><p class="muted">Your roster holds ${run.army.length}, with no limit. A dismissed piece goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought.</p>
+          <div class="roster">${paged(list.map(u => { const why = Run.dismissWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="dismiss-ask" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${why ? esc(why) : esc(unitNote(u) || 'No kills yet') + (Run.dismissPay(u) ? ` · ${Run.dismissPay(u)} silver` : '')}</span></span></button>`; }))}</div>`;
       }
     } else if (modal.kind === 'pick-cleanse') {
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
-      body = `<h2>Cleanse whom?</h2><div class="roster">${list.map(u => `<button type="button" class="unit-chip" data-act="cleanse" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`).join('')}</div>`;
+      body = `<h2>Cleanse whom?</h2><div class="roster">${paged(list.map(u => `<button type="button" class="unit-chip" data-act="cleanse" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`))}</div>`;
     }
     el.innerHTML = `<div class="box paper" role="dialog" aria-modal="true">${body}<div class="center"><button type="button" class="btn ghost" data-act="close">Close</button></div></div>`;
   }
@@ -2084,6 +2089,7 @@
         return render();
       }
       case 'dismiss-pick': modal = { kind: 'dismiss' }; hideTip(); return render();
+      case 'page-prev': case 'page-next': if (modal) modal.page = Math.max(0, (modal.page | 0) + (act === 'page-next' ? 1 : -1)); hideTip(); return render();
       case 'dismiss-ask': modal = { kind: 'dismiss', uid: id, picked: !!(modal && modal.kind === 'dismiss') }; hideTip(); return render();
       case 'dismiss-yes': {
         const t = modal && Run.dismiss(run, modal.uid);
@@ -2113,7 +2119,7 @@
   const FIXED_KEYS = {
     continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'F',
     'coach-ok': 'O', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'coach-reset': 'R', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
-    close: 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D',
+    close: 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
   const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).

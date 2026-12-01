@@ -157,29 +157,25 @@
   /* ---------- API for events and the UI ---------- */
   function sanity(run, d) { run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d)); return run.sanity; }
   function silver(run, d) { run.silver = Math.max(0, run.silver + d); return run.silver; }
-  /* A new piece joins the roster (and waits on the bench: the lineup changes only by your choosing). Refused, with
-   * null, when the roster already holds C.ROSTER_CAP. */
-  const hasRoom = run => run.army.length < C.ROSTER_CAP;
-  const ROSTER_FULL = `Roster ${C.ROSTER_CAP}/${C.ROSTER_CAP}: dismiss one to take it`;
+  /* A new piece joins the roster (and waits on the bench: the lineup changes only by your choosing). The roster has
+   * no limit (no caps: the owner's decision of 1 December 2026); only the field is capped (C.CAP). */
   function addUnit(run, type) {
-    if (!hasRoom(run)) return null;
     const u = { uid: 'u' + run.nextUid++, type, name: C.unitName(type, rngOf(run)), kills: 0, quirks: [], joinedAct: run.act, fights: 0, trackSteps: 0 };
     run.army.push(u);
     return u;
   }
   function removeUnit(run, uid) { run.army = run.army.filter(u => u.uid !== uid); }
-  /* Dismiss (docs/ROGUELIKE.md 4.4): at a rest site, at the trader, or whenever the roster is full and something
-   * waits to be taken. It pays C.DISMISS_SILVER for a piece that has fought a fight, nothing for one that has not,
-   * and never sends away the last piece that moves. A dismissed lineup piece frees its place. */
+  /* Dismiss (docs/ROGUELIKE.md 4.4): a free choice at a rest site, at the trader, and on the screens that offer
+   * pieces (a reward, a recruit room, the stair). Nothing forces it: the roster has no limit. It pays
+   * C.DISMISS_SILVER for a piece that has fought a fight, nothing for one that has not, and never sends away the last
+   * piece that moves. A dismissed lineup piece frees its place. */
+  const DISMISS_SCREENS = ['camp', 'shop', 'reward', 'recruit', 'stair'];
+  const DISMISS_WHERE = 'Only at a rest site, at the trader, or on a screen that offers pieces.';
   function dismissWhy(run, uid) {
     const u = run.army.find(x => x.uid === uid);
     if (!u) return 'Not in the expedition.';
     if (run.fight || run.screen === 'fight' || run.screen === 'over') return 'Not during a fight.';
-    const where = run.screen === 'camp' || run.screen === 'shop' || (!hasRoom(run) && ['reward', 'recruit', 'event', 'stair'].indexOf(run.screen) >= 0);
-    if (!where) return 'Only at a rest site, at the trader, or when the roster is full.';
-    // An event lets you dismiss only to make room for the piece one of its choices adds, and only before you choose
-    // (an event may lean on a piece you hold: the Kennel's Terrier, the Order Book's 3).
-    if (run.screen === 'event' && !(hasRoom(run) || eventAddsUnit(run))) return 'Only when one of its choices adds a piece.';
+    if (DISMISS_SCREENS.indexOf(run.screen) < 0) return DISMISS_WHERE;
     // A reward card that names a piece (a promotion, a refit) keeps that piece until the screen is left.
     const cards = run.pending ? (run.pending.options || []).concat(run.screen === 'stair' && run.pending.teach && run.pending.taken.indexOf('teach') < 0 ? [run.pending.teach] : []) : [];
     if ((run.screen === 'reward' || run.screen === 'stair') && cards.some(o => namedBy(o).indexOf(uid) >= 0)) return 'A card here names it: take or leave the card first.';
@@ -227,31 +223,29 @@
     const list = run.army.filter(pred || (() => true));
     return list.length ? list[Math.floor(rand(run) * list.length)] : null;
   }
-  /* Abilities. A random one that fits the piece, common ones more often; minTier keeps only rarer ones. */
+  /* Abilities. A random one that fits the piece, common ones more often; minTier keeps only rarer ones. There is no
+   * limit on how many a piece holds (no caps: the owner's decision of 1 December 2026). */
   const TIER_WEIGHT = { 1: 6, 2: 3, 3: 1 };
-  // A 6 or a 7 carries at most two abilities (docs/ROGUELIKE.md 4.4); a curse is not one.
-  const abilitiesOf = have => (have || []).filter(q => C.QUIRKS[q] && !C.QUIRKS[q].curse);
-  const abilityFull = (type, have) => !!(INFO[type] && INFO[type].rank >= 6 && abilitiesOf(have).length >= 2);
-  /* Why a piece cannot take ability q (from a refit, a gift), or null: the limit of two on a 6 or a 7, the ability's
-   * own fit, one it has, and Light-footed and Fleet never together. Every way an ability is given asks this. */
+  // What an offer leaves out because it would add nothing: Light-footed on a Fleet piece (Fleet already runs any
+  // distance). The engine runs both, so a piece may still hold both; it is only never offered the second.
+  const addsNothing = (have, q) => q === 'quick' && (have || []).indexOf('fleet') >= 0;
+  /* Why a piece cannot take ability q (from Teach, a refit, a gift), or null: one it has, or one that is not offered
+   * to its role (the ability's own fit: Ironclad to 3s to 6s, Creeping and Barbed to traps). Every way an ability is
+   * given asks this; no count limits it. */
   function gainWhy(type, have, q) {
     const Q = C.QUIRKS[q];
     if (!Q) return 'No such ability.';
     if ((have || []).indexOf(q) >= 0) return `It has ${Q.name} already.`;
     if (!Q.fits(type)) return `${Q.name} does not fit ${articleOf(C.name('player', type)).toLowerCase()} ${C.name('player', type)}.`;
-    if (!Q.curse && abilityFull(type, have)) return 'A 6 or a 7 carries at most two abilities.';
-    if ((q === 'quick' && (have || []).indexOf('fleet') >= 0) || (q === 'fleet' && (have || []).indexOf('quick') >= 0)) return 'Light-footed and Fleet never go together.';
     return null;
   }
   // maxTier keeps only commoner ones (Teach: tiers 1 and 2); `not` lists abilities already on offer beside it.
   function rollAbility(run, type, have, minTier, maxTier, not) {
     const w = {};
-    if (abilityFull(type, have)) return null;
     for (const q of C.EARNABLE) {
       const Q = C.QUIRKS[q];
       if ((have || []).indexOf(q) >= 0 || (not || []).indexOf(q) >= 0 || !Q.fits(type) || (Q.tier || 1) < (minTier || 1) || (maxTier && (Q.tier || 1) > maxTier)) continue;
-      if (q === 'quick' && (have || []).indexOf('fleet') >= 0) continue;
-      if (q === 'fleet' && (have || []).indexOf('quick') >= 0) continue;
+      if (addsNothing(have, q)) continue;
       w[q] = TIER_WEIGHT[Q.tier || 1];
     }
     return Object.keys(w).length ? pickWeighted(run, w) : null;
@@ -275,11 +269,10 @@
   }
   function quirkName(q) { return C.QUIRKS[q].name; }
   function articleOf(word) { return /^[aeiou]/i.test(word) ? 'An' : 'A'; }
-  /* Why a piece cannot go up a rank, or null. The ability limits (docs/ROGUELIKE.md 4.4) hold for a promotion too:
-   * Ironclad fits ranks 3 to 6, so an Ironclad 6 stays a 6; every other ability must fit the new role as well (a 1
-   * that is Light-footed or Fleet never becomes a runner, a Forgery-sense piece never a 3), as Retrain asks; a 6 or
-   * a 7 carries at most two abilities, so a 5 with three stays a 5 (a curse is not an ability). With the run, a promotion you choose may take up a calling
-   * (C.CALLINGS: a runner to a 3, a 1 to either 2, within its own kind); without it, only the line of rank
+  /* Why a piece cannot go up a rank, or null. Its abilities never block it (no caps: the owner's decision of
+   * 1 December 2026): the promoted piece keeps every ability the engine can run on its new role, and one it cannot
+   * run is turned into another of the same tier (keepAbilities). With the run, a promotion you choose may take up a
+   * calling (C.CALLINGS: a runner to a 3, a 1 to either 2, within its own kind); without it, only the line of rank
    * (C.PROMOTE), as a track goes. `to` asks about one result. */
   const isRun = run => !!(run && typeof run === 'object' && Array.isArray(run.army));
   function promoteWhy(u, run, to) {
@@ -294,15 +287,38 @@
     for (const t of list) { const w = rankWhy(u, t); if (!w) return null; why = why || w; }
     return why;
   }
-  // Why a piece cannot become type `to` (a promotion, or a jump such as the Order Book's), or null.
+  // Why a piece cannot become type `to` (a promotion, or a jump such as the Order Book's), or null. Its abilities
+  // never block it: becomes() keeps or turns them.
   function rankWhy(u, to) {
     if (!u || !INFO[to]) return 'Not in the expedition.';
-    const qs = abilitiesOf(u.quirks);
-    if (qs.indexOf('iron') >= 0 && !C.QUIRKS.iron.fits(to)) return `${C.QUIRKS.iron.name} fits ranks 3 to 6: it cannot be a ${INFO[to].rank}.`;
-    for (const q of qs) if (!C.QUIRKS[q].fits(to)) return `${C.QUIRKS[q].name} does not fit ${articleOf(C.name('player', to)).toLowerCase()} ${C.name('player', to)}.`;
-    if (INFO[to].rank >= 6 && qs.length > 2) return 'A 6 or a 7 carries at most two abilities.';
     return null;
   }
+  /* What a piece keeps when it becomes type `to` (a promotion, a retraining, the Order Book's jump): every ability the
+   * engine can run on its new role (C.abilityRuns), whether or not it would be offered to that role; one it cannot
+   * run is turned into another of the same tier that fits the new role (rolled, as a kill's is), or lost when none is
+   * left. Returns the changes, [{ from, to }] (to null when lost), for the screen to tell. */
+  function keepAbilities(run, u, to) {
+    const old = (u.quirks || []).slice(), keep = old.filter(q => C.abilityRuns(q, to)), changed = [];
+    for (const q of old) {
+      if (C.abilityRuns(q, to)) continue;
+      const Q = C.QUIRKS[q], t = (Q && Q.tier) || 1;
+      const n = Q && !Q.curse ? rollAbility(run, to, keep.concat(old), t, t) : null;
+      if (n) keep.push(n);
+      changed.push({ from: q, to: n || null });
+    }
+    u.quirks = keep;
+    return changed;
+  }
+  function becomes(run, u, to) {
+    const from = u.type, changed = keepAbilities(run, u, to);
+    u.type = to;
+    u.name = C.unitName(to);   // a piece is called by its role
+    return { from, to, unit: u, changed };
+  }
+  // The line a screen adds for abilities a change of role turned or lost ('' when none).
+  const changedText = r => (r && r.changed && r.changed.length ? ' ' + r.changed.map(c => c.to
+    ? `${C.QUIRKS[c.from].name} does not work for its new role: it becomes ${C.QUIRKS[c.to].name}.`
+    : `${C.QUIRKS[c.from].name} does not work for its new role, and is lost.`).join(' ') : '');
   function canPromote(u, run) { return !promoteWhy(u, run); }
   /* What a piece may become by a promotion you choose: the next rank on the line, or its callings. */
   function callingsOf(u, run) {
@@ -311,7 +327,7 @@
     if (!isRun(run)) return [];
     return (C.CALLINGS[u.type] || []).filter(t => kindOf(run, t) === kindOf(run, u.type));
   }
-  // What a promotion you choose may make of a piece now: the results no ability limit holds back.
+  // What a promotion you choose may make of a piece now: the next rank or its callings (nothing holds one back).
   const promoteTargets = (u, run) => callingsOf(u, run).filter(t => !rankWhy(u, t));
   // Person, animal or machine: what a rank is in this expedition (STARTS[party].animals, .machines).
   function kindOf(run, t) {
@@ -331,38 +347,30 @@
       if (to == null) to = promoteTargets(u, run)[0];
       if (to == null || promoteWhy(u, run, to)) return null;
     }
-    const from = u.type;
-    u.type = to;
+    const r = becomes(run, u, to);
     if (byTrack) u.trackSteps = (u.trackSteps || 0) + 1;
-    u.name = C.unitName(u.type);   // a piece is called by its role
-    return { from, to: u.type, unit: u };
+    return r;
   }
   /* Retrain (docs/VARIETY.md 13): sideways within a rank, a runner to a seer and back, a 1 to the other 1, within
-   * the piece's own kind. It keeps every ability, so each must fit the new role. Why not, or null. */
+   * the piece's own kind. It keeps every ability its new role can run, as a promotion does. Why not, or null. */
   function retrainWhy(run, u) {
     if (!u) return GONE;
     const to = C.RETRAIN[u.type];
     if (!to) return 'Only a 2 or a 1 retrains: runner and seer, or the two 1s.';
     if (kindOf(run, to) !== kindOf(run, u.type)) return `${articleOf(kindWord(run, u.type))} ${kindWord(run, u.type)} stays one: the other ${INFO[to].rank} is not.`;
-    for (const q of u.quirks || []) { const Q = C.QUIRKS[q]; if (Q && !Q.curse && !Q.fits(to)) return `${Q.name} does not fit ${articleOf(C.name('player', to)).toLowerCase()} ${C.name('player', to)}.`; }
-    if ((u.quirks || []).indexOf('quick') >= 0 && INFO[to].far) return `Light-footed does not fit ${articleOf(C.name('player', to)).toLowerCase()} ${C.name('player', to)}.`;
     return null;
   }
   function retrain(run, uid) {
     const u = run.army.find(x => x.uid === uid);
     if (!u || retrainWhy(run, u)) return null;
-    const from = u.type;
-    u.type = C.RETRAIN[u.type];
-    u.name = C.unitName(u.type);
-    return { from, to: u.type, unit: u };
+    return becomes(run, u, C.RETRAIN[u.type]);
   }
   /* Teach (docs/ROGUELIKE.md 4.4): one of two abilities, of tiers 1 to 2 only, for a piece you name. Tier 3 comes
-   * only from a master's gift and from kills. Every limit of gainWhy holds. */
+   * only from a master's gift and from kills. gainWhy decides what is offered; no count limits it. */
   const TEACH_MAX = Math.max.apply(null, C.TEACH_TIERS), TEACH_MIN = Math.min.apply(null, C.TEACH_TIERS);
-  const learnable = (u, minTier, maxTier) => C.EARNABLE.filter(q => { const t = C.QUIRKS[q].tier || 1; return t >= (minTier || TEACH_MIN) && t <= (maxTier || TEACH_MAX) && !gainWhy(u.type, u.quirks, q); });
+  const learnable = (u, minTier, maxTier) => C.EARNABLE.filter(q => { const t = C.QUIRKS[q].tier || 1; return t >= (minTier || TEACH_MIN) && t <= (maxTier || TEACH_MAX) && !gainWhy(u.type, u.quirks, q) && !addsNothing(u.quirks, q); });
   function teachWhy(run, u, minTier) {
     if (!u) return GONE;
-    if (abilityFull(u.type, u.quirks)) return 'A 6 or a 7 carries at most two abilities.';
     if (!learnable(u, minTier).length) return 'There is nothing left it can learn.';
     return null;
   }
@@ -392,7 +400,7 @@
   }
   const roleName = u => C.name('player', u.type), roleOf = t => C.name('player', t);
   const articleCap = w => /^[AEIOU]/.test(w) ? 'An' : 'A';
-  const R = { roleName, roleOf, sanity, silver, hasRoom, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rankWhy, rand };
+  const R = { roleName, roleOf, sanity, silver, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand };
 
   /* ---------- Map ---------- */
   // Each floor: three rows of rooms, then the floor's master.
@@ -558,13 +566,18 @@
 
   /* ---------- The horrors' host (4.2) ----------
    * hostList builds, once a fight and from its own seed, the floor's minimum host and an ordered list of steps (add a
-   * mover drawn from the floor's mix, or, once the squares are full, raise the lowest-ranked mover a rank) until the
+   * mover drawn from the floor's mix, any number of 7s included, or, once the squares are full, raise the
+   * lowest-ranked mover a rank) until the
    * budget of the strongest lineup the roster can field is spent. The host a lineup meets is the longest prefix of
    * those steps whose movers weigh its budget or less (shrinkSteps reads the list backwards), plus the kept assassins
    * its 7s call for, in squares the build left free. So one more strength only ever adds or raises a horror, and a
    * lineup is a choice of strength, never a fresh roll. */
   const TRIM = ['runner', 'martyr', 'seer', 'sapper', 'major', 'colonel', 'captain'];
-  const RAISE = ['martyr', 'runner', 'seer', 'sapper', 'major', 'colonel', 'captain'];
+  // The order a full host raises its movers in, weakest first: a 1 or a 2 becomes a 3, then 3 to 4 and on up the line
+  // of rank to 7. No count limits it (no caps: the owner's decision of 1 December 2026): an assassin is raised like
+  // any 1, and a 6 becomes a 7 however many 7s stand beside it.
+  const LIGHT = ['martyr', 'runner', 'seer', 'assassin'];
+  const RAISE = LIGHT.concat(['sapper', 'major', 'colonel', 'captain']);
   const KEEP_3 = 2;
   function hostList(run, k, act, seed, enc, base) {
     const rng = Engine.makeRng(seed >>> 0), cap = capacity(act);
@@ -589,7 +602,9 @@
     // What a raise never touches: a master's printed army is its own (the Vigil's singers, the Moth-Mother's moths),
     // and an ordinary host keeps two of its 3s, so a lineup of traps still meets the horrors that clear them (3 to 4
     // costs nothing on the table, so without this a full host would raise every 3 at once).
-    const protect = base ? Object.assign({}, army) : { sapper: Math.min(KEEP_3, army.sapper || 0) };
+    // The assassins the roster's 7s call for (its kept ones, already in the minimum host) are the answer to them, so a
+    // raise takes only the others.
+    const protect = base ? Object.assign({}, army) : { sapper: Math.min(KEEP_3, army.sapper || 0), assassin: Math.min(keptFor(sevens), army.assassin || 0) };
     const cur = Object.assign({}, army), steps = [];
     let weight = armyStrength(cur), guard = 0;
     while (guard++ < 400) {
@@ -597,12 +612,11 @@
       if (Engine.armySize(cur) < cap - reserve) {
         for (let tries = 0; tries < 30 && !step; tries++) {
           let t = draw();
-          if (t === 'warlord' && (cur.warlord || 0) >= 2) t = 'captain';   // never more than two 7s
           if (weight + typeStrength(t) <= max) step = { add: t };
         }
       } else {
-        const from = RAISE.find(t => (cur[t] || 0) > (protect[t] || 0) && !(t === 'captain' && (cur.warlord || 0) >= 2));
-        const to = from && (from === 'martyr' || from === 'runner' || from === 'seer' ? 'sapper' : C.PROMOTE[from]);
+        const from = RAISE.find(t => (cur[t] || 0) > (protect[t] || 0));
+        const to = from && (LIGHT.indexOf(from) >= 0 ? 'sapper' : C.PROMOTE[from]);
         if (to && weight + typeStrength(to) - typeStrength(from) <= max) step = { from, to };
       }
       if (!step) break;
@@ -1036,7 +1050,7 @@
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
       const every = fx.run.fieldPromote;
       if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
-        const r = promote(run, u.uid, true); if (r) (summary.promoted = summary.promoted || []).push({ name: roleOf(r.from), from: r.from, to: r.to });
+        const r = promote(run, u.uid, true); if (r) (summary.promoted = summary.promoted || []).push({ name: roleOf(r.from), from: r.from, to: r.to, changed: r.changed });
       }
     }
     let found = [];
@@ -1132,7 +1146,7 @@
     // Armour and gears are abilities (Steady, Light-footed): only a piece that can take one is offered it.
     const armour = run.army.filter(u => INFO[u.type].mover && !gainWhy(u.type, u.quirks, 'steady'));
     if (armour.length) out.push({ kind: 'refit', what: 'armour', uid: pick(armour).uid });
-    const gears = run.army.filter(u => INFO[u.type].mover && !INFO[u.type].far && !gainWhy(u.type, u.quirks, 'quick'));
+    const gears = run.army.filter(u => INFO[u.type].mover && !INFO[u.type].far && !gainWhy(u.type, u.quirks, 'quick') && !addsNothing(u.quirks, 'quick'));
     if (gears.length) out.push({ kind: 'refit', what: 'gears', uid: pick(gears).uid });
     return out;
   }
@@ -1305,14 +1319,14 @@
       return `${articleCap(u.name)} ${C.label('player', u.type)}${u.quirks.length ? ` (${u.quirks.map(quirkName).join(', ')})` : ''} joins the expedition.`;
     }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
-    if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.` : null; }
+    if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'teach') return teach(run, o.uid, o.q);
-    if (o.kind === 'retrain') { const p = retrain(run, o.uid); return p ? `Your ${C.label('player', p.from)} retrains as a ${C.label('player', p.to)}.` : null; }
+    if (o.kind === 'retrain') { const p = retrain(run, o.uid); return p ? `Your ${C.label('player', p.from)} retrains as a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'refit') {
       if (refitWhy(run, o)) return null;
       const u = run.army.find(x => x.uid === o.uid);
       run.parts -= 3;
-      if (o.what === 'rank') { const p = promote(run, u.uid, true); return `Refitted: your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.`; }
+      if (o.what === 'rank') { const p = promote(run, u.uid, true); return `Refitted: your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
       u.quirks.push(o.what === 'armour' ? 'steady' : 'quick');
       return `Refitted: your ${C.label('player', u.type)} has ${o.what === 'armour' ? 'armour (wins tied fights)' : 'gears (moves two squares)'}.`;
     }
@@ -1328,8 +1342,8 @@
     return gainWhy(u.type, u.quirks, o.what === 'armour' ? 'steady' : 'quick');
   }
   const GONE = 'That piece is no longer with you';
-  /* Why an offer cannot be taken now, or null: a piece when the roster is full; a promotion, a teaching, a
-   * retraining or a refit whose piece is gone or cannot take it. A card with choices asks of one (`sub`), or, left
+  /* Why an offer cannot be taken now, or null: a promotion, a teaching, a retraining or a refit whose piece is gone
+   * or cannot take it (a piece can always be taken: the roster has no limit). A card with choices asks of one (`sub`), or, left
    * out, of all of them (null when any can be taken). The screen waits, and nothing is spent. */
   function offerWhy(run, o, sub) {
     if (!o) return null;
@@ -1340,7 +1354,7 @@
       return why || 'Nothing to choose';
     }
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
-    if (o.kind === 'unit') return hasRoom(run) ? null : ROSTER_FULL;
+    if (o.kind === 'unit') return null;
     if (o.kind === 'promote') return u ? promoteWhy(u, run, o.to != null ? o.to : undefined) : GONE;
     if (o.kind === 'teach') return !u ? GONE : (C.QUIRKS[o.q] && (C.QUIRKS[o.q].tier || 1) > TEACH_MAX) ? 'Teach gives common and uncommon abilities only' : gainWhy(u.type, u.quirks, o.q);
     if (o.kind === 'retrain') return retrainWhy(run, u);
@@ -1351,7 +1365,7 @@
    * C.TAKE_SILVER by floor). A card that cannot be taken leaves the screen waiting. */
   function chooseReward(run, idx, sub) {
     const pend = run.pending;
-    if (idx != null && offerWhy(run, pend.options[idx], sub)) return null;   // the screen waits: dismiss one first
+    if (idx != null && offerWhy(run, pend.options[idx], sub)) return null;   // the screen waits
     let text;
     if (idx == null) { const n = takeSilver(run); silver(run, n); text = `You take ${n} silver and move on.`; }
     else text = takeOffer(run, choiceOf(pend.options[idx], sub));
@@ -1485,7 +1499,7 @@
     if (!s || run.silver < priceOf(run, s.price)) return null;
     price = priceOf(run, s.price);
     if (what === 'rest') { sanity(run, 12); text = 'You sleep without dreaming. Mostly.'; }
-    if (what === 'promote') { const r = promote(run, arg, false, choice); if (!r) return null; if (p.study) delete p.study[arg]; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.`; }
+    if (what === 'promote') { const r = promote(run, arg, false, choice); if (!r) return null; if (p.study) delete p.study[arg]; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
     if (what === 'teach') { if (studyChoices(run, arg).indexOf(choice) < 0) return null; text = teach(run, arg, choice); if (!text) return null; (p.taught = p.taught || []).push(arg); }
     if (what === 'cleanse') { const u = run.army.find(x => x.uid === arg); if (!u || u.quirks.indexOf('marked') < 0) return null; u.quirks = u.quirks.filter(q => q !== 'marked'); text = `Your ${C.label('player', u.type)} is no longer watched.`; }
     silver(run, -price);
@@ -1494,7 +1508,7 @@
   function leave(run) { run.pending = null; run.screen = 'map'; }
 
   function restAmount(run) { return C.SANITY.rest - (run.depth >= 2 ? 5 : 0); }
-  function canWhelp(run) { return !!effects(run).run.litters && hasRoom(run) && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
+  function canWhelp(run) { return !!effects(run).run.litters && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
   function campWhelp(run) {
     if (!canWhelp(run)) return null;
     const u = recruitUnit(run, 'runner', ABILITY_CHANCE.stair); leave(run);
@@ -1502,7 +1516,7 @@
   }
   function campRest(run) { const n = restAmount(run); sanity(run, n); leave(run); return `You rest by the fire. (+${n} sanity)`; }
   // Train: a promotion you choose, with its calling (`to`; the first open one when left out). The night's choice.
-  function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.`; }
+  function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
   // Study: teach a piece one of its two abilities (studyChoices). The night's choice.
   function campStudy(run, uid, q) {
     if (run.screen !== 'camp' || studyChoices(run, uid).indexOf(q) < 0) return null;
@@ -1525,7 +1539,7 @@
     sanity(run, -C.SANITY.retrain);
     run.pending.retrained = uid;
     if (run.pending.study) delete run.pending.study[uid];   // its new role is offered abilities that fit it
-    return `Your ${C.label('player', r.from)} retrains as a ${C.label('player', r.to)}. (-${C.SANITY.retrain} sanity)`;
+    return `Your ${C.label('player', r.from)} retrains as a ${C.label('player', r.to)}. (-${C.SANITY.retrain} sanity)${changedText(r)}`;
   }
 
   /* ---------- Events ---------- */
@@ -1538,11 +1552,6 @@
     run.screen = 'event';
   }
   function eventOf(run) { return C.EVENTS.find(e => e.id === run.pending.id); }
-  // Whether the open event, not yet chosen, has a choice that adds a piece (its option says addsUnit).
-  function eventAddsUnit(run) {
-    const e = run.screen === 'event' && run.pending && run.pending.outcome == null && eventOf(run);
-    return !!(e && e.options.some(o => o.addsUnit));
-  }
   function eventOptions(run) {
     const e = eventOf(run);
     return e.options.map(o => ({ label: o.label, hint: typeof o.hint === 'function' ? o.hint(run) : o.hint, ok: !o.when || o.when(run, R) }));
@@ -1570,7 +1579,7 @@
   return {
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
-    CAP: C.CAP, ROSTER_CAP: C.ROSTER_CAP, ROSTER_FULL, hasRoom, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, eventAddsUnit,
+    CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
     bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
