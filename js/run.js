@@ -238,7 +238,7 @@
     const Q = C.QUIRKS[q];
     if (!Q) return 'No such ability.';
     if ((have || []).indexOf(q) >= 0) return `It has ${Q.name} already.`;
-    if (!Q.fits(type)) return `${Q.name} does not fit a ${C.name('player', type)}.`;
+    if (!Q.fits(type)) return `${Q.name} does not fit ${articleOf(C.name('player', type)).toLowerCase()} ${C.name('player', type)}.`;
     if (!Q.curse && abilityFull(type, have)) return 'A 6 or a 7 carries at most two abilities.';
     if ((q === 'quick' && (have || []).indexOf('fleet') >= 0) || (q === 'fleet' && (have || []).indexOf('quick') >= 0)) return 'Light-footed and Fleet never go together.';
     return null;
@@ -274,17 +274,18 @@
     return u;
   }
   function quirkName(q) { return C.QUIRKS[q].name; }
-  function articleOf(word) { return /^[AEIOU]/.test(word) ? 'An' : 'A'; }
+  function articleOf(word) { return /^[aeiou]/i.test(word) ? 'An' : 'A'; }
   /* Why a piece cannot go up a rank, or null. The ability limits (docs/ROGUELIKE.md 4.4) hold for a promotion too:
-   * Ironclad fits ranks 3 to 6, so an Ironclad 6 stays a 6; a 6 or a 7 carries at most two abilities, so a 5 with
-   * three stays a 5 (a curse is not an ability). With the run, a promotion you choose may take up a calling
+   * Ironclad fits ranks 3 to 6, so an Ironclad 6 stays a 6; every other ability must fit the new role as well (a 1
+   * that is Light-footed or Fleet never becomes a runner, a Forgery-sense piece never a 3), as Retrain asks; a 6 or
+   * a 7 carries at most two abilities, so a 5 with three stays a 5 (a curse is not an ability). With the run, a promotion you choose may take up a calling
    * (C.CALLINGS: a runner to a 3, a 1 to either 2, within its own kind); without it, only the line of rank
    * (C.PROMOTE), as a track goes. `to` asks about one result. */
   const isRun = run => !!(run && typeof run === 'object' && Array.isArray(run.army));
   function promoteWhy(u, run, to) {
     if (!u) return 'Not in the expedition.';
     const list = callingsOf(u, run);
-    if (to != null) return list.indexOf(to) >= 0 ? rankWhy(u, to) : `It cannot become a ${C.name('player', to)}.`;
+    if (to != null) return list.indexOf(to) >= 0 ? rankWhy(u, to) : `It cannot become ${articleOf(C.name('player', to)).toLowerCase()} ${C.name('player', to)}.`;
     if (!list.length) {
       if (isRun(run) && C.CALLINGS[u.type]) return `${articleOf(kindWord(run, u.type))} ${kindWord(run, u.type)} stays one: no calling of its kind is above it.`;
       return 'Already the highest rank.';
@@ -298,6 +299,7 @@
     if (!u || !INFO[to]) return 'Not in the expedition.';
     const qs = abilitiesOf(u.quirks);
     if (qs.indexOf('iron') >= 0 && !C.QUIRKS.iron.fits(to)) return `${C.QUIRKS.iron.name} fits ranks 3 to 6: it cannot be a ${INFO[to].rank}.`;
+    for (const q of qs) if (!C.QUIRKS[q].fits(to)) return `${C.QUIRKS[q].name} does not fit ${articleOf(C.name('player', to)).toLowerCase()} ${C.name('player', to)}.`;
     if (INFO[to].rank >= 6 && qs.length > 2) return 'A 6 or a 7 carries at most two abilities.';
     return null;
   }
@@ -342,8 +344,8 @@
     const to = C.RETRAIN[u.type];
     if (!to) return 'Only a 2 or a 1 retrains: runner and seer, or the two 1s.';
     if (kindOf(run, to) !== kindOf(run, u.type)) return `${articleOf(kindWord(run, u.type))} ${kindWord(run, u.type)} stays one: the other ${INFO[to].rank} is not.`;
-    for (const q of u.quirks || []) { const Q = C.QUIRKS[q]; if (Q && !Q.curse && !Q.fits(to)) return `${Q.name} does not fit a ${C.name('player', to)}.`; }
-    if ((u.quirks || []).indexOf('quick') >= 0 && INFO[to].far) return `Light-footed does not fit a ${C.name('player', to)}.`;
+    for (const q of u.quirks || []) { const Q = C.QUIRKS[q]; if (Q && !Q.curse && !Q.fits(to)) return `${Q.name} does not fit ${articleOf(C.name('player', to)).toLowerCase()} ${C.name('player', to)}.`; }
+    if ((u.quirks || []).indexOf('quick') >= 0 && INFO[to].far) return `Light-footed does not fit ${articleOf(C.name('player', to)).toLowerCase()} ${C.name('player', to)}.`;
     return null;
   }
   function retrain(run, uid) {
@@ -1044,7 +1046,9 @@
       silver(run, total); summary.silver = total;
       const heal = (fx.run.sanityPerWin || 0) + (f.kind === 'boss' ? C.SANITY.bossWin : 0);
       // The Dig's finds: a pick of two relics, shown before the reward screen (or 40 silver when none is left).
-      if (fx.run.finds && rand(run) < fx.run.finds) {
+      // Not after the Floor VI master: the descent is won there and no find screen follows.
+      const last = f.kind === 'boss' && run.act >= C.ACTS.length;
+      if (fx.run.finds && !last && rand(run) < fx.run.finds) {
         found = findDraw(run);
         if (found.length) summary.find = found.length > 1 ? 'two relics turned up in the spoil; keep one' : 'a relic turned up in the spoil';
         else { silver(run, 40); summary.find = '40 silver in the spoil'; }
@@ -1070,7 +1074,7 @@
     // The Floor VI master gives no screen: the descent is won (docs/ROGUELIKE.md 6).
     if (won && f.kind === 'boss' && run.act >= C.ACTS.length) return endRun(run, true, 'victory', summary);
     if (won) {
-      run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), boss: f.kind === 'boss' };
+      run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), boss: f.kind === 'boss', elite: f.kind === 'elite' };
       if (found.length) { run.pending = { find: found, then: run.pending }; run.screen = 'find'; }
     }
     else {
@@ -1246,7 +1250,7 @@
     const k = pickWeighted(run, w);
     if (k === 'teach') return teachOffer(run);
     if (k === 'promote') { const u = drillPiece(run, up); return { kind: 'promote', uid: u.uid, choices: promoteTargets(u, run).map(to => ({ to })) }; }
-    const u = re[Math.floor(rand(run) * re.length)];
+    const u = drillPiece(run, re);
     return { kind: 'retrain', uid: u.uid, to: C.RETRAIN[u.type] };
   }
   /* The cards of a won fight's screen. An ordinary fight: three lanes, one card each (Recruit: a piece; Relic: a
@@ -1450,12 +1454,20 @@
     cleanse: { name: 'Cleansing rite', text: 'Remove the Marked curse from a piece.', price: 25 },
   };
   /* The two abilities a piece is offered to learn here (camp Study, the trader's tutor): rolled once a visit for
-   * each piece and kept on the screen, so asking again shows the same two. */
+   * each piece and kept on the screen, so asking again shows the same two. They are rolled for the piece's role
+   * (p.studyType): a piece retrained at camp or promoted by the trader is offered two that fit what it is now. One
+   * lesson a piece a visit (p.taught): the tutor's "one of two" is one. */
+  function studyWhy(run, u) {
+    const p = run.pending;
+    if (u && p && (p.taught || []).indexOf(u.uid) >= 0) return 'It has had its lesson this visit.';
+    return teachWhy(run, u);
+  }
   function studyChoices(run, uid) {
     const p = run.pending, u = run.army.find(x => x.uid === uid);
-    if (!p || !u || teachWhy(run, u)) return [];
+    if (!p || !u || studyWhy(run, u)) return [];
     p.study = p.study || {};
-    if (!p.study[uid]) p.study[uid] = teachChoices(run, u);
+    p.studyType = p.studyType || {};
+    if (!p.study[uid] || (p.studyType[uid] && p.studyType[uid] !== u.type)) { p.study[uid] = teachChoices(run, u); p.studyType[uid] = u.type; }
     return p.study[uid].filter(q => !gainWhy(u.type, u.quirks, q));
   }
   function buy(run, what, arg, choice) {
@@ -1473,8 +1485,8 @@
     if (!s || run.silver < priceOf(run, s.price)) return null;
     price = priceOf(run, s.price);
     if (what === 'rest') { sanity(run, 12); text = 'You sleep without dreaming. Mostly.'; }
-    if (what === 'promote') { const r = promote(run, arg, false, choice); if (!r) return null; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.`; }
-    if (what === 'teach') { if (studyChoices(run, arg).indexOf(choice) < 0) return null; text = teach(run, arg, choice); if (!text) return null; }
+    if (what === 'promote') { const r = promote(run, arg, false, choice); if (!r) return null; if (p.study) delete p.study[arg]; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.`; }
+    if (what === 'teach') { if (studyChoices(run, arg).indexOf(choice) < 0) return null; text = teach(run, arg, choice); if (!text) return null; (p.taught = p.taught || []).push(arg); }
     if (what === 'cleanse') { const u = run.army.find(x => x.uid === arg); if (!u || u.quirks.indexOf('marked') < 0) return null; u.quirks = u.quirks.filter(q => q !== 'marked'); text = `Your ${C.label('player', u.type)} is no longer watched.`; }
     silver(run, -price);
     return text;
@@ -1512,6 +1524,7 @@
     if (!r) return null;
     sanity(run, -C.SANITY.retrain);
     run.pending.retrained = uid;
+    if (run.pending.study) delete run.pending.study[uid];   // its new role is offered abilities that fit it
     return `Your ${C.label('player', r.from)} retrains as a ${C.label('player', r.to)}. (-${C.SANITY.retrain} sanity)`;
   }
 
@@ -1562,7 +1575,7 @@
     bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionPrice, doctrineGives, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
-    openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, campStudy, campRetrain, campRetrainWhy,
+    openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };
 });

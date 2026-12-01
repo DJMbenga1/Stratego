@@ -779,7 +779,7 @@ const smartChoices = {
       const node = Run.nodeById(run, id);
       const next = node.links.map(l => Run.nodeById(run, l).kind);
       let v = 0;
-      if (k === 'camp') v = ratio < 0.7 ? 9 : run.army.some(Run.canPromote) ? 4 : 2;
+      if (k === 'camp') v = ratio < 0.7 ? 9 : run.army.some(u => Run.canPromote(u, run) || !Run.teachWhy(run, u)) ? 4 : 2;
       if (k === 'recruit') v = m < cap ? 6 : 2;
       if (k === 'shop') v = run.silver >= 40 ? 5 + run.silver / 40 : 1;
       if (k === 'elite') v = ratio > 0.6 && m >= Math.min(cap, 7) ? 6 : -4;
@@ -912,7 +912,7 @@ const smartChoices = {
     const train = [], study = [];
     for (const u of run.army) {
       for (const to of Run.promoteTargets(u, run)) train.push({ kind: 'promote', uid: u.uid, to });
-      if (!Run.teachWhy(run, u)) for (const q of Run.studyChoices(run, u.uid)) study.push({ kind: 'teach', uid: u.uid, q });
+      if (!Run.studyWhy(run, u)) for (const q of Run.studyChoices(run, u.uid)) study.push({ kind: 'teach', uid: u.uid, q });
     }
     const t = rolloutBest(run, train, cfg, base)[0], st = rolloutBest(run, study, cfg, base)[0];
     // Resting is worth the sanity it brings back.

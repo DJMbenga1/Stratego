@@ -373,8 +373,8 @@
   /* Callings (docs/VARIETY.md 13; docs/ROGUELIKE.md 4.4 and 6, roguelike pass 4). A promotion you choose (a Drill
    * card, camp Train, the trader's Training) may also raise a runner to a 3, or a 1 to either 2; where the next
    * rank has two roles it asks which. An animal or a machine takes up a calling only within its own kind
-   * (STARTS[party].animals, .machines), so a Rat may become a Terrier and never an Antiquarian. A track never
-   * takes up a calling: it follows PROMOTE alone. */
+   * (STARTS[party].animals, .machines), so a Rat may become a Terrier and not a person; the line of rank (PROMOTE)
+   * goes up to whatever stands above, whatever its kind. A track never takes up a calling: it follows PROMOTE alone. */
   const CALLINGS = { assassin: ['runner', 'seer'], martyr: ['runner', 'seer'], runner: ['sapper'] };
   // Retraining: sideways within a rank, keeping every ability (each must still fit), within the piece's own kind.
   const RETRAIN = { runner: 'seer', seer: 'runner', assassin: 'martyr', martyr: 'assassin' };
