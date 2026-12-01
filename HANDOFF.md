@@ -69,6 +69,15 @@ Browser QA: Playwright and Chromium are preinstalled in cloud sessions; load `fi
 - Per expedition (14 descents each, ±13 points): grandarmy, dig, kennel, works 64%; burglars 50%; order 43%; asylum 36%. The bot **never uses Forward!, Sleight, Raise or litters**, so burglars, order and grandarmy are understated.
 - Masters fall 80–100% of the time (the Climber and the Moth-Mother hardest). **Sanity no longer matters**: nothing spends it and the bot starts every floor at full sanity. Fights rarely turn around (0.4 lead changes a fight).
 
+## Roguelike pass 1 (1 Dec 2026): groundwork, no new content
+Built from `docs/ROGUELIKE.md` (pass 1), 108 tests:
+- **Views and odds:** piece ids are a seeded permutation (no id or list order names the Volume); `viewFor` is a whitelist; a horror's abilities go public once a fight reveals it; `Engine.fightOpts` and one `fightQuirks` feed every fight calculation (the AI now counts Rallying); dead gaze/lantern/senseAround code removed; the bot samples worlds from its view.
+- **The rule registry:** `js/rules.js` with `Engine.defineRule` / `fire` on nine engine events, `fx` effects applied after all rules test a hook, depth 0/1 (no loops), `s.uses`, `s.extra` (Forward! on it), `reveal(s, p, cause)` as the one reveal path, `learn`/`forget`/`trade` as the only writers of facts and zones (pencil marks support "one of these is a ..."), `Engine.explain` naming the deciding rule, `Engine.ACTIONS` (Forward!, Sleight, Raise). Ported: withdrawals (each under its own id), Shade, Marked, the Leaf, the Asylum's Case files.
+- **The turn limit** scores each side's share of its fielded movers' strength still standing (`Engine.STRENGTH`, hidden); equal shares draw (a loss in a run).
+- **The report line** above the board says each rule that fired (a reveal first), "+n more" opens the move's list beside the board; clash lines name ties and abilities; one button per party action; save version 4 with `Run.sanitize`.
+- **Telemetry** for pass 2: rule firings and holdings, offers, reveals and identifications by cause, timeouts (`analyze.js` prints them, with DEAD flags).
+- Bot check, Floor III fights (fixed party, reduced bot, 30 each): 97% won before, 77% after. The drop is the new turn limit: that harness reaches turn 60 in 70% of fights, and the old rule handed those to the bigger side. Next: pass 2 (nine modifiers), then pass 3 (the 13-piece cap and strength scaling, decided by the owner after `docs/AUDIT-ARMY-LIMIT.md`).
+
 ## Known issues and loose ends
 - **Bug review of the rework:** see "Review findings" below.
 - Sanity is vestigial; masters are too easy; the asylum may be weak. See `docs/VARIETY.md` for the proposed fixes.
