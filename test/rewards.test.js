@@ -100,6 +100,8 @@ test('a master of Floors I-V: an uncommon or rare relic, a piece with a rare abi
       legs[act] = 0;
       for (let seed = 1; seed <= 300; seed++) {
         const run = fresh(seed * 7 + act, 'grandarmy', act);
+        // (Pass 4's draw stage: a legendary already offered, so Floor III's legendary pity stays out of the odds.)
+        run.legendsOffered = ['__seen'];
         const opts = Run.rewardOptions(run, 'boss');
         assert.equal(opts.length, 3);
         assert.ok(['uncommon', 'rare'].indexOf(rarity(opts[0].id)) >= 0, `card 1: ${opts[0].id}`);

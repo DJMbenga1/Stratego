@@ -63,20 +63,34 @@
     for (const u of run.army || []) u.quirks = quirks(u.quirks);
     const g = run.fight && run.fight.game;
     if (g) for (const p of g.pieces || []) p.quirks = quirks(p.quirks);
-    const pend = run.pending;
-    if (pend && typeof pend === 'object') {
+    // A waiting screen's cards; the Dig's find keeps the reward screen that follows it (pend.then).
+    const clean = pend => {
+      if (!pend || typeof pend !== 'object') return;
       if (Array.isArray(pend.options)) pend.options = pend.options.map(offer).filter(live);
       if (Array.isArray(pend.offers)) pend.offers = pend.offers.map(offer);
       if (pend.teach) { offer(pend.teach); if (!live(pend.teach)) pend.teach = null; }
       if (pend.study && typeof pend.study === 'object') for (const k of Object.keys(pend.study)) pend.study[k] = quirks(pend.study[k]);
       if (Array.isArray(pend.units)) pend.units = pend.units.map(offer);
-      if (Array.isArray(pend.relics)) {
-        // The trader's shelf: an unknown relic leaves it, and what was sold keeps pointing at the same goods.
-        const keep = [], sold = Array.isArray(pend.sold) ? pend.sold : [], relicSold = [];
-        pend.relics.forEach((o, i) => { if (o && okRelic(o.id)) { if (sold.indexOf('relic' + i) >= 0) relicSold.push('relic' + keep.length); keep.push(o); } });
-        pend.relics = keep;
-        pend.sold = sold.filter(k => k.indexOf('relic') !== 0).concat(relicSold);
+      if (Array.isArray(pend.find)) pend.find = pend.find.filter(okRelic);
+      // The trader's shelves: an unknown relic leaves one, and what was sold keeps pointing at the same goods.
+      for (const [list, key] of [['relics', 'relic'], ['provisions', 'provision']]) {
+        if (!Array.isArray(pend[list])) continue;
+        const keep = [], sold = Array.isArray(pend.sold) ? pend.sold : [], kept = [];
+        pend[list].forEach((o, i) => { if (o && okRelic(o.id)) { if (sold.indexOf(key + i) >= 0) kept.push(key + keep.length); keep.push(o); } });
+        pend[list] = keep;
+        pend.sold = sold.filter(k => !new RegExp('^' + key + '\\d+$').test(k)).concat(kept);
       }
+      clean(pend.then);
+    };
+    clean(run.pending);
+    if (run.screen === 'find' && !(run.pending && Array.isArray(run.pending.find) && run.pending.find.length)) {
+      const then = run.pending && run.pending.then;
+      run.pending = then || null; run.screen = then ? 'reward' : 'map';
+    }
+    if (run.mode === 'run') {
+      drawState(run);
+      run.raresOffered = run.raresOffered.filter(okRelic);
+      run.legendsOffered = run.legendsOffered.filter(id => typeof id === 'string');
     }
     if (run.result && Array.isArray(run.result.quirks)) run.result.quirks = run.result.quirks.filter(q => q && okQuirk(q.quirk));
     if (run.mode === 'run') {
@@ -121,7 +135,7 @@
       army: [], nextUid: 1, relics: start.relics.slice(),
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
       screen: 'map', pending: null, fight: null, result: null, over: null, newFloor: true,
-      seenEvents: [],
+      seenEvents: [], pity: { rare: 0 }, raresOffered: [], legendsOffered: [],
       stats: { fights: 0, wins: 0, losses: 0, ambushes: 0, kills: 0, fallen: 0, horrors: 0, nodes: 0 },
     };
     for (const t of start.units) addUnit(run, t);
@@ -180,18 +194,33 @@
     if (pay) silver(run, pay);
     return `Your ${C.label('player', u.type)} goes back up the stair${pay ? ` with ${pay} silver for the road` : ''}.`;
   }
-  function giveRelic(run, id) { if (run.relics.indexOf(id) < 0) run.relics.push(id); return id; }
-  // A relic may wait for a floor (floorMin) or belong to one expedition's doctrine (party): docs/ROGUELIKE.md 5.
-  const relicOpen = (run, R) => (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId);
+  // A Standing Order replaces the one you hold (docs/ROGUELIKE.md 6): only ever from a card you chose.
+  function giveRelic(run, id) {
+    const R = C.RELICS[id];
+    if (R && R.order) run.relics = run.relics.filter(h => h === id || !(C.RELICS[h] && C.RELICS[h].order));
+    if (run.relics.indexOf(id) < 0) run.relics.push(id);
+    return id;
+  }
+  /* Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
+   * belong to one expedition (party), wait for VARIETY's Nerve (nerve), and a relic whose every rule the doctrine
+   * already gives (a flag the party's own mods or run already set) is never offered. */
+  function doctrineGives(run, R) {
+    const P = C.STARTS[run.startId];
+    if (!P) return false;
+    const rules = Object.entries(R.mods || {}).map(e => ['mods', e]).concat(Object.entries(R.run || {}).map(e => ['run', e]));
+    return rules.length > 0 && rules.every(([k, [key, v]]) => typeof v !== 'number' && P[k] && P[k][key] != null && P[k][key] !== false && JSON.stringify(P[k][key]) === JSON.stringify(v));
+  }
+  const relicOpen = (run, R) => (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) && !doctrineGives(run, R);
+  // The relics a draw may deal: not held, not the start relic, not a provision (the trader's shelf alone sells those).
   function relicPool(run, rarity) {
-    return Object.keys(C.RELICS).filter(id => run.relics.indexOf(id) < 0 && C.RELICS[id].rarity !== 'start' && !(id === 'witch_bottle' && run.bottleBroken) &&
+    return Object.keys(C.RELICS).filter(id => run.relics.indexOf(id) < 0 && C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' &&
       relicOpen(run, C.RELICS[id]) && (!rarity || C.RELICS[id].rarity === rarity));
   }
+  // An event's relic: one common (relicDraw's 'event' pool, never a Standing Order), or 40 silver when none is left.
   function giveRandomRelic(run, rarity) {
-    let pool = relicPool(run, rarity);
-    if (!pool.length) pool = relicPool(run);
-    if (!pool.length) { silver(run, 40); return null; }
-    return giveRelic(run, pool[Math.floor(rand(run) * pool.length)]);
+    const id = relicDraw(run, 'event', { rarity: rarity || 'common' });
+    if (!id) { silver(run, 40); return null; }
+    return giveRelic(run, id);
   }
   function relicName(id) { return id ? C.RELICS[id].name : '40 silver'; }
   function randomUnit(run, pred) {
@@ -1009,12 +1038,18 @@
         const r = promote(run, u.uid, true); if (r) (summary.promoted = summary.promoted || []).push({ name: roleOf(r.from), from: r.from, to: r.to });
       }
     }
+    let found = [];
     if (won) {
       const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
       const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1));
       silver(run, total); summary.silver = total;
       const heal = (fx.run.sanityPerWin || 0) + (f.kind === 'boss' ? C.SANITY.bossWin : 0);
-      if (fx.run.finds && rand(run) < fx.run.finds) { const id = giveRandomRelic(run); summary.find = relicName(id); }
+      // The Dig's finds: a pick of two relics, shown before the reward screen (or 40 silver when none is left).
+      if (fx.run.finds && rand(run) < fx.run.finds) {
+        found = findDraw(run);
+        if (found.length) summary.find = found.length > 1 ? 'two relics turned up in the spoil; keep one' : 'a relic turned up in the spoil';
+        else { silver(run, 40); summary.find = '40 silver in the spoil'; }
+      }
       if (f.kind === 'boss') run.mastersSlain = (run.mastersSlain || 0) + 1;
       if (fx.run.rites && f.kind === 'boss') { run.rites = (run.rites || 0) + 1; summary.rite = true; }
       if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner').length; run.parts = (run.parts || 0) + n; summary.parts = n; }
@@ -1035,7 +1070,10 @@
     if (movers === 0) return endRun(run, false, 'army', summary);
     // The Floor VI master gives no screen: the descent is won (docs/ROGUELIKE.md 6).
     if (won && f.kind === 'boss' && run.act >= C.ACTS.length) return endRun(run, true, 'victory', summary);
-    if (won) { run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), boss: f.kind === 'boss' }; }
+    if (won) {
+      run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), boss: f.kind === 'boss' };
+      if (found.length) { run.pending = { find: found, then: run.pending }; run.screen = 'find'; }
+    }
     else {
       run.screen = 'map';
       // Saved by the bottle: fall back one step from whatever beat you.
@@ -1072,10 +1110,15 @@
     { name: 'trap', types: { mine: 1 } },
   ];
   function abilityPrice(o) { return o.quirks.reduce((a, q) => a + 0.3 * (C.QUIRKS[q].tier || 1), 1); }
-  function relicOffers(run, n, rarePref) {
-    let pool = shuffled(run, relicPool(run));
-    if (rarePref) pool.sort((a, b) => (C.RELICS[b].rarity === 'rare') - (C.RELICS[a].rarity === 'rare'));
-    return pool.slice(0, n).map(id => ({ kind: 'relic', id }));
+  /* The trader's three relics (docs/ROGUELIKE.md 6): two commons and one uncommon or rare (C.TRADER_RARE), never a
+   * legendary; the third is drawn with affinity. An empty tier falls through as every draw does. */
+  function relicOffers(run) {
+    const out = [];
+    const act = Math.max(1, Math.min(C.TRADER_RARE.length, run.act || 1)) - 1;
+    const add = (rarity, affinity) => { const id = relicDraw(run, 'trader', { rarity, affinity, not: out.map(o => o.id) }); if (id) out.push({ kind: 'relic', id }); };
+    add('common'); add('common');
+    add(rand(run) < C.TRADER_RARE[act] ? 'rare' : 'uncommon', true);
+    return out;
   }
   // The Works refits a piece with 3 parts: a rank higher, armour (Steady: wins ties) or gears (Light-footed: moves two).
   function refitOffers(run) {
@@ -1090,26 +1133,91 @@
     if (gears.length) out.push({ kind: 'refit', what: 'gears', uid: pick(gears).uid });
     return out;
   }
-  /* ---------- Reward choices (docs/ROGUELIKE.md 6, roguelike pass 4) ----------
-   * A relic card's rarity is drawn from C.RELIC_ODDS for its source and floor; a rarity with nothing left to offer
-   * falls to the next one down, then up, so the screens work while a tier is empty. `not` lists relics already on
-   * the screen (and at most one legendary goes on a screen). Returns a relic id, or null when nothing is left. */
+  /* ---------- Reward choices (docs/ROGUELIKE.md 6, roguelike pass 4) ---------- */
+  /* What the draw remembers over a descent (docs/ROGUELIKE.md 6, Cadence and pity): run.pity.rare counts reward relic
+   * cards below rare since the last rare or better; run.raresOffered the rares dealt since the rotation last began
+   * again; run.legendsOffered every legendary dealt (each once a descent). Made on first use, so older saves load. */
+  function drawState(run) {
+    if (!run.pity || typeof run.pity !== 'object') run.pity = { rare: 0 };
+    if (!(run.pity.rare >= 0)) run.pity.rare = 0;
+    if (!Array.isArray(run.raresOffered)) run.raresOffered = [];
+    if (!Array.isArray(run.legendsOffered)) run.legendsOffered = [];
+    return run;
+  }
+  const heldLegend = run => run.relics.some(id => C.RELICS[id] && C.RELICS[id].rarity === 'legendary');
+  /* The tags of what you hold, for affinity: your relics' and your pieces' abilities', less the doctrine's own
+   * (STARTS[party].tags). */
+  function heldTags(run) {
+    const skip = (C.STARTS[run.startId] && C.STARTS[run.startId].tags) || [], out = new Set();
+    for (const id of run.relics) for (const t of (C.RELICS[id] && C.RELICS[id].tags) || []) out.add(t);
+    for (const u of run.army || []) for (const q of u.quirks || []) for (const t of (C.QUIRKS[q] && C.QUIRKS[q].tags) || []) out.add(t);
+    for (const t of skip) out.delete(t);
+    return out;
+  }
+  // A relic's weight on a card drawn with affinity: 1 + C.AFFINITY.per for each tag it shares with heldTags, capped.
+  function affinity(run, id, held) {
+    held = held || heldTags(run);
+    const n = ((C.RELICS[id] && C.RELICS[id].tags) || []).filter(t => held.has(t)).length;
+    return Math.min(C.AFFINITY.max, 1 + C.AFFINITY.per * n);
+  }
+  /* The one draw every relic card comes from (docs/ROGUELIKE.md 6). `source` names the pool:
+   *   'lane', 'elite', 'master1', 'master3': the reward screens, by C.RELIC_ODDS; they count toward rare pity (at
+   *     C.PITY_RARE cards below rare, the next is rare) and may deal a legendary;
+   *   'trader': the trader's relics (relicOffers), never legendary;
+   *   'find': the Dig's finds, the Relic lane's odds with no legendary and no Standing Order;
+   *   'event': an event's relic, a common unless asked, never a Standing Order.
+   * opts: rarity (asked for, else drawn from the odds), not (relics already on the screen; at most one legendary
+   * goes on a screen), affinity (weight by the tags you hold). A rarity with nothing left falls to the next one
+   * down, then up. Rares rotate: one dealt is not dealt again until every other rare you may hold has been. Each
+   * legendary is dealt once a descent, and once you hold one every legendary chance halves. Returns a relic id, or
+   * null when nothing is left. */
   function relicDraw(run, source, opts) {
     opts = opts || {};
+    drawState(run);
     const act = Math.max(1, Math.min(C.ACTS.length, run.act || 1)) - 1;
     const not = opts.not || [];
+    const reward = C.REWARD_SOURCES.indexOf(source) >= 0;
     const legOnScreen = not.some(id => C.RELICS[id] && C.RELICS[id].rarity === 'legendary');
-    const open = rarity => relicPool(run, rarity).filter(id => not.indexOf(id) < 0 && !(legOnScreen && C.RELICS[id].rarity === 'legendary'));
+    const noLegend = !reward || legOnScreen;
+    const noOrders = source === 'find' || source === 'event';
+    const open = r => relicPool(run, r).filter(id => not.indexOf(id) < 0 && !(noOrders && C.RELICS[id].order) &&
+      !(r === 'legendary' && (noLegend || run.legendsOffered.indexOf(id) >= 0)));
     let want = opts.rarity;
     if (!want) {
-      const odds = (C.RELIC_ODDS[source] || C.RELIC_ODDS.lane)[act], w = {};
+      const odds = (C.RELIC_ODDS[source === 'find' ? 'lane' : source] || C.RELIC_ODDS.lane)[act], w = {};
       C.RARITIES.forEach((r, i) => { w[r] = odds[i]; });
+      w.legendary = noLegend ? 0 : w.legendary * (heldLegend(run) ? C.LEGEND_TAKEN : 1);
       want = pickWeighted(run, w);
     }
-    const i = C.RARITIES.indexOf(want);
-    const order = [want].concat(C.RARITIES.slice(0, Math.max(0, i)).reverse(), C.RARITIES.slice(i + 1));
-    for (const r of order) { const pool = open(r); if (pool.length) return pool[Math.floor(rand(run) * pool.length)]; }
+    const rank = r => C.RARITIES.indexOf(r);
+    if (reward && run.pity.rare >= C.PITY_RARE && rank(want) < rank('rare')) want = 'rare';
+    const i = rank(want);
+    const order = [want].concat(C.RARITIES.slice(0, Math.max(0, i)).reverse(), C.RARITIES.slice(i + 1)).filter(r => !(noLegend && r === 'legendary'));
+    const held = opts.affinity ? heldTags(run) : null;
+    for (const r of order) {
+      let pool = open(r);
+      if (!pool.length) continue;
+      if (r === 'rare') {
+        const fresh = pool.filter(id => run.raresOffered.indexOf(id) < 0);
+        if (fresh.length) pool = fresh;
+        else run.raresOffered = run.raresOffered.filter(id => pool.indexOf(id) < 0);   // every one offered: the rotation begins again
+      }
+      let id;
+      if (held) { const w = {}; for (const x of pool) w[x] = affinity(run, x, held); id = pickWeighted(run, w); }
+      else id = pool[Math.floor(rand(run) * pool.length)];
+      if (r === 'rare') run.raresOffered.push(id);
+      if (r === 'legendary') run.legendsOffered.push(id);
+      if (reward) run.pity.rare = rank(r) >= rank('rare') ? 0 : run.pity.rare + 1;
+      return id;
+    }
     return null;
+  }
+  /* The Dig's find (docs/ROGUELIKE.md 6): two relic cards from the Relic lane's table for the floor, with no
+   * legendary and no Standing Order and nothing counted toward pity; the first drawn with affinity. */
+  function findDraw(run) {
+    const a = relicDraw(run, 'find', { affinity: true });
+    const b = a ? relicDraw(run, 'find', { not: [a] }) : null;
+    return [a, b].filter(Boolean);
   }
   const takeSilver = run => C.TAKE_SILVER[Math.max(1, Math.min(C.TAKE_SILVER.length, run.act || 1)) - 1];
   // A piece offered with an ability for certain, of minTier or rarer (only kinds that can carry one that rare).
@@ -1145,20 +1253,24 @@
     const relic = (source, o) => { const id = relicDraw(run, source, o); return id ? { kind: 'relic', id, lane: 'relic' } : null; };
     const refits = () => refitOffers(run).map(o => Object.assign(o, { lane: 'drill' }));
     if (kind === 'elite') {
-      const a = relic('elite');
+      const a = relic('elite', { affinity: true });
       const teachCard = rand(run) < C.ELITE_TEACH ? teachOffer(run, 2) : null;
       const b = teachCard ? Object.assign(teachCard, { lane: 'drill' }) : relic('elite', { not: a ? [a.id] : [] });
       return [a, b, Object.assign(gifted(run, 2), { lane: 'recruit' })].filter(Boolean).concat(refits());
     }
     if (kind === 'boss') {
-      const a = relic('master1');
-      const leg = rand(run) < C.MASTER_LEGENDARY[Math.max(0, Math.min(C.MASTER_LEGENDARY.length, run.act) - 1)];
+      const a = relic('master1', { affinity: true });
+      // A legendary as often as the floor says (half as often once you hold one); and if none has been offered by
+      // the end of Floor II, Floor III's master deals one (legendary pity).
+      drawState(run);
+      let leg = rand(run) < C.MASTER_LEGENDARY[Math.max(0, Math.min(C.MASTER_LEGENDARY.length, run.act) - 1)] * (heldLegend(run) ? C.LEGEND_TAKEN : 1);
+      if (run.act === C.LEGEND_PITY_FLOOR && !run.legendsOffered.length) leg = true;
       const b = relic('master3', { rarity: leg ? 'legendary' : 'rare', not: a ? [a.id] : [] });
       return [a, Object.assign(gifted(run, 3), { lane: 'recruit' }), b].filter(Boolean).concat(refits());
     }
     const recruit = Object.assign(unitOffers(run, 1)[0], { lane: 'recruit' });
     // With no relic left to offer, the Relic lane offers a second piece.
-    const rel = relic('lane') || Object.assign(unitOffers(run, 1)[0], { lane: 'recruit' });
+    const rel = relic('lane', { affinity: true }) || Object.assign(unitOffers(run, 1)[0], { lane: 'recruit' });
     const drill = drillOffer(run);
     return [recruit, rel].concat(drill ? [Object.assign(drill, { lane: 'drill' })] : []);
   }
@@ -1293,11 +1405,37 @@
     return text;
   }
 
+  /* The Dig's find (findDraw): keep one of the relics (idx), or leave them (null); then the fight's reward screen. */
+  function takeFind(run, idx) {
+    const p = run.pending;
+    if (run.screen !== 'find' || !p || !Array.isArray(p.find)) return null;
+    const id = idx == null ? null : p.find[idx];
+    if (idx != null && !id) return null;
+    if (id) giveRelic(run, id);
+    run.pending = p.then || null;
+    run.screen = p.then ? 'reward' : 'map';
+    return id ? `You keep ${C.RELICS[id].name}.` : 'You leave them in the spoil.';
+  }
+  /* The trader (docs/ROGUELIKE.md 6): a light piece, a middle one, a heavy one, a trap and a specialist (a piece
+   * with an ability for certain, uncommon or rarer from Floor III); three relics (relicOffers); and the Provisions
+   * shelf, C.PROVISION_SHELF of the provisions that may be sold here. */
   function openShop(run) {
-    const units = SHOP_SLOTS.map(sl => unitOffers(run, 1, ABILITY_CHANCE.shop, sl.types)[0]).map(o => Object.assign(o, { price: priceOf(run, Math.round(C.UNIT_PRICE[o.type] * abilityPrice(o))) }));
-    const relics = relicOffers(run, 3).map(o => Object.assign(o, { price: priceOf(run, C.RELICS[o.id].price) }));
-    run.pending = { units, relics, sold: [] };
+    const price = o => Object.assign(o, { price: priceOf(run, Math.round(C.UNIT_PRICE[o.type] * abilityPrice(o))) });
+    const units = SHOP_SLOTS.map(sl => unitOffers(run, 1, ABILITY_CHANCE.shop, sl.types)[0]).map(price);
+    units.push(price(Object.assign(gifted(run, run.act >= 3 ? 2 : 1), { slot: 'specialist' })));
+    const relics = relicOffers(run).map(o => Object.assign(o, { price: priceOf(run, C.RELICS[o.id].price) }));
+    const provisions = shuffled(run, provisionPool(run)).slice(0, C.PROVISION_SHELF).map(id => ({ kind: 'relic', id, provision: true, price: provisionPrice(run, id) }));
+    run.pending = { units, relics, provisions, sold: [] };
     run.screen = 'shop';
+  }
+  // The provisions this visit's shelf may show: not held, open by floor, the Witch Bottle once a descent.
+  function provisionPool(run) {
+    return Object.keys(C.PROVISIONS).filter(id => C.RELICS[id] && run.relics.indexOf(id) < 0 && (run.act || 1) >= (C.PROVISIONS[id].floorMin || 1) &&
+      !(id === 'witch_bottle' && run.bottleBroken));
+  }
+  function provisionPrice(run, id) {
+    const pr = C.PROVISIONS[id].price, act = Math.max(1, run.act || 1) - 1;
+    return priceOf(run, Array.isArray(pr) ? pr[Math.min(pr.length - 1, act)] : pr);
   }
   function priceOf(run, base) { return Math.round(base * (1 - (effects(run).run.discount || 0))); }
   const SERVICES = {
@@ -1318,8 +1456,8 @@
   function buy(run, what, arg, choice) {
     const p = run.pending;
     let price, text;
-    if (what === 'unit' || what === 'relic') {
-      const o = (what === 'unit' ? p.units : p.relics)[arg];
+    if (what === 'unit' || what === 'relic' || what === 'provision') {
+      const o = (what === 'unit' ? p.units : what === 'relic' ? p.relics : p.provisions || [])[arg];
       if (!o || p.sold.indexOf(what + arg) >= 0 || offerWhy(run, o)) return null;
       price = o.price;
       if (run.silver < price) return null;
@@ -1418,7 +1556,7 @@
     defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
     bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
-    relicDraw, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
+    relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionPrice, doctrineGives, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, campStudy, campRetrain, campRetrainWhy,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };

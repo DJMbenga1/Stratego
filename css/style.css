@@ -990,3 +990,9 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
   pointer-events: none;
 }
 .rnote { margin: 4px 0 0; font-size: 14px; }
+.rnote .have { color: var(--brass-l); font-style: italic; }
+.paper .rnote .have { color: var(--p-eld); }
+/* Pass 4's draw: the Provisions shelf's heading and the Dig's find. */
+.shelf-head .spr { width: 48px; height: 48px; flex: none; }
+.screen-head h1 .spr { width: 64px; height: 64px; vertical-align: middle; }
+@media (max-width: 640px) { .shelf-head .spr { width: 32px; height: 32px; } .screen-head h1 .spr { width: 40px; height: 40px; } }

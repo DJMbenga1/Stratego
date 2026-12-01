@@ -426,10 +426,11 @@ test('army building: new pieces can bring abilities that fit them; the trader ha
     assert.ok(e && e.quirks.length && C.QUIRKS[e.quirks[0]].tier >= 2);
     const b = Run.rewardOptions(run, 'boss').find(o => o.kind === 'unit');
     assert.ok(b && b.quirks.length && C.QUIRKS[b.quirks[0]].tier === 3);
-    // the trader: a light piece, a middle one, a heavy one and a trap; an ability costs more
+    // the trader: a light piece, a middle one, a heavy one, a trap and (pass 4) a specialist; an ability costs more
     Run.openShop(run);
     const units = run.pending.units;
-    assert.equal(units.length, 4);
+    assert.equal(units.length, 5);
+    assert.ok(units[4].slot === 'specialist' && units[4].quirks.length, 'the specialist slot has an ability');
     assert.ok(Engine.INFO[units[0].type].rank <= 2 && Engine.INFO[units[0].type].mover);
     assert.ok([3, 4, 5].includes(Engine.INFO[units[1].type].rank));
     assert.ok(Engine.INFO[units[2].type].rank >= 5);

@@ -118,6 +118,8 @@ const MAP = {
   i_teach: ['furn.dr.slate', null],          // Teach, Study, the tutor: a school slate
   i_retrain: ['furn.coatpegs', null],        // Retrain: two coats on their pegs
   i_stair: ['stairs.down', null],            // The stair after a master
+  i_provisions: ['furn.jarshelf', null],     // The trader's Provisions shelf: a shelf of jars
+  i_find: ['item.spade', null],              // The Dig's find: a spade
   // The floors' masters
   b_curator: ['fig.curator', RIM],
   b_restorer: ['fig.restorer', RIM],

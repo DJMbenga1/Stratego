@@ -65,6 +65,9 @@ function autoplay(seed, opts) {
       // The stair after a master (pass 4): take what there is room for, then go down.
       for (let k = 0; k < 6 && run.screen === 'stair'; k++) { const i = run.pending.offers.findIndex((o, j) => !Run.stairWhy(run, j)); if (i < 0 || !Run.stairPick(run, i)) break; }
       if (run.screen === 'stair') Run.stairDone(run);
+    } else if (run.screen === 'find') {
+      // The Dig's find (pass 4): keep one of the relics, or (now and then) leave them.
+      Run.takeFind(run, rng() < 0.85 ? Math.floor(rng() * run.pending.find.length) : null);
     } else if (run.screen === 'recruit') {
       Run.recruitPick(run, Math.floor(rng() * run.pending.offers.length));
     } else if (run.screen === 'shop') {

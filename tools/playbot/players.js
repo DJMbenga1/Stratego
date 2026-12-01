@@ -532,15 +532,16 @@ const UNIT_WORTH = { warlord: 16, captain: 11, colonel: 9, major: 7.5, sapper: 7
 // its tags promise (tagWorth), filled in below, so a new one needs no hand value.
 const RELIC_WORTH = {
   pallid_mask: 8, many_faces: 7, lantern: 9, iron_resolve: 9, silver_dagger: 4, dynamite: 3, hounds_nose: 6, elder_sign: 4,
-  funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 4, grimoire: 5, telescope: 3,
+  funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 9, grimoire: 5, telescope: 3,
   psalm: 5, torn_page: 6, smelling_salts: 6,
 };
 const TAG_WORTH = { probe: 1, intel: 1.5, deceive: 1.5, fort: 1, engineer: 1, tempo: 2, flank: 1.5, swarm: 1, elite: 1.5, attrition: 1, trap: 0.5 };
 const RARITY_WORTH = { common: 0, uncommon: 0.5, rare: 1, legendary: 2 };
 const tagWorth = id => { const R = C.RELICS[id]; return 3 + R.tags.reduce((a, t) => a + (TAG_WORTH[t] || 0), 0) + (RARITY_WORTH[R.rarity] || 0); };
-for (const id of Object.keys(C.RELICS)) if (C.RELICS[id].tags && RELIC_WORTH[id] == null) RELIC_WORTH[id] = tagWorth(id);
+for (const id of Object.keys(C.RELICS)) if (C.RELICS[id].tags && C.RELICS[id].tags.length && RELIC_WORTH[id] == null) RELIC_WORTH[id] = tagWorth(id);
 // A party's doctrine already gives these tags, so they add no affinity there (docs/ROGUELIKE.md 5, reward affinity).
-const DOCTRINE_TAGS = { grandarmy: ['tempo'], library: ['tempo'], burglars: ['deceive'] };
+const DOCTRINE_TAGS = {};
+for (const id of Object.keys(C.STARTS)) DOCTRINE_TAGS[id] = C.STARTS[id].tags || [];
 // What each tagged relic's rule needs in the army to fire at all: the kinds it reads. With none, it is dead weight.
 const RELIC_NEEDS = {
   transmission: ['runner', 'seer'], tripwire: ['mine'], prodding_rod: ['sapper'], soft_shoes: ['assassin', 'martyr'],
@@ -704,6 +705,12 @@ const smartChoices = {
     }
     if (run.screen === 'stair') Run.stairDone(run);
   },
+  /* The Dig's find (pass 4): keep the relic worth most to this run, or leave both when neither is worth having. */
+  find(run) {
+    let best = null, bv = 0;
+    run.pending.find.forEach((id, i) => { const v = relicWorth(id, run); if (v > bv) { bv = v; best = i; } });
+    return best;
+  },
   recruit(run, rng, log) {
     let best = null, bv = 0, swap = false;
     run.pending.offers.forEach((o, i) => { const g = offerGain(run, o); if (g.v > bv) { bv = g.v; best = i; swap = g.swap; } });
@@ -713,7 +720,7 @@ const smartChoices = {
   shop(run, rng, log) {
     const p = run.pending, ratio = run.sanity / run.maxSanity;
     if (ratio < 0.55 && run.silver >= Run.SERVICES.rest.price) Run.buy(run, 'rest');
-    for (let pass = 0; pass < 4; pass++) {
+    for (let pass = 0; pass < 6; pass++) {
       const items = [];
       p.units.forEach((o, i) => {
         if (p.sold.indexOf('unit' + i) >= 0 || run.silver < o.price) return;
@@ -721,6 +728,12 @@ const smartChoices = {
         if (g.v > 0) items.push({ kind: 'unit', i, v: g.v * (movers(run) < C.CAP ? 1 : 0.3), cost: o.price, swap: g.swap });
       });
       p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run), cost: o.price }); });
+      // The Provisions shelf (pass 4): worth as before, the Stipend less the later it is bought.
+      (p.provisions || []).forEach((o, i) => {
+        if (p.sold.indexOf('provision' + i) >= 0 || run.silver < o.price) return;
+        const v = relicWorth(o.id, run) * (o.id === 'funds' ? Math.max(0.2, 1 - 0.2 * (run.act - 1)) : 1);
+        items.push({ kind: 'provision', i, v, cost: o.price });
+      });
       items.sort((a, b) => b.v / b.cost - a.v / a.cost);
       const it = items.find(x => x.v / x.cost > 0.075);
       if (!it) break;
@@ -801,11 +814,13 @@ const naiveChoices = {
     if (run.screen === 'stair') Run.stairDone(run);
   },
   recruit(run, rng) { return Run.hasRoom(run) ? Math.floor(rng() * run.pending.offers.length) : null; },
+  find(run, rng) { return Math.floor(rng() * run.pending.find.length); },
   shop(run, rng) {
     const p = run.pending;
     if (run.sanity < run.maxSanity * 0.55) Run.buy(run, 'rest');
     for (let i = 0; i < p.units.length; i++) if (movers(run) < 8) Run.buy(run, 'unit', i);
     for (let i = 0; i < p.relics.length; i++) if (rng() < 0.4) Run.buy(run, 'relic', i);
+    for (let i = 0; i < (p.provisions || []).length; i++) if (rng() < 0.3) Run.buy(run, 'provision', i);
     Run.leave(run);
   },
   camp(run, rng) {

@@ -232,6 +232,30 @@ function fielding(ok, F) {
   for (const [p, o] of Object.entries(party)) console.log(`   ${p}: ${line(o)}`);
 }
 
+/* The draw (pass 4): relics taken per descent (plan: 6-8), distinct rares offered (4-5), legendaries offered and
+ * taken (about 2 and 0.6-1) and the floor of the first offer (by Floor III), and the Provisions shelf: the share of
+ * descents that bought each provision (PROVISIONS>60% above the plan's limit). */
+function draws(ok) {
+  if (!ok.some(r => r.offers)) return;
+  const per = ok.map(r => {
+    const O = r.offers || [], rares = new Set(), legs = new Set();
+    let first = null, taken = 0, legTaken = 0;
+    for (const o of O) o.cards.forEach((c, i) => {
+      if (c.kind !== 'relic') return;
+      if (c.rarity === 'rare') rares.add(c.id);
+      if (c.rarity === 'legendary') { legs.add(c.id); if (first == null) first = o.floor; }
+      if (o.pick.indexOf(i) >= 0 && c.rarity !== 'provision') { taken++; if (c.rarity === 'legendary') legTaken++; }
+    });
+    return { rares: rares.size, legs: legs.size, first, taken, legTaken };
+  });
+  const firstBy3 = per.filter(x => x.first != null && x.first <= 3).length;
+  console.log(`  draw: relics taken ${f1(avg(per.map(x => x.taken)))} a descent; distinct rares offered ${f1(avg(per.map(x => x.rares)))}; legendaries offered ${f1(avg(per.map(x => x.legs)))}, taken ${f1(avg(per.map(x => x.legTaken)))}; first legendary by Floor III in ${pct(firstBy3, per.length)}`);
+  if (!ok.some(r => r.provisions)) return;
+  const shown = {}, bought = {};
+  for (const r of ok) { const b = new Set(); for (const x of r.provisions || []) { add(shown, x.id); if (x.bought) b.add(x.id); } for (const id of b) add(bought, id); }
+  console.log(`  provisions (share of ${ok.length} descents buying each; shown on shelves): ${Object.keys(shown).sort().map(id => `${id} ${pct(bought[id] || 0, ok.length)} (shown ${shown[id]})${(bought[id] || 0) / ok.length > 0.6 ? ' PROVISIONS>60%' : ''}`).join(', ')}`);
+}
+
 function telemetry(label, ok, F) {
   if (!F.some(f => f.fired)) return;
   console.log(`\n--- ${label}: telemetry ---`);
@@ -242,9 +266,10 @@ function telemetry(label, ok, F) {
   fielding(ok, F);
   if (ok) pickRates(ok);
   if (ok) campChoices(ok);
+  if (ok) draws(ok);
 }
 
-module.exports = { ruleFires, fielding };
+module.exports = { ruleFires, fielding, draws };
 if (require.main === module) {
   const sets = process.argv.slice(2).map(a => { const [label, file] = a.split('='); return { label, R: JSON.parse(fs.readFileSync(file, 'utf8')) }; });
   for (const { label, R } of sets) {

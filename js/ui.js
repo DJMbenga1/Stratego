@@ -68,6 +68,9 @@
     calling: () => `A promotion you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. Retraining moves a 2 or a 1 sideways (a ${C.name('player', 'runner')} to a ${C.name('player', 'seer')}, one 1 to the other) and keeps its abilities. Animals and machines stay their kind.`,
     stair: () => 'After a master, more of the town comes down the stair. Take the pieces you want (they wait on the bench), or spend one pick on the lesson: teach a piece an ability instead of adding one. Go down (X) when you are done.',
     camp: () => `A rest site gives one night: rest, train a piece (promote it), or study (teach it one of two abilities). Retraining one piece sideways costs ${C.SANITY.retrain} sanity and leaves the night free; so does dismissing.`,
+    rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others. Each card says what it works with and against, and which of those you have.`,
+    provisions: () => `The Provisions shelf: things that pay in silver or sanity rather than change a rule. The trader shows ${C.PROVISION_SHELF} a visit; the Witch Bottle (a lost fight that does not end the descent) only from Floor III. The fifth hand for hire is a specialist: a piece with an ability for certain.`,
+    find: () => 'The Dig turned something up. Keep one of the two relics, or leave both; the reward screen comes next as usual.',
     dawn: () => 'Dawn is near. If neither book has fallen at the turn limit, the side with the larger share of its strength still standing wins, measured against what it brought (higher ranks weigh more). Equal shares are a draw, and a draw ends the descent.',
   };
   // Each rule's one explanation, the first time it fires (Content.RULE_TIPS).
@@ -690,6 +693,7 @@
       else if (ui.lastFight || run.screen === 'fight') html += renderFight();
       else if (run.screen === 'map') html += renderMap();
       else if (run.screen === 'reward') html += renderReward();
+      else if (run.screen === 'find') html += renderFind();
       else if (run.screen === 'recruit') html += renderRecruit();
       else if (run.screen === 'shop') html += renderShop();
       else if (run.screen === 'camp') html += renderCamp();
@@ -909,7 +913,7 @@
           ${u.quirks.map(q => `<span class="q-line">${quirkChips([q])} <span class="muted">${esc(C.QUIRKS[q].text)}</span></span>`).join('')}</span>
           ${canDismiss ? `<button type="button" class="btn ghost small dismiss" data-act="dismiss-ask" data-id="${u.uid}" ${Run.dismissWhy(run, u.uid) ? `disabled title="${esc(Run.dismissWhy(run, u.uid))}"` : ''}>Dismiss</button>` : ''}</div>`).join('')}</div></section>`;
     }).join('');
-    const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(r)}</article>`; }).join('')
+    const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(id)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
       <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} of ${C.ROSTER_CAP} pieces, and the ${esc(P('banner'))}. Up to ${cap} take the field; the lineup you lock stays from fight to fight, and new pieces wait on the bench.</p>
@@ -1362,10 +1366,10 @@
     let art, title, kind, text, extra = '', choices = null;
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') {
-      art = unitSpr('player', o.type); title = pl('player', o.type); kind = INFO[o.type].mover ? 'A new piece' : `A new piece · ${rankOf(o.type)}`; text = C.rulesLine('player', o.type);
+      art = unitSpr('player', o.type); title = pl('player', o.type); kind = (o.slot === 'specialist' ? 'A specialist' : 'A new piece') + (INFO[o.type].mover ? '' : ` · ${rankOf(o.type)}`); text = C.rulesLine('player', o.type);
       if (o.quirks && o.quirks.length) { extra = quirkLines(o.quirks); kind += ` · ${C.TIER_NAME[C.QUIRKS[o.quirks[0]].tier || 1]} ability`; tip('ability'); }
     }
-    else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = C.relicKind(r); text = r.text; }
+    else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = C.relicKind(r); text = r.text; extra = relicNotes(o.id); tip('rarity'); }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
       art = spr('i_star', '', '★'); title = 'A refit'; kind = `3 parts · you have ${run.parts || 0}`; text = 'Rebuild one piece:';
@@ -1423,7 +1427,8 @@
     const p = run && run.pending;
     if (!p) return null;
     if (action === 'stair' && idx === 'teach') return p.teach;
-    const list = action === 'reward' ? p.options : action === 'recruit' ? p.offers : action === 'stair' ? p.offers : action === 'buy-unit' ? p.units : action === 'buy-relic' ? p.relics : null;
+    if (action === 'find') return p.find ? { kind: 'relic', id: p.find[+idx] } : null;
+    const list = action === 'reward' ? p.options : action === 'recruit' ? p.offers : action === 'stair' ? p.offers : action === 'buy-unit' ? p.units : action === 'buy-relic' ? p.relics : action === 'buy-provision' ? p.provisions : null;
     return list ? list[+idx] : null;
   }
 
@@ -1460,6 +1465,14 @@
       <div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="stair-done">Go down${left < p.picks ? ' with these' : ' alone'}</button></div>`;
   }
+  /* The Dig's find (docs/ROGUELIKE.md 6): keep one of two relics, or leave both; the reward screen follows. */
+  function renderFind() {
+    const p = run.pending;
+    tip('find');
+    return `<section class="screen-head"><h1>${spr('i_find', '', '#')} A find</h1><p>The diggers turned something up in the spoil. Keep one; the spoils of the fight come next.</p></section>
+      ${coachBox()}<div class="cards">${p.find.map((id, i) => offerCard({ kind: 'relic', id }, 'find', i)).join('')}</div>
+      <div class="center"><button type="button" class="btn ghost" data-act="find" data-id="">Leave ${p.find.length > 1 ? 'both' : 'it'}</button></div>`;
+  }
   function renderRecruit() {
     const cards = run.pending.offers.map((o, i) => offerCard(o, 'recruit', i)).join('');
     return `<section class="screen-head"><h1>Lantern in the fog</h1><p>Survivors have found your camp. One of them can join you.</p></section>
@@ -1472,9 +1485,12 @@
       .filter(([k]) => k !== 'promote' || run.army.some(u => Run.canPromote(u, run)))
       .filter(([k]) => k !== 'teach' || run.army.some(u => !Run.teachWhy(run, u)));
     const hands = p.units.map((o, i) => offerCard(o, 'buy-unit', i, o.price, p.sold.indexOf('unit' + i) >= 0)).join('');
+    const prov = p.provisions || [];
+    if (prov.length || p.units.some(o => o.slot === 'specialist')) tip('provisions');
     return `<section class="screen-head"><h1>The trader</h1><p>A wagon with its lamps lit, parked where no road should be. He takes silver and doesn’t ask questions.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
-      ${coachBox()}${rosterFull(p.units.filter((o, i) => p.sold.indexOf('unit' + i) < 0))}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one and a trap.</p><div class="cards">${hands}</div>
+      ${coachBox()}${rosterFull(p.units.filter((o, i) => p.sold.indexOf('unit' + i) < 0))}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one, a trap and a specialist.</p><div class="cards">${hands}</div>
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
+      ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><p class="muted" style="margin:0 6px">Silver and sanity, not new rules. Two on the shelf this visit.</p><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
       <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
       <div class="center">${Run.hasRoom(run) ? '<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss a piece</button>' : ''}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
@@ -1542,7 +1558,7 @@
     let body = '';
     if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
-      body = `<div class="insp-head"><span class="tile">${spr(r.icon, '', '◆')}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicNotes(r)}`;
+      body = `<div class="insp-head"><span class="tile">${spr(r.icon, '', '◆')}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicNotes(modal.id)}`;
     } else if (modal.kind === 'menu') {
       const inRun = page === 'run' && run;
       body = `<h2>Settings</h2>
@@ -1601,6 +1617,9 @@
           <li><b>After a won fight</b> take one of three cards, one from each lane: <b>Recruit</b> (a piece), <b>Relic</b> (a rule) or <b>Drill</b> (teach a piece an ability, promote it, retrain it, or for the Works a refit), or <b>take silver</b> instead (${C.TAKE_SILVER[0]}, ${C.TAKE_SILVER[2]} or ${C.TAKE_SILVER[4]}, deeper floors paying more). Elites offer two relics, uncommon or better, and a piece with an uncommon ability, sometimes a lesson instead of a relic; masters a relic, a piece with a rare ability and a rare or legendary relic. The last master gives no spoils: the descent is won.</li>
           <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. Animals and machines stay their kind. <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
           <li><b>The stair</b> after each master: take ${2} of the 4 who came down after you (3 of 5 from Floor V), or spend one pick on the lesson.</li>
+          <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare you have been offered comes back only after every other rare has been; each legendary is offered once a descent, at most one to a screen, and once you hold one they come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out). Every relic card says what it <b>works with</b> and <b>against</b>, and which of those you have.</li>
+          <li><b>The trader</b> sells five hands (a light piece, a middle one, a heavy one, a trap and a <b>specialist</b>, a piece with an ability for certain), three relics (two common, one uncommon or rare, never legendary) and two things from the <b>Provisions</b> shelf: silver and sanity rather than rules (Library Stipend, dearer each floor; Laudanum; Ratcatcher’s Bounty; Smelling Salts; and from Floor III the Witch Bottle, once a descent). Provisions are never offered as a reward.</li>
+          <li><b>The Dig’s finds</b> turn up two relics after a won fight: keep one, or leave both, before the fight’s spoils.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors, more the deeper you go. At zero your pencil marks stop making sense until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
@@ -1683,9 +1702,17 @@
   function typeTip(side, t, extra) {
     return tipHead(side === 'player' ? 'you' : 'foe', unitSpr(side, t), esc(pl(side, t)), sideWord(side, t)) + rulesList(side, t) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
   }
-  // What a relic works with and against, printed on its card (docs/ROGUELIKE.md 2.8).
-  function relicNotes(r) {
-    return (r.works ? `<p class="rnote"><b class="good">Works with:</b> ${esc(r.works)}</p>` : '') + (r.against ? `<p class="rnote"><b class="bad">Against:</b> ${esc(r.against)}</p>` : '');
+  /* What a relic works with and against, printed on every relic card (docs/ROGUELIKE.md 6), with what of yours each
+   * line means ("you have Captured Orders"), and the Standing Order it would replace. */
+  function relicNotes(id) {
+    const r = C.RELICS[id];
+    if (!r) return '';
+    const held = run && run.mode === 'run' ? { relics: run.relics, quirks: [].concat(...run.army.map(u => u.quirks)), types: run.army.map(u => u.type), party: run.startId } : {};
+    const L = C.relicLinks(id, held);
+    const have = list => list.length ? ` <span class="have">(you have ${esc(list.join(', '))})</span>` : '';
+    return (r.works ? `<p class="rnote"><b class="good">Works with:</b> ${esc(r.works)}${have(L.with)}</p>` : '')
+      + (r.against ? `<p class="rnote"><b class="bad">Works against:</b> ${esc(r.against)}${have(L.against)}</p>` : '')
+      + (L.replaces ? `<p class="rnote"><b class="amb">Standing Order:</b> replaces your ${esc(L.replaces)}.</p>` : '');
   }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
@@ -1693,7 +1720,7 @@
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>');
-    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>` + relicNotes(r); }
+    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>` + relicNotes(o.id); }
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
     if (!u) return '';
@@ -2038,7 +2065,8 @@
         return render();
       }
       case 'recruit': { const t = Run.recruitPick(run, id === '' ? null : +id); ui = fresh(); ui.outcome = t; return render(); }
-      case 'buy-unit': case 'buy-relic': { const t = Run.buy(run, act === 'buy-unit' ? 'unit' : 'relic', +id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
+      case 'buy-unit': case 'buy-relic': case 'buy-provision': { const t = Run.buy(run, act.slice(4), +id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
+      case 'find': { const t = Run.takeFind(run, id === '' ? null : +id); if (t) { ui = fresh(); ui.outcome = t; SND.play('select'); } return render(); }
       case 'service':
         if (id === 'promote') { modal = { kind: 'pick-unit', from: 'shop' }; return render(); }
         if (id === 'teach') { modal = { kind: 'study', from: 'shop' }; return render(); }
@@ -2087,14 +2115,14 @@
     'coach-ok': 'O', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'coach-reset': 'R', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D',
   };
-  const NUMBERED = ['node', 'begin', 'reward', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };
   function keyFor(el) {
     const act = el.dataset.act, id = el.dataset.id;
     if (el.dataset.k) return el.dataset.k;   // an action's own key (Engine.ACTIONS), set where it is drawn
-    if ((act === 'reward' || act === 'recruit') && id === '') return 'X';
+    if ((act === 'reward' || act === 'recruit' || act === 'find') && id === '') return 'X';
     if (act === 'title') return page === 'starts' ? 'X' : 'T';
     return FIXED_KEYS[act] || null;
   }
@@ -2111,7 +2139,7 @@
       const act = el.dataset.act;
       if (act === 'cell' || act === 'relic' || act === 'lu') continue;   // the board's squares and the lineup's chips go by the arrows
       let key = keyFor(el);
-      if (!key && NUMBERED.indexOf(act) >= 0 && !el.disabled && !((act === 'reward' || act === 'recruit') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : (n++, spare.shift() || null);
+      if (!key && NUMBERED.indexOf(act) >= 0 && !el.disabled && !((act === 'reward' || act === 'recruit' || act === 'find') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : (n++, spare.shift() || null);
       if (!key) continue;
       const same = `${act}:${el.dataset.id || ''}`;
       if (used.has(key) && used.get(key) !== same) continue;

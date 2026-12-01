@@ -218,6 +218,7 @@ function record(t, g, ev, known, label) {
 function card(o) {
   const c = { kind: o.kind };
   if (o.kind === 'relic') { c.id = o.id; c.rarity = (C.RELICS[o.id] && C.RELICS[o.id].rarity) || 'common'; }
+  if (o.slot) c.slot = o.slot;
   if (o.kind === 'unit') {
     c.id = o.type; c.rank = INFO[o.type] && INFO[o.type].rank; c.quirks = (o.quirks || []).slice();
     const tier = c.quirks.reduce((a, q) => Math.max(a, (C.QUIRKS[q] && C.QUIRKS[q].tier) || 1), 0);
@@ -258,6 +259,11 @@ function playDescent(seed, kind, cfg) {
       out.offers.push({ screen, floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub });
       out.rewards.push(i == null ? 'silver' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
       if (Run.chooseReward(run, i, sub) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (roster full): move on
+    } else if (run.screen === 'find') {
+      // The Dig's find (pass 4): keep one of two relics, or leave both.
+      const i = player.choices.find(run, rng, out);
+      out.offers.push({ screen: 'find', floor: run.act, cards: run.pending.find.map(id => card({ kind: 'relic', id })), pick: i == null ? [] : [i] });
+      Run.takeFind(run, i == null ? null : i);
     } else if (run.screen === 'stair') {
       const p = run.pending, cards = p.offers.map(card).concat(p.teach ? [card(p.teach)] : []);
       player.choices.stair(run, rng, out);
@@ -267,12 +273,14 @@ function playDescent(seed, kind, cfg) {
       out.offers.push({ screen: 'recruit', floor: run.act, cards: run.pending.offers.map(card), pick: i == null ? [] : [i] });
       if (Run.recruitPick(run, i) == null && run.screen === 'recruit') Run.recruitPick(run, null);
     } else if (run.screen === 'shop') {
-      const before = run.silver, p = run.pending, cards = p.units.concat(p.relics).map(card);
+      const before = run.silver, p = run.pending, prov = p.provisions || [], cards = p.units.concat(p.relics, prov).map(card);
       player.choices.shop(run, rng, out);
       out.shop.push(before - run.silver);
       // The trader's hands and relics, and which were bought (p.sold: 'unit0', 'relic2'...).
-      const sold = (p.sold || []).map(k => { const m = /^(unit|relic)(\d+)$/.exec(k); return m ? (m[1] === 'unit' ? +m[2] : p.units.length + +m[2]) : -1; }).filter(i => i >= 0);
+      const sold = (p.sold || []).map(k => { const m = /^(unit|relic|provision)(\d+)$/.exec(k); return m ? (m[1] === 'unit' ? +m[2] : m[1] === 'relic' ? p.units.length + +m[2] : p.units.length + p.relics.length + +m[2]) : -1; }).filter(i => i >= 0);
       out.offers.push({ screen: 'shop', floor: run.act, cards, pick: sold });
+      // The Provisions shelf (pass 4): what each visit showed and bought, for the share of descents buying each.
+      out.provisions = (out.provisions || []).concat(prov.map((o, i) => ({ floor: run.act, id: o.id, price: o.price, bought: (p.sold || []).indexOf('provision' + i) >= 0 })));
     } else if (run.screen === 'camp') {
       player.choices.camp(run, rng, out);
     } else if (run.screen === 'event') {
@@ -284,6 +292,8 @@ function playDescent(seed, kind, cfg) {
   }
   out.ms = Date.now() - out.ms;
   out.result = { won: run.over && run.over.won, reason: run.over ? run.over.reason : 'stuck', floor: run.over ? run.over.act : run.act };
+  // The draw's cadence (pass 4): rares and legendaries dealt over the descent, and where the rare pity stood.
+  out.draw = { legends: (run.legendsOffered || []).slice(), pity: run.pity ? run.pity.rare : 0 };
   out.final = { relics: run.relics.slice(), army: run.army.map(u => u.type), sanity: run.sanity, silver: run.silver, stats: run.stats };
   return out;
 }
