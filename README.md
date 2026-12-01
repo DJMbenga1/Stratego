@@ -29,7 +29,7 @@ node tools/playbot/analyze.js smart=smart.json                                  
 - **Attack** by moving onto an enemy piece. Both turn face up; the higher rank wins, equal ranks both fall.
 - **Seven ranks**, Stratego's ten folded down: 7 down to 1, plus traps and the book.
 - **The exceptions:** a 1 that attacks the enemy 7 destroys it; a 3 clears traps, and anything else that attacks a trap is destroyed; the martyr (rank 1) takes its killer with it; the seer (rank 2) can draw back from one losing attack a fight.
-- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout; each kind of horror moves with one of three sounds (dealt fresh each descent, so kinds share them); once you know a kind's sound, a horror making another sound can't be that kind. Pencil marks on every hidden horror show what it could still be.
+- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout. Some relics and the Asylum's Case files reveal pieces outright. Pencil marks on every hidden horror show what it could still be.
 - **Bluffing:** the horrors reason from what you have shown them. A disguise shows them a false rank until that piece fights or moves in a way the false rank can't.
 - Pieces that fall in a fight are back for the next one.
 
@@ -60,7 +60,7 @@ Every party plays the same ranks, but each calls them by its own names, looks li
 | The Burglars' Crew | reaching Floor II | One more disguise, and disguises survive moving; once a fight two unmoved pieces trade places unseen | The take: half again the silver, and traders charge less |
 | The Order of the Quiet Tide | reaching Floor III | The tide gives back: spend sanity to raise a fallen piece, face down, once a fight | Rites: each master destroyed adds a raising |
 | The Ratcatcher's Kennel | reaching Floor IV | The pack: dogs move two squares, and win ties attacking beside another dog | Litters: at a rest site two dogs whelp a new terrier |
-| The Alienist's Asylum | reaching Floor V | Unreadable: the horrors learn nothing from how your pieces move | Case notes: every horror you see teaches its kind's sound |
+| The Alienist's Asylum | reaching Floor V | Unreadable: the horrors learn nothing from how your pieces move | Case files: each master destroyed reveals one more hidden horror at the start of every fight, up to 3 |
 | The Machinist's Works | coming back up from the Vault | The Walking Engine: your 7 can't be destroyed by a 1, but moves only every other turn (unless it is your last mover) | Refits: parts from destroyed horrors raise a rank or fit armour or gears |
 
 ## The descent

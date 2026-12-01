@@ -167,6 +167,7 @@
       if (n.kind === 'exposed') note(`The Leaf of the Forty-first Volume betrays your ${pl('player', p.type)}: the horrors know what it is.`, 'bad');
       if (n.kind === 'known') note(`The master already knows your ${pl('player', p.type)}.`, 'bad');
       if (n.kind === 'marked') note(`Your ${pl('player', p.type)} is Marked. The horrors know what it is.`, 'bad');
+      if (n.kind === 'casefile') note(`Case files: you know the ${pl('enemy', p.type)} on ${sq([p.r, p.c])}.`, 'eld');
       if (n.kind === 'maskBroken') note('A disguise could not hold: the horrors have already seen the real thing.', 'bad');
     }
     if (res.eyeSeen && res.eyeSeen.length || res.grief) note(twistText(res).trim(), 'eld');
