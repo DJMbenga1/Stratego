@@ -51,7 +51,8 @@
     if (type === 'banner') return ['Never moves.', yours ? 'If the horrors take it, you lose the fight.' : 'Take it and you win the fight.'];
     if (type === 'mine') return ['Never moves.', yours && MP.wardsHold ? 'Destroys any piece that attacks it, a Hound of the Angles too.'
       : `Destroys any piece that attacks it, except ${articleOf(N('sapper'))} ${N('sapper')}, which clears it safely.`]
-      .concat(yours && MP.wardsMove ? ['Once a fight it may be moved one square.'] : []);
+      .concat(yours && MP.wardsMove ? ['Once a fight it may be moved one square.'] : [])
+      .concat(MS.tripwire ? [`Tripwire: when it destroys an attacker, ${yours ? 'you learn which hidden horrors' : 'the horrors learn which hidden pieces of yours'} beside the attacker’s square are rank 4 or higher (three times a fight).`] : []);
     const out = [];
     const dog = MS.pack && MS.pack.indexOf(type) >= 0;
     const its = yours ? 'your' : 'its';
@@ -77,6 +78,7 @@
     if (MO.formation) out.push(`Loses tied fights to ${yours ? 'a horror' : 'a piece of yours'} with another of ${yours ? 'its' : 'yours'} beside it, unless it wins ties too.`);
     if (dog) out.push(yours ? 'Wins tied fights when it attacks beside another of your dogs.' : `Wins tied fights when it attacks beside another of its ${MS.pack.map(t => plural('enemy', t)).join(' or ')}.`);
     if (MS.tunnel) out.push('Can tunnel under one square of shelving, water or rock (never an Eye) to the open square beyond.');
+    if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer (twice a fight).`);
     return out;
   }
   function rulesLine(side, type) {
@@ -189,7 +191,28 @@
       text: 'A space ruled with no title. Seeing horrors costs no sanity. But one of your pieces starts each fight exposed.', mods: { exposeOne: true }, run: { noRevealSanity: true } },
     smelling_salts: { name: 'Smelling Salts', icon: 'r_salts', rarity: 'common', price: 50,
       text: 'Seeing a horror costs 1 less sanity.', run: { revealDiscount: 1 } },
+    /* Roguelike pass 2 (docs/ROGUELIKE.md 5): records with tags (reward affinity), works and against (printed on
+     * the card), floorMin and party (who may be offered it), and howto (its line in How to play). The rules are
+     * in js/rules.js under the mod's name. */
+    transmission:   { name: 'Final Transmission', icon: 'r_transmission', rarity: 'common', price: 60, tags: ['probe', 'intel'],
+      text: 'Twice a fight, when your 2 is destroyed by a horror (not a trap), you learn for each hidden horror beside that horror whether it outranks it.',
+      works: 'Runners and seers sent into a crowd; Captured Orders.', against: 'Masters walled in traps: a trap’s kill tells nothing.',
+      howto: 'Final Transmission: when your 2 falls to a horror, you learn which hidden horrors beside its killer outrank the killer.',
+      mods: { transmission: true } },
+    tripwire:       { name: 'Tripwire', icon: 'r_tripwire', rarity: 'common', price: 60, tags: ['intel', 'fort', 'trap'],
+      text: 'Up to three times a fight, when one of your traps destroys a horror that attacked it, you learn for each hidden horror beside the square it attacked from whether it is rank 4 or higher.',
+      works: 'Traps set forward; Final Transmission; Chalk in the Pocket.', against: 'Hosts rich in 3s, which clear a trap without setting it off.',
+      howto: 'Tripwire: when your trap destroys an attacker, you learn which hidden horrors beside the attacker’s square are rank 4 or higher.',
+      mods: { tripwire: true } },
+    captured_orders: { name: 'Captured Orders', icon: 'r_orders', rarity: 'uncommon', price: 85, tags: ['intel', 'elite'],
+      text: 'Twice a fight, when your piece wins an attack on a horror that has a rank, you learn for each hidden horror beside the square it fell on whether it outranks it.',
+      works: 'Attacking into a crowd; Final Transmission; Dynamite.', against: 'Lone horrors: with none hidden beside the fallen one, nothing is learned.',
+      howto: 'Captured Orders: when your attack destroys a horror, you learn which hidden horrors beside it outrank it.',
+      mods: { capturedOrders: true } },
   };
+  // What a relic's card calls it.
+  const RARITY_WORD = { rare: 'Rare relic', uncommon: 'Uncommon relic', legendary: 'Legendary relic' };
+  const relicKind = r => RARITY_WORD[r.rarity] || 'Relic';
 
   function relicEffects(ids, partyId) {
     const mods = {}, run = {};
@@ -285,6 +308,9 @@
       out.push(`Its ${list(m.pack)} win tied fights when they attack beside another of them.` + (walkers.length ? ` Its ${list(walkers)} move one or two squares in a line.` : ''));
     }
     if (m.tunnel) out.push('Its pieces can tunnel under one square of shelving, water or rock (never an Eye) to the open square beyond.');
+    if (m.transmission) out.push(`Final Transmission: when one of its 2s falls to a piece of yours, it learns which of your hidden pieces beside your piece outrank it. Twice a fight.`);
+    if (m.tripwire) out.push(`Tripwire: when one of its traps destroys a piece of yours, it learns which of your hidden pieces beside that piece’s square are rank 4 or higher. Three times a fight.`);
+    if (m.capturedOrders) out.push(`Captured Orders: when it wins an attack, it learns which of your hidden pieces beside the fallen one outrank it. Twice a fight.`);
     if (m.captainTies && m.warlordTies) out.push(`Its ${E('captain')} and its ${E('warlord')} win tied fights.`);
     else if (m.captainTies) out.push(`Its ${E('captain')} win tied fights.`);
     else if (m.warlordTies) out.push(`Its ${E('warlord')} win tied fights.`);
@@ -636,6 +662,35 @@
       ] },
   ];
 
+  /* ---------- Rules in force (docs/ROGUELIKE.md 3.9) ----------
+   * Both sides' rules for one fight, from the same records the engine reads: your doctrine and track, each relic
+   * that bends a fight (with its uses left once the fight is on), the Asylum's Case files; the horrors' master
+   * twists or doctrine, and the floor's own rules. ctx = { g, startId, relics, boss (a BOSSES entry), act }.
+   * Returns { yours: [{ name, text, icon }], theirs: [...] }. */
+  function rulesInForce(ctx) {
+    const g = ctx.g, P = STARTS[ctx.startId], yours = [], theirs = [];
+    const left = (key) => {
+      const R = Engine.RULES[key] || Engine.ACTIONS[key];
+      const u = g && g.phase !== 'deploy' && g.uses && g.uses.player;
+      return R && u && key in u ? ` (${u[key]} left)` : '';
+    };
+    if (P && P.doctrine) yours.push({ name: P.doctrine.name, text: P.doctrine.text, kind: 'doctrine' });
+    if (P && P.track) yours.push({ name: P.track.name, text: P.track.text, kind: 'track' });
+    for (const id of ctx.relics || []) {
+      const r = RELICS[id];
+      if (!r || !r.mods) continue;
+      const key = Object.keys(r.mods).find(k => Engine.RULES[k] || Engine.ACTIONS[k]);
+      yours.push({ name: r.name, text: r.text + (key ? left(key) : ''), icon: r.icon, kind: 'relic' });
+    }
+    const files = g && g.mods && g.mods.player.caseFiles;
+    if (files) yours.push({ name: 'Case files', text: `${Math.min(3, files)} hidden horror${Math.min(3, files) > 1 ? 's are' : ' is'} known from the first move.`, icon: 'i_eye', kind: 'track' });
+    const m = g && g.mods ? g.mods.enemy : {};
+    const lines = ctx.boss ? twistRules(ctx.boss, g ? g.twists : [], g ? g.maxTurns : 60, m) : doctrineLines(m);
+    for (const t of lines) theirs.push({ name: ctx.boss ? ctx.boss.name : 'Their doctrine', text: t, kind: 'doctrine' });
+    for (const t of FLOOR_RULES[ctx.act] || []) theirs.push({ name: 'The floor', text: t, kind: 'floor' });
+    return { yours, theirs };
+  }
+
   /* ---------- How a firing is shown (docs/ROGUELIKE.md 3.9) ----------
    * Each report line is { text, kind, cls, icon, rule }. kind ranks a sentence for the one-line report: a reveal
    * first, then a fact, then the rest; the line shows the first and "+n more", and the move's full list opens
@@ -646,10 +701,10 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
+  const FIRED_KIND = { transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other' };
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
+  const RULE_ICON = { transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -719,7 +774,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
+  const RULE_NAMES = { transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', trade: 'A trade' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
@@ -733,6 +788,9 @@
     forward: 'Forward!: once a fight, two different pieces move in the same turn. Press it before your first move of the turn.',
     sleight: 'Sleight: two hidden pieces that have not moved trade places, unseen. The other side is told a trade happened, not which pieces: its pencil marks keep only what is true of all the pieces that could have traded.',
     raise: 'Raise: a fallen piece stands up again, face down, on the back row. Free of the turn; the Order pays in sanity.',
+    transmission: 'Final Transmission: a 2 that falls to a ranked piece sends word of the pieces round its killer: each hidden one beside it outranks the killer, or does not. It never names a piece, it is always true, and it stays on each piece’s card, with a badge on the board (≥5: rank 5 or higher). Twice a fight.',
+    tripwire: 'Tripwire: a trap that destroys an attacker tells which hidden pieces beside the attacker’s square are rank 4 or higher. A 3 clears a trap without setting the wire off. What it told stays on each piece’s card, with a badge on the board. Three times a fight.',
+    capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Twice a fight.',
   };
   const FIRED = (() => {
     const pc = (g, id) => (g && id ? Engine.byId(g, id) : null);
@@ -751,6 +809,32 @@
     };
   })();
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.withdraw;
+  /* A comparison (Final Transmission, Tripwire, Captured Orders): its holder is told how many of the hidden pieces
+   * beside a square stand on each side of the line, never which; the other side is told only that it was asked.
+   * e.data: { at, n, hi, ref, rank }; the reference piece (the killer, or the fallen) is always the other side's. */
+  const NUM_W = ['none', 'one', 'two', 'three', 'four'];
+  function compareText(e, o) {
+    const d = e.data, nW = NUM_W[d.n] || String(d.n), holder = e.side === o;
+    const refSide = e.side === 'player' ? 'enemy' : 'player';
+    const outranks = d.rank != null && d.at === d.rank + 1;
+    const yes = one => (outranks ? (one ? 'outranks it' : 'outrank it') : `${one ? 'is' : 'are'} rank ${d.at} or higher`);
+    const refName = short(refSide, d.ref) + (d.rank != null && e.rule !== 'tripwire' ? ` (${d.rank})` : '');
+    const ref = e.rule === 'transmission' ? `the ${refName}` : `the fallen ${refName}`;
+    const N = RULE_NAMES[e.rule];
+    if (!holder) {
+      const theirRef = 'your ' + refName;   // their own piece, the one that fell or killed: no more need be said
+      return d.n === 1 ? `${N}: they learn if your piece beside ${theirRef} ${yes(true)}.`
+        : `${N}: they learn which of the ${d.n} beside ${theirRef} ${yes(false)}.`;
+    }
+    const them = e.side === 'player' ? 'horror' : 'piece';   // what the holder calls the other side's pieces
+    // "one of the three horrors beside the Hive (5) outranks it": how many stand above the line, never which.
+    const no1 = outranks ? 'does not outrank it' : `is not rank ${d.at} or higher`;
+    if (d.n === 1) return `${N}: the ${them} beside ${ref} ${d.hi ? yes(true) : no1}.`;
+    const head = d.hi === d.n ? (d.n === 2 ? `both ${them}s` : `all ${nW} ${them}s`)
+      : d.hi === 0 ? (d.n === 2 ? `neither ${them}` : `none of the ${nW} ${them}s`) : `${NUM_W[d.hi]} of the ${nW} ${them}s`;
+    return `${N}: ${head} beside ${ref} ${yes(d.hi === 1 || d.hi === 0)}.`;
+  }
+  FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = compareText;
   function firedText(entry, observer, g) {
     const n = RULE_NAMES[entry.rule] || entry.rule;
     if (entry.data && entry.data.tooDeep) return `${n}: no effect, chained too deep.`;
@@ -770,6 +854,14 @@
   function factLine(owner, why) {
     const out = (why.out || []).filter(t => Engine.INFO[t]);
     const n = RULE_NAMES[why.rule] || (why.rule ? why.rule : 'Seen');
+    // A comparison ("Tripwire: rank 4 or higher"), said against the piece it was drawn from where it is "outranks".
+    const c = why.cmp;
+    if (c && c.at) {
+      const R = c.ref && Engine.INFO[c.ref] && Engine.INFO[c.ref].mover ? Engine.INFO[c.ref].rank : null;
+      if (R != null && c.at === R + 1) return `${n}: ${c.high ? 'outranks' : 'does not outrank'} the ${short(owner, c.ref)} (${R}).`;
+      if (c.high) return `${n}: rank ${c.at} or higher.`;
+      return c.at > 1 ? `${n}: rank ${c.at - 1} or lower, or a piece that never moves.` : `${n}: a piece that never moves.`;
+    }
     const movers = Engine.TYPES.filter(t => Engine.INFO[t].mover);
     // "rank k or higher" when the facts strike off every kind below k and nothing else that moves.
     const kept = movers.filter(t => out.indexOf(t) < 0);
@@ -777,6 +869,21 @@
     if (kept.length && kept.length < movers.length && movers.every(t => (Engine.INFO[t].rank < low) === (out.indexOf(t) >= 0)))
       return `${n}: rank ${low} or higher${out.some(t => !Engine.INFO[t].mover) ? '' : ', or a piece that never moves'}.`;
     return `${n}: not ${listOr(out.map(t => typeWord(owner, t)))}.`;
+  }
+  /* The badge a piece's comparisons earn on the board: "≥4", "≤3", "4–5" (rank bounds every comparison agrees
+   * on), or '' when nothing it was told is a comparison. whys: s.factWhy[observer][id]. */
+  function factBadge(whys) {
+    let lo = null, hi = null;
+    for (const w of whys || []) {
+      const c = w.cmp;
+      if (!c || !c.at) continue;
+      if (c.high) lo = lo == null ? c.at : Math.max(lo, c.at);
+      else hi = hi == null ? c.at - 1 : Math.min(hi, c.at - 1);
+    }
+    if (lo != null && hi != null) return lo === hi ? String(lo) : lo < hi ? `${lo}–${hi}` : '';
+    if (lo != null) return `≥${lo}`;
+    if (hi != null) return hi >= 1 ? `≤${hi}` : '';
+    return '';
   }
   function zoneLine(owner, z) {
     const n = RULE_NAMES[z.why] || (z.why || 'Seen');
@@ -787,6 +894,6 @@
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, relicEffects,
     SANITY, DREAD, revealCost, SCALE, OVER, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
-    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine,
+    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
   };
 });

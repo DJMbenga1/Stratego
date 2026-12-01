@@ -748,3 +748,23 @@ button.stat:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px;
 .army-unit .who b { font-size: 18px; }
 .army-unit .q-line { font-size: 15px; }
 .relic-card .art .spr { width: 48px; height: 48px; }
+
+/* Rules in force (roguelike pass 2): both sides' rules, under the fight bar, never over the board. */
+.rules-in-force { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 16px; padding: 4px 12px; max-height: 21vh; overflow-y: auto; }
+.rules-in-force h3 { margin: 0 0 1px; font-size: 16px; color: var(--amber-l); }
+.rules-in-force .rif-col:last-child h3 { color: #f4b6f4; }
+.rules-in-force ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.rules-in-force li { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; line-height: 1.25; }
+.rules-in-force li .rep-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.rules-in-force li .rep-icon .spr { width: 18px; height: 18px; }
+.rules-in-force li .dot { flex: none; width: 8px; height: 8px; margin: 6px 5px 0; background: var(--dim); }
+.rules-in-force p { margin: 0; font-size: 14px; }
+@media (max-width: 600px) { .rules-in-force { grid-template-columns: minmax(0, 1fr); max-height: 30vh; } }
+.btn.chip-rules.on { border-color: var(--amber-l); color: var(--amber-l); }
+/* A comparison a rule taught about a hidden horror ("≥4"), bottom left of the piece. */
+.fbadge {
+  position: absolute; left: 3%; bottom: 3%; z-index: 4; padding: 0 .25em;
+  font: 400 max(11px, calc(var(--cell) * .2))/1.15 var(--px); color: var(--void); background: #e6c66a;
+  clip-path: var(--notch); pointer-events: none;
+}
+.rnote { margin: 4px 0 0; font-size: 14px; }

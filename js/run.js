@@ -107,9 +107,11 @@
   }
   function removeUnit(run, uid) { run.army = run.army.filter(u => u.uid !== uid); }
   function giveRelic(run, id) { if (run.relics.indexOf(id) < 0) run.relics.push(id); return id; }
+  // A relic may wait for a floor (floorMin) or belong to one expedition's doctrine (party): docs/ROGUELIKE.md 5.
+  const relicOpen = (run, R) => (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId);
   function relicPool(run, rarity) {
     return Object.keys(C.RELICS).filter(id => run.relics.indexOf(id) < 0 && C.RELICS[id].rarity !== 'start' && !(id === 'witch_bottle' && run.bottleBroken) &&
-      (!rarity || C.RELICS[id].rarity === rarity));
+      relicOpen(run, C.RELICS[id]) && (!rarity || C.RELICS[id].rarity === rarity));
   }
   function giveRandomRelic(run, rarity) {
     let pool = relicPool(run, rarity);

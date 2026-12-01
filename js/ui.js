@@ -98,7 +98,8 @@
   function fresh() {
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
       busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
-      fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false };
+      fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false,
+      rules: null };   // the Rules in force card: null = as the phase has it (open while deploying), else open or shut
   }
 
   const game = () => ui.lastFight ? ui.lastFight.game : run && run.fight && run.fight.game;
@@ -662,7 +663,7 @@
           <span class="dim">${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : 'No kills yet'}${status(u) ? ' · ' + status(u) : ''}</span>
           ${u.quirks.map(q => `<span class="q-line">${quirkChips([q])} <span class="muted">${esc(C.QUIRKS[q].text)}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
     }).join('');
-    const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${r.rarity === 'rare' ? 'Rare relic' : 'Relic'}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p></article>`; }).join('')
+    const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(r)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
       <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} pieces and the ${esc(P('banner'))}. Up to ${cap} take the field on this floor; the strongest go first, and you can swap reserves in before a fight starts.</p></div>
@@ -706,16 +707,28 @@
         <section class="box fight-bar ${isBoss ? 'boss' : ''}" aria-label="The fight">
           <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn">${esc(status)} · ${turn}</span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more} more</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
-          ${acts.buttons ? `<div class="acts row">${acts.buttons}</div>` : ''}
+          <div class="acts row">${acts.buttons}${ui.lastFight ? '' : `<button type="button" class="btn ghost chip-rules ${rulesOpen(g) ? 'on' : ''}" data-act="rulesin" aria-expanded="${rulesOpen(g)}">Rules in force</button>`}</div>
           ${rules.length ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${rules.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         </section>
-        ${coachBox()}${acts.extra}
+        ${coachBox()}${rulesBox(g, f, isBoss)}${acts.extra}
       </div>
       <section class="arena" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
         ${renderRoster('player')}
         <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderEndcard()}</div></div>
         ${renderRoster('enemy')}
       </div></section></div>`;
+  }
+
+  /* The Rules in force card (docs/ROGUELIKE.md 3.9): both sides' rules for this fight, under the bar, never over
+   * the board. Open while you deploy (on a wide screen); the "Rules in force" chip (T) opens and shuts it. */
+  // On a phone the card would push the board off the screen, so there it waits for its button even at deployment.
+  const rulesOpen = g => !ui.lastFight && (ui.rules != null ? ui.rules : g.phase === 'deploy' && window.innerWidth >= 700 && window.innerHeight >= 640);
+  function rulesBox(g, f, isBoss) {
+    if (!rulesOpen(g)) return '';
+    const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
+    const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`;
+    const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
+    return `<section class="box rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>`;
   }
 
   function renderBoard() {
@@ -794,16 +807,21 @@
     if (p.revealed) return `<div class="piece foe ${extra.join(' ')}">${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
     if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}">${unitSpr('enemy', p.type)}${rk}</div>`;
     const mode = deduceMode();
-    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}">${spr('e_hidden', 'veil', '?')}${badge}</div>`;
+    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}">${spr('e_hidden', 'veil', '?')}${factBadge(p)}${badge}</div>`;
     const cands = pb.pieces[p.id] ? pb.pieces[p.id].cands : [];
     if (cands.length === 1) {
-      return `<div class="piece foe hidden deduced ${extra.join(' ')}"><span class="ded">${unitSpr('enemy', cands[0])}</span>${badge}</div>`;
+      return `<div class="piece foe hidden deduced ${extra.join(' ')}"><span class="ded">${unitSpr('enemy', cands[0])}</span>${factBadge(p)}${badge}</div>`;
     }
     const present = TYPES.filter(t => g.armies.enemy[t]);
     const marks = present.map(t => `<span class="${cands.includes(t) ? '' : 'off'}">${C.MARKS.enemy[t]}</span>`).join('');
-    return `<div class="piece foe hidden ${extra.join(' ')}">${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${badge}</div>`;
+    return `<div class="piece foe hidden ${extra.join(' ')}">${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${factBadge(p)}${badge}</div>`;
   }
 
+  // A hidden horror a rule has compared ("≥4": rank 4 or higher), from your facts' reasons (C.factBadge).
+  function factBadge(p) {
+    const g = game(), t = C.factBadge(((g.factWhy && g.factWhy.player) || {})[p.id]);
+    return t ? `<span class="fbadge" title="${esc(ruleKnown('player', p).join(' '))}">${esc(t)}</span>` : '';
+  }
   function oddsBadge(sel, q, pb, mv) {
     const mode = deduceMode();
     if (mode === 'off') return '';
@@ -1014,7 +1032,7 @@
       art = unitSpr('player', o.type); title = pl('player', o.type); kind = INFO[o.type].mover ? 'A new piece' : `A new piece · ${rankOf(o.type)}`; text = C.rulesLine('player', o.type);
       if (o.quirks && o.quirks.length) { extra = quirkLines(o.quirks); kind += ` · ${C.TIER_NAME[C.QUIRKS[o.quirks[0]].tier || 1]} ability`; tip('ability'); }
     }
-    else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = r.rarity === 'rare' ? 'Rare relic' : 'Relic'; text = r.text; }
+    else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = C.relicKind(r); text = r.text; }
     else if (o.kind === 'refit') {
       const u = run.army.find(x => x.uid === o.uid); const to = o.what === 'rank' ? C.PROMOTE[u.type] : u.type;
       art = unitSpr('player', to); title = `Refit your ${pl('player', u.type)}`; kind = `3 parts${o.what === 'rank' ? ' · becomes ' + pl('player', to) : ''}${unitNote(u) ? ' · ' + unitNote(u) : ''}`;
@@ -1105,7 +1123,7 @@
     let body = '';
     if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
-      body = `<div class="insp-head"><span class="tile">${spr(r.icon, '', '◆')}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${r.rarity === 'rare' ? 'Rare relic' : 'Relic'}</span></div></div><p>${esc(r.text)}</p>`;
+      body = `<div class="insp-head"><span class="tile">${spr(r.icon, '', '◆')}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicNotes(r)}`;
     } else if (modal.kind === 'menu') {
       const inRun = page === 'run' && run;
       body = `<h2>Settings</h2>
@@ -1146,7 +1164,11 @@
         <h3>Finding out what they are</h3>
         <ul><li>The only sure way is to attack. That is the whole game: spend weak pieces to find their strong ones, and hide your own strong ones until they matter.</li>
           <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}.</li>
-          <li><b>Pencil marks</b> on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li></ul>
+          <li><b>Pencil marks</b> on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
+          <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves).</li></ul>
+        <h3>Relics that bend a fight</h3>
+        <ul>${Object.values(C.RELICS).filter(r => r.howto).map(r => `<li>${spr(r.icon, '', '◆')} ${esc(r.howto)}</li>`).join('')}
+          <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ doctrine, twists and floor. In the fight its button (T) opens it again.</li></ul>
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>The descent</h3>
@@ -1193,13 +1215,17 @@
   function typeTip(side, t, extra) {
     return tipHead(side === 'player' ? 'you' : 'foe', unitSpr(side, t), esc(pl(side, t)), sideWord(side, t)) + rulesList(side, t) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
   }
+  // What a relic works with and against, printed on its card (docs/ROGUELIKE.md 2.8).
+  function relicNotes(r) {
+    return (r.works ? `<p class="rnote"><b class="good">Works with:</b> ${esc(r.works)}</p>` : '') + (r.against ? `<p class="rnote"><b class="bad">Against:</b> ${esc(r.against)}</p>` : '');
+  }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
     return typeTip('player', u.type, `${quirkLines(u.quirks)}<p class="tip-kills">${kills(u, p)}</p>`);
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>');
-    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), r.rarity === 'rare' ? 'Rare relic' : 'Relic') + `<p>${esc(r.text)}</p>`; }
+    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>` + relicNotes(r); }
     const u = run.army.find(x => x.uid === o.uid);
     if (!u) return '';
     const to = o.kind === 'promote' || o.what === 'rank' ? C.PROMOTE[u.type] : u.type;
@@ -1451,6 +1477,7 @@
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); ruleTips(fired); }
         return render();
       }
+      case 'rulesin': ui.rules = !rulesOpen(game()); return render();
       case 'report-more': {
         // The move's whole report, beside the board; pressed again (or a click elsewhere), it closes.
         if (tipFrom && tipFrom.key === 'report' && tipFrom.src === 'pin') hideTip();
@@ -1490,7 +1517,7 @@
       case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; return render();
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
-      case 'start': return beginFight();
+      case 'start': ui.rules = null; return beginFight();
       // Battle
       case 'result': ui.showEnd = true; return render();
       case 'board': ui.showEnd = false; return render();
@@ -1536,7 +1563,7 @@
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F',
-    'coach-ok': 'O', 'camp-whelp': 'W', 'coach-reset': 'R', 'report-more': 'L', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    'coach-ok': 'O', 'camp-whelp': 'W', 'coach-reset': 'R', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', abandon: 'A', 'abandon-yes': 'Y',
   };
   const NUMBERED = ['node', 'begin', 'reward', 'recruit', 'buy-unit', 'buy-relic', 'service', 'camp-rest', 'pick-unit', 'event', 'mask', 'bench', 'promote', 'cleanse'];

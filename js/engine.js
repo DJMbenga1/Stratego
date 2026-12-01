@@ -294,7 +294,8 @@
   function makeFx(s, g) {
     const q = (...a) => { g.effects.push(a); };
     return {
-      learn: (obs, id, types, why) => q('learn', obs, id, types, why || g.rule.id),
+      // why: the rule's id (the default), or { rule?, cmp } for a comparison the cards can word ("rank 4 or higher").
+      learn: (obs, id, types, why) => q('learn', obs, id, types, why && typeof why === 'object' ? Object.assign({ rule: g.rule.id }, why) : why || g.rule.id),
       zone: (obs, ids, type, n, why) => q('zone', obs, ids, type, n, why || g.rule.id),
       reveal: (id, cause) => q('reveal', id, cause || 'rule'),
       hide: id => q('hide', id),
@@ -350,7 +351,12 @@
     const cur = s.facts[obs][what] || [];
     for (const t of types || []) if (cur.indexOf(t) < 0) cur.push(t);
     s.facts[obs][what] = cur;
-    (s.factWhy[obs][what] = s.factWhy[obs][what] || []).push({ rule: why || null, out: (types || []).slice() });
+    // A reason is the rule's id, or { rule, cmp } where cmp = { at, high, ref? }: the piece is of rank `at` or
+    // higher (high) or below it, said against the revealed piece of type `ref` when there is one.
+    const w = why && typeof why === 'object' ? why : { rule: why || null };
+    const entry = { rule: w.rule || null, out: (types || []).slice() };
+    if (w.cmp) entry.cmp = Object.assign({}, w.cmp);
+    (s.factWhy[obs][what] = s.factWhy[obs][what] || []).push(entry);
   }
   /* Everything known of these pieces is void (a re-hide, a rising, a shuffle): their facts go, and every zone that
    * holds one of them goes whole, so no stale count is left behind. */
@@ -888,7 +894,9 @@
   }
 
   /* A piece falls: who killed it is kept (the view names the killer only while it stands known), it leaves every
-   * zone, and 'killed' fires. ctx: { killer, cause, attacked (the killer was the one attacking), capture }. */
+   * zone, and 'killed' fires. ctx: { killer, cause, attacked (the killer was the one attacking), capture }; a fight
+   * adds { result, from, to }: the clash's result and the attacker's squares (a losing attacker still stands on
+   * `from`). */
   function fall(s, p, killer, ctx) {
     p.alive = false;
     p.killedBy = killer ? killer.type : null; p.killerId = killer ? killer.id : null;
@@ -974,7 +982,7 @@
         } else {
           fallen.push(fall(s, p, q, { attacked: false }), fall(s, q, p, { attacked: true }));
         }
-        for (const k of fallen) fire(s, 'killed', Object.assign({ side: me }, k));
+        for (const k of fallen) fire(s, 'killed', Object.assign({ side: me, result, from, to }, k));
       }
       if (s.lastMoved) s.lastMoved[me] = p.id;
 
@@ -1199,7 +1207,7 @@
   function viewFor(s, side) {
     const facts = {}, factWhy = {};
     for (const id in (s.facts && s.facts[side]) || {}) facts[id] = s.facts[side][id].slice();
-    for (const id in (s.factWhy && s.factWhy[side]) || {}) factWhy[id] = s.factWhy[side][id].map(w => ({ rule: w.rule, out: w.out.slice() }));
+    for (const id in (s.factWhy && s.factWhy[side]) || {}) factWhy[id] = s.factWhy[side][id].map(w => Object.assign({ rule: w.rule, out: w.out.slice() }, w.cmp ? { cmp: Object.assign({}, w.cmp) } : {}));
     // Each side's uses are public (both sides see the counters), except a rule seen only by its holder.
     const uses = {};
     for (const sd of ['player', 'enemy']) {

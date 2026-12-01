@@ -114,6 +114,100 @@
       },
     });
 
+    /* ---------- Intelligence: comparisons learned from a death (docs/ROGUELIKE.md 2, tier 2) ----------
+     * Final Transmission, Tripwire and Captured Orders each answer, for every hidden enemy piece beside a square,
+     * one comparison: is it of rank `at` or higher? The answer is written as an exclusion (fx.learn), so the
+     * pencil marks only ever get tighter and never lie, and it never names a piece on its own: a line that would
+     * leave one kind on its high side (above a 6 there is only the 7) is drawn at the piece's own rank instead
+     * ("rank 6 or higher"), and a line with nothing above it (a 7's) tells nothing and does not fire. Traps and
+     * the Volume count as below every line. Each is seen by both sides with a public count of uses; a firing with
+     * no hidden piece beside the square spends nothing. */
+    const MOVERS = Engine.TYPES.filter(t => INFO[t].mover);
+    const kindsFrom = at => MOVERS.filter(t => INFO[t].rank >= at);
+    // The line for "outranks rank k": rank k+1 or higher, or rank k or higher when only one kind is above k.
+    // null when no line drawn there can tell anything (or would name a piece).
+    function lineAbove(k) {
+      for (const at of [k + 1, k]) if (at >= 1 && kindsFrom(at).length >= 2) return at;
+      return null;
+    }
+    const below = at => Engine.TYPES.filter(t => !(INFO[t].mover && INFO[t].rank >= at));
+    // The hidden pieces of `owner` orthogonally beside square [r, c] (hidden from the other side), but `not`.
+    function hiddenBeside(s, owner, r, c, not) {
+      const out = [];
+      for (const [dr, dc] of Engine.DIRS) {
+        const q = Engine.pieceAt(s, r + dr, c + dc);
+        if (q && q.alive && q.owner === owner && !q.revealed && (!not || not.indexOf(q.id) < 0)) out.push(q);
+      }
+      return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    }
+    /* Learn, for each piece in `list`, which side of the line `at` it stands on, for the observer `side`. Returns
+     * the entry for the report: ids [ref piece's id, then each piece's], the counts, and what the line was. */
+    function compare(s, side, list, at, ref, fx, data) {
+      let hi = 0;
+      for (const q of list) {
+        const high = INFO[q.type].mover && INFO[q.type].rank >= at;
+        if (high) hi++;
+        fx.learn(side, q.id, high ? below(at) : kindsFrom(at), { cmp: { at, high, ref: ref ? ref.type : null } });
+      }
+      fx.spend(side);
+      return { ids: (ref ? [ref.id] : []).concat(list.map(q => q.id)),
+        data: Object.assign({ kind: 'compare', at, n: list.length, hi, ref: ref ? ref.type : null, rank: ref ? INFO[ref.type].rank : null }, data || {}) };
+    }
+
+    // Final Transmission: twice a fight, when your 2 is destroyed by a horror that has a rank (never a trap), you
+    // learn for each hidden horror beside that horror whether it outranks it. A draw-back is not a death.
+    defineRule({
+      id: 'transmission', uses: () => 2, seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, k = ctx.killer;
+          if (p.owner !== side || INFO[p.type].rank !== 2 || !INFO[p.type].mover) return;
+          if (!k || k.owner === side || !INFO[k.type].mover || !(s.uses[side].transmission > 0)) return;
+          const at = lineAbove(INFO[k.type].rank);
+          if (at == null) return;
+          const list = hiddenBeside(s, k.owner, k.r, k.c, [p.id]);
+          if (!list.length) return;
+          return compare(s, side, list, at, k, fx);
+        },
+      },
+    });
+
+    // Tripwire: up to three times a fight, when one of your traps destroys a horror that attacked it, you learn
+    // for each hidden horror beside the square it attacked from whether it is rank 4 or higher.
+    defineRule({
+      id: 'tripwire', uses: () => 3, seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, k = ctx.killer;
+          if (p.owner === side || !k || k.owner !== side || k.type !== 'mine' || ctx.attacked || !ctx.from) return;
+          if (!(s.uses[side].tripwire > 0)) return;
+          const list = hiddenBeside(s, p.owner, ctx.from[0], ctx.from[1], [p.id]);
+          if (!list.length) return;
+          return compare(s, side, list, 4, p, fx, { trap: k.id });
+        },
+      },
+    });
+
+    // Captured Orders: twice a fight, when your piece wins an attack on a horror that has a rank, you learn for
+    // each hidden horror beside the square it fell on whether it outranks it. A trap's kill, a draw-back, a tie
+    // or a piece that takes its killer with it (both fall) does not fire it.
+    defineRule({
+      id: 'capturedOrders', uses: () => 2, seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, k = ctx.killer;
+          if (p.owner === side || !k || k.owner !== side || !ctx.attacked || ctx.result !== 'attacker') return;
+          if (!INFO[p.type].mover || !(s.uses[side].capturedOrders > 0)) return;
+          const at = lineAbove(INFO[p.type].rank);
+          if (at == null) return;
+          const list = hiddenBeside(s, p.owner, p.r, p.c, [p.id]);
+          if (!list.length) return;
+          return compare(s, side, list, at, p, fx);
+        },
+      },
+    });
+    Engine.lineAbove = lineAbove;
+
     /* ---------- Actions ---------- */
     const mine = (view, side) => view.pieces.filter(p => p.owner === side && p.alive);
     const myTurn = (view, side) => view.phase === 'battle' && view.turn === side;

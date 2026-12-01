@@ -29,7 +29,8 @@ node tools/playbot/analyze.js smart=smart.json                                  
 - **Attack** by moving onto an enemy piece. Both turn face up; the higher rank wins, equal ranks both fall.
 - **Seven ranks**, Stratego's ten folded down: 7 down to 1, plus traps and the book.
 - **The exceptions:** a 1 that attacks the enemy 7 destroys it; a 3 clears traps, and anything else that attacks a trap is destroyed; the martyr (rank 1) takes its killer with it; the seer (rank 2) can draw back from one losing attack a fight.
-- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout. Some relics and the Asylum's Case files reveal pieces outright. Pencil marks on every hidden horror show what it could still be.
+- **Finding out** what a piece is: attack it. A piece that moves can't be a trap or a book; one that runs is a scout. Some relics teach a **comparison** when a piece falls (Final Transmission, Tripwire, Captured Orders: "rank 4 or higher", "outranks the fallen Sitter"): it never names a piece, it is always true, and it stays on the horror's card with its reason and as a badge on the board (≥4, ≤3). The Asylum's Case files reveal pieces outright. Pencil marks on every hidden horror show what it could still be.
+- **Rules in force:** before a fight a card under the bar lists both sides' rules (your doctrine, track and relics; the horrors' doctrine, twists and floor). In the fight the **Rules in force** button (T) opens it again; it never covers the board.
 - **Bluffing:** the horrors reason from what you have shown them. A disguise shows them a false rank until that piece fights or moves in a way the false rank can't.
 - Pieces that fall in a fight are back for the next one.
 
@@ -102,7 +103,16 @@ Fight rewards bring an ability 35% of the time, recruits 60%, the trader 45% (it
 
 ## Relics and events
 
-18 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Ten events drawn from the house.
+21 relics in Wrenhaven's world: a Borrowed Face (disguises), the Bull's-eye Lantern (draw back from one bad attack), the Hand Mirror (shuts the Eyes), the Flanders Medal (wins ties), the Witch Bottle (survive one lost fight), and more. Each card says what it works with and against. Ten events drawn from the house.
+
+The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without naming a piece:
+| Relic | Rarity | Rule |
+| --- | --- | --- |
+| Final Transmission | common | Twice a fight, when your 2 falls to a horror (not a trap), you learn for each hidden horror beside the killer whether it outranks it. |
+| Tripwire | common | Three times a fight, when your trap destroys an attacker, you learn for each hidden horror beside the attacker's square whether it is rank 4 or higher. |
+| Captured Orders | uncommon | Twice a fight, when your attack destroys a horror, you learn for each hidden horror beside it whether it outranks it. |
+
+Where the line would leave one kind above it (above a 6 there is only the 7), it is drawn at the piece's own rank ("rank 6 or higher"); a 7's line tells nothing and does not fire. Uses are public; a master may carry the same rules.
 
 ## Code
 

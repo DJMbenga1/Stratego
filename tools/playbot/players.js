@@ -52,6 +52,9 @@ function evaluate(s, cfg) {
     } else {
       v -= val;
       if (p.revealed) v += 0.25;
+      // What a rule taught about a hidden horror (Final Transmission, Tripwire, Captured Orders): each kind it rules
+      // out is worth a little, so a probe into a crowd beats one into a lone piece when the rule is held.
+      else if (s.facts && s.facts.player && s.facts.player[p.id]) v += (cfg.infoWeight != null ? cfg.infoWeight : 0.04) * s.facts.player[p.id].length;
       if (pb && INFO[p.type].mover) { const d = Math.abs(p.r - pb.r) + Math.abs(p.c - pb.c); if (d <= 2) v -= 2.5 / d; }
     }
   }
@@ -192,13 +195,37 @@ function applyMasks(g, plan, rng) {
   return used;
 }
 
+/* Tripwire turns a trap into a sensor where the horrors come: with it held, one trap goes to the front row (one
+ * that is not beside the Volume when there is one; the plan's price: it no longer guards the book), in place of the
+ * lowest piece standing nearest the middle there. */
+function forwardTrap(g) {
+  if (!g.mods.player.tripwire || g.phase !== 'deploy') return false;
+  const front = Engine.zoneRows(g, 'player')[0], mid = (g.cols - 1) / 2;
+  const mine = g.pieces.filter(p => p.owner === 'player' && p.alive);
+  const book = mine.find(p => p.type === 'banner');
+  const near = p => book && Math.abs(p.r - book.r) + Math.abs(p.c - book.c) === 1;
+  const traps = mine.filter(p => p.type === 'mine');
+  if (traps.some(p => p.r === front)) return false;
+  const free = traps.slice().sort((a, b) => near(a) - near(b));
+  const trap = free[0];
+  if (!trap) return false;
+  const swap = mine.filter(p => p.r === front && p.type !== 'banner' && p.type !== 'mine' && !p.mask)
+    .sort((a, b) => INFO[a.type].rank - INFO[b.type].rank || Math.abs(a.c - mid) - Math.abs(b.c - mid))[0];
+  return !!swap && Engine.swapInZone(g, 'player', { r: trap.r, c: trap.c }, { r: swap.r, c: swap.c });
+}
+
 /* ---------- Run choices ---------- */
 const UNIT_WORTH = { warlord: 16, captain: 11, colonel: 9, major: 7.5, sapper: 7, seer: 6, runner: 4.5, assassin: 5.5, martyr: 4.5, mine: 3 };
 const RELIC_WORTH = {
   pallid_mask: 8, many_faces: 7, lantern: 9, iron_resolve: 9, silver_dagger: 4, dynamite: 3, hounds_nose: 6, elder_sign: 4,
   funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 4, revolver: 4, grimoire: 5, telescope: 3, salt: 4,
   psalm: 5, torn_page: 6, smelling_salts: 6,
+  transmission: 5, tripwire: 4, captured_orders: 6,
 };
+// A relic the table above does not know is worth what its tags promise (docs/ROGUELIKE.md 5: reward affinity).
+const TAG_WORTH = { probe: 1, intel: 1.5, deceive: 1.5, fort: 1, engineer: 1, tempo: 2, flank: 1.5, swarm: 1, elite: 1.5, attrition: 1, trap: 0.5 };
+const relicWorth = id => RELIC_WORTH[id] != null ? RELIC_WORTH[id]
+  : C.RELICS[id] && C.RELICS[id].tags ? 3 + C.RELICS[id].tags.reduce((a, t) => a + (TAG_WORTH[t] || 0), 0) : 4;
 function armyNeeds(run) {
   const have = t => run.army.filter(u => u.type === t).length;
   return {
@@ -214,7 +241,7 @@ function runValue(run) {
   if (run.screen === 'over') return run.over && run.over.won ? 1000 : -1000;
   let v = run.sanity * 1.4 + run.silver * 0.12;
   for (const u of run.army) v += UNIT_WORTH[u.type] * 2 - (u.quirks.indexOf('marked') >= 0 ? 4 : 0) + abilityWorth(u.quirks.filter(q => q !== 'marked'));
-  for (const id of run.relics) v += (RELIC_WORTH[id] || 4) * 1.5;
+  for (const id of run.relics) v += relicWorth(id) * 1.5;
   return v;
 }
 const movers = run => run.army.filter(u => INFO[u.type].mover).length;
@@ -247,7 +274,7 @@ const smartChoices = {
     opts.forEach((o, i) => {
       let v = 0;
       if (o.kind === 'unit') v = unitWorth(run, o.type, o.quirks) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.4);
-      if (o.kind === 'relic') v = RELIC_WORTH[o.id] || 4;
+      if (o.kind === 'relic') v = relicWorth(o.id);
       if (o.kind === 'promote') { const u = run.army.find(x => x.uid === o.uid); v = UNIT_WORTH[C.PROMOTE[u.type]] - UNIT_WORTH[u.type] + 1; }
       if (v > bv) { bv = v; best = i; }
     });
@@ -264,7 +291,7 @@ const smartChoices = {
     for (let pass = 0; pass < 4; pass++) {
       const items = [];
       p.units.forEach((o, i) => { if (p.sold.indexOf('unit' + i) < 0 && run.silver >= o.price) items.push({ kind: 'unit', i, v: unitWorth(run, o.type, o.quirks) * (movers(run) < Run.capacity(run.act) - 1 ? 1 : 0.3), cost: o.price }); });
-      p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: RELIC_WORTH[o.id] || 4, cost: o.price }); });
+      p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id), cost: o.price }); });
       items.sort((a, b) => b.v / b.cost - a.v / a.cost);
       const it = items.find(x => x.v / x.cost > 0.075);
       if (!it) break;
@@ -330,7 +357,7 @@ function makePlayer(kind, cfg) {
   const choices = cfg.choices === 'smart' ? smartChoices : naiveChoices;
   return {
     kind, cfg,
-    deploy(run, rng) { return applyMasks(run.fight.game, cfg.mask, rng); },
+    deploy(run, rng) { forwardTrap(run.fight.game); return applyMasks(run.fight.game, cfg.mask, rng); },
     // Returns { move }.
     act(run, rng, tele) {
       const g = run.fight.game;
@@ -341,4 +368,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH };
+module.exports = { makePlayer, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, forwardTrap };

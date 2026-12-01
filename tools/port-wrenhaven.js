@@ -102,6 +102,10 @@ const MAP = {
   // Relic icons from Wrenhaven's items
   r_mirror: ['item.mirror', null],
   r_chalk: ['item.chalk', null],
+  // Roguelike pass 2: the intelligence relics
+  r_transmission: ['odd.telephone', null],   // Final Transmission
+  r_tripwire: ['item.snare', null],          // Tripwire
+  r_orders: ['item.sealed81', null],         // Captured Orders
   // The floors' masters
   b_curator: ['fig.curator', RIM],
   b_restorer: ['fig.restorer', RIM],
