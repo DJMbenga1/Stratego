@@ -849,6 +849,7 @@ Each pass ends with `npm test` green, the build working, a browser check of anyt
 - **The turn limit scores Command share** (question 3: yes). A draw is still a loss.
 - **Abilities become public once a fight reveals the piece** (question 2: yes).
 - Questions 5 to 10 take this plan's recommendation unless the owner says otherwise.
+- **No Command (1 December 2026, after an audit).** The army limit is a **flat cap: up to 13 pieces of any kind, plus the Volume, on every floor**, picked and swapped from a roster that keeps growing. The horrors **scale on the strength you field** (a hidden weight per piece; the horrors' resulting army is shown live while you choose your lineup), so swarms and traps stay worth fielding. **No limit on 7s.** The turn limit is scored by the **share of strength still standing**, on the same weights. Section 4 is rewritten for this before pass 3; wherever this plan says Command, read strength (the scaling) or the cap (the limit).
 
 
 1. **The standing rule's wording.** CLAUDE.md says "Learn by attacking. No tool reveals a hidden piece outright." Proposed: "**Learn by attacking.** Attacking is the main and surest way to learn a hidden piece. A few earned, limited power-ups may reveal one outright (at most three a fight, the Asylum's Case files included); movement and other partial hints never name a piece on their own." Approve, or reword? Pass 2 ships it only with approval. The current text ("movement and sounds are hints") is already stale: sounds are gone, and Case files already reveal outright.
