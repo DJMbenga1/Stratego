@@ -263,3 +263,57 @@ test('wake: the firing has a report sentence, and the bot records waking', () =>
   }
   assert.ok(fights === 3 && woke >= 1, 'a master woke in at least one of three fights');
 });
+
+/* ---------- Review fixes ---------- */
+test('wake: a game with no wake (a save from before masters woke) shows no wake, whatever its record says', () => {
+  const run = bossFight('watchman', 0, 11);
+  const g = run.fight.game, b = C.BOSSES.watchman;
+  // As an older save resumes: the fight and its game carry no wake.
+  delete run.fight.wake; delete g.wake; g.awake = false;
+  const saved = JSON.parse(JSON.stringify(run));
+  const back = Run.sanitize(saved) || saved;
+  const g2 = back.fight.game;
+  assert.equal(Engine.wakeLeft(g2), null, 'the engine runs no wake');
+  assert.equal(C.wakeOf(g2, b), null, 'the box shows none');
+  const lines = C.twistRules(b, g2.twists, g2.maxTurns, g2.mods.enemy, C.wakeOf(g2, b));
+  assert.ok(!lines.some(l => /^Asleep:|^Awake/.test(l)), JSON.stringify(lines));
+  for (const t of g2.twists) assert.ok(lines.includes(C.twistSentence(t, g2.maxTurns)), 'the twists it really runs');
+  // The map, before the fight (no game), still reads the record.
+  assert.ok(C.wakeOf(null, b));
+});
+
+test('wake: a movers trigger is worded as falls, which is how it counts (a mended piece that falls again counts again)', () => {
+  const w = { when: { kind: 'moversLost', n: 3 }, side: 'enemy', burst: 'shuffle', twists: [] };
+  assert.equal(C.wakeWhen(w, null), 'after three falls of its movers');
+  assert.equal(C.wakeWhen(Object.assign({}, w, { when: { kind: 'moversLost', n: 3, side: 'player' } }), null), 'after three falls of your movers');
+  assert.equal(C.wakeWhen(w, 1), 'when one more of its movers falls');
+  // The engine: one mover falls, is mended, and falls again: two falls.
+  const s = hand([['captain', 4, 3], ['banner', 7, 0], ['major', 7, 7]], [['runner', 3, 3], ['runner', 0, 5], ['banner', 0, 0], ['major', 0, 7]],
+    { wake: { when: { kind: 'moversLost', n: 3 }, burst: 'shuffle', twists: [] } });
+  const need = Engine.wakeLeft(s);
+  move(s, 'p0', 3, 3);
+  assert.equal(Engine.wakeLeft(s), need - 1);
+  assert.equal(Engine.mendOne(s, 'enemy'), 'e0');
+  // Set the mended runner beside the 6 and take it again.
+  const e0 = Engine.byId(s, 'e0');
+  e0.r = 3; e0.c = 4;
+  idle(s, 'e3');
+  const ev = move(s, 'p0', 3, 4);
+  assert.equal(ev.attack.result, 'attacker');
+  assert.equal(Engine.wakeLeft(s), need - 2, 'a second fall of the same piece counts, as the words say');
+  // Every master's printed movers trigger reads as falls.
+  for (const id of Object.keys(C.BOSSES)) {
+    const b = C.BOSSES[id];
+    if (b.wake && b.wake.when.kind === 'moversLost') assert.match(C.wakeLines(C.wakeOf(null, b), 60)[1], /^Awake, after \w+ falls of (its|your) movers:/, id);
+  }
+});
+
+test('wake: the coach and How to play say who sets each master off', () => {
+  assert.match(C.wakeHow(C.BOSSES.watchman.wake), /turn 20 whatever you do/);
+  assert.match(C.wakeHow(C.BOSSES.sleeper.wake), /turn 15 whatever you do/);
+  assert.match(C.wakeHow(C.BOSSES.mourner.wake), /your losses/);
+  assert.match(C.wakeHow(C.BOSSES.lodger.wake), /you choose when/);
+  assert.match(C.wakeHow(C.BOSSES.curator.wake), /you choose when/);
+  assert.match(C.RULE_TIPS.wake, /A turn wakes it whatever you do; falls of its own pieces, when you choose/);
+  assert.ok(!/^.*You choose when to set it off/.test(C.RULE_TIPS.wake));
+});

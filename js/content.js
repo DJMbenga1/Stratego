@@ -576,7 +576,7 @@
   const BURST_TWIST = { shuffle: 'shuffle', mend: 'mend', call: 'vigil', lamp: 'lamp', follow: 'follow' };
   const NUM_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const numWord = n => NUM_WORD[n] || String(n);
-  /* What wakes a master, with its live counter in the words: "when 4 of its movers have fallen", then "when 2 more
+  /* What wakes a master, with its live counter in the words: "after four falls of its movers", then "when two more
    * of its movers fall". left: what is still to come (null before the fight, when the count is not yet known). */
   function wakeWhen(w, left) {
     const wh = w.when, side = wh.side || w.side || 'enemy', its = side === 'player' ? 'your' : 'its';
@@ -585,10 +585,20 @@
     if (wh.kind === 'turn') return fresh || left > 1 ? `on turn ${wh.n}${left != null && left < need ? ` (${left} turn${left > 1 ? 's' : ''} to go)` : ''}` : left === 1 ? `on turn ${wh.n} (next turn)` : `on turn ${wh.n}`;
     const what = wh.kind === 'moversLost' ? `${its} movers` : `${its} ${plural(side, wh.type)}`;
     const more = left === 1 ? `when one more of ${what} falls` : `when ${numWord(left)} more of ${what} fall`;
-    if (wh.kind === 'moversLost') return fresh ? `when ${numWord(need)} of ${what} have fallen` : more;
+    // Falls, as they happen: a piece mended or raised that falls again counts again (the counter says "falls").
+    if (wh.kind === 'moversLost') return fresh ? `after ${numWord(need)} falls of ${what}` : more;
     if (wh.half) return fresh ? `when half ${what}${need ? ` (${numWord(need)})` : ''} have fallen` : more;
     if (need === 1) return `when the first of ${what} falls`;
     return fresh ? `when ${numWord(need)} of ${what} have fallen` : more;
+  }
+  /* Who decides when a master wakes, for the coach (ui.js TIPS.rule_wake): a turn comes whatever you do; your own
+   * losses wake the Mourner, and the horrors can force them; its own falls are yours to choose. */
+  function wakeHow(w) {
+    if (!w || !w.when) return '';
+    const side = w.when.side || w.side || 'enemy';
+    if (w.when.kind === 'turn') return `This one wakes on turn ${w.when.n} whatever you do: be ready for it.`;
+    if (side === 'player') return 'This one wakes on your losses, and the horrors can force them: keep your movers out of reach.';
+    return 'This one wakes when you take its pieces: you choose when.';
   }
   /* The counter as a short label for the fight bar, beside the turn: "3 turns to wake", "2 falls to wake", "Awake". */
   function wakeCounter(w) {
@@ -619,9 +629,12 @@
     return [`Asleep: ${asleep.length ? asleep.join(' ') : 'no twist.'}`, awake];
   }
   /* A master's wake as its box reads it: from a game (its live count), or from the record alone (the map, before
-   * the fight: the count is the whole need). */
+   * the fight: the count is the whole need; g is null then). */
   function wakeOf(g, boss, plan) {
-    if (g && g.wake) {
+    // A game is what runs: one with no wake (a save from before masters woke) has none, whatever its master's record
+    // says, so the box prints the twists it really has. The record is read only for the map, before a fight.
+    if (g) {
+      if (!g.wake) return null;
       const left = g.phase === 'deploy' && g.wake.when.half && !g.wake.need ? null : Engine.wakeLeft(g);
       return Object.assign({}, g.wake, { left, awake: !!g.awake, turn: g.wokeTurn || 0 });
     }
@@ -669,7 +682,7 @@
 
   /* The masters of the floors. Each has a twist the fight is built around, and most wake (docs/VARIETY.md item 2):
    * wake = { when, burst, twists[, doctrine] }. when: { kind: 'turn', n } (on that turn), { kind: 'moversLost', n,
-   * side? } (when n movers of its side, or of yours with side 'player', have fallen), { kind: 'fallen', type, n | half }
+   * side? } (after n falls of its side's movers, or of yours with side 'player': a mended piece's second fall counts), { kind: 'fallen', type, n | half }
    * (when n, or half, of its pieces of that kind have fallen). burst, at once: 'shuffle' | 'mend' | 'call' | 'call2' |
    * 'lamp' | 'follow'. twists: what it has awake, counted from the turn it woke. The Climber and the Moth-Mother,
    * already the hardest, have none yet. A master gets a wake or (later) a keeper, never both. */
@@ -984,8 +997,10 @@
     // Nerve (docs/VARIETY.md item 3): Steel while it is held, and Shaken when the fight began with sanity low.
     const pm = g && g.mods ? g.mods.player : {};
     if (pm.steel) {
-      const used = g.phase !== 'deploy' && g.uses && g.uses.player && !(g.uses.player.steel > 0);
-      yours.push({ name: 'Steel', text: `Once a fight (E), for ${steelCost(ctx.act)} sanity: this turn’s attack, if it would lose, draws back instead; both are revealed.${used ? ' (Spent.)' : ''}`, icon: 'i_steel', kind: 'nerve' });
+      // Pressing it takes its use, but it is not spent until this turn's attack (or the turn's end): say which.
+      const armed = g.phase === 'battle' && Engine.steeled(g, 'player');
+      const used = !armed && g.phase !== 'deploy' && g.uses && g.uses.player && !(g.uses.player.steel > 0);
+      yours.push({ name: 'Steel', text: `Once a fight (E), for ${steelCost(ctx.act)} sanity: this turn’s attack, if it would lose, draws back instead; both are revealed.${armed ? ' (Steeled for this turn.)' : used ? ' (Spent.)' : ''}`, icon: 'i_steel', kind: 'nerve' });
     }
     if (pm.shaken) yours.push({ name: 'Shaken', text: 'Your sanity is under a quarter: one of your pieces starts this fight face up.', icon: 'i_seen', kind: 'nerve' });
     const m = g && g.mods ? g.mods.enemy : {};
@@ -993,6 +1008,17 @@
     for (const t of lines) theirs.push({ name: ctx.boss ? ctx.boss.name : 'Their doctrine', text: t, kind: 'doctrine' });
     for (const t of FLOOR_RULES[ctx.act] || []) theirs.push({ name: 'The floor', text: t, kind: 'floor' });
     return { yours, theirs };
+  }
+
+  /* The report's line when an armed Steel goes unused (Run.act and Run.useAction set ev.steelSpent): the attack won
+   * without it, it traded (Steel never saves a trade), another rule drew it back first (by: that rule's id), or no
+   * attack came before the turn ended. */
+  const STEEL_BY = { planchette: 'the Planchette', catalogue: 'the Annotated Catalogue', wary: 'Wary', withdraw: 'the seer’s own draw-back', sapperWithdraw: 'the 3s’ own draw-back' };
+  function steelSpentText(why, by) {
+    if (why === 'won') return 'Steel spent: the attack won and did not need it.';
+    if (why === 'trade') return 'Steel spent: a trade still trades.';
+    if (why === 'other') return `Steel spent: ${STEEL_BY[by] || 'another draw-back'} drew the attack back first.`;
+    return 'Steel lapses with the turn: no attack came.';
   }
 
   /* ---------- How a firing is shown (docs/ROGUELIKE.md 3.9) ----------
@@ -1082,7 +1108,7 @@
   const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
-    wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. You choose when to set it off: get into place first, or force it early while your army is whole.',
+    wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
     sapperWithdraw: 'Draw back (rank 3): every rank 3 piece of the side that holds this can draw back from one attack that goes wrong each fight, as a rank 2 seer does. Both pieces are still revealed.',
     wary: 'Wary: a piece with this ability draws back from one attack that goes wrong each fight, instead of being lost. Both pieces are still revealed.',
@@ -1265,8 +1291,8 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
-    WAKE_BURST, wakeWhen, wakeCounter, wakeLines, wakeOf, twistSentence,
-    SANITY, steelCost, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
+    SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
   };

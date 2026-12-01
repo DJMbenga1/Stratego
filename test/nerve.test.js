@@ -285,3 +285,74 @@ test('the smart bot weighs Steel on its own worlds, keeps a reserve, and makes t
   assert.equal(second.move && second.move.attack, 'e0');
   assert.equal(Engine.applyMove(t, second.move).attack.result, 'withdrew');
 });
+
+/* ---------- Review fixes: what the report says when Steel goes unused, and Rules in force while it is armed ---------- */
+// A descent's fight with a hand-set board in its place, so Run.act and Run.useAction run as they do in play.
+function runOn(player, enemy, mods) {
+  const run = fightRun(11);
+  Run.beginFight(run);
+  run.fight.game = hand(player, enemy, { player: Object.assign({ steel: 1 }, mods) });
+  return run;
+}
+test('the report tells a won attack, a trade, another rule’s draw-back and a turn ended by Prod apart', () => {
+  // A win: the runner takes the hidden 1.
+  let run = runOn([['runner', 4, 3], ['runner', 4, 5], ['banner', 7, 0]], [['captain', 3, 3], ['assassin', 3, 5], ['banner', 0, 0], ['major', 0, 7]]);
+  assert.ok(Run.useAction(run, 'steel', null));
+  let ev = Run.playerMove(run, { pieceId: 'p1', r: 3, c: 5 });
+  assert.equal(ev.attack.result, 'attacker');
+  assert.equal(ev.steelSpent, 'won');
+  assert.equal(C.steelSpentText(ev.steelSpent), 'Steel spent: the attack won and did not need it.');
+  // A trade: the attack lost the piece, and Steel never saves a trade; the report does not say it was not needed.
+  run = runOn([['runner', 4, 3], ['banner', 7, 0], ['major', 7, 7]], [['runner', 3, 3], ['banner', 0, 0], ['major', 0, 7]]);
+  Run.useAction(run, 'steel', null);
+  ev = Run.playerMove(run, { pieceId: 'p0', r: 3, c: 3 });
+  assert.equal(ev.attack.result, 'both');
+  assert.equal(ev.steelSpent, 'trade');
+  assert.equal(C.steelSpentText(ev.steelSpent), 'Steel spent: a trade still trades.');
+  // The Planchette draws the seer back before Steel is asked: the report names it.
+  run = runOn([['seer', 4, 3], ['banner', 7, 0], ['major', 7, 7]], [['captain', 3, 3], ['banner', 0, 0], ['major', 0, 7]], { planchette: true });
+  Run.useAction(run, 'steel', null);
+  ev = Run.playerMove(run, { pieceId: 'p0', r: 3, c: 3 });
+  assert.equal(ev.attack.result, 'withdrew'); assert.ok(!ev.attack.bySteel);
+  assert.equal(ev.steelSpent, 'other'); assert.equal(ev.steelBy, 'planchette');
+  assert.equal(C.steelSpentText(ev.steelSpent, ev.steelBy), 'Steel spent: the Planchette drew the attack back first.');
+  // Steel that saves the attack is not "spent" in the report: the clash says it.
+  run = runOn([['runner', 4, 3], ['banner', 7, 0], ['major', 7, 7]], [['captain', 3, 3], ['banner', 0, 0], ['major', 0, 7]]);
+  Run.useAction(run, 'steel', null);
+  ev = Run.playerMove(run, { pieceId: 'p0', r: 3, c: 3 });
+  assert.ok(ev.attack.bySteel); assert.equal(ev.steelSpent, undefined);
+  // A quiet move: it lapses with the turn.
+  run = runOn([['runner', 4, 3], ['banner', 7, 0], ['major', 7, 7]], [['captain', 3, 3], ['banner', 0, 0], ['major', 0, 7]]);
+  Run.useAction(run, 'steel', null);
+  ev = Run.playerMove(run, { pieceId: 'p0', r: 5, c: 3 });
+  assert.equal(ev.steelSpent, 'turn');
+  // Prod uses the turn: the steel lapses, and the action's event says so.
+  run = runOn([['sapper', 4, 3], ['banner', 7, 0], ['major', 7, 7]], [['runner', 3, 3], ['banner', 0, 0], ['major', 0, 7]], { prod: 1 });
+  const steelEv = Run.useAction(run, 'steel', null);
+  assert.equal(steelEv.steelSpent, undefined, 'pressing Steel does not spend it');
+  const t = Engine.ACTIONS.prod.targets(Engine.viewFor(run.fight.game, 'player'), 'player')[0];
+  ev = Run.useAction(run, 'prod', t);
+  assert.ok(ev);
+  assert.equal(run.fight.game.turn, 'enemy');
+  assert.ok(!Engine.steeled(run.fight.game, 'player'));
+  assert.equal(ev.steelSpent, 'turn');
+  assert.equal(C.steelSpentText(ev.steelSpent), 'Steel lapses with the turn: no attack came.');
+});
+
+test('Rules in force says Steeled while it is armed for this turn, and Spent only once it is gone', () => {
+  const run = fightRun(11);
+  const g = run.fight.game;
+  Run.beginFight(run);
+  if (g.turn !== 'player') Run.enemyMove(run, Engine.makeRng(1));
+  const text = () => C.rulesInForce({ g, startId: run.startId, relics: run.relics, boss: null, act: run.act }).yours.find(x => x.name === 'Steel').text;
+  assert.ok(!/\(Spent\.\)|\(Steeled/.test(text()));
+  Run.useAction(run, 'steel', null);
+  assert.match(text(), /\(Steeled for this turn\.\)$/);
+  assert.ok(!/Spent/.test(text()));
+  // A quiet move ends the turn: now it is spent.
+  const p = g.pieces.find(x => x.owner === 'player' && x.alive && Engine.movesFor(g, x).some(m => !m.attack));
+  const m = Engine.movesFor(g, p).find(x => !x.attack);
+  Run.playerMove(run, { pieceId: p.id, r: m.r, c: m.c });
+  assert.ok(!Engine.steeled(g, 'player'));
+  assert.match(text(), /\(Spent\.\)$/);
+});

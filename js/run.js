@@ -896,6 +896,20 @@
     }
   }
 
+  /* Why an armed Steel went unused (the report's line, ui.js): 'won' (the attack won and did not need it), 'trade' (a
+   * trade still trades), 'other' (another rule drew the attack back first: ev.steelBy names it), or 'turn' (no attack
+   * came, and it lapsed with the turn: a move, or a turn-using action such as Prod). */
+  function steelSpent(ev) {
+    const a = ev.attack;
+    if (!a) return 'turn';
+    if (a.result === 'both') return 'trade';
+    if (a.result === 'withdrew') {
+      const by = (ev.fired || []).find(e => e.side === ev.side && e.data && e.data.kind === 'withdraw');
+      ev.steelBy = by ? by.rule : null;
+      return 'other';
+    }
+    return 'won';
+  }
   /* Wraps Engine.applyMove with ambush detection, sanity costs and silver. */
   function act(run, move, estimate) {
     const g = run.fight.game;
@@ -903,7 +917,7 @@
     const steeled = Engine.steeled(g, 'player');
     const ev = Engine.applyMove(g, move);
     // Steel is spent by this turn's first attack whatever it gave, and lapses with the turn: the report says which.
-    if (steeled && !Engine.steeled(g, 'player') && !(ev.attack && ev.attack.bySteel)) ev.steelSpent = ev.attack ? 'attack' : 'turn';
+    if (steeled && !Engine.steeled(g, 'player') && !(ev.attack && ev.attack.bySteel)) ev.steelSpent = steelSpent(ev);
     ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
     const res = { reveals: [], sanityLoss: 0 };
     applyRevealCosts(run, ev.reveals, res);
@@ -990,8 +1004,11 @@
     if (!g) return null;
     // Steel's price is the run's: refused when the sanity is not there, paid when it is used (the Mourner feels it).
     if (id === 'steel' && steelWhy(run)) return null;
+    const steeled = Engine.steeled(g, 'player');
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
+    // A turn-using action (Prod) ends the turn, and an armed Steel lapses with it: the report says so.
+    if (steeled && !Engine.steeled(g, 'player')) ev.steelSpent = 'turn';
     if (id === 'steel' && run.mode === 'run') {
       const cost = steelCost(run);
       sanity(run, -cost); ev.steelSanity = cost;
