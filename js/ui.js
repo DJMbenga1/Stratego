@@ -1532,59 +1532,75 @@
     return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}</small></div>${groups}</section>`;
   }
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
-  // The three lanes of a won fight's screen (docs/ROGUELIKE.md 6): more pieces, a new rule, or better pieces.
-  const LANES = { recruit: ['Recruit', 'warn'], relic: ['Relic', 'eld'], drill: ['Drill', 'good'] };
-  const laneTag = o => o && LANES[o.lane] ? `<span class="lane ${LANES[o.lane][1]}">${LANES[o.lane][0]}</span>` : '';
   // A piece's sprite with what is done to it (the slate of Teach, the coats of Retrain) in the corner.
   const badgeArt = (type, icon) => `${unitSpr('player', type)}<span class="art-badge">${spr(icon, '', '+')}</span>`;
+  /* What a card is, at a glance: a ribbon for its kind (a new piece, an upgrade to one you have, a relic, a
+   * provision) and a tag for its rarity (a relic's, or the ability a new piece comes with). */
+  const CARD_KIND = { piece: ['New piece', 'warn'], specialist: ['Specialist', 'warn'], upgrade: ['Upgrade', 'good'], relic: ['Relic', 'iron'], provision: ['Provision', 'bone'] };
+  const RARITY_TAG = { common: ['Common', 'bone'], uncommon: ['Uncommon', 'good'], rare: ['Rare', 'eld'], legendary: ['Legendary', 'warn'] };
+  const TIER_RARITY = { 1: 'common', 2: 'uncommon', 3: 'rare' };
+  function cardHead(kind, rarity, note) {
+    const k = CARD_KIND[kind], r = rarity && RARITY_TAG[rarity];
+    return `<div class="card-head"><span class="ctag ${k[1]}">${k[0]}${note ? ` · ${esc(note)}` : ''}</span>${r ? `<span class="ctag ${r[1]}">${r[0]}</span>` : ''}</div>`;
+  }
+  // A role's rules on a card, without the "Rank 6." the art's corner and the title already show.
+  const cardRules = t => C.rulesLine('player', t).replace(/^Rank \d+\. /, '');
+  // A piece's art with its rank in the corner, as on the board.
+  const rankedArt = type => `${unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank">${INFO[type].rank}</span>` : ''}`;
   /* One card. A card with choices (Teach's two abilities, a promotion's callings, the Works' refits) has a button
-   * for each, data-id "index.choice"; the rest one button. `taken` marks a card already taken (the trader's sold,
-   * the stair's taken). */
+   * for each, data-id "index.choice"; the rest one button. `sold` marks a card already taken (the trader's sold,
+   * the stair's taken). No details card opens over an offer: the card says all it needs. */
   function offerCard(o, action, idx, price, sold) {
-    let art, title, kind, text, extra = '', choices = null;
+    let art, title, text = '', extra = '', choices = null, head;
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') {
-      art = unitSpr('player', o.type); title = pl('player', o.type); kind = (o.slot === 'specialist' ? 'A specialist' : 'A new piece') + (INFO[o.type].mover ? '' : ` · ${rankOf(o.type)}`); text = C.rulesLine('player', o.type);
-      if (o.quirks && o.quirks.length) { extra = quirkLines(o.quirks); kind += ` · ${C.TIER_NAME[C.QUIRKS[o.quirks[0]].tier || 1]} ability`; }
+      art = rankedArt(o.type); title = pl('player', o.type); text = cardRules(o.type);
+      const q = (o.quirks || [])[0];
+      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
+      if (o.quirks && o.quirks.length) extra = quirkLines(o.quirks);
     }
-    else if (o.kind === 'relic') { const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; kind = C.relicKind(r); text = r.text; extra = relicNotes(o.id); }
+    else if (o.kind === 'relic') {
+      const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
+      head = r.rarity === 'provision' ? cardHead('provision') : cardHead('relic', RARITY_TAG[r.rarity] ? r.rarity : 'common');
+      extra = relicFit(o.id);
+    }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
-      art = spr('i_star', '', '★'); title = 'A refit'; kind = `3 parts · you have ${run.parts || 0}`; text = 'Rebuild one piece:';
+      art = spr('i_star', '', '★'); title = 'Refit a piece'; head = cardHead('upgrade', null, `3 parts (${run.parts || 0})`);
       choices = o.choices.map((c, i) => {
         const v = run.army.find(x => x.uid === c.uid);
         const label = !v ? 'Gone' : c.what === 'rank' ? `${pl('player', v.type)} to ${pl('player', C.PROMOTE[v.type])}` : `${c.what === 'armour' ? 'Armour' : 'Gears'}: ${pl('player', v.type)}`;
         return { i, label, why: Run.offerWhy(run, o, i) };
       });
-      extra = '<p class="muted small">Armour: wins tied fights. Gears: moves two squares at a time.</p>';
+      extra = '<p class="small">Armour wins ties. Gears move two squares.</p>';
     }
     else if (!u) {   // the piece a card named is gone: the card stays, and cannot be taken
-      art = spr('i_star', '', '★'); title = { refit: 'A refit', teach: 'A lesson', retrain: 'Retraining' }[o.kind] || 'A promotion'; kind = 'No piece to take it'; text = '';
+      art = spr('i_star', '', '★'); title = { refit: 'A refit', teach: 'A lesson', retrain: 'Retraining' }[o.kind] || 'A promotion'; head = cardHead('upgrade'); text = 'No piece to take it.';
     }
     else if (o.kind === 'refit') {
       const to = o.what === 'rank' ? C.PROMOTE[u.type] : u.type;
-      art = unitSpr('player', to); title = `Refit your ${pl('player', u.type)}`; kind = `3 parts${o.what === 'rank' ? ' · becomes ' + pl('player', to) : ''}${unitNote(u) ? ' · ' + unitNote(u) : ''}`;
-      text = o.what === 'rank' ? C.rulesLine('player', to) : o.what === 'armour' ? 'Armour: wins tied fights.' : 'Gears: moves two squares at a time.';
+      art = rankedArt(to); title = o.what === 'rank' ? `${pl('player', u.type)} to ${pl('player', to)}` : `${o.what === 'armour' ? 'Armour' : 'Gears'}: ${pl('player', u.type)}`;
+      head = cardHead('upgrade', null, '3 parts');
+      text = o.what === 'rank' ? cardRules(to) : o.what === 'armour' ? 'Wins tied fights.' : 'Moves two squares at a time.';
     }
     else if (o.kind === 'teach') {
       // Teach: the card names the piece; each button is one ability it may learn.
-      art = badgeArt(u.type, 'i_teach'); title = `Teach your ${pl('player', u.type)}`; kind = `Teach · one of two${unitNote(u) ? ' · ' + unitNote(u) : ''}`; text = 'It learns the one you choose, for good:';
+      art = badgeArt(u.type, 'i_teach'); title = `Teach: ${pl('player', u.type)}`; head = cardHead('upgrade');
       const qs = (o.choices || [{ q: o.q }]).map(c => c.q);
       extra = quirkLines(qs);
       choices = qs.map((q, i) => ({ i, label: C.QUIRKS[q].name, why: Run.offerWhy(run, o, i) }));
     }
     else if (o.kind === 'retrain') {
       const to = C.RETRAIN[u.type];
-      art = badgeArt(to, 'i_retrain'); title = `Retrain your ${pl('player', u.type)}`; kind = `Becomes ${pl('player', to)} · keeps its abilities`; text = C.rulesLine('player', to);
-      if (u.quirks.length) extra = quirkLines(u.quirks);
+      art = badgeArt(to, 'i_retrain'); title = `${pl('player', u.type)} to ${pl('player', to)}`; head = cardHead('upgrade', null, 'Retrain'); text = cardRules(to);
     }
     else {
       // A promotion: the next rank, or a calling; where two roles are above it, a button for each.
       const tos = o.choices ? o.choices.map(c => c.to) : [o.to || Run.promoteTargets(u, run)[0] || C.PROMOTE[u.type]].filter(Boolean);
-      art = unitSpr('player', tos[0] || u.type); title = `Promote your ${pl('player', u.type)}`;
-      kind = `${tos.length > 1 ? 'Choose its calling' : 'Becomes ' + pl('player', tos[0])}${unitNote(u) ? ' · ' + unitNote(u) : ''}`;
-      text = tos.length > 1 ? '' : (tos[0] ? C.rulesLine('player', tos[0]) : '');
-      if (tos.length > 1) { extra = `<ul class="callings">${tos.map(t => `<li><b>${esc(pl('player', t))}</b> ${esc(C.rulesLine('player', t))}</li>`).join('')}</ul>`; choices = tos.map((t, i) => ({ i, label: pl('player', t), why: Run.offerWhy(run, o, i) })); }
+      art = rankedArt(tos[0] || u.type); head = cardHead('upgrade', null, 'Promotion');
+      title = tos.length > 1 ? `Promote: ${pl('player', u.type)}` : `${pl('player', u.type)} to ${pl('player', tos[0])}`;
+      text = tos.length > 1 ? '' : (tos[0] ? cardRules(tos[0]) : '');
+      if (tos.length > 1) { extra = `<ul class="callings">${tos.map(t => `<li><b>${esc(pl('player', t))}</b> ${esc(cardRules(t))}</li>`).join('')}</ul>`; choices = tos.map((t, i) => ({ i, label: pl('player', t), why: Run.offerWhy(run, o, i) })); }
     }
     const afford = price == null || run.silver >= price;
     // A card that cannot be taken (its piece gone, or nothing left it can take) says why.
@@ -1593,7 +1609,7 @@
     const btns = choices && !sold
       ? `<div class="choices">${choices.map(c => `<button type="button" class="btn choice" data-act="${action}" data-id="${idx}.${c.i}" ${c.why || !afford ? `disabled title="${esc(c.why || '')}"` : ''}>${price != null ? `${spr('i_silver', '', '$')}${price} ` : ''}${esc(c.label)}</button>`).join('')}</div>`
       : `<button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford || full ? 'disabled' : ''}>${sold ? (action === 'stair' ? 'Taken' : 'Sold') : full ? 'Cannot' : price != null ? `${spr('i_silver', '', '$')}${price}` : o.kind === 'retrain' ? 'Retrain' : 'Take'}</button>`;
-    return `<article class="box card paper ${sold ? (action === 'stair' ? 'sold taken' : 'sold') : ''}${o.lane ? ' laned' : ''}" data-tip="offer:${action}:${idx}">${laneTag(o)}<span class="art">${art}</span><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
+    return `<article class="box card paper offer ${sold ? (action === 'stair' ? 'sold taken' : 'sold') : ''}">${head}<span class="art">${art}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
       ${btns}</article>`;
   }
   // The offer behind a card, for its details card.
@@ -1896,6 +1912,14 @@
     return (r.works ? `<p class="rnote"><b class="good">Works with:</b> ${esc(r.works)}${have(L.with)}</p>` : '')
       + (r.against ? `<p class="rnote"><b class="bad">Works against:</b> ${esc(r.against)}${have(L.against)}</p>` : '')
       + (L.replaces ? `<p class="rnote"><b class="amb">Standing Order:</b> replaces your ${esc(L.replaces)}.</p>` : '');
+  }
+  // A relic card's one short line: what of yours it works with, or against, only when you hold any (relicNotes in full).
+  function relicFit(id) {
+    if (!run || run.mode !== 'run' || !C.RELICS[id]) return '';
+    const L = C.relicLinks(id, { relics: run.relics, quirks: [].concat(...run.army.map(u => u.quirks)), types: run.army.map(u => u.type), party: run.startId });
+    return (L.with.length ? `<p class="rnote"><b class="good">Fits:</b> ${esc(L.with.join(', '))}</p>` : '')
+      + (L.against.length ? `<p class="rnote"><b class="bad">Clashes:</b> ${esc(L.against.join(', '))}</p>` : '')
+      + (L.replaces ? `<p class="rnote"><b class="amb">Replaces</b> your ${esc(L.replaces)}</p>` : '');
   }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);

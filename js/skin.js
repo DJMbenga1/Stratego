@@ -380,7 +380,7 @@
   A['plq-foe'] = plaque({ o: '#1a0d1e', d: '#a07ca8', m: '#d8bedc', l: '#eddcf0', h: '#fbf2fc' });
   A['plq-dim'] = plaque(M.slate);
   // Small tags (odds, labels).
-  for (const [k, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood], ['eld', M.violet], ['bone', M.bone]]) A['tag-' + k] = plaque(m);
+  for (const [k, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood], ['eld', M.violet], ['bone', M.bone], ['iron', M.iron]]) A['tag-' + k] = plaque(m);
 
   // Selection brackets: four corners and nothing between (no fill). They breathe in CSS.
   function brackets(m) {

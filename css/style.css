@@ -1043,3 +1043,18 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 /* On a phone the lineup (your column) comes before the board, so the pieces to choose are in sight. */
 @media (max-width: 899px) { .arena.lu .arena-in { grid-template-areas: "info" "acts" "yours" "theirs" "stage"; } }
 .rg.lu-bench { margin-bottom: 6px; }
+/* An offer card's head: a ribbon for what it is (a new piece, an upgrade, a relic, a provision) and a tag for its
+ * rarity. Offers open no details card, so they do not lift under the pointer. */
+.card.offer { padding-top: 6px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; align-self: stretch; flex-wrap: wrap; margin-bottom: 2px; }
+.ctag { font: 400 15px/14px var(--px); letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px 0; border-style: solid; border-width: var(--sk-tag-warn-bw); border-image: var(--sk-tag-warn); color: #23160a; white-space: nowrap; }
+.ctag.good { border-image: var(--sk-tag-good); color: #f4ffe8; }
+.ctag.eld { border-image: var(--sk-tag-eld); color: #fff4fd; }
+.ctag.iron { border-image: var(--sk-tag-iron); color: #e6dcbc; }
+.ctag.bone { border-image: var(--sk-tag-bone); color: #1a1410; }
+.card .art .art-rank {
+  position: absolute; right: -6px; bottom: -8px; font: 400 20px/1 var(--px); color: var(--brass-l); z-index: 2;
+  text-shadow: 2px 0 0 var(--void), -2px 0 0 var(--void), 0 2px 0 var(--void), 0 -2px 0 var(--void);
+}
+.card.offer p { font-size: 17px; }
+.card.offer .q-list { font-size: 15px; line-height: 1.3; }
