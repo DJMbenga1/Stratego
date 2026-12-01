@@ -1046,15 +1046,59 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 /* An offer card's head: a ribbon for what it is (a new piece, an upgrade, a relic, a provision) and a tag for its
  * rarity. Offers open no details card, so they do not lift under the pointer. */
 .card.offer { padding-top: 6px; }
-.card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; align-self: stretch; flex-wrap: wrap; margin-bottom: 2px; }
-.ctag { font: 400 15px/14px var(--px); letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px 0; border-style: solid; border-width: var(--sk-tag-warn-bw); border-image: var(--sk-tag-warn); color: #23160a; white-space: nowrap; }
-.ctag.good { border-image: var(--sk-tag-good); color: #f4ffe8; }
-.ctag.eld { border-image: var(--sk-tag-eld); color: #fff4fd; }
-.ctag.iron { border-image: var(--sk-tag-iron); color: #e6dcbc; }
-.ctag.bone { border-image: var(--sk-tag-bone); color: #1a1410; }
 .card .art .art-rank {
   position: absolute; right: -6px; bottom: -8px; font: 400 20px/1 var(--px); color: var(--brass-l); z-index: 2;
   text-shadow: 2px 0 0 var(--void), -2px 0 0 var(--void), 0 2px 0 var(--void), 0 -2px 0 var(--void);
 }
 .card.offer p { font-size: 17px; }
 .card.offer .q-list { font-size: 15px; line-height: 1.3; }
+/* ---------- Offer cards by rarity ----------
+ * The ribbon across the top is the rarity's colour (an upgrade's is iron); uncommon and better cards are printed on
+ * paper of their colour inside a band of it. Rare and legendary cards sparkle (a pixel sheet stepped through, each
+ * sparkle at its own moment); a legendary's band steps between two lights and a bar of light crosses its ribbon.
+ * Pixel art only: no glow, no gradient. */
+.card-head {
+  position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  align-self: stretch; margin: -2px -6px 2px; padding: 3px 10px 1px; flex-wrap: wrap;
+  font: 400 15px/16px var(--px); letter-spacing: .08em; text-transform: uppercase;
+  border-style: solid; border-width: var(--sk-tag-bone-bw); border-image: var(--sk-tag-bone); color: #1a1410;
+}
+.card-head.rb-iron { border-image: var(--sk-tag-iron); color: #e6dcbc; }
+.card-head.rb-uncommon { border-image: var(--sk-tag-good); color: #f4ffe8; }
+.card-head.rb-rare { border-image: var(--sk-tag-eld); color: #fff4fd; }
+.card-head.rb-legendary { border-image: var(--sk-tag-warn); color: #23160a; }
+.card.ck-piece.rc-common { border-image: var(--sk-card-piece-common); }
+.card.ck-piece.rc-uncommon { border-image: var(--sk-card-piece-uncommon); }
+.card.ck-piece.rc-rare { border-image: var(--sk-card-piece-rare); }
+.card.ck-piece.rc-legendary { border-image: var(--sk-card-piece-legendary); }
+.card.ck-piece.rc-legendary { animation: legend-piece calc(var(--tick) * 8) steps(1) infinite; }
+@keyframes legend-piece { 50% { border-image: var(--sk-card-piece-legendary-lit); } }
+.card.ck-relic.rc-common { border-image: var(--sk-card-relic-common); }
+.card.ck-relic.rc-uncommon { border-image: var(--sk-card-relic-uncommon); }
+.card.ck-relic.rc-rare { border-image: var(--sk-card-relic-rare); }
+.card.ck-relic.rc-legendary { border-image: var(--sk-card-relic-legendary); }
+.card.ck-relic.rc-legendary { animation: legend-relic calc(var(--tick) * 8) steps(1) infinite; }
+@keyframes legend-relic { 50% { border-image: var(--sk-card-relic-legendary-lit); } }
+.card.ck-plain.rc-uncommon { border-image: var(--sk-card-plain-uncommon); }
+.card.ck-plain.rc-rare { border-image: var(--sk-card-plain-rare); }
+.card.ck-plain.rc-legendary { border-image: var(--sk-card-plain-legendary); }
+.card.ck-plain.rc-legendary { animation: legend-plain calc(var(--tick) * 8) steps(1) infinite; }
+@keyframes legend-plain { 50% { border-image: var(--sk-card-plain-legendary-lit); } }
+.card.rc-rare .art, .card.rc-legendary .art { animation: art-bob calc(var(--tick) * 10) steps(2) infinite; }
+@keyframes art-bob { 50% { transform: translateY(-2px); } }
+.spark {
+  position: absolute; z-index: 3; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none;
+  background: var(--sk-spark-rare) 0 0 / 176px 22px no-repeat; image-rendering: pixelated;
+  animation: spark 1.6s steps(8) infinite;
+}
+.card.rc-legendary .spark { background-image: var(--sk-spark-legendary); animation-duration: 1.2s; }
+@keyframes spark { to { background-position: -176px 0; } }
+.card-head .shine {
+  position: absolute; top: 0; left: 0; width: 16px; height: 24px; pointer-events: none; image-rendering: pixelated;
+  background: var(--sk-shine) 0 0 / 16px 24px no-repeat; animation: shine 3s steps(24) infinite;
+}
+@keyframes shine { 0% { transform: translateX(-24px); } 50%, 100% { transform: translateX(440px); } }
+/* A rare or legendary card arrives with a flash: two steps bright, then itself. */
+.enter .card.rc-rare, .enter .card.rc-legendary { animation-name: card-flash; animation-duration: calc(var(--tick) * 4); animation-timing-function: steps(4); }
+@keyframes card-flash { 0%, 50% { filter: brightness(1.5); } }
+@media (prefers-reduced-motion: reduce) { .spark, .card-head .shine { display: none; } .card.offer.rc-legendary, .card.rc-rare .art, .card.rc-legendary .art { animation: none; } }

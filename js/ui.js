@@ -1531,15 +1531,22 @@
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
   // A piece's sprite with what is done to it (the slate of Teach, the coats of Retrain) in the corner.
   const badgeArt = (type, icon) => `${unitSpr('player', type)}<span class="art-badge">${spr(icon, '', '+')}</span>`;
-  /* What a card is, at a glance: a ribbon for its kind (a new piece, an upgrade to one you have, a relic, a
-   * provision) and a tag for its rarity (a relic's, or the ability a new piece comes with). */
-  const CARD_KIND = { piece: ['New piece', 'warn'], specialist: ['Specialist', 'warn'], upgrade: ['Upgrade', 'good'], relic: ['Relic', 'iron'], provision: ['Provision', 'bone'] };
-  const RARITY_TAG = { common: ['Common', 'bone'], uncommon: ['Uncommon', 'good'], rare: ['Rare', 'eld'], legendary: ['Legendary', 'warn'] };
+  /* What a card is, at a glance. Its paper says its kind (blue a new piece, rose a relic, bone the rest); a ribbon
+   * across its top, in its rarity's colour (a relic's, or the ability a new piece comes with; an upgrade's is iron),
+   * names both; the band round it is the rarity's colour too. Rare and legendary cards sparkle, and a legendary's
+   * band flickers and a bar of light crosses its ribbon. */
+  const CARD_KIND = { piece: 'New piece', specialist: 'Specialist', upgrade: 'Upgrade', relic: 'Relic', provision: 'Provision' };
+  const RARITY_WORD = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
   const TIER_RARITY = { 1: 'common', 2: 'uncommon', 3: 'rare' };
   function cardHead(kind, rarity, note) {
-    const k = CARD_KIND[kind], r = rarity && RARITY_TAG[rarity];
-    return `<div class="card-head"><span class="ctag ${k[1]}">${k[0]}${note ? ` · ${esc(note)}` : ''}</span>${r ? `<span class="ctag ${r[1]}">${r[0]}</span>` : ''}</div>`;
+    const tone = rarity || (kind === 'upgrade' ? 'iron' : 'common');
+    const shine = rarity === 'legendary' ? '<span class="shine" aria-hidden="true"></span>' : '';
+    return `<div class="card-head rb-${tone}"><span>${CARD_KIND[kind]}${note ? ` · ${esc(note)}` : ''}</span>${rarity ? `<span>${RARITY_WORD[rarity]}</span>` : ''}${shine}</div>`;
   }
+  // Sparkles on a rare or legendary card's frame, each at its own place and moment.
+  const SPARKS = [[2, 4], [98, 30], [1, 62], [97, 97], [55, 1], [30, 99]];   // on the frame, round the card
+  const sparkles = rarity => rarity === 'rare' || rarity === 'legendary'
+    ? SPARKS.slice(0, rarity === 'legendary' ? 6 : 3).map(([x, y], i) => `<span class="spark" aria-hidden="true" style="left:${x}%;top:${y}%;animation-delay:${-i * 0.37 - (x % 5) * 0.11}s"></span>`).join('') : '';
   // A role's rules on a card, without the "Rank 6." the art's corner and the title already show.
   const cardRules = t => C.rulesLine('player', t).replace(/^Rank \d+\. /, '');
   // A piece's art with its rank in the corner, as on the board.
@@ -1548,17 +1555,19 @@
    * for each, data-id "index.choice"; the rest one button. `sold` marks a card already taken (the trader's sold,
    * the stair's taken). No details card opens over an offer: the card says all it needs. */
   function offerCard(o, action, idx, price, sold) {
-    let art, title, text = '', extra = '', choices = null, head;
+    let art, title, text = '', extra = '', choices = null, head, rarity = null;
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') {
       art = rankedArt(o.type); title = pl('player', o.type); text = cardRules(o.type);
       const q = (o.quirks || [])[0];
-      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
+      rarity = q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null;
+      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
       if (o.quirks && o.quirks.length) extra = quirkLines(o.quirks);
     }
     else if (o.kind === 'relic') {
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
-      head = r.rarity === 'provision' ? cardHead('provision') : cardHead('relic', RARITY_TAG[r.rarity] ? r.rarity : 'common');
+      rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
+      head = rarity ? cardHead('relic', rarity) : cardHead('provision');
       extra = relicNotes(o.id);
     }
     else if (o.kind === 'refit' && o.choices) {
@@ -1606,7 +1615,10 @@
     const btns = choices && !sold
       ? `<div class="choices">${choices.map(c => `<button type="button" class="btn choice" data-act="${action}" data-id="${idx}.${c.i}" ${c.why || !afford ? `disabled title="${esc(c.why || '')}"` : ''}>${price != null ? `${spr('i_silver', '', '$')}${price} ` : ''}${esc(c.label)}</button>`).join('')}</div>`
       : `<button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford || full ? 'disabled' : ''}>${sold ? (action === 'stair' ? 'Taken' : 'Sold') : full ? 'Cannot' : price != null ? `${spr('i_silver', '', '$')}${price}` : o.kind === 'retrain' ? 'Retrain' : 'Take'}</button>`;
-    return `<article class="box card paper offer ${sold ? (action === 'stair' ? 'sold taken' : 'sold') : ''}">${head}<span class="art">${art}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
+    // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
+    const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : 'plain';
+    const look = ck === 'plain' && !(rarity && rarity !== 'common') ? '' : `ck-${ck} rc-${rarity || 'common'}`;
+    return `<article class="box card paper offer ${look} ${sold ? (action === 'stair' ? 'sold taken' : 'sold') : ''}">${sold ? '' : sparkles(rarity)}${head}<span class="art">${art}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
       ${btns}</article>`;
   }
   // The offer behind a card, for its details card.
