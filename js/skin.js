@@ -1,0 +1,705 @@
+/* None of Us May Wake: the interface's pixel art ("the skin"). See docs/ART_DIRECTION.md.
+ *
+ * Every frame, button, token, marker and texture of the interface is drawn here, pixel by pixel, at one
+ * logical pixel = U (2) CSS pixels, and handed to the stylesheet as CSS custom properties:
+ *   --sk-<name>      a complete border-image value (nine-slice: url, slices, fill, widths, repeat)
+ *   --sk-<name>-bw   the matching border-width
+ *   --sk-<name>      for plain images: url(...) and --sk-<name>-size its size at U
+ * Light comes from the top left, always. Frames are built from bevel profiles (a list of colours from the
+ * outside in, per side); ornaments from silhouettes that shade() lights automatically, so every asset obeys
+ * the same light. Icons go into FD.SpriteData like the rest of the art.
+ */
+(function (root) {
+  'use strict';
+  const FD = root.FD = root.FD || {};
+  const U = 2;
+  const hasDOM = typeof document !== 'undefined' && !!document.createElement;
+
+  /* ---------- Materials: outline, dark, mid, light, highlight ---------- */
+  const M = {
+    oak: { o: '#08060a', d: '#1f1410', m: '#33211a', l: '#4a3124', h: '#664632' },
+    brass: { o: '#140c06', d: '#5c3f16', m: '#946b2a', l: '#c89c48', h: '#f0d98c' },
+    violet: { o: '#0d0610', d: '#3e1c4a', m: '#6b2f78', l: '#a04fae', h: '#e0a0e8' },
+    slate: { o: '#07060b', d: '#16141d', m: '#24212e', l: '#353042', h: '#4b4559' },
+    iron: { o: '#07060b', d: '#1c1826', m: '#2c2739', l: '#433b52', h: '#655b75' },
+    paper: { o: '#2a1f17', d: '#9c8a64', m: '#cfc19b', l: '#e2d6b4', h: '#efe6cc' },
+    bone: { o: '#1a1410', d: '#8c7b58', m: '#c9b994', l: '#e2d6b4', h: '#f6efd9' },
+    blood: { o: '#1a0508', d: '#5a1218', m: '#8f1f27', l: '#c23a40', h: '#ef7b72' },
+    moss: { o: '#0a1a10', d: '#1f3b2c', m: '#2f5e3f', l: '#4f8a4f', h: '#8fc26a' },
+    amber: { o: '#2a1404', d: '#8a4a17', m: '#c8741f', l: '#f2a93b', h: '#ffd27a' },
+    chalk: { o: '#07060b', d: '#857b6c', m: '#c2b597', l: '#e2d6b4', h: '#f6efd9' },
+  };
+  const VEL = { base: '#14111b', twill: '#17131f', shade: '#0d0a12', lit: '#1e1929' };
+
+  /* ---------- A pixel grid ---------- */
+  const grid = (w, h) => ({ w, h, px: new Array(w * h).fill(null) });
+  const get = (g, x, y) => (x < 0 || y < 0 || x >= g.w || y >= g.h) ? null : g.px[y * g.w + x];
+  const put = (g, x, y, c) => { if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.px[y * g.w + x] = c; };
+  function hash(a, b, c) {
+    let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul((c | 0) + 7, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  const mod = (a, n) => ((a % n) + n) % n;
+
+  /* shade(): stamp a silhouette, lit from the top left.
+   * rows: strings; '.' is empty. mats: char -> material (shaded) or '#rrggbb' (literal).
+   * A material pixel is highlight on a top edge, light on a left edge, dark on a bottom or right edge, mid inside.
+   * '*' pixels are rivets (a 2x2 dome of the rivet material, lit on its own). '+' is incised: the groove is the
+   * material's outline colour and the lip below and right of it catches the light. Empty pixels beside a
+   * shaded pixel get its outline unless opts.outline is false. flipX / flipY mirror the shape before lighting. */
+  function shade(g, rows, mats, ox, oy, opts) {
+    opts = opts || {};
+    const h = rows.length, w = rows[0].length;
+    const ch = (x, y) => {
+      if (x < 0 || y < 0 || x >= w || y >= h) return '.';
+      return rows[opts.flipY ? h - 1 - y : y][opts.flipX ? w - 1 - x : x] || '.';
+    };
+    const full = (x, y) => ch(x, y) !== '.';
+    const base = opts.base || mats[Object.keys(mats).find(k => typeof mats[k] === 'object')];
+    const riv = opts.rivet || base;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const c = ch(x, y);
+      if (c === '.') {
+        if (opts.outline === false) continue;
+        for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+          const n = ch(x + dx, y + dy), m = n === '*' || n === '+' ? base : mats[n];
+          if (n !== '.' && m && typeof m === 'object') { put(g, ox + x, oy + y, m.o); break; }
+        }
+        continue;
+      }
+      if (c === '*') {
+        const r = (xx, yy) => ch(xx, yy) === '*';
+        put(g, ox + x, oy + y, !r(x, y - 1) && !r(x - 1, y) ? riv.h : !r(x + 1, y) && !r(x, y + 1) ? riv.o : !r(x, y - 1) ? riv.l : riv.d);
+        continue;
+      }
+      if (c === '+') { put(g, ox + x, oy + y, base.o); continue; }
+      const m = mats[c];
+      if (!m) continue;
+      if (typeof m === 'string') { put(g, ox + x, oy + y, m); continue; }
+      const up = full(x, y - 1), left = full(x - 1, y), down = full(x, y + 1), right = full(x + 1, y);
+      let col = !up ? m.h : !left ? m.l : (!down || !right) ? m.d : m.m;
+      if (up && left && (ch(x, y - 1) === '+' || ch(x - 1, y) === '+')) col = m.h;   // the lit lip of a groove
+      if (up && left && ch(x, y - 1) === '*') col = m.d;                              // a rivet's shadow
+      put(g, ox + x, oy + y, col);
+    }
+    return g;
+  }
+
+  /* frame(): a nine-slice frame from bevel profiles. Slices t r b l, an edge tile of e pixels between the
+   * corners, profiles per side (outside in; an entry is a colour, null, or fn(along, depth, x, y)), a fill
+   * (colour or fn(x, y) over an e-pixel tile), a hard shadow of `shadow` pixels down and right, and post(g). */
+  function frame(spec) {
+    const { t, r, b, l } = spec, e = spec.e || 16, sh = spec.shadow || 0;
+    const W = l + e + r, H = t + e + b, g = grid(W + sh, H + sh), P = spec.p;
+    const PRI = { bottom: 0, right: 1, top: 2, left: 3 };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = [];
+      if (y < t) c.push(['top', y]);
+      if (H - 1 - y < b) c.push(['bottom', H - 1 - y]);
+      if (x < l) c.push(['left', x]);
+      if (W - 1 - x < r) c.push(['right', W - 1 - x]);
+      if (!c.length) {
+        const f = spec.fill;
+        put(g, x, y, typeof f === 'function' ? f(mod(x - l, e), mod(y - t, e), x, y) : f === undefined ? null : f);
+        continue;
+      }
+      c.sort((p, q) => p[1] - q[1] || PRI[p[0]] - PRI[q[0]]);
+      const [side, d] = c[0], prof = P[side];
+      const v = prof[d];
+      const along = side === 'top' || side === 'bottom' ? mod(x - l, e) : mod(y - t, e);
+      put(g, x, y, typeof v === 'function' ? v(along, d, x, y) : v === undefined ? null : v);
+    }
+    if (sh) dropShadow(g, sh);
+    if (spec.post) spec.post(g, W, H);
+    return { g, slice: [t, r + sh, b + sh, l], fill: spec.fill !== undefined && !spec.nofill };
+  }
+  function dropShadow(g, n, col) {
+    const src = g.px.slice(), at = (x, y) => (x < 0 || y < 0 || x >= g.w || y >= g.h) ? null : src[y * g.w + x];
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+      if (at(x, y)) continue;
+      for (let k = 1; k <= n; k++) if (at(x - k, y - k) && !/^rgba/.test(at(x - k, y - k))) { put(g, x, y, col || 'rgba(4,3,8,.55)'); break; }
+    }
+  }
+  // Cut a corner off at 45 degrees (n pixels) and outline the cut.
+  function notch(g, n, corners, oc, W, H) {
+    W = W || g.w; H = H || g.h;
+    for (const k of corners) for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
+      const x = k[0] ? W - 1 - j : j, y = k[1] ? H - 1 - i : i;
+      put(g, x, y, null);
+      if (j === n - i - 1 && oc) put(g, k[0] ? x - 1 : x + 1, y, oc);
+    }
+  }
+
+  /* ---------- Textures ---------- */
+  const twill = (x, y) => mod(x + y, 4) === 0 ? VEL.twill : (mod(x - y, 8) === 0 && hash(x, y) < 0.5) ? '#120f18' : VEL.base;
+  // Oak grain: long streaks along the board, broken at random, the same every 16 pixels.
+  const grain = (m, dark, seed) => (a, d) => hash(d + seed, Math.floor(mod(a + d * 5, 16) / (3 + (d % 3)))) < 0.32 ? dark : m;
+  // Paper: a few short fibres along the grain, not noise.
+  const paperFill = (x, y) => {
+    const f = hash(Math.floor(x / 3), y, 3);
+    if (f < 0.045 && x % 3 !== 2) return '#c4b58e';
+    return hash(x, y, 4) > 0.993 ? '#ddd2b0' : M.paper.m;
+  };
+
+  /* ---------- The assets ---------- */
+  const A = {};   // name -> { g, slice, fill } (frames) or { g } (images)
+
+  // The party's panel: oak, a groove, a recessed velvet interior; brass caps on the corners.
+  function capTL(mat) {
+    return {
+      rows: [
+        'BBBBBBBB.',
+        'BBBBBBBB.',
+        'BB**BBB..',
+        'BB**BB...',
+        'BBBBB....',
+        'BBBB.....',
+        'BBB......',
+        'BB.......',
+        '.........',
+      ], mats: { B: mat }, rivet: mat,
+    };
+  }
+  function stampCorners(g, cap, W, H, inset) {
+    const w = cap.rows[0].length, h = cap.rows.length, i = inset || 0;
+    shade(g, cap.rows, cap.mats, i, i, { rivet: cap.rivet });
+    shade(g, cap.rows, cap.mats, W - w - i, i, { flipX: true, rivet: cap.rivet });
+    shade(g, cap.rows, cap.mats, i, H - h - i, { flipY: true, rivet: cap.rivet });
+    shade(g, cap.rows, cap.mats, W - w - i, H - h - i, { flipX: true, flipY: true, rivet: cap.rivet });
+  }
+  function panel(capMat, wood) {
+    const o = wood || M.oak;
+    const lit = [o.o, o.h, o.l, grain(o.m, o.d, 1), grain(o.m, o.d, 2), o.d, '#050306', VEL.shade];
+    const dark = [o.o, '#170e0b', grain(o.m, o.d, 3), grain(o.m, o.d, 4), o.l, '#5a3d2c', '#050306', VEL.lit];
+    return frame({
+      t: 8, r: 8, b: 8, l: 8, e: 16, shadow: 2, fill: twill,
+      p: { top: lit, left: lit, bottom: dark, right: dark },
+      post: (g, W, H) => stampCorners(g, capTL(capMat), W, H),
+    });
+  }
+  A.panel = panel(M.brass);
+  A['panel-foe'] = panel(M.violet);
+  // A plain oak panel without fittings, for the many small boxes.
+  A.plank = frame({
+    t: 6, r: 6, b: 6, l: 6, e: 16, shadow: 1, fill: twill,
+    p: {
+      top: [M.oak.o, M.oak.h, grain(M.oak.l, M.oak.m, 5), M.oak.d, '#050306', VEL.shade],
+      left: [M.oak.o, M.oak.l, grain(M.oak.m, M.oak.d, 6), M.oak.d, '#050306', VEL.shade],
+      bottom: [M.oak.o, '#170e0b', grain(M.oak.m, M.oak.d, 7), M.oak.l, '#050306', VEL.lit],
+      right: [M.oak.o, '#170e0b', grain(M.oak.m, M.oak.d, 8), M.oak.l, '#050306', VEL.lit],
+    },
+    post: g => notch(g, 2, [[0, 0], [1, 0], [0, 1], [1, 1]], null, g.w - 1, g.h - 1),
+  });
+
+  // A thin oak rail for the bars across the screen (the HUD, the fight's bar): less wood, more room for the board.
+  A.rail = frame({
+    t: 4, r: 4, b: 4, l: 4, e: 16, shadow: 1, fill: twill,
+    p: {
+      top: [M.oak.o, M.oak.h, grain(M.oak.l, M.oak.m, 12), '#050306'],
+      left: [M.oak.o, M.oak.l, grain(M.oak.m, M.oak.d, 13), '#050306'],
+      bottom: [M.oak.o, '#170e0b', grain(M.oak.m, M.oak.d, 14), '#050306'],
+      right: [M.oak.o, '#170e0b', grain(M.oak.m, M.oak.d, 15), '#050306'],
+    },
+    post: (g, W, H) => {
+      // Small brass studs at the corners.
+      for (const [x, y] of [[1, 1], [W - 3, 1], [1, H - 3], [W - 3, H - 3]]) { put(g, x, y, M.brass.h); put(g, x + 1, y, M.brass.l); put(g, x, y + 1, M.brass.l); put(g, x + 1, y + 1, M.brass.d); }
+    },
+  });
+  // A thin slip of old paper (the coach's note).
+  A.slip = frame({
+    t: 3, r: 3, b: 3, l: 3, e: 16, shadow: 1,
+    fill: (x, y) => { const f = hash(Math.floor(x / 3), y, 9); return f < 0.05 && x % 3 !== 2 ? '#ad9a6e' : '#bba979'; },
+    p: {
+      top: [M.paper.o, '#d9cca6', '#c7b78c'], left: [M.paper.o, '#d9cca6', '#c7b78c'],
+      bottom: [M.paper.o, '#7c6a48', '#a08e66'], right: [M.paper.o, '#7c6a48', '#a08e66'],
+    },
+  });
+  // A catalogue card: bone paper, a thin dark edge, a dog-ear at the top right.
+  A.paper = frame({
+    t: 5, r: 5, b: 5, l: 5, e: 16, shadow: 2, fill: paperFill,
+    p: {
+      top: [M.paper.o, M.paper.h, M.paper.l, M.paper.m, M.paper.m],
+      left: [M.paper.o, M.paper.h, M.paper.l, M.paper.m, M.paper.m],
+      bottom: [M.paper.o, M.paper.d, '#bfb18b', M.paper.m, M.paper.m],
+      right: [M.paper.o, M.paper.d, '#bfb18b', M.paper.m, M.paper.m],
+    },
+    post: (g, W) => {
+      // The dog-ear: the corner folds down and left; its back shows darker.
+      for (let y = 0; y < 5; y++) for (let x = W - 5; x < W; x++) {
+        const k = x - (W - 5), inCut = k > y;
+        if (inCut) put(g, x, y, k === y + 1 ? M.paper.o : null);
+        else put(g, x, y, k === y ? M.paper.o : (k === 0 || y === 4) ? M.paper.o : '#b4a47c');
+      }
+      put(g, W, 1, null); put(g, W, 2, null); put(g, W, 3, null); put(g, W + 1, 2, null); put(g, W + 1, 3, null);
+    },
+  });
+  // A darker card (the coach's note, a sealed page): the same paper, aged.
+  A['paper-old'] = frame({
+    t: 5, r: 5, b: 5, l: 5, e: 16, shadow: 2,
+    fill: (x, y) => { const v = hash(x, y, 9); return v < 0.05 ? '#a8966c' : v > 0.98 ? '#cdbf98' : '#bba979'; },
+    p: {
+      top: [M.paper.o, '#d9cca6', '#c7b78c', '#bba979', '#bba979'],
+      left: [M.paper.o, '#d9cca6', '#c7b78c', '#bba979', '#bba979'],
+      bottom: [M.paper.o, '#7c6a48', '#a08e66', '#bba979', '#bba979'],
+      right: [M.paper.o, '#7c6a48', '#a08e66', '#bba979', '#bba979'],
+    },
+  });
+
+  // The board's housing: carved slate blocks with seams, a groove where the floor sits, corner stones with an eye.
+  const seam = (m, d) => (a, dep) => (a === 0 && dep >= 1 && dep <= 6) ? d : (a === 1 && dep >= 1 && dep <= 6) ? M.slate.h : m;
+  const S = M.slate;
+  A.stone = frame({
+    t: 10, r: 10, b: 10, l: 10, e: 16, shadow: 2, fill: '#0b0a10',
+    p: {
+      top: [S.o, S.h, seam(S.l, S.o), seam(S.m, S.o), seam(S.m, S.o), seam(S.m, S.o), seam(S.m, S.o), S.d, '#050408', '#09080d'],
+      left: [S.o, S.l, seam(S.l, S.o), seam(S.m, S.o), seam(S.m, S.o), seam(S.m, S.o), seam(S.m, S.o), S.d, '#050408', '#09080d'],
+      bottom: [S.o, '#0f0d15', seam(S.d, S.o), seam(S.m, S.o), seam(S.m, S.o), seam(S.m, S.o), seam(S.m, S.o), S.l, '#050408', '#14121b'],
+      right: [S.o, '#0f0d15', seam(S.d, S.o), seam(S.m, S.o), seam(S.m, S.o), seam(S.m, S.o), seam(S.m, S.o), S.l, '#050408', '#14121b'],
+    },
+    post: (g, W, H) => {
+      const stone = [
+        '.SSSSSSSS.',
+        'SSSSSSSSSS',
+        'SSS+++SSSS',
+        'SS+SSS+SSS',
+        'S+SS++S+SS',
+        'SS+SSS+SSS',
+        'SSS+++SSSS',
+        'SSSSSSSSSS',
+        '.SSSSSSSS.',
+      ];
+      const ms = { S: { o: S.o, d: S.d, m: S.l, l: S.h, h: '#5f5870' } };
+      for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const ox = fx ? W - 11 : 1, oy = fy ? H - 10 : 1;
+        shade(g, stone, ms, ox, oy, { base: ms.S });
+      }
+    },
+  });
+
+  // An inset well (the report, counters): its top-left inner edge in shadow, its lower lip lit.
+  A.inset = frame({
+    t: 3, r: 3, b: 3, l: 3, e: 8, fill: '#0b0910',
+    p: {
+      top: ['#2b2438', '#050408', '#08070c'], left: ['#2b2438', '#050408', '#08070c'],
+      bottom: ['#3d3150', '#050408', '#110e17'], right: ['#3d3150', '#050408', '#110e17'],
+    },
+  });
+
+  // Buttons: a raised plate with a 2-pixel thickness below; hover brightens the face; pressed loses the
+  // thickness (the button also drops 2 pixels in CSS, so the face sinks into it).
+  function plate(m, state) {
+    const T = m === M.brass ? '#3a270c' : m === M.violet ? '#25102c' : m === M.blood ? '#2e0a0e' : '#100e17';
+    const hov = state === 'hover', down = state === 'down';
+    const face = hov ? m.l : m.m, line = hov ? m.m : m.d, lip = hov ? m.h : m.l;
+    // An engraved border runs round the face, one pixel in: dark on the groove, lit on the lip inside it.
+    const p = {
+      top: down ? [m.o, m.d, face, line, lip, face] : [m.o, m.h, face, line, lip, face],
+      left: [m.o, down ? m.m : (hov ? m.h : m.l), line, lip],
+      right: [m.o, m.d, face, line],
+      bottom: down ? [null, null, m.o, face, line, face] : [m.o, T, T, m.d, line, face],
+    };
+    return frame({ t: 6, r: 4, b: 6, l: 4, e: 8, fill: face, p, post: g => { notch(g, 1, [[0, 0], [1, 0]], null, g.w, g.h); notch(g, 1, [[0, 1], [1, 1]], null, g.w, down ? g.h - 2 : g.h); } });
+  }
+  for (const [k, m] of [['brass', M.brass], ['iron', M.iron], ['violet', M.violet], ['blood', M.blood]]) {
+    A['btn-' + k] = plate(m, 'up'); A['btn-' + k + '-hover'] = plate(m, 'hover'); A['btn-' + k + '-down'] = plate(m, 'down');
+  }
+  // A toggled mode: violet, held down, its rim lit.
+  A['btn-on'] = frame({
+    t: 6, r: 4, b: 6, l: 4, e: 8, fill: M.violet.l,
+    p: {
+      top: [M.violet.o, M.violet.h, M.violet.l, M.violet.m, M.violet.h, M.violet.l], left: [M.violet.o, M.violet.h, M.violet.m, M.violet.h],
+      right: [M.violet.o, M.violet.h, M.violet.l, M.violet.m], bottom: [null, null, M.violet.o, M.violet.h, M.violet.m, M.violet.l],
+    },
+  });
+  A['btn-off'] = frame({
+    t: 6, r: 4, b: 6, l: 4, e: 8, fill: '#1b1823',
+    p: {
+      top: ['#0b0a10', '#14121a', '#1b1823', '#1b1823', '#1b1823', '#1b1823'], left: ['#0b0a10', '#24202e', '#1b1823', '#1b1823'],
+      right: ['#0b0a10', '#14121a', '#1b1823', '#1b1823'], bottom: [null, null, '#0b0a10', '#14121a', '#1b1823', '#1b1823'],
+    },
+  });
+
+  // A keycap for the hotkey hints.
+  A.key = frame({
+    t: 2, r: 2, b: 3, l: 2, e: 4, fill: M.bone.m,
+    p: { top: [M.bone.o, M.bone.h], left: [M.bone.o, M.bone.l], right: [M.bone.o, M.bone.d], bottom: [M.bone.o, '#5c4f38', M.bone.d] },
+    post: g => notch(g, 1, [[0, 0], [1, 0], [0, 1], [1, 1]]),
+  });
+
+  // Folder tabs on the HUD: the open one is brass and joins the rail; the others sit back in oak.
+  function tab(m, on) {
+    return frame({
+      t: 3, r: 3, b: 2, l: 3, e: 8, fill: on ? m.m : m.m,
+      p: {
+        top: [m.o, m.h, m.l], left: [m.o, m.l, m.m], right: [m.o, m.d, m.m],
+        bottom: on ? [m.m, m.m] : [m.o, m.d],
+      },
+      post: g => notch(g, 2, [[0, 0], [1, 0]], m.o),
+    });
+  }
+  A.tab = tab(M.oak, false);
+  A['tab-on'] = tab(M.brass, true);
+
+  // Board tokens: a rimmed tile with a 2-pixel thickness, standing on the floor with its shadow.
+  function token(rim, face, inner) {
+    return frame({
+      t: 4, r: 4, b: 6, l: 4, e: 8, shadow: 1, fill: face,
+      p: {
+        top: [rim.o, rim.h, rim.l, inner.s], left: [rim.o, rim.l, rim.m, inner.s],
+        right: [rim.o, rim.d, rim.m, inner.l], bottom: [rim.o, '#0a0709', rim.o === M.slate.o ? '#100e16' : rim.d, rim.d, rim.m, inner.l],
+      },
+      post: g => notch(g, 2, [[0, 0], [1, 0], [0, 1], [1, 1]], rim.o, g.w - 1, g.h - 1),
+    });
+  }
+  A['tok-you'] = token(M.brass, '#1e1510', { s: '#120c09', l: '#2c2018' });
+  A['tok-foe'] = token(M.violet, '#170d1d', { s: '#0d0711', l: '#26152e' });
+  A['tok-hidden'] = token(M.slate, '#0f0d15', { s: '#08070c', l: '#1b1824' });
+  A['tok-unveiled'] = token({ o: '#0d0610', d: '#2a1832', m: '#3e2a48', l: '#55405f', h: '#6f5a78' }, '#120c16', { s: '#0a070d', l: '#1d1424' });
+  // Small chips for the army columns.
+  function chip(rim, face) {
+    return frame({
+      t: 2, r: 2, b: 3, l: 2, e: 8, shadow: 1, fill: face,
+      p: { top: [rim.o, rim.h], left: [rim.o, rim.l], right: [rim.o, rim.d], bottom: [rim.o, rim.d === M.slate.d ? '#0c0b11' : '#0a0709', rim.d] },
+      post: g => notch(g, 1, [[0, 0], [1, 0], [0, 1], [1, 1]], null, g.w - 1, g.h - 1),
+    });
+  }
+  A['chip-you'] = chip(M.brass, '#1e1510');
+  A['chip-foe'] = chip(M.violet, '#170d1d');
+  A['chip-hidden'] = chip(M.slate, '#0b0a10');
+  A['chip-dead'] = chip({ o: '#07060b', d: '#100e15', m: '#16141d', l: '#1d1a26', h: '#24212e' }, '#0d0b11');
+  // Rank plaques: brass for yours, bone for theirs.
+  function plaque(m) {
+    return frame({
+      t: 2, r: 2, b: 3, l: 2, e: 4, fill: m.m,
+      p: { top: [m.o, m.h], left: [m.o, m.l], right: [m.o, m.d], bottom: [m.o, m.o, m.d] },
+      post: g => notch(g, 1, [[0, 0], [1, 0], [0, 1], [1, 1]]),
+    });
+  }
+  A['plq-you'] = plaque(M.brass);
+  A['plq-foe'] = plaque({ o: '#1a0d1e', d: '#a07ca8', m: '#d8bedc', l: '#eddcf0', h: '#fbf2fc' });
+  A['plq-dim'] = plaque(M.slate);
+  // Small tags (odds, labels).
+  for (const [k, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood], ['eld', M.violet], ['bone', M.bone]]) A['tag-' + k] = plaque(m);
+
+  // Selection brackets: four corners and nothing between (no fill). They breathe in CSS.
+  function brackets(m) {
+    const n = 6, e = 4, W = n * 2 + e, g = grid(W, W);
+    const arm = [];
+    for (let y = 0; y < n; y++) { let s = ''; for (let x = 0; x < n; x++) s += (x >= 1 && x <= 2 && y >= 1 && y <= 5) || (y >= 1 && y <= 2 && x >= 1 && x <= 5) ? 'B' : '.'; arm.push(s); }
+    const ms = { B: m };
+    shade(g, arm, ms, 0, 0);
+    shade(g, arm, ms, W - n, 0, { flipX: true });
+    shade(g, arm, ms, 0, W - n, { flipY: true });
+    shade(g, arm, ms, W - n, W - n, { flipX: true, flipY: true });
+    return { g, slice: [n, n, n, n], fill: false };
+  }
+  A['brk-sel'] = brackets(M.amber);
+  A['brk-atk'] = brackets(M.blood);
+  A['brk-alt'] = brackets(M.violet);
+  A['brk-cur'] = brackets(M.chalk);
+
+  // Sanity: a glass tube between brass caps.
+  A.tube = frame({
+    t: 2, r: 4, b: 2, l: 4, e: 8, fill: '#0b0910',
+    p: {
+      top: ['#0a0810', '#3d3852'], bottom: ['#0a0810', '#1d1a28'],
+      left: [M.brass.o, M.brass.h, M.brass.l, M.brass.d], right: [M.brass.o, M.brass.l, M.brass.m, M.brass.d],
+    },
+  });
+
+  // Shelves for the army columns: a plank the chips stand on (a 3-slice, horizontal).
+  A.shelf = frame({
+    t: 0, r: 3, b: 4, l: 3, e: 16, fill: null,
+    p: {
+      top: [], bottom: [M.oak.o, '#170e0b', grain(M.oak.m, M.oak.d, 11), M.oak.h],
+      left: [M.oak.o, M.oak.d, M.oak.d], right: [M.oak.o, M.oak.d, M.oak.d],
+    },
+    nofill: true,
+    post: (g, W, H) => { for (let y = 0; y < H - 4; y++) for (let x = 0; x < W; x++) put(g, x, y, null); },
+  });
+
+  // The latest event's line: a narrow ribbon of paper is too bright; a velvet slot with a lit lip instead.
+  A.slot = frame({
+    t: 2, r: 2, b: 2, l: 2, e: 8, fill: '#100d16',
+    p: { top: ['#07060b', '#0a0810'], left: ['#07060b', '#0a0810'], bottom: ['#2a2338', '#15111c'], right: ['#2a2338', '#15111c'] },
+  });
+
+  /* ---------- Plain images ---------- */
+  const I = {};
+  // A separator: a brass rule, and an eye between two diamonds for its middle.
+  I.rule = (() => { const g = grid(8, 5); for (let x = 0; x < 8; x++) { put(g, x, 1, M.brass.o); put(g, x, 2, x % 4 === 0 ? M.brass.h : M.brass.l); put(g, x, 3, M.brass.d); put(g, x, 4, 'rgba(4,3,8,.55)'); } return g; })();
+  I.ornament = (() => {
+    const g = grid(23, 9);
+    shade(g, [
+      '.....................',
+      '..B......BBB......B..',
+      '.BBB...BBEEEBB...BBB.',
+      'BBBBB.BEEKKKEEB.BBBBB',
+      '.BBB...BBEEEBB...BBB.',
+      '..B......BBB......B..',
+      '.....................',
+    ], { B: M.brass, E: M.bone, K: '#2a0f30' }, 1, 1);
+    put(g, 11, 4, M.violet.h);
+    return g;
+  })();
+  // A move target: a brass lozenge on the floor.
+  I.move = (() => { const g = grid(9, 9); shade(g, ['...B...', '..BBB..', '.BBBBB.', 'BBBBBBB', '.BBBBB.', '..BBB..', '...B...'], { B: M.amber }, 1, 1); return g; })();
+  // A deployment swap target.
+  I.swap = (() => { const g = grid(9, 9); shade(g, ['...B...', '..B.B..', '.B...B.', 'B.....B', '.B...B.', '..B.B..', '...B...'], { B: M.amber }, 1, 1); return g; })();
+  // Status gems.
+  for (const [k, m] of [['good', M.moss], ['bad', M.blood], ['warn', M.amber], ['eld', M.violet], ['dim', M.slate]]) {
+    I['gem-' + k] = (() => { const g = grid(8, 8); shade(g, ['.GGGG.', 'GGGGGG', 'GGGGGG', 'GGGGGG', '.GGGG.', '..GG..'], { G: m }, 1, 1); put(g, 2, 2, '#ffffff'); return g; })();
+  }
+  // A punched hole for the catalogue cards.
+  I.hole = (() => { const g = grid(8, 6); shade(g, ['.HHHH.', 'HHHHHH', 'HHHHHH', '.HHHH.'], { H: { o: M.paper.d, h: '#07060b', l: '#07060b', m: '#140f12', d: '#3a2d22' } }, 1, 1); return g; })();
+  // A strike for the fallen in the army columns: a red cross drawn in pixels.
+  I.strike = (() => {
+    const g = grid(16, 16);
+    for (let i = 1; i < 15; i++) { put(g, i, i, M.blood.l); put(g, 15 - i, i, M.blood.l); put(g, i + 1, i, M.blood.o); put(g, 14 - i, i, M.blood.o); }
+    return g;
+  })();
+  // The pin that holds the coach's note.
+  I.pin = (() => { const g = grid(9, 10); shade(g, ['..RRR..', '.RRRRR.', '.RRRRR.', '..RRR..', '...K...', '...K...', '...K...'], { R: M.blood, K: '#6b6478' }, 1, 1); return g; })();
+
+  // Background: the stacks, books on dark shelves between the uprights of a bookcase, barely lit.
+  I['tex-stacks'] = (() => {
+    const W = 160, H = 72, g = grid(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(g, x, y, '#0b0910');
+    const plank = 66;
+    const tones = ['#100d15', '#110e17', '#0f0c14', '#13101a', '#120e16'];
+    let x = 5, i = 0;
+    while (x < W - 1) {
+      const w = 2 + Math.floor(hash(i, 3) * 3);
+      if (hash(i, 17) < 0.1) { x += 2 + Math.floor(hash(i, 5) * 5); i++; continue; }
+      const top = plank - 30 - Math.floor(hash(i, 7) * 16), tone = tones[Math.floor(hash(i, 11) * tones.length)];
+      const band = top + 4 + Math.floor(hash(i, 13) * 8);
+      const lean = hash(i, 19) < 0.06 && w === 2;
+      for (let yy = top; yy < plank; yy++) for (let xx = x; xx < Math.min(W, x + w); xx++) {
+        const sx = lean ? xx + Math.floor((plank - yy) / 10) : xx;
+        let c = tone;
+        if (xx === x) c = '#09070c';
+        if (yy === top) c = '#16121b';
+        if (yy === band && w > 2) c = '#17121c';
+        put(g, Math.min(W - 1, sx), yy, c);
+      }
+      x += w; i++;
+    }
+    for (let x2 = 0; x2 < W; x2++) { put(g, x2, plank, '#120e17'); put(g, x2, plank + 1, '#0e0b12'); for (let y = plank + 2; y < H; y++) put(g, x2, y, '#08060b'); }
+    // The bookcase's upright.
+    for (let y = 0; y < H; y++) { put(g, 0, y, '#08060b'); put(g, 1, y, '#141019'); put(g, 2, y, '#100c14'); put(g, 3, y, '#0d0a11'); put(g, 4, y, '#08060b'); }
+    return g;
+  })();
+  // The map: a dark survey chart with a faint grid.
+  I['tex-chart'] = (() => {
+    const W = 64, H = 64, g = grid(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = hash(x, y, 21);
+      let c = v < 0.06 ? '#2b2119' : v > 0.97 ? '#221a13' : '#261e17';
+      if (x % 16 === 0 || y % 16 === 0) c = (x + y) % 2 ? '#2e241b' : '#2b2219';
+      put(g, x, y, c);
+    }
+    return g;
+  })();
+  I['tex-paper'] = (() => { const g = grid(16, 16); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) put(g, x, y, paperFill(x, y)); return g; })();
+  I['tex-velvet'] = (() => { const g = grid(16, 16); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) put(g, x, y, twill(x, y)); return g; })();
+
+  // A compass rose inked on the chart, north in red.
+  I.compass = (() => {
+    const N = 31, g = grid(N, N), c = 15, ink = '#6e5a42', dark = '#4a3b2b', red = '#a8323a';
+    for (let a = 0; a < 360; a += 2) { const r = 11, x = Math.round(c + Math.cos(a * Math.PI / 180) * r), y = Math.round(c + Math.sin(a * Math.PI / 180) * r); put(g, x, y, (a / 2) % 3 === 0 ? null : dark); }
+    const ray = (dx, dy, len, col, col2) => {
+      for (let i = 1; i <= len; i++) {
+        const w = Math.max(0, Math.floor((len - i) / 4));
+        for (let k = -w; k <= w; k++) {
+          const x = c + dx * i + (dy ? k : 0), y = c + dy * i + (dx ? k : 0);
+          put(g, x, y, k < 0 ? col : k > 0 ? col2 : col);
+        }
+      }
+    };
+    ray(0, -1, 14, red, '#6e1a20'); ray(0, 1, 12, ink, dark); ray(-1, 0, 12, ink, dark); ray(1, 0, 12, ink, dark);
+    for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 1; i < 7; i++) put(g, c + dx * i, c + dy * i, dark);
+    put(g, c, c, '#c2b597');
+    return g;
+  })();
+  // Map rooms: a seal for each kind of state.
+  function disc(r, m, extra) {
+    const D = r * 2 + 2, g = grid(D + 1, D + 1), rows = [];
+    for (let y = 0; y < r * 2; y++) { let s = ''; for (let x = 0; x < r * 2; x++) { const dx = x - r + 0.5, dy = y - r + 0.5; s += dx * dx + dy * dy <= r * r ? 'D' : '.'; } rows.push(s); }
+    shade(g, rows, { D: m }, 1, 1);
+    // An inner ring: the seal's raised rim.
+    for (let y = 0; y < r * 2; y++) for (let x = 0; x < r * 2; x++) {
+      const dx = x - r + 0.5, dy = y - r + 0.5, d = Math.sqrt(dx * dx + dy * dy);
+      if (d < r - 2 && d >= r - 3) put(g, x + 1, y + 1, dx + dy < 0 ? m.d : m.l);
+      else if (d < r - 3) put(g, x + 1, y + 1, extra || m.m);
+    }
+    dropShadow(g, 1);
+    return g;
+  }
+  I['node'] = disc(12, M.iron, '#1f1b29');
+  I['node-open'] = disc(12, M.brass, '#3a2a14');
+  I['node-here'] = disc(12, M.amber, '#4a2a0c');
+  I['node-done'] = disc(12, { o: '#07060b', d: '#16131e', m: '#201c29', l: '#2b2636', h: '#363042' }, '#16131e');
+  I['node-boss'] = disc(20, M.violet, '#1e0d24');
+  I['node-boss-open'] = disc(20, M.blood, '#2a0a10');
+  // A wax seal for what is still locked.
+  I.seal = (() => { const g = disc(14, M.blood, '#8f1f27'); shade(g, ['..KKK..', '.K...K.', 'K..K..K', '.K...K.', '..KKK..'], { K: { o: '#4a1218', d: '#5a1218', m: '#5a1218', l: '#5a1218', h: '#5a1218' } }, 12, 13, { outline: false }); return g; })();
+  // A medallion for a master's portrait in the fight bar.
+  I.medal = disc(11, M.violet, '#160b1b');
+
+  // The scrollbar's thumb.
+  A.thumb = frame({
+    t: 3, r: 2, b: 3, l: 2, e: 8, fill: M.brass.m,
+    p: { top: [M.brass.o, M.brass.h, M.brass.l], left: [M.brass.o, M.brass.l], right: [M.brass.o, M.brass.d], bottom: [M.brass.o, M.brass.d, M.brass.d] },
+  });
+
+  /* The title: the service stair under the circulation desk, seen through its stone arch. Something waits
+   * on the stair. Two candles; frame 0-2 move the flames, frame 3 is the thing blinking. */
+  function titleScene(f) {
+    const W = 176, H = 108, g = grid(W, H), cx = 88, ay = 46, r0 = 28, r1 = 37;
+    const bay = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+    const lights = [[cx - 58, H - 36], [cx + 58, H - 36]];
+    const flick = [0, 1, 2, 0][f] || 0;
+    const lit = (x, y) => {
+      let v = 0;
+      for (const [lx, ly] of lights) { const d = Math.hypot(x - lx, (y - ly) * 1.3); v = Math.max(v, 1 - d / (30 + flick)); }
+      return v;
+    };
+    const dith = (x, y, v) => bay[y & 3][x & 3] / 16 < v;
+    // The wall: courses of stone.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const row = Math.floor(y / 8), off = row % 2 ? 7 : 0, bx = Math.floor((x + off) / 14);
+      const mortar = y % 8 === 7 || (x + off) % 14 === 13;
+      const v = hash(bx, row, 41);
+      let c = mortar ? '#060509' : v < 0.3 ? '#16141d' : v < 0.7 ? '#1a1722' : '#1d1a26';
+      if (!mortar && y % 8 === 0) c = '#24212e';
+      if (!mortar && (x + off) % 14 === 0) c = c === '#24212e' ? c : '#211e2a';
+      const L = lit(x, y);
+      if (L > 0 && dith(x, y, L * 0.8)) c = mortar ? '#120c0a' : y % 8 === 0 ? '#4a372b' : '#2e231d';
+      // The masonry breaks off, block by block, toward the edges of the picture.
+      const ex = Math.abs((x + off) - (Math.floor((x + off) / 14) * 14 + 7) - off + off) ;
+      const bcx = Math.floor((x + off) / 14) * 14 + 7 - off, bcy = row * 8 + 4;
+      const far = Math.max(Math.abs(bcx - cx) / (W / 2), bcy < H / 2 ? (H / 2 - bcy) / (H / 2) * 0.9 : 0);
+      if (far + hash(bx, row, 53) * 0.35 > 0.98 && ex >= 0) c = null;
+      put(g, x, y, c);
+    }
+    // The opening, and the stair going down into it.
+    const inside = (x, y) => (y >= ay && Math.abs(x - cx) < r0) || (y < ay && Math.hypot(x - cx, y - ay) < r0);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y)) put(g, x, y, '#030206');
+    let y = H - 1;
+    const hs = [9, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2];
+    hs.forEach((h, i) => {
+      const t = i / hs.length, half = Math.round(r0 - 1 - 13 * t);
+      const tread = ['#3d3650', '#332d44', '#2a2539', '#231f30', '#1c1927', '#17141f', '#121019', '#0f0d15', '#0c0a11', '#09080d', '#07060a'][i];
+      const riser = ['#1d1a27', '#191622', '#15131d', '#121019', '#0f0d15', '#0c0a11', '#0a090e', '#08070c', '#07060a', '#050408', '#040307'][i];
+      for (let k = 0; k < h; k++) for (let x = cx - half; x <= cx + half; x++) {
+        if (!inside(x, y - k)) continue;
+        put(g, x, y - k, k === h - 1 ? tread : k === h - 2 && i < 4 ? riser : riser);
+      }
+      // The step's lit nose.
+      for (let x = cx - half; x <= cx + half; x++) if (inside(x, y - h + 1) && dith(x, y, 0.9 - t)) put(g, x, y - h + 1, i < 3 ? '#4b4559' : tread);
+      y -= h;
+    });
+    // Something on the stair.
+    const fig = FD.Sprites && FD.Sprites.resolve(f === 3 ? 'e_hidden@2' : 'e_hidden');
+    if (fig) for (let yy = 0; yy < fig.h; yy++) for (let xx = 0; xx < fig.w; xx++) {
+      const c = fig.px[yy][xx];
+      if (c) put(g, cx - 16 + xx, y - fig.h + 6 + yy, c);
+    }
+    // The arch: a ring of voussoirs, and a keystone with an eye cut in it.
+    for (let yy = 0; yy < H; yy++) for (let x = 0; x < W; x++) {
+      const d = yy < ay ? Math.hypot(x - cx, yy - ay) : Math.abs(x - cx);
+      if (d < r0 || d >= r1) continue;
+      const ang = yy < ay ? Math.atan2(yy - ay, x - cx) : 0, seg = yy < ay ? Math.floor((ang + Math.PI) / (Math.PI / 9)) : Math.floor((yy - ay) / 10) + 100 * Math.sign(x - cx);
+      const edgeIn = d < r0 + 1, edgeOut = d >= r1 - 1;
+      const seam = yy < ay ? Math.abs(((ang + Math.PI) / (Math.PI / 9)) % 1) < 0.08 : (yy - ay) % 10 === 9;
+      let c = hash(seg, 3, 43) < 0.5 ? '#2a2636' : '#302b3d';
+      if (seam) c = '#07060b';
+      else if (edgeIn) c = '#0a090e';
+      else if (edgeOut) c = '#07060b';
+      else if ((yy < ay && yy - ay < -(d * 0.7)) || (yy >= ay && x < cx)) c = hash(seg, 5, 47) < 0.5 ? '#3d3750' : '#423b55';
+      const L = lit(x, yy);
+      if (L > 0 && !seam && dith(x, yy, L * 0.8)) c = '#54403a';
+      put(g, x, yy, c);
+    }
+    shade(g, ['.KKKKK.', 'KKKKKKK', 'KK+++KK', 'K+K+K+K', 'KK+++KK', 'KKKKKKK', '.KKKKK.'], { K: { o: '#07060b', d: '#24212e', m: '#3d3750', l: '#4b4559', h: '#5f5870' } }, cx - 3, ay - r1 - 3, { base: { o: '#07060b' } });
+    put(g, cx, ay - r1, f === 3 ? '#07060b' : '#8fc26a');
+    // Two candles on stone brackets, their flames moving.
+    for (const [lx, ly] of lights) {
+      shade(g, ['SSSSSSSSS', '.SSSSSSS.', '..SSSSS..', '...SSS...'], { S: { o: '#07060b', d: '#2a2636', m: '#3d3750', l: '#5f5870', h: '#7a7090' } }, lx - 4, ly + 9);
+      shade(g, ['WWW', 'WWW', 'WWW', 'WWW', 'WWW', 'WWW', 'WWW'], { W: { o: '#2a1f17', d: '#a08f6a', m: '#d8cba6', l: '#e8dfc6', h: '#f6efd9' } }, lx - 1, ly + 2);
+      put(g, lx, ly + 1, '#2a1f17');
+      const fl = [['.f.', 'fFf', 'fFf', '.F.'], ['f..', '.fF', 'fFf', '.F.'], ['..f', 'Ff.', 'fFf', '.F.'], ['.f.', 'fFf', 'fFf', '.F.']][f];
+      fl.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') put(g, lx - 1 + i, ly - 4 + j, ch === 'F' ? '#fff1b8' : '#f2a93b'); }));
+    }
+    return g;
+  }
+  for (let f = 0; f < 4; f++) I['title-' + f] = titleScene(f);
+
+  /* ---------- Icons (into the sprite registry) ---------- */
+  const D = FD.SpriteData = FD.SpriteData || {};
+  Object.assign(D, {
+    // A master's twist: a red seal, broken.
+    i_twist: { w: 16, h: 16, outline: '#1a0508', pal: { d: '#5a1218', m: '#8f1f27', l: '#c23a40', h: '#ef7b72', k: '#1a0508' },
+      rows: [
+        '................', '.....llhh.......', '...lllmmhhl.....', '..llmmmmmmll....', '..lmmmkkmmmld...', '.lmmmkmmkmmmd...',
+        '.lmmkmmmmkmmd...', '.lmmmkmmkmmmd...', '.lmmmmkkmmmmd...', '..dmmmmmmmmd.d..', '..ddmmmmmmdd.dd.', '...ddddddd...d..',
+        '.....dd.........', '................', '................', '................'] },
+    // Parts (the Works).
+    i_gear: { w: 16, h: 16, outline: '#140c06', pal: { d: '#5c3f16', m: '#946b2a', l: '#c89c48', h: '#f0d98c', k: '#140c06' },
+      rows: [
+        '................', '......hl........', '...h.hllm.m.....', '..hhlllmmmmm....', '...llmmmmmmd....', '.hhlmmkkkmmdd...',
+        '.hllmkk.kkmdd...', '..lmmk...kmd....', '.llmmk...kmdd...', '.hlmmkk.kkmdd...', '..lmmmkkkmdd....', '...mmmmmmddd....',
+        '..mmmddddddd....', '...d.dddd.d.....', '......dd........', '................'] },
+    // Rites (the Order): a candle.
+    i_rite: { w: 16, h: 16, outline: '#07060b', pal: { f: '#ffd27a', F: '#f2a93b', w: '#e8dfc6', W: '#c9b994', d: '#a08f6a', b: '#5c3f16' },
+      rows: [
+        '................', '.......f........', '......fFf.......', '......fFf.......', '.......F........', '.......b........',
+        '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......',
+        '....bbbbbbb.....', '...bbbbbbbbb....', '................', '................'] },
+    // The turn: an hourglass.
+    i_turn: { w: 16, h: 16, outline: '#140c06', pal: { b: '#946b2a', B: '#c89c48', g: '#2a2338', s: '#e6dcbc', S: '#c9b994' },
+      rows: [
+        '................', '...BBBBBBBBB....', '....bbbbbbb.....', '....gsssssg.....', '.....gsssg......', '......gSg.......',
+        '.......g........', '......gsg.......', '.....g.s.g......', '....g.sSs.g.....', '....gsSSSsg.....', '....bbbbbbb.....',
+        '...BBBBBBBBB....', '................', '................', '................'] },
+  });
+
+  /* ---------- Output ---------- */
+  function toURL(g) {
+    const c = document.createElement('canvas');
+    c.width = g.w; c.height = g.h;
+    const ctx = c.getContext('2d');
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+      const v = g.px[y * g.w + x];
+      if (!v) continue;
+      ctx.fillStyle = v; ctx.fillRect(x, y, 1, 1);
+    }
+    return c.toDataURL('image/png');
+  }
+  const urls = {};
+  function install() {
+    if (!hasDOM) return;
+    const st = document.documentElement.style;
+    for (const [k, a] of Object.entries(A)) {
+      const u = toURL(a.g), [t, r, b, l] = a.slice;
+      urls[k] = u;
+      st.setProperty('--sk-' + k, `url(${u}) ${t} ${r} ${b} ${l}${a.fill ? ' fill' : ''} / ${t * U}px ${r * U}px ${b * U}px ${l * U}px repeat`);
+      st.setProperty('--sk-' + k + '-bw', `${t * U}px ${r * U}px ${b * U}px ${l * U}px`);
+      if (a.fill) st.setProperty('--sk-' + k + '-open', `url(${u}) ${t} ${r} ${b} ${l} / ${t * U}px ${r * U}px ${b * U}px ${l * U}px repeat`);
+    }
+    // Icons the stylesheet draws itself (list markers, labels): --ic-<name>, at 2x.
+    if (FD.Sprites) for (const n of ['i_twist', 'i_gear', 'i_rite', 'i_turn', 'i_silver', 'i_sanity', 'i_seen', 'i_mask', 'i_star', 'i_eye', 'i_skull']) {
+      const u = FD.Sprites.url(n);
+      if (u) st.setProperty('--ic-' + n.slice(2), `url(${u})`);
+    }
+    for (const [k, g] of Object.entries(I)) {
+      const u = toURL(g);
+      urls[k] = u;
+      st.setProperty('--sk-' + k, `url(${u})`);
+      st.setProperty('--sk-' + k + '-size', `${g.w * U}px ${g.h * U}px`);
+    }
+  }
+  install();
+  FD.Skin = { U, M, A, I, urls, grid, shade, frame, toURL, hash };
+})(typeof self !== 'undefined' ? self : this);

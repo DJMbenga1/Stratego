@@ -80,7 +80,7 @@
   }
   function coachBox() {
     if (!ui.coach || !settings.coach) return '';
-    return `<div class="box coach" role="note"><span class="coach-tag">How it works</span><span class="coach-text">${esc(ui.coach.text)}</span><button type="button" class="btn ghost" data-act="coach-ok">Got it</button></div>`;
+    return `<div class="box coach paper" role="note"><span class="coach-tag">How it works</span><span class="coach-text">${esc(ui.coach.text)}</span><button type="button" class="btn ghost" data-act="coach-ok">Got it</button></div>`;
   }
   function saveRun() {
     if (!run || run.mode !== 'run') return;
@@ -425,6 +425,7 @@
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
     if (g.phase === 'over') finishFight();
     render();
+    impact(ev);
     ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null;
   }
 
@@ -506,6 +507,40 @@
   }
 
   /* ---------- Spectacle ---------- */
+  /* An attack lands: the arena shudders, sparks fly from the square in the outcome's colour, and a word says
+   * how it went for you. The game state is already updated; this only plays over it. */
+  const SPARK = { good: ['#8fc26a', '#c7e88a', '#ece3c8'], bad: ['#ef7b72', '#c23a40', '#ece3c8'], warn: ['#ffd27a', '#f2a93b', '#ece3c8'], eld: ['#e0a0e8', '#a04fae', '#ece3c8'] };
+  function impact(ev) {
+    if (reduced || !ev || !ev.attack || !ev.to) return;
+    const cell = document.querySelector(`.cell[data-r="${ev.to[0]}"][data-c="${ev.to[1]}"]`);
+    const board = cell && cell.closest('.board');
+    if (!board) return;
+    const r = ev.attack.result, mine = ev.side === 'player';
+    const won = (r === 'attacker' || r === 'capture') === mine;
+    let word, cls;
+    if (r === 'withdrew') { word = 'Drawn back'; cls = 'eld'; }
+    else if (r === 'both') { word = 'Both fall'; cls = 'warn'; }
+    else if (r === 'capture') { word = mine ? 'Seized!' : 'Taken!'; cls = mine ? 'good' : 'bad'; }
+    else if (ev.attack.defType === 'mine' && r !== 'attacker') { word = 'Trapped'; cls = mine ? 'bad' : 'good'; }
+    else if (won) { word = mine ? 'Destroyed' : 'Held'; cls = 'good'; }
+    else { word = 'Lost'; cls = 'bad'; }
+    const x = cell.offsetLeft + cell.offsetWidth / 2, y = cell.offsetTop + cell.offsetHeight / 2;
+    const add = el => { board.append(el); setTimeout(() => el.remove(), 1100); };
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4, d = 20 + Math.random() * cell.offsetWidth * 0.5;
+      const el = document.createElement('span');
+      el.className = 'spark';
+      const sz = i % 3 === 0 ? 8 : 4;
+      el.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.round(x / 2) * 2}px;top:${Math.round(y / 2) * 2}px;background:${SPARK[cls][i % 3]};--dx:${Math.round(Math.cos(a) * d / 4) * 4}px;--dy:${Math.round((Math.sin(a) * d - 16) / 4) * 4}px`;
+      add(el);
+    }
+    const w = document.createElement('span');
+    w.className = 'impact ' + cls; w.textContent = word;
+    w.style.left = Math.round(x) + 'px'; w.style.top = Math.round(cell.offsetTop) + 'px';
+    add(w);
+    const arena = board.closest('.arena');
+    if (arena) { arena.classList.remove('shake'); void arena.offsetWidth; arena.classList.add('shake'); setTimeout(() => arena.classList.remove('shake'), 320); }
+  }
   function bigText(t, cls) {
     if (reduced) return;
     const el = document.createElement('div');
@@ -532,6 +567,7 @@
   }
 
   /* ---------- Rendering: shell ---------- */
+  let screenKey = '', enterTimer = 0;
   function render() {
     const root = $('#screen');
     let html = '';
@@ -551,10 +587,18 @@
       else if (run.screen === 'over') html += renderOver();
     }
     root.innerHTML = html;
+    // A new screen arrives: its panels rise into place in a few steps (not on every redraw).
+    const key = `${page}:${run ? run.screen : ''}:${ui.lastFight ? 'f' : ''}:${tab}`;
+    if (key !== screenKey) {
+      screenKey = key;
+      root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
+      clearTimeout(enterTimer); enterTimer = setTimeout(() => root.classList.remove('enter'), 360);
+    }
     document.body.classList.toggle('madness', mad());
     // The map and the board fill the window; the other panels fit round them.
     document.body.classList.toggle('fit', page === 'run' && !!run && !(tab === 'army' && run.mode === 'run') && (!!ui.lastFight || run.screen === 'fight' || run.screen === 'map'));
     renderModal();
+    drawPaths();
     assignKeys();
     saveRun();
     refreshTip();
@@ -568,6 +612,9 @@
     return `<div class="tabs" role="tablist" aria-label="View">${t('game', main)}${t('army', 'Army')}</div>`;
   }
 
+  // A counter that changed since the last frame rolls to its new value.
+  const lastNum = {};
+  function rolled(key, v) { const was = lastNum[key]; lastNum[key] = v; return was != null && was !== v ? 'roll' : ''; }
   function renderHud() {
     const act = C.ACTS[run.act - 1];
     const frac = Math.max(0, run.sanity / run.maxSanity);
@@ -575,11 +622,11 @@
       <div class="act">Floor ${ROMAN[run.act - 1]}${run.depth ? ` <span class="depth-tag">Depth ${run.depth}</span>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
         <button type="button" class="stat sanbar ${frac < 0.3 ? 'low' : ''}" id="sanbar" data-act="sanity" title="Sanity: seeing horrors and the Eye in the Wall drain it. At zero your pencil marks stop making sense until you rest.">
-          ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:calc(${(frac * 100).toFixed(1)}% - 6px)"></span></span>
-          <span>${run.sanity}/${run.maxSanity}</span></button>
-        <button type="button" class="stat" data-act="sanity" title="Silver">${spr('i_silver', '', '$')}${run.silver}</button>
-        ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" title="Parts, for refits after a won fight">⚙ ${run.parts}</span>` : ''}
-        ${run.rites ? `<span class="stat" title="Rites learned: raisings each fight">✦ ${run.rites + 1}</span>` : ''}
+          ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:${(frac * 100).toFixed(1)}%"></span></span>
+          <span class="num ${rolled('sanity', run.sanity)}">${run.sanity}<span class="dim">/${run.maxSanity}</span></span></button>
+        <button type="button" class="stat" data-act="sanity" title="Silver">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
+        ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" title="Parts, for refits after a won fight">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
+        ${run.rites ? `<span class="stat" title="Rites learned: raisings each fight">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
         <span class="relics">${run.relics.map(id => `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" title="${esc(C.RELICS[id].name)}">${spr(C.RELICS[id].icon, '', '◆')}</button>`).join('')}</span>
       </div>
       ${tabsHtml()}
@@ -592,11 +639,7 @@
     const saved = store.get('facedown.run', null);
     const canContinue = saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= Run.VERSION;
     return `<section class="title-screen">
-      <div class="title-art" aria-hidden="true">
-        <span class="t-left">${spr('p_warlord', '', '')}</span>
-        <span class="t-mid">${spr('e_hidden', '', '')}</span>
-        <span class="t-right">${spr('e_runner', '', '')}</span>
-      </div>
+      <div class="title-art" aria-hidden="true"><div class="scene"></div></div>
       <h1 class="logo">None of Us<br>May Wake</h1>
       <p class="tagline">A game of hidden ranks, like Stratego, six floors deep. Every piece starts face down: attack to find out what the horrors are, and keep them guessing about yours. Lose a fight and the descent is over.</p>
       <div class="menu-list">
@@ -642,6 +685,41 @@
   }
 
   /* ---------- Map ---------- */
+  /* The map's paths, inked in pixels on a canvas at the interface's own scale (2 CSS pixels a pixel):
+   * dotted for the ways not taken, solid red for the way you came, brass dashes that march for the ways open. */
+  let pathPhase = 0;
+  function drawPaths() {
+    const cv = document.querySelector('.map canvas.paths');
+    if (!cv) return;
+    const box = cv.parentElement, U = 2;
+    const W = Math.max(1, Math.floor(box.clientWidth / U)), H = Math.max(1, Math.floor(box.clientHeight / U));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    cv.style.width = W * U + 'px'; cv.style.height = H * U + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    const list = JSON.parse(cv.dataset.paths || '[]');
+    const ink = { '': '#5e4c39', done: '#a8323a', open: '#e2b55a' };
+    // Ways not taken first, then the way you came, then the open ways on top.
+    for (const k of ['', 'done', 'open']) for (const [x1, y1, x2, y2, cls] of list) {
+      if (cls !== k) continue;
+      let x = Math.round(x1 / 100 * (W - 1)), y = Math.round(y1 / 100 * (H - 1));
+      const ex = Math.round(x2 / 100 * (W - 1)), ey = Math.round(y2 / 100 * (H - 1));
+      const dx = Math.abs(ex - x), dy = -Math.abs(ey - y), sx = x < ex ? 1 : -1, sy = y < ey ? 1 : -1;
+      let err = dx + dy, i = 0;
+      for (;;) {
+        const on = cls === 'done' ? true : cls === 'open' ? ((i + pathPhase) % 6) < 3 : (i % 4) < 2;
+        if (on) {
+          ctx.fillStyle = ink[cls]; ctx.fillRect(x, y, 1, 1);
+          if (cls) { ctx.fillStyle = cls === 'open' ? '#5c3f16' : '#4a1218'; ctx.fillRect(x + 1, y + 1, 1, 1); }
+        }
+        if (x === ex && y === ey) break;
+        const e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x += sx; }
+        if (e2 <= dx) { err += dx; y += sy; }
+        i++;
+      }
+    }
+  }
   function renderMap() {
     const rows = run.map.rows, n = rows.length;
     const open = Run.availableNodes(run);
@@ -649,12 +727,13 @@
     const X = node => Math.max(9, Math.min(91, node.x * 100));
     const visited = new Set(Run.allNodes(run).filter(x => x.visited).map(x => x.id));
     const boss = C.BOSSES[Run.bossOf(run, run.act)];
-    let lines = '', nodes = '';
+    const paths = [];
+    let nodes = '';
     for (const row of rows) for (const node of row) {
       for (const id of node.links) {
         const m = Run.nodeById(run, id);
         const cls = visited.has(node.id) && visited.has(id) ? 'done' : run.pos === node.id ? 'open' : '';
-        lines += `<line x1="${X(node)}" y1="${Y(node.row)}" x2="${X(m)}" y2="${Y(m.row)}" class="${cls}"/>`;
+        paths.push([X(node), Y(node.row), X(m), Y(m.row), cls]);
       }
       const isOpen = open.indexOf(node.id) >= 0;
       const cls = ['node', node.kind === 'boss' ? 'boss' : '', isOpen ? 'open' : '', visited.has(node.id) ? 'done' : '', run.pos === node.id ? 'here' : '', !isOpen && !visited.has(node.id) ? 'far' : ''].join(' ');
@@ -679,7 +758,7 @@
       <section class="box map-box">
         <div class="map-head"><h2>${intro ? 'The way down' : `Floor ${ROMAN[run.act - 1]}: ${esc(C.ACTS[run.act - 1].name)}`}</h2><span class="muted">${help}</span></div>
         ${ui.outcome ? `<p class="good outcome">${esc(ui.outcome)}</p>` : ''}
-        <div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div>
+        <div class="map"><canvas class="paths" aria-hidden="true" data-paths='${JSON.stringify(paths)}'></canvas>${nodes}</div>
         <div class="legend">${Object.entries(NODE_INFO).filter(([k]) => k !== 'boss').map(([, v]) => `<span>${spr(v.icon, '', v.name[0])}${v.name}</span>`).join('')}</div>
       </section>
       <aside class="side">
@@ -712,7 +791,7 @@
           <span class="dim">${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : 'No kills yet'}${status(u) ? ' · ' + status(u) : ''}</span>
           ${u.quirks.map(q => `<span class="q-line">${quirkChips([q])} <span class="muted">${esc(C.QUIRKS[q].text)}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
     }).join('');
-    const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(r)}</article>`; }).join('')
+    const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(r)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
       <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} pieces and the ${esc(P('banner'))}. Up to ${cap} take the field on this floor; the strongest go first, and you can swap reserves in before a fight starts.</p></div>
@@ -754,7 +833,7 @@
     return `<div class="fight">
       <div class="fight-top">
         <section class="box fight-bar ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn">${esc(status)} · ${turn}</span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span></span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more} more</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
           <div class="acts row">${acts.buttons}${ui.lastFight ? '' : `<button type="button" class="btn ghost chip-rules ${rulesOpen(g) ? 'on' : ''}" data-act="rulesin" aria-expanded="${rulesOpen(g)}">Rules in force</button>`}</div>
           ${rules.length ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${rules.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -834,8 +913,6 @@
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         let inner = '';
-        if (!lake && r === g.rows - 1) inner += `<span class="coord file">${'abcdefghij'[c]}</span>`;
-        if (!lake && c === 0) inner += `<span class="coord rank">${g.rows - r}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye">${spr(shut ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
         const p = Engine.pieceAt(g, r, c);
         if (p) inner += pieceHtml(p, pb, eb, sel, mv);
@@ -844,7 +921,10 @@
         html += `<div class="${cls.join(' ')}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${esc(sq([r, c]) + words)}">${inner}</div>`;
       }
     }
-    return `<div class="board c${g.cols}" style="--cols:${g.cols}" role="grid">${html}</div>`;
+    // Coordinates are engraved in the stone round the board.
+    const files = Array.from({ length: g.cols }, (_, c) => `<span>${'abcdefghij'[c]}</span>`).join('');
+    const ranks = Array.from({ length: g.rows }, (_, r) => `<span>${g.rows - r}</span>`).join('');
+    return `<div class="board c${g.cols}" style="--cols:${g.cols};--rows:${g.rows}" role="grid">${html}<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div></div>`;
   }
 
   function pieceHtml(p, pb, eb, sel, mv) {
@@ -1115,7 +1195,7 @@
     }
     else { const u = run.army.find(x => x.uid === o.uid); const to = C.PROMOTE[u.type]; art = unitSpr('player', to); title = `Promote your ${pl('player', u.type)}`; kind = `Becomes ${pl('player', to)}${unitNote(u) ? ' · ' + unitNote(u) : ''}`; text = C.rulesLine('player', to); }
     const afford = price == null || run.silver >= price;
-    return `<article class="box card ${sold ? 'sold' : ''}" data-tip="offer:${action}:${idx}"><span class="art">${art}</span><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>${extra}
+    return `<article class="box card paper ${sold ? 'sold' : ''}" data-tip="offer:${action}:${idx}"><span class="art">${art}</span><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>${extra}
       <button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford ? 'disabled' : ''}>${sold ? 'Sold' : price != null ? `${spr('i_silver', '', '$')}${price}` : 'Take'}</button></article>`;
   }
   // The offer behind a card, for its details card.
@@ -1147,15 +1227,15 @@
     return `<section class="screen-head"><h1>The trader</h1><p>A wagon with its lamps lit, parked where no road should be. He takes silver and doesn’t ask questions.${ui.outcome ? `<br><span class="good">${esc(ui.outcome)}</span>` : ''}</p></section>
       ${coachBox()}<h2 class="section">Hands for hire</h2><p class="muted" style="margin:0 6px">A light piece, a middle one, a heavy one and a trap.</p><div class="cards">${hands}</div>
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
-      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
+      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
   function renderCamp() {
     return `<section class="screen-head"><h1>A fire in the dark</h1><p>For one night, nothing comes. Choose how to spend it.</p></section>
       <div class="cards">
-        <article class="box card"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${Run.restAmount(run)} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
-        <article class="box card"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank: ${Object.keys(C.PROMOTE).sort(byRank).reverse().map(t => `${esc(pl('player', t))} to ${esc(pl('player', C.PROMOTE[t]))}`).join(', ')}.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${run.army.some(Run.canPromote) ? '' : 'disabled'}>Choose who</button></article>
-        ${Run.canWhelp(run) ? `<article class="box card"><span class="art">${unitSpr('player', 'runner')}</span><h3>Litters</h3><p>Two of your dogs whelp: a new ${esc(P('runner'))} joins the pack.</p><button type="button" class="btn" data-act="camp-whelp">Let them</button></article>` : ''}
+        <article class="box card paper"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${Run.restAmount(run)} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
+        <article class="box card paper"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank: ${Object.keys(C.PROMOTE).sort(byRank).reverse().map(t => `${esc(pl('player', t))} to ${esc(pl('player', C.PROMOTE[t]))}`).join(', ')}.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${run.army.some(Run.canPromote) ? '' : 'disabled'}>Choose who</button></article>
+        ${Run.canWhelp(run) ? `<article class="box card paper"><span class="art">${unitSpr('player', 'runner')}</span><h3>Litters</h3><p>Two of your dogs whelp: a new ${esc(P('runner'))} joins the pack.</p><button type="button" class="btn" data-act="camp-whelp">Let them</button></article>` : ''}
       </div>`;
   }
   function renderEvent() {
@@ -1163,7 +1243,7 @@
     const out = run.pending.outcome;
     const opts = Run.eventOptions(run);
     return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>
-      <div class="box"><p class="story">${esc(e.text)}</p>
+      <div class="box paper"><p class="story">${esc(e.text)}</p>
       ${out != null ? `<p class="story eldt">${esc(out)}</p><div class="center"><button type="button" class="btn" data-act="event-done">Continue</button></div>`
         : `<div style="display:grid;gap:10px">${opts.map((o, i) => `<button type="button" class="btn ${i ? 'ghost' : ''} opt" data-act="event" data-id="${i}" ${o.ok ? '' : 'disabled'}><span>${esc(o.label)}</span><small>${esc(o.hint || '')}</small></button>`).join('')}</div>`}
       </div></section>`;
@@ -1264,7 +1344,7 @@
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
       body = `<h2>Cleanse whom?</h2><div class="roster">${list.map(u => `<button type="button" class="unit-chip" data-act="cleanse" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`).join('')}</div>`;
     }
-    el.innerHTML = `<div class="box" role="dialog" aria-modal="true">${body}<div class="center"><button type="button" class="btn ghost" data-act="close">Close</button></div></div>`;
+    el.innerHTML = `<div class="box paper" role="dialog" aria-modal="true">${body}<div class="center"><button type="button" class="btn ghost" data-act="close">Close</button></div></div>`;
   }
 
   /* ---------- Details cards: point at (or focus) any piece to read it ----------
@@ -1278,7 +1358,7 @@
   const li = x => `<li>${esc(x)}</li>`;
   function tipEl() {
     let el = $('#tooltip');
-    if (!el) { el = document.createElement('div'); el.id = 'tooltip'; el.className = 'tooltip box'; el.setAttribute('role', 'tooltip'); el.hidden = true; document.body.append(el); }
+    if (!el) { el = document.createElement('div'); el.id = 'tooltip'; el.className = 'tooltip box paper'; el.setAttribute('role', 'tooltip'); el.hidden = true; document.body.append(el); }
     return el;
   }
   function tipHead(cls, art, title, sub) {
@@ -1523,7 +1603,7 @@
     });
     document.addEventListener('focusout', e => { if (!e.relatedTarget && tipFrom && tipFrom.src === 'focus') hideTip(); });
     window.addEventListener('scroll', () => { if (tipFrom && tipFrom.src !== 'cursor') hideTip(); }, { passive: true });
-    window.addEventListener('resize', () => { if (tipFrom && tipFrom.el.isConnected) placeTip(tipEl(), tipFrom.el); });
+    window.addEventListener('resize', () => { if (tipFrom && tipFrom.el.isConnected) placeTip(tipEl(), tipFrom.el); drawPaths(); });
   }
   // On a touch screen a tap on a row or card (not on its button) shows its card; a tap elsewhere hides it.
   function tapTip(e) {
@@ -1766,10 +1846,35 @@
     // Two-frame idle animation for sprites that have a second frame, and the water.
     if (!reduced) {
       setInterval(() => document.body.classList.toggle('frame2'), 650);
+      setInterval(() => { if (document.querySelector('.map canvas.paths')) { pathPhase = (pathPhase + 5) % 6; drawPaths(); } }, 220);
       // Hidden horrors close their eyes together, briefly, every few seconds.
       setInterval(() => { document.body.classList.add('blink'); setTimeout(() => document.body.classList.remove('blink'), 170); }, 3400);
     }
     makeFog();
+    makeMotes();
+  }
+
+  /* Dust in the lamplight: a few motes drifting up, drawn at the interface's pixel scale, a few frames a second. */
+  function makeMotes() {
+    if (reduced || document.getElementById('motes')) return;
+    const cv = document.createElement('canvas');
+    cv.id = 'motes'; cv.setAttribute('aria-hidden', 'true');
+    document.body.prepend(cv);
+    const ctx = cv.getContext('2d'), U = 2, motes = [];
+    let W = 0, H = 0;
+    const size = () => { W = Math.ceil(innerWidth / U); H = Math.ceil(innerHeight / U); cv.width = W; cv.height = H; };
+    size(); addEventListener('resize', size);
+    for (let i = 0; i < 26; i++) motes.push({ x: Math.random() * W, y: Math.random() * H, v: 0.15 + Math.random() * 0.35, p: Math.random() * 6, b: Math.random() < 0.3 });
+    setInterval(() => {
+      if (document.hidden) return;
+      ctx.clearRect(0, 0, W, H);
+      for (const m of motes) {
+        m.y -= m.v; m.p += 0.05; m.x += Math.sin(m.p) * 0.25;
+        if (m.y < -2) { m.y = H + 2; m.x = Math.random() * W; }
+        ctx.fillStyle = m.b ? 'rgba(255, 210, 122, .35)' : 'rgba(232, 223, 198, .16)';
+        ctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
+      }
+    }, 110);
   }
 
   /* A low-res fog texture, drifting slowly behind everything. */

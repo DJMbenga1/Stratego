@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skin preview</title>
+<style>
+  body { background: #0c0a11; color: #e8dfc6; font: 14px monospace; margin: 16px; }
+  h2 { margin: 18px 0 6px; font-size: 14px; color: #c2b597; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+  figure { margin: 0; display: grid; gap: 4px; justify-items: start; }
+  figcaption { font-size: 12px; color: #857b6c; }
+  img { image-rendering: pixelated; }
+  .demo { image-rendering: pixelated; border-style: solid; box-sizing: border-box; display: grid; place-items: center; color: #e8dfc6; }
+</style>
+</head>
+<body>
+<h2>Frames (4×)</h2><div class="row" id="frames"></div>
+<h2>Images (4×)</h2><div class="row" id="images"></div>
+<h2>Frames stretched at 2× (as used)</h2><div class="row" id="demos"></div>
+<script src="../js/sprites.js"></script>
+<script src="../js/skin.js"></script>
+<script>
+  const K = FD.Skin;
+  const add = (id, name, url, w, h, z) => {
+    const f = document.createElement('figure');
+    f.innerHTML = `<img src="${url}" width="${w * z}" height="${h * z}"><figcaption>${name} ${w}×${h}</figcaption>`;
+    document.getElementById(id).append(f);
+  };
+  for (const [k, a] of Object.entries(K.A)) add('frames', k, K.urls[k], a.g.w, a.g.h, 4);
+  for (const [k, g] of Object.entries(K.I)) add('images', k, K.urls[k], g.w, g.h, k.startsWith('tex-') ? 2 : 4);
+  for (const n of ['i_twist', 'i_gear', 'i_rite', 'i_turn']) add('images', n, FD.Sprites.url(n), 16, 16, 4);
+  const sizes = { panel: [260, 140], 'panel-foe': [200, 140], plank: [200, 80], paper: [260, 120], 'paper-old': [200, 80], stone: [240, 240], inset: [160, 40], 'btn-brass': [150, 44], 'btn-brass-hover': [150, 44], 'btn-brass-down': [150, 44], 'btn-iron': [120, 44], 'btn-violet': [120, 44], 'btn-blood': [120, 44], 'btn-on': [120, 44], 'btn-off': [120, 44], key: [28, 22], tab: [90, 40], 'tab-on': [90, 40], 'tok-you': [84, 84], 'tok-foe': [84, 84], 'tok-hidden': [84, 84], 'tok-unveiled': [84, 84], 'chip-you': [32, 32], 'chip-hidden': [32, 32], 'plq-you': [26, 24], 'plq-foe': [26, 24], 'brk-sel': [84, 84], 'brk-atk': [84, 84], tube: [180, 24], shelf: [180, 12], slot: [200, 40], thumb: [12, 60] };
+  for (const [k, [w, h]] of Object.entries(sizes)) {
+    if (!K.A[k]) continue;
+    const d = document.createElement('figure');
+    d.innerHTML = `<div class="demo" style="width:${w}px;height:${h}px;border-width:var(--sk-${k}-bw);border-image:var(--sk-${k})"></div><figcaption>${k}</figcaption>`;
+    document.getElementById('demos').append(d);
+  }
+</script>
+</body>
+</html>
