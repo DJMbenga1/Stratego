@@ -256,7 +256,8 @@ function playDescent(seed, kind, cfg) {
       const pick = player.choices.reward(run, rng, out);
       const i = pick == null ? null : typeof pick === 'object' ? pick.i : pick, sub = pick && typeof pick === 'object' ? pick.sub : null;
       const screen = run.pending.boss ? 'reward-master' : run.pending.options.filter(o => o.kind === 'relic').length >= 2 ? 'reward-elite' : 'reward';
-      out.offers.push({ screen, floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub });
+      out.offers.push(Object.assign({ screen, floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub }, out.worth ? { worth: out.worth } : {}));
+      delete out.worth;
       out.rewards.push(i == null ? 'silver' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
       if (Run.chooseReward(run, i, sub) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (roster full): move on
     } else if (run.screen === 'find') {

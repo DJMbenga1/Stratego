@@ -384,8 +384,7 @@
     const can = run.army.filter(u => !teachWhy(run, u, minTier));
     if (!can.length) return null;
     const two = can.filter(u => learnable(u, minTier).length >= 2);
-    const list = two.length ? two : can;
-    const u = list[Math.floor(rand(run) * list.length)];
+    const u = drillPiece(run, two.length ? two : can);
     const qs = teachChoices(run, u, minTier);
     return qs.length ? { kind: 'teach', uid: u.uid, choices: qs.map(q => ({ q })) } : null;
   }
@@ -1228,19 +1227,25 @@
   }
   /* The Drill lane: shape a piece you have. Teach (one of two abilities, tiers 1-2), Promote (with the calling
    * choice), Retrain sideways; for the Works with 3 parts, its refits. Null when nothing can be shaped. */
+  // The piece a Drill card names: one of your last lineup C.DRILL_FIELDED times as often as one on the bench.
+  function drillPiece(run, list) {
+    const fielded = run.lineup || [], w = {};
+    list.forEach((u, i) => { w[i] = fielded.indexOf(u.uid) >= 0 ? C.DRILL_FIELDED : 1; });
+    return list[+pickWeighted(run, w)];
+  }
   function drillOffer(run) {
     const refits = refitOffers(run);
     if (refits.length) return { kind: 'refit', choices: refits.map(o => ({ what: o.what, uid: o.uid })) };
     const w = {};
     const up = run.army.filter(u => promoteTargets(u, run).length);
     const re = run.army.filter(u => !retrainWhy(run, u));
-    if (run.army.some(u => !teachWhy(run, u))) w.teach = 4;
-    if (up.length) w.promote = 4;
-    if (re.length) w.retrain = 1;
+    if (run.army.some(u => !teachWhy(run, u))) w.teach = C.DRILL_WEIGHTS.teach;
+    if (up.length) w.promote = C.DRILL_WEIGHTS.promote;
+    if (re.length) w.retrain = C.DRILL_WEIGHTS.retrain;
     if (!Object.keys(w).length) return null;
     const k = pickWeighted(run, w);
     if (k === 'teach') return teachOffer(run);
-    if (k === 'promote') { const u = up[Math.floor(rand(run) * up.length)]; return { kind: 'promote', uid: u.uid, choices: promoteTargets(u, run).map(to => ({ to })) }; }
+    if (k === 'promote') { const u = drillPiece(run, up); return { kind: 'promote', uid: u.uid, choices: promoteTargets(u, run).map(to => ({ to })) }; }
     const u = re[Math.floor(rand(run) * re.length)];
     return { kind: 'retrain', uid: u.uid, to: C.RETRAIN[u.type] };
   }
@@ -1553,7 +1558,7 @@
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, ROSTER_CAP: C.ROSTER_CAP, ROSTER_FULL, hasRoom, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, eventAddsUnit,
-    defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
+    setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
     bossOf, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionPrice, doctrineGives, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,

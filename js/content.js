@@ -385,6 +385,12 @@
   const TEACH_TIERS = [1, 2];
   const TEACH_PRICE = 45;
   const ELITE_TEACH = 0.3;
+  /* The Drill lane's draw (docs/ROGUELIKE.md 6): which shaping its card offers, by weight; and how much likelier a
+   * Teach or a promotion card is to name a piece of your last lineup than one on the bench (a lesson for a piece that
+   * never takes the field shapes nothing). Tuned in roguelike pass 4's bot stage (HANDOFF.md): Teach 4, Promote 4 and
+   * Retrain 1 with every piece alike left the Drill lane taken on 8% of screens. */
+  const DRILL_WEIGHTS = { teach: 5, promote: 3, retrain: 1 };
+  const DRILL_FIELDED = 3;
   /* Rarity odds for a relic card (docs/ROGUELIKE.md 6), weights common / uncommon / rare / legendary, by floor
    * (index 0 is Floor I). A rarity with nothing left to offer falls to the next one down, then up (Run.relicDraw). */
   const RELIC_ODDS = {
@@ -1109,7 +1115,7 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
-    SANITY, DREAD, revealCost, CAP, ROSTER_CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    SANITY, DREAD, revealCost, CAP, ROSTER_CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
   };

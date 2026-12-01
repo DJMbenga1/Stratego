@@ -185,6 +185,33 @@ function pickRates(ok) {
   }
 }
 
+/* kindRates (pass 4, bot stage): on the reward screens, how often each kind of card is taken when it is offered
+ * (a piece, a relic, Teach, a promotion, Retrain, a refit), and how often the silver is; on an ordinary fight's
+ * screen by lane too (Recruit, Relic, Drill, silver). The plan's check: each between 10% and 70% (OBVIOUS above,
+ * IGNORED below, offered 10 times or more). Also the trader's tutor and Training. */
+function kindRates(ok) {
+  const O = ok.flatMap(r => r.offers || []).filter(o => /^reward/.test(o.screen));
+  if (!O.length) return;
+  const flag = (t, n) => n >= 10 ? (t / n > 0.7 ? ' OBVIOUS' : t / n < 0.1 ? ' IGNORED' : '') : '';
+  const line = (rows, n) => Object.entries(rows).sort((a, b) => b[1].off - a[1].off).map(([k, e]) => `${k} ${e.took}/${e.off} (${pct(e.took, e.off)})${flag(e.took, e.off)}`).join(', ');
+  const by = (screens, keyOf) => {
+    const X = O.filter(o => screens.indexOf(o.screen) >= 0), rows = {};
+    for (const o of X) {
+      const seen = new Set();
+      o.cards.forEach((c, i) => { const k = keyOf(c); const e = rows[k] = rows[k] || { off: 0, took: 0 }; if (!seen.has(k)) { e.off++; seen.add(k); } if (o.pick.indexOf(i) >= 0) e.took++; });
+      const e = rows.silver = rows.silver || { off: 0, took: 0 }; e.off++; if (!o.pick.length) e.took++;
+    }
+    return { rows, n: X.length };
+  };
+  const all = by(['reward', 'reward-elite', 'reward-master'], c => c.kind);
+  console.log(`  reward cards by kind (${all.n} screens; offered on a screen / taken): ${line(all.rows)}`);
+  const lane = by(['reward'], c => c.lane || c.kind);
+  console.log(`   ordinary fights by lane (${lane.n}): ${line(lane.rows)}`);
+  for (const s of ['reward-elite', 'reward-master']) { const x = by([s], c => c.kind); if (x.n) console.log(`   ${s} (${x.n}): ${line(x.rows)}`); }
+  const sv = ok.flatMap(r => r.services || []);
+  if (ok.some(r => r.services)) { const m = {}; for (const x of sv) add(m, x.what); console.log(`  the trader's services: ${top(m).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'} (${f1(sv.length / ok.length)} a descent)`); }
+}
+
 /* The rest sites and the stair (pass 4): what each night went to (rest, train, study; retrain beside it), and what
  * the stair's picks went to. The plan's check: Train under 80% of camps. */
 function campChoices(ok) {
@@ -223,6 +250,11 @@ function fielding(ok, F) {
     console.log(`  dismissed: ${f1(D.length / ok.length)} a descent (${D.length}); by screen ${top(scr).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}; by floor ${top(fl).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}; silver ${D.reduce((a, d) => a + (d.pay || 0), 0)}`);
   }
   const styleOfRun = r => { const c = {}; for (const f of r.fights) if (f.style) add(c, f.style); return (top(c)[0] || ['?'])[0]; };
+  // Build spread (pass 4): every descent's style, per expedition, won or not (wins are few at the reduced settings).
+  const line0 = o => { const n = Object.values(o).reduce((a, b) => a + b, 0); return top(o).map(([k, v]) => `${k} ${pct(v, n)}`).join(', ') + ` (${Object.values(o).filter(v => v / n >= 0.1).length} at 10%+)`; };
+  const every = {};
+  for (const r of ok) { const p = every[r.party || '?'] = every[r.party || '?'] || {}; add(p, styleOfRun(r)); }
+  console.log(`  styles of every descent, per expedition: ` + Object.entries(every).map(([p, o]) => `${p}: ${line0(o)}`).join(' | '));
   const W = ok.filter(r => r.result.won);
   if (!W.length) return;
   const all = {}, party = {};
@@ -246,9 +278,11 @@ function draws(ok) {
       if (c.rarity === 'legendary') { legs.add(c.id); if (first == null) first = o.floor; }
       if (o.pick.indexOf(i) >= 0 && c.rarity !== 'provision') { taken++; if (c.rarity === 'legendary') legTaken++; }
     });
-    return { rares: rares.size, legs: legs.size, first, taken, legTaken };
+    return { rares: rares.size, legs: legs.size, first, taken, legTaken, floor: r.result.floor, won: r.result.won, screens: O.filter(o => /^reward/.test(o.screen)).length };
   });
   const firstBy3 = per.filter(x => x.first != null && x.first <= 3).length;
+  const deep = per.filter(x => x.won || x.floor >= 5), scr = per.reduce((a, x) => a + x.screens, 0);
+  console.log(`  draw, descents that reached Floor V or won (${deep.length}): relics taken ${f1(avg(deep.map(x => x.taken)))}, distinct rares offered ${f1(avg(deep.map(x => x.rares)))}; over all descents ${f1(scr ? 17 * per.reduce((a, x) => a + x.taken, 0) / scr : 0)} relics taken per 17 reward screens (a whole descent's)`);
   console.log(`  draw: relics taken ${f1(avg(per.map(x => x.taken)))} a descent; distinct rares offered ${f1(avg(per.map(x => x.rares)))}; legendaries offered ${f1(avg(per.map(x => x.legs)))}, taken ${f1(avg(per.map(x => x.legTaken)))}; first legendary by Floor III in ${pct(firstBy3, per.length)}`);
   if (!ok.some(r => r.provisions)) return;
   const shown = {}, bought = {};
@@ -265,11 +299,12 @@ function telemetry(label, ok, F) {
   timeouts(F);
   fielding(ok, F);
   if (ok) pickRates(ok);
+  if (ok) kindRates(ok);
   if (ok) campChoices(ok);
   if (ok) draws(ok);
 }
 
-module.exports = { ruleFires, fielding, draws };
+module.exports = { ruleFires, fielding, draws, kindRates };
 if (require.main === module) {
   const sets = process.argv.slice(2).map(a => { const [label, file] = a.split('='); return { label, R: JSON.parse(fs.readFileSync(file, 'utf8')) }; });
   for (const { label, R } of sets) {

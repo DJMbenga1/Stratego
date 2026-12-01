@@ -33,34 +33,37 @@ function hand(player, enemy, mods) {
 }
 
 /* ---------- Worth by tags ---------- */
+// Changed in roguelike pass 4's bot stage: the tag scorer counts a relic's best tag in full and a quarter of each
+// other, and a run's worth reads the card's Works with and Works against lines too (test/rewardbot.test.js).
 test('every tagged relic is worth what its tags promise, with no hand value', () => {
   for (const id of NINE) {
     assert.ok(C.RELICS[id].tags && C.RELICS[id].tags.length, id + ' has tags');
     assert.equal(Players.RELIC_WORTH[id], Players.tagWorth(id), id);
     assert.ok(Players.relicWorth(id) >= 4 && Players.relicWorth(id) <= 8, id + ' ' + Players.relicWorth(id));
   }
-  // An uncommon one is worth a little more than the same tags on a common one.
-  assert.ok(Players.tagWorth('vengeance') > 3 + 2 + 1.5 - 1e-9);
+  // An uncommon one is worth more than the same tags on a common one.
+  assert.ok(Players.tagWorth('vengeance') > 3 + 2 + 0.25 * 1.5 - 1e-9);
 });
 
 test('a relic is worth less to an army that cannot feed its rule, and more beside relics that share its tags', () => {
   const run = Run.newRun({ seed: 3, start: 'dig' });
   const rod = Players.relicWorth('prodding_rod', run);
   const noSappers = Object.assign({}, run, { army: run.army.filter(u => u.type !== 'sapper') });
-  assert.equal(Players.relicWorth('prodding_rod', noSappers), Players.RELIC_WORTH.prodding_rod - 3, 'no 3 to prod with');
+  // No 3 to prod with: 3 less, though the Dig's expedition is on its Works with line (half a point).
+  assert.equal(Players.relicWorth('prodding_rod', noSappers), Players.RELIC_WORTH.prodding_rod - 3 + 0.5, 'no 3 to prod with');
   assert.ok(rod > Players.relicWorth('prodding_rod', noSappers));
-  // Captured Orders shares "intel" with Final Transmission: half a point more once it is held.
+  // Captured Orders shares "intel" with Final Transmission and names it on its Works with line: a point more.
   const co = Players.relicWorth('captured_orders', run);
-  assert.equal(Players.relicWorth('captured_orders', Object.assign({}, run, { relics: run.relics.concat(['transmission']) })), co + 0.5);
+  assert.equal(Players.relicWorth('captured_orders', Object.assign({}, run, { relics: run.relics.concat(['transmission']) })), co + 1);
   // A doctrine's own tags add nothing: Vengeance (tempo, elite) beside Soft Shoes (deceive, tempo) adds half a point
   // to the Dig, none to the Grand Army, whose Forward! is already tempo.
   const ga = Run.newRun({ seed: 3, start: 'grandarmy' });
   const shoes = r => Players.relicWorth('soft_shoes', r);
   assert.equal(shoes(Object.assign({}, run, { relics: ['vengeance'] })), shoes(Object.assign({}, run, { relics: [] })) + 0.5);
   assert.equal(shoes(Object.assign({}, ga, { relics: ['vengeance'] })), shoes(Object.assign({}, ga, { relics: [] })));
-  // The affinity is capped.
+  // The affinity is capped (and so are the links).
   const many = Object.assign({}, run, { relics: ['transmission', 'captured_orders', 'tripwire', 'prodding_rod', 'vengeance'] });
-  assert.ok(Players.relicWorth('captured_orders', many) - Players.relicWorth('captured_orders', Object.assign({}, run, { relics: [] })) <= 1.5);
+  assert.ok(Players.relicWorth('captured_orders', many) - Players.relicWorth('captured_orders', Object.assign({}, run, { relics: [] })) <= 3);
 });
 
 test('the smart bot takes the relic its army can use', () => {

@@ -459,7 +459,9 @@ function lineupScore(run, units, host, cfg) {
   if (movers < 7) v -= (7 - movers) * 1.5;
   return v;
 }
-function fieldLineup(run, cfg) {
+/* The best lineup the climb finds, and its score, without moving anything (fieldLineup moves it into place; the
+ * reward rollouts price a choice by it). */
+function bestLineup(run, cfg) {
   if (!Run.inLineup(run)) return null;
   cfg = cfg || {};
   const f = run.fight, cap = Run.CAP;
@@ -493,7 +495,12 @@ function fieldLineup(run, cfg) {
     }
     if (cv > bv) { bv = cv; best = cur; }
   }
-  if (!best) return null;
+  return best ? { uids: best, score: bv } : null;
+}
+function fieldLineup(run, cfg) {
+  const b = bestLineup(run, cfg);
+  if (!b) return null;
+  const f = run.fight, best = b.uids;
   // Into the lineup step: out with what is not chosen, in with what is.
   for (const uid of f.lineup.slice()) if (best.indexOf(uid) < 0) Run.benchRemove(run, uid);
   for (const uid of best) if (f.lineup.indexOf(uid) < 0) Run.benchAdd(run, uid);
@@ -528,42 +535,77 @@ function baitTrap(g, faces) {
 
 /* ---------- Run choices ---------- */
 const UNIT_WORTH = { warlord: 16, captain: 11, colonel: 9, major: 7.5, sapper: 7, seer: 6, runner: 4.5, assassin: 5.5, martyr: 4.5, mine: 3 };
-// Hand values for the relics that came before tags. A relic with tags (docs/ROGUELIKE.md 5, from pass 2) is worth what
-// its tags promise (tagWorth), filled in below, so a new one needs no hand value.
-const RELIC_WORTH = {
-  pallid_mask: 8, many_faces: 7, lantern: 9, iron_resolve: 9, silver_dagger: 4, dynamite: 3, hounds_nose: 6, elder_sign: 4,
-  funds: 5, laudanum: 6, field_glasses: 7, athame: 3, witch_bottle: 9, grimoire: 5, telescope: 3,
-  psalm: 5, torn_page: 6, smelling_salts: 6,
-};
+/* ---------- The tag scorer (docs/ROGUELIKE.md 8, roguelike pass 4) ----------
+ * A relic is worth what its tags and its rarity promise (tagWorth), and then what this run makes of it (relicWorth):
+ * the tags it shares with what you hold, the Works with and Works against lines of the card (its links: relics,
+ * abilities, kinds and expeditions you have), whether the army holds a piece its rule reads, and, for a Standing
+ * Order, the one it would replace. No relic has a hand value, so a new relic is priced by its tags and links alone.
+ * The provisions (the trader's shelf) are priced by what they pay back, from the run's state (provisionWorth). */
 const TAG_WORTH = { probe: 1, intel: 1.5, deceive: 1.5, fort: 1, engineer: 1, tempo: 2, flank: 1.5, swarm: 1, elite: 1.5, attrition: 1, trap: 0.5 };
-const RARITY_WORTH = { common: 0, uncommon: 0.5, rare: 1, legendary: 2 };
-const tagWorth = id => { const R = C.RELICS[id]; return 3 + R.tags.reduce((a, t) => a + (TAG_WORTH[t] || 0), 0) + (RARITY_WORTH[R.rarity] || 0); };
-for (const id of Object.keys(C.RELICS)) if (C.RELICS[id].tags && C.RELICS[id].tags.length && RELIC_WORTH[id] == null) RELIC_WORTH[id] = tagWorth(id);
+const RARITY_WORTH = { start: 0, common: 0, uncommon: 1, rare: 2, legendary: 3.5 };
+// Its best tag in full and a quarter of each other (more tags make a relic fit more builds, not a stronger one).
+const tagWorth = id => {
+  const R = C.RELICS[id], w = (R.tags || []).map(t => TAG_WORTH[t] || 0).sort((a, b) => b - a);
+  return 3 + (w[0] || 0) + 0.25 * w.slice(1).reduce((a, b) => a + b, 0) + (RARITY_WORTH[R.rarity] || 0);
+};
+// Each relic's own worth (a provision's: what it pays back on a fresh run), for whatever reads a table.
+const RELIC_WORTH = {};
 // A party's doctrine already gives these tags, so they add no affinity there (docs/ROGUELIKE.md 5, reward affinity).
 const DOCTRINE_TAGS = {};
 for (const id of Object.keys(C.STARTS)) DOCTRINE_TAGS[id] = C.STARTS[id].tags || [];
-// What each tagged relic's rule needs in the army to fire at all: the kinds it reads. With none, it is dead weight.
+// What a relic's rule reads in the army to fire at all: the kinds it reads. With none, it is dead weight.
 const RELIC_NEEDS = {
   transmission: ['runner', 'seer'], tripwire: ['mine'], prodding_rod: ['sapper'], soft_shoes: ['assassin', 'martyr'],
   conscription: ['assassin', 'martyr', 'runner', 'seer'], vengeance: ['colonel', 'captain', 'warlord'],
+  grimoire: ['sapper'], telescope: ['seer'], silver_dagger: ['assassin'], dynamite: ['mine'], elder_sign: ['mine'],
 };
-/* What a relic is worth to this run: its own worth (from its tags), plus half a point for each tag it shares with
- * the relics already held (the doctrine's own tags left out; at most 1.5 in all), plus how well the army feeds its
- * rule (3 less when the army holds none of the kinds it reads, a quarter more for each such piece past the first, at
- * most 1). Without a run, the relic's own worth. */
+// How much of a link (a relic id, 'u:' a kind, 'q:' an ability, 'p:' an expedition) the run holds: a count.
+function linkHeld(run, link) {
+  const [k, x] = link.indexOf(':') > 0 ? link.split(':') : ['r', link];
+  if (k === 'u') return run.army.filter(u => u.type === x).length;
+  if (k === 'q') return run.army.filter(u => (u.quirks || []).indexOf(x) >= 0).length;
+  if (k === 'p') return run.startId === x ? 1 : 0;
+  return (run.relics || []).indexOf(x) >= 0 ? 1 : 0;
+}
+/* The provisions pay back over the descent, so they are worth what is left of it and what the run is short of:
+ * the Stipend less the later it is bought, Laudanum and Smelling Salts more the shakier the expedition (Salts nothing
+ * beside the Leaf), the Bounty to an army that springs ambushes, the Witch Bottle most of all, and more the deeper. */
+function provisionWorth(id, run) {
+  const act = (run && run.act) || 1, shaken = run ? 1 - run.sanity / run.maxSanity : 0;
+  if (id === 'funds') return 5 * Math.max(0.2, 1 - 0.2 * (act - 1));
+  if (id === 'laudanum') return 2.5 + 6 * shaken + (run && run.startId === 'order' ? 1.5 : 0);
+  if (id === 'smelling_salts') return run && run.relics.indexOf('torn_page') >= 0 ? 0 : 1.5 + 0.5 * act + 5 * shaken;
+  if (id === 'athame') return 2 + (run && run.startId === 'kennel' ? 2 : 0);
+  if (id === 'witch_bottle') return 10 + act;
+  return 3;
+}
+for (const id of Object.keys(C.RELICS)) RELIC_WORTH[id] = C.RELICS[id].rarity === 'provision' ? provisionWorth(id, null) : tagWorth(id);
+/* What a relic is worth to this run: its own worth, plus half a point for each tag it shares with what you hold
+ * (Run.heldTags: relics and abilities, the doctrine's own tags left out; at most 1.5), half a point for each thing
+ * of yours its Works with line names (a kind only when you have two of it; at most 1.5) and 1.5 off for each its
+ * Works against line names, plus how well the army feeds its rule (3 less when the army holds none of the kinds it
+ * reads, a quarter more for each such piece past the first, at most 1). A Standing Order is worth what it adds over
+ * the one it replaces. Without a run, the relic's own worth. */
 function relicWorth(id, run) {
   const R = C.RELICS[id];
-  let v = RELIC_WORTH[id] != null ? RELIC_WORTH[id] : 4;
-  if (!run || !R || !R.tags) return v;
+  if (!R) return 0;
+  if (R.rarity === 'provision') return provisionWorth(id, run);
+  let v = tagWorth(id);
+  if (!run) return v;
   const skip = DOCTRINE_TAGS[run.startId] || [];
   const held = new Set();
   for (const h of run.relics || []) if (h !== id && C.RELICS[h] && C.RELICS[h].tags) for (const t of C.RELICS[h].tags) if (skip.indexOf(t) < 0) held.add(t);
-  v += Math.min(1.5, 0.5 * R.tags.filter(t => held.has(t)).length);
+  for (const u of run.army || []) for (const q of u.quirks || []) for (const t of (C.QUIRKS[q] && C.QUIRKS[q].tags) || []) if (skip.indexOf(t) < 0) held.add(t);
+  v += Math.min(1.5, 0.5 * (R.tags || []).filter(t => held.has(t)).length);
+  const links = R.links || {};
+  v += Math.min(1.5, 0.5 * (links.with || []).filter(l => linkHeld(run, l) >= (l.indexOf('u:') === 0 ? 2 : 1)).length);
+  v -= 1.5 * (links.against || []).filter(l => linkHeld(run, l) > 0).length;
   const need = RELIC_NEEDS[id];
   if (need) {
     const n = run.army.filter(u => need.indexOf(u.type) >= 0).length;
     v += n ? Math.min(1, 0.25 * (n - 1)) : -3;
   }
+  if (R.order) { const old = (run.relics || []).find(h => h !== id && C.RELICS[h] && C.RELICS[h].order); if (old) v -= relicWorth(old, Object.assign({}, run, { relics: run.relics.filter(h => h !== old) })); }
   return v;
 }
 function armyNeeds(run) {
@@ -651,6 +693,82 @@ function shapeWorth(run, o) {
   return 0;
 }
 
+/* ---------- Short rollouts (docs/ROGUELIKE.md 6 and 8, roguelike pass 4) ----------
+ * Every card is priced on one scale: lineup points, the fielding score's own units (lineupScore: a fielded 5 is
+ * worth 4 of them, an ability 0.6 a tier).
+ *  - A piece, or a shaping of one (Teach, a promotion and its calling, Retrain, a refit), by a short rollout: the
+ *    choice is made on a copy of the run, a probe fight of the floor is set up on the copy (an ordinary fight and
+ *    the floor's master), and the best lineup the bot would field against the host it meets there is scored
+ *    (bestLineup), against the same probes without the choice. So a stronger piece pays for the stronger horrors
+ *    it brings, as the lineup step shows a player, and a piece that would sit on the bench adds only its worth as a
+ *    reserve (cfg.rwBench of its fielding worth, while the roster has room).
+ *  - A relic or a provision by the tag scorer (relicWorth) times cfg.rwRelic.
+ *  - Silver at cfg.rwSilver a coin for Take silver, and cfg.rwSpend a coin at the trader (silver kept to the end is
+ *    worth nothing, so a coin in the hand is worth less than one passed up).
+ * The probes are dealt from fixed seeds by floor, never from the run's own stream, so the bot never sees the dice of
+ * a fight to come. Knobs (cfg): rwRelic, rwSilver, rwSpend, rwBench, rwSanity (a point of sanity, for Retrain at camp),
+ * probes (the kinds of probe fight). */
+// A piece that comes in only by sending another home must be worth this much more (so the bot does not churn).
+const SWAP_MARGIN = 0.3;
+const RW = { rwRelic: 0.2, rwSilver: 0.025, rwSpend: 0.018, rwBench: 0.1, rwSanity: 0.08, probes: ['fight', 'boss'] };
+const rw = (cfg, k) => (cfg && cfg[k] != null ? cfg[k] : RW[k]);
+function probeWorth(run, cfg) {
+  const kinds = rw(cfg, 'probes');
+  let tot = 0, n = 0;
+  kinds.forEach((kind, i) => {
+    const r = clone(run);
+    r.rngState = (Math.imul((run.act || 1) * 31 + (run.depth || 0), 7919) + 104729 * (i + 1)) >>> 0;
+    r.pending = null; r.fight = null; r.mode = 'run';
+    Run.setupFight(r, { kind, id: 'probe' });
+    const b = bestLineup(r, cfg);
+    if (b) { tot += b.score; n++; }
+  });
+  return n ? tot / n : 0;
+}
+/* Make one offer (a card's choice) on a copy of the run, as takeOffer would; a piece with the roster full first sends
+ * the weakest home (botDismiss's choice). False when it cannot be made. */
+function applyOffer(r, o) {
+  const u = o.uid != null ? r.army.find(x => x.uid === o.uid) : null;
+  if (o.kind === 'unit') {
+    if (!Run.hasRoom(r)) { const w = weakest(r); if (!w) return false; r.army = r.army.filter(x => x !== w.u); }
+    const n = Run.addUnit(r, o.type);
+    if (!n) return false;
+    n.quirks = (o.quirks || []).slice();
+    return true;
+  }
+  if (!u) return false;
+  if (o.kind === 'promote') return !!Run.promote(r, u.uid, false, o.to);
+  if (o.kind === 'teach') return !!Run.teach(r, u.uid, o.q);
+  if (o.kind === 'retrain') return !!Run.retrain(r, u.uid);
+  if (o.kind === 'refit') {
+    if (o.what === 'rank') return !!Run.promote(r, u.uid, true);
+    u.quirks.push(o.what === 'armour' ? 'steady' : 'quick');
+    return true;
+  }
+  return false;
+}
+/* What a piece or a shaping adds, in lineup points: the probes' best lineups with it less without it (base), plus a
+ * piece's worth as a reserve while the roster has room. */
+function rolloutGain(run, o, cfg, base) {
+  const r = clone(run);
+  if (!applyOffer(r, o)) return -Infinity;
+  if (base == null) base = probeWorth(run, cfg);
+  let v = probeWorth(r, cfg) - base;
+  if (o.kind === 'unit') v += Run.hasRoom(run) ? rw(cfg, 'rwBench') * (FIELD_WORTH[o.type] || 0) : -SWAP_MARGIN;
+  return v;
+}
+// A card's choice, in lineup points (a relic by the tag scorer; anything else by its rollout).
+function offerWorth(run, o, cfg, base) {
+  if (!o) return -Infinity;
+  if (o.kind === 'relic') return relicWorth(o.id, run) * rw(cfg, 'rwRelic');
+  return rolloutGain(run, o, cfg, base);
+}
+// The best few candidates by the quick heuristic (shapeWorth), then priced by rollout: [{ o, v }], best first.
+function rolloutBest(run, cands, cfg, base, keep) {
+  const short = cands.map(o => ({ o, h: shapeWorth(run, o) })).sort((a, b) => b.h - a.h).slice(0, keep || 4);
+  return short.map(x => ({ o: x.o, v: rolloutGain(run, x.o, cfg, base) })).filter(x => x.v > -Infinity).sort((a, b) => b.v - a.v);
+}
+
 const smartChoices = {
   node(run, rng) {
     const ids = Run.availableNodes(run);
@@ -674,31 +792,46 @@ const smartChoices = {
     return ids.slice().sort((a, b) => want(b) - want(a))[0];
   },
   /* A reward screen (pass 4): every card, and every choice on a card (Teach's abilities, a promotion's callings, the
-   * Works' refits), against taking the silver. Returns null (take silver), an index, or { i, sub }. */
+   * Works' refits), priced on one scale (offerWorth: relics by the tag scorer, pieces and shapings by rollout)
+   * against taking the silver. Returns null (take silver), an index, or { i, sub }. The prices go on log.worth for
+   * the telemetry. */
   reward(run, rng, log) {
-    const opts = run.pending.options;
-    let best = null, bv = Math.max(1, Run.takeSilver(run) * 0.1), swap = false;
+    const cfg = this.cfg, opts = run.pending.options, base = probeWorth(run, cfg);
+    let best = null, bv = Run.takeSilver(run) * rw(cfg, 'rwSilver'), swap = false;
+    const worth = [];
     opts.forEach((o, i) => {
       const subs = o.choices ? o.choices.map((c, k) => k) : [null];
+      const row = [];
       for (const k of subs) {
-        if (o.kind !== 'unit' && Run.offerWhy(run, o, k)) continue;
-        let v = 0, sw = false;
-        if (o.kind === 'unit') { const g = offerGain(run, o); v = g.v * (movers(run) < C.CAP ? 1 : 0.4); sw = g.swap; }
-        else if (o.kind === 'relic') v = relicWorth(o.id, run);
-        else v = shapeWorth(run, Run.choiceOf(o, k));
-        if (v > bv) { bv = v; best = k == null ? i : { i, sub: k }; swap = sw; }
+        const c = Run.choiceOf(o, k);
+        if (o.kind !== 'unit' && Run.offerWhy(run, o, k)) { row.push(null); continue; }
+        const v = offerWorth(run, c, cfg, base);
+        row.push(+v.toFixed(2));
+        if (v > bv) { bv = v; best = k == null ? i : { i, sub: k }; swap = o.kind === 'unit' && !Run.hasRoom(run); }
       }
+      worth.push(o.choices ? row : row[0]);
     });
+    if (log) log.worth = { cards: worth, silver: +(Run.takeSilver(run) * rw(cfg, 'rwSilver')).toFixed(2) };
     if (best != null && swap && !botDismiss(run, log, 'reward')) return null;
     return best;
   },
-  /* The stair (pass 4): take the best pieces and the lesson, one at a time, while one is worth having. */
+  /* The stair (pass 4): the picks are free, so it takes the best piece or lesson by rollout, one at a time, while
+   * one adds anything. */
   stair(run, rng, log) {
+    const cfg = this.cfg;
     for (let guard = 0; guard < 8 && run.screen === 'stair'; guard++) {
-      const p = run.pending;
-      let best = null, bv = 1.5, swap = false;
-      p.offers.forEach((o, i) => { if (p.taken.indexOf(i) >= 0) return; const g = offerGain(run, o); if (g.v > bv) { bv = g.v; best = { i }; swap = g.swap; } });
-      if (p.teach && p.taken.indexOf('teach') < 0) p.teach.choices.forEach((c, k) => { if (Run.stairWhy(run, 'teach', k)) return; const v = shapeWorth(run, Run.choiceOf(p.teach, k)); if (v > bv) { bv = v; best = { i: 'teach', sub: k }; swap = false; } });
+      const p = run.pending, base = probeWorth(run, cfg);
+      let best = null, bv = 0.05, swap = false;
+      p.offers.forEach((o, i) => {
+        if (p.taken.indexOf(i) >= 0) return;
+        const v = rolloutGain(run, o, cfg, base);
+        if (v > bv) { bv = v; best = { i }; swap = !Run.hasRoom(run); }
+      });
+      if (p.teach && p.taken.indexOf('teach') < 0) p.teach.choices.forEach((c, k) => {
+        if (Run.stairWhy(run, 'teach', k)) return;
+        const v = rolloutGain(run, Run.choiceOf(p.teach, k), cfg, base);
+        if (v > bv) { bv = v; best = { i: 'teach', sub: k }; swap = false; }
+      });
       if (!best || (swap && !botDismiss(run, log, 'stair'))) break;
       if (!Run.stairPick(run, best.i, best.sub)) break;
       if (log) (log.stair = log.stair || []).push({ floor: run.act, pick: best.i === 'teach' ? 'teach' : p.offers[best.i].type });
@@ -712,58 +845,83 @@ const smartChoices = {
     return best;
   },
   recruit(run, rng, log) {
+    const cfg = this.cfg, base = probeWorth(run, cfg);
     let best = null, bv = 0, swap = false;
-    run.pending.offers.forEach((o, i) => { const g = offerGain(run, o); if (g.v > bv) { bv = g.v; best = i; swap = g.swap; } });
+    run.pending.offers.forEach((o, i) => { const v = rolloutGain(run, o, cfg, base); if (v > bv) { bv = v; best = i; swap = !Run.hasRoom(run); } });
     if (best != null && swap && !botDismiss(run, log, 'recruit')) return null;
     return best;
   },
+  /* The trader: everything on one scale, bought best worth-for-price first while it is worth more than its silver:
+   * the hands by rollout, the relics and the Provisions shelf by the tag scorer and provisionWorth, a tutor's lesson
+   * and Training by rollout (once a visit each), and a night at the inn when shaken. */
   shop(run, rng, log) {
-    const p = run.pending, ratio = run.sanity / run.maxSanity;
-    if (ratio < 0.55 && run.silver >= Run.SERVICES.rest.price) Run.buy(run, 'rest');
+    const cfg = this.cfg, p = run.pending, ratio = run.sanity / run.maxSanity, coin = rw(cfg, 'rwSpend');
+    if (ratio < 0.55 && run.silver >= Run.priceOf(run, Run.SERVICES.rest.price)) Run.buy(run, 'rest');
+    const used = {};
     for (let pass = 0; pass < 6; pass++) {
-      const items = [];
+      const items = [], base = probeWorth(run, cfg);
       p.units.forEach((o, i) => {
         if (p.sold.indexOf('unit' + i) >= 0 || run.silver < o.price) return;
-        const g = offerGain(run, o);
-        if (g.v > 0) items.push({ kind: 'unit', i, v: g.v * (movers(run) < C.CAP ? 1 : 0.3), cost: o.price, swap: g.swap });
+        items.push({ kind: 'unit', i, v: rolloutGain(run, o, cfg, base), cost: o.price, swap: !Run.hasRoom(run) });
       });
-      p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run), cost: o.price }); });
-      // The Provisions shelf (pass 4): worth as before, the Stipend less the later it is bought.
+      p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run) * rw(cfg, 'rwRelic'), cost: o.price }); });
       (p.provisions || []).forEach((o, i) => {
         if (p.sold.indexOf('provision' + i) >= 0 || run.silver < o.price) return;
-        const v = relicWorth(o.id, run) * (o.id === 'funds' ? Math.max(0.2, 1 - 0.2 * (run.act - 1)) : 1);
-        items.push({ kind: 'provision', i, v, cost: o.price });
+        items.push({ kind: 'provision', i, v: relicWorth(o.id, run) * rw(cfg, 'rwRelic'), cost: o.price });
       });
-      items.sort((a, b) => b.v / b.cost - a.v / a.cost);
-      const it = items.find(x => x.v / x.cost > 0.075);
+      const tutor = Run.priceOf(run, Run.SERVICES.teach.price), train = Run.priceOf(run, Run.SERVICES.promote.price);
+      if (!used.teach && run.silver >= tutor) {
+        const c = [];
+        for (const u of run.army) for (const q of Run.studyChoices(run, u.uid)) c.push({ kind: 'teach', uid: u.uid, q });
+        const top = rolloutBest(run, c, cfg, base)[0];
+        if (top) items.push({ kind: 'teach', v: top.v, cost: tutor, o: top.o });
+      }
+      if (!used.promote && run.silver >= train) {
+        const c = [];
+        for (const u of run.army) for (const to of Run.promoteTargets(u, run)) c.push({ kind: 'promote', uid: u.uid, to });
+        const top = rolloutBest(run, c, cfg, base)[0];
+        if (top) items.push({ kind: 'promote', v: top.v, cost: train, o: top.o });
+      }
+      items.sort((a, b) => (b.v - b.cost * coin) - (a.v - a.cost * coin));
+      const it = items.find(x => x.v > x.cost * coin);
       if (!it) break;
       if (it.swap && !botDismiss(run, log, 'shop')) break;
-      Run.buy(run, it.kind, it.i);
+      if (it.kind === 'teach' || it.kind === 'promote') {
+        used[it.kind] = true;
+        if (!Run.buy(run, it.kind, it.o.uid, it.kind === 'teach' ? it.o.q : it.o.to)) continue;
+        if (log) (log.services = log.services || []).push({ floor: run.act, what: it.kind });
+      } else if (!Run.buy(run, it.kind, it.i)) break;
     }
     Run.leave(run);
   },
+  /* A rest site: send the weakest piece home with the roster full; Retrain beside the night when its rollout is worth
+   * the sanity; then rest when shaken (below 75%), else Train or Study, whichever rollout adds more (resting when
+   * neither adds anything). */
   camp(run, rng, log) {
-    // A full roster at a rest site: send the weakest piece home, so the next good offer has room.
+    const cfg = this.cfg;
     if (!Run.hasRoom(run)) botDismiss(run, log, 'camp');
     const ratio = run.sanity / run.maxSanity;
-    // Retrain (beside the night's choice, for sanity) when it fills a gap the army has.
+    const note = act => { if (log) (log.camp = log.camp || []).push({ floor: run.act, act }); };
+    let base = probeWorth(run, cfg);
     if (ratio >= 0.6) {
-      let best = null, bv = 1;
-      for (const u of run.army) { if (Run.campRetrainWhy(run, u.uid)) continue; const v = shapeWorth(run, { kind: 'retrain', uid: u.uid }); if (v > bv) { bv = v; best = u; } }
-      if (best && Run.campRetrain(run, best.uid) && log) (log.camp = log.camp || []).push({ floor: run.act, act: 'retrain' });
+      const c = run.army.filter(u => !Run.campRetrainWhy(run, u.uid)).map(u => ({ kind: 'retrain', uid: u.uid }));
+      const top = rolloutBest(run, c, cfg, base, 3)[0];
+      if (top && top.v > C.SANITY.retrain * rw(cfg, 'rwSanity') && Run.campRetrain(run, top.o.uid)) { note('retrain'); base = probeWorth(run, cfg); }
     }
-    if (ratio < 0.75) { Run.campRest(run); if (log) (log.camp = log.camp || []).push({ floor: run.act, act: 'rest' }); return; }
-    // The night: train the best promotion, or study the best lesson, whichever is worth more.
-    let train = null, tv = 0, study = null, sv = 0;
+    if (ratio < 0.75) { Run.campRest(run); note('rest'); return; }
+    const train = [], study = [];
     for (const u of run.army) {
-      for (const to of Run.promoteTargets(u, run)) { const v = shapeWorth(run, { kind: 'promote', uid: u.uid, to }); if (v > tv) { tv = v; train = { uid: u.uid, to }; } }
-      if (!Run.teachWhy(run, u)) for (const q of Run.studyChoices(run, u.uid)) { const v = shapeWorth(run, { kind: 'teach', uid: u.uid, q }); if (v > sv) { sv = v; study = { uid: u.uid, q }; } }
+      for (const to of Run.promoteTargets(u, run)) train.push({ kind: 'promote', uid: u.uid, to });
+      if (!Run.teachWhy(run, u)) for (const q of Run.studyChoices(run, u.uid)) study.push({ kind: 'teach', uid: u.uid, q });
     }
+    const t = rolloutBest(run, train, cfg, base)[0], st = rolloutBest(run, study, cfg, base)[0];
+    // Resting is worth the sanity it brings back.
+    const restV = Run.restAmount(run) * rw(cfg, 'rwSanity') * (1 - ratio) * 2;
     let act = 'rest';
-    if (study && sv >= tv && sv > 1.5) { if (Run.campStudy(run, study.uid, study.q)) act = 'study'; }
-    else if (train && tv > 1) { if (Run.campTrain(run, train.uid, train.to)) act = 'train'; }
+    if (st && st.v >= (t ? t.v : -Infinity) && st.v > restV) { if (Run.campStudy(run, st.o.uid, st.o.q)) act = 'study'; }
+    else if (t && t.v > restV) { if (Run.campTrain(run, t.o.uid, t.o.to)) act = 'train'; }
     if (run.screen === 'camp') Run.campRest(run);
-    if (log) (log.camp = log.camp || []).push({ floor: run.act, act });
+    note(act);
   },
   event(run) {
     // Look ahead: try each option several times on copies of the run and keep the best average.
@@ -836,7 +994,7 @@ const naiveChoices = {
 /* ---------- Players ---------- */
 function makePlayer(kind, cfg) {
   cfg = Object.assign({ mask: kind === 'smart' ? 'combo' : 'none', search: kind === 'smart', choices: kind === 'smart' ? 'smart' : 'naive', field: kind === 'smart' ? 'smart' : 'default' }, cfg || {});
-  const choices = cfg.choices === 'smart' ? smartChoices : naiveChoices;
+  const choices = cfg.choices === 'smart' ? Object.assign(Object.create(smartChoices), { cfg }) : naiveChoices;
   return {
     kind, cfg,
     // The lineup step: the smart bot chooses who takes the field against the horrors each lineup meets
@@ -881,4 +1039,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, shapeWorth, keepWorth, weakest, botDismiss, offerGain, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { makePlayer, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, keepWorth, weakest, botDismiss, offerGain, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
