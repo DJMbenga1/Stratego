@@ -265,7 +265,7 @@
   /* ---------- Numbers ---------- */
   // How dreadful each horror is to look upon (Wrenhaven's own 'horror' figures).
   const DREAD = { captain: 5, warlord: 4, colonel: 4, major: 4, sapper: 4, martyr: 3, assassin: 3, seer: 3, runner: 3, mine: 3, banner: 0 };
-  const SANITY = { max: 40, loss: 10, eliteLoss: 12, rest: 15, bossWin: 10, eye: 1 };
+  const SANITY = { max: 40, loss: 10, eliteLoss: 12, rest: 15, bossWin: 10, eye: 1, retrain: 4 };   // retrain: a sideways change at a rest site
   // The deeper the floor, the worse it is to see them. Floors 1-2: only the Curator; 5-6: nearly everything.
   function revealCost(type, floor) {
     const ramp = floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
@@ -299,9 +299,35 @@
   };
   const SILVER = { win: [14, 24], elite: [30, 40], boss: 45, ambush: 6 };
   const UNIT_PRICE = { runner: 25, assassin: 30, martyr: 30, mine: 35, seer: 40, sapper: 40, major: 50, colonel: 65, captain: 80, warlord: 120 };
-  // Taking up a harder calling. Terriers stay terriers.
+  // The line of rank: a track's promotion (field promotions, the Works' rank refit) and the horrors' own raises
+  // follow it, and a chosen promotion of a 2 (the seer) or higher too. Runners and 1s are not on it.
   const PROMOTE = { seer: 'sapper', sapper: 'major', major: 'colonel', colonel: 'captain', captain: 'warlord' };
   const PROMOTE_PRICE = 40;
+  /* Callings (docs/VARIETY.md 13; docs/ROGUELIKE.md 4.4 and 6, roguelike pass 4). A promotion you choose (a Drill
+   * card, camp Train, the trader's Training) may also raise a runner to a 3, or a 1 to either 2; where the next
+   * rank has two roles it asks which. An animal or a machine takes up a calling only within its own kind
+   * (STARTS[party].animals, .machines), so a Rat may become a Terrier and never an Antiquarian. A track never
+   * takes up a calling: it follows PROMOTE alone. */
+  const CALLINGS = { assassin: ['runner', 'seer'], martyr: ['runner', 'seer'], runner: ['sapper'] };
+  // Retraining: sideways within a rank, keeping every ability (each must still fit), within the piece's own kind.
+  const RETRAIN = { runner: 'seer', seer: 'runner', assassin: 'martyr', martyr: 'assassin' };
+  // Take silver, the way to decline a reward screen, by floor (docs/ROGUELIKE.md 4.4): 10 on I-II, 15, then 20.
+  const TAKE_SILVER = [10, 10, 15, 15, 20, 20];
+  // Teach (docs/ROGUELIKE.md 4.4): one of two abilities of tiers 1 to 2 for a piece the card names. The trader's
+  // tutor charges TEACH_PRICE; an elite's screen shows a Teach card of tier 2 in place of one relic this often.
+  const TEACH_TIERS = [1, 2];
+  const TEACH_PRICE = 45;
+  const ELITE_TEACH = 0.3;
+  /* Rarity odds for a relic card (docs/ROGUELIKE.md 6), weights common / uncommon / rare / legendary, by floor
+   * (index 0 is Floor I). A rarity with nothing left to offer falls to the next one down, then up (Run.relicDraw). */
+  const RELIC_ODDS = {
+    lane:  [[70, 26, 4, 0], [70, 26, 4, 0], [55, 33, 11, 1], [55, 33, 11, 1], [45, 37, 16, 2], [45, 37, 16, 2]],
+    elite: [[0, 75, 25, 0], [0, 65, 25, 10], [0, 62, 28, 10], [0, 62, 35, 3], [0, 55, 40, 5], [0, 55, 40, 5]],
+    master1: [[0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0]],
+  };
+  // A master's third card: a legendary this often, else a rare (Floors I to V; Floor VI's masters give no screen).
+  const MASTER_LEGENDARY = [0, 0.25, 0.35, 0.35, 0.45, 0.45];
+  const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
 
   /* ---------- The six floors ---------- */
   const ACTS = [
@@ -988,7 +1014,7 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
-    SANITY, DREAD, revealCost, CAP, ROSTER_CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    SANITY, DREAD, revealCost, CAP, ROSTER_CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce,
   };

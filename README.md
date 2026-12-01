@@ -81,7 +81,7 @@ Six floors, each on an 8×8 board set up two rows deep, with three layouts per f
 
 ## Building your army
 
-The roguelike heart of a descent is the army you put together on the way down. New pieces come from fight rewards, recruits, the trader, reinforcements after each master, events and litters, and **any new piece may bring an ability**:
+The roguelike heart of a descent is the army you put together on the way down. New pieces come from fight rewards, recruits, the trader, the stair after each master, events and litters, and **any new piece may bring an ability**:
 
 | Ability | Tier | What it does |
 | --- | --- | --- |
@@ -100,6 +100,14 @@ The roguelike heart of a descent is the army you put together on the way down. N
 | Shade | rare | After a kill it is hidden again; the horrors forget it |
 
 Fight rewards bring an ability 35% of the time, recruits 60%, the trader 45% (it costs more), the stair, events and litters 30%. Elites always offer a piece with an uncommon or rare ability, masters a rare one, and kills still teach abilities (rarer at 5 kills). The trader stocks a light piece, a middle one, a heavy one and a trap, so a swarm of fast pieces, a few heavy ones or a wall of traps can each be built on purpose. Only your pieces carry abilities, so a hidden horror never breaks the printed rules, and pieces are called by their role, never a personal name.
+
+### Spoils, the stair and the rest sites
+
+**A won fight offers three cards, one from each lane**: **Recruit** (a new piece, its ability named), **Relic** (a new rule) or **Drill** (shape a piece you have: **Teach** it one of two common or uncommon abilities, **promote** it, or **retrain** it sideways; for the Works, its refits). Or decline the lot and **take silver**: 10 on Floors I-II, 15 on III-IV, 20 on V-VI. No card prints a price or a weight. An **elite** offers two relics, uncommon or better, and a piece with an uncommon or rare ability; three times in ten a lesson (an uncommon ability) takes one relic's place. A **master** of Floors I-V offers an uncommon or rare relic, a piece with a rare ability and a rare or legendary relic; the **Floor VI master** gives no spoils, for the descent is won, and the score screen counts what your rules did over the descent. Relic cards are drawn by rarity, the deeper the rarer, and a rarity with nothing left falls to the next.
+
+**Promotions you choose take up a calling**: a 1 rises to either 2, a runner becomes a 3, and the rest go up a rank; where two roles stand above a piece, the card or the trainer's list asks which. **Retraining** moves a 2 or a 1 sideways (runner and seer, the two 1s) and keeps its abilities. Animals and machines stay their kind: a Rat may become a Terrier, never an Antiquarian. A track's promotion never takes a calling (field promotions leave a runner a runner).
+
+**The stair** after each master: of the four who came down after you, take two (three of five from Floor V); any pick may go to the lesson on the slate instead, teaching a piece rather than adding one. **A rest site** gives one night: Rest, Train (with its calling), Study (Teach, one of two abilities) or, for the Kennel, Litters. Before you sleep you may also **retrain** one piece for 4 sanity and dismiss as you like; neither costs the night. The trader adds **a tutor** (45 silver) beside its Training.
 
 ### Who takes the field
 

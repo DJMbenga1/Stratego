@@ -622,6 +622,34 @@ function offerGain(run, o) {
   return w ? { v: unitWorth(run, o.type, o.quirks) - w.v - DISMISS_MARGIN, swap: true } : { v: 0, swap: false };
 }
 
+/* What shaping a piece is worth (pass 4): a promotion by the worth it adds (a calling too), a lesson by the
+ * ability's tier (a little more on a piece in the lineup), a retraining by the gap it fills less the gap it opens,
+ * a refit as a promotion or a common ability. */
+function shapeWorth(run, o) {
+  const u = o && run.army.find(x => x.uid === o.uid);
+  if (!u) return 0;
+  const inLine = (run.lineup || []).indexOf(u.uid) >= 0 ? 0.5 : 0;
+  if (o.kind === 'promote' || (o.kind === 'refit' && o.what === 'rank')) {
+    const to = o.kind === 'refit' ? C.PROMOTE[u.type] : (o.to || Run.promoteTargets(u, run)[0]);
+    if (!to) return 0;
+    const rest = run.army.filter(x => x !== u);
+    const lose = rest.some(x => x.type === u.type) ? 0 : (armyNeeds({ army: rest })[u.type] || 0);
+    return UNIT_WORTH[to] - UNIT_WORTH[u.type] + 1 + (armyNeeds(run)[to] || 0) * 0.5 - lose;
+  }
+  if (o.kind === 'teach') return abilityWorth([o.q]) + inLine;
+  if (o.kind === 'refit') return ABILITY_WORTH[1] + inLine;
+  if (o.kind === 'retrain') {
+    const to = C.RETRAIN[u.type];
+    if (!to) return 0;
+    const rest = run.army.filter(x => x !== u);
+    // Keep two of a kind at least: the last runners are the army's scouts, the last 1s its answer to a 7.
+    const left = rest.filter(x => x.type === u.type).length;
+    const lose = left ? (left < 2 ? 2 : 0) : (armyNeeds({ army: rest })[u.type] || 0) + 2;
+    return (armyNeeds(run)[to] || 0) * 0.5 + UNIT_WORTH[to] - UNIT_WORTH[u.type] - lose;
+  }
+  return 0;
+}
+
 const smartChoices = {
   node(run, rng) {
     const ids = Run.availableNodes(run);
@@ -644,18 +672,37 @@ const smartChoices = {
     };
     return ids.slice().sort((a, b) => want(b) - want(a))[0];
   },
+  /* A reward screen (pass 4): every card, and every choice on a card (Teach's abilities, a promotion's callings, the
+   * Works' refits), against taking the silver. Returns null (take silver), an index, or { i, sub }. */
   reward(run, rng, log) {
     const opts = run.pending.options;
-    let best = null, bv = 1, swap = false;
+    let best = null, bv = Math.max(1, Run.takeSilver(run) * 0.1), swap = false;
     opts.forEach((o, i) => {
-      let v = 0, sw = false;
-      if (o.kind === 'unit') { const g = offerGain(run, o); v = g.v * (movers(run) < C.CAP ? 1 : 0.4); sw = g.swap; }
-      if (o.kind === 'relic') v = relicWorth(o.id, run);
-      if (o.kind === 'promote' && !Run.offerWhy(run, o)) { const u = run.army.find(x => x.uid === o.uid); v = UNIT_WORTH[C.PROMOTE[u.type]] - UNIT_WORTH[u.type] + 1; }
-      if (v > bv) { bv = v; best = i; swap = sw; }
+      const subs = o.choices ? o.choices.map((c, k) => k) : [null];
+      for (const k of subs) {
+        if (o.kind !== 'unit' && Run.offerWhy(run, o, k)) continue;
+        let v = 0, sw = false;
+        if (o.kind === 'unit') { const g = offerGain(run, o); v = g.v * (movers(run) < C.CAP ? 1 : 0.4); sw = g.swap; }
+        else if (o.kind === 'relic') v = relicWorth(o.id, run);
+        else v = shapeWorth(run, Run.choiceOf(o, k));
+        if (v > bv) { bv = v; best = k == null ? i : { i, sub: k }; swap = sw; }
+      }
     });
     if (best != null && swap && !botDismiss(run, log, 'reward')) return null;
     return best;
+  },
+  /* The stair (pass 4): take the best pieces and the lesson, one at a time, while one is worth having. */
+  stair(run, rng, log) {
+    for (let guard = 0; guard < 8 && run.screen === 'stair'; guard++) {
+      const p = run.pending;
+      let best = null, bv = 1.5, swap = false;
+      p.offers.forEach((o, i) => { if (p.taken.indexOf(i) >= 0) return; const g = offerGain(run, o); if (g.v > bv) { bv = g.v; best = { i }; swap = g.swap; } });
+      if (p.teach && p.taken.indexOf('teach') < 0) p.teach.choices.forEach((c, k) => { if (Run.stairWhy(run, 'teach', k)) return; const v = shapeWorth(run, Run.choiceOf(p.teach, k)); if (v > bv) { bv = v; best = { i: 'teach', sub: k }; swap = false; } });
+      if (!best || (swap && !botDismiss(run, log, 'stair'))) break;
+      if (!Run.stairPick(run, best.i, best.sub)) break;
+      if (log) (log.stair = log.stair || []).push({ floor: run.act, pick: best.i === 'teach' ? 'teach' : p.offers[best.i].type });
+    }
+    if (run.screen === 'stair') Run.stairDone(run);
   },
   recruit(run, rng, log) {
     let best = null, bv = 0, swap = false;
@@ -686,8 +733,24 @@ const smartChoices = {
     // A full roster at a rest site: send the weakest piece home, so the next good offer has room.
     if (!Run.hasRoom(run)) botDismiss(run, log, 'camp');
     const ratio = run.sanity / run.maxSanity;
-    const pr = run.army.filter(Run.canPromote).sort((a, b) => (UNIT_WORTH[C.PROMOTE[b.type]] - UNIT_WORTH[b.type]) - (UNIT_WORTH[C.PROMOTE[a.type]] - UNIT_WORTH[a.type]));
-    if (ratio >= 0.75 && pr.length) Run.campTrain(run, pr[0].uid); else Run.campRest(run);
+    // Retrain (beside the night's choice, for sanity) when it fills a gap the army has.
+    if (ratio >= 0.6) {
+      let best = null, bv = 1;
+      for (const u of run.army) { if (Run.campRetrainWhy(run, u.uid)) continue; const v = shapeWorth(run, { kind: 'retrain', uid: u.uid }); if (v > bv) { bv = v; best = u; } }
+      if (best && Run.campRetrain(run, best.uid) && log) (log.camp = log.camp || []).push({ floor: run.act, act: 'retrain' });
+    }
+    if (ratio < 0.75) { Run.campRest(run); if (log) (log.camp = log.camp || []).push({ floor: run.act, act: 'rest' }); return; }
+    // The night: train the best promotion, or study the best lesson, whichever is worth more.
+    let train = null, tv = 0, study = null, sv = 0;
+    for (const u of run.army) {
+      for (const to of Run.promoteTargets(u, run)) { const v = shapeWorth(run, { kind: 'promote', uid: u.uid, to }); if (v > tv) { tv = v; train = { uid: u.uid, to }; } }
+      if (!Run.teachWhy(run, u)) for (const q of Run.studyChoices(run, u.uid)) { const v = shapeWorth(run, { kind: 'teach', uid: u.uid, q }); if (v > sv) { sv = v; study = { uid: u.uid, q }; } }
+    }
+    let act = 'rest';
+    if (study && sv >= tv && sv > 1.5) { if (Run.campStudy(run, study.uid, study.q)) act = 'study'; }
+    else if (train && tv > 1) { if (Run.campTrain(run, train.uid, train.to)) act = 'train'; }
+    if (run.screen === 'camp') Run.campRest(run);
+    if (log) (log.camp = log.camp || []).push({ floor: run.act, act });
   },
   event(run) {
     // Look ahead: try each option several times on copies of the run and keep the best average.
@@ -723,7 +786,20 @@ const naiveChoices = {
     };
     return ids.slice().sort((a, b) => score(b) - score(a) + (rng() - 0.5))[0];
   },
-  reward(run, rng) { const o = run.pending.options; if (!o.length) return null; const u = o.findIndex(x => x.kind === 'unit'); const i = movers(run) < 7 && u >= 0 ? u : Math.floor(rng() * o.length); return Run.offerWhy(run, o[i]) ? null : i; },
+  reward(run, rng) {
+    const o = run.pending.options; if (!o.length) return null;
+    const u = o.findIndex(x => x.kind === 'unit'); const i = movers(run) < 7 && u >= 0 ? u : Math.floor(rng() * o.length);
+    const sub = o[i].choices ? Math.floor(rng() * o[i].choices.length) : null;
+    return Run.offerWhy(run, o[i], sub) ? null : sub == null ? i : { i, sub };
+  },
+  stair(run, rng) {
+    for (let guard = 0; guard < 8 && run.screen === 'stair'; guard++) {
+      const p = run.pending, open = p.offers.map((o, i) => i).filter(i => p.taken.indexOf(i) < 0 && !Run.stairWhy(run, i));
+      if (!open.length) break;
+      Run.stairPick(run, open[Math.floor(rng() * open.length)]);
+    }
+    if (run.screen === 'stair') Run.stairDone(run);
+  },
   recruit(run, rng) { return Run.hasRoom(run) ? Math.floor(rng() * run.pending.offers.length) : null; },
   shop(run, rng) {
     const p = run.pending;
@@ -732,7 +808,13 @@ const naiveChoices = {
     for (let i = 0; i < p.relics.length; i++) if (rng() < 0.4) Run.buy(run, 'relic', i);
     Run.leave(run);
   },
-  camp(run, rng) { const pr = run.army.filter(Run.canPromote); if (pr.length && run.sanity >= run.maxSanity * 0.55 && rng() < 0.5) Run.campTrain(run, pr[0].uid); else Run.campRest(run); },
+  camp(run, rng) {
+    const pr = run.army.filter(u => Run.canPromote(u, run)), st = run.army.filter(u => !Run.teachWhy(run, u));
+    const r = rng();
+    if (run.sanity >= run.maxSanity * 0.55 && r < 0.35 && pr.length) Run.campTrain(run, pr[0].uid);
+    else if (run.sanity >= run.maxSanity * 0.55 && r < 0.6 && st.length) Run.campStudy(run, st[0].uid, Run.studyChoices(run, st[0].uid)[0]);
+    if (run.screen === 'camp') Run.campRest(run);
+  },
   event(run, rng) { const ok = Run.eventOptions(run).map((o, i) => o.ok ? i : -1).filter(i => i >= 0); return ok[Math.floor(rng() * ok.length)]; },
 };
 
@@ -784,4 +866,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { makePlayer, keepWorth, weakest, botDismiss, offerGain, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { makePlayer, shapeWorth, keepWorth, weakest, botDismiss, offerGain, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

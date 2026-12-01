@@ -1114,7 +1114,7 @@ test('telemetry: a played fight and descent record firings, held rules, reveals,
   assert.equal(r.party, 'asylum');
   assert.ok(r.offers.length > 0);
   for (const o of r.offers) {
-    assert.ok(['reward', 'reward-master', 'recruit', 'shop'].includes(o.screen));
+    assert.ok(['reward', 'reward-elite', 'reward-master', 'stair', 'recruit', 'shop'].includes(o.screen), o.screen);   // elites and the stair since pass 4
     assert.ok(o.cards.length > 0 && o.cards.every(c => c.kind));
     for (const i of o.pick) assert.ok(i >= 0 && i < o.cards.length);
   }

@@ -114,6 +114,10 @@ const MAP = {
   r_march: ['item.brogans', null],           // Forced March: a marching boot
   r_conscript: ['item.crierbell83', null],   // Conscription: the bell that calls men up
   r_vengeance: ['item.sabre103', null],      // Vengeance: the fallen officer's sabre
+  // Roguelike pass 4: the reward choices
+  i_teach: ['furn.dr.slate', null],          // Teach, Study, the tutor: a school slate
+  i_retrain: ['furn.coatpegs', null],        // Retrain: two coats on their pegs
+  i_stair: ['stairs.down', null],            // The stair after a master
   // The floors' masters
   b_curator: ['fig.curator', RIM],
   b_restorer: ['fig.restorer', RIM],

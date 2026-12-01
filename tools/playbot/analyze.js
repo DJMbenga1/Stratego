@@ -176,13 +176,24 @@ function pickRates(ok) {
   }
   console.log(`\n  offers (${O.length} screens; card offered/taken):`);
   for (const [name, s] of Object.entries(screens)) {
-    console.log(`   ${name}: ${s.n} screens, nothing taken ${pct(s.skip, s.n)}`);
+    console.log(`   ${name}: ${s.n} screens, nothing taken (silver, or the stair left alone) ${pct(s.skip, s.n)}`);
     const rows = Object.entries(s.cards).sort((a, b) => b[1].off - a[1].off);
     console.log('    ' + rows.map(([k, e]) => {
       const r = e.took / e.off, flag = e.off >= 5 ? (r > 0.7 ? ' OBVIOUS' : r < 0.1 ? ' IGNORED' : '') : '';
       return `${k} ${e.took}/${e.off} (${pct(e.took, e.off)})${e.gifted ? ` with ability ${e.giftedTook}/${e.gifted}` : ''}${flag}`;
     }).join(', '));
   }
+}
+
+/* The rest sites and the stair (pass 4): what each night went to (rest, train, study; retrain beside it), and what
+ * the stair's picks went to. The plan's check: Train under 80% of camps. */
+function campChoices(ok) {
+  const C = ok.flatMap(r => r.camp || []), S = ok.flatMap(r => r.stair || []);
+  if (!C.length && !S.length) return;
+  const n = {}; for (const c of C) n[c.act] = (n[c.act] || 0) + 1;
+  const nights = C.filter(c => c.act !== 'retrain').length;
+  console.log(`  rest sites (${nights} nights): ${['rest', 'train', 'study'].map(k => `${k} ${pct(n[k] || 0, nights)}`).join(', ')}; retrained beside the night ${n.retrain || 0}${nights && (n.train || 0) / nights > 0.8 ? ' TRAIN>80%' : ''}`);
+  if (S.length) { const m = {}; for (const x of S) m[x.pick] = (m[x.pick] || 0) + 1; console.log(`  stair picks (${S.length}): ${Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`); }
 }
 
 /* fielding (pass 3): per floor, pieces fielded, places left empty, traps fielded (and the share of lineups with one
@@ -230,6 +241,7 @@ function telemetry(label, ok, F) {
   timeouts(F);
   fielding(ok, F);
   if (ok) pickRates(ok);
+  if (ok) campChoices(ok);
 }
 
 module.exports = { ruleFires, fielding };

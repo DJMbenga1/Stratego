@@ -61,6 +61,10 @@ function autoplay(seed, opts) {
       let i = Math.floor(rng() * o.length);
       if (smart && movers() < 7 && o.some(x => x.kind === 'unit')) i = o.findIndex(x => x.kind === 'unit');
       Run.chooseReward(run, i);
+    } else if (run.screen === 'stair') {
+      // The stair after a master (pass 4): take what there is room for, then go down.
+      for (let k = 0; k < 6 && run.screen === 'stair'; k++) { const i = run.pending.offers.findIndex((o, j) => !Run.stairWhy(run, j)); if (i < 0 || !Run.stairPick(run, i)) break; }
+      if (run.screen === 'stair') Run.stairDone(run);
     } else if (run.screen === 'recruit') {
       Run.recruitPick(run, Math.floor(rng() * run.pending.offers.length));
     } else if (run.screen === 'shop') {

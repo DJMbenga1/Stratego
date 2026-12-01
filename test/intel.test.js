@@ -273,8 +273,9 @@ test('the relic records: rule, icon, tags, works and against, How to play line, 
 
 test('the relic pool keeps a relic back for its floor or its expedition', () => {
   const run = Run.newRun({ seed: 9, start: 'grandarmy' });
-  C.RELICS.__test_late = { name: 'Late', icon: 'r_page', rarity: 'common', price: 1, text: 'x', floorMin: 3 };
-  C.RELICS.__test_dig = { name: 'Dig only', icon: 'r_page', rarity: 'common', price: 1, text: 'x', party: 'dig' };
+  // Uncommon, since pass 4: an elite's relics are uncommon or better (docs/ROGUELIKE.md 6).
+  C.RELICS.__test_late = { name: 'Late', icon: 'r_page', rarity: 'uncommon', price: 1, text: 'x', floorMin: 3 };
+  C.RELICS.__test_dig = { name: 'Dig only', icon: 'r_page', rarity: 'uncommon', price: 1, text: 'x', party: 'dig' };
   try {
     const pool = () => { const seen = new Set(); for (let i = 0; i < 400; i++) { const r = Run.newRun({ seed: i, start: run.startId }); r.act = run.act; for (const o of Run.rewardOptions(r, 'elite')) if (o.kind === 'relic') seen.add(o.id); } return seen; };
     run.act = 1;

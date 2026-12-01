@@ -223,8 +223,11 @@ function card(o) {
     const tier = c.quirks.reduce((a, q) => Math.max(a, (C.QUIRKS[q] && C.QUIRKS[q].tier) || 1), 0);
     c.rarity = tier >= 3 ? 'rare' : tier === 2 ? 'uncommon' : tier === 1 ? 'common' : 'plain';
   }
-  if (o.kind === 'promote') c.id = 'promote';
-  if (o.kind === 'refit') c.id = 'refit:' + o.what;
+  if (o.kind === 'promote') { c.id = 'promote'; if (o.choices) c.to = o.choices.map(x => x.to); }
+  if (o.kind === 'teach') { c.id = 'teach'; c.quirks = (o.choices || []).map(x => x.q); }
+  if (o.kind === 'retrain') c.id = 'retrain:' + o.to;
+  if (o.kind === 'refit') c.id = o.choices ? 'refit' : 'refit:' + o.what;
+  if (o.lane) c.lane = o.lane;
   if (o.price != null) c.price = o.price;
   return c;
 }
@@ -248,10 +251,17 @@ function playDescent(seed, kind, cfg) {
     } else if (run.screen === 'fight') {
       out.fights.push(playFight(run, player, rng));
     } else if (run.screen === 'reward') {
-      const i = player.choices.reward(run, rng, out);
-      out.offers.push({ screen: run.pending.boss ? 'reward-master' : 'reward', floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i] });
-      out.rewards.push(i == null ? 'skip' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
-      if (Run.chooseReward(run, i) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (roster full): move on
+      // A pick is an index, or { i, sub } for one choice on a card (pass 4); null takes the silver.
+      const pick = player.choices.reward(run, rng, out);
+      const i = pick == null ? null : typeof pick === 'object' ? pick.i : pick, sub = pick && typeof pick === 'object' ? pick.sub : null;
+      const screen = run.pending.boss ? 'reward-master' : run.pending.options.filter(o => o.kind === 'relic').length >= 2 ? 'reward-elite' : 'reward';
+      out.offers.push({ screen, floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub });
+      out.rewards.push(i == null ? 'silver' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
+      if (Run.chooseReward(run, i, sub) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (roster full): move on
+    } else if (run.screen === 'stair') {
+      const p = run.pending, cards = p.offers.map(card).concat(p.teach ? [card(p.teach)] : []);
+      player.choices.stair(run, rng, out);
+      out.offers.push({ screen: 'stair', floor: run.act, cards, pick: p.taken.map(k => k === 'teach' ? p.offers.length : k) });
     } else if (run.screen === 'recruit') {
       const i = player.choices.recruit(run, rng, out);
       out.offers.push({ screen: 'recruit', floor: run.act, cards: run.pending.offers.map(card), pick: i == null ? [] : [i] });
