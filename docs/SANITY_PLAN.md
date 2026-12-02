@@ -69,11 +69,11 @@ Each build stage ends with `npm test` green, a commit on the branch, and a brows
 | Stage | Status | Commit | Notes |
 |---|---|---|---|
 | Design | Done | `docs/SANITY.md` (f23b80c) | Reviewed; both questions take defaults |
-| A. drains | **Done** | `d01f4b7` (finishes the WIP `1f2742b`) | Toll, rout, roll call, ceiling, inn bill, Lucid/Steady/Shaken/Broken, the stare, wakes; saves version 8; on the branch, not yet on `main` |
+| A. drains | **Done** | `d01f4b7` (finishes the WIP `1f2742b`) | Toll, rout, roll call, ceiling, inn bill, Lucid/Steady/Shaken/Broken, the stare, wakes. Save version 8. |
 | B. room | **Done** | `fe62afd` | Reading Room, six rites, four mutations, the Changed, ash-paper art and animated lectern. Save version 9. |
 | C. bargains | **Done** | `1df7a1b` | Lore, master bargains, stair upkeep and the inn lockout. Save version 10. |
 | D. asylumorder | **Done** | `78032f4` | Asylum and Order tracks, Haunts, events and art. Save version 11. |
-| Review and fix | **Done** | Review commit | Hidden-information, fall accounting and deployment fixes, with animated prints for all six rites. |
+| Review and fix | **Done** | `611ed90` | Hidden-information, fall accounting and deployment fixes, with animated prints for all six rites. |
 | On `main` | [GitHub release status](https://github.com/DJMbenga1/Stratego/commits/main/) | Merge with `origin/main` | Fast-forward after the merged suite passes. Pages publishes after its CI run. |
 
 ---
@@ -115,3 +115,5 @@ Each build stage ends with `npm test` green, a commit on the branch, and a brows
 - **2 Dec 2026.** Stage D passed all 48 test files, all JavaScript syntax checks, the one-file build, desktop and phone Chromium checks, and short bot smoke runs for the Grand Army, Asylum and Order. Added Composure, Admission and Relapse, Transference, Immersion, the Tide-Book, Evensong, Haunts and the expedition events. The Locked Ward and the tide have animated engravings. The Unburnt Margin adds a reading per copy at the rite's ordinary price.
 
 - **2 Dec 2026.** The rules and hidden-information review fixed Lidless disclosures and restricted the Cleared Aisle's replanning to the horror view. The regressions and interface review fixed the rout count for immediate risings, protected the last sanity point from chosen rites and Turned Eye sights, and kept compulsory positions and admitted identities when restoring a lineup. Added six animated rite engravings and anchored toll, stare and wake effects to their sources. All 48 test files, JavaScript syntax checks, desktop and phone Chromium checks, the one-file build and the two-descent bot smoke passed.
+
+- **2 Dec 2026.** Merged the finished pass with `origin/main` at `ee4238a`. The merge kept the completed plan and brought the top of the handoff up to date. The merge commit is the release candidate for the final test run and fast-forward.
