@@ -43,7 +43,9 @@
   // Deduction help is off by default (owner, 2 Dec 2026: trust the players; pencil marks and odds are options).
   // A setting saved before then (v < 2) had marks on by default, so it starts off once.
   const savedSettings = store.get('facedown.settings', null);
-  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true }, savedSettings || {}, { v: 2 });
+  // anim: 'full' | 'quick' | 'off' (fight scenes, slides, the map's travel, a taken card); frames: pieces on their old
+  // framed tiles instead of standing figures; lamp: the lantern's light over the board (owner, 2 Dec 2026).
+  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true }, savedSettings || {}, { v: 2 });
   if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {} }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
@@ -155,6 +157,8 @@
   const quirkChips = qs => (qs || []).map(q => `<span class="quirk ${C.QUIRKS[q].curse ? 'curse' : ''}">${esc(C.QUIRKS[q].name)}</span>`).join('');
   const mad = () => !!(run && run.mode === 'run' && run.sanity <= 0);
   const deduceMode = () => mad() ? 'off' : settings.deduce;
+  // How long the game's motion takes, as a share of full (0: none, the result at once).
+  const animK = () => reduced || settings.anim === 'off' ? 0 : settings.anim === 'quick' ? 0.5 : 1;
 
   function playerBelief() {
     const g = game();
@@ -184,6 +188,56 @@
   }
   function toTitle() { page = 'title'; modal = null; tab = 'game'; ui = fresh(); fightToken++; render(); }
 
+  /* A card you take flips over and flies off to where it now belongs: a relic to the relics in the bar above,
+   * anything else to your Army tab. A copy flies in the #fx layer, so the next screen can arrive under it. */
+  const TAKES = new Set(['reward', 'stair', 'recruit', 'buy-unit', 'buy-relic', 'buy-provision', 'find']);
+  function flyCard(card) {
+    const k = animK();
+    if (!k) return;
+    const r = card.getBoundingClientRect(), relic = card.classList.contains('ck-relic');
+    const c = card.cloneNode(true);
+    c.classList.remove('hot'); c.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;transform:none;animation:none`;
+    c.querySelectorAll('button').forEach(b => b.remove());
+    const fx = fxLayer(); fx.append(c);
+    const aim = (relic && document.querySelector('.hud .relic-btn:last-of-type')) || document.querySelector('[data-act="tab"][data-id="army"]') || document.querySelector('.hud');
+    const t = aim ? aim.getBoundingClientRect() : { left: innerWidth / 2, top: 0, width: 0, height: 0 };
+    const dx = t.left + t.width / 2 - (r.left + r.width / 2), dy = t.top + t.height / 2 - (r.top + r.height / 2);
+    c.animate([{ transform: 'perspective(700px) rotateY(0deg)' }, { transform: 'perspective(700px) translateY(-16px) rotateY(90deg)' }], { duration: 140 * k, easing: 'ease-in', fill: 'forwards' }).finished.then(() => {
+      c.classList.add('card-back'); c.innerHTML = '<span class="card-seal" aria-hidden="true"></span>';
+      return c.animate([{ transform: 'perspective(700px) translateY(-16px) rotateY(90deg)', opacity: 1 },
+        { transform: 'perspective(700px) translateY(-16px) rotateY(0deg) scale(1)', opacity: 1, offset: .35 },
+        { transform: `translate(${dx}px,${dy}px) scale(.12)`, opacity: .2 }], { duration: 480 * k, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' }).finished;
+    }).then(() => c.remove(), () => c.remove());
+  }
+
+  /* The way to the chosen room draws itself on the chart, in the ink of a way taken, before you go in. */
+  let travelling = false;
+  function travelTo(id) {
+    if (travelling) return;
+    const cv = document.querySelector('.map canvas.paths'), here = document.querySelector('.map .node.here');
+    const to = document.querySelector(`.map .node[data-id="${CSS.escape(String(id))}"]`), k = animK();
+    if (!cv || !to || !k) return enterNode(id);
+    // From the room you stand in; on a new floor, from the stair at the top of the chart, straight down to the room.
+    const cr = cv.getBoundingClientRect(), b = to.getBoundingClientRect(), U = 2;
+    const x2 = Math.round((b.left + b.width / 2 - cr.left) / U), y2 = Math.round((b.top + b.height / 2 - cr.top) / U);
+    const a = here && here.getBoundingClientRect();
+    const x1 = a ? Math.round((a.left + a.width / 2 - cr.left) / U) : x2, y1 = a ? Math.round((a.top + a.height / 2 - cr.top) / U) : 0;
+    // The line's pixels, in order (Bresenham), drawn a few more each frame.
+    const pts = [];
+    { let x = x1, y = y1; const dx = Math.abs(x2 - x), dy = -Math.abs(y2 - y), sx = x < x2 ? 1 : -1, sy = y < y2 ? 1 : -1; let err = dx + dy;
+      for (;;) { pts.push([x, y]); if (x === x2 && y === y2) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x += sx; } if (e2 <= dx) { err += dx; y += sy; } } }
+    travelling = true; SND.play('tick');
+    to.classList.add('going');
+    const dur = 420 * k, t0 = performance.now(), ctx = cv.getContext('2d');
+    const step = now => {
+      const t = Math.min(1, (now - t0) / dur), n = Math.round(pts.length * (1 - (1 - t) * (1 - t)));
+      drawPaths();
+      for (let i = 0; i < n; i++) { const [x, y] = pts[i]; ctx.fillStyle = '#a8323a'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = '#4a1218'; ctx.fillRect(x + 1, y + 1, 1, 1); }
+      if (t < 1) return requestAnimationFrame(step);
+      setTimeout(() => { travelling = false; enterNode(id); }, 90 * k);
+    };
+    requestAnimationFrame(step);
+  }
   function enterNode(id) {
     Run.enterNode(run, id);
     ui = fresh();
@@ -489,12 +543,12 @@
     handleEvent(ev, before, note);
     if (g.phase === 'battle' && g.turn === 'enemy' && !ui.woke) {
       const t = ++fightToken;
-      setTimeout(() => enemyTurn(t), ev.attack ? 200 : 380);
+      setTimeout(() => enemyTurn(t), ev.attack ? 200 : 160 + 220 * animK());
     }
   }
 
   function enemyTurn(t) {
-    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t), 140)); return; }
+    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t), 140 * animK())); return; }
     const g = run && run.fight && run.fight.game;
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
     const before = snapshot();
@@ -642,7 +696,7 @@
     if (g.phase === 'over') finishFight();
     render();
     if (!scened) impact(ev);
-    if (ui.slide && !reduced) landDust(ui.slide.id);
+    if (ui.slide && animK()) landDust(ui.slide.id);
     ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null; ui.slide = null;
   }
 
@@ -777,7 +831,7 @@
    * half. A click or a key skips to the end. Motion here is eased (ART_DIRECTION.md, Motion). The pieces and
    * the words that outlive the board's redraw fly in a fixed layer over the page (#fx). Returns a promise of
    * { ids } (the pieces it showed), or null where it can't play (reduced motion, no board, a piece not drawn). */
-  const SCENE = { skip: false, anims: new Set(), waits: new Set() };
+  const SCENE = { skip: false, k: 1, anims: new Set(), waits: new Set() };
   function skipScene() {
     if (!ui.scene || SCENE.skip) return;
     SCENE.skip = true;
@@ -787,10 +841,10 @@
   }
   const sWait = ms => SCENE.skip ? Promise.resolve() : new Promise(res => {
     const done = () => { clearTimeout(t); SCENE.waits.delete(done); res(); };
-    const t = setTimeout(done, ms); SCENE.waits.add(done);
+    const t = setTimeout(done, ms * SCENE.k); SCENE.waits.add(done);
   });
   function sAnim(el, kf, ms, ease) {
-    const a = el.animate(kf, { duration: SCENE.skip ? 1 : ms, easing: ease || 'linear', fill: 'forwards' });
+    const a = el.animate(kf, { duration: SCENE.skip ? 1 : ms * SCENE.k, easing: ease || 'linear', fill: 'forwards' });
     SCENE.anims.add(a);
     return a.finished.catch(() => {}).then(() => SCENE.anims.delete(a));
   }
@@ -845,7 +899,7 @@
   const rankWord = t => INFO[t].mover ? String(INFO[t].rank) : t === 'mine' ? 'Trap' : 'Book';
 
   function playClash(ev) {
-    if (reduced || !ev.from || !ev.to || !ev.attack) return null;
+    if (!animK() || !ev.from || !ev.to || !ev.attack) return null;
     const board = document.querySelector('.board');
     const cell = (rc) => board && board.querySelector(`.cell[data-r="${rc[0]}"][data-c="${rc[1]}"]`);
     const ca = cell(ev.from), cd = cell(ev.to);
@@ -854,7 +908,7 @@
     const def = byId(ev.attack.defenderId), att = byId(ev.pieceId);
     if (!def || !att) return null;
     return (async () => {
-      SCENE.skip = false;
+      SCENE.skip = false; SCENE.k = animK();
       const res = ev.attack.result, s = cd.offsetWidth;
       const dx = (ev.to[1] - ev.from[1]) * s, dy = (ev.to[0] - ev.from[0]) * s, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       const housing = board.closest('.housing') || board;
@@ -879,7 +933,7 @@
       const turn = async (el, p, type) => {
         await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 50, 'ease-in');
         el.className = el.className.replace(/\b(hidden|deduced|unveiled)\b/g, '');
-        el.innerHTML = STAND + unitSpr(p.owner, type) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
+        el.innerHTML = stand() + unitSpr(p.owner, type) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
         await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 90, 'ease-out');
       };
       const unseen = ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed;
@@ -929,7 +983,7 @@
   function landDust(id) {
     const p = byId(id), el = p && document.querySelector(`.cell[data-r="${p.r}"][data-c="${p.c}"]`);
     if (!el) return;
-    const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc), wait = (p.owner === 'enemy' ? 300 : 110) + d * 70;
+    const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc), wait = ((p.owner === 'enemy' ? 300 : 110) + d * 70) * animK();
     setTimeout(() => {
       if (!el.isConnected) return;
       const r = el.getBoundingClientRect();
@@ -1013,6 +1067,9 @@
       clearTimeout(enterTimer); enterTimer = setTimeout(() => root.classList.remove('enter'), 360);
     }
     floatCards();
+    drawLamp();
+    document.body.classList.toggle('anim-quick', settings.anim === 'quick');
+    document.body.classList.toggle('anim-off', settings.anim === 'off');
     document.body.classList.toggle('madness', mad());
     document.body.classList.toggle('infight', page === 'run' && !!run && tab === 'game' && (!!ui.lastFight || run.screen === 'fight'));
     // The map and the board fill the window; the other panels fit round them.
@@ -1442,12 +1499,48 @@
     // Coordinates are engraved in the stone round the board.
     const files = Array.from({ length: g.cols }, (_, c) => `<span>${'abcdefghij'[c]}</span>`).join('');
     const ranks = Array.from({ length: g.rows }, (_, r) => `<span>${g.rows - r}</span>`).join('');
-    return `<div class="board c${g.cols}" style="--cols:${g.cols};--rows:${g.rows}" role="grid">${html}<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div></div>`;
+    const lamp = settings.lamp ? `<canvas class="lamp" width="${g.cols * 16}" height="${g.rows * 16}" aria-hidden="true"></canvas>` : '';
+    return `<div class="board c${g.cols}${settings.frames ? '' : ' figs'}" style="--cols:${g.cols};--rows:${g.rows}" role="grid">${lamp}${html}<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div></div>`;
   }
 
   // A figure stands on a base with its shadow under it (skin.js: base-you, base-foe, base-hid, pshadow).
-  const STAND = '<i class="psh" aria-hidden="true"></i><i class="pb" aria-hidden="true"></i>';
+  const STAND_FIG = '<i class="psh" aria-hidden="true"></i><i class="pb" aria-hidden="true"></i>';
+  const stand = () => settings.frames ? '' : STAND_FIG;
   function idHash(id) { let x = 2166136261; for (const ch of String(id)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return ((x >>> 0) % 1000) / 1000; }
+  /* ---------- The lantern (owner, 2 Dec 2026: a much lighter version of the mock-up) ----------
+   * Your pieces carry the light; the squares far from all of them sit a little in the dark (at most about a third,
+   * in dithered pixel steps, never a gradient or a glow), and a piece there dims a little. Both armies stay easy to
+   * read. Settings: Lantern light on the board. */
+  const LAMP_R = 2.6, LAMP_MAX = 0.34;
+  const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function lampSources() {
+    const g = game();
+    return g && settings.lamp ? g.pieces.filter(p => p.owner === 'player' && p.alive && p.r != null) : [];
+  }
+  function lampLight(src, x, y) {
+    let L = 0;
+    for (const p of src) L = Math.max(L, Math.min(1, Math.max(0, 1 - Math.hypot(x - (p.c + .5), y - (p.r + .5)) / LAMP_R) * 1.8));
+    return L;
+  }
+  function lampDark(r, c) {
+    if (!settings.lamp || r == null) return 0;
+    const src = lampSources();
+    return src.length ? (1 - lampLight(src, c + .5, r + .5)) * LAMP_MAX : 0;
+  }
+  function drawLamp() {
+    const cv = document.querySelector('.board canvas.lamp');
+    if (!cv) return;
+    const src = lampSources(), W = cv.width, H = cv.height, ctx = cv.getContext('2d'), img = ctx.createImageData(W, H);
+    if (src.length) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = (1 - lampLight(src, (x + .5) / 16, (y + .5) / 16)) * 3, lo = Math.floor(v);
+      const lvl = Math.min(3, lo + (BAYER4[(y % 4) * 4 + (x % 4)] / 16 < v - lo ? 1 : 0));
+      if (!lvl) continue;
+      const i = (y * W + x) * 4;
+      img.data[i] = 6; img.data[i + 1] = 5; img.data[i + 2] = 10; img.data[i + 3] = Math.round(255 * LAMP_MAX * lvl / 3);
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
   /* Dust drifting in the light over the board (a few pixels, a slow climb). Each mote keeps its phase across
    * redraws by the clock, so a move doesn't restart them. */
   function boardMotes() {
@@ -1462,7 +1555,7 @@
   }
   function pieceHtml(p, pb, eb, sel, mv, note) {
     const g = game();
-    const extra = ['fig'];
+    const extra = settings.frames ? ['idle'] : ['fig', 'idle'];
     if (ui.flips.includes(p.id)) extra.push('flip');
     if (ui.arrive === p.id) extra.push('arrive');
     if (ui.dragId === p.id) extra.push('carried');
@@ -1470,12 +1563,14 @@
     const h = idHash(p.id);
     const bt = 1.3 + h * .9;
     let st = `--d:${(-((performance.now() / 1000 + h * 3) % bt)).toFixed(2)}s;--bt:${bt.toFixed(2)}s`;
-    if (p.owner === 'enemy' && h > .5) extra.push('mir');
+    if (p.owner === 'enemy' && h > .5 && !settings.frames) extra.push('mir');
     if (ui.slide && ui.slide.id === p.id) {
       const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc);
       extra.push('slide');
       st += `;--dr:${ui.slide.dr};--dc:${ui.slide.dc};--n:${Math.min(12, 2 + d * 2)};--sq:${d}`;
     }
+    const dk = lampDark(p.r, p.c);
+    if (dk > 0.02) st += `;filter:brightness(${(1 - dk * 0.55).toFixed(2)})`;
     const sl = ` style="${st}"`;
     if ((sel && sel.id === p.id) || (ui.deploySel && ui.deploySel.r === p.r && ui.deploySel.c === p.c) || ui.maskFor === p.id) extra.push('selected');
     const rk = INFO[p.type].mover ? `<span class="rk">${INFO[p.type].rank}</span>` : '';
@@ -1487,23 +1582,23 @@
       let belief = '';
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
-      return `<div class="piece you ${extra.join(' ')}"${sl}>${STAND}${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
+      return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
     }
     const badge = mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '';
-    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${STAND}${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
-    if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}"${sl}>${STAND}${unitSpr('enemy', p.type)}${rk}</div>`;
+    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
+    if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}</div>`;
     const mode = deduceMode();
     // Your own note on a hidden horror (right-click, a long press or K): a guess in its corner, letters you struck.
     const tag = note && note.tag ? `<span class="pnote">${esc(noteLabel(note.tag))}</span>` : '';
     const struck = (note && note.x) || [];
-    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${STAND}${spr('e_hidden', 'veil', '?')}${tag}${factBadge(p)}${badge}</div>`;
+    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${stand()}${spr('e_hidden', 'veil', '?')}${tag}${factBadge(p)}${badge}</div>`;
     const cands = pb.pieces[p.id] ? pb.pieces[p.id].cands : [];
     if (cands.length === 1) {
-      return `<div class="piece foe hidden deduced ${extra.join(' ')}"${sl}>${STAND}<span class="ded">${unitSpr('enemy', cands[0])}</span>${factBadge(p)}${badge}</div>`;
+      return `<div class="piece foe hidden deduced ${extra.join(' ')}"${sl}>${stand()}<span class="ded">${unitSpr('enemy', cands[0])}</span>${factBadge(p)}${badge}</div>`;
     }
     const present = TYPES.filter(t => g.armies.enemy[t]);
     const marks = present.map(t => `<span class="${!cands.includes(t) ? 'off' : struck.indexOf(t) >= 0 ? 'struck' : ''}">${C.MARKS.enemy[t]}</span>`).join('');
-    return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${STAND}${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${tag}${factBadge(p)}${badge}</div>`;
+    return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${stand()}${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${tag}${factBadge(p)}${badge}</div>`;
   }
 
   // A hidden horror a rule has compared ("≥4": rank 4 or higher), from your facts' reasons (C.factBadge).
@@ -2097,6 +2192,12 @@
           <option value="off" ${settings.deduce === 'off' ? 'selected' : ''}>Off</option>
           <option value="marks" ${settings.deduce === 'marks' ? 'selected' : ''}>Pencil marks</option>
           <option value="odds" ${settings.deduce === 'odds' ? 'selected' : ''}>Pencil marks and odds</option></select></label>
+        <label class="field" for="opt-anim"><span>Animations</span><select id="opt-anim" data-set="anim">
+          <option value="full" ${settings.anim === 'full' ? 'selected' : ''}>Full</option>
+          <option value="quick" ${settings.anim === 'quick' ? 'selected' : ''}>Quick</option>
+          <option value="off" ${settings.anim === 'off' ? 'selected' : ''}>Off: results at once</option></select></label>
+        <label class="check" for="opt-frames"><input type="checkbox" id="opt-frames" data-set="frames" ${settings.frames ? 'checked' : ''}><span>Pieces on framed tiles</span></label>
+        <label class="check" for="opt-lamp"><input type="checkbox" id="opt-lamp" data-set="lamp" ${settings.lamp ? 'checked' : ''}><span>Lantern light on the board</span></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
@@ -2497,6 +2598,7 @@
   /* ---------- Input ---------- */
   function onAct(act, id, el) {
     SND.unlock();
+    if (TAKES.has(act) && el && !el.disabled) { const card = el.closest('.card.offer'); if (card) flyCard(card); }
     switch (act) {
       case 'cell': return onCell(+el.dataset.r, +el.dataset.c);
       case 'continue': {
@@ -2574,7 +2676,7 @@
       case 'close': modal = null; return render();
       case 'abandon': modal.confirm = true; return render();
       case 'abandon-yes': fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; ui = fresh(); return render();
-      case 'node': ui.outcome = null; return enterNode(id);
+      case 'node': ui.outcome = null; return travelTo(id);
       // Deploy
       case 'shuffle': if (run.mode === 'run') Run.reshuffle(run); else { const g = game(); Engine.placeArmy(g, 'player', AI.chooseSetup(g, 'player')); } ui.deploySel = null; SND.play('move'); return render();
       case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; return render();
@@ -2934,7 +3036,7 @@
     // Two-frame idle animation for sprites that have a second frame, and the water.
     if (!reduced) {
       setInterval(() => document.body.classList.toggle('frame2'), 650);
-      setInterval(() => { if (document.querySelector('.map canvas.paths')) { pathPhase = (pathPhase + 5) % 6; drawPaths(); } }, 220);
+      setInterval(() => { if (!travelling && document.querySelector('.map canvas.paths')) { pathPhase = (pathPhase + 5) % 6; drawPaths(); } }, 220);
       // The hidden horrors blink one at a time, each on its own moment, so they never read as a row of clones.
       setInterval(() => {
         const all = document.querySelectorAll('.spr.f1.blinker');

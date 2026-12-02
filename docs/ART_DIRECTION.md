@@ -76,7 +76,7 @@ markers are small cut gems: moss (good), blood (bad), amber (warning), violet (t
 ## Motion
 The owner found the game flat and lifeless next to Slay the Spire, Balatro and Into the Breach (2 Dec 2026) and
 chose, from mock-ups (`tools/look-mockups.html`): the clash as a scene, figures on bases, weight in the motion,
-and contrast. Lantern light over the board was turned down: both armies and the columns must stay easy to read.
+and contrast. The mock-up's lantern was too dark; a much lighter one followed (below).
 - **Idles and small loops stay stepped**: 2–6 discrete frames (`steps()`), 60–90 ms a frame (figures bob a pixel
   at their own pace, hidden horrors sway and blink one at a time, never all together).
 - **Movement is eased** (the exception to steps): a move slides with a small hop and overshoot and lands with a
@@ -96,5 +96,13 @@ and contrast. Lantern light over the board was turned down: both armies and the 
 - Screens arrive with a short 4-frame rise of their panels.
 - **Contrast in a fight**: the library behind it falls back into the dark, the board brightens a little and stands
   on a hard shadow, and dust drifts over it. The army columns keep their full light.
+- **The lantern** (Settings, on by default): your pieces carry the light; squares far from all of them sit a
+  little in the dark, at most about a third, in four dithered pixel steps (no gradient, no glow), and a piece
+  there dims a little. Both armies stay easy to read.
+- **A taken card** flips to its back (an ornament on bone) and flies to where it now belongs (a relic to the
+  bar, anything else to the Army tab). **On the map**, the way to the chosen room draws itself in the ink of a
+  way taken before you go in.
+- **Settings:** Animations Full, Quick (half the time) or Off (results at once, the old instant impact for a
+  clash); Pieces on framed tiles brings back the rimmed tiles round the figures (they still idle).
 - Ambient: slow fog, a few motes of dust in the lamplight, candle flames on the title, the hidden horrors
   blinking. All of it stops under `prefers-reduced-motion`.

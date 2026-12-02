@@ -1198,8 +1198,12 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .piece.fig.foe > .pb { background-image: var(--sk-base-foe); }
 .piece.fig.foe.hidden > .pb, .piece.fig.unveiled > .pb { background-image: var(--sk-base-hid); }
 .piece.fig > .spr, .piece.fig > .ded { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%);
-  animation: fig-bob var(--bt, 1.6s) linear var(--d, 0s) infinite; transition: margin-bottom 140ms cubic-bezier(.2, .9, .3, 1.4); }
-.piece.fig.hidden > .spr.veil { bottom: 23%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); opacity: 1; animation-name: fig-sway; }
+  transition: margin-bottom 140ms cubic-bezier(.2, .9, .3, 1.4); }
+.piece.fig.hidden > .spr.veil { bottom: 23%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); opacity: 1; }
+/* Every board piece idles (.idle), figures and framed tiles alike (Settings: Pieces on framed tiles). */
+.piece.idle { --ap: calc(var(--cell) * .028); }
+.piece.idle > .spr, .piece.idle > .ded { animation: fig-bob var(--bt, 1.6s) linear var(--d, 0s) infinite; }
+.piece.idle.hidden > .spr.veil { animation-name: fig-sway; }
 .piece.fig.mir > .spr { transform: translateX(-50%) scaleX(-1); }
 @keyframes fig-bob { 0%, 49.9% { translate: 0 0; } 50%, 100% { translate: 0 calc(var(--ap) * -1); } }
 @keyframes fig-sway { 0%, 32% { translate: 0 0; } 33%, 65% { translate: var(--ap) calc(var(--ap) * -1); } 66%, 100% { translate: 0 calc(var(--ap) * -1); } }
@@ -1215,16 +1219,16 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .piece.fig.acting { transform-origin: 50% 90%; }
 .cell:hover .piece.fig.you:not(.selected) { transform: none; }
 .cell:hover .piece.fig.you:not(.selected) > .spr { margin-bottom: calc(var(--ap) * 2.5); }
-.board .wraith .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
+.board.figs .wraith .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
 #dragghost.fig { filter: drop-shadow(4px 6px 0 rgba(4, 3, 8, .55)); }
 #dragghost.fig > .psh { display: none; }
-.quick-ghost { inset: 0; }
-.quick-ghost .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
+.board.figs .quick-ghost { inset: 0; }
+.board.figs .quick-ghost .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
 @container (max-width: 480px) {
   .piece.fig .rk { right: -2px; bottom: -2px; }
   .piece.fig.hidden > .spr.veil { opacity: .45; }
 }
-@media (prefers-reduced-motion: reduce) { .piece.fig > .spr, .piece.fig > .ded { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .piece.idle > .spr, .piece.idle > .ded { animation: none; } .piece.fig > .spr, .piece.fig > .ded { transition: none; } }
 
 /* ---------- The clash as a scene: the layer its pieces and words fly in, over the page ---------- */
 #fx { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
@@ -1255,3 +1259,17 @@ body.infight .stage .board { filter: brightness(1.14) saturate(1.08); }
 .bmote.big { width: 4px; height: 4px; background: #f0d98c; }
 @keyframes bmote { 0% { opacity: 0; transform: none; } 15% { opacity: .7; } 85% { opacity: .5; } 100% { opacity: 0; transform: translate(var(--mx), var(--my)); } }
 @media (prefers-reduced-motion: reduce) { .bmotes { display: none; } }
+
+/* ---------- The lantern: the squares far from your pieces sit a little in the dark (ui.js drawLamp) ---------- */
+.board canvas.lamp { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; image-rendering: pixelated; }
+
+/* ---------- Animations: Quick halves the slides, Off drops them (Settings; the clash scene reads the same) ---------- */
+body.anim-quick .piece.slide { animation-duration: calc((110ms + var(--sq, 1) * 70ms) / 2), 45ms; animation-delay: 0s, calc((110ms + var(--sq, 1) * 70ms) / 2); }
+body.anim-quick .piece.foe.slide { animation-duration: calc((300ms + var(--sq, 1) * 70ms) / 2), 45ms; animation-delay: 0s, calc((300ms + var(--sq, 1) * 70ms) / 2); }
+body.anim-off .piece.slide, body.anim-off .piece.arrive, body.anim-off .piece.flip { animation: none; }
+
+/* ---------- A taken card: it flips to its back (an ornament on bone paper) and flies off (ui.js flyCard) ---------- */
+#fx .card { pointer-events: none; }
+#fx .card.card-back { display: grid; place-items: center; }
+.card-seal { width: 46px; height: 18px; background: var(--sk-ornament) 0 0 / 46px 18px no-repeat; image-rendering: pixelated; }
+.map .node.going .plate { transform: translateY(-4px); }

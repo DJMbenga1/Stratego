@@ -57,6 +57,12 @@ The owner found the game flat next to Slay the Spire, Balatro and Into the Breac
 - **Drag** (`aimedMove` in `bind`): dropped on a square the piece can reach, it goes there; dropped anywhere else, it takes the legal move closest to where the pointer let go within about 40 degrees of the drag's line (a drag under a third of a square counts for nothing).
 - **Quicker**: the clash scene runs about 0.8 s (1 s with a reveal), the horrors answer sooner (380 ms after a move, 140 ms after a scene), slides take 110 ms + 70 ms a square (a horror's 300 ms + 70 ms, its pause included).
 
+## Lantern, settings, rewards and the map (2 Dec 2026, later)
+- **Lantern** (`drawLamp`, `lampDark`, `canvas.lamp` first in the board; `settings.lamp`, on by default): darkness by distance from your nearest piece (`LAMP_R` 2.6 squares), capped at `LAMP_MAX` 0.34, in dithered steps; each board piece gets `filter: brightness()` from the same map. The owner turned down the mock-up's darker version.
+- **Settings**: `settings.anim` Full / Quick / Off (`animK()`: 1, 0.5, 0; scales the clash scene through `SCENE.k`, the horrors' delays, the slides via `body.anim-quick` / `body.anim-off`, the map's travel and a taken card; Off plays no scene, the old `impact` instead). `settings.frames` (Pieces on framed tiles): board pieces get `idle` without `fig`, so the old token frames come back and the idle bob stays (the board then lacks class `figs`).
+- **A taken card** (`flyCard`, `TAKES`, called first in `onAct`): a copy flips to its back and flies to the relic bar or the Army tab in `#fx`.
+- **The map** (`travelTo`): the chosen way draws itself (from the room you stand in, or from the top of the chart on a new floor) before `enterNode`; the paths' own redraw waits (`travelling`).
+
 ## The owner's decisions, in order (why things are the way they are)
 1. Lovecraftian pixel art; then Wrenhaven's lore, six floors and its horrors.
 2. Full mouse and keyboard control. Name: "None of Us May Wake".
