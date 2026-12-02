@@ -402,7 +402,7 @@ test('master doctrines: floor I masters bring a host to match the party', () => 
       run.bosses[1] = id;
       for (const t of extra) Run.addUnit(run, t);
       // A stronger lineup: the extra officers in place of the cheapest pieces.
-      run.lineup = run.army.slice().sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a)).slice(0, 13).map(u => u.uid);
+      run.lineup = run.army.slice().sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a)).slice(0, Run.fieldCap(run)).map(u => u.uid);
       run.pos = run.map.rows[2][0].id;
       Run.enterNode(run, run.map.rows[3][0].id); Run.lockLineup(run);
       return run.fight.game.armies.enemy;
@@ -455,6 +455,6 @@ test('pass 5.5: no free pieces come down the stair after a master, and kills tea
   assert.equal(run.act, 2);
   assert.equal(run.screen, 'map');
   assert.equal(run.army.length, n);
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/run.js'), 'utf8');
-  assert.doesNotMatch(src, /u\.kills >= at/, 'no ability is taught by kills');
+  // Kills teach abilities only to the Grand Army's Veterans (docs/EXPEDITIONS.md), tested in expeditions.test.js.
+  for (const id of Object.keys(require('../js/content.js').STARTS)) assert.equal(!!require('../js/content.js').STARTS[id].run.veterans, id === 'grandarmy' || id === 'library', id);
 });

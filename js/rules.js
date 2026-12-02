@@ -1189,6 +1189,252 @@
       },
     });
 
+    /* ---------- The expeditions' themes (docs/EXPEDITIONS.md) ----------
+     * Each expedition holds one signature action (key G; the Grand Army's is Steel, E), once a fight, and some
+     * hold a doctrine rule beside it. The horrors hold none of them. */
+    const distOf = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
+    const lakeNotEye = (v, r, c) => Engine.inBounds(v, r, c) && Engine.isLake(v, r, c) && !(v.eyes || []).some(([er, ec]) => er === r && ec === c);
+    const lakesBeside = (v, r, c) => Engine.DIRS.map(([dr, dc]) => [r + dr, c + dc]).filter(([r2, c2]) => lakeNotEye(v, r2, c2)).map(([r2, c2]) => r2 * v.cols + c2);
+
+    // Light feet (the Burglars): their 1s and 3s step up to two squares in a straight line. Public, as Soft Shoes.
+    defineRule({ id: 'lightFeet', seen: 'all', moves: { span: 2, types: ['assassin', 'martyr', 'sapper'] } });
+
+    // Pick and shovel (the Dig): instead of moving, a 3 knocks down a square of shelving, water or rock beside it
+    // (never an Eye); it stays open for the fight. Clearing never cuts the board, so no check is needed. The 3 is
+    // revealed: the act shows what it is.
+    defineAction({
+      id: 'demolish', key: 'J', kind: 'turn', uses: m => m.demolish || 0,
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].demolish || 0) > 0,
+      targets(view, side) {
+        const out = [];
+        for (const p of mine(view, side).filter(q => q.type === 'sapper').sort((a, b) => (a.id < b.id ? -1 : 1)))
+          for (const [dr, dc] of Engine.DIRS) if (lakeNotEye(view, p.r + dr, p.c + dc)) out.push({ by: p.id, r: p.r + dr, c: p.c + dc });
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const p = Engine.byId(s, t.by), m = (s.memo[side] && s.memo[side].demolish) || { cleared: [] };
+        fx.reveal(p.id, 'act');
+        fx.terrain(t.r, t.c, 0);
+        fx.memo(side, 'demolish', { cleared: m.cleared.concat([[t.r, t.c]]) });
+        fx.spend(side, 'demolish');
+        return { ids: [p.id], data: { kind: 'demolish', at: [t.r, t.c] } };
+      },
+    });
+
+    // The Shaft (the Dig): instead of moving, a piece beside shelving or water drops under the floor and comes up on
+    // an empty square beside another square of shelving or water. To the other side it is a one-square move.
+    defineAction({
+      id: 'shaft', key: 'G', kind: 'turn', uses: m => (m.shaft ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].shaft || 0) > 0,
+      // { by, r, c }
+      targets(view, side) {
+        const out = [], ends = [];
+        for (let r = 0; r < view.rows; r++) for (let c = 0; c < view.cols; c++) {
+          if (Engine.isLake(view, r, c) || Engine.pieceAt(view, r, c)) continue;
+          const ls = lakesBeside(view, r, c);
+          if (ls.length) ends.push({ r, c, ls });
+        }
+        for (const p of mine(view, side).filter(q => INFO[q.type].mover && Engine.movesFor(view, q).length >= 0).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+          const mine0 = lakesBeside(view, p.r, p.c);
+          if (!mine0.length) continue;
+          for (const e of ends) if (e.ls.some(x => mine0.indexOf(x) < 0)) out.push({ by: p.id, r: e.r, c: e.c });
+        }
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const p = Engine.byId(s, t.by), from = [p.r, p.c];
+        fx.shift(p.id, t.r, t.c, 'shaft');
+        fx.spend(side, 'shaft');
+        return { ids: [p.id], data: { kind: 'shaft', from, to: [t.r, t.c] } };
+      },
+    });
+
+    // The Jemmy (the Burglars): free of the turn, a piece of the holder's beside a hidden piece of the other side's
+    // (never one on its back row, where the Volume stands) peeks at it. The holder learns what it is (its facts, its
+    // own); the other side is told a lock was picked, never where.
+    defineAction({
+      id: 'jemmy', key: 'G', kind: 'free', uses: m => (m.jemmy ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].jemmy || 0) > 0,
+      // { by, at }
+      targets(view, side) {
+        const o = opponent(side), br = Engine.backRow(view, o), out = [];
+        const known = q => (view.facts[q.id] || []).length >= Engine.TYPES.length - 1;
+        for (const p of mine(view, side).sort((a, b) => (a.id < b.id ? -1 : 1)))
+          for (const q of view.pieces.filter(x => x.owner === o && seenHidden(x) && x.r !== br && distOf(p, x) === 1 && !known(x)).sort((a, b) => (a.id < b.id ? -1 : 1)))
+            out.push({ by: p.id, at: q.id });
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const q = Engine.byId(s, t.at);
+        fx.learn(side, q.id, Engine.TYPES.filter(x => x !== q.type), 'jemmy');
+        fx.spend(side, 'jemmy');
+        return [{ ids: [t.by, q.id], data: { kind: 'peek', type: q.type }, seen: 'owner' }, { ids: [], data: { kind: 'picked' }, seen: 'all', other: true }];
+      },
+    });
+
+    // The Hymn (the Order): free of the turn, two of the holder's pieces side by side are sung into one for the
+    // fight. Both are revealed (the act shows them); `at` leaves the board as fallen (it may be raised), and `by`
+    // rises one rank above the higher of the two (up to the top) with both pieces' abilities.
+    const HYMN_RISE = { 1: 'runner', 2: 'sapper', 3: 'major', 4: 'colonel', 5: 'captain', 6: 'warlord', 7: 'warlord' };
+    const hymnTo = (a, b) => HYMN_RISE[Math.max(INFO[a].rank, INFO[b].rank)];
+    Engine.hymnTo = hymnTo;
+    defineAction({
+      id: 'hymn', key: 'G', kind: 'free', uses: m => (m.hymn ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].hymn || 0) > 0,
+      // { by: the piece that stays, at: the piece sung into it }
+      targets(view, side) {
+        const ps = mine(view, side).filter(p => INFO[p.type].mover).sort((a, b) => (a.id < b.id ? -1 : 1)), out = [];
+        for (const a of ps) for (const b of ps) if (a !== b && distOf(a, b) === 1) out.push({ by: a.id, at: b.id });
+        // Never one that leaves the side nothing that may move (the pair are its last movers and the one that stays
+        // is boxed in): the holder knows its own pieces, so the view can try it.
+        return out.filter(t => {
+          const rest = ps.filter(p => p.id !== t.at);
+          return rest.some(p => p.id !== t.by) || Engine.movesFor(Object.assign({}, view, { extra: { player: null, enemy: null } }), Object.assign({}, ps.find(p => p.id === t.by))).length > 0;
+        });
+      },
+      apply(s, side, t, fx) {
+        const a = Engine.byId(s, t.by), b = Engine.byId(s, t.at), to = hymnTo(a.type, b.type);
+        fx.reveal(a.id, 'act'); fx.reveal(b.id, 'act');
+        fx.fuse(a.id, b.id, to);
+        fx.spend(side, 'hymn');
+        return { ids: [a.id, b.id], data: { kind: 'hymn', from: a.type, gone: b.type, to } };
+      },
+    });
+
+    // The Whistle (the Kennel): instead of moving, the holder names a square and every dog of its pack steps one
+    // square toward it, nearest first, where the way is open (never an attack). Each dog that steps is known, to the
+    // other side, to be a dog.
+    const whistlePlan = (v, side, r, c) => {
+      const pk = v.mods[side].pack || [], plan = [];
+      const taken = new Set(v.pieces.filter(p => p.alive).map(p => p.r * v.cols + p.c));
+      const dogs = mine(v, side).filter(p => pk.indexOf(p.type) >= 0).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
+      for (const p of dogs) {
+        const d0 = Math.abs(p.r - r) + Math.abs(p.c - c);
+        if (!d0) continue;
+        const steps = Engine.DIRS.map(([dr, dc]) => [p.r + dr, p.c + dc])
+          .filter(([r2, c2]) => Engine.inBounds(v, r2, c2) && !Engine.isLake(v, r2, c2) && !taken.has(r2 * v.cols + c2) && Math.abs(r2 - r) + Math.abs(c2 - c) < d0)
+          .sort((a, b) => Math.abs(b[0] - p.r) * Math.abs(r - p.r) + Math.abs(b[1] - p.c) * Math.abs(c - p.c) - (Math.abs(a[0] - p.r) * Math.abs(r - p.r) + Math.abs(a[1] - p.c) * Math.abs(c - p.c)));
+        if (!steps.length) continue;
+        const [r2, c2] = steps[0];
+        taken.delete(p.r * v.cols + p.c); taken.add(r2 * v.cols + c2);
+        plan.push({ id: p.id, r: r2, c: c2 });
+      }
+      return plan;
+    };
+    Engine.whistlePlan = whistlePlan;
+    defineAction({
+      id: 'whistle', key: 'G', kind: 'turn', uses: m => (m.whistle ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].whistle || 0) > 0,
+      // { r, c }: a square some dog would step toward.
+      targets(view, side) {
+        const out = [];
+        for (let r = 0; r < view.rows; r++) for (let c = 0; c < view.cols; c++) if (!Engine.isLake(view, r, c) && whistlePlan(view, side, r, c).length) out.push({ r, c });
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const plan = whistlePlan(s, side, t.r, t.c), o = opponent(side), pk = s.mods[side].pack || [];
+        const notDog = Engine.TYPES.filter(x => pk.indexOf(x) < 0);
+        for (const st of plan) {
+          fx.shift(st.id, st.r, st.c, 'whistle');
+          if (!s.mods[side].unreadable) fx.learn(o, st.id, notDog, 'whistle');
+        }
+        fx.spend(side, 'whistle');
+        return { ids: plan.map(x => x.id), data: { kind: 'whistle', at: [t.r, t.c], n: plan.length } };
+      },
+    });
+
+    // The Restraint (the Asylum): free of the turn, a revealed piece of the other side's that moves is strapped down:
+    // it cannot move or attack for its next three turns.
+    const RESTRAINT_TURNS = 3;
+    Engine.RESTRAINT_TURNS = RESTRAINT_TURNS;
+    defineAction({
+      id: 'restraint', key: 'G', kind: 'free', uses: m => (m.restraint ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].restraint || 0) > 0,
+      targets: (view, side) => view.pieces.filter(q => q.owner === opponent(side) && q.alive && q.revealed && q.type && INFO[q.type].mover).map(q => q.id).sort(),
+      apply(s, side, id, fx) {
+        fx.hold(id, RESTRAINT_TURNS);
+        fx.spend(side, 'restraint');
+        return { ids: [id], data: { kind: 'restraint', turns: RESTRAINT_TURNS } };
+      },
+    });
+
+    // Treatment (the Asylum's track): a piece of the other side's destroyed while held (the Restraint) or
+    // held down. The run pays its sanity back (Run: C.SANITY.treatment).
+    defineRule({
+      id: 'treatment', seen: 'all', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner === side) return;
+          const held = p.heldTill && ((s.moves && s.moves[p.owner]) || 0) < p.heldTill;
+          let n = 0;
+          for (const [dr, dc] of Engine.DIRS) {
+            const q = Engine.inBounds(s, p.r + dr, p.c + dc) && Engine.pieceAt(s, p.r + dr, p.c + dc);
+            if (q && q.owner === side && q.alive) n++;
+          }
+          if (ctx.killer && ctx.killer.owner === side && ctx.from && ctx.killer.r === p.r && ctx.killer.c === p.c && Math.abs(ctx.from[0] - p.r) + Math.abs(ctx.from[1] - p.c) === 1) n++;
+          if (!held && !(s.mods[side].holdDown && n >= 2)) return;
+          return { ids: [p.id], data: { kind: 'treated' } };
+        },
+      },
+    });
+
+    // Overhaul (the Works): free of the turn, a fallen machine of the holder's (mods.overhaul lists the kinds) is
+    // rebuilt, face down, on its back row. The run pays its parts.
+    defineAction({
+      id: 'overhaul', key: 'G', kind: 'free', uses: m => (m.overhaul && m.overhaul.length ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].overhaul || 0) > 0,
+      targets(view, side) {
+        const [a, b] = Engine.zoneRows(view, side), kinds = view.mods[side].overhaul || [];
+        let room = false;
+        for (let r = a; r <= b && !room; r++) for (let c = 0; c < view.cols; c++) if (!Engine.isLake(view, r, c) && !Engine.pieceAt(view, r, c)) { room = true; break; }
+        if (!room) return [];
+        return view.pieces.filter(p => p.owner === side && !p.alive && kinds.indexOf(p.type) >= 0).map(p => p.id).sort();
+      },
+      apply(s, side, id, fx) {
+        fx.enter(side, id);
+        fx.spend(side, 'overhaul');
+        return { ids: [id], data: { kind: 'overhaul' } };
+      },
+    });
+
+    // The kennel (the Kennel's field of up to 20): the pieces past the board's room wait in the kennel (mods.kennel,
+    // public, in order). Each time a piece of the holder's falls, the next comes out, shown, on an empty square of its
+    // rows (the back row first); one owed while the rows are full comes out when there is room, at its turn's end.
+    const kennelOut = (s, side, fx, owed) => {
+      const list = s.mods[side].kennel || [], m = (s.memo[side] && s.memo[side].kennel) || { out: 0, owed: 0 };
+      let out = m.out, left = m.owed + owed;
+      const [a, b] = Engine.zoneRows(s, side);
+      let room = 0;
+      for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!Engine.isLake(s, r, c) && !Engine.pieceAt(s, r, c)) room++;
+      const ids = [];
+      while (left > 0 && out < list.length && room > 0) {
+        const spec = list[out];
+        const id = (side === 'player' ? 'p' : 'e') + 'k' + out;
+        fx.enter(side, { type: spec.type, unit: spec.unit || null, quirks: spec.quirks || [], id }, { revealed: true });
+        ids.push(id); out++; left--; room--;
+      }
+      if (out >= list.length) left = 0;
+      if (out !== m.out || left !== m.owed) fx.memo(side, 'kennel', { out, owed: left });
+      return ids;
+    };
+    defineRule({
+      id: 'kennel', seen: 'all', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          if (!ctx.piece || ctx.piece.owner !== side || ctx.piece.type === 'banner' || s.phase !== 'battle') return;
+          const ids = kennelOut(s, side, fx, 1);
+          return ids.length ? { ids, data: { kind: 'kennel', n: ids.length } } : undefined;
+        },
+        turnEnd(s, ctx, side, fx) {
+          const m = s.memo[side] && s.memo[side].kennel;
+          if (ctx.side !== side || !m || !m.owed || s.phase !== 'battle') return;
+          const ids = kennelOut(s, side, fx, 0);
+          return ids.length ? { ids, data: { kind: 'kennel', n: ids.length } } : undefined;
+        },
+      },
+    });
+
     return Engine;
   };
 });

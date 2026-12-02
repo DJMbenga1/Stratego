@@ -369,7 +369,7 @@ test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and on
   Run.openShop(b);
   const o = b.pending.provisions[0];
   const base = C.PROVISIONS[o.id].price;
-  assert.equal(o.price, Math.round((Array.isArray(base) ? base[2] : base) * 0.8));
+  assert.equal(o.price, Math.round((Array.isArray(base) ? base[2] : base) * (1 - C.STARTS.burglars.run.discount)));
   b.silver = 500;
   assert.ok(Run.buy(b, 'provision', 0));
   assert.ok(b.relics.indexOf(o.id) >= 0);

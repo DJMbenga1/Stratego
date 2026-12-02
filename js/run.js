@@ -266,7 +266,9 @@
   }
   // A new piece of the town: it may come with an ability (chance), or always with one at least of minTier.
   function newcomer(run, type, chance, minTier) {
-    const q = (minTier || rand(run) < chance) ? rollAbility(run, type, [], minTier) : null;
+    // Runts (the Kennel): every 1 or 2 that joins brings an ability.
+    const runt = isRun(run) && run.mode === 'run' && effects(run).run.runts && INFO[type] && INFO[type].mover && INFO[type].rank <= 2;
+    const q = (minTier || runt || rand(run) < chance) ? rollAbility(run, type, [], minTier) : null;
     return { kind: 'unit', type, quirks: q ? [q] : [] };
   }
   function recruitUnit(run, type, chance) {
@@ -528,7 +530,10 @@
     for (const [t, k] of Object.entries(army)) if (INFO[t] && INFO[t].mover) n += typeStrength(t) * k;
     return n;
   }
-  const fieldCap = () => C.CAP;   // Human Wave (pass 7) bends this for 1s and 2s
+  // Each expedition fields its own number (docs/EXPEDITIONS.md: the Kennel up to 20, the Works 10); C.CAP otherwise.
+  const fieldCap = run => (run && run.mode === 'run' && C.STARTS[run.startId] && C.STARTS[run.startId].cap) || C.CAP;
+  // The pieces that set up on the board (its deploy squares, less the Volume's); a larger field waits in the kennel.
+  const boardRoom = act => capacity(act || 1) - 1;
   // The strongest lineup the roster can field: its heaviest fieldCap pieces.
   function strongestStrength(run) {
     return run.army.map(unitStrength).sort((a, b) => b - a).slice(0, fieldCap(run)).reduce((a, b) => a + b, 0);
@@ -777,6 +782,7 @@
   }
   /* The fight's game for a lineup and the host it meets, with no piece on it yet. */
   function fightGame(run, units, enemyArmy) {
+    units = units.slice();
     const f = run.fight, fx = effects(run);
     // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
     // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
@@ -787,9 +793,14 @@
     // Nerve (docs/VARIETY.md item 3): Steel once a fight (the run pays its sanity: steelWhy, useAction), never with
     // the Bull's-eye Lantern, which already draws back every losing attack for less; and under a quarter of the
     // limit, one of your pieces starts the fight shown (the shaken rule).
-    if (run.mode === 'run') {
-      if (!pmods.lanternBack) pmods.steel = 1;
-      if (shaken(run)) pmods.shaken = true;
+    // Steel is the Grand Army's signature now (docs/EXPEDITIONS.md), never with the Bull's-eye Lantern.
+    if (pmods.lanternBack || run.mode !== 'run') delete pmods.steel;
+    if (run.mode === 'run' && shaken(run)) pmods.shaken = true;
+    // A field past the board's room (the Kennel's): the rest wait in the kennel, in lineup order.
+    const room = boardRoom(run.act);
+    if (units.length > room) {
+      pmods.kennel = units.slice(room).map(u => ({ type: u.type, unit: u.uid, quirks: (u.quirks || []).slice() }));
+      units = units.slice(0, room);
     }
     // Turned Eye (roguelike pass 6): switched on by default, off against a master that feels grief (the Mourner and
     // the Mare learn a piece from each sight's sanity); the placement step's switch (E) changes it.
@@ -819,7 +830,7 @@
     // none of their officers starts beside one (docs/ROGUELIKE.md 7). Both read only your rules, which are public.
     const pm = g.mods.player;
     Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall, spreadTraps: !!pm.survey, avoid: pm.turnedEye ? AI.eyeAvoid(g, 'enemy') : null }));
-    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
+    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units.slice(0, boardRoom(run.act))));
     f.game = g;
     delete f.stage;
     run.lineup = f.lineup.slice();
@@ -897,7 +908,8 @@
     for (const p of seen) {
       run.stats.horrors++;
       const base = C.revealCost(p.type, run.act || 1);
-      const cost = fx.run.noRevealSanity ? 0 : Math.max(0, base + (run.depth >= 4 ? 1 : 0) - (base ? fx.run.revealDiscount || 0 : 0));
+      let cost = fx.run.noRevealSanity ? 0 : Math.max(0, base + (run.depth >= 4 ? 1 : 0) - (base ? fx.run.revealDiscount || 0 : 0));
+      if (fx.run.sightHalf) cost = Math.floor(cost / 2);   // the Asylum: they have seen worse
       if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
     }
   }
@@ -946,6 +958,7 @@
       sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; ev.lanternSanity = cost;
     }
     ev.sanityLoss = res.sanityLoss;
+    treat(run, ev);
     grieve(run, ev);
     tally(run, ev.fired);
     if (ev.attack && estimate != null) {
@@ -1012,6 +1025,16 @@
   /* Last Dispatch (roguelike pass 6): each reveal costs C.SANITY.dispatch, paid as Steel's is (the Leaf and Smelling
    * Salts waive only the sighting's ordinary price). It needs more sanity than it costs, so it never takes the last. */
   function dispatchCost() { return C.SANITY.dispatch; }
+  /* Overhaul (the Works' signature): its parts are the run's, paid when it is used. */
+  function overhaulCost(run) { return effects(run).run.overhaulCost || 3; }
+  function overhaulWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !g.mods.player.overhaul) return 'No Overhaul in this fight.';
+    if (!(Engine.usesLeft(g, 'player', 'overhaul') > 0)) return 'Overhaul is spent this fight.';
+    if (run.mode === 'run' && (run.parts || 0) < overhaulCost(run)) return `It takes ${overhaulCost(run)} parts.`;
+    if (!Engine.canAction(g, 'player', 'overhaul')) return 'No fallen machine to rebuild, or no room on your rows.';
+    return null;
+  }
   function dispatchWhy(run) {
     const g = run.fight && run.fight.game;
     if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Last Dispatch in this fight.';
@@ -1029,6 +1052,7 @@
     // Steel's price is the run's: refused when the sanity is not there, paid when it is used (the Mourner feels it).
     if (id === 'steel' && steelWhy(run)) return null;
     if (id === 'dispatch' && dispatchWhy(run)) return null;
+    if (id === 'overhaul' && overhaulWhy(run)) return null;
     const steeled = Engine.steeled(g, 'player');
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
@@ -1039,6 +1063,7 @@
       sanity(run, -cost); ev.steelSanity = cost;
       run.fight.steels = (run.fight.steels || 0) + 1; run.fight.steelPaid = (run.fight.steelPaid || 0) + cost;
     }
+    if (id === 'overhaul' && run.mode === 'run') { run.parts = (run.parts || 0) - overhaulCost(run); ev.partsSpent = overhaulCost(run); }
     if (id === 'dispatch' && run.mode === 'run') {
       const cost = dispatchCost();
       sanity(run, -cost); ev.dispatchSanity = cost;
@@ -1051,8 +1076,17 @@
     const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) };
     applyRevealCosts(run, ev.reveals, res);
     ev.sanityLoss = res.sanityLoss;
+    treat(run, ev);
     grieve(run, ev);
     tally(run, ev.fired);
+  }
+  /* Treatment (the Asylum's track): each horror destroyed while held returns C.SANITY.treatment. */
+  function treat(run, ev) {
+    if (run.mode !== 'run') return;
+    const n = (ev.fired || []).filter(e => e.rule === 'treatment' && e.side === 'player').length;
+    if (!n) return;
+    const gain = n * C.SANITY.treatment;
+    sanity(run, gain); ev.treated = gain;
   }
 
   /* The Mourner feels every loss of sanity, and learns what one of your hidden pieces is. */
@@ -1114,6 +1148,7 @@
     return Object.entries((f && f.fired) || {}).map(([k, n]) => { const [rule, side] = k.split('|'); return { rule, side, n }; })
       .sort((a, b) => b.n - a.n || (a.side === 'player' ? -1 : 1));
   }
+  const VETERAN_AT = [[2, 1], [5, 2], [8, 3]];
   function endFight(run) {
     const f = run.fight, g = f.game;
     const won = g.winner === 'player';
@@ -1139,7 +1174,12 @@
         // As in Stratego, a fight is a fight: whoever fell in it stands up again after it.
         summary.wounded.push({ name: roleName(u), type: u.type, by: p.killedBy });
       }
-      // Kills no longer teach abilities (pass 5.5, the owner's word of 2 December 2026): abilities come from rewards.
+      // Kills no longer teach abilities (pass 5.5, the owner's word of 2 December 2026), except to the Grand Army's
+      // Veterans (docs/EXPEDITIONS.md): the 2nd kill a common ability, the 5th an uncommon, the 8th a rare.
+      if (fx.run.veterans) for (const [at, tier] of VETERAN_AT) if (before < at && u.kills >= at) {
+        const q = rollAbility(run, u.type, u.quirks, tier, tier);
+        if (q) { u.quirks.push(q); summary.quirks.push({ name: roleName(u), type: u.type, quirk: q }); }
+      }
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
       const every = fx.run.fieldPromote;
       if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
@@ -1155,14 +1195,17 @@
       // The Dig's finds: a pick of two relics, shown before the reward screen (or 40 silver when none is left).
       // Not after the Floor VI master: the descent is won there and no find screen follows.
       const last = f.kind === 'boss' && run.act >= C.ACTS.length;
-      if (fx.run.finds && !last && rand(run) < fx.run.finds) {
+      if (fx.run.finds && !last && ((fx.run.findsSure && f.kind !== 'fight') || rand(run) < fx.run.finds)) {
         found = findDraw(run);
         if (found.length) summary.find = found.length > 1 ? 'two relics turned up in the spoil; keep one' : 'a relic turned up in the spoil';
         else { silver(run, 40); summary.find = '40 silver in the spoil'; }
       }
       if (f.kind === 'boss') run.mastersSlain = (run.mastersSlain || 0) + 1;
-      if (fx.run.rites && f.kind === 'boss') { run.rites = (run.rites || 0) + 1; summary.rite = true; }
-      if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner').length; run.parts = (run.parts || 0) + n; summary.parts = n; }
+      // Rites (the Order): an elite teaches one, a master two (docs/EXPEDITIONS.md); one before them, a master one.
+      const rites = !fx.run.rites ? 0 : f.kind === 'boss' ? (fx.run.riteMaster || 1) : f.kind === 'elite' ? (fx.run.riteElite || 0) : 0;
+      if (rites) { run.rites = (run.rites || 0) + rites; summary.rite = rites; }
+      // Parts (the Works): one a horror destroyed, two an officer of rank 5 or higher.
+      if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner').reduce((a, p) => a + (INFO[p.type].rank >= 5 ? 2 : 1), 0); run.parts = (run.parts || 0) + n; summary.parts = n; }
       if (heal) { sanity(run, heal); summary.sanity += heal; }
     } else {
       // A lost fight ends the descent, unless the Witch Bottle breaks in its place.
@@ -1205,6 +1248,8 @@
   function unitOffers(run, n, chance, weights) {
     const out = [];
     const w = Object.assign({}, weights || C.RECRUIT_WEIGHTS[run.act]);
+    // The Works hires heavy: 4s and up twice as often, 1s and 2s half as often.
+    if (isRun(run) && run.mode === 'run' && effects(run).run.heavy) for (const t in w) if (INFO[t] && INFO[t].mover) w[t] *= INFO[t].rank >= 4 ? 2 : INFO[t].rank <= 2 ? 0.5 : 1;
     for (let i = 0; i < n; i++) {
       const t = pickWeighted(run, w);
       out.push(newcomer(run, t, chance == null ? ABILITY_CHANCE.reward : chance));
@@ -1478,6 +1523,13 @@
       run.maxSanity += C.SANITY.maxPerFloor;
       run.newFloor = true;
       run.reinforced = [];
+      // The pack follows (the Kennel): a litter comes down after every master, a Terrier for every three dogs.
+      const every = effects(run).run.follows;
+      if (every) {
+        const animals = C.STARTS[run.startId].animals || [];
+        const n = Math.max(1, Math.floor(run.army.filter(u => animals.indexOf(u.type) >= 0).length / every));
+        for (let i = 0; i < n; i++) { const u = recruitUnit(run, 'runner', ABILITY_CHANCE.stair); if (u) run.reinforced.push(u.uid); }
+      }
       // No free pieces come down the stair any more (pass 5.5): pieces come from rewards, recruits and the trader.
       // openStair stays only so that a save made on the stair screen can finish it.
     }
@@ -1609,6 +1661,65 @@
     const u = recruitUnit(run, 'runner', ABILITY_CHANCE.stair); leave(run);
     return `Two of the dogs have whelped in the straw. A new ${C.label('player', u.type)}${u.quirks.length ? ` (${quirkName(u.quirks[0])})` : ''} joins the pack.`;
   }
+  /* The Binding (the Order's track; docs/EXPEDITIONS.md): at a rest site, once a visit and free of the night, two
+   * pieces become one. The one that stays takes the higher rank's role, rises one rank if they shared a rank, keeps
+   * every ability of both (those its role cannot run turn, as a promotion's do), and the tide marks it with one new
+   * common ability. The other is gone for good. Never a trap. */
+  function bindWhy(run, keepUid, vesselUid) {
+    if (!effects(run).run.binding) return 'Only the Order binds.';
+    if (run.screen !== 'camp') return 'Only at a rest site.';
+    if (run.pending && run.pending.bound) return 'One binding a night.';
+    const k = run.army.find(u => u.uid === keepUid), v = vesselUid != null ? run.army.find(u => u.uid === vesselUid) : null;
+    if (!k || (vesselUid != null && !v)) return GONE;
+    if (k.type === 'mine' || (v && v.type === 'mine')) return 'A trap cannot be bound.';
+    if (v && k === v) return 'Choose two different pieces.';
+    if (v && run.army.filter(u => INFO[u.type].mover && u !== v).length < 1) return 'Something must be left to move.';
+    return null;
+  }
+  function bindResult(run, k, v) {
+    const rk = INFO[k.type].rank, rv = INFO[v.type].rank;
+    let to = rv > rk ? v.type : k.type;
+    if (rk === rv) to = C.PROMOTE[k.type] || (C.CALLINGS[k.type] || []).find(t => kindOf(run, t) === kindOf(run, k.type)) || (C.CALLINGS[k.type] || [])[0] || k.type;
+    return to;
+  }
+  function bind(run, keepUid, vesselUid) {
+    if (vesselUid == null || bindWhy(run, keepUid, vesselUid)) return null;
+    const k = run.army.find(u => u.uid === keepUid), v = run.army.find(u => u.uid === vesselUid);
+    const from = k.type, to = bindResult(run, k, v);
+    for (const q of v.quirks || []) if (k.quirks.indexOf(q) < 0) k.quirks.push(q);
+    k.kills += v.kills || 0;
+    const r = to !== k.type ? becomes(run, k, to) : { from, to, unit: k, changed: keepAbilities(run, k, k.type) };
+    const mark = rollAbility(run, k.type, k.quirks, 1, 1);
+    if (mark) k.quirks.push(mark);
+    removeUnit(run, v.uid);
+    if (Array.isArray(run.lineup)) run.lineup = run.lineup.filter(x => x !== v.uid);
+    run.pending = Object.assign({}, run.pending, { bound: true });
+    return `Bound: your ${C.label('player', v.type)} is gone into your ${C.label('player', from)}${to !== from ? `, now a ${C.label('player', to)}` : ''}.${mark ? ` The tide marks it: ${quirkName(mark)}.` : ''}${changedText(r)}`;
+  }
+  /* The Workshop (the Works' track): at a rest site, free of the night and as often as the parts allow, a fitting for
+   * any piece that moves: a rank, armour (Steady), gears (Light-footed) or plating (Ironclad). */
+  const FITTINGS = { rank: { cost: 4, name: 'Rank', text: 'a rank higher' }, armour: { cost: 3, name: 'Armour', q: 'steady', text: 'wins tied fights' },
+    gears: { cost: 3, name: 'Gears', q: 'quick', text: 'moves two squares' }, plating: { cost: 6, name: 'Plating', q: 'iron', text: 'Ironclad: only a higher rank destroys it' } };
+  function fitWhy(run, uid, what) {
+    const F = FITTINGS[what];
+    if (!F) return 'No such fitting.';
+    if (!effects(run).run.workshop) return 'Only the Works fits its pieces.';
+    if (run.screen !== 'camp') return 'Only at a rest site.';
+    const u = run.army.find(x => x.uid === uid);
+    if (!u) return GONE;
+    if (!INFO[u.type].mover) return 'Only a piece that moves.';
+    if ((run.parts || 0) < F.cost) return `Needs ${F.cost} parts`;
+    if (what === 'rank') return canPromote(u) && C.PROMOTE[u.type] ? promoteWhy(u) : 'It can rise no higher this way.';
+    return gainWhy(u.type, u.quirks, F.q);
+  }
+  function fit(run, uid, what) {
+    if (fitWhy(run, uid, what)) return null;
+    const u = run.army.find(x => x.uid === uid), F = FITTINGS[what];
+    run.parts -= F.cost;
+    if (what === 'rank') { const p = promote(run, uid, true); return `Fitted: your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
+    u.quirks.push(F.q);
+    return `Fitted: your ${C.label('player', u.type)} has ${F.name.toLowerCase()} (${F.text}).`;
+  }
   function campRest(run) { const n = restAmount(run); sanity(run, n); leave(run); return `You rest by the fire. (+${n} sanity)`; }
   // Train: a promotion you choose, with its calling (`to`; the first open one when left out). The night's choice.
   function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
@@ -1681,5 +1792,6 @@
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionPrice, doctrineGives, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
+    fieldCap, boardRoom, overhaulCost, overhaulWhy, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, VETERAN_AT,
   };
 });

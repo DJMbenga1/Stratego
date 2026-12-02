@@ -106,6 +106,13 @@
     pack: null,             // types that move two squares and win ties attacking beside one another (the Kennel)
     unreadable: false,      // the other side learns nothing from this side's movement (the Asylum)
     engineFive: false,      // this side's 5 can't be killed by a 1, but moves only on odd turns (the Works)
+    // docs/EXPEDITIONS.md: the expeditions' themes
+    engines: null,          // types that are engines: no 1 destroys them, no martyr takes them, they move every other turn (the Works)
+    holdDown: false,        // an opposing piece with two or more of this side's beside it keeps only its attacks (the Asylum)
+    underdogs: false,       // this side's 1s and 2s attack one rank higher where a friend already stands beside the foe (the Kennel)
+    lightFeet: false,       // this side's 1s and 3s step up to two squares (the Burglars; a movement rule in js/rules.js)
+    demolish: 0,            // times a fight a 3 knocks down shelving beside it, instead of moving (the Dig)
+    shaft: false, jemmy: false, hymn: false, whistle: false, restraint: false, overhaul: false,   // the signatures (once a fight)
     exposeOne: false,       // one random own piece starts revealed to the enemy
     caseFiles: 0,           // this many hidden enemy pieces (never the book) are known as the fight starts (the Asylum's track)
     raise: 0,               // times a fight a fallen piece of this side may rise again (the Order; the run pays its sanity)
@@ -388,6 +395,14 @@
       // What a rule keeps between events for a side (s.memo[side][key]; null forgets it). Public: both views hold it.
       memo: (side, key, value) => q('memo', side, key, value),
       terrain: (r, c, lake) => q('terrain', r, c, lake),
+      // A piece of `side` goes to an empty square without a fight (the Shaft, the Whistle): one step, as far as the
+      // marks are concerned. how names it in the 'moved' event.
+      shift: (id, r, c, how) => q('shift', id, r, c, how),
+      // A piece is held (the Restraint): it neither moves nor attacks for its side's next n turns.
+      hold: (id, n) => q('hold', id, n),
+      // Two pieces of a side become one for the fight (the Hymn): b leaves the board as fallen, a becomes `to` with
+      // both pieces' abilities. Both should be revealed first (the act shows them).
+      fuse: (aId, bId, to) => q('fuse', aId, bId, to),
       spend: (side, id) => q('spend', side, id || g.rule.id),
       // A master wakes (the wake rule): its burst, its awake twists and doctrine (wakeUp).
       wake: side => q('wake', side),
@@ -420,8 +435,41 @@
       else if (k === 'terrain') { const i = a * s.cols + b; if (inBounds(s, a, b) && !(c && pieceAt(s, a, b))) s.lakeGrid[i] = c ? 1 : 0; }
       else if (k === 'spend') { const u = s.uses[a]; if (u && u[b] > 0) u[b]--; }
       else if (k === 'wake') wakeUp(s, a, ev);
+      else if (k === 'shift') shiftPiece(s, a, b, c, d, depth, ev);
+      else if (k === 'fuse') fusePieces(s, a, b, c, depth, ev);
+      else if (k === 'hold') { const p = byId(s, a); if (p && p.alive) p.heldTill = Math.max(p.heldTill || 0, ((s.moves && s.moves[p.owner]) || 0) + b); }
     }
+    if (g.effects.some(e => e[0] === 'shift')) { const seen = eyesLook(s); if (seen.length) { ev.eyeSeen = (ev.eyeSeen || []).concat(seen); checkMaskContradictions(s, ev.notes); } }
     for (const en of g.entries) { if (refused) en.data.refused = refused; ev.fired.push(en); }
+  }
+  function fusePieces(s, aId, bId, to, depth, ev) {
+    const a = byId(s, aId), b = byId(s, bId);
+    if (!a || !b || a === b || !a.alive || !b.alive || a.owner !== b.owner || !INFO[to]) return false;
+    const side = a.owner, from = a.type;
+    for (const q of b.quirks || []) if ((a.quirks || []).indexOf(q) < 0) (a.quirks = a.quirks || []).push(q);
+    a.kills = (a.kills || 0) + (b.kills || 0);
+    // b goes as a fallen piece does (public, counted), with no killer; a takes its new rank, and the counts follow.
+    const k = fall(s, b, null, { cause: 'hymn' });
+    s.armies[side][from] = Math.max(0, (s.armies[side][from] || 0) - 1);
+    s.armies[side][to] = (s.armies[side][to] || 0) + 1;
+    if (s.strength) s.strength[side] += (STRENGTH[to] || 0) - (STRENGTH[from] || 0);
+    a.type = to;
+    fire(s, 'killed', Object.assign({ side }, k), depth + 1);
+    return true;
+  }
+  function shiftPiece(s, id, r, c, how, depth, ev) {
+    const p = byId(s, id);
+    if (!p || !p.alive || !inBounds(s, r, c) || isLake(s, r, c) || pieceAt(s, r, c)) return false;
+    const me = p.owner, from = [p.r, p.c], m = s.mods[me] || MOD_DEFAULTS;
+    p.lastFrom = from; p.r = r; p.c = c;
+    p.moved = true; p.steps = (p.steps || 0) + 1; p.far = Math.max(p.far || 0, 1);
+    if (p.type === 'mine' && !trapsWalk(m)) p.moveOnce = 0;
+    // A dog that answers the Whistle shows it is a dog: a face of another kind comes off.
+    const dogFace = how === 'whistle' && p.mask && !(m.pack && m.pack.indexOf(p.mask) >= 0);
+    if (p.mask && ((!m.masksHold && !INFO[p.mask].mover) || dogFace)) { ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' }); p.mask = null; }
+    if (s.lastMoved) s.lastMoved[me] = p.id;
+    fire(s, 'moved', { side: me, piece: p, from, to: [r, c], span: 1, how: how || 'step' }, depth + 1);
+    return true;
   }
   /* The entries one observer may read: a rule seen only by its holder is dropped for the other side. */
   function firedFor(ev, observer) {
@@ -890,6 +938,21 @@
     }
   }
 
+  /* An engine (the Works' Walking Engines, mods.engines; the old engineFive is the 7 alone): no 1 destroys it, no
+   * martyr takes it down, and it moves only every other turn. */
+  const isEngine = (m, t) => !!(m && ((m.engineFive && t === 'warlord') || (m.engines && m.engines.indexOf(t) >= 0)));
+  /* A hold (the Restraint): p.heldTill is public; the piece neither moves nor attacks while its side has
+   * played fewer turns than that. */
+  const heldNow = (s, p) => !!(p.heldTill && ((s.moves && s.moves[p.owner]) || 0) < p.heldTill);
+  /* Held down (the Asylum): two or more pieces of the other side beside it, when that side holds it down. */
+  function heldDown(s, p) {
+    const o = p.owner === 'player' ? 'enemy' : 'player', om = s.mods && s.mods[o];
+    if (!om || !om.holdDown) return false;
+    let n = 0;
+    for (const [dr, dc] of DIRS) { const q = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc); if (q && q.owner === o && q.alive) n++; }
+    return n >= 2;
+  }
+
   /* Legal moves for one piece. Needs only own types and board positions,
    * so it also works on a view where opponent types are hidden. */
   function movesFor(s, p) {
@@ -905,8 +968,12 @@
     if (locked && ex.noAttack) return movesFor(Object.assign({}, s, { extra: null }), p).filter(m => !m.attack);
     // The Walking Engine rests on even turns, unless nothing else of its side could move (other engines rest too,
     // so two engines never ask each other).
-    if (p.type === 'warlord' && m.engineFive && s.phase === 'battle' && s.turnCount % 2 === 0 &&
-        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && q.type !== 'warlord' && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && movesFor(s, q).length)) return out;
+    if (isEngine(m, p.type) && s.phase === 'battle' && s.turnCount % 2 === 0 &&
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !isEngine(m, q.type) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && movesFor(s, q).length)) return out;
+    // A held piece (the Restraint) waits, unless nothing else of its side could move: the holds lapse then.
+    if (heldNow(s, p) && s.phase === 'battle' &&
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !heldNow(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && movesFor(s, q).length)) return out;
+    if (s.phase === 'battle' && heldDown(s, p)) return movesFor(Object.assign({}, s, { mods: Object.assign({}, s.mods, { [p.owner === 'player' ? 'enemy' : 'player']: Object.assign({}, s.mods[p.owner === 'player' ? 'enemy' : 'player'], { holdDown: false }) }) }), p).filter(x => x.attack);
     const far = INFO[p.type].far || hasQuirk(p, 'fleet');   // Fleet: runs like a 2
     // The pack's dogs and the kinds a movement rule names (Soft Shoes: the 1s) step two squares; Light-footed too.
     const reach = far ? 99 : Math.max(hasQuirk(p, 'quick') ? 2 : 1, stepReach(m, p.type));
@@ -993,6 +1060,13 @@
     const am = o.attMods || MOD_DEFAULTS, dm = o.defMods || MOD_DEFAULTS;
     const aq = o.attQuirks || [], dq = o.defQuirks || [];
     let r = combat(att, def);
+    // Underdogs (the Kennel): an attack one rank higher in the plain comparison of ranks.
+    const boost = o.attFlank && am.underdogs && INFO[att].mover && INFO[att].rank <= 2 ? 1 : 0;
+    if (boost && INFO[def].mover && !(att === 'assassin' && def === 'warlord')) {
+      const a = INFO[att].rank + boost, d = INFO[def].rank, was = r;
+      r = a > d ? 'attacker' : a < d ? 'defender' : 'both';
+      if (by && r !== was) by.push('underdogs');
+    }
     const set = (nr, id) => { if (nr !== r) { r = nr; if (by) by.push(id); } };
     const stage = name => {
       const list = COMBAT_STAGES[name];
@@ -1012,12 +1086,12 @@
     if (def === 'mine' && att === 'sapper' && dm.wardsHold) set('defender', 'wardsHold');
     if (def === 'mine' && aq.indexOf('sense') >= 0) set('attacker', 'sense');   // Forgery-sense: knows a Counterfeit, as an Antiquarian does
     if (att === 'assassin' && def === 'captain' && am.assassinKillsCaptain) set('attacker', 'assassinKillsCaptain');
-    if (att === 'assassin' && def === 'warlord' && dm.engineFive) set('defender', 'engineFive');   // a machine has no eye to put out
+    if (att === 'assassin' && def === 'warlord' && isEngine(dm, def)) set('defender', 'engineFive');   // a machine has no eye to put out
     // Giant-killer: strikes the 7 down as a 1 does.
-    if (def === 'warlord' && aq.indexOf('slayer') >= 0 && !dm.engineFive) set('attacker', 'slayer');
+    if (def === 'warlord' && aq.indexOf('slayer') >= 0 && !isEngine(dm, def)) set('attacker', 'slayer');
     stage('exception');
     // Ironclad: only a higher rank destroys it (or an equal one, in a tie), never an exception.
-    if (dq.indexOf('iron') >= 0 && def !== 'banner' && def !== 'mine' && r === 'attacker' && INFO[att].rank < INFO[def].rank) set('defender', 'iron');
+    if (dq.indexOf('iron') >= 0 && def !== 'banner' && def !== 'mine' && r === 'attacker' && INFO[att].rank + boost < INFO[def].rank) set('defender', 'iron');
     stage('iron');
     if (r === 'both') {
       const why = (m, t, q, steady) => m.tiesWin ? 'tiesWin' : t === 'captain' && m.captainTies ? 'captainTies' : t === 'warlord' && m.warlordTies ? 'warlordTies'
@@ -1029,8 +1103,8 @@
     stage('tie');
     // The martyr (and a piece with a Grudge) takes its killer with it; a Walking Engine (engineFive) has nothing
     // to drown, and an Ironclad piece is never taken down by an exception.
-    if (r === 'defender' && (INFO[att].martyr || aq.indexOf('grudge') >= 0) && !(def === 'warlord' && dm.engineFive) && dq.indexOf('iron') < 0) set('both', INFO[att].martyr ? 'martyr' : 'grudge');
-    if (r === 'attacker' && (INFO[def].martyr || dq.indexOf('grudge') >= 0) && !(att === 'warlord' && am.engineFive) && aq.indexOf('iron') < 0) set('both', INFO[def].martyr ? 'martyr' : 'grudge');
+    if (r === 'defender' && (INFO[att].martyr || aq.indexOf('grudge') >= 0) && !isEngine(dm, def) && dq.indexOf('iron') < 0) set('both', INFO[att].martyr ? 'martyr' : 'grudge');
+    if (r === 'attacker' && (INFO[def].martyr || dq.indexOf('grudge') >= 0) && !isEngine(am, att) && aq.indexOf('iron') < 0) set('both', INFO[def].martyr ? 'martyr' : 'grudge');
     stage('grudge');
     // Barbed trap: the 3 that clears it falls with it.
     if (def === 'mine' && r === 'attacker' && dq.indexOf('barbed') >= 0) set('both', 'barbed');
@@ -1098,9 +1172,22 @@
       attMods: mods(att.owner), defMods: def ? mods(def.owner) : MOD_DEFAULTS,
       attQuirks: a.quirks, defQuirks: d.quirks, attSteady: a.steady, defSteady: d.steady,
       attUses: uses(att.owner), defUses: def ? uses(def.owner) : {},
+      // Underdogs (the Kennel): another piece of the attacker's already stands beside the defender's square. Public
+      // positions only, so every view agrees; decide() applies it to the attacker's 1s and 2s.
+      attFlank: !!(def && mods(att.owner).underdogs && flanked(s, att, def, hyp)),
     };
   }
 
+  function flanked(s, att, def, hyp) {
+    const at = hyp.defAt || [def.r, def.c];
+    for (const [dr, dc] of DIRS) {
+      const r = at[0] + dr, c = at[1] + dc;
+      if (!inBounds(s, r, c)) continue;
+      const q = pieceAt(s, r, c);
+      if (q && q.alive && q.owner === att.owner && q.id !== att.id && q.id !== hyp.gone) return true;
+    }
+    return false;
+  }
   function moverCount(s, side) {
     let n = 0;
     for (const p of s.pieces) if (p.owner === side && p.alive && INFO[p.type].mover) n++;
@@ -1512,7 +1599,7 @@
    * is unreadable), far, steps, pinned, seen. An opponent piece's abilities show only once a fight has
    * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
-  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'seen', 'quirks', 'killedBy'];
+  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldTill', 'seen', 'quirks', 'killedBy'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces'];
@@ -1558,7 +1645,7 @@
         const killedBy = p.killedBy && killerKnown(p) ? p.killedBy : null;
         if (p.owner === side) {
           return { id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!p.revealed, type: p.type,
-            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!p.pinned, seen: p.seen || null,
+            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!p.pinned, heldTill: p.heldTill || 0, seen: p.seen || null,
             quirks: (p.quirks || []).slice(), killedBy,
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null };
@@ -1571,7 +1658,7 @@
           id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
           type: p.revealed ? p.type : masked ? p.mask : null,
           moved: blind ? false : !!p.moved, movedFar: blind ? false : !!p.movedFar,
-          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!p.pinned, seen,
+          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!p.pinned, heldTill: p.heldTill || 0, seen,
           // Abilities are public once a fight has revealed the piece, hidden otherwise (a disguise shows none).
           quirks: p.revealed && seen === 'fight' ? (p.quirks || []).slice() : [],
           killedBy,
@@ -1602,7 +1689,7 @@
     learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
-    backSquareNear, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
+    backSquareNear, isEngine, heldNow, heldDown, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS,
   };
 });
