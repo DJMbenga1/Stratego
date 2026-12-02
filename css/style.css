@@ -1102,3 +1102,52 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .enter .card.rc-rare, .enter .card.rc-legendary { animation-name: card-flash; animation-duration: calc(var(--tick) * 4); animation-timing-function: steps(4); }
 @keyframes card-flash { 0%, 50% { filter: brightness(1.5); } }
 @media (prefers-reduced-motion: reduce) { .spark, .card-head .shine { display: none; } .card.offer.rc-legendary, .card.rc-rare .art, .card.rc-legendary .art { animation: none; } }
+
+/* ---------- The horrors' last move: where it started, the squares it crossed, where it ended (violet) ---------- */
+.trail { position: absolute; z-index: 1; pointer-events: none; }
+.trail.from { inset: 8%; border-style: solid; border-width: 12px; border-image: var(--sk-brk-alt); animation: trail-blink calc(var(--tick) * 6) steps(2) 2; }
+.trail.mid { left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #a04fae; box-shadow: 2px 2px 0 #0d0610; }
+.trail.to { inset: 2%; border-style: solid; border-width: 12px; border-image: var(--sk-brk-alt); z-index: 4; }
+@keyframes trail-blink { 50% { opacity: .3; } }
+
+/* ---------- A piece slides from its square, in steps (two a square) ---------- */
+.cell.sliding { z-index: 6; }
+.piece.slide { animation: slide calc(var(--tick) * var(--n)) steps(var(--n)); }
+@keyframes slide { from { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); } }
+@media (prefers-reduced-motion: reduce) { .piece.slide, .trail.from { animation: none; } }
+
+/* ---------- Your notes on hidden horrors ---------- */
+.pnote {
+  position: absolute; right: 2%; top: 2%; z-index: 4; min-width: 1.2em; padding: 0 .2em; text-align: center; pointer-events: none;
+  font: 400 max(13px, calc(var(--cell) * .26))/1.1 var(--px); color: #23160a; background: #e6c66a; box-shadow: 2px 2px 0 #07060b;
+}
+.marks span.struck { color: #6b5e7a; text-decoration: line-through; text-decoration-thickness: 2px; }
+.notepad { position: fixed; z-index: 60; display: grid; gap: 4px; padding: 6px 10px 8px; max-width: min(360px, calc(100vw - 16px)); }
+.note-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.note-row.end { justify-content: flex-end; margin-top: 2px; }
+.note-h { font: 400 15px/1 var(--px); text-transform: uppercase; letter-spacing: .08em; color: var(--p-muted); min-width: 4.2em; }
+.note-b {
+  min-width: 32px; min-height: 32px; padding: 0 6px; cursor: pointer; font: 400 20px/1 var(--px); color: #23160a; background: none;
+  border-style: solid; border-width: var(--sk-tag-bone-bw); border-image: var(--sk-tag-bone); display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+}
+.note-b:hover { transform: translateY(-2px); }
+.note-b.on { border-image: var(--sk-tag-warn); }
+.note-b.x.on { border-image: var(--sk-tag-bad); color: #fff0ee; text-decoration: line-through; }
+.note-b.wide { font-size: 15px; padding: 0 8px; }
+.note-b .hk { font-size: 13px; min-width: 14px; }
+
+/* ---------- In a fight the top bar folds into one thin strip, so the board has the height ---------- */
+@media (min-width: 900px) {
+  body.infight .hud { min-height: 0; padding: 0 6px; gap: 4px 12px; margin-bottom: 4px; }
+  body.infight .hud .act { font-size: 20px; display: flex; align-items: baseline; gap: 10px; }
+  body.infight .hud .act small { display: inline; margin: 0; font-size: 13px; }
+  body.infight .stat, body.infight .num { font-size: 16px; line-height: 16px; }
+  body.infight .stat .spr { width: 24px; height: 24px; }
+  body.infight .sanbar .track { height: 16px; }
+  body.infight .relic-btn { width: 30px; height: 30px; }
+  body.infight .relic-btn .spr { width: 24px; height: 24px; }
+  body.infight .hud .menu .btn, body.infight .tab { min-height: 30px; font-size: 16px; }
+  body.infight .tab.on { min-height: 32px; }
+  body.infight .tabs { margin-bottom: -6px; }
+}
+.notepad .note-row:not(.end) .hk { display: none; }

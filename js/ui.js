@@ -57,6 +57,7 @@
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
     attack: () => 'Red rings are attacks; clicking one attacks at once. The badge on each shows your odds, and the letters on a hidden horror are what it could still be. Point at one to see what your attack would do against each.',
     reveal: () => 'Now you know that one, and the pencil letters on the others narrow. Attacking is the only sure way to learn what a horror is.',
+    notes: () => 'Keep your own notes: right-click a hidden horror (a long press on a touch screen, or K on the keyboard cursor) to tag a guess in its corner (a rank, T for a trap, B for the book, or ?) or strike pencil letters you have ruled out. Type a rank on the pad to tag it at once. The game never reads your notes. The horrors’ last move stays drawn in violet until you move: brackets where it started and ended, dots on the squares it crossed.',
     moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}: those letters are struck off it.`,
     trap: () => `${articleFor(E('mine'))} ${E('mine')}: only your 3, the ${P('sapper')}, can clear one. Anything else that attacks it is destroyed.`,
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
@@ -82,7 +83,7 @@
   TIPS.maskDebt = () => 'A Borrowed Face has no limit: disguise as many pieces as you like. The free ones cost nothing; each one more shows the horrors one of your other pieces, at random, as the fight starts (never your Volume).';
   // The Tips page, by subject. Each entry is [TIPS id, title].
   const TIP_GROUPS = [
-    ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'The turn limit'], ['deploy', 'Setting up']]],
+    ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'The turn limit'], ['deploy', 'Setting up']]],
     ['Masters', [['master', 'Masters'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
     ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['mad', 'Sanity at zero']]],
@@ -463,7 +464,7 @@
     }
     const before = snapshot();
     const ev = Run.playerMove(run, mv);
-    ui.sel = null;
+    ui.sel = null; ui.foeMove = null;
     // A second move armed for one piece (Vengeance's avenger), or free for the same piece (Forced March): it stays
     // picked, so the next click is its move.
     const ex = g.phase === 'battle' && g.turn === 'player' && g.extra && g.extra.player;
@@ -561,6 +562,12 @@
     ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id)).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type }));
     ui.clashAt = ev.attack ? ev.to : null;
     ui.arrive = !ev.attack && !ev.action ? ev.pieceId : null;
+    // The mover slides from its square to where it stands now, a few stepped frames a square (if it still stands).
+    const mover = ev.pieceId && !ev.action && ev.from && ev.to ? byId(ev.pieceId) : null;
+    ui.slide = mover && mover.alive && mover.r === ev.to[0] && mover.c === ev.to[1] ? { id: mover.id, dr: ev.from[0] - ev.to[0], dc: ev.from[1] - ev.to[1] } : null;
+    if (ui.slide) ui.arrive = null;
+    // The horrors' last move stays drawn on the board (a trail from where it started) until you move.
+    if (ev.side === 'enemy' && ev.from && ev.to && !ev.action) ui.foeMove = { from: ev.from, to: ev.to };
     const fired = Engine.firedFor(ev, 'player');
     const items = [];
     if (ev.action) { /* an action (Prod): its firings say it all */ }
@@ -612,7 +619,7 @@
     if (g.phase === 'over') finishFight();
     render();
     impact(ev);
-    ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null;
+    ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null; ui.slide = null;
   }
 
   function finishFight() {
@@ -784,9 +791,11 @@
       clearTimeout(enterTimer); enterTimer = setTimeout(() => root.classList.remove('enter'), 360);
     }
     document.body.classList.toggle('madness', mad());
+    document.body.classList.toggle('infight', page === 'run' && !!run && tab === 'game' && (!!ui.lastFight || run.screen === 'fight'));
     // The map and the board fill the window; the other panels fit round them.
     document.body.classList.toggle('fit', page === 'run' && !!run && !(tab === 'army' && run.mode === 'run') && (!!ui.lastFight || run.screen === 'fight' || run.screen === 'map'));
     renderModal();
+    renderNotepad();
     drawPaths();
     assignKeys();
     saveRun();
@@ -1148,6 +1157,18 @@
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
     const isEye = (r, c) => (g.eyes || []).some(([er, ec]) => er === r && ec === c);
     const shut = g.mods.player.mirror;
+    // The horrors' last move: where it started, the squares it crossed, where it ended.
+    const fm = !ui.lastFight && g.phase === 'battle' ? ui.foeMove : null;
+    const trailAt = (r, c) => {
+      if (!fm) return '';
+      const [fr, fc] = fm.from, [tr, tc] = fm.to;
+      if (r === fr && c === fc) return 'from';
+      if (r === tr && c === tc) return 'to';
+      if (fr === tr && r === fr && c > Math.min(fc, tc) && c < Math.max(fc, tc)) return 'mid';
+      if (fc === tc && c === fc && r > Math.min(fr, tr) && r < Math.max(fr, tr)) return 'mid';
+      return '';
+    };
+    const notes = (run && run.fight && run.fight.notes) || {};
     let html = '';
     for (let r = 0; r < g.rows; r++) {
       for (let c = 0; c < g.cols; c++) {
@@ -1167,7 +1188,7 @@
           cls.push('zone');
           if (ds && !(ds.r === r && ds.c === c) && !Engine.pieceAt(g, r, c)) cls.push('can-move');
         }
-        if (lm && g.phase !== 'deploy') {
+        if (lm && g.phase !== 'deploy' && !fm) {
           if (lm.from[0] === r && lm.from[1] === c) cls.push('last-from');
           if (lm.to[0] === r && lm.to[1] === c) cls.push('last-to');
         }
@@ -1182,7 +1203,10 @@
         let inner = '';
         if (lake && isEye(r, c)) inner += `<span class="wall-eye">${spr(shut ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
         const p = Engine.pieceAt(g, r, c);
-        if (p) inner += pieceHtml(p, pb, eb, sel, mv);
+        const tr = trailAt(r, c);
+        if (tr) inner += `<span class="trail ${tr}" aria-hidden="true"></span>`;
+        if (p && ui.slide && ui.slide.id === p.id) cls.push('sliding');
+        if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id]);
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${unitSpr(gh.side, gh.type)}</span>`;
         const words = p ? ', ' + (p.owner === 'player' ? 'your ' + pl('player', p.type) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') : lake && isEye(r, c) ? ', the Eye in the Wall' : '';
         html += `<div class="${cls.join(' ')}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${esc(sq([r, c]) + words)}">${inner}</div>`;
@@ -1194,11 +1218,17 @@
     return `<div class="board c${g.cols}" style="--cols:${g.cols};--rows:${g.rows}" role="grid">${html}<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div></div>`;
   }
 
-  function pieceHtml(p, pb, eb, sel, mv) {
+  function pieceHtml(p, pb, eb, sel, mv, note) {
     const g = game();
     const extra = [];
     if (ui.flips.includes(p.id)) extra.push('flip');
     if (ui.arrive === p.id) extra.push('arrive');
+    let sl = '';
+    if (ui.slide && ui.slide.id === p.id) {
+      const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc);
+      extra.push('slide');
+      sl = ` style="--dr:${ui.slide.dr};--dc:${ui.slide.dc};--n:${Math.min(12, 2 + d * 2)}"`;
+    }
     if ((sel && sel.id === p.id) || (ui.deploySel && ui.deploySel.r === p.r && ui.deploySel.c === p.c) || ui.maskFor === p.id) extra.push('selected');
     const rk = INFO[p.type].mover ? `<span class="rk">${INFO[p.type].rank}</span>` : '';
     if (p.owner === 'player') {
@@ -1209,20 +1239,23 @@
       let belief = '';
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
-      return `<div class="piece you ${extra.join(' ')}">${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
+      return `<div class="piece you ${extra.join(' ')}"${sl}>${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
     }
     const badge = mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '';
-    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}">${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
+    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
     if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}">${unitSpr('enemy', p.type)}${rk}</div>`;
     const mode = deduceMode();
-    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}">${spr('e_hidden', 'veil', '?')}${factBadge(p)}${badge}</div>`;
+    // Your own note on a hidden horror (right-click, a long press or K): a guess in its corner, letters you struck.
+    const tag = note && note.tag ? `<span class="pnote">${esc(noteLabel(note.tag))}</span>` : '';
+    const struck = (note && note.x) || [];
+    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${spr('e_hidden', 'veil', '?')}${tag}${factBadge(p)}${badge}</div>`;
     const cands = pb.pieces[p.id] ? pb.pieces[p.id].cands : [];
     if (cands.length === 1) {
-      return `<div class="piece foe hidden deduced ${extra.join(' ')}"><span class="ded">${unitSpr('enemy', cands[0])}</span>${factBadge(p)}${badge}</div>`;
+      return `<div class="piece foe hidden deduced ${extra.join(' ')}"${sl}><span class="ded">${unitSpr('enemy', cands[0])}</span>${factBadge(p)}${badge}</div>`;
     }
     const present = TYPES.filter(t => g.armies.enemy[t]);
-    const marks = present.map(t => `<span class="${cands.includes(t) ? '' : 'off'}">${C.MARKS.enemy[t]}</span>`).join('');
-    return `<div class="piece foe hidden ${extra.join(' ')}">${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${factBadge(p)}${badge}</div>`;
+    const marks = present.map(t => `<span class="${!cands.includes(t) ? 'off' : struck.indexOf(t) >= 0 ? 'struck' : ''}">${C.MARKS.enemy[t]}</span>`).join('');
+    return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${tag}${factBadge(p)}${badge}</div>`;
   }
 
   // A hidden horror a rule has compared ("≥4": rank 4 or higher), from your facts' reasons (C.factBadge).
@@ -1739,6 +1772,56 @@
       </div>`;
   }
 
+  /* ---------- Your notes on hidden horrors ----------
+   * Right-click, a long press or K on a hidden horror opens a small pad beside it: tag a guess (a rank, a trap, the
+   * book, or just "?") and strike pencil letters you have ruled out yourself. Notes are yours only (run.fight.notes,
+   * saved with the fight); the game never reads them. */
+  // A guess's label: the rank, with the kind's pencil letter where two kinds share it (the 2s, the 1s); T a trap, B the book.
+  const sharedRank = t => INFO[t].mover && TYPES.filter(x => INFO[x].mover && INFO[x].rank === INFO[t].rank).length > 1;
+  const noteLabel = t => t === '?' ? '?' : t === 'mine' ? 'T' : t === 'banner' ? 'B' : INFO[t] && INFO[t].mover ? INFO[t].rank + (sharedRank(t) ? C.MARKS.enemy[t] : '') : '?';
+  // Typed on the pad: a rank (its first kind), T, B or ?.
+  function noteKey(k) {
+    const g = game(), present = TYPES.filter(t => g.armies.enemy[t]).sort(byRank);
+    if (k === '?' || k === '/') return '?';
+    if (k === 'T') return present.indexOf('mine') >= 0 ? 'mine' : null;
+    if (k === 'B') return 'banner';
+    return present.find(t => INFO[t].mover && String(INFO[t].rank) === k) || null;
+  }
+  function noteable(p) {
+    const g = game();
+    return !!(p && g && !ui.lastFight && p.owner === 'enemy' && p.alive && !p.revealed && g.phase !== 'over' && run.fight);
+  }
+  function openNote(p) {
+    if (!noteable(p)) return false;
+    ui.notePad = p.id; hideTip(); SND.play('tick');
+    render();
+    return true;
+  }
+  function noteOf(id) { const n = run.fight.notes = run.fight.notes || {}; return (n[id] = n[id] || { tag: null, x: [] }); }
+  function renderNotepad() {
+    let el = $('#notepad');
+    const g = game(), p = ui.notePad && byId(ui.notePad);
+    if (!p || !noteable(p) || modal || tab !== 'game') { ui.notePad = null; if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'notepad'; el.className = 'notepad box paper'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Your note'); document.body.append(el); }
+    const n = (run.fight.notes || {})[p.id] || { tag: null, x: [] };
+    const present = TYPES.filter(t => g.armies.enemy[t]).sort(byRank);
+    const guess = t => `<button type="button" class="note-b ${n.tag === t ? 'on' : ''}" data-act="note-tag" data-id="${t}" title="${esc(t === '?' ? 'Unsure' : E(t))}">${esc(noteLabel(t))}</button>`;
+    const pb = deduceMode() === 'off' ? null : playerBelief();
+    const cands = pb && pb.pieces[p.id] ? pb.pieces[p.id].cands : [];
+    const strike = cands.length > 1 ? `<div class="note-row"><span class="note-h">Strike</span>${present.filter(t => cands.includes(t)).map(t => `<button type="button" class="note-b x ${n.x.indexOf(t) >= 0 ? 'on' : ''}" data-act="note-x" data-id="${t}" title="${esc(E(t))}">${C.MARKS.enemy[t]}</button>`).join('')}</div>` : '';
+    el.innerHTML = `<div class="note-row"><span class="note-h">Guess</span>${present.map(guess).join('')}${guess('?')}</div>${strike}
+      <div class="note-row end">${n.tag || n.x.length ? '<button type="button" class="note-b wide" data-act="note-clear">Clear</button>' : ''}<button type="button" class="note-b wide" data-act="note-close">Done</button></div>`;
+    // Beside the horror's square, inside the window.
+    const cell = document.querySelector(`.cell[data-r="${p.r}"][data-c="${p.c}"]`);
+    if (!cell) return;
+    const r = cell.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let x = r.right + m, y = r.top;
+    if (x + w > vw - m) x = r.left - m - w;
+    if (x < m) { x = Math.max(m, Math.min(vw - w - m, r.left + r.width / 2 - w / 2)); y = r.bottom + m + h <= vh ? r.bottom + m : r.top - m - h; }
+    el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(Math.max(m, Math.min(vh - h - m, y))) + 'px';
+  }
+
   /* ---------- Modals ---------- */
   /* A list of chips in a modal, PAGE at a time (the roster has no limit, and a page of PAGE keeps a key on every
    * chip: 1 to 0, then letters). Earlier ([) and More (]) turn the page. */
@@ -1833,7 +1916,8 @@
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square; an empty square only one of your pieces can reach moves it in one click. Every action has a button. Your setup is remembered from fight to fight: in the lineup, Fight (F) starts at once, Arrange (R) lets you change it first. Right-click the board, or click outside a box, to cancel.</li>
-          <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; Esc cancels. Every button shows its key.</li>
+          <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
+          <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; Esc cancels. Every button shows its key.</li>
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
       </div>`;
     } else if (modal.kind === 'pick-unit') {
@@ -2099,6 +2183,7 @@
     for (const id of ids) { const q = Engine.byId(g, id); const c = q && q.alive && findTip(`cell:${q.r}:${q.c}`); if (c) c.classList.add('zone-mate'); }
   }
   function showTip(el, src) {
+    if (ui.notePad) return hideTip();
     markZone(el);
     const html = tipHtml(el);
     if (!html) return hideTip();
@@ -2222,6 +2307,10 @@
         }
         return render();
       }
+      case 'note-tag': { const n = noteOf(ui.notePad); n.tag = n.tag === id ? null : id; ui.notePad = null; SND.play('tick'); return render(); }
+      case 'note-x': { const n = noteOf(ui.notePad); n.x = n.x.indexOf(id) >= 0 ? n.x.filter(t => t !== id) : n.x.concat(id); SND.play('tick'); return render(); }
+      case 'note-clear': if (run.fight.notes) delete run.fight.notes[ui.notePad]; ui.notePad = null; return render();
+      case 'note-close': ui.notePad = null; return render();
       case 'howto-sec': modal.sec = id; { const d = document.querySelector('#modal .rules-page'); if (d) d.scrollTop = 0; } return render();
       case 'depth-up': case 'depth-down': {
         const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
@@ -2325,6 +2414,7 @@
 
   /* ---------- Keyboard and mouse: every action both ways ---------- */
   function cancelAll() {
+    if (ui.notePad) { ui.notePad = null; return; }
     if (modal) { modal = null; return; }
     if (tab === 'army') { tab = 'game'; return; }
     ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
@@ -2334,7 +2424,7 @@
   const FIXED_KEYS = {
     begin: 'Enter', continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'R', go: 'F',
     'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
-    close: 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
+    close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
   const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
@@ -2347,8 +2437,13 @@
     if (act === 'title') return page === 'starts' ? 'X' : 'T';
     return FIXED_KEYS[act] || null;
   }
+  // The screen keeps its keys while the note pad is open (so nothing on it moves); a dialog takes them all.
   function assignKeys() {
-    const scope = $('#modal') || $('#screen');
+    if ($('#modal')) return assignKeysIn($('#modal'));
+    assignKeysIn($('#screen'));
+    if ($('#notepad')) assignKeysIn($('#notepad'));
+  }
+  function assignKeysIn(scope) {
     if (!scope) return;
     // Two buttons that do the same thing (the bar's Continue and the end card's) both show the key.
     const used = new Map();
@@ -2418,6 +2513,10 @@
     if (page === 'starts' && !modal && ARROWS[e.key] && ARROWS[e.key][1]) { e.preventDefault(); turnWheel(ARROWS[e.key][1]); return; }
     if (boardShown() && ARROWS[e.key]) { e.preventDefault(); moveCursor(...ARROWS[e.key]); return; }
     if (boardShown() && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nextPiece(e.shiftKey ? -1 : 1); return; }
+    // On the note pad: a rank, T, B or ? tags the horror at once.
+    if (ui.notePad && e.key.length === 1) { const t = noteKey(e.key.toUpperCase()); if (t) { e.preventDefault(); return onAct('note-tag', t); } }
+    // K: a note on the hidden horror under the cursor.
+    if (boardShown() && !ui.notePad && (e.key === 'k' || e.key === 'K') && ui.cursor) { const q = Engine.pieceAt(game(), ui.cursor.r, ui.cursor.c); if (openNote(q)) { e.preventDefault(); return; } }
     const onButton = t && t.tagName === 'BUTTON';
     // A master's banner holds the fight until it is read: Enter or Space goes on.
     if (ui.woke && boardShown() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); wakeDone(); return; }
@@ -2427,14 +2526,16 @@
       if (e.key === ' ') return;
     }
     const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-    const scope = $('#modal') || $('#screen');
+    const scope = $('#modal') || $('#notepad') || $('#screen');
     const el = scope && scope.querySelector(`[data-key="${CSS.escape(key)}"]`);
     if (el && !el.disabled) { e.preventDefault(); el.click(); }
   }
 
   function bind() {
     document.addEventListener('click', e => {
+      if (pressed) { pressed = false; e.preventDefault(); return; }   // the click that ends a long press
       if (e.target.id === 'modal') { modal = null; return render(); }   // a click outside a dialog closes it
+      if (ui.notePad && !e.target.closest('#notepad')) { ui.notePad = null; return render(); }   // a click outside the pad only closes it
       if (tipFrom && tipFrom.src === 'pin' && !e.target.closest('.rep-more')) hideTip();   // the report's list closes
       if (tapTip(e)) return;
       const el = e.target.closest('[data-act]');
@@ -2465,13 +2566,25 @@
       if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) turnWheel(dx < 0 ? 1 : -1);
     }, { passive: true });
     bindTips();
-    // Right-click on the board cancels whatever is half done, as Escape does.
+    // Right-click on a hidden horror opens your note on it; anywhere else on the board it cancels whatever is half
+    // done, as Escape does. A long press (touch) on a hidden horror opens the note too.
+    const cellPiece = el => { const c = el && el.closest('.cell'); return c && game() ? Engine.pieceAt(game(), +c.dataset.r, +c.dataset.c) : null; };
     document.addEventListener('contextmenu', e => {
       if (!e.target.closest('.board')) return;
       e.preventDefault();
+      if (openNote(cellPiece(e.target))) return;
       cancelAll();
       render();
     });
+    let pressT = 0, pressed = false;
+    document.addEventListener('pointerdown', e => {
+      clearTimeout(pressT);
+      if (e.pointerType === 'mouse') return;
+      const q = cellPiece(e.target);
+      if (!noteable(q)) return;
+      pressT = setTimeout(() => { pressed = true; openNote(q); }, 450);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => { if (ev !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(pressT); });
     // Two-frame idle animation for sprites that have a second frame, and the water.
     if (!reduced) {
       setInterval(() => document.body.classList.toggle('frame2'), 650);
