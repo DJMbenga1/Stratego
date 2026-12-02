@@ -1927,13 +1927,11 @@
       let deployBtns = '';
       if (g.mods.player.scoutReport) {
         const room = Engine.scoutRoom(g, 'player'), n = Engine.scoutPicks(g, 'player').length;
-        tip('rule_scoutReport');
         if (ui.scoutMode) hint = `<span class="hint">Scout Report: tap a hidden horror in their front row to pick it (again to take it back): one for each runner you field. ${n} of ${room} picked; you learn as the fight starts whether each is rank 4 or higher.</span>`;
         deployBtns += `<button type="button" class="btn ${ui.scoutMode ? 'on' : 'ghost'}" data-act="scoutmode" data-k="U" ${room ? '' : 'disabled title="Field a runner to pick a horror."'}>${spr('r_report', '', '')}Scout ${n}/${room}</button>`;
       }
       if (g.mods.player.turnedEye) {
         const on = !!g.mods.player.eyesTurned, eyes = (g.eyes || []).length;
-        tip('rule_turnedEye');
         deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="eyes" data-k="E" aria-pressed="${on}" ${eyes ? '' : 'disabled title="No Eye on this board."'}>${spr('r_eye', '', '')}${on ? 'Eyes on the horrors' : 'Eyes on you'}</button>`;
         if (eyes && run.fight && run.fight.grief && on) hint = `<span class="hint warn">Turned Eye: each sight costs ${C.SANITY.turnedEye} sanity, and this master learns one of your pieces for every loss of sanity.</span>`;
       }
@@ -2012,13 +2010,11 @@
         } else if (A.id === 'survey') {
           // Deep Reconnaissance (Y): once a fight, the turn and a 3's face.
           const can = myTurn && Engine.canAction(g, 'player', 'survey');
-          if (can) tip('rule_survey');
           if (ui.surveyMode) hint = 'Deep Reconnaissance: choose the 3 that surveys. It is revealed, and the turn passes.';
           acts.push(`<button type="button" class="btn ${ui.surveyMode ? 'on' : 'eld'}" data-act="survey"${k} ${can ? '' : 'disabled'}>${spr('r_survey', '', '')}Survey (${uses.survey || 0})</button>`);
         } else if (A.id === 'fortify') {
           // Engineer's Kit (J): once a fight, the turn and a 3's face.
           const can = myTurn && Engine.canAction(g, 'player', 'fortify');
-          if (can) tip('rule_fortify');
           if (ui.fortifyMode) hint = fortifyBy() ? 'Engineer’s Kit: choose a lit square. An empty one takes a barricade; shelving, water or a barricade is cleared. Your 3 is revealed, and the turn passes.'
             : 'Engineer’s Kit: choose the 3 that works.';
           acts.push(`<button type="button" class="btn ${ui.fortifyMode ? 'on' : 'eld'}" data-act="fortify"${k} ${can ? '' : 'disabled'}>${spr('r_kit', '', '')}Fortify (${uses.fortify || 0})</button>`);
@@ -2027,7 +2023,6 @@
           const ts = myTurn ? dispatchTargets() : [], why = run.mode === 'run' ? Run.dispatchWhy(run) : (ts.length ? null : 'Not now.');
           const can = ts.length > 0 && !why;
           if (ts.length) {
-            tip('rule_lastDispatch');
             if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && !ui.surveyMode && !ui.fortifyMode) hint = ui.dispatchMode ? `Last Dispatch: choose the lit horror to reveal (${C.SANITY.dispatch} sanity).`
               : `Last Dispatch: your fallen runner’s word may show one of the lit horrors (${key}, ${C.SANITY.dispatch} sanity). The chance lapses when the turn ends.${why ? ' ' + why : ''}`;
           }
