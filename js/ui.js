@@ -490,6 +490,7 @@
   }
 
   function enemyTurn(t) {
+    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t), 450)); return; }
     const g = run && run.fight && run.fight.game;
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
     const before = snapshot();
@@ -563,11 +564,26 @@
       relics: run && run.mode === 'run' ? run.relics : [], startId: run && run.startId, bossId: f.boss });
   }
 
+  /* An attack plays as a short scene over the board as it stood (playClash), and the move is told when it ends;
+   * anything else is told at once. While a scene plays the board does not redraw, and a click or a key skips it. */
   function handleEvent(ev, before, note) {
+    const after = ui.busy;
+    const scene = ev.attack && !ev.action ? playClash(ev) : null;
+    if (!scene) return tellEvent(ev, before, note, null);
+    ui.busy = true;
+    // A scene that fails for any reason still tells the move (as if it had never played), so play never sticks.
+    ui.scene = scene.catch(e => { console.error(e); return null; }).then(done => {
+      ui.scene = null; ui.busy = after;
+      if (run && run.fight && run.fight.game === game()) tellEvent(ev, before, note, done);
+    });
+  }
+
+  function tellEvent(ev, before, note, scened) {
     const g = game();
-    ui.flips = g.pieces.filter(p => p.alive && p.revealed && !before.revealed.has(p.id)).map(p => p.id);
-    ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id)).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type }));
-    ui.clashAt = ev.attack ? ev.to : null;
+    const shown = scened ? scened.ids : [];   // the pieces the scene already turned over or broke
+    ui.flips = g.pieces.filter(p => p.alive && p.revealed && !before.revealed.has(p.id) && shown.indexOf(p.id) < 0).map(p => p.id);
+    ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id) && shown.indexOf(p.id) < 0).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type }));
+    ui.clashAt = ev.attack && !scened ? ev.to : null;
     ui.arrive = !ev.attack && !ev.action ? ev.pieceId : null;
     // The mover slides from its square to where it stands now, a few stepped frames a square (if it still stands).
     const mover = ev.pieceId && !ev.action && ev.from && ev.to ? byId(ev.pieceId) : null;
@@ -602,13 +618,9 @@
     if (run.mode === 'run') {
       // Soft Shoes: a 1's two-square move, or any two-square move by a side that holds it, read as "a runner or a 1".
     }
-    if (ev.attack) {
-      const r = ev.attack.result, mine = ev.side === 'player';
-      if (ev.attack.defType === 'mine' && r !== 'attacker') SND.play('boom');
-      else if (r === 'both') SND.play('trade');
-      else if ((r === 'attacker' || r === 'capture') === mine) SND.play('win');
-      else SND.play('lose');
-    } else SND.play(ev.action ? 'select' : 'move');
+    if (ev.attack && scened) { /* the scene played its sound */ }
+    else if (ev.attack) clashSound(ev);
+    else SND.play(ev.action ? 'select' : 'move');
     if (ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('reveal'), 120);
     if (ev.ambush) { bigText('Ambush!'); setTimeout(() => SND.play('ambush'), 250); }
     if (ev.called || ev.mended || ev.grief || ev.followed || ev.moths || ev.litCorner || (ev.lamped && ev.lamped.length) || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
@@ -625,7 +637,8 @@
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
     if (g.phase === 'over') finishFight();
     render();
-    impact(ev);
+    if (!scened) impact(ev);
+    if (ui.slide && !reduced) landDust(ui.slide.id);
     ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null; ui.slide = null;
   }
 
@@ -716,15 +729,7 @@
     const cell = document.querySelector(`.cell[data-r="${ev.to[0]}"][data-c="${ev.to[1]}"]`);
     const board = cell && cell.closest('.board');
     if (!board) return;
-    const r = ev.attack.result, mine = ev.side === 'player';
-    const won = (r === 'attacker' || r === 'capture') === mine;
-    let word, cls;
-    if (r === 'withdrew') { word = 'Drawn back'; cls = 'eld'; }
-    else if (r === 'both') { word = 'Both fall'; cls = 'warn'; }
-    else if (r === 'capture') { word = mine ? 'Seized!' : 'Taken!'; cls = mine ? 'good' : 'bad'; }
-    else if (ev.attack.defType === 'mine' && r !== 'attacker') { word = 'Trapped'; cls = mine ? 'bad' : 'good'; }
-    else if (won) { word = mine ? 'Destroyed' : 'Held'; cls = 'good'; }
-    else { word = 'Lost'; cls = 'bad'; }
+    const { word, cls } = clashWord(ev);
     const x = cell.offsetLeft + cell.offsetWidth / 2, y = cell.offsetTop + cell.offsetHeight / 2;
     const add = el => { board.append(el); setTimeout(() => el.remove(), 1100); };
     for (let i = 0; i < 14; i++) {
@@ -742,6 +747,208 @@
     const arena = board.closest('.arena');
     if (arena) { arena.classList.remove('shake'); void arena.offsetWidth; arena.classList.add('shake'); setTimeout(() => arena.classList.remove('shake'), 320); }
   }
+  // How a clash went for you: the word that pops, and its colour.
+  function clashWord(ev) {
+    const r = ev.attack.result, mine = ev.side === 'player';
+    const won = (r === 'attacker' || r === 'capture') === mine;
+    if (r === 'withdrew') return { word: 'Drawn back', cls: 'eld' };
+    if (r === 'both') return { word: 'Both fall', cls: 'warn' };
+    if (r === 'capture') return { word: mine ? 'Seized!' : 'Taken!', cls: mine ? 'good' : 'bad' };
+    if (ev.attack.defType === 'mine' && r !== 'attacker') return { word: 'Trapped', cls: mine ? 'bad' : 'good' };
+    if (won) return { word: mine ? 'Destroyed' : 'Held', cls: 'good' };
+    return { word: 'Lost', cls: 'bad' };
+  }
+  function clashSound(ev) {
+    const r = ev.attack.result, mine = ev.side === 'player';
+    if (ev.attack.defType === 'mine' && r !== 'attacker') SND.play('boom');
+    else if (r === 'both') SND.play('trade');
+    else if ((r === 'attacker' || r === 'capture') === mine) SND.play('win');
+    else SND.play('lose');
+  }
+
+  /* ---------- The clash as a scene (owner, 2 Dec 2026) ----------
+   * Played on the board as it stood before the move (the game state is already decided): the attacker lifts,
+   * draws back and lunges; everything freezes on a white frame for a beat; a hidden piece turns over; both ranks
+   * slam up large; the loser breaks into pixel pieces and the winner lands on its square. About a second and a
+   * half. A click or a key skips to the end. Motion here is eased (ART_DIRECTION.md, Motion). The pieces and
+   * the words that outlive the board's redraw fly in a fixed layer over the page (#fx). Returns a promise of
+   * { ids } (the pieces it showed), or null where it can't play (reduced motion, no board, a piece not drawn). */
+  const SCENE = { skip: false, anims: new Set(), waits: new Set() };
+  function skipScene() {
+    if (!ui.scene || SCENE.skip) return;
+    SCENE.skip = true;
+    for (const a of SCENE.anims) { try { a.finish(); } catch (e) { /* already done */ } }
+    for (const w of SCENE.waits) w();
+    SCENE.waits.clear();
+  }
+  const sWait = ms => SCENE.skip ? Promise.resolve() : new Promise(res => {
+    const done = () => { clearTimeout(t); SCENE.waits.delete(done); res(); };
+    const t = setTimeout(done, ms); SCENE.waits.add(done);
+  });
+  function sAnim(el, kf, ms, ease) {
+    const a = el.animate(kf, { duration: SCENE.skip ? 1 : ms, easing: ease || 'linear', fill: 'forwards' });
+    SCENE.anims.add(a);
+    return a.finished.catch(() => {}).then(() => SCENE.anims.delete(a));
+  }
+  function fxLayer() {
+    let fx = document.getElementById('fx');
+    if (!fx) { fx = document.createElement('div'); fx.id = 'fx'; fx.setAttribute('aria-hidden', 'true'); document.body.append(fx); }
+    return fx;
+  }
+  // Pixels thrown from a point (screen coordinates), falling as they go.
+  function fxPixels(x, y, cols, n, spread) {
+    const fx = fxLayer();
+    for (let i = 0; i < n; i++) {
+      const e = document.createElement('span'); e.className = 'fx-px';
+      const sz = i % 3 === 0 ? 8 : 4, a = Math.random() * Math.PI * 2, d = spread * (.5 + Math.random() * .7);
+      e.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.round(x / 2) * 2}px;top:${Math.round(y / 2) * 2}px;background:${cols[i % cols.length]}`;
+      fx.append(e);
+      const dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+      e.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy - 10}px)`, opacity: 1, offset: .5 }, { transform: `translate(${dx * 1.3}px,${dy + 26}px)`, opacity: 0 }],
+        { duration: 560, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+    }
+  }
+  // A piece breaks: its sprite cut into a 4x4 of chunks that fly and fall; the piece itself is hidden.
+  function fxShatter(piece) {
+    const im = [...piece.querySelectorAll('.spr')].find(e => e.offsetWidth > 0);
+    if (im) {
+      const r = im.getBoundingClientRect(), n = 4, w = r.width / n, fx = fxLayer(), mir = piece.classList.contains('mir');
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const e = document.createElement('span'); e.className = 'fx-chunk';
+        const sx = mir ? n - 1 - i : i;
+        e.style.cssText = `left:${r.left + i * w}px;top:${r.top + j * w}px;width:${Math.ceil(w)}px;height:${Math.ceil(w)}px;background-image:url(${im.src});background-size:${r.width}px ${r.height}px;background-position:${-sx * w}px ${-j * w}px${mir ? ';transform:scaleX(-1)' : ''}`;
+        fx.append(e);
+        const vx = (i - 1.5) * (14 + Math.random() * 16), vy = -30 - Math.random() * 30 + j * 6, kf = [];
+        for (let k = 0; k <= 8; k++) { const t = k / 8; kf.push({ transform: `translate(${vx * t * 2}px,${vy * t * 2 + 140 * t * t}px)${mir ? ' scaleX(-1)' : ''}`, opacity: t < .6 ? 1 : 1 - (t - .6) / .4 }); }
+        e.animate(kf, { duration: 620 + Math.random() * 160, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+      }
+    }
+    piece.style.visibility = 'hidden';
+  }
+  function fxWord(x, y, text, cls) {
+    const e = document.createElement('span'); e.className = 'fx-word ' + cls; e.textContent = text;
+    e.style.left = Math.round(x) + 'px'; e.style.top = Math.round(y) + 'px'; fxLayer().append(e);
+    e.animate([{ transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.92)', opacity: 1, offset: .2 },
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-75%)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-95%)', opacity: 0 }],
+      { duration: 1250, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+  }
+  function fxShake(el, mag) {
+    const kf = [];
+    for (let i = 0; i < 7; i++) { const m = mag * (1 - i / 7), q = () => Math.round((Math.random() - .5) * m) * 2; kf.push({ transform: `translate(${q()}px,${q()}px)` }); }
+    kf.push({ transform: 'none' });
+    el.animate(kf, { duration: 300, easing: 'steps(1)' });
+  }
+  const rankWord = t => INFO[t].mover ? String(INFO[t].rank) : t === 'mine' ? 'Trap' : 'Book';
+
+  function playClash(ev) {
+    if (reduced || !ev.from || !ev.to || !ev.attack) return null;
+    const board = document.querySelector('.board');
+    const cell = (rc) => board && board.querySelector(`.cell[data-r="${rc[0]}"][data-c="${rc[1]}"]`);
+    const ca = cell(ev.from), cd = cell(ev.to);
+    const A = ca && ca.querySelector('.piece'), D = cd && cd.querySelector('.piece');
+    if (!A || !D) return null;
+    const def = byId(ev.attack.defenderId), att = byId(ev.pieceId);
+    if (!def || !att) return null;
+    return (async () => {
+      SCENE.skip = false;
+      const res = ev.attack.result, s = cd.offsetWidth;
+      const dx = (ev.to[1] - ev.from[1]) * s, dy = (ev.to[0] - ev.from[0]) * s, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+      const housing = board.closest('.housing') || board;
+      A.classList.remove('carried', 'selected', 'flip', 'arrive', 'slide');
+      A.style.zIndex = 30; ca.style.zIndex = 30;
+      const p1 = 'translate(0,-10px)', p2 = `translate(${-ux * 10}px,${-uy * 10 - 8}px)`, p3 = `translate(${dx - ux * s * .5}px,${dy - uy * s * .5 - 4}px)`;
+      // Lift, draw back, lunge.
+      await sAnim(A, [{ transform: 'none' }, { transform: p1 }], 120, 'cubic-bezier(.2,.9,.3,1)');
+      await sAnim(A, [{ transform: p1 }, { transform: p2 }], 120, 'ease-in-out');
+      await sAnim(A, [{ transform: p2 }, { transform: p3 }], 80, 'cubic-bezier(.7,0,1,.6)');
+      // Contact: a white frame, held for a beat.
+      const ra = cd.getBoundingClientRect(), mx = ra.left + ra.width / 2 - ux * s * .5, my = ra.top + ra.height / 2 - uy * s * .5;
+      A.style.filter = D.style.filter = 'brightness(0) invert(1)';
+      SND.play('select');
+      await sWait(100);
+      A.style.filter = D.style.filter = '';
+      fxShake(housing, 8);
+      fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], 10, s * .5);
+      // A hidden piece turns over.
+      const turn = async (el, p, type) => {
+        await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 80, 'ease-in');
+        el.className = el.className.replace(/\b(hidden|deduced|unveiled)\b/g, '');
+        el.innerHTML = STAND + unitSpr(p.owner, type) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
+        await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 140, 'ease-out');
+      };
+      if (ev.side === 'player' && !ev.attack.defWasRevealed) await turn(D, def, ev.attack.defType);
+      else if (ev.side === 'enemy' && !ev.wasRevealed) await turn(A, att, ev.type);
+      // Both ranks, large: yours on the left, theirs on the right.
+      const mine = ev.side === 'player', yT = mine ? ev.type : ev.attack.defType, tT = mine ? ev.attack.defType : ev.type;
+      const vs = document.createElement('div'); vs.className = 'fx-vs';
+      vs.innerHTML = `<b class="you">${rankWord(yT)}</b><i>vs</i><b class="foe">${rankWord(tT)}</b>`;
+      const top = Math.min(ra.top, ra.top - uy * s);
+      vs.style.left = Math.round(Math.min(innerWidth - 110, Math.max(110, mx))) + 'px'; vs.style.top = Math.round(Math.max(40, top - 6)) + 'px';
+      fxLayer().append(vs);
+      await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 180, 'ease-out');
+      await sWait(360);
+      const yLost = mine ? (res === 'defender' || res === 'both') : (res === 'attacker' || res === 'capture' || res === 'both');
+      const tLost = mine ? (res === 'attacker' || res === 'capture' || res === 'both') : (res === 'defender' || res === 'both');
+      const bs = vs.querySelectorAll('b');
+      if (yLost) bs[0].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 220, fill: 'forwards' });
+      if (tLost) bs[1].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 220, fill: 'forwards' });
+      setTimeout(() => vs.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(() => vs.remove(), () => vs.remove()), SCENE.skip ? 0 : 420);
+      // The loser breaks; the word says how it went.
+      if (res === 'attacker' || res === 'capture') fxShatter(D);
+      else if (res === 'defender') fxShatter(A);
+      else if (res === 'both') { fxShatter(A); fxShatter(D); }
+      clashSound(ev);
+      const { word, cls } = clashWord(ev);
+      fxWord(mx, my, word, cls);
+      fxShake(housing, 4);
+      await sWait(240);
+      if (res === 'attacker' || res === 'capture') {
+        await sAnim(A, [{ transform: p3 }, { transform: `translate(${dx}px,${dy - 6}px)` }, { transform: `translate(${dx}px,${dy}px)` }], 200, 'cubic-bezier(.3,1.5,.6,1)');
+        await sAnim(A, [{ transform: `translate(${dx}px,${dy}px) scale(1.1,.88)` }, { transform: `translate(${dx}px,${dy}px)` }], 100, 'ease-out');
+        if (!SCENE.skip) fxPixels(ra.left + ra.width / 2, ra.top + ra.height * .84, ['#857b6c', '#5c4e3c'], 6, s * .3);
+      } else if (res === 'withdrew') {
+        await sAnim(A, [{ transform: p3 }, { transform: 'translate(0,-6px)' }, { transform: 'none' }], 260, 'cubic-bezier(.3,1.4,.6,1)');
+      } else if (res === 'defender') {
+        await sAnim(D, [{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], 200, 'ease-out');
+      }
+      await sWait(160);
+      SCENE.anims.clear();
+      return { ids: [att.id, def.id] };
+    })();
+  }
+
+  /* A slide ends in a puff of dust under the piece as it lands (the slide's timing is in the stylesheet: a horror's
+   * piece lifts and waits first, so you see it coming). */
+  function landDust(id) {
+    const p = byId(id), el = p && document.querySelector(`.cell[data-r="${p.r}"][data-c="${p.c}"]`);
+    if (!el) return;
+    const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc), wait = (p.owner === 'enemy' ? 560 : 170) + d * 90;
+    setTimeout(() => {
+      if (!el.isConnected) return;
+      const r = el.getBoundingClientRect();
+      fxPixels(r.left + r.width / 2, r.top + r.height * .86, ['#857b6c', '#5c4e3c', '#9c8a64'], 6, r.width * .28);
+    }, wait);
+  }
+  /* Offer cards float a little, each at its own phase (kept across redraws by the clock), and tilt toward the
+   * pointer (bindCards). A few degrees of rotation, for cards only (ART_DIRECTION.md, Motion). */
+  function floatCards() {
+    if (reduced) return;
+    const now = performance.now();
+    document.querySelectorAll('.card.offer:not(.sold)').forEach((el, i) => {
+      el.animate([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -4px', rotate: (i % 2 ? -.5 : .5) + 'deg' }, { translate: '0 0', rotate: '0deg' }],
+        { duration: 3200, iterations: Infinity, easing: 'ease-in-out', delay: -((now + i * 1100) % 3200) });
+    });
+  }
+  let hotCard = null;
+  function tiltCard(e) {
+    const card = !reduced && e.target.closest && e.target.closest('.card.offer:not(.sold)');
+    if (hotCard && hotCard !== card) { hotCard.classList.remove('hot'); hotCard.style.transform = ''; hotCard = null; }
+    if (!card || e.pointerType === 'touch') return;
+    const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    hotCard = card; card.classList.add('hot');
+    card.style.transform = `perspective(700px) translateY(-8px) rotateX(${(-y * 10).toFixed(1)}deg) rotateY(${(x * 12).toFixed(1)}deg)`;
+  }
+
   function bigText(t, cls) {
     if (reduced) return;
     const el = document.createElement('div');
@@ -770,6 +977,7 @@
   /* ---------- Rendering: shell ---------- */
   let screenKey = '', enterTimer = 0;
   function render() {
+    if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
     const root = $('#screen');
     let html = '';
     if (page === 'starts') html = renderStarts();
@@ -797,6 +1005,7 @@
       root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
       clearTimeout(enterTimer); enterTimer = setTimeout(() => root.classList.remove('enter'), 360);
     }
+    floatCards();
     document.body.classList.toggle('madness', mad());
     document.body.classList.toggle('infight', page === 'run' && !!run && tab === 'game' && (!!ui.lastFight || run.screen === 'fight'));
     // The map and the board fill the window; the other panels fit round them.
@@ -1074,7 +1283,7 @@
           ${acts.extra}
         </section>
         ${lu ? lineupRoster('player') : renderRoster('player')}
-        <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${renderWake()}${renderEndcard()}</div></div>
+        <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${boardMotes()}${renderWake()}${renderEndcard()}</div></div>
         ${lu ? lineupRoster('enemy') : renderRoster('enemy')}
       </div></section></div>`;
   }
@@ -1229,18 +1438,37 @@
     return `<div class="board c${g.cols}" style="--cols:${g.cols};--rows:${g.rows}" role="grid">${html}<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div></div>`;
   }
 
+  // A figure stands on a base with its shadow under it (skin.js: base-you, base-foe, base-hid, pshadow).
+  const STAND = '<i class="psh" aria-hidden="true"></i><i class="pb" aria-hidden="true"></i>';
+  function idHash(id) { let x = 2166136261; for (const ch of String(id)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return ((x >>> 0) % 1000) / 1000; }
+  /* Dust drifting in the light over the board (a few pixels, a slow climb). Each mote keeps its phase across
+   * redraws by the clock, so a move doesn't restart them. */
+  function boardMotes() {
+    if (reduced) return '';
+    const now = performance.now() / 1000;
+    let h = '';
+    for (let i = 0; i < 14; i++) {
+      const t = 6 + (i % 5) * 1.7;
+      h += `<span class="bmote${i % 5 === 0 ? ' big' : ''}" style="left:${(i * 37) % 100}%;top:${28 + (i * 53) % 70}%;--t:${t}s;--d:${-((now + i * 1.3) % t).toFixed(2)}s;--mx:${((i % 3) - 1) * 24 + 16}px;--my:${-60 - (i % 4) * 30}px"></span>`;
+    }
+    return `<div class="bmotes" aria-hidden="true">${h}</div>`;
+  }
   function pieceHtml(p, pb, eb, sel, mv, note) {
     const g = game();
-    const extra = [];
+    const extra = ['fig'];
     if (ui.flips.includes(p.id)) extra.push('flip');
     if (ui.arrive === p.id) extra.push('arrive');
     if (ui.dragId === p.id) extra.push('carried');
-    let sl = '';
+    // Each figure idles at its own pace (and a horror faces its own way), from a hash of its id: steady across renders.
+    const h = idHash(p.id);
+    let st = `--d:${(-h * 3).toFixed(2)}s;--bt:${(1.3 + h * .9).toFixed(2)}s`;
+    if (p.owner === 'enemy' && h > .5) extra.push('mir');
     if (ui.slide && ui.slide.id === p.id) {
       const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc);
       extra.push('slide');
-      sl = ` style="--dr:${ui.slide.dr};--dc:${ui.slide.dc};--n:${Math.min(12, 2 + d * 2)}"`;
+      st += `;--dr:${ui.slide.dr};--dc:${ui.slide.dc};--n:${Math.min(12, 2 + d * 2)};--sq:${d}`;
     }
+    const sl = ` style="${st}"`;
     if ((sel && sel.id === p.id) || (ui.deploySel && ui.deploySel.r === p.r && ui.deploySel.c === p.c) || ui.maskFor === p.id) extra.push('selected');
     const rk = INFO[p.type].mover ? `<span class="rk">${INFO[p.type].rank}</span>` : '';
     if (p.owner === 'player') {
@@ -1251,23 +1479,23 @@
       let belief = '';
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
-      return `<div class="piece you ${extra.join(' ')}"${sl}>${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
+      return `<div class="piece you ${extra.join(' ')}"${sl}>${STAND}${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
     }
     const badge = mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '';
-    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
-    if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}">${unitSpr('enemy', p.type)}${rk}</div>`;
+    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${STAND}${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
+    if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}"${sl}>${STAND}${unitSpr('enemy', p.type)}${rk}</div>`;
     const mode = deduceMode();
     // Your own note on a hidden horror (right-click, a long press or K): a guess in its corner, letters you struck.
     const tag = note && note.tag ? `<span class="pnote">${esc(noteLabel(note.tag))}</span>` : '';
     const struck = (note && note.x) || [];
-    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${spr('e_hidden', 'veil', '?')}${tag}${factBadge(p)}${badge}</div>`;
+    if (mode === 'off') return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${STAND}${spr('e_hidden', 'veil', '?')}${tag}${factBadge(p)}${badge}</div>`;
     const cands = pb.pieces[p.id] ? pb.pieces[p.id].cands : [];
     if (cands.length === 1) {
-      return `<div class="piece foe hidden deduced ${extra.join(' ')}"${sl}><span class="ded">${unitSpr('enemy', cands[0])}</span>${factBadge(p)}${badge}</div>`;
+      return `<div class="piece foe hidden deduced ${extra.join(' ')}"${sl}>${STAND}<span class="ded">${unitSpr('enemy', cands[0])}</span>${factBadge(p)}${badge}</div>`;
     }
     const present = TYPES.filter(t => g.armies.enemy[t]);
     const marks = present.map(t => `<span class="${!cands.includes(t) ? 'off' : struck.indexOf(t) >= 0 ? 'struck' : ''}">${C.MARKS.enemy[t]}</span>`).join('');
-    return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${tag}${factBadge(p)}${badge}</div>`;
+    return `<div class="piece foe hidden ${extra.join(' ')}"${sl}>${STAND}${spr('e_hidden', 'veil', '?')}<span class="marks">${marks}</span>${tag}${factBadge(p)}${badge}</div>`;
   }
 
   // A hidden horror a rule has compared ("≥4": rank 4 or higher), from your facts' reasons (C.factBadge).
@@ -2567,6 +2795,13 @@
       saveSettings();
       render();
     });
+    document.addEventListener('pointermove', tiltCard);
+    // A clash scene takes the next click or key to skip to its end; nothing else reaches the game meanwhile.
+    for (const type of ['pointerdown', 'click', 'keydown', 'contextmenu']) document.addEventListener(type, e => {
+      if (!ui.scene) return;
+      e.stopPropagation(); e.preventDefault();
+      if (type !== 'click') skipScene();
+    }, true);
     document.addEventListener('keydown', onKey);
     // A swipe across the expedition wheel turns it.
     let swipe = null;
@@ -2675,7 +2910,13 @@
       setInterval(() => document.body.classList.toggle('frame2'), 650);
       setInterval(() => { if (document.querySelector('.map canvas.paths')) { pathPhase = (pathPhase + 5) % 6; drawPaths(); } }, 220);
       // Hidden horrors close their eyes together, briefly, every few seconds.
-      setInterval(() => { document.body.classList.add('blink'); setTimeout(() => document.body.classList.remove('blink'), 170); }, 3400);
+      // The hidden horrors blink one at a time, each on its own moment, so they never read as a row of clones.
+      setInterval(() => {
+        const all = document.querySelectorAll('.spr.f1.blinker');
+        if (!all.length || Math.random() < .35) return;
+        const el = all[Math.floor(Math.random() * all.length)].parentElement;
+        el.classList.add('blink'); setTimeout(() => el.classList.remove('blink'), 170);
+      }, 420);
     }
     makeFog();
     makeMotes();

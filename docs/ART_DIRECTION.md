@@ -28,7 +28,11 @@ points: corner fittings, the board's corner stones, tokens, the selected piece.
   buttons, tokens and icons never scale by anything else.
 - Every frame is a **nine-slice** (`border-image`, `repeat`), so frames stretch without distorting a pixel.
   Edge tiles have a period that divides the edge length, so they tile without seams.
-- `image-rendering: pixelated` everywhere art is drawn. No smoothing, no rotation of pixel art.
+- `image-rendering: pixelated` everywhere art is drawn. No smoothing, and no rotation of pixel art except the
+  offer cards' tilt toward the pointer (a few degrees; owner, 2 Dec 2026).
+- **Pieces on the board are figures** (owner, 2 Dec 2026): no frame round them; each stands on a small base
+  (brass yours, violet a found horror, slate a hidden one) over a hard shadow, both drawn in `js/skin.js`
+  (`base-you`, `base-foe`, `base-hid`, `pshadow`) and scaled with the cell like the sprites.
 - Sprites (pieces, horrors, relics) are 32×32 and 16×16 art. On the board they scale with the cell; elsewhere
   they are shown at whole multiples.
 
@@ -70,14 +74,26 @@ Pixel sprites only (16×16 art, auto-outlined). No emoji or unicode symbols stan
 markers are small cut gems: moss (good), blood (bad), amber (warning), violet (the horrors' doing).
 
 ## Motion
-- Steps, not easing: animations run in 2–6 discrete frames (`steps()`), 60–90 ms a frame.
-- Feedback is immediate and never blocks play: a press lands on the same frame as the click; impact effects
-  play over the board while the game state is already updated.
+The owner found the game flat and lifeless next to Slay the Spire, Balatro and Into the Breach (2 Dec 2026) and
+chose, from mock-ups (`tools/look-mockups.html`): the clash as a scene, figures on bases, weight in the motion,
+and contrast. Lantern light over the board was turned down: both armies and the columns must stay easy to read.
+- **Idles and small loops stay stepped**: 2–6 discrete frames (`steps()`), 60–90 ms a frame (figures bob a pixel
+  at their own pace, hidden horrors sway and blink one at a time, never all together).
+- **Movement is eased** (the exception to steps): a move slides with a small hop and overshoot and lands with a
+  squash and a puff of dust; a horror's piece lifts and waits a moment before it moves, so you see it coming.
+  Sprites stay whole and pixelated while they move.
+- **An attack is a short scene** (about 1.5 s, `playClash` in `js/ui.js`): the attacker lifts, draws back and
+  lunges; everything holds on a white frame for a beat; a hidden piece turns over; both ranks slam up large
+  ("7 vs 6"); the loser breaks into pixel chunks with a word (Destroyed, Lost, Both fall) and the winner lands.
+  The game state is already decided; a click or a key skips to the end; the board does not redraw meanwhile.
+  Under reduced motion the old instant impact plays instead (flash, sparks, word).
+- Feedback is otherwise immediate: a press lands on the same frame as the click.
 - Buttons sink 2 px and lose their thickness when pressed; hovering lifts the highlight.
-- A selected piece lifts off the board; brass brackets breathe round it.
-- An attack shakes the arena (3 frames), flashes the square, throws pixel sparks in the outcome's colour and
-  pops a word (Destroyed, Lost, Both fall).
+- A selected piece lifts off its base; brass brackets breathe round it. Pointing at one of yours lifts it a little.
+- Offer cards float slightly, each at its own phase, and tilt toward the pointer.
 - Counters roll to their new value; sanity's tube shudders when it drops.
 - Screens arrive with a short 4-frame rise of their panels.
+- **Contrast in a fight**: the library behind it falls back into the dark, the board brightens a little and stands
+  on a hard shadow, and dust drifts over it. The army columns keep their full light.
 - Ambient: slow fog, a few motes of dust in the lamplight, candle flames on the title, the hidden horrors
   blinking. All of it stops under `prefers-reduced-motion`.

@@ -486,7 +486,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .cell.clash { animation: clash calc(var(--tick) * 5) steps(5); z-index: 5; }
 @keyframes clash { 0% { filter: brightness(2.6) saturate(0); } 40% { filter: brightness(1.6); } 100% { filter: none; } }
 
-/* Tokens: each piece stands on a rimmed tile: brass for yours, violet for theirs, slate while hidden. */
+/* Tokens: a rimmed tile (brass yours, violet theirs, slate hidden). On the board a piece is a figure instead (.fig, below). */
 .piece {
   position: absolute; inset: 3% 3% 1%; display: block; user-select: none; z-index: 2;
   border-style: solid; border-width: var(--sk-tok-you-bw); border-image: var(--sk-tok-you);
@@ -765,8 +765,8 @@ body.frame2 .spr.f1 { display: none; }
 body:not(.frame2) .spr.f2 { display: none; }
 body .spr.f1.blinker { display: block; }
 body .spr.f2.blinker { display: none; }
-body.blink .spr.f1.blinker { display: none; }
-body.blink .spr.f2.blinker { display: block; }
+.blink > .spr.f1.blinker { display: none; }
+.blink > .spr.f2.blinker { display: block; }
 #fog { background-repeat: repeat; background-size: 120vmax 67.5vmax; animation: drift 90s steps(180) infinite linear; }
 @keyframes drift { from { background-position: 0 0; } to { background-position: 120vmax 20vmax; } }
 /* The title scene: the service stair through its arch. The flames move; now and then the thing on the stair blinks. */
@@ -1110,10 +1110,27 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .trail.to { inset: 2%; border-style: solid; border-width: 12px; border-image: var(--sk-brk-alt); z-index: 4; }
 @keyframes trail-blink { 50% { opacity: .3; } }
 
-/* ---------- A piece slides from its square, in steps (two a square) ---------- */
+/* ---------- A piece slides from its square (owner, 2 Dec 2026: weight in the motion) ----------
+ * Eased, with a small hop, a little overshoot and a squash as it lands; ui.js puts a puff of dust under it. A
+ * horror's piece lifts and waits a moment first, so you see its move coming. --sq is the squares crossed. */
 .cell.sliding { z-index: 6; }
-.piece.slide { animation: slide calc(var(--tick) * var(--n)) steps(var(--n)); }
-@keyframes slide { from { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); } }
+.piece.slide { transform-origin: 50% 90%; animation: slide calc(170ms + var(--sq, 1) * 90ms) linear, land 120ms ease-out calc(170ms + var(--sq, 1) * 90ms); }
+.piece.foe.slide { animation: slide-wary calc(560ms + var(--sq, 1) * 90ms) linear, land 120ms ease-out calc(560ms + var(--sq, 1) * 90ms); }
+@keyframes slide {
+  0% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  45% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  82% { transform: translate(calc(var(--dc) * var(--cell) * -.04), calc(var(--dr) * var(--cell) * -.04)); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes slide-wary {
+  0% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
+  16% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); }
+  52% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  76% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  92% { transform: translate(calc(var(--dc) * var(--cell) * -.04), calc(var(--dr) * var(--cell) * -.04)); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes land { 0% { transform: scale(1.1, .88); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .piece.slide, .trail.from { animation: none; } }
 
 /* ---------- Your notes on hidden horrors ---------- */
@@ -1158,7 +1175,6 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
   position: fixed; left: 0; top: 0; right: auto; bottom: auto; z-index: 80; pointer-events: none; margin: 0;
   filter: drop-shadow(4px 6px 0 rgba(4, 3, 8, .55));
 }
-#dragghost .spr { width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); }
 .board .piece.you { touch-action: none; }
 
 /* ---------- One click: the square shows the move mark and the piece that would go there is bracketed ---------- */
@@ -1170,3 +1186,70 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .quick-ghost { position: absolute; inset: 3% 3% 1%; z-index: 2; pointer-events: none; opacity: .45; }
 .quick-ghost .spr { position: absolute; left: 50%; top: 46%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); transform: translate(-50%, -50%); }
 .quick-ghost .spr.f2 { display: none; }
+
+/* ---------- Figures (2 Dec 2026): pieces stand on the floor ----------
+ * No frame round a piece on the board: it stands on a small base (brass yours, violet a found horror, slate a hidden
+ * one) over a hard shadow, both drawn in skin.js and scaled with the cell like the sprites. Each figure idles a
+ * pixel up and down at its own pace (--d, --bt from its id); a hidden horror sways and may face the other way (.mir). */
+.piece.fig { border-width: 0; border-image: none !important; inset: 0; --ap: calc(var(--cell) * .028); }
+.piece.fig > .psh, .piece.fig > .pb { position: absolute; display: block; pointer-events: none; image-rendering: pixelated; background: no-repeat 0 0 / 100% 100%; }
+.piece.fig > .psh { width: 84%; height: 21%; left: 15%; bottom: 0; background-image: var(--sk-pshadow); }
+.piece.fig > .pb { width: 76%; height: 29%; left: 12%; bottom: 3%; background-image: var(--sk-base-you); }
+.piece.fig.foe > .pb { background-image: var(--sk-base-foe); }
+.piece.fig.foe.hidden > .pb, .piece.fig.unveiled > .pb { background-image: var(--sk-base-hid); }
+.piece.fig > .spr, .piece.fig > .ded { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%);
+  animation: fig-bob var(--bt, 1.6s) linear var(--d, 0s) infinite; transition: margin-bottom 140ms cubic-bezier(.2, .9, .3, 1.4); }
+.piece.fig.hidden > .spr.veil { bottom: 23%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); opacity: 1; animation-name: fig-sway; }
+.piece.fig.mir > .spr { transform: translateX(-50%) scaleX(-1); }
+@keyframes fig-bob { 0%, 49.9% { translate: 0 0; } 50%, 100% { translate: 0 calc(var(--ap) * -1); } }
+@keyframes fig-sway { 0%, 32% { translate: 0 0; } 33%, 65% { translate: var(--ap) calc(var(--ap) * -1); } 66%, 100% { translate: 0 calc(var(--ap) * -1); } }
+.piece.fig.deduced > .ded { inset: auto; left: 50%; border: 0; opacity: .8; }
+.piece.fig.deduced > .ded .spr { top: 50%; width: 100%; height: 100%; }
+.piece.fig .rk { right: -2px; bottom: -2px; }
+.piece.fig .marks { left: 5%; right: 5%; bottom: 0; }
+.piece.fig.selected { transform: none; }
+.piece.fig.selected::before { display: none; }
+.piece.fig.selected > .spr, .piece.fig.selected > .ded, .piece.fig.selected > .pb { margin-bottom: calc(var(--ap) * 4); }
+.piece.fig.selected > .psh { transform: scale(.88); transform-origin: 50% 50%; }
+.cell:hover .piece.fig.you:not(.selected) { transform: none; }
+.cell:hover .piece.fig.you:not(.selected) > .spr { margin-bottom: calc(var(--ap) * 2.5); }
+.board .wraith .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
+#dragghost.fig { filter: drop-shadow(4px 6px 0 rgba(4, 3, 8, .55)); }
+#dragghost.fig > .psh { display: none; }
+.quick-ghost { inset: 0; }
+.quick-ghost .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
+@container (max-width: 480px) {
+  .piece.fig .rk { right: -2px; bottom: -2px; }
+  .piece.fig.hidden > .spr.veil { opacity: .45; }
+}
+@media (prefers-reduced-motion: reduce) { .piece.fig > .spr, .piece.fig > .ded { animation: none; transition: none; } }
+
+/* ---------- The clash as a scene: the layer its pieces and words fly in, over the page ---------- */
+#fx { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
+.fx-px, .fx-chunk { position: absolute; pointer-events: none; }
+.fx-chunk { image-rendering: pixelated; background-repeat: no-repeat; }
+.fx-vs { position: absolute; display: flex; align-items: center; gap: 10px; white-space: nowrap; transform: translate(-50%, -50%); }
+.fx-vs b { font: 400 72px/1 var(--title); color: var(--amber-l); text-shadow: 0 4px 0 #2a1a08, 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void), 0 8px 0 var(--void); }
+.fx-vs b.foe { color: var(--glow); text-shadow: 0 4px 0 #3e1c4a, 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void), 0 8px 0 var(--void); }
+.fx-vs i { font: 400 30px/1 var(--px); font-style: normal; color: var(--ink); text-shadow: 0 2px 0 var(--void), 2px 0 0 var(--void), -2px 0 0 var(--void); }
+.fx-word { position: absolute; white-space: nowrap; transform: translate(-50%, -50%); font: 400 48px/1 var(--title); color: var(--ink);
+  text-shadow: 0 4px 0 var(--void), 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void); }
+.fx-word.good { color: var(--moss); } .fx-word.bad { color: var(--blood); } .fx-word.warn { color: var(--amber-l); } .fx-word.eld { color: var(--glow); }
+@media (max-width: 640px) { .fx-vs b { font-size: 48px; } .fx-word { font-size: 36px; } }
+
+/* ---------- Offer cards: they float (ui.js floatCards) and tilt toward the pointer (tiltCard) ---------- */
+.card.offer { transition: transform 160ms cubic-bezier(.2, .9, .3, 1.2), box-shadow 160ms; }
+.card.offer.hot { box-shadow: 8px 10px 0 rgba(4, 3, 8, .7); z-index: 2; }
+
+/* ---------- Contrast in a fight (owner, 2 Dec 2026): the board is the brightest thing on the screen ----------
+ * The library behind the fight falls back into the dark; the board brightens a little, stands on a hard shadow
+ * and has dust drifting over it. The army columns keep their full light: both armies must stay easy to read. */
+body.infight::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #030206; opacity: .78; }
+body.infight #fog { opacity: .25; }
+body.infight .stage .housing { box-shadow: 10px 10px 0 #020105; }
+body.infight .stage .board { filter: brightness(1.14) saturate(1.08); }
+.bmotes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 7; }
+.bmote { position: absolute; width: 2px; height: 2px; background: #ffe2a0; opacity: 0; animation: bmote var(--t) linear var(--d) infinite; }
+.bmote.big { width: 4px; height: 4px; background: #f0d98c; }
+@keyframes bmote { 0% { opacity: 0; transform: none; } 15% { opacity: .7; } 85% { opacity: .5; } 100% { opacity: 0; transform: translate(var(--mx), var(--my)); } }
+@media (prefers-reduced-motion: reduce) { .bmotes { display: none; } }

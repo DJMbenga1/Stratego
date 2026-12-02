@@ -45,6 +45,13 @@ The owner: tips kept resizing the screen and put too much text on it; the board 
 - **Drag and the one-click preview** (owner: dragging cuts clicks; the one-click move had no sign): pointer drag on a piece of yours (`dragStart` and the pointermove/pointerup handlers in `bind`; 8 px before it counts) carries a copy (`#dragghost`) and leaves a faint print (`.piece.carried`); dropped on a legal square it moves or attacks (`playerMove`), in setup it swaps (`Engine.swapInZone`); the click that ends a drag is eaten (`eatClick`, which also ends a long press). Pointing at a one-click square (`quickMoveAt`) brackets the piece that would go (`.quick-from`) and puts its faint print and the move mark on the square (`.quick-ghost`, `.quick-to`); the keyboard cursor shows the same.
 - **The map** has one side box (the master, its rules, the floor's rule); the floor intro and the coach above it are gone. Spoils, stair, trader, rest and the Army tab lost their flavour lines.
 
+## Look pass: livelier (2 Dec 2026)
+The owner found the game flat next to Slay the Spire, Balatro and Into the Breach. Mock-ups of five ideas are in `tools/look-mockups.html` (each beside the game as it was); the owner took four and turned down the lantern light (too dark: both armies and the columns must stay readable). `docs/ART_DIRECTION.md` (Pixel rules, Motion) is updated.
+- **Figures** (`pieceHtml`: every board piece has class `fig` and `STAND`, a shadow `.psh` and a base `.pb`; `idHash` gives each its idle phase `--d`/`--bt` and a horror its facing, `.mir`): no frame on the board, bases and shadow from `skin.js` (`pedestal`). Hidden horrors sway and blink one at a time (the blink interval in `bind`; `.blink > .spr.blinker`).
+- **The clash scene** (`playClash`, `skipScene`, the `#fx` layer): `handleEvent` plays it before telling the move (`tellEvent`), with `ui.scene` set; `render()` holds still and `enemyTurn` waits while it plays; a click, a key or a right-click skips it (capture listeners in `bind`). The pieces it showed get no flip, wraith or impact afterwards. Falls back to `impact` under reduced motion or when a piece isn't drawn.
+- **Motion**: `.piece.slide` eased with a hop, overshoot and `land` squash (`--sq` squares), `.piece.foe.slide` lifts and waits first (`slide-wary`), `landDust` after the slide; `floatCards` and `tiltCard` for offer cards.
+- **Contrast**: `body.infight::before` darkens the room, the board brightens, the housing has a hard shadow, `boardMotes` drift over the board. The army columns are untouched.
+
 ## The owner's decisions, in order (why things are the way they are)
 1. Lovecraftian pixel art; then Wrenhaven's lore, six floors and its horrors.
 2. Full mouse and keyboard control. Name: "None of Us May Wake".

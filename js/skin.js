@@ -469,6 +469,27 @@
   })();
   // A move target: a brass lozenge on the floor.
   I.move = (() => { const g = grid(9, 9); shade(g, ['...B...', '..BBB..', '.BBBBB.', 'BBBBBBB', '.BBBBB.', '..BBB..', '...B...'], { B: M.amber }, 1, 1); return g; })();
+  /* Figures on the board stand on a base: a disc seen at an angle, its top lit from the top left, its rim in shadow,
+   * and under it a hard shadow on the floor (falling down and to the right). Scaled with the cell, like the sprites. */
+  function pedestal(m) {
+    const W = 26, H = 10, top = (x, y) => ((x + .5 - 13) / 12) ** 2 + ((y + .5 - 3.6) / 2.9) ** 2 <= 1;
+    const side = (x, y) => ((x + .5 - 13) / 12) ** 2 + ((y + .5 - 5.6) / 2.9) ** 2 <= 1;
+    const any = (x, y) => top(x, y) || side(x, y), g = grid(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = null;
+      if (top(x, y)) {
+        const edgeTL = !top(x, y - 1) || !top(x - 1, y), edgeBR = !top(x, y + 1) || !top(x + 1, y);
+        c = edgeTL ? (x < 13 ? m.h : m.l) : edgeBR ? m.d : x < 9 && y < 4 ? m.l : m.m;
+      } else if (side(x, y)) c = x > 16 ? m.o : m.d;
+      else if (any(x - 1, y) || any(x + 1, y) || any(x, y - 1) || any(x, y + 1)) c = m.o;
+      put(g, x, y, c);
+    }
+    return g;
+  }
+  I['base-you'] = pedestal(M.brass);
+  I['base-foe'] = pedestal(M.violet);
+  I['base-hid'] = pedestal({ o: '#07060b', d: '#24212e', m: '#353042', l: '#4b4559', h: '#6a6478' });
+  I['pshadow'] = (() => { const g = grid(28, 7); for (let y = 0; y < 7; y++) for (let x = 0; x < 28; x++) if (((x + .5 - 14) / 13.5) ** 2 + ((y + .5 - 3.5) / 3.2) ** 2 <= 1) put(g, x, y, 'rgba(3,2,6,.62)'); return g; })();
   // A deployment swap target.
   I.swap = (() => { const g = grid(9, 9); shade(g, ['...B...', '..B.B..', '.B...B.', 'B.....B', '.B...B.', '..B.B..', '...B...'], { B: M.amber }, 1, 1); return g; })();
   // Status gems.
