@@ -140,7 +140,8 @@
     /* Whether piece p (of s or its owner's view) would draw back from an attack whose result would be `result`
      * ('defender': it would lose, the default; 'both': a trade): its own counted draw-backs (any result), or a rule
      * its side holds (the shared pool for any result; the Planchette, the Catalogue and the Lantern for a loss). */
-    Engine.drawsBack = (s, p, result) => {
+    Engine.drawsBack = (s, p, result, against) => {
+      if ((against && s.mods[against.owner].composure) || Engine.abilityHeld(s, p, 'gills')) return false;
       if (!p || !p.type || !INFO[p.type]) return false;
       result = result || 'defender';
       if (p.withdraws > 0) return true;
@@ -324,7 +325,7 @@
       id: 'caseFiles', depth: 1,
       on: {
         fightStart(s, ctx, side, fx) {
-          const n = Math.min(3, s.mods[side].caseFiles || 0);
+          const n = Math.min(3, s.mods[side].caseFiles || 0) + (s.mods[side].extraCaseFiles || 0);
           const pool = s.pieces.filter(p => p.owner === opponent(side) && p.alive && !p.revealed && p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless'));
           const out = [];
           for (let i = 0; i < n && pool.length; i++) {
@@ -1492,6 +1493,8 @@
         return view.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner').map(p => p.id);
       },
       apply(s, side, id, fx) {
+        const piece = Engine.byId(s, id);
+        piece.raisedBy = 'raise';
         fx.enter(side, id);
         fx.spend(side, 'raise');
         return { ids: [id], data: { kind: 'raise' } };
@@ -1749,7 +1752,7 @@
       while (left > 0 && out < list.length && room > 0) {
         const spec = list[out];
         const id = (side === 'player' ? 'p' : 'e') + 'k' + out;
-        fx.enter(side, { type: spec.type, unit: spec.unit || null, quirks: spec.quirks || [], id }, { revealed: true });
+        fx.enter(side, { type: spec.type, unit: spec.unit || null, quirks: spec.quirks || [], admitted: spec.admitted, id }, { revealed: true });
         ids.push(id); out++; left--; room--;
       }
       if (out >= list.length) left = 0;

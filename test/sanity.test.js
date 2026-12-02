@@ -395,7 +395,7 @@ test('a version 7 save is carried over: no nights at the inn, a steady floor, a 
   const s0 = back.sanity, ev = { fired: [], reveals: [] };
   Run.houseDrains(back, ev, ev);
   assert.equal(back.sanity, s0, 'what fell before the save is not charged');
-  assert.equal(Run.VERSION, 10);
+  assert.equal(Run.VERSION, 11);
 });
 
 test('the version 8 step is guarded: a save with no fight, or a fight with no game, carries over untouched', () => {

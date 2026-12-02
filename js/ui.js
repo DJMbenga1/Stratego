@@ -55,6 +55,9 @@
   /* ---------- Tips: every rule explained, on its own page (How to play, Tips), never over the play ----------
    * (owner, 1 Dec 2026: the coach that popped up in play is gone; whoever wants to learn more opens the page). */
   const TIPS = {
+    visitReading: () => 'Buying a rite and reading it are two separate prices. Save enough to read it in the fight where it matters.',
+    haunted: () => 'Each Haunt drains sanity as soon as you enter a room. A night’s rest clears them all.',
+    tideBook: () => 'The Tide-Book keeps its pages. Raise a piece that can live through the fight and Evensong pays one sanity back.',
     // The horrors (docs/AI.md 4): on How to play's Tips page only; nothing is shown in play.
     volume_moves: () => `The horrors hide their ${E('banner')} in a new place each fight: the back row, a corner, behind water, or among traps. Some of their pieces stand still on purpose.`,
     temper: () => 'Every host has a temperament, named in Fight rules (T) with its mark. Hungry hosts come down one lane; patient ones wait on their own half; searching ones probe with cheap pieces; cunning ones leave bait. A master always has its own, and the deepest masters take yours.',
@@ -107,7 +110,7 @@
     ['Masters', [['master', 'Masters'], ['ordeal', 'Ordeals'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
     ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['inn', 'The inn']]],
-    ['Your mind', [['toll', 'The toll'], ['rollcall', 'The roll call'], ['stare', 'The stare'], ['listener', 'The Listeners'], ['sleepkill', 'Masters asleep'], ['mad', 'Broken']]],
+    ['Your mind', [['toll', 'The toll'], ['rollcall', 'The roll call'], ['stare', 'The stare'], ['listener', 'The Listeners'], ['sleepkill', 'Masters asleep'], ['mad', 'Broken'], ['visitReading', 'Reading Room'], ['haunted', 'Haunts'], ['tideBook', 'The Tide-Book']]],
   ];
   /* How to play's ordeals, master by master (docs/ORDEALS.md 2.3): each built ordeal of each deck, by floor, its line
    * at the params it is dealt with, and how it works. */
@@ -337,11 +340,13 @@
     requestAnimationFrame(step);
   }
   function enterNode(id) {
+    const sanityBefore = run.sanity;
     Run.enterNode(run, id);
     ui = fresh();
     if (run.screen === 'fight') say(lineupOpening(), run.fight.kind === 'boss' ? 'eld' : '');
     SND.play('select');
     render();
+    if (run.sanity < sanityBefore) floatSanity(run.sanity - sanityBefore, '.haunt-plaque');
   }
 
   /* ---------- Fight: the lineup (step one of two) ----------
@@ -1305,7 +1310,7 @@
     document.body.append(el);
     setTimeout(() => el.remove(), 1500);
   }
-  function floatSanity(d) {
+  function floatSanity(d, anchor) {
     if (!d || !run || run.mode !== 'run') return;
     if (d < 0) SND.play('sanity');
     setTimeout(() => {
@@ -1313,7 +1318,7 @@
       if (!bar) return;
       bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit');
       if (reduced) return;
-      const r = bar.getBoundingClientRect();
+      const r = ((anchor && $(anchor)) || bar).getBoundingClientRect();
       const el = document.createElement('div');
       el.className = 'floater ' + (d < 0 ? 'eldt' : 'good');
       el.textContent = (d > 0 ? '+' : '') + d + ' sanity';
@@ -1391,6 +1396,7 @@
     // The tube (docs/SANITY.md 14): brass notches at the Lucid line (three quarters, never under lucidMin) and a quarter;
     // its glass by the state of mind: bone-white Lucid, violet Steady, red Shaken, empty and cracked Broken.
     const mind = Run.mindOf(run), lucidAt = Math.min(1, Math.max(C.SANITY.lucid, C.SANITY.lucidMin / Math.max(1, run.maxSanity)));
+    const haunt = run.haunts > 0 ? `<span class="haunt-plaque${settings.anim === 'off' ? ' still' : ''}" data-tip="say:haunts" tabindex="0" aria-label="${run.haunts} Haunts">${spr('i_haunt', '', '')}${run.haunts > 1 ? `<span>${run.haunts}</span>` : ''}</span>` : '';
     const pactSeals = Object.entries(C.relicCounts(run.pacts || [])).map(([id, n]) => {
       const item = C.PACTS[id];
       return item ? `<button type="button" class="relic-btn pact-seal" data-act="pact" data-id="${id}" aria-label="${esc(item.name)}. ${n * item.upkeep} sanity upkeep.">${spr(item.icon, '', '')}${countPlq(n, n)}<span class="pact-due">${n * item.upkeep}</span></button>` : '';
@@ -1402,7 +1408,7 @@
         <button type="button" class="stat sanbar mind-${mind} ${frac < C.SANITY.shaken ? 'low' : ''}" id="sanbar" data-act="sanity" data-tip="say:sanity" aria-label="Sanity ${run.sanity} of ${run.maxSanity}, ${MIND_WORD[mind]}">
           ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:${(frac * 100).toFixed(1)}%"></span>${notch(C.SANITY.shaken, 'q')}${lucidAt < 1 ? notch(lucidAt, 'l') : ''}${mind === 'broken' ? '<span class="crack"></span>' : ''}</span>
           <span class="num ${rolled('sanity', run.sanity)}">${run.sanity}<span class="dim">/${run.maxSanity}</span></span></button>
-        <button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
+        ${haunt}<button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
         ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
         ${run.rites ? `<span class="stat" data-tip="say:rites" tabindex="0">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
         <span class="relics">${Object.keys(C.relicCounts(run.relics)).map(id => { const held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(C.RELICS[id].name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(C.RELICS[id].icon, '', '◆')}${countPlq(eff, held)}</button>`; }).join('')}${pactSeals}</span>
@@ -1600,7 +1606,7 @@
       const us = run.army.filter(u => u.type === t).sort((a, b) => b.kills - a.kills);
       return `<section class="box army-type"><div class="insp-head"><span class="tile you">${unitSpr('player', t)}</span><div><h3>${esc(nm('player', t))} <span class="rank-tag">${esc(rankOf(t))}</span></h3><span class="muted">${us.length} in your party</span></div></div>
         <ul class="rules">${C.rules('player', t, g ? g.mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-        <div class="army-units">${us.map(u => `<div class="army-unit" data-tip="unit:${u.uid}" tabindex="0"><span class="art">${unitSpr('player', u.type)}</span><span class="who"><b>${esc(pl('player', u.type))}</b>
+        <div class="army-units">${us.map(u => `<div class="army-unit" data-tip="unit:${u.uid}" tabindex="0"><span class="art">${unitSpr(u.admitted ? 'enemy' : 'player', u.type)}</span><span class="who"><b>${esc(Run.roleName(u))}</b>
           <span class="dim">${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : 'No kills yet'}${status(u) ? ' · ' + status(u) : ''}</span>
           ${quirkGroups(u.quirks).map(o => `<span class="q-line">${quirkChips(Array(o.held).fill(o.q))} <span class="muted">${esc(quirkText(o.q, o.eff))}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
     }).join('');
@@ -1673,8 +1679,9 @@
     const rk = INFO[u.type].mover ? `<span class="pc-rk">${INFO[u.type].rank}</span>` : '';
     // Under an ordeal that bends ranks, the rank it would fight at, in chalk.
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
-    const where = row === 0 ? 'in the lineup: send to the bench' : 'on the bench: take the field';
-    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${pl('player', u.type)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}`)}">${unitSpr('player', u.type)}${rk}${fa}${badge}</button>`;
+    const relapsed = Run.relapses(run, u);
+    const where = relapsed ? 'relapsed to the horrors' : row === 0 ? 'in the lineup: send to the bench' : 'on the bench: take the field';
+    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}`)}" ${relapsed ? 'disabled' : ''}>${unitSpr(u.admitted ? 'enemy' : 'player', u.type)}${rk}${fa}${badge}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
   }
   function lineupActions() {
     const why = Run.lockWhy(run);
@@ -1752,10 +1759,13 @@
       const item = C.PACTS[id];
       if (item) out.push({ name: item.name, icon: item.icon, text: count > 1 ? item.stack.line(count) : item.text });
     }
+    if (pm.composure) out.push({ name: 'Composure', icon: 'i_admission', text: 'Their losing attacks cannot draw back.' });
+    if (f.relapsed && f.relapsed.length) out.push({ name: 'Relapse', icon: 'i_ward', text: f.relapsed.map(t => nm('enemy', t)).join(', ') });
     if (f.kind === 'boss') for (const text of Run.bargainLines(run, run.act)) {
       out.push({ name: 'Bargain', icon: 'i_bargain_trade', text });
     }
-    if (run.ritebook && run.ritebook.length) out.push({ name: 'Rites', icon: 'n_reading', text: 'Open your book with V. The first reading while Lucid costs one less.' });
+    if (run.ritebook && run.ritebook.length) out.push({ name: run.startId === 'order' ? 'Tide-Book' : 'Rites', icon: 'n_reading',
+      text: run.startId === 'order' ? 'Read two different rites with V. They stay in the Tide-Book, and the first reading while Lucid costs one less.' : 'Open your book with V. The first reading while Lucid costs one less.' });
     if (f.kind === 'boss' && f.wake) out.push({ name: 'Its wake', icon: 'i_wake', text: `When it wakes you lose ${C.SANITY.wake[Math.max(0, Math.min(5, run.act - 1))]} sanity. Destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.` });
     return out;
   }
@@ -2094,7 +2104,8 @@
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
       // An ordeal's marks (docs/ORDEALS.md D-art): the chalk "fights as" numeral, and the Frost's rime.
       const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type) + ordMarks(g, p);
-      return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr('player', p.type)}${rk}${badges}${belief}${ord}</div>`;
+      const strapped = p.admitted || p.committed;
+      return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr(strapped ? 'enemy' : 'player', p.type)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
     }
     const badge = (mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
     // A shown horror's ordeal marks: what it fights at (the Glutton's meals), its cut stitch.
@@ -2365,6 +2376,7 @@
     if (run.mode === 'run') {
       const neg = (n, w) => { if (n > 0) san.push(`<span class="eldt">${w} −${n}</span>`); };
       const pos = (n, w) => { if (n > 0) san.push(`<span class="good">${w} +${n}</span>`); };
+      pos(s.evensong, 'Evensong');
       neg(s.toll, 'fallen'); neg(s.due, `the tide’s due${s.duePaid ? ` (${s.duePaid} paid by Offerings)` : ''}`); neg(s.stared, 'stare'); neg(s.sanityLost, 'seen and spent');
       neg(s.steelPaid, 'Steel'); neg(s.sightPaid, 'sights'); neg(s.wakePaid, 'the wake'); pos(s.rollCall, 'roll call'); pos(s.master, 'the master');
     }
@@ -2507,6 +2519,7 @@
     const inRun = you && run && run.mode === 'run' && run.fight && run.fight.field > 0, tideRun = inRun && !!Run.effects(run).run.tideDue;
     const rkTag = t => INFO[t].mover ? `<span class="pc-rk">${INFO[t].rank}</span>` : '';
     const chip = (t, st, key, label, badge) => `<span class="pc ${R.cls} ${st}" data-tip="${key}" tabindex="0" role="img" aria-label="${esc(label)}">${unitSpr(side, t)}${rkTag(t)}${badge || ''}</span>`;
+    const ledger = tideRun ? Run.tideLedger(run, g) : null;
     const groups = TYPES.filter(t => all.some(p => p.type === t)).sort(byRank).map(t => {
       const of = all.filter(p => p.type === t), name = nm(side, t);
       let chips = '';
@@ -2515,8 +2528,8 @@
         for (const p of of) {
           const st = !p.alive ? 'dead' : p.revealed ? 'seen' : '';
           // The Order (docs/SANITY.md 10.1): a fallen piece carries the tide's due in chalk, owed at the fight's end.
-          const due = !p.alive && tideRun ? C.tollOf(run.startId, p.type) : 0;
-          const badge = !p.alive ? (due ? `<span class="pc-chalk due" title="The tide’s due: ${due} sanity if it stays down">${due}</span>` : '') : p.revealed ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : p.mask ? `<span class="pc-badge">${spr('i_mask', '', '☺')}</span>` : '';
+          const due = !p.alive && tideRun && p.type !== 'martyr' ? (run.fight.fallOrder || []).findLast(mark => mark.id === p.id)?.toll || 0 : 0;
+          const badge = !p.alive ? (due ? `<span class="pc-chalk due ${ledger?.covered.includes(p.id) ? 'paid' : ''}" title="The tide’s due: ${due} sanity if it stays down">${due}</span>` : '') : p.revealed ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : p.mask ? `<span class="pc-badge">${spr('i_mask', '', '☺')}</span>` : '';
           chips += chip(t, st, `piece:${p.id}`, `Your ${name}: ${!p.alive ? 'destroyed' : p.revealed ? 'seen by the horrors' : p.mask ? 'disguised' : 'hidden from them'}`, badge);
         }
       } else {
@@ -2654,10 +2667,24 @@
     const head = p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p></section>
       ${dismissedNote()}<div class="cards">${cards}</div>
+      ${admissionCards()}
       <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver</button>${dismissBtn()}</div>`;
   }
   /* The stair after a master (docs/ROGUELIKE.md 6): take 2 of 4 who came down after you (3 of 5 from Floor V), or
    * spend one pick on the lesson. */
+  function admissionCards() {
+    const offers = run.result?.admissions || [];
+    if (!offers.length) return '';
+    return `<h2 class="section">Admission</h2><div class="cards">${offers.map(p => {
+      const price = Run.admissionPrice(p.type);
+      return `<article class="box card paper offer reading-card">
+        <div class="card-head rb-ash"><span>Admission</span></div><span class="art">${unitSpr('enemy', p.type)}<span class="admission-strap"></span></span>
+        <h3>${esc(nm('enemy', p.type))}</h3><p>${esc(C.QUIRKS.relapsing.text)}</p>
+        <button type="button" class="btn eld" data-act="admit" data-id="${p.id}" ${run.sanity > price ? '' : 'disabled'}>Admit · ${price} sanity</button>
+      </article>`;
+    }).join('')}</div>`;
+  }
+
   function renderStair() {
     const p = run.pending, left = Run.stairLeft(run);
     const cards = p.offers.map((o, i) => offerCard(o, 'stair', i, null, p.taken.indexOf(i) >= 0)).join('')
@@ -2739,7 +2766,7 @@
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
       ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
       ${Run.effects(run).run.fence && run.relics.length ? `<h2 class="section">The fence</h2><div class="roster fence">${run.relics.map(id => { const R = C.RELICS[id], why = Run.sellWhy(run, id); return R ? `<button type="button" class="unit-chip" data-act="sell" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${spr(R.icon, '', '◆')}<span><b>${esc(R.name)}</b><br><span class="muted">Sell for ${Run.sellPrice(id)} silver</span></span></button>` : ''; }).join('')}</div>` : ''}
-      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(k === 'rest' && Run.pactCount(run, 'hungryShelf') ? 'The shelf has eaten the bread.' : s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.servicePrice(run, k) ? 'disabled' : ''}>${Number.isFinite(Run.servicePrice(run, k)) ? spr('i_silver', '', '$') + Run.servicePrice(run, k) : 'Closed'}</button></article>`).join('')}</div>
+      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(k === 'rest' && Run.pactCount(run, 'hungryShelf') ? 'The shelf has eaten the bread.' : k === 'rest' ? `Recover ${Run.innRestore(run)} sanity and lift all Haunts. Each night costs half as much again.` : s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.servicePrice(run, k) ? 'disabled' : ''}>${Number.isFinite(Run.servicePrice(run, k)) ? spr('i_silver', '', '$') + Run.servicePrice(run, k) : 'Closed'}</button></article>`).join('')}</div>
       <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
   function renderCamp() {
@@ -2755,6 +2782,8 @@
       </div>
       <h2 class="section">Before you sleep</h2>
       <div class="cards camp-extra">
+        ${run.startId === 'asylum' ? nightCard('transference', 'Transference', `Recover ${C.TRANSFER} sanity. Give one patient a mutation and a place in every lineup.`) : ''}
+        ${run.startId === 'order' ? nightCard('immersion', 'Immersion', `Spend ${C.IMMERSE} sanity. Give one piece a tide-mark.`) : ''}
         ${run.army.some(u => u.quirks.some(q => C.MUTATIONS[q])) ? `<article class="box card paper reading-card"><span class="art">${spr('i_gills', '', '')}</span><h3>Cut it out</h3><p>Remove one mutation for ${C.MUTATION.cut} sanity. The night stays yours.</p><button type="button" class="btn eld" data-act="cut-pick" ${run.sanity < C.MUTATION.cut ? 'disabled' : ''}>Choose a mutation</button></article>` : ''}
         ${Run.effects(run).run.binding ? `<article class="box card paper"><span class="art">${spr('i_rite', '', '+')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>The Binding</h3><p>Two pieces become one: the higher role, a rank up if equal, every ability of both and one more. The other is gone.</p>${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' ? '<p class="full-line">One binding a night.</p>' : ''}<button type="button" class="btn" data-act="bind-pick" ${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' || run.army.length < 2 ? 'disabled' : ''}>Choose two</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">${run.parts || 0} parts · the night stays yours</span><h3>The Workshop</h3><p>Fit a piece: ${Object.values(Run.FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} parts.</p><button type="button" class="btn" data-act="fit-pick" ${run.army.some(u => Object.keys(Run.FITTINGS).some(w => !Run.fitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose who</button></article>` : ''}
@@ -2763,11 +2792,21 @@
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
   }
+  function nightArt(scene, cls = '') {
+    const motion = settings.anim === 'off' ? ' still' : settings.anim === 'quick' ? ' quick' : '';
+    return `<span class="night-art ${cls}${motion}" style="--night-image:var(--sk-night-${scene})" aria-hidden="true"></span>`;
+  }
+  function nightCard(kind, name, text) {
+    const eligible = run.army.some(u => Run.nightChoices(run, u.uid, kind).length);
+    return `<article class="box card paper offer reading-card"><div class="card-head rb-ash"><span>${name}</span></div>${nightArt(kind === 'transference' ? 'ward' : 'tide')}<p>${esc(text)}</p>
+      <button type="button" class="btn eld" data-act="night-change" data-id="${kind}" ${eligible ? '' : 'disabled'}>Choose who</button></article>`;
+  }
+
   function renderEvent() {
     const e = Run.eventOf(run);
     const out = run.pending.outcome;
     const opts = Run.eventOptions(run);
-    return `<section class="event"><div class="screen-head"><h1>${esc(e.title)}</h1></div>
+    return `<section class="event"><div class="screen-head">${e.icon ? nightArt(['lockedWard', 'nightPorter'].includes(e.id) ? 'ward' : 'tide', 'event-emblem') + spr(e.icon, 'event-icon', '') : ''}<h1>${esc(e.title)}</h1></div>
       <div class="box paper"><p class="story">${esc(e.text)}</p>
       ${out != null ? `<p class="story eldt">${esc(out)}</p><div class="center"><button type="button" class="btn" data-act="event-done">Continue</button></div>`
         : `<div style="display:grid;gap:10px">${opts.map((o, i) => `<button type="button" class="btn ${i ? 'ghost' : ''} opt" data-act="event" data-id="${i}" ${o.ok ? '' : 'disabled'}><span>${esc(o.label)}</span><small>${esc(o.hint || '')}</small></button>`).join('')}</div>`}
@@ -2866,7 +2905,17 @@
     if (!modal) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'modal'; el.className = 'modal'; document.body.append(el); }
     let body = '';
-    if (modal.kind === 'pact') {
+    if (modal.kind === 'night-change') {
+      const units = run.army.filter(u => Run.nightChoices(run, u.uid, modal.change).length);
+      const heading = modal.change === 'transference' ? 'Transference' : 'Immersion';
+      body = `<h2>${heading}</h2><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="night-who" data-id="${u.uid}">${unitSpr('player', u.type)}${esc(Run.roleName(u))}</button>`))}</div>`;
+    } else if (modal.kind === 'night-choice') {
+      const choices = Run.nightChoices(run, modal.uid, modal.change);
+      body = `<h2>${modal.change === 'transference' ? 'Choose a mutation' : 'Choose a tide-mark'}</h2><div class="roster">${choices.map(id => {
+        const q = C.QUIRKS[id];
+        return `<button type="button" class="unit-chip" data-act="night-apply" data-id="${id}">${spr(q.icon || 'i_immersion', '', '')}<span><b>${esc(q.name)}</b><br>${esc(q.text)}</span></button>`;
+      }).join('')}</div>`;
+    } else if (modal.kind === 'pact') {
       const item = C.PACTS[modal.id], count = Run.pactCount(run, modal.id);
       body = `<h2>${spr(item.icon, '', '')} ${esc(item.name)}</h2><p>${esc(count > 1 ? item.stack.line(count) : item.text)}</p><p>${count * item.upkeep} sanity at each stair.</p>`;
     } else if (modal.kind === 'ordeal-trade') {
@@ -2957,6 +3006,13 @@
         <ul><li>${spr('i_steel', '', '')} <b>Steel</b> (E): once a fight, before you attack, pay sanity (${C.SANITY.steel[0]} on Floors I and II, ${C.SANITY.steel[2]} on III and IV, ${C.SANITY.steel[4]} on V and VI). If this turn’s attack would lose, your piece draws back instead, and both are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends. At zero sanity you cannot steel yourself. While you carry the Bull’s-eye Lantern you are not offered Steel: the Lantern already draws back every losing attack, for less.</li>
           <li><b>Sanity does not come back with a new floor.</b> Rest sites, the inn, a fallen master, a careful win and a few relics and events give it back (see Sanity).</li></ul>
         <h3>Sanity</h3>
+        <ul>
+          <li><b>The Reading Room.</b> Spend sanity on rites, mutations and Changed recruits. Read a rite with V at its printed price. Lucid adds a shelf and makes the first reading cost one less. The Unburnt Margin adds a reading per copy.</li>
+          <li><b>Lore, bargains and pacts.</b> Lore cuts your sanity limit. A bargain changes this floor’s master fight. Pacts collect when you sign and at every stair. Break a pact or miss a payment and your strongest piece is Marked.</li>
+          <li><b>Haunted.</b> A rout you survive or an event may leave a Haunt. Each one costs one sanity on room entry. Rest or the inn lifts them all. Defeat a master to lift one.</li>
+          <li><b>The Asylum.</b> Lucid Composure denies the horrors’ draw-backs. Admission keeps a living horror turned by Committal, but below half sanity it fights for the host. Transference restores sanity by passing a mutation to a patient.</li>
+          <li><b>The Order.</b> Keep rites in the Tide-Book and read two different ones per fight at their printed price. Evensong pays one sanity per raised piece still standing after a win. At rest sites, Immersion grants a tide-mark for sanity.</li>
+        </ul>
         <p>Silver piles up; sanity must be kept. It is spent on Steel, the Order’s raisings and other prices, and it drains in every fight of a descent.</p>
         <ul><li><b>The toll.</b> Each piece of yours that falls costs sanity: ${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3, 4 or 5, ${C.SANITY.toll.warlord} for a 6 or 7; traps nothing. Animals and machines cost half (rounded down). The Asylum’s patients cost nothing and its staff double; the Order pays when the fight ends, for each piece still down, and each fallen Offering pays the dearest other.</li>
           <li><b>The rout.</b> Once a quarter of the pieces you fielded have fallen, each further fall costs ${C.SANITY.rout.quarter} more; past half, ${C.SANITY.rout.half} more. Your army column counts your falls, with a brass tick for each line passed.</li>
@@ -3150,15 +3206,15 @@
     return L.replaces ? `<p class="rnote"><b class="amb">Replaces</b> your ${esc(L.replaces)}.</p>` : '';
   }
   /* What a fall of your piece costs (docs/SANITY.md 14), before the rout: in a descent only. */
-  function fallsLine(type, quirks) {
+  function fallsLine(type, quirks, admitted) {
     if (!run || run.mode !== 'run' || type === 'banner') return '';
-    const n = Run.tollNow(run, type, quirks);
+    const n = Run.tollNow(run, type, quirks, admitted);
     const due = Run.effects(run).run.tideDue;
     return `<p class="tip-falls">Falls: ${n ? `${n} sanity${due ? ', owed at the fight’s end if it stays down' : ''}` : 'nothing'}</p>`;
   }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
-    return typeTip('player', u.type, `${quirkLines(u.quirks)}${fallsLine(u.type, u.quirks)}<p class="tip-kills">${kills(u, p)}</p>`);
+    return typeTip(u.admitted ? 'enemy' : 'player', u.type, `${quirkLines(u.quirks)}${fallsLine(u.type, u.quirks, u.admitted)}<p class="tip-kills">${kills(u, p)}</p>`);
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>');
@@ -3195,7 +3251,7 @@
         if (b) belief = `<div class="tip-sub">What the horrors think it is</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0.005).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(nm('player', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
       }
       return tipHead('you', unitSpr('player', p.type), 'Your ' + esc(pl('player', p.type)), `On ${where} · ${INFO[p.type].mover ? 'rank ' + INFO[p.type].rank : kindWord(p.type, 'player')}`)
-        + rulesList('player', p.type) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type, p.quirks) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
+        + rulesList('player', p.type) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type, p.quirks, p.admitted) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
     }
     if (p.revealed || g.phase === 'over') return typeTip('enemy', p.type, `<ul class="facts"><li>${p.revealed ? 'Revealed' : 'Never revealed during the fight'}, on ${where}.</li></ul>${attackTip(p, null)}`);
     const mode = deduceMode(), b = playerBelief().pieces[p.id];
@@ -3212,7 +3268,7 @@
     if (!g || g.phase !== 'battle' || ui.lastFight || !sel || sel.owner !== 'player' || !q.alive) return '';
     if (!Engine.movesFor(g, sel).some(m => m.attack === q.id)) return '';
     // A draw-back with no count (the Planchette, the Catalogue, the Lantern) saves a loss, never a trade.
-    const back = Engine.drawsBack(g, sel, 'defender'), backTie = Engine.drawsBack(g, sel, 'both');
+    const back = Engine.drawsBack(g, sel, 'defender', q), backTie = Engine.drawsBack(g, sel, 'both', q);
     const word = t => {
       const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
       return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : r === 'held' ? ['is stitched: nothing falls', 'amb'] : [backTie ? 'draws back' : 'both fall', 'amb'];
@@ -3316,6 +3372,7 @@
    * browser title (labelTips turns it into a details card). */
   function sayTip(key) {
     const li = list => `<ul class="facts">${list.map(x => `<li>${x}</li>`).join('')}</ul>`;
+    if (key === 'haunts') return tipHead('', spr('i_haunt', '', ''), 'Haunted', String(run.haunts)) + `<p>Each room costs ${run.haunts} sanity until you sleep. Each fallen master lifts one Haunt.</p>`;
     if (key === 'sanity') {
       const low = Math.ceil(run.maxSanity * C.SANITY.shaken);
       return tipHead('', spr('i_sanity', '', '✦'), 'Sanity', `${run.sanity} of ${run.maxSanity}`) + li([
@@ -3655,6 +3712,20 @@
         modal = { kind: 'rite-target', id }; return render();
       }
       case 'rite-read': return modal && castRite(Run.riteTargets(run, modal.id)[Number(id)]);
+      case 'admit': {
+        const name = Run.admit(run, id), card = el && el.closest('.card');
+        if (name && card) flyCard(card);
+        return render();
+      }
+      case 'night-change': modal = { kind: 'night-change', change: id }; return render();
+      case 'night-who': modal = { kind: 'night-choice', change: modal.change, uid: id }; return render();
+      case 'night-apply': {
+        if (Run.campChange(run, modal.uid, modal.change, id)) {
+          ui.outcome = C.QUIRKS[id].name;
+          modal = null;
+        }
+        return render();
+      }
       case 'pact': if (C.PACTS[id]) { modal = { kind: 'pact', id }; return render(); } return;
       case 'break-pact': {
         if (!Run.breakPact(run, Number(id))) return;
@@ -3803,7 +3874,7 @@
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['break-pact', 'trade-ordeal', 'read-buy', 'read-ask', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-ask', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };

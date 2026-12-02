@@ -760,7 +760,8 @@
     let n = 0;
     for (const t in left) if (INFO[t] && INFO[t].mover) n += Math.max(0, left[t]);
     const ken = view.mods[side] && view.mods[side].kennel;
-    if (Array.isArray(ken)) { const out = (view.memo && view.memo[side] && view.memo[side].kennel && view.memo[side].kennel.out) || 0; n += Math.max(0, ken.length - out); }
+    const waiting = Array.isArray(ken) ? ken.length : view.mods[side].kennelCount || 0;
+    if (waiting) n += Math.max(0, waiting - (view.memo?.[side]?.kennel?.out || 0));
     return n;
   }
   function leftOf(view, side, t) {
@@ -1308,7 +1309,7 @@
       const dq = dist(q);
       // A piece that can still draw back loses nothing by an attack that goes wrong; it only shows itself. A rule
       // with no count draws back from a loss only, never from a trade (js/rules.js), so the two are asked apart.
-      const safe = Engine.drawsBack(view, p, 'defender'), safeTie = Engine.drawsBack(view, p, 'both');
+      const safe = Engine.drawsBack(view, p, 'defender', q), safeTie = Engine.drawsBack(view, p, 'both', q);
       let ev = 0, survive = 0;   // survive: the chance the attacker ends up standing on the target square
       const pb = dq.banner || 0, hiddenQ = !q.revealed || (belief.pieces[q.id] && belief.pieces[q.id].doubted);
       // Volume worth (docs/AI.md 3.3): a capture counts VOLUME_WORTH, not the reference's 1000, unless the marks are sure.

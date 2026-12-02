@@ -1295,6 +1295,17 @@ The owner's sanity pass (`docs/SANITY.md`, his request of 2 Dec 2026), its first
 - **The end card's sanity is one line of its parts** (fallen, the tide's due, stare, seen, Steel, sights, the wake, roll call, the master); the old "+n sanity" and "lost to what you saw" lines are folded into it.
 - **Haunts are not built here** (a rout's Haunt is SANITY stage 8, with the rewritten events), nor anything Lucid unlocks (stages 3 and 6).
 
+## Sanity pass, Reading Room and expedition stages (2 Dec 2026)
+
+- The Reading Room appears after the opening row on each floor. Its separate dice stock the rites, mutations, lore, a bargain and the later pact shelf. Lucid opens an extra shelf. A bought card empties its shelf for that visit.
+- Six rites work at placement or in battle. The four mutations have a one-copy effective limit. The Changed joins at ranks 3–5 with a rare ability and one mutation. Rest sites can cut mutations out.
+- Lore spends the limit down to a floor of 12. Master bargains can redeal an ordeal, defer a wake, collect faces, or shorten the clock. Pacts charge at purchase and at the stair. Missed or renounced payments Mark the strongest piece. The inn refuses the Hungry Shelf.
+- The Asylum gets Lucid Composure, Admission, Relapse, Transference and two events. The Order keeps its paid readings in the Tide-Book, gets Evensong for surviving raises and can buy tide-marks through Immersion. Haunts charge on room entry. Sleeping clears them and defeating a master lifts one.
+- The Unburnt Margin is an additional rare relic. Each copy increases the fight’s number of readings by one. It uses the ordinary price of each rite.
+- The Reading Room uses ash paper and the restricted stacks’ motion and edge wear. The lectern, pacts and the Asylum and Order screens use stepped pixel-art scenes. Haunts drift beside the tube and admitted horrors have a brass strap.
+- Version 11 carries forward old saves. Horror decisions continue to use their own view. An opposing reserve is represented by its public count, with its waiting pieces and abilities private. Pencil marks stay off by default.
+- The playtest bot values toll and stare exposure and understands the new rooms. Run only smoke descents for this pass.
+
 ## Known issues and loose ends
 - **For pass 9's checkpoint (fortification stage):** Walking Wards lifts the forced-hold fight by about 23 points (78% against 55%, 60 fights), at the plan's +20 line for a legendary; Salt Circle is never met in the forced hold (the horrors keep off a possible Lullaby while it stands) and is DEAD by firings, though the horrors' captures fall; the horrors' 3 does not yet hunt a circled Lullaby on purpose (the plan's "their 3 becomes their Volume hunter"); the bot's Engineer's Kit rule changed no win rate beyond noise (58% against 55%).
 - **Bug review of the rework:** see "Review findings" below.

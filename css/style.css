@@ -1497,3 +1497,34 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 @media (prefers-reduced-motion: reduce) {
   .pact-scene, .pact-emblem.broken .pact-scene { animation: none; }
 }
+
+.haunt-plaque {
+  position: relative; display: inline-grid; grid-auto-flow: column; align-items: center; gap: 2px;
+  padding: 0 2px; border: solid; border-width: var(--sk-tag-eld-bw); border-image: var(--sk-tag-eld); color: #f0d7e8;
+}
+.haunt-plaque .spr { width: 24px; height: 24px; animation: haunt-drift 1.6s steps(4, end) infinite; }
+.haunt-plaque.still .spr { animation: none; }
+@keyframes haunt-drift {
+  25% { transform: translate(2px, -2px); }
+  50% { transform: translateY(-4px); }
+  75% { transform: translate(-2px, -2px); }
+}
+.night-art {
+  display: block; width: 192px; height: 88px; max-width: 100%;
+  border: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset-open);
+  box-sizing: content-box;
+  background: var(--night-image) 0 0 / 1152px 88px no-repeat; image-rendering: pixelated;
+  animation: night-engraving 2.4s steps(6, end) infinite;
+}
+.night-art.quick { animation-duration: 1.2s; }
+.night-art.still { animation: none; }
+.event-emblem { margin: 0 auto 8px; }
+@keyframes night-engraving { to { background-position: -1152px 0; } }
+.admission-strap {
+  position: absolute; pointer-events: none; width: 52%; height: 22%; left: 22%; top: 52%; z-index: 3;
+  background: var(--sk-admission-strap) center / contain no-repeat; image-rendering: pixelated;
+}
+.pc-chalk.due.paid { text-decoration: line-through; color: #b9a9b7; }
+@media (prefers-reduced-motion: reduce) {
+  .night-art, .haunt-plaque .spr { animation: none; }
+}

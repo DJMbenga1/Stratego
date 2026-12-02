@@ -146,6 +146,7 @@ function playFight(run, player, rng) {
   const sum = Run.endFight(run);
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;
+  t.sanity = { toll: sum.toll || 0, stare: sum.stared || 0, due: sum.due || 0, evensong: sum.evensong || 0 };
   t.sanityAfter = run.sanity; t.maxSanity = run.maxSanity;
   // Nerve (docs/VARIETY.md item 3): Steels called, the sanity they cost, and whether the fight began shaken.
   t.steels = sum.steels || 0; t.steelPaid = sum.steelPaid || 0; t.shaken = !!sum.shaken;
@@ -326,6 +327,10 @@ function playDescent(seed, kind, cfg) {
     } else if (run.screen === 'fight') {
       out.fights.push(playFight(run, player, rng));
     } else if (run.screen === 'reward') {
+      if (Run.mindOf(run) === 'lucid') for (const offer of (run.result?.admissions || []).slice()) {
+        if (Run.mindOf(run) !== 'lucid') break;
+        Run.admit(run, offer.id);
+      }
       // A pick is an index, or { i, sub } for one choice on a card (pass 4); null takes the silver.
       const pick = player.choices.reward(run, rng, out);
       const i = pick == null ? null : typeof pick === 'object' ? pick.i : pick, sub = pick && typeof pick === 'object' ? pick.sub : null;
@@ -359,8 +364,27 @@ function playDescent(seed, kind, cfg) {
     } else if (run.screen === 'pact-stair') {
       Run.settlePacts(run);
     } else if (run.screen === 'reading') {
+      const before = run.sanity;
+      const i = run.pending.shelves.findIndex((card, i) => {
+        if (!card || Run.readingWhy(run, i)) return false;
+        if (Run.mindOf(run) === 'shaken' || Run.mindOf(run) === 'broken') return card.kind === 'bargain' && Run.readingPrice(run, i) < 0;
+        if (Run.mindOf(run) !== 'lucid') return false;
+        if (card.kind === 'rite') return ['lateHour', 'quietMind'].includes(card.id) && !run.ritebook.includes(card.id);
+        if (card.kind === 'mutation' && run.sanity > .8 * run.maxSanity && card.id !== 'manyJointed') {
+          const strongest = run.army.filter(u => INFO[u.type].mover).sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a))[0];
+          return strongest && strongest.uid === card.uid;
+        }
+        return false;
+      });
+      if (i >= 0) Run.buyReading(run, i);
+      out.sanity = out.sanity || {};
+      out.sanity.reading = (out.sanity.reading || 0) + before - run.sanity;
       Run.leave(run);
     } else if (run.screen === 'camp') {
+      if (run.startId === 'order' && run.sanity > .7 * run.maxSanity) {
+        const piece = run.army.find(u => Run.nightChoices(run, u.uid, 'immersion').length);
+        if (piece) Run.campChange(run, piece.uid, 'immersion', Run.nightChoices(run, piece.uid, 'immersion')[0]);
+      }
       player.choices.camp(run, rng, out);
     } else if (run.screen === 'event') {
       const i = player.choices.event(run, rng);
@@ -369,6 +393,7 @@ function playDescent(seed, kind, cfg) {
       Run.eventDone(run);
     }
   }
+  out.sanity = Object.assign({ reading: 0 }, out.sanity, { innNights: run.innNights || 0, haunts: run.haunts || 0 });
   out.ms = Date.now() - out.ms;
   out.result = { won: run.over && run.over.won, reason: run.over ? run.over.reason : 'stuck', floor: run.over ? run.over.act : run.act };
   // The draw's cadence (pass 4): rares and legendaries dealt over the descent, and where the rare pity stood.

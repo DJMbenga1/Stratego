@@ -1,6 +1,6 @@
 # Sanity: the purse you keep
 
-> The owner's sanity pass (asked 2 December 2026), designed and reviewed the same day; it builds after the Ordeals. Two questions await him (section 21); the build takes the defaults unless he answers. Line numbers refer to the commit it was written against.
+> The sanity pass is built after the Ordeals. The Hungry Shelf and the grief masters use the defaults in section 21. The line numbers refer to the original design copy.
 
 The design for the owner's request of 2 December 2026. It is built after the Ordeals (`docs/ORDEALS.md`) and before the Terrors (`docs/TERRORS.md`), and it assumes Stacking (`docs/STACKING.md`) is built: every new relic, rite, mutation and pact here declares how its copies stack.
 

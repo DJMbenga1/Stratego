@@ -47,6 +47,17 @@ function evaluate(s, cfg) {
   // hidden trap, is a prod waiting to be made; a piece beside a horror of its own rank with a friend beyond it
   // (Pincer's anvil) wins that tie.
   const pm = s.mods && s.mods.player;
+  const price = cfg.sanityPrice != null ? cfg.sanityPrice : 0.2;
+  if (price && pm && pm.stare) {
+    for (const [type, n] of Object.entries(s.falls?.player || {})) {
+      if (!s.memo?.player?.quietMind) v -= n * C.tollOf(cfg.startId, type) * price;
+    }
+    if (!pm.mirror && Engine.eyesTurner(s) !== 'player') {
+      for (const [r, c] of Engine.openEyes(s)) {
+        if (Engine.DIRS.some(([dr, dc]) => s.pieces.some(p => p.owner === 'player' && p.alive && p.r === r + dr && p.c === c + dc))) v -= price;
+      }
+    }
+  }
   // The Bull's-eye Lantern (the no-caps pass): each draw-back after the first costs the run sanity, which a sampled
   // world cannot see; each is weighed at cfg.lanternPrice (half a runner), so a probe with nothing to learn waits.
   // A waking master (docs/VARIETY.md item 2): a look-ahead of a few plies sees the burst but not the awake twists
@@ -1227,6 +1238,13 @@ function makePlayer(kind, cfg) {
     act(run, rng, tele) {
       const g = run.fight.game;
       const acts = cfg.actions !== false;
+      cfg.startId = run.startId;
+      if (acts && run.mode === 'run' && run.fight.kind === 'boss') {
+        const id = g.turnCount >= 8 && g.maxTurns - g.turnCount < 18 ? 'lateHour' :
+          g.turnCount <= 3 && Engine.moverCount(g, 'enemy') > Engine.moverCount(g, 'player') ? 'quietMind' : null;
+        const target = id && Run.riteTargets(run, id)[0];
+        if (target) return { action: { id: 'rite', target } };
+      }
       const canProd = acts && Engine.canAction(g, 'player', 'prod');
       const canFwd = acts && Engine.canAction(g, 'player', 'forward');
       // The Trade action (roguelike pass 5): free of the turn. The smart player weighs it in its search (tradeCall);

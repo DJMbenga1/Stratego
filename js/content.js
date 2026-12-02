@@ -197,6 +197,8 @@
   }
   const QUIRKS = {
     ...MUTATIONS,
+    relapsing: { name: 'Relapsing', only: 'asylum', icon: 'i_admission', text: 'Below half sanity, this horror rejoins the host for that fight.',
+      fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Relapsing x${n}: the horror rejoins its host below half sanity.` } },
     steady:   { name: 'Steady', tier: 1, tags: ['elite'], text: 'Wins tied fights.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Steady x${n}: wins tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}.` } },
     sense:    { name: 'Forgery-sense', tier: 1, tags: ['engineer', 'probe'], text: 'Clears traps, as a 3 does.', fits: t => I_(t).mover && t !== 'sapper', stack: { kind: 'custom', line: n => `Forgery-sense x${n}: clears traps, as a 3 does, and ${n === 2 ? 'one barb' : `${countWord(n - 1)} barbs`} of a Barbed trap ${n === 2 ? 'does' : 'do'} not catch it.` } },
     quick:    { name: 'Light-footed', tier: 1, tags: ['tempo', 'deceive'], text: 'Can move two squares in a line. The horrors take it for a runner (in the Kennel, for a dog).', fits: t => I_(t).mover && !I_(t).far, stack: { kind: 'custom', max: 6, line: n => `Light-footed x${n}: can move up to ${countWord(n + 1)} squares in a line. The horrors take it for a runner.` } },
@@ -228,6 +230,12 @@
 
   /* ---------- Relics ---------- */
   const RELICS = {
+    unburnt_margin: { name: 'The Unburnt Margin', icon: 'r_unburnt_margin', rarity: 'rare', price: 125, floorMin: 3, tags: ['tempo'],
+      text: 'There is room for one more reading in each fight. Each rite still costs the sanity printed on its page.',
+      mods: { extraRite: 1 }, stack: { kind: 'add', line: n => `The Unburnt Margin x${n}: read ${n} more rites each fight.` },
+      howto: 'The Unburnt Margin makes room for one additional rite reading per fight per copy, at its usual price.',
+      works: 'Rites in your book.', against: 'All readings still cost their printed sanity.',
+      links: { with: [], against: [] } },
     /* Each relic: tags (reward affinity, docs/ROGUELIKE.md 6), works and against (its "Works with" and "Works
      * against" lines, printed on every card), and links: what of yours each line means, as relic ids, 'q:' an
      * ability, 'u:' a kind of piece and 'p:' an expedition, so a card can say which of them you have. floorMin and
@@ -638,10 +646,12 @@
     item.stack = { kind: item.max ? 'custom' : 'add', max: item.max, line: STACK_LINES[id] };
   }
 
+  const ADMIT = [8, 8, 8, 8, 12, 12, 12];
+  const TRANSFER = 8, EVENSONG = 1, IMMERSE = 6;
   const SANITY = { committal: 4, treatment: 2, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2,
     toll: { warlord: 3, captain: 3, colonel: 2, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1, martyr: 1, mine: 0, banner: 0 },
     tollHalf: 0.5, rout: { quarter: 1, half: 2 }, rollCall: { clean: 6, few: 3 }, stare: 1, listener: 1, wake: [2, 2, 3, 3, 4, 4],
-    bossSleep: 10, maxSteady: 6, lucid: 0.75, lucidMin: 24, brokenShown: 2, limitFloor: 12 };
+    bossSleep: 10, maxSteady: 6, lucid: 0.75, lucidMin: 24, brokenShown: 2, limitFloor: 12, haunt: 1 };
   // The inn (a trader's service): restore, its price, and the rise for every night already bought this descent, rounded
   // to 5 (30, 45, 70, 100, 150, 230), the Burglars' discount after the rise (docs/SANITY.md 3.4).
   const INN = { restore: 12, price: 30, rise: 1.5 };
@@ -1515,10 +1525,38 @@
   /* ---------- Events ----------
    * Each option: { label, hint, when?(run, R), apply(run, R) -> result text }. R is the Run API. */
   const EVENTS = [
+    { id: 'lockedWard', title: 'The Locked Ward', icon: 'i_ward', when: run => run.startId === 'asylum',
+      text: 'Two patients wait behind the grille. Your key turns by itself. In the next ward there are two more shadows than beds.',
+      options: [
+        { label: 'Let them out', hint: 'Spend 8 sanity. A Runaway and a Crazed join, each with a mutation.', when: run => run.sanity >= 8,
+          apply: (run, R) => { R.sanity(run, -8); R.mutatedRecruit(run, 'runner'); R.mutatedRecruit(run, 'assassin'); return 'The door opens on its own. Neither patient looks back.'; } },
+        { label: 'Keep the keys', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You pocket the key. It stops turning.'; } },
+      ] },
+    { id: 'nightPorter', title: 'The Night Porter’s File', icon: 'i_ward_file', when: run => run.startId === 'asylum',
+      text: 'The porter crossed out the time of admission. Under the black ink, tomorrow’s date is still wet.',
+      options: [
+        { label: 'Read it', hint: 'Spend 5 sanity. Open one extra case file next fight.', when: run => run.sanity >= 5,
+          apply: (run, R) => { R.sanity(run, -5); run.extraCaseFiles = (run.extraCaseFiles || 0) + 1; return 'One face makes perfect sense to you now.'; } },
+        { label: 'Burn it', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'The ink blisters before the paper catches.'; } },
+      ] },
+    { id: 'springTide', title: 'The Spring Tide', icon: 'i_immersion', when: run => run.startId === 'order',
+      text: 'Two scraps float up through the stone. The water puts a word in your mouth, and waits for you to say it.',
+      options: Object.keys(RITES).map(id => ({
+        show: (run, R) => R.springRites(run).includes(id),
+        label: RITES[id].name, hint: 'Spend 10 sanity. Add this rite to the Tide-Book.', when: r => r.sanity >= 10 && !r.ritebook.includes(id),
+        apply: (r, api) => { api.sanity(r, -10); r.ritebook.push(id); return 'The scrap goes blank. The words stay.'; },
+      })).concat({ label: 'Wait for the ebb', hint: 'Recover 5 sanity.', apply: (r, api) => { api.sanity(r, 5); return 'The water draws back without taking your name.'; } }) },
+    { id: 'unquietGrave', title: 'The Unquiet Grave', icon: 'i_unquiet', when: run => run.startId === 'order',
+      text: 'Knuckles knock against a salt lid. Whoever lies under it keeps time with the hymn.',
+      options: [
+        { label: 'Raise the Offering', hint: 'Spend 8 sanity. A Drowned Offering joins.', when: run => run.sanity >= 8,
+          apply: (run, R) => { R.sanity(run, -8); R.addUnit(run, 'martyr').quirks.push('drowned'); return 'The lid slides aside. The Offering steps over it without breaking the hymn.'; } },
+        { label: 'Leave it to the tide', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'The knocking keeps time as you walk away.'; } },
+      ] },
     { id: 'catalogue', title: 'The Card Catalogue',
       text: 'Some hundreds of small drawers, each ticketed with the surname of a family in the town. Yours is among them, in the same hand as the rest.',
       options: [
-        { label: 'Open your family’s drawer', hint: 'Lose 6 sanity, gain a relic', apply: (run, R) => { R.sanity(run, -6); const id = R.giveRandomRelic(run, 'common'); return `Inside, on a card in your own hand, a note of something you have not yet done. Behind the cards: ${R.relicName(id)}.`; } },
+        { label: 'Open your family’s drawer', hint: 'Lose 3 sanity and be Haunted. Gain a relic.', apply: (run, R) => { R.sanity(run, -3); R.haunt(run); const id = R.giveRandomRelic(run, 'common'); return `Inside, on a card in your own hand, a note of something you have not yet done. Behind the cards: ${R.relicName(id)}.`; } },
         { label: 'Leave it shut', hint: 'Nothing happens', apply: () => 'You leave it. You hear the drawer slide open behind you, and shut again.' },
       ] },
     { id: 'font', title: 'A Face in the Font',
@@ -1532,9 +1570,9 @@
       text: 'An order book from the bindery. In every year since 1801 it has made up one volume to the account of "the Below", for delivery at a high tide. One of your Antiquarians wants to read it.',
       options: [
         // Another copy of the Catalogue, held or not (docs/STACKING.md 4.2); the Cultist's calling is its own choice.
-        { label: 'Read it', hint: 'Lose 8 sanity, gain the Annotated Catalogue',
+        { label: 'Read it', hint: 'Lose 4 sanity and be Haunted. Gain the Annotated Catalogue.',
           when: run => run.army.some(u => u.type === 'sapper'),
-          apply: (run, R) => { R.sanity(run, -8); R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } },
+          apply: (run, R) => { R.sanity(run, -4); R.haunt(run); R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } },
         // A 3 becomes a 6, keeping every ability the 6 can run (R.becomes, as a promotion).
         { label: 'Let them take up its calling', hint: 'Lose 8 sanity, an Antiquarian takes up the Cultist’s calling',
           when: run => run.army.some(u => u.type === 'sapper'),
@@ -1559,9 +1597,9 @@
       text: 'Another party came down before you. Their lamps are still lit, their bedrolls laid out, their tea cold in the cups. They are not here.',
       options: [
         { label: 'Take their supplies', hint: 'Gain 25 silver', apply: (run, R) => { R.silver(run, 25); return 'Tinned beef, lamp oil, and a little money in a tobacco tin.'; } },
-        { label: 'Search the bedrolls', hint: 'Even odds: a relic, or lose 8 sanity', apply: (run, R) => {
+        { label: 'Search the bedrolls', hint: 'Even odds: gain a relic, or lose 4 sanity and be Haunted.', apply: (run, R) => {
           if (R.rand(run) < 0.5) { const id = R.giveRandomRelic(run, 'common'); return `Under a pillow: ${R.relicName(id)}.`; }
-          R.sanity(run, -8); return 'One of the bedrolls is not empty after all.'; } },
+          R.sanity(run, -4); R.haunt(run); return 'One of the bedrolls is not empty after all.'; } },
       ] },
     { id: 'kennel', title: 'The Kennel Door',
       text: 'A low door, scratched pale at the bottom by claws. There is a gap under it, and something on the other side is listening. One of your Terriers will not leave it alone.',
@@ -2355,7 +2393,7 @@
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    LORE, BARGAINS, PACTS, READING, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,

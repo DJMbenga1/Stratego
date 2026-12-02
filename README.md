@@ -65,9 +65,15 @@ Every expedition plays the same ranks with the same Stratego roles, but each cal
 | The Alienist's Asylum (unreadable, held down, sanity) | reaching Floor V | 12 | Unreadable: the horrors learn nothing from how your pieces move. **Held down**: a horror with two of yours beside it can only attack | **The Restraint**: free of the turn, a revealed horror cannot move or attack for its next three turns; if it lasts them, it fights for you (**Committal**, 4 sanity) | **Case files** (one more horror known at each fight's start per master, up to 3) and **Treatment**: +2 sanity for each horror destroyed while held, and seeing horrors costs half |
 | The Machinist's Works (slow heavy engines, parts) | coming back up from the Vault | **10** | **Walking Engines**: your 6s and 7s cannot be destroyed by a 1 or taken by a martyr, but move only every other turn. **Steam**: each turn an engine waits builds steam; at 3, a winning attack moves again. It starts heavy and hires heavy | **Overhaul**: for 3 parts, a fallen machine is rebuilt on your back row | **Parts and fittings**: a part per horror destroyed (two for a 5 or higher); refits after a win, and **the Workshop** at rest sites: rank (up to 7) 4, armour 3, gears 3, plating (Ironclad) 6, **boiler** (an engine) 5; **scrap** a piece for 2 parts |
 
+## Sanity
+
+Keep sanity for the fight or spend it in the Reading Room. Falls, open Eyes, waking masters and Haunts drain it. Careful wins and sleep restore it. Rites spend sanity again when read. Mutations change a specific piece and carry a flaw. Lore reduces the sanity limit, bargains change a master’s fight, and pacts charge upkeep at every stair.
+
+The Asylum denies the horrors’ draw-backs while Lucid. It can admit a committed horror or pass madness to a patient through Transference. The Order keeps its rites in the Tide-Book and earns Evensong for raised pieces that survive a win. The Unburnt Margin gives any expedition an additional reading per copy.
+
 ## The descent
 
-Six floors, each on an 8×8 board set up two rows deep, with three layouts per floor dealt for each fight. Between fights: elite fights (for a relic), traders, rest sites, recruits and events. Each floor ends at its master, one of two dealt per descent. Every master brings an **ordeal** (below), dealt from its deck when the descent sets out, and its horrors fight by a **doctrine** of their own, as your expedition does (✦ in their army column):
+Six floors, each on an 8×8 board set up two rows deep, with three layouts per floor dealt for each fight. Between fights: elite fights (for a relic), traders, Reading Rooms, rest sites, recruits and events. Each floor ends at its master, one of two dealt per descent. Every master brings an **ordeal** (below), dealt from its deck when the descent sets out, and its horrors fight by a **doctrine** of their own, as your expedition does (✦ in their army column):
 
 | Floor | Ground | Master | Doctrine | Ordeals (one dealt) |
 | --- | --- | --- | --- | --- |
@@ -195,7 +201,7 @@ After a master you go straight down to the next floor: no free pieces follow you
 
 ## Relics and events
 
-39 relics in Wrenhaven's world: the Borrowed Face you start with (disguises), 33 rules dealt as cards (14 common, 10 uncommon, 7 rare and 2 legendary, Shell Game and Walking Wards; more come in later passes) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Flanders Medal (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card says what it works with and against, and which of those you have. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Ten events drawn from the house.
+40 relics in Wrenhaven's world: the Borrowed Face you start with (disguises), 34 rules dealt as cards (14 common, 10 uncommon, 8 rare and 2 legendary, Shell Game and Walking Wards; more come in later passes) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Flanders Medal (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Fourteen events drawn from the house.
 
 The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without naming a piece:
 | Relic | Rarity | Rule |

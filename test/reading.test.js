@@ -304,3 +304,137 @@ test('Sold faces fall due at the master, including a cash charge for a face it c
   assert.equal(ev.sanityLoss, run.fight.field + 10);
   assert.ok(run.fight.game.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').every(p => !p.revealed));
 });
+
+test('Lucid Asylum stops a losing horror’s draw-back and never shares raw sanity', () => {
+  const run = setup([], 'asylum');
+  const g = run.fight.game;
+  R.beginFight(run);
+  assert.ok(g.mods.player.composure);
+  const enemy = g.pieces.find(p => p.owner === 'enemy' && E.INFO[p.type].mover);
+  const ours = g.pieces.find(p => p.owner === 'player' && E.INFO[p.type].rank >= 5);
+  Object.assign(enemy, { r: 3, c: 0, type: 'seer', quirks: ['wary'], withdrawFrom: ['wary'], withdraws: 1 });
+  Object.assign(ours, { r: 4, c: 0 });
+  g.lakeGrid[4 * g.cols] = 0;
+  g.turn = 'enemy';
+  const view = E.viewFor(g, 'enemy');
+  assert.ok(!('sanity' in view));
+  assert.equal(E.drawsBack(view, E.byId(view, enemy.id), 'defender', E.byId(view, ours.id)), false);
+  assert.equal(E.applyMove(g, { pieceId: enemy.id, r: 4, c: 0 }).attack.result, 'defender');
+  assert.ok(!enemy.alive);
+});
+
+test('Admission costs sanity, uses the horror’s name and puts a relapse outside the host budget', () => {
+  const run = R.newRun({ seed: 21, start: 'asylum' });
+  run.screen = 'reward';
+  run.result = { admissions: [{ id: 'e9', type: 'runner' }] };
+  const old = run.sanity;
+  assert.equal(R.admit(run, 'e9'), C.name('enemy', 'runner'));
+  assert.equal(run.sanity, old - 8);
+  assert.equal(R.admit(run, 'e9'), null);
+  const admitted = run.army.at(-1);
+  assert.equal(R.tollNow(run, admitted.type, admitted.quirks, admitted.admitted), C.SANITY.toll.runner);
+  run.sanity = (run.maxSanity / 2) - 1;
+  R.setupFight(run, { id: '1-0-0', kind: 'fight' });
+  assert.deepEqual(run.fight.relapsed, ['runner']);
+  assert.ok(!run.fight.lineup.includes(admitted.uid));
+  assert.ok(R.benchAddWhy(run, admitted.uid));
+  const host = R.hostFor(run);
+  gCheck(run, host);
+  function gCheck(run, host) {
+    assert.ok(host.runner >= 1);
+    assert.ok(R.lockLineup(run));
+    const g = run.fight.game;
+    const reserves = (g.mods.enemy.kennel || []).filter(p => p.type === 'runner').length;
+    assert.equal((g.armies.enemy.runner || 0) + reserves, host.runner);
+  }
+});
+
+test('Transference and Immersion each leave the night open and can be used once', () => {
+  const asylum = R.newRun({ seed: 71, start: 'asylum' });
+  asylum.screen = 'camp'; asylum.pending = {}; asylum.sanity = 21;
+  const patient = asylum.army.find(u => C.STARTS.asylum.run.toll.free.includes(u.type));
+  const mutation = R.nightChoices(asylum, patient.uid, 'transference')[0];
+  assert.ok(R.campChange(asylum, patient.uid, 'transference', mutation));
+  assert.ok(patient.quirks.includes(mutation));
+  assert.equal(asylum.sanity, 29);
+  assert.equal(asylum.screen, 'camp');
+  assert.equal(R.campChange(asylum, patient.uid, 'transference', mutation), false);
+  R.setupFight(asylum, { id: '1-0-0', kind: 'fight' });
+  assert.ok(asylum.fight.lineup.includes(patient.uid));
+  assert.equal(R.benchRemove(asylum, patient.uid), false);
+
+  const order = R.newRun({ seed: 71, start: 'order' });
+  order.screen = 'camp'; order.pending = {};
+  const u = order.army.find(p => E.INFO[p.type].mover);
+  const mark = R.nightChoices(order, u.uid, 'immersion')[0], before = order.sanity;
+  assert.ok(R.campChange(order, u.uid, 'immersion', mark));
+  assert.equal(order.sanity, before - C.IMMERSE);
+  assert.ok(u.quirks.includes(mark));
+  assert.equal(R.campChange(order, u.uid, 'immersion', mark), false);
+});
+
+test('the Tide-Book keeps two different readings, and each Unburnt Margin adds one reading', () => {
+  const order = setup(['lateHour', 'quietMind', 'trueName'], 'order');
+  R.beginFight(order);
+  assert.ok(R.useAction(order, 'rite', { id: 'lateHour' }));
+  assert.equal(R.useAction(order, 'rite', { id: 'lateHour' }), null);
+  assert.ok(R.useAction(order, 'rite', { id: 'quietMind' }));
+  assert.deepEqual(order.ritebook, ['lateHour', 'quietMind', 'trueName']);
+  assert.deepEqual(R.riteTargets(order, 'trueName'), []);
+
+  const run = R.newRun({ seed: 72 });
+  run.ritebook = ['lateHour', 'quietMind', 'trueName'];
+  run.relics.push('unburnt_margin', 'unburnt_margin');
+  R.enterNode(run, R.availableNodes(run)[0]);
+  R.beginFight(run);
+  assert.equal(run.fight.game.uses.player.rite, 3);
+  assert.ok(!('rite' in E.viewFor(run.fight.game, 'enemy').uses.player));
+});
+
+test('Haunts drain on room entry and sleep lifts every copy', () => {
+  const run = R.newRun({ seed: 1 });
+  run.screen = 'event'; run.pending = { id: 'catalogue', outcome: null };
+  const old = run.sanity;
+  assert.ok(R.eventChoose(run, 0));
+  assert.equal(run.haunts, 1);
+  assert.equal(run.sanity, old - 3);
+  R.eventDone(run);
+  run.haunts++;
+  R.enterNode(run, R.availableNodes(run)[0]);
+  assert.equal(run.sanity, old - 5);
+  run.screen = 'camp'; run.pending = {};
+  R.campRest(run);
+  assert.equal(run.haunts, 0);
+});
+
+test('the Locked Ward recruits the named roles and Spring Tide sells a choice of two unheld rites', () => {
+  const ward = R.newRun({ seed: 42, start: 'asylum' });
+  ward.screen = 'event'; ward.pending = { id: 'lockedWard', outcome: null };
+  assert.ok(R.eventChoose(ward, 0));
+  const two = ward.army.slice(-2);
+  assert.deepEqual(two.map(u => u.type), ['runner', 'assassin']);
+  assert.ok(two.every(u => u.quirks.some(q => C.MUTATIONS[q])));
+  const tide = R.newRun({ seed: 42, start: 'order' });
+  tide.screen = 'event'; tide.pending = { id: 'springTide', outcome: null };
+  const options = R.eventOptions(tide);
+  assert.equal(options.length, 3);
+  assert.notEqual(options[0].label, options[1].label);
+  assert.ok(R.eventChoose(tide, 0));
+  assert.equal(tide.ritebook.length, 1);
+  assert.equal(C.RITES[tide.ritebook[0]].name, options[0].label);
+  assert.equal(R.eventChoose(tide, 1), null);
+});
+
+test('Evensong pays only for a surviving piece raised through the Raise action', () => {
+  const run = setup([], 'order');
+  R.beginFight(run);
+  const g = run.fight.game;
+  const ours = g.pieces.filter(p => p.owner === 'player' && E.INFO[p.type].mover);
+  for (const p of ours.slice(0, 2)) p.alive = false;
+  ours[2].quirks.push('drowned');
+  const raised = R.raise(run);
+  assert.ok(raised);
+  assert.equal(E.byId(g, raised.raised).raisedBy, 'raise');
+  g.winner = 'player'; g.phase = 'over';
+  assert.equal(R.endFight(run).evensong, C.EVENSONG);
+});

@@ -71,8 +71,8 @@ Each build stage ends with `npm test` green, a commit on the branch, and a brows
 | Design | Done | `docs/SANITY.md` (f23b80c) | Reviewed; both questions take defaults |
 | A. drains | **Done** | `d01f4b7` (finishes the WIP `1f2742b`) | Toll, rout, roll call, ceiling, inn bill, Lucid/Steady/Shaken/Broken, the stare, wakes; saves version 8; on the branch, not yet on `main` |
 | B. room | **Done** | `fe62afd` | Reading Room, six rites, four mutations, the Changed, ash-paper art and animated lectern. Save version 9. |
-| C. bargains | **Done** | Stage C commit | Lore, master bargains, stair upkeep and the inn lockout. Save version 10. |
-| D. asylumorder | Not started | | |
+| C. bargains | **Done** | `1df7a1b` | Lore, master bargains, stair upkeep and the inn lockout. Save version 10. |
+| D. asylumorder | **Done** | Stage D commit | Asylum and Order tracks, Haunts, events and art. Save version 11. |
 | Review and fix | Not started | | |
 | On `main` | No | `main` is at the Ordeals pass (25803f1) plus a HANDOFF note | |
 
@@ -111,3 +111,5 @@ Each build stage ends with `npm test` green, a commit on the branch, and a brows
 - **2 Dec 2026.** Stage B passed the full test suite, all JavaScript syntax checks, the build, the two-descent smoke, and Chromium at 1400×1000 and 390×844. The room shares the spoils cards’ movement and damp wear. It has a six-frame lectern, distinct card icons, and animations for rerolls, purchases, and readings. Pencil marks remain optional and off by default.
 
 - **2 Dec 2026.** Stage C passed the full suite, syntax checks, the build, two smart smoke descents and zero-console-error Chromium checks at desktop and phone sizes. Lore, bargains and pacts have individual art. The Long Table, Hungry Shelf and Borrowed Hours each have a six-frame portrait, and a renounced pact drops and dims its portrait.
+
+- **2 Dec 2026.** Stage D passed all 48 test files, all JavaScript syntax checks, the one-file build, desktop and phone Chromium checks, and short bot smoke runs for the Grand Army, Asylum and Order. Added Composure, Admission and Relapse, Transference, Immersion, the Tide-Book, Evensong, Haunts and the expedition events. The Locked Ward and the tide have animated engravings. The Unburnt Margin adds a reading per copy at the rite's ordinary price.

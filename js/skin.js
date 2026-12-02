@@ -691,6 +691,82 @@
     p: { top: [M.brass.o, M.brass.h, M.brass.l], left: [M.brass.o, M.brass.l], right: [M.brass.o, M.brass.d], bottom: [M.brass.o, M.brass.d, M.brass.d] },
   });
 
+  // Ward and tide-book engravings. The same steps move each scene and its shadow across the original grain.
+  for (const scene of ['ward', 'tide']) {
+    const width = 96, height = 44, sheet = grid(width * 6, height);
+    for (let f = 0; f < 6; f++) {
+      const g = grid(width, height);
+      const rect = (x, y, w, h, color) => {
+        for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(g, xx, yy, color);
+      };
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const f = hash(x, y, 57), mortar = y % 7 === 6 || (x + (y > 20 ? 5 : 0)) % 12 === 11;
+        let c = mortar ? '#130e18' : f < .21 ? '#362838' : '#2a1e2f';
+        if (!mortar && y % 7 === 0) c = '#473245';
+        put(g, x, y, c);
+      }
+      if (scene === 'ward') {
+        const open = [0, 1, 4, 8, 5, 1][f];
+        rect(27, 5, 42, 36, '#100a15');
+        rect(28, 4, 41, 2, '#987360');
+        rect(27, 5, 2, 35, '#987360');
+        rect(66, 7, 3, 35, '#38252e');
+        for (let i = 0; i < 4; i++) {
+          const x = 31 + i * 7 + Math.floor(open * i / 5);
+          rect(x, 7, 3, 32, '#4d3849');
+          rect(x, 7, 1, 31, '#987064');
+          rect(x + 2, 8, 1, 31, '#261b2a');
+        }
+        rect(31, 20, 33, 2, '#665062');
+        rect(39 + open, 18, 6, 5, '#a57949');
+        rect(42 + open, 19, 1, 3, '#39242d');
+        // The shadow's wrist slips between the bars and keeps reaching when the padlock moves back.
+        const trail = [0, 2, 5, 11, 8, 4][f];
+        for (let i = 0; i <= trail; i++) {
+          const y = 29 - Math.floor(i / 4);
+          rect(54 + i, y, 3, 3, i < 3 ? '#7a5668' : '#aa7d88');
+          put(g, 54 + i, y, '#c6a293');
+        }
+        for (const x of [15, 78]) {
+          rect(x, 27, 2, 9, '#ac8154');
+          rect(x, 25 - f % 3, 1, 2 + f % 3, '#f3ad58');
+        }
+      } else {
+        const swell = [0, 1, 3, 5, 3, 2][f];
+        // A drowned threshold and hands under moving water.
+        for (let x = 19; x <= 76; x++) {
+          const n = Math.abs(48 - x), top = 5 + Math.floor(n * n / 74);
+          for (let y = top; y < 37; y++) {
+            const edge = y < top + 2 || x <= 21 || x >= 75;
+            put(g, x, y, edge ? (x < 49 ? '#765864' : '#4b384b') : '#120b21');
+          }
+        }
+        for (let y = 29 - swell; y < 44; y++) for (let x = 0; x < width; x++) {
+          const wave = Math.round(Math.sin((x + f * 4 + y) / 7) * 2);
+          if (y + wave < 29 - swell) continue;
+          const c = (y + wave) % 5 === 0 ? '#8a788e' : (x + 3 * y) % 47 < 3 ? '#65516f' : '#32273f';
+          put(g, x, y, c);
+        }
+        for (const [x, y] of [[39, 32], [54, 35]]) {
+          rect(x, y - swell, 5, 8, '#6b505d');
+          for (let i = 0; i < 3; i++) rect(x + i * 2, y - 4 - swell - (i + f) % 3, 1, 6, '#c2a68b');
+        }
+        rect(46 - f, 24 - swell, 10, 3, '#c6ab83');
+        rect(51 - f, 25 - swell, 1, 1, '#795548');
+      }
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) put(sheet, f * width + x, y, g.px[y * width + x]);
+    }
+    I['night-' + scene] = sheet;
+  }
+
+  I['admission-strap'] = (() => {
+    const g = grid(20, 5);
+    shade(g, ['.WWWWWWWWWWWWWWWWW..', 'WWWWWWWWWWWWWWWWWWWW', 'WWWWWW**WWWWWWWWWWWW', 'WWWWWW**WWWWWWWWWWWW', '..WWWWWWWWWWWWWWWWW.'],
+      { W: M.oak }, 0, 0, M.brass);
+    put(g, 8, 2, '#deb16a'); put(g, 8, 3, '#8a593e');
+    return g;
+  })();
+
   // Animated prints on the pact cards. Each moves a step at the same scale as a tile on the board.
   for (const id of ['hungryShelf', 'longTable', 'borrowedHours']) {
     const width = 48, height = 40, frames = 6, sheet = grid(width * frames, height);

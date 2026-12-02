@@ -43,7 +43,7 @@
   // A save of version 4 to 7 is carried over by sanitize (MIN_VERSION, the migrate chain); an older one is not resumed (OLD_SAVE says why).
   // 8 since the sanity pass (docs/SANITY.md 15: run.innNights and run.floorRouted; on a fight under way f.field, f.falls,
   // f.down, f.tollPaid, f.fallOrder, f.stared, f.wakePaid and f.mind, each optional).
-  const VERSION = 10, MIN_VERSION = 4;
+  const VERSION = 11, MIN_VERSION = 4;
   const OLD_SAVE = 'That descent was saved by an older version of the game and cannot be resumed.';
   const canResume = saved => !!(saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= MIN_VERSION);
   /* A save, made safe to load: relic and ability ids this build does not know are dropped (from the relics, the
@@ -201,6 +201,10 @@
       run.bargains = {};
       run.pacts = [];
     }
+    if (v < 11) {
+      run.haunts = 0;
+      if (run.startId === 'order' && Array.isArray(run.ritebook)) run.ritebook = [...new Set(run.ritebook)];
+    }
     run.version = VERSION;
   }
   /* A save of version 7 (before the sanity pass): no nights at the inn are counted, the floor is taken as steady, and a
@@ -263,7 +267,7 @@
     const run = {
       version: VERSION, mode: 'run', startId, startName: start.name,
       depth: Math.max(0, Math.min(C.DEPTHS.length, opts.depth | 0)),
-      rngState: seed0, rngState0: seed0, ritebook: [], lore: {}, bargains: {}, pacts: [],
+      rngState: seed0, rngState0: seed0, ritebook: [], lore: {}, bargains: {}, pacts: [], haunts: 0,
       act: 1, map: null, pos: null,
       army: [], nextUid: 1, relics: start.relics.slice(),
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
@@ -713,6 +717,7 @@
   /* Retrain (docs/VARIETY.md 13): sideways within a rank, a runner to a seer and back, a 1 to the other 1, within
    * the piece's own kind. It keeps every ability its new role can run, as a promotion does. Why not, or null. */
   function retrainWhy(run, u) {
+    if (u?.admitted) return 'An admitted horror keeps its calling.';
     if (!u) return GONE;
     const to = C.RETRAIN[u.type];
     if (!to) return 'Only a 2 or a 1 retrains: runner and seer, or the two 1s.';
@@ -757,9 +762,22 @@
     const qs = teachChoices(run, u, minTier);
     return qs.length ? { kind: 'teach', uid: u.uid, choices: qs.map(q => ({ q })) } : null;
   }
-  const roleName = u => C.name('player', u.type), roleOf = t => C.name('player', t);
+  const roleName = u => C.name(u.admitted ? 'enemy' : 'player', u.type), roleOf = t => C.name('player', t);
   const articleCap = w => /^[AEIOU]/.test(w) ? 'An' : 'A';
-  const R = { roleName, roleOf, sanity, silver, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic };
+  const haunt = run => { run.haunts = (run.haunts || 0) + 1; };
+  function mutatedRecruit(run, type) {
+    const u = addUnit(run, type), options = Object.keys(C.MUTATIONS);
+    u.quirks.push(options[Math.floor(rand(run) * options.length)]);
+    return u;
+  }
+  function springRites(run) {
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'spring tide', run.act, run.pos));
+    const choices = Object.keys(C.RITES).filter(id => !run.ritebook.includes(id));
+    const picks = [];
+    while (picks.length < 2 && choices.length) picks.push(choices.splice(Math.floor(rng() * choices.length), 1)[0]);
+    return picks;
+  }
+  const R = { roleName, roleOf, sanity, silver, haunt, mutatedRecruit, springRites, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic };
 
   /* ---------- Map ---------- */
   // Each floor: three rows of rooms, then the floor's master.
@@ -897,6 +915,7 @@
     const sources = { rite: C.RITES, lore: C.LORE, bargain: C.BARGAINS, sell: C.BARGAINS, pact: C.PACTS };
     if (!sources[shelf]) return null;
     let entries = Object.keys(sources[shelf]).filter(id => {
+      if (shelf === 'rite' && run.startId === 'order' && run.ritebook.includes(id)) return false;
       if (shelf === 'lore') return run.maxSanity - C.LORE[id].limit >= C.SANITY.limitFloor && loreCount(run, id) < (C.LORE[id].max || Infinity);
       if (shelf === 'bargain' || shelf === 'sell') return (shelf !== 'sell' || C.BARGAINS[id].price < 0) && bargainAvailable(run, id);
       return true;
@@ -946,6 +965,7 @@
     if (run.screen !== 'reading' || !run.pending.shelves[i] || run.pending.sold[i]) return 'This shelf is empty.';
     const card = run.pending.shelves[i];
     if (!ask && card.kind === 'mutation' && !run.army.some(u => u.uid === card.uid && C.MUTATIONS[card.id].fits(u.type) && !u.quirks.includes(card.id))) return 'This role can no longer take the mutation.';
+    if (!ask && card.kind === 'rite' && run.startId === 'order' && run.ritebook.includes(card.id)) return 'Already in the Tide-Book.';
     if (!ask && card.kind === 'lore') {
       if (loreCount(run, card.id) >= (C.LORE[card.id].max || Infinity)) return 'You have read all this page teaches.';
       return run.maxSanity - readingPrice(run, i) < C.SANITY.limitFloor ? `Keep a limit of at least ${C.SANITY.limitFloor}.` : null;
@@ -1019,6 +1039,7 @@
     run.pos = id;
     node.visited = true;
     run.stats.nodes++;
+    if (run.haunts) sanity(run, -run.haunts * C.SANITY.haunt);
     run.result = null;
     if (node.kind === 'fight' || node.kind === 'elite' || node.kind === 'boss') return setupFight(run, node);
     if (node.kind === 'reading') return openReading(run);
@@ -1107,6 +1128,8 @@
 
   /* ---------- Fielding (4.3) ---------- */
   const FIELD_ORDER = ['warlord', 'captain', 'colonel', 'major', 'sapper', 'seer', 'runner', 'assassin', 'martyr', 'mine'];
+  const relapses = (run, u) => !!(u.admitted && run.sanity < run.maxSanity / 2);
+  const requiredToField = u => u.quirks.includes('manyJointed') || !!u.transferred;
   const byField = (a, b) => FIELD_ORDER.indexOf(a.type) - FIELD_ORDER.indexOf(b.type);
   /* The lineup offered at a fight: the last one you locked (run.lineup, the pieces still on the roster), at its size.
    * A place is filled only when one has fallen free (the first fight, or a lineup piece dismissed or lost), strongest
@@ -1116,11 +1139,11 @@
   function defaultFielded(run) {
     const cap = fieldCap(run);
     const locked = Array.isArray(run.lineup) ? run.lineup : null;
-    const kept = locked ? locked.filter(uid => run.army.some(u => u.uid === uid)).slice(0, cap) : [];
+    const kept = locked ? locked.filter(uid => run.army.some(u => u.uid === uid && !relapses(run, u))).slice(0, cap) : [];
     const size = Math.min(cap, locked ? Math.max(locked.length, 1) : cap);
     const out = kept.slice();
     if (out.length < size) {
-      const bench = run.army.filter(u => out.indexOf(u.uid) < 0).sort(byField);
+      const bench = run.army.filter(u => out.indexOf(u.uid) < 0 && !relapses(run, u)).sort(byField);
       const hasTrap = out.some(uid => run.army.find(u => u.uid === uid).type === 'mine');
       const trap = bench.find(u => u.type === 'mine');
       if (!hasTrap && trap) { out.push(trap.uid); bench.splice(bench.indexOf(trap), 1); }
@@ -1252,7 +1275,10 @@
     const f = run.fight;
     if (!f || !f.host) return null;
     const army = hostBefore(run, uids);
-    return army ? withTurncoats(run, army, uids || f.lineup || [], f.ordeals, f.host.act || run.act) : army;
+    if (!army) return null;
+    const host = withTurncoats(run, army, uids || f.lineup || [], f.ordeals, f.host.act || run.act);
+    for (const type of f.relapsed || []) host[type] = (host[type] || 0) + 1;
+    return host;
   }
   function hostBefore(run, uids) {
     const f = run.fight;
@@ -1334,9 +1360,10 @@
       host = hostList(run, k, act, hostSeed, enc, base, ordeals);
     }
     const lineup = defaultFielded(run);
-    const jointed = run.army.filter(u => u.quirks.includes('manyJointed')).map(u => u.uid);
+    const available = run.army.filter(u => !relapses(run, u));
+    const jointed = available.filter(u => u.quirks.includes('manyJointed')).map(u => u.uid);
     const front = Math.min(fieldCap(run), Engine.BOARDS[board.id].cols);
-    const required = jointed.slice(0, front);
+    const required = jointed.slice(0, front).concat(available.filter(u => u.transferred && !u.quirks.includes('manyJointed')).map(u => u.uid)).slice(0, fieldCap(run));
     for (const uid of required) {
       if (lineup.includes(uid)) continue;
       const i = lineup.findLastIndex(id => !required.includes(id));
@@ -1347,7 +1374,7 @@
       stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
       board: board.id, maxTurns, twists, wake, wall, ordeals, soldHour, seed: (rand(run) * 4294967295) >>> 0,
-      host, lineup, game: null, bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
+      host, lineup, game: null, relapsed: run.army.filter(u => relapses(run, u)).map(u => u.type), bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
     run.screen = 'fight';
@@ -1361,7 +1388,9 @@
   function benchAddWhy(run, uid) {
     if (!inLineup(run)) return 'The lineup is locked.';
     const f = run.fight;
-    if (!run.army.some(u => u.uid === uid) || f.lineup.indexOf(uid) >= 0) return 'Not on the bench.';
+    const unit = run.army.find(u => u.uid === uid);
+    if (!unit || f.lineup.indexOf(uid) >= 0) return 'Not on the bench.';
+    if (relapses(run, unit)) return 'Relapsed to the host.';
     if (f.lineup.length >= fieldCap(run)) return `${f.lineup.length} of ${fieldCap(run)}: take one out first`;
     return null;
   }
@@ -1372,8 +1401,8 @@
   }
   function benchRemove(run, uid) {
     if (!inLineup(run) || run.fight.lineup.indexOf(uid) < 0) return false;
-    if (run.army.find(u => u.uid === uid).quirks.includes('manyJointed') &&
-        !run.army.some(u => u.quirks.includes('manyJointed') && !run.fight.lineup.includes(u.uid))) return false;
+    const piece = run.army.find(u => u.uid === uid);
+    if (piece && requiredToField(piece) && !run.army.some(u => requiredToField(u) && !relapses(run, u) && !run.fight.lineup.includes(u.uid))) return false;
     run.fight.lineup = run.fight.lineup.filter(x => x !== uid); syncBench(run);
     return true;
   }
@@ -1381,7 +1410,7 @@
   function benchSwap(run, outUid, inUid) {
     if (!inLineup(run)) return false;
     const f = run.fight, i = f.lineup.indexOf(outUid);
-    if (i < 0 || f.lineup.indexOf(inUid) >= 0 || !run.army.some(u => u.uid === inUid)) return false;
+    if (i < 0 || f.lineup.indexOf(inUid) >= 0 || !run.army.some(u => u.uid === inUid && !relapses(run, u))) return false;
     f.lineup[i] = inUid; syncBench(run);
     return true;
   }
@@ -1390,9 +1419,12 @@
     if (!inLineup(run)) return 'The lineup is locked.';
     const units = unitsOf(run, run.fight.lineup);
     const jointed = units.filter(u => u.quirks.includes('manyJointed')).length;
-    const total = run.army.filter(u => u.quirks.includes('manyJointed')).length;
+    const total = run.army.filter(u => u.quirks.includes('manyJointed') && !relapses(run, u)).length;
     const front = Math.min(fieldCap(run), Engine.BOARDS[run.fight.board].cols);
     if (jointed !== Math.min(front, total)) return 'Many-jointed pieces must fill the front row before they can wait on the bench.';
+    if (units.some(u => relapses(run, u))) return 'An admitted horror has relapsed to the host.';
+    const other = run.army.filter(u => u.transferred && !u.quirks.includes('manyJointed') && !relapses(run, u));
+    if (units.filter(u => u.transferred && !u.quirks.includes('manyJointed')).length < Math.min(fieldCap(run) - jointed, other.length)) return 'Field the patients who took Transference.';
     if (units.length > fieldCap(run)) return `${units.length} of ${fieldCap(run)}: take one out first`;
     if (!units.some(u => INFO[u.type].mover)) return 'Field at least one piece that moves.';
     return null;
@@ -1407,7 +1439,13 @@
     const pmods = Object.assign({}, fx.mods);
     const raises = (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0);
     if (raises) pmods.raise = raises;
-    if (fx.run.caseFiles) pmods.caseFiles = Math.min(3, run.mastersSlain || 0);
+    if (fx.run.caseFiles) {
+      pmods.caseFiles = Math.min(3, run.mastersSlain || 0);
+      if (run.extraCaseFiles) pmods.extraCaseFiles = run.extraCaseFiles;
+      if (pmods.extraCaseFiles) pmods.caseFiles = Math.max(1, pmods.caseFiles);
+      if (pmods.extraCaseFiles && !(run.mastersSlain > 0)) pmods.extraCaseFiles--;
+    }
+    if (run.startId === 'asylum' && mindOf(run) === 'lucid') pmods.composure = true;
     // Nerve (docs/VARIETY.md item 3): Steel once a fight (the run pays its sanity: steelWhy, useAction), never with
     // the Bull's-eye Lantern, which already draws back every losing attack for less; and under a quarter of the
     // limit, one of your pieces starts the fight shown (the shaken rule).
@@ -1423,12 +1461,12 @@
       if (loreCount(run, 'secondCatalogue')) pmods.secondCatalogue = loreCount(run, 'secondCatalogue');
       if (f.soldHour) pmods.soldHour = true;
       if (f.kind === 'boss' && bargainCount(run, 'sellFace')) pmods.sellFace = bargainCount(run, 'sellFace');
-      if (run.ritebook && run.ritebook.length) pmods.rite = run.startId === 'order' ? 2 : 1;
+      if (run.ritebook && run.ritebook.length) pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite');
     }
     // A field past the board's room (the Kennel's): the rest wait in the kennel, in lineup order.
     const room = boardRoom(run.act);
     if (units.length > room) {
-      pmods.kennel = units.slice(room).map(u => ({ type: u.type, unit: u.uid, quirks: (u.quirks || []).slice() }));
+      pmods.kennel = units.slice(room).map(u => ({ type: u.type, unit: u.uid, quirks: (u.quirks || []).slice(), admitted: u.admitted }));
       units = units.slice(0, room);
     }
     // Turned Eye (roguelike pass 6): switched on by default, off against a master that feels grief (the Mourner and
@@ -1436,9 +1474,17 @@
     // The Hand Mirror held twice turns them as well (docs/STACKING.md 7.7).
     if (Engine.turnsEyes(pmods)) pmods.eyesTurned = !f.grief;
     const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
+    const enemy = Object.assign({}, enemyArmy), emods = f.boss ? C.bossDoctrine(f.boss, run.startId) : {};
+    const excess = Engine.armySize(enemy) - capacity(run.act);
+    if (excess > 0) {
+      emods.kennel = (f.relapsed || []).slice(-excess).map(type => {
+        enemy[type]--;
+        return { type };
+      });
+    }
     const g = Engine.createGame(Object.assign({}, board, {
-      armies: { player: composition(units), enemy: enemyArmy }, maxTurns: f.maxTurns,
-      mods: { player: pmods, enemy: f.boss ? C.bossDoctrine(f.boss, run.startId) : {} }, twists: f.twists, wake: f.wake || null, seed: f.seed,
+      armies: { player: composition(units), enemy }, maxTurns: f.maxTurns,
+      mods: { player: pmods, enemy: emods }, twists: f.twists, wake: f.wake || null, seed: f.seed,
       // The master's ordeals (docs/ORDEALS.md): the game runs them whether or not the screen may show them yet.
       ordeals: (f.ordeals || []).filter(o => o && C.ORDEALS[o.id]).map(o => ({ id: o.id, params: o.params || null, side: o.side || 'player' })),
       // Old Habits' remembered squares: in the game, in no view (the horrors are never given your old layout).
@@ -1478,8 +1524,9 @@
     // The Volume library (docs/AI.md 3.5): a named layout, its weights by the floor and skill, the horrors' memory of
     // their last fights (run.aiMemo) and your public army; the plan (their roles) is kept on the game (g.aiPlan), never
     // in a view. The bot's --horrors legacy keeps the old layout.
-    const setup = AI.chooseHorrorSetup(g, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null,
-      classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: run.aiMemo, opp: g.armies.player, oppMods: pm,
+    const view = Engine.viewFor(g, 'enemy');
+    const setup = AI.chooseHorrorSetup(view, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null,
+      classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: run.aiMemo, opp: view.armies.player, oppMods: view.mods.player,
       temper: tp ? tp.temper : null });
     Engine.placeArmy(g, 'enemy', setup.layout);
     markTurncoats(run, g);
@@ -1610,7 +1657,7 @@
       if (it.type === 'banner') return Object.assign({}, it, { unit: 'tome', quirks: [] });
       const i = left.findIndex(u => u.type === it.type);
       const u = left.splice(i, 1)[0];
-      return Object.assign({}, it, { unit: u.uid, quirks: u.quirks.slice() });
+      return Object.assign({}, it, { unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted });
     });
     for (const p of placed.filter(x => front != null && x.r !== front && x.quirks.includes('manyJointed'))) {
       const swap = placed.find(x => x.r === front && !x.quirks.includes('manyJointed'));
@@ -1651,6 +1698,7 @@
     // The Dig's buried finds: hidden in the walls as the fight begins (the walls laid at placement included).
     if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, effects(run).run.buried);
     f.startNotes = Engine.startBattle(g, sev);
+    if (run.startId === 'asylum') run.extraCaseFiles = 0;
     if (f.ritePaidAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - 1);
     // Old Habits' record: where each of your pieces stood as this fight left deployment (read by the next master's).
     recordSetup(run, g);
@@ -1873,6 +1921,7 @@
 
   function riteTargets(run, id) {
     const f = run.fight, g = f && f.game, rite = C.RITES[id];
+    if (run.startId === 'order' && f && (f.ritesUsed || []).includes(id)) return [];
     if (!g || !rite || !run.ritebook || !run.ritebook.includes(id) || run.sanity <= 0 || run.sanity < riteCost(run, id)) return [];
     if (rite.kind === 'deploy') {
       const room = Array.from({ length: g.cols }, (_, c) => c).filter(c => Engine.inZone(g, 'enemy', Engine.backRow(g, 'enemy'), c)).length;
@@ -1890,7 +1939,8 @@
     const ev = id === 'clearedAisle' ? clearAisle(run) : Engine.useAction(g, 'player', 'rite', target);
     if (!ev) return null;
     sanity(run, -cost);
-    run.ritebook.splice(run.ritebook.indexOf(id), 1);
+    if (run.startId === 'order') (f.ritesUsed ||= []).push(id);
+    else run.ritebook.splice(run.ritebook.indexOf(id), 1);
     f.ritesRead = (f.ritesRead || 0) + 1;
     f.sanityLost += cost;
     ev.riteSanity = cost;
@@ -2012,10 +2062,12 @@
   /* The Listeners of theirs standing (their living seers, hidden or shown: the army column prints the count). */
   const listenersOf = g => g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length;
   /* What one of your pieces costs when it falls now, before the rout (the Listeners included): for the cards. */
-  function tollNow(run, type, quirks = []) {
+  const unitToll = (run, type, quirks, admitted) =>
+    (admitted ? C.SANITY.toll[type] || 0 : C.tollOf(run.startId, type)) + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
+  function tollNow(run, type, quirks = [], admitted) {
     if (!run || run.mode !== 'run') return 0;
     const g = run.fight && run.fight.game;
-    const toll = g && g.memo && g.memo.player.quietMind ? 0 : C.tollOf(run.startId, type) + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
+    const toll = g && g.memo && g.memo.player.quietMind ? 0 : unitToll(run, type, quirks, admitted);
     return toll + (type !== 'mine' && g && g.pieces ? listenersOf(g) * C.SANITY.listener : 0);
   }
   /* The house's drains on one event (a move, an action, the fight's start), charged into res.sanityLoss so the grief
@@ -2043,7 +2095,7 @@
     const listen = fresh.length ? listenersOf(g) * C.SANITY.listener : 0;
     for (const p of fresh) {
       f.falls = (f.falls || 0) + 1;
-      const toll = g.memo.player.quietMind ? 0 : C.tollOf(run.startId, p.type) + (p.quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0), extra = p.type === 'mine' ? 0 : C.routOf(f.falls, f.field) + listen;
+      const toll = g.memo.player.quietMind ? 0 : unitToll(run, p.type, p.quirks, p.admitted), extra = p.type === 'mine' ? 0 : C.routOf(f.falls, f.field) + listen;
       if (fx.run.tideDue) { (f.fallOrder = f.fallOrder || []).push({ id: p.id, type: p.type, toll, extra }); continue; }
       const n = toll + extra;
       if (!n) continue;
@@ -2074,7 +2126,7 @@
   /* The Order's tide's due (docs/SANITY.md 10.1), owed as the fight ends: each piece of yours still down owes its toll
    * once (a raised piece standing owes none); each fallen Offering (the martyr) owes none and pays off the dearest other
    * toll; every fall's surcharge (the rout, the Listeners) is owed and nothing pays it off. Returns { due, paid }. */
-  function tideDue(run, g) {
+  function tideLedger(run, g) {
     const f = run.fight, list = Array.isArray(f.fallOrder) ? f.fallOrder : [];
     const downNow = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
     let extra = 0;
@@ -2082,9 +2134,13 @@
     for (const x of list) { extra += x.extra || 0; last[x.id] = x; }
     const owed = Object.values(last).filter(x => downNow.has(x.id));
     const offerings = owed.filter(x => x.type === 'martyr').length;
-    const tolls = owed.filter(x => x.type !== 'martyr').map(x => x.toll || 0).sort((a, b) => b - a);
-    const paid = Math.min(offerings, tolls.filter(n => n > 0).length);
-    const due = tolls.slice(paid).reduce((a, n) => a + n, 0) + extra;
+    const tolls = owed.filter(x => x.type !== 'martyr' && x.toll > 0).sort((a, b) => b.toll - a.toll);
+    const paid = Math.min(offerings, tolls.length);
+    const due = tolls.slice(paid).reduce((a, x) => a + x.toll, 0) + extra;
+    return { due, paid, covered: tolls.slice(0, paid).map(x => x.id) };
+  }
+  function tideDue(run, g) {
+    const { due, paid } = tideLedger(run, g);
     return { due, paid };
   }
 
@@ -2309,6 +2365,9 @@
     }
     let found = [];
     if (won) {
+      if (f.kind === 'boss' && run.haunts) run.haunts--;
+      if (run.startId === 'asylum') summary.admissions = g.pieces.filter(p =>
+        p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => ({ id: p.id, type: p.type }));
       const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
       const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
       silver(run, total); summary.silver = total;
@@ -2339,6 +2398,10 @@
         const call = n === 0 ? C.SANITY.rollCall.clean : n <= q ? C.SANITY.rollCall.few : 0;
         if (call) { summary.rollCall = call + (fx.run.sanityPerWin || 0) + loreCount(run, 'rollNames') * C.LORE.rollNames.roll; heal += summary.rollCall; }
       }
+      if (run.startId === 'order') {
+        summary.evensong = g.pieces.filter(p => p.owner === 'player' && p.alive && p.raisedBy === 'raise').length * C.EVENSONG;
+        heal += summary.evensong;
+      }
       if (heal) { sanity(run, heal); summary.sanity += heal; }
     } else {
       // A lost fight ends the descent, unless a Witch Bottle breaks in its place: one bottle a loss (docs/STACKING.md
@@ -2360,7 +2423,10 @@
         if (d.due) { sanity(run, -d.due); summary.sanity -= d.due; }
         summary.due = d.due; summary.duePaid = d.paid;
       }
-      if ((f.falls || 0) > C.routLines(f.field).h) { run.floorRouted = true; summary.routed = true; }
+      if ((f.falls || 0) > C.routLines(f.field).h) {
+        run.floorRouted = true; summary.routed = true;
+        if (won) haunt(run);
+      }
     }
     run.result = summary;
     run.fight = null;
@@ -2878,7 +2944,7 @@
     const s = SERVICES[what];
     if (!s || run.silver < servicePrice(run, what)) return null;
     price = servicePrice(run, what);
-    if (what === 'rest') { sanity(run, C.INN.restore); run.innNights = (run.innNights || 0) + 1; text = 'You sleep without dreaming. Mostly.'; }
+    if (what === 'rest') { sanity(run, innRestore(run)); run.haunts = 0; run.innNights = (run.innNights || 0) + 1; text = 'You sleep without dreaming. Mostly.'; }
     if (what === 'promote') { const r = promote(run, arg, false, choice); if (!r) return null; if (p.study) delete p.study[arg]; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
     if (what === 'teach') { if (studyChoices(run, arg).indexOf(choice) < 0) return null; text = teach(run, arg, choice); if (!text) return null; (p.taught = p.taught || []).push(arg); }
     // Cleanse takes away one Mark, at its price per Mark (docs/STACKING.md 4.3).
@@ -2910,6 +2976,7 @@
   }
   function leave(run) { run.pending = null; run.screen = 'map'; }
 
+  const innRestore = run => C.INN.restore - (terrorAt(run, 2) ? 5 : 0);
   function restAmount(run) { return C.SANITY.rest - (run.depth >= 2 ? 5 : 0); }
   function canWhelp(run) { return !!effects(run).run.litters && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
   function campWhelp(run) {
@@ -3004,7 +3071,7 @@
     run.parts = (run.parts || 0) + SCRAP_PARTS;
     return `Your ${C.label('player', u.type)} goes into the furnace: ${SCRAP_PARTS} parts.`;
   }
-  function campRest(run) { const n = restAmount(run); sanity(run, n); leave(run); return `You rest by the fire. (+${n} sanity)`; }
+  function campRest(run) { const n = restAmount(run); sanity(run, n); run.haunts = 0; leave(run); return `You rest by the fire. (+${n} sanity)`; }
   // Train: a promotion you choose, with its calling (`to`; the first open one when left out). The night's choice.
   function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
   // Study: teach a piece one of its two abilities (studyChoices). The night's choice.
@@ -3032,6 +3099,45 @@
     return `Your ${C.label('player', r.from)} retrains as a ${C.label('player', r.to)}. (-${C.SANITY.retrain} sanity)${changedText(r)}`;
   }
 
+  function admissionPrice(type) {
+    return C.ADMIT[INFO[type].rank - 1];
+  }
+  function admit(run, id) {
+    if (run.screen !== 'reward' || run.startId !== 'asylum') return null;
+    const list = run.result?.admissions || [], i = list.findIndex(p => p.id === id);
+    if (i < 0 || run.sanity <= admissionPrice(list[i].type)) return null;
+    const [{ type }] = list.splice(i, 1), unit = addUnit(run, type);
+    sanity(run, -admissionPrice(type));
+    unit.admitted = type;
+    unit.quirks.push('relapsing');
+    return roleName(unit);
+  }
+
+  function nightChoices(run, uid, kind) {
+    const u = run.army.find(x => x.uid === uid);
+    if (run.screen !== 'camp' || !u || !INFO[u.type].mover || run.pending[kind]) return [];
+    const transfer = kind === 'transference';
+    if (transfer && (run.startId !== 'asylum' || u.admitted || !C.STARTS.asylum.run.toll.free.includes(u.type))) return [];
+    if (!transfer && (run.startId !== 'order' || run.sanity < C.IMMERSE)) return [];
+    const list = transfer ? Object.keys(C.MUTATIONS).filter(q => !u.quirks.includes(q))
+      : C.TIDE_MARKS.filter(q => !addsNothing(u.quirks, q, u.type, abilityMultOf(run)));
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, kind, run.act, run.pos, uid));
+    const out = [];
+    while (out.length < 2 && list.length) out.push(list.splice(Math.floor(rng() * list.length), 1)[0]);
+    return out;
+  }
+  function campChange(run, uid, kind, q) {
+    if (!nightChoices(run, uid, kind).includes(q)) return false;
+    const u = run.army.find(x => x.uid === uid);
+    u.quirks.push(q);
+    run.pending[kind] = true;
+    if (kind === 'transference') {
+      u.transferred = true;
+      sanity(run, C.TRANSFER);
+    } else sanity(run, -C.IMMERSE);
+    return true;
+  }
+
   /* ---------- Events ---------- */
   function openEvent(run) {
     let pool = C.EVENTS.filter(e => run.seenEvents.indexOf(e.id) < 0 && (!e.when || e.when(run, R)));
@@ -3042,12 +3148,15 @@
     run.screen = 'event';
   }
   function eventOf(run) { return C.EVENTS.find(e => e.id === run.pending.id); }
-  function eventOptions(run) {
+  function eventChoices(run) {
     const e = eventOf(run);
-    return e.options.map(o => ({ label: o.label, hint: typeof o.hint === 'function' ? o.hint(run) : o.hint, ok: !o.when || o.when(run, R) }));
+    return e.options.filter(o => !o.show || o.show(run, R));
+  }
+  function eventOptions(run) {
+    return eventChoices(run).map(o => ({ label: o.label, hint: typeof o.hint === 'function' ? o.hint(run) : o.hint, ok: !o.when || o.when(run, R) }));
   }
   function eventChoose(run, idx) {
-    const e = eventOf(run), o = e && e.options[idx];
+    const o = eventChoices(run)[idx];
     if (!o || (o.when && !o.when(run, R)) || run.pending.outcome) return null;
     run.pending.outcome = o.apply(run, R) || '';
     return run.pending.outcome;
@@ -3076,7 +3185,7 @@
   }
 
   return {
-    bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, riteCost, riteTargets,
+    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,

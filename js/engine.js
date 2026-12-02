@@ -128,6 +128,7 @@
     exposeOne: 0,           // one random own piece starts revealed to the enemy (the Leaf)
     caseFiles: 0,           // this many hidden enemy pieces (never the book) are known as the fight starts (the Asylum's track)
     raise: 0,               // times a fight a fallen piece of this side may rise again (the Order; the run pays its sanity)
+    extraRite: 0,           // additional rites that may be read each fight (the Unburnt Margin)
     steel: 0,               // once a fight this side may steel itself: its turn's first losing attack draws back (Nerve; the run pays its sanity)
     shaken: false,          // one random own piece (never the book) starts revealed: nerve under a quarter (Nerve)
     // Roguelike pass 2: the relics of docs/ROGUELIKE.md 5
@@ -668,7 +669,7 @@
     s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
     if (s.strength) { s.strength[from] -= STRENGTH[p.type] || 0; s.strength[side] += STRENGTH[p.type] || 0; }
     forget(s, [p.id]);
-    p.owner = side; p.heldTill = 0; p.unit = null; p.quirks = []; p.mask = null; p.withdraws = 0; p.withdrawFrom = [];
+    p.owner = side; p.committed = true; p.heldTill = 0; p.unit = null; p.quirks = []; p.mask = null; p.withdraws = 0; p.withdrawFrom = [];
     p.revealed = true; p.seen = p.seen || 'rule';
     if (s.lastMoved && s.lastMoved[from] === p.id) s.lastMoved[from] = null;
     endChecks(s, null, side);
@@ -817,7 +818,7 @@
     const ruInter = TYPES.filter(t => elig.every(p => ruOf(p).indexOf(t) >= 0));
     const shown = {};
     for (const p of elig) if (p.revealed) shown[p.type] = (shown[p.type] || 0) + 1;
-    if (opts.swap !== false) for (const k of ['type', 'unit', 'quirks', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns']) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
+    if (opts.swap !== false) for (const k of ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns']) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
     for (const p of [a, b]) { p.revealed = false; p.seen = null; }
     const ids = elig.map(p => p.id);
     for (const p of elig) delete p.lidlessSeen;
@@ -873,7 +874,7 @@
     } else {
       const n = s.pieces.filter(q => q.owner === side).length;
       p = { id: spec.id || (side === 'player' ? 'p' : 'e') + 'n' + n, owner: side, type: spec.type, r: sq.r, c: sq.c,
-        unit: spec.unit || null, quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0, withdrawFrom: [] };
+        unit: spec.unit || null, ...(spec.admitted ? { admitted: spec.admitted } : {}), quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0, withdrawFrom: [] };
       s.pieces.push(p);
       s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
       // A piece that enters mid-fight counts in the turn limit's score from its entry.
@@ -1064,7 +1065,7 @@
     byNum.forEach((it, i) => {
       s.pieces.push({
         id: prefix + i, owner: side, type: it.type, r: it.r, c: it.c,
-        unit: it.unit || null, quirks: (it.quirks || []).slice(),
+        unit: it.unit || null, ...(it.admitted ? { admitted: it.admitted } : {}), quirks: (it.quirks || []).slice(),
         alive: true,
         revealed: false,  // the opponent knows its true type
         seen: null,       // how the opponent came to see it: 'start' | 'fight' | 'rule'
@@ -1854,6 +1855,7 @@
       attFlank: !!(def && mods(att.owner).underdogs && flanked(s, att, def, hyp)),
       attBehind: !!(def && mods(att.owner).backstab && behind(s, att, def, hyp)),
       attSteam: att.steam || 0,
+      composure: !!(def && mods(def.owner).composure),
       namedRank: def && !def.revealed && s.memo && s.memo[att.owner]?.trueName,
       // The fighting ranks (docs/ORDEALS.md D-rank): { type: rank } for each piece, or null where none is bent.
       attRanks: a.ranks || null, defRanks: (d && d.ranks) || null,
@@ -1979,7 +1981,7 @@
         // An attack that goes wrong: a piece that can withdraw draws back, and both stand revealed. The rules
         // with a rescue (the seer's own, Wary, the shared pool: js/rules.js) are asked in order; the first saves it.
         let rescuedBy = null;   // the rule whose draw-back saved the attacker (the Catalogue's and Planchette's third copy hide it)
-        if (!namedFight && (result === 'defender' || result === 'both')) {
+        if (!namedFight && !s.mods[q.owner].composure && (result === 'defender' || result === 'both')) {
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
             if (!ru.rescue || !holders(s, ru, me).length || (abilityHeld(s, p, 'gills') && ru.id !== 'firstStitch')) continue;
@@ -2379,8 +2381,7 @@
   function followOne(s, side) {
     const p = s.lastMoved && s.lastMoved[side] && byId(s, s.lastMoved[side]);
     if (!p || !p.alive || p.revealed) return null;
-    reveal(s, p, 'twist');
-    return p.id;
+    return reveal(s, p, 'twist') ? p.id : null;
   }
 
   /* Boss twist: hidden pieces trade identities; everything learned about them is void. */
@@ -2411,7 +2412,15 @@
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
     'ordeals', 'ruled', 'ruledWhy', 'volumeMoves'];
-  const copyMods = m => Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
+  const copyMods = (m, own) => {
+    const out = Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
+    if (!own && out.kennel) {
+      out.kennelCount = out.kennel.length;
+      delete out.kennel;
+    }
+    if (!own) delete out.rite;
+    return out;
+  };
   function viewFor(s, side) {
     const facts = {}, factWhy = {};
     for (const id in (s.facts && s.facts[side]) || {}) facts[id] = s.facts[side][id].slice();
@@ -2421,7 +2430,7 @@
     for (const sd of ['player', 'enemy']) {
       uses[sd] = {};
       const u = (s.uses && s.uses[sd]) || {};
-      for (const id in u) if (sd === side || !(RULES[id] && RULES[id].seen === 'owner')) uses[sd][id] = u[id];
+      for (const id in u) if (sd === side || (id !== 'rite' && !(RULES[id] && RULES[id].seen === 'owner'))) uses[sd][id] = u[id];
     }
     const copyExtra = x => (x ? Object.assign({}, x, x.lock && typeof x.lock === 'object' ? { lock: JSON.parse(JSON.stringify(x.lock)) } : {}) : null);
     // Fleet's run again is the holder's own (docs/STACKING.md 8.3): the other side is not shown that it is armed.
@@ -2433,7 +2442,7 @@
       cols: s.cols, rows: s.rows, deployRows: s.deployRows, maxTurns: s.maxTurns,
       lakeGrid: s.lakeGrid.slice(),
       armies: { player: Object.assign({}, s.armies.player), enemy: Object.assign({}, s.armies.enemy) },
-      mods: { player: copyMods(s.mods.player), enemy: copyMods(s.mods.enemy) },
+      mods: { player: copyMods(s.mods.player, side === 'player'), enemy: copyMods(s.mods.enemy, side === 'enemy') },
       twists: (s.twists || []).map(t => Object.assign({}, t)),
       // A master's wake is printed in its box, and so is its counter: the trigger, the burst and what it becomes.
       wake: s.wake ? JSON.parse(JSON.stringify(s.wake)) : null,
