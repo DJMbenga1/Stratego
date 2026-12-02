@@ -2969,7 +2969,14 @@
     const rid = act === 'action' || act === 'sig' ? id : RULE_OF[act];
     const keys = ACT_RULES[act] || (rid ? [rid] : null);
     // Where it comes from: a relic of yours, or your party.
-    const relics = keys ? (run.relics || []).map(r => C.RELICS[r]).filter(r => r && r.mods && keys.some(k => r.mods[k] != null)) : [];
+    // One card a relic however many are held (run.relics repeats a stacked relic); held more than once, its card is the
+    // x n name and stack line, as Rules in force and the relic bar show it (docs/STACKING.md).
+    const relics = keys ? Object.keys(C.relicCounts(run.relics || [])).map(rid0 => {
+      const r0 = C.RELICS[rid0];
+      if (!r0 || !r0.mods || !keys.some(k => r0.mods[k] != null)) return null;
+      const n = C.effCount(run.relics, rid0);
+      return n > 1 && r0.stack && r0.stack.line ? Object.assign({}, r0, { name: `${r0.name} x${n}`, text: C.lineBody(r0.stack.line(n)), stacked: true }) : r0;
+    }).filter(Boolean) : [];
     const P = C.STARTS[run.startId];
     const sig = P && P.signature && P.signature.id === rid ? P.signature : null;   // the expedition's signature ability
     const party = !relics.length && P && P.doctrine && keys ? P : null;
@@ -2979,7 +2986,8 @@
     if (rid || relics.length) {
       const icon = relics[0] ? spr(relics[0].icon, '', '◆') : spr(act === 'steel' ? 'i_steel' : 'i_star', '', '★');
       const sub = relics[0] ? relics[0].name : sig ? `${P.name}: its signature` : party ? `${P.name}: ${P.doctrine.name}` : act === 'steel' ? 'Nerve' : '';
-      const text = ruleText || (sig ? sig.text : relics[0] ? relics[0].text : party ? P.doctrine.text : '');
+      // A stacked relic's line says what its count does; the rule's own one-copy explanation would disagree with it.
+      const text = (relics[0] && relics[0].stacked ? relics[0].text : '') || ruleText || (sig ? sig.text : relics[0] ? relics[0].text : party ? P.doctrine.text : '');
       if (text) return tipHead('', icon, esc(C.RULE_NAMES[rid] || label), sub) + `<p>${esc(text)}</p>` + why;
     }
     const fixed = { shuffle: 'Deal your pieces a new setup within your rows.', start: 'Begin the fight with your pieces where they stand.', maskmode: 'Choose a piece of yours, then the rank it pretends to be. The horrors see the false rank until the piece fights or moves in a way that rank cannot.',

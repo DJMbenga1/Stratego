@@ -536,6 +536,15 @@
     // each rising is paid for by three falls. With the back row full, or no 1 or 2 fallen, the rising is owed and
     // comes with a later fall. Among several of the lowest rank, the piece that has just fallen, else the first by id.
     const RISERS = Engine.TYPES.filter(t => INFO[t].mover && (INFO[t].rank === 1 || INFO[t].rank === 2));
+    // Whether Drowned will stand this fallen piece up again (read by Drowned, and by Conscription so as not to spend a
+    // rising on it first): it is dead, holds Drowned with a rising left, and was not sung away by the Hymn (whose
+    // vessel falls into the risen piece and is not to come back as well).
+    function drownedRises(s, side, p, cause) {
+      if (!p || p.owner !== side || p.alive || !Engine.hasQuirk(p, 'drowned') || s.phase !== 'battle' || cause === 'hymn') return false;
+      if (!s.mods[side] || !s.mods[side].drowned) return false;
+      const used = (s.memo[side] && s.memo[side].drowned) || [];
+      return used.filter(x => x === p.id).length < Math.min(Engine.fightBound(s, side), Engine.quirkN(s, p, 'drowned'));
+    }
     const CONSCRIPT_EVERY = 3;
     defineRule({
       id: 'conscription', seen: 'all',
@@ -555,7 +564,8 @@
           if (!owed) return;
           const dead = s.pieces.filter(q => q.owner === side && !q.alive && q.type !== 'banner');
           // The lowest first; among the lowest, the piece that has just fallen, then the first by id.
-          const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0).sort((a, b) => INFO[a.type].rank - INFO[b.type].rank ||
+          // A piece Drowned is about to raise is left to it (its rising is its own; this one goes to another).
+          const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0 && !(q === p && drownedRises(s, side, q, ctx.cause))).sort((a, b) => INFO[a.type].rank - INFO[b.type].rank ||
             (a === p ? -1 : b === p ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
           const out = [], taken = [];
           for (const q of pool) {
@@ -1798,8 +1808,7 @@
           // Each copy of Drowned is one more rising a fight (docs/STACKING.md: an add ability); the memo lists one id a
           // rising, so a piece rises while it has risen fewer times than its count.
           const p = ctx.piece, used = (s.memo[side] && s.memo[side].drowned) || [];
-          if (!p || p.owner !== side || !Engine.hasQuirk(p, 'drowned') || s.phase !== 'battle') return;
-          if (used.filter(x => x === p.id).length >= Math.min(Engine.fightBound(s, side), Engine.quirkN(s, p, 'drowned'))) return;
+          if (!drownedRises(s, side, p, ctx.cause)) return;
           fx.enter(side, p.id);
           fx.memo(side, 'drowned', used.concat([p.id]));
           return { ids: [p.id], data: { kind: 'rose' } };

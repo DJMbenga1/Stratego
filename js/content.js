@@ -172,6 +172,9 @@
   const COUNT_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   const countWord = n => (n >= 0 && n < COUNT_WORD.length ? COUNT_WORD[n] : String(n));
   const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${countWord(n)} times`);
+  // How far a revenge at level n reaches (Grudge's, Hollow's copies): past Ironclad up to x(n-1), and an engine (one
+  // more to get through: Engine.outcome's revenge) with Ironclad up to x(n-2). Read for n of 2 or more.
+  const revengeReach = n => `even an Ironclad piece (Ironclad up to x${n - 1}) or an engine (${n === 2 ? 'with no Ironclad' : `Ironclad up to x${n - 2}`})`;
   const timesCap = n => { const t = times(n); return t[0].toUpperCase() + t.slice(1); };
   const overTimes = n => times(n);
   // A doubler's factor for n copies, in words: 2 to the n (two, four, eight, 16 ...), stored no higher than Engine.MANY.
@@ -184,7 +187,7 @@
     quick:    { name: 'Light-footed', tier: 1, tags: ['tempo', 'deceive'], text: 'Can move two squares in a line. The horrors take it for a runner (in the Kennel, for a dog).', fits: t => I_(t).mover && !I_(t).far, stack: { kind: 'custom', max: 6, line: n => `Light-footed x${n}: can move up to ${countWord(n + 1)} squares in a line. The horrors take it for a runner.` } },
     wary:     { name: 'Wary', tier: 1, tags: ['probe'], text: 'Once a fight, if its attack would lose, it draws back instead. Both pieces are still revealed.', fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Wary x${n}: ${timesCap(n)} a fight, if its attack would lose, it draws back instead. Both pieces are still revealed.` } },
     fleet:    { name: 'Fleet', tier: 2, tags: ['tempo', 'flank'], text: 'Moves any distance in a straight line and can attack at the end, as a runner does. The horrors take it for a runner.', fits: t => I_(t).mover && !I_(t).far && I_(t).rank <= 5, stack: { kind: 'custom', line: n => `Fleet x${n}: runs as a runner does; ${times(n - 1)} a fight, after a run that does not attack, it may run again at once.` } },
-    grudge:   { name: 'Grudge', tier: 2, tags: ['attrition'], text: 'Whatever destroys it is destroyed too.', fits: t => I_(t).mover && !I_(t).martyr, stack: { kind: 'custom', line: n => `Grudge x${n}: whatever destroys it is destroyed too, even an Ironclad piece${n > 2 ? ` (Ironclad up to x${n - 1})` : ''} or the Walking Engine.` } },
+    grudge:   { name: 'Grudge', tier: 2, tags: ['attrition'], text: 'Whatever destroys it is destroyed too.', fits: t => I_(t).mover && !I_(t).martyr, stack: { kind: 'custom', line: n => `Grudge x${n}: whatever destroys it is destroyed too, ${revengeReach(n)}.` } },
     rally:    { name: 'Rallying', tier: 2, tags: ['swarm', 'elite'], text: 'Your pieces standing beside it win tied fights.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Rallying x${n}: your pieces beside it win tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}.` } },
     twofaced: { name: 'Two-faced', tier: 2, tags: ['deceive'], text: 'Starts every fight disguised as another of your ranks, free of your disguise count.', fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Two-faced x${n}: starts every fight disguised, free of your disguise count, and gives you ${n === 2 ? 'one more free disguise' : `${countWord(n - 1)} more free disguises`}.` } },
     creeping: { name: 'Creeping', tier: 1, tags: ['trap', 'fort'], text: 'Once a fight, it may move one square.', fits: t => t === 'mine', runs: t => t === 'mine', stack: { kind: 'add', line: n => `Creeping x${n}: ${timesCap(n)} a fight, it may move one square.` } },
@@ -197,7 +200,7 @@
     boiler:   { name: 'Boiler', tier: 2, only: 'works', tags: ['elite'], text: 'An engine: no 1 destroys it, no martyr takes it, it moves every other turn and builds steam.', fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Boiler x${n}: an engine, as one Boiler makes it: no 1 destroys it, no martyr takes it, it rests and builds steam. More boilers add nothing.` } },
     drowned:  { name: 'Drowned', tier: 2, only: 'order', tags: ['attrition'], text: 'Starts every fight revealed. Once a fight, as it falls, it rises again on your back row.', fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Drowned x${n}: starts every fight revealed. ${timesCap(n)} a fight, as it falls, it rises again on your back row.` } },
     barnacled:{ name: 'Barnacled', tier: 2, only: 'order', tags: ['elite'], text: 'Wins tied fights. Moves only every other turn.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Barnacled x${n}: wins tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}. Moves only every other turn.` } },
-    hollow:   { name: 'Hollow', tier: 2, only: 'order', tags: ['attrition'], text: 'Never attacks. Whatever destroys it falls with it.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Hollow x${n}: never attacks. Whatever destroys it falls with it, even an Ironclad piece${n > 2 ? ` (Ironclad up to x${n - 1})` : ''} or an engine.` } },
+    hollow:   { name: 'Hollow', tier: 2, only: 'order', tags: ['attrition'], text: 'Never attacks. Whatever destroys it falls with it.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Hollow x${n}: never attacks. Whatever destroys it falls with it, ${revengeReach(n)}.` } },
   };
   // The Order's tide-marks (the Binding's mark): each with its price.
   const TIDE_MARKS = ['drowned', 'barnacled', 'hollow'];

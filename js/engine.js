@@ -580,7 +580,8 @@
     const a = byId(s, aId), b = byId(s, bId);
     if (!a || !b || a === b || !a.alive || !b.alive || a.owner !== b.owner || !INFO[to]) return false;
     const side = a.owner, from = a.type;
-    for (const q of b.quirks || []) if ((a.quirks || []).indexOf(q) < 0) (a.quirks = a.quirks || []).push(q);
+    // Every copy of b's abilities goes into a, as the Binding keeps them (docs/STACKING.md 4.3).
+    for (const q of b.quirks || []) (a.quirks = a.quirks || []).push(q);
     a.kills = (a.kills || 0) + (b.kills || 0);
     // b goes as a fallen piece does (public, counted), with no killer; a takes its new rank, and the counts follow.
     const k = fall(s, b, null, { cause: 'hymn' });
@@ -1984,7 +1985,10 @@
           id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
           type: p.revealed ? p.type : masked ? p.mask : null,
           moved: blind ? false : !!p.moved, movedFar: blind ? false : !!p.movedFar,
-          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!p.pinned, heldTill: p.heldTill || 0, steam: p.steam || 0, seen,
+          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!p.pinned, heldTill: p.heldTill || 0, seen,
+          // Steam shows only on a piece truly face up whose engine is public: by its type (the side's engines are printed)
+          // or by a Boiler its fight has shown. A hidden or disguised piece's steam would tell it is an engine.
+          steam: p.revealed && (ways || isEngine(s.mods[p.owner], p.type, null)) ? p.steam || 0 : 0,
           // Abilities are public once a fight has revealed the piece, hidden otherwise (a disguise shows none).
           quirks: ways ? (p.quirks || []).slice() : [],
           killedBy,
