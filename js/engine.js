@@ -302,7 +302,7 @@
     if (!w.when || WAKE_WHEN.indexOf(w.when.kind) < 0) throw new Error('A wake needs a trigger: ' + JSON.stringify(w.when));
     if (WAKE_BURSTS.indexOf(w.burst) < 0) throw new Error('No such burst: ' + w.burst);
     return JSON.parse(JSON.stringify({ side: w.side || 'enemy', when: w.when, burst: w.burst, twists: w.twists || [],
-      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null }));
+      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null, notBefore: w.notBefore || undefined }));
   }
 
   function nextRand(s) {
@@ -2011,7 +2011,7 @@
         } else {
           fallen.push(fall(s, p, q, { attacked: false }), fall(s, q, p, { attacked: true }));
         }
-        for (const k of fallen) fire(s, 'killed', Object.assign({ side: me, result, from, to }, k));
+        for (const k of fallen) fire(s, 'killed', Object.assign({ side: me, result, from, to, hiddenDefender: !ev.attack.defWasRevealed && q.id }, k));
       }
       if (s.lastMoved) s.lastMoved[me] = p.id;
 
@@ -2243,7 +2243,7 @@
     if (s.awake) return 0;
     const need = wakeNeed(s);
     if (need == null) return null;   // half of a kind, before the fight has begun
-    return Math.max(0, need - wakeDone(s));
+    return Math.max(0, need - wakeDone(s), (s.wake.notBefore || 0) - s.turnCount);
   }
   /* The master wakes (the wake rule's fx.wake): its twists become the awake ones, counted from now; its doctrine
    * gains the awake part; and the burst happens at once, through the twists' own paths. ev.woke says what woke and

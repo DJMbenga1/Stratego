@@ -1469,3 +1469,31 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 @media (prefers-reduced-motion: reduce) {
   .reading-head .reading-lectern { animation: none; }
 }
+
+.pact-seal { position: relative; border-image: var(--sk-chip-foe); }
+.pact-due { position: absolute; bottom: -1px; right: 0; padding: 0 2px; background: #24142b; color: #f4e8f2; font: 15px/1 var(--px); }
+.pact-card.sold::after { content: "Renounced"; }
+@keyframes pact-break {
+  0% { transform: translateX(-2px); }
+  25% { transform: translateX(2px); }
+  50% { transform: translateY(4px); opacity: .7; }
+  100% { transform: translateY(8px); opacity: .4; }
+}
+
+.card .pact-emblem { width: 112px; height: 96px; }
+.pact-scene {
+  display: block;
+  width: 96px;
+  height: 80px;
+  background: var(--pact-scene) 0 0 / 576px 80px no-repeat;
+  image-rendering: pixelated;
+  animation: pact-print 2.4s steps(6, end) infinite;
+}
+.pact-scene.quick { animation-duration: 1.2s; }
+.pact-scene.still { animation: none; }
+.pact-emblem.broken .pact-scene { animation: pact-break 360ms steps(4, end) forwards; }
+.pact-emblem.broken .pact-scene.still { animation: none; opacity: .4; }
+@keyframes pact-print { to { background-position: -576px 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pact-scene, .pact-emblem.broken .pact-scene { animation: none; }
+}

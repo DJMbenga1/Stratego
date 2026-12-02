@@ -1389,6 +1389,36 @@
         return { data: {} };
       } },
     });
+    defineRule({
+      id: 'secondCatalogue', seen: 'owner',
+      on: { killed(s, ctx, side, fx) {
+        if (ctx.side !== side || !ctx.attacked || !ctx.piece || ctx.piece.id !== ctx.hiddenDefender || !ctx.to) return;
+        const ids = [], [row, col] = ctx.to;
+        const step = side === 'player' ? -1 : 1;
+        for (let n = 1; n <= Engine.copies(s.mods[side], 'secondCatalogue'); n++) {
+          const p = Engine.inBounds(s, row + n * step, col) && Engine.pieceAt(s, row + n * step, col);
+          if (!p || p.owner === side || p.revealed) continue;
+          fx.learn(side, p.id, p.type === 'mine' ? Engine.TYPES.filter(t => t !== 'mine') : ['mine'], 'secondCatalogue');
+          ids.push(p.id);
+        }
+        if (ids.length) return { ids, data: {} };
+      } },
+    });
+    defineRule({
+      id: 'sellFace', seen: 'all',
+      on: { fightStart(s, ctx, side, fx) {
+        const pending = fx.pending();
+        const pool = mine(s, side).filter(p => !p.revealed && p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless') && !pending.includes(p.id));
+        const count = Engine.copies(s.mods[side], 'sellFace'), out = [];
+        for (let i = 0; i < count && pool.length; i++) {
+          const p = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
+          fx.reveal(p.id, 'start');
+          out.push({ ids: [p.id], data: {} });
+        }
+        if (out.length < count) out.push({ data: { short: count - out.length } });
+        return out;
+      } },
+    });
     const bookPartners = (s, side) => mine(s, side).filter(p => !p.revealed && !p.mask && !p.moved && !Engine.bound(s, p));
     const hiddenFoe = (s, side) => s.pieces.filter(p => p.owner === opponent(side) && p.alive && !p.revealed && p.r !== Engine.backRow(s, p.owner));
     Engine.defineTrade({

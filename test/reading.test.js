@@ -27,10 +27,10 @@ test('every new map has a reachable Reading Room, with an alternate route', () =
   }
 });
 
-test('a lucid visit stocks four shelves; a sale and reroll use only sanity and leave the run dice alone', () => {
+test('a lucid visit stocks six shelves; a sale and reroll use only sanity and leave the run dice alone', () => {
   const run = R.newRun({ seed: 28 }), { rngState, silver } = run;
   R.openReading(run);
-  assert.equal(run.pending.shelves.length, 4);
+  assert.equal(run.pending.shelves.length, 6);
   const cost = R.readingPrice(run, 0);
   run.sanity = cost;
   assert.equal(R.buyReading(run, 0), null);
@@ -171,4 +171,136 @@ test('Lidless keeps its rank hidden but its Eye immunity is public', () => {
   const q = E.byId(E.viewFor(g, 'enemy'), p.id);
   assert.equal(q.type, null);
   assert.deepEqual(q.quirks, ['lidless']);
+});
+
+function shelf(run, kind, id) {
+  R.openReading(run);
+  run.pending = { types: [kind], shelves: [{ kind, id }], sold: [], asked: [] };
+}
+
+test('lore costs the sanity ceiling and cannot cut it below twelve', () => {
+  const run = R.newRun({ seed: 81 });
+  shelf(run, 'lore', 'rollNames');
+  run.maxSanity = 17;
+  run.sanity = 17;
+  assert.equal(R.buyReading(run, 0), C.LORE.rollNames.name);
+  assert.equal(run.maxSanity, 12);
+  assert.equal(run.sanity, 12);
+  assert.equal(R.mindOf(run), 'steady');
+  shelf(run, 'lore', 'rollNames');
+  assert.equal(R.buyReading(run, 0), null);
+  assert.equal(R.loreCount(run, 'rollNames'), 1);
+});
+
+test('Broken shops offer only sales and a sold shelf cannot profit twice', () => {
+  const run = R.newRun({ seed: 1 });
+  run.sanity = 0;
+  R.openReading(run);
+  assert.equal(run.pending.shelves.length, 1);
+  const card = run.pending.shelves[0], price = C.BARGAINS[card.id].price;
+  assert.ok(price < 0);
+  assert.ok(R.buyReading(run, 0));
+  assert.equal(run.sanity, -price);
+  assert.equal(R.buyReading(run, 0), null);
+  assert.equal(R.askReading(run, 0), false);
+});
+
+test('sold hours lock the shortened clock against pacts and rites', () => {
+  const run = R.newRun({ seed: 2 });
+  run.pacts.push('borrowedHours');
+  run.ritebook.push('lateHour');
+  for (let i = 0; i < 4; i++) {
+    shelf(run, 'bargain', 'sellHour');
+    assert.ok(R.buyReading(run, 0));
+  }
+  shelf(run, 'bargain', 'sellHour');
+  assert.equal(R.buyReading(run, 0), null);
+  R.setupFight(run, { kind: 'boss', id: '1-boss' });
+  assert.equal(run.fight.maxTurns, 20);
+  R.beginFight(run);
+  assert.equal(run.fight.game.maxTurns, 20);
+  assert.deepEqual(R.riteTargets(run, 'lateHour'), []);
+});
+
+test('Buy its sleep survives setup and holds an already met wake until turn twenty', () => {
+  const run = R.newRun({ seed: 3 });
+  run.bosses[1] = 'curator';
+  shelf(run, 'bargain', 'buySleep');
+  assert.ok(R.buyReading(run, 0));
+  R.setupFight(run, { kind: 'boss', id: '1-boss' });
+  R.beginFight(run);
+  const g = run.fight.game;
+  g.falls.enemy.mine = 1;
+  g.turnCount = 19;
+  assert.ok(E.wakeLeft(g) > 0);
+  g.turnCount = 20;
+  assert.equal(E.wakeLeft(g), 0);
+});
+
+test('Trade the ordeal redeals from its own deck only, and never deals a former ordeal back', () => {
+  const run = R.newRun({ seed: 2 });
+  const before = run.ordeals[1].id;
+  shelf(run, 'bargain', 'tradeOrdeal');
+  assert.ok(R.buyReading(run, 0));
+  assert.notEqual(run.ordeals[1].id, before);
+  assert.ok(C.BOSSES[R.bossOf(run, 1)].deck.includes(run.ordeals[1].id));
+  shelf(run, 'bargain', 'tradeOrdeal');
+  assert.equal(R.buyReading(run, 0), null);
+});
+
+test('pacts collect immediately, may be renounced at stairs, and block the Hungry Shelf’s silver loop', () => {
+  const run = R.newRun({ seed: 3 });
+  run.act = 2;
+  shelf(run, 'pact', 'hungryShelf');
+  const old = run.sanity;
+  assert.ok(R.buyReading(run, 0));
+  assert.equal(run.sanity, old - 4);
+  R.openShop(run);
+  assert.equal(R.servicePrice(run, 'rest'), Infinity);
+  assert.equal(R.buy(run, 'rest'), null);
+  run.pacts.push('longTable', 'borrowedHours');
+  assert.equal(R.fieldCap(run), C.STARTS.grandarmy.cap + 1);
+  run.screen = 'pact-stair';
+  run.pending = { pacts: run.pacts.slice(), broken: [] };
+  run.sanity = 6;
+  R.breakPact(run, 0);
+  assert.ok(R.settlePacts(run));
+  assert.equal(run.sanity, 3);
+  assert.deepEqual(run.pacts, ['longTable']);
+  assert.equal(run.army.find(u => u.type === 'warlord').quirks.filter(q => q === 'marked').length, 2);
+});
+
+test('The Second Catalogue learns exactly whether the square behind the fallen horror holds a trap', () => {
+  const run = setup();
+  const g = run.fight.game;
+  g.mods.player.secondCatalogue = 1;
+  R.beginFight(run);
+  const p = g.pieces.find(p => p.owner === 'player' && p.type === 'warlord');
+  const q = g.pieces.find(p => p.owner === 'enemy' && p.type === 'runner');
+  const trap = g.pieces.find(p => p.owner === 'enemy' && p !== q && p.type !== 'banner');
+  for (const piece of g.pieces) if (piece !== q && piece !== trap && piece !== p && piece.r >= 3 && piece.r <= 5 && piece.c === 0) piece.c = 1;
+  Object.assign(p, { r: 5, c: 0 });
+  Object.assign(q, { r: 4, c: 0, revealed: false });
+  Object.assign(trap, { r: 3, c: 0, type: 'mine', revealed: false });
+  g.lakeGrid[4 * g.cols] = 0;
+  const ev = E.applyMove(g, { pieceId: p.id, r: 4, c: 0 });
+  assert.equal(ev.attack.result, 'attacker');
+  assert.ok(!trap.revealed);
+  assert.deepEqual(g.facts.player[trap.id], E.TYPES.filter(t => t !== 'mine'));
+  assert.equal(g.facts.enemy[trap.id], undefined);
+});
+
+test('Sold faces fall due at the master, including a cash charge for a face it cannot collect', () => {
+  const run = R.newRun({ seed: 2 });
+  run.sanity = 15;
+  shelf(run, 'bargain', 'sellFace');
+  assert.ok(R.buyReading(run, 0));
+  assert.equal(run.sanity, 25);
+  R.setupFight(run, { kind: 'boss', id: '1-boss' });
+  assert.ok(R.lockLineup(run));
+  for (const p of run.fight.game.pieces.filter(p => p.owner === 'player' && p.type !== 'banner')) p.quirks.push('lidless');
+  const ev = R.beginFight(run);
+  assert.ok(ev.fired.some(e => e.rule === 'sellFace' && e.data.short === 1));
+  assert.equal(ev.sanityLoss, run.fight.field + 10);
+  assert.ok(run.fight.game.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').every(p => !p.revealed));
 });

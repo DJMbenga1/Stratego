@@ -1344,6 +1344,7 @@
       else if (run.screen === 'reading') html += renderReading();
       else if (run.screen === 'camp') html += renderCamp();
       else if (run.screen === 'stair') html += renderStair();
+      else if (run.screen === 'pact-stair') html += renderPactStair();
       else if (run.screen === 'event') html += renderEvent();
       else if (run.screen === 'over') html += renderOver();
     }
@@ -1373,7 +1374,7 @@
     refreshTip();
   }
   // What the main tab is called on each screen.
-  const SCREEN_TAB = { stair: 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
+  const SCREEN_TAB = { stair: 'Stair', 'pact-stair': 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
   function tabsHtml() {
     const main = ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map';
     const t = (id, label) => tab === id ? `<span class="tab on" role="tab" aria-selected="true">${label}</span>`
@@ -1390,6 +1391,10 @@
     // The tube (docs/SANITY.md 14): brass notches at the Lucid line (three quarters, never under lucidMin) and a quarter;
     // its glass by the state of mind: bone-white Lucid, violet Steady, red Shaken, empty and cracked Broken.
     const mind = Run.mindOf(run), lucidAt = Math.min(1, Math.max(C.SANITY.lucid, C.SANITY.lucidMin / Math.max(1, run.maxSanity)));
+    const pactSeals = Object.entries(C.relicCounts(run.pacts || [])).map(([id, n]) => {
+      const item = C.PACTS[id];
+      return item ? `<button type="button" class="relic-btn pact-seal" data-act="pact" data-id="${id}" aria-label="${esc(item.name)}. ${n * item.upkeep} sanity upkeep.">${spr(item.icon, '', '')}${countPlq(n, n)}<span class="pact-due">${n * item.upkeep}</span></button>` : '';
+    }).join('');
     const notch = (x, cls) => `<span class="notch ${cls}" style="left:${(x * 100).toFixed(1)}%"></span>`;
     return `<header class="box hud tabbed">
       <div class="act">Floor ${ROMAN[run.act - 1]}${run.depth ? ` <span class="depth-tag">Depth ${run.depth}</span>` : ''}<small>${esc(act.name)}</small></div>
@@ -1400,7 +1405,7 @@
         <button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
         ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
         ${run.rites ? `<span class="stat" data-tip="say:rites" tabindex="0">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
-        <span class="relics">${Object.keys(C.relicCounts(run.relics)).map(id => { const held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(C.RELICS[id].name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(C.RELICS[id].icon, '', '◆')}${countPlq(eff, held)}</button>`; }).join('')}</span>
+        <span class="relics">${Object.keys(C.relicCounts(run.relics)).map(id => { const held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(C.RELICS[id].name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(C.RELICS[id].icon, '', '◆')}${countPlq(eff, held)}</button>`; }).join('')}${pactSeals}</span>
       </div>
       ${tabsHtml()}
       <div class="menu"><button type="button" class="btn ghost" data-act="howto">Rules</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div>
@@ -1743,6 +1748,13 @@
     const mind = Run.mindOf(run);
     const say = { lucid: `At three quarters of your limit or more (and at least ${C.SANITY.lucidMin}).`, steady: 'Nothing special.', shaken: 'Under a quarter of your limit: one of your pieces starts each fight face up.', broken: `At zero: ${C.SANITY.brokenShown} of your pieces start each fight face up, and each further loss in a fight shows one more. Any sanity regained lifts it.` };
     out.push({ name: `Your mind: ${MIND_WORD[mind]}`, icon: mind === 'broken' ? 'i_fear' : 'i_sanity', text: say[mind] });
+    for (const [id, count] of Object.entries(C.relicCounts(run.pacts || []))) {
+      const item = C.PACTS[id];
+      if (item) out.push({ name: item.name, icon: item.icon, text: count > 1 ? item.stack.line(count) : item.text });
+    }
+    if (f.kind === 'boss') for (const text of Run.bargainLines(run, run.act)) {
+      out.push({ name: 'Bargain', icon: 'i_bargain_trade', text });
+    }
     if (run.ritebook && run.ritebook.length) out.push({ name: 'Rites', icon: 'n_reading', text: 'Open your book with V. The first reading while Lucid costs one less.' });
     if (f.kind === 'boss' && f.wake) out.push({ name: 'Its wake', icon: 'i_wake', text: `When it wakes you lose ${C.SANITY.wake[Math.max(0, Math.min(5, run.act - 1))]} sanity. Destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.` });
     return out;
@@ -1954,7 +1966,7 @@
    * ink dripping from the heading, and every card and page gone damp at the edges with violet mould creeping in
    * from a corner, more on rarer cards; rare and legendary cards carry the RESTRICTED stamp. How to play and the
    * fight's rules are a forbidden manuscript. The wear stays at the edges: the text reads as before. */
-  const STACK_SCREENS = new Set(['reward', 'reading', 'shop', 'recruit', 'stair', 'find', 'camp', 'event']);
+  const STACK_SCREENS = new Set(['reward', 'reading', 'pact-stair', 'shop', 'recruit', 'stair', 'find', 'camp', 'event']);
   const stacksScreen = () => page === 'run' && !!run && run.mode === 'run' && tab === 'game' && !ui.lastFight && STACK_SCREENS.has(run.screen);
   const wearCache = new Map();
   function wearArt(w, h, seed, mould) {
@@ -2673,6 +2685,28 @@
   function riteButton() {
     return `<button type="button" class="btn eld" data-act="rites" data-k="V">${spr('n_reading', '', '')}Read a rite</button>`;
   }
+  function pactPortrait(id, broken = false) {
+    const motion = settings.anim === 'off' ? ' still' : settings.anim === 'quick' ? ' quick' : '';
+    return `<span class="art pact-emblem${broken ? ' broken' : ''}"><span class="pact-scene${motion}" style="--pact-scene:var(--sk-pact-${id})" aria-hidden="true"></span></span>`;
+  }
+
+  function renderPactStair() {
+    const p = run.pending;
+    let left = run.sanity;
+    const cards = p.pacts.map((id, i) => {
+      const item = C.PACTS[id], broken = p.broken.includes(i), paid = !broken && left > item.upkeep;
+      if (paid) left -= item.upkeep;
+      const detail = broken ? 'Renounced. Your strongest piece will be Marked.' :
+        paid ? `${item.upkeep} sanity due at this stair.` : 'The payment falls short. Your strongest piece will be Marked.';
+      return `<article class="box card paper offer reading-card pact-card${broken ? ' sold' : ''}">
+        <div class="card-head rb-ash"><span>Pact</span></div>${pactPortrait(id, broken)}
+        <h3>${esc(item.name)}</h3><p>${esc(detail)}</p>
+        <button type="button" class="btn ghost" data-act="break-pact" data-id="${i}" ${broken ? 'disabled' : ''}>Renounce</button>
+      </article>`;
+    }).join('');
+    return `<section class="screen-head"><h1>Pacts at the stair</h1></section><div class="cards">${cards}</div>
+      <div class="center"><button type="button" class="btn eld" data-act="settle-pacts">Descend</button></div>`;
+  }
   function renderReading() {
     const p = run.pending;
     const cards = p.shelves.map((card, i) => {
@@ -2683,7 +2717,7 @@
       const held = unit || card.type ? ` · ${nm('player', unit ? unit.type : card.type)}` : '';
       return `<article class="box card paper offer reading-card" data-reading-shelf="${i}">
         <div class="card-head rb-ash"><span>${esc(card.kind)}</span></div>
-        <span class="art">${art}</span>
+        ${card.kind === 'pact' ? pactPortrait(card.id) : `<span class="art">${art}</span>`}
         <h3>${esc(item.name + held)}</h3><p>${esc(item.text)}</p>${card.quirks ? quirkLines(card.quirks) : ''}
         <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.readingPriceLine(run, i)}</button>
         <button type="button" class="btn ghost" data-act="read-ask" data-id="${i}" ${Run.readingWhy(run, i, true) ? 'disabled' : ''}>Ask for another · ${C.READING.reroll}</button></div>
@@ -2705,7 +2739,7 @@
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
       ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
       ${Run.effects(run).run.fence && run.relics.length ? `<h2 class="section">The fence</h2><div class="roster fence">${run.relics.map(id => { const R = C.RELICS[id], why = Run.sellWhy(run, id); return R ? `<button type="button" class="unit-chip" data-act="sell" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${spr(R.icon, '', '◆')}<span><b>${esc(R.name)}</b><br><span class="muted">Sell for ${Run.sellPrice(id)} silver</span></span></button>` : ''; }).join('')}</div>` : ''}
-      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.servicePrice(run, k) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.servicePrice(run, k)}</button></article>`).join('')}</div>
+      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(k === 'rest' && Run.pactCount(run, 'hungryShelf') ? 'The shelf has eaten the bread.' : s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.servicePrice(run, k) ? 'disabled' : ''}>${Number.isFinite(Run.servicePrice(run, k)) ? spr('i_silver', '', '$') + Run.servicePrice(run, k) : 'Closed'}</button></article>`).join('')}</div>
       <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
   function renderCamp() {
@@ -2832,7 +2866,17 @@
     if (!modal) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'modal'; el.className = 'modal'; document.body.append(el); }
     let body = '';
-    if (modal.kind === 'rites') {
+    if (modal.kind === 'pact') {
+      const item = C.PACTS[modal.id], count = Run.pactCount(run, modal.id);
+      body = `<h2>${spr(item.icon, '', '')} ${esc(item.name)}</h2><p>${esc(count > 1 ? item.stack.line(count) : item.text)}</p><p>${count * item.upkeep} sanity at each stair.</p>`;
+    } else if (modal.kind === 'ordeal-trade') {
+      body = `<h2>Which ordeal to trade?</h2><div class="roster">${Run.bargainChoices(run).map(slot => {
+        const plan = Run.masterPlan(run, run.act);
+        const ordeal = plan.ordeals[slot === 'second' ? 1 : 0];
+        const label = ordeal && !ordeal.sealed ? C.ORDEALS[ordeal.id].name : slot === 'id' ? 'First ordeal' : 'Second ordeal';
+        return `<button type="button" class="unit-chip" data-act="trade-ordeal" data-id="${slot}">${esc(label)}</button>`;
+      }).join('')}</div>`;
+    } else if (modal.kind === 'rites') {
       const ids = [...new Set(run.ritebook)].filter(id => Run.riteTargets(run, id).length);
       body = `<h2>Read a rite</h2><div class="roster">${ids.map(id => {
         const rite = C.RITES[id], copies = run.ritebook.filter(key => key === id).length;
@@ -3611,7 +3655,25 @@
         modal = { kind: 'rite-target', id }; return render();
       }
       case 'rite-read': return modal && castRite(Run.riteTargets(run, modal.id)[Number(id)]);
+      case 'pact': if (C.PACTS[id]) { modal = { kind: 'pact', id }; return render(); } return;
+      case 'break-pact': {
+        if (!Run.breakPact(run, Number(id))) return;
+        render();
+        return;
+      }
+      case 'settle-pacts': Run.settlePacts(run); return render();
+      case 'trade-ordeal': {
+        const name = Run.buyReading(run, modal.shelf, id);
+        if (name) ui.outcome = name;
+        modal = null;
+        return render();
+      }
       case 'read-buy': {
+        const card = run.pending.shelves[Number(id)];
+        if (card?.id === 'tradeOrdeal' && Run.bargainChoices(run).length > 1) {
+          modal = { kind: 'ordeal-trade', shelf: Number(id) };
+          return render();
+        }
         const name = Run.buyReading(run, Number(id));
         if (name) {
           ui.outcome = name;
@@ -3738,10 +3800,10 @@
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     begin: 'Enter', continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'R', go: 'F',
-    'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['read-buy', 'read-ask', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['break-pact', 'trade-ordeal', 'read-buy', 'read-ask', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };

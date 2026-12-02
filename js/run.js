@@ -43,7 +43,7 @@
   // A save of version 4 to 7 is carried over by sanitize (MIN_VERSION, the migrate chain); an older one is not resumed (OLD_SAVE says why).
   // 8 since the sanity pass (docs/SANITY.md 15: run.innNights and run.floorRouted; on a fight under way f.field, f.falls,
   // f.down, f.tollPaid, f.fallOrder, f.stared, f.wakePaid and f.mind, each optional).
-  const VERSION = 9, MIN_VERSION = 4;
+  const VERSION = 10, MIN_VERSION = 4;
   const OLD_SAVE = 'That descent was saved by an older version of the game and cannot be resumed.';
   const canResume = saved => !!(saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= MIN_VERSION);
   /* A save, made safe to load: relic and ability ids this build does not know are dropped (from the relics, the
@@ -95,6 +95,11 @@
     }
     if (run.mode === 'run') {
       run.ritebook = Array.isArray(run.ritebook) ? run.ritebook.filter(id => Object.hasOwn(C.RITES, id)) : [];
+      run.pacts = Array.isArray(run.pacts) ? run.pacts.filter(id => Object.hasOwn(C.PACTS, id)) : [];
+      run.lore = Object.fromEntries(Object.entries(C.LORE).flatMap(([id, item]) =>
+        run.lore?.[id] > 0 ? [[id, Math.min(item.max || Engine.MANY, Engine.copies(run.lore, id))]] : []));
+      run.bargains = Object.fromEntries(Object.keys(C.BOSS_POOL).flatMap(act => Array.isArray(run.bargains?.[act])
+        ? [[act, run.bargains[act].filter(id => Object.hasOwn(C.BARGAINS, id))]] : []));
       if (run.screen === 'reading' && (!run.pending || !Array.isArray(run.pending.shelves))) openReading(run);
       drawState(run);
       run.raresOffered = run.raresOffered.filter(okRelic);
@@ -191,6 +196,11 @@
       run.rngState0 = run.rngState;
       stockReadingRooms(run, run.map);
     }
+    if (v < 10) {
+      run.lore = {};
+      run.bargains = {};
+      run.pacts = [];
+    }
     run.version = VERSION;
   }
   /* A save of version 7 (before the sanity pass): no nights at the inn are counted, the floor is taken as steady, and a
@@ -253,7 +263,7 @@
     const run = {
       version: VERSION, mode: 'run', startId, startName: start.name,
       depth: Math.max(0, Math.min(C.DEPTHS.length, opts.depth | 0)),
-      rngState: seed0, rngState0: seed0, ritebook: [],
+      rngState: seed0, rngState0: seed0, ritebook: [], lore: {}, bargains: {}, pacts: [],
       act: 1, map: null, pos: null,
       army: [], nextUid: 1, relics: start.relics.slice(),
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
@@ -403,6 +413,18 @@
   }
   /* A floor's master as this descent meets it: its twists, its turn limit and its wake. Depth 3 brings every twist,
    * asleep and awake, a turn sooner, and the Climber's limit 5 turns sooner. */
+  const bargainsAt = (run, act = run.act) => run.bargains?.[act] || [];
+  const pactCount = (run, id) => Engine.copies(C.relicCounts(run.pacts || []), id);
+  const loreCount = (run, id) => Engine.copies(run.lore || {}, id);
+  const bargainCount = (run, id, act) => Engine.copies(C.relicCounts(bargainsAt(run, act)), id);
+  const bargainLimit = (limit, count) => count ? Math.max(C.BARGAINS.sellHour.min, limit - count * C.BARGAINS.sellHour.turn) : limit;
+  function bargainLines(run, act) {
+    const counts = C.relicCounts(bargainsAt(run, act));
+    return Object.entries(counts).filter(([id]) => C.BARGAINS[id]).map(([id, n]) => {
+      const item = C.BARGAINS[id];
+      return n > 1 ? item.stack.line(n) : `${item.name}. ${item.text}`;
+    });
+  }
   function masterPlan(run, act) {
     const id = bossOf(run, act), b = C.BOSSES[id];
     const sooner = list => (list || []).map(t => t.every && run.depth >= 3 ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : Object.assign({}, t));
@@ -412,6 +434,9 @@
     let maxTurns = b.maxTurns || 0;
     if (run.depth >= 3 && maxTurns) maxTurns -= 5;
     const wake = b.wake ? Object.assign(JSON.parse(JSON.stringify(b.wake)), { twists: sooner(b.wake.twists), asleep: twists.map(t => Object.assign({}, t)) }) : null;
+    if (wake && bargainCount(run, 'buySleep', act)) wake.notBefore = C.BARGAINS.buySleep.turn;
+    const sold = bargainCount(run, 'sellHour', act);
+    if (sold) maxTurns = bargainLimit(maxTurns || boardOf(+act).maxTurns, sold);
     return { id, boss: b, twists, maxTurns, wake, ordeals };
   }
   function masterRules(run, act) {
@@ -426,7 +451,7 @@
     }
     // The wake's price and the sleeping kill (docs/SANITY.md 6.4), in a descent: printed on the master's box.
     const wakeCost = m.wake && run.mode === 'run' ? [`Its waking costs you ${C.SANITY.wake[Math.max(0, Math.min(C.SANITY.wake.length, +act || 1) - 1)]} sanity; destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.`] : [];
-    return out.concat(wakeCost, run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
+    return out.concat(bargainLines(run, act), wakeCost, run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
   }
 
   /* ---------- API for events and the UI ---------- */
@@ -829,7 +854,32 @@
     }
   }
 
-  function readingDraw(run, shelf, nonce) {
+  function ordealTrades(run, slot) {
+    const act = run.act, boss = bossOf(run, act), deal = run.ordeals?.[act];
+    if (!deal) return [];
+    const hasSecond = terrorAt(run, C.ORDEAL_TERRORS.second);
+    const other = slot === 'second' ? deal.id : hasSecond ? deal.second : null;
+    const used = new Set((run.tradedOrdeals || []).concat(Object.values(run.ordeals).flatMap(o => o ? (hasSecond ? [o.id, o.second] : [o.id]) : [])));
+    return (C.BOSSES[boss].deck || []).filter(id => builtOrdeal(id) && !used.has(id) &&
+      (!other || ordealPairOk(id, other, boss, brandRanks(run, act))));
+  }
+
+  function bargainChoices(run) {
+    return (terrorAt(run, C.ORDEAL_TERRORS.second) && run.ordeals[run.act]?.second ? ['id', 'second'] : ['id'])
+      .filter(slot => ordealTrades(run, slot).length);
+  }
+
+  function bargainAvailable(run, id) {
+    switch (id) {
+      case 'tradeOrdeal': return bargainChoices(run).length > 0;
+      case 'buySleep': return !!C.BOSSES[bossOf(run, run.act)].wake && !bargainCount(run, id);
+      case 'sellFace': return bargainCount(run, id) < run.army.filter(u => !u.quirks.includes('lidless')).length;
+      case 'sellHour': return (masterPlan(run, run.act).maxTurns || boardOf(run.act).maxTurns) > C.BARGAINS.sellHour.min;
+      default: return false;
+    }
+  }
+
+  function readingDraw(run, shelf, nonce, previous) {
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'reading', run.act, run.pos, shelf, nonce));
     if (shelf === 'extra') shelf = rng() < 0.5 ? 'changed' : 'mutation';
     if (shelf === 'changed') {
@@ -844,30 +894,50 @@
         .map(([id]) => ({ kind: 'mutation', uid: u.uid, id })));
       return pairs[Math.floor(rng() * pairs.length)] || null;
     }
-    if (shelf !== 'rite') return null;
-    const entries = Object.keys(C.RITES);
-    const counts = C.relicCounts(run.ritebook);
+    const sources = { rite: C.RITES, lore: C.LORE, bargain: C.BARGAINS, sell: C.BARGAINS, pact: C.PACTS };
+    if (!sources[shelf]) return null;
+    let entries = Object.keys(sources[shelf]).filter(id => {
+      if (shelf === 'lore') return run.maxSanity - C.LORE[id].limit >= C.SANITY.limitFloor && loreCount(run, id) < (C.LORE[id].max || Infinity);
+      if (shelf === 'bargain' || shelf === 'sell') return (shelf !== 'sell' || C.BARGAINS[id].price < 0) && bargainAvailable(run, id);
+      return true;
+    });
+    if (entries.length > 1 && previous) entries = entries.filter(id => id !== previous.id);
+    if (!entries.length) return null;
+    const counts = shelf === 'lore' ? run.lore || {} : C.relicCounts(shelf === 'rite' ? run.ritebook : shelf === 'pact' ? run.pacts || [] : bargainsAt(run));
     const weights = entries.map(id => Math.pow(C.STACK_FADE, Engine.copies(counts, id)));
     let ticket = rng() * weights.reduce((sum, weight) => sum + weight, 0);
     const i = weights.findIndex(weight => (ticket -= weight) < 0);
-    return { kind: 'rite', id: entries[i < 0 ? 0 : i] };
+    return { kind: shelf === 'sell' ? 'bargain' : shelf, id: entries[i < 0 ? 0 : i] };
   }
 
   function openReading(run) {
     if (run.mode !== 'run') return;
     const mind = mindOf(run);
-    const types = mind === 'broken' || mind === 'shaken' ? [] : ['rite', 'rite', 'mutation'];
+    const types = mind === 'broken' || mind === 'shaken' ? ['sell'] : ['rite', 'rite', 'mutation', 'lore', 'bargain'];
+    if (types.length > 1 && run.act >= 2) types.push('pact');
     if (mind === 'lucid') types.push('extra');
-    run.pending = { types, shelves: types.map((type, i) => readingDraw(run, type, i)), sold: [], asked: [] };
+    const shelves = [];
+    for (const [i, type] of types.entries()) shelves.push(readingDraw(run, type, i, i === 1 ? shelves[0] : null));
+    run.pending = { types, shelves, sold: [], asked: [] };
     run.screen = 'reading';
   }
 
-  const readingItem = card => card.kind === 'mutation' ? C.MUTATIONS[card.id] : card.kind === 'changed' ? C.CHANGED : C.RITES[card.id];
-  const readingPriceLine = (run, i) => readingPrice(run, i) + ' sanity';
+  const readingItem = card => ({
+    mutation: C.MUTATIONS, changed: { changed: C.CHANGED }, rite: C.RITES, lore: C.LORE, bargain: C.BARGAINS, pact: C.PACTS,
+  })[card.kind]?.[card.id || card.kind];
+  function readingPriceLine(run, i) {
+    const card = run.pending.shelves[i], cost = readingPrice(run, i);
+    if (card.kind === 'lore') return `${cost} off the limit`;
+    if (card.kind === 'pact') return `${cost} sanity per floor`;
+    return cost < 0 ? `Gain ${-cost} sanity` : `${cost} sanity`;
+  }
   function readingPrice(run, i) {
     const card = run.screen === 'reading' && run.pending.shelves[i];
     if (!card) return null;
     const deep = run.act >= 4;
+    if (card.kind === 'lore') return C.LORE[card.id].limit;
+    if (card.kind === 'bargain') return C.BARGAINS[card.id].price;
+    if (card.kind === 'pact') return C.PACTS[card.id].upkeep;
     if (card.kind === 'rite') return C.RITES[card.id].buy + (deep ? C.READING.deep : 0);
     return (card.kind === 'changed' ? C.CHANGED.price : C.MUTATION.price) + (deep ? C.MUTATION.deep : 0);
   }
@@ -876,7 +946,13 @@
     if (run.screen !== 'reading' || !run.pending.shelves[i] || run.pending.sold[i]) return 'This shelf is empty.';
     const card = run.pending.shelves[i];
     if (!ask && card.kind === 'mutation' && !run.army.some(u => u.uid === card.uid && C.MUTATIONS[card.id].fits(u.type) && !u.quirks.includes(card.id))) return 'This role can no longer take the mutation.';
-    if (run.sanity <= (ask ? C.READING.reroll : readingPrice(run, i))) return 'Keep at least one sanity.';
+    if (!ask && card.kind === 'lore') {
+      if (loreCount(run, card.id) >= (C.LORE[card.id].max || Infinity)) return 'You have read all this page teaches.';
+      return run.maxSanity - readingPrice(run, i) < C.SANITY.limitFloor ? `Keep a limit of at least ${C.SANITY.limitFloor}.` : null;
+    }
+    if (!ask && card.kind === 'bargain' && !bargainAvailable(run, card.id)) return 'The bargain is closed.';
+    const price = ask ? C.READING.reroll : readingPrice(run, i);
+    if (price >= 0 && run.sanity <= price) return 'Keep at least one sanity.';
     return null;
   }
 
@@ -884,19 +960,36 @@
     if (readingWhy(run, i, true)) return false;
     const p = run.pending;
     p.asked[i] = (p.asked[i] || 0) + 1;
-    const next = readingDraw(run, p.types[i], i + p.asked[i] * p.types.length);
+    const next = readingDraw(run, p.types[i], i + p.asked[i] * p.types.length, p.shelves[i]);
     p.shelves[i] = next;
     sanity(run, -C.READING.reroll);
     return true;
   }
 
-  function buyReading(run, i) {
+  function buyReading(run, i, slot) {
     if (readingWhy(run, i)) return null;
     const card = run.pending.shelves[i];
-    sanity(run, -readingPrice(run, i));
+    const price = readingPrice(run, i);
+    if (card.kind === 'bargain' && card.id === 'tradeOrdeal') {
+      const choices = bargainChoices(run);
+      if (choices.length === 1) [slot] = choices;
+      if (!choices.includes(slot)) return null;
+      const next = ordealTrades(run, slot), current = run.ordeals[run.act];
+      const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'ordeals', 'bargain', run.act, bargainCount(run, card.id)));
+      (run.tradedOrdeals ||= []).push(current[slot]);
+      current[slot] = next[Math.floor(rng() * next.length)];
+      if (slot === 'id' && !terrorAt(run, C.ORDEAL_TERRORS.second)) current.second = null;
+    }
+    if (card.kind === 'lore') {
+      run.maxSanity -= price;
+      sanity(run, 0);
+    } else sanity(run, -price);
     run.pending.sold[i] = true;
     if (card.kind === 'mutation') run.army.find(u => u.uid === card.uid).quirks.push(card.id);
     else if (card.kind === 'changed') recruitUnit(run, card.type, 0).quirks.push(...card.quirks);
+    else if (card.kind === 'lore') (run.lore ||= {})[card.id] = loreCount(run, card.id) + 1;
+    else if (card.kind === 'pact') (run.pacts ||= []).push(card.id);
+    else if (card.kind === 'bargain') ((run.bargains ||= {})[run.act] ||= []).push(card.id);
     else run.ritebook.push(card.id);
     return readingItem(card).name;
   }
@@ -990,7 +1083,8 @@
     return n;
   }
   // Each expedition fields its own number (docs/EXPEDITIONS.md: the Kennel up to 20, the Works 10); C.CAP otherwise.
-  const fieldCap = run => (run && run.mode === 'run' && C.STARTS[run.startId] && C.STARTS[run.startId].cap) || C.CAP;
+  const fieldCap = run => run && run.mode === 'run'
+    ? ((C.STARTS[run.startId] && C.STARTS[run.startId].cap) || C.CAP) + pactCount(run, 'longTable') : C.CAP;
   // The pieces that set up on the board (its deploy squares, less the Volume's); a larger field waits in the kennel.
   const boardRoom = act => capacity(act || 1) - 1;
   // The strongest lineup the roster can field: its heaviest fieldCap pieces.
@@ -1222,6 +1316,8 @@
       const pool = (node.kind === 'elite' ? C.ELITES : C.ENCOUNTERS).filter(e => e.act === act);
       enc = pool[Math.floor(rand(run) * pool.length)];
     }
+    const soldHour = k === 'boss' && bargainCount(run, 'sellHour') > 0;
+    if (!soldHour) maxTurns += pactCount(run, 'borrowedHours') * C.PACTS.borrowedHours.turns;
     const hostSeed = (rand(run) * 4294967295) >>> 0;
     if (bossId && !C.SCALE_S.boss[act - 1]) host = { copy: bossId, kind: 'boss', act, seed: hostSeed };
     else {
@@ -1250,7 +1346,7 @@
     run.fight = {
       stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
-      board: board.id, maxTurns, twists, wake, wall, ordeals, seed: (rand(run) * 4294967295) >>> 0,
+      board: board.id, maxTurns, twists, wake, wall, ordeals, soldHour, seed: (rand(run) * 4294967295) >>> 0,
       host, lineup, game: null, bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
@@ -1324,6 +1420,9 @@
       if (mindOf(run) === 'broken') pmods.broken = C.SANITY.brokenShown;
       else if (shaken(run)) pmods.shaken = true;
       pmods.stare = 1;
+      if (loreCount(run, 'secondCatalogue')) pmods.secondCatalogue = loreCount(run, 'secondCatalogue');
+      if (f.soldHour) pmods.soldHour = true;
+      if (f.kind === 'boss' && bargainCount(run, 'sellFace')) pmods.sellFace = bargainCount(run, 'sellFace');
       if (run.ritebook && run.ritebook.length) pmods.rite = run.startId === 'order' ? 2 : 1;
     }
     // A field past the board's room (the Kennel's): the rest wait in the kennel, in lineup order.
@@ -1560,7 +1659,9 @@
         for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player', 'start'); if (id) f.startNotes.push({ kind: 'known', id }); }
         Engine.checkMaskContradictions(g, f.startNotes);
       }
-      const cost = g.pieces.filter(p => p.alive && p.owner === 'player' && Engine.abilityHeld(g, p, 'lidless')).length * C.MUTATION.lidless;
+      const face = sev.fired.filter(e => e.rule === 'sellFace').reduce((n, e) => n + (e.data.short || 0), 0);
+      const cost = g.pieces.filter(p => p.alive && p.owner === 'player' && Engine.abilityHeld(g, p, 'lidless')).length * C.MUTATION.lidless
+        - face * C.BARGAINS.sellFace.price;
       sanity(run, -cost);
       f.sanityLost += cost;
       const r = { notes: f.startNotes, sanityLoss: (f.ritePaidAtDeploy || 0) + cost, reveals: [], fired: sev.fired };
@@ -1989,7 +2090,8 @@
 
   /* The Mourner feels every loss of sanity, and learns what one of your hidden pieces is. */
   function grieve(run, res) {
-    if (!run.fight || !run.fight.grief || !(res.sanityLoss > 0)) return;
+    const threshold = loreCount(run, 'grammarGrief') ? C.LORE.grammarGrief.threshold : 1;
+    if (!run.fight || !run.fight.grief || !(res.sanityLoss >= threshold)) return;
     const g = run.fight.game;
     if (g.phase === 'over') return;
     const gev = Engine.withEvent(g, {}, e => {
@@ -2208,7 +2310,7 @@
     let found = [];
     if (won) {
       const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
-      const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1));
+      const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
       silver(run, total); summary.silver = total;
       // A master's fall gives back C.SANITY.bossWin, or bossSleep when it is destroyed before its wake fired (docs/SANITY.md
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
@@ -2235,7 +2337,7 @@
       if (f.field > 0 && !last) {
         const q = C.routLines(f.field).q, n = f.falls || 0;
         const call = n === 0 ? C.SANITY.rollCall.clean : n <= q ? C.SANITY.rollCall.few : 0;
-        if (call) { summary.rollCall = call + (fx.run.sanityPerWin || 0); heal += summary.rollCall; }
+        if (call) { summary.rollCall = call + (fx.run.sanityPerWin || 0) + loreCount(run, 'rollNames') * C.LORE.rollNames.roll; heal += summary.rollCall; }
       }
       if (heal) { sanity(run, heal); summary.sanity += heal; }
     } else {
@@ -2603,6 +2705,11 @@
       }
       // No free pieces come down the stair any more (pass 5.5): pieces come from rewards, recruits and the trader.
       // openStair stays only so that a save made on the stair screen can finish it.
+      if (run.pacts && run.pacts.length) {
+        run.pending = { pacts: run.pacts.slice(), broken: [] };
+        run.screen = 'pact-stair';
+        return;
+      }
     }
     run.screen = 'map';
   }
@@ -2639,6 +2746,31 @@
     return text;
   }
   function stairDone(run) { run.pending = null; run.screen = 'map'; }
+
+  function breakPact(run, i) {
+    if (run.screen !== 'pact-stair' || !run.pending.pacts[i] || run.pending.broken.includes(i)) return false;
+    run.pending.broken.push(i);
+    return true;
+  }
+
+  function settlePacts(run) {
+    if (run.screen !== 'pact-stair') return false;
+    const kept = [], p = run.pending;
+    for (const [i, id] of p.pacts.entries()) {
+      const item = C.PACTS[id];
+      if (!item) continue;
+      if (!p.broken.includes(i) && run.sanity > item.upkeep) {
+        sanity(run, -item.upkeep);
+        kept.push(id);
+      } else {
+        const strongest = run.army.filter(u => INFO[u.type].mover).sort((a, b) => INFO[b.type].rank - INFO[a.type].rank)[0];
+        if (strongest) strongest.quirks.push('marked');
+      }
+    }
+    run.pacts = kept;
+    stairDone(run);
+    return true;
+  }
   function recruitPick(run, idx) {
     if (idx != null && offerWhy(run, run.pending.offers[idx])) return null;
     const text = idx == null ? 'You go on alone.' : takeOffer(run, run.pending.offers[idx]);
@@ -2706,7 +2838,7 @@
    * SANITY.md 3.4), and the discount comes after the rise. */
   function servicePrice(run, what) {
     const sv = SERVICES[what];
-    if (!sv) return Infinity;
+    if (!sv || (what === 'rest' && pactCount(run, 'hungryShelf'))) return Infinity;
     return priceOf(run, what === 'rest' ? C.innPrice(run.innNights || 0) : sv.price);
   }
   const SERVICES = {
@@ -2944,7 +3076,7 @@
   }
 
   return {
-    cutMutation, openReading, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, riteCost, riteTargets,
+    bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,

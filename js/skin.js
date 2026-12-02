@@ -691,6 +691,107 @@
     p: { top: [M.brass.o, M.brass.h, M.brass.l], left: [M.brass.o, M.brass.l], right: [M.brass.o, M.brass.d], bottom: [M.brass.o, M.brass.d, M.brass.d] },
   });
 
+  // Animated prints on the pact cards. Each moves a step at the same scale as a tile on the board.
+  for (const id of ['hungryShelf', 'longTable', 'borrowedHours']) {
+    const width = 48, height = 40, frames = 6, sheet = grid(width * frames, height);
+    const oak = { o: '#100811', h: '#c2955e', l: '#805638', m: '#4d2e29', d: '#281921' };
+    const brass = { o: '#251722', h: '#e8c978', l: '#b78c51', m: '#85583f', d: '#4d3234' };
+    const bone = { o: '#311e2c', h: '#f0d5a1', l: '#c5a477', m: '#906f62', d: '#594151' };
+    const violet = { o: '#170c1c', h: '#c7a2c9', l: '#9e6da7', m: '#6e467d', d: '#3e2950' };
+    for (let tick = 0; tick < frames; tick++) {
+      const g = grid(width, height);
+      const bar = (x, y, w, h, c) => {
+        for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(g, xx, yy, c);
+      };
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const f = hash(x, y, 69), tile = Math.floor(x / 7 + y / 8);
+        const floor = y > 31;
+        let c = tile % 4 === 0 ? '#1d1424' : '#191222';
+        if (f < .15) c = floor ? '#443037' : '#2b1b2c';
+        if (floor && (y === 32 || (x + 2 * y) % 17 === 0)) c = '#2b222b';
+        if (f > .96 && (x * 5 + y + tick) % 7 === 0) c = '#695062';
+        put(g, x, y, c);
+      }
+      if (id === 'hungryShelf') {
+        bar(7, 5, 35, 29, '#100a13');
+        bar(7, 5, 2, 31, '#674435');
+        bar(39, 6, 3, 29, '#38252a');
+        bar(7, 5, 35, 2, '#8c6246');
+        for (const y of [14, 24, 33]) {
+          bar(7, y, 35, 2, y === 24 ? '#aa7860' : '#654333');
+          bar(8, y + 1, 33, 1, '#3c232b');
+        }
+        for (const [i, x] of [10, 13, 16, 19, 23, 26, 30, 34, 36].entries()) {
+          const height = 3 + i % 4, y = 14 - height;
+          bar(x, y, 2, height, ['#895748', '#b59557', '#573765', '#65433d'][i % 4]);
+          bar(x, y + 1, 1, 1, '#c49c72');
+        }
+        const gap = [1, 4, 7, 6, 3, 0][tick];
+        // The shelf breathes as it pulls a tiny vellum volume into its teeth.
+        bar(12, 24 - gap, 26, gap + 5, '#130913');
+        bar(13, 23 - gap, 24, 2, '#6b3e54');
+        bar(13, 28, 24, 3, '#62384d');
+        for (const x of [15, 19, 24, 29, 34]) {
+          bar(x, 25 - gap, 2, Math.min(3, gap + 1), '#c2a17a');
+          if (gap > 2) bar(x + 1, 27, 1, 2, '#a97e6f');
+        }
+        const bookX = [5, 8, 12, 16, 23, 29][tick];
+        if (tick < 5) {
+          bar(bookX, 22, 6, 3, '#cbad79');
+          bar(bookX, 22, 6, 1, '#eed398');
+          bar(bookX, 24, 6, 1, '#733c63');
+        }
+        bar(21, 18 - Math.floor(gap / 3), 5, 1, '#a96e88');
+        if (tick !== 5) bar(23, 18 - Math.floor(gap / 3), 1, 1, '#eed19f');
+      } else if (id === 'longTable') {
+        const chair = ['.BBB.', 'BB.BB', 'BB.BB', 'BB.BB', 'BBBBB', '.BBB.', '.B.B.', '.B.B.'];
+        for (const [i, x] of [9, 20, 32].entries()) {
+          shade(g, chair, { B: oak }, x, 14 + i % 2);
+          if (i < tick - 1 || tick === 5) {
+            const apparition = ['..VVV..', '.VVVVV.', '.VVV.V.', 'VVV..VV', 'VVVVVVV', 'VVVVVVV', '.VV.VV.'];
+            shade(g, apparition, { V: violet }, x - 1, 8 + (tick + i) % 2);
+            if (tick === 4) bar(x + 3, 11, 1, 1, '#edcdd9');
+          }
+        }
+        shade(g, ['....OOOOOOOOOOOOOOOOOOOOOOOO....', '..OOOOOOOOOOOOOOOOOOOOOOOOOOOO..', 'OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
+          'OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO', 'OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO', '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO.'], { O: oak }, 8, 23);
+        bar(12, 28, 3, 7, '#694331');
+        bar(34, 28, 3, 7, '#4e302a');
+        for (const [i, x] of [15, 24, 32].entries()) {
+          if (i > tick) continue;
+          bar(x - 2, 24, 5, 1, '#e3c088');
+          bar(x - 1, 25, 3, 1, '#aa7c58');
+        }
+        bar(22, 21, 2, 4, '#d2b785');
+        bar(22 + tick % 2, 19 - tick % 3, 1, 2 + tick % 3, '#ffca77');
+      } else {
+        // No clock hands. The last grains lift off the lower bowl just before the glass turns over.
+        const offset = [0, 0, 1, 2, 1, 0][tick];
+        shade(g, ['..BBBBBBBBBBBBBB..', 'BBBBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBBBB'], { B: brass }, 15, 5 + offset);
+        shade(g, ['BBBBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBBBB', '..BBBBBBBBBBBBBB..'], { B: brass }, 15, 32 + offset);
+        const profile = [7, 7, 6, 6, 5, 4, 3, 2, 1, 0, 0, 1, 2, 3, 4, 5, 6, 6, 7, 7];
+        for (const [i, n] of profile.entries()) {
+          const y = 10 + i + offset;
+          bar(23 - n, y, 2 * n + 3, 1, '#2c223b');
+          put(g, 22 - n, y, i % 4 ? '#927385' : '#caac9d');
+          put(g, 25 + n, y, '#4e385c');
+        }
+        for (let i = 0; i < 6; i++) {
+          const y = 13 + (i * 4 + 20 - tick * 2) % 18 + offset;
+          put(g, 23 + (i + tick) % 3, y, i % 2 ? '#d8a85c' : '#efcf8a');
+        }
+        bar(18, 11 + offset, 13, 1, '#77597c');
+        bar(21, 12 + offset, 8, 1, '#af8655');
+        bar(23, 13 + offset, 5, 1, '#c5a173');
+        if (tick < 5) bar(19, 29 + offset, 11, 1, '#997352');
+        put(g, 13 + tick, 21 - tick, '#bc9398');
+        put(g, 34 - tick, 19 + tick, '#ad88b0');
+      }
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) put(sheet, tick * width + x, y, g.px[y * width + x]);
+    }
+    I['pact-' + id] = sheet;
+  }
+
   // The chained lectern behind the grille. Six discrete frames turn a leaf, tip the chain and stutter the flames.
   I['reading-lectern'] = (() => {
     const width = 136, height = 62, frames = 6, strip = grid(width * frames, height);
@@ -727,6 +828,20 @@
       rect(0, 54, width, 8, '#18111a');
       rect(0, 55, width, 1, '#4b343a');
       for (let x = 6; x < width; x += 17) rect(x, 56, 1, 6, '#2a2029');
+
+      // When the leaf lifts, a shape leans out of the shelf behind it and opens one wrong-shaped eye.
+      const reach = [0, 2, 5, 8, 5, 1][frameIndex];
+      for (let i = 0; i < reach + 8; i++) {
+        const x = 44 + i, y = 36 - Math.round(Math.sin(i / 4) * 6) - Math.floor(reach / 3);
+        rect(x, y, 5, 3, '#0e0915');
+        put(g, x, y, '#392440');
+        if (i % 4 === 0) put(g, x + 2, y, '#67475a');
+      }
+      if (frameIndex === 2 || frameIndex === 3 || frameIndex === 4) {
+        rect(48, 22 - reach, 8, 3, '#28162f');
+        rect(49, 23 - reach, 6, 1, '#d3a4a0');
+        rect(51, 22 - reach, 1, 3, '#1d1423');
+      }
 
       // Oak lectern, iron chain and its brass lock.
       rect(54, 55, 38, 4, '#0c0912');

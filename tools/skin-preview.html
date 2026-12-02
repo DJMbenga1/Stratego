@@ -30,7 +30,9 @@
   for (const [k, a] of Object.entries(K.A)) add('frames', k, K.urls[k], a.g.w, a.g.h, 4);
   for (const [k, g] of Object.entries(K.I)) add('images', k, K.urls[k], g.w, g.h, k.startsWith('tex-') ? 2 : 4);
   for (const name of ['n_reading', 'i_rite_hour', 'i_rite_book', 'i_rite_aisle', 'i_rite_quiet', 'i_rite_name',
-    'i_rite_faces', 'i_gills', 'i_joints', 'i_lidless', 'i_hunger', 'i_changed']) {
+    'i_rite_faces', 'i_gills', 'i_joints', 'i_lidless', 'i_hunger', 'i_changed', 'i_lore_catalogue',
+    'i_lore_grammar', 'i_lore_names', 'i_bargain_trade', 'i_bargain_sleep', 'i_bargain_face', 'i_bargain_hour',
+    'i_pact_shelf', 'i_pact_table', 'i_pact_hours']) {
     const icon = FD.Sprites.resolve(name);
     add('images', name, FD.Sprites.url(name), icon.w, icon.h, 4);
   }

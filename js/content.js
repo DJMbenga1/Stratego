@@ -606,10 +606,42 @@
     rite.stack = { kind: 'add', line: n => `${n} copies of ${rite.name}: ${n} readings over the descent.` };
   }
 
+  const LORE = {
+    secondCatalogue: { name: 'The Second Catalogue', icon: 'i_lore_catalogue', limit: 6, max: 2, text: 'When your attack destroys a hidden horror, learn whether the square behind it holds a trap.' },
+    grammarGrief: { name: 'The Grammar of Grief', icon: 'i_lore_grammar', limit: 5, max: 1, threshold: 3, text: 'The Mourner and the Mare learn only from a loss of 3 sanity or more.' },
+    rollNames: { name: 'The Roll of Names', icon: 'i_lore_names', limit: 5, roll: 2, text: 'Recover 2 more sanity whenever the roll call pays.' },
+  };
+  const BARGAINS = {
+    tradeOrdeal: { name: 'Trade the ordeal', icon: 'i_bargain_trade', price: 8, text: 'Redeal the master’s ordeal from its own deck.' },
+    buySleep: { name: 'Buy its sleep', icon: 'i_bargain_sleep', price: 6, max: 1, turn: 20, text: 'The master cannot wake before turn 20.' },
+    sellFace: { name: 'Sell it a face', icon: 'i_bargain_face', price: -10, text: 'The master learns one of your hidden pieces at the start. If it cannot take a face, it takes 10 sanity.' },
+    sellHour: { name: 'Sell it an hour', icon: 'i_bargain_hour', price: -8, turn: 10, min: 20, text: 'The master’s fight ends 10 turns earlier, to a minimum of 20. Its limit cannot be extended.' },
+  };
+  const PACTS = {
+    hungryShelf: { name: 'The Hungry Shelf', icon: 'i_pact_shelf', upkeep: 4, silver: 15, text: 'Earn 15 more silver for every won fight. The inn closes to you.' },
+    longTable: { name: 'The Long Table', icon: 'i_pact_table', upkeep: 3, text: 'Field one more piece.' },
+    borrowedHours: { name: 'Borrowed Hours', icon: 'i_pact_hours', upkeep: 3, turns: 10, text: 'Fight 10 turns longer unless you sold the master an hour.' },
+  };
+  const STACK_LINES = {
+    secondCatalogue: n => `The Second Catalogue x${n}: read ${n} squares behind a hidden horror your attack destroys.`,
+    grammarGrief: n => `The Grammar of Grief x${n}: the masters’ threshold remains 3 sanity.`,
+    rollNames: n => `The Roll of Names x${n}: recover ${2 * n} more sanity on a roll call.`,
+    tradeOrdeal: n => `Trade the ordeal x${n}: redeal ${n} times, excluding past ordeals.`,
+    buySleep: n => `Buy its sleep x${n}: the master’s earliest wake remains turn 20.`,
+    sellFace: n => `Sell it a face x${n}: the master takes up to ${n} faces, or 10 sanity for each it cannot take.`,
+    sellHour: n => `Sell it an hour x${n}: shorten the limit by up to ${10 * n} turns, to a minimum of 20.`,
+    hungryShelf: n => `The Hungry Shelf x${n}: earn ${15 * n} more silver per win, with ${4 * n} sanity upkeep. The inn refuses you.`,
+    longTable: n => `The Long Table x${n}: field ${n} more pieces, with ${3 * n} sanity upkeep.`,
+    borrowedHours: n => `Borrowed Hours x${n}: add ${10 * n} turns, with ${3 * n} sanity upkeep.`,
+  };
+  for (const [id, item] of Object.entries({ ...LORE, ...BARGAINS, ...PACTS })) {
+    item.stack = { kind: item.max ? 'custom' : 'add', max: item.max, line: STACK_LINES[id] };
+  }
+
   const SANITY = { committal: 4, treatment: 2, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2,
     toll: { warlord: 3, captain: 3, colonel: 2, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1, martyr: 1, mine: 0, banner: 0 },
     tollHalf: 0.5, rout: { quarter: 1, half: 2 }, rollCall: { clean: 6, few: 3 }, stare: 1, listener: 1, wake: [2, 2, 3, 3, 4, 4],
-    bossSleep: 10, maxSteady: 6, lucid: 0.75, lucidMin: 24, brokenShown: 2 };
+    bossSleep: 10, maxSteady: 6, lucid: 0.75, lucidMin: 24, brokenShown: 2, limitFloor: 12 };
   // The inn (a trader's service): restore, its price, and the rise for every night already bought this descent, rounded
   // to 5 (30, 45, 70, 100, 150, 230), the Burglars' discount after the rise (docs/SANITY.md 3.4).
   const INN = { restore: 12, price: 30, rise: 1.5 };
@@ -938,6 +970,12 @@
     // says, so the box prints the twists it really has. The record is read only for the map, before a fight.
     if (g) {
       if (!g.wake) return null;
+      if (!g.awake && g.wake.notBefore > g.turnCount) {
+        const when = g.wake.when.kind === 'turn'
+          ? { kind: 'turn', n: Math.max(g.wake.when.n, g.wake.notBefore) }
+          : g.wake.when;
+        return Object.assign({}, g.wake, { when, left: null, awake: false, turn: 0 });
+      }
       const left = g.phase === 'deploy' && g.wake.when.half && !g.wake.need ? null : Engine.wakeLeft(g);
       return Object.assign({}, g.wake, { left, awake: !!g.awake, turn: g.wokeTurn || 0 });
     }
@@ -1762,6 +1800,10 @@
     RULE_NAMES[id] = mutation.name;
     RULE_ICON[id] = mutation.icon;
   }
+  RULE_NAMES.secondCatalogue = LORE.secondCatalogue.name;
+  RULE_ICON.secondCatalogue = LORE.secondCatalogue.icon;
+  RULE_NAMES.sellFace = BARGAINS.sellFace.name;
+  RULE_ICON.sellFace = BARGAINS.sellFace.icon;
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
@@ -1816,6 +1858,8 @@
     const nm = (g, id) => { const p = pc(g, id); return p ? short(p.owner, p.type) : 'piece'; };
     const whose = (side, observer) => (side === observer ? 'your' : 'their');
     return {
+      secondCatalogue: () => 'The Second Catalogue reads the squares behind the fallen horror.',
+      sellFace: e => e.data.short ? 'The master takes sanity for the face it could not find.' : 'The master collects the face it bought.',
       paleHunger: e => e.data.feed ? 'Pale Hunger feeds. You recover 1 sanity.' : 'Pale Hunger starts face up.',
       lidless: () => 'Lidless passes unseen through the Eye’s sight.',
       lateHour: () => 'The Late Hour puts the turn limit and tide ten turns farther off.',
@@ -2311,7 +2355,7 @@
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    READING, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    LORE, BARGAINS, PACTS, READING, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,

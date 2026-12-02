@@ -356,6 +356,8 @@ function playDescent(seed, kind, cfg) {
       out.offers.push({ screen: 'shop', floor: run.act, cards, pick: sold });
       // The Provisions shelf (pass 4): what each visit showed and bought, for the share of descents buying each.
       out.provisions = (out.provisions || []).concat(prov.map((o, i) => ({ floor: run.act, id: o.id, price: o.price, bought: (p.sold || []).indexOf('provision' + i) >= 0 })));
+    } else if (run.screen === 'pact-stair') {
+      Run.settlePacts(run);
     } else if (run.screen === 'reading') {
       Run.leave(run);
     } else if (run.screen === 'camp') {
