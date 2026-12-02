@@ -1138,6 +1138,7 @@
     document.body.classList.toggle('infight', page === 'run' && !!run && tab === 'game' && (!!ui.lastFight || run.screen === 'fight'));
     // The map and the board fill the window; the other panels fit round them.
     document.body.classList.toggle('fit', page === 'run' && !!run && !(tab === 'army' && run.mode === 'run') && (!!ui.lastFight || run.screen === 'fight' || run.screen === 'map'));
+    labelTips();
     renderModal();
     restrictedStacks();
     renderNotepad();
@@ -1164,12 +1165,12 @@
     return `<header class="box hud tabbed">
       <div class="act">Floor ${ROMAN[run.act - 1]}${run.depth ? ` <span class="depth-tag">Depth ${run.depth}</span>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
-        <button type="button" class="stat sanbar ${frac < C.SANITY.shaken ? 'low' : ''}" id="sanbar" data-act="sanity" title="Sanity: seeing horrors, the Eye in the Wall and Steel drain it, and a new floor does not refill it. Under a quarter one of your pieces starts each fight shown; at zero your pencil marks and Steel are gone until you rest.">
+        <button type="button" class="stat sanbar ${frac < C.SANITY.shaken ? 'low' : ''}" id="sanbar" data-act="sanity" data-tip="say:sanity" aria-label="Sanity ${run.sanity} of ${run.maxSanity}">
           ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:${(frac * 100).toFixed(1)}%"></span></span>
           <span class="num ${rolled('sanity', run.sanity)}">${run.sanity}<span class="dim">/${run.maxSanity}</span></span></button>
-        <button type="button" class="stat" data-act="sanity" title="Silver">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
-        ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" title="Parts, for refits after a won fight">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
-        ${run.rites ? `<span class="stat" title="Rites learned: raisings each fight">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
+        <button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
+        ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
+        ${run.rites ? `<span class="stat" data-tip="say:rites" tabindex="0">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
         <span class="relics">${run.relics.map(id => `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(C.RELICS[id].name)}">${spr(C.RELICS[id].icon, '', '◆')}</button>`).join('')}</span>
       </div>
       ${tabsHtml()}
@@ -1314,7 +1315,7 @@
       const info = NODE_INFO[node.kind];
       const icon = node.kind === 'boss' ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]);
       const label = node.kind === 'boss' ? boss.name : info.name;
-      nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'} title="${esc(label)}">
+      nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'} data-tip="node:${node.kind}" aria-label="${esc(label)}">
         <span class="plate">${icon}</span><span class="lbl">${esc(label)}</span></button>`;
     }
     const A = C.ACTS[run.act - 1];
@@ -2720,9 +2721,95 @@
     if (kind === 'hid') return INFO[a] ? hiddenKindTip(a) : '';
     if (kind === 'offer') { const o = offerOf(a, b); return o ? offerTip(o) : ''; }
     if (kind === 'report') return reportTip();
+    if (kind === 'say') return sayTip(a);
+    if (kind === 'node') return nodeTip(a);
+    if (kind === 'act') return actTip(el, a, b);
+    if (kind === 'note') return el.dataset.why ? `<p>${esc(el.dataset.why)}</p>` : '';
     // A relic in the bar: pointing at it says what it does (owner, 2 Dec 2026: on hover, not a click).
     if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>${relicNotes(a)}` : ''; }
     return '';
+  }
+  /* ---------- Everything says what it does when pointed at (owner, 2 Dec 2026) ----------
+   * The bar's counters (sayTip), every action button in a fight or its setup (actTip: the rule it comes from, by
+   * the relic or the party that gives it, with why it can't be used now), and anything else that had only a
+   * browser title (labelTips turns it into a details card). */
+  function sayTip(key) {
+    const li = list => `<ul class="facts">${list.map(x => `<li>${x}</li>`).join('')}</ul>`;
+    if (key === 'sanity') {
+      const low = Math.ceil(run.maxSanity * C.SANITY.shaken);
+      return tipHead('', spr('i_sanity', '', '✦'), 'Sanity', `${run.sanity} of ${run.maxSanity}`) + li([
+        'Seeing horrors, the Eye in the Wall and Steel drain it.',
+        `A new floor raises the limit by ${C.SANITY.maxPerFloor} and gives nothing back. Rest sites, the inn, a fallen master and some relics and events restore it.`,
+        `Under ${low} (a quarter), one of your pieces starts each fight face up.`,
+        'At zero, Steel and your pencil marks are gone until you rest. Sanity never ends a descent.']);
+    }
+    if (key === 'silver') return tipHead('', spr('i_silver', '', '$'), 'Silver', String(run.silver)) + li([
+      'Spent at the trader: new pieces, relics, provisions and services.',
+      'Comes from spoils (take silver instead of a card), ambushes, pieces you dismiss after they have fought, and some relics.']);
+    if (key === 'parts') return tipHead('', spr('i_gear', '', 'P'), 'Parts', String(run.parts || 0)) + li(['Won fights bring parts. Three parts buy a refit after a fight: a rank, armour (wins tied fights) or gears (moves two squares).']);
+    if (key === 'rites') return tipHead('', spr('i_rite', '', 'R'), 'Rites', `${run.rites + 1} raisings a fight`) + li(['Each master destroyed teaches one more raising a fight.']);
+    return '';
+  }
+  // A room on the map: what you find in it.
+  const NODE_TEXT = {
+    fight: 'A fight against the floor’s horrors. Win it to take one of the spoils.',
+    elite: 'A harder fight, with better spoils.',
+    boss: 'The floor’s master. Destroy it to go down the stair to the next floor.',
+    shop: 'The trader: pieces, relics, provisions and services, for silver.',
+    camp: 'A rest site: one night to rest (recover sanity), train (promote a piece) or study (teach an ability).',
+    event: 'Something unknown. You learn what it is when you go in.',
+    recruit: 'Someone who could join you: take one new piece into your army, or none.',
+  };
+  function nodeTip(kind) {
+    const info = NODE_INFO[kind];
+    if (!info) return '';
+    const boss = kind === 'boss' ? C.BOSSES[Run.bossOf(run, run.act)] : null;
+    return tipHead('', boss ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]), esc(boss ? boss.name : info.name), boss ? 'The master of the floor' : 'A room') + `<p>${esc(NODE_TEXT[kind] || '')}</p>`;
+  }
+  // The rule an action button stands for: the relic of yours that gives it, else your party's doctrine.
+  const ACT_RULES = { forward: ['forward', 'forcedMarch'], sleight: ['sleight'], raise: ['raise'], prod: ['prod'], survey: ['survey'], fortify: ['fortify'],
+    dispatch: ['lastDispatch'], scoutmode: ['scoutReport'], eyes: ['turnedEye'], trade: ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'], 'trade-go': ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'] };
+  function actTip(el, act, id) {
+    const label = (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*[A-Z]$/, '');
+    // Why it can't be used now (a disabled button's reason); an enabled one's old title only restated the rule.
+    const why = el.dataset.why && el.disabled ? `<p class="muted">${esc(el.dataset.why)}</p>` : '';
+    if (act === 'steel') {
+      const R = C.rulesInForce({ g: game(), startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: null, act: run.mode === 'run' ? run.act : 0 });
+      const st = R.yours.find(x => x.name === 'Steel');
+      return tipHead('', spr('i_steel', '', '!'), 'Steel', 'Nerve') + `<p>${esc(st ? st.text : 'This turn’s attack, if it would lose, draws back instead.')}</p>` + why;
+    }
+    const keys = ACT_RULES[act] || (act === 'action' && id ? [id] : null);
+    const out = [];
+    if (keys) {
+      for (const rid of run.relics || []) {
+        const r = C.RELICS[rid];
+        if (r && r.mods && keys.some(k => r.mods[k] != null)) out.push(tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>`);
+      }
+      const P = C.STARTS[run.startId];
+      const fromParty = P && P.doctrine && ((P.mods && keys.some(k => P.mods[k] != null)) || (act === 'raise' && run.startId === 'order'));
+      if (fromParty) out.unshift(tipHead('', spr('i_star', '', '★'), esc(P.doctrine.name), `${esc(P.name)}: your party’s rule`) + `<p>${esc(P.doctrine.text)}</p>`);
+    }
+    if (!out.length) {
+      const fixed = { shuffle: 'Deal your pieces a new setup within your rows.', start: 'Begin the fight with your pieces where they stand.', maskmode: 'Choose a piece of yours, then the rank it pretends to be. The horrors see the false rank until the piece fights or moves in a way that rank cannot.',
+        rulesin: 'Every rule in this fight: yours (your party, your relics, your nerve) and theirs (their doctrine, the master, the floor).', result: 'The fight’s result and what the horrors believed.', 'continue-fight': 'Back to the descent.', go: 'Lock the lineup and start the fight with your remembered setup.', lock: 'Lock the lineup, then arrange your pieces.' };
+      if (!fixed[act] && !why && !el.dataset.why) return '';
+      if (!fixed[act] && !why) return `<div class="tip-sub">${esc(label)}</div><p>${esc(el.dataset.why)}</p>`;
+      return `<div class="tip-sub">${esc(label)}</div>` + (fixed[act] ? `<p>${esc(fixed[act])}</p>` : '') + why;
+    }
+    return out.join('') + why;
+  }
+  // After each render: action buttons get their card, and any browser title becomes a details card instead.
+  function labelTips() {
+    let n = 0;
+    document.querySelectorAll('#screen .fight-acts [data-act], #screen .fight-info [data-act], #screen .acts [data-act]').forEach(b => {
+      if (b.dataset.tip || b.closest('.notepad') || b.classList.contains('rep-more')) return;
+      if (b.title) { b.dataset.why = b.title; b.removeAttribute('title'); }
+      b.dataset.tip = `act:${b.dataset.act}:${b.dataset.id || ''}`;
+    });
+    document.querySelectorAll('#screen [title]').forEach(e => {
+      if (e.dataset.tip) { e.removeAttribute('title'); return; }
+      e.dataset.why = e.title; e.removeAttribute('title'); e.dataset.tip = `note:${n++}`;
+    });
   }
   const tipKey = el => el.classList.contains('cell') ? `cell:${el.dataset.r}:${el.dataset.c}` : el.dataset.tip;
   function findTip(key) {

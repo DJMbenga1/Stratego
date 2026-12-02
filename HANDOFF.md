@@ -77,6 +77,9 @@ The owner asked why the reward pages were "clean and crisp in a game about desce
 ## Relics on hover (2 Dec 2026)
 A relic in the bar shows what it does in the details card when pointed at (`data-tip="relic:<id>"`, `tipHtml` kind `relic`: name, kind, rules, `relicNotes`); a click still opens its window, which is how a touch screen reads it.
 
+## Everything says what it does (2 Dec 2026)
+Owner: hovering over everything should say what it does. `sayTip` (sanity, silver, parts, rites in the bar), `nodeTip` (map rooms), `actTip` (every action button in a fight or its setup: the relic or party rule behind it via `ACT_RULES`, Steel's rule, and why a disabled one can't be used), and `labelTips()` after each render, which turns any remaining browser `title` into a details card (`note:` tips). Also fixed: the separator style `.rule` (now `hr.rule`) clamped any report line of class `rule` to 18 px, so an armed ability's line and hint spilled out of the box on the left.
+
 ## The owner's decisions, in order (why things are the way they are)
 1. Lovecraftian pixel art; then Wrenhaven's lore, six floors and its horrors.
 2. Full mouse and keyboard control. Name: "None of Us May Wake".

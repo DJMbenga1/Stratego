@@ -100,7 +100,7 @@ body.fit .app {
 .paper b { color: #140e1a; }
 
 /* A brass rule with an eye at its middle: the separator between parts of a panel. */
-.rule {
+hr.rule {   /* only the separator: .rule also marks a rule's report line (ui.js), which this clamped to 18px */
   height: 18px; border: 0; margin: 6px 0;
   background: var(--sk-ornament) center / var(--sk-ornament-size) no-repeat, var(--sk-rule) center / var(--sk-rule-size) repeat-x;
 }
