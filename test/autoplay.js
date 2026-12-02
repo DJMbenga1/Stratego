@@ -76,6 +76,8 @@ function autoplay(seed, opts) {
       for (let i = 0; i < p.units.length; i++) if (smart ? movers() < 8 : rng() < 0.4) Run.buy(run, 'unit', i);
       for (let i = 0; i < p.relics.length; i++) if (rng() < 0.4) Run.buy(run, 'relic', i);
       Run.leave(run);
+    } else if (run.screen === 'reading') {
+      Run.leave(run);
     } else if (run.screen === 'camp') {
       const pr = run.army.filter(Run.canPromote);
       if (pr.length && !(smart && shaken()) && rng() < 0.5) Run.campTrain(run, pr[0].uid); else Run.campRest(run);

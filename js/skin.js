@@ -234,6 +234,28 @@
       put(g, W, 1, null); put(g, W, 2, null); put(g, W, 3, null); put(g, W + 1, 2, null); put(g, W + 1, 3, null);
     },
   });
+  // Pressed ash and linen, edged with the worn violet enamel of the forbidden archive.
+  A['ash-paper'] = frame({
+    t: 6, r: 6, b: 6, l: 6, e: 32, shadow: 2,
+    fill(x, y) {
+      const fibre = hash(Math.floor((x + y) % 32 / 4), y, 19);
+      if (fibre < .045 && x % 4 !== 3) return '#baaaa7';
+      if (hash(x, y, 23) > .91) return '#d7c9bd';
+      if (hash(x, y, 17) < .08) return '#c6b6ae';
+      return '#cfc0b6';
+    },
+    p: {
+      top: ['#160d19', '#a879a0', '#694160', '#3a233b', '#9f857f', '#dfd0bb'],
+      left: ['#160d19', '#926487', '#63385a', '#3a233b', '#9f857f', '#dfd0bb'],
+      bottom: ['#160d19', '#583653', '#42253b', '#271628', '#7d676c', '#bca99c'],
+      right: ['#160d19', '#583653', '#42253b', '#271628', '#7d676c', '#bca99c'],
+    },
+    post(g, w, h) {
+      for (const [x, y] of [[1, 1], [w - 5, 1], [1, h - 5], [w - 5, h - 5]]) {
+        shade(g, ['.BB.', 'B**B', 'B**B', '.BB.'], { B: M.brass }, x, y, M.brass);
+      }
+    },
+  });
   /* Offer cards by rarity (uncommon, rare, legendary): the same paper inside a band of the rarity's colour, lit from
    * the top left. The legendary has a second, brighter band, and the card steps between the two. */
   // The whole card takes the colour: its paper is tinted (pt: base, fibre, fleck), light enough for dark ink.
@@ -668,6 +690,94 @@
     t: 3, r: 2, b: 3, l: 2, e: 8, fill: M.brass.m,
     p: { top: [M.brass.o, M.brass.h, M.brass.l], left: [M.brass.o, M.brass.l], right: [M.brass.o, M.brass.d], bottom: [M.brass.o, M.brass.d, M.brass.d] },
   });
+
+  // The chained lectern behind the grille. Six discrete frames turn a leaf, tip the chain and stutter the flames.
+  I['reading-lectern'] = (() => {
+    const width = 136, height = 62, frames = 6, strip = grid(width * frames, height);
+    const paper = { o: '#594332', h: '#fff0c2', l: '#e3c583', m: '#bc945b', d: '#785139' };
+    const iron = { o: '#100d16', h: '#8a6674', l: '#634857', m: '#402f40', d: '#261e2b' };
+    const wood = { o: '#160d13', h: '#c99658', l: '#88603b', m: '#62412e', d: '#34232a' };
+    for (let frameIndex = 0; frameIndex < frames; frameIndex++) {
+      const g = grid(width, height);
+      const rect = (x, y, w, h, color) => {
+        for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) put(g, x + dx, y + dy, color);
+      };
+      // Lit edges alternate with the dark grain of the shelves behind the iron.
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const bx = (x + (Math.floor(y / 9) % 2 ? 7 : 0)) % 14;
+        const mortar = y % 9 === 8 || bx === 13;
+        const lamp = Math.min(Math.abs(x - 29), Math.abs(x - 103)) + Math.abs(y - 24);
+        const fleck = hash(x, y, 61);
+        let color = mortar ? '#0d0b14' : fleck < .19 ? '#272034' : '#211a2a';
+        if (!mortar && y % 9 === 0) color = '#302538';
+        if (!mortar && lamp < 26 && fleck < .46) color = y % 9 === 0 ? '#574036' : '#3b2b2d';
+        put(g, x, y, color);
+      }
+      for (let x = 7; x < width; x += 13) {
+        rect(x + 4, 2, 3, 51, '#130e1a');
+        rect(x, 0, 3, 54, iron.d);
+        rect(x, 0, 1, 54, '#685364');
+      }
+      for (const y of [4, 49]) {
+        rect(0, y, width, 4, iron.m);
+        rect(0, y, width, 1, iron.l);
+        rect(0, y + 3, width, 1, iron.o);
+        for (let x = 8; x < width; x += 13) rect(x, y + 1, 1, 1, '#b39382');
+      }
+      rect(0, 54, width, 8, '#18111a');
+      rect(0, 55, width, 1, '#4b343a');
+      for (let x = 6; x < width; x += 17) rect(x, 56, 1, 6, '#2a2029');
+
+      // Oak lectern, iron chain and its brass lock.
+      rect(54, 55, 38, 4, '#0c0912');
+      shade(g, ['...WWWW...', '..WWWWWW..', '..WWWWWW..', '...WWWW...', '...WWWW...', '...WWWW...',
+        '...WWWW...', '...WWWW...', '...WWWW...', '...WWWW...', '...WWWW...', '..WWWWWW..',
+        '.WWWWWWWW.', 'WWWWWWWWWW'], { W: wood }, 62, 39);
+      rect(65, 44, 1, 6, '#a67d4a');
+      shade(g, ['....WWWWWWWWWWWWWWW....', '..WWWWWWWWWWWWWWWWWWW..', '.WWWWWWWWWWWWWWWWWWWWW.',
+        'WWWWWWWWWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWWWWWWWWW', '.....WWWWWWWWWWWWW.....'], { W: wood }, 55, 34);
+      shade(g, ['..PPPPPPPP......PPPPPPPP..', '.PPPPPPPPPPP..PPPPPPPPPPP.', '.PPPPPPPPPPPPPPPPPPPPPPPP.',
+        'PPPPPPPPPPPPPPPPPPPPPPPPPP', 'PPPPPPPPPPPPPPPPPPPPPPPPPP', 'PPPPPPPPPPPPPPPPPPPPPPPPPP',
+        'PPPPPPPPPPPPPPPPPPPPPPPPPP', '.PPPPPPPPPPPPPPPPPPPPPPPP.'], { P: paper }, 53, 26);
+      for (let i = 0; i < 4; i++) {
+        rect(57, 28 + i * 2, 6 + i % 2, 1, '#85664e');
+        rect(69, 28 + i * 2, 5 + i % 3, 1, '#85664e');
+      }
+      rect(65, 29, 1, 7, '#7a5146');
+      const leafHeight = [0, 1, 4, 7, 3, 0][frameIndex];
+      for (let x = 0; x < 10 && leafHeight; x++) {
+        const y = 31 - Math.round(x * leafHeight / 9);
+        rect(65 + x, y, 1, 2, x > 5 ? '#fae0a0' : '#eac481');
+      }
+      for (let i = 0; i < 7; i++) {
+        const x = 76 + i * 2, y = 29 + i * 2 + ([2, 3].includes(frameIndex) && i > 3 ? -1 : 0);
+        rect(x, y, 3, 2, '#3b2938');
+        rect(x + 1, y, 1, 1, '#b59a8a');
+      }
+      rect(88, 42, 6, 5, '#180f16');
+      rect(88, 41, 5, 4, '#967343');
+      rect(88, 41, 5, 1, '#d7a761');
+      rect(91, 43, 1, 2, '#332035');
+
+      for (const [x, y, phase] of [[29, 26, 0], [103, 31, 2]]) {
+        rect(x - 4, y + 17, 9, 2, '#160f17');
+        rect(x - 2, y + 7, 5, 11, '#79543c');
+        rect(x - 2, y + 7, 2, 10, '#d8b77d');
+        rect(x + 1, y + 9, 1, 5, '#aa8451');
+        const tip = [4, 2, 3, 1, 3, 2][(frameIndex + phase) % frames];
+        rect(x, y + tip, 1, 7 - tip, '#f2a93b');
+        rect(x - 1, y + 5, 3, 2, '#e98b39');
+        rect(x, y + 5, 1, 1, '#fff0c2');
+      }
+      for (let i = 0; i < 10; i++) {
+        const x = 17 + (i * 41 + frameIndex) % 105;
+        const y = 10 + (i * 23 + 30 - frameIndex) % 42;
+        if ((i + frameIndex) % 3) put(g, x, y, i % 3 ? '#9c735d' : '#654559');
+      }
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) put(strip, frameIndex * width + x, y, g.px[y * width + x]);
+    }
+    return strip;
+  })();
 
   /* The title: the service stair under the circulation desk, seen through its stone arch. Something waits
    * on the stair. Two candles; frame 0-2 move the flames, frame 3 is the thing blinking. */

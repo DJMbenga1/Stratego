@@ -183,7 +183,7 @@ test('each trade hint names the reach its source offers (beside it, or within tw
       prep: s => { s.memo.player.coveredPit = { id: 'p0', on: 0 }; } },
     elasticDefense: { P: [['banner', 5, 3], ['major', 5, 4], ['colonel', 5, 5], ['runner', 7, 7]], mods: { elasticDefense: true }, prep: () => {} },
   };
-  assert.deepEqual(Object.keys(cases).sort(), Engine.TRADES.map(t => t.id).sort(), 'every trade source is checked');
+  assert.deepEqual(Object.keys(cases).sort(), Engine.TRADES.filter(t => t.action !== 'rite').map(t => t.id).sort(), 'every trade source is checked');
   for (const [src, k] of Object.entries(cases)) {
     const s = hand(k.P, [['major', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: k.mods });
     k.prep(s);

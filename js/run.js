@@ -43,7 +43,7 @@
   // A save of version 4 to 7 is carried over by sanitize (MIN_VERSION, the migrate chain); an older one is not resumed (OLD_SAVE says why).
   // 8 since the sanity pass (docs/SANITY.md 15: run.innNights and run.floorRouted; on a fight under way f.field, f.falls,
   // f.down, f.tollPaid, f.fallOrder, f.stared, f.wakePaid and f.mind, each optional).
-  const VERSION = 8, MIN_VERSION = 4;
+  const VERSION = 9, MIN_VERSION = 4;
   const OLD_SAVE = 'That descent was saved by an older version of the game and cannot be resumed.';
   const canResume = saved => !!(saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= MIN_VERSION);
   /* A save, made safe to load: relic and ability ids this build does not know are dropped (from the relics, the
@@ -94,6 +94,8 @@
       run.pending = then || null; run.screen = then ? 'reward' : 'map';
     }
     if (run.mode === 'run') {
+      run.ritebook = Array.isArray(run.ritebook) ? run.ritebook.filter(id => Object.hasOwn(C.RITES, id)) : [];
+      if (run.screen === 'reading' && (!run.pending || !Array.isArray(run.pending.shelves))) openReading(run);
       drawState(run);
       run.raresOffered = run.raresOffered.filter(okRelic);
       run.legendsOffered = run.legendsOffered.filter(id => typeof id === 'string');
@@ -184,6 +186,11 @@
     if (v < 6) migrate6(run);
     if (v < 7) migrate7(run);
     if (v < 8) migrate8(run);
+    if (v < 9) {
+      run.ritebook = [];
+      run.rngState0 = run.rngState;
+      stockReadingRooms(run, run.map);
+    }
     run.version = VERSION;
   }
   /* A save of version 7 (before the sanity pass): no nights at the inn are counted, the floor is taken as steady, and a
@@ -246,7 +253,7 @@
     const run = {
       version: VERSION, mode: 'run', startId, startName: start.name,
       depth: Math.max(0, Math.min(C.DEPTHS.length, opts.depth | 0)),
-      rngState: seed0,
+      rngState: seed0, rngState0: seed0, ritebook: [],
       act: 1, map: null, pos: null,
       army: [], nextUid: 1, relics: start.relics.slice(),
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
@@ -783,8 +790,125 @@
         }
       }
     }
-    return { act: run.act, rows };
+    const map = { act: run.act, rows };
+    stockReadingRooms(run, map);
+    return map;
   }
+  // Deal rooms on their own stream. Keep each required stop and leave routes around the grille.
+  function stockReadingRooms(run, map) {
+    if (!map || !Array.isArray(map.rows)) return;
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'reading rooms', map.act));
+    const rows = map.rows.slice(1, -1);
+    const candidates = rows.flatMap(row => row.filter((n, i) => !n.visited && n.id !== run.pos &&
+      ['fight', 'recruit'].includes(n.kind) && ![row[i - 1], row[i + 1]].some(q => q && q.kind === 'shop')));
+    if (!candidates.length) {
+      // A densely stocked floor can leave no room to convert. Add a side room with an incoming route.
+      const available = rows.filter(r => r.length && !r.some(n => n.visited || n.id === run.pos));
+      const row = available.find(r => r[0].kind !== 'shop' || r.at(-1).kind !== 'shop') || available[0];
+      if (!row) return;
+      if (row[0].kind === 'shop' && row.at(-1).kind === 'shop') {
+        const j = row.findIndex(n => n.kind !== 'shop');
+        if (j > 0) {
+          [row[0].x, row[j].x] = [row[j].x, row[0].x];
+          [row[0], row[j]] = [row[j], row[0]];
+        }
+      }
+      const i = row[0].row, left = row[0].kind !== 'shop';
+      const x = left ? row[0].x / 2 : (row.at(-1).x + 1) / 2;
+      const nearest = nodes => nodes.reduce((a, b) => Math.abs(a.x - x) < Math.abs(b.x - x) ? a : b);
+      const node = { id: `${map.act}-reading`, row: i, x, kind: 'reading', links: [nearest(map.rows[i + 1]).id] };
+      if (left) row.unshift(node); else row.push(node);
+      nearest(map.rows[i - 1]).links.push(node.id);
+      return;
+    }
+    const first = candidates.splice(Math.floor(rng() * candidates.length), 1)[0];
+    first.kind = 'reading';
+    for (const n of candidates) {
+      const odds = n.row === 1 ? 12.5 / 112.5 : 5 / 105;
+      if (rng() < odds) { n.kind = 'reading'; break; }
+    }
+  }
+
+  function readingDraw(run, shelf, nonce) {
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'reading', run.act, run.pos, shelf, nonce));
+    if (shelf === 'extra') shelf = rng() < 0.5 ? 'changed' : 'mutation';
+    if (shelf === 'changed') {
+      const types = ['major', 'sapper', 'major', 'colonel', 'sapper', 'major', 'colonel'];
+      const type = types[Math.floor(rng() * types.length)];
+      const rare = ['slayer', 'iron', 'shade'].filter(id => C.QUIRKS[id].fits(type));
+      const mutations = Object.keys(C.MUTATIONS);
+      return { kind: 'changed', type, quirks: [rare[Math.floor(rng() * rare.length)], mutations[Math.floor(rng() * mutations.length)]] };
+    }
+    if (shelf === 'mutation') {
+      const pairs = run.army.flatMap(u => Object.entries(C.MUTATIONS).filter(([id, m]) => m.fits(u.type) && !u.quirks.includes(id))
+        .map(([id]) => ({ kind: 'mutation', uid: u.uid, id })));
+      return pairs[Math.floor(rng() * pairs.length)] || null;
+    }
+    if (shelf !== 'rite') return null;
+    const entries = Object.keys(C.RITES);
+    const counts = C.relicCounts(run.ritebook);
+    const weights = entries.map(id => Math.pow(C.STACK_FADE, Engine.copies(counts, id)));
+    let ticket = rng() * weights.reduce((sum, weight) => sum + weight, 0);
+    const i = weights.findIndex(weight => (ticket -= weight) < 0);
+    return { kind: 'rite', id: entries[i < 0 ? 0 : i] };
+  }
+
+  function openReading(run) {
+    if (run.mode !== 'run') return;
+    const mind = mindOf(run);
+    const types = mind === 'broken' || mind === 'shaken' ? [] : ['rite', 'rite', 'mutation'];
+    if (mind === 'lucid') types.push('extra');
+    run.pending = { types, shelves: types.map((type, i) => readingDraw(run, type, i)), sold: [], asked: [] };
+    run.screen = 'reading';
+  }
+
+  const readingItem = card => card.kind === 'mutation' ? C.MUTATIONS[card.id] : card.kind === 'changed' ? C.CHANGED : C.RITES[card.id];
+  const readingPriceLine = (run, i) => readingPrice(run, i) + ' sanity';
+  function readingPrice(run, i) {
+    const card = run.screen === 'reading' && run.pending.shelves[i];
+    if (!card) return null;
+    const deep = run.act >= 4;
+    if (card.kind === 'rite') return C.RITES[card.id].buy + (deep ? C.READING.deep : 0);
+    return (card.kind === 'changed' ? C.CHANGED.price : C.MUTATION.price) + (deep ? C.MUTATION.deep : 0);
+  }
+
+  function readingWhy(run, i, ask = false) {
+    if (run.screen !== 'reading' || !run.pending.shelves[i] || run.pending.sold[i]) return 'This shelf is empty.';
+    const card = run.pending.shelves[i];
+    if (!ask && card.kind === 'mutation' && !run.army.some(u => u.uid === card.uid && C.MUTATIONS[card.id].fits(u.type) && !u.quirks.includes(card.id))) return 'This role can no longer take the mutation.';
+    if (run.sanity <= (ask ? C.READING.reroll : readingPrice(run, i))) return 'Keep at least one sanity.';
+    return null;
+  }
+
+  function askReading(run, i) {
+    if (readingWhy(run, i, true)) return false;
+    const p = run.pending;
+    p.asked[i] = (p.asked[i] || 0) + 1;
+    const next = readingDraw(run, p.types[i], i + p.asked[i] * p.types.length);
+    p.shelves[i] = next;
+    sanity(run, -C.READING.reroll);
+    return true;
+  }
+
+  function buyReading(run, i) {
+    if (readingWhy(run, i)) return null;
+    const card = run.pending.shelves[i];
+    sanity(run, -readingPrice(run, i));
+    run.pending.sold[i] = true;
+    if (card.kind === 'mutation') run.army.find(u => u.uid === card.uid).quirks.push(card.id);
+    else if (card.kind === 'changed') recruitUnit(run, card.type, 0).quirks.push(...card.quirks);
+    else run.ritebook.push(card.id);
+    return readingItem(card).name;
+  }
+
+  function cutMutation(run, uid, id) {
+    const unit = run.army.find(u => u.uid === uid);
+    if (run.screen !== 'camp' || run.sanity < C.MUTATION.cut || !C.MUTATIONS[id] || !unit || !unit.quirks.includes(id)) return false;
+    unit.quirks = unit.quirks.filter(q => q !== id);
+    sanity(run, -C.MUTATION.cut);
+    return true;
+  }
+
   function allNodes(run) { return run.map.rows.flat(); }
   function nodeById(run, id) { return allNodes(run).find(n => n.id === id) || null; }
   function availableNodes(run) {
@@ -804,6 +928,7 @@
     run.stats.nodes++;
     run.result = null;
     if (node.kind === 'fight' || node.kind === 'elite' || node.kind === 'boss') return setupFight(run, node);
+    if (node.kind === 'reading') return openReading(run);
     if (node.kind === 'shop') return openShop(run);
     if (node.kind === 'camp') { run.screen = 'camp'; run.pending = { used: false }; return; }
     if (node.kind === 'recruit') { run.screen = 'recruit'; run.pending = { offers: unitOffers(run, 3, ABILITY_CHANCE.recruit) }; return; }
@@ -1113,6 +1238,15 @@
       host = hostList(run, k, act, hostSeed, enc, base, ordeals);
     }
     const lineup = defaultFielded(run);
+    const jointed = run.army.filter(u => u.quirks.includes('manyJointed')).map(u => u.uid);
+    const front = Math.min(fieldCap(run), Engine.BOARDS[board.id].cols);
+    const required = jointed.slice(0, front);
+    for (const uid of required) {
+      if (lineup.includes(uid)) continue;
+      const i = lineup.findLastIndex(id => !required.includes(id));
+      if (lineup.length < fieldCap(run)) lineup.push(uid);
+      else if (i >= 0) lineup[i] = uid;
+    }
     run.fight = {
       stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
@@ -1142,6 +1276,8 @@
   }
   function benchRemove(run, uid) {
     if (!inLineup(run) || run.fight.lineup.indexOf(uid) < 0) return false;
+    if (run.army.find(u => u.uid === uid).quirks.includes('manyJointed') &&
+        !run.army.some(u => u.quirks.includes('manyJointed') && !run.fight.lineup.includes(u.uid))) return false;
     run.fight.lineup = run.fight.lineup.filter(x => x !== uid); syncBench(run);
     return true;
   }
@@ -1157,13 +1293,17 @@
   function lockWhy(run) {
     if (!inLineup(run)) return 'The lineup is locked.';
     const units = unitsOf(run, run.fight.lineup);
+    const jointed = units.filter(u => u.quirks.includes('manyJointed')).length;
+    const total = run.army.filter(u => u.quirks.includes('manyJointed')).length;
+    const front = Math.min(fieldCap(run), Engine.BOARDS[run.fight.board].cols);
+    if (jointed !== Math.min(front, total)) return 'Many-jointed pieces must fill the front row before they can wait on the bench.';
     if (units.length > fieldCap(run)) return `${units.length} of ${fieldCap(run)}: take one out first`;
     if (!units.some(u => INFO[u.type].mover)) return 'Field at least one piece that moves.';
     return null;
   }
   /* The fight's game for a lineup and the host it meets, with no piece on it yet. */
   function fightGame(run, units, enemyArmy) {
-    units = units.slice();
+    units = units.slice().sort((a, b) => Number(b.quirks.includes('manyJointed')) - Number(a.quirks.includes('manyJointed')));
     const fielded = units.map(u => u.uid);
     const f = run.fight, fx = effects(run);
     // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
@@ -1184,6 +1324,7 @@
       if (mindOf(run) === 'broken') pmods.broken = C.SANITY.brokenShown;
       else if (shaken(run)) pmods.shaken = true;
       pmods.stare = 1;
+      if (run.ritebook && run.ritebook.length) pmods.rite = run.startId === 'order' ? 2 : 1;
     }
     // A field past the board's room (the Kennel's): the rest wait in the kennel, in lineup order.
     const room = boardRoom(run.act);
@@ -1247,7 +1388,8 @@
     if (!g.aiPlan) delete g.aiPlan;
     else if (tp) { g.aiPlan.temper = tp.temper; if (tp.mirror) g.aiPlan.mirror = true; rememberTemper(run, tp.temper); }
     if (setup.plan) remember(run, { floor: run.act || 1, board: f.board, tpl: setup.tpl, r: setup.plan.vol.r, c: setup.plan.vol.c });
-    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), units.slice(0, boardRoom(run.act))));
+    const placed = units.slice().sort((a, b) => Number(b.quirks.includes('manyJointed')) - Number(a.quirks.includes('manyJointed'))).slice(0, boardRoom(run.act));
+    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), placed, Engine.frontRow(g, 'player')));
     // The Grand Army's order of the day: the last one given, until it is changed at placement (O).
     if (g.mods.player.orders) Engine.deployAction(g, 'player', 'orders', Engine.ORDERS.indexOf(run.lastOrder) >= 0 ? run.lastOrder : 'hold');
     f.game = g;
@@ -1363,14 +1505,25 @@
     if (m.lull.length > MEMO_LULL) m.lull.splice(0, m.lull.length - MEMO_LULL);
   }
 
-  function withUnits(layout, units) {
+  function withUnits(layout, units, front) {
     const left = units.slice();
-    return layout.map(it => {
+    const placed = layout.map(it => {
       if (it.type === 'banner') return Object.assign({}, it, { unit: 'tome', quirks: [] });
       const i = left.findIndex(u => u.type === it.type);
       const u = left.splice(i, 1)[0];
       return Object.assign({}, it, { unit: u.uid, quirks: u.quirks.slice() });
     });
+    for (const p of placed.filter(x => front != null && x.r !== front && x.quirks.includes('manyJointed'))) {
+      const swap = placed.find(x => x.r === front && !x.quirks.includes('manyJointed'));
+      if (!swap) {
+        const c = Array.from({ length: 8 }, (_, col) => col).find(col => !placed.some(x => x.r === front && x.c === col));
+        if (c != null) { p.r = front; p.c = c; }
+      } else {
+        [p.r, swap.r] = [swap.r, p.r];
+        [p.c, swap.c] = [swap.c, p.c];
+      }
+    }
+    return placed;
   }
 
   function reshuffle(run) {
@@ -1383,7 +1536,7 @@
     const f = run.fight;
     f.shuffles = (f.shuffles || 0) + 1;
     const rng = f.seed > 0 ? Engine.makeRng(Engine.hashOf(f.seed, 'shuffle', f.shuffles)) : rngOf(run);
-    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, rng), units));
+    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, rng), units, Engine.frontRow(g, 'player')));
     for (const m of masks) { const p = g.pieces.find(x => x.owner === 'player' && x.unit === m.unit); if (p) p.mask = m.mask; }
   }
 
@@ -1399,6 +1552,7 @@
     // The Dig's buried finds: hidden in the walls as the fight begins (the walls laid at placement included).
     if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, effects(run).run.buried);
     f.startNotes = Engine.startBattle(g, sev);
+    if (f.ritePaidAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - 1);
     // Old Habits' record: where each of your pieces stood as this fight left deployment (read by the next master's).
     recordSetup(run, g);
     const res = Engine.withEvent(g, sev, () => {
@@ -1406,7 +1560,10 @@
         for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player', 'start'); if (id) f.startNotes.push({ kind: 'known', id }); }
         Engine.checkMaskContradictions(g, f.startNotes);
       }
-      const r = { notes: f.startNotes, sanityLoss: 0, reveals: [], fired: sev.fired };
+      const cost = g.pieces.filter(p => p.alive && p.owner === 'player' && Engine.abilityHeld(g, p, 'lidless')).length * C.MUTATION.lidless;
+      sanity(run, -cost);
+      f.sanityLost += cost;
+      const r = { notes: f.startNotes, sanityLoss: (f.ritePaidAtDeploy || 0) + cost, reveals: [], fired: sev.fired };
       r.eyeSeen = Engine.eyesLook(g);
       return r;
     });
@@ -1507,6 +1664,11 @@
       sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; ev.lanternSanity = cost;
     }
     ev.sanityLoss = res.sanityLoss;
+    if (run.mode === 'run' && ev.side === 'player' && ev.attack && !ev.attack.defWasRevealed &&
+        ev.attack.result === 'attacker' && Engine.abilityHeld(g, Engine.byId(g, ev.pieceId), 'paleHunger')) {
+      sanity(run, C.MUTATION.hunger);
+      ev.fired.push({ rule: 'paleHunger', side: 'player', data: { feed: true }, ids: [ev.pieceId], seen: 'all' });
+    }
     treat(run, ev);
     commit(run, ev);
     // A tunnel under a buried find uncovers it (the square passed under).
@@ -1603,7 +1765,63 @@
    * shows (a prodded trap) costs the sighting's sanity, as every sighting does. Returns the event, or null when it
    * is not allowed. (Raise goes through Run.raise, which pays its sanity.) A turn-using action (Prod) passes the
    * turn: the horrors move next. */
+  function riteCost(run, id) {
+    const lucid = mindOf(run) === 'lucid' && !(run.fight && run.fight.ritesRead);
+    return C.RITES[id].read - (lucid ? 1 : 0);
+  }
+
+  function riteTargets(run, id) {
+    const f = run.fight, g = f && f.game, rite = C.RITES[id];
+    if (!g || !rite || !run.ritebook || !run.ritebook.includes(id) || run.sanity <= 0 || run.sanity < riteCost(run, id)) return [];
+    if (rite.kind === 'deploy') {
+      const room = Array.from({ length: g.cols }, (_, c) => c).filter(c => Engine.inZone(g, 'enemy', Engine.backRow(g, 'enemy'), c)).length;
+      return g.phase === 'deploy' && g.mods.player.rite > (f.ritesRead || 0) &&
+        !g.mods.player.clearedAisle && (g.armies.enemy.mine || 0) < room ? [{ id }] : [];
+    }
+    if (!Engine.canAction(g, 'player', 'rite')) return [];
+    return Engine.ACTIONS.rite.targets(Engine.viewFor(g, 'player'), 'player', id);
+  }
+
+  function readRite(run, target) {
+    const id = target && target.id;
+    if (!riteTargets(run, id).some(t => JSON.stringify(t) === JSON.stringify(target))) return null;
+    const f = run.fight, g = f.game, s0 = run.sanity, cost = riteCost(run, id);
+    const ev = id === 'clearedAisle' ? clearAisle(run) : Engine.useAction(g, 'player', 'rite', target);
+    if (!ev) return null;
+    sanity(run, -cost);
+    run.ritebook.splice(run.ritebook.indexOf(id), 1);
+    f.ritesRead = (f.ritesRead || 0) + 1;
+    f.sanityLost += cost;
+    ev.riteSanity = cost;
+    if (g.phase === 'deploy') f.ritePaidAtDeploy = cost;
+    else actionCosts(run, ev, s0);
+    return ev;
+  }
+
+  function clearAisle(run) {
+    const f = run.fight, g = f.game, pm = g.mods.player, plan = g.aiPlan;
+    const rng = Engine.makeRng(Engine.hashOf(f.seed, 'cleared aisle'));
+    const setup = AI.chooseHorrorSetup(Engine.viewFor(g, 'enemy'), 'enemy', rng, {
+      classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act, skill: f.skill,
+      opp: g.armies.player, oppMods: pm, temper: plan && plan.temper, memo: run.aiMemo,
+      wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null,
+      clearFront: true,
+    });
+    Engine.placeArmy(g, 'enemy', setup.layout);
+    if (g.turned) g.turned.ids = {};
+    markTurncoats(run, g);
+    g.aiPlan = AI.planOf(g, 'enemy', setup);
+    if (g.aiPlan && plan) {
+      g.aiPlan.temper = plan.temper;
+      if (plan.mirror) g.aiPlan.mirror = true;
+    }
+    pm.clearedAisle = true;
+    g.deployChoices.player = g.deployChoices.player.filter(choice => choice.id !== 'scout');
+    return { side: 'player', action: 'rite', fired: [{ rule: 'clearedAisle', side: 'player', ids: [], data: {}, seen: 'all' }], reveals: [], notes: [] };
+  }
+
   function useAction(run, id, target) {
+    if (id === 'rite') return readRite(run, target);
     const g = run.fight && run.fight.game;
     if (!g) return null;
     // Steel's price is the run's: refused when the sanity is not there, paid when it is used (the Mourner feels it).
@@ -1632,7 +1850,7 @@
   }
   function actionCosts(run, ev, s0) {
     planShuffled(run.fight && run.fight.game, ev);
-    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) };
+    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) };
     applyRevealCosts(run, ev.reveals, res);
     ev.sanityLoss = res.sanityLoss;
     treat(run, ev);
@@ -1693,10 +1911,11 @@
   /* The Listeners of theirs standing (their living seers, hidden or shown: the army column prints the count). */
   const listenersOf = g => g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length;
   /* What one of your pieces costs when it falls now, before the rout (the Listeners included): for the cards. */
-  function tollNow(run, type) {
+  function tollNow(run, type, quirks = []) {
     if (!run || run.mode !== 'run') return 0;
     const g = run.fight && run.fight.game;
-    return C.tollOf(run.startId, type) + (type !== 'mine' && g && g.pieces ? listenersOf(g) * C.SANITY.listener : 0);
+    const toll = g && g.memo && g.memo.player.quietMind ? 0 : C.tollOf(run.startId, type) + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
+    return toll + (type !== 'mine' && g && g.pieces ? listenersOf(g) * C.SANITY.listener : 0);
   }
   /* The house's drains on one event (a move, an action, the fight's start), charged into res.sanityLoss so the grief
    * masters feel them as one loss, and the fear of a Broken mind (s0: the sanity before the event).
@@ -1723,7 +1942,7 @@
     const listen = fresh.length ? listenersOf(g) * C.SANITY.listener : 0;
     for (const p of fresh) {
       f.falls = (f.falls || 0) + 1;
-      const toll = C.tollOf(run.startId, p.type), extra = p.type === 'mine' ? 0 : C.routOf(f.falls, f.field) + listen;
+      const toll = g.memo.player.quietMind ? 0 : C.tollOf(run.startId, p.type) + (p.quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0), extra = p.type === 'mine' ? 0 : C.routOf(f.falls, f.field) + listen;
       if (fx.run.tideDue) { (f.fallOrder = f.fallOrder || []).push({ id: p.id, type: p.type, toll, extra }); continue; }
       const n = toll + extra;
       if (!n) continue;
@@ -2725,6 +2944,7 @@
   }
 
   return {
+    cutMutation, openReading, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,

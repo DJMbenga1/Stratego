@@ -57,12 +57,12 @@
     const banner = pick(rng() < 0.75 && inner.length ? inner : backSquares, rng);
     put('banner', banner);
 
-    const guardOf = () => free.filter(f =>
+    const guardOf = () => free.filter(f => !opts.clearFront || f.r !== front).filter(f =>
       (f.r === banner.r + fwd && f.c === banner.c) || (f.r === banner.r && Math.abs(f.c - banner.c) === 1) ||
       (opts.wall && f.r === banner.r + fwd && Math.abs(f.c - banner.c) === 1));
     for (let i = 0; i < (army.mine || 0); i++) {
       const guard = guardOf();
-      const anywhere = free.filter(f => f.r !== front || rng() < 0.3);
+      const anywhere = free.filter(f => f.r !== front || (!opts.clearFront && rng() < 0.3));
       const sq = (opts.wall || rng() < (opts.spreadTraps ? 0.5 : 0.75)) && guard.length ? pick(guard, rng) : pick(anywhere.length ? anywhere : free, rng);
       put('mine', sq);
     }
@@ -205,7 +205,7 @@
     const layout = [], roleAt = new Map(), nests = [];
     const put = (type, sq, role) => { freeSet.delete(key(sq.r, sq.c)); layout.push({ type, r: sq.r, c: sq.c }); if (role) roleAt.set(key(sq.r, sq.c), role); };
     const freeList = () => free.filter(f => freeSet.has(key(f.r, f.c)));
-    const beside = sq => Engine.DIRS.map(([dr, dc]) => ({ r: sq.r + dr, c: sq.c + dc })).filter(q => isFree(q.r, q.c));
+    const beside = sq => Engine.DIRS.map(([dr, dc]) => ({ r: sq.r + dr, c: sq.c + dc })).filter(q => isFree(q.r, q.c) && (!opts.clearFront || q.r !== front));
     const near = (x, y) => Math.abs(x.r - y.r) + Math.abs(x.c - y.c) === 1;
 
     // The board's geometry: the back row, its corners, and the Lake shadow (front-row squares whose column has water
@@ -243,6 +243,7 @@
     let traps = army.mine || 0;
     const trapAt = sq => { put('mine', sq); traps--; };
     const away = () => {
+      if (opts.clearFront) return pick(freeList().filter(f => f.r !== front), rng);
       const fl = freeList().filter(f => !near(f, vol));
       const notFront = fl.filter(f => f.r !== front || rng() < SETUP.frontTrap);
       const list = notFront.length ? notFront : fl.length ? fl : freeList();

@@ -1410,3 +1410,62 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
   font: 400 22px/1 var(--px); color: rgba(244, 238, 216, 0.6); text-shadow: 2px 2px 0 #07060b;
 }
 .habit .spr, .habit canvas, .habit img { width: 22px; height: auto; opacity: 0.55; image-rendering: pixelated; display: block; }
+
+/* Sanity purchases use ash paper and violet plates. */
+.reading-card.paper { border-image: var(--sk-ash-paper); }
+.reading-head .art .spr { width: 48px; height: 48px; }
+.rite-impression {
+  position: absolute;
+  z-index: 8;
+  left: calc(50% - 24px);
+  top: calc(50% - 24px);
+  width: 48px;
+  height: 48px;
+  pointer-events: none;
+  animation: rite-impression var(--rite-time, 520ms) steps(5, end) forwards;
+}
+.rite-impression .spr { width: 100%; height: 100%; }
+@keyframes rite-impression {
+  from { transform: translate(var(--rite-x, 0px), 8px); opacity: 0; }
+  25% { transform: translateY(0); opacity: 1; }
+  65% { transform: translateY(-4px); opacity: 1; }
+  to { transform: translate(var(--rite-end, 0px), -12px); opacity: 0; }
+}
+.rite-impression[data-rite="misplacedBook"] { --rite-x: -24px; --rite-end: 24px; }
+.rite-impression[data-rite="exchangedFaces"] { --rite-x: 24px; --rite-end: -24px; }
+.rite-impression[data-rite="lateHour"] { --rite-time: 720ms; }
+.rite-impression[data-rite="trueName"] { --rite-time: 350ms; }
+@media (prefers-reduced-motion: reduce) {
+  .rite-impression { animation-duration: 1ms; }
+}
+
+/* Reading Room: the same floating catalogue cards and damp edges as spoils, with ash and violet fittings. */
+.card.reading-card { border-width: var(--sk-ash-paper-bw); }
+.card.reading-card .rb-ash {
+  border-image: var(--sk-tag-eld);
+  color: #f5e7df;
+  text-transform: uppercase;
+}
+.reading-controls { margin-top: auto; display: grid; gap: 8px; align-self: stretch; }
+.reading-controls .btn { justify-content: space-between; }
+.reading-head .reading-lectern {
+  display: block;
+  width: 272px;
+  height: 124px;
+  margin: 0 auto 8px;
+  border: solid;
+  border-width: var(--sk-inset-bw);
+  border-image: var(--sk-inset-open);
+  box-sizing: content-box;
+  background: var(--sk-reading-lectern) 0 0 / 1632px 124px no-repeat;
+  image-rendering: pixelated;
+  animation: reading-lectern 2.4s steps(6, end) infinite;
+}
+.reading-lectern.quick { animation-duration: 1.2s; }
+.reading-lectern.still { animation: none; }
+@keyframes reading-lectern {
+  to { background-position: -1632px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-head .reading-lectern { animation: none; }
+}

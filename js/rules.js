@@ -191,12 +191,22 @@
     });
 
     /* ---------- Faces known from the start ---------- */
+    defineRule({ id: 'lidless', quirk: 'lidless', seen: 'all' });
+    for (const id of ['gills', 'manyJointed']) defineRule({ id, quirk: id, seen: 'all' });
+    defineRule({
+      id: 'paleHunger', quirk: 'paleHunger', seen: 'all', depth: 1,
+      on: { fightStart(s, ctx, side, fx) {
+        fx.reveal(ctx.piece.id, 'paleHunger');
+        return { ids: [ctx.piece.id], data: { feed: false } };
+      } },
+    });
+
     // Marked: this piece starts every fight revealed.
     defineRule({
       id: 'marked', quirk: 'marked', depth: 1,
       on: {
         fightStart(s, ctx, side, fx) {
-          if (ctx.piece.revealed) return;
+          if (ctx.piece.revealed || Engine.abilityHeld(s, ctx.piece, 'lidless')) return;
           fx.reveal(ctx.piece.id, 'start');
           return { ids: [ctx.piece.id], data: { kind: 'marked' } };
         },
@@ -211,7 +221,7 @@
       on: {
         fightStart(s, ctx, side, fx) {
           const n = Math.max(1, Math.min(s.pieces.length, Engine.copies(s.mods[side], 'exposeOne')));
-          const mine = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && !Engine.hasQuirk(p, 'marked'));
+          const mine = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && !Engine.hasQuirk(p, 'marked') && !Engine.abilityHeld(s, p, 'lidless'));
           const out = [];
           for (let k = 0; k < n; k++) {
             const pool = k === 0 ? mine : mine.filter(p => p.type !== 'banner');
@@ -224,7 +234,7 @@
           if (n > 1) {
             const o = opponent(side), br = Engine.backRow(s, o);
             const hidden = s.pieces.filter(p => p.owner === o && p.alive && !p.revealed);
-            const theirs = hidden.filter(p => p.r !== br && !p.mask && p.type !== 'banner').sort((a, b) => (a.id < b.id ? -1 : 1));
+            const theirs = hidden.filter(p => p.r !== br && !p.mask && p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless')).sort((a, b) => (a.id < b.id ? -1 : 1));
             let left = hidden.length;
             for (let k = 1; k < n && theirs.length && left > 2; k++) {
               const q = theirs.splice(Math.floor(fx.rand() * theirs.length), 1)[0];
@@ -245,7 +255,7 @@
       on: {
         fightStart(s, ctx, side, fx) {
           const going = fx.pending();
-          const mine = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && p.type !== 'banner' && !Engine.hasQuirk(p, 'marked') && going.indexOf(p.id) < 0);
+          const mine = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && p.type !== 'banner' && !Engine.hasQuirk(p, 'marked') && !Engine.abilityHeld(s, p, 'lidless') && going.indexOf(p.id) < 0);
           if (!mine.length) return;
           const q = mine[Math.floor(fx.rand() * mine.length)];
           fx.reveal(q.id, 'start');
@@ -315,7 +325,7 @@
       on: {
         fightStart(s, ctx, side, fx) {
           const n = Math.min(3, s.mods[side].caseFiles || 0);
-          const pool = s.pieces.filter(p => p.owner === opponent(side) && p.alive && !p.revealed && p.type !== 'banner');
+          const pool = s.pieces.filter(p => p.owner === opponent(side) && p.alive && !p.revealed && p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless'));
           const out = [];
           for (let i = 0; i < n && pool.length; i++) {
             const p = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
@@ -1367,6 +1377,80 @@
       const free = ts.find(t => Engine.usesLeft(view, side, t.src) === Infinity);
       return free || ts[0] || null;
     };
+
+    for (const id of ['lateHour', 'misplacedBook', 'quietMind', 'trueName', 'exchangedFaces']) {
+      defineRule({ id, seen: 'all', mod: id });
+    }
+    defineRule({
+      id: 'clearedAisle', seen: 'all',
+      on: { deploy(s, ctx, side, fx) {
+        const foe = opponent(side), front = Engine.frontRow(s, foe);
+        for (const p of s.pieces.filter(p => p.owner === foe && p.r === front)) fx.learn(side, p.id, ['mine'], 'clearedAisle');
+        return { data: {} };
+      } },
+    });
+    const bookPartners = (s, side) => mine(s, side).filter(p => !p.revealed && !p.mask && !p.moved && !Engine.bound(s, p));
+    const hiddenFoe = (s, side) => s.pieces.filter(p => p.owner === opponent(side) && p.alive && !p.revealed && p.r !== Engine.backRow(s, p.owner));
+    Engine.defineTrade({
+      id: 'misplacedBook', action: 'rite', held: () => false, volume: true, trap: true,
+      eligible: (s, side) => bookPartners(s, side).map(p => p.id),
+      targets(view, side) {
+        if ((view.volumeMoves && view.volumeMoves[side]) > 0) return [];
+        const pool = bookPartners(view, side), book = pool.find(p => p.type === 'banner');
+        return book ? pool.filter(p => p !== book && tradeKeeps(view, side, { a: book.id, b: p.id }))
+          .map(p => ({ id: 'misplacedBook', a: book.id, b: p.id })) : [];
+      },
+    });
+    defineAction({
+      id: 'rite', key: 'V', kind: 'free', uses: m => m.rite || 0,
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].rite || 0) > 0,
+      targets(view, side, only) {
+        const m = view.memo[side];
+        const out = [];
+        if (!m.lateHour && !view.mods[side].soldHour) out.push({ id: 'lateHour' });
+        if (!m.quietMind) out.push({ id: 'quietMind' });
+        if (!m.trueName) for (const rank of [1, 2, 3, 4, 5, 6, 7, 'mine']) out.push({ id: 'trueName', rank });
+        if (mine(view, side).some(p => !p.revealed && p.type !== 'banner' && !Engine.abilityHeld(view, p, 'lidless'))) {
+          for (const p of hiddenFoe(view, side)) out.push({ id: 'exchangedFaces', piece: p.id });
+        }
+        out.push(...TRADES.find(t => t.id === 'misplacedBook').targets(view, side));
+        return only ? out.filter(t => t.id === only) : out;
+      },
+      apply(s, side, t, fx) {
+        const data = {}, ids = [];
+        switch (t.id) {
+          case 'lateHour':
+            s.maxTurns += 10;
+            if (s.tide && s.turnCount < s.tide) s.tide += 10;
+            fx.memo(side, 'lateHour', true);
+            break;
+          case 'quietMind':
+            fx.memo(side, 'quietMind', true);
+            break;
+          case 'trueName':
+            fx.memo(side, 'trueName', t.rank);
+            data.rank = t.rank;
+            break;
+          case 'misplacedBook': {
+            const trade = TRADES.find(x => x.id === t.id);
+            const candidates = trade.eligible(s, side);
+            if (!Engine.trade(s, side, t.a, t.b, candidates, t.id, trade)) return false;
+            // All eligible squares could have received the Volume. The identities of the pair stay private.
+            s.zones[opponent(side)].push({ ids: candidates, type: 'banner', n: 1, why: t.id });
+            break;
+          }
+          case 'exchangedFaces': {
+            const id = Engine.callOne(s, side, 'rule', p => p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless'));
+            ids.push(id, t.piece);
+            fx.reveal(t.piece, 'rule');
+            break;
+          }
+          default: return false;
+        }
+        fx.spend(side, 'rite');
+        return { rule: t.id, ids, data };
+      },
+    });
 
     // Raise (the Order): a fallen piece rises, face down, on the back row. The run pays its sanity.
     defineAction({

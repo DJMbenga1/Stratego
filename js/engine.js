@@ -394,7 +394,7 @@
   }
   /* Whether a piece has an ability for this fight: it holds the quirk, and the Brand has not taken it (a curse stays). */
   function abilityHeld(s, p, q) {
-    if (!hasQuirk(p, q)) return false;
+    if (!p || !hasQuirk(p, q)) return false;
     return UNDOUBLED.has(q) || !branded(s && s.mods && s.mods[p.owner], p.type);
   }
   function ruleHeld(s, id, side) { const r = RULES[id]; return !!r && holders(s, r, side).length > 0; }
@@ -820,6 +820,7 @@
     if (opts.swap !== false) for (const k of ['type', 'unit', 'quirks', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns']) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
     for (const p of [a, b]) { p.revealed = false; p.seen = null; }
     const ids = elig.map(p => p.id);
+    for (const p of elig) delete p.lidlessSeen;
     s.zones[obs] = s.zones[obs].filter(z => !(z.ids.some(id => ids.indexOf(id) >= 0) && !ids.every(id => z.ids.indexOf(id) >= 0 || byId(s, id).revealed)));
     for (const p of elig) {
       if (inter.length) { s.facts[obs][p.id] = inter.slice(); s.factWhy[obs][p.id] = [{ rule: why || 'trade', out: inter.slice() }]; }
@@ -1082,6 +1083,8 @@
     if (s.phase !== 'deploy') return false;
     if (!inZone(s, side, a.r, a.c) || !inZone(s, side, b.r, b.c)) return false;
     const pa = pieceAt(s, a.r, a.c), pb = pieceAt(s, b.r, b.c);
+    const front = frontRow(s, side);
+    if ((pa && hasQuirk(pa, 'manyJointed') && b.r !== front) || (pb && hasQuirk(pb, 'manyJointed') && a.r !== front)) return false;
     if (pa) { pa.r = b.r; pa.c = b.c; }
     if (pb) { pb.r = a.r; pb.c = a.c; }
     return true;
@@ -1231,10 +1234,11 @@
    * side's zones, and fires 'revealed' (depth: the event depth of what caused it). */
   const SEEN_OF = { fight: 'fight', start: 'start' };
   function reveal(s, p, cause, depth) {
+    if (cause !== 'fight' && cause !== 'paleHunger' && abilityHeld(s, p, 'lidless')) return false;
     const was = p.revealed;
     p.revealed = true;
     p.mask = null;
-    p.seen = SEEN_OF[cause] || 'rule';
+    p.seen = cause === 'paleHunger' ? 'start' : SEEN_OF[cause] || 'rule';
     if (was) return false;
     zoneDrop(s, p, [opponent(p.owner)]);
     const sc = scopeOf(s);
@@ -1486,15 +1490,29 @@
         else if (q.owner !== p.owner) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, tunnel: true });
       }
     }
+    const gills = !brandT && hasQuirk(p, 'gills');
+    const canEnterLake = gills && ((r, c) => !(s.eyes || []).some(([er, ec]) => r === er && c === ec) &&
+      !['player', 'enemy'].some(side => (s.memo && s.memo[side]?.fortify?.raised || []).some(([br, bc]) => r === br && c === bc)));
+    if (abilityHeld(s, p, 'manyJointed')) {
+      for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+        const r = p.r + dr, c = p.c + dc;
+        if (!inBounds(s, r, c) || (isLake(s, r, c) && !(canEnterLake && canEnterLake(r, c)))) continue;
+        const q = pieceAt(s, r, c);
+        if (!q || (attacks && q.owner !== p.owner)) out.push({ pieceId: p.id, r, c, attack: q ? q.id : null, diagonal: true });
+      }
+    }
     for (const [dr, dc] of DIRS) {
       let r = p.r + dr, c = p.c + dc, n = 0;
-      while (inBounds(s, r, c) && !isLake(s, r, c) && n < reach) {
+      while (inBounds(s, r, c) && n < reach) {
+        const lake = isLake(s, r, c);
+        if (lake && (n > 0 || !canEnterLake || !canEnterLake(r, c))) break;
         const q = pieceAt(s, r, c);
         if (q) {
           if (q.owner !== p.owner && attacks) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !far ? true : undefined });
           break;
         }
         out.push({ pieceId: p.id, r, c, attack: null, step2: n > 0 && !far ? true : undefined });
+        if (lake) break;
         r += dr; c += dc; n++;
       }
     }
@@ -1600,6 +1618,10 @@
    * piece and position, o.defBarbs the barbs left on a defending trap; opts built by hand count the quirks lists. */
   function decide(att, def, o, by) {
     o = o || {};
+    if (o.namedRank && def !== 'banner') {
+      if (by) by.push('trueName');
+      return o.namedRank === (def === 'mine' ? 'mine' : INFO[def].rank) ? 'attacker' : 'defender';
+    }
     const am = o.attMods || MOD_DEFAULTS, dm = o.defMods || MOD_DEFAULTS;
     const aN = o.attN || listCounts(o.attQuirks), dN = o.defN || listCounts(o.defQuirks);
     // The lists, for what is a switch at any count (a Boiler makes an engine: isEngine).
@@ -1832,6 +1854,7 @@
       attFlank: !!(def && mods(att.owner).underdogs && flanked(s, att, def, hyp)),
       attBehind: !!(def && mods(att.owner).backstab && behind(s, att, def, hyp)),
       attSteam: att.steam || 0,
+      namedRank: def && !def.revealed && s.memo && s.memo[att.owner]?.trueName,
       // The fighting ranks (docs/ORDEALS.md D-rank): { type: rank } for each piece, or null where none is bent.
       attRanks: a.ranks || null, defRanks: (d && d.ranks) || null,
       // Marks a rule sets on each piece for the fight (The First Stitch's unstruck officers), or null.
@@ -1920,8 +1943,8 @@
       // Where a side's pack walks two squares, any two-square step of that side reads the same way, runners'
       // included, or a runner going exactly two would give itself away against the dogs.
       const pk = s.mods[me].pack, span = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
-      const packStep = !legal.tunnel && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
-      const dist = legal.tunnel || packStep ? 1 : span;
+      const packStep = !legal.tunnel && !legal.diagonal && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
+      const dist = legal.tunnel || legal.diagonal || packStep ? 1 : span;
       ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.packStep = !!packStep;
       p.moved = true;
       const steamed = (p.steam || 0) >= STEAM_FULL && s.mods[me].steam && isEngine(s.mods[me], p.type, p.quirks);
@@ -1944,7 +1967,10 @@
         p.lastFrom = from; p.r = to[0]; p.c = to[1];
         fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
       } else {
+        const named = s.memo[me].trueName;
+        const namedFight = named && !q.revealed && q.type !== 'banner';
         const fx = explain(p.type, q.type, fightOpts(s, p, q));
+        if (namedFight) delete s.memo[me].trueName;
         let result = fx.result;
         ev.attack = { defenderId: q.id, defType: q.type, defWasRevealed: q.revealed, defMask: q.mask, result, by: fx.by };
         if (p.mask) ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'fight' });
@@ -1953,10 +1979,10 @@
         // An attack that goes wrong: a piece that can withdraw draws back, and both stand revealed. The rules
         // with a rescue (the seer's own, Wary, the shared pool: js/rules.js) are asked in order; the first saves it.
         let rescuedBy = null;   // the rule whose draw-back saved the attacker (the Catalogue's and Planchette's third copy hide it)
-        if (result === 'defender' || result === 'both') {
+        if (!namedFight && (result === 'defender' || result === 'both')) {
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
-            if (!ru.rescue || !holders(s, ru, me).length) continue;
+            if (!ru.rescue || !holders(s, ru, me).length || (abilityHeld(s, p, 'gills') && ru.id !== 'firstStitch')) continue;
             const out = ru.rescue(s, { attacker: p, defender: q, result }, me);
             if (!out) continue;
             // A rescue may report under the rule that paid for it (a draw-back given by Wary or the sappers'
@@ -2293,7 +2319,13 @@
     for (const [r, c] of s.eyes) {
       for (const [dr, dc] of DIRS) {
         const p = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
-        if (p && p.owner === 'player' && !p.revealed) { reveal(s, p, 'eye'); seen.push(p.id); }
+        if (p && p.owner === 'player' && !p.revealed) {
+          if (abilityHeld(s, p, 'lidless')) {
+            const scope = scopeOf(s);
+            if (!p.lidlessSeen && scope) scope.ev.fired.push({ rule: 'lidless', side: p.owner, ids: [p.id], data: {}, seen: 'all' });
+            p.lidlessSeen = true;
+          } else if (reveal(s, p, 'eye')) seen.push(p.id);
+        }
       }
     }
     return seen;
@@ -2316,8 +2348,8 @@
 
   /* Boss twist (the Vigil): the hymn finds one of the other side's hidden pieces. cause: 'twist' mid-fight
    * (the default), 'start' when it is known as the fight begins (depth 5's masters). */
-  function callOne(s, side, cause) {
-    const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed);
+  function callOne(s, side, cause, eligible = () => true) {
+    const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !abilityHeld(s, p, 'lidless') && eligible(p));
     if (!hidden.length) return null;
     const p = hidden[Math.floor(nextRand(s) * hidden.length)];
     reveal(s, p, cause || 'twist');
@@ -2331,7 +2363,7 @@
       let n = 0;
       for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
         const q = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
-        if (q && q.owner === side && !q.revealed) n++;
+        if (q && q.owner === side && !q.revealed && !abilityHeld(s, q, 'lidless')) n++;
       }
       if (n > most || (n === most && n > 0 && nextRand(s) < 0.3)) { most = n; best = { r, c }; }
     }
@@ -2339,7 +2371,7 @@
     const ids = [];
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       const q = inBounds(s, best.r + dr, best.c + dc) && pieceAt(s, best.r + dr, best.c + dc);
-      if (q && q.owner === side && !q.revealed) { reveal(s, q, 'twist'); ids.push(q.id); }
+      if (q && q.owner === side && !q.revealed && reveal(s, q, 'twist')) ids.push(q.id);
     }
     return ids;
   }
@@ -2378,7 +2410,7 @@
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
-    'ordeals', 'ruled', 'ruledWhy'];
+    'ordeals', 'ruled', 'ruledWhy', 'volumeMoves'];
   const copyMods = m => Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
   function viewFor(s, side) {
     const facts = {}, factWhy = {};
@@ -2413,6 +2445,7 @@
       tide: s.tide || 0,
       phase: s.phase, turn: s.turn, turnCount: s.turnCount,
       uses,
+      ...(s.volumeMoves && side === 'player' ? { volumeMoves: { player: s.volumeMoves.player || 0 } } : {}),
       // The extra-move state (Forward! and its kind) and who has moved this turn: both sides watched it.
       extra: { player: extraFor('player'), enemy: extraFor('enemy') },
       movedThisTurn: { player: ((s.movedThisTurn && s.movedThisTurn.player) || []).slice(), enemy: ((s.movedThisTurn && s.movedThisTurn.enemy) || []).slice() },
@@ -2452,7 +2485,7 @@
           // or by a Boiler its fight has shown. A hidden or disguised piece's steam would tell it is an engine.
           steam: p.revealed && (ways || isEngine(s.mods[p.owner], p.type, null)) ? p.steam || 0 : 0,
           // Abilities are public once a fight has revealed the piece, hidden otherwise (a disguise shows none).
-          quirks: ways ? (p.quirks || []).slice() : [],
+          quirks: ways ? (p.quirks || []).slice() : p.lidlessSeen ? ['lidless'] : [],
           killedBy,
           ...(ways && p.barbs != null ? { barbs: p.barbs } : {}),
         };

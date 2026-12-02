@@ -181,7 +181,22 @@
   const factorWord = n => countWord(2 ** Math.min(20, Math.max(0, n)));
   // "a 6, a 5 or a 4": the ranks from `hi` down to `lo`.
   const rankList = (hi, lo) => { const r = []; for (let k = hi; k >= lo; k--) r.push('a ' + k); return r.length > 1 ? r.slice(0, -1).join(', ') + ' or ' + r[r.length - 1] : r.join(''); };
+  const MUTATION = { price: 10, deep: 2, grief: 2, cut: 4, lidless: 1, hunger: 1 };
+  const CHANGED = { name: 'The Changed', icon: 'i_changed', price: 12, text: 'Came back up the stair with a rare ability and a mutation.',
+    stack: { kind: 'add', line: n => `${n} Changed recruits.` } };
+  const MUTATIONS = {
+    gills: { name: 'Gills', icon: 'i_gills', text: 'Steps onto water. It never draws back.' },
+    manyJointed: { name: 'Many-jointed', icon: 'i_joints', text: 'Moves and attacks one square diagonally. It must field on the front row.' },
+    lidless: { name: 'Lidless', icon: 'i_lidless', text: 'Only a clash reveals it. It costs 1 sanity at the start of each fight it fields.' },
+    paleHunger: { name: 'Pale Hunger', icon: 'i_hunger', text: 'Recovers 1 sanity when its attack destroys a hidden horror. It starts face up.' },
+  };
+  for (const mutation of Object.values(MUTATIONS)) {
+    Object.assign(mutation, { only: 'mutation', fits: t => I_(t).mover, stack: {
+      kind: 'custom', max: 1, line: n => `${mutation.name} x${n}: ${mutation.text} Further copies add nothing.`,
+    } });
+  }
   const QUIRKS = {
+    ...MUTATIONS,
     steady:   { name: 'Steady', tier: 1, tags: ['elite'], text: 'Wins tied fights.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Steady x${n}: wins tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}.` } },
     sense:    { name: 'Forgery-sense', tier: 1, tags: ['engineer', 'probe'], text: 'Clears traps, as a 3 does.', fits: t => I_(t).mover && t !== 'sapper', stack: { kind: 'custom', line: n => `Forgery-sense x${n}: clears traps, as a 3 does, and ${n === 2 ? 'one barb' : `${countWord(n - 1)} barbs`} of a Barbed trap ${n === 2 ? 'does' : 'do'} not catch it.` } },
     quick:    { name: 'Light-footed', tier: 1, tags: ['tempo', 'deceive'], text: 'Can move two squares in a line. The horrors take it for a runner (in the Kennel, for a dog).', fits: t => I_(t).mover && !I_(t).far, stack: { kind: 'custom', max: 6, line: n => `Light-footed x${n}: can move up to ${countWord(n + 1)} squares in a line. The horrors take it for a runner.` } },
@@ -577,6 +592,20 @@
   // wake, a master's waking by floor; bossSleep, a master destroyed before it woke (bossWin awake, or one with no wake);
   // maxSteady, the limit's rise after a floor with no rout (maxPerFloor after a routed one); lucid and lucidMin, the
   // Lucid line (a share of the limit, and never under this much); brokenShown, pieces face up in a fight begun at zero.
+  // Reading Room prices and the two prices of each rite (docs/SANITY.md 7).
+  const READING = { reroll: 2, deep: 1, hours: 10 };
+  const RITES = {
+    lateHour: { name: 'The Late Hour', buy: 2, read: 3, kind: 'free', icon: 'i_rite_hour', text: "The turn limit and the tide’s turn come 10 turns later." },
+    misplacedBook: { name: 'The Misplaced Book', buy: 3, read: 4, kind: 'free', icon: 'i_rite_book', text: 'Trade your unmoved hidden Volume with another unmoved hidden piece. One Volume relocation a fight.' },
+    clearedAisle: { name: 'The Cleared Aisle', buy: 3, read: 3, kind: 'deploy', icon: 'i_rite_aisle', text: 'Read at placement. The horrors set up again with no traps in their front row.' },
+    quietMind: { name: 'The Quiet Mind', buy: 4, read: 6, kind: 'free', icon: 'i_rite_quiet', text: 'Your falls pay no toll this fight. The rout and Listeners still charge their surcharges.' },
+    trueName: { name: 'The True Name', buy: 4, read: 5, kind: 'attack', icon: 'i_rite_name', text: 'Name a rank or trap. When you attack a hidden horror other than the Volume, a right guess destroys it outright. A wrong guess costs your attacker.' },
+    exchangedFaces: { name: 'Exchanged Faces', buy: 3, read: 3, kind: 'free', icon: 'i_rite_faces', text: 'The horrors learn one of your hidden pieces, excluding the Volume and Lidless. You learn a hidden horror outside their back row.' },
+  };
+  for (const rite of Object.values(RITES)) {
+    rite.stack = { kind: 'add', line: n => `${n} copies of ${rite.name}: ${n} readings over the descent.` };
+  }
+
   const SANITY = { committal: 4, treatment: 2, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2,
     toll: { warlord: 3, captain: 3, colonel: 2, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1, martyr: 1, mine: 0, banner: 0 },
     tollHalf: 0.5, rout: { quarter: 1, half: 2 }, rollCall: { clean: 6, few: 3 }, stare: 1, listener: 1, wake: [2, 2, 3, 3, 4, 4],
@@ -1682,6 +1711,7 @@
       const src = side && modSource(side, id, ctx);
       const named = d => src || d;
       const S = {
+        trueName: () => ctx.result === 'attacker' ? 'The name was true.' : 'The name was wrong.',
         exception: () => `The exception: a 1 that attacks the 7 strikes it down.`,
         formation: () => `${named('Formation')}: ${w} piece with a friend beside it won the tie.`,
         rally: () => `Rallying: ${w} piece beside a Rallying piece won the tie.`,
@@ -1724,6 +1754,14 @@
    * every rule shares ("chained too deep"). */
   const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
+  for (const [id, rite] of Object.entries(RITES)) {
+    RULE_NAMES[id] = rite.name;
+    RULE_ICON[id] = rite.icon;
+  }
+  for (const [id, mutation] of Object.entries(MUTATIONS)) {
+    RULE_NAMES[id] = mutation.name;
+    RULE_ICON[id] = mutation.icon;
+  }
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
@@ -1778,6 +1816,14 @@
     const nm = (g, id) => { const p = pc(g, id); return p ? short(p.owner, p.type) : 'piece'; };
     const whose = (side, observer) => (side === observer ? 'your' : 'their');
     return {
+      paleHunger: e => e.data.feed ? 'Pale Hunger feeds. You recover 1 sanity.' : 'Pale Hunger starts face up.',
+      lidless: () => 'Lidless passes unseen through the Eye’s sight.',
+      lateHour: () => 'The Late Hour puts the turn limit and tide ten turns farther off.',
+      misplacedBook: () => 'The Misplaced Book trades the Volume unseen.',
+      clearedAisle: () => 'The Cleared Aisle keeps traps off the horrors’ front row.',
+      quietMind: () => 'The Quiet Mind lifts the toll of falls.',
+      trueName: e => `The True Name: ${e.data.rank === 'mine' ? 'trap' : 'rank ' + e.data.rank}.`,
+      exchangedFaces: () => 'Exchanged Faces shows one piece to each side.',
       stare: (e, o) => e.data.kind === 'cyclops' ? `The Cyclops stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`
         : `An Eye in the Wall stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`,
       fear: (e, o) => `${e.side === o ? 'Your' : 'Their'} fear shows: ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.type)}.`,
@@ -2265,7 +2311,7 @@
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    READING, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
