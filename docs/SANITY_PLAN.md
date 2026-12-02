@@ -69,8 +69,8 @@ Each build stage ends with `npm test` green, a commit on the branch, and a brows
 | Stage | Status | Commit | Notes |
 |---|---|---|---|
 | Design | Done | `docs/SANITY.md` (f23b80c) | Reviewed; both questions take defaults |
-| A. drains | **In progress** | partial `1f2742b` (WIP, does not run: `js/ui.js` fails to parse near line 1364) | First run was cut off by the weekly usage limit on 2 Dec; resumed the same day |
-| B. room | Not started | | |
+| A. drains | **Done** | `d01f4b7` (finishes the WIP `1f2742b`) | Toll, rout, roll call, ceiling, inn bill, Lucid/Steady/Shaken/Broken, the stare, wakes; saves version 8; on the branch, not yet on `main` |
+| B. room | **In progress** | | The Reading Room, rites (key V), mutations, the Changed |
 | C. bargains | Not started | | |
 | D. asylumorder | Not started | | |
 | Review and fix | Not started | | |
@@ -106,3 +106,4 @@ Each build stage ends with `npm test` green, a commit on the branch, and a brows
 ## 7. Log
 
 - **2 Dec 2026.** Design written and reviewed (`docs/SANITY.md`). Build launched; the weekly usage limit cut it off in stage A, leaving the partial commit `1f2742b` (not on `main`). `HANDOFF.md` on `main` records it. Resumed the same day: stage A continues from `1f2742b`, then B, C, D, the reviews and the fix.
+- **2 Dec 2026.** Stage A done as `d01f4b7` (it found the WIP's parse error: `renderHud` had lost its return). Stage B started. Nothing of the sanity pass is on `main` yet; it ships after the review round.
