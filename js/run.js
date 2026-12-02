@@ -1837,12 +1837,12 @@
     for (const x of summary.fired) if (x.side === 'player') { run.stats.fired = run.stats.fired || {}; run.stats.fired[x.rule] = (run.stats.fired[x.rule] || 0) + x.n; }
     const fx = effects(run);
     // Turncoats: destroying one of your own turned pieces earns no kill (docs/ORDEALS.md 3.20).
-    const turned = (g.turned && g.turned.ids) || {}, noCredit = {};
-    for (const q of g.pieces) if (q.owner === 'enemy' && !q.alive && turned[q.id] && q.killerId) noCredit[q.killerId] = (noCredit[q.killerId] || 0) + 1;
+    // Each piece counts those kills apart as it makes them (Engine's turnKills), so a trade cannot carry one off.
+    const turned = (g.turned && g.turned.ids) || {};
     for (const p of g.pieces.filter(x => x.owner === 'player' && x.unit && x.unit !== 'tome')) {
       const u = run.army.find(x => x.uid === p.unit);
       if (!u) continue;
-      const before = u.kills, kills = Math.max(0, (p.kills || 0) - (noCredit[p.id] || 0));
+      const before = u.kills, kills = Math.max(0, (p.kills || 0) - (p.turnKills || 0));
       // No quarter (an order of the day): kills count double toward the Grand Army's Veterans.
       u.kills += kills * (g.orders && g.orders.player === 'noQuarter' ? 2 : 1);
       u.fights = (u.fights || 0) + 1;

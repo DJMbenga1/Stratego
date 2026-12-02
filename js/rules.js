@@ -1281,7 +1281,7 @@
     // every piece that could have traded (Engine.trade).
     // Never a trap or the Volume (the partner rules, docs/ROGUELIKE.md 3.6): the holder's own restriction, so the
     // other side's notes are still rewritten over every unmoved piece it sees (Engine.sleightEligible).
-    const sleightIds = (view, side) => mine(view, side).filter(p => !p.revealed && !p.moved && p.type !== 'banner' && p.type !== 'mine').map(p => p.id).sort();
+    const sleightIds = (view, side) => mine(view, side).filter(p => !p.revealed && !p.moved && p.type !== 'banner' && p.type !== 'mine' && !Engine.bound(view, p)).map(p => p.id).sort();
     defineAction({
       id: 'sleight', key: 'Q', kind: 'free', uses: m => m.sleight || 0,
       canUse: (view, side) => myTurn(view, side) && (view.uses[side].sleight || 0) > 0 && sleightIds(view, side).length >= 2,
@@ -1320,6 +1320,9 @@
     const tradeKeeps = (view, side, t) => {
       // A piece Marked three times is never hidden again (docs/STACKING.md 7.5).
       if ([t.a, t.b].some(id => !Engine.hideable(view.pieces.find(p => p.id === id)))) return false;
+      // A bound piece (Skin for Skin's skinned, the Glutton's fed, the Rider's ridden: Engine.bound) is never traded,
+      // so it is never offered either (Engine.trade would refuse it after the use was spent).
+      if ([t.a, t.b].some(id => Engine.bound(view, view.pieces.find(p => p.id === id)))) return false;
       const ex = view.extra && view.extra[side];
       if (view.movedThisTurn[side].length || (ex && ex.armed)) {
         const held = view.movedThisTurn[side].concat(lockIds(ex));
@@ -1370,10 +1373,8 @@
       id: 'raise', key: 'Q', kind: 'free', uses: m => m.raise || 0,
       canUse: (view, side) => myTurn(view, side) && (view.uses[side].raise || 0) > 0,
       targets(view, side) {
-        const [a, b] = Engine.zoneRows(view, side);
-        let room = false;
-        for (let r = a; r <= b && !room; r++) for (let c = 0; c < view.cols; c++) if (!Engine.isLake(view, r, c) && !Engine.pieceAt(view, r, c)) { room = true; break; }
-        if (!room) return [];
+        // Room where a piece stands up (Engine.entryFree: its rows, or the nearest dry row once the sea has them).
+        if (!Engine.entryFree(view, side).length) return [];
         return view.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner').map(p => p.id);
       },
       apply(s, side, id, fx) {
@@ -1610,10 +1611,8 @@
       id: 'overhaul', key: 'G', kind: 'free', uses: m => (m.overhaul && m.overhaul.length ? 1 : 0),
       canUse: (view, side) => myTurn(view, side) && (view.uses[side].overhaul || 0) > 0,
       targets(view, side) {
-        const [a, b] = Engine.zoneRows(view, side), kinds = view.mods[side].overhaul || [];
-        let room = false;
-        for (let r = a; r <= b && !room; r++) for (let c = 0; c < view.cols; c++) if (!Engine.isLake(view, r, c) && !Engine.pieceAt(view, r, c)) { room = true; break; }
-        if (!room) return [];
+        const kinds = view.mods[side].overhaul || [];
+        if (!Engine.entryFree(view, side).length) return [];
         return view.pieces.filter(p => p.owner === side && !p.alive && kinds.indexOf(p.type) >= 0).map(p => p.id).sort();
       },
       apply(s, side, id, fx) {
@@ -1629,9 +1628,9 @@
     const kennelOut = (s, side, fx, owed) => {
       const list = s.mods[side].kennel || [], m = (s.memo[side] && s.memo[side].kennel) || { out: 0, owed: 0 };
       let out = m.out, left = m.owed + owed;
-      const [a, b] = Engine.zoneRows(s, side);
-      let room = 0;
-      for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!Engine.isLake(s, r, c) && !Engine.pieceAt(s, r, c)) room++;
+      // Room on the squares a piece stands up on (Engine.entryFree): its rows, or the nearest dry row once the sea has
+      // taken them (the Drowning Vault). Pieces already queued this event are not on the board yet, so each takes one.
+      let room = Engine.entryFree(s, side).length;
       const ids = [];
       while (left > 0 && out < list.length && room > 0) {
         const spec = list[out];
@@ -1802,7 +1801,7 @@
       on: {
         fightStart(s, ctx, side, fx) {
           const out = [];
-          for (const p of s.pieces) if (p.owner === side && p.alive && !p.revealed && Engine.hasQuirk(p, 'drowned')) { fx.reveal(p.id, 'start'); out.push({ ids: [p.id], data: { kind: 'shown' } }); }
+          for (const p of s.pieces) if (p.owner === side && p.alive && !p.revealed && Engine.abilityHeld(s, p, 'drowned')) { fx.reveal(p.id, 'start'); out.push({ ids: [p.id], data: { kind: 'shown' } }); }
           return out;
         },
         killed(s, ctx, side, fx) {
@@ -1957,6 +1956,8 @@
       id: 'skinForSkin', mod: 'ord_skinForSkin', seen: 'all', each: 'piece',
       rank: (s, p, t, r) => { const k = memoOf(s, p.owner, 'skin'); return k && k[p.id] != null ? k[p.id] : r; },
       binds: (s, p) => { const k = memoOf(s, p.owner, 'skin'); return !!(k && k[p.id] != null); },
+      // A skinned piece that falls and stands up again comes back in its own skin.
+      rises(s, p) { const m = s.memo && s.memo[p.owner]; if (m && m.skin && m.skin[p.id] != null) delete m.skin[p.id]; },
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece, k = ctx.killer;
@@ -1973,6 +1974,8 @@
     defineRule({
       id: 'ebb', mod: 'ord_ebb', seen: 'all',
       rank: (s, p, t, r) => { const e = memoOf(s, p.owner, 'ebb'); return e && e[p.id] ? r - e[p.id] : r; },
+      // A piece that stands up again comes back at its own rank, and has not fought since.
+      rises(s, p) { const m = s.memo && s.memo[p.owner]; if (!m) return; for (const k of ['ebb', 'fought']) if (m[k] && m[k][p.id] != null) delete m[k][p.id]; },
       on: {
         attackResolved(s, ctx, side, fx) {
           const f = Object.assign({}, memoOf(s, side, 'fought'));
@@ -2076,11 +2079,22 @@
     defineRule({
       id: 'wearyFeet', mod: 'ord_wearyFeet', seen: 'all',
       gate: (s, p) => { const r = memoOf(s, p.owner, 'rested'); return !(r && r.indexOf(p.id) >= 0); },
+      // A raised or risen piece enters unrested (3.4 Edges): its moves before it fell are forgotten.
+      rises(s, p) {
+        const m = s.memo && s.memo[p.owner];
+        if (!m) return;
+        if (Array.isArray(m.rested)) m.rested = m.rested.filter(id => id !== p.id);
+        if (Array.isArray(m.restHist)) m.restHist = m.restHist.map(l => l.filter(id => id !== p.id));
+        // One that moved, fell and stood up again this same turn (Drowned) is not rested by that move either.
+        if (s.turn === p.owner) m.restRisen = (m.restRisen || []).concat([p.id]);
+      },
       on: {
         turnEnd(s, ctx, side, fx) {
           if (ctx.side !== side || s.phase !== 'battle') return;
           const k = ordParams(s, side, 'wearyFeet').turns || 1;
-          const now = ((s.movedThisTurn && s.movedThisTurn[side]) || []).filter((id, i, l) => l.indexOf(id) === i);
+          const risen = memoOf(s, side, 'restRisen') || [];
+          const now = ((s.movedThisTurn && s.movedThisTurn[side]) || []).filter((id, i, l) => l.indexOf(id) === i && risen.indexOf(id) < 0);
+          if (risen.length) fx.memo(side, 'restRisen', null);
           const hist = [now].concat(memoOf(s, side, 'restHist') || []).slice(0, k);
           fx.memo(side, 'restHist', hist);
           fx.memo(side, 'rested', [].concat(...hist).filter((id, i, l) => l.indexOf(id) === i));

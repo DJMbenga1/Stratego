@@ -220,7 +220,8 @@ test('Turncoats: in the fight they are pieces of the horrors\' kind, counted, wi
   // Destroying one earns no kill: one of yours "took" a turncoat; the fight ends; the kill is not credited.
   const q = Engine.byId(g, ids[0]), k = g.pieces.find(p => p.owner === 'player' && p.alive && p.unit && p.unit !== 'tome' && INFO[p.type].mover);
   const u = run.army.find(x => x.uid === k.unit), k0 = u.kills;
-  q.alive = false; q.killerId = k.id; q.killedBy = k.type; k.kills = (k.kills || 0) + 1;
+  // (The kill is counted as the engine counts one, Engine.credit: a turncoat's apart, so a later trade cannot hide it.)
+  q.alive = false; q.killerId = k.id; q.killedBy = k.type; Engine.credit(g, k, q);
   g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
   Run.endFight(run);
   assert.equal(u.kills, k0, 'no kill for one of your own');

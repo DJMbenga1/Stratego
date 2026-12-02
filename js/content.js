@@ -1777,6 +1777,8 @@
     : `The ${verb} gives way: none of their pieces could move, so this move is free of it.`;
   FIRED.frost = (e, o) => giveWayText('frost', e.side === o);
   // The ordeals of stages 2 and 3 (docs/ORDEALS.md 3.3 to 3.27). e.side is the side that holds the ordeal.
+  // A piece's short name on the fight's state (the FIRED table's own helper is local to its closure).
+  const nm = (g, id) => { const p = g && id ? Engine.byId(g, id) : null; return p ? short(p.owner, p.type) : 'piece'; };
   const yt = (e, o) => (e.side === o ? 'your' : 'their'), Yt = (e, o) => (e.side === o ? 'Your' : 'Their');
   const ofSide = (e, o) => (e.side === o ? 'yours' : 'theirs');
   FIRED.wearyFeet = (e, o) => giveWayText('weariness', e.side === o);
