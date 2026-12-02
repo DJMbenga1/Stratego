@@ -2909,34 +2909,32 @@
   // The rule an action button stands for: the relic of yours that gives it, else your party's doctrine.
   const ACT_RULES = { forward: ['forward', 'forcedMarch'], sleight: ['sleight'], raise: ['raise'], prod: ['prod'], survey: ['survey'], fortify: ['fortify'],
     dispatch: ['lastDispatch'], scoutmode: ['scoutReport'], eyes: ['turnedEye'], trade: ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'], 'trade-go': ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'] };
+  const RULE_OF = { forward: 'forward', sleight: 'sleight', raise: 'raise', prod: 'prod', survey: 'survey', fortify: 'fortify', dispatch: 'lastDispatch', scoutmode: 'scoutReport', eyes: 'turnedEye', steel: 'steel' };
   function actTip(el, act, id) {
     const label = (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*[A-Z]$/, '');
     // Why it can't be used now (a disabled button's reason); an enabled one's old title only restated the rule.
     const why = el.dataset.why && el.disabled ? `<p class="muted">${esc(el.dataset.why)}</p>` : '';
-    if (act === 'steel') {
-      const R = C.rulesInForce({ g: game(), startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: null, act: run.mode === 'run' ? run.act : 0 });
-      const st = R.yours.find(x => x.name === 'Steel');
-      return tipHead('', spr('i_steel', '', '!'), 'Steel', 'Nerve') + `<p>${esc(st ? st.text : 'This turn’s attack, if it would lose, draws back instead.')}</p>` + why;
+    const rid = act === 'action' || act === 'sig' ? id : RULE_OF[act];
+    const keys = ACT_RULES[act] || (rid ? [rid] : null);
+    // Where it comes from: a relic of yours, or your party.
+    const relics = keys ? (run.relics || []).map(r => C.RELICS[r]).filter(r => r && r.mods && keys.some(k => r.mods[k] != null)) : [];
+    const P = C.STARTS[run.startId];
+    const sig = P && P.signature && P.signature.id === rid ? P.signature : null;   // the expedition's signature ability
+    const party = !relics.length && P && P.doctrine && keys ? P : null;
+    // What it does: the rule's own explanation, else the relic's or the party's text.
+    const ruleText = rid && TIPS['rule_' + rid] ? TIPS['rule_' + rid]() : '';
+    if (act === 'trade' || act === 'trade-go') return relics.map(r => tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>`).join('') + why;
+    if (rid || relics.length) {
+      const icon = relics[0] ? spr(relics[0].icon, '', '◆') : spr(act === 'steel' ? 'i_steel' : 'i_star', '', '★');
+      const sub = relics[0] ? relics[0].name : sig ? `${P.name}: its signature` : party ? `${P.name}: ${P.doctrine.name}` : act === 'steel' ? 'Nerve' : '';
+      const text = ruleText || (sig ? sig.text : relics[0] ? relics[0].text : party ? P.doctrine.text : '');
+      if (text) return tipHead('', icon, esc(C.RULE_NAMES[rid] || label), sub) + `<p>${esc(text)}</p>` + why;
     }
-    const keys = ACT_RULES[act] || (act === 'action' && id ? [id] : null);
-    const out = [];
-    if (keys) {
-      for (const rid of run.relics || []) {
-        const r = C.RELICS[rid];
-        if (r && r.mods && keys.some(k => r.mods[k] != null)) out.push(tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>`);
-      }
-      const P = C.STARTS[run.startId];
-      const fromParty = P && P.doctrine && ((P.mods && keys.some(k => P.mods[k] != null)) || (act === 'raise' && run.startId === 'order'));
-      if (fromParty) out.unshift(tipHead('', spr('i_star', '', '★'), esc(P.doctrine.name), `${esc(P.name)}: your party’s rule`) + `<p>${esc(P.doctrine.text)}</p>`);
-    }
-    if (!out.length) {
-      const fixed = { shuffle: 'Deal your pieces a new setup within your rows.', start: 'Begin the fight with your pieces where they stand.', maskmode: 'Choose a piece of yours, then the rank it pretends to be. The horrors see the false rank until the piece fights or moves in a way that rank cannot.',
-        rulesin: 'Every rule in this fight: yours (your party, your relics, your nerve) and theirs (their doctrine, the master, the floor).', result: 'The fight’s result and what the horrors believed.', 'continue-fight': 'Back to the descent.', go: 'Lock the lineup and start the fight with your remembered setup.', lock: 'Lock the lineup, then arrange your pieces.' };
-      if (!fixed[act] && !why && !el.dataset.why) return '';
-      if (!fixed[act] && !why) return `<div class="tip-sub">${esc(label)}</div><p>${esc(el.dataset.why)}</p>`;
-      return `<div class="tip-sub">${esc(label)}</div>` + (fixed[act] ? `<p>${esc(fixed[act])}</p>` : '') + why;
-    }
-    return out.join('') + why;
+    const fixed = { shuffle: 'Deal your pieces a new setup within your rows.', start: 'Begin the fight with your pieces where they stand.', maskmode: 'Choose a piece of yours, then the rank it pretends to be. The horrors see the false rank until the piece fights or moves in a way that rank cannot.',
+      rulesin: 'Every rule in this fight: yours (your party, your relics, your nerve) and theirs (their doctrine, the master, the floor).', result: 'The fight’s result and what the horrors believed.', 'continue-fight': 'Back to the descent.', go: 'Lock the lineup and start the fight with your remembered setup.', lock: 'Lock the lineup, then arrange your pieces.' };
+    if (fixed[act]) return `<div class="tip-sub">${esc(label)}</div><p>${esc(fixed[act])}</p>` + why;
+    if (el.dataset.why) return `<div class="tip-sub">${esc(label)}</div><p>${esc(el.dataset.why)}</p>`;
+    return '';
   }
   // After each render: action buttons get their card, and any browser title becomes a details card instead.
   function labelTips() {
