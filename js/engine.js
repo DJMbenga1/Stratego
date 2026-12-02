@@ -521,6 +521,10 @@
       shift: (id, r, c, how) => q('shift', id, r, c, how),
       // Two pieces of one side change squares (Moving Day): not a move, so neither is marked; each keeps its id and marks.
       swap: (aId, bId) => q('swap', aId, bId),
+      // A piece is carried to an empty square (the Drowning Vault's float): not a move, so it is not marked.
+      place: (id, r, c) => q('place', id, r, c),
+      // The sea takes whole rows (the Drowning Vault): see floodRows.
+      flood: rows => q('flood', rows),
       // A piece is held (the Restraint): it neither moves nor attacks for its side's next n turns.
       hold: (id, n) => q('hold', id, n),
       // A piece is destroyed outside a fight (the Mob): revealed, then fallen, its killer credited.
@@ -571,6 +575,8 @@
       else if (k === 'wake') wakeUp(s, a, ev);
       else if (k === 'shift') shiftPiece(s, a, b, c, d, depth, ev);
       else if (k === 'swap') { const x = byId(s, a), y = byId(s, b); if (x && y && x !== y && x.alive && y.alive) { const r0 = x.r, c0 = x.c; x.r = y.r; x.c = y.c; y.r = r0; y.c = c0; } }
+      else if (k === 'flood') floodRows(s, a, depth, ev);
+      else if (k === 'place') { const x = byId(s, a); if (x && x.alive && inBounds(s, b, c) && !isLake(s, b, c) && !pieceAt(s, b, c)) { x.r = b; x.c = c; } }
       else if (k === 'fuse') fusePieces(s, a, b, c, depth, ev);
       else if (k === 'steam') { const p = byId(s, a); if (p && p.alive) p.steam = b; }
       else if (k === 'gain') { const u = s.uses[a]; if (u) u[b] = (u[b] || 0) + c; }
@@ -587,8 +593,46 @@
       }
       else if (k === 'hold') { const p = byId(s, a); if (p && p.alive) p.heldTill = Math.max(p.heldTill || 0, ((s.moves && s.moves[p.owner]) || 0) + b); }
     }
-    if (g.effects.some(e => e[0] === 'shift' || e[0] === 'swap')) { const seen = eyesLook(s); if (seen.length) { ev.eyeSeen = (ev.eyeSeen || []).concat(seen); checkMaskContradictions(s, ev.notes); } }
+    if (g.effects.some(e => e[0] === 'shift' || e[0] === 'swap' || e[0] === 'place')) { const seen = eyesLook(s); if (seen.length) { ev.eyeSeen = (ev.eyeSeen || []).concat(seen); checkMaskContradictions(s, ev.notes); } }
     for (const en of g.entries) { if (refused) en.data.refused = refused; ev.fired.push(en); }
+  }
+  /* The Drowning Vault (docs/ORDEALS.md 3.28): the sea takes whole rows. Every square of them becomes water at once (so
+   * nothing stands up on them again); each Volume standing there floats to the nearest empty square of the next dry row
+   * toward the middle (straight ahead first, then the nearest, then toward the centre), shown, and not marked as moved;
+   * every other piece there drowns: shown, then fallen with no killer (cause 'drown'), so nothing that needs a killer
+   * fires. A Volume with nowhere to go keeps its square, which stays dry. Both sides alike. */
+  function floodRows(s, rows, depth, ev) {
+    rows = (rows || []).filter(r => r >= 0 && r < s.rows);
+    if (!rows.length) return { drowned: [], floated: [] };
+    const out = { drowned: [], floated: [] };
+    for (const r of rows) for (let c = 0; c < s.cols; c++) s.lakeGrid[r * s.cols + c] = 1;
+    const here = s.pieces.filter(p => p.alive && rows.indexOf(p.r) >= 0).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const mid = (s.cols - 1) / 2, half = (s.rows - 1) / 2;
+    for (const p of here.filter(x => x.type === 'banner')) {
+      const dir = p.r < half ? 1 : -1;
+      let best = null;
+      for (let r = p.r + dir; r >= 0 && r < s.rows && !best; r += dir) {
+        for (let c = 0; c < s.cols; c++) {
+          if (isLake(s, r, c) || pieceAt(s, r, c)) continue;
+          const k = [Math.abs(c - p.c), Math.abs(c - mid), c];
+          if (!best || k[0] < best.k[0] || (k[0] === best.k[0] && (k[1] < best.k[1] || (k[1] === best.k[1] && k[2] < best.k[2])))) best = { r, c, k };
+        }
+      }
+      if (!best) { s.lakeGrid[p.r * s.cols + p.c] = 0; continue; }
+      p.r = best.r; p.c = best.c;
+      out.floated.push(p.id);
+      if (!p.revealed) reveal(s, p, 'rule', depth + 1);
+    }
+    for (const p of here.filter(x => x.type !== 'banner')) {
+      if (!p.alive) continue;
+      if (!p.revealed) reveal(s, p, 'rule', depth + 1);
+      const kk = fall(s, p, null, { cause: 'drown' });
+      out.drowned.push(p.id);
+      fire(s, 'killed', Object.assign({ side: opponent(p.owner) }, kk), depth + 1);
+    }
+    checkMaskContradictions(s, ev.notes);
+    if (s.phase === 'battle') endChecks(s, null, 'player');
+    return out;
   }
   /* Committal (the Asylum): a piece changes sides for the rest of the fight, face up. The counts follow it; what
    * either side noted of it is void (it is face up now); its hold ends. */
@@ -791,8 +835,7 @@
       if (!inBounds(s, r, c) || isLake(s, r, c) || pieceAt(s, r, c)) return null;
       sq = { r, c };
     } else {
-      const [a, b] = zoneRows(s, side), free = [];
-      for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c) && !pieceAt(s, r, c)) free.push({ r, c });
+      const free = entryFree(s, side);
       if (!free.length) return null;
       const back = free.filter(f => f.r === backRow(s, side));
       const pool = back.length ? back : free;
@@ -822,8 +865,30 @@
 
   /* The empty square of side's back row nearest [r, c] (fewest columns away, then nearest the middle), or null when
    * the back row is full. */
+  /* The empty squares a side's pieces stand up on: its own deploy rows; or, where the sea has taken every square of
+   * them (the Drowning Vault, docs/ORDEALS.md 3.28), the nearest row toward the middle with an empty square. */
+  const dryRow = (s, r) => { for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c)) return true; return false; };
+  function entryFree(s, side) {
+    const [a, b] = zoneRows(s, side), free = [];
+    let dry = false;
+    for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c)) { dry = true; if (!pieceAt(s, r, c)) free.push({ r, c }); }
+    if (dry) return free;
+    const step = side === 'enemy' ? 1 : -1;
+    for (let r = side === 'enemy' ? b + 1 : a - 1; r >= 0 && r < s.rows; r += step) {
+      for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c) && !pieceAt(s, r, c)) free.push({ r, c });
+      if (free.length) break;
+    }
+    return free;
+  }
+  // A side's back row for a rising: its own, or the nearest row toward the middle with dry ground (the Drowning Vault).
+  function riseRow(s, side) {
+    let br = backRow(s, side);
+    const step = side === 'enemy' ? 1 : -1;
+    while (!dryRow(s, br) && br + step >= 0 && br + step < s.rows) br += step;
+    return br;
+  }
   function backSquareNear(s, side, r, c, not) {
-    const br = backRow(s, side), mid = (s.cols - 1) / 2;
+    const br = riseRow(s, side), mid = (s.cols - 1) / 2;
     let best = null;
     for (let cc = 0; cc < s.cols; cc++) {
       if (isLake(s, br, cc) || pieceAt(s, br, cc) || (not && not.some(x => x[0] === br && x[1] === cc))) continue;
@@ -2199,9 +2264,7 @@
   function mendOne(s, side) {
     const fallen = s.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner');
     if (!fallen.length) return null;
-    const free = [];
-    const [a, b] = zoneRows(s, side);
-    for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (!isLake(s, r, c) && !pieceAt(s, r, c)) free.push({ r, c });
+    const free = entryFree(s, side);
     if (!free.length) return null;
     const back = free.filter(f => f.r === backRow(s, side));
     const sq = (back.length ? back : free)[Math.floor(nextRand(s) * (back.length ? back : free).length)];

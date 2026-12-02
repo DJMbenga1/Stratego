@@ -1378,6 +1378,11 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .omark.cart { left: 4%; top: 4%; width: 26%; max-width: 26px; }
 .omark.thread { left: 2%; top: 30%; width: 22%; max-width: 22px; }
 .candle { position: absolute; left: 34%; top: 22%; width: 32%; z-index: 1; pointer-events: none; }
+/* The Drowning Vault: stepped slate-blue ripples along a row the sea takes next (under the pieces). */
+.ripple { position: absolute; left: 0; right: 0; bottom: 4%; z-index: 1; pointer-events: none; }
+.ripple .spr, .ripple canvas, .ripple img { width: 100%; height: auto; image-rendering: pixelated; display: block; }
+/* Turncoats: the horrors' violet cockade on a shown piece of yours that fights for them. */
+.omark.turned { right: 4%; top: 4%; width: 24%; max-width: 24px; }
 .candle .spr, .candle canvas, .candle img { width: 100%; height: auto; image-rendering: pixelated; display: block; }
 .habit {
   position: absolute; left: 4%; top: 2%; z-index: 5; pointer-events: none; display: block;

@@ -126,7 +126,7 @@ First guesses. Every rule below already exists in `MOD_DEFAULTS` and is passive;
 
 ### 2. Masters that wake (M)
 
-**Built** (wake stage of the variety pass, 1 December 2026; HANDOFF.md has the details and the decisions taken). The Mourner, Unpicker, Sleeper and Mare got wakes of their own; `Run.hear` is gone with the sounds, so nothing clears a heard sound. **Measured** (bot stage, HANDOFF.md "Variety pass, bot stage"): the wakes fire in about half of master fights but move no master's win rate by more than 7 points against the same seeds asleep.
+**Built** (wake stage of the variety pass, 1 December 2026; HANDOFF.md has the details and the decisions taken). **Since the ordeals pass (2 December 2026, `docs/ORDEALS.md`)** the asleep half is gone: every master brings an ordeal instead, so the box reads its ordeal, its doctrine and one "Wakes ..." line; the wakes below stand as built. The Mourner, Unpicker, Sleeper and Mare got wakes of their own; `Run.hear` is gone with the sounds, so nothing clears a heard sound. **Measured** (bot stage, HANDOFF.md "Variety pass, bot stage"): the wakes fire in about half of master fights but move no master's win rate by more than 7 points against the same seeds asleep.
 
 **What the player sees.** The master's box has two parts:
 - **Asleep:** today's twist and doctrine.

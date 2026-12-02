@@ -72,7 +72,7 @@
     moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}.`,
     trap: () => `${articleFor(E('mine'))} ${E('mine')}: only your 3, the ${P('sapper')}, can clear one. Anything else that attacks it is destroyed.`,
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
-    master: () => 'A floor’s master has an ordeal or a twist, told in the strip above the board. The fight is won the same way.',
+    master: () => 'A floor’s master brings an ordeal, told in the strip above the board, and its horrors fight by a doctrine of their own. The fight is won the same way.',
     ordeal: () => 'A master’s ordeal is on the floor’s map from its first room: the whole floor is yours to prepare for it, and the lineup is where you answer it. Point at its plaque for how it works.',
     ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field before each fight.',
     doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of the strip above the board, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
@@ -173,7 +173,8 @@
     return ((g && g.ordeals) || []).filter(o => C.ORDEALS[o.id] && sealed.indexOf(o.id) < 0);
   }
   // The rank a piece of yours fights at, where an ordeal bends it (else null): the chalk numeral on its token.
-  const fightsAs = (g, p, type) => (g && p && Engine.rankBent(g, p.owner) && INFO[type || p.type] && INFO[type || p.type].mover
+  // A sealed ordeal (a Terrors hook) bends nothing on the screen until the battle begins.
+  const fightsAs = (g, p, type) => (g && p && Engine.rankBent(g, p.owner) && ordealsOn(g).length === (g.ordeals || []).length && INFO[type || p.type] && INFO[type || p.type].mover
     ? (r => (r !== INFO[type || p.type].rank ? r : null))(Engine.rankOf(g, p, type || p.type)) : null);
   const chalk = (r, cls) => (r != null ? `<span class="${cls || 'chalk'}" title="Fights as ${r}">${r}</span>` : '');
   // The Frost's marks on your own pieces (your view only): rime on this turn's frozen ranks, a crystal on the next.
@@ -1748,8 +1749,11 @@
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
     const isEye = (r, c) => (g.eyes || []).some(([er, ec]) => er === r && ec === c);
     const candles = (g.phase !== 'deploy' && g.mods.player.ord_candles && g.memo && g.memo.player && g.memo.player.candles) || [];
+    // The Drowning Vault: the rows the sea has taken are seawater; the rows it takes next show ripples (both public).
+    const vault = g.phase === 'battle' || g.phase === 'over' ? (Engine.vaultOf && Engine.vaultOf(g)) : null;
+    const sea = r => !!(vault && vault.flooded.indexOf(r) >= 0), rippled = r => !!(vault && g.phase === 'battle' && vault.warned.indexOf(r) >= 0);
     const habits = {};
-    if (g.phase === 'deploy' && g.mods.player.ord_oldHabits) for (const e of g.oldSetup || []) habits[e.r + ',' + e.c] = { k: e.k, title: e.k.charAt(0) === 'r' ? 'rank ' + e.k.slice(1) : e.k === 'mine' ? 'a trap' : 'your Lullaby' };
+    if (g.phase === 'deploy' && g.mods.player.ord_oldHabits && ordealsOn(g).some(o => o.id === 'oldHabits')) for (const e of g.oldSetup || []) habits[e.r + ',' + e.c] = { k: e.k, title: e.k.charAt(0) === 'r' ? 'rank ' + e.k.slice(1) : e.k === 'mine' ? 'a trap' : 'your Lullaby' };
     // An Eye is drawn shut under the Hand Mirror (while it is not turned), and once a turned Eye has seen.
     const turner = Engine.eyesTurner(g), open = Engine.openEyes(g);
     const eyeShut = (r, c) => turner ? !open.some(([er, ec]) => er === r && ec === c) : !!g.mods.player.mirror;
@@ -1777,6 +1781,10 @@
           const f = FT ? tile('floor', r, c, FT.floor) : S.url('t_floor_' + ((r * 7 + c * 3 + (r * c) % 5) % 6));
           cls.push('lake', 'barricade');
           style = `--w1:url(${f});--w2:url(${f})`;
+        } else if (lake && sea(r) && !isEye(r, c)) {
+          // The Drowning Vault's sea: seawater, whatever the floor.
+          cls.push('lake', 'sea');
+          style = `--w1:url(${S.url('t_water')});--w2:url(${S.url('t_water@2')})`;
         } else if (lake) {
           cls.push('lake');
           // Seawater moves; shelving, brick, salt, iron and flesh keep still.
@@ -1812,6 +1820,7 @@
         let inner = '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
+        if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at the end of turn ${vault.next}">${spr('mk_ripple', '', '')}</span>`;
         // Candles for the Dead: a candle stub where a horror fell (public).
         if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
         // Old Habits: in deployment, the pale mark of what stood on a square last fight (your own setup, your own view).
@@ -2006,6 +2015,9 @@
     }
     const badge = (mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
     // A shown horror's ordeal marks: what it fights at (the Glutton's meals), its cut stitch.
+    // A shown turncoat (Turncoats) is one of yours, in your party's art, with the horrors' violet cockade.
+    const tc = (p.revealed || g.phase === 'over') && g.turned && g.turned.ids && g.turned.ids[p.id];
+    if (tc) return `<div class="piece foe turncoat ${extra.join(' ')}"${sl}>${stand()}${unitSpr('player', p.type)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}<span class="omark turned" title="A turncoat: your own piece, fighting for the horrors">${spr('mk_turned', '', '')}</span></div>`;
     if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}</div>`;
     // A horror you know by a rule of your own (the Jemmy's peek): its kind shows on it, faintly, while it stays hidden.
     const fk = (g.facts && g.facts.player && g.facts.player[p.id]) || [];
@@ -2775,7 +2787,7 @@
           <li><b>Sanity does not come back with a new floor</b> (the limit rises by ${C.SANITY.maxPerFloor}). Rest sites, the inn, a fallen master and a few relics and events give it back. Under a quarter of the limit you are <b>shaken</b>: one of your pieces (never the ${P('banner')}) starts every fight face up. At zero your pencil marks go too.</li></ul>
         <h3>Relics that bend a fight</h3>
         <ul>${Object.values(C.RELICS).filter(r => r.howto).map(r => `<li>${spr(r.icon, '', '◆')} ${esc(r.howto)}</li>`).join('')}
-          <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ doctrine, twists and floor. In the fight its button (T) opens it again.</li>
+          <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ ordeal, doctrine, wake and floor. In the fight its button (T) opens it again.</li>
           <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle (under the Twin Glass a bottle cracks first, and breaks when it has saved as many fights as the Glass counts it), and each bottle the trader sells after the first costs half as much again. A relic or ability held more than once shows its count on its icon or its name (x2), and its card says what that count does.</li>
           <li>${spr('r_twinglass', '', '')} ${spr('r_press', '', '')} <b>Two rare relics double.</b> The Twin Glass counts every other relic you carry twice, the Copying Press among them; the Copying Press counts every ability on your pieces twice, but never the Marked curse. A second of either doubles again (four times, then eight), and one Glass with one Press counts your abilities four times. Neither doubles your expedition’s doctrine or a price paid for each use. A count a doubler raised shows in violet, and the card says how many you hold.</li>
           <li><b>How copies add.</b> A once-a-fight relic or ability is used once more a fight for each copy. A reach grows a square a copy (Final Transmission, Tripwire, Captured Orders, the Prodding Rod, Soft Shoes, the Pincer, Shell Game, Chalk in the Pocket). Ties go to the strongest single claim: Steady held twice beats a piece that wins ties once, and two different claims do not add. Ironclad held twice needs a piece two ranks higher to destroy it; Giant-killer and Dynamite held more reach lower ranks; Grudge held more takes down an Ironclad killer. Barbed held twice stands when a piece clears it, and the clearer falls. Lit Corners, the Catalogue, the Planchette, the Hand Mirror, Shade and the Marked curse climb a ladder, one rung a copy, as each card says.</li>
@@ -2790,7 +2802,7 @@
           <li>They guard their ${E('banner')} and take a piece they know they can beat. Their ${C.name('enemy', 'warlord')} keeps away from anything that may be your ${P('assassin')}, until your ${C.plural('player', 'assassin')} have fallen.</li>
           <li>They count the turns. Near the limit, behind on the strength left, they press their attacks; ahead, they hold what they have and draw home. Even shares are enough for them, since a drawn fight is yours lost.</li>
           <li>Deeper down they bluff: a cheap piece walks up as if it were strong, and they guard a decoy as they guard their ${E('banner')}. They remember where your ${P('banner')} stood in the earlier fights of a descent, but only where they saw it. At the end of a fight they send the piece that can take it.</li>
-          <li>A master knows its own twists: it uses pieces you know before its pieces swap, spends them freely before a mend, strikes what its twist has just shown, and counts what would wake it.</li>
+          <li>A master knows its own ordeal and the twists it wakes into: it uses pieces you know before its pieces swap, spends them freely before a mend, strikes what its twist has just shown, and counts what would wake it.</li>
           <li>From the Floor II master and the Floor IV fights on they look ahead before they move: they play a few moves forward in the positions their marks allow, again and again, and keep the move that does best across them. Each such position is a guess of theirs, never your real army. While a long thought runs, a still hourglass and "The horrors weigh their move." stand in place of the turn's status; the keys still work.</li>
           <li>Each host has a <b>temperament</b>, named in Fight rules (T) with its mark: <b>hungry</b> hosts come down one lane in strength, an officer at its head; <b>patient</b> ones keep to their own half and punish whatever crosses to it, until the turns run short; <b>searching</b> ones probe with cheap pieces and send their officers only at what they have learned; <b>cunning</b> ones leave a middling piece out as bait with something strong behind it. A master always plays its own, and the Sleeper and the Mare play your expedition’s manner back at you. The report says once when they begin to hunt your ${P('banner')}, or settle to hold what they have.</li>
           <li>From the Floor I master and the Floor III fights on they answer the rules of yours that they can see: they strike a shown piece before Shell Game or Counterintelligence hides it, send a cheap piece rather than an officer at a face that may be False Colors, guard closer against the Lantern and Steel, read less into still pieces against Elastic Defense, and count a piece cheaper that Conscription or Overhaul would bring back. The end card says what they answered.</li>
@@ -2802,8 +2814,8 @@
           <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
           <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, A Borrowed Face, Conscription: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (Forced March and rites add to them), each expedition’s signature (the Grand Army’s Steel, the others’ G action), the Dig’s Pick and shovel (twice), Deep Reconnaissance’s survey, Engineer’s Kit’s barricade, Salt Circle’s first attack, and the trades Counterintelligence, Covered Pit and Elastic Defense (the Trade button shows what is left); each further copy of one of those relics adds a use. Shell Game has no count: every reveal without a fight readies it. Last Dispatch and Turned Eye have none either: each sight has its sanity price, and Scout Report picks one horror for each runner you field. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
-        <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
-          <li><b>Most masters wake.</b> The strip above the board has two lines for one: <b>Asleep</b>, what it does now, and <b>Awake</b>, what wakes it (a turn, or so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and its twists change for the rest of the fight. A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when: get into place first, or force it early.</li>
+        <ul><li>Six floors, each ending at its master. A master brings an <b>ordeal</b> (below), and its horrors fight by a rule of their own (its doctrine, marked ✦ in their army column). Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
+          <li><b>Most masters wake.</b> Its box says what wakes it (<b>Wakes</b> on a turn, or after so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and it gains twists for the rest of the fight. A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when: get into place first, or force it early.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits and the trader bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
           <li><b>After a won fight</b> take one of three cards, one from each lane: <b>Recruit</b> (a piece), <b>Relic</b> (a rule) or <b>Drill</b> (teach a piece an ability, promote it, retrain it, or for the Works a refit; a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench), or <b>take silver</b> instead (${C.TAKE_SILVER[0]}, ${C.TAKE_SILVER[2]} or ${C.TAKE_SILVER[4]}, deeper floors paying more). Elites offer two relics, uncommon or better, and a piece with an uncommon ability, sometimes a lesson instead of a relic; masters a relic, a piece with a rare ability and a rare or legendary relic. The last master gives no spoils: the descent is won.</li>
           <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
@@ -2813,8 +2825,10 @@
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
-        <h3>Masters and their ordeals</h3>
-        <ul><li>A master may bring an <b>ordeal</b>: one rule of its own that bends the whole fight, dealt from its deck when the descent sets out. It is printed with its plaque on the floor’s map from its first room, at the top of the lineup and above the board, and whole in Fight rules (T). It takes the place of what the master did asleep; its doctrine and its wake stay. No ordeal comes twice in one descent.</li>
+        <h3>Ordeals</h3>
+        <ul><li>Every master brings an <b>ordeal</b>: one rule that bends its whole fight, as a boss bends a round. Each master has a deck of two or three, and one is dealt when the descent sets out; no ordeal comes twice in one descent. Most punish one shape of army (a stack of 7s, a trap wall, one piece that carries the fight, a heavy bench), and each has an answer.</li>
+          <li>You see it coming: its plaque and line head the master’s box on the floor’s map from the floor’s first room (point at the plaque for how it works), and it stands at the top of the lineup, where you choose who takes the field against it, above the board with its live state, and whole in Fight rules (T).</li>
+          <li>It binds the horrors as it binds you. They read it only from what they can see, and whatever it lets them learn is shown to you as well, on the piece’s card. A rank it bends shows as a chalk numeral beside the rank plaque.</li>
           ${ordealHowto()}</ul>
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, drag one onto another to swap them). An empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. Every action has a button. Your setup is remembered from fight to fight: in the lineup, Fight (F) starts at once, Arrange (R) lets you change it first. Right-click the board, or click outside a box, to cancel.</li>

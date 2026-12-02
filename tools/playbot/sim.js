@@ -138,7 +138,9 @@ function playFight(run, player, rng) {
     t.ordealFired = {};
     for (const o of g.ordeals) t.ordealFired[o.id] = (t.fired[o.id + '|player'] || 0) + (t.fired[o.id + '|enemy'] || 0);
     const n = (side, k) => { const v = g.memo && g.memo[side] && g.memo[side][k]; return v ? (Array.isArray(v) ? v.length : Object.keys(v).length) : 0; };
-    t.ordealMarks = { meals: n('enemy', 'fed'), skins: n('player', 'skin'), ebbed: n('player', 'ebb'), struck: n('enemy', 'struck'), candles: n('player', 'candles') };
+    t.ordealMarks = { meals: n('enemy', 'fed'), skins: n('player', 'skin'), ebbed: n('player', 'ebb'), struck: n('enemy', 'struck'), candles: n('player', 'candles'),
+      // Stage 4: the rows the sea took (the Drowning Vault) and the pieces of yours that turned (Turncoats).
+      flooded: ((g.memo && g.memo.player && g.memo.player.vault && g.memo.player.vault.flooded) || []).length, turned: (g.turned && g.turned.list && g.turned.list.length) || 0 };
   }
   TEL.end(t, g);
   const sum = Run.endFight(run);

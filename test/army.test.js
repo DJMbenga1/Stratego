@@ -90,6 +90,9 @@ test('the host is a prefix of one build: more strength only adds or raises a hor
   for (const act of [1, 2, 3, 4, 5]) for (const kind of ['fight', 'elite', 'boss']) for (const seed of [2, 9]) {
     const run = fightRun({ act, kind, seed, add: extra });
     const f = run.fight;
+    // Turncoats (the ordeals pass, stage 4) stand on top of the host the lineup buys: the build is read without them
+    // (test/ordeals-board.test.js checks them).
+    f.ordeals = (f.ordeals || []).filter(o => o.id !== 'turncoats');
     assert.equal(f.stage, 'lineup');
     assert.equal(f.game, null, 'no board yet');
     const list = Run.shrinkSteps(f.host).reverse();   // shortest first

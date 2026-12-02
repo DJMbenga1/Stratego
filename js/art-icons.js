@@ -1149,6 +1149,46 @@
       '.....v',
       '......',
     ] },
+    // The Drowning Vault: an arched vault door with the sea risen to its waist.
+    o_drowningVault: plaque([
+      '...wwww...',
+      '..wpppPw..',
+      '.wppppppw.',
+      '.wpppkppw.',
+      '.wppppppw.',
+      'bbbbbbbbbb',
+      '.BBBBBBBB.',
+      'bbbbbbbbbb',
+      '.BBBBBBBB.',
+    ], { w: '#e8dfc6', p: '#a08f6a', P: '#c9b98e', k: '#24212e', b: '#7f9fb8', B: '#3e5568' }),
+    // Turncoats: a coat with its lining turned out (one half bone, one half slate).
+    o_turncoats: plaque([
+      '...w..s...',
+      '..wwwsss..',
+      '.wwwwssss.',
+      'ww.wwss.ss',
+      'w..wwss..s',
+      '...wwss...',
+      '...wwss...',
+      '...wwss...',
+      '...ww.s...',
+    ], { w: '#e8dfc6', s: '#7d7890' }),
+    // Stepped slate-blue ripples along a row the sea takes next (the Drowning Vault; public).
+    mk_ripple: { w: 16, h: 4, pal: { b: '#7f9fb8', B: '#3e5568' }, rows: [
+      '.bb.....bb......',
+      'b..b...b..b...bb',
+      'B...BBB....BBB..',
+      '................',
+    ] },
+    // The horrors' violet cockade on a shown turncoat (one of your pieces that fights for them).
+    mk_turned: { w: 6, h: 6, outline: '#07060b', pal: { v: '#a04fae', V: '#6b2f78', w: '#e8dfc6' }, rows: [
+      '.vvvv.',
+      'vVvvVv',
+      'vvwwvv',
+      'vvwwvv',
+      'vVvvVv',
+      '.vvvv.',
+    ] },
     // A candle stub on a square (Candles for the Dead; public).
     mk_candle: { w: 5, h: 9, outline: '#07060b', pal: { O: '#e8a23a', Y: '#f2d36b', K: '#07060b', w: '#e8dfc6', p: '#a08f6a' }, rows: [
       '..O..',

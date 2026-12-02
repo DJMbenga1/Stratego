@@ -365,7 +365,8 @@ test('master doctrines: every master fights by a rule of its own, stated first i
     run.act = b.act; run.newFloor = false; run.bosses[b.act] = id;
     const lines = Run.masterRules(run, b.act), doc = C.doctrineLines(C.bossDoctrine(id, run.startId));
     // A master's ordeal heads its box (docs/ORDEALS.md 1.4); its doctrine comes next.
-    const ol = C.ordealLines(Run.masterPlan(run, b.act).ordeals).length;
+    // (Turncoats, a run-level ordeal, says under its line what it would turn now.)
+    const ol = C.ordealLines(Run.masterPlan(run, b.act).ordeals).length + lines.filter(l => /^Would turn now/.test(l)).length;
     assert.ok(doc.length >= 1, id + ' has no doctrine');
     assert.deepEqual(lines.slice(ol, ol + doc.length), doc, id + ': the doctrine is not first after its ordeal');
     run.pos = run.map.rows[2][0].id;

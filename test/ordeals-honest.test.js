@@ -30,7 +30,9 @@ const ORDS = { frost: { floor: 3, boss: 'vigil' }, lookingGlass: { floor: 3, bos
 // Stages 2 and 3 (docs/ORDEALS.md 4.9): each over four fights, one for each expedition, the floor's layouts in turn.
 const MORE = { outOfPlace: 'curator', wearyFeet: 'curator', oldHabits: 'watchman', brand: 'watchman', firstStitch: 'restorer', skinForSkin: 'restorer', glutton: 'lodger', movingDay: 'lodger',
   wetPowder: 'vigil', noRetreat: 'follower', closeQuarters: 'mourner', pretender: 'mourner', heavyCoat: 'unpicker', undertow: 'unpicker', ebb: 'climber', lesserHand: 'mothmother',
-  candles: 'mothmother', familyLikeness: 'sleeper', seenIsSpent: 'sleeper', rider: 'mare' };
+  candles: 'mothmother', familyLikeness: 'sleeper', seenIsSpent: 'sleeper', rider: 'mare',
+  // Stage 4: the board and the bench.
+  drowningVault: 'mare', turncoats: 'climber' };
 for (const [id, boss] of Object.entries(MORE)) ORDS[id] = { floor: C.BOSSES[boss].act, boss, few: true };
 const PARTIES = [{ start: 'grandarmy' }, { start: 'burglars' }, { start: 'asylum' }, { start: 'dig', relics: ['counterintelligence', 'shell_game'] }];
 
@@ -71,7 +73,7 @@ function check(g, label) {
     if (!faces) for (const p of g.pieces) if (p.owner === opp && p.alive && !p.revealed && !(d.pieces[p.id] && d.pieces[p.id].probs[p.type] > 0)) bad(`${obs} gives ${p.id} (${p.type}) no weight (relaxed ${d.dropped})`);
     // 2. The whitelist; the bag of a draw in no view; one's own ruled facts only.
     for (const k of Object.keys(v)) if (!Engine.VIEW_TOP.includes(k)) bad(`view key ${k}`);
-    if ('ordealBag' in v || 'ruleRng' in v || 'rngState' in v || 'oldSetup' in v) bad('a secret in a view');
+    if ('ordealBag' in v || 'ruleRng' in v || 'rngState' in v || 'oldSetup' in v || 'turned' in v) bad('a secret in a view');
     assert.deepEqual(v.ruled, JSON.parse(JSON.stringify(g.ruled[obs] || {})));
     // 6. Every ruled fact has its reason.
     for (const id in g.ruled[obs]) { const why = (g.ruledWhy[obs][id] || []).reduce((a, w) => a.concat(w.out), []); for (const t of g.ruled[obs][id]) if (!why.includes(t)) bad(`${obs}'s ruled ${t} on ${id} has no reason`); }
@@ -146,7 +148,8 @@ for (const id of Object.keys(ORDS)) {
     let tot = { lapses: 0, ruled: 0, saves: 0, actions: 0, fights: 0 };
     PARTIES.forEach((party, pi) => layouts.forEach((layout, li) => {
       if (ORDS[id].few && li !== pi % 3) return;
-      const r = play(id, party, layout, 100 + pi * 10 + li, ORDS[id].few ? 60 : 70);
+      // The Drowning Vault plays long enough for the sea to come in twice (turns 20 and 40).
+      const r = play(id, party, layout, 100 + pi * 10 + li, id === 'drowningVault' ? 100 : ORDS[id].few ? 60 : 70);
       for (const k of ['lapses', 'ruled', 'saves', 'actions']) tot[k] += r[k];
       tot.fights++;
     }));

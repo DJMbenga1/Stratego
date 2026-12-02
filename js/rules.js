@@ -615,7 +615,8 @@
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
-          if (p.owner !== side || !OFFICER(p.type) || s.phase !== 'battle') return;
+          // A fall with no killer (the Drowning Vault's sea, Seen Is Spent's toll) has no one to avenge.
+          if (p.owner !== side || !OFFICER(p.type) || s.phase !== 'battle' || (!ctx.killer && (ctx.cause === 'drown' || ctx.cause === 'spent'))) return;
           const ids = [];
           for (const [dr, dc] of Engine.DIRS) {
             const q = Engine.pieceAt(s, p.r + dr, p.c + dc);
@@ -2263,6 +2264,65 @@
           const rad = ordParams(s, side, 'candles').radius || 1, ids = [];
           for (const q of s.pieces) if (q.owner === side && q.alive && !q.revealed && list.some(x => Math.abs(x[0] - q.r) + Math.abs(x[1] - q.c) <= rad)) { fx.reveal(q.id, 'rule'); ids.push(q.id); }
           if (ids.length) return { ids, data: { kind: 'lit' } };
+        },
+      },
+    });
+
+    /* ---------- The ordeals, stage 4: the board and the bench (docs/ORDEALS.md 3.20, 3.28) ---------- */
+    // The Drowning Vault (the Mare): at the end of the other side's move on turn at[i] (20, then 40) the sea takes the
+    // i-th row from each edge (both back rows, then the rows before them): every piece there drowns, and each Volume
+    // floats a row forward, shown (Engine's floodRows). The rows are marked `warn` turns ahead (from turns 17 and 37).
+    // memo.vault = { warned, flooded } (rows; public) and the water itself (lakeGrid) are in every view, and both sides
+    // drown alike. Its turns are fixed, so depth 3 does not bring it sooner.
+    const vaultRows = (s, i) => [i, s.rows - 1 - i].filter((r, k, l) => l.indexOf(r) === k);
+    const vaultHolder = s => ['player', 'enemy'].find(sd => s.mods && s.mods[sd] && s.mods[sd].ord_drowningVault) || null;
+    // The sea as both sides see it: { warned: rows marked now, flooded: rows taken, next: the turn it next comes in, rows
+    // it takes then }, or null when no one holds the Vault.
+    Engine.vaultOf = s => {
+      const side = vaultHolder(s);
+      if (!side) return null;
+      const P = ordParams(s, side, 'drowningVault'), at = P.at || [20, 40], m = memoOf(s, side, 'vault') || {};
+      const flooded = (m.flooded || []).slice(), i = at.findIndex((t, k) => vaultRows(s, k).some(r => flooded.indexOf(r) < 0));
+      return { warned: (m.warned || []).filter(r => flooded.indexOf(r) < 0), flooded, next: i >= 0 ? at[i] : null, rows: i >= 0 ? vaultRows(s, i) : [] };
+    };
+    defineRule({
+      id: 'drowningVault', mod: 'ord_drowningVault', seen: 'all', depth: 1,
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side === side || s.phase !== 'battle') return;
+          const P = ordParams(s, side, 'drowningVault'), at = P.at || [20, 40], warn = P.warn != null ? P.warn : 3;
+          const m = memoOf(s, side, 'vault') || {}, warned = (m.warned || []).slice(), flooded = (m.flooded || []).slice();
+          for (let i = 0; i < at.length; i++) {
+            const rows = vaultRows(s, i);
+            if (rows.every(r => flooded.indexOf(r) >= 0)) continue;
+            if (s.turnCount >= at[i]) {
+              const here = s.pieces.filter(q => q.alive && rows.indexOf(q.r) >= 0);
+              const drowned = here.filter(q => q.type !== 'banner').map(q => q.id), floated = here.filter(q => q.type === 'banner').map(q => q.id);
+              fx.memo(side, 'vault', { warned: warned.filter(r => rows.indexOf(r) < 0), flooded: flooded.concat(rows) });
+              fx.flood(rows);
+              return { ids: drowned.concat(floated), data: { kind: 'flood', rows: rows.slice(), drowned: drowned.length, floated: floated.length, turn: s.turnCount } };
+            }
+            if (s.turnCount >= at[i] - warn - 1 && rows.some(r => warned.indexOf(r) < 0)) {
+              fx.memo(side, 'vault', { warned: warned.concat(rows.filter(r => warned.indexOf(r) < 0)), flooded });
+              return { ids: [], data: { kind: 'rising', rows: rows.slice(), at: at[i] } };
+            }
+            return;
+          }
+        },
+      },
+    });
+
+    // Turncoats (the Climber): run-level. The pieces of yours the run turned join the host as the lineup is locked
+    // (Run.hostFor), and are pieces of the horrors' like any other; the game keeps which they are in s.turned (no view:
+    // they are indistinguishable from the horrors' own of their kind, and the army list counts them). The log names
+    // them as the battle begins.
+    defineRule({
+      id: 'turncoats', mod: 'ord_turncoats', seen: 'all',
+      on: {
+        fightStart(s, ctx, side) {
+          const l = (s.turned && s.turned.list) || [];
+          if (!l.length) return;
+          return { ids: [], data: { kind: 'turned', types: l.map(x => x.type) } };
         },
       },
     });

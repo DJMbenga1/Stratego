@@ -524,6 +524,10 @@
   // twists (masters): known pieces used before their own shuffle, losses cheaper before a mend, a piece just named by
   // a vigil, lamp or follower struck, and a loss that would wake the master (or a kill, for the Mourner) weighed so.
   const TWIST = { known: 0.3, mend: 2, mendLoss: 0.8, named: 0.4, wakeLoss: 0.7, wakeKill: 0.5 };
+  /* The Drowning Vault (docs/ORDEALS.md 3.28): a piece standing on a row the sea takes within `ahead` turns is worth
+   * `k` of its value less there (both sides' squares and the turn are public: Engine.vaultOf). Only with a profile, so
+   * the reference scorer is unchanged. */
+  const SEA = { ahead: 5, k: 1 };
   // Signatures read from the public view: once the Jemmy is spent, one of their hidden pieces off the back row is known
   // to the player, they cannot tell which, so each keeps a little less cover.
   const SIGN = { jemmy: 0.85 };
@@ -993,10 +997,14 @@
     const keepHome = tmp === 'patient' && !(S && S.T <= TEMPER.patient.late);
     // answers: against Elastic Defense with a trade left, no pull closer than `from` squares to a likely Lullaby.
     const pullFrom = ans && ans.from ? ans.from : 0;
+    // The sea (the Drowning Vault): the rows it takes soon.
+    const vault = P && Engine.vaultOf ? Engine.vaultOf(view) : null;
+    const seaRows = vault && vault.next != null && vault.next - turn <= SEA.ahead ? vault.rows : null;
     function positional(r, c, p, goneId) {
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
       let v = aggrOf(p.type) * prog - dispatchRisk(r, c, p);
+      if (seaRows && seaRows.indexOf(r) >= 0) v -= SEA.k * val(p.type, me);
       if (laneOn && c === PL.lane) { v += aggrOf(p.type) * prog * (TEMPER.hungry.lane - 1); if (officer(p.type)) v += TEMPER.hungry.officer * prog; }
       if (keepHome && Math.abs(r - myHome) > TEMPER.patient.rows) v -= TEMPER.patient.far;
       const at = [r, c], myVal = val(p.type, me);
@@ -1923,5 +1931,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { pickPuppet, pickSwap, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });
