@@ -111,7 +111,32 @@
         }
       }
     }
+    sanitizeMemo(run);
+    if (run.fight && typeof run.fight === 'object' && run.fight.game) sanitizePlan(run.fight.game);
     return run;
+  }
+  /* The horrors' memory (docs/AI.md 6): kept only in its own shape, else dropped (made again on first use). */
+  function sanitizeMemo(run) {
+    if (!run || run.aiMemo === undefined) return run;
+    const m = run.aiMemo;
+    const sq = x => x && typeof x === 'object' && Number.isInteger(x.r) && Number.isInteger(x.c) && x.r >= 0 && x.c >= 0 && x.r < 16 && x.c < 16;
+    if (!m || typeof m !== 'object' || m.v !== 1 || !Array.isArray(m.vols) || !Array.isArray(m.lull)) { delete run.aiMemo; return run; }
+    m.vols = m.vols.filter(v => sq(v) && typeof v.tpl === 'string' && C.HORROR_LAYOUTS[v.tpl]).slice(-4);
+    m.lull = m.lull.filter(sq).slice(-6);
+    return run;
+  }
+  /* The horrors' plan (g.aiPlan): only their own living pieces' roles; a malformed plan is dropped, and a fight with
+   * none plays with no roles (weaker, but legal). */
+  function sanitizePlan(g) {
+    if (!g || g.aiPlan === undefined) return g;
+    const pl = g.aiPlan, ROLES = ['sentinel', 'decoy', 'reserve'];
+    const own = id => Array.isArray(g.pieces) && g.pieces.some(p => p.id === id && p.owner === 'enemy');
+    if (!pl || typeof pl !== 'object' || typeof pl.roles !== 'object' || !pl.roles || Array.isArray(pl.roles)) { delete g.aiPlan; return g; }
+    const roles = {};
+    for (const id of Object.keys(pl.roles)) if (own(id) && ROLES.indexOf(pl.roles[id]) >= 0) roles[id] = pl.roles[id];
+    g.aiPlan = { tpl: typeof pl.tpl === 'string' && C.HORROR_LAYOUTS[pl.tpl] ? pl.tpl : null, volume: own(pl.volume) ? pl.volume : null, roles,
+      nests: Array.isArray(pl.nests) ? pl.nests.filter(n => n && Number.isInteger(n.r) && Number.isInteger(n.c)).map(n => ({ r: n.r, c: n.c })) : [] };
+    return g;
   }
   /* The migrate chain: each step carries a save up one version, guarded by the version it reads, so a save of
    * version 5 never has its lineup read again off a board mid-fight. */
@@ -164,6 +189,8 @@
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
       screen: 'map', pending: null, fight: null, result: null, over: null, newFloor: true,
       seenEvents: [], pity: { rare: 0 }, raresOffered: [], legendsOffered: [],
+      // The very first descent keeps the classic lineup in its first fight (docs/AI.md 10, decision 4).
+      firstDescent: !!opts.first,
       stats: { fights: 0, wins: 0, losses: 0, ambushes: 0, kills: 0, fallen: 0, horrors: 0, nodes: 0 },
     };
     for (const t of start.units) addUnit(run, t);
@@ -926,8 +953,16 @@
     // The horrors' skill (docs/AI.md 2.2), kept on the fight so that a save keeps it.
     f.skill = aiSkill(run, f);
     const setupRng = Engine.makeRng(Engine.hashOf(f.seed, 'setup'));
-    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null }));
-    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), units.slice(0, boardRoom(run.act))));
+    // The Volume library (docs/AI.md 3.5): a named layout, its weights by the floor and skill, the horrors' memory of
+    // their last fights (run.aiMemo) and your public army; the plan (their roles) is kept on the game (g.aiPlan), never
+    // in a view. The bot's --horrors legacy keeps the old layout.
+    const setup = AI.chooseHorrorSetup(g, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null,
+      classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: run.aiMemo, opp: g.armies.player, oppMods: pm });
+    Engine.placeArmy(g, 'enemy', setup.layout);
+    g.aiPlan = AI.planOf(g, 'enemy', setup);
+    if (!g.aiPlan) delete g.aiPlan;
+    if (setup.plan) remember(run, { floor: run.act || 1, board: f.board, tpl: setup.tpl, r: setup.plan.vol.r, c: setup.plan.vol.c });
+    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), units.slice(0, boardRoom(run.act))));
     // The Grand Army's order of the day: the last one given, until it is changed at placement (O).
     if (g.mods.player.orders) Engine.deployAction(g, 'player', 'orders', Engine.ORDERS.indexOf(run.lastOrder) >= 0 ? run.lastOrder : 'hold');
     f.game = g;
@@ -935,6 +970,39 @@
     run.lineup = f.lineup.slice();
     syncBench(run);
     return true;
+  }
+
+  /* Your default lineup and Shuffle (docs/AI.md 10, decision 4): drawn from the same library as the horrors', so a
+   * player who never rearranges is not an easy mark, except in the very first fight of your first descent, which keeps
+   * the classic layout (the Volume on the back row, traps beside it). */
+  function playerSetup(run, g, rng) {
+    // The bot's --horrors legacy keeps the classic layout on both sides, so an A/B measures the build before the library.
+    const classic = !!run.aiLegacy || (run.mode === 'run' && !!run.firstDescent && !(run.stats && run.stats.fights));
+    return AI.chooseHorrorSetup(g, 'player', rng, { classic, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: 1 }).layout;
+  }
+  /* The horrors' memory within a descent (docs/AI.md 3.5): their last four Volumes (layout and square) and the last six
+   * squares where your Volume was seen by them. Saved on the run; sanitize drops a malformed one. */
+  const MEMO_VOLS = 4, MEMO_LULL = 6;
+  function memoOf(run) {
+    if (!run.aiMemo || run.aiMemo.v !== 1) run.aiMemo = { v: 1, vols: [], lull: [] };
+    return run.aiMemo;
+  }
+  function remember(run, vol) {
+    if (run.mode !== 'run') return;
+    const m = memoOf(run);
+    m.vols.push(vol);
+    if (m.vols.length > MEMO_VOLS) m.vols.splice(0, m.vols.length - MEMO_VOLS);
+  }
+  /* Where your Volume stood, if the horrors' own view showed it by the fight's end (a fight, a rule, the tide, or it was
+   * taken): read from their view alone. */
+  function rememberLull(run, g, board) {
+    if (run.mode !== 'run' || !g) return;
+    const v = Engine.viewFor(g, 'enemy');
+    const b = v.pieces.find(p => p.owner === 'player' && p.type === 'banner' && (p.revealed || !p.alive));
+    if (!b) return;
+    const m = memoOf(run);
+    m.lull.push({ board, r: b.r, c: b.c });
+    if (m.lull.length > MEMO_LULL) m.lull.splice(0, m.lull.length - MEMO_LULL);
   }
 
   function withUnits(layout, units) {
@@ -957,7 +1025,7 @@
     const f = run.fight;
     f.shuffles = (f.shuffles || 0) + 1;
     const rng = f.seed > 0 ? Engine.makeRng(Engine.hashOf(f.seed, 'shuffle', f.shuffles)) : rngOf(run);
-    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rng), units));
+    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, rng), units));
     for (const m of masks) { const p = g.pieces.find(x => x.owner === 'player' && x.unit === m.unit); if (p) p.mask = m.mask; }
   }
 
@@ -1306,7 +1374,7 @@
       if (ev) { actionCosts(run, ev); return ev; }
     }
     const why = {};
-    const move = AI.chooseMove(view, { rng, profile, why });
+    const move = AI.chooseMove(view, { rng, profile, why, plan: g.aiPlan || null });
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
     const ev = act(run, move, estimate);
     // What the horrors weighed, for telemetry (tools/playbot/telemetry.js): never shown on the fight screen.
@@ -1341,8 +1409,11 @@
       fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost, steels: f.steels || 0, steelPaid: f.steelPaid || 0, dispatches: f.dispatches || 0, sights: f.sights || 0, sightPaid: f.sightPaid || 0, shaken: !!(f.game && f.game.mods && f.game.mods.player.shaken),
       beliefs: enemyBeliefs(g, run.fight ? aiProfile(run) : null), turns: g.turnCount, fired: firedList(f),
       woke: !!g.awake, turnWoke: g.awake ? g.wokeTurn || null : null };
+    // How they played (the end card's line): their layout, once the fight is over.
+    if (g.aiPlan && C.HORROR_LAYOUTS[g.aiPlan.tpl]) summary.layout = g.aiPlan.tpl;
     if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
 
+    rememberLull(run, g, f.board);
     run.stats.fights++;
     if (won) run.stats.wins++; else run.stats.losses++;
     // Your rules' firings over the descent, for the score screen.
@@ -2065,8 +2136,11 @@
     const run = { version: 1, mode: 'quick', presetId, rngState: (seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1, relics: [], screen: 'fight' };
     const g = Engine.createGame(presetId);
     const fseed = ((rand(run) * 4294967295) >>> 0) || 1;
-    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', Engine.makeRng(Engine.hashOf(fseed, 'setup'))));
-    Engine.placeArmy(g, 'player', AI.chooseSetup(g, 'player', Engine.makeRng(Engine.hashOf(fseed, 'deploy'))));
+    const setup = AI.chooseHorrorSetup(g, 'enemy', Engine.makeRng(Engine.hashOf(fseed, 'setup')), { layouts: C.HORROR_LAYOUTS, floor: 1, skill: C.AI_QUICK, opp: g.armies.player });
+    Engine.placeArmy(g, 'enemy', setup.layout);
+    g.aiPlan = AI.planOf(g, 'enemy', setup);
+    if (!g.aiPlan) delete g.aiPlan;
+    Engine.placeArmy(g, 'player', playerSetup(run, g, Engine.makeRng(Engine.hashOf(fseed, 'deploy'))));
     run.fight = { kind: 'fight', name: Engine.PRESETS[presetId].name, text: '', game: g, bench: [], ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [], seed: fseed, skill: C.AI_QUICK };
     return run;
   }
@@ -2081,7 +2155,7 @@
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
-    eventOf, eventOptions, eventChoose, eventDone, quickFight,
+    eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo,
     fieldCap, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, VETERAN_AT,
   };
 });

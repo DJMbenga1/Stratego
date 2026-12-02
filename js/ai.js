@@ -110,6 +110,269 @@
     return out;
   }
 
+  /* ---------- The Volume library (docs/AI.md 3.5; the owner, 1 Dec 2026: "their 'flag' is always in the same spot") ----------
+   * chooseHorrorSetup(s, side, rng, opts) → { layout, tpl, plan }: a layout drawn from the library of named layouts
+   * (opts.layouts, Content.HORROR_LAYOUTS: each a weight by floor and a chance its traps stand beside the Volume), so the
+   * Volume is not always on the back row with traps around it. It reads only the side's own army, the board's
+   * geometry, the other side's public army counts (opts.opp), that side's public rules (spreadTraps, avoid) and the
+   * horrors' own memory of their last fights (opts.memo: run.aiMemo) and that side's public doctrine (opts.oppMods: the
+   * Dig tunnels under water, so a Lake shadow is drawn less); the other side's pieces are not on the board yet.
+   * opts.classic (or no opts.layouts, or no Volume in the army) gives chooseSetup's layout unchanged.
+   * plan: the side's own roles by square (the Volume, sentinels that stay still on purpose, the decoy of a nest, a
+   * kept moth), turned into ids by planOf once the army is placed. Never the other side's. */
+  const SETUP = {
+    memoTpl: 0.4,       // a layout used in one of the last two fights
+    memoCol: 0.3,       // a Volume column within one of the last fight's
+    moths: 3,           // the other side fields this many 2s that run (moths) or more: Buried and Corner ×boost
+    boost: 1.5,
+    nestGap: 3,         // a decoy nest stands this many columns or more from the Volume
+    shadowDirect: 1.5,  // Lake shadow: a square with water directly ahead counts half again
+    laneMoth: 0.3,      // a front-row lane is covered by a moth this often (chooseSetup: 0.6)
+    behind: 0.6,        // a 3 or a seer stands behind the front row this often
+    frontTrap: 0.3,     // a trap set away from the Volume may stand in the front row this often
+    secondTrap: 0.5,    // Corner: both neighbours trapped (with two traps or more)
+    sentinels: [1, 2, 2, 2, 3],   // by skill 0, 1, 2, 3, 4 and up (design)
+    decoyFrom: 0,       // from this skill a Keep, a Corner and a Buried layout also keep a decoy nest (skill 0: measured, see AI.md 0)
+    tunnel: 0.5,        // Lake shadow against a side that tunnels under water (the Dig's doctrine, public)
+  };
+  // The roles' price for moving (score: stayCost), and when it falls away.
+  const STAY = { sentinel: 1.5, decoy: 3.0, near: 2, until: 40 };
+  const DECOYS = ['martyr', 'seer', 'assassin', 'sapper', 'runner'];
+
+  function wpick(items, weights, rng) {
+    let total = 0;
+    for (const w of weights) total += w;
+    if (!(total > 0)) return items[Math.floor(rng() * items.length)];
+    let roll = rng() * total;
+    for (let i = 0; i < items.length; i++) { roll -= weights[i]; if (roll <= 0) return items[i]; }
+    return items[items.length - 1];
+  }
+  /* The officers of a layout off the squares the other side's Turned Eye watches (chooseSetup's avoid). */
+  function avoidOfficers(layout, avoid, rng) {
+    if (!avoid || !avoid.length) return;
+    const on = it => avoid.some(([r, c]) => r === it.r && c === it.c);
+    const officer = it => INFO[it.type].mover && INFO[it.type].rank >= 4;
+    for (const it of layout) {
+      if (!on(it) || !officer(it)) continue;
+      const swaps = layout.filter(x => !on(x) && INFO[x.type].mover && !officer(x));
+      if (!swaps.length) break;
+      const x = pick(swaps, rng);
+      [it.type, x.type] = [x.type, it.type];
+    }
+  }
+  /* Which layouts a side may draw here, and their weights: the floor's weight, the skill and wall gates, the board
+   * (a Lake shadow needs a front-row square with water ahead in its column, a nest needs room three columns off),
+   * the horrors' memory and the other side's public army. */
+  function layoutWeights(s, side, opts, geo) {
+    const L = opts.layouts, floor = Math.max(1, Math.min(6, opts.floor || 1)), skill = opts.skill | 0;
+    const traps = s.armies[side].mine || 0;
+    const opp = opts.opp || {};
+    const memo = (opts.memo && opts.memo.vols) || [];
+    const lastTpls = memo.slice(-2).map(v => v.tpl);
+    const out = [];
+    for (const tpl of Object.keys(L)) {
+      const row = L[tpl];
+      if (opts.wall && !row.wall) continue;
+      if (skill < (row.minSkill || 0)) continue;
+      if (floor < (row.minFloor || 1) && !(opts.wall && row.wall)) continue;
+      if (traps < (row.minTraps || 0)) continue;
+      if (tpl === 'lake' && !geo.shadow.length) continue;
+      if (tpl === 'corner' && !geo.corners.length) continue;
+      if ((tpl === 'open' || tpl === 'twin') && !geo.back.some(v => geo.back.some(n => Math.abs(n.c - v.c) >= SETUP.nestGap))) continue;
+      let w = row.w[floor - 1];
+      if (lastTpls.indexOf(tpl) >= 0) w *= SETUP.memoTpl;
+      if ((opp.runner || 0) >= SETUP.moths && (tpl === 'buried' || tpl === 'corner')) w *= SETUP.boost;
+      if (!(opp.sapper > 0) && tpl === 'twin') w *= SETUP.boost;
+      if (opts.oppMods && opts.oppMods.tunnel && tpl === 'lake') w *= SETUP.tunnel;
+      if (w > 0) out.push({ tpl, w });
+    }
+    return out;
+  }
+  function chooseHorrorSetup(s, side, rng, opts) {
+    rng = rng || Math.random;
+    opts = opts || {};
+    const army = s.armies[side];
+    if (opts.classic || !opts.layouts || !(army.banner > 0)) return { layout: chooseSetup(s, side, rng, opts), tpl: 'classic', plan: null };
+    const back = Engine.backRow(s, side), front = Engine.frontRow(s, side);
+    const fwd = side === 'player' ? -1 : 1;
+    const free = [];
+    const [a, b] = Engine.zoneRows(s, side);
+    for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (Engine.inZone(s, side, r, c)) free.push({ r, c });
+    if (Engine.armySize(army) > free.length) throw new Error('Army does not fit the deployment zone');
+    const key = (r, c) => r * s.cols + c;
+    const freeSet = new Set(free.map(f => key(f.r, f.c)));
+    const isFree = (r, c) => r >= 0 && c >= 0 && r < s.rows && c < s.cols && freeSet.has(key(r, c));
+    const layout = [], roleAt = new Map(), nests = [];
+    const put = (type, sq, role) => { freeSet.delete(key(sq.r, sq.c)); layout.push({ type, r: sq.r, c: sq.c }); if (role) roleAt.set(key(sq.r, sq.c), role); };
+    const freeList = () => free.filter(f => freeSet.has(key(f.r, f.c)));
+    const beside = sq => Engine.DIRS.map(([dr, dc]) => ({ r: sq.r + dr, c: sq.c + dc })).filter(q => isFree(q.r, q.c));
+    const near = (x, y) => Math.abs(x.r - y.r) + Math.abs(x.c - y.c) === 1;
+
+    // The board's geometry: the back row, its corners, and the Lake shadow (front-row squares whose column has water
+    // between the two zones, so nothing charges straight down it; water directly ahead counts twice).
+    const lanes = laneColumns(s);
+    const geo = {
+      back: free.filter(f => f.r === back),
+      corners: free.filter(f => f.r === back && (f.c === 0 || f.c === s.cols - 1)),
+      shadow: front === back ? [] : free.filter(f => f.r === front && lanes.indexOf(f.c) < 0),
+    };
+    const choices = layoutWeights(s, side, opts, geo);
+    if (!choices.length) return { layout: chooseSetup(s, side, rng, opts), tpl: 'classic', plan: null };
+    const tpl = wpick(choices.map(x => x.tpl), choices.map(x => x.w), rng);
+    const row = opts.layouts[tpl];
+    const memo = (opts.memo && opts.memo.vols) || [];
+    const lastCol = memo.length ? memo[memo.length - 1].c : null;
+    const colW = sq => (lastCol != null && Math.abs(sq.c - lastCol) <= 1 ? SETUP.memoCol : 1);
+
+    // The Volume's square.
+    let cands, cw = colW;
+    if (tpl === 'corner') cands = geo.corners;
+    else if (tpl === 'lake') {
+      cands = geo.shadow;
+      cw = sq => colW(sq) * (Engine.inBounds(s, sq.r + fwd, sq.c) && Engine.isLake(s, sq.r + fwd, sq.c) ? SETUP.shadowDirect : 1);
+    } else if (tpl === 'open' || tpl === 'twin') cands = geo.back.filter(v => geo.back.some(n => Math.abs(n.c - v.c) >= SETUP.nestGap));
+    else {
+      const inner = geo.back.filter(f => f.c > 0 && f.c < s.cols - 1);
+      cands = inner.length ? inner : geo.back;
+    }
+    const vol = wpick(cands, cands.map(cw), rng);
+    put('banner', vol, 'volume');
+
+    // The traps: beside the Volume by the layout's chance (halved where the other side counts traps by row: Deep
+    // Reconnaissance), in a decoy nest, or away from the Volume.
+    let traps = army.mine || 0;
+    const trapAt = sq => { put('mine', sq); traps--; };
+    const away = () => {
+      const fl = freeList().filter(f => !near(f, vol));
+      const notFront = fl.filter(f => f.r !== front || rng() < SETUP.frontTrap);
+      const list = notFront.length ? notFront : fl.length ? fl : freeList();
+      return pick(list, rng);
+    };
+    // A decoy nest: a still piece (a 1, a 2 or a 3) on the back row three columns or more from the Volume.
+    const pool = [];
+    for (const t of TYPES) if (t !== 'mine' && t !== 'banner') for (let i = 0; i < (army[t] || 0); i++) pool.push(t);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const take = t => { const k = pool.indexOf(t); return k >= 0 ? pool.splice(k, 1)[0] : null; };
+    const keepMoth = (opts.skill | 0) >= 1 && pool.filter(t => t === 'runner').length <= 1;
+    function nest() {
+      const spots = geo.back.filter(n => isFree(n.r, n.c) && Math.abs(n.c - vol.c) >= SETUP.nestGap);
+      if (!spots.length) return null;
+      const n = pick(spots, rng);
+      const kinds = DECOYS.filter(t => pool.indexOf(t) >= 0 && !(keepMoth && t === 'runner'));
+      const t = kinds.length ? pick(kinds, rng) : null;
+      if (t) put(take(t), n, 'decoy');
+      nests.push({ r: n.r, c: n.c });
+      return n;
+    }
+    const sentinelSq = [];
+    const trapRoll = row.trap == null ? 1 : opts.wall ? 1 : row.trap * (opts.spreadTraps ? 0.5 : 1);
+    const trapped = traps > 0 && rng() < trapRoll;
+    // Every back-row layout keeps a decoy far off (from skill SETUP.decoyFrom), so that the Volume is not the one still
+    // piece among still friends: in a Keep the second trap goes to it.
+    const decoyToo = (opts.skill | 0) >= SETUP.decoyFrom;
+    if (tpl === 'keep') {
+      const n = decoyToo ? nest() : null;
+      if (trapped) {
+        trapAt(pick(beside(vol), rng) || away());
+        if (n && traps > 0 && beside(n).length) trapAt(pick(beside(n), rng));
+        while (traps > 0) { const bs = beside(vol); trapAt(bs.length && rng() < 0.5 ? pick(bs, rng) : away()); }
+      }
+    } else if (tpl === 'corner') {
+      if (trapped) {
+        const k = traps >= 2 && (opts.wall || rng() < SETUP.secondTrap) ? 2 : 1;
+        for (let i = 0; i < k; i++) { const bs = beside(vol); if (bs.length) trapAt(pick(bs, rng)); }
+      }
+      for (const q of beside(vol)) sentinelSq.push(q);
+    } else if (tpl === 'lake') {
+      const sides = beside(vol).filter(q => q.r === vol.r);
+      if (trapped && sides.length) trapAt(pick(sides, rng));
+      if (isFree(vol.r - fwd, vol.c)) sentinelSq.push({ r: vol.r - fwd, c: vol.c });
+    } else if (tpl === 'open') {
+      const n = nest();
+      if (n) while (traps > 0 && beside(n).length) trapAt(pick(beside(n), rng));
+      const bs = beside(vol);
+      for (let i = 0; i < 2 && bs.length; i++) sentinelSq.push(bs.splice(Math.floor(rng() * bs.length), 1)[0]);
+    } else if (tpl === 'twin') {
+      const mine = Math.ceil(traps / 2);
+      for (let i = 0; i < mine; i++) { const bs = beside(vol); if (bs.length) trapAt(pick(bs, rng)); }
+      const n = nest();
+      if (n) while (traps > 0 && beside(n).length) trapAt(pick(beside(n), rng));
+    } else if (tpl === 'buried') {
+      const extra = opts.wall && traps >= 3 ? 1 : 0;
+      while (traps > extra && beside(vol).length) trapAt(pick(beside(vol), rng));
+    }
+    if (decoyToo && (tpl === 'corner' || tpl === 'buried') && !nests.length) nest();
+    // Wall masters with three traps or more keep one for a decoy nest.
+    if (opts.wall && traps > 0 && !nests.length) { const n = nest(); if (n && beside(n).length) trapAt(pick(beside(n), rng)); }
+    while (traps > 0) trapAt(away());
+
+    // The sentinels the layout names (Corner's open neighbour, the square behind a Lake shadow, Open guard's two, one a
+    // 5 or a 6 when fielded): movers that are not the 7.
+    const sentinelKinds = () => pool.filter(t => t !== 'warlord' && !(keepMoth && t === 'runner'));
+    sentinelSq.forEach((sq, i) => {
+      if (!isFree(sq.r, sq.c)) return;
+      const strong = tpl === 'open' && i === 0 ? sentinelKinds().filter(t => t === 'captain' || t === 'colonel') : [];
+      const kinds = strong.length ? strong : sentinelKinds();
+      if (kinds.length) put(take(pick(kinds, rng)), sq, 'sentinel');
+    });
+    // A piece in front of a back-row Volume, then every open lane covered in the front row, then the rest.
+    const draw = prefer => {
+      const k = prefer && rng() < SETUP.laneMoth ? pool.indexOf(prefer) : -1;
+      return pool.splice(k >= 0 ? k : 0, 1)[0];
+    };
+    const must = [];
+    if (vol.r === back && isFree(vol.r + fwd, vol.c)) must.push({ r: vol.r + fwd, c: vol.c });
+    for (const c of lanes) if (isFree(front, c) && !must.some(m => m.r === front && m.c === c)) must.push({ r: front, c });
+    for (const sq of must) if (pool.length && isFree(sq.r, sq.c)) put(draw(sq.r === front ? 'runner' : null), sq);
+    while (pool.length) {
+      const t = draw(null);
+      const fl = freeList(), behind = fl.filter(f => f.r !== front);
+      put(t, (t === 'sapper' || t === 'seer') && rng() < SETUP.behind && behind.length ? pick(behind, rng) : pick(fl, rng));
+    }
+    avoidOfficers(layout, opts.avoid, rng);
+
+    // The roles: the Volume, the decoy, the named sentinels and more beside the Volume or a nest up to the skill's
+    // count (never the 7, never a trap), and from skill 1 one kept moth.
+    const at = new Map(layout.map(it => [key(it.r, it.c), it]));
+    const roles = [];
+    for (const it of layout) {
+      const role = roleAt.get(key(it.r, it.c));
+      if (role === 'volume' || (role === 'decoy' && it.type !== 'mine')) roles.push({ r: it.r, c: it.c, role });
+    }
+    const canStand = it => it && INFO[it.type].mover && it.type !== 'warlord' && !roles.some(x => x.r === it.r && x.c === it.c);
+    const want = opts.sentinels != null ? opts.sentinels : SETUP.sentinels[Math.min(SETUP.sentinels.length - 1, Math.max(0, opts.skill | 0))];
+    const named = layout.filter(it => roleAt.get(key(it.r, it.c)) === 'sentinel' && canStand(it));
+    // The rest are taken in turn from beside each nest and beside the Volume, a nest first, so the decoy gathers still
+    // friends as the Volume does.
+    const lists = nests.concat([vol]).map(c => {
+      const l = [];
+      for (const [dr, dc] of Engine.DIRS) {
+        const it = Engine.inBounds(s, c.r + dr, c.c + dc) ? at.get(key(c.r + dr, c.c + dc)) : null;
+        if (canStand(it) && named.indexOf(it) < 0) l.push(it);
+      }
+      for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+      return l;
+    });
+    const others = [];
+    for (let i = 0; lists.some(l => l.length); i++) { const l = lists[i % lists.length]; const it = l.shift(); if (it && others.indexOf(it) < 0) others.push(it); }
+    for (const it of named.concat(others).slice(0, Math.max(0, want))) roles.push({ r: it.r, c: it.c, role: 'sentinel' });
+    if ((opts.skill | 0) >= 1) {
+      const moths = layout.filter(it => it.type === 'runner' && !roles.some(x => x.r === it.r && x.c === it.c));
+      const kept = moths.filter(it => it.r !== front);
+      if (moths.length) { const it = pick(kept.length ? kept : moths, rng); roles.push({ r: it.r, c: it.c, role: 'reserve' }); }
+    }
+    return { layout, tpl, plan: { tpl, vol: { r: vol.r, c: vol.c }, roles, nests } };
+  }
+  /* The horrors' plan by id once their army is placed (g.aiPlan; docs/AI.md 3.5): only `side`'s own pieces. */
+  function planOf(s, side, setup) {
+    if (!setup || !setup.plan) return null;
+    const own = s.pieces.filter(p => p.owner === side && p.alive);
+    const idAt = (r, c) => { const p = own.find(q => q.r === r && q.c === c); return p ? p.id : null; };
+    const roles = {};
+    for (const x of setup.plan.roles) { const id = idAt(x.r, x.c); if (id != null && x.role !== 'volume') roles[id] = x.role; }
+    return { tpl: setup.plan.tpl, volume: idAt(setup.plan.vol.r, setup.plan.vol.c), roles, nests: setup.plan.nests.map(n => ({ r: n.r, c: n.c })) };
+  }
+
   function bannerExposed(s, side) {
     const b = s.pieces.find(p => p.owner === side && p.alive && p.type === 'banner');
     if (!b) return false;
@@ -543,8 +806,20 @@
       if (myBanner && p.c === myBanner.c && lanes.indexOf(p.c) >= 0 && (p.r - myBanner.r) * fwd > 0 && (m.c !== p.c || m.attack) &&
           oppAlive.some(q => pMover(q) > 0 && Math.abs(q.r - p.r) + Math.abs(q.c - p.c) <= MOTH.screenNear)) v -= MOTH.screen;
       const mid = (view.rows - 1) / 2;
-      if (reserve && !m.attack && turn < MOTH.stayTurns && (m.r - mid) * fwd > 0 && (p.r - mid) * fwd <= 0) v -= MOTH.stay;
+      const kept = reserve || (plan && plan.roles[p.id] === 'reserve');
+      if (kept && !m.attack && turn < MOTH.stayTurns && (m.r - mid) * fwd > 0 && (p.r - mid) * fwd <= 0) v -= MOTH.stay;
       return v;
+    }
+    // The plan's stay (docs/AI.md 3.5): a sentinel or a nest's decoy that has never moved nor been shown pays for
+    // moving, so that a still piece does not point at the Volume; the price falls away once a piece of theirs that may
+    // move stands within STAY.near, from turn STAY.until, or in a phase the later layers name (opts.phase).
+    const plan = P && opts.plan && opts.plan.roles ? opts.plan : null;
+    function stayCost(p) {
+      const role = plan && plan.roles[p.id];
+      if (role !== 'sentinel' && role !== 'decoy') return 0;
+      if (p.revealed || p.moved || turn >= STAY.until || opts.phase) return 0;
+      if (oppAlive.some(q => Math.abs(q.r - p.r) + Math.abs(q.c - p.c) <= STAY.near && pMover(q) >= 0.5)) return 0;
+      return -(role === 'decoy' ? STAY.decoy : STAY.sentinel);
     }
 
     const hereC = new Map();
@@ -566,7 +841,8 @@
         const there = threatAt(m.r, m.c, p, p.revealed || (far && p.type === 'runner'), null);
         const q0 = positional(m.r, m.c, p) - H.pos + here - there + back + noise - eyeCost(m.r, m.c, p);
         if (!P) return q0;
-        return { s: q0 + guardCost(p, m) + mothCost(p, m), info: { why: 'quiet' } };
+        const st = stayCost(p);
+        return { s: q0 + guardCost(p, m) + mothCost(p, m) + st, info: st ? { why: 'quiet', stay: st } : { why: 'quiet' } };
       }
 
       const q = byId.get(m.attack);
@@ -622,7 +898,9 @@
       if (on('moth') && p.type === 'runner' && hiddenQ && pb < tau && !screens(q)) info.probe = true;
       const gc = guardCost(p, m), mc = mothCost(p, m);
       if (gc) info.guard = gc;
-      return { s: s + noise + gc + mc, info };
+      const st = stayCost(p);
+      if (st) info.stay = st;
+      return { s: s + noise + gc + mc + st, info };
     }
     // The screen exemption: a target that could reach my officer or my Volume within two moves may be struck.
     const officers = view.pieces.filter(p => p.owner === me && p.alive && (p.type === 'banner' || (INFO[p.type].mover && INFO[p.type].rank >= 4)));
@@ -1008,5 +1286,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { SETUP, STAY, chooseHorrorSetup, planOf, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

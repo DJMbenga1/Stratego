@@ -1750,16 +1750,34 @@
    * number. A quick fight (a preset) plays AI_QUICK. */
   const AI_FLOOR = [0, 1, 2, 3, 4, 5], AI_KIND = { fight: 0, elite: 1, boss: 2 }, AI_QUICK = 2;
   const AI_SKILL = [
-    { skill: 0, name: 'Wary', temp: 0.45, noise: 0.35, layers: ['base', 'moth', 'guardFlat'],
+    { skill: 0, name: 'Wary', temp: 0.45, noise: 0.35, layers: ['base', 'moth', 'guardFlat', 'setup'],
       probeMargin: 0.6, reserveN: 1, sevenLoss: 1.6,
       say: 'They scout with care before they strike.' },
-    { skill: 1, name: 'Watchful', temp: 0.40, noise: 0.30, layers: ['base', 'moth', 'guardFlat', 'guard', 'hunt'],
+    { skill: 1, name: 'Watchful', temp: 0.40, noise: 0.30, layers: ['base', 'moth', 'guardFlat', 'guard', 'hunt', 'setup'],
       probeMargin: 0.45, reserveN: 1, sevenLoss: 1.6,
       say: 'They guard their Volume and take what they know.' },
-    { skill: 2, name: 'Shrewd', temp: 0.35, noise: 0.25, layers: ['base', 'moth', 'guardFlat', 'guard', 'hunt', 'seven'],
+    { skill: 2, name: 'Shrewd', temp: 0.35, noise: 0.25, layers: ['base', 'moth', 'guardFlat', 'guard', 'hunt', 'seven', 'setup'],
       probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
       say: 'They guard their Volume, take what they know and fear your 1.' },
   ];
+  /* The Volume library (docs/AI.md 3.5; js/ai.js chooseHorrorSetup): each layout's weight on Floors I-VI, the chance its
+   * traps stand beside the Volume (null: the layout always sets them there or never), the gates (minSkill, minFloor,
+   * minTraps; wall: a wall master may draw it), its name and the end card's line. The weights are shared out among the
+   * layouts a board and an army allow. Your own default lineup and Shuffle draw from the same library (Run.lockLineup). */
+  const HORROR_LAYOUTS = {
+    keep:   { name: 'Keep', w: [0.30, 0.27, 0.24, 0.21, 0.18, 0.15], trap: 0.35,
+      line: 'Their Volume stood on the back row.' },
+    corner: { name: 'Corner', w: [0.16, 0.16, 0.16, 0.16, 0.16, 0.16], trap: 0.45, wall: true,
+      line: 'Their Volume stood in a back corner.' },
+    lake:   { name: 'Lake shadow', w: [0.22, 0.22, 0.22, 0.22, 0.22, 0.22], trap: 0.45, wall: true,
+      line: 'Their Volume stood in the front row, behind the water.' },
+    open:   { name: 'Open guard', w: [0.10, 0.10, 0.10, 0.10, 0.10, 0.10], trap: null, minSkill: 1,
+      line: 'Their Volume stood on the back row with no trap beside it; the traps guarded a decoy.' },
+    twin:   { name: 'Twin nests', w: [0.15, 0.15, 0.15, 0.15, 0.15, 0.15], trap: null, minSkill: 1, minTraps: 2,
+      line: 'Their traps made two nests; the Volume stood in one of them.' },
+    buried: { name: 'Buried', w: [0.10, 0.10, 0.10, 0.10, 0.10, 0.10], trap: null, minSkill: 1, minFloor: 4, wall: true,
+      line: 'Their Volume stood walled in by traps.' },
+  };
   function aiSkillOf(act, kind, bonus) {
     const k = AI_FLOOR[Math.max(0, Math.min(AI_FLOOR.length - 1, (act || 1) - 1))] + (AI_KIND[kind] || 0) + (bonus || 0);
     return Math.max(0, Math.min(9, k));
@@ -1780,7 +1798,7 @@
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
-    AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, aiSkillOf, aiProfileOf, aiSay,
+    AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,
   };
 });

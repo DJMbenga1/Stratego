@@ -254,14 +254,16 @@ test('wake: the firing has a report sentence, and the bot records waking', () =>
   assert.ok(t.length <= 100, t);
   assert.equal(C.RULE_ICON.wake, 'i_wake');
   assert.ok(C.RULE_TIPS.wake);
+  // Seeds are searched for a fight in which it wakes (the Volume library, docs/AI.md 3.5, lays fights out anew; the
+  // check is that waking is recorded, not how often).
   let woke = 0, fights = 0;
-  for (let seed = 1; seed <= 3; seed++) {
+  for (let seed = 1; seed <= 12 && !woke; seed++) {
     const f = Sim.playFloorFight(seed, 0, 'naive', { boss: 'follower' }, 'boss');
     fights++;
     assert.equal(f.hasWake, true);
     if (f.woke) { woke++; assert.ok(f.turnWoke >= 1); assert.equal(f.twists.woke, 1); }
   }
-  assert.ok(fights === 3 && woke >= 1, 'a master woke in at least one of three fights');
+  assert.ok(woke >= 1, `a master woke in one of ${fights} fights`);
 });
 
 /* ---------- Review fixes ---------- */

@@ -93,12 +93,17 @@ function end(t, g) {
   if (h.moths3 == null) h.moths3 = alive(g, 'runner');
   if (h.moths10 == null) h.moths10 = alive(g, 'runner');
   const vol = g.pieces.find(p => p.owner === 'enemy' && p.type === 'banner');
-  if (vol) h.volume = { r: vol.r, c: vol.c, back: vol.r === Engine.backRow(g, 'enemy') };
+  // Where the Volume was set (it never moves): the back row, a corner, a trap beside it, and the plan's layout.
+  if (vol) {
+    const back = vol.r === Engine.backRow(g, 'enemy');
+    const trap = g.pieces.some(p => p.owner === 'enemy' && p.type === 'mine' && Math.abs(p.r - vol.r) + Math.abs(p.c - vol.c) === 1);
+    h.volume = { r: vol.r, c: vol.c, back, corner: back && (vol.c === 0 || vol.c === g.cols - 1), trap, tpl: (g.aiPlan && g.aiPlan.tpl) || 'classic' };
+  }
 }
 
 /* analyze.js: the "=== horrors ===" block, each metric against its target (docs/AI.md 8). */
 const pct = (a, b) => (b ? (100 * a / b).toFixed(0) + '%' : '-');
-function summary(F) {
+function summary(F, descents) {
   const H = F.filter(f => f.horrors);
   if (!H.length) return;
   const n = H.length, hs = H.map(f => f.horrors);
@@ -123,8 +128,23 @@ function summary(F) {
   row('free kills taken (no player mover beside)', `${pct(sureT, sure)} of ${sure}`, '>= 70%', sure ? sureT / sure >= 0.7 : null);
   row('the 7 lost on its own attack into a hidden piece', `${seven} in ${n}`, '<= 5/120', seven / n <= 5 / 120);
   row('timeouts', pct(to, n), '<= 30%', to / n <= 0.3);
-  row('Volume on the back row', pct(back, vols), '55-80% (P4)', null);
-  row('elimination rule first at turn 20', pct(first20, r20.length), '<= 35% (P4)', null);
+  const corner = hs.filter(h => h.volume && h.volume.corner).length, trap = hs.filter(h => h.volume && h.volume.trap).length;
+  const top2 = r20.filter(h => h.volRank[20] <= 2).length;
+  // The same Volume column in consecutive fights of a descent (descents: the analyzer's records, fights in order).
+  let pairs = 0, same = 0;
+  for (const r of descents || []) {
+    const vs = (r.fights || []).map(f => f.horrors && f.horrors.volume).filter(Boolean);
+    for (let i = 1; i < vs.length; i++) { pairs++; if (vs[i].c === vs[i - 1].c) same++; }
+  }
+  const tpls = {};
+  for (const h of hs) if (h.volume) tpls[h.volume.tpl] = (tpls[h.volume.tpl] || 0) + 1;
+  row('Volume on the back row', pct(back, vols), '55-80%', vols ? back / vols >= 0.55 && back / vols <= 0.8 : null);
+  row('Volume in a back corner', pct(corner, vols), '>= 10%', vols ? corner / vols >= 0.1 : null);
+  row('a trap beside the Volume', pct(trap, vols), '35-60%', vols ? trap / vols >= 0.35 && trap / vols <= 0.6 : null);
+  if (pairs) row('same Volume column in consecutive fights', `${pct(same, pairs)} of ${pairs}`, '<= 15%', same / pairs <= 0.15);
+  row('elimination rule first at turn 20', `${pct(first20, r20.length)} of ${r20.length}`, '<= 35%', r20.length ? first20 / r20.length <= 0.35 : null);
+  row('elimination rule top two at turn 20', pct(top2, r20.length), '<= 55%', r20.length ? top2 / r20.length <= 0.55 : null);
+  console.log(`  layouts: ${Object.keys(tpls).sort().map(k => `${k} ${pct(tpls[k], vols)}`).join(', ')}`);
 }
 
 module.exports = { start, before, after, tick, end, summary, volRank };

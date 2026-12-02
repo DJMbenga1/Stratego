@@ -42,18 +42,19 @@ The design below was written against an older commit; this section is the record
 | Pass (TERRORS.md 10) | Stages (section 9) | State |
 |---|---|---|
 | **P3 the moths** | S1 speed and yardstick, S2 moths and honest values | **built** (2 Dec 2026) |
-| P4 the Volume moves | S3 | next |
-| P5 sound play | S4 | later |
+| **P4 the Volume moves** | S3 the Volume library | **built** (2 Dec 2026) |
+| P5 sound play | S4 | next |
 | P7 the search | S5, S6 | later |
 | P8 temperaments, planner | S7 | later |
 | P9 tuning | S8 | later (the Terror hook is in as a flag: `Run.aiTerrorBonus` reads `aiSkill`/`aiSkillMasters` from `C.TERRORS` rules in force, and none exists yet) |
 
 ### Where it lives
-- `js/ai.js`: the constant blocks (`VOLUME_WORTH` :169, `LULL` :172, `VOI` :173, `MOTH` :176, `GUARD` :177, `HUNT` :178), the pencil-mark memo keyed by side (`beliefKey` :132), the fight tables of the speed port (`fightTable` :229), `scoreMoves` :292 (the layers run only when `opts.profile` is given), `chooseMove` :645, `weighBeliefs` :669, `asPlayerSees` :713, `playerKnows` :720.
-- `js/content.js`: `AI_FLOOR`, `AI_KIND`, `AI_QUICK` :1751, `AI_SKILL` :1752, `aiSkillOf` :1763, `aiProfileOf` :1769, `aiSay` :1775.
-- `js/run.js`: `lockLineup` :913 (the setups on the fight's seed, `f.skill`), `reshuffle` :950 (`hashOf(f.seed, 'shuffle', n)`), `aiRng` :1262, `aiSkill` :1269, `aiTerrorBonus` :1279, `aiProfile` :1286, `enemyMove` :1293 (`ev.ai`), `enemyBeliefs` :1318 (the weighted guess at the end).
+- `js/ai.js`: the Volume library (P4: `SETUP` :123, `STAY` :139, `avoidOfficers` :151, `layoutWeights` :166, `chooseHorrorSetup` :191, `planOf` :367; `chooseSetup` :40 is the classic layout, unchanged), the constant blocks (`VOLUME_WORTH` :432, `LULL` :435, `VOI` :436, `MOTH` :439, `GUARD` :440, `HUNT` :441), the pencil-mark memo keyed by side (`beliefKey` :395), the fight tables of the speed port (`fightTable` :492), `scoreMoves` :555 (the layers run only when `opts.profile` is given; the roles' stay, `stayCost` :817, only with `opts.plan`), `chooseMove` :923, `weighBeliefs` :947, `asPlayerSees` :991, `playerKnows` :998.
+- `js/content.js`: `AI_FLOOR`, `AI_KIND`, `AI_QUICK` :1751, `AI_SKILL` :1752, `HORROR_LAYOUTS` :1767, `aiSkillOf` :1781, `aiProfileOf` :1787, `aiSay` :1793.
+- `js/run.js`: `sanitizeMemo` :119 and `sanitizePlan` :130, `lockLineup` :940 (the setups on the fight's seed, `f.skill`, the library, `g.aiPlan`, the memory), `playerSetup` :978 (your default and Shuffle), `memoOf`/`remember`/`rememberLull` :986-998 (`run.aiMemo`), `reshuffle` :1018 (`hashOf(f.seed, 'shuffle', n)`), `aiRng` :1330, `aiSkill` :1337, `aiTerrorBonus` :1347, `aiProfile` :1354, `enemyMove` :1361 (`ev.ai`; the plan reaches the AI as `opts.plan`), `enemyBeliefs` :1386 (the weighted guess at the end), `endFight` :1405 (`summary.layout`, the Lullaby remembered), `quickFight` :2135.
+- `js/ui.js`: the end card's "How they played." line :2157; How to play's "How the horrors play" :2638.
 - `js/engine.js`: `fightHalf`, `posRulesHeld`, `fightPair` :1445-1450 (fightOpts split in two so the AI can keep halves), `shareOfView` :1706, `hashOf` :1717, `strength` in `VIEW_TOP` :1956.
-- `tools/playbot/ref-ai.js` (the frozen yardstick both bots play), `tools/playbot/telemetry.js` (the `=== horrors ===` block), `tools/browser-check.js`, `test/fixtures/ai-ref.js` (ai.js as it was at f23b80c, for test 1), `test/ai-kit.js`, `test/ai-fast.test.js`, `test/honesty.test.js`, `test/horrors.test.js`.
+- `tools/playbot/ref-ai.js` (the frozen yardstick both bots play), `tools/playbot/telemetry.js` (the `=== horrors ===` block, with the placement rows), `tools/browser-check.js`, `test/fixtures/ai-ref.js` (ai.js as it was at f23b80c, for test 1), `test/ai-kit.js`, `test/ai-fast.test.js`, `test/honesty.test.js`, `test/horrors.test.js`, `test/setup.test.js` (P4).
 
 ### The one table: the horrors' numbers (first guesses unless marked "design")
 | Block | Number | Value | What it does |
@@ -80,6 +81,18 @@ The design below was written against an older commit; this section is the record
 | hunt | danger on a hidden piece | 0.45 + 0.40·knownness | design |
 | hunt | sure kill bonus / when danger under | **1.5** / 0.3 | design said 0.5: at temp 0.35-0.45 among some thirty moves a 0.5 lead was taken too seldom |
 | filters | taken off a refused attack | 1000 | the softmax still picks the least bad when every move is refused |
+| library | weights, Floors I-VI | Keep 0.30 → 0.15; Corner 0.16; Lake shadow 0.22; Open guard 0.10; Twin nests 0.15; Buried 0.10 | design, Corner 0.20 → 0.16 and Lake 0.20 → 0.22 to keep every corner square ≤ 15% |
+| library | gates | skill 0: Keep, Corner, Lake only; Open, Twin, Buried from skill 1; Twin 2+ traps; Buried Floor IV+ | design; a wall master (Curator, Lodger) draws Buried, Corner, Lake only |
+| library | traps beside the Volume, by layout | Keep 0.35, Corner 0.45, Lake 0.45 (×0.5 against Deep Reconnaissance); Twin and Buried always; Open never; a wall master always | first guess (the design always set them): the only way the "trap beside" row (35-60%) can hold |
+| library | Lake shadow squares | a front-row square whose column has water between the zones; water directly ahead ×1.5 | the design's "lake directly ahead" exists on 8 of 18 boards; this has one on all 18 |
+| memory | last two fights' layouts / Volume column within one of the last | ×0.4 / ×0.3 | design |
+| answers | your 3+ moths: Buried, Corner / no 3s: Twin / the Dig's tunnels: Lake shadow | ×1.5 / ×1.5 / ×0.5 | design; the Dig's is new (public doctrine) |
+| nests | a decoy nest's distance from the Volume | ≥ 3 columns | design |
+| nests | decoys in Keep, Corner and Buried | from skill 0 (`SETUP.decoyFrom`) | first guess: without it the elimination rule found the Volume first in 53% of Floor I fights at turn 20; with it 18% |
+| roles | sentinels by skill 0 / 1-3 / 4+ | 1 / 2 / 3, beside a nest or the Volume in turn (a nest first), never the 7 or a trap | design (the turn order is new) |
+| roles | kept moth | one, from skill 1 (the screen's stay applies to it even with more moths left) | design |
+| stay | sentinel / decoy | 1.5 / 3.0; 0 once it has moved or been shown, a piece of yours that may move is within 2, or from turn 40 | design (Hunting, Holding and the endgame are P5: `opts.phase`) |
+| lanes | a front-row lane covered by a moth | 0.3 (classic 0.6) | design |
 
 ### Costs (measured 2 Dec 2026)
 | Measure | Value | Target |
@@ -89,13 +102,16 @@ The design below was written against an older commit; this section is the record
 | a horror move in Chromium (a Floor VI master, `tools/browser-check.js`) | p95 14 ms; at 4× CPU throttle p95 15 ms | ≤ 1.2 s at skill 7 (the search, P7) |
 
 ### Measured behaviour
-See HANDOFF.md, "AI pass, moths stage", for the batch: the moth rows, the guard and free kills against the frozen smart bot, new horrors against `--horrors legacy` on the same seeds.
+See HANDOFF.md, "AI pass, moths stage", for the batch: the moth rows, the guard and free kills against the frozen smart bot, new horrors against `--horrors legacy` on the same seeds. The placement rows of P4 are in HANDOFF.md, "AI pass, volume stage" (2,000 setups a board in `test/setup.test.js`; the elimination rule and consecutive fights from the smart bot).
 
 ### Differences from the design, and why
 - **No profile plays the reference scorer exactly** (not "skill 4 without search"): every existing test and the bots' yardstick keep their meaning, and test 1 checks it move by move. The game always passes a profile.
 - **The fast port keeps the engine's own halves** (`Engine.fightHalf`, `fightPair`) and interns them by content, instead of the prototype's copy of `steadyOf`: stacking since added counts, tie claims, Hold the line and Barnacled to `steadyOf`, and a copy would drift. With Pincer held the whole fight is built by `fightOpts`, as before.
 - **The telemetry's guard and kill rows are defined honestly for this board**: a turn counts as unguarded only when the Volume has an open square beside it (traps and water guard too), and a "free kill" is a sure kill of a revealed piece on a square no player piece that may move stands beside (the design's "certain kills" counted baits as well).
 - **Answers to the expeditions** (signatures, field sizes, tracks) come through the public view only: their tie and rank rules are in every fight the scorer weighs (`fightOpts` reads `view.mods`), the Asylum turns the still-friend prior off, and the player model reads the public army counts (the Kennel's waiting pieces enter its counts as they enter). Answering a relic or doctrine by plan is P8.
+- **The Volume library** (P4): the design's six layouts, with three changes measured against its own targets. (1) A layout's traps stand beside its Volume by a chance (Keep 0.35, Corner and Lake 0.45), not always: with the table as written, a trap stood beside the Volume in about 90% of setups, against the target's 35-60%. (2) The Lake shadow is any front-row square with water ahead in its column (×1.5 when directly ahead): "a lake directly ahead" of the horrors' front row exists on 8 of the 18 boards. (3) Keep, Corner and Buried also keep a decoy (a still 1, 2 or 3 three columns off, a Keep's second trap beside it) from skill 0, and the sentinels are dealt in turn beside a nest and the Volume: without that the elimination rule found the Volume first at turn 20 in 41-53% of fights. The design's "aim" (three still hidden pieces on the back row at turn 20) is not measured separately: the elimination rule is its test.
+- **`g.aiPlan` holds `{ tpl, volume, roles: {id: 'sentinel' | 'decoy' | 'reserve'}, nests }`**; the design's `lane`, `temper`, `hist` and `bold` come with the passes that read them (P5, P8). `run.aiMemo = { v: 1, vols: [{floor, board, tpl, r, c}] (last 4), lull: [{board, r, c}] (last 6) }`; `tempers` comes with P8. The player's own default and Shuffle draw with skill 1's gates and no memory; the bot's `--horrors legacy` keeps the classic layout on both sides, so an A/B measures the build before the library.
+- **Not built from S3**: the `volume_moves` coach tip (no coach in play: the owner's "little on the screen" rule); How to play's "How the horrors play" says it instead. The end card's "How they played." line is built (one line, after the fight). The Lullaby squares remembered (`run.aiMemo.lull`) are recorded but not read: `memory` in the prior is P5.
 - **"How they play here"** is one line in Fight rules (T) (`C.aiSay`), and How to play has a short "How the horrors play" section; nothing new on the fight screen (the owner's "little on the screen" rule over section 4's studs and plates, which wait for their passes and may not be built at all).
 
 ---

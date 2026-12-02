@@ -360,7 +360,7 @@ function telemetry(label, ok, F) {
   trades(F);
   infoSources(F);
   timeouts(F);
-  TEL.summary(F);
+  TEL.summary(F, ok);
   fielding(ok, F);
   if (ok) pickRates(ok);
   if (ok) kindRates(ok);

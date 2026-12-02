@@ -202,7 +202,7 @@
   /* ---------- Flow ---------- */
   function startRun(startId) {
     if (!partyOpen(startId)) return;
-    run = Run.newRun({ start: startId, depth: Math.min(meta.depthPick || 0, meta.depth || 0) });
+    run = Run.newRun({ start: startId, depth: Math.min(meta.depthPick || 0, meta.depth || 0), first: !meta.runs });
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
     SND.play('select');
@@ -2154,6 +2154,7 @@
     return `<div class="endcard"><div class="box endbox ${s.won ? 'win' : 'loss'}" role="dialog" aria-label="${t.title}">
       <h2>${t.title}</h2><p>${esc(t.reason)}</p>${lines.length ? `<p class="row">${lines.join(' · ')}</p>` : ''}
       ${fallen}${wounded}${quirks}${extra}
+      ${s.layout && C.HORROR_LAYOUTS[s.layout] ? `<p class="end-layout"><b>How they played.</b> ${esc(C.HORROR_LAYOUTS[s.layout].line)}</p>` : ''}
       <h3>What the horrors believed${fooled.length ? ` · <span class="eldt">fooled ${fooled.length}×</span>` : ''}</h3>
       <div class="belief-list">${beliefRows}</div>
       <div class="row"><button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button><button type="button" class="btn ghost" data-act="board">See the board</button></div>
@@ -2634,6 +2635,7 @@
         <h3>How the horrors play</h3>
         <ul><li>They never see your hidden pieces. They keep pencil marks as you do and learn as you do: by attacking, and by what your moves give away.</li>
           <li>They guess your ${P('banner')} stands at the back among still pieces, as most do. One in the front row behind water is a fair bluff.</li>
+          <li>Their ${E('banner')} does not keep one place. They draw its layout from a small library: the back row, a back corner, the front row behind water, a nest of ${C.plural('enemy', 'mine')}, or a decoy nest with the ${E('banner')} left open elsewhere. They avoid the place they used in the fight before. Some pieces stand still on purpose so that a still piece points nowhere, and they move once you come near. The end card says how they set up. Your own default lineup and Shuffle draw from the same library, except in your very first fight.</li>
           <li>Their ${C.plural('enemy', 'runner')} scout with care: they strike where a fight teaches something, and the last one stays home until it has somewhere to run.</li>
           <li>They guard their ${E('banner')} and take a piece they know they can beat. Elites and masters, and deeper floors, play sharper; Fight rules (T) says how they play in each fight.</li>
           <li>They never cheat. No rule lets them see more than you could in their seat, and whatever a rule shows them is shown to you as well.</li></ul>
@@ -3268,7 +3270,7 @@
       case 'abandon-yes': fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; ui = fresh(); return render();
       case 'node': ui.outcome = null; return travelTo(id);
       // Deploy
-      case 'shuffle': if (run.mode === 'run') Run.reshuffle(run); else { const g = game(); Engine.placeArmy(g, 'player', AI.chooseSetup(g, 'player')); } ui.deploySel = null; SND.play('move'); return render();
+      case 'shuffle': if (run.mode === 'run') Run.reshuffle(run); else { const g = game(); Engine.placeArmy(g, 'player', Run.playerSetup(run, g, Math.random)); } ui.deploySel = null; SND.play('move'); return render();
       case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; ui.scoutMode = false; return render();
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
