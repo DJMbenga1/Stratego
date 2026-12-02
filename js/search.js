@@ -32,6 +32,7 @@
     batch: 2,          // successive halving: worlds a round gives every surviving candidate
     keep: 2,           // halving stops at this many candidates
     minCut: 2,         // a guard trip keeps the partial result when every survivor has this many worlds
+    volMass: 0.3,     // the 'volume' gate: the other side's chance (its honest marks) that a piece in reach is the Volume
     volNear: 3,        // the 'volume' gate: a piece of theirs that may move within this many squares of the Volume
     endT: 15, endMovers: 10,   // the 'endgame' gate: fewer turns left than endT, or at most endMovers movers in all
     top: 3,            // the 'attacks' gate looks at the one-ply top three
@@ -128,8 +129,8 @@
 
   /* ---------- The gates ---------- */
   /* Whether the profile's search runs on this move (docs/AI.md 2.2): 'all'; 'attacks' when any of the one-ply top three
-   * is an attack; 'volume' when a piece of theirs that may move stands within three squares of my Volume, or the guard
-   * term moved a top move; 'endgame' when fewer than 15 turns are left or at most 10 movers stand in all. */
+   * is an attack; 'volume' when a piece of theirs that may move stands within three squares of a piece of mine they
+   * cannot rule out as my Volume (public facts only: the think time shows); 'endgame' when fewer than 15 turns are left or at most 10 movers stand in all. */
   function gateOpen(view, scored, belief, when) {
     if (!when || !when.length) return false;
     if (when.indexOf('all') >= 0) return true;
@@ -137,14 +138,24 @@
     const top = scored.slice(0, SEARCH.top);
     if (when.indexOf('attacks') >= 0 && top.some(x => x.m.attack)) return true;
     if (when.indexOf('volume') >= 0) {
-      const vol = view.pieces.find(p => p.owner === me && p.alive && p.type === 'banner');
-      if (top.some(x => x.info && x.info.guard)) return true;
-      if (vol) for (const q of view.pieces) {
-        if (q.owner !== opp || !q.alive || Math.abs(q.r - vol.r) + Math.abs(q.c - vol.c) > SEARCH.volNear) continue;
+      // Read from public facts only, never from where their Volume really stands: how long they think shows on the
+      // screen (the reply's delay, the hourglass), so a gate that read the real Volume would tell its square by the
+      // clock. The squares are every piece of theirs that the other side's honest marks (AI.playerKnows) leave as
+      // possibly the Volume; the movers are by their own marks of the other side, which that side can make as well.
+      // It opens when the chance, as they see it, that a mover of theirs stands near the Volume reaches SEARCH.volMass.
+      const pk = AI.playerKnows(view);
+      const pVol = p => p.revealed && p.type ? (p.type === 'banner' ? 1 : 0) : ((pk.pieces[p.id] && pk.pieces[p.id].probs && pk.pieces[p.id].probs.banner) || 0);
+      const cand = view.pieces.filter(p => p.owner === me && p.alive).map(p => ({ p, w: pVol(p) })).filter(x => x.w > 0);
+      const near = new Set();
+      if (cand.length) for (const q of view.pieces) {
+        if (q.owner !== opp || !q.alive) continue;
         const d = q.revealed && q.type ? { [q.type]: 1 } : ((belief.pieces[q.id] && belief.pieces[q.id].probs) || {});
         let m = 0; for (const t in d) if (INFO[t] && INFO[t].mover) m += d[t];
-        if (m > 0) return true;
+        if (!(m > 0)) continue;
+        for (const x of cand) if (Math.abs(q.r - x.p.r) + Math.abs(q.c - x.p.c) <= SEARCH.volNear) near.add(x);
       }
+      let mass = 0; for (const x of near) mass += x.w;
+      if (mass >= SEARCH.volMass) return true;
     }
     if (when.indexOf('endgame') >= 0) {
       const T = (view.maxTurns || 60) - (view.turnCount || 0);

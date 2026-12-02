@@ -198,8 +198,10 @@
   // What the horrors believe (Settings): their weighted guess, the marks as their own prior on your Lullaby leans them
   // (docs/AI.md 3.3). Your own pencil marks stay Deduce's.
   const enemyBelief = () => {
-    const v = Engine.viewFor(game(), 'enemy'), b = AI.beliefs(v), prof = run && run.fight ? Run.aiProfile(run) : null;
-    return prof ? AI.weighBeliefs(v, b, prof, Run.aiMemoLull(run)) : b;
+    // Over the end card (ui.lastFight) with the profile and memory the end card's list was weighed with.
+    const L = ui.lastFight;
+    const v = Engine.viewFor(game(), 'enemy'), b = AI.beliefs(v), prof = L ? L.prof : run && run.fight ? Run.aiProfile(run) : null;
+    return prof ? AI.weighBeliefs(v, b, prof, L ? L.memo : Run.aiMemoLull(run)) : b;
   };
   // The odds of p attacking q, built by the engine's own Engine.fightOpts on the player's view, so they count
   // only what the player may know (a horror's abilities once a fight has shown it, tie rules by position).
@@ -899,9 +901,14 @@
     const g = game();
     ui.busy = false;
     const f = run.fight;
+    // What Fight rules and the enemy-view overlay read once the fight is over, taken while the fight still stands: the
+    // skill, the temperament it played, and the profile and Lullaby memory its end card's beliefs were weighed with.
+    const skill = run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK, tp = Run.aiTemper(run, f);
+    const prof = Run.aiProfile(run, f), memo = Run.aiMemoLull(run);
     const summary = Run.endFight(run);
     ui.woke = null;
-    ui.lastFight = { game: g, name: f.name, kind: f.kind, boss: f.boss };
+    ui.lastFight = { game: g, name: f.name, kind: f.kind, boss: f.boss, seed: f.seed, skill, temper: tp ? tp.temper : null, mirror: !!(tp && tp.mirror),
+      prof, memo: memo ? memo.slice() : null };
     ui.summary = summary;
     ui.showEnd = true;
     setTimeout(() => SND.play(summary.won ? 'victory' : 'defeat'), 500);
@@ -1604,9 +1611,11 @@
     const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`;
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
     // How sharp the horrors play here (docs/AI.md 4): one line, rules-first, naming no number.
-    const skill = run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK;
+    // An ended fight (ui.lastFight) says what was played, as finishFight kept it, never drawn again.
+    const L = ui.lastFight;
+    const skill = L ? L.skill : run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK;
     // Their temperament this fight (docs/AI.md 3.9): its glyph, its name and one clause.
-    const tp = Run.aiTemper(run, f);
+    const tp = L ? (L.temper ? { temper: L.temper, mirror: L.mirror } : null) : Run.aiTemper(run, f);
     const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill, f.kind))}</p>`
       + (tp ? `<p class="rif-ai rif-temper">${temperGlyph(tp.temper, tp.mirror)}<span>${esc(C.temperSay(tp.temper, tp.mirror))}</span></p>` : '');
     return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${how}`;

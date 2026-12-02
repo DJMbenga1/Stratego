@@ -427,7 +427,18 @@
     const out = { tpl: setup.plan.tpl, volume: idAt(setup.plan.vol.r, setup.plan.vol.c), roles, nests: setup.plan.nests.map(n => ({ r: n.r, c: n.c })) };
     if (setup.plan.lane != null) out.lane = setup.plan.lane;
     if (setup.plan.bait) { const id = idAt(setup.plan.bait.r, setup.plan.bait.c); if (id != null) out.bait = id; }
+    // The type each role and the bait were given for (a master's shuffle deals the types out again among the same ids,
+    // so a role holds only while its piece is still of that type: planHolds).
+    const kinds = {};
+    for (const id of Object.keys(roles).concat(out.bait != null ? [out.bait] : [])) { const p = own.find(q => q.id === id); if (p) kinds[id] = p.type; }
+    out.kinds = kinds;
     return out;
+  }
+  /* Whether the plan's role or bait on piece p still stands: the piece is still of the type it was given for. A plan
+   * with no kinds (an older save) keeps its roles as they were. */
+  function planHolds(plan, p) {
+    if (!plan || !p) return false;
+    return !plan.kinds || !(p.id in plan.kinds) || plan.kinds[p.id] === p.type;
   }
 
   function bannerExposed(s, side) {
@@ -560,6 +571,30 @@
       out.push(id);
     }
     return out;
+  }
+  /* The answers among those held that can change a score in this position (for the end card's 'How they played', which
+   * must say only what they did): a face answer needs a face from the start that their own marks doubt (the face term
+   * reads only doubted faces, and only False Colors makes Deduce doubt one); a guard answer needs their Volume standing,
+   * and the Shaft's needs it beside water. Read from their own view and their own marks only. */
+  function answersActing(view, side, belief) {
+    const held = answersHeld(view, side), me = view.side;
+    const vol = view.pieces.find(p => p.owner === me && p.alive && p.type === 'banner');
+    const nearWater = !!vol && Engine.DIRS.some(([dr, dc]) => Engine.inBounds(view, vol.r + dr, vol.c + dc) && Engine.isLake(view, vol.r + dr, vol.c + dc));
+    let doubted = null;
+    const faceDoubted = () => {
+      if (doubted == null) {
+        const b = belief || beliefs(view);
+        doubted = view.pieces.some(q => q.owner === side && q.alive && q.revealed && q.seen === 'start' && b.pieces[q.id] && b.pieces[q.id].doubted);
+      }
+      return doubted;
+    };
+    return held.filter(id => {
+      const a = ANSWERS[id];
+      if (a.face) return faceDoubted();
+      if (a.water) return nearWater;
+      if (a.guard) return !!vol;
+      return true;
+    });
   }
   function answersOf(view, side) {
     const held = answersHeld(view, side), m = view.mods[side] || {};
@@ -1099,7 +1134,7 @@
       if (myBanner && p.c === myBanner.c && lanes.indexOf(p.c) >= 0 && (p.r - myBanner.r) * fwd > 0 && (m.c !== p.c || m.attack) &&
           oppAlive.some(q => pMover(q) > 0 && Math.abs(q.r - p.r) + Math.abs(q.c - p.c) <= MOTH.screenNear)) v -= MOTH.screen;
       const mid = (view.rows - 1) / 2;
-      const kept = reserve || (plan && plan.roles[p.id] === 'reserve');
+      const kept = reserve || (plan && plan.roles[p.id] === 'reserve' && planHolds(plan, p));
       if (kept && !m.attack && turn < MOTH.stayTurns && (m.r - mid) * fwd > 0 && (p.r - mid) * fwd <= 0) v -= MOTH.stay;
       return v;
     }
@@ -1110,6 +1145,7 @@
     function stayCost(p) {
       const role = plan && plan.roles[p.id];
       if (role !== 'sentinel' && role !== 'decoy') return 0;
+      if (!planHolds(plan, p)) return 0;
       if (p.revealed || p.moved || turn >= STAY.until || phaseLift) return 0;
       if (oppAlive.some(q => Math.abs(q.r - p.r) + Math.abs(q.c - p.c) <= STAY.near && pMover(q) >= 0.5)) return 0;
       return -(role === 'decoy' ? STAY.decoy : STAY.sentinel);
@@ -1215,7 +1251,7 @@
     // temper, cunning: the bait (the horrors' own piece, by the plan) stands in front of a hidden 6 or 7 of theirs; once
     // it has fallen, that 6 or 7 strikes whatever stands where it fell. The Lantern's free probes take the bait off.
     const baitOn = tmp === 'cunning' && PL.bait != null && !(ans && ans.noBait);
-    const baitP = baitOn ? byId.get(PL.bait) : null;
+    const baitP0 = baitOn ? byId.get(PL.bait) : null, baitP = baitP0 && planHolds(PL, baitP0) ? baitP0 : null;
     const baitFell = baitP && !baitP.alive ? baitP : null;
     const fwdMe = me === 'enemy' ? 1 : -1;
     const backs = (r, c) => { const o = occ(r - fwdMe, c); return !!(o && o.owner === me && !o.revealed && (o.type === 'captain' || o.type === 'warlord')); };
@@ -1805,5 +1841,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { TEMPER, ANSWERS, answersHeld, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

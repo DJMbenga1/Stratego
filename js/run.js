@@ -146,6 +146,12 @@
     if (pl.mirror === true) g.aiPlan.mirror = true;
     if (Number.isInteger(pl.lane) && pl.lane >= 0 && pl.lane < 16) g.aiPlan.lane = pl.lane;
     if (own(pl.bait)) g.aiPlan.bait = pl.bait;
+    // The types the roles and the bait were given for (planHolds): only their own pieces, only types that exist.
+    if (pl.kinds && typeof pl.kinds === 'object' && !Array.isArray(pl.kinds)) {
+      const k = {};
+      for (const id of Object.keys(pl.kinds)) if (own(id) && typeof pl.kinds[id] === 'string' && INFO[pl.kinds[id]]) k[id] = pl.kinds[id];
+      g.aiPlan.kinds = k;
+    }
     if (pl.told && typeof pl.told === 'object') { const t = {}; for (const k of Object.keys(C.TEMPER_PHASE)) if (pl.told[k]) t[k] = 1; if (Object.keys(t).length) g.aiPlan.told = t; }
     if (Array.isArray(pl.answered)) { const a = pl.answered.filter(x => typeof x === 'string' && C.ANSWER_LINES[x]); if (a.length) g.aiPlan.answered = a; }
     return g;
@@ -1016,6 +1022,12 @@
   function aiTemper(run, f) {
     f = f || run.fight;
     if (!f || run.aiLegacy) return null;
+    // Once their army is placed the temperament is the one their plan plays (g.aiPlan.temper, which scoreMoves reads),
+    // or none: a fight placed by an older build, or ended (Fight rules over the end card), is never drawn again.
+    if (f.game && Array.isArray(f.game.pieces)) {
+      const pl = f.game.aiPlan;
+      return pl && typeof pl.temper === 'string' && C.TEMPERS[pl.temper] ? { temper: pl.temper, mirror: !!pl.mirror } : null;
+    }
     if (run.aiTemperForce && C.TEMPERS[run.aiTemperForce]) return { temper: run.aiTemperForce, mirror: false };
     if (typeof f.temper === 'string' && C.TEMPERS[f.temper]) return { temper: f.temper, mirror: !!f.mirror };
     const B = f.kind === 'boss' && f.boss ? C.BOSSES[f.boss] : null;
@@ -1155,12 +1167,24 @@
     }
     return 'won';
   }
+  /* A master's shuffle (a twist, or a waking's burst) deals their hidden types out again among the same ids and squares,
+   * and clears what each had done: the plan's roles and bait on those pieces no longer name what they were given for,
+   * so they are dropped (the horrors' own plan, of their own pieces: nothing hidden is read). */
+  function planShuffled(g, ev) {
+    if (!g || !ev || !ev.shuffled || !g.aiPlan) return;
+    const pl = g.aiPlan;
+    const hid = new Set(g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed).map(p => p.id));
+    if (pl.roles) for (const id of Object.keys(pl.roles)) if (hid.has(id)) delete pl.roles[id];
+    if (pl.bait != null && hid.has(pl.bait)) delete pl.bait;
+    if (pl.kinds) for (const id of Object.keys(pl.kinds)) if (hid.has(id)) delete pl.kinds[id];
+  }
   /* Wraps Engine.applyMove with ambush detection, sanity costs and silver. */
   function act(run, move, estimate) {
     const g = run.fight.game;
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
     const steeled = Engine.steeled(g, 'player');
     const ev = Engine.applyMove(g, move);
+    planShuffled(g, ev);
     // Steel is spent by this turn's first attack whatever it gave, and lapses with the turn: the report says which.
     if (steeled && !Engine.steeled(g, 'player') && !(ev.attack && ev.attack.bySteel)) ev.steelSpent = steelSpent(ev);
     ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
@@ -1228,6 +1252,7 @@
     const p = raiseTarget(run);
     if (!p) return null;
     const ev = Engine.useAction(run.fight.game, 'player', 'raise', p.id);
+    planShuffled(run.fight.game, ev);
     if (!ev || !p.alive) return null;
     const cost = raiseCost(run);
     sanity(run, -cost); run.fight.sanityLost += cost;
@@ -1305,6 +1330,7 @@
     return ev;
   }
   function actionCosts(run, ev) {
+    planShuffled(run.fight && run.fight.game, ev);
     const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) };
     applyRevealCosts(run, ev.reveals, res);
     ev.sanityLoss = res.sanityLoss;
@@ -1461,9 +1487,10 @@
       // The phase lines (docs/AI.md 3.9): said once a fight, when the horrors first turn to hunting or holding.
       const ph = R.why && R.why.phase;
       if (C.TEMPER_PHASE[ph] && !(g.aiPlan.told && g.aiPlan.told[ph])) { g.aiPlan.told = Object.assign({}, g.aiPlan.told, { [ph]: 1 }); ev.phaseLine = C.TEMPER_PHASE[ph]; }
-      // The rules of yours the planner answered this fight (public rules, read from their own view), for the end card.
+      // The rules of yours the planner answered this fight (public rules, read from their own view), for the end card:
+      // only those whose answer could change a score here (AI.answersActing), so the card says only what they did.
       if (profile.layers.indexOf('answers') >= 0) {
-        const held = AI.answersHeld(view, 'player').filter(x => (g.aiPlan.answered || []).indexOf(x) < 0);
+        const held = AI.answersActing(view, 'player').filter(x => (g.aiPlan.answered || []).indexOf(x) < 0);
         if (held.length) g.aiPlan.answered = (g.aiPlan.answered || []).concat(held);
       }
     }
