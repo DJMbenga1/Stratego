@@ -71,6 +71,9 @@ The owner found the game flat next to Slay the Spire, Balatro and Into the Breac
 - **A taken card** (`flyCard`, `TAKES`, called first in `onAct`): a copy flips to its back and flies to the relic bar or the Army tab in `#fx`.
 - **The map** (`travelTo`): the chosen way draws itself (from the room you stand in, or from the top of the chart on a new floor) before `enterNode`; the paths' own redraw waits (`travelling`).
 
+## The restricted stacks (2 Dec 2026, later)
+The owner asked why the reward pages were "clean and crisp in a game about descending a lovecraftian library" and chose direction B of `tools/thematic-mockups.html` (A was a candlelit reading desk). `restrictedStacks()` runs after each render: `body.stacks` on the between-fight screens (`STACK_SCREENS`), the `#stack-eyes` layer, a damp/mould overlay `.damp` on every card and paper box there (`wearArt`, cached by size), a RESTRICTED `.stamp` on rare and legendary cards, and the manuscript overlay `#modal > .manu` (it does not scroll with the page) for How to play and Fight rules. Textures in `skin.js`: `tex-deep`, `fog-floor`, `eyes`, `drip`, `burn`.
+
 ## The owner's decisions, in order (why things are the way they are)
 1. Lovecraftian pixel art; then Wrenhaven's lore, six floors and its horrors.
 2. Full mouse and keyboard control. Name: "None of Us May Wake".

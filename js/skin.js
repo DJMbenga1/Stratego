@@ -490,6 +490,60 @@
   I['base-foe'] = pedestal(M.violet);
   I['base-hid'] = pedestal({ o: '#07060b', d: '#24212e', m: '#353042', l: '#4b4559', h: '#6a6478' });
   I['pshadow'] = (() => { const g = grid(28, 7); for (let y = 0; y < 7; y++) for (let x = 0; x < 28; x++) if (((x + .5 - 14) / 13.5) ** 2 + ((y + .5 - 3.5) / 3.2) ** 2 <= 1) put(g, x, y, 'rgba(3,2,6,.62)'); return g; })();
+  /* ---------- The restricted stacks (owner, 2 Dec 2026): the screens between fights ----------
+   * Deep shelves with gaps where something watches, a violet fog over their floor, ink dripping from a heading,
+   * a candle's burn. The wear on each card and page (damp edges, mould) is drawn to its size in ui.js. */
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], dth = (x, y) => BAY[(y & 3) * 4 + (x & 3)] / 16;
+  const seeded = n => { let v = (n * 2654435761 >>> 0) % 2147483647 || 7; return () => (v = v * 16807 % 2147483647) / 2147483647; };
+  I['tex-deep'] = (() => {
+    const W = 160, H = 80, g = grid(W, H), R = seeded(11), books = ['#1d1828', '#241c2c', '#1a1622', '#2a1f2e', '#181420', '#22192a'];
+    for (let i = 0; i < W * H; i++) g.px[i] = '#07060b';
+    for (let shelf = 0; shelf < 2; shelf++) {
+      const y0 = shelf * 40;
+      for (let x = 0; x < W;) {
+        const bw = 3 + Math.floor(R() * 4), bh = 22 + Math.floor(R() * 12), col = books[Math.floor(R() * books.length)];
+        if (R() < .08) { x += bw + 4; continue; }   // a gap: the dark behind the books
+        for (let y = y0 + 36 - bh; y < y0 + 36; y++) for (let k = 0; k < bw && x + k < W; k++) put(g, x + k, y, k === bw - 1 ? '#0d0b12' : col);
+        if (R() < .3) for (let k = 0; k < bw - 1 && x + k < W; k++) put(g, x + k, y0 + 40 - bh, '#3a2d40');
+        x += bw;
+      }
+      for (let x = 0; x < W; x++) { put(g, x, y0 + 36, '#251d2e'); for (let y = 37; y < 40; y++) put(g, x, y0 + y, '#14101b'); }
+    }
+    return g;
+  })();
+  I['fog-floor'] = (() => {
+    const W = 64, H = 48, g = grid(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const t = y / H + Math.sin(x * Math.PI / 32) * .06;
+      if (dth(x, y) < Math.min(.8, t * 1.1)) put(g, x, y, 'rgba(58,26,68,.6)');
+    }
+    return g;
+  })();
+  I['eyes'] = (() => {
+    const g = grid(16, 5);
+    for (const x0 of [2, 10]) { put(g, x0, 2, '#8fc26a'); put(g, x0 + 1, 2, '#c7e88a'); put(g, x0 + 2, 2, '#8fc26a'); put(g, x0 + 1, 1, '#2f5e3f'); put(g, x0 + 1, 3, '#2f5e3f'); }
+    return g;
+  })();
+  I['drip'] = (() => {
+    const g = grid(120, 12), R = seeded(5);
+    for (let x = 4; x < 116; x++) { put(g, x, 0, M.violet.m); if (R() < .5) put(g, x, 1, M.violet.d); }
+    for (let k = 0; k < 9; k++) {
+      const x = 8 + Math.floor(R() * 104), len = 2 + Math.floor(R() * 9);
+      for (let y = 1; y < len; y++) put(g, x, y, y === len - 1 ? M.violet.l : M.violet.m);
+      put(g, x + 1, len - 1, M.violet.d);
+    }
+    return g;
+  })();
+  I['burn'] = (() => {
+    const W = 40, H = 40, g = grid(W, H), R = seeded(9), cx = W - 6, cy = 6;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = Math.hypot(x - cx, y - cy) + Math.sin(Math.atan2(y - cy, x - cx) * 7) * 2 + R() * 1.5;
+      if (d < 13) put(g, x, y, '#07060b');
+      else if (d < 15) put(g, x, y, '#2a1408');
+      else if (d < 18 && dth(x, y) < (18 - d) / 4) put(g, x, y, 'rgba(110,60,20,.55)');
+    }
+    return g;
+  })();
   // A deployment swap target.
   I.swap = (() => { const g = grid(9, 9); shade(g, ['...B...', '..B.B..', '.B...B.', 'B.....B', '.B...B.', '..B.B..', '...B...'], { B: M.amber }, 1, 1); return g; })();
   // Status gems.
