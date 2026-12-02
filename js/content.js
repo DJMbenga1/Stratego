@@ -1224,7 +1224,10 @@
       // A relic that adds to another rule's uses (Forced March: Forward!) says whose uses are left.
       const l = key ? left(key) : '', other = key && RULE_NAMES[key] && RULE_NAMES[key] !== r0.name ? RULE_NAMES[key] + ' ' : '';
       // The Lantern has no count: once the fight is on, it says whether this fight's free draw-back is spent.
-      const lamp = id === 'lantern' && g && g.phase !== 'deploy' && g.memo && g.memo.player && g.memo.player.lanternBack ? ' (the free draw-back is spent)' : '';
+      // The Lantern's free draw-backs: one a copy (docs/STACKING.md 8.1); "k of n free spent" while some are left.
+      const lb = id === 'lantern' && g && g.phase !== 'deploy' && g.memo && g.memo.player && g.memo.player.lanternBack;
+      const lbN = lb ? Math.max(1, Engine.copies(g.mods.player, 'lanternBack')) : 1;
+      const lamp = !lb ? '' : (lb.used || 0) >= lbN ? (lbN > 1 ? ' (the free draw-backs are spent)' : ' (the free draw-back is spent)') : ` (${lb.used} of ${lbN} free spent)`;
       yours.push({ name: r.name, text: r.text + (l && other ? l.replace(' left)', ` ${other.trim()} left)`) : l) + lamp + relicState(id, g), icon: r.icon, kind: 'relic' });
     }
     const files = g && g.mods && g.mods.player.caseFiles;
@@ -1266,11 +1269,11 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other' };
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1308,7 +1311,12 @@
       const M = t => !!(t && Engine.INFO[t] && Engine.INFO[t].martyr);
       const tieSide = !undone ? (ctx.result === 'attacker' || ctx.result === 'capture' ? ctx.attSide : def)
         : M(ctx.attType) && !M(ctx.defType) ? def : M(ctx.defType) && !M(ctx.attType) ? ctx.attSide : null;
-      const side = BY_TIE.indexOf(id) >= 0 ? tieSide : BY_OWNER[id] === 'att' ? ctx.attSide : BY_OWNER[id] === 'def' ? def : null;
+      // Ironclad held more than once (docs/STACKING.md 7.3) may also make a tie of a fight where a piece outranks it by
+      // too little: the Ironclad piece is then the lower rank, and the lower may be the attacker.
+      const rk = t => (t && Engine.INFO[t] ? Engine.INFO[t].rank : 0), struck = ['exception', 'slayer', 'assassinKillsCaptain'].some(x => (by || []).indexOf(x) >= 0);
+      const ironEven = id === 'iron' && !struck && rk(ctx.attType) !== rk(ctx.defType);
+      const side = ironEven ? (rk(ctx.attType) < rk(ctx.defType) ? ctx.attSide : def)
+        : BY_TIE.indexOf(id) >= 0 ? tieSide : BY_OWNER[id] === 'att' ? ctx.attSide : BY_OWNER[id] === 'def' ? def : null;
       const w = side ? (side === ctx.observer ? 'your' : 'their') : 'the';
       const src = side && modSource(side, id, ctx);
       const named = d => src || d;
@@ -1322,16 +1330,16 @@
         tiesWin: () => `${named('Ties win')}: ${w} piece won the tie.`,
         captainTies: () => `${named('Ties win')}: ${w} 6 won the tie.`,
         warlordTies: () => `${named('Ties win')}: ${w} 7 won the tie.`,
-        iron: () => `Ironclad: ${w} piece falls to no exception.`,
-        slayer: () => `Giant-killer: ${w} piece struck the 7 down.`,
+        iron: () => ironEven ? `Ironclad: ${w} piece is not outranked by enough, and the fight is even.` : `Ironclad: ${w} piece falls to no exception.`,
+        slayer: () => `Giant-killer: ${w} piece struck the ${rk(ctx.defType) || 7} down.`,
         grudge: () => `Grudge: the piece that fell took its killer down with it.`,
-        barbed: () => `Barbed: ${w} trap took the 3 down with it.`,
+        barbed: () => ctx.result === 'defender' || ctx.result === 'withdrew' ? `Barbed: a barb of ${w} trap held; the piece that cleared it fell, and the trap stands.` : `Barbed: ${w} trap took the 3 down with it.`,
         engineFive: () => `${named('The Walking Engine')}: ${w} 7 has no eye for a 1 to put out.`,
         tomeWarded: () => `${named('Warded book')}: the 1 is stopped dead at ${w} book.`,
         wardsHold: () => `${named('Lit Corners')}: ${w} trap holds against the 3.`,
         saltCircle: () => `${named('Salt Circle')}: the circle round ${w} ${side === 'player' ? 'Lullaby' : 'Volume'} destroys the first that attacks it.`,
         sense: () => `Forgery-sense: ${w} piece cleared the trap.`,
-        assassinKillsCaptain: () => `${named('The 1 strikes first')}: ${w} 1 struck the 6 down.`,
+        assassinKillsCaptain: () => `${named('The 1 strikes first')}: ${w} 1 struck the ${rk(ctx.defType) || 6} down.`,
       };
       if (S[id]) out.push(S[id]().replace(/^./, c => c.toUpperCase()).replace(/\.$/, undone ? ', but fell with its killer all the same.' : '.'));
     }
@@ -1342,7 +1350,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
@@ -1383,6 +1391,10 @@
     fortify: 'Engineer’s Kit (J): once a fight, instead of moving, a 3 raises a barricade on an empty square beside it (nothing can enter it but a tunnel, which passes under), or clears a square of shelving, water or barricade. Never an Eye, never in either side’s rows, and never one that cuts the board in two. The 3 is revealed and the turn passes.',
     saltCircle: 'Salt Circle: once a fight, the first piece to attack the holder’s Volume is destroyed, unless it is a 3 (with Lit Corners, a 3 too). The attack shows the Volume, and it stays shown. Both sides know while the circle stands, and the odds on screen count it.',
     walkingWards: 'Walking Wards: the holder’s traps move as runners do, one square or any distance in a clear straight line, never attacking. To the other side a trap’s run looks like any move, so its pencil marks keep “or a trap” on every piece that has moved, and a long run no longer proves a runner.',
+    barbed: 'Barbed: a trap with two barbs or more that bite stands when a piece clears it, and the piece that cleared it falls; each barb that holds is spent. With one barb, the piece that clears it falls with it. Each copy of Forgery-sense past the first blunts one barb.',
+    litCorners: 'Lit Corners held three times: a trap that destroys a piece attacking it goes face down again, and the other side forgets what it was.',
+    fleet: 'Fleet held twice or more: once a fight for each copy past the first, after a run of two squares or more that does not attack, the piece may run again at once. Stand down (X) to let the turn pass instead.',
+    standDown: 'Stand down (X): an extra move that a stacked relic or ability gives (Vengeance held twice from its second extra move, Fleet’s run again) may be refused. The piece holds, and the turn passes.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
   };
   const FIRED = (() => {
@@ -1394,7 +1406,8 @@
         (e.data.pool ? ` (${e.data.left} shared draw-back${e.data.left === 1 ? '' : 's'} left.)` : ''),
       shade: (e, o, g) => e.side === o ? `Shade: your ${nm(g, e.ids[0])} slips back into the dark. The horrors forget it.` : 'Shade: their piece slips back into the dark. What you saw of it is forgotten.',
       marked: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} ${nm(g, e.ids[0])} is Marked: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
-      exposeOne: (e, o, g) => `The Leaf betrays ${whose(e.side, o)} ${nm(g, e.ids[0])}: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
+      exposeOne: (e, o, g) => e.data && e.data.kind === 'leafSees' ? (e.side === o ? `The Leaf shows you their ${short(e.side === 'player' ? 'enemy' : 'player', e.data.type)}.` : `The Leaf shows them your ${short(e.side === 'player' ? 'enemy' : 'player', e.data.type)}.`)
+        : `The Leaf betrays ${whose(e.side, o)} ${nm(g, e.ids[0])}: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
       caseFiles: (e, o, g) => { const p = pc(g, e.ids[0]); return e.side === o ? `Case files: you know the ${nm(g, e.ids[0])}${p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : ''}.` : `Case files: they know your ${nm(g, e.ids[0])}.`; },
       forward: (e, o) => e.data && e.data.march ? `Forward!: two ${e.side === o ? 'moves of yours' : 'moves of theirs'} this turn; one piece may make both if the first is not an attack.`
         : `Forward!: ${e.side === o ? 'two of your pieces move' : 'two of theirs move'} this turn.`,
@@ -1440,7 +1453,7 @@
   // Vengeance: kind 'vengeance' (an officer fell: e.ids [fallen, then the pieces beside it]) or 'avenge' (e.ids [avenger]).
   FIRED.vengeance = (e, o, g) => {
     const d = e.data || {}, mine = e.side === o;
-    if (d.kind === 'avenge') return mine ? `Vengeance: your ${seenName(g, e.ids[0], o)} may move again this turn.` : `Vengeance: their ${seenName(g, e.ids[0], o)} moves again this turn.`;
+    if (d.kind === 'avenge') return mine ? `Vengeance: your ${seenName(g, e.ids[0], o)} may move again this turn${d.chain ? ` (${d.left} more)` : ''}.` : `Vengeance: their ${seenName(g, e.ids[0], o)} moves again this turn.`;
     const fell = short(e.side, d.fell), who = d.n === 1 ? 'the piece' : `one of the ${NUM_W[d.n] || d.n}`;
     return mine ? `Vengeance: your ${fell} falls; ${who} beside it may move twice next turn.`
       : `Vengeance: their ${fell} falls; ${who} beside it may move twice on their turn.`;
@@ -1465,20 +1478,41 @@
     const refName = short(refSide, d.ref) + (d.rank != null && e.rule !== 'tripwire' ? ` (${d.rank})` : '');
     const ref = e.rule === 'transmission' ? `the ${refName}` : `the fallen ${refName}`;
     const N = RULE_NAMES[e.rule];
+    // Held more than once, a comparison reaches further (docs/STACKING.md 7.6): "within 3 squares of", not "beside".
+    const beside = d.radius > 1 ? `within ${d.radius} of` : 'beside';
     if (!holder) {
       const theirRef = 'your ' + refName;   // their own piece, the one that fell or killed: no more need be said
-      return d.n === 1 ? `${N}: they learn if your piece beside ${theirRef} ${yes(true)}.`
-        : `${N}: they learn which of the ${d.n} beside ${theirRef} ${yes(false)}.`;
+      return d.n === 1 ? `${N}: they learn if your piece ${beside} ${theirRef} ${yes(true)}.`
+        : `${N}: they learn which of the ${d.n} ${beside} ${theirRef} ${yes(false)}.`;
     }
     const them = e.side === 'player' ? 'horror' : 'piece';   // what the holder calls the other side's pieces
     // "one of the three horrors beside the Hive (5) outranks it": how many stand above the line, never which.
     const no1 = outranks ? 'does not outrank it' : `is not rank ${d.at} or higher`;
-    if (d.n === 1) return `${N}: the ${them} beside ${ref} ${d.hi ? yes(true) : no1}.`;
+    if (d.n === 1) return `${N}: the ${them} ${beside} ${ref} ${d.hi ? yes(true) : no1}.`;
     const head = d.hi === d.n ? (d.n === 2 ? `both ${them}s` : `all ${nW} ${them}s`)
       : d.hi === 0 ? (d.n === 2 ? `neither ${them}` : `none of the ${nW} ${them}s`) : `${NUM_W[d.hi]} of the ${nW} ${them}s`;
-    return `${N}: ${head} beside ${ref} ${yes(d.hi === 1 || d.hi === 0)}.`;
+    return `${N}: ${head} ${beside} ${ref} ${yes(d.hi === 1 || d.hi === 0)}.`;
   }
   FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = compareText;
+  /* The stacking pass (docs/STACKING.md): the second and third copies' own firings. */
+  // The Planchette and the Catalogue: a draw-back (as every draw-back), or at three copies the piece goes face down.
+  FIRED.planchette = FIRED.catalogue = (e, o, g) => {
+    if (!(e.data && e.data.kind === 'rehide')) return FIRED.withdraw(e, o, g);
+    const N = RULE_NAMES[e.rule];
+    return e.side === o ? `${N}: your ${short(e.side, e.data.type)} goes face down again. The horrors forget it.`
+      : `${N}: their ${short(e.side, e.data.type)} goes face down again. What you saw of it is forgotten.`;
+  };
+  // Barbed: e.ids [the trap, the piece that cleared it]; e.data { left: barbs left, drew }.
+  FIRED.barbed = (e, o, g) => {
+    const d = e.data || {}, mine = e.side === o, who = seenName(g, e.ids[1], o);
+    const left = d.left ? ` (${d.left} barb${d.left === 1 ? '' : 's'} left)` : '';
+    if (d.drew) return mine ? `Barbed: a barb holds; their ${who} draws back, and your trap stands${left}.` : `Barbed: a barb holds; your ${who} draws back, and their trap stands.`;
+    return mine ? `Barbed: a barb holds: their ${who} falls, and your trap stands${left}.` : `Barbed: a barb holds: your ${who} falls, and their trap stands.`;
+  };
+  FIRED.litCorners = (e, o) => e.side === o ? 'Lit Corners: your trap goes face down again. The horrors forget it.'
+    : 'Lit Corners: their trap goes face down again. What you saw of it is forgotten.';
+  FIRED.fleet = (e, o, g) => e.side === o ? `Fleet: your ${seenName(g, e.ids[0], o)} may run again at once.` : `Fleet: their ${seenName(g, e.ids[0], o)} runs again.`;
+  FIRED.standDown = (e, o) => e.side === o ? 'Stand down: your piece holds, and the turn passes.' : 'Stand down: their piece holds, and the turn passes.';
   /* The trades (roguelike pass 5): e.ids [the revealed piece, its partner]; e.data { src, shown: the revealed rank's
    * type }. The sentence never says whether they traded: the holder's screen says so in its own words. */
   FIRED.counterintel = (e, o) => {

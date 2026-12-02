@@ -222,11 +222,18 @@
     // The opponent's pieces that may move twice in its next turn by public rules (Forced March with a Forward!
     // left; Vengeance's avengers): from two squares off, by an empty square between, they step and strike.
     const dbl = Engine.doubleMovers ? Engine.doubleMovers(view, opp) : { all: false, ids: [] };
+    // A Vengeance chain (docs/STACKING.md 7.8) lets its avenger make dbl.times moves: from further off, it walks to an
+    // empty square beside the target with the moves before its last, and strikes (a reach by steps, lakes and pieces
+    // aside, from the view alone).
+    const times = dbl.times || 2;
     const twoSteps = (q, r, c) => {
       if (!(dbl.all || dbl.ids.indexOf(q.id) >= 0)) return false;
+      const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+      if (d > 2 && (dbl.all || d > times)) return false;
       for (const [dr, dc] of Engine.DIRS) {
-        const mr = q.r + dr, mc = q.c + dc;
-        if (Math.abs(mr - r) + Math.abs(mc - c) === 1 && Engine.inBounds(view, mr, mc) && !Engine.isLake(view, mr, mc) && !Engine.pieceAt(view, mr, mc)) return true;
+        const mr = (d === 2 ? q.r : r) + dr, mc = (d === 2 ? q.c : c) + dc;
+        const near = d === 2 ? Math.abs(mr - r) + Math.abs(mc - c) === 1 : Math.abs(mr - q.r) + Math.abs(mc - q.c) <= times - 1;
+        if (near && Engine.inBounds(view, mr, mc) && !Engine.isLake(view, mr, mc) && !Engine.pieceAt(view, mr, mc)) return true;
       }
       return false;
     };
@@ -241,7 +248,7 @@
         if (d === 1) reach = 1;
         else if ((q.r === r || q.c === c) && clearLine(q.r, q.c, r, c)) reach = d;
         // A step and then the attack: every mover can, so it counts as one square's reach.
-        if (d === 2 && twoSteps(q, r, c)) reach = 1;
+        if (d >= 2 && twoSteps(q, r, c)) reach = 1;
         if (!reach) continue;
         const dq = dist(q);
         let pr = 0;
@@ -265,7 +272,9 @@
     // (HIDE_COST), at most. Kill values are unchanged. (A first guess of 0.08 of the officer's whole worth kept the
     // horrors' officers so far back that the relic lost its holder fights: 3 of 10 won against 9 of 10 without it, on
     // the same seeds; at a quarter of the cover, 8 of 10. HANDOFF.md, roguelike pass 6.)
+    // Each copy of Last Dispatch is another sight from the same runner's word: the risk grows by a quarter a copy, to the whole.
     const dispatchOn = !!(view.mods[opp] && view.mods[opp].lastDispatch), myBack = Engine.backRow(view, me);
+    const dispatchW = Math.min(1, 0.25 * Math.max(1, Engine.copies(view.mods[opp], 'lastDispatch')));
     function dispatchRisk(r, c, p) {
       if (!dispatchOn || p.revealed || !INFO[p.type].mover || INFO[p.type].rank < 4 || r === myBack) return 0;
       let pr = 0;
@@ -273,7 +282,7 @@
         const d = Math.abs(q.r - r) + Math.abs(q.c - c);
         if (d >= 1 && d <= 2) pr += q.revealed ? (q.type === 'runner' ? 1 : 0) : (dist(q).runner || 0);
       }
-      return Math.min(1, pr) * 0.25 * (HIDE_COST[p.type] || 0);
+      return Math.min(1, pr) * dispatchW * (HIDE_COST[p.type] || 0);
     }
     // Turned Eye held and switched on by the other side: a hidden piece of mine that steps beside an open Eye is
     // shown after the move. Once an Eye has closed it costs nothing (eyeWatched reads the open Eyes).
@@ -376,6 +385,10 @@
    * bot use it, so neither reads anything the view does not hold. */
   function chooseAction(view, opts) {
     opts = opts || {};
+    // Stand down (docs/STACKING.md 7.8): an extra move a stacked count armed is refused when no move under its lock
+    // scores above standing still (opts.standDown false: the caller weighs it itself).
+    const sd = opts.standDown === false ? null : chooseStandDown(view, opts);
+    if (sd) return sd;
     // opts.trade === false: the caller weighs trades itself (the playtest bot's search).
     const tr = opts.trade === false ? null : chooseTrade(view, opts);
     if (tr) return tr;
@@ -403,6 +416,15 @@
       if (risk >= (opts.minRisk != null ? opts.minRisk : 0.2) && v > bv && (p.revealed || trap >= (opts.minHidden != null ? opts.minHidden : 0.4))) { bv = v; best = t; }
     }
     return best ? { id: 'prod', target: best } : null;
+  }
+
+  /* Stand down, from the view alone: when an extra move that may be refused is armed and every move its lock allows
+   * scores below standing still (0: the move scores are each what it changes). Returns { id, target } or null. */
+  function chooseStandDown(view, opts) {
+    const A = Engine.ACTIONS.standDown, me = view.side;
+    if (!A || !A.canUse(view, me)) return null;
+    const scored = scoreMoves(view, Object.assign({}, opts, { noise: false }));
+    return scored.length && scored.some(x => x.s > 0) ? null : { id: 'standDown', target: null };
   }
 
   /* Last Dispatch from the view alone: of the pieces the fallen runner's word may show, the one whose marks are most
@@ -568,7 +590,8 @@
   // until it has seen once (Engine.openEyes).
   function eyeWatched(view, side, r, c) {
     const t = Engine.eyesTurner ? Engine.eyesTurner(view) : null;
-    if (t) return side === Engine.opponent(t) && Engine.openEyes(view).some(([er, ec]) => Math.abs(er - r) + Math.abs(ec - c) === 1);
+    // The Eyes never see the pieces of a side that holds the Hand Mirror, whoever turned them (docs/STACKING.md 7.7).
+    if (t) return side === Engine.opponent(t) && !(view.mods[side] && view.mods[side].mirror) && Engine.openEyes(view).some(([er, ec]) => Math.abs(er - r) + Math.abs(ec - c) === 1);
     return side === 'player' && !(view.mods.player && view.mods.player.mirror) &&
       (view.eyes || []).some(([er, ec]) => Math.abs(er - r) + Math.abs(ec - c) === 1);
   }
@@ -597,6 +620,10 @@
       if (t.swap === false) continue;
       // opts.only: the sources to weigh (the playtest bot weighs the counted ones in its own search).
       if (opts.only && opts.only.indexOf(t.src) < 0) continue;
+      // Each source once a turn at most (docs/STACKING.md 3.7): a program's policy, not a rule. With many uses a free
+      // trade could go back and forth all turn (Elastic Defense's Volume and an unmoved partner) and change nothing.
+      // A source with no count (Shell Game: one chance a revealed piece) is not counted against.
+      if (opts.traded && opts.traded.indexOf(t.src) >= 0 && Engine.usesLeft(view, me, t.src) !== Infinity) continue;
       const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
       if (!a || !b || watched(a.r, a.c) || watched(b.r, b.c)) continue;
       if (t.src === 'elasticDefense') {
@@ -635,5 +662,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

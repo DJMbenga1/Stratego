@@ -878,7 +878,8 @@
     }
     // Turned Eye (roguelike pass 6): switched on by default, off against a master that feels grief (the Mourner and
     // the Mare learn a piece from each sight's sanity); the placement step's switch (E) changes it.
-    if (pmods.turnedEye) pmods.eyesTurned = !f.grief;
+    // The Hand Mirror held twice turns them as well (docs/STACKING.md 7.7).
+    if (Engine.turnsEyes(pmods)) pmods.eyesTurned = !f.grief;
     const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy: enemyArmy }, maxTurns: f.maxTurns,
@@ -903,7 +904,7 @@
     // Deep Reconnaissance counts traps by row, so the horrors spread theirs; Turned Eye may turn the Eyes on them, so
     // none of their officers starts beside one (docs/ROGUELIKE.md 7). Both read only your rules, which are public.
     const pm = g.mods.player;
-    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall, spreadTraps: !!pm.survey, avoid: pm.turnedEye ? AI.eyeAvoid(g, 'enemy') : null }));
+    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null }));
     Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
     f.game = g;
     delete f.stage;
@@ -1171,9 +1172,12 @@
     const view = Engine.viewFor(g, 'enemy');
     // An action, when the horrors hold one and it is worth more than a move (AI.chooseAction): a turn-using one
     // (Prod) is their move; a free one (a trade) is made first, and they move after it (the caller asks again).
-    const a = AI.chooseAction(view, { rng: rng || rngOf(run) });
+    // Each trade source once a turn at most (docs/STACKING.md 3.7, a policy of the horrors' program, not a rule).
+    const key = (g.moves && g.moves.enemy) || 0, was = run.fight.aiTraded && run.fight.aiTraded.on === key ? run.fight.aiTraded.srcs : [];
+    const a = AI.chooseAction(view, { rng: rng || rngOf(run), traded: was });
     if (a) {
       const ev = Engine.useAction(g, 'enemy', a.id, a.target);
+      if (ev && a.id === 'trade' && a.target) run.fight.aiTraded = { on: key, srcs: was.concat([a.target.src]) };
       if (ev) { actionCosts(run, ev); return ev; }
     }
     const move = AI.chooseMove(view, { rng: rng || rngOf(run) });

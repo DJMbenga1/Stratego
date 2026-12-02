@@ -1622,7 +1622,7 @@
     return '';
   }
 
-  const ACTION_KEYS = ['V', 'X'];   // for a second action that shares a key with the first
+  const ACTION_KEYS = ['V', 'X', 'Z'];   // for a second action that shares a key with the first
   function renderActions() {
     const g = game();
     if (ui.lastFight) {
@@ -1683,7 +1683,8 @@
     if (g.phase === 'battle') {
       const m = g.mods.player, uses = (g.uses && g.uses.player) || {}, ex = g.extra && g.extra.player;
       for (const A of Object.values(Engine.ACTIONS)) {
-        if (A.kind === 'deploy' || !Engine.actionHeld(g, 'player', A.id)) continue;
+        // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
+        if (A.kind === 'deploy' || (A.id === 'standDown' ? !(myTurn && Engine.canAction(g, 'player', 'standDown')) : !Engine.actionHeld(g, 'player', A.id))) continue;
         const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
         keys.push(key);
         const k = key ? ` data-k="${key}"` : '';
@@ -2296,7 +2297,9 @@
         <h3>Relics that bend a fight</h3>
         <ul>${Object.values(C.RELICS).filter(r => r.howto).map(r => `<li>${spr(r.icon, '', '◆')} ${esc(r.howto)}</li>`).join('')}
           <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ doctrine, twists and floor. In the fight its button (T) opens it again.</li>
-          <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle, and each bottle the trader sells after the first costs half as much again.</li></ul>
+          <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle, and each bottle the trader sells after the first costs half as much again.</li>
+          <li><b>How copies add.</b> A once-a-fight relic or ability is used once more a fight for each copy. A reach grows a square a copy (Final Transmission, Tripwire, Captured Orders, the Prodding Rod, Soft Shoes, the Pincer, Shell Game, Chalk in the Pocket). Ties go to the strongest single claim: Steady held twice beats a piece that wins ties once, and two different claims do not add. Ironclad held twice needs a piece two ranks higher to destroy it; Giant-killer and Dynamite held more reach lower ranks; Grudge held more takes down an Ironclad killer. Barbed held twice stands when a piece clears it, and the clearer falls. Lit Corners, the Catalogue, the Planchette, the Hand Mirror, Shade and the Marked curse climb a ladder, one rung a copy, as each card says.</li>
+          <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li></ul>
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>Who takes the field</h3>
@@ -2679,7 +2682,18 @@
       case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
       case 'wake-ok': return wakeDone();
       case 'forward': case 'action': {
-        const ev = Run.useAction(run, act === 'forward' ? 'forward' : id, null);
+        const aid = act === 'forward' ? 'forward' : id, A = Engine.ACTIONS[aid];
+        const before = snapshot();
+        const ev = Run.useAction(run, aid, null);
+        // An action that uses the turn (Stand down) hands it to the horrors, as a move does.
+        if (ev && A && A.kind === 'turn') {
+          const gm = game();
+          ui.sel = null;
+          if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
+          handleEvent(ev, before, '');
+          if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; setTimeout(() => enemyTurn(t), 380); }
+          return;
+        }
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); }
         return render();
       }

@@ -1,0 +1,48 @@
+'use strict';
+/* The stacking sweep, the npm test tier (docs/STACKING.md 12, item 4): every relic that reaches a fight, and every
+ * ability on a piece it fits, held twenty times by both sides at once, one fight each on a board that rotates through
+ * the six floors; then one fight with everything twenty times and two Twin Glasses and two Copying Presses on the
+ * player's side. Each fight ends within its turns, throws nothing, keeps every fact and zone true after every move and
+ * action, and takes under 5 s (or four times its twin with nothing held, whichever is more). The full grid (n = 1, 2,
+ * 5 and 20, either side, every fitting piece, every floor, doublers on and off) is npm run sweep (test/sweep.js). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const K = require('./sweep-kit.js');
+
+function check(spec, label) {
+  const r = K.sweepFight(spec);
+  assert.equal(r.bad, null, `${label}: ${r.bad}`);
+  if (r.ms > 5000) {
+    const base = K.sweepFight({ seed: spec.seed, floor: spec.floor, sides: {} });
+    assert.ok(r.ms < 4 * base.ms, `${label}: ${r.ms} ms against ${base.ms} ms with nothing held`);
+  }
+  return r;
+}
+
+test('the sweep: every relic held twenty times by both sides, one fight each, every floor in turn', () => {
+  K.RELIC_IDS.forEach((id, i) => {
+    const side = { relics: [id], n: 20 };
+    check({ seed: 500 + i, floor: K.FLOORS[i % K.FLOORS.length], sides: { player: side, enemy: side } }, id);
+  });
+});
+
+test('the sweep: every ability twenty times on a piece it fits, both sides, one fight each', () => {
+  K.ABILITY_IDS.forEach((q, i) => {
+    const t = K.fitting(q)[0];
+    const side = { abilities: [[q, t]], n: 20 };
+    check({ seed: 700 + i, floor: K.FLOORS[i % K.FLOORS.length], sides: { player: side, enemy: side } }, `${q} on the ${t}`);
+  });
+});
+
+test('the sweep: everything twenty times, two Twin Glasses and two Copying Presses on the player\'s side', () => {
+  const abilities = [];
+  const used = {};
+  for (const q of K.ABILITY_IDS) {
+    // Spread the abilities over the army, a type each where one is free.
+    const t = K.fitting(q).find(x => !used[x]) || K.fitting(q)[0];
+    used[t] = true;
+    abilities.push([q, t]);
+  }
+  const r = check({ seed: 901, floor: 'f4a', sides: { player: { relics: K.RELIC_IDS, n: 20, abilities, glass: 2, press: 2 }, enemy: { relics: K.RELIC_IDS, n: 5 } } }, 'everything');
+  assert.ok(r.plies > 0);
+});

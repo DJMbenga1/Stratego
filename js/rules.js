@@ -37,7 +37,9 @@
         if (!(p.withdraws > 0)) return null;
         // An attack it would lose outright is left to a free draw-back with no count (the Planchette, the Catalogue),
         // so the piece's own is kept for a trade, which those do not draw back from.
-        if (ctx.result === 'defender' && Engine.RULE_ORDER.some(id => { const r = Engine.RULES[id]; return r.free && r.drawsBack && Engine.ruleHeld(s, id, side) && r.drawsBack(s, p, 'defender'); })) return null;
+        // Asked with the real result (docs/STACKING.md 7.4): the Catalogue or Planchette held twice draws back from a trade
+        // too, and then keeps the piece's own draw-back for good. At one copy none draws back from a trade.
+        if (Engine.RULE_ORDER.some(id => { const r = Engine.RULES[id]; return r.free && r.drawsBack && Engine.ruleHeld(s, id, side) && r.drawsBack(s, p, ctx.result); })) return null;
         p.withdraws--;
         // Report under the rule that gave this draw-back (an older save or a hand-set count: this rule's own).
         const from = Array.isArray(p.withdrawFrom) && p.withdrawFrom.length ? p.withdrawFrom.shift() : 'withdraw';
@@ -45,7 +47,8 @@
       },
     });
     defineRule({ id: 'sapperWithdraw', withdraws: (s, p) => (p.type === 'sapper' ? 1 : 0) });
-    defineRule({ id: 'wary', quirk: 'wary', withdraws: () => 1 });
+    // Wary: one draw-back a fight for each copy (docs/STACKING.md 8.3).
+    defineRule({ id: 'wary', quirk: 'wary', withdraws: (s, p) => Engine.quirkN(s, p, 'wary') });
     /* Draw-backs with no count (no caps, the owner's decision of 1 December 2026): the Planchette's seers and the
      * Annotated Catalogue's 3s draw back from every attack they would lose, all fight, free (free: a piece's own
      * counted draw-back is not spent where one of these applies, and is kept for a trade); the Bull's-eye Lantern
@@ -54,22 +57,30 @@
      * killer down and the Lantern charges nothing for it. A piece's own counted draw-backs (above) still do, once
      * each. drawsBack(s, p, result): whether the rule would save p from that result ('defender' when omitted), for
      * Engine.drawsBack, the odds on screen and the AI (positions, types and mods are what the owner knows). */
-    defineRule({
-      id: 'planchette', free: true, lossOnly: true,
-      drawsBack: (s, p, result) => p.type === 'seer' && result !== 'both',
-      rescue(s, ctx) {
-        if (ctx.attacker.type !== 'seer' || ctx.result !== 'defender') return null;
-        return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', type: 'seer', source: 'planchette' } };
-      },
-    });
-    defineRule({
-      id: 'catalogue', free: true, lossOnly: true,
-      drawsBack: (s, p, result) => p.type === 'sapper' && result !== 'both',
-      rescue(s, ctx) {
-        if (ctx.attacker.type !== 'sapper' || ctx.result !== 'defender') return null;
-        return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', type: 'sapper', source: 'catalogue' } };
-      },
-    });
+    /* The Planchette and the Annotated Catalogue are ladders (docs/STACKING.md 8.1): one copy draws back from a loss, two
+     * from a trade as well, three also turn the piece that drew back face down again (the one forgetting of Shade; a
+     * piece Marked three times stays shown). */
+    const freeBack = (id, type) => {
+      const n = (s, side) => Engine.copies(s.mods && s.mods[side], id);
+      defineRule({
+        id, free: true, lossOnly: true,
+        drawsBack: (s, p, result) => p.type === type && (result !== 'both' || n(s, p.owner) >= 2),
+        rescue(s, ctx, side) {
+          if (ctx.attacker.type !== type || !(ctx.result === 'defender' || (ctx.result === 'both' && n(s, side) >= 2))) return null;
+          return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', type, source: id, trade: ctx.result === 'both' } };
+        },
+        on: {
+          attackResolved(s, ctx, side, fx) {
+            const p = ctx.attacker;
+            if (ctx.side !== side || ctx.rescuedBy !== id || n(s, side) < 3 || !p.alive || !Engine.hideable(p)) return;
+            fx.hide(p.id);
+            return { ids: [p.id], data: { kind: 'rehide', type } };
+          },
+        },
+      });
+    };
+    freeBack('planchette', 'seer');
+    freeBack('catalogue', 'sapper');
     /* Steel (docs/VARIETY.md item 3, Nerve): once a fight a side steels itself (the action below; in a descent the
      * run pays C.SANITY.steel by floor, Run.steel). Until its turn ends, the first attack of its that would lose
      * draws back instead, and both pieces are still revealed. It is spent on that attack whatever the result, or
@@ -122,7 +133,8 @@
         if (!s.memo[side]) s.memo[side] = {};
         const used = ((s.memo[side].lanternBack && s.memo[side].lanternBack.used) || 0);
         s.memo[side].lanternBack = { used: used + 1 };
-        return { ids: [a.id, ctx.defender.id], data: { kind: 'withdraw', lantern: true, n: used + 1, paid: used >= 1 } };
+        // The first n each fight are free, n the copies held (docs/STACKING.md 8.1); each after costs its price.
+        return { ids: [a.id, ctx.defender.id], data: { kind: 'withdraw', lantern: true, n: used + 1, paid: used >= Math.max(1, Engine.copies(s.mods[side], 'lanternBack')) } };
       },
     });
     /* Whether piece p (of s or its owner's view) would draw back from an attack whose result would be `result`
@@ -139,14 +151,28 @@
       return false;
     };
 
-    /* ---------- Shade: after it destroys a piece, it slips back into the dark; the other side forgets it. ---------- */
+    /* ---------- Shade: after it destroys a piece, it slips back into the dark; the other side forgets it. ----------
+     * Copies (docs/STACKING.md 8.3): one after a kill by attacking; two after destroying an attacker as well; each copy
+     * past two, once a fight, after one of its draw-backs (kept in the memo, public, written only when it happens). A
+     * piece Marked three times is never hidden again (Engine.hideable). */
     defineRule({
       id: 'shade', quirk: 'shade', seen: 'all',
       on: {
         killed(s, ctx, side, fx) {
-          if (ctx.killer !== ctx.piece || !ctx.attacked || ctx.capture || !ctx.piece.alive) return;
-          fx.hide(ctx.piece.id);
-          return { ids: [ctx.piece.id], data: { kind: 'shade' } };
+          const p = ctx.piece;
+          if (ctx.killer !== p || ctx.capture || !p.alive || !Engine.hideable(p)) return;
+          if (!ctx.attacked && Engine.quirkN(s, p, 'shade') < 2) return;
+          fx.hide(p.id);
+          return { ids: [p.id], data: { kind: 'shade' } };
+        },
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker;
+          if (p !== ctx.piece || ctx.result !== 'withdrew' || !p.alive || !Engine.hideable(p)) return;
+          const n = Engine.quirkN(s, p, 'shade') - 2, m = (s.memo && s.memo[side] && s.memo[side].shade) || {};
+          if (n < 1 || (m[p.id] || 0) >= n) return;
+          fx.memo(side, 'shade', Object.assign({}, m, { [p.id]: (m[p.id] || 0) + 1 }));
+          fx.hide(p.id);
+          return { ids: [p.id], data: { kind: 'shade', drew: true } };
         },
       },
     });
@@ -163,16 +189,38 @@
         },
       },
     });
-    // The Leaf of the Forty-first Volume: one random piece of the holder's (never one already shown) starts revealed.
+    /* The Leaf of the Forty-first Volume: one random piece of the holder's (never one already shown) starts revealed.
+     * With n copies (docs/STACKING.md 8.1): n of the holder's pieces, the first drawn as at one copy (the Volume may be
+     * it), the others never the Volume; and n - 1 hidden pieces of the other side's, never on its back row, and never
+     * so many that fewer than two of its pieces stay hidden (the Volume is never found by elimination). */
     defineRule({
       id: 'exposeOne', depth: 1,
       on: {
         fightStart(s, ctx, side, fx) {
+          const n = Math.max(1, Math.min(s.pieces.length, Engine.copies(s.mods[side], 'exposeOne')));
           const mine = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && !Engine.hasQuirk(p, 'marked'));
-          if (!mine.length) return;
-          const q = mine[Math.floor(fx.rand() * mine.length)];
-          fx.reveal(q.id, 'start');
-          return { ids: [q.id], data: { kind: 'exposed' } };
+          const out = [];
+          for (let k = 0; k < n; k++) {
+            const pool = k === 0 ? mine : mine.filter(p => p.type !== 'banner');
+            if (!pool.length) break;
+            const q = pool[Math.floor(fx.rand() * pool.length)];
+            mine.splice(mine.indexOf(q), 1);
+            fx.reveal(q.id, 'start');
+            out.push({ ids: [q.id], data: { kind: 'exposed' } });
+          }
+          if (n > 1) {
+            const o = opponent(side), br = Engine.backRow(s, o);
+            const hidden = s.pieces.filter(p => p.owner === o && p.alive && !p.revealed);
+            const theirs = hidden.filter(p => p.r !== br && !p.mask && p.type !== 'banner').sort((a, b) => (a.id < b.id ? -1 : 1));
+            let left = hidden.length;
+            for (let k = 1; k < n && theirs.length && left > 2; k++) {
+              const q = theirs.splice(Math.floor(fx.rand() * theirs.length), 1)[0];
+              left--;
+              fx.reveal(q.id, 'rule');
+              out.push({ ids: [q.id], data: { kind: 'leafSees', type: q.type } });
+            }
+          }
+          return out.length ? out : undefined;
         },
       },
     });
@@ -284,15 +332,20 @@
       return null;
     }
     const below = at => Engine.TYPES.filter(t => !(INFO[t].mover && INFO[t].rank >= at));
-    // The hidden pieces of `owner` orthogonally beside square [r, c] (hidden from the other side), but `not`.
-    function hiddenBeside(s, owner, r, c, not) {
+    // The hidden pieces of `owner` within `radius` squares of [r, c] (counting steps; hidden from the other side), but
+    // `not`. At radius 1, the pieces orthogonally beside it (docs/STACKING.md 7.6).
+    function hiddenWithin(s, owner, r, c, radius, not) {
       const out = [];
-      for (const [dr, dc] of Engine.DIRS) {
-        const q = Engine.pieceAt(s, r + dr, c + dc);
-        if (q && q.alive && q.owner === owner && !q.revealed && (!not || not.indexOf(q.id) < 0)) out.push(q);
+      for (const q of s.pieces) {
+        if (!q.alive || q.owner !== owner || q.revealed || (not && not.indexOf(q.id) >= 0)) continue;
+        const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+        if (d >= 1 && d <= radius) out.push(q);
       }
       return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     }
+    // A comparison relic's radius: one square for each copy, never past the board's longest walk (rows + cols - 2).
+    const radiusOf = (s, side, k) => Math.max(1, Math.min(s.rows + s.cols - 2, Engine.copies(s.mods[side], k)));
+    Engine.hiddenWithin = hiddenWithin;
     /* Learn, for each piece in `list`, which side of the line `at` it stands on, for the observer `side`. Returns
      * the entry for the report: ids [ref piece's id, then each piece's], the counts, and what the line was. */
     function compare(s, side, list, at, ref, fx, data) {
@@ -317,9 +370,9 @@
           if (!k || k.owner === side || !INFO[k.type].mover) return;
           const at = lineAbove(INFO[k.type].rank);
           if (at == null) return;
-          const list = hiddenBeside(s, k.owner, k.r, k.c, [p.id]);
+          const rad = radiusOf(s, side, 'transmission'), list = hiddenWithin(s, k.owner, k.r, k.c, rad, [p.id]);
           if (!list.length) return;
-          return compare(s, side, list, at, k, fx);
+          return compare(s, side, list, at, k, fx, rad > 1 ? { radius: rad } : null);
         },
       },
     });
@@ -332,9 +385,9 @@
         killed(s, ctx, side, fx) {
           const p = ctx.piece, k = ctx.killer;
           if (p.owner === side || !k || k.owner !== side || k.type !== 'mine' || ctx.attacked || !ctx.from) return;
-          const list = hiddenBeside(s, p.owner, ctx.from[0], ctx.from[1], [p.id]);
+          const rad = radiusOf(s, side, 'tripwire'), list = hiddenWithin(s, p.owner, ctx.from[0], ctx.from[1], rad, [p.id]);
           if (!list.length) return;
-          return compare(s, side, list, 4, p, fx, { trap: k.id });
+          return compare(s, side, list, 4, p, fx, Object.assign({ trap: k.id }, rad > 1 ? { radius: rad } : {}));
         },
       },
     });
@@ -351,9 +404,9 @@
           if (!INFO[p.type].mover) return;
           const at = lineAbove(INFO[p.type].rank);
           if (at == null) return;
-          const list = hiddenBeside(s, p.owner, p.r, p.c, [p.id]);
+          const rad = radiusOf(s, side, 'capturedOrders'), list = hiddenWithin(s, p.owner, p.r, p.c, rad, [p.id]);
           if (!list.length) return;
-          return compare(s, side, list, at, p, fx);
+          return compare(s, side, list, at, p, fx, rad > 1 ? { radius: rad } : null);
         },
       },
     });
@@ -364,30 +417,42 @@
     // Soft Shoes: the holder's 1s may move two squares in a straight line across an empty square (and attack at the
     // end, as every two-square step does). Public: Deduce reads Engine.farTypes, so a two-square move by the
     // holder's side marks "a runner or a 1", and a longer one still marks a runner.
-    defineRule({ id: 'softShoes', seen: 'all', moves: { span: 2, types: Engine.TYPES.filter(t => INFO[t].mover && INFO[t].rank === 1) } });
+    // With n copies a 1 steps up to 1 + n squares (docs/STACKING.md 8.1); the board's edge bounds it.
+    defineRule({ id: 'softShoes', seen: 'all', moves: { span: m => 1 + Math.min(7, Engine.copies(m, 'softShoes')), types: Engine.TYPES.filter(t => INFO[t].mover && INFO[t].rank === 1) } });
 
     // Pincer: the holder's attacking piece wins a tied fight if another of its pieces stands on the square just
     // beyond the defender, in the line of the attack (a run or a tunnel gives the same line). Positions are public,
     // so the odds on screen, the AI and the bot count it (Engine.fightOpts); the tie is named 'pincer'.
+    /* The anvil: walking on from the defender along the line of the attack, up to n squares (n the copies held,
+     * docs/STACKING.md 8.1), the first piece met, if it is a friend; the board's edge, a lake or any other piece ends the
+     * line. `skip` names squares' pieces to walk through (the attacker's own, when it is asked about elsewhere; one
+     * taken off the board). One copy looks at the square just beyond, as ever. */
+    function anvilWalk(s, owner, at, foeAt, n, skip) {
+      const dr = Math.sign(foeAt[0] - at[0]), dc = Math.sign(foeAt[1] - at[1]);
+      if ((dr !== 0) === (dc !== 0)) return null;   // not in a straight line (or the same square)
+      let r = foeAt[0], c = foeAt[1];
+      for (let k = 0; k < n; k++) {
+        r += dr; c += dc;
+        if (!Engine.inBounds(s, r, c) || Engine.isLake(s, r, c)) return null;
+        const f = Engine.pieceAt(s, r, c);
+        if (!f || skip.indexOf(f.id) >= 0) continue;
+        return f.alive && f.owner === owner ? f : null;
+      }
+      return null;
+    }
+    const pincerReach = (s, side) => Math.max(1, Math.min(7, Engine.copies(s.mods && s.mods[side], 'pincer')));
     defineRule({
       id: 'pincer', seen: 'all',
       positional(s, ctx) {
         if (!ctx.attacking || !ctx.foeAt) return null;
-        const dr = Math.sign(ctx.foeAt[0] - ctx.at[0]), dc = Math.sign(ctx.foeAt[1] - ctx.at[1]);
-        if ((dr !== 0) === (dc !== 0)) return null;   // not in a straight line (or the same square)
-        const r = ctx.foeAt[0] + dr, c = ctx.foeAt[1] + dc;
-        if (!Engine.inBounds(s, r, c)) return null;
-        const f = Engine.pieceAt(s, r, c);
-        if (!f || !f.alive || f.owner !== ctx.piece.owner || f.id === ctx.piece.id || f.id === ctx.foe || f.id === ctx.gone) return null;
-        return 'steady';
+        const f = anvilWalk(s, ctx.piece.owner, ctx.at, ctx.foeAt, pincerReach(s, ctx.piece.owner), [ctx.piece.id, ctx.foe, ctx.gone].filter(Boolean));
+        return f && f.id !== ctx.piece.id && f.id !== ctx.foe && f.id !== ctx.gone ? 'steady' : null;
       },
     });
     Engine.pincerAnvil = (s, att, def) => {
       // The friend that makes the anvil for att attacking def, or null (for the screen: which piece to light).
-      const dr = Math.sign(def.r - att.r), dc = Math.sign(def.c - att.c);
-      if ((dr !== 0) === (dc !== 0)) return null;
-      const f = Engine.inBounds(s, def.r + dr, def.c + dc) && Engine.pieceAt(s, def.r + dr, def.c + dc);
-      return f && f.alive && f.owner === att.owner && f.id !== att.id ? f : null;
+      const f = anvilWalk(s, att.owner, [att.r, att.c], [def.r, def.c], pincerReach(s, att.owner), [att.id, def.id]);
+      return f && f.id !== att.id ? f : null;
     };
     // Whether att attacking def wins a tie against a defender of type t by Pincer (for the attack card's note): the
     // same pipeline as the fight, on the same options, so a defender that wins ties too (formation, tiesWin, a
@@ -406,11 +471,19 @@
     defineAction({
       id: 'prod', key: 'K', kind: 'turn', held: m => !!m.prod,
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && !!view.mods[side].prod,
+      // The first piece met in each straight line within n squares (n the copies held, docs/STACKING.md 8.1), if it is a
+      // hidden piece of the other side's: the board's edge, a lake or any piece ends the line. One copy: beside it.
       targets(view, side) {
-        const out = [];
+        const out = [], n = Math.max(1, Math.min(7, Engine.copies(view.mods[side], 'prod')));
         for (const p of prodders(view, side)) for (const [dr, dc] of Engine.DIRS) {
-          const q = Engine.pieceAt(view, p.r + dr, p.c + dc);
-          if (q && q.alive && q.owner !== side && !q.revealed) out.push({ by: p.id, at: q.id });
+          for (let k = 1; k <= n; k++) {
+            const r = p.r + dr * k, c = p.c + dc * k;
+            if (!Engine.inBounds(view, r, c) || Engine.isLake(view, r, c)) break;
+            const q = Engine.pieceAt(view, r, c);
+            if (!q) continue;
+            if (q.alive && q.owner !== side && !q.revealed) out.push({ by: p.id, at: q.id });
+            break;
+          }
         }
         return out.sort((a, b) => (a.by + a.at < b.by + b.at ? -1 : 1));
       },
@@ -462,20 +535,28 @@
           // earned and not yet stood up.
           const cm = (s.memo && s.memo[side] && s.memo[side].conscription) || null;
           const falls = ((cm && cm.falls) || 0) + 1;
-          const owed = ((cm && cm.owed) || 0) + (falls % CONSCRIPT_EVERY === 0 ? 1 : 0);
+          // Each third fall owes one rising for each copy held (docs/STACKING.md 8.1), stored within what a fight could use.
+          const per = Math.min(Engine.fightBound(s, side), Engine.copies(s.mods[side], 'conscription'));
+          let owed = Math.min(Engine.fightBound(s, side), ((cm && cm.owed) || 0) + (falls % CONSCRIPT_EVERY === 0 ? per : 0));
           fx.memo(side, 'conscription', { falls, owed });
           if (!owed) return;
           const dead = s.pieces.filter(q => q.owner === side && !q.alive && q.type !== 'banner');
-          const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0);
-          if (!pool.length) return;
-          const low = Math.min(...pool.map(q => INFO[q.type].rank));
-          const lows = pool.filter(q => INFO[q.type].rank === low).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-          const q = lows.indexOf(p) >= 0 ? p : lows[0];
-          const at = Engine.backSquareNear(s, side, q.r, q.c);
-          if (!at) return;
-          fx.enter(side, q.id, { revealed: true, at });
-          fx.memo(side, 'conscription', { falls, owed: owed - 1 });
-          return { ids: [q.id], data: { kind: 'conscript', type: q.type, at, falls } };
+          // The lowest first; among the lowest, the piece that has just fallen, then the first by id.
+          const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0).sort((a, b) => INFO[a.type].rank - INFO[b.type].rank ||
+            (a === p ? -1 : b === p ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+          const out = [], taken = [];
+          for (const q of pool) {
+            if (!owed) break;
+            const at = Engine.backSquareNear(s, side, q.r, q.c, taken);
+            if (!at) break;
+            taken.push(at);
+            fx.enter(side, q.id, { revealed: true, at });
+            owed--;
+            out.push({ ids: [q.id], data: { kind: 'conscript', type: q.type, at, falls } });
+          }
+          if (!out.length) return;
+          fx.memo(side, 'conscription', { falls, owed });
+          return out;
         },
       },
     });
@@ -509,12 +590,23 @@
           return { ids: [p.id].concat(ids.sort()), data: { kind: 'vengeance', fell: p.type, n: ids.length, stacked: !!(cur && cur.on === on) } };
         },
         afterMove(s, ctx, side, fx) {
-          const v = vengeanceOf(s, side), m = ctx.mover;
-          if (ctx.side !== side || !v || s.turn !== side || v.on !== ((s.moves && s.moves[side]) || 0)) return;
+          const m = ctx.mover, x = ctx.extra;
+          if (ctx.side !== side || s.turn !== side) return;
+          // A chain (docs/STACKING.md 7.8): with n copies the avenger moves 1 + n times, each extra move armed after the
+          // last, counting itself down (`left`); it passes the three-moves-a-turn limit, bounded by chainBound, and from
+          // its second extra move on it may be stood down (the action standDown).
+          if (x && x.src === 'vengeance' && x.left > 0) {
+            if (!m.alive || s.extra[side] || x.lock.only !== m.id) return;
+            fx.arm(side, { lock: { only: m.id }, src: 'vengeance', counted: true, left: x.left - 1, standDown: true });
+            return { ids: [m.id], data: { kind: 'avenge', type: m.type, chain: true, left: x.left } };
+          }
+          const v = vengeanceOf(s, side);
+          if (!v || v.on !== ((s.moves && s.moves[side]) || 0)) return;
           if (!m.alive || v.among.indexOf(m.id) < 0 || s.extra[side]) return;
           if ((s.movedThisTurn[side] || []).filter(id => id === m.id).length !== 1) return;
           fx.memo(side, 'vengeance', null);
-          fx.arm(side, { lock: { only: m.id }, src: 'vengeance' });
+          const n = Math.min(Engine.chainBound(s, side), Engine.copies(s.mods[side], 'vengeance'));
+          fx.arm(side, n > 1 ? { lock: { only: m.id }, src: 'vengeance', counted: true, left: n - 1 } : { lock: { only: m.id }, src: 'vengeance' });
           return { ids: [m.id], data: { kind: 'avenge', type: m.type } };
         },
         turnEnd(s, ctx, side, fx) {
@@ -526,12 +618,16 @@
     /* The pieces of `side` that may move twice in its next turn by public rules (for the AI's threat count, which
      * reads only a view): every piece while Forced March has a Forward! left, else Vengeance's avengers. Returns
      * { all: bool, ids: [] }. */
+    // times (only when above two): how many moves such a piece may make in that turn (Vengeance's chain held more than
+    // once: 1 + its copies, public; docs/STACKING.md 7.8). Without it, two.
     Engine.doubleMovers = (view, side) => {
       const m = view.mods && view.mods[side], u = view.uses && view.uses[side];
       if (m && m.forcedMarch && u && u.forward > 0) return { all: true, ids: [] };
       // The side's next (or current) turn is the one whose count of finished turns is view.moves[side].
       const v = view.memo && view.memo[side] && view.memo[side].vengeance;
-      return { all: false, ids: v && v.on === ((view.moves && view.moves[side]) || 0) ? v.among.slice() : [] };
+      const on = v && v.on === ((view.moves && view.moves[side]) || 0);
+      const n = on ? Math.min(Engine.chainBound(view, side), Engine.copies(m, 'vengeance')) : 0;
+      return Object.assign({ all: false, ids: on ? v.among.slice() : [] }, n > 1 ? { times: 1 + n } : {});
     };
 
     /* ---------- Deception (docs/ROGUELIKE.md 5 and 3.6, roguelike pass 5) ----------
@@ -632,8 +728,11 @@
           const q = ctx.defender;
           if (!q || q.owner !== side || q.type !== 'mine' || ctx.result !== 'defender' || s.phase !== 'battle') return;
           if (!(Engine.usesLeft(s, side, 'coveredPit') > 0)) return;
-          // The memo holds a list of ready traps (docs/STACKING.md 3.5); one copy readies the latest trap, as ever.
-          fx.memo(side, 'coveredPit', { ids: [q.id], on: nextTurn(s, side) });
+          // The memo holds a list of ready traps (docs/STACKING.md 3.5), as many as the uses left, the latest last: one copy
+          // readies the latest trap, as ever.
+          const on = nextTurn(s, side), cur = s.memo && s.memo[side] && s.memo[side].coveredPit;
+          const keep = cur && cur.on === on ? pitIds(cur).filter(id => id !== q.id) : [];
+          fx.memo(side, 'coveredPit', { ids: keep.concat([q.id]).slice(-Engine.usesLeft(s, side, 'coveredPit')), on });
         },
         turnEnd: lapse('coveredPit'),
       },
@@ -689,6 +788,9 @@
     // side; no disguise). No count: every such reveal readies one. The other side's notes are rewritten over the
     // revealed piece and every piece within two squares of it that it sees as unmoved and hidden: at least one of
     // them is the revealed rank.
+    // Shell Game's reach: two squares at one copy, one more for each copy (docs/STACKING.md 8.1); targets and the set the
+    // other side's notes are rewritten over read the same reach.
+    const shellReach = (v, side) => 1 + Math.max(1, Math.min(v.rows + v.cols, Engine.copies(v.mods && v.mods[side], 'shellGame')));
     defineRule({
       id: 'shellGame', seen: 'all', each: 'piece',
       on: {
@@ -719,13 +821,13 @@
         for (const id of m.ids) {
           const a = view.pieces.find(p => p.id === id);
           if (!a || !a.alive || a.owner !== side || !a.revealed || a.type === 'mine' || a.type === 'banner') continue;
-          for (const b of mine(view, side)) if (b !== a && dist(a, b) <= 2 && partnerOk(b, side)) out.push(tradeTarget('shellGame', a.id, b.id, true), tradeTarget('shellGame', a.id, b.id, false));
+          for (const b of mine(view, side)) if (b !== a && dist(a, b) <= shellReach(view, side) && partnerOk(b, side)) out.push(tradeTarget('shellGame', a.id, b.id, true), tradeTarget('shellGame', a.id, b.id, false));
         }
         return out;
       },
       eligible(s, side, t) {
         const a = Engine.byId(s, t.a), u = unseenIds(s, side);
-        return [t.a].concat(s.pieces.filter(p => p.owner === side && p.alive && p !== a && dist(p, a) <= 2 && u.indexOf(p.id) >= 0).map(p => p.id));
+        return [t.a].concat(s.pieces.filter(p => p.owner === side && p.alive && p !== a && dist(p, a) <= shellReach(s, side) && u.indexOf(p.id) >= 0).map(p => p.id));
       },
     });
 
@@ -750,6 +852,8 @@
       apply(s, side, id, fx) {
         const p = Engine.byId(s, id), o = opponent(side);
         fx.reveal(p.id, 'act');
+        // A new survey replaces the counts the side's older surveys left (docs/STACKING.md 8.1): the zones stay few.
+        fx.unzone(side, 'survey');
         const rows = [Engine.frontRow(s, o), Engine.backRow(s, o)].map(r => {
           const ids = s.pieces.filter(q => q.owner === o && q.r === r && seenHidden(q)).map(q => q.id).sort();
           const n = ids.filter(x => Engine.byId(s, x).type === 'mine').length;
@@ -766,7 +870,8 @@
     // fight starts it learns for each whether it is rank 4 or higher (a comparison, as Tripwire's). No other count:
     // the runners are the price (the owner's no-caps rule; the plan's "up to three" is dropped).
     const scoutPicks = (s, side) => ((s.deployChoices && s.deployChoices[side]) || []).filter(c => c.id === 'scout').map(c => c.target);
-    const scoutRoom = (s, side) => (s.armies && s.armies[side] && s.armies[side].runner) || 0;
+    // One pick for each runner fielded, times the copies held (docs/STACKING.md 8.1); the front row bounds what is picked.
+    const scoutRoom = (s, side) => ((s.armies && s.armies[side] && s.armies[side].runner) || 0) * Math.max(1, Math.min(16, Engine.copies(s.mods && s.mods[side], 'scoutReport')));
     Engine.scoutPicks = scoutPicks;
     Engine.scoutRoom = scoutRoom;
     defineAction({
@@ -821,7 +926,8 @@
           if (!dispatchCands(s, side, at, killer).length) return;
           const on = nextTurn(s, side), cur = s.memo && s.memo[side] && s.memo[side].lastDispatch;
           // Each runner's word is one entry with the sights it has left (`left`: one, at one copy).
-          const add = m => ({ list: (m && m.on === on ? m.list : []).concat([{ at, killer, left: 1 }]), on });
+          const left = Math.max(1, Math.min(Engine.fightBound(s, side), Engine.copies(s.mods[side], 'lastDispatch')));
+          const add = m => ({ list: (m && m.on === on ? m.list : []).concat([{ at, killer, left }]), on });
           // A chance live this turn stays while its turn lasts; one readied in the holder's own turn waits for the next.
           const live = cur && cur.on < on && cur.on === ((s.moves && s.moves[side]) || 0) && s.turn === side;
           if (cur && cur.on === on) fx.memo(side, 'lastDispatch', Object.assign({}, cur, add(cur)));
@@ -861,8 +967,8 @@
     // row, so they never show the Volume. The run charges its sanity for each sight (C.SANITY.turnedEye). No count
     // beyond the Eyes themselves: one sight each.
     defineAction({
-      id: 'eyes', key: 'E', kind: 'deploy', held: m => !!m.turnedEye,
-      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].turnedEye,
+      id: 'eyes', key: 'E', kind: 'deploy', held: m => Engine.turnsEyes(m),
+      canUse: (view, side) => view.phase === 'deploy' && Engine.turnsEyes(view.mods[side]),
       targets: () => [true, false],
       apply(s, side, on) { s.mods[side].eyesTurned = !!on; return true; },
     });
@@ -870,8 +976,10 @@
       id: 'turnedEye', mod: 'eyesTurned', seen: 'all', depth: 1,
       on: {
         afterMove(s, ctx, side, fx) {
-          if (s.phase !== 'battle' || !s.mods[side].turnedEye || Engine.eyesTurner(s) !== side) return;
+          if (s.phase !== 'battle' || !Engine.turnsEyes(s.mods[side]) || Engine.eyesTurner(s) !== side) return;
           const o = opponent(side), m = s.memo && s.memo[side] && s.memo[side].turnedEye;
+          // The Eyes never see the pieces of a side that holds the Hand Mirror, whoever turned them (docs/STACKING.md 7.7).
+          if (s.mods[o] && s.mods[o].mirror) return;
           const seen = Engine.eyeSeen(m), sights = Engine.eyeSights(s, side), taken = [], out = [];
           for (const [r, c] of s.eyes || []) {
             if ((seen[r + ',' + c] || 0) >= sights) continue;
@@ -1027,6 +1135,57 @@
       },
     });
 
+    /* ---------- Counted abilities and ladders (docs/STACKING.md 7.2, 7.5, 7.8 and 8) ---------- */
+
+    // Barbed: a trap with two or more barbs that bite stands, and the piece that cleared it falls (decide); each time a
+    // barb holds so, one is spent (p.barbs, set as the fight starts). A barb that holds is a trap's kill: Tripwire,
+    // Covered Pit and Lit Corners x3 answer it as any other. It is spent even when the clearer draws back.
+    defineRule({
+      id: 'barbed', quirk: 'barbed', seen: 'all',
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const q = ctx.defender;
+          if (q !== ctx.piece || (ctx.would || ctx.result) !== 'defender' || (ctx.by || []).indexOf('barbed') < 0) return;
+          fx.barb(q.id);
+          return { ids: [q.id, ctx.attacker.id], data: { kind: 'barb', left: Math.max(0, (q.barbs || 1) - 1), drew: ctx.result === 'withdrew' } };
+        },
+      },
+    });
+
+    // Lit Corners x3: a trap of the holder's that destroys a piece attacking it goes face down again (the one forgetting).
+    defineRule({
+      id: 'litCorners', mod: 'wardsHold', seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const k = ctx.killer;
+          if (!k || k.owner !== side || k.type !== 'mine' || ctx.attacked || !k.alive || !k.revealed) return;
+          if (Engine.copies(s.mods[side], 'wardsHold') < 3 || !Engine.hideable(k)) return;
+          fx.hide(k.id);
+          return { ids: [k.id], data: { kind: 'rehide' } };
+        },
+      },
+    });
+
+    // Fleet x2 and up: N - 1 times a fight, after a run of two squares or more that did not attack, the piece may run
+    // again at once (an extra move it may stand down, inside the three moves a turn). Never from its second run. Its
+    // count is kept on the piece (p.fleetRuns, in no view of the other side's) and the firing is told to its holder
+    // only: the other side sees a second run when one is made, and never what a piece that stood down holds.
+    defineRule({
+      id: 'fleet', quirk: 'fleet', seen: 'owner',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (p !== ctx.piece || ctx.side !== side || s.turn !== side || !p.alive || ctx.attack || !(ctx.span >= 2)) return;
+          if ((ctx.extra && ctx.extra.src === 'fleet') || s.extra[side]) return;
+          const n = Engine.quirkN(s, p, 'fleet') - 1;
+          if (n < 1 || (p.fleetRuns || 0) >= Math.min(n, Engine.fightBound(s, side))) return;
+          fx.arm(side, { lock: { only: p.id }, src: 'fleet', standDown: true });
+          fx.count(p.id, 'fleetRuns');
+          return { ids: [p.id], data: { kind: 'fleet', type: p.type } };
+        },
+      },
+    });
+
     /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
      * A master's wake is printed in its box: its trigger (a turn, or so many falls), the burst that comes at once and
      * the twists it has awake. At the end of every turn, either side's, the master's side checks its trigger from
@@ -1059,7 +1218,8 @@
       targets: () => [null],
       apply(s, side, target, fx) {
         const march = !!s.mods[side].forcedMarch;
-        const bonus = march && (s.mods[side].forward || 0) >= 2 && (s.uses[side].forward || 0) === 1;
+        // The bonus uses are the last n, n the copies of Forced March (docs/STACKING.md 8.1): one copy, the last.
+        const bonus = march && (s.mods[side].forward || 0) >= 2 && (s.uses[side].forward || 0) <= Engine.copies(s.mods[side], 'forcedMarch');
         fx.spend(side, 'forward');
         fx.arm(side, { primed: true, lock: 'different', src: 'forward', freeAfterStep: march, bonus });
         return { data: { kind: 'forward', march, bonus } };
@@ -1124,6 +1284,8 @@
       return !l || typeof l !== 'object' ? [] : [].concat(l.only ? [l.only] : [], l.among || [], l.not || []);
     };
     const tradeKeeps = (view, side, t) => {
+      // A piece Marked three times is never hidden again (docs/STACKING.md 7.5).
+      if ([t.a, t.b].some(id => !Engine.hideable(view.pieces.find(p => p.id === id)))) return false;
       const ex = view.extra && view.extra[side];
       if (view.movedThisTurn[side].length || (ex && ex.armed)) {
         const held = view.movedThisTurn[side].concat(lockIds(ex));
@@ -1197,6 +1359,20 @@
         fx.spend(side, 'steel');
         fx.memo(side, 'steel', { armed: true });
         return { data: { kind: 'steel' } };
+      },
+    });
+
+    // Stand down (X; docs/STACKING.md 7.8): an extra move granted by a stacked count (a Vengeance chain from its second
+    // extra move on, Fleet's run again) is a "may": the side may refuse it, and the turn passes. At one copy of
+    // everything no such extra move is armed, so the action is never offered and every armed move is made as ever.
+    defineAction({
+      id: 'standDown', key: 'X', kind: 'turn',
+      canUse: (view, side) => myTurn(view, side) && !!(view.extra[side] && view.extra[side].armed && view.extra[side].standDown),
+      targets: () => [null],
+      apply(s, side) {
+        const src = (s.extra[side] && s.extra[side].src) || null;
+        s.extra[side] = null;
+        return { data: { kind: 'standDown', src } };
       },
     });
 

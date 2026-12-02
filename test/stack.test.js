@@ -108,8 +108,10 @@ test('counts on the engine: copies reads true as 1 and saturates at MANY; quirkC
   const s = { rows: 8, cols: 8, pieces: [{ id: 'a', owner: 'player', type: 'major', quirks: ['iron', 'iron'], r: 4, c: 4, alive: true }, { id: 'b', owner: 'enemy', type: 'major', quirks: [], r: 3, c: 4, alive: true }],
     mods: { player: Object.assign({}, Engine.MOD_DEFAULTS, { abilityMult: 2 }), enemy: Object.assign({}, Engine.MOD_DEFAULTS) }, lakes: [], lakeGrid: [] };
   const o = Engine.fightOpts(s, 'b', 'a');
-  assert.deepEqual(o.defN, { iron: 4 });
-  assert.deepEqual(o.attN, {});
+  // (Every counts object has one shape since the rules stage, for decide's speed: the abilities it reads are always there.)
+  const nonzero = x => Object.fromEntries(Object.entries(x).filter(([, v]) => v));
+  assert.deepEqual(nonzero(o.defN), { iron: 4 });
+  assert.deepEqual(nonzero(o.attN), {});
 });
 
 /* ---------- 5. One copy: every fight as it was ---------- */

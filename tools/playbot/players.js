@@ -55,7 +55,9 @@ function evaluate(s, cfg) {
   const wp = cfg.wakePrice || 0;
   if (wp && s.wake && s.awake && !s.awakeAtRoot && s.phase === 'battle') v -= wp * Math.max(0, 1 - (s.turnCount || 0) / (s.maxTurns || 60));
   const lb = pm && pm.lanternBack && s.memo && s.memo.player && s.memo.player.lanternBack;
-  if (lb && lb.used > 1) v -= (cfg.lanternPrice != null ? cfg.lanternPrice : 0.8) * (lb.used - 1);
+  // The Lantern held n times: the first n draw-backs a fight are free (docs/STACKING.md 8.1).
+  const lbFree = lb ? Math.max(1, Engine.copies(pm, 'lanternBack')) : 1;
+  if (lb && lb.used > lbFree) v -= (cfg.lanternPrice != null ? cfg.lanternPrice : 0.8) * (lb.used - lbFree);
   if (pm && (pm.prod || pm.pincer || pm.vengeance)) {
     const prodLeft = pm.prod && Engine.usesLeft(s, 'player', 'prod') > 0;
     for (const p of s.pieces) {
@@ -1199,9 +1201,14 @@ function makePlayer(kind, cfg) {
       // A chance that lapses with the turn (Covered Pit, Shell Game) is taken by that rule in every mode (cfg.tradeLapse
       // 'search' weighs it in the search instead: measured worse, HANDOFF.md, roguelike pass 5 bot stage).
       const ruleOnly = !cfg.search || cfg.tradeMode === 'heuristic' ? null : cfg.tradeLapse === 'search' ? [] : LAPSING_SRC;
+      // Each trade source once a turn at most (docs/STACKING.md 3.7): many copies of a free trade could otherwise swap
+      // back and forth all turn (a policy of the program, as the horrors'), and the fight loop counts every action.
+      const turnKey = (g.moves && g.moves.player) || 0;
+      if (!this.traded || this.traded.on !== turnKey || this.traded.g !== g) this.traded = { on: turnKey, g, srcs: [] };
+      const traded = this.traded.srcs;
       if (canTrade && (!ruleOnly || ruleOnly.length)) {
-        const a = AI.chooseTrade(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, only: ruleOnly || undefined });
-        if (a) return { action: a };
+        const a = AI.chooseTrade(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, only: ruleOnly || undefined, traded });
+        if (a) { traded.push(a.target.src); return { action: a }; }
       }
       // Last Dispatch (roguelike pass 6): free of the turn, for its sanity; taken by the horrors' own rule (the most
       // uncertain horror in reach) while the run keeps cfg.dispatchReserve (0.2) of its limit after paying, and not
@@ -1233,7 +1240,7 @@ function makePlayer(kind, cfg) {
       }
       this.steelThen = null;
       if (canProd) {
-        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, dispatch: false, survey: false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
+        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { traded, trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, dispatch: false, survey: false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
         if (a) return { action: a };
       }
       if (cfg.search) {
@@ -1241,7 +1248,8 @@ function makePlayer(kind, cfg) {
         if (canProd || canFwd || canSteel || lookTrade) {
           const core = searchCore(g, Object.assign({}, cfg, { always: true }), rng, tele);
           const tr = lookTrade && tradeCall(g, cfg, core, core.belief);
-          if (tr) return tr;
+          const trSrc = tr && tr.action && tr.action.target && tr.action.target.src;
+          if (tr && (traded.indexOf(trSrc) < 0 || Engine.usesLeft(g, 'player', trSrc) === Infinity)) { traded.push(trSrc); return tr; }
           const a = (canProd && prodCall(g, cfg, core, core.belief || playerBelief(g, cfg.blind))) || (canFwd && forwardCall(g, cfg, core)) || (canSteel && steelCall(run, g, cfg, core));
           if (a && a.then) { this.steelThen = a.then; return { action: a.action }; }
           if (a) return a;
