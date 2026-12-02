@@ -117,7 +117,24 @@
     coveredPit: false,      // once a fight a trap that destroys an attacker may trade places unseen with an unmoved piece beside it (Covered Pit)
     elasticDefense: false,  // once a fight the hidden Volume may trade places unseen with an unmoved piece within two squares (Elastic Defense)
     shellGame: false,       // a piece revealed without a fight may trade, on its side's next turn, with an unmoved piece within two squares (Shell Game)
+    // Roguelike pass 6: the reveal power-ups and their intelligence
+    survey: false,          // once a fight, instead of moving, a 3 counts the traps in each of the other side's two rows (Deep Reconnaissance)
+    scoutReport: false,     // at deployment, one hidden piece on the other side's front row per runner fielded is compared with rank 4 (Scout Report)
+    lastDispatch: false,    // a runner that falls lets its side reveal a hidden piece within two squares, on its next turn (Last Dispatch; the run pays sanity)
+    turnedEye: false,       // the Eyes in the Wall may be turned on the other side, each seeing once (Turned Eye; the run pays sanity)
+    eyesTurned: false,      // Turned Eye's switch, set at placement: the Eyes watch the other side this fight
+    // Roguelike pass 6: fortification and engineering
+    fortify: false,         // once a fight, instead of moving, a 3 raises a barricade or clears a square beside it (Engineer's Kit)
+    saltCircle: false,      // the first attack each fight on this side's Volume destroys the attacker, unless a 3 (Salt Circle)
+    walkingWards: false,    // this side's traps step, and run in a straight line as a runner does, never attacking (Walking Wards)
   };
+  /* Whether a side's traps may step, by its public rules (Chalk in the Pocket, Walking Wards): every trap of its
+   * keeps its step all fight. Creeping (an ability, hidden) is a trap's own and once a fight. */
+  const trapsWalk = m => !!(m && (m.wardsMove || m.walkingWards));
+  /* How many times a piece of a side may have moved and still be a trap, by its public rules (Deduce's
+   * opts.staticSteps; docs/ROGUELIKE.md 7): none for most sides, any number where its traps walk (no caps: Chalk in
+   * the Pocket and Walking Wards have no count of steps). */
+  const staticSteps = m => (trapsWalk(m) ? Infinity : 0);
 
   /* The weight of each kind in the turn limit's score (docs/ROGUELIKE.md, the owner's decision of 1 December 2026):
    * at the limit each side is scored on the share of its fielded movers' strength still standing. Hidden: no screen
@@ -554,6 +571,8 @@
       if (s.strength) s.strength[side] += STRENGTH[p.type] || 0;
     }
     Object.assign(p, { alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0, lastFrom: null, r: sq.r, c: sq.c, killedBy: null, killerId: null });
+    // A trap that stands up again walks as its side's traps do (Chalk in the Pocket, Walking Wards).
+    if (p.type === 'mine' && trapsWalk(s.mods && s.mods[side])) p.moveOnce = 1;
     forget(s, [p.id]);
     if (opts.revealed && wasShown) { p.revealed = true; p.seen = 'rule'; }
     else if (opts.revealed) reveal(s, p, 'rule');
@@ -650,6 +669,19 @@
       }
       return ev;
     });
+  }
+  /* A choice made at placement (an action of kind 'deploy': Scout Report's picks, Turned Eye's switch), checked
+   * against what the side's own view offers, as useAction does. Nothing is fired: the choices wait in
+   * s.deployChoices (or the side's mods) for the deploy event as the fight starts. Returns true when it was made. */
+  function deployAction(s, side, id, target) {
+    ensureRuleState(s);
+    const A = ACTIONS[id];
+    if (!A || A.kind !== 'deploy' || s.phase !== 'deploy') return false;
+    const view = viewFor(s, side);
+    if (!A.canUse(view, side)) return false;
+    const key = JSON.stringify(target == null ? null : target);
+    if (!A.targets(view, side).some(t => JSON.stringify(t == null ? null : t) === key)) return false;
+    return A.apply(s, side, target) !== false;
   }
   function canAction(s, side, id) {
     const A = ACTIONS[id];
@@ -771,7 +803,7 @@
         p.withdrawFrom = withdrawSources(s, p);
         p.withdraws = p.withdrawFrom.length;
         const m = s.mods[p.owner];
-        p.moveOnce = p.type === 'mine' && (m.wardsMove || hasQuirk(p, 'creeping')) ? 1 : 0;
+        p.moveOnce = p.type === 'mine' && (trapsWalk(m) || hasQuirk(p, 'creeping')) ? 1 : 0;
       }
       fillUses(s);
       for (const side of ['player', 'enemy']) s.strength[side] = strengthOf(s, side);
@@ -1057,11 +1089,15 @@
     if (typeof att === 'string') att = byId(s, att);
     if (typeof def === 'string') def = byId(s, def);
     const mods = side => (s.mods && s.mods[side]) || MOD_DEFAULTS;
+    // Each side's counters are public (Salt Circle's charge): a combat stage may read them, and they are the same on
+    // the state and on either side's view.
+    const uses = side => (s.uses && s.uses[side]) || {};
     const a = steadyOf(s, att, def, true, { type: hyp.attType, at: hyp.attAt, gone: hyp.gone, foeAt: hyp.defAt });
     const d = def ? steadyOf(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone, foeAt: hyp.attAt }) : { quirks: [], steady: [] };
     return {
       attMods: mods(att.owner), defMods: def ? mods(def.owner) : MOD_DEFAULTS,
       attQuirks: a.quirks, defQuirks: d.quirks, attSteady: a.steady, defSteady: d.steady,
+      attUses: uses(att.owner), defUses: def ? uses(def.owner) : {},
     };
   }
 
@@ -1125,7 +1161,7 @@
       p.steps = (p.steps || 0) + 1;
       p.far = Math.max(p.far || 0, dist);
       // Chalk in the Pocket: a trap steps as often as it likes (no count); Creeping alone is once a fight.
-      if (p.type === 'mine' && !s.mods[me].wardsMove) p.moveOnce = 0;
+      if (p.type === 'mine' && !trapsWalk(s.mods[me])) p.moveOnce = 0;
       // A disguise can't survive doing something its false rank can't do.
       const maskPack = pk && p.mask && pk.indexOf(p.mask) >= 0;
       // A rule that lets the false rank step that far (Soft Shoes for a false 1) keeps it, and so does a pack's
@@ -1375,10 +1411,22 @@
   }
 
   /* The Eye in the Wall: a piece of the other side standing next to an open Eye is seen for what it is.
-   * The Eyes belong to the horrors, so they watch the player's pieces. Returns the ids newly seen. */
+   * The Eyes belong to the horrors, so they watch the player's pieces. Returns the ids newly seen. A side that holds
+   * Turned Eye and has switched it on (eyesTurner) has the Eyes for the fight: they watch its opponent instead, each
+   * once (the turnedEye rule, js/rules.js), and this look sees nothing. */
+  function eyesTurner(s) {
+    for (const side of ['player', 'enemy']) { const m = s.mods && s.mods[side]; if (m && m.turnedEye && m.eyesTurned) return side; }
+    return null;
+  }
+  /* The Eyes still open (s or a view): every Eye, or with the Eyes turned, those that have not yet seen (the
+   * turner's memo, public). */
+  function openEyes(s) {
+    const t = eyesTurner(s), m = t && s.memo && s.memo[t] && s.memo[t].turnedEye, shut = (m && m.closed) || [];
+    return (s.eyes || []).filter(([r, c]) => !shut.some(e => e[0] === r && e[1] === c));
+  }
   function eyesLook(s) {
     const seen = [];
-    if (!s.eyes || !s.eyes.length || s.mods.player.mirror) return seen;
+    if (!s.eyes || !s.eyes.length || s.mods.player.mirror || eyesTurner(s)) return seen;
     for (const [r, c] of s.eyes) {
       for (const [dr, dc] of DIRS) {
         const p = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
@@ -1550,8 +1598,8 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
+    learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     backSquareNear, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,

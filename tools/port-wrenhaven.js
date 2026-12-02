@@ -130,6 +130,16 @@ const MAP = {
   r_pit: ['way.boards', null],               // Covered Pit: boards laid over a hole in the floor
   r_elastic: ['item.spring', { zoom: 2 }],   // Elastic Defense: a coiled spring, the line that gives and comes back
   r_shell: ['item.ef194_thimble', { zoom: 3 }], // Shell Game: the thimble of the thimblerig, the old shell game
+  // Roguelike pass 6: intelligence and the reveal power-ups
+  r_survey: ['item.p_map', { zoom: 2 }],        // Deep Reconnaissance: a surveyed plan of the rows
+  r_report: ['feat.signote', { zoom: 2 }],      // Scout Report: a written report pinned up
+  r_dispatch: ['furn.enginetelegraph', null],   // Last Dispatch: the telegraph that sends the runner's last word
+  r_eye: ['item.stoneeye', { zoom: 3 }],        // Turned Eye: an eye of stone, turned the other way
+  // Roguelike pass 6, the fortification stage
+  r_kit: ['item.kind.tool', { zoom: 2 }],       // Engineer's Kit: a tool bag
+  r_salt: ['feat.circle', null],                // Salt Circle: a ring poured on the floor
+  r_wards: ['item.wardstone', { zoom: 2 }],     // Walking Wards: a ward-stone, carried
+  x_barricade: ['furn.stackedboards', null],    // A barricade raised by Engineer's Kit: planks piled across the square
   // Roguelike pass 4: the reward choices
   i_teach: ['furn.dr.slate', null],          // Teach, Study, the tutor: a school slate
   i_retrain: ['furn.coatpegs', null],        // Retrain: two coats on their pegs

@@ -291,10 +291,11 @@ test('no roster cap (1 Dec 2026): a roster of 30 takes a piece from every source
   assert.equal(Run.eventOptions(run)[0].ok, true);
   assert.ok(Run.eventChoose(run, 0));
   assert.equal(run.army.length, 35);
-  // The stair brings what you take, whatever the roster holds.
+  // An old save's stair brings what you take, whatever the roster holds (pass 5.5: no stair after a master).
   run.pending = { boss: true }; run.screen = 'reward';
   Run.chooseReward(run, null);
-  assert.equal(run.screen, 'stair');
+  assert.equal(run.screen, 'map');
+  Run.openStair(run);
   assert.ok(Run.stairPick(run, 0));
   assert.equal(run.army.length, 36);
   assert.equal(run.reinforced.length, 1);
@@ -352,7 +353,7 @@ test('no ability limit (1 Dec 2026): a 6 or a 7 takes a third ability and more; 
   assert.equal(Run.teachWhy(run, u), null);
   assert.ok(Run.teach(run, u.uid, 'sense'));
   assert.equal(u.quirks.length, 6);
-  assert.ok(Run.giveQuirk(run, u), 'a kill still teaches');
+  assert.ok(Run.giveQuirk(run, u), 'an event or a master still gives an ability');
   assert.equal(u.quirks.length, 7);
   assert.equal(Run.gainWhy('warlord', u.quirks, 'steady'), 'It has Steady already.', 'only what it has is refused');
   // Light-footed and Fleet: the engine runs both, so a piece may hold both; Light-footed is never offered to a Fleet piece.

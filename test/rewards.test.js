@@ -136,6 +136,8 @@ test('relicDraw falls back through empty tiers: down first, then up, then nothin
   // A stub legendary is drawn when asked for, and never twice on one screen.
   withStubs({ __leg_x: { rarity: 'legendary' } }, () => {
     const r = fresh(5, 'grandarmy', 3);
+    // The real legendaries held (Shell Game, Walking Wards), so the stub is the one left to draw.
+    r.relics = r.relics.concat(realLegs);
     assert.equal(Run.relicDraw(r, 'master3', { rarity: 'legendary' }), '__leg_x');
     assert.notEqual(rarity(Run.relicDraw(r, 'master3', { rarity: 'legendary', not: ['__leg_x'] }) || 'pallid_mask'), 'legendary');
   });
@@ -290,6 +292,7 @@ test('the stair: take 2 of 4 (3 of 5 from Floor V), or spend a pick on the lesso
   const run = fresh(11, 'grandarmy', 1);
   run.screen = 'reward'; run.pending = { options: [], boss: true };
   Run.chooseReward(run, null);
+  assert.equal(run.screen, 'map', 'pass 5.5: no free pieces come down the stair'); Run.openStair(run);   // an old save's stair still works
   assert.equal(run.act, 2);
   assert.equal(run.screen, 'stair');
   const p = run.pending;
@@ -309,6 +312,7 @@ test('the stair: take 2 of 4 (3 of 5 from Floor V), or spend a pick on the lesso
   const deep = fresh(12, 'grandarmy', 4);
   deep.screen = 'reward'; deep.pending = { options: [], boss: true };
   Run.chooseReward(deep, null);
+  assert.equal(deep.screen, 'map', 'pass 5.5: no free pieces come down the stair'); Run.openStair(deep);   // an old save's stair still works
   assert.equal(deep.pending.offers.length, 5); assert.equal(deep.pending.picks, 3);
   Run.stairDone(deep);
   assert.equal(deep.screen, 'map');
@@ -320,6 +324,7 @@ test('the stair with a big roster (no cap): every pick is taken; Dismiss stays a
   for (const u of run.army) u.fights = 1;
   run.screen = 'reward'; run.pending = { options: [], boss: true };
   Run.chooseReward(run, null);
+  assert.equal(run.screen, 'map', 'pass 5.5: no free pieces come down the stair'); Run.openStair(run);   // an old save's stair still works
   assert.equal(run.screen, 'stair');
   assert.equal(Run.stairWhy(run, 0), null);
   if (run.pending.teach) assert.match(Run.dismissWhy(run, run.pending.teach.uid), /A card here names it/);
@@ -335,6 +340,7 @@ test('saves: a run on the stair or with choice cards resumes; an unknown ability
   const run = fresh(14, 'grandarmy', 1);
   run.screen = 'reward'; run.pending = { options: [], boss: true };
   Run.chooseReward(run, null);
+  assert.equal(run.screen, 'map', 'pass 5.5: no free pieces come down the stair'); Run.openStair(run);   // an old save's stair still works
   const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
   assert.ok(Run.canResume(back));
   assert.equal(back.screen, 'stair');
@@ -355,7 +361,7 @@ test('the interface: keys, coach tips, How to play lines and art for every new c
   for (const act of ['stair', 'study-pick', 'retrain-pick', 'study-who', 'study', 'retrain']) assert.match(ui, new RegExp(`NUMBERED = \\[[^\\]]*'${act}'`), `${act} is numbered`);
   for (const id of ['lanes', 'teach', 'calling', 'stair', 'camp']) assert.match(ui, new RegExp(`\\n    ${id}: \\(\\) =>`), `the coach explains ${id}`);
   assert.match(ui, /After a won fight<\/b> take one of three cards/);
-  assert.match(ui, /<b>The stair<\/b> after each master/);
+  assert.doesNotMatch(ui, /<b>The stair<\/b> after each master/, 'pass 5.5: no stair in How to play');
   assert.match(ui, /<b>Retrain<\/b>/);
   assert.match(ui, /Take \$\{Run\.takeSilver\(run\)\} silver/);
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');
@@ -380,6 +386,7 @@ test('the bot takes choice cards, the stair and the camp’s new nights', () => 
   const st = fresh(17, 'grandarmy', 1);
   st.screen = 'reward'; st.pending = { options: [], boss: true };
   Run.chooseReward(st, null);
+  assert.equal(st.screen, 'map', 'pass 5.5: no free pieces come down the stair'); Run.openStair(st);   // an old save's stair still works
   const log = {};
   bot.choices.stair(st, () => 0.5, log);
   assert.equal(st.screen, 'map');

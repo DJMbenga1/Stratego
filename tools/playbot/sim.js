@@ -53,7 +53,11 @@ function playFight(run, player, rng) {
   // Which free actions this player's bot ever weighs (Forward! only in the smart bot's search), so the analysis
   // does not call a rule dead that the bot never tried.
   // Every bot trades (roguelike pass 5: the search for counted sources, the horrors' rule otherwise) when it holds a source.
-  t.weighs = player.cfg && player.cfg.actions !== false ? (player.cfg.search ? ['forward', 'steel'] : []).concat(player.cfg.trade !== false && Engine.actionHeld(g, 'player', 'trade') ? ['trade'] : []) : [];
+  t.weighs = player.cfg && player.cfg.actions !== false ? (player.cfg.search ? ['forward', 'steel'] : []).concat(player.cfg.trade !== false && Engine.actionHeld(g, 'player', 'trade') ? ['trade'] : [])
+    .concat(['survey', 'dispatch', 'fortify'].filter(id => player.cfg[id] !== false && Engine.actionHeld(g, 'player', id))) : [];
+  // Roguelike pass 6: Scout Report's picks made at placement, and whether Turned Eye was switched on.
+  t.scoutPicks = Engine.scoutPicks ? Engine.scoutPicks(g, 'player').length : 0;
+  if (g.mods.player.turnedEye) t.eyesTurned = !!g.mods.player.eyesTurned;
   let plies = 0;
   while (g.phase === 'battle' && plies++ < 400) {
     // The lead as the master woke (the first player turn after it), and where in the leads it woke, so that the
@@ -121,7 +125,9 @@ function playFight(run, player, rng) {
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;
   t.sanityAfter = run.sanity; t.maxSanity = run.maxSanity;
   // Nerve (docs/VARIETY.md item 3): Steels called, the sanity they cost, and whether the fight began shaken.
-  t.steels = sum.steels || 0; t.steelPaid = sum.steelPaid || 0; t.shaken = !!sum.shaken;   // a master's fight ends its floor: this is the floor's closing sanity
+  t.steels = sum.steels || 0; t.steelPaid = sum.steelPaid || 0; t.shaken = !!sum.shaken;
+  // Roguelike pass 6: Last Dispatch's reveals, turned Eyes' sights, and the sanity both cost.
+  t.dispatches = sum.dispatches || 0; t.sights = sum.sights || 0; t.sightPaid = sum.sightPaid || 0;   // a master's fight ends its floor: this is the floor's closing sanity
   t.leadChanges = 0;
   t.leadChangesAwake = 0;
   for (let i = 1; i < t.leads.length; i++) if (Math.sign(t.leads[i]) !== Math.sign(t.leads[i - 1]) && t.leads[i] !== 0) {
@@ -193,6 +199,10 @@ function record(t, g, ev, known, label) {
   // 1's two-square move under Soft Shoes. Counted here so the rule tables see them.
   const bump = k => { t.fired[k] = (t.fired[k] || 0) + 1; };
   if (ev.attack && (ev.attack.by || []).indexOf('pincer') >= 0) bump('pincer|' + ev.side);
+  // Walking Wards: a trap's one-square step (its runs fire as the rule itself).
+  if (ev.from && ev.to && ev.type === 'mine' && !ev.attack && g.mods[ev.side] && g.mods[ev.side].walkingWards && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) === 1) bump('walkingWards|' + ev.side);
+  // Trap moves by either walking rule (Chalk in the Pocket, Walking Wards), for the fort line.
+  if (ev.from && ev.to && ev.type === 'mine' && !ev.attack) t.trapMoves = (t.trapMoves || 0) + 1;
   if (ev.from && ev.to && ev.type && INFO[ev.type] && INFO[ev.type].rank === 1 && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) === 2 &&
       !ev.tunnel && g.mods[ev.side] && g.mods[ev.side].softShoes) bump('softShoes|' + ev.side);
   const causeOf = ev.revealCause || {};

@@ -445,3 +445,16 @@ test('army building: new pieces can bring abilities that fit them; the trader ha
   const run = Run.newRun({ seed: 3, start: 'dig' });
   for (const u of run.army) assert.equal(u.name, C.name('player', u.type));
 });
+
+test('pass 5.5: no free pieces come down the stair after a master, and kills teach no abilities', () => {
+  const Run = require('../js/run.js');
+  const run = Run.newRun({ seed: 21, start: 'grandarmy' });
+  const n = run.army.length;
+  run.screen = 'reward'; run.pending = { options: [], boss: true };
+  Run.chooseReward(run, null);
+  assert.equal(run.act, 2);
+  assert.equal(run.screen, 'map');
+  assert.equal(run.army.length, n);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/run.js'), 'utf8');
+  assert.doesNotMatch(src, /u\.kills >= at/, 'no ability is taught by kills');
+});
