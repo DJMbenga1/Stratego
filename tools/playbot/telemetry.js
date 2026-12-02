@@ -110,6 +110,10 @@ function end(t, g) {
     const trap = g.pieces.some(p => p.owner === 'enemy' && p.type === 'mine' && Math.abs(p.r - vol.r) + Math.abs(p.c - vol.c) === 1);
     h.volume = { r: vol.r, c: vol.c, back, corner: back && (vol.c === 0 || vol.c === g.cols - 1), trap, tpl: (g.aiPlan && g.aiPlan.tpl) || 'classic' };
   }
+  // The temperament (P8) and the rules of the player's it answered.
+  h.temper = (g.aiPlan && g.aiPlan.temper) || 'none';
+  if (g.aiPlan && g.aiPlan.mirror) h.mirror = true;
+  if (g.aiPlan && g.aiPlan.answered) h.answered = g.aiPlan.answered.slice();
 }
 
 /* analyze.js: the "=== horrors ===" block, each metric against its target (docs/AI.md 8). */
@@ -170,6 +174,13 @@ function summary(F, descents) {
   row('elimination rule first at turn 20', `${pct(first20, r20.length)} of ${r20.length}`, '<= 35%', r20.length ? first20 / r20.length <= 0.35 : null);
   row('elimination rule top two at turn 20', pct(top2, r20.length), '<= 55%', r20.length ? top2 / r20.length <= 0.55 : null);
   console.log(`  layouts: ${Object.keys(tpls).sort().map(k => `${k} ${pct(tpls[k], vols)}`).join(', ')}`);
+  // The temperaments (P8): each one's share of fights, its timeouts against the 30% target, and the player's wins.
+  const tm = {};
+  for (const f of H) { const k = f.horrors.temper || 'none'; const x = tm[k] = tm[k] || { n: 0, to: 0, won: 0 }; x.n++; if (f.timeout) x.to++; if (f.won) x.won++; }
+  console.log(`  temperaments: ${Object.keys(tm).sort().map(k => `${k} ${pct(tm[k].n, n)} (timeouts ${pct(tm[k].to, tm[k].n)}, player won ${pct(tm[k].won, tm[k].n)})`).join(', ')}`);
+  const an = {};
+  for (const h of hs) for (const a of h.answered || []) an[a] = (an[a] || 0) + 1;
+  if (Object.keys(an).length) console.log(`  answered: ${Object.keys(an).sort().map(k => `${k} ${an[k]}`).join(', ')}`);
 }
 
 module.exports = { start, before, after, tick, end, summary, volRank };

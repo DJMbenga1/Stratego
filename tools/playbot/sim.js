@@ -278,6 +278,7 @@ function card(o) {
 function horrorsCfg(run, cfg) {
   if (cfg && cfg.horrors === 'legacy') run.aiLegacy = true;
   if (cfg && cfg.skill != null) run.aiSkillForce = +cfg.skill;
+  if (cfg && cfg.temper) run.aiTemperForce = cfg.temper;
   // cfg.search: a multiple of the horrors' search playouts (0: one ply only, for a quick batch; docs/AI.md 3.11).
   if (cfg && cfg.search != null) run.aiSearchScale = +cfg.search;
 }

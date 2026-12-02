@@ -123,6 +123,7 @@
     if (!m || typeof m !== 'object' || m.v !== 1 || !Array.isArray(m.vols) || !Array.isArray(m.lull)) { delete run.aiMemo; return run; }
     m.vols = m.vols.filter(v => sq(v) && typeof v.tpl === 'string' && C.HORROR_LAYOUTS[v.tpl]).slice(-4);
     m.lull = m.lull.filter(sq).slice(-6);
+    if (m.tempers !== undefined) { if (Array.isArray(m.tempers)) m.tempers = m.tempers.filter(t => typeof t === 'string' && C.TEMPERS[t]).slice(-2); else delete m.tempers; }
     return run;
   }
   /* The horrors' plan (g.aiPlan): only their own living pieces' roles; a malformed plan is dropped, and a fight with
@@ -139,6 +140,14 @@
     g.aiPlan = { tpl: typeof pl.tpl === 'string' && C.HORROR_LAYOUTS[pl.tpl] ? pl.tpl : null, volume: own(pl.volume) ? pl.volume : null, roles,
       nests: Array.isArray(pl.nests) ? pl.nests.filter(n => n && Number.isInteger(n.r) && Number.isInteger(n.c)).map(n => ({ r: n.r, c: n.c })) : [] };
     if (Object.keys(hist).length) g.aiPlan.hist = hist;
+    // The temperament (P8): its name, a mirror master's mark, a hungry host's lane, a cunning host's bait (its own piece),
+    // the phases already told and the rules of yours it answered.
+    if (typeof pl.temper === 'string' && C.TEMPERS[pl.temper]) g.aiPlan.temper = pl.temper;
+    if (pl.mirror === true) g.aiPlan.mirror = true;
+    if (Number.isInteger(pl.lane) && pl.lane >= 0 && pl.lane < 16) g.aiPlan.lane = pl.lane;
+    if (own(pl.bait)) g.aiPlan.bait = pl.bait;
+    if (pl.told && typeof pl.told === 'object') { const t = {}; for (const k of Object.keys(C.TEMPER_PHASE)) if (pl.told[k]) t[k] = 1; if (Object.keys(t).length) g.aiPlan.told = t; }
+    if (Array.isArray(pl.answered)) { const a = pl.answered.filter(x => typeof x === 'string' && C.ANSWER_LINES[x]); if (a.length) g.aiPlan.answered = a; }
     return g;
   }
   /* The migrate chain: each step carries a save up one version, guarded by the version it reads, so a save of
@@ -955,15 +964,19 @@
     if (!(f.seed > 0)) f.seed = ((rand(run) * 4294967295) >>> 0) || 1;
     // The horrors' skill (docs/AI.md 2.2), kept on the fight so that a save keeps it.
     f.skill = aiSkill(run, f);
+    // Their temperament (docs/AI.md 3.9): drawn once a fight on its own seed, a master's its own.
+    const tp = aiTemper(run, f);
     const setupRng = Engine.makeRng(Engine.hashOf(f.seed, 'setup'));
     // The Volume library (docs/AI.md 3.5): a named layout, its weights by the floor and skill, the horrors' memory of
     // their last fights (run.aiMemo) and your public army; the plan (their roles) is kept on the game (g.aiPlan), never
     // in a view. The bot's --horrors legacy keeps the old layout.
     const setup = AI.chooseHorrorSetup(g, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null,
-      classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: run.aiMemo, opp: g.armies.player, oppMods: pm });
+      classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: run.aiMemo, opp: g.armies.player, oppMods: pm,
+      temper: tp ? tp.temper : null });
     Engine.placeArmy(g, 'enemy', setup.layout);
     g.aiPlan = AI.planOf(g, 'enemy', setup);
     if (!g.aiPlan) delete g.aiPlan;
+    else if (tp) { g.aiPlan.temper = tp.temper; if (tp.mirror) g.aiPlan.mirror = true; rememberTemper(run, tp.temper); }
     if (setup.plan) remember(run, { floor: run.act || 1, board: f.board, tpl: setup.tpl, r: setup.plan.vol.r, c: setup.plan.vol.c });
     Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), units.slice(0, boardRoom(run.act))));
     // The Grand Army's order of the day: the last one given, until it is changed at placement (O).
@@ -989,6 +1002,43 @@
   function memoOf(run) {
     if (!run.aiMemo || run.aiMemo.v !== 1) run.aiMemo = { v: 1, vols: [], lull: [] };
     return run.aiMemo;
+  }
+  function rememberTemper(run, t) {
+    if (run.mode !== 'run') return;
+    const m = memoOf(run);
+    m.tempers = (Array.isArray(m.tempers) ? m.tempers : []).concat([t]).slice(-2);
+  }
+  /* The horrors' temperament this fight (docs/AI.md 3.9): { temper, mirror }. A master keeps its own (C.BOSSES[id].temper;
+   * the Sleeper and the Mare mirror your expedition's doctrine, which is public); an ordinary fight or an elite draws one
+   * on the fight's own seed by the floor's weights (C.TEMPERS), those the skill allows, the last two of the descent less
+   * often and, against an expedition whose moves tell nothing (the Asylum), a searching one more often. Kept on the fight
+   * once drawn, so Fight rules in the lineup and the fight itself say the same. None for the bot's --horrors legacy. */
+  function aiTemper(run, f) {
+    f = f || run.fight;
+    if (!f || run.aiLegacy) return null;
+    if (run.aiTemperForce && C.TEMPERS[run.aiTemperForce]) return { temper: run.aiTemperForce, mirror: false };
+    if (typeof f.temper === 'string' && C.TEMPERS[f.temper]) return { temper: f.temper, mirror: !!f.mirror };
+    const B = f.kind === 'boss' && f.boss ? C.BOSSES[f.boss] : null;
+    let temper = null, mirror = false;
+    if (B && B.temper === 'mirror') { temper = C.TEMPER_MIRROR[run.startId] || 'patient'; mirror = true; }
+    else if (B && C.TEMPERS[B.temper]) temper = B.temper;
+    else {
+      const skill = aiSkill(run, f), act = run.mode === 'run' ? Math.max(1, Math.min(6, run.act || 1)) : 3;
+      const last = (run.aiMemo && Array.isArray(run.aiMemo.tempers)) ? run.aiMemo.tempers : [];
+      const unread = run.mode === 'run' && !!effects(run).mods.unreadable;
+      const ids = Object.keys(C.TEMPERS).filter(t => skill >= (C.TEMPERS[t].minSkill || 0));
+      const ws = ids.map(t => C.TEMPERS[t].w[act - 1] * (last.indexOf(t) >= 0 ? C.TEMPER_MEMO : 1) * (unread && t === 'searching' ? AI.ANSWERS.unreadable.searching : 1));
+      const rng = Engine.makeRng(Engine.hashOf(f.seed > 0 ? f.seed : 1, 'temper'));
+      let total = 0;
+      for (const w of ws) total += w;
+      let roll = rng() * total;
+      temper = ids[ids.length - 1];
+      for (let i = 0; i < ids.length; i++) { roll -= ws[i]; if (roll <= 0 && ws[i] > 0) { temper = ids[i]; break; } }
+    }
+    if (!(f.seed > 0) && !B) return { temper, mirror };   // not kept until the fight has its seed
+    f.temper = temper;
+    if (mirror) f.mirror = true;
+    return { temper, mirror };
   }
   function remember(run, vol) {
     if (run.mode !== 'run') return;
@@ -1406,10 +1456,20 @@
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
     const ev = act(run, move, estimate);
     // The positions they have made (docs/AI.md 3.8, the endgame's repetition): kept on their own plan, never in a view.
-    if (ev && profile && g.aiPlan) rememberPosition(g);
+    if (ev && profile && g.aiPlan) {
+      rememberPosition(g);
+      // The phase lines (docs/AI.md 3.9): said once a fight, when the horrors first turn to hunting or holding.
+      const ph = R.why && R.why.phase;
+      if (C.TEMPER_PHASE[ph] && !(g.aiPlan.told && g.aiPlan.told[ph])) { g.aiPlan.told = Object.assign({}, g.aiPlan.told, { [ph]: 1 }); ev.phaseLine = C.TEMPER_PHASE[ph]; }
+      // The rules of yours the planner answered this fight (public rules, read from their own view), for the end card.
+      if (profile.layers.indexOf('answers') >= 0) {
+        const held = AI.answersHeld(view, 'player').filter(x => (g.aiPlan.answered || []).indexOf(x) < 0);
+        if (held.length) g.aiPlan.answered = (g.aiPlan.answered || []).concat(held);
+      }
+    }
     // What the horrors weighed, for telemetry (tools/playbot/telemetry.js): never shown on the fight screen.
     if (ev) ev.ai = Object.assign({ skill: profile ? profile.skill : null, searched: R.searched, cut: R.cut, worlds: R.worlds,
-      playouts: R.playouts, cands: R.cands, ms: R.ms, oneply: R.searched ? !!R.oneply : null }, R.why);
+      playouts: R.playouts, cands: R.cands, ms: R.ms, oneply: R.searched ? !!R.oneply : null, temper: (g.aiPlan && g.aiPlan.temper) || null }, R.why);
     return ev;
   }
   function enemyMove(run, rng, opts) {
@@ -1469,6 +1529,9 @@
       woke: !!g.awake, turnWoke: g.awake ? g.wokeTurn || null : null };
     // How they played (the end card's line): their layout, once the fight is over.
     if (g.aiPlan && C.HORROR_LAYOUTS[g.aiPlan.tpl]) summary.layout = g.aiPlan.tpl;
+    // Their temperament and the rules of yours they answered (P8), once the fight is over.
+    if (g.aiPlan && C.TEMPERS[g.aiPlan.temper]) { summary.temper = g.aiPlan.temper; if (g.aiPlan.mirror) summary.mirror = true; }
+    if (g.aiPlan && Array.isArray(g.aiPlan.answered) && g.aiPlan.answered.length) summary.answered = g.aiPlan.answered.slice();
     if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
 
     rememberLull(run, g, f.board);
@@ -2194,12 +2257,16 @@
     const run = { version: 1, mode: 'quick', presetId, rngState: (seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1, relics: [], screen: 'fight' };
     const g = Engine.createGame(presetId);
     const fseed = ((rand(run) * 4294967295) >>> 0) || 1;
-    const setup = AI.chooseHorrorSetup(g, 'enemy', Engine.makeRng(Engine.hashOf(fseed, 'setup')), { layouts: C.HORROR_LAYOUTS, floor: 1, skill: C.AI_QUICK, opp: g.armies.player });
+    const f = { kind: 'fight', name: Engine.PRESETS[presetId].name, text: '', bench: [], ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [], seed: fseed, skill: C.AI_QUICK };
+    const tp = aiTemper(run, f);
+    const setup = AI.chooseHorrorSetup(g, 'enemy', Engine.makeRng(Engine.hashOf(fseed, 'setup')), { layouts: C.HORROR_LAYOUTS, floor: 1, skill: C.AI_QUICK, opp: g.armies.player,
+      temper: tp ? tp.temper : null });
     Engine.placeArmy(g, 'enemy', setup.layout);
     g.aiPlan = AI.planOf(g, 'enemy', setup);
     if (!g.aiPlan) delete g.aiPlan;
+    else if (tp) g.aiPlan.temper = tp.temper;
     Engine.placeArmy(g, 'player', playerSetup(run, g, Engine.makeRng(Engine.hashOf(fseed, 'deploy'))));
-    run.fight = { kind: 'fight', name: Engine.PRESETS[presetId].name, text: '', game: g, bench: [], ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [], seed: fseed, skill: C.AI_QUICK };
+    run.fight = Object.assign(f, { game: g });
     return run;
   }
 
@@ -2208,7 +2275,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
-    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiRng, aiMemoLull,
+    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,

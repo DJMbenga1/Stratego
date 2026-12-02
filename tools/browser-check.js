@@ -6,8 +6,9 @@
  *   - times their search (P7) at skills 7 and 9 as the game slices it, unthrottled and at 4x (think, longest slice, cut),
  *     and plays a move on the board at skill 9 under throttle: keys pressed during the think move nothing, the hourglass
  *     shows, the horrors move once; a reload mid-think plays the same move as the Node game from that save,
- *   - takes screenshots of the floor card (its "How they play here" line), the fight, Fight rules (T) and How to play's
- *     "How the horrors play" at 1400x1000 and 390x844,
+ *   - takes screenshots of the floor card (its "How they play here" line), the fight, Fight rules (T) with the
+ *     temperament, How to play's "How the horrors play" and the end card's "How they played." (P8) at 1400x1000 and
+ *     390x844,
  *   - fails on any console error.
  * node tools/browser-check.js [--bundle] [--floor 6] [--kind boss] [--out dir]
  */
@@ -65,6 +66,7 @@ function fightRun(seed) {
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${out}/${tag}-rules.png` });
     report[tag + 'RulesLine'] = await page.evaluate(() => { const el = document.querySelector('.rif-ai'); return el ? el.textContent : null; });
+    report[tag + 'Temper'] = await page.evaluate(() => { const el = document.querySelector('.rif-temper'); return el ? el.textContent : null; });
     await page.keyboard.press('Escape');
     await page.evaluate(() => { const b = document.querySelector('[data-act="howto"]') || [...document.querySelectorAll('button')].find(x => /How to play/.test(x.textContent)); if (b) b.click(); });
     await page.waitForTimeout(300);
@@ -72,6 +74,34 @@ function fightRun(seed) {
     report[tag + 'HowTo'] = found;
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${out}/${tag}-howto.png` });
+    // The end card's "How they played." line (P8): a Floor III fight with Shell Game held, at the turn limit, so that one
+    // move of yours and one of theirs ends it.
+    const endRun = Run.newRun({ seed: 7, start: 'grandarmy' });
+    endRun.act = 3; endRun.newFloor = false;
+    Run.giveRelic(endRun, 'shell_game');
+    endRun.map.rows[0][0].kind = 'fight';
+    Run.enterNode(endRun, endRun.map.rows[0][0].id);
+    Run.lockLineup(endRun); Run.beginFight(endRun);
+    if (endRun.fight.game.turn === 'enemy') Run.enemyMove(endRun);
+    for (let i = 0; i < 6 && endRun.fight.game.phase === 'battle'; i++) {
+      const gg = endRun.fight.game;
+      if (gg.turn === 'player') Run.playerMove(endRun, Engine.legalMoves(Engine.viewFor(gg, 'player'), 'player').find(m => !m.attack));
+      else Run.enemyMove(endRun);
+    }
+    endRun.fight.game.turnCount = endRun.fight.game.maxTurns;
+    const em = Engine.legalMoves(Engine.viewFor(endRun.fight.game, 'player'), 'player').find(m => !m.attack);
+    const ep = endRun.fight.game.pieces.find(p => p.id === em.pieceId);
+    await page.evaluate(r => { localStorage.setItem('facedown.run', JSON.stringify(r)); }, endRun);
+    await page.reload();
+    await page.click('[data-act="continue"]');
+    await page.waitForTimeout(500);
+    await page.click(`.cell[data-r="${ep.r}"][data-c="${ep.c}"]`);
+    await page.click(`.cell[data-r="${em.r}"][data-c="${em.c}"]`);
+    await page.waitForSelector('.end-layout', { timeout: 8000 }).catch(() => null);
+    await page.waitForTimeout(1500);   // the end card fades in
+    report[tag + 'EndLine'] = await page.evaluate(() => { const el = document.querySelector('.end-layout'); if (el) el.scrollIntoView(); return el ? el.textContent : null; });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${out}/${tag}-end.png` });
     if (tag === 'desktop') {
       // The horrors' think, on copies of a Floor VI master's fight: unthrottled, then at 4x CPU throttle.
       const cdp = await page.context().newCDPSession(page);

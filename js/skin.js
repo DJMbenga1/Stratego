@@ -792,6 +792,51 @@
     return g;
   })();
 
+  // The horrors' temperaments (docs/AI.md 3.9 and 4): one glyph each, 16x16, shown beside the temperament's line in
+  // Fight rules (T) and on the end card, never on the board. Hungry, a maw with its teeth bared; Patient, a stack of
+  // shelved books; Cunning, a hand held palm up; Searching, a brass keyhole with lamplight through it; Mirror, a cracked pane.
+  I['temper-hungry'] = (() => {
+    const g = grid(16, 16);
+    shade(g, ['................', '..BBBBBBBBBBBB..', '.BBBBBBBBBBBBBB.', '.BBBBBBBBBBBBBB.', '.BBwwBwwBwwBwwB.', '.BBwrrwrrwrrwrB.',
+      '.BBrrrrrrrrrrrB.', '.BBrrrrrrrrrrrB.', '.BBrrrrrrrrrrrB.', '.BBrrwrrwrrwrrB.', '.BBrwwrwwrwwrwB.', '.BBBBBBBBBBBBBB.',
+      '.BBBBBBBBBBBBBB.', '..BBBBBBBBBBBB..', '................', '................'],
+      { B: M.bone, r: '#1a0508', w: '#f6efd9' }, 0, 0);
+    return g;
+  })();
+  I['temper-patient'] = (() => {
+    const g = grid(16, 16);
+    shade(g, ['................', '................', '.aa.......dd....', '.aabbcc...ddaa..', '.aabbccdd.ddaa..', '.aabbccddbbddaa.',
+      '.aabbccddbbddaa.', 'OOOOOOOOOOOOOOOO', '................', '...cc......bb...', '.ddccaa..ccbb...', '.ddccaabbccbbdd.',
+      '.ddccaabbccbbdd.', '.ddccaabbccbbdd.', 'OOOOOOOOOOOOOOOO', '................'],
+      { a: M.blood, b: M.moss, c: M.brass, d: M.iron, O: M.oak }, 0, 0);
+    return g;
+  })();
+  I['temper-cunning'] = (() => {
+    const g = grid(16, 16);
+    shade(g, ['................', '................', '................', '................', '.....H..........', '.....HH.........',
+      '.....HHH........', '.SSSSHHHHHHHHHH.', 'SSSSSHppppppHHHH', 'SSSSSHHHHHHppppH', 'SSSSSHHHHHHHHHHH', '.SSSSHHHHHHppppH',
+      '......HHHHHHHHH.', '................', '................', '................'],
+      { H: M.bone, p: '#8c7b58', S: M.violet }, 0, 0);
+    return g;
+  })();
+  I['temper-searching'] = (() => {
+    const g = grid(16, 16);
+    shade(g, ['................', '.....BBBBBB.....', '....BBBBBBBB....', '...BBBBBBBBBB...', '...BBBByyBBBB...', '...BBByyyyBBB...',
+      '...BBByyyyBBB...', '...BBBByyBBBB...', '...BBBByyBBBB...', '...BBBByyBBBB...', '...BBByyyyBBB...', '...BBBBBBBBBB...',
+      '...BBBBBBBBBB...', '....BBBBBBBB....', '.....BBBBBB.....', '................'],
+      { B: M.brass, y: '#ffd27a' }, 0, 0);
+    for (const [x, y] of [[7, 4], [6, 5], [6, 6], [7, 7], [7, 8], [7, 9], [6, 10]]) put(g, x, y, '#f6efd9');   // the lamp's brightest
+    return g;
+  })();
+  I['temper-mirror'] = (() => {
+    const g = grid(16, 16);
+    shade(g, ['................', '...FFFFFFFFFF...', '...FgggggcllF...', '...FgggggclgF...', '...FggggcgggF...', '...FggggcgggF...',
+      '...FgggcggggF...', '...FggggcgggF...', '...FgggcggggF...', '...FggcgggggF...', '...FggcgggggF...', '...FlcggggggF...',
+      '...FllcgggggF...', '...FgcggggggF...', '...FFFFFFFFFF...', '................'],
+      { F: M.iron, g: '#353042', l: '#857b95', c: '#07060b' }, 0, 0);
+    return g;
+  })();
+
   /* ---------- Icons (into the sprite registry) ---------- */
   const D = FD.SpriteData = FD.SpriteData || {};
   Object.assign(D, {

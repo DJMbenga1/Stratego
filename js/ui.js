@@ -55,6 +55,11 @@
   /* ---------- Tips: every rule explained, on its own page (How to play, Tips), never over the play ----------
    * (owner, 1 Dec 2026: the coach that popped up in play is gone; whoever wants to learn more opens the page). */
   const TIPS = {
+    // The horrors (docs/AI.md 4): on How to play's Tips page only; nothing is shown in play.
+    volume_moves: () => `The horrors hide their ${E('banner')} in a new place each fight: the back row, a corner, behind water, or among traps. Some of their pieces stand still on purpose.`,
+    temper: () => 'Every host has a temperament, named in Fight rules (T) with its mark. Hungry hosts come down one lane; patient ones wait on their own half; searching ones probe with cheap pieces; cunning ones leave bait. A master always has its own, and the deepest masters take yours.',
+    think: () => 'From the Floor II master and the Floor IV fights on, the horrors look ahead, using only what they have seen of your pieces. Hide what matters; show what misleads.',
+    hunting: () => `When the report says "The horrors begin to hunt.", they think they have narrowed down your ${P('banner')}, or they are behind with the turns running out. Guard it, or let them strike a decoy. "The horrors hold what they have." means they are ahead near the limit and will draw home.`,
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
     lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Lock the lineup (F) and they take their places; then you arrange yours.`,
     roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
@@ -90,6 +95,7 @@
   // The Tips page, by subject. Each entry is [TIPS id, title].
   const TIP_GROUPS = [
     ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'The turn limit'], ['deploy', 'Setting up']]],
+    ['The horrors', [['volume_moves', 'Their Volume moves'], ['temper', 'Temperaments'], ['think', 'They look ahead'], ['hunting', 'The hunt']]],
     ['Masters', [['master', 'Masters'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
     ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['mad', 'Sanity at zero']]],
@@ -850,6 +856,8 @@
       if (n.kind !== 'maskBroken' || n.why === 'fight' || !p || p.owner !== 'player') continue;
       items.push(line(n.why === 'move' ? `Your ${nm('player', p.type)} moved in a way its disguise couldn’t, and the disguise is gone.` : 'The horrors have seen the real thing: your disguise is exposed.', 'reveal', 'bad'));
     }
+    // The horrors turn to hunting or holding (docs/AI.md 3.9): said once a fight.
+    if (ev.side === 'enemy' && ev.phaseLine) items.push(line(ev.phaseLine, 'other', 'eld'));
     if (ev.ambush) items.push(line(`Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`, 'other', 'good'));
     if (ev.deathSilver) items.push(line(`+${ev.deathSilver} silver for the fallen.`, 'other'));
     if (ev.dug) items.push(line('A find in the wall: yours if you win.', 'other', 'good'));
@@ -1597,7 +1605,10 @@
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
     // How sharp the horrors play here (docs/AI.md 4): one line, rules-first, naming no number.
     const skill = run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK;
-    const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill, f.kind))}</p>`;
+    // Their temperament this fight (docs/AI.md 3.9): its glyph, its name and one clause.
+    const tp = Run.aiTemper(run, f);
+    const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill, f.kind))}</p>`
+      + (tp ? `<p class="rif-ai rif-temper">${temperGlyph(tp.temper, tp.mirror)}<span>${esc(C.temperSay(tp.temper, tp.mirror))}</span></p>` : '');
     return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${how}`;
   }
 
@@ -2188,11 +2199,25 @@
     return `<div class="endcard"><div class="box endbox ${s.won ? 'win' : 'loss'}" role="dialog" aria-label="${t.title}">
       <h2>${t.title}</h2><p>${esc(t.reason)}</p>${lines.length ? `<p class="row">${lines.join(' · ')}</p>` : ''}
       ${fallen}${wounded}${quirks}${extra}
-      ${s.layout && C.HORROR_LAYOUTS[s.layout] ? `<p class="end-layout"><b>How they played.</b> ${esc(C.HORROR_LAYOUTS[s.layout].line)}</p>` : ''}
+      ${endHow(s)}
       <h3>What the horrors believed${fooled.length ? ` · <span class="eldt">fooled ${fooled.length}×</span>` : ''}</h3>
       <div class="belief-list">${beliefRows}</div>
       <div class="row"><button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button><button type="button" class="btn ghost" data-act="board">See the board</button></div>
     </div></div>`;
+  }
+
+  /* The end card's "How they played." line (docs/AI.md 4): their temperament with its glyph, their layout and the rules
+   * of yours they answered. The fight is over, so nothing is given away. */
+  function temperGlyph(t, mirror) {
+    return `<span class="temper-glyph" style="background-image:var(--sk-temper-${mirror ? 'mirror' : esc(t)})" aria-hidden="true"></span>`;
+  }
+  function endHow(s) {
+    const T = s.temper && C.TEMPERS[s.temper];
+    const L = s.layout && C.HORROR_LAYOUTS[s.layout];
+    if (!T && !L) return '';
+    const temper = T ? (s.mirror ? `${C.MIRROR.line} ${T.name.toLowerCase()}. ${T.line}` : `${T.name}. ${T.line}`) : '';
+    const ans = (s.answered || []).map(id => C.ANSWER_LINES[id]).filter(Boolean);
+    return `<p class="end-layout">${T ? temperGlyph(s.temper, s.mirror) : ''}<span><b>How they played.</b> ${esc([temper, L ? L.line : ''].concat(ans).filter(Boolean).join(' '))}</span></p>`;
   }
 
   /* What you know about a piece, for its details card: a hidden horror shows only what you have learned of it. */
@@ -2676,6 +2701,8 @@
           <li>Deeper down they bluff: a cheap piece walks up as if it were strong, and they guard a decoy as they guard their ${E('banner')}. They remember where your ${P('banner')} stood in the earlier fights of a descent, but only where they saw it. At the end of a fight they send the piece that can take it.</li>
           <li>A master knows its own twists: it uses pieces you know before its pieces swap, spends them freely before a mend, strikes what its twist has just shown, and counts what would wake it.</li>
           <li>From the Floor II master and the Floor IV fights on they look ahead before they move: they play a few moves forward in the positions their marks allow, again and again, and keep the move that does best across them. Each such position is a guess of theirs, never your real army. While a long thought runs, a still hourglass and "The horrors weigh their move." stand in place of the turn's status; the keys still work.</li>
+          <li>Each host has a <b>temperament</b>, named in Fight rules (T) with its mark: <b>hungry</b> hosts come down one lane in strength, an officer at its head; <b>patient</b> ones keep to their own half and punish whatever crosses to it, until the turns run short; <b>searching</b> ones probe with cheap pieces and send their officers only at what they have learned; <b>cunning</b> ones leave a middling piece out as bait with something strong behind it. A master always plays its own, and the Sleeper and the Mare play your expedition’s manner back at you. The report says once when they begin to hunt your ${P('banner')}, or settle to hold what they have.</li>
+          <li>From the Floor I master and the Floor III fights on they answer the rules of yours that they can see: they strike a shown piece before Shell Game or Counterintelligence hides it, send a cheap piece rather than an officer at a face that may be False Colors, guard closer against the Lantern and Steel, read less into still pieces against Elastic Defense, and count a piece cheaper that Conscription or Overhaul would bring back. The end card says what they answered.</li>
           <li>Deeper floors, elites and masters play sharper. Each floor's card says how its horrors play, and Fight rules (T) says it for each fight.</li>
           <li>They never cheat. No rule lets them see more than you could in their seat, and whatever a rule shows them is shown to you as well.</li></ul>
         <h3>Who takes the field</h3>

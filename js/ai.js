@@ -361,7 +361,61 @@
       const kept = moths.filter(it => it.r !== front);
       if (moths.length) { const it = pick(kept.length ? kept : moths, rng); roles.push({ r: it.r, c: it.c, role: 'reserve' }); }
     }
-    return { layout, tpl, plan: { tpl, vol: { r: vol.r, c: vol.c }, roles, nests } };
+    // The temperament's setup (docs/AI.md 3.9): drawn after everything above, so another temperament's layout is the
+    // same square for square. Hungry: a lane, an officer at its head in the front row. Cunning: a 4 or a 5 left out as
+    // bait, with a 6 or the 7 straight behind it when the rows allow. Only role-free squares change hands.
+    const plan = { tpl, vol: { r: vol.r, c: vol.c }, roles, nests };
+    if (opts.temper) temperSetup(s, layout, plan, opts, { front, back, fwd, lanes, rng });
+    return { layout, tpl, plan };
+  }
+  function temperSetup(s, layout, plan, opts, k) {
+    const t = opts.temper, rng = k.rng;
+    const roleOn = it => plan.roles.some(x => x.r === it.r && x.c === it.c);
+    const watched = it => (opts.avoid || []).some(([r, c]) => r === it.r && c === it.c);
+    const at = (r, c) => layout.find(it => it.r === r && it.c === c);
+    const swap = (a, b) => { [a.type, b.type] = [b.type, a.type]; };
+    if (t === 'hungry' && k.lanes.length) {
+      // The lanes in a drawn order; the first already headed by an officer, or whose head can trade places with a free
+      // officer, is the lane (else the first drawn, unheaded).
+      const order = k.lanes.slice();
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      const officer = it => it && (it.type === 'captain' || it.type === 'colonel' || it.type === 'major');
+      const offs = layout.filter(it => officer(it) && !roleOn(it) && !(it.r === k.front && order.indexOf(it.c) >= 0));
+      plan.lane = order[0];
+      for (const lane of order) {
+        const head = at(k.front, lane);
+        if (officer(head)) { plan.lane = lane; break; }
+        if (head && !roleOn(head) && INFO[head.type].mover && !watched(head) && offs.length) { plan.lane = lane; swap(head, pick(offs, rng)); break; }
+      }
+    } else if (t === 'cunning') {
+      const baitKind = it => it && (it.type === 'colonel' || it.type === 'major') && !roleOn(it);
+      const strong = it => it && (it.type === 'captain' || it.type === 'warlord');
+      // A front-row square, free of roles, with a 6 or the 7 straight behind it on the back row.
+      const spots = k.front === k.back ? [] : layout.filter(it => it.r === k.front && !roleOn(it) && it.type !== 'banner' && it.type !== 'mine' && strong(at(k.front - k.fwd, it.c)));
+      const baits = layout.filter(baitKind);
+      if (!baits.length) return;
+      let b = null;
+      if (spots.length) {
+        const sq = pick(spots, rng);
+        if (baitKind(sq)) b = sq;
+        else if (!watched(sq)) { swap(pick(baits, rng), sq); b = sq; }
+      } else if (k.front !== k.back) {
+        // No 6 or 7 on the back row with a free square before it: a column whose two squares are free of roles takes a
+        // free 6 or 7 behind and a free 4 or 5 in front.
+        const free = it => it && !roleOn(it) && it.type !== 'banner' && it.type !== 'mine' && !watched(it);
+        const cols = [];
+        for (let c = 0; c < s.cols; c++) if (free(at(k.front, c)) && free(at(k.back, c))) cols.push(c);
+        const strongs = layout.filter(it => strong(it) && !roleOn(it));
+        if (cols.length && strongs.length) {
+          const c = pick(cols, rng), F = at(k.front, c), B = at(k.back, c);
+          if (!strong(B)) { const x = strongs.find(it => it !== F) || strongs[0]; if (x === F) swap(F, B); else swap(x, B); }
+          if (strong(B) && !baitKind(F)) { const y = layout.filter(it => baitKind(it) && it !== B); if (y.length) swap(pick(y, rng), F); }
+          if (baitKind(F)) b = F;
+        }
+      }
+      if (!b) { const left = layout.filter(baitKind); b = left.length ? pick(left, rng) : null; }
+      if (b) plan.bait = { r: b.r, c: b.c };
+    }
   }
   /* The horrors' plan by id once their army is placed (g.aiPlan; docs/AI.md 3.5): only `side`'s own pieces. */
   function planOf(s, side, setup) {
@@ -370,7 +424,10 @@
     const idAt = (r, c) => { const p = own.find(q => q.r === r && q.c === c); return p ? p.id : null; };
     const roles = {};
     for (const x of setup.plan.roles) { const id = idAt(x.r, x.c); if (id != null && x.role !== 'volume') roles[id] = x.role; }
-    return { tpl: setup.plan.tpl, volume: idAt(setup.plan.vol.r, setup.plan.vol.c), roles, nests: setup.plan.nests.map(n => ({ r: n.r, c: n.c })) };
+    const out = { tpl: setup.plan.tpl, volume: idAt(setup.plan.vol.r, setup.plan.vol.c), roles, nests: setup.plan.nests.map(n => ({ r: n.r, c: n.c })) };
+    if (setup.plan.lane != null) out.lane = setup.plan.lane;
+    if (setup.plan.bait) { const id = idAt(setup.plan.bait.r, setup.plan.bait.c); if (id != null) out.bait = id; }
+    return out;
   }
 
   function bannerExposed(s, side) {
@@ -459,6 +516,69 @@
   // Signatures read from the public view: once the Jemmy is spent, one of their hidden pieces off the back row is known
   // to the player, they cannot tell which, so each keeps a little less cover.
   const SIGN = { jemmy: 0.85 };
+  // temper (P8; docs/AI.md 3.9): the temperament's weights, read from the horrors' own plan (opts.plan.temper, lane, bait).
+  // hungry: the lane's AGGRESSION ×lane and each row an officer (a 4, 5 or 6) has come down it; patient: a piece more than
+  // `rows` from home pays `far` until fewer than `late` turns are left, an attack on a piece that has crossed to their half
+  // is worth ×crossed, and they press from `press` turns left (the clock's 15); cunning: the bait steps in front of a hidden
+  // 6 or 7 (+bait) and the 6 or 7 strikes whatever stands where the bait fell (+strike × the chance of not losing);
+  // searching: a cheap piece's fight teaches ×voi, a moth's probe and an officer's strike at a hidden piece cost `wait`.
+  const TEMPER = {
+    hungry: { lane: 1.4, officer: 0.3 },
+    patient: { rows: 3, far: 0.3, late: 25, crossed: 1.3, press: 20 },
+    cunning: { bait: 0.5, strike: 2 },
+    searching: { voi: 1.5, cheap: 3, wait: 0.6 },
+  };
+  /* answers (P8; docs/AI.md 3.10): the planner. Each key is a rule of the other side's (its mod, public: seen by both),
+   * read from view.mods and view.uses with its copies (Engine.copies), and the weight it changes. The one-ply scorer
+   * already reads ties, Formation, Pincer and every rule of a fight through the engine; these are what it cannot see.
+   * voi: the value of information ×voi^copies; strike: a certain kill of a shown piece; face: an officer's strike at a
+   * start face a cheap piece of theirs could probe first; guard: the Volume's guard term ×guard; kill: a kill of the
+   * named kinds ×kill (×more for each further copy); still: the prior's still-friend weight ×still and, while it may
+   * trade, no pull closer than `from` squares. test/tempers.test.js checks every key is a mod of js/engine.js. */
+  const ANSWERS = {
+    shellGame: { voi: 0.6, strike: 1 },
+    counterintel: { voi: 0.6, strike: 1, uses: true },
+    falseColors: { face: 1.0 },
+    masks: { face: 1.0 },
+    lanternBack: { guard: 1.3, noBait: true },
+    elasticDefense: { still: 0.8, from: 3, uses: true },
+    unreadable: { voi: 1.4, searching: 1.5 },
+    conscription: { kill: 0.6, more: 0.85, kinds: 'low' },
+    overhaul: { kill: 0.8, kinds: 'machines', uses: true },
+    steel: { guard: 1.15, uses: true },
+    shaft: { guard: 1.3, water: true, uses: true },
+  };
+  /* The rules of `side` the planner answers this fight (held, and with a use left where it counts uses): from the view's
+   * public mods and counters only. */
+  function answersHeld(view, side) {
+    const m = (view.mods && view.mods[side]) || {}, out = [];
+    for (const id of Object.keys(ANSWERS)) {
+      if (!(Engine.copies(m, id) > 0) && !(Array.isArray(m[id]) && m[id].length)) continue;
+      if (ANSWERS[id].uses && !(Engine.usesLeft(view, side, id) > 0)) continue;
+      // Faces are answered only while a face shown at the start still stands (a disguise, or any face under False Colors).
+      if (ANSWERS[id].face && !view.pieces.some(q => q.owner === side && q.alive && q.revealed && q.seen === 'start')) continue;
+      out.push(id);
+    }
+    return out;
+  }
+  function answersOf(view, side) {
+    const held = answersHeld(view, side), m = view.mods[side] || {};
+    const has = id => held.indexOf(id) >= 0, n = id => Math.max(1, Engine.copies(m, id));
+    const A = { held, voi: 1, strike: 0, face: 0, guard: 1, noBait: false, still: 1, from: 0, low: 1, machines: null, mach: 1 };
+    for (const id of held) {
+      const a = ANSWERS[id];
+      if (a.voi) A.voi *= Math.pow(a.voi, a.voi < 1 ? Math.min(n(id), 4) : 1);
+      if (a.strike) A.strike = Math.max(A.strike, a.strike);
+      if (a.face) A.face = Math.max(A.face, a.face);
+      if (a.guard && !a.water) A.guard *= a.guard;
+      if (a.noBait) A.noBait = true;
+      if (a.still) { A.still *= a.still; A.from = Math.max(A.from, a.from || 0); }
+      if (a.kinds === 'low') A.low *= a.kill * Math.pow(a.more || 1, Math.min(n(id), 4) - 1);
+      if (a.kinds === 'machines') { A.machines = Array.isArray(m.overhaul) ? m.overhaul : []; A.mach = a.kill; }
+    }
+    A.water = has('shaft') ? ANSWERS.shaft.guard : 1;
+    return A;
+  }
 
   const AGGRESSION = { warlord: 0.10, captain: 0.12, colonel: 0.11, major: 0.10, sapper: 0.05, runner: 0.06, seer: 0.03, assassin: 0.02, martyr: 0.07 };
   const HIDE_COST = { warlord: 1.4, captain: 0.7, colonel: 0.55, major: 0.45, sapper: 0.4, runner: 0.15, seer: 0.3, assassin: 1.0, martyr: 0.5 };
@@ -672,10 +792,15 @@
     const belief = on('base') ? weighBeliefs(view, belief0, P, opts.memo) : belief0;
     // Sound play (P5): the turn limit and the shares, the phase, the endgame, the 1s and the masters' twists.
     const S = P ? situation(view, belief, P) : null;
-    const press = !!(S && on('clock') && S.behind && S.T < CLOCK.press);
+    // temper and answers (P8): the temperament from the horrors' own plan, the planner from the other side's public rules.
+    const PL = P && opts.plan ? opts.plan : null;
+    const tmp = on('temper') && PL && TEMPER[PL.temper] ? PL.temper : null;
+    const ans = on('answers') ? answersOf(view, opp) : null;
+    const pressT = tmp === 'patient' ? TEMPER.patient.press : CLOCK.press;
+    const press = !!(S && on('clock') && S.behind && S.T < pressT);
     const hold = !!(S && on('clock') && S.phase === 'holding');
     const hunting = !!(S && S.phase === 'hunting');
-    const aggrK = press ? 1 + (CLOCK.press - S.T) / CLOCK.aggrDiv : 1;
+    const aggrK = press ? 1 + (pressT - S.T) / CLOCK.aggrDiv : 1;
     const sevenOn = on('seven'), oneGone = !!(S && S.oneGone);
     const endOn = !!(S && on('endgame') && S.endgame);
     const due = (S && S.due) || [];
@@ -821,17 +946,26 @@
     const pull = on('base') ? 0.8 * (hunting ? CLOCK.huntPull : 1) : 2.2;
     // clock: behind near the limit every advance counts more; seven: once the 1s are gone the 7 presses twice as hard.
     const aggrOf = t => (AGGRESSION[t] || 0) * aggrK * (sevenOn && oneGone && t === 'warlord' ? SEVEN.aggr : 1);
+    // temper: hungry pushes its lane, and its officers down it; patient keeps to its own half until the turns run short.
+    const myHome = Engine.backRow(view, me);
+    const officer = t => t === 'captain' || t === 'colonel' || t === 'major';
+    const laneOn = tmp === 'hungry' && PL.lane != null;
+    const keepHome = tmp === 'patient' && !(S && S.T <= TEMPER.patient.late);
+    // answers: against Elastic Defense with a trade left, no pull closer than `from` squares to a likely Lullaby.
+    const pullFrom = ans && ans.from ? ans.from : 0;
     function positional(r, c, p, goneId) {
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
       let v = aggrOf(p.type) * prog - dispatchRisk(r, c, p);
+      if (laneOn && c === PL.lane) { v += aggrOf(p.type) * prog * (TEMPER.hungry.lane - 1); if (officer(p.type)) v += TEMPER.hungry.officer * prog; }
+      if (keepHome && Math.abs(r - myHome) > TEMPER.patient.rows) v -= TEMPER.patient.far;
       const at = [r, c], myVal = val(p.type, me);
       for (const q of oppAlive) {
         const d = Math.abs(q.r - r) + Math.abs(q.c - c);
         if (d === 0) continue;
         const w = 1 / (d + 0.5);
         const Q = arrOf(q);
-        v += Q.banner * pull * w;
+        v += Q.banner * pull * (d < pullFrom ? 1 / (pullFrom + 0.5) : w);
         if (q.id === goneId) continue;
         let prey = 0, danger = 0, win = 0, lose = 0;
         for (let i = 0; i < Q.n; i++) {
@@ -876,6 +1010,11 @@
     // spread, nearer my officers and Volume and on a piece that has moved; nothing for a likely Volume (that is the
     // capture's own term).
     const myGuards = view.pieces.filter(p => p.owner === me && p.alive && (p.type === 'warlord' || p.type === 'captain' || p.type === 'banner'));
+    // What a fight teaches, by the planner (what is learned may be hidden again; the Asylum's moves tell nothing) and a
+    // searching temperament's cheap pieces.
+    const voiK = p => (ans ? ans.voi : 1) * (tmp === 'searching' && p.type !== 'runner' && val(p.type, me) <= TEMPER.searching.cheap ? TEMPER.searching.voi : 1);
+    // A kill of a kind the other side stands up again (Conscription's 1s and 2s, Overhaul's machines) is worth less.
+    const killK = t => (ans ? (INFO[t] && INFO[t].rank <= 2 && INFO[t].mover ? ans.low : 1) * (ans.machines && ans.machines.indexOf(t) >= 0 ? ans.mach : 1) : 1);
     function voi(q, dq) {
       let mu = 0, sp = 0;
       for (const t in dq) mu += dq[t] * Math.min(val(t, opp), 7);
@@ -937,13 +1076,16 @@
       feints.push({ adj, e0: exposure(-1, -1, null, null, adj) });
     }
     const threatNear = myBanner ? oppAlive.some(q => pMover(q) >= 0.5 && Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c) <= GUARD.near) : false;
+    // answers: the Lantern's and Steel's free probes, the Shaft beside water: the Volume is guarded closer.
+    const nearWater = myBanner && Engine.DIRS.some(([dr, dc]) => Engine.inBounds(view, myBanner.r + dr, myBanner.c + dc) && Engine.isLake(view, myBanner.r + dr, myBanner.c + dc));
+    const guardK = ans ? ans.guard * (nearWater ? ans.water : 1) : 1;
     function guardCost(p, m) {
       if (!myBanner || p.type === 'banner') return 0;
       const from = p.r * view.cols + p.c, to = m.r * view.cols + m.c;
       let v = 0;
       if (on('guardFlat') && threatNear && !guarded(from, to, p)) v -= GUARD.flat;
       const tk = S && S.timer ? CLOCK.timerGuard : 1;
-      if (on('guard')) v -= (exposure(from, to, p, m.attack || null) - exp0) * VOLUME_WORTH * GUARD.k * Kv * tk;
+      if (on('guard')) v -= (exposure(from, to, p, m.attack || null) - exp0) * VOLUME_WORTH * GUARD.k * Kv * tk * guardK;
       for (const f of feints) v -= (exposure(from, to, p, m.attack || null, f.adj) - f.e0) * VOLUME_WORTH * GUARD.k * Kv * BLUFF.feint;
       return v;
     }
@@ -1066,10 +1208,23 @@
     // The loss price of a piece: Holding raises it; a mend near (twists) lowers it; a loss that wakes the master lowers it.
     const wakeByLoss = t => !!(wake && ((wake.kind === 'fallen' && wake.type === t) || (wake.kind === 'moversLost' && (wake.side || 'enemy') === me && INFO[t] && INFO[t].mover)));
     // Behind near the limit the fight is lost as it stands, so a loss costs less the nearer the limit (clock).
-    const pressCut = press ? 1 - CLOCK.lossCut * Math.min(1, (CLOCK.press - S.T) / CLOCK.press) : 1;
+    const pressCut = press ? 1 - CLOCK.lossCut * Math.min(1, (pressT - S.T) / pressT) : 1;
     const lossMul = t => (hold ? CLOCK.holdLoss : 1) * pressCut * (mendSoon && on('twists') ? TWIST.mendLoss : 1) * (wakeByLoss(t) ? TWIST.wakeLoss : 1);
     const wakeByKill = !!(wake && wake.kind === 'moversLost' && wake.side === opp);
 
+    // temper, cunning: the bait (the horrors' own piece, by the plan) stands in front of a hidden 6 or 7 of theirs; once
+    // it has fallen, that 6 or 7 strikes whatever stands where it fell. The Lantern's free probes take the bait off.
+    const baitOn = tmp === 'cunning' && PL.bait != null && !(ans && ans.noBait);
+    const baitP = baitOn ? byId.get(PL.bait) : null;
+    const baitFell = baitP && !baitP.alive ? baitP : null;
+    const fwdMe = me === 'enemy' ? 1 : -1;
+    const backs = (r, c) => { const o = occ(r - fwdMe, c); return !!(o && o.owner === me && !o.revealed && (o.type === 'captain' || o.type === 'warlord')); };
+    function baitStep(p, m) {
+      if (!baitP || !baitP.alive || p.id !== baitP.id) return 0;
+      // The square behind the bait's new square, the bait gone from where it stood.
+      const after = (m.r - fwdMe === p.r && m.c === p.c) ? false : backs(m.r, m.c);
+      return ((after ? 1 : 0) - (backs(p.r, p.c) ? 1 : 0)) * TEMPER.cunning.bait;
+    }
     const hereC = new Map();
     function hereOf(p) {
       let h = hereC.get(p.id);
@@ -1090,7 +1245,7 @@
         const q0 = positional(m.r, m.c, p) - H.pos + here - there + back + noise - eyeCost(m.r, m.c, p);
         if (!P) return q0;
         const st = stayCost(p);
-        const sound = sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + repeats(p, m) + knownUse(p);
+        const sound = sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + repeats(p, m) + knownUse(p) + baitStep(p, m);
         const info = { why: 'quiet' };
         if (st) info.stay = st;
         if (hunter && p.id === hunter.id) info.hunter = true;
@@ -1115,16 +1270,17 @@
       for (const ty in dq) {
         const pr = dq[ty];
         const res = code(p, q, p.type, ty);
+        const kv = val(ty, opp) * killK(ty);
         if (res === 3) { capTerm += pr * capW; survive += pr; winTie += pr; }
-        else if (res === 0) { ev += pr * val(ty, opp); survive += pr; winTie += pr; dLead += pr * (STR[ty] || 0) / fOpp; if (INFO[ty].mover) winMover += pr; }
+        else if (res === 0) { ev += pr * kv; survive += pr; winTie += pr; dLead += pr * (STR[ty] || 0) / fOpp; if (INFO[ty].mover) winMover += pr; }
         else if (res === 1) { if (!safe) { ev -= pr * pv * lossK; dLead -= pr * (STR[p.type] || 0) / fMe; } }   // a withdrawal stays where it was
-        else { winTie += pr; if (!safeTie) { ev += pr * (val(ty, opp) - pv * tradeK); dLead += pr * ((STR[ty] || 0) / fOpp - (STR[p.type] || 0) / fMe); if (INFO[ty].mover) winMover += pr; } }
+        else { winTie += pr; if (!safeTie) { ev += pr * (kv - pv * tradeK); dLead += pr * ((STR[ty] || 0) / fOpp - (STR[p.type] || 0) / fMe); if (INFO[ty].mover) winMover += pr; } }
       }
       let s = ev + capTerm;
       // What the attack would teach: a hidden piece's spread of kinds, and a face the marks doubt (the other side holds
       // False Colors: a face from the start may be a trap) as much as a hidden one. A face the marks trust has none.
       const h = entropy(dq);
-      const vi = P ? (!q.revealed || h > 0 ? voi(q, dq) : 0) : 0;
+      const vi = P ? (!q.revealed || h > 0 ? voi(q, dq) * voiK(p) : 0) : 0;
       if (!P) { if (!q.revealed || h > 0) s += h * 0.55 + (pv <= 2 ? 0.4 : 0); }
       else s += vi;
       if (!p.revealed) s -= (P ? hideOf(p) : HIDE_COST[p.type] || 0) * survive;
@@ -1138,6 +1294,14 @@
         if (on('twists') && q.revealed && q.seen === 'twist' && ev >= 0) s += TWIST.named;
         if (wakeByKill) s += TWIST.wakeKill * winMover;
         s += knownUse(p);
+        // temper: patient punishes a piece that has crossed to its half; cunning's 6 or 7 strikes where the bait fell.
+        if (tmp === 'patient' && ev > 0 && Math.abs(q.r - myHome) < view.rows / 2) s += ev * (TEMPER.patient.crossed - 1);
+        if (baitFell && q.r === baitFell.r && q.c === baitFell.c && (p.type === 'captain' || p.type === 'warlord')) s += TEMPER.cunning.strike * winTie;
+        // answers: a shown piece is struck before Shell Game or Counterintelligence hides it again.
+        if (ans && ans.strike && !hiddenQ && survive >= 1 - 1e-9) s += ans.strike;
+        // answers: against False Colors and disguises, a face from the start is a cheap piece's to probe, not an officer's.
+        if (ans && ans.face && q.revealed && hiddenQ && INFO[p.type].rank >= 4 && view.pieces.some(o => o.owner === me && o.alive && o.id !== p.id &&
+          (o.type === 'runner' || o.type === 'seer') && Math.abs(o.r - q.r) + Math.abs(o.c - q.c) <= 3)) s -= ans.face;
       }
       if (myBanner) {
         const db = Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c);
@@ -1160,6 +1324,8 @@
         const danger = Math.min(1, there / Math.max(1e-9, pv * 0.85));
         if (danger < HUNT.safe) { s += HUNT.sure; info.sure = true; }
       }
+      // temper, searching: the moths hunt and strike, the cheap pieces probe, and the officers wait for knowledge.
+      if (tmp === 'searching' && info.why === 'probe' && (p.type === 'runner' || INFO[p.type].rank >= 4)) s -= TEMPER.searching.wait;
       // The probe gate (moth): checked once every move is scored (gate()).
       if (on('moth') && p.type === 'runner' && hiddenQ && pb < tau && !screens(q)) info.probe = true;
       const gc = guardCost(p, m), mc = mothCost(p, m);
@@ -1294,6 +1460,8 @@
     const mem = profile && profile.layers && profile.layers.indexOf('memory') >= 0 && opp === 'player' && Array.isArray(memo) ? memo : null;
     const back = Engine.backRow(view, opp), front = Engine.frontRow(view, opp), ahead = opp === 'player' ? -1 : 1;
     const blind = !!(view.mods[opp] && view.mods[opp].unreadable);
+    // answers (P8): while Elastic Defense may still trade the Lullaby away, a still friend says less.
+    const stillK = profile && profile.layers && profile.layers.indexOf('answers') >= 0 && answersHeld(view, opp).indexOf('elasticDefense') >= 0 ? ANSWERS.elasticDefense.still : 1;
     const live = view.pieces.filter(q => q.owner === opp && q.alive);
     const at = new Map();
     for (const q of live) at.set(q.r * view.cols + q.c, q);
@@ -1312,7 +1480,7 @@
           const f = at.get((q.r + dr) * view.cols + (q.c + dc));
           if (f && Engine.inBounds(view, q.r + dr, q.c + dc) && !f.revealed && !f.moved) n++;
         }
-        w *= Math.min(LULL.stillMax, 1 + LULL.still * n);
+        w *= Math.min(LULL.stillMax, 1 + LULL.still * stillK * n);
       }
       if (mem && mem.length) {
         let k = 1;
@@ -1637,5 +1805,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { TEMPER, ANSWERS, answersHeld, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

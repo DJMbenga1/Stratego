@@ -996,6 +996,11 @@
       }, grief: true,
       twists: [{ kind: 'shuffle', every: 4 }] },
   });
+  // Each master's temperament (docs/AI.md 3.9, C.TEMPERS): fixed, so a master always plays in its own manner. The
+  // Sleeper and the Mare take 'mirror': they dream your expedition's own way of fighting back at you (TEMPER_MIRROR).
+  const BOSS_TEMPER = { curator: 'patient', watchman: 'searching', restorer: 'cunning', lodger: 'cunning', vigil: 'cunning', follower: 'hungry',
+    mourner: 'patient', unpicker: 'patient', climber: 'patient', mothmother: 'hungry', sleeper: 'mirror', mare: 'mirror' };
+  for (const id of Object.keys(BOSS_TEMPER)) if (BOSSES[id]) BOSSES[id].temper = BOSS_TEMPER[id];
   const BOSS_BY_ACT = { 1: 'curator', 2: 'restorer', 3: 'vigil', 4: 'mourner', 5: 'climber', 6: 'sleeper' };
   const BOSS_POOL = { 1: ['curator', 'watchman'], 2: ['restorer', 'lodger'], 3: ['vigil', 'follower'], 4: ['mourner', 'unpicker'], 5: ['climber', 'mothmother'], 6: ['sleeper', 'mare'] };
 
@@ -1749,7 +1754,7 @@
    * 0-2; sound play, P5, the rest); each row's layers hold the row before's, and its temperature never rises. Words are
    * rules-first and name no number. A quick fight (a preset) plays AI_QUICK. */
   const AI_FLOOR = [0, 1, 2, 3, 4, 5], AI_KIND = { fight: 0, elite: 1, boss: 2 }, AI_QUICK = 4;
-  const L0 = ['base', 'moth', 'guardFlat', 'setup'], L1 = L0.concat(['guard', 'hunt']), L2 = L1.concat(['seven', 'clock', 'twists']),
+  const L0 = ['base', 'moth', 'guardFlat', 'setup', 'temper'], L1 = L0.concat(['guard', 'hunt']), L2 = L1.concat(['seven', 'clock', 'twists', 'answers']),
     L3 = L2.concat(['bluff', 'memory']), L4 = L3.concat(['endgame']);
   // search: the look-ahead (docs/AI.md 3.11, js/search.js, pass P7). when: what makes it run ('attacks': an attack in
   // the one-ply top three; 'volume': a piece of yours near their Volume; 'endgame': few turns or movers left; 'all');
@@ -1789,6 +1794,51 @@
   ];
   // A master adds this line (docs/AI.md 4): masters from skill 2 read their own twists and wake.
   const AI_MASTER_SAY = 'This master knows its own twists.';
+
+  /* The horrors' temperaments (docs/AI.md 3.9; js/ai.js TEMPER holds their weights in play). A temperament is a weight
+   * set drawn once a fight (Run.aiTemper, on the fight's own seed), not a script: every rank keeps its Stratego role.
+   * w: the chance of each on Floors I-VI for ordinary fights and elites, shared out among those the skill allows
+   * (minSkill); the two used last in the descent are drawn ×TEMPER_MEMO. Masters keep their own (BOSSES[id].temper).
+   * name, glyph (js/skin.js --sk-temper-*), say (Fight rules), line (the end card), one clause each. */
+  const TEMPERS = {
+    hungry:    { name: 'Hungry', w: [0.40, 0.30, 0.26, 0.24, 0.22, 0.20], minSkill: 0,
+      say: 'They come down one lane in strength, an officer at its head.', line: 'They came down one lane in strength.' },
+    patient:   { name: 'Patient', w: [0.40, 0.30, 0.26, 0.24, 0.24, 0.24], minSkill: 0,
+      say: 'They keep to their own half and punish whatever crosses to it, until the turns run short.', line: 'They kept to their own half and waited for you.' },
+    searching: { name: 'Searching', w: [0.20, 0.26, 0.24, 0.24, 0.24, 0.24], minSkill: 1,
+      say: 'They probe with cheap pieces, and their officers strike only what they have learned.', line: 'They probed with cheap pieces and sent their officers only at what they knew.' },
+    cunning:   { name: 'Cunning', w: [0, 0.14, 0.24, 0.28, 0.30, 0.32], minSkill: 2,
+      say: 'They leave a middling piece out as bait, with something strong behind it.', line: 'They left a piece out as bait, with something strong behind it.' },
+  };
+  const TEMPER_MEMO = 0.4;
+  // The mirror (the Sleeper, the Mare): each expedition's doctrine answered by a temperament (docs/AI.md 3.9). Formation
+  // and every face a lie are searched out; the pack and the tunnels are waited for; the tide and the engines are met head on;
+  // the unreadable are baited.
+  const TEMPER_MIRROR = { grandarmy: 'searching', kennel: 'patient', dig: 'patient', burglars: 'searching', order: 'hungry', asylum: 'cunning', works: 'hungry' };
+  const MIRROR = { name: 'Mirror', say: 'It dreams your own way of fighting back at you:', line: 'It dreamed your own way of fighting back at you:' };
+  // The phase lines (docs/AI.md 3.9), each said once a fight in the report when the horrors turn to it.
+  const TEMPER_PHASE = { hunting: 'The horrors begin to hunt.', holding: 'The horrors hold what they have.' };
+  /* The planner's words (docs/AI.md 3.10; js/ai.js ANSWERS holds the numbers): one clause for each rule of yours the
+   * horrors answer, said on the end card. Each key is a rule's mod in js/engine.js (test/tempers.test.js checks). */
+  const ANSWER_LINES = {
+    shellGame: 'They struck your shown pieces before Shell Game could hide them, and trusted less what a fight taught.',
+    counterintel: 'They struck your shown pieces before Counterintelligence could hide them, and trusted less what a fight taught.',
+    falseColors: 'They sent a cheap piece at a face from the start before an officer, for False Colors.',
+    masks: 'They sent a cheap piece at a face from the start before an officer, for your disguises.',
+    lanternBack: 'They guarded their Volume closer against the Lantern’s free probes, and left no bait for it.',
+    elasticDefense: 'They read less into still pieces, and struck at your Lullaby from further off, for Elastic Defense.',
+    unreadable: 'They learned what they could by fighting, since your moves told them nothing.',
+    conscription: 'They counted your 1s and 2s cheaper, for Conscription stands them up again.',
+    overhaul: 'They counted your machines cheaper while Overhaul could rebuild one.',
+    steel: 'They guarded their Volume closer while Steel was in hand.',
+    shaft: 'They guarded a Volume beside the water closer while the Shaft was open.',
+  };
+  /* The temperament as Fight rules says it: its name and clause (a mirror master names what it dreams). */
+  function temperSay(t, mirror) {
+    const T = TEMPERS[t];
+    if (!T) return '';
+    return mirror ? `${MIRROR.name}. ${MIRROR.say} ${T.name.toLowerCase()}. ${T.say}` : `${T.name}. ${T.say}`;
+  }
 
   /* The Volume library (docs/AI.md 3.5; js/ai.js chooseHorrorSetup): each layout's weight on Floors I-VI, the chance its
    * traps stand beside the Volume (null: the layout always sets them there or never), the gates (minSkill, minFloor,
@@ -1838,6 +1888,7 @@
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
+    TEMPERS, TEMPER_MEMO, TEMPER_MIRROR, MIRROR, TEMPER_PHASE, ANSWER_LINES, temperSay,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,
   };
 });

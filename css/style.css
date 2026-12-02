@@ -1001,6 +1001,9 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 @media (max-width: 600px) { .rules-in-force { grid-template-columns: minmax(0, 1fr); } }
 .rif-ai { margin: 10px 0 0; font-size: 15px; line-height: 1.3; }
 .rif-ai b { color: var(--p-eld); }
+/* The horrors' temperament (docs/AI.md 4): its 16x16 glyph at 2 CSS px a pixel, beside its line in Fight rules and on the end card. */
+.temper-glyph { flex: none; display: inline-block; width: 32px; height: 32px; background: 0 0 / 32px 32px no-repeat; image-rendering: pixelated; }
+.rif-temper, .end-layout { display: flex; gap: 8px; align-items: center; }
 /* A comparison a rule taught about a hidden horror ("≥4"), bottom left of the piece. */
 .fbadge {
   position: absolute; left: 3%; bottom: 3%; z-index: 4; padding: 0 .25em;
