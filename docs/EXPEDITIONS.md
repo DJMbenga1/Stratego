@@ -1,0 +1,82 @@
+# Expeditions: one or two themes each
+
+The owner (2 December 2026): every expedition should play around one or two themes, with its own field size ("the rat catcher could hold up to 20 units to match its swarm idea, the machinist less than 13"; all should be fun and unique). Each keeps its Stratego roles; what changes is a **doctrine** (rules of the fight), a **signature** (one action of its own, key G, Steel E), and a **track** (how it grows through a descent). Signatures are once a fight, free of the turn unless they say "instead of moving". The horrors never hold any of these.
+
+| Expedition | Field | Themes | Doctrine | Signature | Track |
+| --- | --- | --- | --- | --- | --- |
+| Grand Army | 13 | formation and the proper attack; veterans who rise | Formation, Forward! | **Steel** | **Veterans** |
+| Dig | 13 | tunnels; breaking the ground; finds | Tunnels, **Pick and shovel** | **The Shaft** | **Finds** |
+| Burglars | 11 | faces; the take; light feet | Every face a lie, **Light feet** | **The Jemmy** | **The take** |
+| Order | 13 | the fallen rise; rites; bindings | The tide gives back | **The Hymn** | **Rites**, **the Binding** |
+| Kennel | 20 | the pack; the runts; litters (the swarm) | The pack, **Underdogs** | **The Whistle** | **Litters**, **the pack follows**, **runts** |
+| Asylum | 12 | sanity; holding horrors down; unreadable | Unreadable, **Held down** | **The Restraint** | **Case files**, **Treatment** |
+| Works | 10 | slow, heavy engines; parts; fittings | **Walking Engines**, heavy hiring | **Overhaul** | **Parts and fittings** |
+
+## Grand Army: formation and veterans
+- **Formation** (as before): a piece with one of yours beside it wins tied fights. **Forward!** once a fight.
+- **Steel** (E), moved from every expedition to this one: once a fight, for sanity (3-5 by floor), this turn's attack draws back instead of losing. Soldiers who hold the line.
+- **Veterans** (takes over the old "hardened": kills teaching abilities, which pass 5.5 removed for everyone): a piece's 2nd kill teaches it a common ability, its 5th an uncommon one, its 8th a rare one; every 3rd kill raises it a rank, up to 6 (runners stay runners), as field promotions did.
+
+## Dig: tunnels, the ground, finds
+- **Tunnels** (as before): under one square of shelving, water or rock to the open square beyond.
+- **Pick and shovel**: twice a fight, instead of moving, a 3 of yours knocks down a square of shelving, water or rock beside it (never an Eye); it stays open for the fight. The 3 is revealed: the act shows what it is.
+- **The Shaft** (G): once a fight, instead of moving, a piece of yours standing beside shelving or water drops under the floor and comes up on an empty square beside any other square of shelving or water. The horrors see a one-square move (it is not a trap or the Volume, and it is not a runner's run).
+- **Finds**: one won fight in three turns up a relic (as before), and **every elite and master** always does.
+
+## Burglars: faces, the take, light feet
+- **Every face a lie** (as before): three free disguises, a disguise survives moving, Sleight once a fight.
+- **Light feet**: your 1s and 3s step up to two squares in a straight line (public; the horrors' marks know it).
+- **The Jemmy** (G): once a fight, free of the turn, a piece of yours beside a hidden horror (not on the horrors' back row, where the Volume stands) peeks at it. You learn what it is; the horrors are told a lock was picked, not where.
+- **The take**: half again as much silver from every fight, and traders charge a quarter less (was a fifth).
+
+## Order of the Quiet Tide: the fallen rise, rites, the Binding
+- **The tide gives back** (as before): spend 6 sanity to raise a fallen piece, face down, on your back row.
+- **The Hymn** (G): once a fight, free of the turn, two of your pieces side by side are sung into one for the fight. Both are revealed; one leaves the board as fallen (Raise can bring it back), and the other rises one rank above the higher of the two (up to 7) with both pieces' abilities. After the fight both are themselves again. (The first draft froze nearby horrors; the owner found it too close to the Restraint.)
+- **Rites**: every elite destroyed teaches a rite, every master two (was one a master); each rite is one more raising a fight.
+- **The Binding** (rest sites, the night stays yours, once a visit): two of your pieces become one, the other is gone for good. The one that stays takes the higher rank's role (its own if they share it), **rises one rank** if they shared a rank, keeps every ability of both, and the tide marks it with **one new common ability** (the mutation). Never a trap.
+
+## Ratcatcher's Kennel: the swarm
+- **The pack** (as before): dogs step two squares; a dog attacking beside another dog wins tied fights.
+- **Underdogs**: a 1 or 2 of yours that attacks a horror another piece of yours already stands beside fights one rank higher.
+- **The Whistle** (G): once a fight, instead of moving, choose a square: every dog of yours steps one square toward it, nearest first, if its way is open (never an attack). The horrors learn that each dog that stepped is a dog.
+- **Litters** (as before, at rest sites) and **the pack follows**: after each master, a litter follows you down the stair: one Terrier (2) for every three dogs (at least one).
+- **Runts**: every 1 or 2 that joins the Kennel brings an ability.
+
+## Alienist's Asylum: sanity, holding down, unreadable
+- **Unreadable** (as before): the horrors learn nothing from how your pieces move.
+- **Held down**: a horror with two or more of your pieces beside it cannot step away; it may still attack.
+- **The Restraint** (G): once a fight, free of the turn, a revealed horror (not the Volume) is strapped down: it cannot move or attack for its next three turns.
+- **Case files** (as before) and **Treatment**: every horror destroyed while held down or strapped down returns 2 sanity, and seeing a horror costs the Asylum half (rounded down). Sanity is the Asylum's to keep high. (The owner had not chosen between high and low; this is the high reading. The low reading would instead make the Restraint and Held down stronger under half sanity.)
+
+## Machinist's Works: slow engines, parts, fittings
+- **Walking Engines**: your 6s and 7s are engines. No 1 destroys them and no martyr takes them down, but each moves only every other turn (unless nothing else can move). The Works starts heavier (two 6s, two 5s, fewer light pieces), and its new pieces lean heavy (4s and up twice as often, 1s and 2s half as often).
+- **Overhaul** (G): once a fight, free of the turn, spend 3 parts: one fallen machine of yours is rebuilt, face down, on your back row.
+- **Parts and fittings**: every horror destroyed leaves a part, an officer of rank 5 or higher two. After a won fight the spoils may offer a refit (as before), and at every rest site **the Workshop** (the night stays yours) fits any piece for parts: **Rank** a rank higher (4 parts), **Armour** Steady (3), **Gears** Light-footed (3), **Plating** Ironclad (6).
+
+## Field sizes
+The board has 15 places and the Volume's. The Kennel fields up to 20: the first 15 of its lineup set up, the rest wait in the kennel (`mods.kennel`, public) and come out one for each piece of yours that falls, shown, on your rows (one owed while the rows are full comes out at your turn's end). Every starting army still weighs 25 to 27 to the horrors (the Kennel starts with 17 small pieces and no 6 or 5; the Works with 10, two 6s and two 5s; the Burglars with 11). The horrors answer what you field, so a bigger field meets a bigger host.
+
+## Engine notes
+- The Hymn: the `fuse` effect (`fusePieces`): the vessel falls (counted, no killer), the counts move from the old kind to the new.
+- Holds (the Restraint): `p.heldTill` (public), a piece is held while `s.moves[owner] < heldTill`. Held pieces neither move nor attack; if every move of a side is held, the holds lapse for that turn (the side never loses by being stuck).
+- Held down: a horror beside two or more pieces of an `mods.holdDown` side keeps only its attacks.
+- Engines: `mods.engines` (types); `engineFive` stays as the Walking Engine's 7.
+- Underdogs: `fightOpts` sets `attBoost` (public positions only), so the odds, the AI and Deduce agree.
+- Light feet: a movement rule (`MOVE_RULES`), so `Engine.farTypes` tells Deduce.
+- The Shaft and the Whistle move pieces through the `shift` effect: a one-square move as far as the marks are concerned, firing `moved`.
+- The Jemmy writes facts for its holder only (`fx.learn`), never a public reveal.
+
+## Second pass: one feature of its own kind each (2 Dec 2026)
+The owner: more uniqueness, a real playstyle each (the Works powering up its 6s and 7s, the Kennel wanting its low ranks), but **not the same mechanic on every faction**. Each expedition owns a different part of the game, and each feature is of a different kind: a command choice, the ground and treasure, a black market and position, mutation and sacrifice, surrounding, conversion, charging up. The owner chose the list from a proposal; the Burglars' backstab and the Dig's walls were his additions.
+
+| Expedition | Owns | New |
+| --- | --- | --- |
+| Grand Army | command | **Orders of the day**: at placement (O, cycles; remembered) one secret order: **Hold the line** (unmoved pieces win ties when attacked; shown the first time it wins one), **Advance** (one more Forward!; shown at once by the counter), **Fix bayonets** (Steel costs no sanity), **No quarter** (kills count double for Veterans). |
+| Dig | the ground | **Laying the walls**: at placement (W), move two squares of shelving or water in the middle rows, never cutting the board. **Buried finds**: two of the middle rows' walls hide a find each (the count shows, the squares do not); dug out by Pick and shovel or tunnelled under, each is an uncommon relic if the fight is won. |
+| Burglars | faces, money, position | **Backstab**: an attack from behind (from the defender's own side, in its column) fights two ranks higher. **The fence**: at the trader, sell any relic for half its price; one stolen rare (or better) waits under the counter at a fifth over its price. |
+| Order | death and change | **Offerings**: every second piece of yours that falls adds a raising this fight (not the one the Hymn sings away). **Tide-marks**: the Binding's mark is one of the Order's own hidden abilities, each with a price: **Drowned** (starts every fight revealed; once a fight it rises again as it falls), **Barnacled** (wins ties; moves every other turn), **Hollow** (never attacks; takes its killer down). |
+| Kennel | numbers | **The Mob**: at the end of your turn, a horror (never the Volume) with three or more of your 1s and 2s beside it is dragged down. **Underfoot**: the horrors weigh your 1s and 2s at half. |
+| Asylum | denial | **Committal**: a horror the Restraint holds for its full three turns fights for you for the rest of the fight (face up; 4 sanity). |
+| Works | heavy engines | **Steam**: each turn an engine waits it builds steam (shown, up to 3); moving spends it; at full steam a winning attack rolls on, and the engine moves again at once. The Workshop's **Rank** goes up to 7, **Boiler** (5 parts, Works only) makes any piece an engine, and **Scrap** breaks a piece up for 2 parts. |
+
+Engine: `orderOf`, `s.orders` (own view only; `memo.orders.shown` once seen), `behind` (fightOpts `attBehind`), `rests` (engines and Barnacled), Boiler in `isEngine`, the effects `slay`, `steam`, `convert`, `gain`; rules `orders`, `lay` (deploy), `steam`, `mob`, `committal`, `offerings`, `drowned`. Run: `run.lastOrder`, `buryFinds`/`digAt` (`run.fight.buried`, `dug`), `sell`/`sellWhy`, the stolen relic in `openShop`, `fieldWeight` (Underfoot), `commit` (Committal's price), `scrap`, the Workshop's rank and boiler. Abilities with `only` are never in `EARNABLE`.

@@ -56,7 +56,7 @@
    * (owner, 1 Dec 2026: the coach that popped up in play is gone; whoever wants to learn more opens the page). */
   const TIPS = {
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
-    lineup: () => `Choose who takes the field: up to ${C.CAP} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Lock the lineup (F) and they take their places; then you arrange yours.`,
+    lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Lock the lineup (F) and they take their places; then you arrange yours.`,
     roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start. Your setup is remembered for the next fight, so from the lineup you can go straight to the fight (Fight, F) or arrange first (Arrange, R).`,
     battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
@@ -248,12 +248,12 @@
   }
 
   /* ---------- Fight: the lineup (step one of two) ----------
-   * Up to C.CAP pieces of the roster take the field; the rest wait on the bench. The horrors' army column shows, by
+   * Up to Run.fieldCap(run) pieces of the roster take the field; the rest wait on the bench. The horrors' army column shows, by
    * rank, the host this lineup would meet, and changes with every piece moved across. Locking the lineup places the
    * horrors (they never see your pieces); then you arrange yours (step two). */
   function lineupOpening() {
     const f = run.fight;
-    return `Choose who takes the field (up to ${C.CAP}), then Fight, or Arrange your pieces first.`;
+    return `Choose who takes the field (up to ${Run.fieldCap(run)}), then Fight, or Arrange your pieces first.`;
   }
   const lineupUnits = () => run.fight.lineup.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
   const benchUnits = () => run.army.filter(u => run.fight.lineup.indexOf(u.uid) < 0);
@@ -292,7 +292,7 @@
       if (why) {
         // The lineup is full: this piece waits, chosen, for the lineup piece it will replace.
         ui.luSel = ui.luSel === uid ? null : uid;
-        if (ui.luSel) { say(`All ${C.CAP} places are filled: choose the piece in the lineup that your ${pl('player', u.type)} replaces.`, 'warn'); SND.play('tick'); }
+        if (ui.luSel) { say(`All ${Run.fieldCap(run)} places are filled: choose the piece in the lineup that your ${pl('player', u.type)} replaces.`, 'warn'); SND.play('tick'); }
         else say('Nothing moved.');
         return;
       }
@@ -413,6 +413,8 @@
     if (!g || inLineup() || ui.woke) return;   // the board is empty until the lineup is locked; a master's banner holds it
     // Engineer's Kit works on squares, shelving and water among them.
     if (ui.fortifyMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return fortifyClick(r, c);
+    if (ui.sigMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return sigClick(r, c);
+    if (ui.layMode && g.phase === 'deploy') return layClick(r, c);
     if (Engine.isLake(g, r, c)) {
       if ((g.eyes || []).some(([er, ec]) => er === r && ec === c)) { ui.inspect = 'eye'; render(); }
       return;
@@ -583,6 +585,63 @@
     handleEvent(ev, before, '');
   }
 
+  /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
+   * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
+   * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
+  const SIGS = ['demolish', 'shaft', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul'];
+  const SIG_HINT = {
+    demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
+    shaft: ['The Shaft: choose a piece beside shelving or water.', 'The Shaft: choose a lit square to come up on. It costs your turn.'],
+    jemmy: ['The Jemmy: choose a piece of yours beside a hidden horror.', 'The Jemmy: choose the lit horror to peek at.'],
+    hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
+    whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
+    restraint: ['The Restraint: choose a lit horror to strap down for three turns.'],
+  };
+  const sigTargets = id => { const g = game(); return g && Engine.canAction(g, 'player', id) ? Engine.ACTIONS[id].targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  const sigHasBy = ts => ts.length > 0 && ts[0] && typeof ts[0] === 'object' && 'by' in ts[0];
+  function sigBy(ts) {
+    const bys = [...new Set(ts.map(t => t.by))];
+    return ui.sigBy && bys.indexOf(ui.sigBy) >= 0 ? ui.sigBy : bys.length === 1 ? bys[0] : null;
+  }
+  function sigUse(id, t) {
+    ui.sigMode = null; ui.sigBy = null; ui.sel = null;
+    const before = snapshot();
+    const ev = Run.useAction(run, id, t);
+    if (!ev) return render();
+    // The Jemmy's peek goes on your note for that horror, as a guess you know to be right.
+    const peek = Engine.firedFor(ev, 'player').find(e => e.rule === 'jemmy' && e.data.kind === 'peek');
+    if (peek) { const n = noteOf(peek.ids[1]); n.tag = peek.data.type; }
+    const gm = game();
+    if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
+    handleEvent(ev, before, '');
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const tk = ++fightToken; setTimeout(() => enemyTurn(tk), 900); }
+  }
+  function sigClick(r, c) {
+    const id = ui.sigMode, g = game(), ts = sigTargets(id), p = Engine.pieceAt(g, r, c);
+    if (!ts.length) { ui.sigMode = null; return render(); }
+    if (typeof ts[0] === 'string') { if (p && ts.indexOf(p.id) >= 0) return sigUse(id, p.id); ui.sigMode = null; return render(); }
+    if (!sigHasBy(ts)) { const t = ts.find(x => x.r === r && x.c === c); if (t) return sigUse(id, t); ui.sigMode = null; return render(); }
+    const by = sigBy(ts);
+    const t = by && ts.find(x => x.by === by && ((x.at && p && x.at === p.id) || (x.r === r && x.c === c)));
+    if (t) return sigUse(id, t);
+    if (p && p.owner === 'player' && ts.some(x => x.by === p.id)) { ui.sigBy = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
+    ui.sigMode = null; ui.sigBy = null;
+    return render();
+  }
+  /* What the board lights for the picker: pieces (id: class) and squares ('r,c': class). */
+  function sigLight() {
+    const id = ui.sigMode, g = game(), ts = sigTargets(id), lit = {}, sq = {};
+    if (!id || !ts.length) return null;
+    if (typeof ts[0] === 'string') for (const x of ts) lit[x] = Engine.byId(g, x).owner === 'player' ? 'can-gaze' : 'can-attack';
+    else if (!sigHasBy(ts)) { const pk = g.mods.player.pack || []; for (const q of g.pieces) if (q.owner === 'player' && q.alive && pk.indexOf(q.type) >= 0) lit[q.id] = 'can-gaze'; }
+    else {
+      const by = sigBy(ts);
+      if (!by) for (const x of ts) lit[x.by] = 'can-gaze';
+      else { lit[by] = 'cursor'; for (const x of ts.filter(y => y.by === by)) { if (x.at) lit[x.at] = 'can-attack'; else sq[x.r + ',' + x.c] = 'can-move'; } }
+    }
+    return { lit, sq };
+  }
+
   function playerMove(mv) {
     const g = game();
     const me = byId(mv.pieceId);
@@ -731,6 +790,7 @@
     }
     if (ev.ambush) items.push(line(`Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`, 'other', 'good'));
     if (ev.deathSilver) items.push(line(`+${ev.deathSilver} silver for the fallen.`, 'other'));
+    if (ev.dug) items.push(line('A find in the wall: yours if you win.', 'other', 'good'));
     if (ev.steelSpent) items.push(line(C.steelSpentText(ev.steelSpent, ev.steelBy), 'other', 'rule', { icon: 'i_steel', rule: 'steel' }));
     const burst = (ev.shuffled ? [line(`${shuffleWords()}: its hidden horrors have traded places, and your notes on them are void.`, 'fact', 'eld')] : []).concat(twistLines(ev));
     items.push(...burst);
@@ -755,6 +815,7 @@
       if (ev.shuffled) SND.play('shuffle');
     }
     if (ev.sanityLoss) floatSanity(-ev.sanityLoss);
+    if (ev.treated) floatSanity(ev.treated);
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
     if (g.phase === 'over') finishFight();
@@ -1232,8 +1293,9 @@
       <p class="party-short">${esc(s.short)}</p>
       ${units}
       <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
+      ${s.signature ? `<p><b class="good">${esc(s.signature.name).toUpperCase()} (${esc(s.signature.key)})</b> ${esc(s.signature.text)}</p>` : ''}
       <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p>
-      <p class="dim">${s.units.length} pieces · ${s.silver} silver · ${s.sanity} sanity</p>
+      <p class="dim">${s.units.length} pieces · fields up to ${s.cap || C.CAP} · ${s.silver} silver · ${s.sanity} sanity</p>
       ${open ? `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>` : `<p class="amb lock-line">${unlockText(s.unlock)}</p>`}
     </article>`;
   }
@@ -1352,7 +1414,7 @@
       const p = g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
       return p ? (p.alive ? 'On the board' : 'Fallen this fight') : '';
     };
-    const cap = C.CAP;
+    const cap = Run.fieldCap(run);
     // Dismiss (docs/ROGUELIKE.md 4.4): a free choice where the run allows it (a rest site, the trader, a screen that offers pieces).
     const canDismiss = run.army.some(u => !Run.dismissWhy(run, u.uid));
     const types = run.army.map(u => u.type).filter((t, i, a) => a.indexOf(t) === i).sort(byRank);
@@ -1398,13 +1460,14 @@
     const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy, wake, run.relics) : C.doctrineLines(g.mods.enemy);
     const ruleCls = x => /^Asleep:/.test(x) ? ' class="asleep"' : /^Awake/.test(x) ? ` class="awake${wake && wake.awake ? ' now' : ''}"` : '';
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
+    const findChip = f.buried && g.phase === 'battle' ? `<span class="find-chip" title="Finds hidden in the walls, and dug out">Finds ${f.buried.length}${f.dug ? ` · ${f.dug} dug` : ''}</span>` : '';
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
     /* The board fills the height. On a wide screen the fight's name, the report and the hint stand above your army
      * (left), the buttons and the fight's own rules above theirs (right); on a phone they stack above the board. */
     return `<div class="fight">
       <section class="arena ${lu ? 'lu' : ''}" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
         <section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}</span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more}</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
         </section>
         <section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
@@ -1454,7 +1517,7 @@
       return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}</div><div class="rg-pcs">${chips}</div></div>`;
     }).join('');
     const total = Object.values(army).reduce((a, b) => a + b, 0);
-    const small = you ? `<span class="${rolled('lineup', run.fight.lineup.length)}">${run.fight.lineup.length}/${C.CAP}</span> fielded` : `${total} pieces`;
+    const small = you ? `<span class="${rolled('lineup', run.fight.lineup.length)}">${run.fight.lineup.length}/${Run.fieldCap(run)}</span> fielded` : `${total} pieces`;
     const bench = you ? benchUnits().sort(byUnit) : [];
     // The bench stands first, so a piece sent there stays in sight; tap it to bring it back.
     const benchUi = bench.length ? `<div class="rg lu-bench"><div class="rg-head"><span class="rg-rk word">Bench</span></div><div class="rg-pcs">${bench.map(u => lineupChip(u, 1)).join('')}</div></div>` : '';
@@ -1517,6 +1580,12 @@
       if (!by) for (const t of ts) fortLit[t.by] = 'can-gaze';
       else { fortLit[by] = 'cursor'; fortSq = ts.filter(t => t.by === by); }
     }
+    const sigL = ui.sigMode && g.phase === 'battle' && !ui.lastFight ? sigLight() : null;
+    // The Dig's walls at placement: the walls that may move, then where the chosen one may go.
+    const layL = ui.layMode && g.phase === 'deploy' ? (() => { const ts = layTargets(), sq = {};
+      if (!ui.layFrom) for (const t of ts) sq[t.from.join(',')] = 'can-gaze';
+      else { sq[ui.layFrom.join(',')] = 'cursor'; for (const t of ts.filter(x => x.from[0] === ui.layFrom[0] && x.from[1] === ui.layFrom[1])) sq[t.to.join(',')] = 'can-move'; }
+      return sq; })() : null;
     // Barricades raised by an Engineer's Kit (either side's): drawn over the floor, and nothing enters them.
     const bars = Engine.barricades(g);
     const isBar = (r, c) => bars.some(([br, bc]) => br === r && bc === c);
@@ -1578,6 +1647,8 @@
         if (pickLit) { const sp = Engine.pieceAt(g, r, c); if (sp && pickLit[sp.id]) cls.push(pickLit[sp.id]); }
         if (fortLit) { const sp = Engine.pieceAt(g, r, c); if (sp && fortLit[sp.id]) cls.push(fortLit[sp.id]); }
         if (fortSq && fortSq.some(t => t.r === r && t.c === c)) cls.push('can-move', 'fortify');
+        if (layL && layL[r + ',' + c]) cls.push(layL[r + ',' + c], 'fortify');
+        if (sigL) { const sp = Engine.pieceAt(g, r, c); if (sp && sigL.lit[sp.id]) cls.push(sigL.lit[sp.id]); if (sigL.sq[r + ',' + c]) cls.push(sigL.sq[r + ',' + c], 'fortify'); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
@@ -1764,13 +1835,19 @@
       // Salt Circle: a ring round your Lullaby while the circle stands.
       else if (p.type === 'banner' && g.mods.player.saltCircle && Engine.usesLeft(g, 'player', 'saltCircle') > 0) badges += `<span class="badge l" title="Salt Circle">${spr('r_salt', '', 'o')}</span>`;
       if (p.revealed) badges += `<span class="badge r">${spr('i_seen', '', '◉')}</span>`;
+      // Steam (the Works): its gauge, 1 to 3.
+      if (p.steam) badges += `<span class="psteam s${p.steam}" title="Steam ${p.steam} of ${Engine.STEAM_FULL}">${p.steam}/${Engine.STEAM_FULL}</span>`;
       let belief = '';
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
       return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
     }
-    const badge = mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '';
+    const badge = (mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
     if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
+    // A horror you know by a rule of your own (the Jemmy's peek): its kind shows on it, faintly, while it stays hidden.
+    const fk = (g.facts && g.facts.player && g.facts.player[p.id]) || [];
+    const only = fk.length === TYPES.length - 1 ? TYPES.find(t => fk.indexOf(t) < 0) : null;
+    if (only && g.phase !== 'over') return `<div class="piece foe hidden deduced ${extra.join(' ')}"${sl}>${stand()}<span class="ded">${unitSpr('enemy', only)}</span>${factBadge(p)}${badge}</div>`;
     if (g.phase === 'over') return `<div class="piece foe unveiled ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}</div>`;
     const mode = deduceMode();
     // Your own note on a hidden horror (right-click, a long press or K): a guess in its corner, letters you struck.
@@ -1802,6 +1879,18 @@
     return '';
   }
 
+  const ORDER_NAME = { hold: 'Hold the line', advance: 'Advance', bayonets: 'Fix bayonets', noQuarter: 'No quarter' };
+  const ORDER_TEXT = { hold: 'Unmoved pieces win ties when attacked.', advance: 'One more Forward!', bayonets: 'Steel costs no sanity.', noQuarter: 'Kills count double for Veterans.' };
+  const layTargets = () => { const g = game(); return g && g.phase === 'deploy' && Engine.ACTIONS.lay.canUse(Engine.viewFor(g, 'player'), 'player') ? Engine.ACTIONS.lay.targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  function layClick(r, c) {
+    const ts = layTargets(), at = x => x[0] === r && x[1] === c;
+    if (ui.layFrom) {
+      const t = ts.find(x => x.from[0] === ui.layFrom[0] && x.from[1] === ui.layFrom[1] && at(x.to));
+      if (t) { Engine.deployAction(game(), 'player', 'lay', t); SND.play('move'); ui.layFrom = null; if (!layTargets().length) ui.layMode = false; return render(); }
+    }
+    if (ts.some(x => at(x.from))) { ui.layFrom = [r, c]; SND.play('tick'); return render(); }
+    ui.layMode = false; ui.layFrom = null; return render();
+  }
   const ACTION_KEYS = ['V', 'X'];   // for a second action that shares a key with the first
   function renderActions() {
     const g = game();
@@ -1847,6 +1936,17 @@
         tip('rule_turnedEye');
         deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="eyes" data-k="E" aria-pressed="${on}" ${eyes ? '' : 'disabled title="No Eye on this board."'}>${spr('r_eye', '', '')}${on ? 'Eyes on the horrors' : 'Eyes on you'}</button>`;
         if (eyes && run.fight && run.fight.grief && on) hint = `<span class="hint warn">Turned Eye: each sight costs ${C.SANITY.turnedEye} sanity, and this master learns one of your pieces for every loss of sanity.</span>`;
+      }
+      // The Grand Army's order of the day (O, cycles), the Dig's walls (W): choices made at placement.
+      if (g.mods.player.orders) {
+        const o = (g.orders && g.orders.player) || 'hold';
+        deployBtns += `<button type="button" class="btn ghost" data-act="order" data-k="O" title="${esc(ORDER_TEXT[o])}">${spr('i_star', '', '')}${esc(ORDER_NAME[o])}</button>`;
+        if (!ui.layMode && !ui.scoutMode && !ui.maskMode) hint = `<span class="hint">Order of the day: ${esc(ORDER_NAME[o])}. ${esc(ORDER_TEXT[o])}</span>`;
+      }
+      if (g.mods.player.layWalls) {
+        const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
+        if (ui.layMode) hint = `<span class="hint">${ui.layFrom ? 'Choose a lit square for the wall.' : 'Choose a wall in the middle rows to move.'}</span>`;
+        deployBtns += `<button type="button" class="btn ${ui.layMode ? 'on' : 'ghost'}" data-act="laymode" data-k="W" ${left > 0 ? '' : 'disabled'}>${spr('r_kit', '', '')}Walls ${left}</button>`;
       }
       return { hint, extra: maskUi + benchUi, buttons: `<button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
         ${masks || g.mods.player.falseColors ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${masks} free)` : `${used}/${masks}`}</button>` : ''}
@@ -1938,6 +2038,13 @@
           const can = myTurn && !why, cost = run.mode === 'run' ? Run.steelCost(run) : 0, spent = !on && !(Engine.usesLeft(g, 'player', 'steel') > 0);
           if (on) hint = 'Steeled: if this turn’s attack would lose, your piece draws back instead. Both are still revealed.';
           acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="steel"${k} ${can || (on && myTurn) ? '' : 'disabled'} aria-pressed="${on}" title="${esc(why || 'Steel yourself: this turn’s attack, if it would lose, draws back.')}">${spr('i_steel', '', '')}${on ? 'Steeled' : spent ? 'Steel spent' : 'Steel'}${cost && !on && !spent ? ` <span class="cost">−${cost}</span>` : ''}</button>`);
+        } else if (SIGS.indexOf(A.id) >= 0) {
+          const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
+          const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
+          if (ui.sigMode === A.id) { const ts = sigTargets(A.id), h = SIG_HINT[A.id] || []; hint = h[sigHasBy(ts) && sigBy(ts) ? 1 : 0] || h[0] || ''; }
+          const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
+          const cost = A.id === 'overhaul' && run.mode === 'run' ? ` <span class="cost">−${Run.overhaulCost(run)} parts</span>` : '';
+          acts.push(`<button type="button" class="btn ${ui.sigMode === A.id ? 'on' : 'eld'}" data-act="sig" data-id="${A.id}"${k} ${can ? '' : 'disabled'}${why ? ` title="${esc(why)}"` : ''}>${spr(C.RULE_ICON[A.id] || 'i_star', '', '')}${esc(C.RULE_NAMES[A.id])}${A.id === 'demolish' ? ` (${left})` : left ? '' : ' (spent)'}${cost}</button>`);
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run);
           acts.push(`<button type="button" class="btn eld" data-act="raise"${k} ${myTurn && t ? '' : 'disabled'}>Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${Run.raisesLeft(run)})</button>`);
@@ -2006,10 +2113,11 @@
     const roles = list => list.map(u => u.type).filter((t, i, a) => a.indexOf(t) === i).map(t => { const n = list.filter(u => u.type === t).length; return role(t) + (n > 1 ? ` ×${n}` : ''); }).join(', ');
     const fallen = s.fallen.length ? `<p><b class="bad">Lost for good:</b> ${roles(s.fallen)}</p>` : '';
     const wounded = s.won && s.wounded && s.wounded.length ? `<p><b class="amb">Fell, and will be back for the next fight:</b> ${roles(s.wounded)}</p>` : '';
-    const quirks = (s.quirks.length ? `<p><b class="amb">Hardened:</b> ${s.quirks.map(q => `${cap1(role(q.type))} learned <span class="quirk">${esc(C.QUIRKS[q.quirk].name)}</span> <span class="muted">${esc(C.QUIRKS[q.quirk].text)}</span>`).join(', ')}</p>` : '')
+    const quirks = (s.quirks.length ? `<p><b class="amb">Veterans:</b> ${s.quirks.map(q => `${cap1(role(q.type))} learned <span class="quirk">${esc(C.QUIRKS[q.quirk].name)}</span> <span class="muted">${esc(C.QUIRKS[q.quirk].text)}</span>`).join(', ')}</p>` : '')
       + (s.promoted ? `<p><b class="good">Field promotion:</b> ${s.promoted.map(x => `${cap1(role(x.from))} is now a ${esc(pl('player', x.to))}`).join(', ')}${esc(Run.changedText({ changed: [].concat(...s.promoted.map(x => x.changed || [])) }))}</p>` : '')
       + (s.find ? `<p><b class="good">A find:</b> ${esc(s.find)}</p>` : '')
-      + (s.rite ? '<p><b class="eldt">A rite learned:</b> one more raising every fight.</p>' : '')
+      + (s.dug && s.dug.length ? `<p><b class="good">Dug from the walls:</b> ${esc(s.dug.join(', '))}</p>` : '')
+      + (s.rite ? `<p><b class="eldt">${s.rite > 1 ? s.rite + ' rites' : 'A rite'} learned:</b> ${s.rite > 1 ? s.rite + ' more raisings' : 'one more raising'} every fight.</p>` : '')
       + (s.parts ? `<p><b class="amb">Parts:</b> +${s.parts} from the horrors destroyed.</p>` : '')
       + (s.fired && s.fired.length ? `<p class="fired-tally"><b class="rulet">Rules that fired:</b> ${s.fired.map(f => `${esc(C.RULE_NAMES[f.rule] || f.rule)} ×${f.n}${f.side === 'player' ? '' : ' (theirs)'}`).join(' · ')}</p>` : '');
     const extra = s.secondChance ? '<p class="amb">The Witch Bottle breaks in your pocket. You fall back to the map; the descent goes on.</p>'
@@ -2180,7 +2288,7 @@
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
       head = rarity ? cardHead('relic', rarity) : cardHead('provision');
-      extra = relicNotes(o.id);
+      extra = relicNotes(o.id) + (o.stolen ? '<p class="small amb">Stolen: under the counter, for you only.</p>' : '');
     }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
@@ -2293,6 +2401,7 @@
       ${dismissedNote()}<h2 class="section">Hands for hire</h2><div class="cards">${hands}</div>
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
       ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
+      ${Run.effects(run).run.fence && run.relics.length ? `<h2 class="section">The fence</h2><div class="roster fence">${run.relics.map(id => { const R = C.RELICS[id], why = Run.sellWhy(run, id); return R ? `<button type="button" class="unit-chip" data-act="sell" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${spr(R.icon, '', '◆')}<span><b>${esc(R.name)}</b><br><span class="muted">Sell for ${Run.sellPrice(id)} silver</span></span></button>` : ''; }).join('')}</div>` : ''}
       <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
       <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
@@ -2309,6 +2418,9 @@
       </div>
       <h2 class="section">Before you sleep</h2>
       <div class="cards camp-extra">
+        ${Run.effects(run).run.binding ? `<article class="box card paper"><span class="art">${spr('i_rite', '', '+')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>The Binding</h3><p>Two pieces become one: the higher role, a rank up if equal, every ability of both and one more. The other is gone.</p>${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' ? '<p class="full-line">One binding a night.</p>' : ''}<button type="button" class="btn" data-act="bind-pick" ${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' || run.army.length < 2 ? 'disabled' : ''}>Choose two</button></article>` : ''}
+        ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">${run.parts || 0} parts · the night stays yours</span><h3>The Workshop</h3><p>Fit a piece: ${Object.values(Run.FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} parts.</p><button type="button" class="btn" data-act="fit-pick" ${run.army.some(u => Object.keys(Run.FITTINGS).some(w => !Run.fitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose who</button></article>` : ''}
+        ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
@@ -2485,10 +2597,10 @@
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>Who takes the field</h3>
-        <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster has no limit; the rest wait on the bench.</li>
+        <ul><li>Each expedition fields its own number of pieces of any kind, plus your ${P('banner')}, on every floor: ${Object.entries(C.STARTS).filter(([k]) => k !== 'library').map(([k, x]) => `${esc(x.name.replace(/^The /, 'the '))} ${x.cap || C.CAP}`).join(', ')}. The board has room for ${Run.boardRoom(1)}; a larger field (the Kennel's) keeps the rest in the kennel, and each time one of yours falls the next comes out, shown, on your rows. Your roster has no limit; the rest wait on the bench.</li>
           <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer. Their host has no limit either: a strong enough lineup meets any number of their 7s.</li>
           <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
-          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, A Borrowed Face, Conscription: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (Forced March and rites add to them), Steel, Deep Reconnaissance’s survey, Engineer’s Kit’s barricade, Salt Circle’s first attack, and the trades Counterintelligence, Covered Pit and Elastic Defense (the Trade button shows what is left). Shell Game has no count: every reveal without a fight readies it. Last Dispatch and Turned Eye have none either: each sight has its sanity price, and Scout Report picks one horror for each runner you field. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
+          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, A Borrowed Face, Conscription: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (Forced March and rites add to them), each expedition’s signature (the Grand Army’s Steel, the others’ G action), the Dig’s Pick and shovel (twice), Deep Reconnaissance’s survey, Engineer’s Kit’s barricade, Salt Circle’s first attack, and the trades Counterintelligence, Covered Pit and Elastic Defense (the Trade button shows what is left). Shell Game has no count: every reveal without a fight readies it. Last Dispatch and Turned Eye have none either: each sight has its sanity price, and Scout Report picks one horror for each runner you field. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Most masters wake.</b> The strip above the board has two lines for one: <b>Asleep</b>, what it does now, and <b>Awake</b>, what wakes it (a turn, or so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and its twists change for the rest of the fight. A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when: get into place first, or force it early.</li>
@@ -2499,7 +2611,7 @@
           <li><b>The trader</b> sells five hands (a light piece, a middle one, a heavy one, a trap and a <b>specialist</b>, a piece with an ability for certain), three relics (two common, one uncommon or rare, never legendary) and two things from the <b>Provisions</b> shelf: silver and sanity rather than rules (Library Stipend, dearer each floor; Laudanum; Ratcatcher’s Bounty; Smelling Salts; and from Floor III the Witch Bottle, once a descent). Provisions are never offered as a reward.</li>
           <li><b>The Dig’s finds</b> turn up two relics after a won fight: keep one, or leave both, before the fight’s spoils.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
-          <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
+          <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, drag one onto another to swap them). An empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. Every action has a button. Your setup is remembered from fight to fight: in the lineup, Fight (F) starts at once, Arrange (R) lets you change it first. Right-click the board, or click outside a box, to cancel.</li>
@@ -2531,6 +2643,34 @@
         const list = run.army.slice().sort(byUnit);
         body = `<h2>Who studies?</h2>${cost}<p class="muted">Each is offered two abilities, common or uncommon. A piece may hold any number.</p>
           <div class="roster">${paged(list.map(v => { const why = Run.studyWhy(run, v); return `<button type="button" class="unit-chip" data-act="study-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b><br><span class="muted">${esc(why || unitNote(v) || 'No abilities yet')}</span></span></button>`; }))}</div>`;
+      }
+    } else if (modal.kind === 'scrap') {
+      const list = run.army.slice().sort(byUnit);
+      body = `<h2>Scrap whom?</h2><p class="muted">${Run.SCRAP_PARTS} parts each. It cannot be undone.</p>
+        <div class="roster">${paged(list.map(u => { const why = Run.scrapWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="scrap" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(why || unitNote(u) || 'No abilities')}</span></span></button>`; }))}</div>`;
+    } else if (modal.kind === 'bind') {
+      // The Binding: the one that stays, then the one bound into it.
+      const k = modal.keep && run.army.find(u => u.uid === modal.keep);
+      const list = run.army.filter(u => u.type !== 'mine' && (!k || u !== k)).sort(byUnit);
+      if (k) {
+        body = `<h2>Bind into your ${esc(pl('player', k.type))}</h2><p class="muted">Choose the piece that goes into it, for good.</p>
+          <div class="roster">${paged(list.map(v => { const why = Run.bindWhy(run, k.uid, v.uid), to = why ? null : Run.bindResult(run, k, v); return `<button type="button" class="unit-chip" data-act="bind" data-id="${v.uid}" data-tip="unit:${v.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b>${to ? ` · becomes ${esc(pl('player', to))}` : ''}<br><span class="muted">${esc(why || unitNote(v) || 'No abilities')}</span></span></button>`; }))}</div>
+          <div class="row"><button type="button" class="btn ghost" data-act="bind-pick">Another to keep</button></div>`;
+      } else {
+        body = `<h2>Which piece stays?</h2><p class="muted">It keeps its place and takes in the other.</p>
+          <div class="roster">${paged(list.map(u => { const why = Run.bindWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="bind-keep" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(why || unitNote(u) || 'No abilities')}</span></span></button>`; }))}</div>`;
+      }
+    } else if (modal.kind === 'fit') {
+      // The Workshop: a piece, then a fitting. Parts are spent at once; the screen stays open while parts last.
+      const u = modal.uid && run.army.find(x => x.uid === modal.uid);
+      if (u) {
+        body = `<h2>Fit your ${esc(pl('player', u.type))}</h2><p class="muted">${run.parts || 0} parts.</p>
+          <div class="roster">${Object.entries(Run.FITTINGS).map(([w, F]) => { const why = Run.fitWhy(run, u.uid, w); return `<button type="button" class="unit-chip" data-act="fit" data-id="${w}" ${why ? 'disabled' : ''}>${spr('i_gear', '', '*')}<span><b>${esc(F.name)}</b> · ${F.cost} parts<br><span class="muted">${esc(why || F.text)}</span></span></button>`; }).join('')}</div>
+          <div class="row"><button type="button" class="btn ghost" data-act="fit-pick">Someone else</button></div>`;
+      } else {
+        const list = run.army.filter(x => INFO[x.type].mover).sort(byUnit);
+        body = `<h2>Who is fitted?</h2><p class="muted">${run.parts || 0} parts.</p>
+          <div class="roster">${paged(list.map(v => { const ok = Object.keys(Run.FITTINGS).some(w => !Run.fitWhy(run, v.uid, w)); return `<button type="button" class="unit-chip" data-act="fit-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${ok ? '' : 'disabled'}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b><br><span class="muted">${esc(ok ? unitNote(v) || 'No abilities' : 'Nothing it can take now')}</span></span></button>`; }))}</div>`;
       }
     } else if (modal.kind === 'retrain') {
       const list = run.army.filter(u => C.RETRAIN[u.type]).sort(byUnit);
@@ -2738,7 +2878,7 @@
     if (key === 'sanity') {
       const low = Math.ceil(run.maxSanity * C.SANITY.shaken);
       return tipHead('', spr('i_sanity', '', '✦'), 'Sanity', `${run.sanity} of ${run.maxSanity}`) + li([
-        'Seeing horrors, the Eye in the Wall and Steel drain it.',
+        'Seeing horrors, the Eye in the Wall and the Grand Army’s Steel drain it.',
         `A new floor raises the limit by ${C.SANITY.maxPerFloor} and gives nothing back. Rest sites, the inn, a fallen master and some relics and events restore it.`,
         `Under ${low} (a quarter), one of your pieces starts each fight face up.`,
         'At zero, Steel and your pencil marks are gone until you rest. Sanity never ends a descent.']);
@@ -2964,6 +3104,19 @@
         else { const r = $('.report'); if (r) showTip(r, 'pin'); }
         return;
       }
+      case 'sig': {
+        ui.surveyMode = false; ui.dispatchMode = false; ui.prodMode = false; ui.sleightMode = false; ui.tradeMode = false; ui.fortifyMode = false;
+        if (id === 'overhaul') {
+          // Your strongest fallen machine is rebuilt.
+          const ts = sigTargets('overhaul').map(x => byId(x)).sort((a, b) => INFO[b.type].rank - INFO[a.type].rank);
+          ui.sigMode = null;
+          return ts.length ? sigUse('overhaul', ts[0].id) : render();
+        }
+        ui.sigMode = ui.sigMode === id ? null : id;
+        const ts = ui.sigMode ? sigTargets(id) : [];
+        ui.sigBy = ui.sigMode && ui.sel && sigHasBy(ts) && ts.some(t => t.by === ui.sel) ? ui.sel : null;
+        ui.sel = null; return render();
+      }
       case 'sleight': ui.sleightMode = !ui.sleightMode; ui.sleightFirst = null; ui.sel = null; ui.prodMode = false; ui.tradeMode = false; ui.fortifyMode = false; return render();
       case 'survey': {
         const bys = surveyBys();
@@ -3070,6 +3223,17 @@
         return render();
       }
       case 'retrain-pick': modal = { kind: 'retrain' }; hideTip(); return render();
+      case 'bind-pick': modal = { kind: 'bind' }; hideTip(); return render();
+      case 'scrap-pick': modal = { kind: 'scrap' }; hideTip(); return render();
+      case 'scrap': { const t = Run.scrap(run, id); modal = null; if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
+      case 'sell': { const t = Run.sell(run, id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
+      case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('select'); return render(); }
+      case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
+      case 'bind-keep': modal = { kind: 'bind', keep: id }; hideTip(); return render();
+      case 'bind': { const t = Run.bind(run, modal && modal.keep, id); modal = null; if (t) { ui.outcome = t; SND.play('gaze'); } return render(); }
+      case 'fit-pick': modal = { kind: 'fit' }; hideTip(); return render();
+      case 'fit-who': modal = { kind: 'fit', uid: id }; hideTip(); return render();
+      case 'fit': { const t = Run.fit(run, modal && modal.uid, id); if (t) { ui.outcome = t; SND.play('coin'); modal = null; } return render(); }
       case 'retrain': {
         const before = run.sanity; modal = null;
         const t = Run.campRetrain(run, id);
@@ -3121,7 +3285,7 @@
     if (modal) { modal = null; return; }
     if (tab === 'army') { tab = 'game'; return; }
     ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
-    ui.scoutMode = false; ui.surveyMode = false; ui.dispatchMode = false; ui.fortifyMode = false; ui.fortifyBy = null;
+    ui.scoutMode = false; ui.surveyMode = false; ui.dispatchMode = false; ui.fortifyMode = false; ui.fortifyBy = null; ui.sigMode = null; ui.sigBy = null; ui.layMode = false; ui.layFrom = null;
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
@@ -3130,7 +3294,7 @@
     'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };

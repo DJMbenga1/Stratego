@@ -36,7 +36,8 @@ test('the cap: 13 pieces of any kind and the Volume, a roster with no limit; the
   assert.deepEqual(C.SCALE_S.fight, [0.80, 0.85, 0.95, 1.0, 1.05, 1.1]);
   assert.deepEqual(C.OVER_S.elite, [2, 4, 4, 4, 4, 6]);
   assert.equal(C.SCALE_S.boss.length, 5, 'Floor VI masters copy the lineup');
-  for (const [id, s] of Object.entries(C.STARTS)) assert.equal(s.units.length, 13, id);
+  // Each expedition fields its own number (docs/EXPEDITIONS.md), and starts within it.
+  for (const [id, s] of Object.entries(C.STARTS)) assert.ok(s.units.length <= (s.cap || C.CAP), id);
 });
 
 test('strength: the table, a trap 1, the Volume 0, a tier-3 ability +1; starting parties weigh 25 to 27', () => {
