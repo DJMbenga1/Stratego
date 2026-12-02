@@ -1177,13 +1177,17 @@
     if (att === 'assassin' && def === 'warlord' && dm.engineFive) set('defender', 'engineFive');   // a machine has no eye to put out
     // Giant-killer: strikes the 7 down as a 1 does, and with more copies each rank below it (8 - S and up).
     const S = aN.slayer || 0;
-    if (S > 0 && dMover && rd >= 8 - S && !(def === 'warlord' && dm.engineFive)) { set('attacker', 'slayer'); if (ra < rd) strike = S; }
+    // An equal rank's win by it is a strike too (without it the two would tie), so Ironclad answers it below.
+    let slain = false;
+    if (S > 0 && dMover && rd >= 8 - S && !(def === 'warlord' && dm.engineFive)) { set('attacker', 'slayer'); if (ra <= rd) { strike = S; slain = ra === rd; } }
     stage('exception');
     // Ironclad (7.3): a lower rank's strike destroys it only at a level above its copies; a higher rank must outrank it
     // by its copies, and by fewer it ties. An Ironclad attacker that a piece outranks by fewer than its copies ties too.
     const Id = dN.iron || 0, Ia = aN.iron || 0;
     if (Id > 0 && r === 'attacker' && def !== 'banner' && def !== 'mine') {
       if (ra < rd) { if (Id >= strike) set('defender', 'iron'); }
+      // An equal rank's Giant-killer strike that Ironclad holds against leaves the two ranks as they are: a tie (7.1).
+      else if (ra === rd && slain) { if (Id >= strike) set('both', 'iron'); }
       else if (Id > 1 && ra > rd && ra - rd < Id) set('both', 'iron');
     }
     if (Ia > 1 && r === 'defender' && dMover && rd > ra && rd - ra < Ia) set('both', 'iron');

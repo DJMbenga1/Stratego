@@ -1681,13 +1681,13 @@
       let deployBtns = '';
       if (g.mods.player.scoutReport) {
         const room = Engine.scoutRoom(g, 'player'), n = Engine.scoutPicks(g, 'player').length;
-        tip('rule_scoutReport');
         if (ui.scoutMode) hint = `<span class="hint">Scout Report: tap a hidden horror in their front row to pick it (again to take it back): one for each runner you field. ${n} of ${room} picked; you learn as the fight starts whether each is rank 4 or higher.</span>`;
         deployBtns += `<button type="button" class="btn ${ui.scoutMode ? 'on' : 'ghost'}" data-act="scoutmode" data-k="U" ${room ? '' : 'disabled title="Field a runner to pick a horror."'}>${spr('r_report', '', '')}Scout ${n}/${room}</button>`;
       }
-      if (g.mods.player.turnedEye) {
+      // The switch is the holder's whenever the Eyes can be turned: Turned Eye, or the Hand Mirror held twice (the Twin
+      // Glass counts), as the engine's action and the fight's setup have it.
+      if (Engine.turnsEyes(g.mods.player)) {
         const on = !!g.mods.player.eyesTurned, eyes = (g.eyes || []).length;
-        tip('rule_turnedEye');
         deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="eyes" data-k="E" aria-pressed="${on}" ${eyes ? '' : 'disabled title="No Eye on this board."'}>${spr('r_eye', '', '')}${on ? 'Eyes on the horrors' : 'Eyes on you'}</button>`;
         if (eyes && run.fight && run.fight.grief && on) hint = `<span class="hint warn">Turned Eye: each sight costs ${C.SANITY.turnedEye} sanity, and this master learns one of your pieces for every loss of sanity.</span>`;
       }
@@ -1756,13 +1756,11 @@
         } else if (A.id === 'survey') {
           // Deep Reconnaissance (Y): once a fight, the turn and a 3's face.
           const can = myTurn && Engine.canAction(g, 'player', 'survey');
-          if (can) tip('rule_survey');
           if (ui.surveyMode) hint = 'Deep Reconnaissance: choose the 3 that surveys. It is revealed, and the turn passes.';
           acts.push(`<button type="button" class="btn ${ui.surveyMode ? 'on' : 'eld'}" data-act="survey"${k} ${can ? '' : 'disabled'}>${spr('r_survey', '', '')}Survey (${uses.survey || 0})</button>`);
         } else if (A.id === 'fortify') {
           // Engineer's Kit (J): once a fight, the turn and a 3's face.
           const can = myTurn && Engine.canAction(g, 'player', 'fortify');
-          if (can) tip('rule_fortify');
           if (ui.fortifyMode) hint = fortifyBy() ? 'Engineer’s Kit: choose a lit square. An empty one takes a barricade; shelving, water or a barricade is cleared. Your 3 is revealed, and the turn passes.'
             : 'Engineer’s Kit: choose the 3 that works.';
           acts.push(`<button type="button" class="btn ${ui.fortifyMode ? 'on' : 'eld'}" data-act="fortify"${k} ${can ? '' : 'disabled'}>${spr('r_kit', '', '')}Fortify (${uses.fortify || 0})</button>`);
@@ -1771,7 +1769,6 @@
           const ts = myTurn ? dispatchTargets() : [], why = run.mode === 'run' ? Run.dispatchWhy(run) : (ts.length ? null : 'Not now.');
           const can = ts.length > 0 && !why;
           if (ts.length) {
-            tip('rule_lastDispatch');
             if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && !ui.surveyMode && !ui.fortifyMode) hint = ui.dispatchMode ? `Last Dispatch: choose the lit horror to reveal (${C.SANITY.dispatch} sanity).`
               : `Last Dispatch: your fallen runner’s word may show one of the lit horrors (${key}, ${C.SANITY.dispatch} sanity). The chance lapses when the turn ends.${why ? ' ' + why : ''}`;
           }
@@ -1944,7 +1941,7 @@
         : `${base}. Turned Eye: it has seen once, and is closed for the rest of the fight.`;
     }
     if (g && g.mods.player.mirror) return `${base}. Your Hand Mirror shuts it: it sees none of your pieces.`;
-    return `${base}, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.${g && g.mods.player.turnedEye && g.phase === 'deploy' ? ' Turned Eye (E) can turn it on the horrors.' : ''}`;
+    return `${base}, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.${g && Engine.turnsEyes(g.mods.player) && g.phase === 'deploy' ? ' The switch (E) can turn it on the horrors.' : ''}`;
   };
 
   /* The two armies beside the board: yours at its left, the horrors' at its right (above and below it on a
@@ -2281,7 +2278,7 @@
     } else if (modal.kind === 'sanity') {
       const costs = TYPES.filter(t => C.revealCost(t, run.act) > 0).map(t => `${esc(E(t))} ${C.revealCost(t, run.act)}`);
       body = `<h2>Sanity and silver</h2>
-        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` Last Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
+        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` Last Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
         <p>A new floor raises the limit by ${C.SANITY.maxPerFloor} and gives nothing back. Rest sites, the trader’s inn, a fallen master, some relics and some events do. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are shaken: one of your pieces starts each fight face up. At zero your pencil marks stop making sense and Steel is gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
@@ -2322,7 +2319,7 @@
         <h3>Relics that bend a fight</h3>
         <ul>${Object.values(C.RELICS).filter(r => r.howto).map(r => `<li>${spr(r.icon, '', '◆')} ${esc(r.howto)}</li>`).join('')}
           <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ doctrine, twists and floor. In the fight its button (T) opens it again.</li>
-          <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle, and each bottle the trader sells after the first costs half as much again. A relic or ability held more than once shows its count on its icon or its name (x2), and its card says what that count does.</li>
+          <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle (under the Twin Glass a bottle cracks first, and breaks when it has saved as many fights as the Glass counts it), and each bottle the trader sells after the first costs half as much again. A relic or ability held more than once shows its count on its icon or its name (x2), and its card says what that count does.</li>
           <li>${spr('r_twinglass', '', '')} ${spr('r_press', '', '')} <b>Two rare relics double.</b> The Twin Glass counts every other relic you carry twice, the Copying Press among them; the Copying Press counts every ability on your pieces twice, but never the Marked curse. A second of either doubles again (four times, then eight), and one Glass with one Press counts your abilities four times. Neither doubles your expedition’s doctrine or a price paid for each use. A count a doubler raised shows in violet, and the card says how many you hold.</li>
           <li><b>How copies add.</b> A once-a-fight relic or ability is used once more a fight for each copy. A reach grows a square a copy (Final Transmission, Tripwire, Captured Orders, the Prodding Rod, Soft Shoes, the Pincer, Shell Game, Chalk in the Pocket). Ties go to the strongest single claim: Steady held twice beats a piece that wins ties once, and two different claims do not add. Ironclad held twice needs a piece two ranks higher to destroy it; Giant-killer and Dynamite held more reach lower ranks; Grudge held more takes down an Ironclad killer. Barbed held twice stands when a piece clears it, and the clearer falls. Lit Corners, the Catalogue, the Planchette, the Hand Mirror, Shade and the Marked curse climb a ladder, one rung a copy, as each card says.</li>
           <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li></ul>

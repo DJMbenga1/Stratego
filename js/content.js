@@ -257,7 +257,7 @@
       works: 'Pieces that strike from hiding; the Kennel’s pack.', against: 'A careful descent that springs few ambushes.',
       links: { with: ['p:kennel'], against: [] } },
     witch_bottle:   { name: 'Witch Bottle', icon: 'r_bottle', rarity: 'provision', price: 110, tags: [],
-      stack: { kind: 'custom', line: n => `Witch Bottle x${n}: ${countWord(n)} lost fights do not end the descent; each breaks a bottle.` },
+      stack: { kind: 'custom', line: n => `Witch Bottle x${n}: ${countWord(n)} lost fights do not end the descent. Each breaks a bottle, but under the Twin Glass a bottle cracks before it breaks.` },
       text: 'Nails, pins and a lock of hair, corked in glass. A lost fight does not end the descent: you fall back to the map, and the bottle breaks. Each bottle the shelf sells after it costs half as much again.', run: { secondChance: 1 },
       works: 'A descent that must risk its masters.', against: 'It breaks, and the next costs more.',
       links: { with: [], against: [] } },

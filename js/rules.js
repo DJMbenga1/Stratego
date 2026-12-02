@@ -585,6 +585,21 @@
     const OFFICER = t => INFO[t].mover && INFO[t].rank >= 5;
     const vengeanceOf = (s, side) => (s.memo && s.memo[side] && s.memo[side].vengeance) || null;
     const liveTurn = (s, side) => ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 1 : 0);
+    // Whether Vengeance arms an extra move after this move (afterMove's ctx): 'chain' for the next link of a counted
+    // chain, 'first' for the avenger's first move, else false. Fleet reads it too: both rules arm from the same
+    // afterMove, before either arm is applied, so Fleet stands aside when Vengeance's move is owed (its run again
+    // waits for a later run, the Vengeance move itself included).
+    const avengeArms = (s, ctx, side) => {
+      const m = ctx.mover, x = ctx.extra;
+      if (!m || ctx.side !== side || s.turn !== side) return false;
+      if (x && x.src === 'vengeance' && x.left > 0) return m.alive && !s.extra[side] && x.lock.only === m.id ? 'chain' : false;
+      const v = vengeanceOf(s, side);
+      if (!v || v.on !== ((s.moves && s.moves[side]) || 0)) return false;
+      if (!m.alive || v.among.indexOf(m.id) < 0 || s.extra[side]) return false;
+      if ((s.movedThisTurn[side] || []).filter(id => id === m.id).length !== 1) return false;
+      return 'first';
+    };
+    Engine.avengeArms = avengeArms;
     defineRule({
       id: 'vengeance', seen: 'all',
       on: {
@@ -603,20 +618,15 @@
           return { ids: [p.id].concat(ids.sort()), data: { kind: 'vengeance', fell: p.type, n: ids.length, stacked: !!(cur && cur.on === on) } };
         },
         afterMove(s, ctx, side, fx) {
-          const m = ctx.mover, x = ctx.extra;
-          if (ctx.side !== side || s.turn !== side) return;
+          const m = ctx.mover, x = ctx.extra, will = avengeArms(s, ctx, side);
+          if (!will) return;
           // A chain (docs/STACKING.md 7.8): with n copies the avenger moves 1 + n times, each extra move armed after the
           // last, counting itself down (`left`); it passes the three-moves-a-turn limit, bounded by chainBound, and from
           // its second extra move on it may be stood down (the action standDown).
-          if (x && x.src === 'vengeance' && x.left > 0) {
-            if (!m.alive || s.extra[side] || x.lock.only !== m.id) return;
+          if (will === 'chain') {
             fx.arm(side, { lock: { only: m.id }, src: 'vengeance', counted: true, left: x.left - 1, standDown: true });
             return { ids: [m.id], data: { kind: 'avenge', type: m.type, chain: true, left: x.left } };
           }
-          const v = vengeanceOf(s, side);
-          if (!v || v.on !== ((s.moves && s.moves[side]) || 0)) return;
-          if (!m.alive || v.among.indexOf(m.id) < 0 || s.extra[side]) return;
-          if ((s.movedThisTurn[side] || []).filter(id => id === m.id).length !== 1) return;
           fx.memo(side, 'vengeance', null);
           const n = Math.min(Engine.chainBound(s, side), Engine.copies(s.mods[side], 'vengeance'));
           fx.arm(side, n > 1 ? { lock: { only: m.id }, src: 'vengeance', counted: true, left: n - 1 } : { lock: { only: m.id }, src: 'vengeance' });
@@ -1189,7 +1199,7 @@
         afterMove(s, ctx, side, fx) {
           const p = ctx.mover;
           if (p !== ctx.piece || ctx.side !== side || s.turn !== side || !p.alive || ctx.attack || !(ctx.span >= 2)) return;
-          if ((ctx.extra && ctx.extra.src === 'fleet') || s.extra[side]) return;
+          if ((ctx.extra && ctx.extra.src === 'fleet') || s.extra[side] || avengeArms(s, ctx, side)) return;
           const n = Engine.quirkN(s, p, 'fleet') - 1;
           if (n < 1 || (p.fleetRuns || 0) >= Math.min(n, Engine.fightBound(s, side))) return;
           fx.arm(side, { lock: { only: p.id }, src: 'fleet', standDown: true });
@@ -1385,7 +1395,10 @@
       apply(s, side) {
         const src = (s.extra[side] && s.extra[side].src) || null;
         s.extra[side] = null;
-        return { data: { kind: 'standDown', src } };
+        // Fleet's run again is the holder's to know (its rule is seen by the owner, and no view of the other side's
+        // shows a Fleet extra): standing it down is told to the holder only, and for the other side the turn simply
+        // passes, as after a single run. A Vengeance chain is public, and so is refusing it.
+        return src === 'fleet' ? { data: { kind: 'standDown', src }, seen: 'owner' } : { data: { kind: 'standDown', src } };
       },
     });
 

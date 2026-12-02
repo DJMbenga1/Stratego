@@ -115,14 +115,28 @@ test('counts on the engine: copies reads true as 1 and saturates at MANY; quirkC
 });
 
 /* ---------- 5. One copy: every fight as it was ---------- */
+// One deliberate change since the fixture (the stacking review fixes): a 7 with Giant-killer attacking an Ironclad 7
+// destroyed it, against Ironclad's printed line ("an equal one ties: not ... a Giant-killer"). Ironclad now answers
+// an equal rank's Giant-killer strike, so those cases (and only those) may differ from the fixture.
+const IRON_VS_SLAYER = (att, def, a, d) => att === 'warlord' && def === 'warlord' &&
+  a.some(i => cases.ITEMS[i].q === 'slayer') && d.some(i => cases.ITEMS[i].q === 'iron');
 test('one-copy equivalence: Engine.outcome gives the fixture taken before the pass, with mods as true and as 1', () => {
+  const old = [];
+  for (const ch of fixture.packed) { const v = cases.ALPHA.indexOf(ch); old.push(v >> 4, (v >> 2) & 3, v & 3); }
   for (const flag of [true, 1]) {
     const r = cases.run(flag);
     assert.equal(r.count, fixture.count);
-    if (r.packed !== fixture.packed) {
-      let i = 0; while (r.packed[i] === fixture.packed[i]) i++;
-      assert.fail(`flag ${flag}: the first difference is near case ${i * 3}`);
+    if (r.packed === fixture.packed) continue;
+    let i = 0, changed = 0;
+    for (const [att, def, a, d] of cases.cases()) {
+      const now = cases.CODE[Engine.outcome(att, def, cases.optsOf(a, d, flag))];
+      if (now !== old[i]) {
+        if (!IRON_VS_SLAYER(att, def, a, d)) assert.fail(`flag ${flag}: case ${i} (${att} against ${def}) differs from the fixture`);
+        changed++;
+      }
+      i++;
     }
+    assert.ok(changed <= 60, `flag ${flag}: ${changed} Giant-killer 7s against Ironclad 7s changed`);
   }
 });
 

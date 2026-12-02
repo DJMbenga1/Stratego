@@ -290,7 +290,7 @@ The tie stage runs after the Ironclad stage (7.3), so a margin tie is settled by
 ### 7.3 Strikes, Ironclad and revenge: levels
 - **Ironclad level** `I = N(iron)`.
   - **Margin.** A piece must outrank an Ironclad piece by I to destroy it. Outranking it by 1 to I-1 is a tie, settled by 7.1. This holds whether it attacks or defends.
-  - **Special strikes.** A 1's strike (the base exception and Dynamite at any count) has level 1. A Giant-killer's strike has level `S = N(slayer)`. Ironclad holds against a strike if `I >= level`.
+  - **Special strikes.** A 1's strike (the base exception and Dynamite at any count) has level 1. A Giant-killer's strike has level `S = N(slayer)`. Ironclad holds against a strike if `I >= level`. A Giant-killer's win over an equal rank is a strike too (without it the two would tie); held off, the two tie (review fixes, 2 Dec 2026).
 - **Revenge.** Revenge level `G = N(grudge) + (martyr ? 1 : 0)`. The killer's resistance is `R = N(iron) + (a 7 under engineFive ? 1 : 0)`. The killer falls too if `G > R`.
 - **One copy is exactly today:** I=1 holds against a 1's strike, a Giant-killer x1 and Grudge x1, and it is plain rank order otherwise.
 
