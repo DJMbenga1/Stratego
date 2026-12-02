@@ -1211,6 +1211,8 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .piece.fig.selected::before { display: none; }
 .piece.fig.selected > .spr, .piece.fig.selected > .ded, .piece.fig.selected > .pb { margin-bottom: calc(var(--ap) * 4); }
 .piece.fig.selected > .psh { transform: scale(.88); transform-origin: 50% 50%; }
+.piece.fig.acting::after { display: none; }   /* a clash in play: the selected piece keeps its lift, not its brackets */
+.piece.fig.acting { transform-origin: 50% 90%; }
 .cell:hover .piece.fig.you:not(.selected) { transform: none; }
 .cell:hover .piece.fig.you:not(.selected) > .spr { margin-bottom: calc(var(--ap) * 2.5); }
 .board .wraith .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }

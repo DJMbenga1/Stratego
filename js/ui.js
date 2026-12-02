@@ -591,7 +591,7 @@
     ui.arrive = !ev.attack && !ev.action ? ev.pieceId : null;
     // The mover slides from its square to where it stands now, a few stepped frames a square (if it still stands).
     const mover = ev.pieceId && !ev.action && ev.from && ev.to ? byId(ev.pieceId) : null;
-    ui.slide = mover && mover.alive && mover.r === ev.to[0] && mover.c === ev.to[1] ? { id: mover.id, dr: ev.from[0] - ev.to[0], dc: ev.from[1] - ev.to[1] } : null;
+    ui.slide = !scened && mover && mover.alive && mover.r === ev.to[0] && mover.c === ev.to[1] ? { id: mover.id, dr: ev.from[0] - ev.to[0], dc: ev.from[1] - ev.to[1] } : null;
     if (ui.slide) ui.arrive = null;
     // The horrors' last move stays drawn on the board (a trail from where it started) until you move.
     if (ev.side === 'enemy' && ev.from && ev.to && !ev.action) ui.foeMove = { from: ev.from, to: ev.to };
@@ -858,18 +858,21 @@
       const res = ev.attack.result, s = cd.offsetWidth;
       const dx = (ev.to[1] - ev.from[1]) * s, dy = (ev.to[0] - ev.from[0]) * s, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       const housing = board.closest('.housing') || board;
-      A.classList.remove('carried', 'selected', 'flip', 'arrive', 'slide');
+      const dragged = A.classList.contains('carried');
+      A.classList.remove('carried', 'flip', 'arrive', 'slide');
+      A.classList.add('acting');
       A.style.zIndex = 30; ca.style.zIndex = 30;
       const p2 = `translate(${-ux * 8}px,${-uy * 8 - 8}px)`, p3 = `translate(${dx - ux * s * .5}px,${dy - uy * s * .5 - 4}px)`;
-      // Lift and draw back, then lunge.
-      await sAnim(A, [{ transform: 'none' }, { transform: p2 }], 80, 'cubic-bezier(.2,.9,.3,1)');
-      await sAnim(A, [{ transform: p2 }, { transform: p3 }], 70, 'cubic-bezier(.7,0,1,.6)');
+      // Lift and draw back, then lunge: one motion (a dragged piece was already in the air: it only lunges).
+      if (dragged) await sAnim(A, [{ transform: 'none' }, { transform: p3 }], 90, 'cubic-bezier(.5,0,1,.7)');
+      else await sAnim(A, [{ transform: 'none', easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: p2, offset: .5, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: p3 }], 160);
       // Contact: a white frame, held for a beat.
       const ra = cd.getBoundingClientRect(), mx = ra.left + ra.width / 2 - ux * s * .5, my = ra.top + ra.height / 2 - uy * s * .5;
-      A.style.filter = D.style.filter = 'brightness(0) invert(1)';
+      const sprites = [...A.querySelectorAll('.spr'), ...D.querySelectorAll('.spr')];
+      sprites.forEach(e => { e.style.filter = 'brightness(0) invert(1)'; });
       SND.play('select');
       await sWait(60);
-      A.style.filter = D.style.filter = '';
+      sprites.forEach(e => { e.style.filter = ''; });
       fxShake(housing, 8);
       fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], 10, s * .5);
       // A hidden piece turns over.
@@ -907,8 +910,8 @@
       fxShake(housing, 4);
       await sWait(110);
       if (res === 'attacker' || res === 'capture') {
-        await sAnim(A, [{ transform: p3 }, { transform: `translate(${dx}px,${dy - 6}px)` }, { transform: `translate(${dx}px,${dy}px)` }], 130, 'cubic-bezier(.3,1.5,.6,1)');
-        await sAnim(A, [{ transform: `translate(${dx}px,${dy}px) scale(1.1,.88)` }, { transform: `translate(${dx}px,${dy}px)` }], 70, 'ease-out');
+        await sAnim(A, [{ transform: p3, easing: 'cubic-bezier(.3,.8,.5,1)' }, { transform: `translate(${dx}px,${dy - 6}px)`, offset: .45, easing: 'ease-in' },
+          { transform: `translate(${dx}px,${dy}px) scale(1.1,.88)`, offset: .75, easing: 'ease-out' }, { transform: `translate(${dx}px,${dy}px)` }], 200);
         if (!SCENE.skip) fxPixels(ra.left + ra.width / 2, ra.top + ra.height * .84, ['#857b6c', '#5c4e3c'], 6, s * .3);
       } else if (res === 'withdrew') {
         await sAnim(A, [{ transform: p3 }, { transform: 'translate(0,-6px)' }, { transform: 'none' }], 170, 'cubic-bezier(.3,1.4,.6,1)');
@@ -1465,7 +1468,8 @@
     if (ui.dragId === p.id) extra.push('carried');
     // Each figure idles at its own pace (and a horror faces its own way), from a hash of its id: steady across renders.
     const h = idHash(p.id);
-    let st = `--d:${(-h * 3).toFixed(2)}s;--bt:${(1.3 + h * .9).toFixed(2)}s`;
+    const bt = 1.3 + h * .9;
+    let st = `--d:${(-((performance.now() / 1000 + h * 3) % bt)).toFixed(2)}s;--bt:${bt.toFixed(2)}s`;
     if (p.owner === 'enemy' && h > .5) extra.push('mir');
     if (ui.slide && ui.slide.id === p.id) {
       const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc);
