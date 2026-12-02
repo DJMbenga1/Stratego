@@ -82,7 +82,8 @@ and contrast. Lantern light over the board was turned down: both armies and the 
 - **Movement is eased** (the exception to steps): a move slides with a small hop and overshoot and lands with a
   squash and a puff of dust; a horror's piece lifts and waits a moment before it moves, so you see it coming.
   Sprites stay whole and pixelated while they move.
-- **An attack is a short scene** (about 1.5 s, `playClash` in `js/ui.js`): the attacker lifts, draws back and
+- **An attack is a short scene** (under a second, a little longer when a hidden piece turns over; `playClash` in
+  `js/ui.js`; the owner found 1.5 s clunky): the attacker lifts, draws back and
   lunges; everything holds on a white frame for a beat; a hidden piece turns over; both ranks slam up large
   ("7 vs 6"); the loser breaks into pixel chunks with a word (Destroyed, Lost, Both fall) and the winner lands.
   The game state is already decided; a click or a key skips to the end; the board does not redraw meanwhile.

@@ -52,6 +52,11 @@ The owner found the game flat next to Slay the Spire, Balatro and Into the Breac
 - **Motion**: `.piece.slide` eased with a hop, overshoot and `land` squash (`--sq` squares), `.piece.foe.slide` lifts and waits first (`slide-wary`), `landDust` after the slide; `floatCards` and `tiltCard` for offer cards.
 - **Contrast**: `body.infight::before` darkens the room, the board brightens, the housing has a hard shadow, `boardMotes` drift over the board. The army columns are untouched.
 
+## Trust the players, a forgiving drag, quicker motion (2 Dec 2026, later)
+- **Deduction help is off by default** (owner: no pencil marks and no "It could be" on the hover unless chosen; trust players more). `settings.deduce` defaults to `'off'`; a setting saved before (`settings.v < 2`) is reset to off once. Pencil marks and odds stay in Settings. With it off, a hidden horror's card shows only its facts (no "Deduction help is off" line).
+- **Drag** (`aimedMove` in `bind`): dropped on a square the piece can reach, it goes there; dropped anywhere else, it takes the legal move closest to where the pointer let go within about 40 degrees of the drag's line (a drag under a third of a square counts for nothing).
+- **Quicker**: the clash scene runs about 0.8 s (1 s with a reveal), the horrors answer sooner (380 ms after a move, 140 ms after a scene), slides take 110 ms + 70 ms a square (a horror's 300 ms + 70 ms, its pause included).
+
 ## The owner's decisions, in order (why things are the way they are)
 1. Lovecraftian pixel art; then Wrenhaven's lore, six floors and its horrors.
 2. Full mouse and keyboard control. Name: "None of Us May Wake".

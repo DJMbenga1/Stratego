@@ -1114,8 +1114,8 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
  * Eased, with a small hop, a little overshoot and a squash as it lands; ui.js puts a puff of dust under it. A
  * horror's piece lifts and waits a moment first, so you see its move coming. --sq is the squares crossed. */
 .cell.sliding { z-index: 6; }
-.piece.slide { transform-origin: 50% 90%; animation: slide calc(170ms + var(--sq, 1) * 90ms) linear, land 120ms ease-out calc(170ms + var(--sq, 1) * 90ms); }
-.piece.foe.slide { animation: slide-wary calc(560ms + var(--sq, 1) * 90ms) linear, land 120ms ease-out calc(560ms + var(--sq, 1) * 90ms); }
+.piece.slide { transform-origin: 50% 90%; animation: slide calc(110ms + var(--sq, 1) * 70ms) linear, land 90ms ease-out calc(110ms + var(--sq, 1) * 70ms); }
+.piece.foe.slide { animation: slide-wary calc(300ms + var(--sq, 1) * 70ms) linear, land 90ms ease-out calc(300ms + var(--sq, 1) * 70ms); }
 @keyframes slide {
   0% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
   45% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
@@ -1124,9 +1124,9 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 }
 @keyframes slide-wary {
   0% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  16% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); }
-  52% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
-  76% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  18% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); }
+  40% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  70% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
   92% { transform: translate(calc(var(--dc) * var(--cell) * -.04), calc(var(--dr) * var(--cell) * -.04)); animation-timing-function: ease-out; }
   100% { transform: none; }
 }

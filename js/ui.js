@@ -40,7 +40,11 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
-  const settings = Object.assign({ deduce: 'marks', enemyView: false, sound: true, }, store.get('facedown.settings', {}));
+  // Deduction help is off by default (owner, 2 Dec 2026: trust the players; pencil marks and odds are options).
+  // A setting saved before then (v < 2) had marks on by default, so it starts off once.
+  const savedSettings = store.get('facedown.settings', null);
+  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true }, savedSettings || {}, { v: 2 });
+  if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {} }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
   const saveSettings = () => store.set('facedown.settings', settings);
@@ -56,7 +60,7 @@
     battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
     attack: () => 'Red rings are attacks; clicking one attacks at once. The badge on each shows your odds, and the letters on a hidden horror are what it could still be. Point at one to see what your attack would do against each.',
-    reveal: () => 'Now you know that one, and the pencil letters on the others narrow. Attacking is the only sure way to learn what a horror is.',
+    reveal: () => 'Now you know that one. Attacking is the only sure way to learn what a horror is.',
     notes: () => 'Keep your own notes: right-click a hidden horror (a long press on a touch screen, or K on the keyboard cursor) to tag a guess in its corner (a rank, T for a trap, B for the book, or ?) or strike pencil letters you have ruled out. Type a rank on the pad to tag it at once. The game never reads your notes. The horrors’ last move stays drawn in violet until you move: brackets where it started and ended, dots on the squares it crossed.',
     moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}: those letters are struck off it.`,
     trap: () => `${articleFor(E('mine'))} ${E('mine')}: only your 3, the ${P('sapper')}, can clear one. Anything else that attacks it is destroyed.`,
@@ -485,12 +489,12 @@
     handleEvent(ev, before, note);
     if (g.phase === 'battle' && g.turn === 'enemy' && !ui.woke) {
       const t = ++fightToken;
-      setTimeout(() => enemyTurn(t), ev.attack ? 1350 : 600);
+      setTimeout(() => enemyTurn(t), ev.attack ? 200 : 380);
     }
   }
 
   function enemyTurn(t) {
-    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t), 450)); return; }
+    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t), 140)); return; }
     const g = run && run.fight && run.fight.game;
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
     const before = snapshot();
@@ -499,7 +503,7 @@
     const again = g.phase === 'battle' && g.turn === 'enemy';
     ui.busy = again;
     handleEvent(ev, before, '');
-    if (again && !ui.woke) setTimeout(() => enemyTurn(t), 1100);
+    if (again && !ui.woke) setTimeout(() => enemyTurn(t), 700);
   }
 
   function snapshot() {
@@ -830,7 +834,7 @@
     e.style.left = Math.round(x) + 'px'; e.style.top = Math.round(y) + 'px'; fxLayer().append(e);
     e.animate([{ transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.92)', opacity: 1, offset: .2 },
       { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-75%)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-95%)', opacity: 0 }],
-      { duration: 1250, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+      { duration: 1000, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
   }
   function fxShake(el, mag) {
     const kf = [];
@@ -856,28 +860,28 @@
       const housing = board.closest('.housing') || board;
       A.classList.remove('carried', 'selected', 'flip', 'arrive', 'slide');
       A.style.zIndex = 30; ca.style.zIndex = 30;
-      const p1 = 'translate(0,-10px)', p2 = `translate(${-ux * 10}px,${-uy * 10 - 8}px)`, p3 = `translate(${dx - ux * s * .5}px,${dy - uy * s * .5 - 4}px)`;
-      // Lift, draw back, lunge.
-      await sAnim(A, [{ transform: 'none' }, { transform: p1 }], 120, 'cubic-bezier(.2,.9,.3,1)');
-      await sAnim(A, [{ transform: p1 }, { transform: p2 }], 120, 'ease-in-out');
-      await sAnim(A, [{ transform: p2 }, { transform: p3 }], 80, 'cubic-bezier(.7,0,1,.6)');
+      const p2 = `translate(${-ux * 8}px,${-uy * 8 - 8}px)`, p3 = `translate(${dx - ux * s * .5}px,${dy - uy * s * .5 - 4}px)`;
+      // Lift and draw back, then lunge.
+      await sAnim(A, [{ transform: 'none' }, { transform: p2 }], 80, 'cubic-bezier(.2,.9,.3,1)');
+      await sAnim(A, [{ transform: p2 }, { transform: p3 }], 70, 'cubic-bezier(.7,0,1,.6)');
       // Contact: a white frame, held for a beat.
       const ra = cd.getBoundingClientRect(), mx = ra.left + ra.width / 2 - ux * s * .5, my = ra.top + ra.height / 2 - uy * s * .5;
       A.style.filter = D.style.filter = 'brightness(0) invert(1)';
       SND.play('select');
-      await sWait(100);
+      await sWait(60);
       A.style.filter = D.style.filter = '';
       fxShake(housing, 8);
       fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], 10, s * .5);
       // A hidden piece turns over.
       const turn = async (el, p, type) => {
-        await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 80, 'ease-in');
+        await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 50, 'ease-in');
         el.className = el.className.replace(/\b(hidden|deduced|unveiled)\b/g, '');
         el.innerHTML = STAND + unitSpr(p.owner, type) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
-        await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 140, 'ease-out');
+        await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 90, 'ease-out');
       };
-      if (ev.side === 'player' && !ev.attack.defWasRevealed) await turn(D, def, ev.attack.defType);
-      else if (ev.side === 'enemy' && !ev.wasRevealed) await turn(A, att, ev.type);
+      const unseen = ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed;
+      if (ev.side === 'player' && unseen) await turn(D, def, ev.attack.defType);
+      else if (ev.side === 'enemy' && unseen) await turn(A, att, ev.type);
       // Both ranks, large: yours on the left, theirs on the right.
       const mine = ev.side === 'player', yT = mine ? ev.type : ev.attack.defType, tT = mine ? ev.attack.defType : ev.type;
       const vs = document.createElement('div'); vs.className = 'fx-vs';
@@ -885,14 +889,14 @@
       const top = Math.min(ra.top, ra.top - uy * s);
       vs.style.left = Math.round(Math.min(innerWidth - 110, Math.max(110, mx))) + 'px'; vs.style.top = Math.round(Math.max(40, top - 6)) + 'px';
       fxLayer().append(vs);
-      await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 180, 'ease-out');
-      await sWait(360);
+      await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 110, 'ease-out');
+      await sWait(unseen ? 240 : 150);
       const yLost = mine ? (res === 'defender' || res === 'both') : (res === 'attacker' || res === 'capture' || res === 'both');
       const tLost = mine ? (res === 'attacker' || res === 'capture' || res === 'both') : (res === 'defender' || res === 'both');
       const bs = vs.querySelectorAll('b');
       if (yLost) bs[0].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 220, fill: 'forwards' });
       if (tLost) bs[1].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 220, fill: 'forwards' });
-      setTimeout(() => vs.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(() => vs.remove(), () => vs.remove()), SCENE.skip ? 0 : 420);
+      setTimeout(() => vs.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.then(() => vs.remove(), () => vs.remove()), SCENE.skip ? 0 : 300);
       // The loser breaks; the word says how it went.
       if (res === 'attacker' || res === 'capture') fxShatter(D);
       else if (res === 'defender') fxShatter(A);
@@ -901,17 +905,17 @@
       const { word, cls } = clashWord(ev);
       fxWord(mx, my, word, cls);
       fxShake(housing, 4);
-      await sWait(240);
+      await sWait(110);
       if (res === 'attacker' || res === 'capture') {
-        await sAnim(A, [{ transform: p3 }, { transform: `translate(${dx}px,${dy - 6}px)` }, { transform: `translate(${dx}px,${dy}px)` }], 200, 'cubic-bezier(.3,1.5,.6,1)');
-        await sAnim(A, [{ transform: `translate(${dx}px,${dy}px) scale(1.1,.88)` }, { transform: `translate(${dx}px,${dy}px)` }], 100, 'ease-out');
+        await sAnim(A, [{ transform: p3 }, { transform: `translate(${dx}px,${dy - 6}px)` }, { transform: `translate(${dx}px,${dy}px)` }], 130, 'cubic-bezier(.3,1.5,.6,1)');
+        await sAnim(A, [{ transform: `translate(${dx}px,${dy}px) scale(1.1,.88)` }, { transform: `translate(${dx}px,${dy}px)` }], 70, 'ease-out');
         if (!SCENE.skip) fxPixels(ra.left + ra.width / 2, ra.top + ra.height * .84, ['#857b6c', '#5c4e3c'], 6, s * .3);
       } else if (res === 'withdrew') {
-        await sAnim(A, [{ transform: p3 }, { transform: 'translate(0,-6px)' }, { transform: 'none' }], 260, 'cubic-bezier(.3,1.4,.6,1)');
+        await sAnim(A, [{ transform: p3 }, { transform: 'translate(0,-6px)' }, { transform: 'none' }], 170, 'cubic-bezier(.3,1.4,.6,1)');
       } else if (res === 'defender') {
-        await sAnim(D, [{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], 200, 'ease-out');
+        await sAnim(D, [{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], 130, 'ease-out');
       }
-      await sWait(160);
+      await sWait(40);
       SCENE.anims.clear();
       return { ids: [att.id, def.id] };
     })();
@@ -922,7 +926,7 @@
   function landDust(id) {
     const p = byId(id), el = p && document.querySelector(`.cell[data-r="${p.r}"][data-c="${p.c}"]`);
     if (!el) return;
-    const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc), wait = (p.owner === 'enemy' ? 560 : 170) + d * 90;
+    const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc), wait = (p.owner === 'enemy' ? 300 : 110) + d * 70;
     setTimeout(() => {
       if (!el.isConnected) return;
       const r = el.getBoundingClientRect();
@@ -2086,7 +2090,7 @@
       const inRun = page === 'run' && run;
       body = `<h2>Settings</h2>
         <label class="field" for="opt-deduce"><span>Deduction help</span><select id="opt-deduce" data-set="deduce">
-          <option value="off" ${settings.deduce === 'off' ? 'selected' : ''}>Off: remember it yourself</option>
+          <option value="off" ${settings.deduce === 'off' ? 'selected' : ''}>Off</option>
           <option value="marks" ${settings.deduce === 'marks' ? 'selected' : ''}>Pencil marks</option>
           <option value="odds" ${settings.deduce === 'odds' ? 'selected' : ''}>Pencil marks and odds</option></select></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
@@ -2125,7 +2129,7 @@
         <h3>Finding out what they are</h3>
         <ul><li>The only sure way is to attack. That is the whole game: spend weak pieces to find their strong ones, and hide your own strong ones until they matter.</li>
           <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}.</li>
-          <li><b>Pencil marks</b> on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
+          <li><b>Deduction help</b> (Settings, off at first): pencil marks on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
           <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves).</li>
           <li><b>Trades</b> (Sleight; Counterintelligence, Covered Pit, Elastic Defense and Shell Game on I): pieces that may have traded places go face down, and what each side knew of them is kept only where it is still true of all of them, with a note that at least one of them is the rank it had seen. A <b>Feint</b> (V) puts them face down untraded; nobody else can tell. A trap trades only by Covered Pit, and a book only by Elastic Defense, once a fight, while it is hidden. Under False Colors any face shown at the start may be a trap: the marks say so.</li></ul>
         <h3>Nerve</h3>
@@ -2282,7 +2286,6 @@
     if (mode === 'marks' && b) body += `<div class="tip-sub">${b.cands.length === 1 ? 'Deduced' : 'It could be'}</div>${candsHtml(b)}`;
     else if (mode === 'odds' && b) body += `<div class="tip-sub">Odds, from what you’ve seen</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(pl('enemy', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
     else if (mad()) body += '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
-    else body += '<p class="muted">Deduction help is off. Attack it to find out.</p>';
     return body + attackTip(p, b);
   }
   /* With one of your pieces selected and this horror in its reach: what the attack would do. Against a
@@ -2348,7 +2351,7 @@
       const odds = hidden.map(p => [p, b.pieces[p.id] ? b.pieces[p.id].probs[t] || 0 : 0]).filter(x => x[1] > 0.005).sort((x, y) => y[1] - x[1]);
       notes = `<div class="tip-sub">Most likely squares</div>${odds.length ? `<ul class="tip-odds">${odds.slice(0, 8).map(([p, v]) => `<li>${sq([p.r, p.c])} <b>${pct(v)}</b></li>`).join('')}</ul>` : '<p>No square left for it.</p>'}`;
     } else if (mad()) notes = '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
-    else notes = '<p class="muted">Deduction help is off. Attack to find out.</p>';
+    else notes = '';
     return tipHead('foe hidden-kind', unitSpr('enemy', t), esc(pl('enemy', t)), 'A horror not found yet · ' + kindWord(t)) + rulesList('enemy', t) + typeRuled(t) + facts + notes;
   }
   /* The move's whole report, for the details-card slot: every sentence whole, the most important first. */
@@ -2847,7 +2850,8 @@
       const battle = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.prodMode && !ui.tradeMode && !ui.sleightMode && Engine.movesFor(g, p).length;
       const setup = g.phase === 'deploy' && !ui.maskMode;
       if (!battle && !setup) return;
-      drag = { x: e.clientX, y: e.clientY, r: p.r, c: p.c, id: p.id, on: false, setup, size: c.getBoundingClientRect().width };
+      const cr = c.getBoundingClientRect();
+      drag = { x: e.clientX, y: e.clientY, r: p.r, c: p.c, id: p.id, on: false, setup, size: cr.width, cx: cr.left + cr.width / 2, cy: cr.top + cr.height / 2 };
     }
     document.addEventListener('pointermove', e => {
       if (!drag) return;
@@ -2873,19 +2877,37 @@
       if (!d || !d.on) return;
       const gh = $('#dragghost'); if (gh) gh.remove();
       ui.dragId = null; eatClick();
-      const at = document.elementFromPoint(e.clientX, e.clientY), c = at && at.closest('.cell');
+      const at = document.elementFromPoint(e.clientX, e.clientY), c = at && at.closest('.board .cell');
       const g = game();
-      if (c && g) {
-        const r = +c.dataset.r, cc = +c.dataset.c;
-        if (d.setup) {
+      if (!g) return render();
+      if (d.setup) {
+        if (c) {
+          const r = +c.dataset.r, cc = +c.dataset.c;
           if (Engine.inZone(g, 'player', r, cc) && !(r === d.r && cc === d.c)) { Engine.swapInZone(g, 'player', { r: d.r, c: d.c }, { r, c: cc }); ui.deploySel = null; SND.play('move'); }
-          return render();
         }
-        const p = byId(d.id), mv = p && Engine.movesFor(g, p).find(m => m.r === r && m.c === cc);
-        if (mv) return playerMove(mv);
+        return render();
       }
+      // Dropped on a square it can reach, it goes there; dropped anywhere else, it goes the way it was thrown.
+      const p = byId(d.id), moves = p ? Engine.movesFor(g, p) : [];
+      const mv = (c && moves.find(m => m.r === +c.dataset.r && m.c === +c.dataset.c)) || aimedMove(moves, d, e);
+      if (mv) return playerMove(mv);
       render();
     });
+    /* The move a drag points at: the pointer's offset from the piece's square, in squares, against each legal
+     * move's. A drag shorter than a third of a square points nowhere; a move more than about 40 degrees off the
+     * drag's line is not meant; of the rest, the one whose square is nearest where the pointer let go. */
+    function aimedMove(moves, d, e) {
+      const vx = (e.clientX - d.cx) / d.size, vy = (e.clientY - d.cy) / d.size, len = Math.hypot(vx, vy);
+      if (len < 0.34) return null;
+      let best = null, bestD = Infinity;
+      for (const m of moves) {
+        const ux = m.c - d.c, uy = m.r - d.r, ul = Math.hypot(ux, uy);
+        if (!ul || (vx * ux + vy * uy) / (len * ul) < 0.76) continue;
+        const dist = Math.hypot(vx - ux, vy - uy);
+        if (dist < bestD) { best = m; bestD = dist; }
+      }
+      return best;
+    }
     document.addEventListener('pointercancel', () => { if (drag && drag.on) { const gh = $('#dragghost'); if (gh) gh.remove(); ui.dragId = null; render(); } drag = null; });
 
     /* One click: pointing at an empty square only one of your pieces can step to shows which piece will go (its
@@ -2909,7 +2931,6 @@
     if (!reduced) {
       setInterval(() => document.body.classList.toggle('frame2'), 650);
       setInterval(() => { if (document.querySelector('.map canvas.paths')) { pathPhase = (pathPhase + 5) % 6; drawPaths(); } }, 220);
-      // Hidden horrors close their eyes together, briefly, every few seconds.
       // The hidden horrors blink one at a time, each on its own moment, so they never read as a row of clones.
       setInterval(() => {
         const all = document.querySelectorAll('.spr.f1.blinker');
