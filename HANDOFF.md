@@ -44,11 +44,12 @@ The owner wanted more uniqueness (the Works powering up its 6s and 7s, the Kenne
 
 ## Designed and approved, waiting to be built (2 Dec 2026)
 In this order; each is a pass with its own design in `docs/`:
-1. **Stacking** (`docs/STACKING.md`): every relic and ability can be held any number of times, with additive or multiplicative effects; a held copy makes the same offer about a fifth less likely; two rare doublers, the Twin Glass (relics) and the Copying Press (abilities). The owner approved every default (the Witch Bottle becomes charges at 110, 165, 250 silver; curses are never doubled). **Built** (all ten stages; see "Stacking pass, core stage", "rules stage" and "doublers stage" below); the owner playtests it.
+1. **Stacking** (`docs/STACKING.md`, BUILT 2 Dec 2026): every relic and ability can be held any number of times, with additive or multiplicative effects; a held copy makes the same offer about a fifth less likely; two rare doublers, the Twin Glass (relics) and the Copying Press (abilities). The owner approved every default (the Witch Bottle becomes charges at 110, 165, 250 silver; curses are never doubled). **Built** (all ten stages; see "Stacking pass, core stage", "rules stage" and "doublers stage" below); the owner playtests it.
 2. **The horrors' AI** (`docs/AI.md`): no moth reflex, a Lullaby (their Volume) placed by six layouts with decoys, sound play, then an honest look-ahead from Floor II's master; skill rises with the floor; never cheats.
 3. **Ordeals** (`docs/ORDEALS.md`): Balatro-style master modifiers, 26 of them, one dealt to each master and shown from the floor's first room; the owner's Frost and Looking-Glass included; approved with both defaults.
 4. **Terrors 1-5 per expedition** (`docs/TERRORS.md`, section 14 overrides the rest): Crowded Halls, Lean Nights, Sealed Ordeals, The Host Swells, Two Ordeals; they stack; a win opens the next for that expedition; old Depth carries over. With them: the host curve and longer floors (rows of rooms I 3, II-III 4, IV-VI 5). Calibration: hard but not impossible, Floor VI the wall, Terror 5 really hard.
-5. Then the rest of `docs/ROGUELIKE.md` (pass 7 on). The owner playtests balance himself: no bot measurement stages unless he asks.
+5. **Sanity** (`docs/SANITY.md`), after the Ordeals: sanity against silver; every fall costs sanity, the Eyes stare, the Reading Room sells rites, mutations, lore, bargains and pacts for sanity only; the Asylum and the Order use it in their own ways.
+6. Then the rest of `docs/ROGUELIKE.md` (pass 7 on). The owner playtests balance himself: no bot measurement stages unless he asks.
 
 ## UI pass: less on the screen (1 Dec 2026)
 The owner: tips kept resizing the screen and put too much text on it; the board was still too small; expeditions should be a wheel; less clutter, with learning on separate pages.
