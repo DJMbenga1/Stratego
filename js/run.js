@@ -134,8 +134,11 @@
     if (!pl || typeof pl !== 'object' || typeof pl.roles !== 'object' || !pl.roles || Array.isArray(pl.roles)) { delete g.aiPlan; return g; }
     const roles = {};
     for (const id of Object.keys(pl.roles)) if (own(id) && ROLES.indexOf(pl.roles[id]) >= 0) roles[id] = pl.roles[id];
+    const hist = {};
+    if (pl.hist && typeof pl.hist === 'object' && !Array.isArray(pl.hist)) for (const k of Object.keys(pl.hist).slice(-HIST_MAX)) if (/^\d+$/.test(k) && Number.isInteger(pl.hist[k]) && pl.hist[k] > 0) hist[k] = pl.hist[k];
     g.aiPlan = { tpl: typeof pl.tpl === 'string' && C.HORROR_LAYOUTS[pl.tpl] ? pl.tpl : null, volume: own(pl.volume) ? pl.volume : null, roles,
       nests: Array.isArray(pl.nests) ? pl.nests.filter(n => n && Number.isInteger(n.r) && Number.isInteger(n.c)).map(n => ({ r: n.r, c: n.c })) : [] };
+    if (Object.keys(hist).length) g.aiPlan.hist = hist;
     return g;
   }
   /* The migrate chain: each step carries a save up one version, guarded by the version it reads, so a save of
@@ -1374,19 +1377,34 @@
       if (ev) { actionCosts(run, ev); return ev; }
     }
     const why = {};
-    const move = AI.chooseMove(view, { rng, profile, why, plan: g.aiPlan || null });
+    const move = AI.chooseMove(view, { rng, profile, why, plan: g.aiPlan || null, memo: aiMemoLull(run) });
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
     const ev = act(run, move, estimate);
+    // The positions they have made (docs/AI.md 3.8, the endgame's repetition): kept on their own plan, never in a view.
+    if (ev && profile && g.aiPlan) rememberPosition(g);
     // What the horrors weighed, for telemetry (tools/playbot/telemetry.js): never shown on the fight screen.
     if (ev) ev.ai = Object.assign({ skill: profile ? profile.skill : null }, why);
     return ev;
   }
 
+  /* The Lullaby squares the horrors remember this descent (docs/AI.md 3.8, memory): only what their own views showed. */
+  function aiMemoLull(run) {
+    return run && run.mode === 'run' && run.aiMemo && Array.isArray(run.aiMemo.lull) ? run.aiMemo.lull : null;
+  }
+  const HIST_MAX = 120;
+  function rememberPosition(g) {
+    const k = AI.positionKey(Engine.viewFor(g, 'enemy'));
+    const h = g.aiPlan.hist = g.aiPlan.hist && typeof g.aiPlan.hist === 'object' ? g.aiPlan.hist : {};
+    h[k] = (h[k] || 0) + 1;
+    const keys = Object.keys(h);
+    if (keys.length > HIST_MAX) for (const x of keys.slice(0, keys.length - HIST_MAX)) delete h[x];
+  }
+
   /* What the enemy believed about each of your pieces at the end. */
-  function enemyBeliefs(g, profile) {
+  function enemyBeliefs(g, profile, memo) {
     const view = Engine.viewFor(g, 'enemy');
     // Their weighted guess (docs/AI.md 3.3) when the fight had a profile, the plain marks otherwise.
-    const b = profile ? AI.weighBeliefs(view, AI.beliefs(view), profile) : AI.beliefs(view);
+    const b = profile ? AI.weighBeliefs(view, AI.beliefs(view), profile, memo) : AI.beliefs(view);
     return g.pieces.filter(p => p.owner === 'player').map(p => {
       const seen = view.pieces.find(x => x.id === p.id);
       let top = null, prob = 0;
@@ -1407,7 +1425,7 @@
     const won = g.winner === 'player';
     const summary = { won, draw: g.winner === 'draw', reason: g.reason, kind: f.kind, boss: f.boss, name: f.name,
       fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost, steels: f.steels || 0, steelPaid: f.steelPaid || 0, dispatches: f.dispatches || 0, sights: f.sights || 0, sightPaid: f.sightPaid || 0, shaken: !!(f.game && f.game.mods && f.game.mods.player.shaken),
-      beliefs: enemyBeliefs(g, run.fight ? aiProfile(run) : null), turns: g.turnCount, fired: firedList(f),
+      beliefs: enemyBeliefs(g, run.fight ? aiProfile(run) : null, aiMemoLull(run)), turns: g.turnCount, fired: firedList(f),
       woke: !!g.awake, turnWoke: g.awake ? g.wokeTurn || null : null };
     // How they played (the end card's line): their layout, once the fight is over.
     if (g.aiPlan && C.HORROR_LAYOUTS[g.aiPlan.tpl]) summary.layout = g.aiPlan.tpl;
@@ -2150,7 +2168,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
-    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight, aiProfile, aiSkill, aiRng,
+    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight, aiProfile, aiSkill, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,

@@ -439,6 +439,26 @@
   const MOTH = { base: 1.6, perHidden: 0.8, reserve: 1.4, reserveBar: 0.6, screen: 1.0, screenNear: 4, stay: 0.6, stayTurns: 30, gateDrop: 1.0 };
   const GUARD = { flat: 0.8, near: 3, k: 0.5, kMin: 0.15 };
   const HUNT = { dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
+  // Sound play (P5; docs/AI.md 3.7-3.8 and "As built"). seven: a quiet step of the 7 beside a hidden piece that may beat
+  // it costs that chance times its worth; once the 1s are in the falls the 7 presses twice as hard.
+  const SEVEN = { danger: 0.10, k: 11, revealed: 1.0, aggr: 2 };
+  // clock: behind with fewer than `press` turns left, attacks and advances are pushed and a fight is worth `share`
+  // times the lead it moves; ahead with fewer than `hold` left (Holding), losses cost more and the Volume draws its
+  // pieces home. Hunting: at most huntN pieces of theirs are likelier than huntP to be the Lullaby.
+  const CLOCK = { press: 15, aggrDiv: 10, share: 20, lossCut: 0.5, down: 0.25, hold: 20, holdLoss: 1.5, holdHome: 0.3, holdNear: 2, timerGuard: 2, huntP: 0.15, huntN: 3, huntMass: 0.6, huntPull: 1.5 };
+  // bluff: feint guards at the decoy nests, a bold cheap piece, and the hidden 7 kept hidden.
+  const BLUFF = { feint: 0.6, bold: 0.15, boldWorth: 2.5, boldBits: 1.5, boldPrey: 5, sevenHide: 2.5 };
+  // memory: a square where their Volume was seen earlier this descent, or one beside it, leans the prior.
+  const MEMORY = { same: 0.5, near: 0.25, max: 2 };
+  // endgame: from `movers` movers or fewer on either side, or from turn `turn`: the hunter, trades by the lead, and no
+  // position made a third time.
+  const ENDGAME = { movers: 5, turn: 40, path: 0.4, mine: 0.25, likely: 0.1, lead: 10, repeat: 0.5, seen: 2 };
+  // twists (masters): known pieces used before their own shuffle, losses cheaper before a mend, a piece just named by
+  // a vigil, lamp or follower struck, and a loss that would wake the master (or a kill, for the Mourner) weighed so.
+  const TWIST = { known: 0.3, mend: 2, mendLoss: 0.8, named: 0.4, wakeLoss: 0.7, wakeKill: 0.5 };
+  // Signatures read from the public view: once the Jemmy is spent, one of their hidden pieces off the back row is known
+  // to the player, they cannot tell which, so each keeps a little less cover.
+  const SIGN = { jemmy: 0.85 };
 
   const AGGRESSION = { warlord: 0.10, captain: 0.12, colonel: 0.11, major: 0.10, sapper: 0.05, runner: 0.06, seer: 0.03, assassin: 0.02, martyr: 0.07 };
   const HIDE_COST = { warlord: 1.4, captain: 0.7, colonel: 0.55, major: 0.45, sapper: 0.4, runner: 0.15, seer: 0.3, assassin: 1.0, martyr: 0.5 };
@@ -550,6 +570,73 @@
     return { code, out: (att, def, a, d, attAt, defAt, gone) => RCODE[code(att, def, a, d, attAt, defAt, gone)] };
   }
 
+  /* ---------- Sound play: the situation (docs/AI.md 3.7-3.8, P5) ----------
+   * Everything here is read from the view alone: the turn and the limit, the shares of strength standing (public
+   * counts), the falls, the masters' twist counters and wake, and the horrors' own (weighted) marks. */
+  // Movers a side has left by the public counts: its army less its fallen movers, and a Kennel's pieces still waiting.
+  function moversLeft(view, side) {
+    const left = Object.assign({}, view.armies[side]);
+    for (const p of view.pieces) if (p.owner === side && !p.alive && p.type) left[p.type] = (left[p.type] || 0) - 1;
+    let n = 0;
+    for (const t in left) if (INFO[t] && INFO[t].mover) n += Math.max(0, left[t]);
+    const ken = view.mods[side] && view.mods[side].kennel;
+    if (Array.isArray(ken)) { const out = (view.memo && view.memo[side] && view.memo[side].kennel && view.memo[side].kennel.out) || 0; n += Math.max(0, ken.length - out); }
+    return n;
+  }
+  function leftOf(view, side, t) {
+    let n = (view.armies[side] && view.armies[side][t]) || 0;
+    for (const p of view.pieces) if (p.owner === side && !p.alive && p.type === t) n--;
+    return n;
+  }
+  // The masters' twists by the public counters: how many of the horrors' own moves until each fires (1: at the end of
+  // this move), as Engine.checkEnd counts them.
+  function twistsDue(view) {
+    const out = [];
+    if (view.side !== 'enemy') return out;
+    const since = ((view.moves && view.moves.enemy) || 0) - (view.awake ? view.awakeAt || 0 : 0);
+    for (const t of view.twists || []) if (t.every > 0) out.push({ kind: t.kind, k: t.every - (((since % t.every) + t.every) % t.every) });
+    return out;
+  }
+  function situation(view, belief, P) {
+    const me = view.side, opp = Engine.opponent(me);
+    const L = new Set((P && P.layers) || []);
+    const turn = view.turnCount || 0, T = (view.maxTurns || 60) - turn;
+    const sMe = Engine.shareOfView(view, me), sOpp = Engine.shareOfView(view, opp);
+    // A drawn fight is the player's loss, so even shares are the horrors' lead. A master that wins by its timer (the
+    // Climber, a public twist) is always ahead.
+    const timer = me === 'enemy' && (view.twists || []).some(t => t.kind === 'timer');
+    const ahead = timer || (me === 'enemy' ? sMe >= sOpp - 1e-9 : sMe > sOpp + 1e-9);
+    // Hunting: they have narrowed the Lullaby down to a few pieces (at most huntN likelier than huntP, holding huntMass of
+    // its chance between them).
+    let cands = 0, mass = 0;
+    for (const q of view.pieces) if (q.owner === opp && q.alive) { const b = Deduce.distOf(belief, q).banner || 0; if (b > CLOCK.huntP) { cands++; mass += b; } }
+    const mMe = moversLeft(view, me), mOpp = moversLeft(view, opp);
+    const endgame = L.has('endgame') && (mMe <= ENDGAME.movers || mOpp <= ENDGAME.movers || turn >= ENDGAME.turn);
+    let phase = ((view.moves && view.moves[me]) || 0) < 6 ? 'opening' : 'middle';
+    if (L.has('clock')) {
+      if ((cands >= 1 && cands <= CLOCK.huntN && mass >= CLOCK.huntMass) || (!ahead && T < CLOCK.press)) phase = 'hunting';
+      else if (ahead && T < CLOCK.hold) phase = 'holding';
+    }
+    // The 1s: gone once the falls show every one of them (the army's count, public); unknown while one may be hidden.
+    const ones = leftOf(view, opp, 'assassin');
+    const oneHidden = ones > 0 && view.pieces.some(q => q.owner === opp && q.alive && (Deduce.distOf(belief, q).assassin || 0) > 0 && !(q.revealed && q.type === 'assassin'));
+    // A master's wake (public: the trigger and its count): one more of what wakes it, and it wakes.
+    let wake = null;
+    if (me === 'enemy' && view.wake && !view.awake) {
+      const left = Engine.wakeLeft(view);
+      if (left === 1) wake = view.wake.when;
+    }
+    return { T, turn, sMe, sOpp, lead: sMe - sOpp, ahead, behind: !ahead, timer, cands, movers: { me: mMe, opp: mOpp }, endgame, phase,
+      oneGone: ones <= 0, oneHidden, wake, due: L.has('twists') ? twistsDue(view) : [] };
+  }
+  /* A position as the horrors remember it (endgame's repetition, g.aiPlan.hist): every living piece and its square. */
+  const posHash = (id, r, c) => Engine.hashOf(id, r, c);
+  function positionKey(view) {
+    let k = 0;
+    for (const p of view.pieces) if (p.alive) k = (k ^ posHash(p.id, p.r, p.c)) >>> 0;
+    return k;
+  }
+
   /* Every legal move with the AI's one-ply score (higher is better for view.side).
    * opts.noise === false scores without the random jitter. */
   function scoreMoves(view, opts) {
@@ -566,7 +653,20 @@
     const on = k => !!(L && L.has(k));
     const belief0 = beliefs(view);
     // base: the horrors' private prior on where the Volume stands reweights their copy of the marks (weighBeliefs).
-    const belief = on('base') ? weighBeliefs(view, belief0, P) : belief0;
+    // memory: Lullaby squares the horrors' own views showed earlier this descent (opts.memo, Run's run.aiMemo.lull).
+    const belief = on('base') ? weighBeliefs(view, belief0, P, opts.memo) : belief0;
+    // Sound play (P5): the turn limit and the shares, the phase, the endgame, the 1s and the masters' twists.
+    const S = P ? situation(view, belief, P) : null;
+    const press = !!(S && on('clock') && S.behind && S.T < CLOCK.press);
+    const hold = !!(S && on('clock') && S.phase === 'holding');
+    const hunting = !!(S && S.phase === 'hunting');
+    const aggrK = press ? 1 + (CLOCK.press - S.T) / CLOCK.aggrDiv : 1;
+    const sevenOn = on('seven'), oneGone = !!(S && S.oneGone);
+    const endOn = !!(S && on('endgame') && S.endgame);
+    const due = (S && S.due) || [];
+    const preShuffle = due.some(d => d.kind === 'shuffle' && d.k === 1);
+    const mendSoon = due.some(d => d.kind === 'mend' && d.k <= TWIST.mend);
+    const wake = S && on('twists') ? S.wake : null;
     const oppAlive = view.pieces.filter(p => p.owner === opp && p.alive);
     const distC = new Map();
     const dist = q => { let d = distC.get(q.id); if (!d) { d = Deduce.distOf(belief, q); distC.set(q.id, d); } return d; };
@@ -581,7 +681,7 @@
       const hiddenOpp = oppAlive.filter(q => !q.revealed || (belief.pieces[q.id] && belief.pieces[q.id].doubted)).length;
       const mine = view.pieces.filter(q => q.owner === me && q.alive && q.type === 'runner').length;
       const sure = oppAlive.some(q => (dist(q).banner || 0) >= MOTH.reserveBar);
-      reserve = mine > 0 && mine <= (P.reserveN || 1) && !sure && laneColumns(view).length > 0;
+      reserve = mine > 0 && mine <= (P.reserveN || 1) && !sure && !hunting && laneColumns(view).length > 0;
       mothVal = MOTH.base + MOTH.perHidden * Math.min(1, hiddenOpp / 10) + (reserve ? MOTH.reserve : 0);
     }
     const val0 = makeValuer(view), valMemo = {};
@@ -630,6 +730,12 @@
     const reachOpp = Engine.stepReach;
     const oppMods = view.mods[opp];
     // Expected loss if my piece p stands at (r,c) and the opponent attacks it.
+    // clock: the other side's Walking Engines (their doctrine, public) rest on even turns; on the turn they rest a 6 or 7
+    // of theirs that is an engine strikes nothing (the rare turn nothing else of theirs could move is not counted).
+    const oppRests = on('clock') && (((view.turnCount || 0) + (me === 'enemy' ? 1 : 0)) % 2 === 0);
+    const restsOpp = (q, ty) => oppRests && Engine.rests(view.mods[opp] || {}, { type: ty, quirks: (q.revealed && q.quirks) || [] });
+    // seven: the revealed 7 is priced at its whole worth where it stands in reach.
+    const revK = p => (sevenOn && p.type === 'warlord' ? SEVEN.revealed : 0.85);
     function threatAt(r, c, p, revealed, ignoreId) {
       const v = val(p.type, me);
       let t = 0;
@@ -650,13 +756,14 @@
           // Beyond one square: a runner, or a kind the other side's public rules let step that far (the pack's
           // dogs, Soft Shoes' 1s: Engine.stepReach).
           if (reach > 1 && reachOpp(oppMods, ty) < reach) continue;
+          if (restsOpp(q, ty)) continue;
           const res = code(q, p, ty, p.type, null, at, ignoreId);
           if (res === 0 || res === 3) pr += dq[ty];
           else if (res === 2) pr += dq[ty] * 0.5;
         }
         t += pr;
       }
-      return Math.min(t, 1) * v * (revealed ? 0.85 : hidW(p));
+      return Math.min(t, 1) * v * (revealed ? revK(p) : hidW(p));
     }
 
     // Last Dispatch held by the other side (docs/ROGUELIKE.md 7): a runner of theirs that falls may show a hidden
@@ -695,11 +802,14 @@
       return A;
     }
     // The pull toward a likely Lullaby: the reference's 2.2, and 0.8 on the weighted marks (docs/AI.md 3.3).
-    const pull = on('base') ? 0.8 : 2.2;
+    // Hunting (clock) leans on it harder.
+    const pull = on('base') ? 0.8 * (hunting ? CLOCK.huntPull : 1) : 2.2;
+    // clock: behind near the limit every advance counts more; seven: once the 1s are gone the 7 presses twice as hard.
+    const aggrOf = t => (AGGRESSION[t] || 0) * aggrK * (sevenOn && oneGone && t === 'warlord' ? SEVEN.aggr : 1);
     function positional(r, c, p, goneId) {
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
-      let v = (AGGRESSION[p.type] || 0) * prog - dispatchRisk(r, c, p);
+      let v = aggrOf(p.type) * prog - dispatchRisk(r, c, p);
       const at = [r, c], myVal = val(p.type, me);
       for (const q of oppAlive) {
         const d = Math.abs(q.r - r) + Math.abs(q.c - c);
@@ -735,7 +845,18 @@
     const hC = new Map();
     const Hp = p => { let h = hC.get(p.id); if (h === undefined) { h = PK ? entropy(Deduce.distOf(PK, asPlayerSees(view, p))) : Hmax; hC.set(p.id, h); } return h; };
     const hidW = p => (on('hunt') ? HUNT.dangerHidden + HUNT.dangerKnown * (1 - Math.min(1, Hp(p) / Hmax)) : 0.45);
-    const hideOf = p => (HIDE_COST[p.type] || 0) * (on('hunt') ? Math.min(1, Hp(p) / Hmax) : 1);
+    // The cover a hidden piece keeps: nothing before the master's own shuffle (twists); halved when behind near the limit
+    // (clock); the hidden 7's dearer while a 1 of theirs may be anywhere (bluff); a little less once the Jemmy is spent.
+    const sevenHide = on('bluff') && S && S.oneHidden;
+    const jemmySpent = !!(P && view.mods[opp] && view.mods[opp].jemmy && view.uses && view.uses[opp] && (view.uses[opp].jemmy || 0) <= 0);
+    const myBackRow = Engine.backRow(view, me);
+    const hideOf = p => {
+      if (preShuffle && on('twists')) return 0;
+      let h = (p.type === 'warlord' && sevenHide ? BLUFF.sevenHide : HIDE_COST[p.type] || 0) * (on('hunt') ? Math.min(1, Hp(p) / Hmax) : 1);
+      if (press) h *= 0.5;
+      if (jemmySpent && p.r !== myBackRow) h *= SIGN.jemmy;
+      return h;
+    };
     // The value of information by rank (docs/AI.md 3.3): what a fight would teach, by how far the target's worth is
     // spread, nearer my officers and Volume and on a piece that has moved; nothing for a likely Volume (that is the
     // capture's own term).
@@ -753,11 +874,12 @@
     // guard (docs/AI.md 3.6): exposure is the sum over their pieces of the chance each can stand beside my Volume (or
     // strike it) next turn, by a step or a clear line, on the board as a move leaves it. K is how far the player can
     // know where my Volume stands (the player model), never less than GUARD.kMin.
-    const adjV = [];
-    if (myBanner) for (const [dr, dc] of Engine.DIRS) { const r = myBanner.r + dr, c = myBanner.c + dc; if (Engine.inBounds(view, r, c) && !Engine.isLake(view, r, c)) adjV.push([r, c]); }
+    const adjOf = sq => { const out = []; for (const [dr, dc] of Engine.DIRS) { const r = sq.r + dr, c = sq.c + dc; if (Engine.inBounds(view, r, c) && !Engine.isLake(view, r, c)) out.push([r, c]); } return out; };
+    const adjV = myBanner ? adjOf(myBanner) : [];
     const Kv = myBanner && PK ? Math.max(GUARD.kMin, Deduce.distOf(PK, asPlayerSees(view, myBanner)).banner || 0) : GUARD.kMin;
-    function exposure(from, to, mover, gone) {
-      if (!myBanner) return 0;
+    function exposure(from, to, mover, gone, adj) {
+      adj = adj || adjV;
+      if (!myBanner && adj === adjV) return 0;
       const occ2 = (r, c) => { const i = r * view.cols + c; if (i === to) return mover; if (i === from) return null; return grid[i]; };
       const line = (r1, c1, r2, c2) => {
         const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
@@ -770,7 +892,7 @@
         const pm = pMover(q);
         if (!pm) continue;
         let best = 0;
-        for (const [r, c] of adjV) {
+        for (const [r, c] of adj) {
           const o = occ2(r, c);
           if (o && o.id === q.id) { best = pm; break; }
           if (o) continue;
@@ -783,17 +905,31 @@
       return e;
     }
     const exp0 = on('guard') ? exposure(-1, -1, null, null) : 0;
+    // A piece strapped down (the Restraint: heldTill, public) neither moves nor strikes, so it guards nothing.
+    const heldNow = o => !!(o.heldTill && ((view.moves && view.moves[o.owner]) || 0) < o.heldTill);
     const guarded = (from, to, mover) => adjV.some(([r, c]) => {
       const i = r * view.cols + c, o = i === to ? mover : i === from ? null : grid[i];
-      return o && o.owner === me && INFO[o.type] && INFO[o.type].mover;
+      return o && o.owner === me && INFO[o.type] && INFO[o.type].mover && !(P && heldNow(o));
     });
+    // bluff: the decoy nests are guarded as the Volume is, at BLUFF.feint, while their piece still stands hidden, so
+    // guarding points at no one nest.
+    const plan = P && opts.plan && opts.plan.roles ? opts.plan : null;
+    const feints = [];
+    if (on('bluff') && on('guard') && plan && Array.isArray(plan.nests)) for (const n of plan.nests) {
+      const o = occ(n.r, n.c);
+      if (!o || o.owner !== me || o.revealed || o.type === 'banner') continue;
+      const adj = adjOf(n);
+      feints.push({ adj, e0: exposure(-1, -1, null, null, adj) });
+    }
     const threatNear = myBanner ? oppAlive.some(q => pMover(q) >= 0.5 && Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c) <= GUARD.near) : false;
     function guardCost(p, m) {
       if (!myBanner || p.type === 'banner') return 0;
       const from = p.r * view.cols + p.c, to = m.r * view.cols + m.c;
       let v = 0;
       if (on('guardFlat') && threatNear && !guarded(from, to, p)) v -= GUARD.flat;
-      if (on('guard')) v -= (exposure(from, to, p, m.attack || null) - exp0) * VOLUME_WORTH * GUARD.k * Kv;
+      const tk = S && S.timer ? CLOCK.timerGuard : 1;
+      if (on('guard')) v -= (exposure(from, to, p, m.attack || null) - exp0) * VOLUME_WORTH * GUARD.k * Kv * tk;
+      for (const f of feints) v -= (exposure(from, to, p, m.attack || null, f.adj) - f.e0) * VOLUME_WORTH * GUARD.k * Kv * BLUFF.feint;
       return v;
     }
     // The moth's screen and the reserve's stay (docs/AI.md 3.4): a moth in an open lane in front of its Volume pays for
@@ -813,14 +949,111 @@
     // The plan's stay (docs/AI.md 3.5): a sentinel or a nest's decoy that has never moved nor been shown pays for
     // moving, so that a still piece does not point at the Volume; the price falls away once a piece of theirs that may
     // move stands within STAY.near, from turn STAY.until, or in a phase the later layers name (opts.phase).
-    const plan = P && opts.plan && opts.plan.roles ? opts.plan : null;
+    const phaseLift = opts.phase || hunting || hold || endOn;
     function stayCost(p) {
       const role = plan && plan.roles[p.id];
       if (role !== 'sentinel' && role !== 'decoy') return 0;
-      if (p.revealed || p.moved || turn >= STAY.until || opts.phase) return 0;
+      if (p.revealed || p.moved || turn >= STAY.until || phaseLift) return 0;
       if (oppAlive.some(q => Math.abs(q.r - p.r) + Math.abs(q.c - p.c) <= STAY.near && pMover(q) >= 0.5)) return 0;
       return -(role === 'decoy' ? STAY.decoy : STAY.sentinel);
     }
+
+    // seven: the chance a hidden piece of theirs that may move beats my 7 if it strikes it at (r, c), by the fight table.
+    function oneDanger(q, p, at) {
+      if (!sevenOn || oneGone || q.revealed && !(belief.pieces[q.id] && belief.pieces[q.id].doubted)) return 0;
+      const dq = dist(q);
+      let pr = 0;
+      for (const ty in dq) if (INFO[ty].mover && !restsOpp(q, ty) && code(q, p, ty, p.type, null, at, null) === 0) pr += dq[ty];
+      return pr;
+    }
+    function sevenCost(p, m) {
+      if (!sevenOn || oneGone || p.type !== 'warlord') return 0;
+      let v = 0;
+      const at = [m.r, m.c];
+      for (const q of oppAlive) {
+        if (Math.abs(q.r - m.r) + Math.abs(q.c - m.c) !== 1) continue;
+        const pr = oneDanger(q, p, at);
+        if (pr >= SEVEN.danger) v -= pr * SEVEN.k;
+      }
+      return v;
+    }
+    // The lead a fight moves (clock, endgame): what each side's share of its fielded strength loses (Engine.STRENGTH).
+    const fieldOf = side => { const f = view.strength && view.strength[side]; if (f > 0) return f; let a = 0; for (const t in view.armies[side]) if (INFO[t] && INFO[t].mover) a += (view.armies[side][t] || 0) * (Engine.STRENGTH[t] || 0); return a || 1; };
+    const fMe = P ? fieldOf(me) : 1, fOpp = P ? fieldOf(opp) : 1;
+    const STR = Engine.STRENGTH;
+    // endgame: the hunter is the cheapest mover of mine that beats what the likeliest Lullaby candidate may be (a 3 when
+    // it may be a trap), and every square it closes on the way counts; positions already made twice are avoided.
+    let hunter = null, huntD = null;
+    if (endOn) {
+      let cand = null, cb = 0;
+      for (const q of oppAlive) { const b = dist(q).banner || 0; if (b > cb) { cb = b; cand = q; } }
+      if (cand) {
+        const dq = dist(cand), likely = Object.keys(dq).filter(t => dq[t] >= ENDGAME.likely);
+        const canMove = new Set(moves.map(x => x.pieceId));
+        let best = null, bm = -1, bv = Infinity;
+        for (const p of view.pieces) {
+          if (p.owner !== me || !p.alive || !canMove.has(p.id) || !INFO[p.type].mover) continue;
+          let mass = 0;
+          for (const t of likely) { const r = code(p, cand, p.type, t); if (r === 0 || r === 3) mass += dq[t]; }
+          if ((dq.mine || 0) >= ENDGAME.mine && p.type === 'sapper') mass += 1;
+          const pv = val(p.type, me);
+          if (mass > bm + 1e-9 || (Math.abs(mass - bm) <= 1e-9 && pv < bv)) { best = p; bm = mass; bv = pv; }
+        }
+        if (best && bm > 0) {
+          hunter = best;
+          // Steps to the candidate's square, round water and the other side's pieces (mine stand aside in time).
+          huntD = new Array(view.rows * view.cols).fill(Infinity);
+          const qu = [[cand.r, cand.c]];
+          huntD[cand.r * view.cols + cand.c] = 0;
+          while (qu.length) {
+            const [r, c] = qu.shift(), d = huntD[r * view.cols + c];
+            for (const [dr, dc] of Engine.DIRS) {
+              const nr = r + dr, nc = c + dc;
+              if (!Engine.inBounds(view, nr, nc) || Engine.isLake(view, nr, nc)) continue;
+              const i = nr * view.cols + nc, o = grid[i];
+              if (huntD[i] <= d + 1 || (o && o.owner !== me)) continue;
+              huntD[i] = d + 1; qu.push([nr, nc]);
+            }
+          }
+        }
+      }
+    }
+    const huntStep = (p, m) => {
+      if (!hunter || p.id !== hunter.id) return 0;
+      const a = huntD[p.r * view.cols + p.c], b = huntD[m.r * view.cols + m.c];
+      if (a === Infinity && b === Infinity) return 0;
+      if (b === Infinity) return -ENDGAME.path;
+      if (a === Infinity) return ENDGAME.path;
+      return (a - b) * ENDGAME.path;
+    };
+    const hist = endOn && plan && plan.hist ? plan.hist : null;
+    const key0 = hist ? positionKey(view) : 0;
+    const repeats = (p, m) => {
+      if (!hist) return 0;
+      const k = (key0 ^ posHash(p.id, p.r, p.c) ^ posHash(p.id, m.r, m.c)) >>> 0;
+      return (hist[k] || 0) >= ENDGAME.seen ? -ENDGAME.repeat : 0;
+    };
+    // bluff: a hidden cheap piece the player still reads broadly steps toward a revealed piece of theirs it might
+    // trouble; once beside it the attack is weighed as any other.
+    const prey = on('bluff') ? oppAlive.filter(q => q.revealed && q.type && INFO[q.type].mover && val(q.type, opp) <= BLUFF.boldPrey &&
+      !(belief.pieces[q.id] && belief.pieces[q.id].doubted)) : [];
+    function bold(p, m) {
+      if (!prey.length || p.revealed || val(p.type, me) > BLUFF.boldWorth || Hp(p) < BLUFF.boldBits) return 0;
+      let a = Infinity, b = Infinity;
+      for (const q of prey) { a = Math.min(a, Math.abs(q.r - p.r) + Math.abs(q.c - p.c)); b = Math.min(b, Math.abs(q.r - m.r) + Math.abs(q.c - m.c)); }
+      return a > 1 && b < a ? (a - b) * BLUFF.bold : 0;
+    }
+    // clock, Holding: a quiet move that ends near my own Volume.
+    const holdHome = (p, m) => (hold && myBanner && INFO[p.type].mover && Math.abs(m.r - myBanner.r) + Math.abs(m.c - myBanner.c) <= CLOCK.holdNear &&
+      Math.abs(p.r - myBanner.r) + Math.abs(p.c - myBanner.c) > CLOCK.holdNear ? CLOCK.holdHome : 0);
+    // twists: before the master's own shuffle, its known pieces are the ones to use (the hidden are about to change).
+    const knownUse = p => (preShuffle && on('twists') && p.revealed ? TWIST.known : 0);
+    // The loss price of a piece: Holding raises it; a mend near (twists) lowers it; a loss that wakes the master lowers it.
+    const wakeByLoss = t => !!(wake && ((wake.kind === 'fallen' && wake.type === t) || (wake.kind === 'moversLost' && (wake.side || 'enemy') === me && INFO[t] && INFO[t].mover)));
+    // Behind near the limit the fight is lost as it stands, so a loss costs less the nearer the limit (clock).
+    const pressCut = press ? 1 - CLOCK.lossCut * Math.min(1, (CLOCK.press - S.T) / CLOCK.press) : 1;
+    const lossMul = t => (hold ? CLOCK.holdLoss : 1) * pressCut * (mendSoon && on('twists') ? TWIST.mendLoss : 1) * (wakeByLoss(t) ? TWIST.wakeLoss : 1);
+    const wakeByKill = !!(wake && wake.kind === 'moversLost' && wake.side === opp);
 
     const hereC = new Map();
     function hereOf(p) {
@@ -842,7 +1075,11 @@
         const q0 = positional(m.r, m.c, p) - H.pos + here - there + back + noise - eyeCost(m.r, m.c, p);
         if (!P) return q0;
         const st = stayCost(p);
-        return { s: q0 + guardCost(p, m) + mothCost(p, m) + st, info: st ? { why: 'quiet', stay: st } : { why: 'quiet' } };
+        const sound = sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + repeats(p, m) + knownUse(p);
+        const info = { why: 'quiet' };
+        if (st) info.stay = st;
+        if (hunter && p.id === hunter.id) info.hunter = true;
+        return { s: q0 + guardCost(p, m) + mothCost(p, m) + st + sound, info };
       }
 
       const q = byId.get(m.attack);
@@ -855,15 +1092,16 @@
       // Volume worth (docs/AI.md 3.3): a capture counts VOLUME_WORTH, not the reference's 1000, unless the marks are sure.
       const capW = P && pb < 1 - 1e-9 ? VOLUME_WORTH : 1000;
       // The cautious 7: its loss on an attack into a hidden piece is priced higher.
-      const lossK = P && p.type === 'warlord' && hiddenQ ? P.sevenLoss : 1.25;
-      let capTerm = 0, winTie = 0;
+      const lossK = (P && p.type === 'warlord' && hiddenQ ? P.sevenLoss : 1.25) * (P ? lossMul(p.type) : 1);
+      const tradeK = P ? lossMul(p.type) : 1;
+      let capTerm = 0, winTie = 0, dLead = 0, winMover = 0;
       for (const ty in dq) {
         const pr = dq[ty];
         const res = code(p, q, p.type, ty);
         if (res === 3) { capTerm += pr * capW; survive += pr; winTie += pr; }
-        else if (res === 0) { ev += pr * val(ty, opp); survive += pr; winTie += pr; }
-        else if (res === 1) { if (!safe) ev -= pr * pv * lossK; }   // a withdrawal stays where it was
-        else { winTie += pr; if (!safeTie) ev += pr * (val(ty, opp) - pv); }
+        else if (res === 0) { ev += pr * val(ty, opp); survive += pr; winTie += pr; dLead += pr * (STR[ty] || 0) / fOpp; if (INFO[ty].mover) winMover += pr; }
+        else if (res === 1) { if (!safe) { ev -= pr * pv * lossK; dLead -= pr * (STR[p.type] || 0) / fMe; } }   // a withdrawal stays where it was
+        else { winTie += pr; if (!safeTie) { ev += pr * (val(ty, opp) - pv * tradeK); dLead += pr * ((STR[ty] || 0) / fOpp - (STR[p.type] || 0) / fMe); if (INFO[ty].mover) winMover += pr; } }
       }
       let s = ev + capTerm;
       // What the attack would teach: a hidden piece's spread of kinds, and a face the marks doubt (the other side holds
@@ -873,6 +1111,17 @@
       if (!P) { if (!q.revealed || h > 0) s += h * 0.55 + (pv <= 2 ? 0.4 : 0); }
       else s += vi;
       if (!p.revealed) s -= (P ? hideOf(p) : HIDE_COST[p.type] || 0) * survive;
+      // Sound play: behind near the limit a good attack is pushed and a fight is worth the lead it moves (clock); in the
+      // endgame a trade is made only when it raises the lead; a piece a twist just named is struck; a kill that wakes the
+      // Mourner counts; before a shuffle the known pieces strike.
+      if (P) {
+        // Behind, a fight that loses ground costs little more than the loss already standing: only what it gains counts in full.
+        if (press) { if (ev > 0) s += ev * (aggrK - 1); s += CLOCK.share * (dLead > 0 ? dLead : dLead * CLOCK.down); }
+        if (endOn) s += ENDGAME.lead * dLead;
+        if (on('twists') && q.revealed && q.seen === 'twist' && ev >= 0) s += TWIST.named;
+        if (wakeByKill) s += TWIST.wakeKill * winMover;
+        s += knownUse(p);
+      }
       if (myBanner) {
         const db = Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c);
         if (db <= 2) s += 2.5 / db;
@@ -908,10 +1157,13 @@
 
     const scored = moves.map(m => { const x = score(m); return typeof x === 'number' ? { m, s: x } : { m, s: x.s, info: x.info }; });
     if (!P) return scored;
+    // What the horrors made of the position (telemetry and tests; never shown on the fight screen).
+    Object.defineProperty(scored, 'sit', { value: S, enumerable: false });
     // The probe gate: a moth's attack on a hidden piece must beat the best quiet move by the skill's margin.
     let bestQuiet = -Infinity;
     for (const x of scored) if (!x.m.attack && x.s > bestQuiet) bestQuiet = x.s;
-    if (bestQuiet > -Infinity) for (const x of scored) {
+    // clock: behind near the limit the gate is off.
+    if (bestQuiet > -Infinity && !press) for (const x of scored) {
       if (!x.info || !x.info.probe) continue;
       if (x.s < bestQuiet + (P.probeMargin || 0)) { x.s = Math.min(x.s, bestQuiet) - MOTH.gateDrop; x.info.gated = true; }
     }
@@ -927,7 +1179,11 @@
     const scored = scoreMoves(view, opts);
     if (!scored.length) return null;
     const best = Math.max(...scored.map(x => x.s));
-    const pick = x => { if (opts.why && x.info) Object.assign(opts.why, x.info, { gatedAny: scored.some(y => y.info && y.info.gated) }); return x.m; };
+    const pick = x => {
+      if (opts.why && x.info) Object.assign(opts.why, x.info, { gatedAny: scored.some(y => y.info && y.info.gated) });
+      if (opts.why && scored.sit) Object.assign(opts.why, { phase: scored.sit.phase, endgame: scored.sit.endgame, lead: scored.sit.lead, T: scored.sit.T });
+      return x.m;
+    };
     if (temperature <= 0) return pick(scored.find(x => x.s === best));
     let total = 0;
     for (const x of scored) { x.w = Math.exp((x.s - best) / temperature); total += x.w; }
@@ -944,8 +1200,10 @@
    * "fixed"). The Lullaby's chance moves by those weights, every other kind is scaled to keep each piece's sum, and a
    * piece the marks are sure of is left alone, so the support never changes: no kind becomes possible or impossible.
    * Only public behaviour goes in (squares, the moved flags), as anyone could count it. Deduce is untouched. */
-  function weighBeliefs(view, belief, profile) {
+  function weighBeliefs(view, belief, profile, memo) {
     const me = view.side, opp = Engine.opponent(me);
+    // memory (skill 3+): where their Volume stood when the horrors' own view showed it, earlier this descent.
+    const mem = profile && profile.layers && profile.layers.indexOf('memory') >= 0 && opp === 'player' && Array.isArray(memo) ? memo : null;
     const back = Engine.backRow(view, opp), front = Engine.frontRow(view, opp), ahead = opp === 'player' ? -1 : 1;
     const blind = !!(view.mods[opp] && view.mods[opp].unreadable);
     const live = view.pieces.filter(q => q.owner === opp && q.alive);
@@ -967,6 +1225,11 @@
           if (f && Engine.inBounds(view, q.r + dr, q.c + dc) && !f.revealed && !f.moved) n++;
         }
         w *= Math.min(LULL.stillMax, 1 + LULL.still * n);
+      }
+      if (mem && mem.length) {
+        let k = 1;
+        for (const x of mem) { const d = Math.abs(x.r - q.r) + Math.abs(x.c - q.c); if (d === 0) k += MEMORY.same; else if (d === 1) k += MEMORY.near; }
+        w *= Math.min(MEMORY.max, k);
       }
       ws.push({ q, b, pb, w });
       sumP += pb; sumW += pb * w;
@@ -1286,5 +1549,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { SETUP, STAY, chooseHorrorSetup, planOf, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

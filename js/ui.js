@@ -193,7 +193,7 @@
   // (docs/AI.md 3.3). Your own pencil marks stay Deduce's.
   const enemyBelief = () => {
     const v = Engine.viewFor(game(), 'enemy'), b = AI.beliefs(v), prof = run && run.fight ? Run.aiProfile(run) : null;
-    return prof ? AI.weighBeliefs(v, b, prof) : b;
+    return prof ? AI.weighBeliefs(v, b, prof, Run.aiMemoLull(run)) : b;
   };
   // The odds of p attacking q, built by the engine's own Engine.fightOpts on the player's view, so they count
   // only what the player may know (a horror's abilities once a fight has shown it, tie rules by position).
@@ -1422,7 +1422,7 @@
       <aside class="side">
         <section class="box">
           <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><div><h3>${esc(boss.name)}</h3><span class="muted">The master of the floor</span></div></div>
-          <ul class="rules">${Run.masterRules(run, run.act).map(x => `<li>${esc(x)}</li>`).join('')}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}</ul>
+          <ul class="rules">${Run.masterRules(run, run.act).map(x => `<li>${esc(x)}</li>`).join('')}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}<li class="floor-ai">${esc(C.aiFloorSay(run.act))}</li></ul>
         </section>
         ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}
         ${r ? `<p class="${r.won ? 'good' : 'bad'} party-line">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke.' : ''}</p>` : ''}
@@ -1563,7 +1563,7 @@
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
     // How sharp the horrors play here (docs/AI.md 4): one line, rules-first, naming no number.
     const skill = run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK;
-    const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill))}</p>`;
+    const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill, f.kind))}</p>`;
     return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${how}`;
   }
 
@@ -2637,7 +2637,11 @@
           <li>They guess your ${P('banner')} stands at the back among still pieces, as most do. One in the front row behind water is a fair bluff.</li>
           <li>Their ${E('banner')} does not keep one place. They draw its layout from a small library: the back row, a back corner, the front row behind water, a nest of ${C.plural('enemy', 'mine')}, or a decoy nest with the ${E('banner')} left open elsewhere. They avoid the place they used in the fight before. Some pieces stand still on purpose so that a still piece points nowhere, and they move once you come near. The end card says how they set up. Your own default lineup and Shuffle draw from the same library, except in your very first fight.</li>
           <li>Their ${C.plural('enemy', 'runner')} scout with care: they strike where a fight teaches something, and the last one stays home until it has somewhere to run.</li>
-          <li>They guard their ${E('banner')} and take a piece they know they can beat. Elites and masters, and deeper floors, play sharper; Fight rules (T) says how they play in each fight.</li>
+          <li>They guard their ${E('banner')} and take a piece they know they can beat. Their ${C.name('enemy', 'warlord')} keeps away from anything that may be your ${P('assassin')}, until your ${C.plural('player', 'assassin')} have fallen.</li>
+          <li>They count the turns. Near the limit, behind on the strength left, they press their attacks; ahead, they hold what they have and draw home. Even shares are enough for them, since a drawn fight is yours lost.</li>
+          <li>Deeper down they bluff: a cheap piece walks up as if it were strong, and they guard a decoy as they guard their ${E('banner')}. They remember where your ${P('banner')} stood in the earlier fights of a descent, but only where they saw it. At the end of a fight they send the piece that can take it.</li>
+          <li>A master knows its own twists: it uses pieces you know before its pieces swap, spends them freely before a mend, strikes what its twist has just shown, and counts what would wake it.</li>
+          <li>Deeper floors, elites and masters play sharper. Each floor's card says how its horrors play, and Fight rules (T) says it for each fight.</li>
           <li>They never cheat. No rule lets them see more than you could in their seat, and whatever a rule shows them is shown to you as well.</li></ul>
         <h3>Who takes the field</h3>
         <ul><li>Each expedition fields its own number of pieces of any kind, plus your ${P('banner')}, on every floor: ${Object.entries(C.STARTS).filter(([k]) => k !== 'library').map(([k, x]) => `${esc(x.name.replace(/^The /, 'the '))} ${x.cap || C.CAP}`).join(', ')}. The board has room for ${Run.boardRoom(1)}; a larger field (the Kennel's) keeps the rest in the kennel, and each time one of yours falls the next comes out, shown, on your rows. Your roster has no limit; the rest wait on the bench.</li>

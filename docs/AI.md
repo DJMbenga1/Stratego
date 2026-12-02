@@ -43,28 +43,30 @@ The design below was written against an older commit; this section is the record
 |---|---|---|
 | **P3 the moths** | S1 speed and yardstick, S2 moths and honest values | **built** (2 Dec 2026) |
 | **P4 the Volume moves** | S3 the Volume library | **built** (2 Dec 2026) |
-| P5 sound play | S4 | next |
-| P7 the search | S5, S6 | later |
+| **P5 sound play** | S4 | **built** (2 Dec 2026) |
+| P7 the search | S5, S6 | next (the rows' `search` budgets are in `C.AI_SKILL`, read by nothing yet) |
 | P8 temperaments, planner | S7 | later |
 | P9 tuning | S8 | later (the Terror hook is in as a flag: `Run.aiTerrorBonus` reads `aiSkill`/`aiSkillMasters` from `C.TERRORS` rules in force, and none exists yet) |
 
 ### Where it lives
-- `js/ai.js`: the Volume library (P4: `SETUP` :123, `STAY` :139, `avoidOfficers` :151, `layoutWeights` :166, `chooseHorrorSetup` :191, `planOf` :367; `chooseSetup` :40 is the classic layout, unchanged), the constant blocks (`VOLUME_WORTH` :432, `LULL` :435, `VOI` :436, `MOTH` :439, `GUARD` :440, `HUNT` :441), the pencil-mark memo keyed by side (`beliefKey` :395), the fight tables of the speed port (`fightTable` :492), `scoreMoves` :555 (the layers run only when `opts.profile` is given; the roles' stay, `stayCost` :817, only with `opts.plan`), `chooseMove` :923, `weighBeliefs` :947, `asPlayerSees` :991, `playerKnows` :998.
-- `js/content.js`: `AI_FLOOR`, `AI_KIND`, `AI_QUICK` :1751, `AI_SKILL` :1752, `HORROR_LAYOUTS` :1767, `aiSkillOf` :1781, `aiProfileOf` :1787, `aiSay` :1793.
-- `js/run.js`: `sanitizeMemo` :119 and `sanitizePlan` :130, `lockLineup` :940 (the setups on the fight's seed, `f.skill`, the library, `g.aiPlan`, the memory), `playerSetup` :978 (your default and Shuffle), `memoOf`/`remember`/`rememberLull` :986-998 (`run.aiMemo`), `reshuffle` :1018 (`hashOf(f.seed, 'shuffle', n)`), `aiRng` :1330, `aiSkill` :1337, `aiTerrorBonus` :1347, `aiProfile` :1354, `enemyMove` :1361 (`ev.ai`; the plan reaches the AI as `opts.plan`), `enemyBeliefs` :1386 (the weighted guess at the end), `endFight` :1405 (`summary.layout`, the Lullaby remembered), `quickFight` :2135.
-- `js/ui.js`: the end card's "How they played." line :2157; How to play's "How the horrors play" :2638.
-- `js/engine.js`: `fightHalf`, `posRulesHeld`, `fightPair` :1445-1450 (fightOpts split in two so the AI can keep halves), `shareOfView` :1706, `hashOf` :1717, `strength` in `VIEW_TOP` :1956.
-- `tools/playbot/ref-ai.js` (the frozen yardstick both bots play), `tools/playbot/telemetry.js` (the `=== horrors ===` block, with the placement rows), `tools/browser-check.js`, `test/fixtures/ai-ref.js` (ai.js as it was at f23b80c, for test 1), `test/ai-kit.js`, `test/ai-fast.test.js`, `test/honesty.test.js`, `test/horrors.test.js`, `test/setup.test.js` (P4).
+- `js/ai.js`: the Volume library (P4: `SETUP` :123, `STAY` :139, `avoidOfficers` :151, `layoutWeights` :166, `chooseHorrorSetup` :191, `planOf` :367; `chooseSetup` :40 is the classic layout, unchanged), the constant blocks (`VOLUME_WORTH` :432, `LULL` :435, `VOI` :436, `MOTH` :439, `GUARD` :440, `HUNT` :441; P5: `SEVEN` :444, `CLOCK` :448, `BLUFF` :450, `MEMORY` :452, `ENDGAME` :455, `TWIST` :458, `SIGN` :461), the pencil-mark memo keyed by side (`beliefKey` :395), the fight tables of the speed port (`fightTable` :512), the situation (P5: `moversLeft` :577, `twistsDue` :593, `situation` :600, `positionKey` :634), `scoreMoves` :642 (the layers run only when `opts.profile` is given; the roles' stay, `stayCost` :953, only with `opts.plan`; P5's terms inside it: `oneDanger`/`sevenCost` :962-969, the endgame's hunter :986, `bold` :1040), `chooseMove` :1175 (`opts.why` gets the phase, the endgame, the lead and T), `weighBeliefs` :1203 (with `memo`), `asPlayerSees` :1254, `playerKnows` :1261.
+- `js/content.js`: `AI_FLOOR`, `AI_KIND`, `AI_QUICK` :1751, `SEARCH` :1757 (the search budgets, inert until P7), `AI_SKILL` rows 0-9 :1758, `AI_MASTER_SAY` :1788, `HORROR_LAYOUTS` :1794, `aiSkillOf` :1808, `aiProfileOf` :1814, `aiSay(skill, kind)` :1820, `aiFloorSay(act)` :1825.
+- `js/run.js`: `sanitizeMemo` :119 and `sanitizePlan` :130 (keeps `hist`), `lockLineup` :943, `playerSetup` :981, `memoOf`/`remember`/`rememberLull` :989-1001 (`run.aiMemo`), `reshuffle` :1021, `aiRng` :1333, `aiSkill` :1340, `aiTerrorBonus` :1350, `aiProfile` :1357, `enemyMove` :1364 (`ev.ai`; the plan reaches the AI as `opts.plan`, the remembered Lullaby squares as `opts.memo`; each position they make is counted in `g.aiPlan.hist`), `aiMemoLull` :1391, `rememberPosition` :1395, `enemyBeliefs` :1404, `endFight` :1423, `quickFight` :2153.
+- `js/ui.js`: the floor card's line (`.floor-ai`) :1425; Fight rules' line (`.rif-ai`, with a master's own) :1566; the end card's "How they played." line :2157; How to play's "How the horrors play" :2635.
+- `js/engine.js`: `fightHalf`, `posRulesHeld`, `fightPair` (fightOpts split in two so the AI can keep halves), `shareOfView`, `hashOf`, `strength` in `VIEW_TOP`.
+- `tools/playbot/ref-ai.js` (the frozen yardstick both bots play), `tools/playbot/telemetry.js` (the `=== horrors ===` block, with the placement rows and, from P5, the attack rate when behind early and late, the phases, endgame moves and what the 7 died to), `tools/browser-check.js` (with the floor card from P5), `test/fixtures/ai-ref.js` (ai.js as it was at f23b80c, for test 1), `test/ai-kit.js`, `test/ai-fast.test.js`, `test/honesty.test.js`, `test/horrors.test.js`, `test/setup.test.js` (P4), `test/sound.test.js` (P5).
 
 ### The one table: the horrors' numbers (first guesses unless marked "design")
 | Block | Number | Value | What it does |
 |---|---|---|---|
 | skill | `AI_FLOOR` / `AI_KIND` | I-VI 0-5; fight 0, elite 1, master 2 | design: `skill = floor + kind + Terror hook`, clamped 0-9 |
-| skill | `AI_QUICK` | 2 | a quick fight (a preset); the design said 4, which is not built yet |
+| skill | `AI_QUICK` | 4 | design: a quick fight (a preset) |
 | row 0 (Wary) | temp / noise / probe margin / 7's loss | 0.45 / 0.35 / 0.6 / 1.6 | design; layers base, moth, guardFlat |
 | row 1 (Watchful) | temp / noise / probe margin / 7's loss | 0.40 / 0.30 / 0.45 / 1.6 | design (margin between rows 0 and 2); adds guard, hunt |
-| row 2 (Shrewd) | temp / noise / probe margin / 7's loss | 0.35 / 0.25 / 0.3 / 2.0 | design; adds `seven` (only its loss price so far: the rest of the layer is P5) |
-| rows 3-9 | | play row 2 | until P5 adds them; `f.skill` keeps the true skill |
+| row 2 (Shrewd) | temp / noise / probe margin / 7's loss | 0.35 / 0.25 / 0.3 / 2.0 | design; adds `seven`, `clock`, `twists` (`twists` acts only where the view has a master's twists or wake) |
+| row 3 (Cunning) | temp / noise | 0.30 / 0.20 | design; adds `bluff`, `memory`; search budget attacks / 12 / 2 / 4 / 4 (inert) |
+| row 4 (Seasoned) | temp / noise | 0.25 / 0.15 | design; adds `endgame`; search attacks, volume, endgame / 24 / 3 / 4 / 5 (inert) |
+| rows 5-9 (Keen, Cold, Relentless, Merciless, Dreadful) | temp / noise | 0.20, 0.15, 0.10, 0.08, 0.05 / 0.10, 0.05, 0, 0, 0 | design; every layer; search budgets as section 2.2, all inert until P7 (probe margin 0.3 and the 7's loss 2.0 from row 2 on) |
 | elite | temp | row's less 0.05 | design |
 | Volume | `VOLUME_WORTH` | 30 | design: a capture's worth, unless the marks are sure (1000 then) |
 | prior | back / front behind water / open front / corner | 1.0 / 0.5 / 0.15 / ×0.8 | design |
@@ -93,16 +95,29 @@ The design below was written against an older commit; this section is the record
 | roles | kept moth | one, from skill 1 (the screen's stay applies to it even with more moths left) | design |
 | stay | sentinel / decoy | 1.5 / 3.0; 0 once it has moved or been shown, a piece of yours that may move is within 2, or from turn 40 | design (Hunting, Holding and the endgame are P5: `opts.phase`) |
 | lanes | a front-row lane covered by a moth | 0.3 (classic 0.6) | design |
+| seven (P5) | danger bar / price / the revealed 7's threat weight / its press once the 1s fall | p(beats the 7) ≥ 0.10 / p × 11 / 1.0 (others 0.85) / AGGRESSION ×2 | design; "p(1)" is read as the chance the piece beats the 7 by the fight table (Underdogs, ties, every public rule), not the chance it is a 1 |
+| clock (P5) | press: behind with T under / AGGRESSION / a good attack / lead | 15 / ×(1 + (15 − T)/10) / its EV ×(that − 1) more / +20 × Δlead | design; the hide cost halved and the probe gate off while pressing |
+| clock (P5) | press: losses cut / a fight that loses ground | to 0.5 at the limit / its lead loss ×0.25 | first guess: behind, the fight is lost as it stands |
+| clock (P5) | Holding: ahead with T under / loss terms / a quiet step home (within 2 of the Volume) | 20 / ×1.5 / +0.3 | design |
+| clock (P5) | Hunting: candidates likelier than / at most / holding together / pull | 0.15 / 3 / 0.6 of the Lullaby's chance / ×1.5 | design, but for the mass: without it the opening's back row counted as Hunting |
+| clock (P5) | even shares / a timer master | the horrors' lead (a draw is the player's loss) / always ahead, guard ×2 | design (the draw reading is new) |
+| clock (P5) | the other side's Walking Engines | strike nothing on the turn they rest (even turns) | answers a public doctrine |
+| bluff (P5) | feint guards / a bold cheap piece / the hidden 7's cover | the guard term ×0.6 at each decoy nest still hidden / +0.15 a square toward a revealed mover worth ≤5, worth ≤2.5, read at ≥1.5 bits / 2.5 while a 1 may be hidden | design ("once a fight per piece" is not kept: the step stops beside the prey) |
+| memory (P5) | a remembered square / one beside it / at most | +0.5 / +0.25 / ×2 | first guess (the design gave no numbers); only squares their view showed, every board of the descent |
+| endgame (P5) | from / hunter / per square closed / a trade / a position made twice | ≤5 movers a side, or turn 40 / the cheapest mover that beats the likeliest candidate's kinds above 0.1, a 3 if p(trap) ≥ 0.25 / 0.4 / +10 × Δlead / −0.5 | design (the hunter's path is a walk round water and their pieces; the "or its path" trap test is not built) |
+| twists (P5) | before its own shuffle / a mend within / a piece a twist named / a loss that wakes it / a kill that wakes the Mourner | cover 0 and +0.3 for a known piece / 2 moves: losses ×0.8 / +0.4 at EV ≥ 0 / ×0.7 / +0.5 × the chance of killing a mover | design for the first three; the wake terms are new |
+| signatures (P5) | the Jemmy spent / a strapped piece / the Kennel's waiting pieces | cover ×0.85 off the back row / guards nothing / count as movers left | answers public signatures |
 
 ### Costs (measured 2 Dec 2026)
 | Measure | Value | Target |
 |---|---|---|
 | `scoreMoves`, 100 recorded and stress views, Node | 1.4 ms fast port, 4.8 ms reference (×3.4) | |
 | a horror move in Node (`Run.enemyMove`, skills 0-2, Floors I-VI) | median 1.1 ms, p95 4-9 ms | p95 ≤ 120 ms |
+| `chooseMove` with P5's layers, 200 recorded and stress views, Node, skills 0 / 2 / 4 / 7 / 9 | median 1.0 / 1.1 / 1.1 / 0.9 / 1.1 ms; p95 3.6 / 3.6 / 4.5 / 3.0 / 3.7 ms | |
 | a horror move in Chromium (a Floor VI master, `tools/browser-check.js`) | p95 14 ms; at 4× CPU throttle p95 15 ms | ≤ 1.2 s at skill 7 (the search, P7) |
 
 ### Measured behaviour
-See HANDOFF.md, "AI pass, moths stage", for the batch: the moth rows, the guard and free kills against the frozen smart bot, new horrors against `--horrors legacy` on the same seeds. The placement rows of P4 are in HANDOFF.md, "AI pass, volume stage" (2,000 setups a board in `test/setup.test.js`; the elimination rule and consecutive fights from the smart bot).
+See HANDOFF.md, "AI pass, moths stage", for the batch: the moth rows, the guard and free kills against the frozen smart bot, new horrors against `--horrors legacy` on the same seeds. The placement rows of P4 are in HANDOFF.md, "AI pass, volume stage" (2,000 setups a board in `test/setup.test.js`; the elimination rule and consecutive fights from the smart bot). P5's rows (timeouts, the 7, the late attack rate, masters, the ladder at skills 0-5) are in HANDOFF.md, "AI pass, sound stage".
 
 ### Differences from the design, and why
 - **No profile plays the reference scorer exactly** (not "skill 4 without search"): every existing test and the bots' yardstick keep their meaning, and test 1 checks it move by move. The game always passes a profile.
@@ -112,7 +127,19 @@ See HANDOFF.md, "AI pass, moths stage", for the batch: the moth rows, the guard 
 - **The Volume library** (P4): the design's six layouts, with three changes measured against its own targets. (1) A layout's traps stand beside its Volume by a chance (Keep 0.35, Corner and Lake 0.45), not always: with the table as written, a trap stood beside the Volume in about 90% of setups, against the target's 35-60%. (2) The Lake shadow is any front-row square with water ahead in its column (×1.5 when directly ahead): "a lake directly ahead" of the horrors' front row exists on 8 of the 18 boards. (3) Keep, Corner and Buried also keep a decoy (a still 1, 2 or 3 three columns off, a Keep's second trap beside it) from skill 0, and the sentinels are dealt in turn beside a nest and the Volume: without that the elimination rule found the Volume first at turn 20 in 41-53% of fights. The design's "aim" (three still hidden pieces on the back row at turn 20) is not measured separately: the elimination rule is its test.
 - **`g.aiPlan` holds `{ tpl, volume, roles: {id: 'sentinel' | 'decoy' | 'reserve'}, nests }`**; the design's `lane`, `temper`, `hist` and `bold` come with the passes that read them (P5, P8). `run.aiMemo = { v: 1, vols: [{floor, board, tpl, r, c}] (last 4), lull: [{board, r, c}] (last 6) }`; `tempers` comes with P8. The player's own default and Shuffle draw with skill 1's gates and no memory; the bot's `--horrors legacy` keeps the classic layout on both sides, so an A/B measures the build before the library.
 - **Not built from S3**: the `volume_moves` coach tip (no coach in play: the owner's "little on the screen" rule); How to play's "How the horrors play" says it instead. The end card's "How they played." line is built (one line, after the fight). The Lullaby squares remembered (`run.aiMemo.lull`) are recorded but not read: `memory` in the prior is P5.
-- **"How they play here"** is one line in Fight rules (T) (`C.aiSay`), and How to play has a short "How the horrors play" section; nothing new on the fight screen (the owner's "little on the screen" rule over section 4's studs and plates, which wait for their passes and may not be built at all).
+- **"How they play here"** is one line in Fight rules (T) (`C.aiSay(skill, kind)`, a master adding "This master knows its own twists."), one line on each floor's card (`C.aiFloorSay(act)`: the ordinary fights' line and "Elites play a step sharper, the master two steps."), and How to play's "How the horrors play" section; nothing new on the fight screen (the owner's "little on the screen" rule over section 4's studs and plates, which wait for their passes and may not be built at all; the `hunting` tip is not built, there being no coach in play).
+- **Sound play (P5)** follows 3.7-3.8 with these readings, each measured or forced by the board:
+  - *Behind and ahead.* A drawn fight is the player's loss, so even shares count as the horrors' lead (the design's "behind: share_me ≤ share_opp" would have them press for a draw they already hold).
+  - *Hunting* needs its few candidates to hold 0.6 of the Lullaby's chance between them: at the opening the prior can lift two or three back-row pieces over 0.15, which is not a narrowed hunt.
+  - *Holding* is the ahead terms with T under 20 only (the design's "Ahead:" had no bound, which would make the horrors passive all fight); a timer master is always ahead.
+  - *Pressing* also cuts the loss price (to half at the limit) and counts a fight that loses ground at a quarter: behind, the fight is lost as it stands. Measured, these move little: most late positions behind have no attack that is not refused as hopeless (a known stronger piece), so the late attack rate stays low (HANDOFF, sound stage).
+  - *The 7's danger* is the chance the piece beats the 7 by the fight table, so Underdogs, the Hymn's fused rank, ties and every public rule are in it; it is also used for the quiet step beside a hidden piece. Walking Engines do not touch it.
+  - *Bluff's bold piece* has no "once a fight": its pull stops once it stands beside the prey.
+  - *Memory* weighs a remembered square +0.5 and one beside it +0.25, at most ×2 (the design gave no numbers), from any board of the descent: the boards share their back rows.
+  - *The endgame's* hunter walks round water and the other side's pieces; its own pieces are taken to stand aside in time. The repetition count (`g.aiPlan.hist`, positions after each horror move, at most 120 kept) is the horrors' own and in no view.
+  - *Twists* also read the wake: when one more fall would wake the master, a loss of that kind costs ×0.7 (every burst helps the horrors), and when one more of your movers would wake the Mourner a kill is worth +0.5 more. A turn-trigger wake is not weighed (it comes whatever anyone does).
+  - *Signatures and stacked relics.* The horrors hold none of the signatures and answer them from the view: the Works' engines strike nothing on their resting turn; a piece strapped by the Restraint guards nothing (`heldTill`, public); once the Jemmy is spent one of their hidden pieces off the back row is known and they cannot tell which, so each keeps a little less cover; the Kennel's waiting pieces count as movers it has left. Every other signature (Steel, the Shaft, the Hymn, the Whistle, Overhaul) and every stacked relic reaches them only through the engine's own fights, moves and marks, which read counts through `Engine.copies`; no P5 term reads a relic directly.
+- **The search budgets** of rows 3-9 are held in `C.AI_SKILL[k].search` and read by nothing: test 21 checks a move is the same with them taken out. A quick fight plays skill 4 (the design's), one ply deep until P7.
 
 ---
 

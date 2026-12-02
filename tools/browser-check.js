@@ -3,7 +3,8 @@
  * cloud sessions; not a package dependency). Opens index.html (or the bundle) from file://, resumes a descent standing
  * in a fight, and
  *   - times the horrors' moves (Run.enemyMove on copies of the fight, 40 moves) unthrottled and at 4x CPU throttle,
- *   - takes screenshots of the fight, Fight rules (T) and How to play's "How the horrors play" at 1400x1000 and 390x844,
+ *   - takes screenshots of the floor card (its "How they play here" line), the fight, Fight rules (T) and How to play's
+ *     "How the horrors play" at 1400x1000 and 390x844,
  *   - fails on any console error.
  * node tools/browser-check.js [--bundle] [--floor 6] [--kind boss] [--out dir]
  */
@@ -41,6 +42,16 @@ function fightRun(seed) {
     page.on('console', m => { if (m.type() === 'error') errors.push(tag + ': ' + m.text()); });
     page.on('pageerror', e => errors.push(tag + ': ' + e.message));
     await page.goto('file://' + page0);
+    // The floor card's line (P5): a descent standing on the Floor III map.
+    const mapRun = Run.newRun({ seed: 7, start: 'grandarmy' });
+    mapRun.act = 3; mapRun.newFloor = false;
+    await page.evaluate(r => { localStorage.setItem('facedown.run', JSON.stringify(r)); }, mapRun);
+    await page.reload();
+    await page.click('[data-act="continue"]');
+    await page.waitForTimeout(400);
+    report[tag + 'FloorLine'] = await page.evaluate(() => { const el = document.querySelector('.floor-ai'); return el ? el.textContent : null; });
+    await page.evaluate(() => { const el = document.querySelector('.floor-ai'); if (el) el.scrollIntoView(); });
+    await page.screenshot({ path: `${out}/${tag}-map.png` });
     const run = fightRun(7);
     await page.evaluate(r => { localStorage.setItem('facedown.run', JSON.stringify(r)); }, run);
     await page.reload();

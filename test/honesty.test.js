@@ -29,7 +29,7 @@ function redeal(run, rng) {
   return null;
 }
 
-test('3: indistinguishability: a re-dealt player army the horrors\' view cannot tell apart gives the same horror move and action, at skills 0, 1 and 2', () => {
+test('3: indistinguishability: a re-dealt player army the horrors\' view cannot tell apart gives the same horror move and action, at skills 0, 2, 4, 7 and 9 (one ply: the search is a later pass)', () => {
   const rng = Engine.makeRng(3);
   let checked = 0;
   for (let k = 0; k < 40 && checked < 300; k++) {
@@ -43,7 +43,7 @@ test('3: indistinguishability: a re-dealt player army the horrors\' view cannot 
       if (r2) {
         const v1 = Engine.viewFor(g, 'enemy'), v2 = Engine.viewFor(r2.fight.game, 'enemy');
         assert.deepEqual(v2, v1, 'the re-deal is one the horrors\' view allows');
-        for (const skill of [0, 1, 2]) {
+        for (const skill of [0, 2, 4, 7, 9]) {
           run.aiSkillForce = skill; r2.aiSkillForce = skill;
           const P = Run.aiProfile(run);
           const m1 = AI.chooseMove(v1, { rng: Run.aiRng(run), profile: P }), m2 = AI.chooseMove(v2, { rng: Run.aiRng(r2), profile: P });
@@ -67,9 +67,9 @@ test('4: the AI reads only the view: no field outside the whitelist on the playe
     const watch = (p) => new Proxy(p, { get(t, k) { if (typeof k === 'string') reads.add(k); return t[k]; } });
   for (const { view } of K.recordedViews(40, 3)) {
     const v = Object.assign({}, view, { pieces: view.pieces.map(p => (p.owner === 'player' ? watch(p) : p)) });
-    for (const skill of [0, 1, 2]) {
+    for (const skill of [0, 1, 2, 3, 4, 9]) {
       const P = C.aiProfileOf(skill, 'fight');
-      AI.chooseMove(v, { rng: Engine.makeRng(1), profile: P });
+      AI.chooseMove(v, { rng: Engine.makeRng(1), profile: P, plan: { roles: {}, nests: [], hist: {} }, memo: [{ board: 'x', r: 7, c: 3 }] });
       AI.chooseAction(v, { rng: Engine.makeRng(1), profile: P });
     }
     // An owner-only rule's counter is never in the horrors' view.
@@ -127,7 +127,7 @@ test('6: the player\'s marks and the horrors\' cached marks are the same before 
       if (g.turn === 'player') { Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: pr })); continue; }
       const vp = Engine.viewFor(g, 'player'), ve = Engine.viewFor(g, 'enemy');
       const p1 = JSON.stringify(Deduce.ofView(vp)), e1 = JSON.stringify(AI.beliefs(ve)), g1 = JSON.stringify(g);
-      for (const skill of [0, 2]) AI.scoreMoves(ve, { profile: C.aiProfileOf(skill), rng: Engine.makeRng(1) });
+      for (const skill of [0, 2, 4, 9]) AI.scoreMoves(ve, { profile: C.aiProfileOf(skill), rng: Engine.makeRng(1), plan: g.aiPlan || null });
       assert.equal(JSON.stringify(Deduce.ofView(Engine.viewFor(g, 'player'))), p1);
       assert.equal(JSON.stringify(AI.beliefs(Engine.viewFor(g, 'enemy'))), e1, 'the memo\'s entry is never changed');
       assert.equal(JSON.stringify(g), g1, 'thinking changes nothing in the game');

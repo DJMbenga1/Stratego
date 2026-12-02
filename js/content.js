@@ -1745,21 +1745,48 @@
   /* ---------- The horrors' skill (docs/AI.md 2.2; the one table of AI numbers is docs/AI.md "As built") ----------
    * skill = floor (I 0 ... VI 5) + kind (fight 0, elite 1, master 2) + the Terror hook, clamped to 0-9. Each row is how
    * the horrors play at that skill: temp (the softness of their choice; lower is sharper), noise (the jitter on each
-   * move's score), the layers on (docs/AI.md 2.1) and the layer numbers. Rows 0-2 are built (the moths pass, P3);
-   * a skill above the last row plays the last row until the later passes add theirs. Words are rules-first and name no
-   * number. A quick fight (a preset) plays AI_QUICK. */
-  const AI_FLOOR = [0, 1, 2, 3, 4, 5], AI_KIND = { fight: 0, elite: 1, boss: 2 }, AI_QUICK = 2;
+   * move's score), the layers on (docs/AI.md 2.1) and the layer numbers. Rows 0-9 are built (the moths pass, P3, made
+   * 0-2; sound play, P5, the rest); each row's layers hold the row before's, and its temperature never rises. Words are
+   * rules-first and name no number. A quick fight (a preset) plays AI_QUICK. */
+  const AI_FLOOR = [0, 1, 2, 3, 4, 5], AI_KIND = { fight: 0, elite: 1, boss: 2 }, AI_QUICK = 4;
+  const L0 = ['base', 'moth', 'guardFlat', 'setup'], L1 = L0.concat(['guard', 'hunt']), L2 = L1.concat(['seven', 'clock', 'twists']),
+    L3 = L2.concat(['bluff', 'memory']), L4 = L3.concat(['endgame']);
+  // search: the look-ahead of a later pass (docs/AI.md 3.11, P7). It is held here as data and read by nothing yet, so
+  // rows 3-9 play their layers one ply deep until then. when: what makes it run; then playouts, the fewest sampled
+  // worlds, plies, the candidates' width, successive halving, the playouts' own temperature and the clock's guard.
+  const SEARCH = (when, playouts, minWorlds, plies, width, halving, playTemp, guardMs) => ({ when, playouts, minWorlds, plies, width, halving, playTemp, guardMs });
   const AI_SKILL = [
-    { skill: 0, name: 'Wary', temp: 0.45, noise: 0.35, layers: ['base', 'moth', 'guardFlat', 'setup'],
-      probeMargin: 0.6, reserveN: 1, sevenLoss: 1.6,
+    { skill: 0, name: 'Wary', temp: 0.45, noise: 0.35, layers: L0, probeMargin: 0.6, reserveN: 1, sevenLoss: 1.6, search: null,
       say: 'They scout with care before they strike.' },
-    { skill: 1, name: 'Watchful', temp: 0.40, noise: 0.30, layers: ['base', 'moth', 'guardFlat', 'guard', 'hunt', 'setup'],
-      probeMargin: 0.45, reserveN: 1, sevenLoss: 1.6,
+    { skill: 1, name: 'Watchful', temp: 0.40, noise: 0.30, layers: L1, probeMargin: 0.45, reserveN: 1, sevenLoss: 1.6, search: null,
       say: 'They guard their Volume and take what they know.' },
-    { skill: 2, name: 'Shrewd', temp: 0.35, noise: 0.25, layers: ['base', 'moth', 'guardFlat', 'guard', 'hunt', 'seven', 'setup'],
-      probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      say: 'They guard their Volume, take what they know and fear your 1.' },
+    { skill: 2, name: 'Shrewd', temp: 0.35, noise: 0.25, layers: L2, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0, search: null,
+      say: 'They count the turns and fear your 1.' },
+    { skill: 3, name: 'Cunning', temp: 0.30, noise: 0.20, layers: L3, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
+      search: SEARCH(['attacks'], 12, 2, 4, 4, false, 0.3, 400),
+      say: 'They bluff, and remember where your Lullaby stood.' },
+    { skill: 4, name: 'Seasoned', temp: 0.25, noise: 0.15, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
+      search: SEARCH(['attacks', 'volume', 'endgame'], 24, 3, 4, 5, false, 0.25, 400),
+      say: 'They bluff, remember where your Lullaby stood and hunt it down at the end.' },
+    { skill: 5, name: 'Keen', temp: 0.20, noise: 0.10, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
+      search: SEARCH(['all'], 32, 4, 6, 6, false, 0.25, 1600),
+      say: 'They weigh every move.' },
+    { skill: 6, name: 'Cold', temp: 0.15, noise: 0.05, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
+      search: SEARCH(['all'], 48, 4, 6, 8, true, 0.25, 1600),
+      say: 'They weigh every move.' },
+    { skill: 7, name: 'Relentless', temp: 0.10, noise: 0, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
+      search: SEARCH(['all'], 64, 5, 6, 8, true, 0.2, 1600),
+      say: 'They weigh every move, and seldom err.' },
+    { skill: 8, name: 'Merciless', temp: 0.08, noise: 0, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
+      search: SEARCH(['all'], 80, 6, 6, 8, true, 0.2, 1600),
+      say: 'They weigh every move, and seldom err.' },
+    { skill: 9, name: 'Dreadful', temp: 0.05, noise: 0, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
+      search: SEARCH(['all'], 96, 8, 6, 10, true, 0.2, 1600),
+      say: 'They weigh every move, and seldom err.' },
   ];
+  // A master adds this line (docs/AI.md 4): masters from skill 2 read their own twists and wake.
+  const AI_MASTER_SAY = 'This master knows its own twists.';
+
   /* The Volume library (docs/AI.md 3.5; js/ai.js chooseHorrorSetup): each layout's weight on Floors I-VI, the chance its
    * traps stand beside the Volume (null: the layout always sets them there or never), the gates (minSkill, minFloor,
    * minTraps; wall: a wall master may draw it), its name and the end card's line. The weights are shared out among the
@@ -1789,8 +1816,15 @@
     return Object.assign({}, row, { skill: skill | 0, row: row.skill, kind: kind || 'fight', layers: row.layers.slice(),
       temp: Math.max(0.02, row.temp - (kind === 'elite' ? 0.05 : 0)) });
   }
-  /* The line the floor card and the Fight rules print: the say of the highest row reached. */
-  function aiSay(skill) { return AI_SKILL[Math.max(0, Math.min(AI_SKILL.length - 1, skill | 0))].say; }
+  /* The line the floor card and the Fight rules print: the say of the highest row reached, and a master's own. */
+  function aiSay(skill, kind) {
+    const say = AI_SKILL[Math.max(0, Math.min(AI_SKILL.length - 1, skill | 0))].say;
+    return kind === 'boss' && (skill | 0) >= 2 ? say + ' ' + AI_MASTER_SAY : say;
+  }
+  /* The floor card's line (docs/AI.md 4): how its ordinary fights play, and that elites and the master play sharper. */
+  function aiFloorSay(act) {
+    return `How they play here. ${aiSay(aiSkillOf(act, 'fight'))} Elites play a step sharper, the master two steps.`;
+  }
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
@@ -1798,7 +1832,7 @@
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
-    AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay,
+    AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,
   };
 });

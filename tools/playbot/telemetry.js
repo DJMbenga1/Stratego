@@ -10,7 +10,7 @@ const { INFO } = Engine;
 function start(t, g) {
   t.horrors = { moves: 0, attacks: 0, mothAttacks: [], firstMoth: null, mothsStart: alive(g, 'runner'), moths3: null, moths10: null,
     unguarded: 0, guardTurns: 0, sure: 0, sureTaken: 0, sevenLost: 0, gated: 0, probes: 0, skill: null, early: 0, late: 0,
-    volRank: {}, attacksBehind: { early: 0, late: 0 } };
+    volRank: {}, attacksBehind: { early: 0, late: 0 }, movesBehind: { early: 0, late: 0 }, phases: {}, endgame: 0 };
 }
 const alive = (g, type) => g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === type).length;
 
@@ -50,6 +50,13 @@ function after(t, g, ev, pre) {
   if (!h || !ev) return;
   h.moves++;
   if (ev.ai && ev.ai.skill != null) h.skill = ev.ai.skill;
+  // Sound play (P5): the phase each move was weighed in, and how often they attack when behind, early and late.
+  if (ev.ai && ev.ai.phase) h.phases[ev.ai.phase] = (h.phases[ev.ai.phase] || 0) + 1;
+  if (ev.ai && ev.ai.endgame) h.endgame++;
+  if (ev.ai && ev.ai.lead != null && ev.ai.lead < -1e-9) {
+    const w = g.turnCount <= 15 ? 'early' : g.turnCount >= 46 ? 'late' : null;
+    if (w && h.movesBehind) { h.movesBehind[w]++; if (ev.attack) h.attacksBehind[w]++; }
+  }
   if (ev.ai && ev.ai.gatedAny) h.gated++;
   if (ev.attack) {
     h.attacks++;
@@ -62,7 +69,7 @@ function after(t, g, ev, pre) {
     }
     if (ev.ai && ev.ai.why === 'probe') h.probes++;
     if (pre && pre.sure.length) { h.sure++; if (pre.sure.indexOf(ev.attack.defenderId) >= 0 || (ev.ai && ev.ai.sure)) h.sureTaken++; }
-    if (pre && pre.warlord && !pre.warlord.alive && ev.type === 'warlord' && !ev.attack.defWasRevealed) h.sevenLost++;
+    if (pre && pre.warlord && !pre.warlord.alive && ev.type === 'warlord' && !ev.attack.defWasRevealed) { h.sevenLost++; (h.sevenBy = h.sevenBy || []).push(ev.attack.defType); }
   } else if (pre && pre.sure.length) h.sure++;
 }
 
@@ -128,6 +135,13 @@ function summary(F, descents) {
   row('free kills taken (no player mover beside)', `${pct(sureT, sure)} of ${sure}`, '>= 70%', sure ? sureT / sure >= 0.7 : null);
   row('the 7 lost on its own attack into a hidden piece', `${seven} in ${n}`, '<= 5/120', seven / n <= 5 / 120);
   row('timeouts', pct(to, n), '<= 30%', to / n <= 0.3);
+  const sum = k => hs.reduce((a, h) => a + ((h.attacksBehind && h.attacksBehind[k]) || 0), 0), mov = k => hs.reduce((a, h) => a + ((h.movesBehind && h.movesBehind[k]) || 0), 0);
+  const rE = sum('early') / Math.max(1, mov('early')), rL = sum('late') / Math.max(1, mov('late'));
+  if (mov('early') && mov('late')) row('attacks when behind, turns 46-60 against 1-15', `${(rL / Math.max(1e-9, rE)).toFixed(2)}x (${(100 * rL).toFixed(0)}% / ${(100 * rE).toFixed(0)}%)`, '>= 1.5x', rL >= 1.5 * rE);
+  const ph = {};
+  for (const h of hs) for (const k in h.phases || {}) ph[k] = (ph[k] || 0) + h.phases[k];
+  const phN = Object.values(ph).reduce((a, b) => a + b, 0);
+  if (phN) console.log(`  phases: ${Object.keys(ph).sort().map(k => `${k} ${pct(ph[k], phN)}`).join(', ')}; endgame moves ${pct(hs.reduce((a, h) => a + (h.endgame || 0), 0), phN)}`);
   const corner = hs.filter(h => h.volume && h.volume.corner).length, trap = hs.filter(h => h.volume && h.volume.trap).length;
   const top2 = r20.filter(h => h.volRank[20] <= 2).length;
   // The same Volume column in consecutive fights of a descent (descents: the analyzer's records, fights in order).
