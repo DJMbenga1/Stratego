@@ -234,6 +234,30 @@
       put(g, W, 1, null); put(g, W, 2, null); put(g, W, 3, null); put(g, W + 1, 2, null); put(g, W + 1, 3, null);
     },
   });
+  /* Offer cards by rarity (uncommon, rare, legendary): the same paper inside a band of the rarity's colour, lit from
+   * the top left. The legendary has a second, brighter band, and the card steps between the two. */
+  // The whole card takes the colour: its paper is tinted (pt: base, fibre, fleck), light enough for dark ink.
+  const tintFill = pt => (x, y) => {
+    const f = hash(Math.floor(x / 3), y, 3);
+    if (f < 0.045 && x % 3 !== 2) return pt[1];
+    return hash(x, y, 4) > 0.993 ? pt[2] : pt[0];
+  };
+  const rareCard = (m, pt, lit) => frame({
+    t: 5, r: 5, b: 5, l: 5, e: 16, shadow: 2, fill: tintFill(pt),
+    p: {
+      top: [m.o, lit ? '#fff6d6' : m.h, m.h, m.l, pt[2]], left: [m.o, lit ? '#fff6d6' : m.h, m.h, m.l, pt[2]],
+      bottom: [m.o, m.d, m.m, m.l, pt[0]], right: [m.o, m.d, m.m, m.l, pt[0]],
+    },
+  });
+  /* Two things, two signs: the paper's colour says what the card is (blue a new piece, rose a relic, plain bone the
+   * rest), the band round it says how rare (bone common, moss uncommon, violet rare, amber legendary). */
+  const TINT = { piece: ['#bccadb', '#a6b6ca', '#d2dcea'], relic: ['#dcc2bc', '#c9a8a0', '#ecd8d2'], plain: [M.paper.m, '#c4b58e', '#ddd2b0'] };
+  const BAND = { common: M.bone, uncommon: M.moss, rare: M.violet, legendary: M.amber };
+  for (const [k, pt] of Object.entries(TINT)) for (const [r, m] of Object.entries(BAND)) {
+    if (k === 'plain' && r === 'common') continue;   // that is the ordinary catalogue card
+    A[`card-${k}-${r}`] = rareCard(m, pt);
+    if (r === 'legendary') A[`card-${k}-${r}-lit`] = rareCard(m, pt, true);
+  }
   // A darker card (the coach's note, a sealed page): the same paper, aged.
   A['paper-old'] = frame({
     t: 5, r: 5, b: 5, l: 5, e: 16, shadow: 2,
@@ -380,7 +404,7 @@
   A['plq-foe'] = plaque({ o: '#1a0d1e', d: '#a07ca8', m: '#d8bedc', l: '#eddcf0', h: '#fbf2fc' });
   A['plq-dim'] = plaque(M.slate);
   // Small tags (odds, labels).
-  for (const [k, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood], ['eld', M.violet], ['bone', M.bone]]) A['tag-' + k] = plaque(m);
+  for (const [k, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood], ['eld', M.violet], ['bone', M.bone], ['iron', M.iron]]) A['tag-' + k] = plaque(m);
 
   // Selection brackets: four corners and nothing between (no fill). They breathe in CSS.
   function brackets(m) {
@@ -445,6 +469,27 @@
   })();
   // A move target: a brass lozenge on the floor.
   I.move = (() => { const g = grid(9, 9); shade(g, ['...B...', '..BBB..', '.BBBBB.', 'BBBBBBB', '.BBBBB.', '..BBB..', '...B...'], { B: M.amber }, 1, 1); return g; })();
+  /* Figures on the board stand on a base: a disc seen at an angle, its top lit from the top left, its rim in shadow,
+   * and under it a hard shadow on the floor (falling down and to the right). Scaled with the cell, like the sprites. */
+  function pedestal(m) {
+    const W = 26, H = 10, top = (x, y) => ((x + .5 - 13) / 12) ** 2 + ((y + .5 - 3.6) / 2.9) ** 2 <= 1;
+    const side = (x, y) => ((x + .5 - 13) / 12) ** 2 + ((y + .5 - 5.6) / 2.9) ** 2 <= 1;
+    const any = (x, y) => top(x, y) || side(x, y), g = grid(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = null;
+      if (top(x, y)) {
+        const edgeTL = !top(x, y - 1) || !top(x - 1, y), edgeBR = !top(x, y + 1) || !top(x + 1, y);
+        c = edgeTL ? (x < 13 ? m.h : m.l) : edgeBR ? m.d : x < 9 && y < 4 ? m.l : m.m;
+      } else if (side(x, y)) c = x > 16 ? m.o : m.d;
+      else if (any(x - 1, y) || any(x + 1, y) || any(x, y - 1) || any(x, y + 1)) c = m.o;
+      put(g, x, y, c);
+    }
+    return g;
+  }
+  I['base-you'] = pedestal(M.brass);
+  I['base-foe'] = pedestal(M.violet);
+  I['base-hid'] = pedestal({ o: '#07060b', d: '#24212e', m: '#353042', l: '#4b4559', h: '#6a6478' });
+  I['pshadow'] = (() => { const g = grid(28, 7); for (let y = 0; y < 7; y++) for (let x = 0; x < 28; x++) if (((x + .5 - 14) / 13.5) ** 2 + ((y + .5 - 3.5) / 3.2) ** 2 <= 1) put(g, x, y, 'rgba(3,2,6,.62)'); return g; })();
   // A deployment swap target.
   I.swap = (() => { const g = grid(9, 9); shade(g, ['...B...', '..B.B..', '.B...B.', 'B.....B', '.B...B.', '..B.B..', '...B...'], { B: M.amber }, 1, 1); return g; })();
   // Status gems.
@@ -636,6 +681,36 @@
   }
   for (let f = 0; f < 4; f++) I['title-' + f] = titleScene(f);
 
+  /* A sparkle on a rare card: eight frames of 11x11 in a row (three empty, so it rests, then it grows to a four-point
+   * star and shrinks), each shape ringed in the rarity's darkest colour so it reads on light paper. The CSS steps
+   * through them; each sparkle on a card starts at its own frame. */
+  function sparkSheet(m) {
+    const g = grid(88, 11), W = '#ffffff';
+    const star = (f, arm, core) => {
+      const cx = f * 11 + 5, cy = 5, pts = [];
+      for (let k = -arm; k <= arm; k++) { pts.push([cx + k, cy, Math.abs(k) <= core ? W : Math.abs(k) === arm ? m.l : m.h]); pts.push([cx, cy + k, Math.abs(k) <= core ? W : Math.abs(k) === arm ? m.l : m.h]); }
+      if (arm >= 3) for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) pts.push([cx + dx, cy + dy, m.h]);
+      for (const [x, y] of pts) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!pts.some(q => q[0] === x + dx && q[1] === y + dy) && g.px[(y + dy) * g.w + x + dx] == null) put(g, x + dx, y + dy, m.o);
+      }
+      for (const [x, y, c] of pts) put(g, x, y, c);
+    };
+    star(3, 1, 0); star(4, 2, 0); star(5, 4, 1); star(6, 2, 1); star(7, 1, 0);
+    return g;
+  }
+  I['spark-rare'] = sparkSheet(M.violet);
+  I['spark-legendary'] = sparkSheet(M.amber);
+  // The shine that crosses a legendary card's ribbon: a slanted bar of light, hard-edged.
+  I['shine'] = (() => {
+    const g = grid(8, 12);
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 8; x++) {
+      const d = x + Math.floor(y / 2);
+      if (d >= 5 && d <= 7) put(g, x, y, '#fff6d6');
+      else if (d === 4 || d === 8) put(g, x, y, '#ffd27a');
+    }
+    return g;
+  })();
+
   /* ---------- Icons (into the sprite registry) ---------- */
   const D = FD.SpriteData = FD.SpriteData || {};
   Object.assign(D, {
@@ -657,6 +732,12 @@
         '................', '.......f........', '......fFf.......', '......fFf.......', '.......F........', '.......b........',
         '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......', '.....wwWWd......',
         '....bbbbbbb.....', '...bbbbbbbbb....', '................', '................'] },
+    // The expedition wheel's arrows: a brass wedge (the right one is the left one turned round).
+    i_left: { w: 16, h: 16, outline: '#140c06', pal: { d: '#5c3f16', m: '#946b2a', l: '#c89c48', h: '#f0d98c' },
+      rows: [
+        '................', '.........hl.....', '........hlm.....', '.......hlmm.....', '......hlmmm.....', '.....hlmmmm.....',
+        '....hlmmmmm.....', '...hlmmmmmd.....', '...lmmmmmdd.....', '....mmmmmdd.....', '.....mmmmdd.....', '......mmmdd.....',
+        '.......mmdd.....', '........mdd.....', '.........dd.....', '................'] },
     // The turn: an hourglass.
     i_turn: { w: 16, h: 16, outline: '#140c06', pal: { b: '#946b2a', B: '#c89c48', g: '#2a2338', s: '#e6dcbc', S: '#c9b994' },
       rows: [
@@ -664,6 +745,8 @@
         '.......g........', '......gsg.......', '.....g.s.g......', '....g.sSs.g.....', '....gsSSSsg.....', '....bbbbbbb.....',
         '...BBBBBBBBB....', '................', '................', '................'] },
   });
+
+  D.i_right = Object.assign({}, D.i_left, { rows: D.i_left.rows.map(r => [...r].reverse().join('')) });
 
   /* ---------- Output ---------- */
   function toURL(g) {

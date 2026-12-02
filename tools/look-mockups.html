@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- mock:start -->
+<title>Livelier Look Mock-ups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Jersey+10&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+/* VOICE occasion: a game's look, judged side by side
+   IDEA the expedition's kit laid out twice: the game as it is, and the same moment made livelier
+   PICTURE each idea as a pair of live boards built from the game's own sprites and frames
+   COLOUR the game's own: void, oak, brass, violet, bone
+   TYPE Jacquard 24 + Jersey 10, as in the game
+   LAYOUT laptop: pairs side by side under each idea; phone: now above proposed */
+.mk { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)); }
+.mk h1 { font: 400 48px/1.05 var(--title); color: var(--brass-l); margin: 0 0 8px; text-shadow: 0 4px 0 var(--void); }
+.mk .lede { margin: 0 0 6px; color: var(--muted); max-width: 70ch; }
+.idea { margin-top: 40px; }
+.idea > header { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: baseline; margin-bottom: 12px; }
+.idea .no { font: 400 48px/1 var(--title); color: var(--amber); text-shadow: 0 4px 0 var(--void); grid-row: span 3; }
+.idea h2 { font: 400 32px/1.05 var(--title); color: var(--ink); margin: 0; text-shadow: 0 2px 0 var(--void); }
+.idea > header p { margin: 0; color: var(--muted); max-width: 78ch; }
+.idea > header p.bend { color: var(--glow); font-size: 17px; }
+.idea > header p.bend b { font-weight: 400; color: #f0c8f0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pair.stack { grid-template-columns: minmax(0, 1fr); max-width: 1000px; margin: 0 auto; }
+.pair.stack .fightmini { grid-template-columns: minmax(0, 130px) minmax(0, 1fr) minmax(0, 130px); }
+.pair.stack .stagewrap { --bw: 600px; }
+@media (max-width: 560px) { .pair.stack .fightmini { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.side { padding: 8px 12px 14px; }
+.side > .lab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.side > .lab h3 { font: 400 24px/1 var(--title); margin: 0; color: var(--brass-l); text-shadow: 0 2px 0 var(--void); }
+.side.pro > .lab h3 { color: var(--amber-l); }
+.side .btn { font-size: 18px; padding: 2px 10px; }
+.side .note { font-size: 15px; color: var(--dim); margin: 12px 0 0; }
+.stagewrap { display: grid; justify-items: center; padding: 6px 22px 26px 26px; }
+.housing.mkh { width: 100%; max-width: var(--bw, 520px); }
+.board .slot { position: absolute; z-index: 2; pointer-events: none; }
+.board .slot.sel { z-index: 6; }
+.board .slot.fx { z-index: 20; }
+.board .cell { cursor: default; }
+.board.live .cell { cursor: pointer; }
+canvas.light { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; image-rendering: pixelated; }
+.piece .dim { position: absolute; inset: -14px; background: #07060b; opacity: 0; z-index: 1; pointer-events: none; }
+.piece .eyes, .fig .eyes { position: absolute; z-index: 2; }
+@container (max-width: 480px) { .piece .eyes { top: 46% !important; } }
+.piece .eyes { left: 50%; top: 38%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); transform: translate(-50%, -50%); }
+.piece .marks { z-index: 3; }
+.mk-shk { animation: shake calc(var(--tick) * 4) steps(4); }
+
+/* Idea 2: figures standing on the floor */
+.fig { position: absolute; inset: 0; --ap: calc(var(--cell) * .028); }
+.fig > img, .fig .lift, .fig .bob, .fig .bob > img { position: absolute; image-rendering: pixelated; }
+.fig .shadow { width: 84%; height: 21%; left: 15%; bottom: 0; }
+.fig .base { width: 76%; height: 29%; left: 12%; bottom: 3%; }
+.fig .lift { inset: 0; transition: transform 140ms cubic-bezier(.2, .9, .3, 1.3); }
+.fig .bob { inset: 0; animation: fbob var(--bt, 1.6s) infinite; animation-delay: var(--d, 0s); }
+@keyframes fbob { 0%, 49.9% { transform: none; } 50%, 100% { transform: translateY(calc(var(--ap) * -1)); } }
+.fig.hid .bob { animation-name: fsway; }
+@keyframes fsway { 0%, 32% { transform: none; } 33%, 65% { transform: translate(calc(var(--ap) * var(--fl, 1)), calc(var(--ap) * -1)); } 66%, 100% { transform: translateY(calc(var(--ap) * -1)); } }
+.fig .bob > img { width: 82%; height: 82%; left: 9%; top: -1%; }
+.fig.flip .bob > img { transform: scaleX(-1); }
+.fig.hid .bob > img { width: 76%; height: 76%; left: 12%; top: 4%; }
+.fig .frk { position: absolute; right: 0; bottom: 0; z-index: 3; min-width: clamp(14px, calc(var(--cell) * .3), 22px); text-align: center; font: 400 clamp(12px, calc(var(--cell) * .22), 15px)/12px var(--px); color: #23160a; padding: 0 1px; border-style: solid; border-width: var(--sk-plq-you-bw); border-image: var(--sk-plq-you); }
+.fig.foe .frk { color: #3e1c4a; border-image: var(--sk-plq-foe); }
+.fig .marks { top: auto; bottom: -2px; left: 4%; right: 4%; flex-wrap: nowrap; font-size: clamp(11px, calc(var(--cell) * .17), 17px); line-height: 1.05; gap: 0 1px; z-index: 4; }
+.fig .marks span { min-width: 0; }
+.board.hov .fig.you:hover .lift, .fig.selected .lift { transform: translateY(calc(var(--ap) * -4)); }
+.fig.selected .lift::after { content: ''; position: absolute; inset: 0 -4px 10% -4px; border-style: solid; border-width: 12px; border-image: var(--sk-brk-sel); animation: breathe calc(var(--tick) * 8) steps(2) infinite; }
+.board.hov .slot { pointer-events: auto; }
+.board.hov .fig.you { cursor: pointer; }
+
+/* Idea 1: the clash */
+.vs { position: absolute; z-index: 30; pointer-events: none; display: flex; align-items: center; gap: 10px; transform: translate(-50%, -50%); white-space: nowrap; }
+.vs b { font: 400 72px/1 var(--title); font-weight: 400; text-shadow: 0 4px 0 #2a1a08, 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void), 0 8px 0 var(--void); }
+.vs b.you { color: var(--amber-l); }
+.vs b.foe { color: var(--glow); text-shadow: 0 4px 0 #3e1c4a, 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void), 0 8px 0 var(--void); }
+.vs i { font: 400 30px/1 var(--px); font-style: normal; color: var(--ink); text-shadow: 0 2px 0 var(--void), 2px 0 0 var(--void), -2px 0 0 var(--void); }
+.word { position: absolute; z-index: 31; pointer-events: none; transform: translate(-50%, -50%); white-space: nowrap; font: 400 48px/1 var(--title); text-shadow: 0 4px 0 var(--void), 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void); }
+.word.good { color: var(--moss); } .word.bad { color: var(--blood); } .word.warn { color: var(--amber-l); }
+.chunk { position: absolute; z-index: 25; pointer-events: none; image-rendering: pixelated; background-repeat: no-repeat; }
+.px { position: absolute; z-index: 26; pointer-events: none; }
+
+/* Idea 4: cards */
+.cardrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 8px 2px 18px; perspective: 700px; }
+.cardrow .card { padding: 6px 10px 12px; min-height: 236px; }
+.cardrow .card p { font-size: 16px; }
+.cardrow .card .art { margin: 0 auto; }
+.cardrow .card h3 { font-size: 18px; text-align: center; }
+@media (max-width: 520px) { .cardrow { grid-template-columns: minmax(0, 1fr); } }
+.cardrow.tilt .card { transition: transform 160ms cubic-bezier(.2, .9, .3, 1.2), box-shadow 160ms; transform-style: preserve-3d; animation: float 3.2s ease-in-out infinite; animation-delay: var(--d); }
+.cardrow.tilt .card.hot { animation: none; box-shadow: 8px 10px 0 rgba(4, 3, 8, .7); }
+@keyframes float { 50% { transform: translateY(-4px) rotate(var(--r, .6deg)); } }
+
+/* Idea 6: contrast */
+.fightmini { display: grid; grid-template-columns: minmax(0, 92px) minmax(0, 1fr) minmax(0, 92px); gap: 8px; align-items: start; padding: 10px; position: relative; isolation: isolate; }
+.fightmini::before { content: ''; position: absolute; inset: 0; z-index: -1; background-color: var(--bg); background-image: var(--sk-tex-stacks); background-size: var(--sk-tex-stacks-size); image-rendering: pixelated; }
+.fightmini .col { padding: 4px 6px; }
+.fightmini .col h4 { font: 400 20px/1 var(--title); color: var(--brass-l); margin: 2px 0 6px; }
+.fightmini .col.theirs h4 { color: var(--glow); }
+.fightmini .col .row { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 6px; }
+.fightmini .col .row img { width: 28px; height: 28px; image-rendering: pixelated; }
+.fightmini .col .row img.gone { opacity: .25; }
+.fightmini .col.theirs .row img { filter: grayscale(1) brightness(.6); }
+.fightmini .col.theirs .row img.found { filter: none; }
+.fightmini .stagewrap { padding: 2px 10px 22px 22px; }
+@media (max-width: 560px) { .fightmini { grid-template-columns: minmax(0, 1fr); } .fightmini .col { display: none; } }
+.fightmini.lit::after { content: "";  position: absolute; inset: 0; z-index: -1; background: #030206; opacity: .9; }
+.fightmini.lit .col { filter: brightness(.5) saturate(.7); }
+.fightmini.lit .housing { box-shadow: 10px 10px 0 #020105; }
+.fightmini.lit .board .cell { filter: brightness(1.45) saturate(1.2) sepia(.22); }
+.mote { position: absolute; width: 2px; height: 2px; background: #ffe2a0; z-index: 4; pointer-events: none; opacity: 0; animation: mote var(--t) linear infinite; animation-delay: var(--d); }
+.mote.big { width: 4px; height: 4px; background: #f0d98c; }
+@keyframes mote { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: .8; } 85% { opacity: .6; } 100% { opacity: 0; transform: translate(var(--mx), var(--my)); } }
+
+/* Together */
+.together .stagewrap { --bw: 720px; }
+.together .side { max-width: 1060px; margin: 0 auto; }
+.together .fightmini { grid-template-columns: minmax(0, 130px) minmax(0, 1fr) minmax(0, 130px); }
+@media (max-width: 560px) { .together .fightmini { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .mk .side { padding: 6px 6px 10px; } .stagewrap { padding: 4px 6px 22px 22px; } .fightmini, .together .fightmini { padding: 2px; } .mk h1 { font-size: 36px; } }
+@container (max-width: 330px) { .fig .frk { transform: scale(.7); transform-origin: right bottom; } .fig .marks { display: none; } }
+.sample { font-size: 15px; color: var(--dim); margin-top: 32px; }
+@media (prefers-reduced-motion: reduce) { .mote { display: none; } .cardrow.tilt .card { animation: none; } }
+</style>
+<!-- mock:end-head -->
+</head>
+<body>
+<!-- mock:body -->
+<div id="fog" aria-hidden="true"></div>
+<main class="mk">
+  <h1>Livelier look: mock-ups</h1>
+  <p class="lede">Each idea is a pair: the game as it plays today, and the same moment made livelier. Everything is built from the game's own sprites, frames and Floor I tiles, and nothing here is wired into the game yet. Press the buttons to replay.</p>
+
+  <section class="idea" id="clash">
+    <header><span class="no">1</span><h2>An attack as a short scene</h2>
+      <p>The attacker lifts, draws back and lunges. Play freezes for a beat on contact, the hidden horror flips over, both ranks slam up large and the loser breaks apart. About a second and a half; in the game a click would skip it.</p>
+      <p class="bend">Bends <b>steps, not easing</b> for the lunge and the debris. Everything else stays on the pixel grid.</p></header>
+    <div class="pair">
+      <div class="box side"><div class="lab"><h3>Now</h3><button type="button" class="btn ghost" data-play="c-now">Attack</button></div><div class="stagewrap" id="c-now"></div><p class="note">Your Colonel (7) attacks a hidden horror. It turns out to be a Tall Curator (6).</p></div>
+      <div class="box side pro"><div class="lab"><h3>Proposed</h3><button type="button" class="btn" data-play="c-pro">Attack</button></div><div class="stagewrap" id="c-pro"></div><p class="note">Same attack, same result.</p></div>
+    </div>
+  </section>
+
+  <section class="idea" id="figures">
+    <header><span class="no">2</span><h2>Pieces stand on the floor</h2>
+      <p>No square frames on the board. Each piece stands on a small base (brass for yours, violet for a found horror, slate while hidden) and casts a hard shadow. They idle at their own pace. The hidden horrors sway, blink and face different ways, so they stop reading as a row of clones. Point at one of yours and it lifts.</p>
+      <p class="bend">Bends nothing: hard shadows, stepped idles and one light from the top left are all in the art direction already.</p></header>
+    <div class="pair">
+      <div class="box side"><div class="lab"><h3>Now</h3></div><div class="stagewrap" id="f-now"></div></div>
+      <div class="box side pro"><div class="lab"><h3>Proposed</h3></div><div class="stagewrap" id="f-pro"></div></div>
+    </div>
+  </section>
+
+  <section class="idea" id="lantern">
+    <header><span class="no">3</span><h2>The lantern lights the board</h2>
+      <p>Your pieces carry the light, dithered in pixel steps and flickering slightly. The horrors' half sits in the dark, with only their eyes showing until something walks up to them. Click one of your pieces: the selected piece carries the lantern and its light reaches further.</p>
+      <p class="bend">Bends <b>no glows or vignettes</b>. The light is dithered pixel darkness, not a gradient or a glow.</p></header>
+    <div class="pair">
+      <div class="box side"><div class="lab"><h3>Now</h3></div><div class="stagewrap" id="l-now" style="--bw:520px"></div></div>
+      <div class="box side pro"><div class="lab"><h3>Proposed</h3></div><div class="stagewrap" id="l-pro" style="--bw:520px"></div></div>
+    </div>
+  </section>
+
+  <section class="idea" id="motion">
+    <header><span class="no">4</span><h2>Weight in the motion</h2>
+      <p>Moves slide with a small overshoot and land with a squash and a puff of dust. On the horrors' turn the piece lifts and pauses before it goes, so you see their move coming. Reward cards float slightly and tilt toward the cursor.</p>
+      <p class="bend">Bends <b>steps, not easing</b> for movement, and <b>no rotation of pixel art</b> for cards only (a few degrees).</p></header>
+    <div class="pair">
+      <div class="box side"><div class="lab"><h3>Now</h3><button type="button" class="btn ghost" data-play="m-now">Move</button></div><div class="stagewrap" id="m-now" style="--bw:440px"></div>
+        <div class="cardrow" id="k-now"></div></div>
+      <div class="box side pro"><div class="lab"><h3>Proposed</h3><button type="button" class="btn" data-play="m-pro">Move</button></div><div class="stagewrap" id="m-pro" style="--bw:440px"></div>
+        <div class="cardrow tilt" id="k-pro"></div><p class="note">Point at the cards.</p></div>
+    </div>
+  </section>
+
+  <section class="idea" id="contrast">
+    <header><span class="no">6</span><h2>Contrast: the fight is the brightest thing</h2>
+      <p>The library around the fight falls back into the dark and the columns dim, while the board brightens and warms, sits on a hard shadow and has dust drifting over it. Your eye goes to the board first.</p>
+      <p class="bend">Bends nothing in the rules; it only moves the values apart.</p></header>
+    <div class="pair stack">
+      <div class="box side"><div class="lab"><h3>Now</h3></div><div id="x-now"></div></div>
+      <div class="box side pro"><div class="lab"><h3>Proposed</h3></div><div id="x-pro"></div></div>
+    </div>
+  </section>
+
+  <section class="idea together" id="together">
+    <header><span class="no">+</span><h2>All of it together</h2>
+      <p>Figures, lantern light, weighted motion, the clash and the contrast on one Floor I board. Click one of your pieces, then a lit square or a horror next to it. The horrors answer each move.</p></header>
+    <div class="box side pro"><div class="lab"><h3>Try it</h3><button type="button" class="btn ghost" data-play="t-reset">Reset</button></div><div id="t-pro"></div></div>
+  </section>
+  <p class="sample">Rules are simplified in these boards (every piece steps one square, traps beat everything but a 3). The real game keeps its own.</p>
+</main>
+<!-- mock:scripts -->
+<script src="../js/sprites.js"></script>
+<script src="../js/art-units.js"></script>
+<script src="../js/art-icons.js"></script>
+<script src="../js/art-wrenhaven.js"></script>
+<script src="../js/skin.js"></script>
+<!-- mock:end-scripts -->
+<script>
+{
+const S = FD.Sprites;
+const RED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RANK = { warlord: 7, captain: 6, colonel: 5, major: 4, sapper: 3, runner: 2, seer: 2, assassin: 1, martyr: 1, mine: 0, banner: 0 };
+const MARKS = 'OCHMWXV';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const anim = (el, kf, ms, ease) => el.animate(kf, { duration: ms, easing: ease || 'linear', fill: 'forwards' }).finished.catch(() => {});
+const youSpr = t => S.url(S.has('pp_grandarmy_' + t) ? 'pp_grandarmy_' + t : 'p_' + t);
+const foeSpr = t => S.url('e_' + t);
+const floorUrl = (r, c) => S.url(`t_f1_floor_${(r * 7 + c * 3 + (r * c) % 5) % 4}`);
+const blockUrl = (r, c) => S.url(`t_f1_block_${(r * 7 + c * 3 + (r * c) % 5) % 3}`);
+
+/* Generated pixel art for the proposals: bases, shadows, eyes. One light from the top left. */
+function pxCanvas(w, h, f) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = f(x, y); if (v) { g.fillStyle = v; g.fillRect(x, y, 1, 1); } }
+  return c.toDataURL();
+}
+function baseArt(ramp) {   // ramp: outline, dark, mid, light, shine
+  const W = 26, H = 10, inTop = (x, y) => ((x + .5 - 13) / 12) ** 2 + ((y + .5 - 3.6) / 2.9) ** 2 <= 1;
+  const inSide = (x, y) => ((x + .5 - 13) / 12) ** 2 + ((y + .5 - 5.6) / 2.9) ** 2 <= 1;
+  const filled = (x, y) => inTop(x, y) || inSide(x, y);
+  return pxCanvas(W, H, (x, y) => {
+    if (inTop(x, y)) {
+      const edge = !inTop(x, y - 1) || !inTop(x - 1, y);
+      if (edge && x < 13) return ramp[4];
+      if (edge) return ramp[3];
+      if (!inTop(x, y + 1) || !inTop(x + 1, y)) return ramp[1];
+      return x < 9 && y < 4 ? ramp[3] : ramp[2];
+    }
+    if (inSide(x, y)) return x > 16 ? ramp[0] : ramp[1];
+    if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) return ramp[0];
+    return null;
+  });
+}
+const BASE = {
+  you: baseArt(['#140c06', '#4d3414', '#8a6326', '#c49a45', '#f0d98c']),
+  foe: baseArt(['#0d0610', '#3a1a44', '#6b2f78', '#a04fae', '#e0a0e8']),
+  hid: baseArt(['#07060b', '#24212e', '#353042', '#4b4559', '#6a6478']),
+};
+const SHADOW = pxCanvas(28, 7, (x, y) => ((x + .5 - 14) / 13.5) ** 2 + ((y + .5 - 3.5) / 3.2) ** 2 <= 1 ? 'rgba(3,2,6,.62)' : null);
+const EYES = (() => {
+  const im = S.resolve('e_hidden');
+  return pxCanvas(im.w, im.h, (x, y) => {
+    const v = im.px[y][x];
+    if (v && v.toLowerCase() === '#8fc26a') return '#efffc0';
+    const n = (yy, xx) => im.px[yy] && im.px[yy][xx] && im.px[yy][xx].toLowerCase() === '#8fc26a';
+    if (n(y, x - 1) || n(y, x + 1)) return 'rgba(143,194,106,.55)';
+    return null;
+  });
+})();
+
+/* A position: pieces { id, side: 'you'|'foe', type, hidden, r, c }, lakes as 'r,c'. */
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+function makeBoard(host, pos, opt) {
+  opt = opt || {};
+  const B = { host, pos: clone(pos), start: clone(pos), opt, sel: null, busy: false };
+  host.innerHTML = `<div class="housing mkh"><div class="board" style="--cols:${pos.cols};--rows:${pos.rows}"></div></div>`;
+  B.housing = host.querySelector('.housing'); B.board = host.querySelector('.board');
+  if (opt.hover) B.board.classList.add('hov');
+  if (opt.live) B.board.classList.add('live');
+  render(B);
+  if (opt.light) flicker(B);
+  if (opt.motes) motes(B);
+  return B;
+}
+const lakeAt = (P, r, c) => P.lakes.includes(r + ',' + c);
+const at = (P, r, c) => P.pieces.find(p => p.r === r && p.c === c);
+const slotOf = (B, p) => B.board.querySelector(`.slot[data-id="${p.id}"]`);
+
+function marksHtml(p) { return `<span class="marks">${MARKS.split('').map((m, i) => `<span class="${(p.id * 3 + i) % 4 === 0 ? 'off' : ''}">${m}</span>`).join('')}</span>`; }
+function tokenHtml(p, B) {
+  const dim = B.opt.light ? '<span class="dim"></span>' : '';
+  if (p.side === 'you') return `<div class="piece you${B.sel === p.id ? ' selected' : ''}">${dim}<img class="spr" src="${youSpr(p.type)}" alt="">${RANK[p.type] ? `<span class="rk">${RANK[p.type]}</span>` : ''}</div>`;
+  if (!p.hidden) return `<div class="piece foe">${dim}<img class="spr" src="${foeSpr(p.type)}" alt="">${RANK[p.type] ? `<span class="rk">${RANK[p.type]}</span>` : ''}</div>`;
+  const eyes = B.opt.light ? `<img class="eyes" src="${EYES}" alt="">` : '';
+  return `<div class="piece foe hidden">${dim}<img class="spr veil blk" src="${S.url('e_hidden')}" alt="">${eyes}${marksHtml(p)}</div>`;
+}
+function figHtml(p, B) {
+  const kind = p.side === 'you' ? 'you' : p.hidden ? 'hid' : 'foe';
+  const h = (p.id * 2654435761 >>> 0) % 1000 / 1000;
+  const st = `--d:${(-h * 3).toFixed(2)}s;--bt:${(1.3 + h * .9).toFixed(2)}s;--fl:${h > .5 ? 1 : -1}`;
+  const src = kind === 'you' ? youSpr(p.type) : kind === 'foe' ? foeSpr(p.type) : S.url('e_hidden');
+  const flip = kind !== 'you' && h > .5 ? ' flip' : '';
+  const rk = kind !== 'hid' && RANK[p.type] ? `<span class="frk">${RANK[p.type]}</span>` : '';
+  const eyes = kind === 'hid' && B.opt.light ? `<img class="eyes" src="${EYES}" alt="">` : '';
+  return `<div class="fig ${kind}${flip}${B.sel === p.id ? ' selected' : ''}" style="${st}"><img class="shadow" src="${SHADOW}" alt=""><img class="base" src="${BASE[kind]}" alt=""><div class="lift"><div class="bob"><img class="spr${kind === 'hid' ? ' blk' : ''}" src="${src}" alt="">${eyes}</div></div>${rk}${kind === 'hid' ? marksHtml(p) : ''}</div>`;
+}
+function render(B) {
+  const P = B.pos, b = B.board;
+  let h = '';
+  for (let r = 0; r < P.rows; r++) for (let c = 0; c < P.cols; c++) {
+    const lake = lakeAt(P, r, c);
+    h += `<div class="cell${lake ? ' lake' : ''}" data-r="${r}" data-c="${c}" style="${lake ? `--w1:url(${blockUrl(r, c)})` : `background-image:url(${floorUrl(r, c)})`}"></div>`;
+  }
+  if (B.opt.light) h += `<canvas class="light" width="${P.cols * 16}" height="${P.rows * 16}"></canvas>`;
+  for (const p of P.pieces) {
+    h += `<div class="slot${B.sel === p.id ? ' sel' : ''}" data-id="${p.id}" style="left:${p.c * 100 / P.cols}%;top:${p.r * 100 / P.rows}%;width:${100 / P.cols}%;height:${100 / P.rows}%">${B.opt.fig ? figHtml(p, B) : tokenHtml(p, B)}</div>`;
+  }
+  b.innerHTML = h;
+  if (B.opt.live) markTargets(B);
+  if (B.opt.light) drawLight(B);
+}
+
+/* Idea 3: the lantern. Darkness in four dithered steps over the floor; pieces dim by the light on their square. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function lightAt(B, x, y, jit) {
+  let L = 0;
+  for (const p of B.pos.pieces) {
+    if (p.side !== 'you') continue;
+    const R = (B.sel === p.id ? 2.8 : 1.9) * (jit || 1);
+    const d = Math.hypot(x - (p.c + .5), y - (p.r + .5));
+    L = Math.max(L, Math.min(1, Math.max(0, 1 - d / R) * 1.7));
+  }
+  return L;
+}
+function drawLight(B, jit) {
+  const cv = B.board.querySelector('canvas.light'); if (!cv) return;
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, img = g.createImageData(W, H);
+  const LV = [0, 90, 155, 205];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const L = lightAt(B, (x + .5) / 16, (y + .5) / 16, jit);
+    const v = (1 - L) * 3, lo = Math.floor(v), fr = v - lo;
+    const lvl = Math.min(3, lo + (BAYER[(y % 4) * 4 + (x % 4)] / 16 < fr ? 1 : 0));
+    const i = (y * W + x) * 4;
+    if (lvl === 0) { img.data[i] = 255; img.data[i + 1] = 196; img.data[i + 2] = 110; img.data[i + 3] = 20; }
+    else { img.data[i] = 6; img.data[i + 1] = 5; img.data[i + 2] = 10; img.data[i + 3] = LV[lvl]; }
+  }
+  g.putImageData(img, 0, 0);
+  for (const p of B.pos.pieces) {
+    const s = slotOf(B, p); if (!s) continue;
+    const L = lightAt(B, p.c + .5, p.r + .5, jit), dk = Math.round((1 - L) * 4) / 4 * .86;
+    const dim = s.querySelector('.dim');
+    if (dim) dim.style.opacity = dk;
+    for (const e of s.querySelectorAll('.fig .base, .fig .bob > img.spr, .fig .frk')) e.style.filter = `brightness(${(1 - dk).toFixed(2)})`;
+  }
+}
+function flicker(B) {
+  const tick = () => { if (!B.busy && document.body.contains(B.board)) drawLight(B, 1 + (Math.random() - .5) * .08); };
+  if (!RED) setInterval(tick, 160);
+}
+
+/* Blinking: today every hidden horror blinks at once; proposed, each on its own. */
+function blinkAll(root) {
+  if (RED) return;
+  setInterval(() => {
+    const els = root.querySelectorAll('img.blk'); els.forEach(e => e.src = S.url('e_hidden@2'));
+    setTimeout(() => els.forEach(e => e.src = S.url('e_hidden')), 140);
+  }, 3600);
+}
+function blinkEach(root) {
+  if (RED) return;
+  const one = () => {
+    const els = root.querySelectorAll('img.blk');
+    if (els.length) {
+      const e = els[Math.floor(Math.random() * els.length)], eyes = e.parentNode.querySelector('.eyes');
+      e.src = S.url('e_hidden@2'); if (eyes) eyes.style.visibility = 'hidden';
+      setTimeout(() => { e.src = S.url('e_hidden'); if (eyes) eyes.style.visibility = ''; }, 150);
+    }
+    setTimeout(one, 300 + Math.random() * 900);
+  };
+  one();
+}
+
+/* Dust motes drifting in the lamplight. */
+function motes(B) {
+  if (RED) return;
+  let h = '';
+  for (let i = 0; i < 16; i++) {
+    const x = (i * 37 % 100), y = 30 + (i * 53 % 70);
+    h += `<span class="mote${i % 5 === 0 ? ' big' : ''}" style="left:${x}%;top:${y}%;--t:${6 + i % 5 * 1.7}s;--d:${-i * 1.3}s;--mx:${(i % 3 - 1) * 24 + 16}px;--my:${-60 - i % 4 * 30}px"></span>`;
+  }
+  B.housing.insertAdjacentHTML('beforeend', `<div style="position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4">${h}</div>`);
+}
+
+/* Effects shared by the clash. */
+function cellPx(B) { return B.board.getBoundingClientRect().width / B.pos.cols; }
+function centre(B, r, c) { const s = cellPx(B); return { x: (c + .5) * s, y: (r + .5) * s }; }
+function pixels(B, x, y, cols, n, spread) {
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement('span'); e.className = 'px';
+    const sz = i % 3 === 0 ? 8 : 4, a = Math.random() * Math.PI * 2, d = spread * (.5 + Math.random() * .7);
+    e.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.round(x / 2) * 2}px;top:${Math.round(y / 2) * 2}px;background:${cols[i % cols.length]}`;
+    B.board.append(e);
+    const dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+    e.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy - 10}px)`, opacity: 1, offset: .5 }, { transform: `translate(${dx * 1.3}px,${dy + 26}px)`, opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).finished.then(() => e.remove());
+  }
+}
+function shatter(B, slot) {
+  const im = slot.querySelector('img.spr'); if (!im) return;
+  const br = B.board.getBoundingClientRect(), r = im.getBoundingClientRect(), n = 4, w = r.width / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const e = document.createElement('span'); e.className = 'chunk';
+    e.style.cssText = `left:${r.left - br.left + i * w}px;top:${r.top - br.top + j * w}px;width:${Math.ceil(w)}px;height:${Math.ceil(w)}px;background-image:url(${im.src});background-size:${r.width}px ${r.height}px;background-position:${-i * w}px ${-j * w}px`;
+    B.board.append(e);
+    const vx = (i - 1.5) * (14 + Math.random() * 16), vy = -30 - Math.random() * 30 + j * 6, rot = 0;
+    const kf = []; for (let k = 0; k <= 8; k++) { const t = k / 8; kf.push({ transform: `translate(${vx * t * 2}px,${vy * t * 2 + 140 * t * t}px)`, opacity: t < .6 ? 1 : 1 - (t - .6) / .4 }); }
+    e.animate(kf, { duration: 620 + Math.random() * 160, easing: 'linear', fill: 'forwards' }).finished.then(() => e.remove());
+  }
+  slot.style.visibility = 'hidden';
+}
+function shake(el, mag) {
+  if (RED) return;
+  const kf = []; for (let i = 0; i < 7; i++) { const m = mag * (1 - i / 7); kf.push({ transform: `translate(${Math.round((Math.random() - .5) * 2 * m / 2) * 2}px,${Math.round((Math.random() - .5) * 2 * m / 2) * 2}px)` }); }
+  kf.push({ transform: 'none' });
+  el.animate(kf, { duration: 300, easing: 'steps(1)' });
+}
+function bigWord(B, x, y, text, cls) {
+  const e = document.createElement('span'); e.className = 'word ' + cls; e.textContent = text;
+  e.style.left = x + 'px'; e.style.top = y + 'px'; B.board.append(e);
+  e.animate([{ transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.92)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-90%)', opacity: 0 }], { duration: 1100, fill: 'forwards' }).finished.then(() => e.remove());
+}
+function outcome(a, t) {
+  if (t.type === 'banner') return 'win';
+  if (t.type === 'mine') return a.type === 'sapper' ? 'win' : 'lose';
+  if (a.type === 'assassin' && t.type === 'warlord') return 'win';
+  return RANK[a.type] > RANK[t.type] ? 'win' : RANK[a.type] < RANK[t.type] ? 'lose' : 'tie';
+}
+function settle(B, a, t, res) {
+  const P = B.pos;
+  if (res === 'win') { P.pieces = P.pieces.filter(p => p !== t); a.r = t.r; a.c = t.c; }
+  else if (res === 'lose') { P.pieces = P.pieces.filter(p => p !== a); t.hidden = false; }
+  else P.pieces = P.pieces.filter(p => p !== a && p !== t);
+}
+
+/* Today's attack, as ui.js plays it: the result at once, the loser's wraith, a flash, sparks and a word. */
+async function attackNow(B, a, t) {
+  const res = outcome(a, t), tt = t.type, side = a.side;
+  settle(B, a, t, res); render(B);
+  const cell = B.board.querySelector(`.cell[data-r="${t.r}"][data-c="${t.c}"]`);
+  if (res !== 'lose') cell.insertAdjacentHTML('beforeend', `<span class="wraith"><img class="spr" src="${foeSpr(tt)}" alt=""></span>`);
+  if (res === 'win') { const s = slotOf(B, a); s.firstElementChild.classList.add('arrive'); }
+  if (res === 'lose' && side === 'you') { const s = slotOf(B, t); s.firstElementChild.classList.add('flip'); }
+  cell.classList.add('clash');
+  const cls = res === 'win' ? 'good' : res === 'lose' ? 'bad' : 'warn';
+  const SP = { good: ['#8fc26a', '#c7e88a', '#ece3c8'], bad: ['#ef7b72', '#c23a40', '#ece3c8'], warn: ['#ffd27a', '#f2a93b', '#ece3c8'] }[cls];
+  const x = cell.offsetLeft + cell.offsetWidth / 2, y = cell.offsetTop + cell.offsetHeight / 2;
+  for (let i = 0; i < 14; i++) {
+    const ang = (i / 14) * Math.PI * 2 + Math.random() * .4, d = 20 + Math.random() * cell.offsetWidth * .5, sz = i % 3 === 0 ? 8 : 4;
+    const el = document.createElement('span'); el.className = 'spark';
+    el.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.round(x / 2) * 2}px;top:${Math.round(y / 2) * 2}px;background:${SP[i % 3]};--dx:${Math.round(Math.cos(ang) * d / 4) * 4}px;--dy:${Math.round((Math.sin(ang) * d - 16) / 4) * 4}px`;
+    B.board.append(el); setTimeout(() => el.remove(), 1100);
+  }
+  const w = document.createElement('span'); w.className = 'impact ' + cls; w.textContent = res === 'win' ? 'Destroyed' : res === 'lose' ? 'Lost' : 'Both fall';
+  w.style.left = Math.round(x) + 'px'; w.style.top = Math.round(cell.offsetTop) + 'px'; B.board.append(w); setTimeout(() => w.remove(), 1100);
+  B.housing.classList.remove('mk-shk'); void B.housing.offsetWidth; B.housing.classList.add('mk-shk');
+  await sleep(1000);
+}
+
+/* Proposed attack: lift, draw back, lunge, freeze, flip, ranks, break, land. */
+async function attackPro(B, a, t) {
+  const res = outcome(a, t), A = slotOf(B, a), T = slotOf(B, t), s = cellPx(B);
+  const dx = (t.c - a.c) * s, dy = (t.r - a.r) * s, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+  const Ai = A.firstElementChild, Ti = T.firstElementChild;
+  A.classList.add('fx');
+  const p0 = 'translate(0,0)', p1 = 'translate(0,-10px)', p2 = `translate(${-ux * 10}px,${-uy * 10 - 8}px)`, p3 = `translate(${dx * .5}px,${dy * .5 - 4}px)`;
+  await anim(Ai, [{ transform: p0 }, { transform: p1 }], 150, 'cubic-bezier(.2,.9,.3,1)');
+  await anim(Ai, [{ transform: p1 }, { transform: p2 }], 150, 'ease-in-out');
+  await anim(Ai, [{ transform: p2 }, { transform: p3 }], 80, 'cubic-bezier(.7,0,1,.6)');
+  // Contact: everything freezes on a white frame.
+  Ai.style.filter = Ti.style.filter = 'brightness(0) invert(1)';
+  const mid = centre(B, (a.r + t.r) / 2, (a.c + t.c) / 2);
+  await sleep(110);
+  Ai.style.filter = Ti.style.filter = '';
+  shake(B.housing, 8);
+  pixels(B, mid.x, mid.y, ['#ece3c8', '#ffd27a', '#c8741f'], 10, s * .5);
+  // The hidden one turns over.
+  if (t.hidden) {
+    await anim(Ti, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 90, 'ease-in');
+    t.hidden = false;
+    T.innerHTML = B.opt.fig ? figHtml(t, B) : tokenHtml(t, B);
+    const nt = T.firstElementChild;
+    await anim(nt, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1.15)', offset: .7 }, { transform: 'scaleX(1)' }], 160, 'ease-out');
+  }
+  // The ranks, large.
+  const vs = document.createElement('div'); vs.className = 'vs';
+  vs.innerHTML = `<b class="you">${RANK[a.type]}</b><i>vs</i><b class="foe">${RANK[t.type] || (t.type === 'mine' ? 'Trap' : 'Book')}</b>`;
+  const top = Math.min(a.r, t.r);
+  vs.style.left = mid.x + 'px'; vs.style.top = Math.max(s * .45, top * s - 4) + 'px';
+  B.board.append(vs);
+  await anim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 200, 'ease-out');
+  await sleep(420);
+  const bs = vs.querySelectorAll('b'), loserN = res === 'win' ? bs[1] : res === 'lose' ? bs[0] : null;
+  if (loserN) anim(loserN, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], 220, 'ease-in');
+  else { anim(bs[0], [{ opacity: 1 }, { opacity: .2 }], 220); anim(bs[1], [{ opacity: 1 }, { opacity: .2 }], 220); }
+  // The loser breaks.
+  const T2 = slotOf(B, t);
+  if (res === 'win') shatter(B, T2); else if (res === 'lose') shatter(B, A); else { shatter(B, T2); shatter(B, A); }
+  const cls = res === 'win' ? 'good' : res === 'lose' ? 'bad' : 'warn';
+  bigWord(B, mid.x, mid.y, res === 'win' ? 'Destroyed' : res === 'lose' ? 'Lost' : 'Both fall', cls);
+  shake(B.housing, 4);
+  setTimeout(() => anim(vs, [{ opacity: 1 }, { opacity: 0 }], 200).then(() => vs.remove()), 300);
+  await sleep(260);
+  if (res === 'win') {
+    await anim(Ai, [{ transform: p3 }, { transform: `translate(${dx}px,${dy - 6}px)` }, { transform: `translate(${dx}px,${dy}px)` }], 220, 'cubic-bezier(.3,1.5,.6,1)');
+    await anim(Ai, [{ transform: `translate(${dx}px,${dy}px) scale(1.1,.88)` }, { transform: `translate(${dx}px,${dy}px)` }], 120, 'ease-out');
+    const c = centre(B, t.r, t.c); pixels(B, c.x, c.y + s * .32, ['#857b6c', '#5c4e3c'], 6, s * .3);
+  } else if (res === 'lose') {
+    const Tn = slotOf(B, t).firstElementChild;
+    await anim(Tn, [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)' }, { transform: 'translateY(0)' }], 200, 'ease-out');
+  }
+  await sleep(300);
+  settle(B, a, t, res); render(B);
+}
+
+/* Moves: today stepped two frames a square; proposed eased with a little overshoot and a landing. */
+async function moveNow(B, p, r, c) {
+  const S2 = slotOf(B, p), s = cellPx(B), n = 2 * (Math.abs(r - p.r) + Math.abs(c - p.c));
+  await anim(S2, [{ transform: 'none' }, { transform: `translate(${(c - p.c) * s}px,${(r - p.r) * s}px)` }], n * 70, `steps(${n})`);
+  p.r = r; p.c = c; render(B);
+  slotOf(B, p).firstElementChild.classList.add('arrive');
+  await sleep(220);
+}
+async function movePro(B, p, r, c, wary) {
+  const S2 = slotOf(B, p), s = cellPx(B), dx = (c - p.c) * s, dy = (r - p.r) * s, I = S2.firstElementChild;
+  S2.classList.add('fx');
+  if (wary) {   // a horror's move: it lifts and waits a moment first
+    await anim(I, [{ transform: 'none' }, { transform: 'translateY(-8px)' }], 140, 'cubic-bezier(.2,.9,.3,1)');
+    await sleep(240);
+  }
+  const d = Math.abs(r - p.r) + Math.abs(c - p.c);
+  await anim(I, [{ transform: wary ? 'translateY(-8px)' : 'none' }, { transform: `translate(${dx / 2}px,${dy / 2 - 10}px)`, offset: .45 }, { transform: `translate(${dx * 1.04}px,${dy * 1.04}px)`, offset: .82 }, { transform: `translate(${dx}px,${dy}px)` }], 170 + d * 110, 'cubic-bezier(.35,.1,.3,1)');
+  await anim(I, [{ transform: `translate(${dx}px,${dy}px) scale(1.1,.86)` }, { transform: `translate(${dx}px,${dy}px)` }], 120, 'ease-out');
+  const cc = centre(B, r, c); pixels(B, cc.x, cc.y + s * .34, ['#857b6c', '#5c4e3c', '#9c8a64'], 6, s * .28);
+  p.r = r; p.c = c; render(B);
+}
+
+/* The live board: select, move, attack; the horrors answer. */
+const nbrs = (r, c) => [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
+function markTargets(B) {
+  const p = B.pos.pieces.find(q => q.id === B.sel); if (!p) return;
+  for (const [r, c] of nbrs(p.r, p.c)) {
+    if (r < 0 || c < 0 || r >= B.pos.rows || c >= B.pos.cols || lakeAt(B.pos, r, c)) continue;
+    const q = at(B.pos, r, c), cell = B.board.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+    if (!q) cell.classList.add('can-move'); else if (q.side === 'foe') cell.classList.add('can-attack');
+  }
+}
+async function horrorsAnswer(B) {
+  const P = B.pos, opts = [];
+  for (const p of P.pieces) {
+    if (p.side !== 'foe' || p.type === 'mine' || p.type === 'banner') continue;
+    for (const [r, c] of nbrs(p.r, p.c)) {
+      if (r < 0 || c < 0 || r >= P.rows || c >= P.cols || lakeAt(P, r, c)) continue;
+      const q = at(P, r, c);
+      if (!q) opts.push({ p, r, c, w: r > p.r ? 3 : 1 });
+      else if (q.side === 'you' && !p.hidden) opts.push({ p, q, w: 6 });
+    }
+  }
+  if (!opts.length) return;
+  let tot = opts.reduce((s, o) => s + o.w, 0), x = Math.random() * tot, o = opts[0];
+  for (const k of opts) { x -= k.w; if (x <= 0) { o = k; break; } }
+  await sleep(250);
+  if (o.q) await attackPro(B, o.p, o.q); else await movePro(B, o.p, o.r, o.c, true);
+}
+function wireLive(B) {
+  B.board.addEventListener('click', async ev => {
+    if (B.busy) return;
+    const cell = ev.target.closest('.cell'); if (!cell) return;
+    const r = +cell.dataset.r, c = +cell.dataset.c, q = at(B.pos, r, c);
+    if (q && q.side === 'you') { B.sel = B.sel === q.id ? null : q.id; render(B); return; }
+    const p = B.pos.pieces.find(z => z.id === B.sel);
+    if (!p || Math.abs(p.r - r) + Math.abs(p.c - c) !== 1 || lakeAt(B.pos, r, c)) return;
+    B.busy = true; B.sel = null;
+    if (q) await attackPro(B, p, q); else await movePro(B, p, r, c);
+    await horrorsAnswer(B);
+    B.busy = false; render(B);
+  });
+}
+
+/* ---------- The positions ---------- */
+let uid = 1;
+const Y = (type, r, c) => ({ id: uid++, side: 'you', type, r, c });
+const F = (type, r, c, shown) => ({ id: uid++, side: 'foe', type, hidden: !shown, r, c });
+
+const clashPos = () => ({ cols: 3, rows: 3, lakes: ['1,2'], pieces: [F('runner', 0, 0), F('captain', 1, 1), F('sapper', 0, 2), Y('warlord', 2, 1), Y('runner', 2, 0), Y('sapper', 2, 2)] });
+const figPos = { cols: 5, rows: 4, lakes: ['2,2'], pieces: [F('runner', 0, 0), F('major', 0, 1), F('assassin', 0, 2), F('mine', 0, 3), F('captain', 0, 4), F('sapper', 1, 0), F('captain', 1, 3, true), Y('warlord', 3, 0), Y('runner', 2, 1), Y('seer', 3, 2), Y('sapper', 2, 3), Y('mine', 3, 4)] };
+const fullPos = () => ({ cols: 8, rows: 8, lakes: ['3,2', '4,2', '3,5', '4,5'], pieces: [
+  F('mine', 0, 0), F('banner', 0, 1), F('mine', 0, 2), F('major', 0, 3), F('colonel', 0, 4), F('runner', 0, 5), F('sapper', 0, 6), F('assassin', 0, 7),
+  F('runner', 1, 0), F('captain', 1, 1), F('warlord', 2, 3), F('seer', 1, 4), F('sapper', 1, 5), F('martyr', 2, 6), F('major', 1, 7),
+  Y('runner', 5, 0), Y('major', 6, 1), Y('warlord', 5, 3), Y('sapper', 6, 3), Y('colonel', 6, 4), Y('runner', 5, 6), Y('assassin', 6, 6), Y('seer', 6, 7),
+  Y('mine', 7, 2), Y('banner', 7, 3), Y('mine', 7, 4), Y('captain', 7, 5), Y('martyr', 7, 7)] });
+
+/* 1 */
+const cNow = makeBoard(document.getElementById('c-now'), clashPos(), {});
+const cPro = makeBoard(document.getElementById('c-pro'), clashPos(), {});
+async function playClash(B, fn) {
+  if (B.busy) return; B.busy = true;
+  B.pos = clone(B.start); render(B); await sleep(200);
+  const a = B.pos.pieces.find(p => p.type === 'warlord'), t = B.pos.pieces.find(p => p.type === 'captain');
+  await fn(B, a, t);
+  await sleep(1100);
+  B.pos = clone(B.start); render(B); B.busy = false;
+}
+/* 2 */
+const fNow = makeBoard(document.getElementById('f-now'), figPos, {});
+const fPro = makeBoard(document.getElementById('f-pro'), figPos, { fig: true, hover: true });
+/* 3 */
+const lNow = makeBoard(document.getElementById('l-now'), fullPos(), {});
+const lPro = makeBoard(document.getElementById('l-pro'), fullPos(), { light: true, live: true });
+lPro.board.addEventListener('click', ev => {
+  const cell = ev.target.closest('.cell'); if (!cell) return;
+  const q = at(lPro.pos, +cell.dataset.r, +cell.dataset.c);
+  if (q && q.side === 'you') { lPro.sel = lPro.sel === q.id ? null : q.id; render(lPro); lPro.board.querySelectorAll('.can-move,.can-attack').forEach(e => e.classList.remove('can-move', 'can-attack')); }
+});
+/* 4 */
+const movePos = () => ({ cols: 5, rows: 3, lakes: ['1,2'], pieces: [F('runner', 0, 3), F('major', 0, 0), Y('runner', 2, 0), Y('sapper', 2, 4)] });
+const mNow = makeBoard(document.getElementById('m-now'), movePos(), {});
+const mPro = makeBoard(document.getElementById('m-pro'), movePos(), {});
+async function playMove(B, fn) {
+  if (B.busy) return; B.busy = true;
+  B.pos = clone(B.start); render(B); await sleep(150);
+  const y = B.pos.pieces.find(p => p.side === 'you' && p.type === 'runner'), h = B.pos.pieces.find(p => p.type === 'runner' && p.side === 'foe');
+  await fn(B, y, 2, 2, false);
+  await sleep(350);
+  await fn(B, h, 1, 3, true);
+  await sleep(900);
+  B.pos = clone(B.start); render(B); B.busy = false;
+}
+function cards(host, tilt) {
+  const C = [
+    { cls: 'ck-piece rc-rare', head: '<div class="card-head rb-rare"><span>New piece</span><span>Rare</span></div>', art: `<img class="spr" src="${youSpr('sapper')}" alt=""><span class="art-rank">3</span>`, h: 'Engineer', p: 'Clears traps. Moves one square.' },
+    { cls: 'ck-relic rc-legendary', head: '<div class="card-head rb-legendary"><span>Relic</span><span>Legendary</span><span class="shine" aria-hidden="true"></span></div>', art: `<img class="spr" src="${S.url('r_lantern')}" alt="">`, h: 'The Lantern', p: 'Light one hidden horror, at a price in sanity.' },
+    { cls: '', head: '<div class="card-head rb-iron"><span>Upgrade</span><span>Promotion</span></div>', art: `<img class="spr" src="${youSpr('major')}" alt=""><span class="art-rank">4</span>`, h: 'Courier to Major', p: 'Moves one square.' },
+  ];
+  host.innerHTML = C.map((k, i) => `<article class="box card paper offer ${k.cls}" style="--d:${-i * 1.1}s;--r:${i % 2 ? -.6 : .6}deg">${k.head}<span class="art">${k.art}</span><h3>${k.h}</h3><p>${k.p}</p></article>`).join('');
+  if (!tilt || RED) return;
+  host.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('pointermove', e => {
+      const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      card.classList.add('hot');
+      card.style.transform = `translateY(-8px) rotateX(${(-y * 10).toFixed(1)}deg) rotateY(${(x * 12).toFixed(1)}deg)`;
+    });
+    card.addEventListener('pointerleave', () => { card.classList.remove('hot'); card.style.transform = ''; });
+  });
+}
+cards(document.getElementById('k-now'), false);
+cards(document.getElementById('k-pro'), true);
+/* 6 */
+function fightMini(host, lit, opt) {
+  const ys = ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'runner', 'assassin', 'mine', 'banner'];
+  const fs = ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'assassin', 'mine', 'banner'];
+  host.innerHTML = `<div class="fightmini${lit ? ' lit' : ''}"><div class="col box"><h4>Yours</h4><div class="row">${ys.map((t, i) => `<img src="${youSpr(t)}" alt="" class="${i === 6 ? 'gone' : ''}">`).join('')}</div></div><div class="stagewrap"></div><div class="col box theirs"><h4>Theirs</h4><div class="row">${fs.map((t, i) => `<img src="${foeSpr(t)}" alt="" class="${i === 3 ? 'found' : ''}">`).join('')}</div></div></div>`;
+  return makeBoard(host.querySelector('.stagewrap'), fullPos(), Object.assign({ motes: lit }, opt || {}));
+}
+const xNow = fightMini(document.getElementById('x-now'), false);
+const xPro = fightMini(document.getElementById('x-pro'), true);
+/* Together */
+let tB;
+function together() {
+  tB = fightMini(document.getElementById('t-pro'), true, { fig: true, light: true, live: true, hover: true });
+  tB.sel = tB.pos.pieces.find(p => p.side === 'you' && p.type === 'warlord').id; render(tB);
+  wireLive(tB);
+}
+together();
+
+blinkAll(document.getElementById('f-now')); blinkAll(document.getElementById('l-now')); blinkAll(document.getElementById('c-now')); blinkAll(document.getElementById('m-now')); blinkAll(document.getElementById('x-now'));
+blinkEach(document.getElementById('f-pro')); blinkEach(document.getElementById('l-pro')); blinkEach(document.getElementById('t-pro')); blinkEach(document.getElementById('c-pro')); blinkEach(document.getElementById('m-pro')); blinkEach(document.getElementById('x-pro'));
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-play]'); if (!b) return;
+  const k = b.dataset.play;
+  if (k === 'c-now') playClash(cNow, attackNow);
+  if (k === 'c-pro') playClash(cPro, attackPro);
+  if (k === 'm-now') playMove(mNow, (B, p, r, c) => moveNow(B, p, r, c));
+  if (k === 'm-pro') playMove(mPro, movePro);
+  if (k === 't-reset' && !tB.busy) together();
+});
+}
+</script>
+<!-- mock:end -->
+</body>
+</html>

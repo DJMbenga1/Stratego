@@ -225,26 +225,60 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .start-card .btn { margin-top: auto; }
 .start-card .units .spr { width: 32px; height: 32px; }
 
+/* The expedition wheel: the chosen expedition in the middle, its neighbours to either side, smaller and darker the
+ * farther round they are. A turn slides the cards in from the side it came from, in a few steps. */
+.screen-head.compact { margin-bottom: 8px; }
+.screen-head.compact h1 { font-size: 56px; }
+.wheel { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.wheel-arrow { flex: none; min-width: 52px; min-height: 72px; padding: 0 6px; }
+.wheel-arrow .spr { width: 32px; height: 32px; }
+.wheel-track { flex: 0 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.wheel-card { text-align: left; }
+.wheel-card.pos0 { flex: none; width: min(420px, 100%); min-height: 460px; z-index: 2; }
+.wheel-card.pos0 .units .spr { width: 40px; height: 40px; }
+.wheel-card.side-card { flex: none; width: 170px; cursor: pointer; opacity: .62; filter: brightness(.8); }
+.wheel-card.side-card h2 { font-size: 20px; }
+.wheel-card.side-card .units .spr { width: 24px; height: 24px; }
+.wheel-card.side-card:hover { opacity: .9; filter: none; transform: translateY(-2px); }
+.wheel-card.side-card { min-height: 300px; }
+.wheel-card.pos-2, .wheel-card.pos2 { width: 130px; min-height: 240px; opacity: .35; filter: brightness(.6); }
+.wheel-card.pos-2 .units, .wheel-card.pos2 .units { display: none; }
+.wheel-card.side-card.locked::after { width: 40px; height: 40px; background-size: 40px 40px; }
+.wheel-track.spin-r > .wheel-card { animation: wheel-r calc(var(--tick) * 3) steps(3); }
+.wheel-track.spin-l > .wheel-card { animation: wheel-l calc(var(--tick) * 3) steps(3); }
+@keyframes wheel-r { from { transform: translateX(48px); } }
+@keyframes wheel-l { from { transform: translateX(-48px); } }
+.wheel-dots { display: flex; justify-content: center; gap: 8px; margin: 12px 0; }
+.wheel-dot { width: 10px; height: 10px; background: #3d3150; box-shadow: 0 2px 0 var(--void); }
+.wheel-dot.on { background: var(--brass-l); }
+.wheel-dot.locked:not(.on) { background: #241d30; }
+.lock-line { margin-top: auto !important; }
+@media (max-width: 1180px) { .wheel-card.pos-2, .wheel-card.pos2 { display: none; } }
+@media (max-width: 760px) {
+  .wheel-card.side-card { display: none; }
+  .wheel-card.pos0 { min-height: 0; }
+  .wheel-arrow { min-width: 40px; }
+  .wheel { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .wheel-track > .wheel-card { animation: none !important; } }
+
 /* ---------- Map: a dark survey chart ---------- */
-.map-wrap { display: grid; gap: 10px; grid-template-areas: "top" "map" "side"; grid-template-columns: minmax(0, 1fr); }
-.map-top { grid-area: top; display: grid; gap: 10px; }
+.map-wrap { display: grid; gap: 10px; grid-template-areas: "map" "side"; grid-template-columns: minmax(0, 1fr); }
 .map-box { grid-area: map; padding: 6px 10px; display: flex; flex-direction: column; border-image: var(--sk-panel-open); background: var(--sk-tex-chart) 0 0 / 128px 128px; background-clip: padding-box; }
 .map-wrap > .side { grid-area: side; align-content: start; }
+.map-wrap > .side .insp-head h3 { margin: 0 0 2px; }
+.map-wrap > .side .rules .floor-rule { color: var(--muted); }
 .map-head { display: flex; justify-content: space-between; gap: 4px 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
 .map-head h2 { margin: 0; color: #e6dcbc; }
-.map-head .muted { color: #b3a37f; font-size: 15px; text-transform: uppercase; letter-spacing: .1em; }
 .map-box .outcome { margin: 2px 6px; }
 .map { position: relative; height: max(460px, calc(100svh - 300px)); max-height: 760px; margin: 8px 6px 4px; background: var(--sk-compass) 100% 100% / 124px 124px no-repeat; }
-.party-line { margin: 0; font-size: 15px; }
-.floor-intro .rules { margin-bottom: 0; }
+.party-line { margin: 0; font-size: 15px; padding: 0 6px; }
 @media (min-width: 900px) {
-  .map-wrap { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); grid-template-areas: "map top" "map side"; grid-template-rows: auto minmax(0, 1fr); align-items: start; }
-  .map-wrap:not(.has-top) { grid-template-areas: "map side" "map side"; }
-  .map-top .floor-intro { margin-bottom: 0; }
+  .map-wrap { grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); grid-template-areas: "map side"; align-items: start; }
 }
 @media (min-width: 900px) and (min-height: 620px) {
-  body.fit .map-wrap { flex: 1 1 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
-  body.fit .map-wrap > .side, body.fit .map-top { overflow-y: auto; min-height: 0; }
+  body.fit .map-wrap { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  body.fit .map-wrap > .side { overflow-y: auto; min-height: 0; }
   body.fit .map-box { min-height: 0; }
   body.fit .map { flex: 1 1 0; height: auto; max-height: none; min-height: 380px; }
 }
@@ -285,73 +319,60 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 
 /* ---------- Fight layout ---------- */
 .fight { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.fight-top { display: grid; gap: 6px; min-width: 0; }
-.fight-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 2px 6px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
-.fight-bar > .report { flex: 1 1 460px; }
-@media (max-width: 699px) { .fight-bar > .report { flex-basis: 100%; } }
-.fight-id { display: flex; gap: 10px; align-items: center; flex: 0 1 auto; min-width: 0; }
+/* The fight's name, the report and the hint (above your army on a wide screen), and the buttons with the fight's own
+ * rules (above theirs). On a phone they stack above the board. */
+.fight-info { grid-area: info; display: grid; gap: 4px; align-content: start; min-width: 0; padding: 2px 6px 4px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
+.fight-acts { grid-area: acts; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.fight-id { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .fight-id > div { display: grid; gap: 4px; min-width: 0; }
 .fight-id .name { font: 400 24px/1 var(--title); color: var(--ink); text-shadow: 0 2px 0 var(--void); }
-.fight-bar.boss .fight-id .name { color: var(--glow); }
-.fight-id .turn { color: var(--muted); white-space: nowrap; font-size: 15px; text-transform: uppercase; letter-spacing: .1em; display: flex; gap: 8px; align-items: center; }
-.fight-id .turn .tc { color: var(--ink); padding-left: 20px; background: var(--ic-turn) 0 50% / 16px 16px no-repeat; }
+.fight-info.boss .fight-id .name { color: var(--glow); }
+.fight-id .turn { color: var(--muted); font-size: 15px; text-transform: uppercase; letter-spacing: .1em; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+.fight-id .turn .tc { color: var(--ink); padding-left: 20px; background: var(--ic-turn) 0 50% / 16px 16px no-repeat; white-space: nowrap; }
 /* A master's portrait sits in a violet medallion. */
-.fight-id .tile, .fight-id .tile.foe { width: 50px; height: 50px; background: var(--sk-medal) 0 0 / 50px 50px no-repeat; border: 0; border-image: none; }
-.fight-id .tile .spr { width: 32px; height: 32px; margin: -2px 0 0 -2px; }
-.fight-bar .acts { flex: 0 1 auto; min-width: 0; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.fight-bar .acts .btn { min-height: 44px; }
-/* A master's rules (or the horrors' doctrine): the bar's last row, each behind a broken red seal. */
+.fight-id .tile, .fight-id .tile.foe { width: 44px; height: 44px; background: var(--sk-medal) 0 0 / 44px 44px no-repeat; border: 0; border-image: none; }
+.fight-id .tile .spr { width: 28px; height: 28px; margin: -2px 0 0 -2px; }
+.fight-acts .acts { min-width: 0; flex-wrap: wrap; gap: 6px; }
+.fight-acts .acts .btn { min-height: 40px; flex: 1 1 auto; }
+/* A master's rules (or the horrors' doctrine), each behind a broken red seal. */
 .fight-rules {
-  flex: 1 1 100%; margin: 2px 0 0; padding: 6px 0 2px; list-style: none;
-  border-top: 2px solid #2b2438; box-shadow: 0 -2px 0 #07060b;
-  display: flex; flex-wrap: wrap; gap: 2px 22px; font-size: 15px; line-height: 1.3; color: var(--ink);
+  margin: 0; padding: 4px 6px; list-style: none; display: grid; gap: 2px; font-size: 15px; line-height: 1.25; color: var(--ink);
+  border-width: var(--sk-rail-bw); border-image: var(--sk-rail); border-style: solid;
 }
 .fight-rules li { padding-left: 22px; background: var(--ic-twist) 0 0 / 16px 16px no-repeat; }
-/* A short window: the bar and the coach close up, so the board keeps the height. */
-@media (min-width: 900px) and (max-height: 900px) {
-  .fight-bar { gap: 2px 12px; }
-  .fight-bar > .report { flex-basis: 340px; font-size: 15px; line-height: 1.25; }
-  .fight-id .tile, .fight-id .tile.foe { width: 44px; height: 44px; background-size: 44px 44px; }
-  .fight-id .tile .spr { width: 28px; height: 28px; }
-  .fight-bar .acts .btn { min-height: 40px; }
-  .fight-rules { padding-top: 4px; gap: 0 18px; }
-  .fight-top > .coach .coach-text { font-size: 15px; line-height: 1.3; }
-  .fight-top > .coach .btn { min-height: 30px; font-size: 15px; padding: 0 6px; }
-.coach .btn .hk { font-size: 15px; }
-}
-@media (max-width: 699px) {
-  .fight-bar { gap: 4px 10px; }
-  .fight-bar > .acts { order: 1; }
-  .fight-bar > .report { order: 2; font-size: 15px; line-height: 1.25; }
-  .fight-bar > .fight-rules { order: 3; }
-  .fight-bar .acts .btn { min-height: 40px; }
-  .fight-top > .coach .coach-text { font-size: 15px; line-height: 1.3; }
-}
 .arena { --rw: 0px; --rwmax: 168px; --gap: 6px; min-width: 0; }
-.arena-in { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); grid-template-areas: "theirs" "stage" "yours"; }
+.arena-in { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); grid-template-areas: "info" "acts" "theirs" "stage" "yours"; }
 .arena-in > .stage { grid-area: stage; }
 .arena-in > .armycol.you { grid-area: yours; }
 .arena-in > .armycol.foe { grid-area: theirs; }
 .stage { display: grid; justify-items: center; }
 .housing { width: min(100%, max(300px, calc(100svh - 150px))); }
 @media (min-width: 900px) {
-  .arena { --rw: 108px; }
-  .arena-in { grid-template-columns: var(--rw) minmax(0, 1fr) var(--rw); grid-template-areas: "yours stage theirs"; align-items: start; }
+  .arena { --rw: 150px; }
+  .arena-in { grid-template-columns: var(--rw) minmax(0, 1fr) var(--rw); grid-template-areas: "info info info" "acts acts acts" "yours stage theirs"; align-items: start; }
 }
 @media (min-width: 1240px) { .arena { --rw: 156px; --rwmax: 220px; } }
 @media (min-width: 900px) and (min-height: 620px) {
   body.fit .fight { flex: 1 1 0; min-height: 0; }
-  body.fit .fight-top { flex: none; }
-  body.fit .arena { flex: 1 1 0; min-height: 300px; container-type: size; }
+  body.fit .arena { --rw: 190px; --rwmax: 280px; flex: 1 1 0; min-height: 300px; container-type: size; }
   body.fit .arena-in {
     --side: clamp(var(--rw), calc((100cqw - 100cqh * var(--cols) / var(--rows)) / 2 - var(--gap)), var(--rwmax));
     --bw: min(calc(100cqw - 2 * var(--side) - 2 * var(--gap)), calc(100cqh * var(--cols) / var(--rows)));
-    height: 100%; grid-template-columns: var(--side) var(--bw) var(--side); grid-template-rows: calc(var(--bw) * var(--rows) / var(--cols));
-    justify-content: center; align-content: center; align-items: stretch;
+    height: 100%; grid-template-columns: var(--side) var(--bw) var(--side); grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "info stage acts" "yours stage theirs";
+    justify-content: center; align-content: stretch; align-items: stretch;
   }
-  body.fit .stage { min-height: 0; place-items: center; }
+  body.fit .arena-in > .fight-info, body.fit .arena-in > .fight-acts { align-self: start; }
+  body.fit .stage { grid-row: 1 / span 2; min-height: 0; place-items: center; }
   body.fit .housing { width: 100%; }
   body.fit .armycol { overflow-y: auto; overscroll-behavior: contain; }
+  /* In a side column the report may take three lines, so nothing is cut short; it keeps two lines' room. */
+  body.fit .fight-info .rep-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  body.fit .fight-info .report { min-height: 56px; font-size: 16px; line-height: 1.25; }
+}
+@media (min-width: 1240px) and (min-height: 620px) { body.fit .arena { --rw: 230px; --rwmax: 400px; } }
+@media (max-width: 699px) {
+  .fight-info .report { font-size: 15px; line-height: 1.25; }
 }
 .arena.shake .arena-in { animation: shake calc(var(--tick) * 4) steps(4); }
 @keyframes shake { 25% { transform: translate(-4px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-2px, 0); } }
@@ -412,10 +433,8 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   .rg-nm { display: none; }
   .pc { --pc: 28px; }
 }
-@media (min-width: 900px) and (max-width: 1239px) {
-  .rg { display: grid; }
-  .rg-nm { display: none; }
-}
+@media (min-width: 900px) and (max-width: 1239px) { .rg { display: grid; } }
+@media (min-width: 1240px) and (min-height: 620px) { body.fit .armycol .pc { --pc: 44px; } }
 .tile.hidden-kind .spr { filter: grayscale(1) brightness(.6); }
 .report { min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 20px; line-height: 1.25; padding: 2px 8px; border-style: solid; border-width: var(--sk-slot-bw); border-image: var(--sk-slot); }
 .rep-body { display: grid; gap: 2px; min-width: 0; }
@@ -467,7 +486,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .cell.clash { animation: clash calc(var(--tick) * 5) steps(5); z-index: 5; }
 @keyframes clash { 0% { filter: brightness(2.6) saturate(0); } 40% { filter: brightness(1.6); } 100% { filter: none; } }
 
-/* Tokens: each piece stands on a rimmed tile: brass for yours, violet for theirs, slate while hidden. */
+/* Tokens: a rimmed tile (brass yours, violet theirs, slate hidden). On the board a piece is a figure instead (.fig, below). */
 .piece {
   position: absolute; inset: 3% 3% 1%; display: block; user-select: none; z-index: 2;
   border-style: solid; border-width: var(--sk-tok-you-bw); border-image: var(--sk-tok-you);
@@ -597,41 +616,27 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .unit-chip.sel .muted { color: #5c3f16; }
 .unit-chip[disabled] { border-image: var(--sk-btn-off); color: #5d5568; cursor: not-allowed; }
 .mask-pick { display: flex; flex-wrap: wrap; gap: 6px; }
-.fight-top .bench { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 6px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
-.fight-top .bench > .dim, .fight-top .bench > .muted { font-size: 15px; }
-.fight-top .bench > .dim { flex: 1 1 100%; }
-.fight-top .bench .tray, .fight-top .mask-pick { gap: 4px; }
-.fight-top .unit-chip { font-size: 15px; line-height: 1.15; }
-.fight-top .unit-chip .spr { width: 32px; height: 32px; }
+.fight-acts .bench { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 6px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
+.fight-acts .bench > .dim, .fight-acts .bench > .muted { font-size: 15px; }
+.fight-acts .bench > .dim { flex: 1 1 100%; }
+.fight-acts .bench .tray, .fight-acts .mask-pick { gap: 4px; }
+.fight-acts .unit-chip { font-size: 15px; line-height: 1.15; }
+.fight-acts .unit-chip .spr { width: 32px; height: 32px; }
 
-/* ---------- The lineup (step one of the deploy): a rail with the bar, then the lineup's row and the bench's ---------- */
-.fight-top .lineup { display: grid; gap: 2px; padding: 2px 6px 4px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
-.lu-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.lu-count { font: 400 20px/1 var(--px); color: var(--brass-l); letter-spacing: .04em; }
-.lu-count.roll { animation: roll calc(var(--tick) * 4) steps(4); }
-.lu-host { color: var(--glow); }
-.lu-row { display: flex; align-items: center; gap: 4px 10px; min-width: 0; }
-.lu-label { flex: none; width: 9.5em; font-size: 15px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
-.lu-tray { display: flex; flex-wrap: wrap; gap: 4px 4px; padding: 4px 4px 0; min-width: 0; flex: 1 1 auto; border-style: solid; border-width: 0 6px 8px 6px; border-image: var(--sk-shelf); }
-.lu-tray .muted { font-size: 15px; padding: 6px 0; }
+/* ---------- The lineup (step one of the deploy): your army column is the lineup, with the bench below it ---------- */
 /* A chip in the lineup is a button: brass for yours, lifted under the pointer; the bench's are quieter. */
-.pc.lu-chip { padding: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: pointer; --pc: 36px; }
-.lu-row.lu-bench .pc.lu-chip { border-image: var(--sk-chip-hidden); }
-.lu-row.lu-bench .pc.lu-chip .spr { filter: brightness(.8); }
+.pc.lu-chip { padding: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rg.lu-bench .pc.lu-chip { border-image: var(--sk-chip-hidden); }
+.rg.lu-bench .pc.lu-chip .spr { filter: brightness(.8); }
 .pc.lu-chip:hover { transform: translateY(-2px); }
 .pc.lu-chip:active { transform: translateY(2px); }
 .pc.lu-chip.sel::after, .pc.lu-chip.cursor::after { content: ''; position: absolute; inset: -6px; border-style: solid; border-width: 12px; border-image: var(--sk-brk-sel); z-index: 3; pointer-events: none; }
-.lu-row.lu-bench .pc.lu-chip.sel { border-image: var(--sk-chip-you); transform: translateY(-4px); }
-.lu-row.lu-bench .pc.lu-chip.sel .spr { filter: none; }
+.rg.lu-bench .pc.lu-chip.sel { border-image: var(--sk-chip-you); transform: translateY(-4px); }
+.rg.lu-bench .pc.lu-chip.sel .spr { filter: none; }
 .pc.lu-chip.cursor::after { border-image: var(--sk-brk-cur); }
 /* A horror the last change brought: its chip flashes amber for a few frames. */
 .pc.new { animation: newfoe calc(var(--tick) * 8) steps(4); }
 @keyframes newfoe { 0%, 50% { filter: brightness(2.2) sepia(1) saturate(3); } }
-@media (max-width: 699px) {
-  .lu-row { display: grid; gap: 0; }
-  .lu-label { width: auto; }
-  .pc.lu-chip { --pc: 32px; }
-}
 
 /* ---------- Side cards ---------- */
 .side { display: grid; gap: 10px; }
@@ -760,8 +765,8 @@ body.frame2 .spr.f1 { display: none; }
 body:not(.frame2) .spr.f2 { display: none; }
 body .spr.f1.blinker { display: block; }
 body .spr.f2.blinker { display: none; }
-body.blink .spr.f1.blinker { display: none; }
-body.blink .spr.f2.blinker { display: block; }
+.blink > .spr.f1.blinker { display: none; }
+.blink > .spr.f2.blinker { display: block; }
 #fog { background-repeat: repeat; background-size: 120vmax 67.5vmax; animation: drift 90s steps(180) infinite linear; }
 @keyframes drift { from { background-position: 0 0; } to { background-position: 120vmax 20vmax; } }
 /* The title scene: the service stair through its arch. The flames move; now and then the thing on the stair blinks. */
@@ -810,7 +815,7 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 
 /* Depth: the harder descents that open after coming back up */
 .depth-tag { font: 400 15px/1 var(--px); color: var(--glow); margin-left: 6px; letter-spacing: .1em; text-transform: uppercase; vertical-align: middle; }
-.depth-box { max-width: 760px; margin: 0 auto 14px; }
+.depth-box { max-width: 560px; margin: 0 auto 14px; }
 .depth-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .depth-head h2 { margin: 0; }
 .depth-rules { margin: 8px 0; padding-left: 22px; }
@@ -846,18 +851,6 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .howto-ranks td:last-child { color: var(--p-muted); }
 .howto-ranks th:last-child, .howto-ranks td:last-child { text-align: left; }
 
-/* The coach: a note pinned above the board, on older paper. */
-.coach {
-  display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; position: relative;
-  border-width: var(--sk-slip-bw); border-image: var(--sk-slip); color: var(--pink); padding: 2px 4px 2px 26px; margin-bottom: 0;
-  animation: rise calc(var(--tick) * 4) steps(4);
-}
-.coach::before { content: ''; position: absolute; left: 4px; top: -8px; width: 18px; height: 20px; background: var(--sk-pin) 0 0 / 18px 20px no-repeat; }
-.coach-tag { font: 400 24px/1 var(--title); color: #8f1f27; white-space: nowrap; }
-.coach-text { flex: 1 1 260px; font-size: 15px; line-height: 1.3; }
-.coach .btn { min-height: 30px; font-size: 15px; padding: 0 6px; }
-.coach .btn .hk { font-size: 15px; }
-.coach .btn { margin-left: auto; }
 .party-short { font-size: 20px; margin: 2px 0 6px; color: var(--ink); }
 .start-card p { margin: 6px 0; }
 
@@ -982,17 +975,16 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 
 
 /* Rules in force (roguelike pass 2): both sides' rules, under the fight bar, never over the board. */
-.rules-in-force { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 16px; padding: 4px 12px; max-height: 21vh; overflow-y: auto; }
-.rules-in-force h3 { margin: 0 0 1px; font-size: 16px; color: var(--amber-l); }
-.rules-in-force .rif-col:last-child h3 { color: #f4b6f4; }
-.rules-in-force ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.rules-in-force li { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; line-height: 1.25; }
+.rules-in-force { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 20px; padding: 0; }
+.rules-in-force h3 { margin: 0 0 4px; font-size: 20px; color: var(--p-amb); }
+.rules-in-force .rif-col:last-child h3 { color: var(--p-eld); }
+.rules-in-force ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rules-in-force li { display: flex; gap: 6px; align-items: flex-start; font-size: 15px; line-height: 1.3; }
 .rules-in-force li .rep-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
 .rules-in-force li .rep-icon .spr { width: 18px; height: 18px; }
-.rules-in-force li .dot { flex: none; width: 8px; height: 8px; margin: 6px 5px 0; background: var(--dim); }
+.rules-in-force li .dot { flex: none; width: 8px; height: 8px; margin: 6px 5px 0; background: var(--p-muted); }
 .rules-in-force p { margin: 0; font-size: 14px; }
-@media (max-width: 600px) { .rules-in-force { grid-template-columns: minmax(0, 1fr); max-height: 30vh; } }
-.btn.chip-rules.on { border-color: var(--amber-l); color: var(--amber-l); }
+@media (max-width: 600px) { .rules-in-force { grid-template-columns: minmax(0, 1fr); } }
 /* A comparison a rule taught about a hidden horror ("≥4"), bottom left of the piece. */
 .fbadge {
   position: absolute; left: 3%; bottom: 3%; z-index: 4; padding: 0 .25em;
@@ -1048,3 +1040,227 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
   .wake-now { margin: 2px 0 4px; }
 }
 @media (max-width: 699px) { .fight-id .turn { flex-wrap: wrap; row-gap: 2px; white-space: normal; } }
+@media (max-width: 640px) {
+  .screen-head.compact h1 { font-size: 40px; }
+  .wheel-arrow { min-width: 36px; padding: 0 2px; }
+  .wheel-card.pos0 .units .spr { width: 32px; height: 32px; }
+}
+/* The Tips page: each subject a short entry. */
+.howto-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 6px; }
+.howto-head h2 { margin: 0; }
+.rules-page ul.tips { display: grid; gap: 6px; }
+/* On a phone the lineup (your column) comes before the board, so the pieces to choose are in sight. */
+@media (max-width: 899px) { .arena.lu .arena-in { grid-template-areas: "info" "acts" "yours" "theirs" "stage"; } }
+.rg.lu-bench { margin-bottom: 6px; }
+/* An offer card's head: a ribbon for what it is (a new piece, an upgrade, a relic, a provision) and a tag for its
+ * rarity. Offers open no details card, so they do not lift under the pointer. */
+.card.offer { padding-top: 6px; }
+.card .art .art-rank {
+  position: absolute; right: -6px; bottom: -8px; font: 400 20px/1 var(--px); color: var(--brass-l); z-index: 2;
+  text-shadow: 2px 0 0 var(--void), -2px 0 0 var(--void), 0 2px 0 var(--void), 0 -2px 0 var(--void);
+}
+.card.offer p { font-size: 17px; }
+.card.offer .q-list { font-size: 15px; line-height: 1.3; }
+/* ---------- Offer cards by rarity ----------
+ * The ribbon across the top is the rarity's colour (an upgrade's is iron); uncommon and better cards are printed on
+ * paper of their colour inside a band of it. Rare and legendary cards sparkle (a pixel sheet stepped through, each
+ * sparkle at its own moment); a legendary's band steps between two lights and a bar of light crosses its ribbon.
+ * Pixel art only: no glow, no gradient. */
+.card-head {
+  position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  align-self: stretch; margin: -2px -6px 2px; padding: 3px 10px 1px; flex-wrap: wrap;
+  font: 400 15px/16px var(--px); letter-spacing: .08em; text-transform: uppercase;
+  border-style: solid; border-width: var(--sk-tag-bone-bw); border-image: var(--sk-tag-bone); color: #1a1410;
+}
+.card-head.rb-iron { border-image: var(--sk-tag-iron); color: #e6dcbc; }
+.card-head.rb-uncommon { border-image: var(--sk-tag-good); color: #f4ffe8; }
+.card-head.rb-rare { border-image: var(--sk-tag-eld); color: #fff4fd; }
+.card-head.rb-legendary { border-image: var(--sk-tag-warn); color: #23160a; }
+.card.ck-piece.rc-common { border-image: var(--sk-card-piece-common); }
+.card.ck-piece.rc-uncommon { border-image: var(--sk-card-piece-uncommon); }
+.card.ck-piece.rc-rare { border-image: var(--sk-card-piece-rare); }
+.card.ck-piece.rc-legendary { border-image: var(--sk-card-piece-legendary); }
+.card.ck-piece.rc-legendary { animation: legend-piece calc(var(--tick) * 8) steps(1) infinite; }
+@keyframes legend-piece { 50% { border-image: var(--sk-card-piece-legendary-lit); } }
+.card.ck-relic.rc-common { border-image: var(--sk-card-relic-common); }
+.card.ck-relic.rc-uncommon { border-image: var(--sk-card-relic-uncommon); }
+.card.ck-relic.rc-rare { border-image: var(--sk-card-relic-rare); }
+.card.ck-relic.rc-legendary { border-image: var(--sk-card-relic-legendary); }
+.card.ck-relic.rc-legendary { animation: legend-relic calc(var(--tick) * 8) steps(1) infinite; }
+@keyframes legend-relic { 50% { border-image: var(--sk-card-relic-legendary-lit); } }
+.card.ck-plain.rc-uncommon { border-image: var(--sk-card-plain-uncommon); }
+.card.ck-plain.rc-rare { border-image: var(--sk-card-plain-rare); }
+.card.ck-plain.rc-legendary { border-image: var(--sk-card-plain-legendary); }
+.card.ck-plain.rc-legendary { animation: legend-plain calc(var(--tick) * 8) steps(1) infinite; }
+@keyframes legend-plain { 50% { border-image: var(--sk-card-plain-legendary-lit); } }
+.card.rc-rare .art, .card.rc-legendary .art { animation: art-bob calc(var(--tick) * 10) steps(2) infinite; }
+@keyframes art-bob { 50% { transform: translateY(-2px); } }
+.spark {
+  position: absolute; z-index: 3; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none;
+  background: var(--sk-spark-rare) 0 0 / 176px 22px no-repeat; image-rendering: pixelated;
+  animation: spark 1.6s steps(8) infinite;
+}
+.card.rc-legendary .spark { background-image: var(--sk-spark-legendary); animation-duration: 1.2s; }
+@keyframes spark { to { background-position: -176px 0; } }
+.card-head .shine {
+  position: absolute; top: 0; left: 0; width: 16px; height: 24px; pointer-events: none; image-rendering: pixelated;
+  background: var(--sk-shine) 0 0 / 16px 24px no-repeat; animation: shine 3s steps(24) infinite;
+}
+@keyframes shine { 0% { transform: translateX(-24px); } 50%, 100% { transform: translateX(440px); } }
+/* A rare or legendary card arrives with a flash: two steps bright, then itself. */
+.enter .card.rc-rare, .enter .card.rc-legendary { animation-name: card-flash; animation-duration: calc(var(--tick) * 4); animation-timing-function: steps(4); }
+@keyframes card-flash { 0%, 50% { filter: brightness(1.5); } }
+@media (prefers-reduced-motion: reduce) { .spark, .card-head .shine { display: none; } .card.offer.rc-legendary, .card.rc-rare .art, .card.rc-legendary .art { animation: none; } }
+
+/* ---------- The horrors' last move: where it started, the squares it crossed, where it ended (violet) ---------- */
+.trail { position: absolute; z-index: 1; pointer-events: none; }
+.trail.from { inset: 8%; border-style: solid; border-width: 12px; border-image: var(--sk-brk-alt); animation: trail-blink calc(var(--tick) * 6) steps(2) 2; }
+.trail.mid { left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #a04fae; box-shadow: 2px 2px 0 #0d0610; }
+.trail.to { inset: 2%; border-style: solid; border-width: 12px; border-image: var(--sk-brk-alt); z-index: 4; }
+@keyframes trail-blink { 50% { opacity: .3; } }
+
+/* ---------- A piece slides from its square (owner, 2 Dec 2026: weight in the motion) ----------
+ * Eased, with a small hop, a little overshoot and a squash as it lands; ui.js puts a puff of dust under it. A
+ * horror's piece lifts and waits a moment first, so you see its move coming. --sq is the squares crossed. */
+.cell.sliding { z-index: 6; }
+.piece.slide { transform-origin: 50% 90%; animation: slide calc(110ms + var(--sq, 1) * 70ms) linear, land 90ms ease-out calc(110ms + var(--sq, 1) * 70ms); }
+.piece.foe.slide { animation: slide-wary calc(300ms + var(--sq, 1) * 70ms) linear, land 90ms ease-out calc(300ms + var(--sq, 1) * 70ms); }
+@keyframes slide {
+  0% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  45% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  82% { transform: translate(calc(var(--dc) * var(--cell) * -.04), calc(var(--dr) * var(--cell) * -.04)); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes slide-wary {
+  0% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
+  18% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); }
+  40% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  70% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
+  92% { transform: translate(calc(var(--dc) * var(--cell) * -.04), calc(var(--dr) * var(--cell) * -.04)); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes land { 0% { transform: scale(1.1, .88); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .piece.slide, .trail.from { animation: none; } }
+
+/* ---------- Your notes on hidden horrors ---------- */
+.pnote {
+  position: absolute; right: 2%; top: 2%; z-index: 4; min-width: 1.2em; padding: 0 .2em; text-align: center; pointer-events: none;
+  font: 400 max(13px, calc(var(--cell) * .26))/1.1 var(--px); color: #23160a; background: #e6c66a; box-shadow: 2px 2px 0 #07060b;
+}
+.marks span.struck { color: #6b5e7a; text-decoration: line-through; text-decoration-thickness: 2px; }
+.notepad { position: fixed; z-index: 60; display: grid; gap: 4px; padding: 6px 10px 8px; max-width: min(360px, calc(100vw - 16px)); }
+.note-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.note-row.end { justify-content: flex-end; margin-top: 2px; }
+.note-h { font: 400 15px/1 var(--px); text-transform: uppercase; letter-spacing: .08em; color: var(--p-muted); min-width: 4.2em; }
+.note-b {
+  min-width: 32px; min-height: 32px; padding: 0 6px; cursor: pointer; font: 400 20px/1 var(--px); color: #23160a; background: none;
+  border-style: solid; border-width: var(--sk-tag-bone-bw); border-image: var(--sk-tag-bone); display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+}
+.note-b:hover { transform: translateY(-2px); }
+.note-b.on { border-image: var(--sk-tag-warn); }
+.note-b.x.on { border-image: var(--sk-tag-bad); color: #fff0ee; text-decoration: line-through; }
+.note-b.wide { font-size: 15px; padding: 0 8px; }
+.note-b .hk { font-size: 13px; min-width: 14px; }
+
+/* ---------- In a fight the top bar folds into one thin strip, so the board has the height ---------- */
+@media (min-width: 900px) {
+  body.infight .hud { min-height: 0; padding: 0 6px; gap: 4px 12px; margin-bottom: 4px; }
+  body.infight .hud .act { font-size: 20px; display: flex; align-items: baseline; gap: 10px; }
+  body.infight .hud .act small { display: inline; margin: 0; font-size: 13px; }
+  body.infight .stat, body.infight .num { font-size: 16px; line-height: 16px; }
+  body.infight .stat .spr { width: 24px; height: 24px; }
+  body.infight .sanbar .track { height: 16px; }
+  body.infight .relic-btn { width: 30px; height: 30px; }
+  body.infight .relic-btn .spr { width: 24px; height: 24px; }
+  body.infight .hud .menu .btn, body.infight .tab { min-height: 30px; font-size: 16px; }
+  body.infight .tab.on { min-height: 32px; }
+  body.infight .tabs { margin-bottom: -6px; }
+}
+.notepad .note-row:not(.end) .hk { display: none; }
+
+/* ---------- Dragging a piece: it is carried under the pointer, its square keeps a faint print of it ---------- */
+.piece.carried { opacity: .35; }
+#dragghost {
+  position: fixed; left: 0; top: 0; right: auto; bottom: auto; z-index: 80; pointer-events: none; margin: 0;
+  filter: drop-shadow(4px 6px 0 rgba(4, 3, 8, .55));
+}
+.board .piece.you { touch-action: none; }
+
+/* ---------- One click: the square shows the move mark and the piece that would go there is bracketed ---------- */
+.cell.quick-to::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 3;
+  background: var(--sk-move) 0 0 / 18px 18px no-repeat; animation: bob calc(var(--tick) * 10) steps(2) infinite;
+}
+.cell.quick-from::after { border-style: solid; border-width: 12px; border-image: var(--sk-brk-sel); inset: 0; z-index: 5; animation: breathe calc(var(--tick) * 8) steps(2) infinite; opacity: 1; box-shadow: none; }
+.quick-ghost { position: absolute; inset: 3% 3% 1%; z-index: 2; pointer-events: none; opacity: .45; }
+.quick-ghost .spr { position: absolute; left: 50%; top: 46%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); transform: translate(-50%, -50%); }
+.quick-ghost .spr.f2 { display: none; }
+
+/* ---------- Figures (2 Dec 2026): pieces stand on the floor ----------
+ * No frame round a piece on the board: it stands on a small base (brass yours, violet a found horror, slate a hidden
+ * one) over a hard shadow, both drawn in skin.js and scaled with the cell like the sprites. Each figure idles a
+ * pixel up and down at its own pace (--d, --bt from its id); a hidden horror sways and may face the other way (.mir). */
+.piece.fig { border-width: 0; border-image: none !important; inset: 0; --ap: calc(var(--cell) * .028); }
+.piece.fig > .psh, .piece.fig > .pb { position: absolute; display: block; pointer-events: none; image-rendering: pixelated; background: no-repeat 0 0 / 100% 100%; }
+.piece.fig > .psh { width: 84%; height: 21%; left: 15%; bottom: 0; background-image: var(--sk-pshadow); }
+.piece.fig > .pb { width: 76%; height: 29%; left: 12%; bottom: 3%; background-image: var(--sk-base-you); }
+.piece.fig.foe > .pb { background-image: var(--sk-base-foe); }
+.piece.fig.foe.hidden > .pb, .piece.fig.unveiled > .pb { background-image: var(--sk-base-hid); }
+.piece.fig > .spr, .piece.fig > .ded { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%);
+  animation: fig-bob var(--bt, 1.6s) linear var(--d, 0s) infinite; transition: margin-bottom 140ms cubic-bezier(.2, .9, .3, 1.4); }
+.piece.fig.hidden > .spr.veil { bottom: 23%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); opacity: 1; animation-name: fig-sway; }
+.piece.fig.mir > .spr { transform: translateX(-50%) scaleX(-1); }
+@keyframes fig-bob { 0%, 49.9% { translate: 0 0; } 50%, 100% { translate: 0 calc(var(--ap) * -1); } }
+@keyframes fig-sway { 0%, 32% { translate: 0 0; } 33%, 65% { translate: var(--ap) calc(var(--ap) * -1); } 66%, 100% { translate: 0 calc(var(--ap) * -1); } }
+.piece.fig.deduced > .ded { inset: auto; left: 50%; border: 0; opacity: .8; }
+.piece.fig.deduced > .ded .spr { top: 50%; width: 100%; height: 100%; }
+.piece.fig .rk { right: -2px; bottom: -2px; }
+.piece.fig .marks { left: 5%; right: 5%; bottom: 0; }
+.piece.fig.selected { transform: none; }
+.piece.fig.selected::before { display: none; }
+.piece.fig.selected > .spr, .piece.fig.selected > .ded, .piece.fig.selected > .pb { margin-bottom: calc(var(--ap) * 4); }
+.piece.fig.selected > .psh { transform: scale(.88); transform-origin: 50% 50%; }
+.piece.fig.acting::after { display: none; }   /* a clash in play: the selected piece keeps its lift, not its brackets */
+.piece.fig.acting { transform-origin: 50% 90%; }
+.cell:hover .piece.fig.you:not(.selected) { transform: none; }
+.cell:hover .piece.fig.you:not(.selected) > .spr { margin-bottom: calc(var(--ap) * 2.5); }
+.board .wraith .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
+#dragghost.fig { filter: drop-shadow(4px 6px 0 rgba(4, 3, 8, .55)); }
+#dragghost.fig > .psh { display: none; }
+.quick-ghost { inset: 0; }
+.quick-ghost .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
+@container (max-width: 480px) {
+  .piece.fig .rk { right: -2px; bottom: -2px; }
+  .piece.fig.hidden > .spr.veil { opacity: .45; }
+}
+@media (prefers-reduced-motion: reduce) { .piece.fig > .spr, .piece.fig > .ded { animation: none; transition: none; } }
+
+/* ---------- The clash as a scene: the layer its pieces and words fly in, over the page ---------- */
+#fx { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
+.fx-px, .fx-chunk { position: absolute; pointer-events: none; }
+.fx-chunk { image-rendering: pixelated; background-repeat: no-repeat; }
+.fx-vs { position: absolute; display: flex; align-items: center; gap: 10px; white-space: nowrap; transform: translate(-50%, -50%); }
+.fx-vs b { font: 400 72px/1 var(--title); color: var(--amber-l); text-shadow: 0 4px 0 #2a1a08, 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void), 0 8px 0 var(--void); }
+.fx-vs b.foe { color: var(--glow); text-shadow: 0 4px 0 #3e1c4a, 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void), 0 8px 0 var(--void); }
+.fx-vs i { font: 400 30px/1 var(--px); font-style: normal; color: var(--ink); text-shadow: 0 2px 0 var(--void), 2px 0 0 var(--void), -2px 0 0 var(--void); }
+.fx-word { position: absolute; white-space: nowrap; transform: translate(-50%, -50%); font: 400 48px/1 var(--title); color: var(--ink);
+  text-shadow: 0 4px 0 var(--void), 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void); }
+.fx-word.good { color: var(--moss); } .fx-word.bad { color: var(--blood); } .fx-word.warn { color: var(--amber-l); } .fx-word.eld { color: var(--glow); }
+@media (max-width: 640px) { .fx-vs b { font-size: 48px; } .fx-word { font-size: 36px; } }
+
+/* ---------- Offer cards: they float (ui.js floatCards) and tilt toward the pointer (tiltCard) ---------- */
+.card.offer { transition: transform 160ms cubic-bezier(.2, .9, .3, 1.2), box-shadow 160ms; }
+.card.offer.hot { box-shadow: 8px 10px 0 rgba(4, 3, 8, .7); z-index: 2; }
+
+/* ---------- Contrast in a fight (owner, 2 Dec 2026): the board is the brightest thing on the screen ----------
+ * The library behind the fight falls back into the dark; the board brightens a little, stands on a hard shadow
+ * and has dust drifting over it. The army columns keep their full light: both armies must stay easy to read. */
+body.infight::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #030206; opacity: .78; }
+body.infight #fog { opacity: .25; }
+body.infight .stage .housing { box-shadow: 10px 10px 0 #020105; }
+body.infight .stage .board { filter: brightness(1.14) saturate(1.08); }
+.bmotes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 7; }
+.bmote { position: absolute; width: 2px; height: 2px; background: #ffe2a0; opacity: 0; animation: bmote var(--t) linear var(--d) infinite; }
+.bmote.big { width: 4px; height: 4px; background: #f0d98c; }
+@keyframes bmote { 0% { opacity: 0; transform: none; } 15% { opacity: .7; } 85% { opacity: .5; } 100% { opacity: 0; transform: translate(var(--mx), var(--my)); } }
+@media (prefers-reduced-motion: reduce) { .bmotes { display: none; } }

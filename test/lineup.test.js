@@ -80,7 +80,7 @@ test('no ability blocks a promotion (1 Dec 2026): an Ironclad 6 becomes a 7 and 
 });
 test('the lineup screen: keys, the coach tip, How to play, and no weight named', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.match(ui, /lock: 'F'/, 'Lock lineup has its key');
+  assert.match(ui, /lock: 'R', go: 'F'/, 'Arrange and Fight have their keys');
   assert.match(ui, /'dismiss-yes': 'Y'/);
   assert.match(ui, /'dismiss-pick': 'D'/);
   assert.match(ui, /'dismiss-ask'\]/, 'each Dismiss button is numbered');

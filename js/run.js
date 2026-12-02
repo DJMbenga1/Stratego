@@ -1139,7 +1139,7 @@
         // As in Stratego, a fight is a fight: whoever fell in it stands up again after it.
         summary.wounded.push({ name: roleName(u), type: u.type, by: p.killedBy });
       }
-      for (const at of [2, 5]) if (before < at && u.kills >= at) { const q = giveQuirk(run, u, at === 5 ? 2 : 1); if (q) summary.quirks.push({ name: roleName(u), type: u.type, quirk: q }); }
+      // Kills no longer teach abilities (pass 5.5, the owner's word of 2 December 2026): abilities come from rewards.
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
       const every = fx.run.fieldPromote;
       if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
@@ -1478,7 +1478,8 @@
       run.maxSanity += C.SANITY.maxPerFloor;
       run.newFloor = true;
       run.reinforced = [];
-      return openStair(run);
+      // No free pieces come down the stair any more (pass 5.5): pieces come from rewards, recruits and the trader.
+      // openStair stays only so that a save made on the stair screen can finish it.
     }
     run.screen = 'map';
   }

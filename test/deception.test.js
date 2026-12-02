@@ -332,9 +332,10 @@ test('False Colors: its card, its rules text, the horrors’ doctrine line, the 
   // The two icons are in the game's sprites, ported from Wrenhaven (tools/port-wrenhaven.js MAP).
   const art = fs.readFileSync(path.join(__dirname, '../js/art-wrenhaven.js'), 'utf8');
   for (const n of ['r_colors', 'r_counter']) assert.ok(art.includes(`"${n}"`), n);
-  const port = require('../tools/port-wrenhaven.js');
-  assert.deepEqual(port.MAP.r_colors[0], 'item.banner');
-  assert.deepEqual(port.MAP.r_counter[0], 'item.card129');
+  // Read from the port script's text: running it needs a Wrenhaven checkout beside this repo, which CI has not.
+  const port = fs.readFileSync(path.join(__dirname, '../tools/port-wrenhaven.js'), 'utf8');
+  assert.match(port, /r_colors: \['item\.banner'/);
+  assert.match(port, /r_counter: \['item\.card129'/);
   // In the pool: both uncommon, open to every expedition, drawn by the reward screens.
   const run = Run.newRun({ seed: 7, start: 'dig' });
   const seen = new Set();

@@ -191,6 +191,7 @@ test('the stair takes the best pieces and lessons by rollout while one adds anyt
   const st = fresh(41, 'grandarmy', 1);
   st.screen = 'reward'; st.pending = { options: [], boss: true };
   Run.chooseReward(st, null);
+  assert.equal(st.screen, 'map', 'pass 5.5: no free pieces come down the stair'); Run.openStair(st);   // an old save's stair still works
   assert.equal(st.screen, 'stair');
   const log = {};
   bot().choices.stair(st, () => 0.5, log);
