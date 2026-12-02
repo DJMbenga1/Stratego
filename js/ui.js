@@ -189,7 +189,12 @@
     const v = Engine.viewFor(g, 'player');
     return Deduce.ofView(v);
   }
-  const enemyBelief = () => AI.beliefs(Engine.viewFor(game(), 'enemy'));
+  // What the horrors believe (Settings): their weighted guess, the marks as their own prior on your Lullaby leans them
+  // (docs/AI.md 3.3). Your own pencil marks stay Deduce's.
+  const enemyBelief = () => {
+    const v = Engine.viewFor(game(), 'enemy'), b = AI.beliefs(v), prof = run && run.fight ? Run.aiProfile(run) : null;
+    return prof ? AI.weighBeliefs(v, b, prof) : b;
+  };
   // The odds of p attacking q, built by the engine's own Engine.fightOpts on the player's view, so they count
   // only what the player may know (a horror's abilities once a fight has shown it, tie rules by position).
   const oddsOpts = (p, q) => { const v = Engine.viewFor(game(), 'player'); return Engine.fightOpts(v, p.id, q ? q.id : null); };
@@ -1556,7 +1561,10 @@
     const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
     const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`;
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
-    return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>`;
+    // How sharp the horrors play here (docs/AI.md 4): one line, rules-first, naming no number.
+    const skill = run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK;
+    const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill))}</p>`;
+    return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${how}`;
   }
 
   function renderBoard() {
@@ -2623,6 +2631,12 @@
           <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li></ul>
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
+        <h3>How the horrors play</h3>
+        <ul><li>They never see your hidden pieces. They keep pencil marks as you do and learn as you do: by attacking, and by what your moves give away.</li>
+          <li>They guess your ${P('banner')} stands at the back among still pieces, as most do. One in the front row behind water is a fair bluff.</li>
+          <li>Their ${C.plural('enemy', 'runner')} scout with care: they strike where a fight teaches something, and the last one stays home until it has somewhere to run.</li>
+          <li>They guard their ${E('banner')} and take a piece they know they can beat. Elites and masters, and deeper floors, play sharper; Fight rules (T) says how they play in each fight.</li>
+          <li>They never cheat. No rule lets them see more than you could in their seat, and whatever a rule shows them is shown to you as well.</li></ul>
         <h3>Who takes the field</h3>
         <ul><li>Each expedition fields its own number of pieces of any kind, plus your ${P('banner')}, on every floor: ${Object.entries(C.STARTS).filter(([k]) => k !== 'library').map(([k, x]) => `${esc(x.name.replace(/^The /, 'the '))} ${x.cap || C.CAP}`).join(', ')}. The board has room for ${Run.boardRoom(1)}; a larger field (the Kennel's) keeps the rest in the kennel, and each time one of yours falls the next comes out, shown, on your rows. Your roster has no limit; the rest wait on the bench.</li>
           <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer. Their host has no limit either: a strong enough lineup meets any number of their 7s.</li>

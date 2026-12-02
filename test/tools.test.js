@@ -136,20 +136,24 @@ test('Prodding Rod runs mirrored: the horrors prod through the same action, and 
 });
 
 test('Prodding Rod in a run: a prodded trap costs the sighting’s sanity and is tallied for the end card; the horrors move next', () => {
-  const run = Run.newRun({ seed: 33, start: 'grandarmy' });
-  Run.giveRelic(run, 'prodding_rod');
-  run.act = 5;
-  const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
-  Run.enterNode(run, id); Run.lockLineup(run);
-  Run.beginFight(run);
-  const g = run.fight.game;
+  // A seed whose layout leaves a 3 of yours a free square beside it (pass 3: 13 fielded, so which 3 has room depends on
+  // the layout; since the AI pass the setups draw on the fight's own seed, so the layout is searched for).
+  let run, g, p, q, sq;
+  for (let seed = 33; seed < 80 && !(p && q && sq); seed++) {
+    run = Run.newRun({ seed, start: 'grandarmy' });
+    Run.giveRelic(run, 'prodding_rod');
+    run.act = 5;
+    const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
+    Run.enterNode(run, id); Run.lockLineup(run);
+    Run.beginFight(run);
+    g = run.fight.game;
+    const room = x => Engine.DIRS.map(([dr, dc]) => [x.r + dr, x.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
+    p = g.pieces.find(x => x.owner === 'player' && x.alive && x.type === 'sapper' && room(x));
+    q = g.pieces.find(x => x.owner === 'enemy' && x.alive && x.type === 'mine' && !x.revealed);
+    sq = p && room(p);
+  }
   assert.equal(Engine.usesLeft(g, 'player', 'prod'), Infinity);
   // Set a horror's trap down beside your 3, on a square that is free.
-  // A 3 with a free square beside it (pass 3: 13 fielded, so which 3 has room depends on the layout).
-  const room = x => Engine.DIRS.map(([dr, dc]) => [x.r + dr, x.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
-  const p = g.pieces.find(x => x.owner === 'player' && x.alive && x.type === 'sapper' && room(x));
-  const q = g.pieces.find(x => x.owner === 'enemy' && x.alive && x.type === 'mine' && !x.revealed);
-  const sq = p && room(p);
   assert.ok(p && q && sq, 'the fight has a 3, a trap and room');
   q.r = sq[0]; q.c = sq[1];
   const horrors = run.stats.horrors, sanity = run.sanity;

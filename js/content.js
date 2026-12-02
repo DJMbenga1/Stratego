@@ -1742,12 +1742,45 @@
     return `${n}: ${z.n} of these ${z.ids.length} ${z.n === 1 ? 'is' : 'are'} ${z.n === 1 ? typeWord(owner, z.type) : plural(owner, z.type)}.`;
   }
 
+  /* ---------- The horrors' skill (docs/AI.md 2.2; the one table of AI numbers is docs/AI.md "As built") ----------
+   * skill = floor (I 0 ... VI 5) + kind (fight 0, elite 1, master 2) + the Terror hook, clamped to 0-9. Each row is how
+   * the horrors play at that skill: temp (the softness of their choice; lower is sharper), noise (the jitter on each
+   * move's score), the layers on (docs/AI.md 2.1) and the layer numbers. Rows 0-2 are built (the moths pass, P3);
+   * a skill above the last row plays the last row until the later passes add theirs. Words are rules-first and name no
+   * number. A quick fight (a preset) plays AI_QUICK. */
+  const AI_FLOOR = [0, 1, 2, 3, 4, 5], AI_KIND = { fight: 0, elite: 1, boss: 2 }, AI_QUICK = 2;
+  const AI_SKILL = [
+    { skill: 0, name: 'Wary', temp: 0.45, noise: 0.35, layers: ['base', 'moth', 'guardFlat'],
+      probeMargin: 0.6, reserveN: 1, sevenLoss: 1.6,
+      say: 'They scout with care before they strike.' },
+    { skill: 1, name: 'Watchful', temp: 0.40, noise: 0.30, layers: ['base', 'moth', 'guardFlat', 'guard', 'hunt'],
+      probeMargin: 0.45, reserveN: 1, sevenLoss: 1.6,
+      say: 'They guard their Volume and take what they know.' },
+    { skill: 2, name: 'Shrewd', temp: 0.35, noise: 0.25, layers: ['base', 'moth', 'guardFlat', 'guard', 'hunt', 'seven'],
+      probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
+      say: 'They guard their Volume, take what they know and fear your 1.' },
+  ];
+  function aiSkillOf(act, kind, bonus) {
+    const k = AI_FLOOR[Math.max(0, Math.min(AI_FLOOR.length - 1, (act || 1) - 1))] + (AI_KIND[kind] || 0) + (bonus || 0);
+    return Math.max(0, Math.min(9, k));
+  }
+  /* The profile the AI plays (js/ai.js reads only this object, never C): the row for the skill (the last built row
+   * above it), an elite a little sharper (temp less 0.05). */
+  function aiProfileOf(skill, kind) {
+    const row = AI_SKILL[Math.max(0, Math.min(AI_SKILL.length - 1, skill | 0))];
+    return Object.assign({}, row, { skill: skill | 0, row: row.skill, kind: kind || 'fight', layers: row.layers.slice(),
+      temp: Math.max(0.02, row.temp - (kind === 'elite' ? 0.05 : 0)) });
+  }
+  /* The line the floor card and the Fight rules print: the say of the highest row reached. */
+  function aiSay(skill) { return AI_SKILL[Math.max(0, Math.min(AI_SKILL.length - 1, skill | 0))].say; }
+
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
+    AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, aiSkillOf, aiProfileOf, aiSay,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,
   };
 });

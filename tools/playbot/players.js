@@ -10,7 +10,8 @@
  */
 const Engine = require('../../js/engine.js');
 const Deduce = require('../../js/deduce.js');
-const AI = require('../../js/ai.js');
+// The bots play on the frozen yardstick (docs/AI.md 8), so improving the horrors never moves the bot.
+const AI = require('./ref-ai.js');
 const C = require('../../js/content.js');
 const Run = require('../../js/run.js');
 const { INFO, TYPES } = Engine;

@@ -2,7 +2,8 @@
 /* Plays whole descents (or single fights) with a playtest player, and records what happened. */
 const Engine = require('../../js/engine.js');
 const Deduce = require('../../js/deduce.js');
-const AI = require('../../js/ai.js');
+const AI = require('./ref-ai.js');
+const TEL = require('./telemetry.js');
 const C = require('../../js/content.js');
 const Run = require('../../js/run.js');
 const { makePlayer, playerBelief, pieceValue, entropy, styleOf } = require('./players.js');
@@ -58,12 +59,14 @@ function playFight(run, player, rng) {
   // Roguelike pass 6: Scout Report's picks made at placement, and whether Turned Eye was switched on.
   t.scoutPicks = Engine.scoutPicks ? Engine.scoutPicks(g, 'player').length : 0;
   if (g.mods.player.turnedEye) t.eyesTurned = !!g.mods.player.eyesTurned;
+  TEL.start(t, g);
   let plies = 0;
   while (g.phase === 'battle' && plies++ < 400) {
     // The lead as the master woke (the first player turn after it), and where in the leads it woke, so that the
     // lead changes after waking can be counted.
     if (g.awake && t.wakeIdx == null) { t.wakeIdx = t.leads.length; t.leadAtWake = +(material(g, 'player') - material(g, 'enemy')).toFixed(1); }
     if (g.turn === 'player') {
+      TEL.tick(t, g);
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
       const a = player.act(run, rng, t.decisions);
@@ -99,7 +102,10 @@ function playFight(run, player, rng) {
       tally(t, ev);
       record(t, g, ev, known);
     } else {
-      const ev = Run.enemyMove(run, rng);
+      const pre = TEL.before(t, g);
+      // The horrors play on their own stream (docs/AI.md 3.2), as in the game; cfg.enemyRng: the bot's stream instead.
+      const ev = Run.enemyMove(run, player.cfg && player.cfg.enemyRng ? rng : undefined);
+      TEL.after(t, g, ev, pre);
       if (ev.attack) {
         t.enemyAttacks++;
         if (ev.attack.result === 'attacker' || ev.attack.result === 'capture') t.enemyAttackWins++;
@@ -120,6 +126,7 @@ function playFight(run, player, rng) {
   t.timeout = g.reason === 'turns';
   // Masters that wake (docs/VARIETY.md item 2): whether it woke, and on which turn.
   if (g.wake) { t.hasWake = true; t.woke = !!g.awake; t.turnWoke = g.awake ? g.wokeTurn || null : null; }
+  TEL.end(t, g);
   const sum = Run.endFight(run);
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;
@@ -266,11 +273,19 @@ function card(o) {
   return c;
 }
 
+/* The bot's controls on the horrors (docs/AI.md 8, batch.js): cfg.horrors 'legacy' plays them with the reference
+ * scorer (no profile: the matched A/B), cfg.skill forces their skill. Bot-only fields on the run, never set in play. */
+function horrorsCfg(run, cfg) {
+  if (cfg && cfg.horrors === 'legacy') run.aiLegacy = true;
+  if (cfg && cfg.skill != null) run.aiSkillForce = +cfg.skill;
+}
+
 /* A whole descent. */
 function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
   const run = Run.newRun({ seed, start: (cfg && cfg.start) || 'library', depth: cfg && cfg.runDepth });
+  horrorsCfg(run, cfg);
   const out = { seed, kind, cfg: player.cfg, party: run.startId, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], offers: [], dismissals: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
   while (run.screen !== 'over' && steps++ < 4000) {
@@ -338,6 +353,7 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 40503 >>> 0);
   const run = Run.newRun({ seed, start: cfg && cfg.start, depth: cfg && cfg.runDepth });
+  horrorsCfg(run, cfg);
   if (cfg && cfg.boss) {
     if (!C.BOSSES[cfg.boss]) throw new Error('no master ' + cfg.boss);
     floor = C.BOSSES[cfg.boss].act; nodeKind = 'boss';

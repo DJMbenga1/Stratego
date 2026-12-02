@@ -1436,12 +1436,21 @@
     hyp = hyp || {};
     if (typeof att === 'string') att = byId(s, att);
     if (typeof def === 'string') def = byId(s, def);
-    const mods = side => (s.mods && s.mods[side]) || MOD_DEFAULTS;
-    // Each side's counters are public (Salt Circle's charge): a combat stage may read them, and they are the same on
-    // the state and on either side's view.
-    const uses = side => (s.uses && s.uses[side]) || {};
     const a = steadyOf(s, att, def, true, { type: hyp.attType, at: hyp.attAt, gone: hyp.gone, foeAt: hyp.defAt });
     const d = def ? steadyOf(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone, foeAt: hyp.attAt }) : { quirks: [], steady: [], tie: null, counts: NO_COUNTS };
+    return fightPair(s, att, def, a, d, hyp);
+  }
+  /* fightOpts from each piece's half (steadyOf, the piece alone at its square): the AI keeps the halves and builds a
+   * fight from two of them (docs/AI.md 3.1), so both paths give one object. Each side's mods and counters are public. */
+  function fightHalf(s, p, foe, attacking, hyp) { return steadyOf(s, p, foe, attacking, hyp); }
+  function posRulesHeld(s) {
+    for (const ru of POS_RULES) for (const sd of ['player', 'enemy']) if (s.mods && s.mods[sd] && s.mods[sd][ru.mod || ru.id]) return true;
+    return false;
+  }
+  function fightPair(s, att, def, a, d, hyp) {
+    hyp = hyp || {};
+    const mods = side => (s.mods && s.mods[side]) || MOD_DEFAULTS;
+    const uses = side => (s.uses && s.uses[side]) || {};
     return {
       attMods: mods(att.owner), defMods: def ? mods(def.owner) : MOD_DEFAULTS,
       attQuirks: a.quirks, defQuirks: d.quirks, attSteady: a.steady, defSteady: d.steady,
@@ -1691,6 +1700,29 @@
     return fielded > 0 ? strengthOf(s, side) / fielded : 0;
   }
 
+  /* strengthShare from a view alone (docs/AI.md 3.2): the fielded strength is in every view (it follows from the
+   * public armies and risings), and what stands now is each army's count of a kind less its fallen pieces of that kind,
+   * which lie face up. Equal to strengthShare on the state (test/ai-fast.test.js). */
+  function shareOfView(view, side) {
+    const left = Object.assign({}, view.armies[side]);
+    for (const p of view.pieces) if (p.owner === side && !p.alive && p.type) left[p.type] = (left[p.type] || 0) - 1;
+    let now = 0, all = 0;
+    for (const t in left) if (INFO[t] && INFO[t].mover) now += Math.max(0, left[t]) * (STRENGTH[t] || 0);
+    let fielded = view.strength && view.strength[side];
+    if (!(fielded > 0)) { for (const t in view.armies[side]) if (INFO[t] && INFO[t].mover) all += (view.armies[side][t] || 0) * (STRENGTH[t] || 0); fielded = all; }
+    return fielded > 0 ? now / fielded : 0;
+  }
+  /* A small FNV-1a mix of its arguments, for the streams made from a fight's seed (docs/AI.md 3.2): the horrors' own
+   * move stream and the setups' stream, so the horrors' choices never draw on the run's stream. */
+  function hashOf() {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < arguments.length; i++) {
+      const x = String(arguments[i]) + '|';
+      for (let j = 0; j < x.length; j++) { h ^= x.charCodeAt(j); h = Math.imul(h, 0x01000193) >>> 0; }
+    }
+    return h >>> 0;
+  }
+
   function checkEnd(s, ev) {
     ensureRuleState(s);
     const me = ev.side, them = opponent(me);
@@ -1921,7 +1953,7 @@
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
   const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldTill', 'steam', 'seen', 'quirks', 'killedBy', 'barbs'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom']);
-  const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide',
+  const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders'];
   const copyMods = m => Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
   function viewFor(s, side) {
@@ -1951,6 +1983,8 @@
       wake: s.wake ? JSON.parse(JSON.stringify(s.wake)) : null,
       awake: !!s.awake, awakeAt: s.awakeAt || 0, wokeTurn: s.wokeTurn || 0,
       falls: { player: Object.assign({}, s.falls && s.falls.player), enemy: Object.assign({}, s.falls && s.falls.enemy) },
+      // Each side's fielded strength (the turn limit's yardstick): it follows from the public armies and risings.
+      strength: { player: (s.strength && s.strength.player) || 0, enemy: (s.strength && s.strength.enemy) || 0 },
       eyes: (s.eyes || []).map(e => e.slice()),
       tide: s.tide || 0,
       phase: s.phase, turn: s.turn, turnCount: s.turnCount,
@@ -2018,7 +2052,7 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, setUndoubled, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    learn, forget, trade, enterPiece, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,

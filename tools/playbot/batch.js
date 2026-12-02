@@ -2,6 +2,7 @@
 /* Runs many descents or fights across worker threads and writes the records as JSON.
  * node tools/playbot/batch.js --mode descent --kind smart --runs 40 --seed 1 --out results.json [--cfg '{"mask":"none"}']
  * node tools/playbot/batch.js --mode fight --floor 3 --node fight --kind smart --runs 60 --out f3.json
+ * node tools/playbot/batch.js ... --horrors legacy   (the horrors on the reference scorer; --skill N forces their skill)
  */
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const os = require('os');
@@ -12,6 +13,9 @@ if (isMainThread) {
   for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
   const runs = +args.runs || 20, seed0 = +args.seed || 1, threads = Math.min(+args.threads || os.cpus().length, runs);
   const cfg = args.cfg ? JSON.parse(args.cfg) : {};
+  // The horrors' flags (docs/AI.md 8): --horrors legacy|new (legacy: the reference scorer, for a matched A/B), --skill N.
+  if (args.horrors) cfg.horrors = args.horrors;
+  if (args.skill != null) cfg.skill = +args.skill;
   const jobs = Array.from({ length: runs }, (_, i) => seed0 + i);
   const results = [];
   let next = 0, done = 0;

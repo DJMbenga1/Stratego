@@ -920,8 +920,14 @@
     // Deep Reconnaissance counts traps by row, so the horrors spread theirs; Turned Eye may turn the Eyes on them, so
     // none of their officers starts beside one (docs/ROGUELIKE.md 7). Both read only your rules, which are public.
     const pm = g.mods.player;
-    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null }));
-    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units.slice(0, boardRoom(run.act))));
+    // The setups draw on the fight's own seed (docs/AI.md 3.2), never the run's stream: a fight saved before it had one
+    // takes one now, once.
+    if (!(f.seed > 0)) f.seed = ((rand(run) * 4294967295) >>> 0) || 1;
+    // The horrors' skill (docs/AI.md 2.2), kept on the fight so that a save keeps it.
+    f.skill = aiSkill(run, f);
+    const setupRng = Engine.makeRng(Engine.hashOf(f.seed, 'setup'));
+    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null }));
+    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), units.slice(0, boardRoom(run.act))));
     // The Grand Army's order of the day: the last one given, until it is changed at placement (O).
     if (g.mods.player.orders) Engine.deployAction(g, 'player', 'orders', Engine.ORDERS.indexOf(run.lastOrder) >= 0 ? run.lastOrder : 'hold');
     f.game = g;
@@ -947,7 +953,11 @@
     const pieces = g.pieces.filter(p => p.owner === 'player');
     const units = pieces.filter(p => p.type !== 'banner').map(p => run.army.find(u => u.uid === p.unit)).filter(Boolean);
     const masks = pieces.filter(p => p.mask).map(p => ({ unit: p.unit, mask: p.mask }));
-    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
+    // Each shuffle its own draw from the fight's seed (docs/AI.md 3.2).
+    const f = run.fight;
+    f.shuffles = (f.shuffles || 0) + 1;
+    const rng = f.seed > 0 ? Engine.makeRng(Engine.hashOf(f.seed, 'shuffle', f.shuffles)) : rngOf(run);
+    Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rng), units));
     for (const m of masks) { const p = g.pieces.find(x => x.owner === 'player' && x.unit === m.unit); if (p) p.mask = m.mask; }
   }
 
@@ -1246,6 +1256,40 @@
     return act(run, move, estimate);
   }
 
+  /* The horrors' own stream for one decision (docs/AI.md 3.2): from the fight's seed, the turn, their moves so far and
+   * the actions taken this turn, so their play never draws on the run's stream (rewards and maps do not depend on how
+   * they played) and a reload gives the same move. */
+  function aiRng(run) {
+    const f = run.fight, g = f.game;
+    if (!(f.seed > 0)) f.seed = ((rand(run) * 4294967295) >>> 0) || 1;
+    const key = (g.moves && g.moves.enemy) || 0, was = f.aiTraded && f.aiTraded.on === key ? f.aiTraded.srcs.length : 0;
+    return Engine.makeRng(Engine.hashOf(f.seed, g.turnCount || 0, key, 'ai', was));
+  }
+  /* The horrors' skill for this fight (docs/AI.md 2.2): the floor, the kind of fight and the Terror hook. */
+  function aiSkill(run, f) {
+    f = f || run.fight;
+    if (!f) return C.AI_QUICK;
+    if (run.aiSkillForce != null) return run.aiSkillForce;   // the bot's --skill (tools/playbot)
+    if (f.skill != null && f.skill >= 0) return f.skill;
+    if (run.mode !== 'run') return C.AI_QUICK;
+    return C.aiSkillOf(run.act || 1, f.kind === 'boss' ? 'boss' : f.kind === 'elite' ? 'elite' : 'fight', aiTerrorBonus(run, f));
+  }
+  /* The Terror hook (docs/AI.md 2.2): a Terror rule in force may carry aiSkill (every fight) or aiSkillMasters (a
+   * master's fight). None does yet: the Terrors are a later pass, and the hook only buys thought, never facts. */
+  function aiTerrorBonus(run, f) {
+    const list = (C.TERRORS && run.terror ? C.TERRORS.slice(0, run.terror) : []);
+    let n = 0;
+    for (const t of list) n += (t.aiSkill || 0) + (f && f.kind === 'boss' ? t.aiSkillMasters || 0 : 0);
+    return n;
+  }
+  /* The profile the horrors play this fight with (docs/AI.md 2): their skill's row of C.AI_SKILL. */
+  function aiProfile(run, f) {
+    f = f || run.fight;
+    if (run.aiLegacy) return null;   // the bot's --horrors legacy: the reference scorer
+    const skill = aiSkill(run, f);
+    return C.aiProfileOf(skill, f && f.kind);
+  }
+
   function enemyMove(run, rng) {
     const g = run.fight.game;
     const view = Engine.viewFor(g, 'enemy');
@@ -1253,21 +1297,28 @@
     // (Prod) is their move; a free one (a trade) is made first, and they move after it (the caller asks again).
     // Each trade source once a turn at most (docs/STACKING.md 3.7, a policy of the horrors' program, not a rule).
     const key = (g.moves && g.moves.enemy) || 0, was = run.fight.aiTraded && run.fight.aiTraded.on === key ? run.fight.aiTraded.srcs : [];
-    const a = AI.chooseAction(view, { rng: rng || rngOf(run), traded: was });
+    rng = rng || aiRng(run);
+    const profile = aiProfile(run);
+    const a = AI.chooseAction(view, { rng, traded: was, profile });
     if (a) {
       const ev = Engine.useAction(g, 'enemy', a.id, a.target);
       if (ev && a.id === 'trade' && a.target) run.fight.aiTraded = { on: key, srcs: was.concat([a.target.src]) };
       if (ev) { actionCosts(run, ev); return ev; }
     }
-    const move = AI.chooseMove(view, { rng: rng || rngOf(run) });
+    const why = {};
+    const move = AI.chooseMove(view, { rng, profile, why });
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
-    return act(run, move, estimate);
+    const ev = act(run, move, estimate);
+    // What the horrors weighed, for telemetry (tools/playbot/telemetry.js): never shown on the fight screen.
+    if (ev) ev.ai = Object.assign({ skill: profile ? profile.skill : null }, why);
+    return ev;
   }
 
   /* What the enemy believed about each of your pieces at the end. */
-  function enemyBeliefs(g) {
+  function enemyBeliefs(g, profile) {
     const view = Engine.viewFor(g, 'enemy');
-    const b = AI.beliefs(view);
+    // Their weighted guess (docs/AI.md 3.3) when the fight had a profile, the plain marks otherwise.
+    const b = profile ? AI.weighBeliefs(view, AI.beliefs(view), profile) : AI.beliefs(view);
     return g.pieces.filter(p => p.owner === 'player').map(p => {
       const seen = view.pieces.find(x => x.id === p.id);
       let top = null, prob = 0;
@@ -1288,7 +1339,7 @@
     const won = g.winner === 'player';
     const summary = { won, draw: g.winner === 'draw', reason: g.reason, kind: f.kind, boss: f.boss, name: f.name,
       fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost, steels: f.steels || 0, steelPaid: f.steelPaid || 0, dispatches: f.dispatches || 0, sights: f.sights || 0, sightPaid: f.sightPaid || 0, shaken: !!(f.game && f.game.mods && f.game.mods.player.shaken),
-      beliefs: enemyBeliefs(g), turns: g.turnCount, fired: firedList(f),
+      beliefs: enemyBeliefs(g, run.fight ? aiProfile(run) : null), turns: g.turnCount, fired: firedList(f),
       woke: !!g.awake, turnWoke: g.awake ? g.wokeTurn || null : null };
     if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
 
@@ -2013,9 +2064,10 @@
   function quickFight(presetId, seed) {
     const run = { version: 1, mode: 'quick', presetId, rngState: (seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1, relics: [], screen: 'fight' };
     const g = Engine.createGame(presetId);
-    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run)));
-    Engine.placeArmy(g, 'player', AI.chooseSetup(g, 'player', rngOf(run)));
-    run.fight = { kind: 'fight', name: Engine.PRESETS[presetId].name, text: '', game: g, bench: [], ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [] };
+    const fseed = ((rand(run) * 4294967295) >>> 0) || 1;
+    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', Engine.makeRng(Engine.hashOf(fseed, 'setup'))));
+    Engine.placeArmy(g, 'player', AI.chooseSetup(g, 'player', Engine.makeRng(Engine.hashOf(fseed, 'deploy'))));
+    run.fight = { kind: 'fight', name: Engine.PRESETS[presetId].name, text: '', game: g, bench: [], ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [], seed: fseed, skill: C.AI_QUICK };
     return run;
   }
 
@@ -2024,7 +2076,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
-    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
+    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight, aiProfile, aiSkill, aiRng,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,

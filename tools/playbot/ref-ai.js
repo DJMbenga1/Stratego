@@ -1,0 +1,1016 @@
+/* FROZEN: the bots' yardstick (docs/AI.md 8). A copy of js/ai.js as the AI pass's moths stage left it (the fast
+ * scorer, playing with no profile: exactly the reference scorer of commit f23b80c). The smart and naive bots play on
+ * this file, so improving the horrors never moves the bot. Do not edit; a new yardstick is a new file, named in HANDOFF.
+ * Node only: the game never loads it. */
+/* None of Us May Wake: enemy AI.
+ * The AI never sees the real state. It gets a view (opponent types hidden
+ * unless revealed, disguises shown as their false type), builds beliefs with
+ * the same deduction layer the player uses, and scores each legal move by
+ * expected value. One-ply with risk estimates, plus some randomness.
+ */
+(function (root, factory) {
+  const isNode = typeof module === 'object' && module.exports;
+  const Engine = isNode ? require('../../js/engine.js') : root.FD.Engine;
+  const Deduce = isNode ? require('../../js/deduce.js') : root.FD.Deduce;
+  const api = factory(Engine, Deduce);
+  if (isNode) module.exports = api;
+  else root.FD = Object.assign(root.FD || {}, { RefAI: api });
+})(typeof self !== 'undefined' ? self : this, function (Engine, Deduce) {
+  'use strict';
+  const { INFO, TYPES } = Engine;
+
+  /* ---------- Deployment ---------- */
+
+  function pick(arr, rng) { return arr[Math.floor(rng() * arr.length)]; }
+
+  /* Columns a Runner can charge down: no lake between the two deployment zones. */
+  function laneColumns(s) {
+    const lanes = [];
+    for (let c = 0; c < s.cols; c++) {
+      let open = true;
+      for (let r = s.deployRows; r < s.rows - s.deployRows; r++) if (Engine.isLake(s, r, c)) open = false;
+      if (open) lanes.push(c);
+    }
+    return lanes;
+  }
+
+  /* A plausible random layout for s.armies[side]: Banner on the back row with a piece
+   * in front of it, Mines usually beside or in front of the Banner (opts.wall: all of
+   * them, first), every open lane covered in the front row, the rest anywhere.
+   * opts.spreadTraps (the other side holds Deep Reconnaissance, which counts the traps in each row): a trap is set
+   * beside the Banner half the time rather than three times in four. opts.avoid: squares [r, c] where no officer
+   * (rank 4 or higher) stands at the start (the other side holds Turned Eye: the squares beside an Eye); an officer
+   * dealt one trades places with a lesser mover elsewhere. Neither draws more dice when it changes nothing. */
+  function chooseSetup(s, side, rng, opts) {
+    rng = rng || Math.random;
+    opts = opts || {};
+    const army = s.armies[side];
+    const back = Engine.backRow(s, side), front = Engine.frontRow(s, side);
+    const fwd = side === 'player' ? -1 : 1;
+    const free = [];
+    const [a, b] = Engine.zoneRows(s, side);
+    for (let r = a; r <= b; r++) for (let c = 0; c < s.cols; c++) if (Engine.inZone(s, side, r, c)) free.push({ r, c });
+    if (Engine.armySize(army) > free.length) throw new Error('Army does not fit the deployment zone');
+    const isFree = (r, c) => free.some(f => f.r === r && f.c === c);
+    const take = sq => { free.splice(free.findIndex(f => f.r === sq.r && f.c === sq.c), 1); return sq; };
+    const layout = [];
+    const put = (type, sq) => { take(sq); layout.push({ type, r: sq.r, c: sq.c }); };
+
+    const backSquares = free.filter(f => f.r === back);
+    const inner = backSquares.filter(f => f.c > 0 && f.c < s.cols - 1);
+    const banner = pick(rng() < 0.75 && inner.length ? inner : backSquares, rng);
+    put('banner', banner);
+
+    const guardOf = () => free.filter(f =>
+      (f.r === banner.r + fwd && f.c === banner.c) || (f.r === banner.r && Math.abs(f.c - banner.c) === 1) ||
+      (opts.wall && f.r === banner.r + fwd && Math.abs(f.c - banner.c) === 1));
+    for (let i = 0; i < (army.mine || 0); i++) {
+      const guard = guardOf();
+      const anywhere = free.filter(f => f.r !== front || rng() < 0.3);
+      const sq = (opts.wall || rng() < (opts.spreadTraps ? 0.5 : 0.75)) && guard.length ? pick(guard, rng) : pick(anywhere.length ? anywhere : free, rng);
+      put('mine', sq);
+    }
+
+    const pool = [];
+    for (const t of TYPES) if (t !== 'mine' && t !== 'banner') for (let i = 0; i < (army[t] || 0); i++) pool.push(t);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const draw = prefer => {
+      const k = prefer && rng() < 0.6 ? pool.indexOf(prefer) : -1;
+      return pool.splice(k >= 0 ? k : 0, 1)[0];
+    };
+
+    const must = [];
+    if (isFree(banner.r + fwd, banner.c)) must.push({ r: banner.r + fwd, c: banner.c });
+    for (const c of laneColumns(s)) if (isFree(front, c) && !must.some(m => m.r === front && m.c === c)) must.push({ r: front, c });
+    for (const sq of must) if (pool.length) put(draw(sq.r === front ? 'runner' : null), sq);
+
+    while (pool.length) {
+      const t = draw(null);
+      const behind = free.filter(f => f.r !== front);
+      put(t, (t === 'sapper' || t === 'seer') && rng() < 0.6 && behind.length ? pick(behind, rng) : pick(free, rng));
+    }
+    const avoid = opts.avoid || [];
+    if (avoid.length) {
+      const on = it => avoid.some(([r, c]) => r === it.r && c === it.c);
+      const officer = it => INFO[it.type].mover && INFO[it.type].rank >= 4;
+      for (const it of layout) {
+        if (!on(it) || !officer(it)) continue;
+        const swaps = layout.filter(x => !on(x) && INFO[x.type].mover && !officer(x));
+        if (!swaps.length) break;
+        const x = pick(swaps, rng);
+        [it.type, x.type] = [x.type, it.type];
+      }
+    }
+    return layout;
+  }
+  /* The squares of `side`'s deployment rows beside an Eye in the Wall (for chooseSetup's avoid, when the other side
+   * holds Turned Eye). Public: the Eyes are on the board. */
+  function eyeAvoid(s, side) {
+    const out = [];
+    for (const [er, ec] of s.eyes || []) for (const [dr, dc] of Engine.DIRS) {
+      const r = er + dr, c = ec + dc;
+      if (Engine.inBounds(s, r, c) && Engine.inZone(s, side, r, c) && !out.some(q => q[0] === r && q[1] === c)) out.push([r, c]);
+    }
+    return out;
+  }
+
+  function bannerExposed(s, side) {
+    const b = s.pieces.find(p => p.owner === side && p.alive && p.type === 'banner');
+    if (!b) return false;
+    const fwd = side === 'player' ? -1 : 1;
+    return !Engine.pieceAt(s, b.r + fwd, b.c);
+  }
+
+  function openLanes(s, side) {
+    const front = Engine.frontRow(s, side);
+    return laneColumns(s).filter(c => !Engine.pieceAt(s, front, c));
+  }
+
+  /* ---------- Beliefs ---------- */
+
+  /* The pencil marks of view.side, kept by everything Deduce.ofView reads (docs/AI.md 3.1): the side first, then the
+   * other side's public piece fields, the side's facts and zones, the other army and the public mods that bend the
+   * marks. A hit is exact, and one side's marks are never served to the other (the key starts with the side). The
+   * entries are shared: no caller may change one (weighBeliefs copies). */
+  const BEL = new Map();
+  function beliefKey(view) {
+    const opp = Engine.opponent(view.side);
+    let k = view.side + '|';
+    for (const p of view.pieces) if (p.owner === opp) {
+      k += p.id + (p.alive ? 'a' : 'd') + (p.revealed ? 'r' + p.type + (p.seen || '') : 'h') + (p.moved ? 'm' : '') +
+        (p.movedFar ? 'f' : '') + (p.far ? 'x' + p.far : '') + (p.steps ? 's' + p.steps : '') + ',';
+    }
+    k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]);
+    const m = view.mods[opp] || {};
+    k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(m)) + '|' + Engine.staticSteps(m);
+    return k;
+  }
+  function beliefs(view) {
+    const k = beliefKey(view);
+    let b = BEL.get(k);
+    if (!b) { b = Deduce.ofView(view); if (BEL.size > 4000) BEL.clear(); BEL.set(k, b); }
+    return b;
+  }
+
+  /* From the view's side: probability that the attacker beats the defender. One of the two is the viewer's
+   * own piece (type known), the other is guessed. The odds go through Engine.fightOpts, as the engine's do. */
+  function estimate(view, attackerId, defenderId, belief) {
+    belief = belief || beliefs(view);
+    const att = view.pieces.find(p => p.id === attackerId), def = view.pieces.find(p => p.id === defenderId);
+    const distA = att.owner === view.side ? { [att.type]: 1 } : Deduce.distOf(belief, att);
+    const distD = def.owner === view.side ? { [def.type]: 1 } : Deduce.distOf(belief, def);
+    let win = 0;
+    for (const a in distA) for (const d in distD) {
+      const r = Engine.outcome(a, d, Engine.fightOpts(view, att, def, { attType: a, defType: d }));
+      if (r === 'attacker' || r === 'capture') win += distA[a] * distD[d];
+    }
+    return win;
+  }
+
+  /* ---------- Move choice ---------- */
+
+  /* The AI pass's numbers (docs/AI.md, the table "As built"): each layer's constants, one block each. */
+  const VOLUME_WORTH = 30;                // a capture's worth in an attack's value, unless the marks are sure
+  const FILTERED = 1000;                  // taken off a move the hard filters refuse
+  // The private Lullaby prior (weighBeliefs) and the late lane.
+  const LULL = { back: 1.0, lake: 0.5, front: 0.15, corner: 0.8, still: 0.25, stillMax: 1.75, tau0: 0.25, tauFall: 0.13, tauTurns: 45, lottery: 0.6 };
+  const VOI = { k: 0.5, near: 0.5, moved: 0.3 };
+  // The moth: base worth, what hidden pieces add, the kept moth's extra, the bar on a sure Lullaby that frees it, the
+  // screen and its reach, the stay before turn 30, and how far a gated probe falls under the best quiet move.
+  const MOTH = { base: 1.6, perHidden: 0.8, reserve: 1.4, reserveBar: 0.6, screen: 1.0, screenNear: 4, stay: 0.6, stayTurns: 30, gateDrop: 1.0 };
+  const GUARD = { flat: 0.8, near: 3, k: 0.5, kMin: 0.15 };
+  const HUNT = { dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
+
+  const AGGRESSION = { warlord: 0.10, captain: 0.12, colonel: 0.11, major: 0.10, sapper: 0.05, runner: 0.06, seer: 0.03, assassin: 0.02, martyr: 0.07 };
+  const HIDE_COST = { warlord: 1.4, captain: 0.7, colonel: 0.55, major: 0.45, sapper: 0.4, runner: 0.15, seer: 0.3, assassin: 1.0, martyr: 0.5 };
+
+  function makeValuer(view) {
+    const me = view.side, opp = Engine.opponent(me);
+    const dead = (side, t) => view.pieces.filter(p => p.owner === side && !p.alive && p.type === t).length;
+    const left = (side, t) => (view.armies[side][t] || 0) - dead(side, t);
+    return function val(type, owner) {
+      const other = owner === me ? opp : me;
+      switch (type) {
+        case 'warlord': return 11;
+        case 'captain': return 7;
+        case 'colonel': return 5;
+        case 'major': return 4;
+        // A 3 clears traps; against False Colors any face from the start may be one, and against a Salt Circle still
+        // standing it alone takes the other side's Volume on the first attack, so it is worth more (docs/ROGUELIKE.md 7).
+        case 'sapper': return (left(other, 'mine') > 0 ? 3.6 : 2.5) + (owner === me && view.mods[other] && view.mods[other].falseColors ? 0.4 : 0)
+          + (owner === me && view.mods[other] && view.mods[other].saltCircle && Engine.usesLeft(view, other, 'saltCircle') > 0 ? 0.4 : 0);
+        case 'runner': return 1.6;
+        case 'seer': return 2.2;
+        case 'assassin': return left(other, 'warlord') > 0 ? 4 : 1;
+        case 'martyr': return 2;
+        case 'mine': return 1.5;
+        case 'banner': return 1000;
+        default: return 0;
+      }
+    };
+  }
+
+  function entropy(dist) {
+    let h = 0;
+    for (const t in dist) if (dist[t] > 0) h -= dist[t] * Math.log2(dist[t]);
+    return h;
+  }
+
+  const TI = {};
+  TYPES.forEach((t, i) => { TI[t] = i; });
+  const NT = TYPES.length;
+  const RCODE = ['attacker', 'defender', 'both', 'capture'], RIDX = { attacker: 0, defender: 1, both: 2, capture: 3 };
+
+  /* The fights a scorer asks about, kept for one view (docs/AI.md 3.1, the speed port of design-support/ai-fast6.js).
+   * Without a positional rule (Pincer) a fight is built from two halves, each piece alone at its square
+   * (Engine.fightHalf), kept by piece, square, the piece taken off and whether it attacks with the pack; the outcome of
+   * each pair of halves is kept per pair of kinds. With a positional rule held, the whole fight is built by
+   * Engine.fightOpts, kept as the reference kept it (by the two pieces, their squares, the piece taken off and the
+   * pack). Either way the answer is the engine's own. */
+  // The outcome tables of interned halves, per signature of both sides' mods and counters (everything a fight reads
+  // that is not the two halves): pure, so they are kept across calls.
+  const RESG = new Map();
+  function fightTable(view) {
+    const idx = new Map();
+    view.pieces.forEach((q, i) => idx.set(q.id, i));
+    const NP = view.pieces.length + 1, NS = view.rows * view.cols + 1;
+    const posHeld = Engine.posRulesHeld(view);
+    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab));
+    const MODD = Engine.MOD_DEFAULTS;
+    const packed = (q, t, attacking) => { const m = view.mods[q.owner] || MODD; return attacking && m.pack && m.pack.indexOf(t) >= 0 ? 1 : 0; };
+    const sqi = at => (at ? at[0] * view.cols + at[1] + 1 : 0);
+    const sig = JSON.stringify(view.mods) + JSON.stringify(view.uses);
+    let G = RESG.get(sig);
+    if (!G) { if (RESG.size > 64) RESG.clear(); G = { intern: new Map(), res: new Map() }; RESG.set(sig, G); }
+    const halves = new Map();
+    // A half is interned by everything a fight reads of it: its owner, its fight quirks, what gave each Steady, its
+    // tie claim, a trap's barbs and an engine's steam (its counts follow from the quirks and its owner's mods).
+    function half(p, type, at, attacking, gone) {
+      const pk = packed(p, type || p.type, attacking);
+      const key = ((idx.get(p.id) * NS + sqi(at)) * NP + (gone ? idx.get(gone) + 1 : 0)) * 4 + (attacking ? 2 : 0) + pk;
+      let h = halves.get(key);
+      if (!h) {
+        h = Engine.fightHalf(view, p, null, attacking, { type: type || undefined, at: at || undefined, gone: gone || undefined });
+        const ck = p.owner + '|' + h.quirks.join(',') + '|' + h.steady.join(',') + '|' + (h.tie ? h.tie.n + h.tie.by : '') + '|' +
+          (attacking ? 's' + (p.steam || 0) : 'b' + (p.barbs != null ? p.barbs : ''));
+        let uid = G.intern.get(ck);
+        if (uid == null) { uid = G.intern.size; G.intern.set(ck, uid); }
+        h.uid = uid;
+        halves.set(key, h);
+      }
+      return h;
+    }
+    function outFast(att, def, a, d, attAt, defAt, gone) {
+      const A = half(att, a, attAt, true, gone), D = half(def, d, defAt, false, gone);
+      let flags = 0, o = null;
+      if (pairNeeds) {
+        o = Engine.fightPair(view, att, def, A, D, { attType: a, defType: d, attAt, defAt, gone });
+        flags = (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0);
+      }
+      const k = (A.uid * 65536 + D.uid) * 4 + flags;
+      let tab = G.res.get(k);
+      if (!tab) { tab = { o: o || Engine.fightPair(view, att, def, A, D, {}), r: new Int8Array(NT * NT).fill(-1) }; G.res.set(k, tab); }
+      const ti = TI[a] * NT + TI[d];
+      let r = tab.r[ti];
+      if (r < 0) { r = RIDX[Engine.outcome(a, d, tab.o)]; tab.r[ti] = r; }
+      return r;
+    }
+    const slow = new Map();
+    function outSlow(att, def, a, d, attAt, defAt, gone) {
+      const pk = packed(att, a, true);
+      const key = ((((idx.get(att.id) * NP + idx.get(def.id)) * NS + sqi(attAt)) * NS + sqi(defAt)) * NP + (gone ? idx.get(gone) + 1 : 0)) * 2 + pk;
+      let o = slow.get(key);
+      if (!o) { o = { o: Engine.fightOpts(view, att, def, { attType: a, defType: d, attAt, defAt, gone }), r: new Int8Array(NT * NT).fill(-1) }; slow.set(key, o); }
+      const ti = TI[a] * NT + TI[d];
+      let r = o.r[ti];
+      if (r < 0) { r = RIDX[Engine.outcome(a, d, o.o)]; o.r[ti] = r; }
+      return r;
+    }
+    // code: the outcome as an index into RCODE (0 attacker, 1 defender, 2 both, 3 capture).
+    const code = posHeld ? outSlow : outFast;
+    return { code, out: (att, def, a, d, attAt, defAt, gone) => RCODE[code(att, def, a, d, attAt, defAt, gone)] };
+  }
+
+  /* Every legal move with the AI's one-ply score (higher is better for view.side).
+   * opts.noise === false scores without the random jitter. */
+  function scoreMoves(view, opts) {
+    opts = opts || {};
+    const rng = opts.rng || Math.random;
+    const me = view.side, opp = Engine.opponent(me);
+    const moves = Engine.legalMoves(view, me);
+    if (!moves.length) return [];
+
+    // A profile (docs/AI.md 2: the horrors' skill, from Run.aiProfile) turns on the layers; with none, the reference
+    // scorer plays exactly as it did before the AI pass (the tests and the bots' yardstick, tools/playbot/ref-ai.js).
+    const P = opts.profile || null;
+    const L = P ? new Set(P.layers) : null;
+    const on = k => !!(L && L.has(k));
+    const belief0 = beliefs(view);
+    // base: the horrors' private prior on where the Volume stands reweights their copy of the marks (weighBeliefs).
+    const belief = on('base') ? weighBeliefs(view, belief0, P) : belief0;
+    const oppAlive = view.pieces.filter(p => p.owner === opp && p.alive);
+    const distC = new Map();
+    const dist = q => { let d = distC.get(q.id); if (!d) { d = Deduce.distOf(belief, q); distC.set(q.id, d); } return d; };
+    const myBanner = view.pieces.find(p => p.owner === me && p.alive && p.type === 'banner');
+    const turn = view.turnCount || 0;
+    // The late lane's bar (docs/AI.md 3.3): an attack that is mostly a lottery on the Volume needs this chance of it.
+    const tau = LULL.tau0 - LULL.tauFall * Math.min(1, turn / LULL.tauTurns);
+    // moth: a moth's worth is what it may still learn, and the last one is kept back while the Lullaby is unplaced and a
+    // lane runs to the other side's back row (docs/AI.md 3.4).
+    let mothVal = null, reserve = false;
+    if (on('moth')) {
+      const hiddenOpp = oppAlive.filter(q => !q.revealed || (belief.pieces[q.id] && belief.pieces[q.id].doubted)).length;
+      const mine = view.pieces.filter(q => q.owner === me && q.alive && q.type === 'runner').length;
+      const sure = oppAlive.some(q => (dist(q).banner || 0) >= MOTH.reserveBar);
+      reserve = mine > 0 && mine <= (P.reserveN || 1) && !sure && laneColumns(view).length > 0;
+      mothVal = MOTH.base + MOTH.perHidden * Math.min(1, hiddenOpp / 10) + (reserve ? MOTH.reserve : 0);
+    }
+    const val0 = makeValuer(view), valMemo = {};
+    const val = (t, o) => {
+      const k = o + t; let x = valMemo[k];
+      if (x === undefined) { x = mothVal != null && t === 'runner' && o === me ? mothVal : val0(t, o); valMemo[k] = x; }
+      return x;
+    };
+    const byId = new Map();
+    for (const p of view.pieces) byId.set(p.id, p);
+    // One fight, through the engine's own builder (fightTable): att of type a on def of type d, either standing on
+    // another square (attAt, defAt) and with one piece gone from the board (the target of the move being scored).
+    const F = fightTable(view), code = F.code;
+    const grid = new Array(view.rows * view.cols).fill(null);
+    for (const q of view.pieces) if (q.alive && !grid[q.r * view.cols + q.c]) grid[q.r * view.cols + q.c] = q;
+    const occ = (r, c) => grid[r * view.cols + c];
+
+    function clearLine(r1, c1, r2, c2) {
+      const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
+      let r = r1 + dr, c = c1 + dc;
+      while (r !== r2 || c !== c2) {
+        if (Engine.isLake(view, r, c) || occ(r, c)) return false;
+        r += dr; c += dc;
+      }
+      return true;
+    }
+
+    // The opponent's pieces that may move twice in its next turn by public rules (Forced March with a Forward!
+    // left; Vengeance's avengers): from two squares off, by an empty square between, they step and strike.
+    const dbl = Engine.doubleMovers ? Engine.doubleMovers(view, opp) : { all: false, ids: [] };
+    // A Vengeance chain (docs/STACKING.md 7.8) lets its avenger make dbl.times moves: from further off, it walks to an
+    // empty square beside the target with the moves before its last, and strikes (a reach by steps, lakes and pieces
+    // aside, from the view alone).
+    const times = dbl.times || 2;
+    const twoSteps = (q, r, c) => {
+      if (!(dbl.all || dbl.ids.indexOf(q.id) >= 0)) return false;
+      const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+      if (d > 2 && (dbl.all || d > times)) return false;
+      for (const [dr, dc] of Engine.DIRS) {
+        const mr = (d === 2 ? q.r : r) + dr, mc = (d === 2 ? q.c : c) + dc;
+        const near = d === 2 ? Math.abs(mr - r) + Math.abs(mc - c) === 1 : Math.abs(mr - q.r) + Math.abs(mc - q.c) <= times - 1;
+        if (near && Engine.inBounds(view, mr, mc) && !Engine.isLake(view, mr, mc) && !occ(mr, mc)) return true;
+      }
+      return false;
+    };
+    const reachOpp = Engine.stepReach;
+    const oppMods = view.mods[opp];
+    // Expected loss if my piece p stands at (r,c) and the opponent attacks it.
+    function threatAt(r, c, p, revealed, ignoreId) {
+      const v = val(p.type, me);
+      let t = 0;
+      const at = [r, c];
+      for (const q of oppAlive) {
+        if (q.id === ignoreId) continue;
+        const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+        let reach = 0;
+        if (d === 1) reach = 1;
+        else if ((q.r === r || q.c === c) && clearLine(q.r, q.c, r, c)) reach = d;
+        // A step and then the attack: every mover can, so it counts as one square's reach.
+        if (d >= 2 && twoSteps(q, r, c)) reach = 1;
+        if (!reach) continue;
+        const dq = dist(q);
+        let pr = 0;
+        for (const ty in dq) {
+          if (!INFO[ty].mover) continue;
+          // Beyond one square: a runner, or a kind the other side's public rules let step that far (the pack's
+          // dogs, Soft Shoes' 1s: Engine.stepReach).
+          if (reach > 1 && reachOpp(oppMods, ty) < reach) continue;
+          const res = code(q, p, ty, p.type, null, at, ignoreId);
+          if (res === 0 || res === 3) pr += dq[ty];
+          else if (res === 2) pr += dq[ty] * 0.5;
+        }
+        t += pr;
+      }
+      return Math.min(t, 1) * v * (revealed ? 0.85 : hidW(p));
+    }
+
+    // Last Dispatch held by the other side (docs/ROGUELIKE.md 7): a runner of theirs that falls may show a hidden
+    // piece within two squares of it, so a hidden officer of mine (rank 4 or higher) off my back row pays a little
+    // for every piece of theirs within two squares that may be a runner: a quarter of what its cover is worth
+    // (HIDE_COST), at most. Kill values are unchanged. (A first guess of 0.08 of the officer's whole worth kept the
+    // horrors' officers so far back that the relic lost its holder fights: 3 of 10 won against 9 of 10 without it, on
+    // the same seeds; at a quarter of the cover, 8 of 10. HANDOFF.md, roguelike pass 6.)
+    // Each copy of Last Dispatch is another sight from the same runner's word: the risk grows by a quarter a copy, to the whole.
+    const dispatchOn = !!(view.mods[opp] && view.mods[opp].lastDispatch), myBack = Engine.backRow(view, me);
+    const dispatchW = Math.min(1, 0.25 * Math.max(1, Engine.copies(view.mods[opp], 'lastDispatch')));
+    function dispatchRisk(r, c, p) {
+      if (!dispatchOn || p.revealed || !INFO[p.type].mover || INFO[p.type].rank < 4 || r === myBack) return 0;
+      let pr = 0;
+      for (const q of oppAlive) {
+        const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+        if (d >= 1 && d <= 2) pr += q.revealed ? (q.type === 'runner' ? 1 : 0) : (dist(q).runner || 0);
+      }
+      return Math.min(1, pr) * dispatchW * (HIDE_COST[p.type] || 0);
+    }
+    // Turned Eye held and switched on by the other side: a hidden piece of mine that steps beside an open Eye is
+    // shown after the move. Once an Eye has closed it costs nothing (eyeWatched reads the open Eyes).
+    const eyesOnMe = Engine.eyesTurner && Engine.eyesTurner(view) === opp;
+    const eyeCost = (r, c, p) => (eyesOnMe && !p.revealed && eyeWatched(view, me, r, c) ? (HIDE_COST[p.type] || 0.3) + 0.2 : 0);
+
+    // Each opponent piece's marks as parallel arrays (kind index, chance, mover, worth), kept for the call.
+    const qArr = new Map();
+    function arrOf(q) {
+      let A = qArr.get(q.id);
+      if (!A) {
+        const dq = dist(q), ts = [], ps = [], mv = [], vo = [];
+        for (const ty in dq) { ts.push(ty); ps.push(dq[ty]); mv.push(INFO[ty].mover ? 1 : 0); vo.push(ty === 'banner' ? 0 : val(ty, opp)); }
+        A = { ts, ps, mv, vo, n: ts.length, banner: dq.banner || 0 };
+        qArr.set(q.id, A);
+      }
+      return A;
+    }
+    // The pull toward a likely Lullaby: the reference's 2.2, and 0.8 on the weighted marks (docs/AI.md 3.3).
+    const pull = on('base') ? 0.8 : 2.2;
+    function positional(r, c, p, goneId) {
+      if (!INFO[p.type].mover) return 0;
+      const prog = me === 'enemy' ? r : view.rows - 1 - r;
+      let v = (AGGRESSION[p.type] || 0) * prog - dispatchRisk(r, c, p);
+      const at = [r, c], myVal = val(p.type, me);
+      for (const q of oppAlive) {
+        const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+        if (d === 0) continue;
+        const w = 1 / (d + 0.5);
+        const Q = arrOf(q);
+        v += Q.banner * pull * w;
+        if (q.id === goneId) continue;
+        let prey = 0, danger = 0, win = 0, lose = 0;
+        for (let i = 0; i < Q.n; i++) {
+          const ty = Q.ts[i], pr = Q.ps[i];
+          const res = code(p, q, p.type, ty, at, null, goneId);
+          if (res === 0) { if (ty !== 'banner') prey += pr * Q.vo[i]; win += pr; }
+          else if (res === 3) win += pr;
+          else if (res === 1) lose += pr;
+          if (Q.mv[i] && code(q, p, ty, p.type, null, at, goneId) === 0) danger += pr;
+        }
+        v += prey * 0.25 * w;
+        v -= danger * myVal * 0.12 * w;
+        if (myBanner) {
+          const db = Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c);
+          if (db <= 3) v += (win - lose) * 1.2 * w * (4 - db) / 3;
+        }
+      }
+      return v;
+    }
+
+    // hunt: what the player can know of my pieces, from public fields only (playerKnows): a piece the player already
+    // knows has no cover to keep, and stands as exposed as a revealed one (docs/AI.md 3.6).
+    const PK = on('hunt') || on('guard') ? playerKnows(view) : null;
+    const myKinds = Object.keys(view.armies[me]).filter(t => (view.armies[me][t] || 0) > 0).length;
+    const Hmax = Math.max(1, Math.log2(Math.max(2, myKinds)));
+    const hC = new Map();
+    const Hp = p => { let h = hC.get(p.id); if (h === undefined) { h = PK ? entropy(Deduce.distOf(PK, asPlayerSees(view, p))) : Hmax; hC.set(p.id, h); } return h; };
+    const hidW = p => (on('hunt') ? HUNT.dangerHidden + HUNT.dangerKnown * (1 - Math.min(1, Hp(p) / Hmax)) : 0.45);
+    const hideOf = p => (HIDE_COST[p.type] || 0) * (on('hunt') ? Math.min(1, Hp(p) / Hmax) : 1);
+    // The value of information by rank (docs/AI.md 3.3): what a fight would teach, by how far the target's worth is
+    // spread, nearer my officers and Volume and on a piece that has moved; nothing for a likely Volume (that is the
+    // capture's own term).
+    const myGuards = view.pieces.filter(p => p.owner === me && p.alive && (p.type === 'warlord' || p.type === 'captain' || p.type === 'banner'));
+    function voi(q, dq) {
+      let mu = 0, sp = 0;
+      for (const t in dq) mu += dq[t] * Math.min(val(t, opp), 7);
+      for (const t in dq) sp += dq[t] * Math.abs(Math.min(val(t, opp), 7) - mu);
+      const near = myGuards.some(g => Math.abs(g.r - q.r) + Math.abs(g.c - q.c) <= 2);
+      return VOI.k * (1 - (dq.banner || 0)) * sp * (1 + (near ? VOI.near : 0) + (q.moved ? VOI.moved : 0));
+    }
+    // The chance a piece of theirs is a mover, and a kind that can step d squares (Engine.stepReach).
+    const pMover = q => { const dq = dist(q); let m = 0; for (const t in dq) if (INFO[t].mover) m += dq[t]; return m; };
+    const pReach = (q, d) => { const dq = dist(q); let m = 0; for (const t in dq) if (INFO[t].mover && reachOpp(oppMods, t) >= d) m += dq[t]; return m; };
+    // guard (docs/AI.md 3.6): exposure is the sum over their pieces of the chance each can stand beside my Volume (or
+    // strike it) next turn, by a step or a clear line, on the board as a move leaves it. K is how far the player can
+    // know where my Volume stands (the player model), never less than GUARD.kMin.
+    const adjV = [];
+    if (myBanner) for (const [dr, dc] of Engine.DIRS) { const r = myBanner.r + dr, c = myBanner.c + dc; if (Engine.inBounds(view, r, c) && !Engine.isLake(view, r, c)) adjV.push([r, c]); }
+    const Kv = myBanner && PK ? Math.max(GUARD.kMin, Deduce.distOf(PK, asPlayerSees(view, myBanner)).banner || 0) : GUARD.kMin;
+    function exposure(from, to, mover, gone) {
+      if (!myBanner) return 0;
+      const occ2 = (r, c) => { const i = r * view.cols + c; if (i === to) return mover; if (i === from) return null; return grid[i]; };
+      const line = (r1, c1, r2, c2) => {
+        const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
+        for (let r = r1 + dr, c = c1 + dc; r !== r2 || c !== c2; r += dr, c += dc) if (Engine.isLake(view, r, c) || occ2(r, c)) return false;
+        return true;
+      };
+      let e = 0;
+      for (const q of oppAlive) {
+        if (q.id === gone) continue;
+        const pm = pMover(q);
+        if (!pm) continue;
+        let best = 0;
+        for (const [r, c] of adjV) {
+          const o = occ2(r, c);
+          if (o && o.id === q.id) { best = pm; break; }
+          if (o) continue;
+          const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+          if (d === 1) best = Math.max(best, pm);
+          else if ((q.r === r || q.c === c) && line(q.r, q.c, r, c)) best = Math.max(best, pReach(q, d));
+        }
+        e += best;
+      }
+      return e;
+    }
+    const exp0 = on('guard') ? exposure(-1, -1, null, null) : 0;
+    const guarded = (from, to, mover) => adjV.some(([r, c]) => {
+      const i = r * view.cols + c, o = i === to ? mover : i === from ? null : grid[i];
+      return o && o.owner === me && INFO[o.type] && INFO[o.type].mover;
+    });
+    const threatNear = myBanner ? oppAlive.some(q => pMover(q) >= 0.5 && Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c) <= GUARD.near) : false;
+    function guardCost(p, m) {
+      if (!myBanner || p.type === 'banner') return 0;
+      const from = p.r * view.cols + p.c, to = m.r * view.cols + m.c;
+      let v = 0;
+      if (on('guardFlat') && threatNear && !guarded(from, to, p)) v -= GUARD.flat;
+      if (on('guard')) v -= (exposure(from, to, p, m.attack || null) - exp0) * VOLUME_WORTH * GUARD.k * Kv;
+      return v;
+    }
+    // The moth's screen and the reserve's stay (docs/AI.md 3.4): a moth in an open lane in front of its Volume pays for
+    // leaving while a piece of theirs stands near, and the kept moth pays for crossing the middle early.
+    const lanes = on('moth') ? laneColumns(view) : [];
+    function mothCost(p, m) {
+      if (!on('moth') || p.type !== 'runner') return 0;
+      let v = 0;
+      const fwd = me === 'enemy' ? 1 : -1;
+      if (myBanner && p.c === myBanner.c && lanes.indexOf(p.c) >= 0 && (p.r - myBanner.r) * fwd > 0 && (m.c !== p.c || m.attack) &&
+          oppAlive.some(q => pMover(q) > 0 && Math.abs(q.r - p.r) + Math.abs(q.c - p.c) <= MOTH.screenNear)) v -= MOTH.screen;
+      const mid = (view.rows - 1) / 2;
+      if (reserve && !m.attack && turn < MOTH.stayTurns && (m.r - mid) * fwd > 0 && (p.r - mid) * fwd <= 0) v -= MOTH.stay;
+      return v;
+    }
+
+    const hereC = new Map();
+    function hereOf(p) {
+      let h = hereC.get(p.id);
+      if (!h) { h = { threat: threatAt(p.r, p.c, p, p.revealed, null), pos: positional(p.r, p.c, p) }; hereC.set(p.id, h); }
+      return h;
+    }
+    function score(m) {
+      const p = byId.get(m.pieceId);
+      const pv = val(p.type, me);
+      const noise = opts.noise === false ? 0 : (rng() - 0.5) * (P ? P.noise : 0.3);
+      const H = hereOf(p);
+      const here = H.threat;
+      const back = p.lastFrom && p.lastFrom[0] === m.r && p.lastFrom[1] === m.c ? -0.35 : 0;
+      const far = Math.abs(m.r - p.r) + Math.abs(m.c - p.c) > 1;
+
+      if (!m.attack) {
+        const there = threatAt(m.r, m.c, p, p.revealed || (far && p.type === 'runner'), null);
+        const q0 = positional(m.r, m.c, p) - H.pos + here - there + back + noise - eyeCost(m.r, m.c, p);
+        if (!P) return q0;
+        return { s: q0 + guardCost(p, m) + mothCost(p, m), info: { why: 'quiet' } };
+      }
+
+      const q = byId.get(m.attack);
+      const dq = dist(q);
+      // A piece that can still draw back loses nothing by an attack that goes wrong; it only shows itself. A rule
+      // with no count draws back from a loss only, never from a trade (js/rules.js), so the two are asked apart.
+      const safe = Engine.drawsBack(view, p, 'defender'), safeTie = Engine.drawsBack(view, p, 'both');
+      let ev = 0, survive = 0;   // survive: the chance the attacker ends up standing on the target square
+      const pb = dq.banner || 0, hiddenQ = !q.revealed || (belief.pieces[q.id] && belief.pieces[q.id].doubted);
+      // Volume worth (docs/AI.md 3.3): a capture counts VOLUME_WORTH, not the reference's 1000, unless the marks are sure.
+      const capW = P && pb < 1 - 1e-9 ? VOLUME_WORTH : 1000;
+      // The cautious 7: its loss on an attack into a hidden piece is priced higher.
+      const lossK = P && p.type === 'warlord' && hiddenQ ? P.sevenLoss : 1.25;
+      let capTerm = 0, winTie = 0;
+      for (const ty in dq) {
+        const pr = dq[ty];
+        const res = code(p, q, p.type, ty);
+        if (res === 3) { capTerm += pr * capW; survive += pr; winTie += pr; }
+        else if (res === 0) { ev += pr * val(ty, opp); survive += pr; winTie += pr; }
+        else if (res === 1) { if (!safe) ev -= pr * pv * lossK; }   // a withdrawal stays where it was
+        else { winTie += pr; if (!safeTie) ev += pr * (val(ty, opp) - pv); }
+      }
+      let s = ev + capTerm;
+      // What the attack would teach: a hidden piece's spread of kinds, and a face the marks doubt (the other side holds
+      // False Colors: a face from the start may be a trap) as much as a hidden one. A face the marks trust has none.
+      const h = entropy(dq);
+      const vi = P ? (!q.revealed || h > 0 ? voi(q, dq) : 0) : 0;
+      if (!P) { if (!q.revealed || h > 0) s += h * 0.55 + (pv <= 2 ? 0.4 : 0); }
+      else s += vi;
+      if (!p.revealed) s -= (P ? hideOf(p) : HIDE_COST[p.type] || 0) * survive;
+      if (myBanner) {
+        const db = Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c);
+        if (db <= 2) s += 2.5 / db;
+      }
+      const there = threatAt(m.r, m.c, p, true, q.id);
+      s += survive * (here - there + positional(m.r, m.c, p, q.id) - H.pos);
+      if (!P) return s + noise;
+      const info = { why: hiddenQ ? (pb >= tau ? 'hunt' : 'probe') : 'kill', pB: pb, voi: vi, kind: p.type, win: survive };
+      // The lottery gate: an attack that is mostly a chance at the Volume needs the late lane's bar, or the chance is
+      // not counted for it.
+      const posPart = capTerm + Math.max(0, ev) + vi;
+      if (capTerm > 0 && pb < 1 - 1e-9 && pb < tau && capTerm > LULL.lottery * posPart) { s -= capTerm; info.lottery = true; }
+      // Hard filters (lifted when they would leave no move: the softmax still picks the least bad).
+      const filtered = (winTie === 0 && vi === 0 && !safe) ||
+        (q.revealed && !hiddenQ && q.type && code(p, q, p.type, q.type) === 1 && !safe);
+      if (filtered) { s -= FILTERED; info.filtered = true; }
+      // hunt: a certain kill of a known piece, onto a square where it stands little danger, is taken.
+      if (on('hunt') && !hiddenQ && survive >= 1 - 1e-9) {
+        const danger = Math.min(1, there / Math.max(1e-9, pv * 0.85));
+        if (danger < HUNT.safe) { s += HUNT.sure; info.sure = true; }
+      }
+      // The probe gate (moth): checked once every move is scored (gate()).
+      if (on('moth') && p.type === 'runner' && hiddenQ && pb < tau && !screens(q)) info.probe = true;
+      const gc = guardCost(p, m), mc = mothCost(p, m);
+      if (gc) info.guard = gc;
+      return { s: s + noise + gc + mc, info };
+    }
+    // The screen exemption: a target that could reach my officer or my Volume within two moves may be struck.
+    const officers = view.pieces.filter(p => p.owner === me && p.alive && (p.type === 'banner' || (INFO[p.type].mover && INFO[p.type].rank >= 4)));
+    function screens(q) { return pMover(q) > 0 && officers.some(o => Math.abs(o.r - q.r) + Math.abs(o.c - q.c) <= 2); }
+
+    const scored = moves.map(m => { const x = score(m); return typeof x === 'number' ? { m, s: x } : { m, s: x.s, info: x.info }; });
+    if (!P) return scored;
+    // The probe gate: a moth's attack on a hidden piece must beat the best quiet move by the skill's margin.
+    let bestQuiet = -Infinity;
+    for (const x of scored) if (!x.m.attack && x.s > bestQuiet) bestQuiet = x.s;
+    if (bestQuiet > -Infinity) for (const x of scored) {
+      if (!x.info || !x.info.probe) continue;
+      if (x.s < bestQuiet + (P.probeMargin || 0)) { x.s = Math.min(x.s, bestQuiet) - MOTH.gateDrop; x.info.gated = true; }
+    }
+    return scored;
+  }
+
+  /* One move from the scores, softly (temperature: the profile's temp, else opts.temperature, else 0.3). opts.why, an
+   * object, is filled with what the chosen move was weighed as (the telemetry's ev.ai; docs/AI.md 3.2). */
+  function chooseMove(view, opts) {
+    opts = opts || {};
+    const rng = opts.rng || Math.random;
+    const temperature = opts.profile ? opts.profile.temp : opts.temperature == null ? 0.3 : opts.temperature;
+    const scored = scoreMoves(view, opts);
+    if (!scored.length) return null;
+    const best = Math.max(...scored.map(x => x.s));
+    const pick = x => { if (opts.why && x.info) Object.assign(opts.why, x.info, { gatedAny: scored.some(y => y.info && y.info.gated) }); return x.m; };
+    if (temperature <= 0) return pick(scored.find(x => x.s === best));
+    let total = 0;
+    for (const x of scored) { x.w = Math.exp((x.s - best) / temperature); total += x.w; }
+    let roll = rng() * total;
+    for (const x of scored) { roll -= x.w; if (roll <= 0) return pick(x); }
+    return pick(scored[scored.length - 1]);
+  }
+
+  /* ---------- The horrors' private prior (docs/AI.md 3.3) ----------
+   * weighBeliefs(view, belief, profile): a reweighted copy of the marks, used only inside the AI. Each hidden, living
+   * piece of the other side that may be its Lullaby is weighed by where it stands: its own back row 1.0, its front row
+   * with water directly ahead 0.5, an open front row (or anywhere else) 0.15; a corner 0.8; and 1 + 0.25 for each still
+   * hidden friend beside it (at most 1.75), off when that side is Unreadable (the Asylum blanks moves: not to be
+   * "fixed"). The Lullaby's chance moves by those weights, every other kind is scaled to keep each piece's sum, and a
+   * piece the marks are sure of is left alone, so the support never changes: no kind becomes possible or impossible.
+   * Only public behaviour goes in (squares, the moved flags), as anyone could count it. Deduce is untouched. */
+  function weighBeliefs(view, belief, profile) {
+    const me = view.side, opp = Engine.opponent(me);
+    const back = Engine.backRow(view, opp), front = Engine.frontRow(view, opp), ahead = opp === 'player' ? -1 : 1;
+    const blind = !!(view.mods[opp] && view.mods[opp].unreadable);
+    const live = view.pieces.filter(q => q.owner === opp && q.alive);
+    const at = new Map();
+    for (const q of live) at.set(q.r * view.cols + q.c, q);
+    const ws = [];
+    let sumP = 0, sumW = 0;
+    for (const q of live) {
+      const b = belief.pieces[q.id];
+      if (!b || b.known) continue;
+      const pb = b.probs.banner || 0;
+      if (!(pb > 0 && pb < 1)) continue;
+      let w = q.r === back ? LULL.back : q.r === front && Engine.inBounds(view, q.r + ahead, q.c) && Engine.isLake(view, q.r + ahead, q.c) ? LULL.lake : LULL.front;
+      if (q.c === 0 || q.c === view.cols - 1) w *= LULL.corner;
+      if (!blind) {
+        let n = 0;
+        for (const [dr, dc] of Engine.DIRS) {
+          const f = at.get((q.r + dr) * view.cols + (q.c + dc));
+          if (f && Engine.inBounds(view, q.r + dr, q.c + dc) && !f.revealed && !f.moved) n++;
+        }
+        w *= Math.min(LULL.stillMax, 1 + LULL.still * n);
+      }
+      ws.push({ q, b, pb, w });
+      sumP += pb; sumW += pb * w;
+    }
+    const out = { pieces: Object.assign({}, belief.pieces), remaining: belief.remaining, hiddenCount: belief.hiddenCount, consistent: belief.consistent,
+      relaxed: belief.relaxed, dropped: belief.dropped, weighted: true };
+    if (!(sumW > 0)) return out;
+    for (const { q, b, pb, w } of ws) {
+      const nb = sumP * pb * w / sumW;
+      const k = (1 - nb) / (1 - pb);
+      const probs = {};
+      for (const t in b.probs) probs[t] = t === 'banner' ? nb : b.probs[t] * k;
+      out.pieces[q.id] = Object.assign({}, b, { probs, cands: b.cands.slice() });
+    }
+    return out;
+  }
+
+  /* ---------- The player-knowledge model (docs/AI.md 3.6) ----------
+   * What the other side can know of view.side's pieces, from public fields only: where they stand, whether each has
+   * moved, run far or been seen, the falls and the army counts. That side's own facts (its relics' answers) are not in
+   * this view and are left out, so the model can only underestimate what it knows. */
+  function asPlayerSees(view, p) {
+    const blind = !!(view.mods[p.owner] && view.mods[p.owner].unreadable) && !p.revealed;
+    const masked = !p.revealed && p.mask && p.alive;
+    return { id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!(p.revealed || masked),
+      type: p.revealed ? p.type : masked ? p.mask : null, seen: p.revealed ? (p.seen || 'rule') : masked ? 'start' : null,
+      moved: blind ? false : !!p.moved, movedFar: blind ? false : !!p.movedFar, far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0 };
+  }
+  function playerKnows(view) {
+    const me = view.side, opp = Engine.opponent(me);
+    const pv = { side: opp, cols: view.cols, rows: view.rows, armies: view.armies, mods: view.mods, facts: {}, zones: [],
+      pieces: view.pieces.filter(p => p.owner === me).map(p => asPlayerSees(view, p)) };
+    return beliefs(pv);
+  }
+
+  /* A turn-using action instead of a move, from the view alone (Engine.ACTIONS), or null. Today only Prodding Rod:
+   * prod the hidden piece beside a 3 that is likeliest to be a trap, when the 3 has nothing better to do than
+   * gamble on it: the odds of a trap are real (a quarter or more), an attack on it would risk the 3, and the 3 is
+   * already known or the chance of a trap is high (opts.minTrap, opts.minRisk and opts.minHidden set the three bars). Both the horrors (a master that carries it) and the playtest
+   * bot use it, so neither reads anything the view does not hold. */
+  function chooseAction(view, opts) {
+    opts = opts || {};
+    // Stand down (docs/STACKING.md 7.8): an extra move a stacked count armed is refused when no move under its lock
+    // scores above standing still (opts.standDown false: the caller weighs it itself).
+    const sd = opts.standDown === false ? null : chooseStandDown(view, opts);
+    if (sd) return sd;
+    // opts.trade === false: the caller weighs trades itself (the playtest bot's search).
+    const tr = opts.trade === false ? null : chooseTrade(view, opts);
+    if (tr) return tr;
+    // Last Dispatch (free) and Deep Reconnaissance (the turn), for a side that holds them (opts.dispatch, opts.survey
+    // false: the caller weighs them itself).
+    const di = opts.dispatch === false ? null : chooseDispatch(view, opts);
+    if (di) return di;
+    const su = opts.survey === false ? null : chooseSurvey(view, opts);
+    if (su) return su;
+    const fo = opts.fortify === false ? null : chooseFortify(view, opts);
+    if (fo) return fo;
+    const me = view.side, A = Engine.ACTIONS.prod;
+    if (!A || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const belief = opts.belief || beliefs(view);
+    let best = null, bv = 0;
+    for (const t of ts) {
+      const p = view.pieces.find(x => x.id === t.by), q = view.pieces.find(x => x.id === t.at);
+      const dq = Deduce.distOf(belief, q), trap = dq.mine || 0;
+      if (trap < (opts.minTrap != null ? opts.minTrap : 0.25)) continue;
+      const odds = Deduce.attackOdds(p.type, dq, Engine.fightOpts(view, p, q));
+      const risk = odds.lose + odds.tie;   // a 3 never loses to a trap: the risk is the rest of what it may be
+      const v = trap * (0.5 + risk) - (p.revealed ? 0 : 0.2);
+      if (risk >= (opts.minRisk != null ? opts.minRisk : 0.2) && v > bv && (p.revealed || trap >= (opts.minHidden != null ? opts.minHidden : 0.4))) { bv = v; best = t; }
+    }
+    return best ? { id: 'prod', target: best } : null;
+  }
+
+  /* Stand down, from the view alone: when an extra move that may be refused is armed and every move its lock allows
+   * scores below standing still (0: the move scores are each what it changes). Returns { id, target } or null. */
+  function chooseStandDown(view, opts) {
+    const A = Engine.ACTIONS.standDown, me = view.side;
+    if (!A || !A.canUse(view, me)) return null;
+    const scored = scoreMoves(view, Object.assign({}, opts, { noise: false }));
+    return scored.length && scored.some(x => x.s > 0) ? null : { id: 'standDown', target: null };
+  }
+
+  /* Last Dispatch from the view alone: of the pieces the fallen runner's word may show, the one whose marks are most
+   * spread (what the sight would teach), then the likeliest to be rank 4 or higher. Returns { id, target } or null. */
+  function chooseDispatch(view, opts) {
+    opts = opts || {};
+    const me = view.side, A = Engine.ACTIONS.dispatch;
+    if (!A || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const belief = opts.belief || beliefs(view);
+    let best = null, bv = -1;
+    for (const t of ts) {
+      const q = view.pieces.find(x => x.id === t.at), dq = Deduce.distOf(belief, q);
+      let hi = 0; for (const ty in dq) if (INFO[ty] && INFO[ty].mover && INFO[ty].rank >= 4) hi += dq[ty];
+      const v = entropy(dq) + 0.5 * hi;
+      if (v > bv) { bv = v; best = t; }
+    }
+    return best ? { id: 'dispatch', target: best } : null;
+  }
+  /* Deep Reconnaissance from the view alone: when the traps in the other side's two rows are still in doubt (the sum
+   * over the hidden pieces there of p(1-p), p the chance of a trap, at least opts.minDoubt, 0.8), survey with a 3: a
+   * revealed one first (it has nothing more to show), else the one farthest back. Returns { id, target } or null. */
+  function chooseSurvey(view, opts) {
+    opts = opts || {};
+    const me = view.side, A = Engine.ACTIONS.survey;
+    if (!A || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const opp = Engine.opponent(me), rows = [Engine.frontRow(view, opp), Engine.backRow(view, opp)];
+    const belief = opts.belief || beliefs(view);
+    let doubt = 0;
+    for (const q of view.pieces) {
+      if (q.owner !== opp || !q.alive || q.revealed || rows.indexOf(q.r) < 0) continue;
+      const pm = Deduce.distOf(belief, q).mine || 0;
+      doubt += pm * (1 - pm);
+    }
+    if (doubt < (opts.minDoubt != null ? opts.minDoubt : 0.8)) return null;
+    const back = me === 'enemy' ? -1 : 1;
+    const by = ts.map(id => view.pieces.find(p => p.id === id)).sort((a, b) => (b.revealed - a.revealed) || (b.r - a.r) * back || (a.id < b.id ? -1 : 1))[0];
+    return { id: 'survey', target: by.id };
+  }
+  /* Engineer's Kit from the view alone. The ground is public and so are positions, so the side weighs each square its
+   * 3s may change by how far it puts the other side's pieces from its own Volume (walking distance over open squares,
+   * pieces aside: each piece that may move counts by its chance of being a mover, read from the marks), and how near
+   * it brings its own movers to the other side's back row, where that Volume stands:
+   *   gain = sum over their pieces of (their distance to my Volume after - before)
+   *        + sum over my movers of (my distance to their back row before - after), each distance capped at 12,
+   * plus 1 for closing a column a runner could charge down (a lane, AI.laneColumns) between the rows. A 3 that would
+   * stand where a piece of theirs takes it next turn (threatOn) does not show itself. Used when the best gain reaches
+   * opts.minGain (2). Returns { id: 'fortify', target } or null. */
+  function walkDist(view, grid, from) {
+    const d = new Array(grid.length).fill(99), q = [];
+    for (const [r, c] of from) { const i = r * view.cols + c; if (grid[i] !== 1 && d[i] === 99) { d[i] = 0; q.push(i); } }
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], r = Math.floor(i / view.cols), c = i % view.cols;
+      for (const [dr, dc] of Engine.DIRS) {
+        const r2 = r + dr, c2 = c + dc;
+        if (r2 < 0 || r2 >= view.rows || c2 < 0 || c2 >= view.cols) continue;
+        const j = r2 * view.cols + c2;
+        if (grid[j] !== 1 && d[j] === 99) { d[j] = d[i] + 1; q.push(j); }
+      }
+    }
+    return d;
+  }
+  function chooseFortify(view, opts) {
+    opts = opts || {};
+    const me = view.side, opp = Engine.opponent(me), A = Engine.ACTIONS.fortify;
+    if (!A || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const belief = opts.belief || beliefs(view);
+    const vol = view.pieces.find(p => p.owner === me && p.alive && p.type === 'banner');
+    const theirBack = [], br = Engine.backRow(view, opp);
+    for (let c = 0; c < view.cols; c++) theirBack.push([br, c]);
+    const theirs = view.pieces.filter(q => q.owner === opp && q.alive).map(q => {
+      const dq = q.revealed && q.type && !(belief.pieces[q.id] && belief.pieces[q.id].doubted) ? { [q.type]: 1 } : Deduce.distOf(belief, q);
+      let w = 0; for (const t in dq) if (INFO[t] && INFO[t].mover) w += dq[t];
+      return { q, w };
+    }).filter(x => x.w > 0);
+    const mineMovers = view.pieces.filter(p => p.owner === me && p.alive && INFO[p.type] && INFO[p.type].mover);
+    const cap = x => Math.min(12, x);
+    const at = (d, p) => cap(d[p.r * view.cols + p.c]);
+    const score = grid => {
+      let v = 0;
+      if (vol) { const d = walkDist(view, grid, [[vol.r, vol.c]]); for (const x of theirs) v += x.w * at(d, x.q); }
+      const d2 = walkDist(view, grid, theirBack);
+      for (const p of mineMovers) v -= at(d2, p);
+      return v;
+    };
+    const base = score(view.lakeGrid), lanes = laneColumns(view);
+    let best = null, bv = -Infinity;
+    for (const t of ts) {
+      const by = view.pieces.find(p => p.id === t.by);
+      // A hidden 3 that would be shown where a horror can take it next turn keeps its cover.
+      if (!by.revealed && threatOn(view, belief, by.type, by.r, by.c, null, false) >= 0.5) continue;
+      const grid = view.lakeGrid.slice();
+      grid[t.r * view.cols + t.c] = t.raise ? 1 : 0;
+      let v = score(grid) - base;
+      if (t.raise && lanes.indexOf(t.c) >= 0) v += 1;
+      if (v > bv) { bv = v; best = t; }
+    }
+    return best && bv >= (opts.minGain != null ? opts.minGain : 2) ? { id: 'fortify', target: best } : null;
+  }
+  /* The choices a side makes at placement, from its view (the deploy actions, Engine.deployAction): Scout Report's
+   * picks, the front-row pieces whose marks are most spread (all alike before the fight, so the nearest the middle
+   * columns first, where the fighting comes), as many as its runners; and Turned Eye's switch (opts.eyes: on unless
+   * false). Returns [{ id, target }]. */
+  function chooseDeploy(view, opts) {
+    opts = opts || {};
+    const me = view.side, out = [];
+    const S = Engine.ACTIONS.scout;
+    if (S && S.canUse(view, me)) {
+      const belief = opts.belief || beliefs(view), mid = (view.cols - 1) / 2;
+      const ts = S.targets(view, me).map(id => view.pieces.find(p => p.id === id))
+        .map(q => ({ q, h: entropy(Deduce.distOf(belief, q)) }))
+        .sort((a, b) => (b.h - a.h) || (Math.abs(a.q.c - mid) - Math.abs(b.q.c - mid)) || (a.q.c - b.q.c));
+      for (const x of ts.slice(0, Engine.scoutRoom(view, me))) out.push({ id: 'scout', target: x.q.id });
+    }
+    const Ey = Engine.ACTIONS.eyes;
+    if (Ey && Ey.canUse(view, me) && opts.eyes != null) out.push({ id: 'eyes', target: !!opts.eyes });
+    return out;
+  }
+
+  /* Counterintelligence (and every trade through the Trade action) from the view alone: when a revealed piece of
+   * the side's worth 4 or more stands where a piece of the other side's could take it next turn, it and an unmoved
+   * hidden piece beside it go face down. Whether they trade: towards the square the other side threatens less (a
+   * known piece stays where it is safer), with a feint now and then whatever (opts.rng, a third of the time) so that
+   * the choice tells nothing. The threat is read from the marks (Deduce), never from hidden state: the chance that
+   * a piece beside the square, or able to reach it in a line, beats the revealed piece (opts.near: one two squares
+   * off counts at half). Returns { id, target } or null. Both the horrors (a master that carries it) and the
+   * playtest bot use it (the bot with near, a lower bar and opts.late). */
+  function threatOn(view, belief, type, r, c, ignore, near) {
+    const me = view.side, opp = Engine.opponent(me);
+    let t = 0;
+    for (const q of view.pieces) {
+      if (q.owner !== opp || !q.alive || q.id === ignore) continue;
+      const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+      if (d === 0 || (d > 2 && q.r !== r && q.c !== c)) continue;
+      // In a clear line: a runner (or a kind the other side's public rules let step that far) strikes from there.
+      let line = q.r === r || q.c === c;
+      if (line && d > 1) {
+        const dr = Math.sign(r - q.r), dc = Math.sign(c - q.c);
+        for (let rr = q.r + dr, cc = q.c + dc; rr !== r || cc !== c; rr += dr, cc += dc) if (Engine.isLake(view, rr, cc) || Engine.pieceAt(view, rr, cc)) { line = false; break; }
+      }
+      const dq = Deduce.distOf(belief, q);
+      let pr = 0;
+      for (const ty in dq) {
+        if (!INFO[ty] || !INFO[ty].mover) continue;
+        // Beside it, or a clear line it can run; near: two squares off, a step and then the attack, at half.
+        const w = d === 1 || (line && Engine.stepReach(view.mods[opp], ty) >= d) ? 1 : near && d === 2 ? 0.5 : 0;
+        if (!w) continue;
+        const res = Engine.outcome(ty, type, Engine.fightOpts(view, q, Engine.pieceAt(view, r, c), { attType: ty, defType: type }));
+        if (res === 'attacker') pr += w * dq[ty];
+      }
+      t = Math.max(t, pr);
+    }
+    return t;
+  }
+  // Does an open Eye watch square (r, c) for `side`'s pieces? (Eyes watch the player's side, from beside them, unless
+  // the Hand Mirror shuts them: engine eyesLook.) Public: the Eyes and the mirror are in every view.
+  // Turned Eye (roguelike pass 6): a side that has turned the Eyes has them watch its opponent instead, each Eye
+  // until it has seen once (Engine.openEyes).
+  function eyeWatched(view, side, r, c) {
+    const t = Engine.eyesTurner ? Engine.eyesTurner(view) : null;
+    // The Eyes never see the pieces of a side that holds the Hand Mirror, whoever turned them (docs/STACKING.md 7.7).
+    if (t) return side === Engine.opponent(t) && !(view.mods[side] && view.mods[side].mirror) && Engine.openEyes(view).some(([er, ec]) => Math.abs(er - r) + Math.abs(ec - c) === 1);
+    return side === 'player' && !(view.mods.player && view.mods.player.mirror) &&
+      (view.eyes || []).some(([er, ec]) => Math.abs(er - r) + Math.abs(ec - c) === 1);
+  }
+  function chooseTrade(view, opts) {
+    opts = opts || {};
+    const me = view.side, A = Engine.ACTIONS.trade;
+    if (!A || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const rng = opts.rng || Math.random;
+    const belief = opts.belief || beliefs(view);
+    const val = makeValuer(view);
+    const opp = Engine.opponent(me);
+    // How close the other side's nearest piece that can move (or may: a hidden one) stands to a square.
+    const nearest = (r, c) => {
+      let d = 99;
+      for (const q of view.pieces) if (q.owner === opp && q.alive && (!q.revealed || (INFO[q.type] && INFO[q.type].mover))) d = Math.min(d, Math.abs(q.r - r) + Math.abs(q.c - c));
+      return d;
+    };
+    // A square an open Eye watches (beside one, the player's side, no Hand Mirror): a hidden piece there is revealed
+    // after the holder's next move, so a trade onto it only shows the partner, and the chance it readies swaps the
+    // pair back the turn after. Never traded onto (either square of the pair ends face down).
+    const watched = (r, c) => eyeWatched(view, me, r, c);
+    let best = null, bv = 0;
+    for (const t of ts) {
+      if (t.swap === false) continue;
+      // opts.only: the sources to weigh (the playtest bot weighs the counted ones in its own search).
+      if (opts.only && opts.only.indexOf(t.src) < 0) continue;
+      // Each source once a turn at most (docs/STACKING.md 3.7): a program's policy, not a rule. With many uses a free
+      // trade could go back and forth all turn (Elastic Defense's Volume and an unmoved partner) and change nothing.
+      // A source with no count (Shell Game: one chance a revealed piece) is not counted against.
+      if (opts.traded && opts.traded.indexOf(t.src) >= 0 && Engine.usesLeft(view, me, t.src) !== Infinity) continue;
+      const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
+      if (!a || !b || watched(a.r, a.c) || watched(b.r, b.c)) continue;
+      if (t.src === 'elasticDefense') {
+        // The Volume moves away from a threat: when a piece of the other side stands within two squares of it, to
+        // the partner square farthest from the other side (worth more than any piece, so it comes first).
+        const here = nearest(a.r, a.c), there = nearest(b.r, b.c);
+        if (here > (opts.volumeNear != null ? opts.volumeNear : 2) || there <= here) continue;
+        const v = 50 + there - here;
+        if (v > bv) { bv = v; best = { t, swap: true, feint: 0 }; }
+        continue;
+      }
+      if (t.src === 'coveredPit') {
+        // The trap slips aside whenever it can (the chance lapses with the turn): the cheapest partner takes the square
+        // the other side knows held a trap, which it now doubts and must clear with a 3 or test again.
+        const v = 1 + 1 / (1 + val(b.type, me));
+        if (v > bv) { bv = v; best = { t, swap: true }; }
+        continue;
+      }
+      if (!a.revealed) continue;
+      // Shell Game: the chance lapses with the turn and costs nothing, so any revealed piece worth 2 or more is hidden;
+      // Counterintelligence (once a fight) waits for a threat. Either way towards the square the other side threatens less.
+      const shell = t.src === 'shellGame';
+      if (val(a.type, me) < (shell ? 2 : opts.minWorth != null ? opts.minWorth : 4)) continue;
+      const here = threatOn(view, belief, a.type, a.r, a.c, null, opts.near), there = threatOn(view, belief, a.type, b.r, b.c, null, opts.near);
+      // opts.late (the bot): from that turn on, a revealed piece worth 5 or more is hidden even unthreatened.
+      const late = opts.late != null && (view.turnCount || 0) >= opts.late && val(a.type, me) >= 5;
+      if (!shell && here < (opts.minThreat != null ? opts.minThreat : 0.25) && !late) continue;
+      const v = val(a.type, me) * Math.max(here, late || shell ? 0.05 : 0) + (shell ? 2 + 0.5 * (here - there) : 0);
+      if (v > bv) { bv = v; best = { t, swap: shell ? there <= here : there < here }; }
+    }
+    if (!best) return null;
+    const feint = best.feint != null ? best.feint : opts.feint != null ? opts.feint : 1 / 3;
+    const swap = rng() < feint ? !best.swap : best.swap;
+    // Where two sources offer the pair (Counterintelligence and Shell Game), the one with no count is used.
+    const target = Engine.tradePick(view, me, best.t.a, best.t.b, swap);
+    return target ? { id: 'trade', target } : null;
+  }
+
+  return { VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+});

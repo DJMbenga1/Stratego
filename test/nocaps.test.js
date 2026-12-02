@@ -117,17 +117,22 @@ test('the Bull’s-eye Lantern: every losing attack draws back; the first is fre
 });
 
 test('the Lantern in a run: the run pays its sanity for each draw-back after the first, and says so', () => {
-  const run = Run.newRun({ seed: 52, start: 'grandarmy' });
-  Run.giveRelic(run, 'lantern');
-  const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
-  Run.enterNode(run, id); Run.lockLineup(run);
-  Run.beginFight(run);
-  const g = run.fight.game;
+  // A seed whose layout leaves a 4 of yours a free square beside it (the setups draw on the fight's own seed since
+  // the AI pass, docs/AI.md 3.2, so the layout is searched for rather than pinned).
+  let run, g, me, sq;
+  for (let seed = 52; seed < 90 && !sq; seed++) {
+    run = Run.newRun({ seed, start: 'grandarmy' });
+    Run.giveRelic(run, 'lantern');
+    const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
+    Run.enterNode(run, id); Run.lockLineup(run);
+    Run.beginFight(run);
+    g = run.fight.game;
+    me = g.pieces.find(p => p.owner === 'player' && p.alive && p.type === 'major' && Engine.DIRS.some(([dr, dc]) => Engine.inBounds(g, p.r + dr, p.c + dc) && !Engine.isLake(g, p.r + dr, p.c + dc) && !Engine.pieceAt(g, p.r + dr, p.c + dc)));
+    sq = me && Engine.DIRS.map(([dr, dc]) => [me.r + dr, me.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
+  }
   assert.equal(g.mods.player.lanternBack, 1);   // one copy held (stacking)
   // Set a 4 of yours before a known 6 and let it attack three times.
-  const me = g.pieces.find(p => p.owner === 'player' && p.alive && p.type === 'major');
   const foe = g.pieces.find(p => p.owner === 'enemy' && p.alive && p.type !== 'banner' && p.type !== 'mine');
-  const sq = Engine.DIRS.map(([dr, dc]) => [me.r + dr, me.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
   assert.ok(sq);
   foe.type = 'captain'; foe.r = sq[0]; foe.c = sq[1];
   g.armies.enemy.captain = (g.armies.enemy.captain || 0) + 1;

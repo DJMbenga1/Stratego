@@ -2,6 +2,7 @@
 /* Summarises playtest records. node tools/playbot/analyze.js label=file.json [label=file.json ...] */
 const fs = require('fs');
 const Engine = require('../../js/engine.js');
+const TEL = require('./telemetry.js');
 
 const pct = (a, b) => b ? (100 * a / b).toFixed(0) + '%' : '-';
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -359,6 +360,7 @@ function telemetry(label, ok, F) {
   trades(F);
   infoSources(F);
   timeouts(F);
+  TEL.summary(F);
   fielding(ok, F);
   if (ok) pickRates(ok);
   if (ok) kindRates(ok);

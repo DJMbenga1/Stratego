@@ -33,6 +33,71 @@ This file is built together with `design/TERRORS.md` (the Terrors, the unlocking
 
 TERRORS.md's earlier `C.BRAIN` tiers, Blob worker, "consider" plate, `cunning` tip and floor-card lines are withdrawn in favour of this file's ladder, sliced job, hourglass, `think` tip and `say` lines.
 
+
+## 0. As built (read this first)
+
+The design below was written against an older commit; this section is the record of what is in the code, and its table is **the one table of the AI's numbers and costs**. Line numbers here are today's (re-grepped on 2 December 2026); the line numbers in sections 1-11 are the design commit's.
+
+### Passes built
+| Pass (TERRORS.md 10) | Stages (section 9) | State |
+|---|---|---|
+| **P3 the moths** | S1 speed and yardstick, S2 moths and honest values | **built** (2 Dec 2026) |
+| P4 the Volume moves | S3 | next |
+| P5 sound play | S4 | later |
+| P7 the search | S5, S6 | later |
+| P8 temperaments, planner | S7 | later |
+| P9 tuning | S8 | later (the Terror hook is in as a flag: `Run.aiTerrorBonus` reads `aiSkill`/`aiSkillMasters` from `C.TERRORS` rules in force, and none exists yet) |
+
+### Where it lives
+- `js/ai.js`: the constant blocks (`VOLUME_WORTH` :169, `LULL` :172, `VOI` :173, `MOTH` :176, `GUARD` :177, `HUNT` :178), the pencil-mark memo keyed by side (`beliefKey` :132), the fight tables of the speed port (`fightTable` :229), `scoreMoves` :292 (the layers run only when `opts.profile` is given), `chooseMove` :645, `weighBeliefs` :669, `asPlayerSees` :713, `playerKnows` :720.
+- `js/content.js`: `AI_FLOOR`, `AI_KIND`, `AI_QUICK` :1751, `AI_SKILL` :1752, `aiSkillOf` :1763, `aiProfileOf` :1769, `aiSay` :1775.
+- `js/run.js`: `lockLineup` :913 (the setups on the fight's seed, `f.skill`), `reshuffle` :950 (`hashOf(f.seed, 'shuffle', n)`), `aiRng` :1262, `aiSkill` :1269, `aiTerrorBonus` :1279, `aiProfile` :1286, `enemyMove` :1293 (`ev.ai`), `enemyBeliefs` :1318 (the weighted guess at the end).
+- `js/engine.js`: `fightHalf`, `posRulesHeld`, `fightPair` :1445-1450 (fightOpts split in two so the AI can keep halves), `shareOfView` :1706, `hashOf` :1717, `strength` in `VIEW_TOP` :1956.
+- `tools/playbot/ref-ai.js` (the frozen yardstick both bots play), `tools/playbot/telemetry.js` (the `=== horrors ===` block), `tools/browser-check.js`, `test/fixtures/ai-ref.js` (ai.js as it was at f23b80c, for test 1), `test/ai-kit.js`, `test/ai-fast.test.js`, `test/honesty.test.js`, `test/horrors.test.js`.
+
+### The one table: the horrors' numbers (first guesses unless marked "design")
+| Block | Number | Value | What it does |
+|---|---|---|---|
+| skill | `AI_FLOOR` / `AI_KIND` | I-VI 0-5; fight 0, elite 1, master 2 | design: `skill = floor + kind + Terror hook`, clamped 0-9 |
+| skill | `AI_QUICK` | 2 | a quick fight (a preset); the design said 4, which is not built yet |
+| row 0 (Wary) | temp / noise / probe margin / 7's loss | 0.45 / 0.35 / 0.6 / 1.6 | design; layers base, moth, guardFlat |
+| row 1 (Watchful) | temp / noise / probe margin / 7's loss | 0.40 / 0.30 / 0.45 / 1.6 | design (margin between rows 0 and 2); adds guard, hunt |
+| row 2 (Shrewd) | temp / noise / probe margin / 7's loss | 0.35 / 0.25 / 0.3 / 2.0 | design; adds `seven` (only its loss price so far: the rest of the layer is P5) |
+| rows 3-9 | | play row 2 | until P5 adds them; `f.skill` keeps the true skill |
+| elite | temp | row's less 0.05 | design |
+| Volume | `VOLUME_WORTH` | 30 | design: a capture's worth, unless the marks are sure (1000 then) |
+| prior | back / front behind water / open front / corner | 1.0 / 0.5 / 0.15 / ×0.8 | design |
+| prior | still friends | +0.25 each, at most ×1.75; off against the Asylum | design |
+| late lane | τ(turn) | 0.25 − 0.13·min(1, turn/45) | design |
+| lottery gate | share | 0.6 | design: a Volume chance that is more than 60% of an attack's good side needs τ |
+| pull | toward a likely Lullaby | 0.8 (reference 2.2) | design |
+| VOI | k / near my 6, 7 or Volume / moved | 0.5 / +0.5 / +0.3 | design |
+| moth | base / per hidden piece (of 10) / the kept moth | 1.6 / 0.8 / 1.4 | design |
+| moth | reserve freed when a Lullaby candidate reaches | 0.6 | design |
+| moth | screen / its reach / stay before turn / stay | 1.0 / 4 / 30 / 0.6 | design |
+| moth | a gated probe falls below the best quiet move by | 1.0 | first guess |
+| guard | flat / near / k / K floor | 0.8 / 3 / 0.5 / 0.15 | design |
+| hunt | danger on a hidden piece | 0.45 + 0.40·knownness | design |
+| hunt | sure kill bonus / when danger under | **1.5** / 0.3 | design said 0.5: at temp 0.35-0.45 among some thirty moves a 0.5 lead was taken too seldom |
+| filters | taken off a refused attack | 1000 | the softmax still picks the least bad when every move is refused |
+
+### Costs (measured 2 Dec 2026)
+| Measure | Value | Target |
+|---|---|---|
+| `scoreMoves`, 100 recorded and stress views, Node | 1.4 ms fast port, 4.8 ms reference (×3.4) | |
+| a horror move in Node (`Run.enemyMove`, skills 0-2, Floors I-VI) | median 1.1 ms, p95 4-9 ms | p95 ≤ 120 ms |
+| a horror move in Chromium (a Floor VI master, `tools/browser-check.js`) | p95 14 ms; at 4× CPU throttle p95 15 ms | ≤ 1.2 s at skill 7 (the search, P7) |
+
+### Measured behaviour
+See HANDOFF.md, "AI pass, moths stage", for the batch: the moth rows, the guard and free kills against the frozen smart bot, new horrors against `--horrors legacy` on the same seeds.
+
+### Differences from the design, and why
+- **No profile plays the reference scorer exactly** (not "skill 4 without search"): every existing test and the bots' yardstick keep their meaning, and test 1 checks it move by move. The game always passes a profile.
+- **The fast port keeps the engine's own halves** (`Engine.fightHalf`, `fightPair`) and interns them by content, instead of the prototype's copy of `steadyOf`: stacking since added counts, tie claims, Hold the line and Barnacled to `steadyOf`, and a copy would drift. With Pincer held the whole fight is built by `fightOpts`, as before.
+- **The telemetry's guard and kill rows are defined honestly for this board**: a turn counts as unguarded only when the Volume has an open square beside it (traps and water guard too), and a "free kill" is a sure kill of a revealed piece on a square no player piece that may move stands beside (the design's "certain kills" counted baits as well).
+- **Answers to the expeditions** (signatures, field sizes, tracks) come through the public view only: their tie and rank rules are in every fight the scorer weighs (`fightOpts` reads `view.mods`), the Asylum turns the still-friend prior off, and the player model reads the public army counts (the Kennel's waiting pieces enter its counts as they enter). Answering a relic or doctrine by plan is P8.
+- **"How they play here"** is one line in Fight rules (T) (`C.aiSay`), and How to play has a short "How the horrors play" section; nothing new on the fight screen (the owner's "little on the screen" rule over section 4's studs and plates, which wait for their passes and may not be built at all).
+
 ---
 
 ## 1. Goals, tied to the owner's words
