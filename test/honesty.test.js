@@ -29,7 +29,7 @@ function redeal(run, rng) {
   return null;
 }
 
-test('3: indistinguishability: a re-dealt player army the horrors\' view cannot tell apart gives the same horror move and action, at skills 0, 2, 4, 7 and 9 (one ply: the search is a later pass)', () => {
+test('3: indistinguishability: a re-dealt player army the horrors\' view cannot tell apart gives the same horror move and action, at skills 0, 2, 4, 7 and 9 (one ply here; Run.enemyMove searches at its own skill, and search.test.js checks the search alone)', () => {
   const rng = Engine.makeRng(3);
   let checked = 0;
   for (let k = 0; k < 40 && checked < 300; k++) {

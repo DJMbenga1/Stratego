@@ -10,7 +10,8 @@ const { INFO } = Engine;
 function start(t, g) {
   t.horrors = { moves: 0, attacks: 0, mothAttacks: [], firstMoth: null, mothsStart: alive(g, 'runner'), moths3: null, moths10: null,
     unguarded: 0, guardTurns: 0, sure: 0, sureTaken: 0, sevenLost: 0, gated: 0, probes: 0, skill: null, early: 0, late: 0,
-    volRank: {}, attacksBehind: { early: 0, late: 0 }, movesBehind: { early: 0, late: 0 }, phases: {}, endgame: 0 };
+    volRank: {}, attacksBehind: { early: 0, late: 0 }, movesBehind: { early: 0, late: 0 }, phases: {}, endgame: 0,
+    searched: 0, cut: 0, searchMs: [], changed: 0 };
 }
 const alive = (g, type) => g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === type).length;
 
@@ -58,6 +59,9 @@ function after(t, g, ev, pre) {
     if (w && h.movesBehind) { h.movesBehind[w]++; if (ev.attack) h.attacksBehind[w]++; }
   }
   if (ev.ai && ev.ai.gatedAny) h.gated++;
+  // The search (P7): how often it ran, what it cost, how often it played another move than the one-ply choice.
+  if (ev.ai && ev.ai.searched && h.searchMs) { h.searched++; h.searchMs.push(+(ev.ai.ms || 0).toFixed(1)); if (ev.ai.oneply === false) h.changed++; }
+  if (ev.ai && ev.ai.cut) h.cut = (h.cut || 0) + 1;
   if (ev.attack) {
     h.attacks++;
     const turn = g.turnCount;
@@ -138,6 +142,13 @@ function summary(F, descents) {
   const sum = k => hs.reduce((a, h) => a + ((h.attacksBehind && h.attacksBehind[k]) || 0), 0), mov = k => hs.reduce((a, h) => a + ((h.movesBehind && h.movesBehind[k]) || 0), 0);
   const rE = sum('early') / Math.max(1, mov('early')), rL = sum('late') / Math.max(1, mov('late'));
   if (mov('early') && mov('late')) row('attacks when behind, turns 46-60 against 1-15', `${(rL / Math.max(1e-9, rE)).toFixed(2)}x (${(100 * rL).toFixed(0)}% / ${(100 * rE).toFixed(0)}%)`, '>= 1.5x', rL >= 1.5 * rE);
+  // The search (P7): the share of horror moves it ran on, the share where it played another move than the one-ply
+  // choice, its Node time per searched move, and its guard trips (0 in Node: the bot passes no guard).
+  const sN = hs.reduce((a, h) => a + (h.searched || 0), 0);
+  if (sN) {
+    const ms = hs.flatMap(h => h.searchMs || []).sort((a, b) => a - b);
+    console.log(`  search: on ${pct(sN, gt)} of moves, another move than one ply ${pct(hs.reduce((a, h) => a + (h.changed || 0), 0), sN)}, ms median ${ms[ms.length >> 1]} p95 ${ms[Math.floor(ms.length * 0.95)]}, cut ${hs.reduce((a, h) => a + (h.cut || 0), 0)}`);
+  }
   const ph = {};
   for (const h of hs) for (const k in h.phases || {}) ph[k] = (ph[k] || 0) + h.phases[k];
   const phN = Object.values(ph).reduce((a, b) => a + b, 0);

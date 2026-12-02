@@ -274,10 +274,12 @@ function card(o) {
 }
 
 /* The bot's controls on the horrors (docs/AI.md 8, batch.js): cfg.horrors 'legacy' plays them with the reference
- * scorer (no profile: the matched A/B), cfg.skill forces their skill. Bot-only fields on the run, never set in play. */
+ * scorer (no profile: the matched A/B), cfg.skill forces their skill, cfg.search scales their search. Bot-only fields on the run, never set in play. */
 function horrorsCfg(run, cfg) {
   if (cfg && cfg.horrors === 'legacy') run.aiLegacy = true;
   if (cfg && cfg.skill != null) run.aiSkillForce = +cfg.skill;
+  // cfg.search: a multiple of the horrors' search playouts (0: one ply only, for a quick batch; docs/AI.md 3.11).
+  if (cfg && cfg.search != null) run.aiSearchScale = +cfg.search;
 }
 
 /* A whole descent. */

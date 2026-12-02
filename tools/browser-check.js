@@ -3,6 +3,9 @@
  * cloud sessions; not a package dependency). Opens index.html (or the bundle) from file://, resumes a descent standing
  * in a fight, and
  *   - times the horrors' moves (Run.enemyMove on copies of the fight, 40 moves) unthrottled and at 4x CPU throttle,
+ *   - times their search (P7) at skills 7 and 9 as the game slices it, unthrottled and at 4x (think, longest slice, cut),
+ *     and plays a move on the board at skill 9 under throttle: keys pressed during the think move nothing, the hourglass
+ *     shows, the horrors move once; a reload mid-think plays the same move as the Node game from that save,
  *   - takes screenshots of the floor card (its "How they play here" line), the fight, Fight rules (T) and How to play's
  *     "How the horrors play" at 1400x1000 and 390x844,
  *   - fails on any console error.
@@ -96,7 +99,86 @@ function fightRun(seed) {
           return { n: ms.length, median: +ms[Math.floor(ms.length / 2)].toFixed(1), p95: +ms[Math.floor(ms.length * 0.95)].toFixed(1), max: +ms[ms.length - 1].toFixed(1) };
         }, run);
       }
+      // The search (P7, docs/AI.md 3.12): the horrors' think on copies of the same fight at skills 7 and 9, stepped in
+      // 10 ms slices with the game's own guard, unthrottled and at 4x: think time, the longest slice and the cut rate.
+      for (const rate of [1, 4]) {
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+        for (const skill of [7, 9]) {
+          report[`think${skill}x${rate}`] = await page.evaluate(([r0, skill]) => {
+            const { Run, Engine, AI } = window.FD;
+            const ms = [], slices = [];
+            let cut = 0, searched = 0;
+            let run = JSON.parse(JSON.stringify(r0));
+            run.aiSkillForce = skill;
+            for (let k = 0; k < 40; k++) {
+              if (run.fight.game.phase !== 'battle') { run = JSON.parse(JSON.stringify(r0)); run.aiSkillForce = skill; }
+              const g = run.fight.game;
+              if (g.turn === 'player') { Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(k + 1) })); continue; }
+              const t0 = performance.now();
+              const T = Run.enemyThink(run);
+              while (!T.done) { const s0 = performance.now(); T.step(10); slices.push(performance.now() - s0); }
+              ms.push(performance.now() - t0);
+              const R = T.job && T.job.result();
+              if (R && R.searched) searched++;
+              if (R && R.cut) cut++;
+              Run.enemyCommit(run, T);
+            }
+            ms.sort((a, b) => a - b); slices.sort((a, b) => a - b);
+            return { n: ms.length, searched, cut, median: +ms[ms.length >> 1].toFixed(0), p95: +ms[Math.floor(ms.length * 0.95)].toFixed(0), max: +ms[ms.length - 1].toFixed(0),
+              longestSlice: +(slices.length ? slices[slices.length - 1] : 0).toFixed(1) };
+          }, [run, skill]);
+        }
+      }
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      // The think in play: skill 9 at 4x, a move made on the board; every fixed key pressed while they think moves no
+      // piece and throws nothing; the hourglass shows once the think outlasts the pause; the move is then played once.
+      const r9 = JSON.parse(JSON.stringify(run));
+      r9.aiSkillForce = 9;
+      const g9 = r9.fight.game;
+      const mv = Engine.legalMoves(g9, 'player').find(m => !m.attack) || Engine.legalMoves(g9, 'player')[0];
+      const from = g9.pieces.find(p => p.id === mv.pieceId);
+      await page.evaluate(r => { localStorage.setItem('facedown.run', JSON.stringify(r)); }, r9);
+      await page.reload();
+      await page.click('[data-act="continue"]');
+      await page.waitForTimeout(400);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      const enemyMoves = () => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('facedown.run')); return r.fight.game.moves.enemy; });
+      const m0 = await enemyMoves();
+      await page.click(`.cell[data-r="${from.r}"][data-c="${from.c}"]`);
+      await page.click(`.cell[data-r="${mv.r}"][data-c="${mv.c}"]`);
+      const board0 = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('facedown.run')).fight.game.pieces.filter(p => p.owner === 'player').map(p => [p.id, p.r, p.c])));
+      for (const k of ['t', 'Escape', 'p', 'Escape', 'l', 'h', 'Escape', 'b', 'n', 'ArrowUp', 'ArrowLeft', 'Enter', 'f', 'r', 'g', 'c', 'x', 'm', 'Escape']) { await page.keyboard.press(k); await page.waitForTimeout(40); }
+      await page.waitForTimeout(900);
+      report.thinkShown = await page.evaluate(() => !!document.querySelector('.fight-id .think'));
+      if (report.thinkShown) await page.screenshot({ path: `${out}/${tag}-think.png` });
+      const board1 = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('facedown.run')).fight.game.pieces.filter(p => p.owner === 'player').map(p => [p.id, p.r, p.c])));
+      report.keysMovedNothing = board0 === board1 || (await enemyMoves()) > m0;
+      await page.waitForFunction(m => JSON.parse(localStorage.getItem('facedown.run')).fight.game.moves.enemy > m, m0, { timeout: 60000 }).catch(() => null);
+      await page.waitForTimeout(1500);
+      report.enemyMovedOnce = (await enemyMoves()) - m0;
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      // A reload in the middle of a think: the thought is dropped, the horrors think again from the save, and play the
+      // same move the Node game plays from that save (their own stream), once.
+      await page.evaluate(r => { localStorage.setItem('facedown.run', JSON.stringify(r)); }, r9);
+      await page.reload();
+      await page.click('[data-act="continue"]');
+      await page.waitForTimeout(300);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      await page.click(`.cell[data-r="${from.r}"][data-c="${from.c}"]`);
+      await page.click(`.cell[data-r="${mv.r}"][data-c="${mv.c}"]`);
+      await page.waitForTimeout(150);
+      const saved = await page.evaluate(() => localStorage.getItem('facedown.run'));
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await page.reload();
+      await page.click('[data-act="continue"]');
+      await page.waitForFunction(m => JSON.parse(localStorage.getItem('facedown.run')).fight.game.moves.enemy > m, m0, { timeout: 60000 }).catch(() => null);
+      await page.waitForTimeout(1500);
+      const after = JSON.parse(await page.evaluate(() => localStorage.getItem('facedown.run')));
+      const expect = JSON.parse(saved);
+      if (expect.fight.game.turn === 'enemy') Run.enemyMove(expect);
+      const pos = r => r.fight.game.pieces.map(p => [p.id, p.alive, p.r, p.c].join()).join(';');
+      report.reloadSameMove = pos(after) === pos(expect);
+      report.reloadMovedOnce = after.fight.game.moves.enemy - m0;
     }
     await page.close();
   }

@@ -539,7 +539,21 @@
       }
       return h;
     }
+    // Without Underdogs or backstab a fight's table follows from the two pieces, their squares, the piece taken off and
+    // the attacker's pack alone, so the search's playouts look it up once per pair (pairC) rather than per kind.
+    const pairC = pairNeeds ? null : new Map();
     function outFast(att, def, a, d, attAt, defAt, gone) {
+      let pk = 0;
+      if (pairC) {
+        pk = ((((idx.get(att.id) * NP + idx.get(def.id)) * NS + sqi(attAt)) * NS + sqi(defAt)) * NP + (gone ? idx.get(gone) + 1 : 0)) * 2 + packed(att, a, true);
+        const tab = pairC.get(pk);
+        if (tab) {
+          const ti = TI[a] * NT + TI[d];
+          let r = tab.r[ti];
+          if (r < 0) { r = RIDX[Engine.outcome(a, d, tab.o)]; tab.r[ti] = r; }
+          return r;
+        }
+      }
       const A = half(att, a, attAt, true, gone), D = half(def, d, defAt, false, gone);
       let flags = 0, o = null;
       if (pairNeeds) {
@@ -549,6 +563,7 @@
       const k = (A.uid * 65536 + D.uid) * 4 + flags;
       let tab = G.res.get(k);
       if (!tab) { tab = { o: o || Engine.fightPair(view, att, def, A, D, {}), r: new Int8Array(NT * NT).fill(-1) }; G.res.set(k, tab); }
+      if (pairC) pairC.set(pk, tab);
       const ti = TI[a] * NT + TI[d];
       let r = tab.r[ti];
       if (r < 0) { r = RIDX[Engine.outcome(a, d, tab.o)]; tab.r[ti] = r; }
@@ -1079,7 +1094,9 @@
         const info = { why: 'quiet' };
         if (st) info.stay = st;
         if (hunter && p.id === hunter.id) info.hunter = true;
-        return { s: q0 + guardCost(p, m) + mothCost(p, m) + st + sound, info };
+        const gq = guardCost(p, m);
+        if (gq) info.guard = gq;   // the search's forced guard candidate reads it (js/search.js)
+        return { s: q0 + gq + mothCost(p, m) + st + sound, info };
       }
 
       const q = byId.get(m.attack);
@@ -1190,6 +1207,77 @@
     let roll = rng() * total;
     for (const x of scored) { roll -= x.w; if (roll <= 0) return pick(x); }
     return pick(scored[scored.length - 1]);
+  }
+
+  /* ---------- The search's leaf (docs/AI.md 3.11) ----------
+   * evaluate(s, side): what a position in a sampled world is worth to `side`, symmetric between the two sides but for a
+   * drawn fight (a draw ends the player's descent, so it is near a win for the horrors). It reads a world the search
+   * built from a view (js/search.js), never the real game: every piece in it is either the side's own or a guess drawn
+   * from its marks. The playtest bot's evaluate (tools/playbot/players.js) without the player's run-level costs. */
+  const EVAL = { win: 100, draw: 60, officer: 0.3, officerRank: 5, safety: 2.5, safeNear: 2, pressure: 0.6, clockT: 20, clock: 40, wake: 4 };
+  function worthIn(s, type, owner) {
+    const opp = Engine.opponent(owner);
+    const alive = t => s.pieces.some(p => p.owner === opp && p.alive && p.type === t);
+    switch (type) {
+      case 'warlord': return 11;
+      case 'captain': return 7;
+      case 'colonel': return 5;
+      case 'major': return 4;
+      case 'sapper': return alive('mine') ? 3.6 : 2.5;
+      case 'seer': return 2.2;
+      case 'assassin': return alive('warlord') ? 4 : 1;
+      case 'martyr': return 2;
+      case 'mine': return 1.5;
+      default: return 0;
+    }
+  }
+  function evaluate(s, side) {
+    const opp = Engine.opponent(side);
+    if (s.phase === 'over') {
+      if (s.winner === side) return EVAL.win;
+      if (s.winner === opp) return -EVAL.win;
+      return side === 'enemy' ? EVAL.draw : -EVAL.draw;
+    }
+    let v = 0;
+    const hid = { player: 0, enemy: 0 }, vol = { player: null, enemy: null };
+    for (const p of s.pieces) {
+      if (!p.alive) continue;
+      if (!p.revealed) hid[p.owner]++;
+      if (p.type === 'banner') vol[p.owner] = p;
+    }
+    for (const p of s.pieces) {
+      if (!p.alive || p.type === 'banner') continue;
+      const sg = p.owner === side ? 1 : -1, other = Engine.opponent(p.owner);
+      // A moth is worth what it may still learn (MOTH): more while the other side hides more.
+      let w = p.type === 'runner' ? MOTH.base + MOTH.perHidden * Math.min(1, hid[other] / 10) : worthIn(s, p.type, p.owner);
+      // A hidden officer keeps its cover.
+      if (!p.revealed && INFO[p.type].mover && INFO[p.type].rank >= EVAL.officerRank) w += EVAL.officer;
+      v += sg * w;
+      // Pressure on the other side's Volume, and danger to one's own: a mover within two squares, or with a clear line
+      // it may run (Engine.stepReach).
+      const theirs = vol[other];
+      if (theirs && INFO[p.type].mover) {
+        const d = Math.abs(p.r - theirs.r) + Math.abs(p.c - theirs.c);
+        v += sg * EVAL.pressure / (1 + d);
+        let threat = d <= EVAL.safeNear ? EVAL.safety / Math.max(1, d) : 0;
+        if (!threat && (p.r === theirs.r || p.c === theirs.c) && Engine.stepReach(s.mods[p.owner], p.type) >= d) {
+          const dr = Math.sign(theirs.r - p.r), dc = Math.sign(theirs.c - p.c);
+          let clear = true;
+          for (let r = p.r + dr, c = p.c + dc; r !== theirs.r || c !== theirs.c; r += dr, c += dc) if (Engine.isLake(s, r, c) || Engine.pieceAt(s, r, c)) { clear = false; break; }
+          if (clear) threat = EVAL.safety / EVAL.safeNear;
+        }
+        v += sg * threat;
+      }
+    }
+    // The clock: near the limit the fight is scored by the share of strength standing.
+    const T = (s.maxTurns || 60) - (s.turnCount || 0);
+    if (T <= EVAL.clockT) v += (1 - T / EVAL.clockT) * EVAL.clock * (Engine.strengthShare(s, side) - Engine.strengthShare(s, opp));
+    // A master that woke in the look-ahead brings its awake twists for the rest of the fight.
+    if (s.wake && s.awake && !s.awakeAtRoot) {
+      const ws = s.wake.side || 'enemy';
+      v += (ws === side ? 1 : -1) * EVAL.wake * Math.max(0, 1 - (s.turnCount || 0) / (s.maxTurns || 60));
+    }
+    return v;
   }
 
   /* ---------- The horrors' private prior (docs/AI.md 3.3) ----------
@@ -1549,5 +1637,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

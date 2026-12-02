@@ -126,7 +126,7 @@
   let fightToken = 0;
   function fresh() {
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
-      busy: false, flips: [], ghosts: [], clashAt: null, arrive: null,
+      busy: false, thinking: false, flips: [], ghosts: [], clashAt: null, arrive: null,
       fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false,
     };
   }
@@ -557,7 +557,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; setTimeout(() => enemyTurn(t), 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 900); }
   }
 
   /* Deep Reconnaissance (Y): the 3 that surveys (chosen for you when only one can), then the turn passes. */
@@ -570,7 +570,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; setTimeout(() => enemyTurn(t), 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 900); }
   }
   function surveyClick(p) {
     if (p && surveyBys().indexOf(p.id) >= 0) return survey(p.id);
@@ -597,7 +597,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; setTimeout(() => enemyTurn(t), 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 900); }
   }
   /* Last Dispatch (U): the hidden horrors the fallen runner's word may show are lit; one is picked, for its sanity.
    * Free of the turn. */
@@ -642,7 +642,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const tk = ++fightToken; setTimeout(() => enemyTurn(tk), 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const tk = ++fightToken; horrorsThink(tk, 900); }
   }
   function sigClick(r, c) {
     const id = ui.sigMode, g = game(), ts = sigTargets(id), p = Engine.pieceAt(g, r, c);
@@ -694,21 +694,55 @@
     handleEvent(ev, before, note);
     if (g.phase === 'battle' && g.turn === 'enemy' && !ui.woke) {
       const t = ++fightToken;
-      setTimeout(() => enemyTurn(t), ev.attack ? 200 : 160 + 220 * animK());
+      horrorsThink(t, ev.attack ? 200 : 160 + 220 * animK());
     }
   }
 
-  function enemyTurn(t) {
-    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t), 140 * animK())); return; }
+  /* The horrors' turn (docs/AI.md 3.12): their thought (Run.enemyThink) starts as soon as your move is handled and is
+   * stepped in slices of THINK.slice ms with the page free between them, so the board, the keys and the scene stay
+   * live; it is played (Run.enemyCommit) once both the thought and the pause (`pause` ms, as before the search) are
+   * done. A thought for an old token (Abandon, the title, a new fight, a reload) is dropped. If it outlasts the pause
+   * by THINK.show ms the status reads "The horrors weigh their move." beside a still hourglass. */
+  const THINK = { slice: 10, show: 400, guard: 1600 };
+  function horrorsThink(t, pause) {
+    const t0 = Date.now();
+    let T = null;
+    const live = () => {
+      const g = run && run.fight && run.fight.game;
+      return t === fightToken && g && g.phase === 'battle' && g.turn === 'enemy';
+    };
+    function slice() {
+      if (!live()) return;
+      try {
+        if (!T) T = Run.enemyThink(run);
+        if (!T.done) T.step(THINK.slice);
+      } catch (e) { console.error(e); T = null; return finish(); }
+      if (!T.done) {
+        if (!ui.thinking && Date.now() - t0 > pause + THINK.show) { ui.thinking = true; render(); }
+        setTimeout(slice, 0);
+        return;
+      }
+      finish();
+    }
+    function finish() {
+      const wait = pause - (Date.now() - t0);
+      if (wait > 0) setTimeout(() => enemyTurn(t, T), wait); else enemyTurn(t, T);
+    }
+    setTimeout(slice, 0);
+  }
+  function enemyTurn(t, T) {
+    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t, T), 140 * animK())); return; }
     const g = run && run.fight && run.fight.game;
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
+    ui.thinking = false;
     const before = snapshot();
-    const ev = Run.enemyMove(run);
+    // A thought made for another position (it never should be) is not played: they think again, with the clock's guard.
+    const ev = (T && Run.enemyCommit(run, T)) || Run.enemyMove(run, undefined, { guardMs: THINK.guard });
     // Forward!'s first move does not use the turn, so the horrors may still have their move to make.
     const again = g.phase === 'battle' && g.turn === 'enemy';
     ui.busy = again;
     handleEvent(ev, before, '');
-    if (again && !ui.woke) setTimeout(() => enemyTurn(t), 700);
+    if (again && !ui.woke) horrorsThink(t, 700);
   }
 
   function snapshot() {
@@ -1476,7 +1510,7 @@
     const f = ui.lastFight || run.fight;
     const isBoss = f.kind === 'boss';
     const lu = inLineup();
-    const status = lu ? 'Lineup' : g.phase === 'deploy' ? 'Deploy' : g.phase === 'over' ? endTitle(g).title : ui.busy || g.turn === 'enemy' ? 'The horrors move…' : ui.sel ? `Move your ${nm('player', byId(ui.sel).type)}` : 'Your move';
+    const status = lu ? 'Lineup' : g.phase === 'deploy' ? 'Deploy' : g.phase === 'over' ? endTitle(g).title : ui.thinking && g.turn === 'enemy' ? 'The horrors weigh their move.' : ui.busy || g.turn === 'enemy' ? 'The horrors move…' : ui.sel ? `Move your ${nm('player', byId(ui.sel).type)}` : 'Your move';
     const turn = lu ? 'Step 1 of 2' : g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}/${g.maxTurns}`;
     const rep = ui.report && ui.report.items ? ui.report : { items: [] };
     const first = rep.items[0], more = rep.items.length - 1;
@@ -1495,7 +1529,7 @@
     return `<div class="fight">
       <section class="arena ${lu ? 'lu' : ''}" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
         <section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${ui.thinking && g.turn === 'enemy' ? '<span class="think" aria-hidden="true"></span>' : ''}${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more}</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
         </section>
         <section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
@@ -2114,7 +2148,7 @@
     if (!ui.woke) return;
     ui.woke = null;
     const g = game();
-    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; setTimeout(() => enemyTurn(t), 500); }
+    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 500); }
     else ui.busy = false;
     render();
   }
@@ -2641,6 +2675,7 @@
           <li>They count the turns. Near the limit, behind on the strength left, they press their attacks; ahead, they hold what they have and draw home. Even shares are enough for them, since a drawn fight is yours lost.</li>
           <li>Deeper down they bluff: a cheap piece walks up as if it were strong, and they guard a decoy as they guard their ${E('banner')}. They remember where your ${P('banner')} stood in the earlier fights of a descent, but only where they saw it. At the end of a fight they send the piece that can take it.</li>
           <li>A master knows its own twists: it uses pieces you know before its pieces swap, spends them freely before a mend, strikes what its twist has just shown, and counts what would wake it.</li>
+          <li>From the Floor II master and the Floor IV fights on they look ahead before they move: they play a few moves forward in the positions their marks allow, again and again, and keep the move that does best across them. Each such position is a guess of theirs, never your real army. While a long thought runs, a still hourglass and "The horrors weigh their move." stand in place of the turn's status; the keys still work.</li>
           <li>Deeper floors, elites and masters play sharper. Each floor's card says how its horrors play, and Fight rules (T) says it for each fight.</li>
           <li>They never cheat. No rule lets them see more than you could in their seat, and whatever a rule shows them is shown to you as well.</li></ul>
         <h3>Who takes the field</h3>
@@ -3180,7 +3215,7 @@
           ui.sel = null;
           if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
           handleEvent(ev, before, '');
-          if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; setTimeout(() => enemyTurn(t), 380); }
+          if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 380); }
           return;
         }
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); }
@@ -3365,7 +3400,7 @@
 
   function resumeFight() {
     const g = run && run.fight && run.fight.game;
-    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; setTimeout(() => enemyTurn(t), 500); }
+    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 500); }
   }
 
   /* ---------- Keyboard and mouse: every action both ways ---------- */

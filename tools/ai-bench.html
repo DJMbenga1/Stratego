@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horrors' bench</title>
+<style>
+  body { background: #0c0a11; color: #e8dfc6; font: 14px/1.4 monospace; margin: 16px; }
+  h1 { font-size: 16px; color: #c2b597; margin: 0 0 8px; }
+  p { color: #857b6c; max-width: 640px; }
+  table { border-collapse: collapse; margin-top: 10px; }
+  td, th { border-bottom: 1px solid #24212e; padding: 4px 8px; text-align: right; }
+  th { color: #c2b597; font-weight: 400; }
+  td:first-child, th:first-child { text-align: left; }
+  button { font: inherit; background: #33211a; color: #e8dfc6; border: 2px solid #946b2a; padding: 6px 12px; }
+  #out { white-space: pre-wrap; color: #857b6c; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>The horrors' look-ahead: time per move</h1>
+<p>Six positions from seeded fights on Floors I to VI. Each is searched at skills 3, 5, 7 and 9 (docs/AI.md 2.2), the
+search forced on, three times each, with no clock guard. The game slices the same work into the pause after your move;
+the target at 4× slower than a desktop is 1.2 s at skill 7 and 1.6 s at skill 9. Press B (or the button) to run.</p>
+<button type="button" id="go">Run the bench [B]</button>
+<table id="tab"></table>
+<div id="out"></div>
+<script src="../js/engine.js"></script>
+<script src="../js/rules.js"></script>
+<script src="../js/deduce.js"></script>
+<script src="../js/ai.js"></script>
+<script src="../js/search.js"></script>
+<script src="../js/content.js"></script>
+<script src="../js/run.js"></script>
+<script>
+  const { Engine, AI, Search, Content: C, Run } = FD;
+  const STARTS = ['grandarmy', 'dig', 'burglars', 'order', 'kennel', 'works'];
+  const now = () => performance.now();
+  /* A position after a dozen plies of a seeded fight on `floor` (both sides one ply, no search). */
+  function position(floor) {
+    const run = Run.newRun({ seed: 4100 + floor, start: STARTS[floor - 1] });
+    run.act = floor; run.newFloor = false;
+    run.map.rows[0][0].kind = 'fight';
+    Run.enterNode(run, run.map.rows[0][0].id);
+    if (Run.inLineup(run)) Run.lockLineup(run);
+    Run.beginFight(run);
+    run.aiSkillForce = 2;
+    const g = run.fight.game, rp = Engine.makeRng(floor * 977);
+    for (let i = 0; i < 60 && g.phase === 'battle' && !(i >= 24 && g.turn === 'enemy'); i++) {
+      if (g.turn === 'player') { const m = AI.chooseMove(Engine.viewFor(g, 'player'), { rng: rp }); if (!m) break; Run.playerMove(run, m); }
+      else Run.enemyMove(run);
+    }
+    return g.phase === 'battle' && g.turn === 'enemy' ? Engine.viewFor(g, 'enemy') : null;
+  }
+  const median = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+  function bench() {
+    const views = [];
+    for (let f = 1; f <= 6; f++) { const v = position(f); if (v) views.push({ f, v }); }
+    const skills = [3, 5, 7, 9];
+    const rows = ['<tr><th>Position</th>' + skills.map(k => `<th>skill ${k}</th>`).join('') + '</tr>'];
+    const all = {};
+    for (const { f, v } of views) {
+      const cells = [];
+      for (const k of skills) {
+        const P = C.aiProfileOf(k, 'fight');
+        P.search = Object.assign({}, P.search, { when: ['all'] });
+        const ts = [];
+        let R = null;
+        for (let i = 0; i < 3; i++) { const t0 = now(); R = Search.searchMove(v, P, { rng: Engine.makeRng(i + 1), guardMs: Infinity }); ts.push(now() - t0); }
+        (all[k] = all[k] || []).push(...ts);
+        cells.push(`<td title="${R.playouts} playouts">${median(ts).toFixed(0)} ms</td>`);
+      }
+      rows.push(`<tr><td>Floor ${f}</td>${cells.join('')}</tr>`);
+    }
+    if (views.length) {
+      rows.push('<tr><th>median</th>' + skills.map(k => `<th>${median(all[k]).toFixed(0)} ms</th>`).join('') + '</tr>');
+      rows.push('<tr><th>worst</th>' + skills.map(k => `<th>${Math.max(...all[k]).toFixed(0)} ms</th>`).join('') + '</tr>');
+    }
+    document.getElementById('tab').innerHTML = rows.join('');
+    document.getElementById('out').textContent = navigator.userAgent;
+    window.benchResult = all;
+  }
+  document.getElementById('go').onclick = () => setTimeout(bench, 20);
+  addEventListener('keydown', e => { if (e.key === 'b' || e.key === 'B') setTimeout(bench, 20); });
+</script>
+</body>
+</html>

@@ -341,6 +341,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .fight-id .name { font: 400 24px/1 var(--title); color: var(--ink); text-shadow: 0 2px 0 var(--void); }
 .fight-info.boss .fight-id .name { color: var(--glow); }
 .fight-id .turn { color: var(--muted); font-size: 15px; text-transform: uppercase; letter-spacing: .1em; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+.fight-id .turn .st .think { display: inline-block; vertical-align: -5px; width: 20px; height: 24px; margin-right: 6px; background: var(--sk-think) 0 0 / 20px 24px no-repeat; image-rendering: pixelated; }
 .fight-id .turn .tc { color: var(--ink); padding-left: 20px; background: var(--ic-turn) 0 50% / 16px 16px no-repeat; white-space: nowrap; }
 /* A master's portrait sits in a violet medallion. */
 .fight-id .tile, .fight-id .tile.foe { width: 44px; height: 44px; background: var(--sk-medal) 0 0 / 44px 44px no-repeat; border: 0; border-image: none; }

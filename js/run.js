@@ -6,10 +6,10 @@
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
   const dep = (file, key) => isNode ? require('./' + file + '.js') : root.FD[key];
-  const api = factory(dep('engine', 'Engine'), dep('deduce', 'Deduce'), dep('ai', 'AI'), dep('content', 'Content'));
+  const api = factory(dep('engine', 'Engine'), dep('deduce', 'Deduce'), dep('ai', 'AI'), dep('content', 'Content'), dep('search', 'Search'));
   if (isNode) module.exports = api;
   else root.FD = Object.assign(root.FD || {}, { Run: api });
-})(typeof self !== 'undefined' ? self : this, function (Engine, Deduce, AI, C) {
+})(typeof self !== 'undefined' ? self : this, function (Engine, Deduce, AI, C, Search) {
   'use strict';
   const { INFO } = Engine;
 
@@ -1361,30 +1361,70 @@
     return C.aiProfileOf(skill, f && f.kind);
   }
 
-  function enemyMove(run, rng) {
+  /* The horrors' turn in two steps (docs/AI.md 3.11-3.12): enemyThink starts the decision as a job (an action, or a
+   * move with the search behind it when their skill and the position call for it), enemyCommit plays what it chose.
+   * The game steps the job in slices inside the pause it already has (js/ui.js); enemyMove does both at once (Node,
+   * the tests and the bots, with no clock guard). Everything the job reads is the horrors' own view, their plan and the
+   * Lullaby squares their views showed; its stream is theirs (aiRng), so a reload thinks the same thought again.
+   * opts: { rng, guardMs (default: the skill's own; Infinity from enemyMove), now (a clock, for tests) }. */
+  function enemyThink(run, opts) {
+    opts = opts || {};
     const g = run.fight.game;
     const view = Engine.viewFor(g, 'enemy');
     // An action, when the horrors hold one and it is worth more than a move (AI.chooseAction): a turn-using one
     // (Prod) is their move; a free one (a trade) is made first, and they move after it (the caller asks again).
     // Each trade source once a turn at most (docs/STACKING.md 3.7, a policy of the horrors' program, not a rule).
     const key = (g.moves && g.moves.enemy) || 0, was = run.fight.aiTraded && run.fight.aiTraded.on === key ? run.fight.aiTraded.srcs : [];
-    rng = rng || aiRng(run);
+    const rng = opts.rng || aiRng(run);
     const profile = aiProfile(run);
+    const stamp = aiStamp(g);
     const a = AI.chooseAction(view, { rng, traded: was, profile });
-    if (a) {
+    if (a) return { done: true, stamp, action: a, key, was, profile, rng, step: () => true };
+    const J = Search.job(view, profile, { rng, plan: g.aiPlan || null, memo: aiMemoLull(run), guardMs: opts.guardMs, now: opts.now,
+      scale: run.aiSearchScale != null ? run.aiSearchScale : 1 });
+    const T = { done: J.done, stamp, profile, job: J, step(ms) { const d = J.step(ms); T.done = d; return d; } };
+    return T;
+  }
+  /* Where the fight stands for a horror decision: a thought made for another position is never played. */
+  const aiStamp = g => [g.turnCount || 0, (g.moves && g.moves.enemy) || 0, (g.moves && g.moves.player) || 0, g.turn, g.phase,
+    ((g.movedThisTurn && g.movedThisTurn.enemy) || []).length, ((g.extra && g.extra.enemy && g.extra.enemy.src) || '')].join('|');
+  function enemyCommit(run, T) {
+    const g = run.fight && run.fight.game;
+    if (!g || !T || !T.done || g.phase !== 'battle' || g.turn !== 'enemy' || aiStamp(g) !== T.stamp) return null;
+    const profile = T.profile;
+    if (T.action) {
+      const a = T.action;
       const ev = Engine.useAction(g, 'enemy', a.id, a.target);
-      if (ev && a.id === 'trade' && a.target) run.fight.aiTraded = { on: key, srcs: was.concat([a.target.src]) };
+      if (ev && a.id === 'trade' && a.target) run.fight.aiTraded = { on: T.key, srcs: T.was.concat([a.target.src]) };
       if (ev) { actionCosts(run, ev); return ev; }
+      // An action the engine refused: the horrors move instead, on the same stream (as before the split).
+      return enemyMove(run, T.rng, { noAction: true });
     }
-    const why = {};
-    const move = AI.chooseMove(view, { rng, profile, why, plan: g.aiPlan || null, memo: aiMemoLull(run) });
+    const R = T.job.result();
+    const view = Engine.viewFor(g, 'enemy');
+    const move = R.move;
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
     const ev = act(run, move, estimate);
     // The positions they have made (docs/AI.md 3.8, the endgame's repetition): kept on their own plan, never in a view.
     if (ev && profile && g.aiPlan) rememberPosition(g);
     // What the horrors weighed, for telemetry (tools/playbot/telemetry.js): never shown on the fight screen.
-    if (ev) ev.ai = Object.assign({ skill: profile ? profile.skill : null }, why);
+    if (ev) ev.ai = Object.assign({ skill: profile ? profile.skill : null, searched: R.searched, cut: R.cut, worlds: R.worlds,
+      playouts: R.playouts, cands: R.cands, ms: R.ms, oneply: R.searched ? !!R.oneply : null }, R.why);
     return ev;
+  }
+  function enemyMove(run, rng, opts) {
+    opts = opts || {};
+    if (opts.noAction) {
+      // Only after a refused action: the move alone, on the same stream the action was weighed on.
+      const g = run.fight.game, profile = aiProfile(run);
+      const J = Search.job(Engine.viewFor(g, 'enemy'), profile, { rng: rng || aiRng(run), plan: g.aiPlan || null, memo: aiMemoLull(run), guardMs: Infinity,
+        scale: run.aiSearchScale != null ? run.aiSearchScale : 1 });
+      J.run();
+      return enemyCommit(run, { done: true, stamp: aiStamp(g), profile, job: J });
+    }
+    const T = enemyThink(run, { rng, guardMs: opts.guardMs != null ? opts.guardMs : Infinity });
+    while (!T.done) T.step(Infinity);
+    return enemyCommit(run, T);
   }
 
   /* The Lullaby squares the horrors remember this descent (docs/AI.md 3.8, memory): only what their own views showed. */
@@ -2168,7 +2208,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
-    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight, aiProfile, aiSkill, aiRng, aiMemoLull,
+    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,

@@ -1,0 +1,285 @@
+'use strict';
+/* The horrors' look-ahead (docs/AI.md 3.11-3.12 and 7, tests 18, 19 and the search's half of 3; pass P7): an honest
+ * search over worlds drawn from the horrors' own marks. Counts are kept small so the suite stays quick. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Engine = require('../js/engine.js');
+const Deduce = require('../js/deduce.js');
+const AI = require('../js/ai.js');
+const Search = require('../js/search.js');
+const C = require('../js/content.js');
+const Run = require('../js/run.js');
+const K = require('./ai-kit.js');
+
+// A profile whose search runs on every move, at a small count.
+function forced(skill, playouts) {
+  const P = C.aiProfileOf(skill, 'fight');
+  P.search = Object.assign({}, P.search, { when: ['all'], playouts: playouts || P.search.playouts, guardMs: Infinity });
+  return P;
+}
+const legal = (view, m) => Engine.legalMoves(view, view.side).some(x => x.pieceId === m.pieceId && x.r === m.r && x.c === m.c);
+const same = (a, b) => a && b && a.pieceId === b.pieceId && a.r === b.r && a.c === b.c;
+
+let VIEWS = null;
+const views = () => (VIEWS = VIEWS || K.recordedViews(18, 7).concat(K.stressViews(8)));
+
+test('18a: the search returns a legal move on recorded and stress views, is deterministic for a stream and a count, and reads its own stream only', () => {
+  let searched = 0;
+  for (const [i, { view }] of views().entries()) {
+    const P = forced([3, 5, 7, 9][i % 4], 8);
+    const a = Search.searchMove(view, P, { rng: Engine.makeRng(i + 1) });
+    const b = Search.searchMove(JSON.parse(JSON.stringify(view)), P, { rng: Engine.makeRng(i + 1) });
+    assert.ok(legal(view, a.move), 'a legal move');
+    assert.deepEqual(b.move, a.move, 'the same stream gives the same move');
+    assert.equal(b.playouts, a.playouts);
+    if (a.searched) { searched++; assert.ok(a.playouts > 0 && a.worlds > 0 && a.cands >= 2); }
+  }
+  assert.ok(searched >= views().length / 2, `${searched} searched`);
+});
+
+test('18b: at a count of 0, with no search budget, or when its gate is shut, the search plays exactly the one-ply move', () => {
+  for (const [i, { view }] of views().slice(0, 12).entries()) {
+    for (const skill of [0, 2, 3, 4, 7]) {
+      const P = C.aiProfileOf(skill, 'fight');
+      const one = AI.chooseMove(view, { rng: Engine.makeRng(i + 3), profile: P });
+      const s0 = Search.searchMove(view, P, { rng: Engine.makeRng(i + 3), scale: 0 });
+      assert.deepEqual(s0.move, one, `skill ${skill}, count 0`);
+      assert.equal(s0.searched, false);
+      if (!P.search) assert.deepEqual(Search.searchMove(view, P, { rng: Engine.makeRng(i + 3) }).move, one, `skill ${skill}: no budget`);
+    }
+    // A gate that does not open: 'attacks' on a view where none of the top three is an attack.
+    const P = C.aiProfileOf(3, 'fight');
+    const top = AI.scoreMoves(view, { profile: P, noise: false }).sort((a, b) => b.s - a.s).slice(0, 3);
+    if (!top.some(x => x.m.attack)) {
+      const R = Search.searchMove(view, P, { rng: Engine.makeRng(9) });
+      assert.equal(R.searched, false);
+      assert.deepEqual(R.move, AI.chooseMove(view, { rng: Engine.makeRng(9), profile: P }));
+    }
+  }
+});
+
+test('18c: worlds keep the marks: every guess is a kind the marks allow, the army counts hold, the zones hold, the side\'s own pieces are untouched, and the dice are reseeded', () => {
+  let n = 0;
+  for (const [i, { view, g }] of views().entries()) {
+    const opp = Engine.opponent(view.side);
+    const b = AI.weighBeliefs(view, AI.beliefs(view), C.aiProfileOf(7), null);
+    const rng = Engine.makeRng(i + 17);
+    for (let k = 0; k < 4; k++) {
+      const w = Search.sampleWorld(view, b, rng);
+      if (!w) continue;
+      n++;
+      const count = {};
+      for (const p of w.pieces) {
+        const v = view.pieces.find(x => x.id === p.id);
+        if (p.owner === view.side) { assert.equal(p.type, v.type); assert.equal(p.r, v.r); continue; }
+        if (p.alive) count[p.type] = (count[p.type] || 0) + 1;
+        if (!p.alive) continue;
+        const bp = b.pieces[p.id];
+        if (v.revealed && !(bp && bp.doubted)) assert.equal(p.type, v.type, 'a face the marks trust stays');
+        else assert.ok(bp.cands.indexOf(p.type) >= 0, `${p.type} is in the marks of ${p.id}`);
+      }
+      // The living pieces of each kind are at most what the army holds less its fallen (public counts).
+      for (const t in count) {
+        const fallen = view.pieces.filter(p => p.owner === opp && !p.alive && p.type === t).length;
+        assert.ok(count[t] <= (view.armies[opp][t] || 0) - fallen + 1e-9, `${t}: ${count[t]}`);
+      }
+      for (const z of view.zones || []) {
+        const m = z.ids.filter(id => (w.pieces.find(p => p.id === id) || {}).type === z.type).length;
+        assert.ok(z.atLeast ? m >= z.n : m === z.n, 'a zone holds');
+      }
+      assert.deepEqual(w.history, []);
+      assert.deepEqual(w.facts[opp], {});
+      // The real game's dice are never copied into a world.
+      assert.notEqual(w.rngState, g.rngState);
+      assert.notEqual(w.ruleRng, g.ruleRng);
+    }
+  }
+  assert.ok(n >= 40, `${n} worlds`);
+});
+
+test('18d: the guard: a clock that passes guardMs ends the search; with too few worlds the one-ply move is played, and either way cut is set', () => {
+  const { view } = views()[3];
+  const P = forced(7, 24);
+  P.search.guardMs = 50;
+  // A clock that jumps 40 ms at every look: the guard trips after the first units.
+  let t = 0;
+  const R = Search.searchMove(view, P, { rng: Engine.makeRng(5), now: () => (t += 40) });
+  assert.equal(R.cut, true);
+  assert.deepEqual(R.move, AI.chooseMove(view, { rng: Engine.makeRng(5), profile: P }), 'too few worlds: the one-ply move');
+  // A guard that trips late keeps the partial result (every survivor has two worlds).
+  let u = 0;
+  P.search.guardMs = 1e6;
+  const full = Search.searchMove(view, P, { rng: Engine.makeRng(5), now: () => (u += 1) });
+  assert.equal(full.cut, false);
+  const P2 = forced(7, 24);
+  P2.search.guardMs = full.ms * 0.8;
+  let v = 0;
+  const part = Search.searchMove(view, P2, { rng: Engine.makeRng(5), now: () => (v += 1) });
+  assert.equal(part.cut, true);
+  assert.ok(legal(view, part.move));
+  assert.ok(part.playouts < full.playouts);
+});
+
+test('18e: the search plays through an armed extra move, Forward!, a master waking in the look-ahead, and every master\'s twists without a throw', () => {
+  const masters = ['sleeper', 'curator', 'mourner', 'mothmother', 'unpicker', 'lodger', 'mare'].filter(id => C.BOSSES[id]);
+  let n = 0, woke = 0;
+  for (const [k, boss] of masters.entries()) {
+    const floor = C.BOSSES[boss].act || 1 + (k % 6);
+    let run;
+    try { run = K.fightRun(1300 + k, { floor, kind: 'boss', boss }); K.begin(run); } catch (e) { continue; }
+    run.aiSkillForce = 7; run.aiSearchScale = 0.25;
+    const g = run.fight.game, pr = Engine.makeRng(k + 41);
+    for (let ply = 0; ply < 40 && g.phase === 'battle'; ply++) {
+      if (g.turn === 'player') { Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: pr })); continue; }
+      const ev = Run.enemyMove(run);
+      assert.ok(ev, 'the horrors move');
+      n++;
+      if (g.awake) woke++;
+    }
+  }
+  assert.ok(n >= 40, `${n} horror moves`);
+  // An armed extra move of the horrors (a Vengeance avenger's, say): the search keeps to its lock.
+  const run = K.fightRun(1400, { floor: 4 });
+  K.begin(run);
+  const g = run.fight.game;
+  if (g.turn === 'player') Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(1) }));
+  const mover = g.pieces.find(p => p.owner === 'enemy' && p.alive && Engine.movesFor(g, p).length);
+  g.extra.enemy = { armed: true, src: 'vengeance', lock: { only: mover.id } };
+  const view = Engine.viewFor(g, 'enemy');
+  const R = Search.searchMove(view, forced(7, 8), { rng: Engine.makeRng(2) });
+  assert.equal(R.move.pieceId, mover.id, 'the lock holds');
+  // Forward! held by the player, in the worlds: the engine runs it; nothing throws.
+  const r2 = K.fightRun(1401, { floor: 3, start: 'grandarmy' });
+  K.begin(r2);
+  const g2 = r2.fight.game;
+  if (g2.turn === 'player') Run.playerMove(r2, K.REF.chooseMove(Engine.viewFor(g2, 'player'), { rng: Engine.makeRng(1) }));
+  assert.ok(legal(Engine.viewFor(g2, 'enemy'), Search.searchMove(Engine.viewFor(g2, 'enemy'), forced(5, 8), { rng: Engine.makeRng(3) }).move));
+});
+
+test('18f: an action comes first: when the horrors choose an action the search is not asked, and an action the engine refuses becomes a move on the same stream', () => {
+  const run = K.fightRun(1500, { floor: 4 });
+  K.begin(run);
+  const g = run.fight.game;
+  if (g.turn === 'player') Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(1) }));
+  run.aiSkillForce = 7; run.aiSearchScale = 0.25;
+  const ca = AI.chooseAction, job = Search.job;
+  try {
+    AI.chooseAction = () => ({ id: 'no-such-action', target: null });
+    Search.job = () => { throw new Error('the search was asked before the action'); };
+    const T = Run.enemyThink(run);
+    assert.equal(T.done, true);
+    assert.equal(T.action.id, 'no-such-action');
+    Search.job = job;
+    // The engine refuses it: the horrors move instead, a legal move.
+    const ev = Run.enemyCommit(run, T);
+    assert.ok(ev && ev.pieceId && !ev.action, 'a move after the refused action');
+  } finally { AI.chooseAction = ca; Search.job = job; }
+});
+
+test('19: Run.enemyThink stepped in slices gives the same move as Run.enemyMove, a stale thought is never played, and a save made mid-think plays the same move', () => {
+  let checked = 0;
+  for (let k = 0; k < 6; k++) {
+    const run = K.fightRun(1600 + k, { floor: 2 + (k % 5), kind: k % 3 === 2 ? 'boss' : 'fight', start: K.STARTS[k % K.STARTS.length] });
+    try { K.begin(run); } catch (e) { continue; }
+    run.aiSkillForce = 5 + (k % 3); run.aiSearchScale = 0.5;
+    const g = run.fight.game, pr = Engine.makeRng(k + 5);
+    for (let ply = 0; ply < 16 && g.phase === 'battle'; ply++) {
+      if (g.turn === 'player') { Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: pr })); continue; }
+      const whole = Run.enemyMove(JSON.parse(JSON.stringify(run)));
+      // The same think, sliced: a clock that moves one ms a look, so step(10) does a few plies at a time.
+      let t = 0;
+      const T = Run.enemyThink(run, { now: () => (t += 1), guardMs: Infinity });
+      let slices = 0;
+      while (!T.done) { T.step(10); slices++; }
+      // A save made mid-think: the copy has no thought, and thinks the same one again.
+      const saved = JSON.parse(JSON.stringify(run));
+      const again = Run.enemyMove(saved);
+      const ev = Run.enemyCommit(run, T);
+      assert.deepEqual([ev.pieceId, ev.to, !!ev.action], [whole.pieceId, whole.to, !!whole.action], 'sliced and whole agree');
+      assert.deepEqual([again.pieceId, again.to], [ev.pieceId, ev.to], 'a reload thinks the same');
+      if (T.job && T.job.result().searched) { checked++; assert.ok(slices > 1, 'it took more than one slice'); }
+      // The thought is spent: committing it again, on the position after it, does nothing.
+      assert.equal(Run.enemyCommit(run, T), null, 'a stale thought is dropped');
+    }
+  }
+  assert.ok(checked >= 5, `${checked} searched thoughts sliced`);
+});
+
+test('the leaf: AI.evaluate is symmetric between the sides but for a drawn fight, which is near a win for the horrors', () => {
+  for (const { g } of views().slice(0, 10)) {
+    const a = AI.evaluate(g, 'enemy'), b = AI.evaluate(g, 'player');
+    assert.ok(Math.abs(a + b) < 1e-9, 'symmetric');
+  }
+  const s = JSON.parse(JSON.stringify(views()[0].g));
+  s.phase = 'over'; s.winner = 'draw';
+  assert.equal(AI.evaluate(s, 'enemy'), AI.EVAL.draw);
+  assert.equal(AI.evaluate(s, 'player'), -AI.EVAL.draw);
+  s.winner = 'enemy';
+  assert.equal(AI.evaluate(s, 'enemy'), AI.EVAL.win);
+});
+
+test('3 (search): a re-dealt player army the horrors\' view cannot tell apart gives the same searched move at skills 4, 7 and 9', () => {
+  const rng = Engine.makeRng(33);
+  let checked = 0;
+  for (let k = 0; k < 12 && checked < 24; k++) {
+    const run = K.fightRun(1700 + k, { floor: 1 + (k % 6), start: K.STARTS[k % K.STARTS.length], kind: k % 4 === 3 ? 'boss' : 'fight' });
+    try { K.begin(run); } catch (e) { continue; }
+    const g = run.fight.game, pr = Engine.makeRng(k + 1);
+    for (let ply = 0; ply < 30 && g.phase === 'battle' && checked < 24; ply++) {
+      if (g.turn === 'player') { Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: pr })); continue; }
+      if (ply % 6 === 1) {
+        // Two hidden pieces the view cannot tell apart swap kinds.
+        const r2 = JSON.parse(JSON.stringify(run)), g2 = r2.fight.game;
+        const hid = g2.pieces.filter(p => p.owner === 'player' && p.alive && !p.revealed && !p.mask && !p.moved && Engine.INFO[p.type].mover);
+        const a = hid[Math.floor(rng() * hid.length)], b = hid.find(p => a && p.type !== a.type && !p.movedFar && !a.movedFar);
+        if (a && b) {
+          for (const key of ['type', 'quirks', 'unit', 'withdraws', 'moveOnce', 'kills']) [a[key], b[key]] = [b[key], a[key]];
+          const v1 = Engine.viewFor(g, 'enemy'), v2 = Engine.viewFor(g2, 'enemy');
+          assert.deepEqual(v2, v1);
+          for (const skill of [4, 7, 9]) {
+            const P = forced(skill, 8);
+            const m1 = Search.searchMove(v1, P, { rng: Engine.makeRng(ply + 1), plan: g.aiPlan || null }).move;
+            const m2 = Search.searchMove(v2, P, { rng: Engine.makeRng(ply + 1), plan: g2.aiPlan || null }).move;
+            assert.deepEqual(m2, m1, `skill ${skill}`);
+          }
+          checked++;
+        }
+      }
+      run.aiSkillForce = 2;
+      Run.enemyMove(run);
+    }
+  }
+  assert.ok(checked >= 12, `${checked} positions`);
+});
+
+test('4 (search): the search reads only the view: no hidden field of a player piece, and the player\'s marks and the game are unchanged by a think', () => {
+  const reads = new Set();
+  const watch = p => new Proxy(p, { get(t, k) { if (typeof k === 'string') reads.add(k); return t[k]; } });
+  for (const { view, g } of views().slice(0, 8)) {
+    const v = Object.assign({}, view, { pieces: view.pieces.map(p => (p.owner === 'player' ? watch(p) : p)) });
+    const before = JSON.stringify(g), marks = JSON.stringify(Deduce.ofView(Engine.viewFor(g, 'player')));
+    Search.searchMove(v, forced(7, 8), { rng: Engine.makeRng(1) });
+    assert.equal(JSON.stringify(g), before);
+    assert.equal(JSON.stringify(Deduce.ofView(Engine.viewFor(g, 'player'))), marks);
+  }
+  for (const k of reads) assert.ok(Engine.VIEW_OWN.includes(k) || ['withdrawFrom', 'killerId', 'lastFrom'].includes(k) || !/^[a-z]/i.test(k) || ['toJSON', 'constructor', 'then'].includes(k), `the search read ${k} of a player piece`);
+});
+
+test('ladder (search): budgets never fall as the skill rises, the gates only widen, and searching rows hold every layer', () => {
+  let prev = null;
+  const rank = w => (w.indexOf('all') >= 0 ? 9 : w.length);
+  for (const row of C.AI_SKILL) {
+    if (!row.search) { assert.ok(prev === null, `skill ${row.skill}: no search after a searching row`); continue; }
+    const S = row.search;
+    for (const k of ['playouts', 'minWorlds', 'plies', 'width', 'guardMs']) assert.ok(S[k] > 0, `skill ${row.skill}: ${k}`);
+    if (prev) {
+      for (const k of ['playouts', 'minWorlds', 'plies', 'width']) assert.ok(S[k] >= prev[k], `skill ${row.skill}: ${k} never falls`);
+      assert.ok(rank(S.when) >= rank(prev.when), `skill ${row.skill}: the gate widens`);
+      assert.ok(S.playTemp <= prev.playTemp, `skill ${row.skill}: the playouts never play softer`);
+      assert.ok(!prev.halving || S.halving);
+    }
+    prev = S;
+  }
+  assert.equal(C.AI_SKILL[3].search != null, true, 'the search begins at skill 3');
+  assert.equal(C.AI_SKILL[2].search, null);
+});

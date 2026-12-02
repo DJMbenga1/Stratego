@@ -781,6 +781,17 @@
     return g;
   })();
 
+  // The horrors weigh their move (docs/AI.md 3.12): a still hourglass, all its sand still above, beside the status
+  // while a long thought runs. It does not move. Iron caps lit from the top left, a dark glass, the horrors' violet sand
+  // (the turn's own hourglass, i_turn, is brass with its sand running).
+  I['think'] = (() => {
+    const g = grid(10, 12);
+    shade(g, ['IIIIIIII', '.gssssg.', '.gssssg.', '..gssg..', '...gg...', '...gg...', '..g..g..', '.g....g.', '.g....g.', 'IIIIIIII'],
+      { I: { o: '#07060b', d: '#433b52', m: '#655b75', l: '#857b95', h: '#a59bb5' }, g: '#857b95', s: '#a04fae' }, 1, 1);
+    for (const [x, y] of [[3, 2], [4, 2], [3, 3]]) put(g, x, y, '#e0a0e8');   // the light on the sand
+    return g;
+  })();
+
   /* ---------- Icons (into the sprite registry) ---------- */
   const D = FD.SpriteData = FD.SpriteData || {};
   Object.assign(D, {

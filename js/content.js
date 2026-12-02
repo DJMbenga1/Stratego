@@ -1751,9 +1751,12 @@
   const AI_FLOOR = [0, 1, 2, 3, 4, 5], AI_KIND = { fight: 0, elite: 1, boss: 2 }, AI_QUICK = 4;
   const L0 = ['base', 'moth', 'guardFlat', 'setup'], L1 = L0.concat(['guard', 'hunt']), L2 = L1.concat(['seven', 'clock', 'twists']),
     L3 = L2.concat(['bluff', 'memory']), L4 = L3.concat(['endgame']);
-  // search: the look-ahead of a later pass (docs/AI.md 3.11, P7). It is held here as data and read by nothing yet, so
-  // rows 3-9 play their layers one ply deep until then. when: what makes it run; then playouts, the fewest sampled
-  // worlds, plies, the candidates' width, successive halving, the playouts' own temperature and the clock's guard.
+  // search: the look-ahead (docs/AI.md 3.11, js/search.js, pass P7). when: what makes it run ('attacks': an attack in
+  // the one-ply top three; 'volume': a piece of yours near their Volume; 'endgame': few turns or movers left; 'all');
+  // then playouts (the count that is the budget), the fewest sampled worlds, plies after the candidate move, the
+  // candidates' width (plus the forced quiet and guard moves), successive halving, the playouts' own temperature and
+  // the clock's guard in ms (a safety net only; Node and the bots run without it). Measured 2 Dec 2026: at 4x CPU
+  // throttle in Chromium a Floor VI master's think has a p95 of about 0.45 s at skill 7 and 0.8 s at skill 9.
   const SEARCH = (when, playouts, minWorlds, plies, width, halving, playTemp, guardMs) => ({ when, playouts, minWorlds, plies, width, halving, playTemp, guardMs });
   const AI_SKILL = [
     { skill: 0, name: 'Wary', temp: 0.45, noise: 0.35, layers: L0, probeMargin: 0.6, reserveN: 1, sevenLoss: 1.6, search: null,
@@ -1763,25 +1766,25 @@
     { skill: 2, name: 'Shrewd', temp: 0.35, noise: 0.25, layers: L2, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0, search: null,
       say: 'They count the turns and fear your 1.' },
     { skill: 3, name: 'Cunning', temp: 0.30, noise: 0.20, layers: L3, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      search: SEARCH(['attacks'], 12, 2, 4, 4, false, 0.3, 400),
-      say: 'They bluff, and remember where your Lullaby stood.' },
+      search: SEARCH(['attacks'], 8, 2, 3, 3, false, 0.3, 400),
+      say: 'They bluff, remember where your Lullaby stood, and look ahead before they strike.' },
     { skill: 4, name: 'Seasoned', temp: 0.25, noise: 0.15, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      search: SEARCH(['attacks', 'volume', 'endgame'], 24, 3, 4, 5, false, 0.25, 400),
-      say: 'They bluff, remember where your Lullaby stood and hunt it down at the end.' },
+      search: SEARCH(['attacks', 'volume', 'endgame'], 12, 2, 3, 4, false, 0.25, 400),
+      say: 'They look ahead before they strike, remember where your Lullaby stood and hunt it down at the end.' },
     { skill: 5, name: 'Keen', temp: 0.20, noise: 0.10, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      search: SEARCH(['all'], 32, 4, 6, 6, false, 0.25, 1600),
+      search: SEARCH(['all'], 16, 2, 3, 4, false, 0.25, 1600),
       say: 'They weigh every move.' },
     { skill: 6, name: 'Cold', temp: 0.15, noise: 0.05, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      search: SEARCH(['all'], 48, 4, 6, 8, true, 0.25, 1600),
+      search: SEARCH(['all'], 20, 3, 3, 5, true, 0.25, 1600),
       say: 'They weigh every move.' },
     { skill: 7, name: 'Relentless', temp: 0.10, noise: 0, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      search: SEARCH(['all'], 64, 5, 6, 8, true, 0.2, 1600),
+      search: SEARCH(['all'], 24, 3, 3, 6, true, 0.2, 1600),
       say: 'They weigh every move, and seldom err.' },
     { skill: 8, name: 'Merciless', temp: 0.08, noise: 0, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      search: SEARCH(['all'], 80, 6, 6, 8, true, 0.2, 1600),
+      search: SEARCH(['all'], 28, 3, 3, 6, true, 0.2, 1600),
       say: 'They weigh every move, and seldom err.' },
     { skill: 9, name: 'Dreadful', temp: 0.05, noise: 0, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      search: SEARCH(['all'], 96, 8, 6, 10, true, 0.2, 1600),
+      search: SEARCH(['all'], 32, 4, 3, 6, true, 0.2, 1600),
       say: 'They weigh every move, and seldom err.' },
   ];
   // A master adds this line (docs/AI.md 4): masters from skill 2 read their own twists and wake.
@@ -1809,12 +1812,14 @@
     const k = AI_FLOOR[Math.max(0, Math.min(AI_FLOOR.length - 1, (act || 1) - 1))] + (AI_KIND[kind] || 0) + (bonus || 0);
     return Math.max(0, Math.min(9, k));
   }
-  /* The profile the AI plays (js/ai.js reads only this object, never C): the row for the skill (the last built row
-   * above it), an elite a little sharper (temp less 0.05). */
+  /* The profile the AI plays (js/ai.js and js/search.js read only this object, never C): the row for the skill, an
+   * elite a little sharper (temp less 0.05, and one more world at the least in its search). */
   function aiProfileOf(skill, kind) {
     const row = AI_SKILL[Math.max(0, Math.min(AI_SKILL.length - 1, skill | 0))];
     return Object.assign({}, row, { skill: skill | 0, row: row.skill, kind: kind || 'fight', layers: row.layers.slice(),
-      temp: Math.max(0.02, row.temp - (kind === 'elite' ? 0.05 : 0)) });
+      temp: Math.max(0.02, row.temp - (kind === 'elite' ? 0.05 : 0)),
+      // An elite's search also keeps one more world at the least (docs/AI.md 2.2).
+      search: row.search ? Object.assign({}, row.search, kind === 'elite' ? { minWorlds: row.search.minWorlds + 1 } : {}) : null });
   }
   /* The line the floor card and the Fight rules print: the say of the highest row reached, and a master's own. */
   function aiSay(skill, kind) {
