@@ -160,7 +160,7 @@
   }
   function masterRules(run, act) {
     const m = masterPlan(run, act);
-    return C.twistRules(m.boss, m.twists, m.maxTurns, C.bossDoctrine(m.id, run.startId), C.wakeOf(null, m.boss, m)).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
+    return C.twistRules(m.boss, m.twists, m.maxTurns, C.bossDoctrine(m.id, run.startId), C.wakeOf(null, m.boss, m), run.relics).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
   }
 
   /* ---------- API for events and the UI ---------- */
@@ -791,6 +791,9 @@
       if (!pmods.lanternBack) pmods.steel = 1;
       if (shaken(run)) pmods.shaken = true;
     }
+    // Turned Eye (roguelike pass 6): switched on by default, off against a master that feels grief (the Mourner and
+    // the Mare learn a piece from each sight's sanity); the placement step's switch (E) changes it.
+    if (pmods.turnedEye) pmods.eyesTurned = !f.grief;
     const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy: enemyArmy }, maxTurns: f.maxTurns,
@@ -812,7 +815,10 @@
     const units = unitsOf(run, f.lineup);
     const g = fightGame(run, units, hostFor(run, f.lineup));
     // The horrors are placed first, on a board that holds none of your pieces, so they can never read your layout.
-    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall }));
+    // Deep Reconnaissance counts traps by row, so the horrors spread theirs; Turned Eye may turn the Eyes on them, so
+    // none of their officers starts beside one (docs/ROGUELIKE.md 7). Both read only your rules, which are public.
+    const pm = g.mods.player;
+    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall, spreadTraps: !!pm.survey, avoid: pm.turnedEye ? AI.eyeAvoid(g, 'enemy') : null }));
     Engine.placeArmy(g, 'player', withUnits(AI.chooseSetup(g, 'player', rngOf(run)), units));
     f.game = g;
     delete f.stage;
@@ -925,6 +931,14 @@
       const cost = ev.eyeSeen.length * C.SANITY.eye;
       sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost;
     }
+    // Turned Eye's price (roguelike pass 6): each sight of a turned Eye costs sanity, whatever the Leaf or Smelling
+    // Salts say (they waive only the sighting's ordinary price, above). Felt by the grief masters, as every loss is.
+    const sights = (ev.fired || []).filter(e => e.rule === 'turnedEye' && e.side === 'player').length;
+    if (sights && run.mode === 'run') {
+      const cost = sights * C.SANITY.turnedEye;
+      sanity(run, -cost); res.sanityLoss += cost; ev.eyeSanity = cost;
+      run.fight.sights = (run.fight.sights || 0) + sights; run.fight.sightPaid = (run.fight.sightPaid || 0) + cost;
+    }
     // The Bull's-eye Lantern's price (the no-caps pass): each draw-back after the first in a fight costs sanity.
     const lamp = (ev.fired || []).filter(e => e.rule === 'lanternBack' && e.side === 'player' && e.data && e.data.paid).length;
     if (lamp && run.mode === 'run') {
@@ -995,6 +1009,16 @@
     return null;
   }
 
+  /* Last Dispatch (roguelike pass 6): each reveal costs C.SANITY.dispatch, paid as Steel's is (the Leaf and Smelling
+   * Salts waive only the sighting's ordinary price). It needs more sanity than it costs, so it never takes the last. */
+  function dispatchCost() { return C.SANITY.dispatch; }
+  function dispatchWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Last Dispatch in this fight.';
+    if (!Engine.canAction(g, 'player', 'dispatch')) return 'No runner’s word to act on this turn.';
+    if (run.mode === 'run' && run.sanity <= dispatchCost()) return `It takes more than ${dispatchCost()} sanity.`;
+    return null;
+  }
   /* An action of the player's (Engine.ACTIONS: Forward!, Sleight, Prod, Steel), counted for the end card. A horror it
    * shows (a prodded trap) costs the sighting's sanity, as every sighting does. Returns the event, or null when it
    * is not allowed. (Raise goes through Run.raise, which pays its sanity.) A turn-using action (Prod) passes the
@@ -1004,6 +1028,7 @@
     if (!g) return null;
     // Steel's price is the run's: refused when the sanity is not there, paid when it is used (the Mourner feels it).
     if (id === 'steel' && steelWhy(run)) return null;
+    if (id === 'dispatch' && dispatchWhy(run)) return null;
     const steeled = Engine.steeled(g, 'player');
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
@@ -1014,11 +1039,16 @@
       sanity(run, -cost); ev.steelSanity = cost;
       run.fight.steels = (run.fight.steels || 0) + 1; run.fight.steelPaid = (run.fight.steelPaid || 0) + cost;
     }
+    if (id === 'dispatch' && run.mode === 'run') {
+      const cost = dispatchCost();
+      sanity(run, -cost); ev.dispatchSanity = cost;
+      run.fight.dispatches = (run.fight.dispatches || 0) + 1; run.fight.sightPaid = (run.fight.sightPaid || 0) + cost;
+    }
     actionCosts(run, ev);
     return ev;
   }
   function actionCosts(run, ev) {
-    const res = { reveals: [], sanityLoss: ev.steelSanity || 0 };
+    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) };
     applyRevealCosts(run, ev.reveals, res);
     ev.sanityLoss = res.sanityLoss;
     grieve(run, ev);
@@ -1088,7 +1118,7 @@
     const f = run.fight, g = f.game;
     const won = g.winner === 'player';
     const summary = { won, draw: g.winner === 'draw', reason: g.reason, kind: f.kind, boss: f.boss, name: f.name,
-      fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost, steels: f.steels || 0, steelPaid: f.steelPaid || 0, shaken: !!(f.game && f.game.mods && f.game.mods.player.shaken),
+      fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost, steels: f.steels || 0, steelPaid: f.steelPaid || 0, dispatches: f.dispatches || 0, sights: f.sights || 0, sightPaid: f.sightPaid || 0, shaken: !!(f.game && f.game.mods && f.game.mods.player.shaken),
       beliefs: enemyBeliefs(g), turns: g.turnCount, fired: firedList(f),
       woke: !!g.awake, turnWoke: g.awake ? g.wokeTurn || null : null };
     if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
@@ -1641,7 +1671,7 @@
   }
 
   return {
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,

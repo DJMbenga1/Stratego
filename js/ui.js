@@ -304,6 +304,12 @@
 
   function deployClick(r, c, p) {
     const g = game();
+    // Scout Report (U): a hidden horror in their front row is picked, or a pick taken back; anything else ends the mode.
+    if (ui.scoutMode) {
+      if (p && p.owner === 'enemy' && Engine.deployAction(g, 'player', 'scout', p.id)) { ui.inspect = p.id; SND.play('tick'); }
+      else if (!(p && p.owner === 'enemy')) ui.scoutMode = false;
+      return render();
+    }
     if (ui.maskMode) {
       if (p && p.owner === 'player' && p.type !== 'banner') { ui.maskFor = p.id; ui.inspect = p.id; SND.play('tick'); }
       return render();
@@ -327,6 +333,8 @@
     if (g.phase === 'deploy') return deployClick(r, c, p);
     if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') { if (p) ui.inspect = p.id; return render(); }
     if (ui.prodMode) return prodClick(p);
+    if (ui.surveyMode) return surveyClick(p);
+    if (ui.dispatchMode) return dispatchClick(p);
     if (ui.tradeMode) return tradeClick(p);
     if (ui.sleightMode) {
       const ok = Engine.sleightPieces(g, 'player');
@@ -412,6 +420,37 @@
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
     if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; setTimeout(() => enemyTurn(t), 900); }
+  }
+
+  /* Deep Reconnaissance (Y): the 3 that surveys (chosen for you when only one can), then the turn passes. */
+  const surveyBys = () => { const g = game(); return Engine.canAction(g, 'player', 'survey') ? Engine.ACTIONS.survey.targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  function survey(id) {
+    ui.surveyMode = false; ui.sel = null;
+    const before = snapshot();
+    const ev = Run.useAction(run, 'survey', id);
+    if (!ev) return render();
+    const gm = game();
+    if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
+    handleEvent(ev, before, '');
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; setTimeout(() => enemyTurn(t), 900); }
+  }
+  function surveyClick(p) {
+    if (p && surveyBys().indexOf(p.id) >= 0) return survey(p.id);
+    ui.surveyMode = false;
+    return render();
+  }
+  /* Last Dispatch (U): the hidden horrors the fallen runner's word may show are lit; one is picked, for its sanity.
+   * Free of the turn. */
+  const dispatchTargets = () => { const g = game(); return Engine.canAction(g, 'player', 'dispatch') ? Engine.ACTIONS.dispatch.targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  function dispatchClick(p) {
+    const t = p && dispatchTargets().find(x => x.at === p.id);
+    ui.dispatchMode = false;
+    if (!t) return render();
+    const before = snapshot();
+    const ev = Run.useAction(run, 'dispatch', t);
+    if (!ev) return render();
+    ui.inspect = p.id;
+    handleEvent(ev, before, '');
   }
 
   function playerMove(mv) {
@@ -1006,7 +1045,7 @@
     // The rules of this fight that are not the usual ones: a master's twists, or the horrors' doctrine.
     // They stay in sight above the board, before deployment and after.
     const wake = isBoss ? C.wakeOf(g, C.BOSSES[f.boss]) : null;
-    const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy, wake) : C.doctrineLines(g.mods.enemy);
+    const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy, wake, run.relics) : C.doctrineLines(g.mods.enemy);
     const ruleCls = x => /^Asleep:/.test(x) ? ' class="asleep"' : /^Awake/.test(x) ? ` class="awake${wake && wake.awake ? ' now' : ''}"` : '';
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
@@ -1109,13 +1148,28 @@
       for (const t of tradeTargets()) if (!ui.tradeA) tradeLit[t.a] = 'can-gaze'; else if (t.a === ui.tradeA) tradeLit[t.b] = ui.tradeB === t.b ? 'cursor' : 'can-gaze';
       if (ui.tradeA) tradeLit[ui.tradeA] = 'cursor';
     }
+    // Scout Report at placement: the horrors that may be picked lit, the picked ones ringed. Survey: the 3s that may
+    // survey. Last Dispatch: the horrors the fallen runner's word may show.
+    let pickLit = null;
+    if (ui.scoutMode && g.phase === 'deploy') {
+      pickLit = {};
+      for (const id of Engine.ACTIONS.scout.targets(Engine.viewFor(g, 'player'), 'player')) pickLit[id] = 'can-gaze';
+    }
+    if (g.phase === 'deploy' && g.mods.player.scoutReport) for (const id of Engine.scoutPicks(g, 'player')) (pickLit = pickLit || {})[id] = 'cursor';
+    if (ui.surveyMode && g.phase === 'battle') { pickLit = {}; for (const id of surveyBys()) pickLit[id] = 'can-gaze'; }
+    if (g.phase === 'battle' && g.turn === 'player' && !ui.lastFight && !ui.sel && !prodLit && !tradeLit && (ui.dispatchMode || dispatchTargets().length)) {
+      pickLit = pickLit || {};
+      for (const t of dispatchTargets()) pickLit[t.at] = ui.dispatchMode ? 'can-attack' : 'can-gaze';
+    }
     // Vengeance: on the turn it is live, the pieces that may avenge are lit until one has moved.
     const avengers = g.phase === 'battle' && g.turn === 'player' && !ui.sel && !prodLit && !tradeLit ? avengersNow(g) : [];
     const floor = run && run.mode === 'run' ? run.act : 1;
     const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
     const isEye = (r, c) => (g.eyes || []).some(([er, ec]) => er === r && ec === c);
-    const shut = g.mods.player.mirror;
+    // An Eye is drawn shut under the Hand Mirror (while it is not turned), and once a turned Eye has seen.
+    const turner = Engine.eyesTurner(g), open = Engine.openEyes(g);
+    const eyeShut = (r, c) => turner ? !open.some(([er, ec]) => er === r && ec === c) : !!g.mods.player.mirror;
     let html = '';
     for (let r = 0; r < g.rows; r++) {
       for (let c = 0; c < g.cols; c++) {
@@ -1144,11 +1198,12 @@
         if (ui.sleightMode) { const sp = Engine.pieceAt(g, r, c); if (sp && Engine.sleightPieces(g, 'player').includes(sp)) cls.push(ui.sleightFirst === sp.id ? 'cursor' : 'can-gaze'); }
         if (prodLit) { const sp = Engine.pieceAt(g, r, c); if (sp && prodLit[sp.id]) cls.push(prodLit[sp.id]); }
         if (tradeLit) { const sp = Engine.pieceAt(g, r, c); if (sp && tradeLit[sp.id]) cls.push(tradeLit[sp.id]); }
+        if (pickLit) { const sp = Engine.pieceAt(g, r, c); if (sp && pickLit[sp.id]) cls.push(pickLit[sp.id]); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         let inner = '';
-        if (lake && isEye(r, c)) inner += `<span class="wall-eye">${spr(shut ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
+        if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
         const p = Engine.pieceAt(g, r, c);
         if (p) inner += pieceHtml(p, pb, eb, sel, mv);
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${unitSpr(gh.side, gh.type)}</span>`;
@@ -1245,8 +1300,23 @@
       }
       // Reserves stay off the board once the lineup is locked (pass 3): nothing moves between them at placement.
       const benchUi = '';
+      // Roguelike pass 6: Scout Report's picks (U) and Turned Eye's switch (E), the choices made at placement.
+      let deployBtns = '';
+      if (g.mods.player.scoutReport) {
+        const room = Engine.scoutRoom(g, 'player'), n = Engine.scoutPicks(g, 'player').length;
+        tip('rule_scoutReport');
+        if (ui.scoutMode) hint = `<span class="hint">Scout Report: tap a hidden horror in their front row to pick it (again to take it back): one for each runner you field. ${n} of ${room} picked; you learn as the fight starts whether each is rank 4 or higher.</span>`;
+        deployBtns += `<button type="button" class="btn ${ui.scoutMode ? 'on' : 'ghost'}" data-act="scoutmode" data-k="U" ${room ? '' : 'disabled title="Field a runner to pick a horror."'}>${spr('r_report', '', '')}Scout ${n}/${room}</button>`;
+      }
+      if (g.mods.player.turnedEye) {
+        const on = !!g.mods.player.eyesTurned, eyes = (g.eyes || []).length;
+        tip('rule_turnedEye');
+        deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="eyes" data-k="E" aria-pressed="${on}" ${eyes ? '' : 'disabled title="No Eye on this board."'}>${spr('r_eye', '', '')}${on ? 'Eyes on the horrors' : 'Eyes on you'}</button>`;
+        if (eyes && run.fight && run.fight.grief && on) hint = `<span class="hint warn">Turned Eye: each sight costs ${C.SANITY.turnedEye} sanity, and this master learns one of your pieces for every loss of sanity.</span>`;
+      }
       return { hint, extra: maskUi + benchUi, buttons: `<button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
         ${masks || g.mods.player.falseColors ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${masks} free)` : `${used}/${masks}`}</button>` : ''}
+        ${deployBtns}
         <button type="button" class="btn" data-act="start">Start fight</button>` };
     }
     const sel = ui.sel && byId(ui.sel);
@@ -1260,7 +1330,7 @@
     if (g.phase === 'battle') {
       const m = g.mods.player, uses = (g.uses && g.uses.player) || {}, ex = g.extra && g.extra.player;
       for (const A of Object.values(Engine.ACTIONS)) {
-        if (!Engine.actionHeld(g, 'player', A.id)) continue;
+        if (A.kind === 'deploy' || !Engine.actionHeld(g, 'player', A.id)) continue;
         const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
         keys.push(key);
         const k = key ? ` data-k="${key}"` : '';
@@ -1310,6 +1380,22 @@
           if (can) tip('rule_prod');
           if (ui.prodMode) hint = prodBy() ? 'Prodding Rod: now the hidden horror beside it to prod. It costs your turn and shows your piece.' : 'Prodding Rod: choose your 3 (or a piece with Forgery-sense) to prod with.';
           acts.push(`<button type="button" class="btn ${ui.prodMode ? 'on' : 'eld'}" data-act="prod"${k} ${can ? '' : 'disabled'}>${spr('r_rod', '', '')}Prod</button>`);
+        } else if (A.id === 'survey') {
+          // Deep Reconnaissance (Y): once a fight, the turn and a 3's face.
+          const can = myTurn && Engine.canAction(g, 'player', 'survey');
+          if (can) tip('rule_survey');
+          if (ui.surveyMode) hint = 'Deep Reconnaissance: choose the 3 that surveys. It is revealed, and the turn passes.';
+          acts.push(`<button type="button" class="btn ${ui.surveyMode ? 'on' : 'eld'}" data-act="survey"${k} ${can ? '' : 'disabled'}>${spr('r_survey', '', '')}Survey (${uses.survey || 0})</button>`);
+        } else if (A.id === 'dispatch') {
+          // Last Dispatch (U): live on the turn after a runner fell, for its sanity.
+          const ts = myTurn ? dispatchTargets() : [], why = run.mode === 'run' ? Run.dispatchWhy(run) : (ts.length ? null : 'Not now.');
+          const can = ts.length > 0 && !why;
+          if (ts.length) {
+            tip('rule_lastDispatch');
+            if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && !ui.surveyMode) hint = ui.dispatchMode ? `Last Dispatch: choose the lit horror to reveal (${C.SANITY.dispatch} sanity).`
+              : `Last Dispatch: your fallen runner’s word may show one of the lit horrors (${key}, ${C.SANITY.dispatch} sanity). The chance lapses when the turn ends.${why ? ' ' + why : ''}`;
+          }
+          if (ts.length || ui.dispatchMode) acts.push(`<button type="button" class="btn ${ui.dispatchMode ? 'on' : 'eld'}" data-act="dispatch"${k} ${can ? '' : 'disabled'} title="${esc(why || 'Reveal a hidden horror near your fallen runner.')}">${spr('r_dispatch', '', '')}Dispatch <span class="cost">−${C.SANITY.dispatch}</span></button>`);
         } else if (A.id === 'steel') {
           // Steel (Nerve): once a fight, for sanity by floor; lit while it is armed for this turn's attack.
           const on = Engine.steeled(g, 'player'), why = run.mode === 'run' ? Run.steelWhy(run) : (Engine.canAction(g, 'player', 'steel') ? null : 'Not now.');
@@ -1466,7 +1552,19 @@
   const rulesList = (side, t) => `<ul class="rules">${C.rules(side, t, game() ? game().mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const candsHtml = b => `<div class="cands">${b.cands.map(t => `<span class="cand">${unitSpr('enemy', t)}${esc(pl('enemy', t))} <b>${C.MARKS.enemy[t]}</b></span>`).join('')}</div>`;
 
-  const eyeText = () => `An eye that has grown in the stone. It cannot move, and nothing can stand on it, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.`;
+  // The Eye in the Wall, as this fight has it: watching you (or shut by the Hand Mirror), or turned on the horrors
+  // (Turned Eye), open until it has seen once. r, c: the Eye's square, when one is pointed at.
+  const eyeText = (r, c) => {
+    const g = game(), base = 'An eye that has grown in the stone. It cannot move, and nothing can stand on it';
+    const t = g ? Engine.eyesTurner(g) : null;
+    if (t === 'player') {
+      const open = r == null || Engine.openEyes(g).some(([er, ec]) => er === r && ec === c);
+      return open ? `${base}. Turned Eye: it watches the horrors. After any move, the first hidden horror beside it is seen for what it is, for ${C.SANITY.turnedEye} sanity, and the Eye closes for the fight.`
+        : `${base}. Turned Eye: it has seen once, and is closed for the rest of the fight.`;
+    }
+    if (g && g.mods.player.mirror) return `${base}. Your Hand Mirror shuts it: it sees none of your pieces.`;
+    return `${base}, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.${g && g.mods.player.turnedEye && g.phase === 'deploy' ? ' Turned Eye (E) can turn it on the horrors.' : ''}`;
+  };
 
   /* The two armies beside the board: yours at its left, the horrors' at its right (above and below it on a
    * phone). Every piece is listed, each rank once and highest first, as its sprite and rank. A destroyed piece
@@ -1733,7 +1831,7 @@
     } else if (modal.kind === 'sanity') {
       const costs = TYPES.filter(t => C.revealCost(t, run.act) > 0).map(t => `${esc(E(t))} ${C.revealCost(t, run.act)}`);
       body = `<h2>Sanity and silver</h2>
-        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}</p>
+        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` Last Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
         <p>A new floor raises the limit by ${C.SANITY.maxPerFloor} and gives nothing back. Rest sites, the trader’s inn, a fallen master, some relics and some events do. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are shaken: one of your pieces starts each fight face up. At zero your pencil marks stop making sense and Steel is gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
@@ -1760,6 +1858,7 @@
           <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}.</li>
           <li><b>Pencil marks</b> on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
           <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves).</li>
+          <li>Some relics <b>count</b> or <b>show</b>: Deep Reconnaissance counts the traps among the hidden horrors of each of their rows (“1 of these 6 is a trap”); Scout Report compares a horror you picked with rank 4 as the fight starts. A few <b>show a horror outright</b>, each at its own price and with no count: Last Dispatch (a runner that falls lets you reveal a horror near it, for ${C.SANITY.dispatch} sanity) and Turned Eye (the Eyes in the Wall watch the horrors, each seeing once, for ${C.SANITY.turnedEye} sanity a sight). None can show their ${E('banner')}: that is found by attacking, or by the tide.</li>
           <li><b>Trades</b> (Sleight; Counterintelligence, Covered Pit, Elastic Defense and Shell Game on I): pieces that may have traded places go face down, and what each side knew of them is kept only where it is still true of all of them, with a note that at least one of them is the rank it had seen. A <b>Feint</b> (V) puts them face down untraded; nobody else can tell. A trap trades only by Covered Pit, and a book only by Elastic Defense, once a fight, while it is hidden. Under False Colors any face shown at the start may be a trap: the marks say so.</li></ul>
         <h3>Nerve</h3>
         <ul><li>${spr('i_steel', '', '')} <b>Steel</b> (E): once a fight, before you attack, pay sanity (${C.SANITY.steel[0]} on Floors I and II, ${C.SANITY.steel[2]} on III and IV, ${C.SANITY.steel[4]} on V and VI). If this turn’s attack would lose, your piece draws back instead, and both are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends. At zero sanity you cannot steel yourself. While you carry the Bull’s-eye Lantern you are not offered Steel: the Lantern already draws back every losing attack, for less.</li>
@@ -1773,7 +1872,7 @@
         <ul><li>Up to <b>${C.CAP} pieces</b> of any kind, plus your ${P('banner')}, on every floor. Your roster has no limit; the rest wait on the bench.</li>
           <li>Every fight begins with the <b>lineup</b>: tap a piece (or Enter on it) to move it between the lineup and the bench. <b>The horrors answer the strength you field</b>: stronger pieces bring more horrors, or stronger ones, and their army column shows what this lineup meets as you change it. A lineup with a 7 meets a 1 kept back for it; three 7s meet two (the Floor VI masters copy your own lineup instead). A place left empty takes a little off their answer. Their host has no limit either: a strong enough lineup meets any number of their 7s.</li>
           <li><b>Lock the lineup</b> (F): the horrors take their places without seeing yours, and then you arrange your pieces. The lineup you lock stays for the next fight; new pieces wait on the bench.</li>
-          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, A Borrowed Face, Conscription: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (Forced March and rites add to them), Steel, and the trades Counterintelligence, Covered Pit and Elastic Defense (the Trade button shows what is left). Shell Game has no count: every reveal without a fight readies it. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
+          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, A Borrowed Face, Conscription: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (Forced March and rites add to them), Steel, Deep Reconnaissance’s survey, and the trades Counterintelligence, Covered Pit and Elastic Defense (the Trade button shows what is left). Shell Game has no count: every reveal without a fight readies it. Last Dispatch and Turned Eye have none either: each sight has its sanity price, and Scout Report picks one horror for each runner you field. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master’s horrors fight by a rule of their own (the first line of the strip above the board, marked ✦ in their army column), and it has a twist. Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Most masters wake.</b> The strip above the board has two lines for one: <b>Asleep</b>, what it does now, and <b>Awake</b>, what wakes it (a turn, or so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and its twists change for the rest of the fight. A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when: get into place first, or force it early.</li>
@@ -1898,7 +1997,8 @@
     if (!g) return '';
     if (Engine.isLake(g, r, c)) {
       if (!(g.eyes || []).some(([er, ec]) => er === r && ec === c)) return '';
-      return tipHead('foe', spr(g.mods.player.mirror ? 'x_eye_shut' : 'x_eye', '', 'O'), 'The Eye in the Wall', 'set in the masonry') + `<p>${eyeText()}</p>`;
+      const shutEye = Engine.eyesTurner(g) ? !Engine.openEyes(g).some(([er, ec]) => er === r && ec === c) : g.mods.player.mirror;
+      return tipHead('foe', spr(shutEye ? 'x_eye_shut' : 'x_eye', '', 'O'), 'The Eye in the Wall', 'set in the masonry') + `<p>${eyeText(r, c)}</p>`;
     }
     const p = Engine.pieceAt(g, r, c);
     if (!p) return '';
@@ -2158,6 +2258,22 @@
         return;
       }
       case 'sleight': ui.sleightMode = !ui.sleightMode; ui.sleightFirst = null; ui.sel = null; ui.prodMode = false; ui.tradeMode = false; return render();
+      case 'survey': {
+        const bys = surveyBys();
+        if (bys.length === 1 && !ui.surveyMode) return survey(bys[0]);
+        ui.surveyMode = !ui.surveyMode; ui.dispatchMode = false; ui.prodMode = false; ui.sleightMode = false; ui.tradeMode = false;
+        if (ui.surveyMode && ui.sel && bys.indexOf(ui.sel) >= 0) return survey(ui.sel);
+        ui.sel = null; return render();
+      }
+      case 'dispatch': {
+        const ts = dispatchTargets();
+        ui.dispatchMode = !ui.dispatchMode; ui.surveyMode = false; ui.prodMode = false; ui.sleightMode = false; ui.tradeMode = false; ui.sel = null;
+        // A single horror in reach is shown at once.
+        if (ui.dispatchMode && ts.length === 1) return dispatchClick(byId(ts[0].at));
+        return render();
+      }
+      case 'scoutmode': ui.scoutMode = !ui.scoutMode; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
+      case 'eyes': { const g = game(); Engine.deployAction(g, 'player', 'eyes', !g.mods.player.eyesTurned); SND.play('select'); return render(); }
       case 'prod': ui.prodMode = !ui.prodMode; ui.prodBy = ui.prodMode && ui.sel ? ui.sel : null; ui.sel = null; ui.sleightMode = false; ui.tradeMode = false; return render();
       case 'trade': {
         ui.tradeMode = !ui.tradeMode; ui.tradeB = null; ui.sleightMode = false; ui.prodMode = false;
@@ -2201,10 +2317,10 @@
       case 'node': ui.outcome = null; return enterNode(id);
       // Deploy
       case 'shuffle': if (run.mode === 'run') Run.reshuffle(run); else { const g = game(); Engine.placeArmy(g, 'player', AI.chooseSetup(g, 'player')); } ui.deploySel = null; SND.play('move'); return render();
-      case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; return render();
+      case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; ui.scoutMode = false; return render();
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
-      case 'start': ui.rules = null; return beginFight();
+      case 'start': ui.rules = null; ui.scoutMode = false; return beginFight();
       case 'lu': lineupToggle(id); return render();
       case 'lock': return lockLineup();
       // Battle
@@ -2287,6 +2403,7 @@
     if (modal) { modal = null; return; }
     if (tab === 'army') { tab = 'game'; return; }
     ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
+    ui.scoutMode = false; ui.surveyMode = false; ui.dispatchMode = false;
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.

@@ -117,6 +117,12 @@
     coveredPit: false,      // once a fight a trap that destroys an attacker may trade places unseen with an unmoved piece beside it (Covered Pit)
     elasticDefense: false,  // once a fight the hidden Volume may trade places unseen with an unmoved piece within two squares (Elastic Defense)
     shellGame: false,       // a piece revealed without a fight may trade, on its side's next turn, with an unmoved piece within two squares (Shell Game)
+    // Roguelike pass 6: the reveal power-ups and their intelligence
+    survey: false,          // once a fight, instead of moving, a 3 counts the traps in each of the other side's two rows (Deep Reconnaissance)
+    scoutReport: false,     // at deployment, one hidden piece on the other side's front row per runner fielded is compared with rank 4 (Scout Report)
+    lastDispatch: false,    // a runner that falls lets its side reveal a hidden piece within two squares, on its next turn (Last Dispatch; the run pays sanity)
+    turnedEye: false,       // the Eyes in the Wall may be turned on the other side, each seeing once (Turned Eye; the run pays sanity)
+    eyesTurned: false,      // Turned Eye's switch, set at placement: the Eyes watch the other side this fight
   };
 
   /* The weight of each kind in the turn limit's score (docs/ROGUELIKE.md, the owner's decision of 1 December 2026):
@@ -650,6 +656,19 @@
       }
       return ev;
     });
+  }
+  /* A choice made at placement (an action of kind 'deploy': Scout Report's picks, Turned Eye's switch), checked
+   * against what the side's own view offers, as useAction does. Nothing is fired: the choices wait in
+   * s.deployChoices (or the side's mods) for the deploy event as the fight starts. Returns true when it was made. */
+  function deployAction(s, side, id, target) {
+    ensureRuleState(s);
+    const A = ACTIONS[id];
+    if (!A || A.kind !== 'deploy' || s.phase !== 'deploy') return false;
+    const view = viewFor(s, side);
+    if (!A.canUse(view, side)) return false;
+    const key = JSON.stringify(target == null ? null : target);
+    if (!A.targets(view, side).some(t => JSON.stringify(t == null ? null : t) === key)) return false;
+    return A.apply(s, side, target) !== false;
   }
   function canAction(s, side, id) {
     const A = ACTIONS[id];
@@ -1375,10 +1394,22 @@
   }
 
   /* The Eye in the Wall: a piece of the other side standing next to an open Eye is seen for what it is.
-   * The Eyes belong to the horrors, so they watch the player's pieces. Returns the ids newly seen. */
+   * The Eyes belong to the horrors, so they watch the player's pieces. Returns the ids newly seen. A side that holds
+   * Turned Eye and has switched it on (eyesTurner) has the Eyes for the fight: they watch its opponent instead, each
+   * once (the turnedEye rule, js/rules.js), and this look sees nothing. */
+  function eyesTurner(s) {
+    for (const side of ['player', 'enemy']) { const m = s.mods && s.mods[side]; if (m && m.turnedEye && m.eyesTurned) return side; }
+    return null;
+  }
+  /* The Eyes still open (s or a view): every Eye, or with the Eyes turned, those that have not yet seen (the
+   * turner's memo, public). */
+  function openEyes(s) {
+    const t = eyesTurner(s), m = t && s.memo && s.memo[t] && s.memo[t].turnedEye, shut = (m && m.closed) || [];
+    return (s.eyes || []).filter(([r, c]) => !shut.some(e => e[0] === r && e[1] === c));
+  }
   function eyesLook(s) {
     const seen = [];
-    if (!s.eyes || !s.eyes.length || s.mods.player.mirror) return seen;
+    if (!s.eyes || !s.eyes.length || s.mods.player.mirror || eyesTurner(s)) return seen;
     for (const [r, c] of s.eyes) {
       for (const [dr, dc] of DIRS) {
         const p = inBounds(s, r + dr, c + dc) && pieceAt(s, r + dr, c + dc);
@@ -1550,7 +1581,7 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
+    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,

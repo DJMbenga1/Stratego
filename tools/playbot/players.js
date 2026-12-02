@@ -720,6 +720,7 @@ const RELIC_NEEDS = {
   conscription: ['assassin', 'martyr', 'runner', 'seer'], vengeance: ['colonel', 'captain', 'warlord'],
   grimoire: ['sapper'], telescope: ['seer'], silver_dagger: ['assassin'], dynamite: ['mine'], elder_sign: ['mine'],
   false_colors: ['mine'], covered_pit: ['mine'],
+  deep_recon: ['sapper'], scout_report: ['runner'], last_dispatch: ['runner'],
 };
 // How many of RELIC_NEEDS' kinds a rule wants to fire as often as its tags promise, and what each one short costs.
 const RELIC_MIN = { covered_pit: 2 };
@@ -1133,6 +1134,18 @@ function makePlayer(kind, cfg) {
     },
     deploy(run, rng) {
       const g = run.fight.game;
+      // Roguelike pass 6: Scout Report's picks (the horrors' own rule, AI.chooseDeploy: the front-row horrors nearest
+      // the middle, one for each runner fielded) and Turned Eye's switch: on, even against the Mourner and the Mare,
+      // where the run's default is off (measured, HANDOFF.md: on, 53% and 40% of 30 fights against 33% and 20%
+      // without the relic); cfg.eyes false keeps it off, null leaves the run's default.
+      const eyes = cfg.eyes === null ? undefined : cfg.eyes != null ? cfg.eyes : true;
+      if (cfg.scout !== false || eyes != null) {
+        const view = Engine.viewFor(g, 'player');
+        for (const c of AI.chooseDeploy(view, { eyes, belief: playerBelief(g, cfg.blind) })) {
+          if (c.id === 'scout' && cfg.scout === false) continue;
+          Engine.deployAction(g, 'player', c.id, c.target);
+        }
+      }
       forwardTrap(g, cfg);
       const bait = cfg.bait === false ? 0 : baitTrap(g, cfg.baitFaces);
       const colors = cfg.falseColors === false ? 0 : falseColorsMasks(g);
@@ -1160,6 +1173,21 @@ function makePlayer(kind, cfg) {
         const a = AI.chooseTrade(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, only: ruleOnly || undefined });
         if (a) return { action: a };
       }
+      // Last Dispatch (roguelike pass 6): free of the turn, for its sanity; taken by the horrors' own rule (the most
+      // uncertain horror in reach) while the run keeps cfg.dispatchReserve (0.2) of its limit after paying, and not
+      // against a master that feels grief (each reveal shows it one of yours: measured worse, HANDOFF.md), unless
+      // cfg.dispatchGrief.
+      const griefOff = run.fight && run.fight.grief && !cfg.dispatchGrief;
+      if (acts && cfg.dispatch !== false && !griefOff && Engine.canAction(g, 'player', 'dispatch') && (run.mode !== 'run' || (!Run.dispatchWhy(run) &&
+          run.sanity - Run.dispatchCost() >= (cfg.dispatchReserve != null ? cfg.dispatchReserve : 0.2) * run.maxSanity))) {
+        const a = AI.chooseDispatch(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind) });
+        if (a) return { action: a };
+      }
+      // Deep Reconnaissance: the turn and a 3's face, by the horrors' own rule (the traps in their rows still in doubt).
+      if (acts && cfg.survey !== false && Engine.canAction(g, 'player', 'survey')) {
+        const a = AI.chooseSurvey(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), minDoubt: cfg.surveyDoubt });
+        if (a) return { action: a };
+      }
       const canSteel = acts && cfg.search && run.mode === 'run' && !Run.steelWhy(run);
       // Steeled last call: the attack it was called for, while it is still legal.
       if (this.steelThen && Engine.steeled(g, 'player')) {
@@ -1168,7 +1196,7 @@ function makePlayer(kind, cfg) {
       }
       this.steelThen = null;
       if (canProd) {
-        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
+        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, dispatch: false, survey: false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
         if (a) return { action: a };
       }
       if (cfg.search) {

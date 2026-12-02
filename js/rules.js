@@ -721,6 +721,168 @@
       },
     });
 
+    /* ---------- Intelligence and the reveal power-ups (docs/ROGUELIKE.md 5, roguelike pass 6) ----------
+     * Deep Reconnaissance and Scout Report tell what never names a piece (a count over a row, a comparison); Last
+     * Dispatch and Turned Eye show a piece outright, each priced in sanity by the run (Run: C.SANITY.dispatch and
+     * C.SANITY.turnedEye, paid as Steel's is and felt by the grief masters), with no count of uses (no caps, the owner's
+     * decisions of 1 December 2026): each use has its own price and moment. Every reveal goes through fx.reveal, and
+     * none can show the Volume: Last Dispatch never reaches the other side's back row, and Turned Eye's Eyes stand off
+     * it. A piece the other side sees as hidden is one neither face up nor wearing a face (a disguise looks like a face
+     * known from the start, so a rule that counted it would tell which faces are false). */
+    const seenHidden = p => p && p.alive && !p.revealed && !p.mask;
+
+    // Deep Reconnaissance: once a fight, instead of moving, a 3 of the holder's surveys: for each of the other side's
+    // two deployment rows, the holder learns how many traps stand among the pieces there it sees as hidden (a zone:
+    // exactly n of them). Rows, not halves: the Volume always stands on its back row, so the count never points at
+    // its side of the board. The surveying 3 is revealed (the act shows what it is), and the turn passes.
+    defineAction({
+      id: 'survey', key: 'Y', kind: 'turn', uses: m => (m.survey ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].survey || 0) > 0,
+      targets: (view, side) => mine(view, side).filter(p => p.type === 'sapper').map(p => p.id).sort(),
+      apply(s, side, id, fx) {
+        const p = Engine.byId(s, id), o = opponent(side);
+        fx.reveal(p.id, 'act');
+        const rows = [Engine.frontRow(s, o), Engine.backRow(s, o)].map(r => {
+          const ids = s.pieces.filter(q => q.owner === o && q.r === r && seenHidden(q)).map(q => q.id).sort();
+          const n = ids.filter(x => Engine.byId(s, x).type === 'mine').length;
+          if (ids.length) fx.zone(side, ids, 'mine', n, 'survey');
+          return { n, of: ids.length };
+        });
+        fx.spend(side, 'survey');
+        return { ids: [p.id], data: { kind: 'survey', by: p.type, front: rows[0], back: rows[1] } };
+      },
+    });
+
+    // Scout Report: at placement, for each runner the holder fields, it picks one hidden piece on the other side's
+    // front row (the deploy action 'scout', key U; the other side is placed first, so a square names a piece); as the
+    // fight starts it learns for each whether it is rank 4 or higher (a comparison, as Tripwire's). No other count:
+    // the runners are the price (the owner's no-caps rule; the plan's "up to three" is dropped).
+    const scoutPicks = (s, side) => ((s.deployChoices && s.deployChoices[side]) || []).filter(c => c.id === 'scout').map(c => c.target);
+    const scoutRoom = (s, side) => (s.armies && s.armies[side] && s.armies[side].runner) || 0;
+    Engine.scoutPicks = scoutPicks;
+    Engine.scoutRoom = scoutRoom;
+    defineAction({
+      id: 'scout', key: 'U', kind: 'deploy', held: m => !!m.scoutReport,
+      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].scoutReport && scoutRoom(view, side) > 0,
+      // Every piece of the other side's on its front row that the holder sees as hidden; a second pick of one takes
+      // it back.
+      targets(view, side) {
+        const o = opponent(side), fr = Engine.frontRow(view, o);
+        return view.pieces.filter(p => p.owner === o && p.r === fr && seenHidden(p)).map(p => p.id).sort();
+      },
+      apply(s, side, id) {
+        const cur = s.deployChoices[side], i = cur.findIndex(c => c.id === 'scout' && c.target === id);
+        if (i >= 0) { cur.splice(i, 1); return true; }
+        if (scoutPicks(s, side).length >= scoutRoom(s, side)) return false;
+        cur.push({ id: 'scout', target: id });
+        return true;
+      },
+    });
+    defineRule({
+      id: 'scoutReport', seen: 'all',
+      on: {
+        deploy(s, ctx, side, fx) {
+          const o = opponent(side), fr = Engine.frontRow(s, o);
+          const list = scoutPicks(s, side).slice(0, scoutRoom(s, side)).map(id => Engine.byId(s, id))
+            .filter((q, i, a) => q && q.owner === o && q.r === fr && seenHidden(q) && a.indexOf(q) === i);
+          if (!list.length) return;
+          return compare(s, side, list.sort((a, b) => (a.id < b.id ? -1 : 1)), 4, null, fx, { kind: 'scout', of: scoutRoom(s, side) });
+        },
+      },
+    });
+
+    // Last Dispatch: when one of the holder's runners falls, on the holder's next turn (a chance kept in the memo,
+    // public, lapsing when that turn ends, as Covered Pit's) it may reveal one hidden piece of the other side's within
+    // two squares of where the runner fell: not its killer, never one on the other side's back row (where the Volume
+    // stands), free of the turn. The run charges its sanity for each (C.SANITY.dispatch). No count: every runner that
+    // falls with a piece in reach readies one.
+    const DISPATCH_REACH = 2;
+    const dispatchCands = (v, side, at, killer) => {
+      const o = opponent(side), br = Engine.backRow(v, o);
+      return v.pieces.filter(q => q.owner === o && seenHidden(q) && q.id !== killer && q.r !== br &&
+        Math.abs(q.r - at[0]) + Math.abs(q.c - at[1]) <= DISPATCH_REACH).sort((a, b) => (a.id < b.id ? -1 : 1));
+    };
+    Engine.dispatchCands = dispatchCands;
+    defineRule({
+      id: 'lastDispatch', seen: 'all', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || p.type !== 'runner' || s.phase !== 'battle') return;
+          const killer = ctx.killer ? ctx.killer.id : null, at = [p.r, p.c];
+          if (!dispatchCands(s, side, at, killer).length) return;
+          const on = nextTurn(s, side), cur = s.memo && s.memo[side] && s.memo[side].lastDispatch;
+          const add = m => ({ list: (m && m.on === on ? m.list : []).concat([{ at, killer }]), on });
+          // A chance live this turn stays while its turn lasts; one readied in the holder's own turn waits for the next.
+          const live = cur && cur.on < on && cur.on === ((s.moves && s.moves[side]) || 0) && s.turn === side;
+          if (cur && cur.on === on) fx.memo(side, 'lastDispatch', Object.assign({}, cur, add(cur)));
+          else if (live) fx.memo(side, 'lastDispatch', Object.assign({}, cur, { later: add(cur.later) }));
+          else fx.memo(side, 'lastDispatch', add(null));
+          return { ids: [p.id], data: { kind: 'ready', at, now: on === ((s.moves && s.moves[side]) || 0) && s.turn !== side } };
+        },
+        turnEnd: lapse('lastDispatch'),
+      },
+    });
+    defineAction({
+      id: 'dispatch', key: 'U', kind: 'free', held: m => !!m.lastDispatch,
+      canUse: (view, side) => myTurn(view, side) && !!readyOn(view, side, 'lastDispatch'),
+      // { k: which runner's word (the memo's list), at: the piece to reveal }.
+      targets(view, side) {
+        const m = readyOn(view, side, 'lastDispatch');
+        if (!m) return [];
+        const out = [];
+        m.list.forEach((d, k) => { for (const q of dispatchCands(view, side, d.at, d.killer)) out.push({ k, at: q.id }); });
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const m = s.memo[side].lastDispatch, d = m.list[t.k], q = Engine.byId(s, t.at);
+        fx.reveal(q.id, 'rule');
+        const list = m.list.filter((x, i) => i !== t.k);
+        fx.memo(side, 'lastDispatch', list.length ? Object.assign({}, m, { list }) : m.later || null);
+        return { rule: 'lastDispatch', ids: [q.id], data: { kind: 'dispatch', type: q.type, at: d.at.slice() } };
+      },
+    });
+
+    // Turned Eye: the holder's switch (the deploy action 'eyes', key E at placement; mods.eyesTurned) turns the Eyes in
+    // the Wall on the other side for the fight. From the first move on, after every move, each open Eye reveals the
+    // first hidden piece of the other side's that stands beside it (the piece that has just moved, else the first by
+    // id), then closes for the fight (the memo's `closed`, public). The Eyes stand in the middle rows, off every back
+    // row, so they never show the Volume. The run charges its sanity for each sight (C.SANITY.turnedEye). No count
+    // beyond the Eyes themselves: one sight each.
+    defineAction({
+      id: 'eyes', key: 'E', kind: 'deploy', held: m => !!m.turnedEye,
+      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].turnedEye,
+      targets: () => [true, false],
+      apply(s, side, on) { s.mods[side].eyesTurned = !!on; return true; },
+    });
+    defineRule({
+      id: 'turnedEye', mod: 'eyesTurned', seen: 'all', depth: 1,
+      on: {
+        afterMove(s, ctx, side, fx) {
+          if (s.phase !== 'battle' || !s.mods[side].turnedEye || Engine.eyesTurner(s) !== side) return;
+          const o = opponent(side), m = s.memo && s.memo[side] && s.memo[side].turnedEye;
+          const shut = ((m && m.closed) || []).map(e => e.slice()), taken = [], out = [];
+          for (const [r, c] of s.eyes || []) {
+            if (shut.some(e => e[0] === r && e[1] === c)) continue;
+            const beside = [];
+            for (const [dr, dc] of Engine.DIRS) {
+              const q = Engine.inBounds(s, r + dr, c + dc) && Engine.pieceAt(s, r + dr, c + dc);
+              if (q && q.owner === o && q.alive && !q.revealed && taken.indexOf(q.id) < 0) beside.push(q);
+            }
+            if (!beside.length) continue;
+            const q = beside.find(x => ctx.mover && x.id === ctx.mover.id) || beside.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+            taken.push(q.id);
+            fx.reveal(q.id, 'eye');
+            shut.push([r, c]);
+            out.push({ ids: [q.id], data: { kind: 'sight', at: [r, c], type: q.type } });
+          }
+          if (!out.length) return;
+          fx.memo(side, 'turnedEye', { closed: shut });
+          return out;
+        },
+      },
+    });
+
     /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
      * A master's wake is printed in its box: its trigger (a turn, or so many falls), the burst that comes at once and
      * the twists it has awake. At the end of every turn, either side's, the master's side checks its trigger from

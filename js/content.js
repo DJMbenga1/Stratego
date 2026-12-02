@@ -87,6 +87,9 @@
     if (MS.pincer) out.push(`Pincer: wins a tied fight it starts when another of ${yours ? 'your pieces' : 'its pieces'} stands just beyond the ${yours ? 'horror' : 'piece'} it attacks, in the line of the attack.`);
     if (MO.pincer) out.push(`Loses a tied fight to ${yours ? 'a horror' : 'a piece of yours'} that attacks it with another of ${yours ? 'its' : 'yours'} standing just beyond it, in the line of the attack (Pincer).`);
     if (r === 1 && MS.softShoes) out.push(`Soft Shoes: its two squares cross an empty square, and it can attack at the end. A two-square move marks it only as a runner or a 1.`);
+    if (type === 'sapper' && MS.survey) out.push(`Deep Reconnaissance: once a fight, instead of moving, it may survey: ${yours ? 'you learn' : 'the horrors learn'} how many traps stand in each of ${yours ? 'their' : 'your'} two rows. It is revealed itself.`);
+    if (type === 'runner' && MS.scoutReport) out.push(`Scout Report: for each one fielded, ${yours ? 'you pick a hidden horror in their' : 'they pick a hidden piece in your'} front row at placement, and learn as the fight starts whether it is rank 4 or higher.`);
+    if (type === 'runner' && MS.lastDispatch) out.push(`Last Dispatch: when it falls, on ${yours ? 'your' : 'their'} next turn ${yours ? 'you' : 'they'} may reveal a hidden ${yours ? 'horror' : 'piece of yours'} within two squares of where it fell${yours ? `, for ${SANITY.dispatch} sanity` : ''} (not its killer, not ${yours ? 'their' : 'your'} back row).`);
     if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
     if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
     if (r >= 5 && MS.vengeance) out.push(`Vengeance: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
@@ -337,6 +340,33 @@
       howto: 'Shell Game (I): whenever a piece of yours is revealed without a fight, on your next turn choose it, then an unmoved hidden piece within two squares, then Trade or Feint. A curse that shows your pieces becomes a way to move them.',
       links: { with: ['torn_page', 'counterintelligence', 'q:marked'], against: ['psalm'] },
       mods: { shellGame: true } },
+    /* Roguelike pass 6 (docs/ROGUELIKE.md 5): intelligence and the reveal power-ups. Their rules are in js/rules.js
+     * (survey, scout and scoutReport, lastDispatch and dispatch, eyes and turnedEye). Last Dispatch and Turned Eye are
+     * priced in sanity (C.SANITY.dispatch, C.SANITY.turnedEye), and neither has a count of uses (no caps). */
+    deep_recon:     { name: 'Deep Reconnaissance', icon: 'r_survey', rarity: 'uncommon', price: 85, tags: ['intel', 'engineer'],
+      text: 'Once a fight, instead of moving, your 3 surveys: you learn how many traps stand among the hidden horrors in their front row, and how many in their back row. The surveying 3 is revealed.',
+      works: 'Prodding Rod (count the traps, then prod the likeliest); the Dig’s tunnels; runners sent down a row the survey found clear.', against: 'An army with no 3 left; a late survey, once the horrors’ rows have emptied.',
+      howto: 'Deep Reconnaissance (Y): once a fight, instead of moving, your 3 counts the traps among the hidden horrors in each of their two rows (“1 of these 6 is a trap”). It costs your turn and shows your 3. The horrors know you hold it, and set fewer traps beside their book.',
+      links: { with: ['prodding_rod', 'p:dig', 'u:sapper'], against: [] },
+      mods: { survey: true } },
+    scout_report:   { name: 'Scout Report', icon: 'r_report', rarity: 'common', price: 60, tags: ['intel', 'probe'],
+      text: 'As you place your pieces, pick one hidden horror in their front row for each runner you field. When the fight starts, you learn for each whether it is rank 4 or higher.',
+      works: 'Runners fielded in numbers; Dynamite and the 1 that hunts officers; Last Dispatch (send the runner where the report says).', against: 'A lineup with no runner: it picks nothing.',
+      howto: 'Scout Report (U at placement): pick one hidden horror in their front row for each runner you field. As the fight starts you learn which of them are rank 4 or higher; it never names a piece, and it stays on each card with a badge (≥4 or ≤3).',
+      links: { with: ['silver_dagger', 'last_dispatch', 'u:runner'], against: [] },
+      mods: { scoutReport: true } },
+    last_dispatch:  { name: 'Last Dispatch', icon: 'r_dispatch', rarity: 'rare', price: 110, tags: ['probe', 'attrition'], nerve: true,
+      text: 'When one of your runners is destroyed, on your next turn you may pay 2 sanity to reveal a hidden horror of your choice within two squares of where it fell, free of your turn. Never its killer, never one in their back row. Every runner that falls may send one.',
+      works: 'Runners spent on purpose; Conscription (a runner that comes back can fall again); Scout Report; Human Wave.', against: 'The Mourner and the Mare (each reveal’s sanity teaches them a piece); Case files, whose sightings already cost sanity.',
+      howto: 'Last Dispatch (U): when your runner falls, on your next turn the hidden horrors within two squares of where it fell are lit (never its killer, never their back row); pick one and pay 2 sanity to reveal it, free of your turn. The chance lapses when that turn ends.',
+      links: { with: ['conscription', 'scout_report', 'u:runner'], against: [] },
+      mods: { lastDispatch: true } },
+    turned_eye:     { name: 'Turned Eye', icon: 'r_eye', rarity: 'rare', price: 110, tags: ['intel', 'engineer'], floorMin: 3, nerve: true,
+      text: 'The Eyes in the Wall watch the horrors instead of you. From your first move, each Eye reveals the first hidden horror that stands beside it, then closes for the fight. Each sight costs 2 sanity. Switch it on or off before each fight, as you place your pieces.',
+      works: 'Floors with Eyes, from Floor III; herding horrors past an Eye; the Hand Mirror, for the fights you switch it off.', against: 'The Mourner and the Mare (each sight’s sanity teaches them a piece); Case files’ sanity; Shell Game, which the Eyes stop feeding.',
+      howto: 'Turned Eye (E at placement): switch the Eyes to watch the horrors. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and then closes for the fight. It starts switched off against the Mourner and the Mare. The horrors know: none of their officers starts beside an Eye.',
+      links: { with: ['psalm'], against: ['shell_game', 'p:asylum'] },
+      mods: { turnedEye: true } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -385,7 +415,9 @@
   // rest: a rest site's night; bossWin: a fallen master (10 until the variety pass bot stage, 5 since: HANDOFF.md); eye: an Eye's sighting; retrain: a sideways change at a rest site;
   // steel: Steel's price on Floors I-VI (Nerve, docs/VARIETY.md item 3); shaken: under this share of the limit, one
   // of your pieces starts every fight shown. A new floor raises the limit by maxPerFloor and restores nothing.
-  const SANITY = { rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4 };
+  // dispatch and turnedEye (roguelike pass 6): the price of each reveal by Last Dispatch and of each sight of a turned
+  // Eye, paid as Steel's is (not waived by the Leaf or Smelling Salts) and felt by the grief masters.
+  const SANITY = { rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2 };
   const steelCost = act => SANITY.steel[Math.max(0, Math.min(SANITY.steel.length - 1, (act || 1) - 1))];
   // The Bull's-eye Lantern's price: sanity for each draw-back after the first in a fight (the no-caps pass).
   const LANTERN_SANITY = 2;
@@ -563,6 +595,10 @@
     if (m.coveredPit) out.push('Covered Pit: once a fight, when one of its traps destroys a piece of yours, on its next turn it may trade places with an unmoved hidden horror beside it: a trap is still among them.');
     if (m.elasticDefense) out.push('Elastic Defense: once a fight, while its Volume is hidden, it may trade places with an unmoved hidden horror within two squares.');
     if (m.shellGame) out.push('Shell Game: a horror revealed without a fight may, on its next turn, trade places with an unmoved hidden horror within two squares: the revealed rank is still among them.');
+    if (m.survey) out.push(`Deep Reconnaissance: once a fight, instead of moving, one of its ${plural('enemy', 'sapper')} counts the traps in each of your two rows.`);
+    if (m.scoutReport) out.push('Scout Report: for each of its runners, it learns as the fight starts whether a hidden piece in your front row is rank 4 or higher.');
+    if (m.lastDispatch) out.push('Last Dispatch: when one of its runners falls, on its next turn it may reveal a hidden piece of yours within two squares of where it fell (not its killer, not your back row).');
+    if (m.turnedEye && m.eyesTurned) out.push('Turned Eye: the Eyes watch you, each until it has seen once.');
     if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies || m.pincer) out.push('If your piece wins ties too, the tie stands: both fall.');
     return out;
   }
@@ -595,13 +631,16 @@
     if (t.kind === 'timer') return `Take its Volume by turn ${maxTurns}, or you lose.`;
     return null;
   }
-  function twistRules(boss, twists, maxTurns, doctrine, wake) {
+  // relics (optional): yours, so a master that feels grief can say which of them feed it (roguelike pass 6).
+  function twistRules(boss, twists, maxTurns, doctrine, wake, relics) {
     const out = doctrineLines(doctrine);
     if (boss.wall) out.push('Its Volume starts with traps (Counterfeits) around it. Bring a 3 to clear them.');
     if (boss.army.length) out.push('Its host copies the party you bring, and adds more.');
     if (wake) out.push(...wakeLines(wake, maxTurns));
     else for (const t of twists || []) { const x = twistSentence(t, maxTurns); if (x) out.push(x); }
     if (boss.grief) out.push('Each time you lose sanity, it learns one of your hidden pieces.');
+    const feed = (relics || []).filter(id => id === 'last_dispatch' || id === 'turned_eye').map(id => id === 'last_dispatch' ? 'Last Dispatch' : 'a turned Eye’s sight');
+    if (boss.grief && feed.length) out.push(`${feed.join(' and ')} ${feed.length > 1 ? 'cost' : 'costs'} you sanity, so each use teaches it one of your pieces.`.replace(/^a/, 'A'));
     return out;
   }
 
@@ -1015,6 +1054,23 @@
    * that bends a fight (with its uses left once the fight is on, for the few that still count: Forward!), the Asylum's Case files; the horrors' master
    * twists or doctrine, and the floor's own rules. ctx = { g, startId, relics, boss (a BOSSES entry), act }.
    * Returns { yours: [{ name, text, icon }], theirs: [...] }. */
+  /* What a relic of yours stands at in this fight, for its Rules in force line (roguelike pass 6): Turned Eye's switch
+   * and the Eyes it has closed, Scout Report's picks, Last Dispatch's chance. '' when there is nothing to add. */
+  function relicState(id, g) {
+    if (!g || !g.mods) return '';
+    const pm = g.mods.player;
+    if (id === 'turned_eye') {
+      if (!(g.eyes || []).length) return ' (No Eye on this board.)';
+      if (!pm.eyesTurned) return ' (Switched off this fight: the Eyes watch you.)';
+      const open = Engine.openEyes(g).length;
+      return ` (Switched on: ${open} of ${g.eyes.length} Eye${g.eyes.length > 1 ? 's' : ''} still open.)`;
+    }
+    if (id === 'scout_report') {
+      const room = Engine.scoutRoom ? Engine.scoutRoom(g, 'player') : 0, n = Engine.scoutPicks ? Engine.scoutPicks(g, 'player').length : 0;
+      return g.phase === 'deploy' ? ` (${n} of ${room} picked.)` : '';
+    }
+    return '';
+  }
   function rulesInForce(ctx) {
     const g = ctx.g, P = STARTS[ctx.startId], yours = [], theirs = [];
     const left = (key) => {
@@ -1032,7 +1088,7 @@
       const l = key ? left(key) : '', other = key && RULE_NAMES[key] && RULE_NAMES[key] !== r.name ? RULE_NAMES[key] + ' ' : '';
       // The Lantern has no count: once the fight is on, it says whether this fight's free draw-back is spent.
       const lamp = id === 'lantern' && g && g.phase !== 'deploy' && g.memo && g.memo.player && g.memo.player.lanternBack ? ' (the free draw-back is spent)' : '';
-      yours.push({ name: r.name, text: r.text + (l && other ? l.replace(' left)', ` ${other.trim()} left)`) : l) + lamp, icon: r.icon, kind: 'relic' });
+      yours.push({ name: r.name, text: r.text + (l && other ? l.replace(' left)', ` ${other.trim()} left)`) : l) + lamp + relicState(id, g), icon: r.icon, kind: 'relic' });
     }
     const files = g && g.mods && g.mods.player.caseFiles;
     if (files) yours.push({ name: 'Case files', text: `${Math.min(3, files)} hidden horror${Math.min(3, files) > 1 ? 's are' : ' is'} known from the first move.`, icon: 'i_eye', kind: 'track' });
@@ -1046,7 +1102,7 @@
     }
     if (pm.shaken) yours.push({ name: 'Shaken', text: 'Your sanity is under a quarter: one of your pieces starts this fight face up.', icon: 'i_seen', kind: 'nerve' });
     const m = g && g.mods ? g.mods.enemy : {};
-    const lines = ctx.boss ? twistRules(ctx.boss, g ? g.twists : [], g ? g.maxTurns : 60, m, wakeOf(g, ctx.boss)) : doctrineLines(m);
+    const lines = ctx.boss ? twistRules(ctx.boss, g ? g.twists : [], g ? g.maxTurns : 60, m, wakeOf(g, ctx.boss), ctx.relics) : doctrineLines(m);
     for (const t of lines) theirs.push({ name: ctx.boss ? ctx.boss.name : 'Their doctrine', text: t, kind: 'doctrine' });
     for (const t of FLOOR_RULES[ctx.act] || []) theirs.push({ name: 'The floor', text: t, kind: 'floor' });
     return { yours, theirs };
@@ -1073,10 +1129,11 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact' };
-  const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused)) ? 'other' : FIRED_KIND[e.rule] || 'other';
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal' };
+  // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
+  const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1147,7 +1204,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
@@ -1181,6 +1238,10 @@
     coveredPit: 'Covered Pit (I): once a fight, when a trap destroys an attacker, on its side’s next turn it may trade places, unseen, with an unmoved hidden piece beside it, or feint. The other side keeps only that a trap is still among the pieces round that square, and what it knew of all of them.',
     elasticDefense: 'Elastic Defense (I, the Burglars): once a fight, while the Volume is hidden, it may trade places, unseen, with an unmoved hidden piece within two squares, or feint. The other side’s notes on every unmoved piece loosen to what is true of all of them, so the move tells nothing of where the Volume stood.',
     shellGame: 'Shell Game (I): whenever a piece is revealed without a fight (as the fight starts, by an Eye, a master or a rule), on its side’s next turn it may trade places, unseen, with an unmoved hidden piece within two squares, or feint. The other side keeps only that the revealed rank is among the pieces near it.',
+    survey: 'Deep Reconnaissance (Y): once a fight, instead of moving, a 3 surveys the other side’s two rows: for each row, how many of the hidden pieces standing there are traps (“1 of these 6 is a trap”). It never names a piece; the count stays on each card. The 3 is revealed and the turn passes.',
+    scoutReport: 'Scout Report: at placement (U), one hidden piece in the other side’s front row is picked for each runner fielded; as the fight starts, each is told to be rank 4 or higher, or not. It never names a piece, and it stays on the card with a badge (≥4, ≤3).',
+    lastDispatch: 'Last Dispatch (U): when a runner falls, on its side’s next turn one hidden piece within two squares of where it fell may be revealed (never its killer, never one in the back row, where the book stands), free of the turn. In a descent each costs you 2 sanity; the chance lapses when that turn ends.',
+    turnedEye: 'Turned Eye: switched on at placement (E), the Eyes in the Wall watch the horrors instead of you. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and closes for the fight. The horrors know, and keep their hidden pieces off an open Eye.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
   };
   const FIRED = (() => {
@@ -1297,6 +1358,35 @@
     return e.side === o ? `Shell Game: your ${n} and a piece near it go face down, unseen.`
       : `Shell Game: their ${n} goes face down; it is among the pieces near it.`;
   };
+  /* Roguelike pass 6. Deep Reconnaissance: e.ids [the surveyor]; e.data { by, front: { n, of }, back: { n, of } }. */
+  const trapsIn = (x, owner) => !x || !x.of ? 'no hidden piece' : `${x.n ? NUM_W[x.n] || x.n : 'no'} ${x.n === 1 ? 'trap' : 'traps'} among ${x.of} hidden`;
+  FIRED.survey = (e, o) => {
+    const d = e.data || {}, by = short(e.side, d.by || 'sapper');
+    return e.side === o ? `Deep Reconnaissance: your ${by} surveys: ${trapsIn(d.front)} in their front row, ${trapsIn(d.back)} in their back row.`
+      : `Deep Reconnaissance: their ${by} counts the traps in your two rows.`;
+  };
+  // Scout Report: e.ids the pieces picked; e.data { n, hi, at: 4, of: runners fielded }.
+  FIRED.scoutReport = (e, o, g) => {
+    const d = e.data || {}, them = e.side === 'player' ? 'horror' : 'piece';
+    if (e.side !== o) return d.n === 1 ? 'Scout Report: they learn whether one piece in your front row is rank 4 or higher.' : `Scout Report: they learn which of ${d.n} pieces in your front row are rank 4 or higher.`;
+    if (d.n === 1) { const p = g && Engine.byId(g, e.ids[0]); return `Scout Report: the ${them} you picked${p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : ''} ${d.hi ? 'is' : 'is not'} rank 4 or higher.`; }
+    const nW = NUM_W[d.n] || d.n, head = d.hi === d.n ? (d.n === 2 ? 'both' : `all ${nW}`) : d.hi === 0 ? (d.n === 2 ? 'neither' : 'none') : `${NUM_W[d.hi] || d.hi}`;
+    return `Scout Report: of the ${nW} ${them}s you picked, ${head} ${d.hi === 1 || d.hi === 0 ? 'is' : 'are'} rank 4 or higher.`;
+  };
+  // Last Dispatch: kind 'ready' (e.ids [the fallen runner]; e.data { at, now }) or 'dispatch' (e.ids [the piece shown]; { type, at }).
+  FIRED.lastDispatch = (e, o, g) => {
+    const d = e.data || {}, mine = e.side === o, foe = e.side === 'player' ? 'enemy' : 'player';
+    if (d.kind === 'ready') return mine ? `Last Dispatch: your ${short(e.side, 'runner')} falls; ${d.now ? 'this turn' : 'on your next turn'} its word may show a horror near where it fell (U, ${SANITY.dispatch} sanity).`
+      : `Last Dispatch: their ${short(e.side, 'runner')} falls; on their next turn its word may show them a piece of yours near it.`;
+    const p = g && Engine.byId(g, e.ids[0]), sq = p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : '';
+    return mine ? `Last Dispatch: your fallen ${short(e.side, 'runner')}’s word shows the ${short(foe, d.type)}${sq}.`
+      : `Last Dispatch: their fallen runner’s word shows them your ${short(foe, d.type)}${sq}.`;
+  };
+  // Turned Eye: e.ids [the piece seen]; e.data { at: the Eye's square, type }.
+  FIRED.turnedEye = (e, o, g) => {
+    const d = e.data || {}, foe = e.side === 'player' ? 'enemy' : 'player', sq = g && d.at ? ' on ' + Engine.squareName(g, d.at[0], d.at[1]) : '';
+    return e.side === o ? `Turned Eye: the Eye${sq} sees the ${short(foe, d.type)} beside it, and closes.` : `Turned Eye: the Eye${sq} sees your ${short(foe, d.type)} beside it, and closes.`;
+  };
   /* The holder's own words for a trade it has just made (its screen knows which pieces): a, b the types before. */
   function tradeReport(src, a, b, swap) {
     const N = t => short('player', t), I = Engine.INFO[a], rank = I && I.mover ? ` (${I.rank})` : '';
@@ -1385,6 +1475,7 @@
     const n = RULE_NAMES[z.why] || (z.why || 'Seen');
     if (z.atLeast) return z.ids.length === 2 && z.n === 1 ? `${n}: one of these two, or both, ${z.n === 1 ? 'is' : 'are'} ${typeWord(owner, z.type)}.`
       : `${n}: at least ${z.n} of these ${z.ids.length} ${z.n === 1 ? 'is' : 'are'} ${z.n === 1 ? typeWord(owner, z.type) : plural(owner, z.type)}.`;
+    if (z.n === 0) return z.ids.length === 1 ? `${n}: it is not ${typeWord(owner, z.type)}.` : `${n}: none of these ${z.ids.length} is ${typeWord(owner, z.type)}.`;
     return `${n}: ${z.n} of these ${z.ids.length} ${z.n === 1 ? 'is' : 'are'} ${z.n === 1 ? typeWord(owner, z.type) : plural(owner, z.type)}.`;
   }
 
