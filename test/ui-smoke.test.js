@@ -55,3 +55,41 @@ test('the fight screen renders and starts with every action relic held, and the 
     }
   } finally { await browser.close(); }
 });
+
+test('every expedition’s fight renders and starts with stacked relics and both doublers, its signature on the screen', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  const C = require('../js/content.js');
+  try {
+    for (const start of Object.keys(C.STARTS).filter(k => C.STARTS[k].signature)) {
+      const run = Run.newRun({ seed: 11, start });
+      run.act = 3; run.newFloor = false;
+      // (Not the Lantern: Steel, the Grand Army's signature, is never fielded beside it.)
+      for (const id of ['psalm', 'psalm', 'deep_recon', 'deep_recon', 'twin_glass', 'copying_press']) Run.giveRelic(run, id);
+      run.map.rows[0][0].kind = 'fight';
+      Run.enterNode(run, run.map.rows[0][0].id);
+      Run.lockLineup(run);
+      for (const vp of [{ width: 1400, height: 1000 }, { width: 390, height: 844 }]) {
+        const page = await browser.newPage({ viewport: vp });
+        const errs = [];
+        page.on('pageerror', e => errs.push(e.message));
+        page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+        await page.goto('file://' + path.join(ROOT, 'index.html'));
+        await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), run);
+        await page.reload();
+        await page.click('[data-act="continue"]');
+        await page.waitForSelector('[data-act="start"]', { timeout: 5000 });
+        await page.click('[data-act="start"]');
+        await page.waitForTimeout(250);
+        const sig = C.STARTS[start].signature;
+        const shown = await page.$$eval('[data-act]', (els, nm) => els.some(e => (e.textContent || '').indexOf(nm) >= 0), sig.name);
+        assert.ok(shown, `${start}: ${sig.name} on the screen`);
+        const plaques = await page.$$eval('.relics .relic-btn', els => els.length);
+        assert.equal(plaques, new Set(run.relics).size, `${start}: one button a relic, however many held`);
+        assert.deepEqual(errs, [], `${start} at ${vp.width}`);
+        await page.close();
+      }
+    }
+  } finally { await browser.close(); }
+});

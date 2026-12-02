@@ -299,7 +299,7 @@ test('a run holding the relics carries their rules into its fights, with no coun
   assert.equal(Engine.usesLeft(Engine.viewFor(g, 'enemy'), 'player', 'tripwire'), Infinity, 'held, with no count');
   const R = C.rulesInForce({ g, startId: run.startId, relics: run.relics, act: run.act });
   const names = R.yours.map(x => x.name);
-  for (const n of ['Formation', 'Field promotions', 'Final Transmission', 'Tripwire', 'Captured Orders']) assert.ok(names.includes(n), n);
+  for (const n of ['Formation', 'Veterans', 'Final Transmission', 'Tripwire', 'Captured Orders']) assert.ok(names.includes(n), n);
   assert.doesNotMatch(R.yours.find(x => x.name === 'Tripwire').text, /left\)|a fight/);
   assert.ok(R.theirs.some(x => x.name === 'The floor'));
 });
