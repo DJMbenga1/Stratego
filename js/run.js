@@ -1016,7 +1016,7 @@
 
   function cutMutation(run, uid, id) {
     const unit = run.army.find(u => u.uid === uid);
-    if (run.screen !== 'camp' || run.sanity < C.MUTATION.cut || !C.MUTATIONS[id] || !unit || !unit.quirks.includes(id)) return false;
+    if (run.screen !== 'camp' || run.sanity <= C.MUTATION.cut || !C.MUTATIONS[id] || !unit || !unit.quirks.includes(id)) return false;
     unit.quirks = unit.quirks.filter(q => q !== id);
     sanity(run, -C.MUTATION.cut);
     return true;
@@ -1525,12 +1525,12 @@
     // their last fights (run.aiMemo) and your public army; the plan (their roles) is kept on the game (g.aiPlan), never
     // in a view. The bot's --horrors legacy keeps the old layout.
     const view = Engine.viewFor(g, 'enemy');
-    const setup = AI.chooseHorrorSetup(view, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null,
+    const setup = AI.chooseHorrorSetup(view, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(view, 'enemy') : null,
       classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: run.aiMemo, opp: view.armies.player, oppMods: view.mods.player,
       temper: tp ? tp.temper : null });
     Engine.placeArmy(g, 'enemy', setup.layout);
     markTurncoats(run, g);
-    g.aiPlan = AI.planOf(g, 'enemy', setup);
+    g.aiPlan = AI.planOf(Engine.viewFor(g, 'enemy'), 'enemy', setup);
     if (!g.aiPlan) delete g.aiPlan;
     else if (tp) { g.aiPlan.temper = tp.temper; if (tp.mirror) g.aiPlan.mirror = true; rememberTemper(run, tp.temper); }
     if (setup.plan) remember(run, { floor: run.act || 1, board: f.board, tpl: setup.tpl, r: setup.plan.vol.r, c: setup.plan.vol.c });
@@ -1787,7 +1787,9 @@
     const g = run.fight.game, s0 = run.sanity;
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
     const steeled = Engine.steeled(g, 'player');
-    const ev = Engine.applyMove(g, move);
+    // Authorize only the affordable sights. The horrors' view and search never receive the purse or this allowance.
+    const playerEyeSights = run.mode === 'run' ? Math.max(0, Math.floor((s0 - 1) / C.SANITY.turnedEye)) : Infinity;
+    const ev = Engine.applyMove(g, move, playerEyeSights);
     planShuffled(g, ev);
     // Steel is spent by this turn's first attack whatever it gave, and lapses with the turn: the report says which.
     if (steeled && !Engine.steeled(g, 'player') && !(ev.attack && ev.attack.bySteel)) ev.steelSpent = steelSpent(ev);
@@ -1814,7 +1816,7 @@
     }
     ev.sanityLoss = res.sanityLoss;
     if (run.mode === 'run' && ev.side === 'player' && ev.attack && !ev.attack.defWasRevealed &&
-        ev.attack.result === 'attacker' && Engine.abilityHeld(g, Engine.byId(g, ev.pieceId), 'paleHunger')) {
+        (ev.attack.result === 'attacker' || ev.attack.result === 'both') && Engine.abilityHeld(g, Engine.byId(g, ev.pieceId), 'paleHunger')) {
       sanity(run, C.MUTATION.hunger);
       ev.fired.push({ rule: 'paleHunger', side: 'player', data: { feed: true }, ids: [ev.pieceId], seen: 'all' });
     }
@@ -1922,7 +1924,7 @@
   function riteTargets(run, id) {
     const f = run.fight, g = f && f.game, rite = C.RITES[id];
     if (run.startId === 'order' && f && (f.ritesUsed || []).includes(id)) return [];
-    if (!g || !rite || !run.ritebook || !run.ritebook.includes(id) || run.sanity <= 0 || run.sanity < riteCost(run, id)) return [];
+    if (!g || !rite || !run.ritebook || !run.ritebook.includes(id) || run.sanity <= riteCost(run, id)) return [];
     if (rite.kind === 'deploy') {
       const room = Array.from({ length: g.cols }, (_, c) => c).filter(c => Engine.inZone(g, 'enemy', Engine.backRow(g, 'enemy'), c)).length;
       return g.phase === 'deploy' && g.mods.player.rite > (f.ritesRead || 0) &&
@@ -1952,16 +1954,17 @@
   function clearAisle(run) {
     const f = run.fight, g = f.game, pm = g.mods.player, plan = g.aiPlan;
     const rng = Engine.makeRng(Engine.hashOf(f.seed, 'cleared aisle'));
-    const setup = AI.chooseHorrorSetup(Engine.viewFor(g, 'enemy'), 'enemy', rng, {
+    const view = Engine.viewFor(g, 'enemy');
+    const setup = AI.chooseHorrorSetup(view, 'enemy', rng, {
       classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act, skill: f.skill,
-      opp: g.armies.player, oppMods: pm, temper: plan && plan.temper, memo: run.aiMemo,
-      wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(g, 'enemy') : null,
+      opp: view.armies.player, oppMods: view.mods.player, temper: plan && plan.temper, memo: run.aiMemo,
+      wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(view, 'enemy') : null,
       clearFront: true,
     });
     Engine.placeArmy(g, 'enemy', setup.layout);
     if (g.turned) g.turned.ids = {};
     markTurncoats(run, g);
-    g.aiPlan = AI.planOf(g, 'enemy', setup);
+    g.aiPlan = AI.planOf(Engine.viewFor(g, 'enemy'), 'enemy', setup);
     if (g.aiPlan && plan) {
       g.aiPlan.temper = plan.temper;
       if (plan.mirror) g.aiPlan.mirror = true;
@@ -2084,13 +2087,15 @@
     if (s0 == null) s0 = run.sanity;
     const fx = effects(run), act = Math.max(1, Math.min(C.SANITY.wake.length, run.act || 1));
     f.down = Array.isArray(f.down) ? f.down : [];
-    const fresh = [];
+    const newlyDown = [];
     for (const p of g.pieces) {
       if (p.owner !== 'player' || !p.unit || p.unit === 'tome') continue;
       const i = f.down.indexOf(p.id);
       if (p.alive && i >= 0) f.down.splice(i, 1);
-      else if (!p.alive && i < 0) { f.down.push(p.id); if (p.fallCause !== 'hymn') fresh.push(p); }
+      else if (!p.alive && i < 0) { f.down.push(p.id); newlyDown.push(p); }
     }
+    // Engine events include every fall in order, even when the fallen piece immediately rose again.
+    const fresh = (ev.casualties || newlyDown).filter(p => p.fallCause !== 'hymn');
     let lost = 0;
     const listen = fresh.length ? listenersOf(g) * C.SANITY.listener : 0;
     for (const p of fresh) {
@@ -2128,7 +2133,7 @@
    * toll; every fall's surcharge (the rout, the Listeners) is owed and nothing pays it off. Returns { due, paid }. */
   function tideLedger(run, g) {
     const f = run.fight, list = Array.isArray(f.fallOrder) ? f.fallOrder : [];
-    const downNow = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
+    const downNow = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive && p.fallCause !== 'hymn').map(p => p.id));
     let extra = 0;
     const last = {};
     for (const x of list) { extra += x.extra || 0; last[x.id] = x; }
@@ -3118,7 +3123,7 @@
     if (run.screen !== 'camp' || !u || !INFO[u.type].mover || run.pending[kind]) return [];
     const transfer = kind === 'transference';
     if (transfer && (run.startId !== 'asylum' || u.admitted || !C.STARTS.asylum.run.toll.free.includes(u.type))) return [];
-    if (!transfer && (run.startId !== 'order' || run.sanity < C.IMMERSE)) return [];
+    if (!transfer && (run.startId !== 'order' || run.sanity <= C.IMMERSE)) return [];
     const list = transfer ? Object.keys(C.MUTATIONS).filter(q => !u.quirks.includes(q))
       : C.TIDE_MARKS.filter(q => !addsNothing(u.quirks, q, u.type, abilityMultOf(run)));
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, kind, run.act, run.pos, uid));
@@ -3172,11 +3177,12 @@
     const fseed = ((rand(run) * 4294967295) >>> 0) || 1;
     const f = { kind: 'fight', name: Engine.PRESETS[presetId].name, text: '', bench: [], ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [], seed: fseed, skill: C.AI_QUICK };
     const tp = aiTemper(run, f);
-    const setup = AI.chooseHorrorSetup(g, 'enemy', Engine.makeRng(Engine.hashOf(fseed, 'setup')), { layouts: C.HORROR_LAYOUTS, floor: 1, skill: C.AI_QUICK, opp: g.armies.player,
+    const view = Engine.viewFor(g, 'enemy');
+    const setup = AI.chooseHorrorSetup(view, 'enemy', Engine.makeRng(Engine.hashOf(fseed, 'setup')), { layouts: C.HORROR_LAYOUTS, floor: 1, skill: C.AI_QUICK, opp: view.armies.player,
       temper: tp ? tp.temper : null });
     Engine.placeArmy(g, 'enemy', setup.layout);
     markTurncoats(run, g);
-    g.aiPlan = AI.planOf(g, 'enemy', setup);
+    g.aiPlan = AI.planOf(Engine.viewFor(g, 'enemy'), 'enemy', setup);
     if (!g.aiPlan) delete g.aiPlan;
     else if (tp) g.aiPlan.temper = tp.temper;
     Engine.placeArmy(g, 'player', playerSetup(run, g, Engine.makeRng(Engine.hashOf(fseed, 'deploy'))));

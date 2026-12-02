@@ -163,6 +163,35 @@ test('the Order: nothing at the fall; the tide’s due at the end, Offerings pay
   assert.deepEqual(Run.tideDue(run, g), { due: 3, paid: 1 }, 'the 6 is paid off by the Offering; the 4 stands; the surcharges stay');
 });
 
+test('a Drowned piece that rises in the same move still counts toward the rout', () => {
+  const run = runOn([['major', 5, 0], ['runner', 6, 3], ['banner', 7, 7]],
+    [['warlord', 4, 0], ['banner', 0, 7]], { start: 'order', field: 4, mods: { drowned: true } });
+  const g = run.fight.game, p = Engine.byId(g, 'p0');
+  p.quirks.push('drowned');
+  run.fight.falls = 1;
+  g.turn = 'enemy';
+  const ev = pm(run, 'e0', 5, 0);
+  assert.ok(p.alive);
+  assert.ok(ev.fired.some(e => e.rule === 'drowned' && e.data.kind === 'rose'));
+  assert.equal(run.fight.falls, 2);
+  assert.deepEqual(Run.tideDue(run, g), { due: 1, paid: 0 });
+});
+
+test('a Turned Eye cannot spend the last point even when a target is beside it', () => {
+  const run = runOn([['major', 5, 0], ['banner', 7, 7]], [['runner', 3, 3], ['banner', 0, 7]],
+    { sanity: C.SANITY.turnedEye, board: { eyes: [[3, 4]] }, mods: { turnedEye: 1, eyesTurned: true } });
+  const g = run.fight.game, p = Engine.byId(g, 'e0');
+  let ev = pm(run, 'p0', 4, 0);
+  assert.ok(!ev.fired.some(e => e.rule === 'turnedEye'));
+  assert.equal(p.revealed, false);
+  g.turn = 'player';
+  run.sanity++;
+  ev = pm(run, 'p0', 5, 0);
+  assert.ok(ev.fired.some(e => e.rule === 'turnedEye'));
+  assert.equal(p.revealed, true);
+  assert.equal(run.sanity, 1);
+});
+
 /* ---------- The roll call, the ceiling, the inn, Laudanum ---------- */
 function endWith(run, falls, won) {
   const g = run.fight.game;

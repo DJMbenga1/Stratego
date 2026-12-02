@@ -451,20 +451,35 @@
     const mine = g.pieces.filter(p => p.owner === 'player');
     const ok = (r, c) => Engine.inZone(g, 'player', r, c) && !Engine.isLake(g, r, c);
     const taken = new Set(), at = new Map();
-    let kept = 0;
-    for (const p of mine) {
-      const sq = last[p.unit];
-      if (sq && ok(sq[0], sq[1]) && !taken.has(sq.join())) { at.set(p, sq); taken.add(sq.join()); kept++; }
-    }
-    if (!kept) return false;
+    const front = Engine.frontRow(g, 'player'), jointed = mine.filter(p => Engine.hasQuirk(p, 'manyJointed'));
+    const take = (p, sq) => { at.set(p, sq); taken.add(sq.join()); };
     const free = [];
-    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) if (ok(r, c) && !taken.has(r + ',' + c)) free.push([r, c]);
+    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) if (ok(r, c)) free.push([r, c]);
+    let kept = 0;
+    // The remembered position may predate a mutation. Reserve the compulsory front-row squares first.
+    for (const p of jointed) {
+      const sq = last[p.unit];
+      if (sq && sq[0] === front && ok(...sq) && !taken.has(sq.join())) { take(p, sq); kept++; }
+    }
+    for (const p of jointed) {
+      if (at.has(p)) continue;
+      const own = [p.r, p.c];
+      const sq = !taken.has(own.join()) ? own : free.find(x => x[0] === front && !taken.has(x.join()));
+      take(p, sq);
+    }
     for (const p of mine) {
       if (at.has(p)) continue;
-      const i = free.findIndex(([r, c]) => r === p.r && c === p.c);
-      at.set(p, free.splice(i >= 0 ? i : 0, 1)[0]);
+      const sq = last[p.unit];
+      if (sq && ok(...sq) && !taken.has(sq.join())) { take(p, sq); kept++; }
     }
-    Engine.placeArmy(g, 'player', mine.map(p => ({ type: p.type, r: at.get(p)[0], c: at.get(p)[1], unit: p.unit, quirks: p.quirks.slice() })));
+    if (!kept) return false;
+    const left = free.filter(sq => !taken.has(sq.join()));
+    for (const p of mine) {
+      if (at.has(p)) continue;
+      const i = left.findIndex(([r, c]) => r === p.r && c === p.c);
+      at.set(p, left.splice(i >= 0 ? i : 0, 1)[0]);
+    }
+    Engine.placeArmy(g, 'player', mine.map(p => ({ type: p.type, r: at.get(p)[0], c: at.get(p)[1], unit: p.unit, quirks: p.quirks.slice(), admitted: p.admitted })));
     return true;
   }
 
@@ -715,13 +730,13 @@
     if (game().phase === 'deploy') render();
     else handleEvent(ev, before, '');
     const board = $('.board');
-    if (board && settings.anim !== 'off') {
+    if (board && !reduced && settings.anim !== 'off') {
       const seal = document.createElement('span');
-      seal.className = 'rite-impression';
+      seal.className = 'rite-print rite-impression';
       seal.dataset.rite = target.id;
+      seal.style.setProperty('--rite-print', `var(--sk-rite-${target.id})`);
       if (settings.anim === 'quick') seal.style.setProperty('--rite-time', '200ms');
       seal.setAttribute('aria-hidden', 'true');
-      seal.innerHTML = spr(C.RITES[target.id].icon, '', '');
       board.append(seal);
       seal.addEventListener('animationend', () => seal.remove(), { once: true });
     }
@@ -973,7 +988,7 @@
       setTimeout(() => SND.play('reveal'), 150);
       if (ev.shuffled) SND.play('shuffle');
     }
-    if (ev.sanityLoss) floatSanity(-ev.sanityLoss);
+    floatFightSanity(ev);
     if (ev.treated) floatSanity(ev.treated);
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
@@ -1318,14 +1333,37 @@
       if (!bar) return;
       bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit');
       if (reduced) return;
-      const r = ((anchor && $(anchor)) || bar).getBoundingClientRect();
+      const source = anchor && $(anchor);
+      const r = (source || bar).getBoundingClientRect();
       const el = document.createElement('div');
-      el.className = 'floater ' + (d < 0 ? 'eldt' : 'good');
-      el.textContent = (d > 0 ? '+' : '') + d + ' sanity';
-      el.style.left = Math.max(8, r.left + r.width / 2 - 50) + 'px'; el.style.top = (r.bottom + 4) + 'px';
+      el.className = 'floater ' + (d < 0 ? (source ? 'sanity-loss' : 'eldt') : 'good');
+      el.textContent = (d > 0 ? '+' : '') + d + (source && d < 0 ? '' : ' sanity');
+      el.style.left = Math.max(8, r.left + r.width / 2 - (source && d < 0 ? 12 : 50)) + 'px';
+      el.style.top = (source && d < 0 ? r.top + r.height / 3 : r.bottom + 4) + 'px';
       document.body.append(el);
       setTimeout(() => el.remove(), 1300);
     }, 30);
+  }
+  function floatFightSanity(ev) {
+    let rest = ev.sanityLoss || 0;
+    if (!rest) return;
+    const cellAt = (r, c) => `.cell[data-r="${r}"][data-c="${c}"]`;
+    for (const toll of ev.toll || []) {
+      const p = ev.casualties?.find(x => x.id === toll.id) || byId(toll.id);
+      if (!p) continue;
+      floatSanity(-toll.n, cellAt(p.r, p.c));
+      rest -= toll.n;
+    }
+    if (ev.stare) for (const e of ev.fired || []) {
+      if (e.rule !== 'stare' || e.side !== 'player') continue;
+      floatSanity(-C.SANITY.stare, cellAt(...e.data.at));
+      rest -= C.SANITY.stare;
+    }
+    if (ev.wakeSanity) {
+      floatSanity(-ev.wakeSanity, '.fight-info.boss .fight-id');
+      rest -= ev.wakeSanity;
+    }
+    if (rest > 0) floatSanity(-rest);
   }
 
   /* ---------- Rendering: shell ---------- */
@@ -2204,7 +2242,6 @@
       if (Engine.turnsEyes(g.mods.player)) {
         const on = !!g.mods.player.eyesTurned, eyes = (g.eyes || []).length;
         deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="eyes" data-k="E" aria-pressed="${on}" ${eyes ? '' : 'disabled title="No Eye on this board."'}>${spr('r_eye', '', '')}${on ? 'Eyes on the horrors' : 'Eyes on you'}</button>`;
-        if (eyes && run.fight && run.fight.grief && on) hint = `<span class="hint warn">Turned Eye: each sight costs ${C.SANITY.turnedEye} sanity, and this master learns one of your pieces for every loss of sanity.</span>`;
       }
       // The Grand Army's order of the day (O, cycles), the Dig's walls (W): choices made at placement.
       if (g.mods.player.orders) {
@@ -2224,7 +2261,6 @@
     }
     const sel = ui.sel && byId(ui.sel);
     let hint = '';
-    if (mad()) hint = 'Broken: every loss shows a piece of yours. No pencil marks, no Steel.';
     const myTurn = g.phase === 'battle' && g.turn === 'player' && !ui.busy;
     // One button per action the side holds (Engine.ACTIONS: Forward!, Sleight, Raise), each with its key: the
     // action's own (Q), or the next free one when two actions share it.
@@ -2741,10 +2777,13 @@
       const item = Run.readingItem(card);
       const unit = card.uid && run.army.find(u => u.uid === card.uid);
       const art = unit || card.type ? badgeArt(unit ? unit.type : card.type, item.icon) : spr(item.icon, '', '');
+      const motion = settings.anim === 'off' ? ' still' : settings.anim === 'quick' ? ' quick' : '';
+      const portrait = card.kind === 'rite' ? `<span class="art rite-emblem"><span class="rite-print${motion}" style="--rite-print:var(--sk-rite-${card.id})" aria-hidden="true"></span></span>`
+        : card.kind === 'pact' ? pactPortrait(card.id) : `<span class="art">${art}</span>`;
       const held = unit || card.type ? ` · ${nm('player', unit ? unit.type : card.type)}` : '';
       return `<article class="box card paper offer reading-card" data-reading-shelf="${i}">
         <div class="card-head rb-ash"><span>${esc(card.kind)}</span></div>
-        ${card.kind === 'pact' ? pactPortrait(card.id) : `<span class="art">${art}</span>`}
+        ${portrait}
         <h3>${esc(item.name + held)}</h3><p>${esc(item.text)}</p>${card.quirks ? quirkLines(card.quirks) : ''}
         <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.readingPriceLine(run, i)}</button>
         <button type="button" class="btn ghost" data-act="read-ask" data-id="${i}" ${Run.readingWhy(run, i, true) ? 'disabled' : ''}>Ask for another · ${C.READING.reroll}</button></div>
@@ -2784,7 +2823,7 @@
       <div class="cards camp-extra">
         ${run.startId === 'asylum' ? nightCard('transference', 'Transference', `Recover ${C.TRANSFER} sanity. Give one patient a mutation and a place in every lineup.`) : ''}
         ${run.startId === 'order' ? nightCard('immersion', 'Immersion', `Spend ${C.IMMERSE} sanity. Give one piece a tide-mark.`) : ''}
-        ${run.army.some(u => u.quirks.some(q => C.MUTATIONS[q])) ? `<article class="box card paper reading-card"><span class="art">${spr('i_gills', '', '')}</span><h3>Cut it out</h3><p>Remove one mutation for ${C.MUTATION.cut} sanity. The night stays yours.</p><button type="button" class="btn eld" data-act="cut-pick" ${run.sanity < C.MUTATION.cut ? 'disabled' : ''}>Choose a mutation</button></article>` : ''}
+        ${run.army.some(u => u.quirks.some(q => C.MUTATIONS[q])) ? `<article class="box card paper reading-card"><span class="art">${spr('i_gills', '', '')}</span><h3>Cut it out</h3><p>Remove one mutation for ${C.MUTATION.cut} sanity. The night stays yours.</p><button type="button" class="btn eld" data-act="cut-pick" ${run.sanity <= C.MUTATION.cut ? 'disabled' : ''}>Choose a mutation</button></article>` : ''}
         ${Run.effects(run).run.binding ? `<article class="box card paper"><span class="art">${spr('i_rite', '', '+')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>The Binding</h3><p>Two pieces become one: the higher role, a rank up if equal, every ability of both and one more. The other is gone.</p>${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' ? '<p class="full-line">One binding a night.</p>' : ''}<button type="button" class="btn" data-act="bind-pick" ${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' || run.army.length < 2 ? 'disabled' : ''}>Choose two</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">${run.parts || 0} parts · the night stays yours</span><h3>The Workshop</h3><p>Fit a piece: ${Object.values(Run.FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} parts.</p><button type="button" class="btn" data-act="fit-pick" ${run.army.some(u => Object.keys(Run.FITTINGS).some(w => !Run.fitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose who</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
@@ -3258,7 +3297,7 @@
     let body = tipHead('foe', spr('e_hidden', '', '?'), 'A hidden horror', `On ${where}`) + `<ul class="facts">${hiddenFacts(p).map(li).join('')}</ul>`;
     if (mode === 'marks' && b) body += `<div class="tip-sub">${b.cands.length === 1 ? 'Deduced' : 'It could be'}</div>${candsHtml(b)}`;
     else if (mode === 'odds' && b) body += `<div class="tip-sub">Odds, from what you’ve seen</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(pl('enemy', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
-    else if (mad()) body += '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
+    else if (mad() && settings.deduce !== 'off') body += '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
     return body + attackTip(p, b);
   }
   /* With one of your pieces selected and this horror in its reach: what the attack would do. Against a
@@ -3323,7 +3362,7 @@
     } else if (mode === 'odds') {
       const odds = hidden.map(p => [p, b.pieces[p.id] ? b.pieces[p.id].probs[t] || 0 : 0]).filter(x => x[1] > 0.005).sort((x, y) => y[1] - x[1]);
       notes = `<div class="tip-sub">Most likely squares</div>${odds.length ? `<ul class="tip-odds">${odds.slice(0, 8).map(([p, v]) => `<li>${sq([p.r, p.c])} <b>${pct(v)}</b></li>`).join('')}</ul>` : '<p>No square left for it.</p>'}`;
-    } else if (mad()) notes = '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
+    } else if (mad() && settings.deduce !== 'off') notes = '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
     else notes = '';
     return tipHead('foe hidden-kind', unitSpr('enemy', t), esc(pl('enemy', t)), 'A horror not found yet · ' + kindWord(t, 'enemy')) + rulesList('enemy', t) + typeRuled(t) + facts + notes;
   }
@@ -3394,6 +3433,7 @@
     elite: 'A harder fight, with better spoils.',
     boss: 'The floor’s master. Destroy it to go down the stair to the next floor.',
     shop: 'The trader: pieces, relics, provisions and services, for silver.',
+    reading: 'Rites, mutations and bargains, paid in sanity.',
     camp: 'A rest site: one night to rest (recover sanity), train (promote a piece) or study (teach an ability).',
     event: 'Something unknown. You learn what it is when you go in.',
     recruit: 'Someone who could join you: take one new piece into your army, or none.',

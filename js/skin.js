@@ -252,7 +252,7 @@
     },
     post(g, w, h) {
       for (const [x, y] of [[1, 1], [w - 5, 1], [1, h - 5], [w - 5, h - 5]]) {
-        shade(g, ['.BB.', 'B**B', 'B**B', '.BB.'], { B: M.brass }, x, y, M.brass);
+        shade(g, ['.BB.', 'B**B', 'B**B', '.BB.'], { B: M.brass }, x, y, { rivet: M.brass });
       }
     },
   });
@@ -762,10 +762,113 @@
   I['admission-strap'] = (() => {
     const g = grid(20, 5);
     shade(g, ['.WWWWWWWWWWWWWWWWW..', 'WWWWWWWWWWWWWWWWWWWW', 'WWWWWW**WWWWWWWWWWWW', 'WWWWWW**WWWWWWWWWWWW', '..WWWWWWWWWWWWWWWWW.'],
-      { W: M.oak }, 0, 0, M.brass);
+      { W: M.oak }, 0, 0, { rivet: M.brass });
     put(g, 8, 2, '#deb16a'); put(g, 8, 3, '#8a593e');
     return g;
   })();
+
+  // Copperplate prints for the six rites, each in six frames at the same scale as the room's other engravings.
+  for (const [id, draw] of Object.entries({
+    lateHour(g, f, rect) {
+      const face = M.brass;
+      for (let y = 3; y <= 28; y++) for (let x = 7; x <= 40; x++) {
+        const dx = x - 23, dy = y - 15, d = dx * dx + dy * dy;
+        if (d < 153) put(g, x, y, d > 116 ? (dx + dy < 0 ? face.l : face.d) : '#211a26');
+      }
+      for (const [x, y] of [[23, 6], [23, 24], [14, 15], [32, 15], [17, 9], [29, 9], [17, 21], [29, 21]]) {
+        put(g, x, y, face.m);
+      }
+      const a = -Math.PI * f / 4;
+      for (let i = 1; i < 9; i++) {
+        put(g, 23 + Math.round(Math.sin(a) * i), 15 - Math.round(Math.cos(a) * i), M.bone.h);
+        put(g, 23 + Math.round(Math.sin(a + .65) * i), 15 - Math.round(Math.cos(a + .65) * i), face.d);
+      }
+      rect(22, 14, 3, 3, face.l);
+    },
+    misplacedBook(g, f, rect) {
+      const x = [7, 10, 16, 25, 29, 30][f];
+      const y = [12, 10, 7, 6, 9, 12][f];
+      for (const rail of [8, 30]) {
+        rect(rail, 25, 10, 1, M.brass.d);
+        rect(rail + 2, 26, 6, 2, '#322536');
+      }
+      shade(g, ['.IIIIIII.', 'IIPPPPPII', 'IIPPPPPII', 'IIPPPPPII', 'IIPPPPPII', '.IIIIIII.'], { I: M.iron, P: M.violet }, 37 - x, 22 - y);
+      shade(g, ['.BBBBBBBBB.', 'BBPPPPPPPBB', 'BBPPPVPPPBB', 'BBPPV+VPPBB', 'BBPPPVPPPBB', 'BBPPPPPPPBB', '.BBBBBBBBB.'],
+        { B: M.brass, P: M.violet, V: M.bone }, x, y);
+      rect(x + 4, y + 7, 4, 2, M.paper.l);
+    },
+    clearedAisle(g, f, rect) {
+      for (let y = 4; y <= 29; y++) {
+        const offset = Math.floor((y - 3) / 2);
+        const seam = y === 12 || y === 17 || y === 23 || y === 29;
+        rect(22 - offset, y, 4 + offset * 2, 1, seam ? '#776573' : '#322a37');
+        rect(20 - offset, y, 2, 1, '#42303b');
+        rect(26 + offset, y, 2, 1, '#533d46');
+      }
+      const x = [10, 13, 20, 29, 34, 36][f];
+      for (let i = 0; i < 14; i++) put(g, x + Math.floor(i / 3), 23 - i, i % 4 === 0 ? M.brass.l : M.oak.h);
+      shade(g, ['..OOO..', '.BBBBB.', 'BBBBBBB', 'B.B.B.B'], { O: M.oak, B: M.brass }, x - 3, 21);
+      for (let i = 0; i < 7; i++) put(g, x - i, 24 - (i + f) % 5, i % 2 ? M.paper.d : M.slate.h);
+    },
+    quietMind(g, f, rect) {
+      const lid = [6, 5, 4, 2, 1, 0][f];
+      for (let x = 6; x <= 41; x++) {
+        const h = Math.floor((18 - Math.abs(x - 23)) * lid / 18);
+        if (h > 0) {
+          rect(x, 15 - h, 1, 1 + h * 2, M.bone.m);
+          put(g, x, 15 + h, M.brass.d);
+        }
+        put(g, x, 15 - h, M.violet.l);
+      }
+      for (let y = -lid + 1; y < lid; y++) rect(22, 15 + y, 3, 1, M.violet.o);
+      for (const [x, y] of [[14, 10], [20, 7], [27, 7], [34, 10], [19, 21], [31, 20]].slice(f)) {
+        put(g, x, y, M.bone.h);
+        put(g, x - 1, y, M.violet.d);
+      }
+    },
+    trueName(g, f, rect) {
+      shade(g, ['.PPPPPPPPPPPPPPPPPPPP.', 'PPPPPPPPPPPPPPPPPPPPPP', 'PPPPPPPPPPPPPPPPPPPPPP',
+        'PPPPPPPPPPPPPPPPPPPPPP', 'PPPPPPPPPPPPPPPPPPPPPP', 'PPPPPPPPPPPPPPPPPPPPPP',
+        'PPPPPPPPPPPPPPPPPPPPPP', '.PPPPPPPPPPPPPPPPPPPP.'], { P: M.paper }, 12, 11);
+      const glyphs = [['X.X', '.X.', 'X.X'], ['XXX', '.X.', '.X.'], ['.X.', 'X.X', 'XXX'], ['XX.', 'X.X', 'XX.']];
+      glyphs.slice(0, f).forEach((rows, i) => shade(g, rows, { X: M.violet.d }, 15 + 4 * i, 13));
+      if (f < 5) {
+        const x = 16 + f * 4;
+        shade(g, ['...HH..', '..HHH..', '.HHH...', 'HH.....', 'H......'], { H: M.bone }, x, 7 + f % 2);
+      }
+      if (f > 3) {
+        rect(28, 17, 4, 4, M.blood.m);
+        rect(29, 17, 1, 2, M.blood.h);
+      }
+    },
+    exchangedFaces(g, f) {
+      const x = [7, 10, 16, 24, 29, 31][f];
+      const mask = ['.XXXXXX.', 'XXXXXXXX', 'X..XX..X', 'XXXXXXXX', '.XXXXXX.', '..X..X..', '...XX...'];
+      shade(g, mask, { X: M.bone }, 38 - x, 10 + Math.floor(f / 2));
+      shade(g, mask, { X: M.violet }, x, 18 - Math.floor(f / 2));
+      for (let i = 0; i < 4; i++) {
+        put(g, 12 + 4 * i + f, 8 - i % 2, M.brass.m);
+        put(g, 35 - 4 * i - f, 24 + i % 2, M.violet.l);
+      }
+    },
+  })) {
+    const width = 48, height = 32, frames = 6, sheet = grid(width * frames, height);
+    for (let f = 0; f < frames; f++) {
+      const g = grid(width, height);
+      const rect = (x, y, w, h, color) => {
+        for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(g, xx, yy, color);
+      };
+      rect(0, 0, width, height, '#221729');
+      rect(1, 1, width - 2, height - 2, '#614449');
+      rect(2, 2, width - 4, height - 4, '#211728');
+      for (let y = 2; y < height - 2; y++) for (let x = 2; x < width - 2; x++) {
+        if (hash(x, y, 91) < .18) put(g, x, y, x + y < 39 ? '#3d2b3f' : '#2c2134');
+      }
+      draw(g, f, rect);
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) put(sheet, f * width + x, y, get(g, x, y));
+    }
+    I['rite-' + id] = sheet;
+  }
 
   // Animated prints on the pact cards. Each moves a step at the same scale as a tile on the board.
   for (const id of ['hungryShelf', 'longTable', 'borrowedHours']) {

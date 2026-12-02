@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const C = require('../js/content');
 const E = require('../js/engine');
 const R = require('../js/run');
+const AI = require('../js/ai');
 
 function setup(ritebook = [], start = 'grandarmy') {
   const run = R.newRun({ seed: 72, start });
@@ -59,6 +60,17 @@ test('Late Hour uses one copy and one reading and gives Lucid its discount', () 
   assert.ok(!JSON.stringify(E.viewFor(g, 'enemy')).includes('ritebook'));
 });
 
+test('reading a rite leaves the last point of sanity', () => {
+  const run = setup(['lateHour']);
+  R.beginFight(run);
+  run.sanity = C.RITES.lateHour.read;
+  assert.equal(R.useAction(run, 'rite', { id: 'lateHour' }), null);
+  assert.deepEqual(run.ritebook, ['lateHour']);
+  run.sanity++;
+  assert.ok(R.useAction(run, 'rite', { id: 'lateHour' }));
+  assert.equal(run.sanity, 1);
+});
+
 test('Cleared Aisle preserves deployment, rerolls traps into the back row and records public facts', () => {
   const run = setup(['clearedAisle']);
   const g = run.fight.game, player = g.pieces.filter(p => p.owner === 'player');
@@ -70,6 +82,29 @@ test('Cleared Aisle preserves deployment, rerolls traps into the back row and re
   R.beginFight(run);
   assert.equal(g.uses.player.rite, 0);
   assert.ok(front.every(p => g.facts.player[p.id].includes('mine')));
+});
+
+test('Cleared Aisle replans from the horror view and public counts alone', () => {
+  const run = setup(['clearedAisle']), g = run.fight.game;
+  g.mods.player.kennel = [{ type: 'assassin', unit: 'hidden reserve', quirks: ['lidless'] }];
+  g.mods.player.shaken = true;
+  g.mods.player.broken = 2;
+  const choose = AI.chooseHorrorSetup;
+  let checked = false;
+  AI.chooseHorrorSetup = (view, side, rng, opts) => {
+    checked = true;
+    assert.equal(side, 'enemy');
+    assert.equal(opts.oppMods, view.mods.player);
+    assert.equal(opts.oppMods.kennelCount, 1);
+    for (const key of ['kennel', 'rite', 'shaken', 'broken']) assert.equal(opts.oppMods[key], undefined);
+    assert.ok(view.pieces.filter(p => p.owner === 'player').every(p => p.type === null && p.unit === undefined));
+    assert.equal(view.sanity, undefined);
+    return choose(view, side, rng, opts);
+  };
+  try {
+    assert.ok(R.useAction(run, 'rite', { id: 'clearedAisle' }));
+    assert.ok(checked);
+  } finally { AI.chooseHorrorSetup = choose; }
 });
 
 test('Misplaced Book trades the Volume unseen through the common relocation count', () => {
@@ -100,6 +135,34 @@ test('mutations have one effective copy, never enter the tutor pool, and can be 
   assert.ok(R.cutMutation(run, piece.uid, 'gills'));
   assert.deepEqual(piece.quirks, ['manyJointed']);
   assert.equal(R.cutMutation(run, piece.uid, 'gills'), false);
+});
+
+test('Lidless rank stays hidden in setup and combat reports', () => {
+  const run = setup(), g = run.fight.game;
+  const [plain, lidless] = g.pieces.filter(p => p.owner === 'player' && p.type === 'runner');
+  lidless.quirks.push('lidless', 'drowned');
+  g.mods.player.drowned = true;
+  g.mods.player.ord_oldHabits = true;
+  g.oldSetup = [{ r: lidless.r, c: lidless.c, k: 'r2' }];
+  const opening = {};
+  E.startBattle(g, opening);
+  assert.ok(!opening.fired.some(e => e.ids.includes(lidless.id)));
+
+  g.mods.player.ord_familyLikeness = true;
+  const volley = E.withEvent(g, {}, ev => { E.reveal(g, plain, 'fight'); return ev; });
+  assert.ok(!volley.fired.some(e => e.ids.includes(lidless.id)));
+  assert.ok(!volley.reveals.includes(lidless.id));
+  g.mods.player.ord_candles = true;
+  g.mods.enemy.turnedEye = 1;
+  g.mods.enemy.eyesTurned = true;
+  Object.assign(lidless, { r: 3, c: 2 }); Object.assign(plain, { r: 5, c: 0 });
+  g.lakeGrid[3 * g.cols + 2] = 0;
+  g.lakeGrid[4 * g.cols] = 0;
+  g.eyes = [[3, 3]];
+  g.memo.player.candles = [[3, 2]];
+  const ev = E.applyMove(g, { pieceId: plain.id, r: 4, c: 0 });
+  assert.ok(!ev.fired.some(e => e.ids.includes(lidless.id)));
+  assert.equal(E.byId(E.viewFor(g, 'enemy'), lidless.id).type, null);
 });
 
 test('diagonal and water movement leave the mover’s printed rank possible', () => {

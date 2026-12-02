@@ -510,7 +510,12 @@
       zone: (obs, ids, type, n, why) => q('zone', obs, ids, type, n, why || g.rule.id),
       // Forget the observer's zones this rule (why) wrote before (Deep Reconnaissance replaces its older counts).
       unzone: (obs, why) => q('unzone', obs, why || g.rule.id),
-      reveal: (id, cause) => q('reveal', id, cause || 'rule'),
+      reveal(id, cause = 'rule') {
+        const p = byId(s, id);
+        if (!p || !p.alive || p.revealed || !canReveal(s, p, cause)) return false;
+        q('reveal', id, cause);
+        return true;
+      },
       hide: id => q('hide', id),
       // A Barbed trap's barb holds and is spent (docs/STACKING.md 7.2).
       barb: id => q('barb', id),
@@ -1234,8 +1239,10 @@
    * The one path every reveal takes: a piece newly found out goes into the event's reveals, leaves the other
    * side's zones, and fires 'revealed' (depth: the event depth of what caused it). */
   const SEEN_OF = { fight: 'fight', start: 'start' };
+  // An action that explicitly pays with its own piece's face still shows it to both sides.
+  const canReveal = (s, p, cause) => cause === 'fight' || cause === 'paleHunger' || cause === 'act' || !abilityHeld(s, p, 'lidless');
   function reveal(s, p, cause, depth) {
-    if (cause !== 'fight' && cause !== 'paleHunger' && abilityHeld(s, p, 'lidless')) return false;
+    if (!canReveal(s, p, cause)) return false;
     const was = p.revealed;
     p.revealed = true;
     p.mask = null;
@@ -1260,9 +1267,12 @@
         if (!holders(s, ru, p.owner).length) continue;
         const ids = (ru.alsoReveals(s, p, cause) || []).filter(id => { const q = byId(s, id); return q && q.alive && !q.revealed; });
         if (!ids.length) continue;
+        const shown = [];
         KIN_BUSY = true;
-        try { for (const id of ids) reveal(s, byId(s, id), cause === 'start' ? 'start' : 'rule', depth); } finally { KIN_BUSY = false; }
-        if (sc) sc.ev.fired.push({ rule: ru.id, side: p.owner, ids: [p.id].concat(ids), data: { kind: 'kin', rank: INFO[p.type] ? INFO[p.type].rank : 0 }, seen: 'all' });
+        try {
+          for (const id of ids) if (reveal(s, byId(s, id), cause === 'start' ? 'start' : 'rule', depth)) shown.push(id);
+        } finally { KIN_BUSY = false; }
+        if (sc && shown.length) sc.ev.fired.push({ rule: ru.id, side: p.owner, ids: [p.id].concat(shown), data: { kind: 'kin', rank: INFO[p.type] ? INFO[p.type].rank : 0 }, seen: 'all' });
       }
     }
     return true;
@@ -1909,6 +1919,12 @@
     p.killedBy = killer ? killer.type : null; p.killerId = killer ? killer.id : null;
     // What brought it down (the sanity pass reads it: the Hymn's vessel is no fall to mourn). In no view.
     p.fallCause = (ctx && ctx.cause) || 'fight';
+    const scope = scopeOf(s);
+    if (scope && p.owner === 'player' && p.unit && p.unit !== 'tome') {
+      // A rising may change the position or face before the run accounts for the fall.
+      (scope.ev.casualties ||= []).push({ id: p.id, type: p.type, quirks: (p.quirks || []).slice(),
+        admitted: p.admitted, fallCause: p.fallCause, r: p.r, c: p.c });
+    }
     // Every fall is counted, by side and kind (a fall is public: the piece is face up as it falls). A piece that
     // stands up again (a mend, a raise) does not take its fall back.
     if (!s.falls) s.falls = { player: {}, enemy: {} };
@@ -1918,7 +1934,7 @@
   }
 
   /* Apply a move. Mutates state; returns an event describing what happened. */
-  function applyMove(s, move) {
+  function applyMove(s, move, playerEyeSights = Infinity) {
     if (s.phase !== 'battle') throw new Error('Not in battle');
     ensureRuleState(s);
     const p = byId(s, move.pieceId);
@@ -2021,7 +2037,7 @@
       checkMaskContradictions(s, ev.notes);
       // span: the squares the move covered as the other side read it (a tunnel or a pack's step is one); attack: whether
       // it was an attack (Fleet runs again only after a run that did not attack).
-      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack });
+      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, playerEyeSights });
       s.lastMove = ev;
       s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
       // Forward!: the first of two moves keeps the turn, if another piece can make the second (the arm guard).
@@ -2418,7 +2434,11 @@
       out.kennelCount = out.kennel.length;
       delete out.kennel;
     }
-    if (!own) delete out.rite;
+    if (!own) {
+      delete out.rite;
+      delete out.shaken;
+      delete out.broken;
+    }
     return out;
   };
   function viewFor(s, side) {

@@ -281,7 +281,8 @@
           if (n <= 0) return;
           const going = fx.pending();
           const mine = s.pieces.filter(p => p.owner === side && p.alive);
-          const bare = mine.filter(p => !p.revealed && !p.mask && p.type !== 'banner' && !Engine.hasQuirk(p, 'marked') && going.indexOf(p.id) < 0);
+          const pays = p => !Engine.abilityHeld(s, p, 'lidless');
+          const bare = mine.filter(p => !p.revealed && !p.mask && p.type !== 'banner' && !Engine.hasQuirk(p, 'marked') && pays(p) && going.indexOf(p.id) < 0);
           // The face each piece will wear once this fight starts (a piece about to be shown wears none), and how many
           // will show as each kind: seen, about to be shown, or worn as a face.
           const face = {}, shownAs = {};
@@ -292,7 +293,7 @@
           }
           const faced = t => mine.some(p => face[p.id] === t);
           const room = t => (s.armies[side][t] || 0) - (shownAs[t] || 0) > 0;
-          const masked = mine.filter(p => face[p.id]);
+          const masked = mine.filter(p => face[p.id] && pays(p));
           // Tiers, best first; each draw re-reads the counts, since a piece shown fills its kind's room.
           const tiers = [
             () => bare.filter(p => !faced(p.type)),
@@ -996,12 +997,13 @@
       },
       apply(s, side, t, fx) {
         const m = s.memo[side].lastDispatch, d = m.list[t.k], q = Engine.byId(s, t.at);
-        fx.reveal(q.id, 'rule');
+        const shown = fx.reveal(q.id, 'rule');
         // A word with sights left stays; its last sight spends it (an entry saved before version 6 has one).
         const list = [];
         m.list.forEach((x, i) => { if (i !== t.k) list.push(x); else if ((x.left || 1) > 1) list.push(Object.assign({}, x, { left: x.left - 1 })); });
         fx.memo(side, 'lastDispatch', list.length ? Object.assign({}, m, { list }) : m.later || null);
-        return { rule: 'lastDispatch', ids: [q.id], data: { kind: 'dispatch', type: q.type, at: d.at.slice() } };
+        return shown ? { rule: 'lastDispatch', ids: [q.id], data: { kind: 'dispatch', type: q.type, at: d.at.slice() } }
+          : { rule: 'lastDispatch', data: { kind: 'blocked' } };
       },
     });
 
@@ -1027,11 +1029,12 @@
           if (s.mods[o] && s.mods[o].mirror) return;
           const seen = Engine.eyeSeen(m), sights = Engine.eyeSights(s, side), taken = [], out = [];
           for (const [r, c] of s.eyes || []) {
+            if (side === 'player' && out.length >= ctx.playerEyeSights) break;
             if ((seen[r + ',' + c] || 0) >= sights) continue;
             const beside = [];
             for (const [dr, dc] of Engine.DIRS) {
               const q = Engine.inBounds(s, r + dr, c + dc) && Engine.pieceAt(s, r + dr, c + dc);
-              if (q && q.owner === o && q.alive && !q.revealed && taken.indexOf(q.id) < 0) beside.push(q);
+              if (q && q.owner === o && q.alive && !q.revealed && !Engine.abilityHeld(s, q, 'lidless') && taken.indexOf(q.id) < 0) beside.push(q);
             }
             if (!beside.length) continue;
             const q = beside.find(x => ctx.mover && x.id === ctx.mover.id) || beside.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
@@ -1472,8 +1475,8 @@
           }
           case 'exchangedFaces': {
             const id = Engine.callOne(s, side, 'rule', p => p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless'));
-            ids.push(id, t.piece);
-            fx.reveal(t.piece, 'rule');
+            ids.push(id);
+            if (fx.reveal(t.piece, 'rule')) ids.push(t.piece);
             break;
           }
           default: return false;
@@ -1918,7 +1921,9 @@
       on: {
         fightStart(s, ctx, side, fx) {
           const out = [];
-          for (const p of s.pieces) if (p.owner === side && p.alive && !p.revealed && Engine.abilityHeld(s, p, 'drowned')) { fx.reveal(p.id, 'start'); out.push({ ids: [p.id], data: { kind: 'shown' } }); }
+          for (const p of s.pieces) if (p.owner === side && Engine.abilityHeld(s, p, 'drowned') && fx.reveal(p.id, 'start')) {
+            out.push({ ids: [p.id], data: { kind: 'shown' } });
+          }
           return out;
         },
         killed(s, ctx, side, fx) {
@@ -2354,11 +2359,13 @@
     Engine.habitOf = habitOf;
     defineRule({
       id: 'oldHabits', mod: 'ord_oldHabits', seen: 'all', depth: 1,
-      noMask: habitOf,
+      noMask: (s, p) => !Engine.abilityHeld(s, p, 'lidless') && habitOf(s, p),
       on: {
         fightStart(s, ctx, side, fx) {
           const out = [];
-          for (const q of s.pieces) if (q.owner === side && q.alive && !q.revealed && habitOf(s, q)) { fx.reveal(q.id, 'start'); out.push({ ids: [q.id], data: { kind: 'habit' } }); }
+          for (const q of s.pieces) if (q.owner === side && habitOf(s, q) && fx.reveal(q.id, 'start')) {
+            out.push({ ids: [q.id], data: { kind: 'habit' } });
+          }
           return out;
         },
       },
@@ -2393,7 +2400,7 @@
           const list = memoOf(s, side, 'candles');
           if (!list || !list.length || (s.mods[side] && s.mods[side].mirror)) return;
           const rad = ordParams(s, side, 'candles').radius || 1, ids = [];
-          for (const q of s.pieces) if (q.owner === side && q.alive && !q.revealed && list.some(x => Math.abs(x[0] - q.r) + Math.abs(x[1] - q.c) <= rad)) { fx.reveal(q.id, 'rule'); ids.push(q.id); }
+          for (const q of s.pieces) if (q.owner === side && list.some(x => Math.abs(x[0] - q.r) + Math.abs(x[1] - q.c) <= rad) && fx.reveal(q.id, 'rule')) ids.push(q.id);
           if (ids.length) return { ids, data: { kind: 'lit' } };
         },
       },

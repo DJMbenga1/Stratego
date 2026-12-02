@@ -187,7 +187,7 @@
   const MUTATIONS = {
     gills: { name: 'Gills', icon: 'i_gills', text: 'Steps onto water. It never draws back.' },
     manyJointed: { name: 'Many-jointed', icon: 'i_joints', text: 'Moves and attacks one square diagonally. It must field on the front row.' },
-    lidless: { name: 'Lidless', icon: 'i_lidless', text: 'Only a clash reveals it. It costs 1 sanity at the start of each fight it fields.' },
+    lidless: { name: 'Lidless', icon: 'i_lidless', text: 'Forced sights pass it by. A clash or an action that spends its face still shows it. It costs 1 sanity at the start of each fight it fields.' },
     paleHunger: { name: 'Pale Hunger', icon: 'i_hunger', text: 'Recovers 1 sanity when its attack destroys a hidden horror. It starts face up.' },
   };
   for (const mutation of Object.values(MUTATIONS)) {
@@ -996,7 +996,7 @@
 
   const ENCOUNTERS = [
     { act: 1, name: 'The Lower Stacks', text: 'Slow, even footsteps, the tread of one who has never had cause to hurry.', bias: { captain: 2 } },
-    { act: 1, name: 'The Reading Room', text: 'Candles burn on the long tables, and something pale beats at the ceiling.', bias: { runner: 3 } },
+    { act: 1, name: 'The Long Tables', text: 'Candles burn on the long tables, and something pale beats at the ceiling.', bias: { runner: 3 } },
     { act: 1, name: 'The Card Catalogue', text: 'A drawer for every family in the town. Something is listening at yours.', bias: { seer: 2 } },
     { act: 1, name: 'The East Wing', text: 'The wing is longer than it was this morning. Your name is spoken, in an ordinary voice.', bias: { assassin: 2 } },
     { act: 2, name: 'The Glue Pots', text: 'A glue pot ticks as it cools. Grey dust sifts down from wings.', bias: { runner: 3 } },
@@ -1905,7 +1905,7 @@
       clearedAisle: () => 'The Cleared Aisle keeps traps off the horrors’ front row.',
       quietMind: () => 'The Quiet Mind lifts the toll of falls.',
       trueName: e => `The True Name: ${e.data.rank === 'mine' ? 'trap' : 'rank ' + e.data.rank}.`,
-      exchangedFaces: () => 'Exchanged Faces shows one piece to each side.',
+      exchangedFaces: e => e.ids.length === 2 ? 'Exchanged Faces shows one piece to each side.' : 'Exchanged Faces shows your piece. The other face stays hidden.',
       stare: (e, o) => e.data.kind === 'cyclops' ? `The Cyclops stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`
         : `An Eye in the Wall stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`,
       fear: (e, o) => `${e.side === o ? 'Your' : 'Their'} fear shows: ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.type)}.`,
@@ -2120,6 +2120,7 @@
     const d = e.data || {}, mine = e.side === o, foe = e.side === 'player' ? 'enemy' : 'player';
     if (d.kind === 'ready') return mine ? `Last Dispatch: your ${short(e.side, 'runner')} falls; ${d.now ? 'this turn' : 'on your next turn'} its word may show a horror near where it fell (U, ${SANITY.dispatch} sanity).`
       : `Last Dispatch: their ${short(e.side, 'runner')} falls; on their next turn its word may show them a piece of yours near it.`;
+    if (d.kind === 'blocked') return 'Last Dispatch: the fallen runner’s word finds no face.';
     const p = g && Engine.byId(g, e.ids[0]), sq = p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : '';
     return mine ? `Last Dispatch: your fallen ${short(e.side, 'runner')}’s word shows the ${short(foe, d.type)}${sq}.`
       : `Last Dispatch: their fallen runner’s word shows them your ${short(foe, d.type)}${sq}.`;

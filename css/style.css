@@ -620,6 +620,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 @media (max-width: 640px) { .bigtext { font-size: 48px; } }
 @keyframes big { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%); } }
 .floater { position: fixed; z-index: 50; pointer-events: none; font: 400 30px/1 var(--px); animation: float calc(var(--tick) * 16) steps(8) forwards; text-shadow: 2px 2px 0 var(--void), 0 4px 0 var(--void); }
+.floater.sanity-loss { color: #f6efd9; animation-duration: 800ms; animation-timing-function: steps(2, end); }
 @keyframes float { to { transform: translateY(-40px); opacity: 0; } }
 .madness .board { filter: saturate(.6) hue-rotate(-20deg); }
 
@@ -1414,29 +1415,37 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 /* Sanity purchases use ash paper and violet plates. */
 .reading-card.paper { border-image: var(--sk-ash-paper); }
 .reading-head .art .spr { width: 48px; height: 48px; }
+.rite-print {
+  display: block;
+  width: 96px;
+  height: 64px;
+  background: var(--rite-print) 0 0 / 576px 64px no-repeat;
+  image-rendering: pixelated;
+}
+.reading-card .rite-print { animation: rite-print 2.4s steps(6, end) infinite; }
+.reading-card .rite-print.quick { animation-duration: 1.2s; }
+.reading-card .rite-print.still { animation: none; }
+.card .rite-emblem { width: 112px; height: 80px; }
+@keyframes rite-print { to { background-position: -576px 0; } }
 .rite-impression {
   position: absolute;
   z-index: 8;
-  left: calc(50% - 24px);
-  top: calc(50% - 24px);
-  width: 48px;
-  height: 48px;
+  left: calc(50% - 48px);
+  top: calc(50% - 32px);
   pointer-events: none;
-  animation: rite-impression var(--rite-time, 520ms) steps(5, end) forwards;
+  animation: rite-flip var(--rite-time, 780ms) steps(5, end) forwards,
+             rite-impression var(--rite-time, 780ms) steps(6, end) forwards;
 }
-.rite-impression .spr { width: 100%; height: 100%; }
+@keyframes rite-flip { to { background-position: -480px 0; } }
 @keyframes rite-impression {
-  from { transform: translate(var(--rite-x, 0px), 8px); opacity: 0; }
+  from { transform: translateY(8px); opacity: 0; }
   25% { transform: translateY(0); opacity: 1; }
-  65% { transform: translateY(-4px); opacity: 1; }
-  to { transform: translate(var(--rite-end, 0px), -12px); opacity: 0; }
+  80% { transform: translateY(-4px); opacity: 1; }
+  to { transform: translateY(-10px); opacity: 0; }
 }
-.rite-impression[data-rite="misplacedBook"] { --rite-x: -24px; --rite-end: 24px; }
-.rite-impression[data-rite="exchangedFaces"] { --rite-x: 24px; --rite-end: -24px; }
-.rite-impression[data-rite="lateHour"] { --rite-time: 720ms; }
-.rite-impression[data-rite="trueName"] { --rite-time: 350ms; }
 @media (prefers-reduced-motion: reduce) {
-  .rite-impression { animation-duration: 1ms; }
+  .reading-card .rite-print { animation: none; }
+  .rite-impression { display: none; }
 }
 
 /* Reading Room: the same floating catalogue cards and damp edges as spoils, with ash and violet fittings. */
