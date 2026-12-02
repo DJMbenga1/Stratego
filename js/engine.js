@@ -551,6 +551,22 @@
       rand: () => ruleRand(s),   // a draw now, from the rules' own dice
     };
   }
+  /* One rule's own `call` hook, fired now as an event of its own, outside the engine's events: a hook the run calls
+   * (Broken's fear, docs/SANITY.md 4). The rule need not be held. Returns the event ({ fired, reveals, notes }). */
+  function callRule(s, id, side, ctx) {
+    const rule = RULES[id];
+    if (!rule || typeof rule.call !== 'function') return null;
+    ensureRuleState(s);
+    return withEvent(s, {}, ev => {
+      const g = { rule, side, effects: [], entries: [] };
+      const out = rule.call(s, ctx || {}, side, makeFx(s, g, []));
+      const outs = out == null || out === false ? [] : Array.isArray(out) ? out : [out];
+      if (!outs.length && !g.effects.length) return ev;
+      g.entries = outs.map(e => entryOf(rule, side, e));
+      applyGroup(s, g, 0);
+      return ev;
+    });
+  }
   function applyGroup(s, g, depth) {
     const sc = scopeOf(s), ev = sc.ev;
     // What found a piece out, for ev.revealCause: a rule's firing ('rule:<id>') or an action ('act:<id>').
@@ -1866,6 +1882,8 @@
   function fall(s, p, killer, ctx) {
     p.alive = false;
     p.killedBy = killer ? killer.type : null; p.killerId = killer ? killer.id : null;
+    // What brought it down (the sanity pass reads it: the Hymn's vessel is no fall to mourn). In no view.
+    p.fallCause = (ctx && ctx.cause) || 'fight';
     // Every fall is counted, by side and kind (a fall is public: the piece is face up as it falls). A piece that
     // stands up again (a mend, a raise) does not take its fall back.
     if (!s.falls) s.falls = { player: {}, enemy: {} };
@@ -2461,7 +2479,7 @@
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
-    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
+    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,

@@ -2341,6 +2341,51 @@
       },
     });
 
+    /* ---------- The sanity pass (docs/SANITY.md 4 and 6) ----------
+     * Both rules belong to the player's side in a descent (the run sets the mods; a quick fight has no sanity), and
+     * both read only what is on the board for both sides: the Eyes' squares, a Cyclops already shown, and the pieces
+     * shown by fear go through fx.reveal, so both views see them. The run charges the sanity (js/run.js). */
+    // The stare: at the end of each of the holder's turns, each open Eye with a piece of the holder's beside it stares,
+    // and so does each shown, living Cyclops of the other side's (its 7). One an Eye or Cyclops, not one a piece; a
+    // piece that only passed by mid-turn is not counted. The Hand Mirror shuts both; an Eye the holder has turned (Turned
+    // Eye, or two Mirrors) watches the horrors and never stares. A hidden Cyclops never stares: that would tell where it stands.
+    const besideOf = (s, side, r, c) => Engine.DIRS.some(([dr, dc]) => { const q = Engine.inBounds(s, r + dr, c + dc) && Engine.pieceAt(s, r + dr, c + dc); return !!(q && q.owner === side && q.alive); });
+    defineRule({
+      id: 'stare', mod: 'stare', seen: 'all',
+      on: {
+        turnEnd(s, ctx, side) {
+          if (ctx.side !== side || s.phase !== 'battle' || (s.mods[side] && s.mods[side].mirror)) return;
+          const out = [], o = opponent(side);
+          if (Engine.eyesTurner(s) !== side) for (const [r, c] of Engine.openEyes(s)) if (besideOf(s, side, r, c)) out.push({ ids: [], data: { kind: 'eye', at: [r, c] } });
+          for (const p of s.pieces) {
+            if (p.owner !== o || !p.alive || !p.revealed || p.type !== 'warlord' || (s.turned && s.turned.ids && s.turned.ids[p.id])) continue;
+            if (besideOf(s, side, p.r, p.c)) out.push({ ids: [p.id], data: { kind: 'cyclops', at: [p.r, p.c] } });
+          }
+          return out.length ? out : undefined;
+        },
+      },
+    });
+    // Fear (Broken): a side whose mind is at zero as the fight is set up (mods.broken, the count to show) starts with
+    // that many of its hidden pieces face up instead of Shaken's one; and the run calls `call` for each further loss
+    // of sanity in the fight (Engine.callRule), one more. Chosen by the rules' dice, never the Volume, never a disguised
+    // or a Lidless piece, never one already going to be shown.
+    const fearPool = (s, side, going) => s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask && p.type !== 'banner' &&
+      !Engine.hasQuirk(p, 'lidless') && (going || []).indexOf(p.id) < 0);
+    const fearShow = (s, side, fx, n, going, cause) => {
+      const pool = fearPool(s, side, going), out = [];
+      for (let k = 0; k < n && pool.length; k++) {
+        const q = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
+        fx.reveal(q.id, cause);
+        out.push({ ids: [q.id], data: { kind: 'fear', type: q.type } });
+      }
+      return out.length ? out : undefined;
+    };
+    defineRule({
+      id: 'fear', mod: 'broken', seen: 'all', depth: 1,
+      on: { fightStart(s, ctx, side, fx) { return fearShow(s, side, fx, Math.max(1, s.mods[side].broken | 0), fx.pending(), 'start'); } },
+      call(s, ctx, side, fx) { return fearShow(s, side, fx, 1, [], 'rule'); },
+    });
+
     return Engine;
   };
 });

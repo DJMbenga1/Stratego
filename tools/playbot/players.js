@@ -1054,7 +1054,7 @@ const smartChoices = {
    * and Training by rollout (once a visit each), and a night at the inn when shaken. */
   shop(run, rng, log) {
     const cfg = this.cfg, p = run.pending, ratio = run.sanity / run.maxSanity, coin = rw(cfg, 'rwSpend');
-    if (ratio < 0.55 && run.silver >= Run.priceOf(run, Run.SERVICES.rest.price)) Run.buy(run, 'rest');
+    if (ratio < 0.55 && run.silver >= Run.servicePrice(run, 'rest')) Run.buy(run, 'rest');
     const used = {};
     for (let pass = 0; pass < 6; pass++) {
       const items = [], base = probeWorth(run, cfg);

@@ -1357,11 +1357,14 @@
   function renderHud() {
     const act = C.ACTS[run.act - 1];
     const frac = Math.max(0, run.sanity / run.maxSanity);
-    return `<header class="box hud tabbed">
+    // The tube (docs/SANITY.md 14): brass notches at the Lucid line (three quarters, never under lucidMin) and a quarter;
+    // its glass by the state of mind: bone-white Lucid, violet Steady, red Shaken, empty and cracked Broken.
+    const mind = Run.mindOf(run), lucidAt = Math.min(1, Math.max(C.SANITY.lucid, C.SANITY.lucidMin / Math.max(1, run.maxSanity)));
+    const notch = (x, cls) => `<span class="notch ${cls}" style="left:${(x * 100).toFixed(1)}%"></span>`;
       <div class="act">Floor ${ROMAN[run.act - 1]}${run.depth ? ` <span class="depth-tag">Depth ${run.depth}</span>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
-        <button type="button" class="stat sanbar ${frac < C.SANITY.shaken ? 'low' : ''}" id="sanbar" data-act="sanity" data-tip="say:sanity" aria-label="Sanity ${run.sanity} of ${run.maxSanity}">
-          ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:${(frac * 100).toFixed(1)}%"></span></span>
+        <button type="button" class="stat sanbar mind-${mind} ${frac < C.SANITY.shaken ? 'low' : ''}" id="sanbar" data-act="sanity" data-tip="say:sanity" aria-label="Sanity ${run.sanity} of ${run.maxSanity}, ${MIND_WORD[mind]}">
+          ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:${(frac * 100).toFixed(1)}%"></span>${notch(C.SANITY.shaken, 'q')}${lucidAt < 1 ? notch(lucidAt, 'l') : ''}${mind === 'broken' ? '<span class="crack"></span>' : ''}</span>
           <span class="num ${rolled('sanity', run.sanity)}">${run.sanity}<span class="dim">/${run.maxSanity}</span></span></button>
         <button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
         ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
@@ -1686,7 +1689,33 @@
     const tp = L ? (L.temper ? { temper: L.temper, mirror: L.mirror } : null) : Run.aiTemper(run, f);
     const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill, f.kind))}</p>`
       + (tp ? `<p class="rif-ai rif-temper">${temperGlyph(tp.temper, tp.mirror)}<span>${esc(C.temperSay(tp.temper, tp.mirror))}</span></p>` : '');
-    return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${how}`;
+    return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${how}${mindBox(g, f)}`;
+  }
+  /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
+  const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
+  function mindLines(g, f) {
+    if (!run || run.mode !== 'run') return [];
+    const P = C.STARTS[run.startId] || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
+    const field = f.field || (f.lineup || []).length || 0, L = C.routLines(field), out = [];
+    let reading = '';
+    if (R && R.free) reading = ` Your ${R.free.map(t => C.plural('player', t)).join(', ')} cost nothing; the rest cost ${R.staff === 2 ? 'double' : R.staff + ' times'}.`;
+    else if ((P.animals || []).length || (P.machines || []).length) reading = ` Your ${(P.animals || []).concat(P.machines || []).map(t => C.plural('player', t)).join(', ')} cost half, rounded down.`;
+    out.push({ name: 'The toll', icon: 'i_skull', text: `Each piece of yours that falls costs sanity: ${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3, 4 or 5, ${C.SANITY.toll.warlord} for a 6 or 7; traps nothing.${reading}${fx.tideDue ? ' The tide takes it when the fight ends, for each piece still down; each fallen Offering pays the dearest other.' : ''}` });
+    if (field) out.push({ name: 'The rout', icon: 'i_skull', text: `Past ${L.q} fallen, +${C.SANITY.rout.quarter} each; past ${L.h}, +${C.SANITY.rout.half}.${f.falls != null ? ` Fallen so far: ${f.falls}.` : ''} A win with ${L.q} or fewer fallen gives back ${C.SANITY.rollCall.few}, with none ${C.SANITY.rollCall.clean}.` });
+    const n = g && g.pieces ? g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length : 0;
+    if (n) out.push({ name: C.plural('enemy', 'seer'), icon: 'i_stare', text: `${n === 1 ? 'Their Listener stands' : `${n} of their Listeners stand`}: every fall of yours costs ${n * C.SANITY.listener} more.` });
+    const pm = (g && g.mods && g.mods.player) || {};
+    if (pm.stare || f.lineup) out.push({ name: 'The stare', icon: 'i_stare', text: pm.mirror ? 'Your Hand Mirror shuts the Eyes and the Cyclops: they do not stare.' : `As each of your turns ends, each open Eye with a piece of yours beside it costs ${C.SANITY.stare}, and so does a shown Cyclops.` });
+    const mind = f.mind || Run.mindOf(run);
+    const say = { lucid: `At three quarters of your limit or more (and at least ${C.SANITY.lucidMin}).`, steady: 'Nothing special.', shaken: 'One of your pieces started face up.', broken: `${C.SANITY.brokenShown} of your pieces started face up, and each further loss shows one more. Any sanity regained lifts it.` };
+    out.push({ name: `Your mind: ${MIND_WORD[mind]}`, icon: mind === 'broken' ? 'i_fear' : 'i_sanity', text: say[mind] });
+    if (f.kind === 'boss' && f.wake) out.push({ name: 'Its wake', icon: 'i_wake', text: `When it wakes you lose ${C.SANITY.wake[Math.max(0, Math.min(5, run.act - 1))]} sanity. Destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.` });
+    return out;
+  }
+  function mindBox(g, f) {
+    const list = mindLines(g, f);
+    if (!list.length) return '';
+    return `<section class="rif-mind" aria-label="Your mind"><h3>Your mind</h3><ul>${list.map(x => `<li class="rif-nerve"><span class="rep-icon">${spr(x.icon, '', '◆')}</span><span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`).join('')}</ul></section>`;
   }
 
   function renderBoard() {
@@ -1757,6 +1786,9 @@
     // An Eye is drawn shut under the Hand Mirror (while it is not turned), and once a turned Eye has seen.
     const turner = Engine.eyesTurner(g), open = Engine.openEyes(g);
     const eyeShut = (r, c) => turner ? !open.some(([er, ec]) => er === r && ec === c) : !!g.mods.player.mirror;
+    // The stare (docs/SANITY.md 6.1): an open Eye with a piece of yours beside it opens its lid (public: both see it).
+    const staresAt = (r, c) => !!(g.mods.player.stare && !g.mods.player.mirror && g.phase === 'battle' && turner !== 'player' && !eyeShut(r, c) &&
+      Engine.DIRS.some(([dr, dc]) => { const q = Engine.inBounds(g, r + dr, c + dc) && Engine.pieceAt(g, r + dr, c + dc); return !!(q && q.owner === 'player'); }));
     // The horrors' last move: where it started, the squares it crossed, where it ended.
     const fm = !ui.lastFight && g.phase === 'battle' ? ui.foeMove : null;
     const trailAt = (r, c) => {
@@ -1819,7 +1851,7 @@
         if (qFrom && qFrom.r === r && qFrom.c === c) cls.push('quick-from');
         let inner = '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
-        if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
+        if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
         if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at the end of turn ${vault.next}">${spr('mk_ripple', '', '')}</span>`;
         // Candles for the Dead: a candle stub where a horror fell (public).
         if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
@@ -2275,8 +2307,14 @@
     const lines = [];
     if (run.mode === 'run') {
       if (s.silver) lines.push(`<span class="good">+${s.silver} silver</span>`);
-      if (s.sanity) lines.push(`<span class="${s.sanity > 0 ? 'good' : 'bad'}">${s.sanity > 0 ? '+' : ''}${s.sanity} sanity</span>`);
-      if (s.sanityLost) lines.push(`<span class="eldt">${s.sanityLost} sanity lost to what you saw</span>`);
+    }
+    // Sanity, one line (docs/SANITY.md 14): what this fight cost your mind and what it gave back.
+    const san = [];
+    if (run.mode === 'run') {
+      const neg = (n, w) => { if (n > 0) san.push(`<span class="eldt">${w} −${n}</span>`); };
+      const pos = (n, w) => { if (n > 0) san.push(`<span class="good">${w} +${n}</span>`); };
+      neg(s.toll, 'fallen'); neg(s.due, `the tide’s due${s.duePaid ? ` (${s.duePaid} paid by Offerings)` : ''}`); neg(s.stared, 'stare'); neg(s.sanityLost, 'seen');
+      neg(s.steelPaid, 'Steel'); neg(s.sightPaid, 'sights'); neg(s.wakePaid, 'the wake'); pos(s.rollCall, 'roll call'); pos(s.master, 'the master');
     }
     if (s.ambushes) lines.push(`<span class="amb">${s.ambushes} ambush${s.ambushes > 1 ? 'es' : ''}</span>`);
     // Pieces by role and rank, never by name.
@@ -2296,7 +2334,7 @@
     const extra = s.secondChance ? `<p class="amb">The Witch Bottle ${s.bottleCracked ? 'cracks' : 'breaks'} in your pocket. You fall back to the map; the descent goes on.</p>`
       : !s.won && run.mode === 'run' ? '<p class="bad">A lost fight ends the descent.</p>' : '';
     return `<div class="endcard"><div class="box endbox ${s.won ? 'win' : 'loss'}" role="dialog" aria-label="${t.title}">
-      <h2>${t.title}</h2><p>${esc(t.reason)}</p>${lines.length ? `<p class="row">${lines.join(' · ')}</p>` : ''}
+      <h2>${t.title}</h2><p>${esc(t.reason)}</p>${lines.length ? `<p class="row">${lines.join(' · ')}</p>` : ''}${san.length ? `<p class="row san-line">${spr('i_sanity', '', '')}Sanity: ${san.join(' · ')}</p>` : ''}
       ${fallen}${wounded}${quirks}${extra}
       ${endHow(s)}
       <h3>What the horrors believed${fooled.length ? ` · <span class="eldt">fooled ${fooled.length}×</span>` : ''}</h3>
@@ -2397,8 +2435,8 @@
       return open ? `${base}. Turned Eye: it watches the horrors. After any move, the first hidden horror beside it is seen for what it is, for ${C.SANITY.turnedEye} sanity, and the Eye closes for the fight.`
         : `${base}. Turned Eye: it has seen once, and is closed for the rest of the fight.`;
     }
-    if (g && g.mods.player.mirror) return `${base}. Your Hand Mirror shuts it: it sees none of your pieces.`;
-    return `${base}, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.${g && Engine.turnsEyes(g.mods.player) && g.phase === 'deploy' ? ' The switch (E) can turn it on the horrors.' : ''}`;
+    if (g && g.mods.player.mirror) return `${base}. Your Hand Mirror shuts it: it sees none of your pieces, and it does not stare.`;
+    return `${base}, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.${g && g.mods.player.stare ? ` Each of your turns that ends with a piece of yours beside it costs ${C.SANITY.stare} more: it stares.` : ''}${g && Engine.turnsEyes(g.mods.player) && g.phase === 'deploy' ? ' The switch (E) can turn it on the horrors.' : ''}`;
   };
 
   /* The two armies beside the board: yours at its left, the horrors' at its right (above and below it on a
@@ -2595,7 +2633,7 @@
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
       ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
       ${Run.effects(run).run.fence && run.relics.length ? `<h2 class="section">The fence</h2><div class="roster fence">${run.relics.map(id => { const R = C.RELICS[id], why = Run.sellWhy(run, id); return R ? `<button type="button" class="unit-chip" data-act="sell" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${spr(R.icon, '', '◆')}<span><b>${esc(R.name)}</b><br><span class="muted">Sell for ${Run.sellPrice(id)} silver</span></span></button>` : ''; }).join('')}</div>` : ''}
-      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
+      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.servicePrice(run, k) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.servicePrice(run, k)}</button></article>`).join('')}</div>
       <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
   function renderCamp() {
@@ -2970,9 +3008,16 @@
     const L = C.relicLinks(id, { relics: run.relics, quirks: [], types: [], party: run.startId });
     return L.replaces ? `<p class="rnote"><b class="amb">Replaces</b> your ${esc(L.replaces)}.</p>` : '';
   }
+  /* What a fall of your piece costs (docs/SANITY.md 14), before the rout: in a descent only. */
+  function fallsLine(type) {
+    if (!run || run.mode !== 'run' || type === 'banner') return '';
+    const n = Run.tollNow(run, type);
+    const due = Run.effects(run).run.tideDue;
+    return `<p class="tip-falls">Falls: ${n ? `${n} sanity${due ? ', owed at the fight’s end if it stays down' : ''}` : 'nothing'}</p>`;
+  }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
-    return typeTip('player', u.type, `${quirkLines(u.quirks)}<p class="tip-kills">${kills(u, p)}</p>`);
+    return typeTip('player', u.type, `${quirkLines(u.quirks)}${fallsLine(u.type)}<p class="tip-kills">${kills(u, p)}</p>`);
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>');
@@ -3009,7 +3054,7 @@
         if (b) belief = `<div class="tip-sub">What the horrors think it is</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0.005).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(nm('player', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
       }
       return tipHead('you', unitSpr('player', p.type), 'Your ' + esc(pl('player', p.type)), `On ${where} · ${INFO[p.type].mover ? 'rank ' + INFO[p.type].rank : kindWord(p.type, 'player')}`)
-        + rulesList('player', p.type) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}<p class="tip-kills">${kills(u, p)}</p>`;
+        + rulesList('player', p.type) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
     }
     if (p.revealed || g.phase === 'over') return typeTip('enemy', p.type, `<ul class="facts"><li>${p.revealed ? 'Revealed' : 'Never revealed during the fight'}, on ${where}.</li></ul>${attackTip(p, null)}`);
     const mode = deduceMode(), b = playerBelief().pieces[p.id];

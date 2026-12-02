@@ -175,6 +175,13 @@ hr.rule {   /* only the separator: .rule also marks a rule's report line (ui.js)
 .sanbar .fill::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: #e6d2fa; }
 .sanbar.low .fill { background: #8f1f27; box-shadow: inset 0 2px 0 #ef7b72, inset 0 -2px 0 #5a1218; }
 .sanbar.hit { animation: hit calc(var(--tick) * 6) steps(6); }
+/* The sanity pass (docs/SANITY.md 14): the tube's brass notches (a quarter; the Lucid line) and its glass by the state. */
+.sanbar .notch { position: absolute; top: 50%; width: 6px; height: 24px; margin: -12px 0 0 -3px; background: var(--sk-tube-notch) no-repeat; background-size: var(--sk-tube-notch-size); image-rendering: pixelated; pointer-events: none; }
+.sanbar.mind-lucid .fill { background: #d9cfb2; box-shadow: inset 0 2px 0 #f4ecd6, inset 0 -2px 0 #8f8466; }
+.sanbar.mind-lucid .fill::after { background: #fff8e6; }
+.sanbar.mind-broken .fill { display: none; }
+.sanbar .crack { position: absolute; left: 30%; top: 50%; width: 10px; height: 24px; margin-top: -12px; background: var(--sk-tube-crack) no-repeat; background-size: var(--sk-tube-crack-size); image-rendering: pixelated; pointer-events: none; }
+body.infight .sanbar .notch, body.infight .sanbar .crack { height: 16px; margin-top: -8px; background-size: auto 16px; }
 @keyframes hit { 0%, 100% { transform: none; } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 /* Relics stand in small niches. */
 .relics { display: flex; gap: 2px; flex-wrap: wrap; }
@@ -806,6 +813,8 @@ body .spr.f2.blinker { display: none; }
 .wall-eye .spr { width: 100%; height: 100%; }
 /* Turned Eye (roguelike pass 6): an Eye turned on the horrors looks the other way. */
 .wall-eye.turned .spr { transform: scaleX(-1); }
+/* The stare (docs/SANITY.md 6.1): a staring Eye's lid is open, its violet iris on you. */
+.wall-eye .lid-open { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; background: var(--sk-lid-open) no-repeat; background-size: var(--sk-lid-open-size); image-rendering: pixelated; }
 .cell.eye { cursor: help; }
 /* Engineer's Kit (roguelike pass 6): a barricade stands on the floor's own tile; a square the kit may change is lit. */
 .barricade-art { position: absolute; inset: 4%; display: grid; place-items: center; z-index: 2; pointer-events: none; }
