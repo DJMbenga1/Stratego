@@ -1,0 +1,649 @@
+# The horrors' new AI: the final design
+
+> Copied into the repository on 2 December 2026 (the design's working files are kept in `docs/design-support/`: `ai-fast6.js`, `hsearch.js`, `bsearch.js`, `audit-ai2.js`, `audit-harness.js`, `STACKING-ARCH.md`, `modreads.txt`; line numbers refer to the commit named here, not to today's code).
+
+Written against the frozen copy at commit ba11ff1 (a frozen copy). Line numbers are that copy's. It draws on the three studies (the AI audit in `design/audit/`, the search study in `design/ai-fast6.js`, `hsearch.js` and `bsearch.js`, and the curve and depth study in `design/floorstats.js` and `design/runs/`) and on three competing designs:
+- Design 1, search first;
+- Design 2, judgement first: named layers and a skill ladder;
+- Design 3, a hybrid tuned for fun: temperaments, a planner and a gated search.
+
+**The spine is Design 2.** It has named layers on a corrected one-ply scorer, a skill ladder held as data, a budget counted in playouts so that every device picks the same move, a main-thread job sliced into the pause the game already has, the AI's own random stream, a layout library whose layouts have names, and a bot yardstick that stays frozen. I chose it because it fixes both of the owner's complaints at every skill level without any search, it can ship in useful pieces, and every knob is a number in a table.
+
+Grafted onto it:
+- from Design 1: the honest Perfect-Information Monte Carlo search (common random numbers, a quiet move and a guard move forced in as candidates, successive halving, a symmetric leaf evaluation), the moth's scouting value, the Terror hook by rule flag, and the per-Terror `+1` shape;
+- from Design 3: the search gated by situation at the middle skills, temperaments (masters have fixed ones), the phase changes Hunting and Holding, a small planner that answers the player's public relics, the "How they played" line on the end card, and the bench page for a phone.
+
+Section 10 lists every choice made on the owner's behalf.
+
+### The companion design, and who owns which number
+This file is built together with `design/TERRORS.md` (the Terrors, the unlocking, the host curve and the saves). A completeness review on 2 December 2026 reconciled the two. Where they touch, each number lives in one place only, and the other file points to it:
+
+| Subject | Owned by | The single source in code |
+|---|---|---|
+| The horrors' skill by floor, kind and Terror; temperature, noise, layers, search budget, `guardMs` | this file, 2.2 | `C.AI_SKILL`, `Run.aiProfile` |
+| The search (`js/search.js`), its stream, the sliced job on the main thread, the hourglass | this file, 3.11-3.12 | `FD.Search`, `Run.enemyThink` |
+| The Volume library, the Lullaby prior, `run.aiMemo`, `g.aiPlan` | this file, 3.3-3.5 | `C.HORROR_LAYOUTS`, `AI.weighBeliefs` |
+| What the player is told about how the horrors play (rules strip, floor card, studs, coach tips `volume_moves`, `temper`, `think`, `hunting`, How to play "How the horrors play") | this file, 4 | `C.AI_SKILL[k].say` |
+| AI targets and phone-cost targets | this file, 8 | `analyze.js --gate ai` |
+| The five Terrors, the reserves, unlocking, `meta.terrors`, `terror(run)`/`hasTerror` | TERRORS.md, 2 and 6 | `C.TERRORS`, `C.TERROR` |
+| The host curve (`SCALE_S`, `OVER_S`, `BOSSES[id].keep`, the 'squares' label, held levers) | TERRORS.md, 3.2 | `C.SCALE_S`, `C.OVER_S` |
+| Save versions and migration | TERRORS.md, 6 | `run.js` `migrate` chain |
+| Curve and ladder targets | TERRORS.md, 11 | `analyze.js --gate curve|ladder` |
+| **The build order across both files** | TERRORS.md, 10 | |
+
+TERRORS.md's earlier `C.BRAIN` tiers, Blob worker, "consider" plate, `cunning` tip and floor-card lines are withdrawn in favour of this file's ladder, sliced job, hourglass, `think` tip and `say` lines.
+
+---
+
+## 1. Goals, tied to the owner's words
+
+| The owner said (1 Dec 2026) | What this design does | Measured by (section 8) |
+|---|---|---|
+| "I want the AI to play better" (and earlier: "close to perfect", but honest) | The one-ply scorer loses its false incentives and gains expert habits, one layer each: guard the Volume, take free kills, the 7 fears the 1, read the clock, bluff, endgame technique, know the master's own twists. From the middle skills up, an honest search over worlds sampled from the horrors' own marks. | Against the frozen smart bot: unguarded-Volume turns 15% → ≤3%, certain kills taken 24% → ≥70%, timeouts 47% → ≤30%, and the player's win rate falls with every skill step. |
+| "their moths fly straight into my units without much thought, every time" | The 1000-point Volume lottery goes. A private placement prior reweights the horrors' copy of the marks. Information is valued by what it is worth. A moth carries a scouting value and a reserve value, must pass a probe gate, and keeps a late lane for the Lullaby. On at every skill level, Floor I included. | First moth attack on turn 1-2: 90% → ≤20% of fights. Moths dead by turn 3: 65% → ≤25%. Moth attacks won: 7% → ≥25%. |
+| "their 'flag' is always in the same spot" | The Volume is placed from a library of six named layouts. Layouts and columns used in recent fights are weighted down. Decoy nests, traps split between nests, and sentinels that stay still on purpose mean a still piece no longer points to the Volume. | Back row 100% → 55-80%. Trap beside the Volume 98% → 35-60%. Same column in consecutive fights ≤15%. The elimination rule's first pick at turn 20: 70% → ≤35%. |
+| "progressively harder as you descend" | One skill number from the floor, the kind of fight and the Terror. It picks a row of `C.AI_SKILL`: temperature, noise, layers and search budget. Masters always sit two steps above their floor's fights. Because the ladder does not saturate the way the host does (16 squares, printed armies), it keeps rising when the player's growth outruns the host. A companion stage applies the curve study's host fixes. | Controlled fights (fixed army): the player's win rate falls on every floor by ≥5 points, masters below ordinary fights on every floor. |
+| "Terrors … based on slay the spire's ascensions … up to Terror 5" | The Terror design owns the Terror list (TERRORS.md 2). This design gives it one hook: a Terror rule may carry `aiSkill: n` (every fight) or `aiSkillMasters: n`. **None of the five shipped Terrors carries it**: the skill already rises by floor at every Terror (TERRORS.md decision 2), and the hook is used only by the reserve "They Watch Closer" (`aiSkill: 1`), swapped in if a shipped Terror fails its gate. A hook, if used, buys thought, never knowledge. | The ladder test reaches skills 8-9; +1 skill lowers controlled win rates on Floors IV-VI by ≥5 points. |
+| Phone, file://, no build step | A budget counted in playouts. Search runs as a resumable job sliced into the pause the game already has (600-1350 ms), on the main thread, with a wall-clock guard. No worker is needed to meet the budget. A Blob worker is a measured fallback plan, not a stage. | Chromium at 4× CPU throttle: p95 think time ≤1.2 s at skill 7 and ≤1.6 s at skill 9. Longest main-thread chunk ≤50 ms unthrottled. |
+
+Standing rules kept: no caps on the player (every table here is a setting of the horrors' own); learn mainly by attacking (the horrors learn only as the player does); pieces never die between fights; a lost fight ends the descent; ranks 7 to 1; 8×8 boards; one doctrine and one track per expedition; pieces called by their role; the Lamplit Archive look; the 13-piece field cap and once-a-fight actions untouched.
+
+Non-goals:
+- no reading of hidden state;
+- no change to the player's pencil marks;
+- no new master actions (section 10, decision 9);
+- no change to the Terror list beyond the hook.
+
+---
+
+## 2. The shape: one scorer, named layers, a ladder, a gated search
+
+The horrors' policy is `AI.scoreMoves` (the fast port), corrected and extended by named layers. Each layer is a term or a filter in the score, or a step in setup, and has its own constant block at the top of `ai.js`. Skill decides which layers are on, the temperature, the noise and the search. One profile object carries it all:
+
+```js
+profile = { skill, temp, noise, layers: Set([...]), search: null | { when, playouts, minWorlds, plies, width, halving, playTemp, guardMs } }
+```
+
+### 2.1 Layers
+
+| Id | Name | What it does | First skill |
+|---|---|---|---|
+| `base` | Honest values | Lullaby placement prior, Volume worth 30, value of information, hard filters | 0 |
+| `moth` | Scouting economy | Scouting and reserve value, probe gate, late lane | 0 |
+| `setup` | Volume library | Named layouts, decoy nests, sentinels (3 layouts at skill 0, all 6 from skill 1) | 0 |
+| `guard` | Guard the Volume | Flat penalty from 0; the full exposure term from 1 | 0 / 1 |
+| `hunt` | Take what is known | Hide cost scaled by what the player knows; sure-kill bonus | 1 |
+| `seven` | The 7 fears the 1 | Double loss price, 1-danger at full weight | 2 |
+| `clock` | Tempo and the turn limit | Strength-share arithmetic: press when behind, hold when ahead | 2 |
+| `bluff` | Protect and bluff | Feint guards at decoys, bold cheap pieces, the hidden 7 kept hidden | 3 |
+| `memory` | The descent remembers | Lullaby squares seen earlier this descent lean the prior; horror layout memory | 3 |
+| `endgame` | Endgame technique | Hunter chosen per candidate, trade down when ahead, no repetition | 4 |
+| `twists` | Master play | Reads public twist counters (shuffle, mend, vigil, lamp, timer) | every master from skill 2 |
+| `temper` | Temperament | A per-fight weight set (section 3.9); masters have fixed ones | 1 (two temperaments at 0) |
+| `answers` | Planner | Answers to the player's public relics and doctrine (section 3.10) | 2 |
+| search | Honest PIMC | Section 3.11 | 3 |
+
+The moth fix, the flag fix and the flat guard are on at skill 0, so Floor I stops looking silly without being made much harder.
+
+### 2.2 The ladder: `C.AI_SKILL` (content.js)
+
+`skill = clamp(FLOOR[act] + KIND[kind] + terrorBonus(run, kind), 0, 9)`, where:
+- `FLOOR = [0, 1, 2, 3, 4, 5]` for Floors I to VI;
+- `KIND = { fight: 0, elite: 1, boss: 2 }`;
+- `terrorBonus` sums `aiSkill` over the run's Terror rules in force (`C.TERRORS.slice(0, Run.terror(run))`), plus `aiSkillMasters` on a master. It is 0 for the five shipped Terrors, so **the shipped game reaches skill 7 at most** (the Floor VI master), at every Terror. Skills 8 and 9 are headroom for the reserve "They Watch Closer" and are exercised by the ladder test.
+
+A quick fight (a preset) plays skill 4, and no Terror applies to it.
+
+Each row also carries `name` and `say`, the words the player is shown (section 4). This is the only table of the horrors' skill: TERRORS.md's floor-card line, the elite's and master's box, and the studs on the map all read it.
+
+| Fight | I | II | III | IV | V | VI |
+|---|---|---|---|---|---|---|
+| Ordinary | 0 | 1 | 2 | 3 | 4 | 5 |
+| Elite | 1 | 2 | 3 | 4 | 5 | 6 |
+| Master | 2 | 3 | 4 | 5 | 6 | 7 |
+
+| Skill | Plays at Terror 0 | temp | noise | Layers added | Search: when / playouts / min worlds / plies / width | Desktop ms (est.) |
+|---|---|---|---|---|---|---|
+| 0 | Floor I fights | 0.45 | 0.35 | base, moth, setup(3), guard(flat), temper(hungry, patient) | none | <1 |
+| 1 | Floor I elites, Floor II fights | 0.40 | 0.30 | guard(full), hunt, setup(6), sentinels, temper(all but cunning) | none | <1 |
+| 2 | Floor I master, Floor II elites, Floor III fights | 0.35 | 0.25 | seven, clock, answers, twists (masters), temper(all) | none | <1 |
+| 3 | Floor II master, Floor IV fights | 0.30 | 0.20 | bluff, memory | attacks / 12 / 2 / 4 / 4 | ~30 when it runs |
+| 4 | Floor III master, Floor V fights | 0.25 | 0.15 | endgame | attacks, volume, endgame / 24 / 3 / 4 / 5 | ~60 |
+| 5 | Floor IV master, Floor VI fights | 0.20 | 0.10 | (all) | all / 32 / 4 / 6 / 6 | ~120 |
+| 6 | Floor V master | 0.15 | 0.05 | | all / 48 / 4 / 6 / 8, halving | ~180 |
+| 7 | Floor VI master | 0.10 | 0 | | all / 64 / 5 / 6 / 8, halving | ~250 |
+| 8 | Terror headroom | 0.08 | 0 | | all / 80 / 6 / 6 / 8, halving | ~320 |
+| 9 | Terror 5, Floor VI master | 0.05 | 0 | | all / 96 / 8 / 6 / 10, halving | ~380 |
+
+- Elites play their skill with temp −0.05 and one more minimum world.
+- `when: attacks` means the search runs when any of the one-ply top 3 is an attack.
+- `volume` means a player mover stands within 3 squares of the horrors' Volume, or the guard term fired this move.
+- `endgame` means T < 15, or 10 or fewer movers alive in all.
+- Otherwise the one-ply choice is played.
+- `guardMs` is a wall-clock safety guard: 400 ms at skills 3-4 and 1600 ms at 5-9 (section 3.12). Tests and the bot pass `guardMs: Infinity`, so the count alone decides there.
+- Desktop costs use the fast scorer's 2.7-4.8 ms per 6-ply playout measured in Chromium. A phone is about 4× slower.
+
+`ai.js` loads before `content.js` (index.html:22-23), so it never reads `C`. `run.js` builds the profile and passes it in `opts.profile`. With no profile, `AI.chooseMove(view)` plays a fixed reference profile (skill 4 without search), which tests and the naive bot use.
+
+---
+
+## 3. What changes, and where
+
+### 3.1 Speed first: `js/ai.js` (no behaviour change)
+
+Port `design/ai-fast6.js` into `scoreMoves` and `beliefs` (about 170 lines):
+1. cache each piece's own-square `positional` and `threatAt`;
+2. use numeric keys instead of the string keys built in `out()`;
+3. build each side's half of the fight options from an occupancy grid, falling back to `Engine.fightOpts` when either side holds Pincer;
+4. store halves by content, with outcomes in `Int8Array` tables;
+5. keep per-piece (kind, p, mover, value) arrays;
+6. memoise `Deduce.ofView`, keyed by everything it reads, **the side included**, so the player's marks and the horrors' never share an entry.
+
+The study measured `scoreMoves` at 0.25-0.35 ms (it was 6-8 ms), with 0 mismatches on 90 real and 432 stress views and identical search moves. The smart bot speeds up 10-15× too, and that is what makes measurement affordable.
+
+### 3.2 Plumbing: `js/run.js`, `js/content.js`
+
+- **`content.js`**: add `AI_SKILL` (the ladder as data), `HORROR_LAYOUTS` (section 3.5), `TEMPERS` (section 3.9), `BOSSES[id].temper`, and `ANSWER_LINES` (section 3.10). Export them at :1394.
+- **`Run.aiProfile(run, f)`**: returns the profile from `f.kind`, `run.act`, the master id and the Terror rules in force, read through `Run.terror(run)` (TERRORS.md 6, built in the first pass, so this never reads `run.depth`). It stores `f.skill` on the fight at `setupFight`, so a mid-fight save keeps its skill. It is exported, and telemetry and the bot read it.
+- **The AI's own stream**: `aiRng = Engine.makeRng(hashOf(f.seed, g.turnCount, g.moves.enemy, 'ai'))`, never `rngOf(run)`.
+  - The AI's choices no longer move the run's stream, so rewards and maps do not depend on how the horrors played.
+  - A mid-fight reload gives the same horror move.
+  - Setup uses `Engine.makeRng(hashOf(f.seed, 'setup'))`.
+  - The bot may still pass its own `rng`.
+  - `f.seed` already exists (run.js:733) and is copied to `g.seed` (run.js:797). `hashOf` is new: a small FNV-1a mix of its arguments, exported as `Engine.hashOf` so `search.js` and the bot share it.
+  - If `f.seed` is missing (an old save), derive one from `rngOf(run)` once at `lockLineup` and store it on `f`.
+  - The other callers of `rngOf(run)` for setups move too: the player's reshuffle (run.js:840) uses `hashOf(f.seed, 'shuffle', n)` with `n` the shuffles so far, and the quick fight (run.js:1637-1638) uses its own seed. This is the stream TERRORS.md relies on; it defines no other.
+- **`lockLineup` (run.js:809-823)**:
+  - the horrors' line becomes `const hs = AI.chooseHorrorSetup(g, 'enemy', setupRng, { wall: f.wall, profile, memo: run.aiMemo, temper })`; then `Engine.placeArmy(g, 'enemy', hs.layout)`, then `g.aiPlan = planFor(g, hs.plan)`, mapping squares to the placed horror ids;
+  - the player's line at :816 calls `AI.chooseHorrorSetup(g, 'player', …)` for the default layout (decision 4), with `{ classic: true }` on the first fight of the first descent. `run.js` cannot read `meta` (it lives in ui.js), so `startRun` passes `Run.newRun({ …, firstDescent: meta.runs === 0 })`, stored as `run.firstDescent`, and `lockLineup` uses classic when `run.firstDescent && run.stats.fights === 0`. The bot passes it through `cfg` too.
+- **`Run.enemyThink(run)`**: returns a job `{ step(ms), done, result }`.
+  1. `chooseAction` and `chooseTrade` come first, as at run.js:1059 today; a chosen action makes the job done at once.
+  2. Otherwise the job runs the profile: one-ply, or `Search.job` when the profile's `when` holds.
+  3. `Run.enemyCommit(run, job)` checks the move against `Engine.legalMoves` on the live game and falls back to `AI.chooseMove` if it is illegal. It then calls `act(run, move, estimate)` as today, and puts `ev.ai = { skill, temper, phase, searched, playouts, ms, cut, why }` on the event. `why` is one of kill, probe, hunt, guard, hold, plan, clock, quiet.
+- **`Run.enemyMove(run, rng)`** keeps its signature. It runs the job to completion synchronously, so Node, the tests and the bot get the identical move.
+- **`endFight`** writes the descent memory (section 3.5) and `summary.howTheyPlayed` (section 4).
+- **The view**: add `strength` (both sides' fielded strength, `s.strength`) to `VIEW_TOP` (engine.js:1469). It follows from the public armies and risings, and adding it lets the AI call the engine's own share arithmetic. Export `Engine.shareOfView(view, side)`, built from `view.strength`, `view.armies` and `view.falls`. A test checks it equals `strengthShare(g, side)` on 300 positions.
+
+### 3.3 `base`: honest values (ai.js `weighBeliefs`, `scoreMoves`)
+
+**The Lullaby placement prior.** `AI.weighBeliefs(view, belief, profile, memo)` returns a reweighted copy of the Deduce marks. It is used only inside the AI, and Deduce is untouched.
+
+For each hidden, living player piece `i` with marginals `p_i(t)`, the weight `w_i` is the product of:
+- **row**: back row 1.0; front row with a lake directly ahead (from `lakeGrid`, never a hard-coded list) 0.5; open front row 0.15;
+- **corner**: 0.8;
+- **still neighbours**: `1 + 0.25 ×` the unmoved hidden friendly neighbours, at most 1.75. This term is off when `view.mods.player.unreadable` (the Asylum blanks the moved flags; engine.js:1517). That is the doctrine's point, and it is not to be "fixed";
+- **memory** (layer `memory`): 1.5 on a square where the horrors' view showed the Lullaby in an earlier fight of this descent, and 1.2 one column off. Squares are mirrored to this board's rows from the player's side.
+
+Then:
+- `p'_i(banner) = p_i(banner)·w_i / Σ_j p_j(banner)·w_j`;
+- every other kind is scaled: `p'_i(t) = p_i(t)·(1 − p'_i(banner))/(1 − p_i(banner))`;
+- a piece with `p_i(banner) ∈ {0, 1}` is left as it is.
+
+Every weight is positive, so **the support never changes**: no kind is made possible or impossible (tested). The row weights match the library's own marginal (section 3.5). The player's Shuffle draws from that library, so the prior is public behaviour anyone could count.
+
+**Volume worth.** At ai.js:143 and :285 the capture counts `VOLUME_WORTH = 30` in an attack's expected value. The value 1000 is kept only where `p' = 1`.
+
+**The lottery gate** (from Design 2). When `p'·30` is more than 60% of an attack's positive score, the attack needs `p' ≥ τ(t) = 0.25 − 0.13·min(1, turnCount/45)`; otherwise the Volume term is dropped for that move.
+
+**The value of information** replaces `h·0.55 + (pv ≤ 2 ? 0.4 : 0)` at ai.js:293-294:
+- `VOI(q) = 0.5 · (1 − p'_q(banner)) · Σ_t p_q(t)·|min(val_t,7) − μ_q| · prox(q)`, where `μ_q = Σ_t p_q(t)·min(val_t,7)`;
+- `prox(q) = 1 + 0.5·[q within 2 of my 6, my 7 or my Volume] + 0.3·[q has moved]`.
+
+So a piece narrowed to "a 2 or a 1" is barely worth probing, and one that may be a 7 or a 2 beside my officer is worth a great deal. The flat bonus for a cheap attacker goes.
+
+**The pull toward unmoved pieces** at ai.js:243 (`dq.banner·2.2·w`) uses `p'` and drops to 0.8. The `endgame` layer and the Hunting phase raise it again toward the top candidate.
+
+**Hard filters**, applied before choosing:
+- F1: an attack whose chance to win or tie is 0, whose VOI is 0, and whose attacker cannot draw back;
+- F2: an attack by a known weaker piece on a revealed stronger one, unless it draws back.
+
+Both lift if they would leave no legal move.
+
+**The 7, cautious at every skill**: on attacks into hidden pieces, the 7's loss multiplier at ai.js:287 is 1.6 below skill 2 (and 2.0 from `seven`).
+
+### 3.4 `moth`: the scouting economy (`makeValuer`, `score`)
+
+- **Value**: `val(runner) = 1.6 + 0.8·min(1, hiddenOpp/10) + 1.4·reserve`. `reserve` is 1 for the side's last moth (the last two from skill 3) while no Lullaby candidate has `p' ≥ 0.6` and an open or opening lane to the player's back row exists.
+- **Probe gate**: a moth attack on a hidden piece must beat the best quiet move by a margin of 0.6 at skill 0, 0.3 at skill 2 and 0 from skill 5, after the moth's loss is counted at its full new value. It is exempt when:
+  - the target is a revealed piece it beats (striker);
+  - the target's `p' ≥ τ(t)` (hunter: the late lane, scored at full Volume worth);
+  - the target can reach a horror officer or the horrors' Volume within 2 moves (screen);
+  - the clock layer is pressing (section 3.7).
+- **Seers before moths**: the horrors' 2-seers draw back from a lost attack (`Engine.drawsBack`), so `safe` already zeroes their loss. The new VOI makes that edge count, and probes shift to them.
+- **Screen**: a moth standing in an open lane in front of its own Volume is charged 1.0 for leaving while a player mover stands within 4 squares.
+- **The reserve moth** carries a stay cost of 0.6 for crossing the centre before turn 30 (from the plan, section 3.5).
+
+### 3.5 `setup`: the Volume library (new `AI.chooseHorrorSetup`; `C.HORROR_LAYOUTS`)
+
+`chooseHorrorSetup(s, side, rng, opts) → { layout, tpl, plan }`. The old `chooseSetup` stays exported unchanged, as `{ classic: true }` and for old callers and tests. In the table, rows count from the side's own back row.
+
+| Layout (`tpl`) | Volume | Traps | Other | Weight, Floor I → VI |
+|---|---|---|---|---|
+| **Keep** (today's) | back row, inner | beside or in front | a piece in front | 0.30 → 0.15 |
+| **Corner** | a back corner | on one or both of its neighbours | the remaining neighbour a sentinel | 0.20 |
+| **Lake shadow** | a front-row square with a lake directly ahead | one beside it | the back square behind it a sentinel | 0.20 where the board has one, else shared out |
+| **Open guard** (skill ≥1) | back row, no trap beside it | all traps in a decoy nest ≥3 columns away | two sentinels beside it, one a 5+ if fielded | 0.10 |
+| **Twin nests** (2+ traps) | back row, inside one nest | split between two nests ≥3 columns apart | the other nest holds a still decoy (a 1, a 2 or a 3) | 0.15 |
+| **Buried** (Floor IV+, and wall masters) | back row | both sides and in front | | 0.10 |
+
+- At skill 0 only Keep, Corner and Lake shadow are drawn.
+- Wall masters (`opts.wall`: the Curator, the Lodger) draw only from Buried, Corner with both neighbours trapped, and Lake shadow with its trap. With 3 or more traps, one goes to a decoy nest.
+- **Memory**: the layouts of the last two fights are weighted ×0.4. Columns within one of the last fight's Volume column are weighted ×0.3.
+- **The player's public army** (`view.armies.player`): 3 or more moths raises Buried and Corner ×1.5; no 3s left raises Twin nests ×1.5.
+- **After the Volume and traps**, as today: cover open lanes in the front row (prefer moths at 0.3, not 0.6), with 3s and seers behind.
+- **Roles in the plan**:
+  - sentinels: 1 at skill 0, 2 at 1-3, 3 at 4+, chosen beside the Volume or a decoy nest, never the 7;
+  - decoy: the still piece in a twin or open nest;
+  - reserve: one moth, from skill 1;
+  - volume: the Volume's id.
+- **Stay costs** in `score`: a sentinel 1.5 and a decoy 3.0. Both fall to 0 when a player mover stands within 2 squares, from turn 40, or in Hunting, Holding or the endgame.
+- **The aim**: at turn 20, at least 3 hidden horror pieces that never moved stand on the back row.
+- **`g.aiPlan = { tpl, volume, roles: {id: role}, nests, lane, temper, hist: [last 8 move keys], bold: [] }`** holds only the horrors' own ids. `Engine.viewFor` never copies it. It reaches the AI as `opts.plan`, exactly as the horrors' own types already do.
+- **`run.aiMemo = { v: 1, vols: [{floor, board, tpl, r, c}] (last 4), lull: [{board, r, c}] (last 6), tempers: [last 2] }`**. `lull` records the Lullaby's square only when the horrors' view showed it (a fight revealed it, the tide, a rule, or it was taken).
+
+### 3.6 `guard` and `hunt`
+
+**The player-knowledge model** (shared by guard, hunt and bluff):
+- `AI.playerKnows(view)` runs `Deduce.ofView(publicViewOf(view))`, where `publicViewOf` builds the player's view of the horrors' pieces from public fields only: moved, movedFar, far, steps, revealed, seen, the falls and the army counts. Unrevealed types are set to null.
+- The player's own facts (relics) are not in the horrors' view and are left out, so the model can only underestimate what the player knows. That is safe and honest.
+- It is memoised with the fast port's key.
+
+**Guard**:
+- Flat (skill 0+): −0.8 when no horror mover stands beside the Volume and a player mover stands within 3 squares.
+- Full (skill 1+): `exposure` is the sum, over player pieces that may be movers and could reach a square beside my Volume next turn (`Engine.stepReach`, clear lines, `twoSteps`), of the marks' chance that the piece has that reach. A move is charged `(exposure_after − exposure_before)·30·0.5·K`, where K is the player model's `p(Volume)` on my Volume, floored at 0.15.
+- `AI.bannerExposed` and `AI.openLanes` (ai.js:87-97) do the line test.
+
+**Hunt**:
+- The hide cost at ai.js:295 becomes `HIDE_COST[type] · H_player(p)/H_max`.
+- The target square's danger weight at ai.js:231 becomes `0.45 + 0.40·knownness`.
+- A certain capture of a revealed player piece earns +0.5 when the danger at the destination is under 0.3.
+
+### 3.7 `seven` and `clock`
+
+**Seven**:
+- The 7's loss multiplier is 2.0.
+- Its revealed 1-danger factor in `threatAt` is 1.0.
+- A quiet move that ends beside a hidden player mover with `p(1) ≥ 0.10` costs `p(1)·11` while the player's 1 is alive.
+- Once the falls show the 1 gone, the 7's AGGRESSION doubles and these terms vanish.
+
+**Clock**:
+- `T = maxTurns − turnCount`; the shares come from `Engine.shareOfView`.
+- Behind (`share_me ≤ share_opp`) with T < 15: positive attack EV and AGGRESSION × `(1 + (15 − T)/10)`, the hide cost halved, the probe gate off, and `+20·Δshare` for a fight that moves the shares.
+- Ahead: loss terms ×1.5, and +0.3 for quiet moves near my own Volume. This is the Holding phase.
+- A master that wins by a timer (the Climber's 40 turns, a public twist) is always treated as ahead, with the guard term doubled.
+
+### 3.8 `bluff`, `endgame`, `twists`
+
+**Bluff** (skill 3+):
+- Feint guards: the guard pull applied at 0.6 to each decoy nest, so guarding does not point at the real one.
+- A bold cheap piece: a hidden horror worth 2.5 or less that the player model still sees broadly (H ≥ 1.5 bits) gets +0.15 a step toward a revealed player piece worth 5 or less, once a fight per piece. It stops when adjacent, where `base` decides whether to attack.
+- The hidden 7's hide cost rises to 2.5 while the player's 1 is alive and unknown.
+
+**Endgame** (skill 4+): it begins when either side has 5 movers or fewer, or from turn 40.
+- The hunter: the cheapest mover that beats the top Lullaby candidate's likely kinds, a 3 when `p(mine) ≥ 0.25` on the candidate or its path. It earns +0.4 per square closed on its BFS path.
+- Trade down only when the trade raises my share lead.
+- −0.5 for recreating a position seen twice (`aiPlan.hist`).
+
+**Twists** (every master from skill 2), from public counters (`view.twists`, `view.moves`, `view.wake`):
+- the turn before the master's own shuffle (the Lodger, the Sleeper, the Mare): hide cost 0, and +0.3 for using pieces the player already knows;
+- within 2 turns of a mend (the Restorer, the Unpicker): loss terms ×0.8;
+- a piece just named by a vigil or the lamp (public as revealed): +0.4 for attacking it at EV ≥ 0;
+- a timer master holds.
+
+### 3.9 `temper`: temperaments and phases
+
+A temperament is a weight set chosen once per fight on the setup stream. It is not a script.
+
+| Temperament | Plan | Weights |
+|---|---|---|
+| **Hungry** | press one lane (the open column with the most unmoved player pieces) | AGGRESSION ×1.4 in the lane; officers +0.3 per row advanced in it; the lane gets an officer at setup |
+| **Patient** | fortress | −0.3 for a mover ending more than 3 rows from home; attacks on pieces that have crossed the gap ×1.3; strongest clock weights |
+| **Cunning** | bait | one horror 4 or 5 is bait: +0.5 for standing one square ahead of a hidden 6 or 7; the officer behind it +2 for striking whatever took the bait |
+| **Searching** | probe | VOI ×1.5 for cheap pieces; moths only as hunters or strikers; officers wait for knowledge |
+
+- **Ordinary fights** draw from `C.TEMPERS[t].w[floor]`. Floor I is mostly Hungry and Patient. The last two temperaments of the descent are weighted ×0.4.
+- **Masters** have fixed temperaments (`C.BOSSES[id].temper`): the Curator patient, the Watchman searching, the Restorer cunning, the Lodger cunning, the Vigil cunning, the Follower hungry, the Mourner patient, the Unpicker patient, the Climber patient, the Moth-Mother hungry.
+- **The Sleeper and the Mare** take *mirror*, which answers the expedition's doctrine:
+  - Formation → searching;
+  - the Pack → patient;
+  - Tunnels → patient;
+  - Every face a lie → searching;
+  - the tide → hungry;
+  - Unreadable → cunning;
+  - the Engine → hungry.
+- **Phases**, worked out from the view each move:
+  - opening: the first 6 horror moves;
+  - middle: the default;
+  - **Hunting**: 3 or fewer Lullaby candidates with `p' > 0.15`, or T < 15 while behind;
+  - **Holding**: T < 20 while ahead, or a timer master's limit is near.
+  - The report line says once "The horrors begin to hunt." or "The horrors hold what they have."
+
+### 3.10 `answers`: the planner (a short table in ai.js)
+
+`view.mods.player` is public, and the scorer already reads it through `fightOpts` for ties, Formation and Pincer, so those need no answer. The planner answers only what the one-ply scorer cannot see:
+
+| Player mod | Answer |
+|---|---|
+| shellGame, counterintel | VOI ×0.6 (what is learned may be hidden); certain kills on revealed pieces +1 |
+| falseColors, masks (public counts) | an officer is charged 1.0 for attacking a start face when a moth or seer could probe it first. Faces are still believed in the marks. |
+| lanternBack | probes are not punished: guard term ×1.3, Cunning's bait off |
+| elasticDefense | prior neighbour weight ×0.8; Lullaby hunting from 3+ squares |
+| unreadable | VOI ×1.4; Searching more likely |
+| conscription | kills of 1s and 2s worth ×0.6 |
+
+`aiPlan.answers` lists the mods that changed a weight this fight, and only those are shown on screen. Each entry is checked at build time against the mod names in `rules.js`. If an id has been renamed by the stacking work, the answer reads the stacked count (more copies, a stronger answer: VOI ×0.6^n).
+
+### 3.11 The search: new `js/search.js` (FD.Search, UMD, after ai.js)
+
+This is `hsearch.js` and `bsearch.js` made into a module, taking a view only.
+- **`Search.job(view, profile, plan, rng)`** is resumable. `step(ms)` advances playouts **one ply at a time**, so a chunk never runs past one ply. `best()` returns the move.
+- **Candidates**: the top `width` from `AI.scoreMoves` (noise off), plus two forced entries: the best quiet move and the best Volume-guarding move. A moth attack must then beat the safe move inside the worlds. Hard-filtered moves are never candidates.
+- **Worlds**: `sampleWorld(view, weighted, rng)` draws the Lullaby first from `p'`, then each other hidden player piece from the weighted marks, within the public army counts. It builds the world with `worldFromView`, using view fields only:
+  - facts and zones are the horrors' own;
+  - the player's withdraws and moveOnce are guessed from public mods;
+  - `ruleRng` and `rngState` are reseeded from the search stream;
+  - `history` is empty, so the Asylum's movement cannot be rebuilt;
+  - a masked piece keeps its face unless the marks doubt it (False Colors);
+  - hidden abilities are `[]` until a fight has shown them.
+- **Playouts**: D plies. Each side plays `AI.chooseMove(viewFor(world, side))` at the profile's `playTemp` (0.3 at skill 3, 0.25 at 4-6 and 0.2 from 7), noise off. Each side sees only its own view of the world, so hiding keeps its value. The engine runs every twist, wake, tide and timer in the world. **Common random numbers**: one playout seed per world, shared by every candidate.
+- **Leaf**: `AI.evaluate(world, 'enemy')`, symmetric, moved from `tools/playbot/players.js:40` without the player's run-level costs:
+  - terminal: win +100, loss −100; a draw +60 for the horrors, because a draw ends the descent;
+  - material by `val`;
+  - +0.3 for each hidden own officer of rank 5+;
+  - moths at their scouting value;
+  - own-Volume safety: − for each opposing mover with a clear line, or a path of ≤2, to my Volume;
+  - pressure: + my movers' closeness to the world's Lullaby;
+  - clock: if T ≤ 20, `+(1 − T/20)·40·(share_me − share_opp)`;
+  - a waking master is worth + in proportion to the turns left.
+- **Choice**: the mean over worlds, plus 0.25 × the one-ply score, at temperature `profile.temp × 0.5`. With `halving`: all candidates × 2 worlds, then the best half × 2 more, and so on to 2, within the playout count.
+- **Fallback**: if no world can be sampled, or `guardMs` passes before every surviving candidate has 2 worlds, the one-ply move is played and `cut` is set.
+
+### 3.12 The phone: `js/ui.js` (ui.js:440-455)
+
+- **The budget is a count, not a clock.** Every device picks the same move from the same stream whenever the guard does not trip. `guardMs` is a safety net only, and every trip is counted in `ev.ai.cut`.
+- **`enemyTurn` becomes two steps**:
+  1. When the player's move is handled, start `Run.enemyThink(run)` and step it in 10 ms slices with `setTimeout(0)` between them.
+  2. Commit when both the job and the existing pause (600, 1100 or 1350 ms) are done.
+  - A result whose `fightToken` is stale is dropped. `ui.busy` covers the whole think.
+  - After a reload, ui.js:1360 restarts the turn, and the private stream gives the same move.
+- **The thinking line**: if the job outlasts the pause by 400 ms, the report line reads "The horrors weigh their move." under a still brass hourglass (`--sk-think`, drawn in `skin.js`, 2 CSS px a pixel, lit from the top left, added to `tools/skin-preview.html`). It does not move. This is the only "thinking" sign: TERRORS.md's "The horrors consider" plate is withdrawn.
+- **Input while thinking**: `ui.busy` already blocks board moves. The rules strip (T), the army tab (P), Esc and the tips stay live; Abandon (A) cancels the job by bumping `fightToken`. A test checks that pressing every key in `FIXED_KEYS` during a think neither throws nor moves a piece.
+- **`tools/ai-bench.html`** runs the search on six fixed views (from `design/views.json`) at skills 3, 5, 7 and 9 and prints ms per move. The owner can open it from GitHub Pages on his phone.
+- **Not built**: a Blob Web Worker. The study measured that it works on file://, in the bundle and in a sandboxed iframe. It is the fallback plan if the throttled p95 misses its target after the slice and the counts have been tuned (section 9, risk 3).
+- **`tools/build-artifact.js`** adds `js/search.js` after `js/ai.js`, as does `index.html`.
+
+---
+
+## 4. How a player sees it (the Lamplit Archive)
+
+- **The rules strip** (ui.js:1081 `rulesBox`) gains one line under the doctrine, headed **How they play here**:
+  - the temperament on a small iron plate with its 16×16 pixel glyph (Hungry, open jaws; Patient, a shelf stack; Cunning, a palm-up hand; Searching, a shuttered lantern; Mirror, a cracked glass);
+  - a row of ten iron studs with the lit ones in brass (`--sk-stud-on`, `--sk-stud-off`);
+  - the skill's `say` line (listed under "The `say` lines" below; one table for the strip, the floor card and the boxes);
+  - one "They know your …" line per answered relic (`C.ANSWER_LINES`).
+  - It is shown on the lineup step too, so the lineup can answer it. At 390 px it wraps under the doctrine with no horizontal scroll.
+- **The map and the floor card**: each floor's card (ui.js:916 `floor-intro`) gains one line, "How they play here:", with the studs for the floor's ordinary fights and that skill's `say`. An elite's and a master's node title and box add "It plays a step sharper" (elite) or "two steps sharper" (master), with their studs. This replaces TERRORS.md's `FLOOR_RULES` lines ("rash", "wary"…), which are not built.
+- **The `say` lines** (`C.AI_SKILL[k].say`, rules-first, the highest band reached is shown):
+  - 0: "They scout with care and hide their Volume anew each fight."
+  - 1: "They guard their Volume and take what they know."
+  - 2: "They count the turns and fear your 1."
+  - 3-4: "They look ahead before they strike."
+  - 5-9: "They weigh every move."
+  - a master adds: "This master knows its own twists."
+- **The end card** (ui.js:1679 `renderOver` and the fight summary) gets one line, "How they played", for example: "Patient. Their Volume stood in a corner behind two traps. The nest at f1 was a decoy." The fight is over, so nothing is given away.
+- **"Show what the horrors believe"** (settings, ui.js:1727, 1909) shows the weighted guess under the sub-head "Their guess (they weigh where your pieces stand)". The player's own marks remain Deduce's.
+- **Coach tips** (ui.js:50 `TIPS`), each shown once, Stratego first:
+  - `volume_moves` (first battle): "The horrors hide their Volume in a new place each fight: the back row, a corner, behind water, or among traps. Some of their pieces stand still on purpose."
+  - `temper` (first fight with the line shown): "Every host has a temperament, shown under How they play here. Hungry hosts come down one lane; patient ones wait for you."
+  - `think` (first fight at skill 3+): "These horrors look ahead, using only what they have seen of your pieces. Hide what matters; show what misleads." (This replaces TERRORS.md's `cunning` tip.)
+  - `hunting` (the first Hunting phase): "They think they have narrowed down your Lullaby. Guard it, or let them strike a decoy."
+- **How to play** (ui.js:1743) gains a short section, **How the horrors play**, in five lines:
+  1. They never see your hidden pieces. They keep pencil marks as you do, and learn as you do, by attacking.
+  2. They guess your Lullaby is at the back. A Lullaby behind water is a fair bluff.
+  3. Their Volume may be anywhere in their two rows, and a still piece is not proof.
+  4. Each host has a temperament. Near the turn limit they count the strength left.
+  5. They think harder on deeper floors and in elites' and masters' fights; each floor's card shows how hard. They never cheat.
+  
+  It sits next to TERRORS.md's "Going deeper" section (which covers the host's strength and the Terrors), and neither repeats the other.
+- **No new keys.** The rules strip already opens with T.
+- **Art** (all in `js/skin.js`, each shown in `tools/skin-preview.html`, no gradients, glows, rounded corners, emoji or unicode): `--sk-stud-on` and `--sk-stud-off` (5×5 art pixels), five temperament glyphs at 16×16 on the existing iron plate (`--sk-temper-hungry`, `-patient`, `-cunning`, `-searching`, `-mirror`), and the hourglass `--sk-think` (12×16). No sprite in `js/art-*.js` changes.
+- **Lore** is one clause per temperament, at most.
+
+---
+
+## 5. Rules for honesty (each is tested in section 7)
+
+1. **Views only.** Every AI and search entry point takes `Engine.viewFor(g, 'enemy')`, plus the horrors' own `aiPlan` and the `run.aiMemo` of what their views showed. No AI function receives `g`.
+2. **Indistinguishability.** Two games with the same horror view but different hidden player kinds give the same setup, move and search result for the same stream, at skills 0, 4, 7 and 9.
+3. **The pencil marks never lie.** Deduce is unchanged. The prior only reweights inside Deduce's support. The memo is keyed by side. `Deduce.ofView(viewFor(g,'player'))` is identical before and after every horror move.
+4. **The prior uses only public behaviour**: square geometry, the player's moved and far flags, the library's own odds (which the player's Shuffle uses), and Lullaby squares the horrors' view showed earlier this descent.
+5. **Sampled worlds are reseeded**: the horrors cannot see the future of a shuffle, a vigil or the tide.
+6. **Unreadable stays unreadable**: no history in worlds, and the neighbour prior is off.
+7. **Owner-only rules stay hidden**: a test fails if the AI reads a mod or use whose rule is `seen: 'owner'`.
+8. **The plan is the horrors' own**: `aiPlan` holds no player id and is never in the player's view or drawn on the board before the end card.
+9. **Skill buys thought, never facts.** A Terror that reveals the player's pieces does it through `Engine.callOne`, which marks the reveal in both views.
+10. **The AI's stream is its own**: it never draws on the run's stream during a fight.
+
+---
+
+## 6. Data and saves
+
+| Where | Field | Made |
+|---|---|---|
+| `content.js` | `AI_SKILL`, `HORROR_LAYOUTS`, `TEMPERS`, `BOSSES[id].temper`, `ANSWER_LINES` | static |
+| `run` | `run.aiMemo` (section 3.5) | on first use |
+| `run.fight` | `f.seed` if missing | at `lockLineup` |
+| `run.fight.game` | `g.aiPlan` | at `lockLineup` |
+| view | `strength` | engine |
+
+- **No VERSION bump of its own** for the AI. Every field is optional. `sanitize` (run.js:46) drops a malformed `aiMemo` or `aiPlan`, and a missing `f.skill` is recomputed by `Run.aiProfile`.
+- A mid-fight save with no plan is played with no roles: weaker, but legal.
+- The Terror pass bumps VERSION first (TERRORS.md 6, the version chain shared with the Ordeals and Stacking designs); these fields ride inside whatever version is current when they land, and need no migrate step.
+- `meta` gains only the new tip ids.
+- **Seeds**: the private stream and the new setups change what a seed gives. HANDOFF says so.
+
+---
+
+## 7. Tests (`npm test`; search tests use tiny counts so the suite stays quick)
+
+`npm test` runs an explicit list of files (package.json's `test` script), not a glob. **Every new test file below, and TERRORS.md's `terror.test.js` and `curve.test.js`, is added to that list in the stage that writes it**, or it never runs. Stage-end checks also open the bundle (`npm run build`, then `dist/none-of-us-may-wake.html` from file://).
+
+`test/honesty.test.js` is one file shared by both designs: it holds tests 3-7 here and TERRORS.md 7's honesty items (the views-only check on every path including Terror 5, and a seeded `Sim.playDescent` at Terror 3 that gives identical results twice). TERRORS.md does not write a second file of that name.
+
+**`test/ai-fast.test.js`** (stage 1)
+1. The fast `scoreMoves` against a frozen reference copy (`test/fixtures/ai-ref.js`, ba11ff1's ai.js) on 60 recorded views (`test/fixtures/views.json`, from `design/views.json`) and 100 generated stress views, with the profile set to the reference: 0 mismatches at 1e-9.
+2. The Deduce memo never serves one side another side's entry.
+
+**`test/honesty.test.js`**
+3. Indistinguishability: 300 positions from seeded fights. Re-deal the player's hidden kinds to another arrangement the horrors' view allows, at skills 0, 4, 7 and 9, and compare `chooseHorrorSetup`, `chooseMove`, `Search.job(...).best()` and `chooseAction`.
+4. Proxy the view to log every key read: no hidden field and no owner-only mod is read.
+5. Prior support: for 300 views, the support equals Deduce's, the `p'(banner)` sum to 1 while the Lullaby is hidden, and known pieces are unchanged.
+6. The marks are untouched across a whole fight played by skill 9.
+7. `aiPlan` holds no player id; `viewFor(g,'player')` has no `aiPlan`; a fight screen render contains no role.
+
+**`test/horrors.test.js`** (constructed positions, each with its stream set)
+8. Moths: in 200 fresh Floor I fights at skills 0, 3 and 7, a moth attacks an unmoved hidden piece on the horrors' first move in ≤10%. A moth beside a revealed player 5 never attacks it. The last moth stays home with no candidate above τ, and flies a clear line at a candidate with `p' ≥ 0.3`.
+9. Free kill: a revealed player 2 beside a hidden horror 5 with nothing covering it is taken at skill 1 and up.
+10. The 7: a revealed horror 7 does not step beside a moved hidden piece with `p(1) ≥ 0.3`, and may once the 1 is in the falls.
+11. Guard: the only piece in front of the Volume does not leave while a player moth faces it in that column (skill 1+).
+12. Clock: at turn 55, behind, a positive-EV attack is taken; ahead, a coin-flip attack is declined. Attacks are at least 1.5× more frequent at turn 50 behind than at turn 10.
+13. Endgame: with 4 movers each, the hunter's path shortens over 5 moves.
+14. Answers: with Shell Game a revealed weaker piece is struck that turn; with False Colors an officer does not attack a start face that a moth could probe.
+
+**`test/setup.test.js`**
+15. 2,000 setups per board (all 18 floor boards), wall on and off:
+    - legal (`placeArmy` does not throw), and lanes covered;
+    - back row 55-80%;
+    - corners together ≥10%;
+    - no column above 25%;
+    - no square above 15%;
+    - a trap beside the Volume 35-60%;
+    - each layout appears where its board allows;
+    - wall masters wall;
+    - the same stream gives the same layout.
+16. Memory: over 200 two-fight sequences, the second Volume shares the first's column ≤15%.
+17. `{ classic: true }` reproduces today's distribution exactly.
+
+**`test/search.test.js`**
+18. The search always returns a legal move, is deterministic for a stream and count, and gives the one-ply move at count 0. It handles an armed extra move, Forward! and a master waking mid-playout. With a mocked clock it falls back past `guardMs` and sets `cut`. `chooseAction` and `chooseTrade` still come first.
+19. `Run.enemyThink` stepped in 10 ms slices gives the same move as `Run.enemyMove`.
+20. `Engine.shareOfView` equals `strengthShare` on 300 positions.
+
+**Ladder and data**
+21. `AI_SKILL`: temperature never rises, each skill's layers include the one before, the skill never falls with floor, kind or Terror, a master is at or above its floor's fights, and the clamp holds.
+
+**Saves**
+22. A mid-fight save without `aiPlan` resumes and plays. A garbage `aiMemo` is dropped. A save made mid-think (the job not committed) resumes on the horrors' turn and plays the same move as an unbroken run.
+
+**Words and screen**
+23. `C.AI_SKILL[k].say` exists for every row; the floor card, the rules strip and a master's box print the line of the fight's own skill; no printed line names a number from `C.AI_SKILL`.
+24. Every coach tip id added here (`volume_moves`, `temper`, `think`, `hunting`) is in `TIPS` and fires once; How to play contains the "How the horrors play" heading.
+25. Every new `--sk-*` token named in section 4 is defined by `skin.js` and appears in `tools/skin-preview.html` (a string check, as the existing skin tests do).
+
+**Existing tests to update**: run.test.js:308-320 (masters set up at every skill), and any seed-pinned horror moves in tempo.test.js, wake.test.js and bot.test.js. The deception tests rerun unchanged: masks must still fool.
+
+**Browser check** (`tools/browser-check.js`, Playwright with the preinstalled Chromium, not in `npm test` and not a package dependency; one script shared with TERRORS.md 7's screenshots of the seals, the set-out sheet and the HUD tag), on file://index.html and on the bundle:
+- 40 horror moves on Floor VI at skill 7 and at skill 9 under `Emulation.setCPUThrottlingRate` 4;
+- p95 think time, the longest chunk (PerformanceObserver long tasks), and cut rate;
+- the board stays responsive;
+- a stale result after a reload is never applied.
+
+---
+
+## 8. Measurement: the bot and analyze.js
+
+- **Frozen yardstick.** `tools/playbot/ref-ai.js` is the fast port with the reference profile and ba11ff1's constants. The smart bot's candidates and playouts (players.js:202, :228) and the naive player use it, so improving the horrors never moves the bot. Its policy is recorded in each output file.
+- **Telemetry.** Port `design/audit/harness.js` into `tools/playbot/telemetry.js`, fed by `ev.ai`. For each horror move it records skill, temper, phase, attack, attacker kind, target knownness, `p'`, VOI, result, Volume layout and square, whether the Volume was unguarded, whether a sure kill was available and taken, share and T, ms, playouts and cut. For each fight it records the first moth attack's turn, moths alive at turns 3 and 10, the elimination rule's rank of the true Volume at turns 1, 10 and 20 (`design/audit/vol.js`), the 7's cause of death, timeouts, and attacks in turns 1-15 and 46-60.
+- **`batch.js` flags**: `--horrors legacy|new` (legacy = ba11ff1's ai.js, for matched A/B), `--skill N` (force), `--ai-off guard,bluff,…` (ablation), `--terror N`. These are the only AI flags: TERRORS.md's `--cfg '{"brain":…}'` is not built. The telemetry module is one file for both designs; TERRORS.md 8 adds its curve fields (S, H, met, bound, relics, Terror) to the same per-fight record, and its floor snapshots (`--mode floor --from snaps.json`) are how the per-floor rows below are measured with enough Floor V-VI entries.
+- **`analyze.js`** gains a `=== horrors ===` block that prints each metric against its target, marked PASS or FAIL, plus a curve table (wins by floor and kind, and the share of descents each floor ends).
+- **All targets are against the smart bot** at `{samples:2, depth:3, width:4}` on matched seeds. The naive bot is reported too, but it is the same AI on both sides and is never evidence on its own.
+
+### Targets
+
+| Metric | Base ba11ff1 | Target |
+|---|---|---|
+| First moth attack on turn 1-2 (share of fights with one) | 85-90% | ≤ 20% |
+| Moths dead by turn 3 / turn 10 | 61-65% / 74-79% | ≤ 25% / ≤ 50% |
+| Moth attacks won | 6-9% | ≥ 25% |
+| Moth attacks into a known stronger piece with no draw-back | rare | 0 |
+| Volume on the back row | 100% | 55-80% |
+| Largest Volume column share / largest square share on a board | 16.7% / – | ≤ 25% / ≤ 15% |
+| Corners together | ~6% | ≥ 10% |
+| A trap beside the Volume | 97-98% | 35-60% |
+| Same Volume column in consecutive fights of a descent | high | ≤ 15% |
+| Elimination rule first at turn 20 / top two | 70% / 87% | ≤ 35% / ≤ 55% |
+| Turns with the Volume unguarded and a player mover within 3 | 15.2% | ≤ 3% |
+| Certain kills taken | 24% | ≥ 70% |
+| The 7 lost on its own attack into a hidden piece | 13 of 120 fights | ≤ 5 of 120 |
+| Timeouts | 47.5% | ≤ 30% |
+| Attacks in turns 46-60 against 1-15, when behind | 1.0× | ≥ 1.5× |
+| **Controlled fights** (Grand Army, fixed extras, no relics, 24 per row): ordinary fights, Floors I-VI | 100/100/75/83/58/75 | about 88/80/70/60/52/45; each floor ≥5 points under the last; Floor I ≥ 82% |
+| Controlled: masters, Floors I-VI | 83/67/58/17/17/17 | about 72/62/52/42/34/28; below the same floor's ordinary fights; Floor VI ≤ 35% |
+| **Ladder test** (one board and army, skills 0-9, 40 fights each) | – | non-increasing within ±5 points; skill 9 ≥ 30 points under skill 0 |
+| Terror hook (+1 skill), controlled Floors IV-VI | – | ≥ 5 points lower |
+| **Real descents** (84, seven expeditions × 12): share of Floor I entries that end the descent | 40% | interim gate after the AI passes, before the host curve: ≤ 30%. The final gate is TERRORS.md 11's curve table (12-20% on Floor I, rising to 30-45% on Floor VI) |
+| Real descents: share ending per floor entered, Floors III-VI | 24/45/33/25 (saw-tooth) | rising (final numbers: TERRORS.md 11) |
+| Node ms per horror move, p95, skills ≤4 / skill 7 / skill 9 | 5 (no search) | ≤ 120 / ≤ 300 / ≤ 450 |
+| Chromium at 4× throttle, p95, skill 7 / skill 9 | – | ≤ 1.2 s / ≤ 1.6 s |
+| Longest main-thread chunk, unthrottled | – | ≤ 50 ms |
+| Guard trips (cut) at 4× throttle | – | ≤ 10% of searched moves at skill 7, ≤ 2% at skills ≤ 5; 0 in Node, tests and the bot (no guard there) |
+| Honesty mismatches, errors, illegal moves | 0 | 0 |
+
+The controlled and descent targets for Floors III-VI need the companion host fixes (stage 8). Without them, the AI alone cannot outpace a roster that doubles. `--horrors legacy` A/B shows which part did what.
+
+---
+
+## 9. Stages (each a few hours; at the end of each: `npm test` and `npm run build` pass, the bundle opens from file://, then commit and push to the session branch and fast-forward `main`, per CLAUDE.md)
+
+These stages are units of work. **The order they are built in, interleaved with the Terror stages, is TERRORS.md section 10** (the merged build order, passes P1-P9). In short: the Terror frame and the five Terrors come first (P1-P2), then S1-S2 (P3), S3 (P4), S4 with the floor card's skill line (P5), TERRORS.md's host curve (P6), S5-S6 (P7), S7 (P8), and the tuning and docs with S8 (P9).
+
+**S1. Speed and yardstick.**
+- Port `design/ai-fast6.js` into `js/ai.js` (`scoreMoves`, `beliefs`) with the Deduce memo keyed by side.
+- Freeze `tools/playbot/ref-ai.js` (the fast port at ba11ff1's constants) and point the smart and naive bots at it.
+- Add the AI's own stream (`f.seed`, `aiRng`, `setupRng`) in run.js, and `strength` in `VIEW_TOP` with `Engine.shareOfView`.
+- Port the audit hooks into `tools/playbot/telemetry.js`, with the `=== horrors ===` block in analyze.js and the `--horrors legacy` flag.
+- Tests 1, 2 and 20. No behaviour change apart from seeds.
+- Record a baseline battery against the smart bot (6 floors × fight and master × 12, plus the controlled rows) in HANDOFF.
+
+**S2. Moths and honest values.**
+- `C.AI_SKILL` with skills 0-2 (no search yet), `Run.aiProfile`, `opts.profile`.
+- In ai.js: `weighBeliefs` (the prior without memory), `VOLUME_WORTH`, the lottery gate, VOI, hard filters, the moth's scouting and reserve value, probe gate, screen and late lane, the cautious 7, the player-knowledge model, `hunt`, and the flat and full `guard`.
+- Point "Show what the horrors believe" at the weighted guess.
+- Tests 3-6 and 8-11 (honesty with skills 0-2).
+- Measure the moth rows, guard and certain kills against the smart bot.
+- This answers the owner's first complaint.
+
+**S3. The Volume library.**
+- `AI.chooseHorrorSetup` with the six layouts and `C.HORROR_LAYOUTS`, decoys, roles and stay costs, `g.aiPlan`, `run.aiMemo` (layouts, columns, Lullaby squares seen) with sanitize.
+- The player's default layout and Shuffle use the library, with `classic` on the very first fight of the first descent.
+- The end card's "How they played" line and the `volume_moves` tip.
+- Tests 7 and 15-17, 22.
+- Measure the placement rows and the elimination rule.
+- This answers the second complaint.
+
+**S4. Sound play.**
+- `seven`, `clock` (with phases), `bluff`, `memory` in the prior, `endgame`, and `twists`.
+- Skills 0-9 in `AI_SKILL` (search rows inert until S5).
+- The words that make the ramp visible: the floor card's "How they play here" line with studs and `say`, the elite's and master's step-sharper line, the `hunting` tip, How to play's "How the horrors play", the studs in skin.js and skin-preview.
+- Tests 10, 12, 13, 21 and 23.
+- Measure timeouts, late attacks, the 7 and the ladder test at skills 0-2.
+- First natural point to ship the improved horrors to players.
+
+**S5. The search (Node).**
+- `js/search.js`: job with per-ply steps, candidates with the forced quiet and guard entries, `sampleWorld` from the weighted marks, honest-view playouts, common random numbers, halving, `AI.evaluate`, and the `when` gates.
+- `Run.enemyThink`, `enemyCommit` and `ev.ai`; `enemyMove` runs the job synchronously.
+- Load it in index.html and `tools/build-artifact.js`.
+- Tests 3 (skills 4, 7, 9), 18 and 19.
+- Run the ladder test (skills 0-9) and the controlled rows; tune the search columns only.
+
+**S6. The browser.**
+- `enemyTurn` split into a sliced job with the pause overlap and the stale-token guard.
+- The thinking line and `--sk-think` in skin.js and skin-preview.
+- `tools/ai-bench.html`; `tools/browser-check.js` under 4× throttle on file:// and the bundle.
+- If p95 misses, lower the skill 6-9 playout counts first. Build the Blob worker only if counts would fall below the skill 5 row.
+- Screenshots at 390 px and on desktop.
+
+**S7. Temperaments, planner and words.**
+- `C.TEMPERS`, `BOSSES[id].temper`, mirror, the temperament weights in `score` and setup, and the phase report lines.
+- `ANSWERS` and `C.ANSWER_LINES`, with mod names checked against rules.js and the stacking counts.
+- The temperament plate and its glyphs on the "How they play here" line (skin.js, skin-preview), and the `temper` and `think` tips (the studs, `say`, `volume_moves`, `hunting` and How to play came in S3-S4).
+- Tests 14, 24 and 25.
+- Measure that the temperaments do not raise timeouts above target.
+
+**S8. Terror hook and tuning** (the host curve itself is TERRORS.md 3.2, built in pass P6; this stage does not re-cut `SCALE_S`).
+- The Terror hook: `terrorBonus` reads `aiSkill` and `aiSkillMasters` from `C.TERRORS` rules in force (0 for the shipped five), and the reserve "They Watch Closer" is defined with `aiSkill: 1`, switched off.
+- Run the full batteries (controlled, 84 descents, ladder, Terror 0 against +1) against section 8.
+- Tune `C.AI_SKILL`, layer constants and layout weights only.
+- Report every miss in HANDOFF. Update README, ROGUELIKE section 7 and HANDOFF.
+
+---
+
+## 10. Decisions taken without the owner
+
+1. **Spine: judgement first, search on top.** The fixes for both complaints are heuristic and on at every skill. Search starts at skill 3 (the Floor II master, and Floor IV fights), not on Floor I. This is because Floor I already ends 40% of descents, and the search study showed even a small search cuts the player's Floor I wins from 80% to about 50%.
+2. **Budget by playout count; main-thread slicing, no worker.** Every device chooses the same move. The pause the game already has hides the think. The Blob worker stays a measured fallback plan.
+3. **The AI's own random stream**, from the fight seed and the turn. Rewards no longer depend on how the horrors played, and a reload replays the same move. Every seed's outcome changes once; HANDOFF says so.
+4. **Your Shuffle and default layout use the same library** as the horrors, except the very first fight of the first descent, which keeps the classic layout so the coach's first lesson (Lullaby at the back) holds. A player who never rearranges is therefore not an easy mark, and the horrors' prior is honest public behaviour.
+5. **The horrors remember within a descent**, from skill 3, but only Lullaby squares their own view showed. They also remember their own layouts, to vary them. Nothing carries between descents.
+6. **The skill is shown**: studs, a temperament plate and one phrase under "How they play here", plus studs on the map. This makes "harder as you descend" visible and teaches the player what to expect.
+7. **Temperaments are in, and masters have fixed ones.** They give each fight a readable face and vary the horrors without scripts. The Sleeper and the Mare take a temperament that answers your expedition's doctrine.
+8. **A small planner** answers only what the scorer cannot already see (knowledge-hiding relics, faces, the lantern, Elastic Defense, Unreadable, Conscription), and names only what it answered.
+9. **No new master actions.** The Ordeals design (`design/BOSS_MODIFIERS.md`) and the Terror design own the masters' printed rules. `chooseAction` and `chooseTrade` already play any action they grant. The Ordeals' own AI helpers (`AI.pickSwap`, `AI.pickPuppet`) are written in this file's style (views only, the AI stream) and join `honesty.test.js` when that design lands.
+10. **The Terror hook is a rule flag, unused by the shipped five.** Reconciled with TERRORS.md (decision 2 there): the skill rises with the floor at every Terror, so no shipped Terror adds skill. The hook stays for the reserve "They Watch Closer" (`aiSkill: 1`). The earlier recommendation (Terror 2 +1, Terror 5 +1 masters) is withdrawn; it would also have put skill 9 (the heaviest phone cost) into the shipped game.
+11. **A draw is worth +60 to the horrors in the search**, near a win, because a draw ends your descent. The clock term and the timeout target keep this from turning into turtling.
+12. **The companion host fixes are TERRORS.md's** (section 3.2, pass P6), not repeated here; the descent targets cannot be met by play alone.
+13. **The Asylum stays unread.** Its blanked movement turns off the neighbour prior, and the horrors are weaker against it by design.
+14. **No save VERSION bump of its own.** Every AI field is optional and made on first use, inside the version the Terror pass sets.
+15. **One skill table for both designs.** `C.AI_SKILL` (skills 0-9, masters two steps above their floor's fights, elites one) replaces TERRORS.md's `C.BRAIN` (tiers 0-5). Search begins at skill 3, so Floor III fights and the Floor I master play one-ply, where `BRAIN` had them search.
+16. **The main-thread sliced job replaces TERRORS.md's Blob worker.** One code path on every host. The worker stays the measured fallback (section 3.12).
+17. **The Floor I softening and the AI pass are tuned together.** The AI's interim Floor I gate (section 8, at most 30% of entries end the descent) and TERRORS.md's final curve (12-20%) both bind Floor I. Where they pull apart, the curve wins, and skill 0 is softened first (temperature, then layouts) before any host number moves.
+
+## 11. Risks
+
+1. **Floor I becomes the wall.** Mitigations: skill 0 keeps a high temperature, the flat guard only and no search, and the gate holds Floor I ordinary fights at ≥82% in controlled fights. If Floor I's end share rises, the first levers are dropping Lake shadow and Corner at skill 0, then raising temp.
+2. **The horrors turn passive.** Sentinels, decoys, Patient and the draw value could raise timeouts. The stay costs fall away under threat, from turn 40 and in Hunting or Holding, and the timeout target watches for it.
+3. **Phone time.** The counts are calibrated on a desktop. Chunks are one ply, and the guard keeps a partial result with at least 2 worlds. The cut rate is logged. Tune the counts first, then the worker.
+4. **Yardstick drift.** The bots are frozen to `ref-ai.js`. Every A/B names its bot policy.
+5. **Leaks through the memo or the plan.** The memo is keyed by side; tests 2-7 cover the rest.
+6. **The stacking and Ordeals work moves mod names and adds master rules.** The planner reads names checked at build time. The search runs every rule through the engine, so new rules are understood in the worlds without AI code.
+7. **Complexity.** ai.js grows from 456 lines to about 1,000, and search.js is about 350. Each layer is a named function with its own constant block, so S8 tunes numbers, not code.
