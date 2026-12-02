@@ -53,7 +53,7 @@
     lineup: () => `Choose who takes the field: up to ${C.CAP} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Lock the lineup (F) and they take their places; then you arrange yours.`,
     roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start. Your setup is remembered for the next fight, so from the lineup you can go straight to the fight (Fight, F) or arrange first (Arrange, R).`,
-    battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square; a square only one of your pieces can reach takes one click. Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
+    battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
     attack: () => 'Red rings are attacks; clicking one attacks at once. The badge on each shows your odds, and the letters on a hidden horror are what it could still be. Point at one to see what your attack would do against each.',
     reveal: () => 'Now you know that one, and the pencil letters on the others narrow. Attacking is the only sure way to learn what a horror is.',
@@ -385,6 +385,13 @@
     render();
   }
 
+  // The one-click move a square would make now (your turn, nothing chosen, an empty square only one piece reaches).
+  function quickMoveAt(r, c) {
+    const g = game();
+    if (!g || ui.lastFight || ui.sel || ui.busy || g.phase !== 'battle' || g.turn !== 'player' || ui.prodMode || ui.tradeMode || ui.sleightMode || ui.woke) return null;
+    if (Engine.pieceAt(g, r, c) || Engine.isLake(g, r, c)) return null;
+    return onlyMove(g, r, c);
+  }
   // The one move onto an empty square (r, c), if exactly one of your pieces can make it.
   function onlyMove(g, r, c) {
     let found = null;
@@ -1169,6 +1176,8 @@
       return '';
     };
     const notes = (run && run.fight && run.fight.notes) || {};
+    // The keyboard's cursor on a one-click square shows the piece that would go there.
+    const qm = ui.kbd && ui.cursor ? quickMoveAt(ui.cursor.r, ui.cursor.c) : null, qFrom = qm && byId(qm.pieceId);
     let html = '';
     for (let r = 0; r < g.rows; r++) {
       for (let c = 0; c < g.cols; c++) {
@@ -1200,6 +1209,8 @@
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
+        if (qm && qm.r === r && qm.c === c) cls.push('quick-to');
+        if (qFrom && qFrom.r === r && qFrom.c === c) cls.push('quick-from');
         let inner = '';
         if (lake && isEye(r, c)) inner += `<span class="wall-eye">${spr(shut ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
         const p = Engine.pieceAt(g, r, c);
@@ -1223,6 +1234,7 @@
     const extra = [];
     if (ui.flips.includes(p.id)) extra.push('flip');
     if (ui.arrive === p.id) extra.push('arrive');
+    if (ui.dragId === p.id) extra.push('carried');
     let sl = '';
     if (ui.slide && ui.slide.id === p.id) {
       const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc);
@@ -1915,7 +1927,7 @@
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
         <h3>Controls</h3>
-        <ul><li><b>Mouse or touch.</b> Click a piece, then a square; an empty square only one of your pieces can reach moves it in one click. Every action has a button. Your setup is remembered from fight to fight: in the lineup, Fight (F) starts at once, Arrange (R) lets you change it first. Right-click the board, or click outside a box, to cancel.</li>
+        <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, drag one onto another to swap them). An empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. Every action has a button. Your setup is remembered from fight to fight: in the lineup, Fight (F) starts at once, Arrange (R) lets you change it first. Right-click the board, or click outside a box, to cancel.</li>
           <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
           <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; Esc cancels. Every button shows its key.</li>
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
@@ -2577,14 +2589,87 @@
       render();
     });
     let pressT = 0, pressed = false;
+    // The click a long press or a drag ends with is eaten; if none comes (the pointer left the square), the flag lapses.
+    const eatClick = () => { pressed = true; setTimeout(() => { pressed = false; }, 0); };
     document.addEventListener('pointerdown', e => {
       clearTimeout(pressT);
+      if (e.button === 0) dragStart(e);
       if (e.pointerType === 'mouse') return;
       const q = cellPiece(e.target);
       if (!noteable(q)) return;
-      pressT = setTimeout(() => { pressed = true; openNote(q); }, 450);
+      pressT = setTimeout(() => { eatClick(); openNote(q); }, 450);
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => { if (ev !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(pressT); });
+
+    /* Drag a piece of yours onto a square: a move (or an attack) in one gesture, or in setup a swap. The squares it
+     * may go to are lit while it is carried, as when it is chosen; dropped anywhere else, it stays chosen. */
+    let drag = null;
+    function dragStart(e) {
+      const g = game(), c = e.target.closest && e.target.closest('.cell');
+      if (!g || !c || ui.lastFight || ui.woke || modal || ui.notePad || inLineup()) return;
+      const p = Engine.pieceAt(g, +c.dataset.r, +c.dataset.c);
+      if (!p || p.owner !== 'player') return;
+      const battle = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.prodMode && !ui.tradeMode && !ui.sleightMode && Engine.movesFor(g, p).length;
+      const setup = g.phase === 'deploy' && !ui.maskMode;
+      if (!battle && !setup) return;
+      drag = { x: e.clientX, y: e.clientY, r: p.r, c: p.c, id: p.id, on: false, setup, size: c.getBoundingClientRect().width };
+    }
+    document.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (!drag.on) {
+        if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 8) return;
+        drag.on = true; hideTip();
+        if (drag.setup) ui.deploySel = { r: drag.r, c: drag.c }; else ui.sel = drag.id;
+        ui.dragId = drag.id;
+        render();
+        const src = document.querySelector(`.cell[data-r="${drag.r}"][data-c="${drag.c}"] .piece`);
+        const gh = document.createElement('div');
+        gh.id = 'dragghost'; gh.className = (src ? src.className : 'piece you').replace(/\b(carried|selected|arrive|slide|flip)\b/g, '') + ' ghost';
+        gh.innerHTML = src ? src.innerHTML : '';
+        gh.style.width = gh.style.height = drag.size + 'px'; gh.style.setProperty('--cell', drag.size + 'px');
+        document.body.append(gh);
+      }
+      const gh = $('#dragghost');
+      if (gh) gh.style.transform = `translate(${Math.round(e.clientX - drag.size / 2)}px, ${Math.round(e.clientY - drag.size / 2)}px)`;
+      e.preventDefault();
+    });
+    document.addEventListener('pointerup', e => {
+      const d = drag; drag = null;
+      if (!d || !d.on) return;
+      const gh = $('#dragghost'); if (gh) gh.remove();
+      ui.dragId = null; eatClick();
+      const at = document.elementFromPoint(e.clientX, e.clientY), c = at && at.closest('.cell');
+      const g = game();
+      if (c && g) {
+        const r = +c.dataset.r, cc = +c.dataset.c;
+        if (d.setup) {
+          if (Engine.inZone(g, 'player', r, cc) && !(r === d.r && cc === d.c)) { Engine.swapInZone(g, 'player', { r: d.r, c: d.c }, { r, c: cc }); ui.deploySel = null; SND.play('move'); }
+          return render();
+        }
+        const p = byId(d.id), mv = p && Engine.movesFor(g, p).find(m => m.r === r && m.c === cc);
+        if (mv) return playerMove(mv);
+      }
+      render();
+    });
+    document.addEventListener('pointercancel', () => { if (drag && drag.on) { const gh = $('#dragghost'); if (gh) gh.remove(); ui.dragId = null; render(); } drag = null; });
+
+    /* One click: pointing at an empty square only one of your pieces can step to shows which piece will go (its
+     * brackets) and where (the move mark), before you click. */
+    document.addEventListener('mouseover', e => {
+      const c = e.target.closest && e.target.closest('.board .cell');
+      for (const x of document.querySelectorAll('.quick-to, .quick-from')) x.classList.remove('quick-to', 'quick-from');
+      for (const x of document.querySelectorAll('.quick-ghost')) x.remove();
+      if (!c || drag) return;
+      const mv = quickMoveAt(+c.dataset.r, +c.dataset.c);
+      if (!mv) return;
+      const from = byId(mv.pieceId);
+      c.classList.add('quick-to');
+      const fc = from && document.querySelector(`.cell[data-r="${from.r}"][data-c="${from.c}"]`);
+      if (fc) fc.classList.add('quick-from');
+      // A faint print of the piece on the square it would go to.
+      const img = fc && fc.querySelector('.piece .spr');
+      if (img) { const q = document.createElement('span'); q.className = 'quick-ghost'; q.setAttribute('aria-hidden', 'true'); q.append(img.cloneNode(true)); c.append(q); }
+    });
     // Two-frame idle animation for sprites that have a second frame, and the water.
     if (!reduced) {
       setInterval(() => document.body.classList.toggle('frame2'), 650);

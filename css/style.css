@@ -1151,3 +1151,22 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
   body.infight .tabs { margin-bottom: -6px; }
 }
 .notepad .note-row:not(.end) .hk { display: none; }
+
+/* ---------- Dragging a piece: it is carried under the pointer, its square keeps a faint print of it ---------- */
+.piece.carried { opacity: .35; }
+#dragghost {
+  position: fixed; left: 0; top: 0; right: auto; bottom: auto; z-index: 80; pointer-events: none; margin: 0;
+  filter: drop-shadow(4px 6px 0 rgba(4, 3, 8, .55));
+}
+#dragghost .spr { width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); }
+.board .piece.you { touch-action: none; }
+
+/* ---------- One click: the square shows the move mark and the piece that would go there is bracketed ---------- */
+.cell.quick-to::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 3;
+  background: var(--sk-move) 0 0 / 18px 18px no-repeat; animation: bob calc(var(--tick) * 10) steps(2) infinite;
+}
+.cell.quick-from::after { border-style: solid; border-width: 12px; border-image: var(--sk-brk-sel); inset: 0; z-index: 5; animation: breathe calc(var(--tick) * 8) steps(2) infinite; opacity: 1; box-shadow: none; }
+.quick-ghost { position: absolute; inset: 3% 3% 1%; z-index: 2; pointer-events: none; opacity: .45; }
+.quick-ghost .spr { position: absolute; left: 50%; top: 46%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); transform: translate(-50%, -50%); }
+.quick-ghost .spr.f2 { display: none; }
