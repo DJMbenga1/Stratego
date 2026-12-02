@@ -1287,6 +1287,7 @@
     if (k) return `<article class="box start-card wheel-card side-card pos${k} ${open ? '' : 'locked'}" data-act="wheel-to" data-id="${idx}" aria-label="${esc(s.name)}"><h2>${esc(s.name)}</h2>${units}</article>`;
     return `<article class="box start-card wheel-card pos0 ${open ? '' : 'locked'}" aria-live="polite">
       <h2>${esc(s.name)}</h2>
+      <p class="party-short">${esc(s.short)}</p>
       ${units}
       <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
       ${s.signature ? `<p><b class="good">${esc(s.signature.name).toUpperCase()} (${esc(s.signature.key)})</b> ${esc(s.signature.text)}</p>` : ''}
