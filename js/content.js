@@ -718,13 +718,15 @@
   ];
 
   // What is different about each floor, in game terms.
+  // The stare (docs/SANITY.md 6.1) on every floor with Eyes: one line, its price from SANITY.stare.
+  const STARE_LINE = () => `Each turn an Eye stares at a piece of yours beside it costs ${SANITY.stare} sanity.`;
   const FLOOR_RULES = {
     1: ['Stacks of shelving split the middle of the board. Each fight deals one of three layouts.'],
     2: ['Presses stand in the middle, set differently from floor I.', 'Hounds of the Angles (3) are common: they clear your traps.'],
-    3: ['Flooded aisles, and an Eye in the Wall: any piece of yours standing beside it is revealed to the horrors.', 'Seeing a horror now costs more sanity.'],
-    4: ['Narrow galleries cut through the salt, watched by two Eyes in the Wall.'],
-    5: ['Iron machinery and two Eyes.', 'In ordinary fights the tide turns at turn 35: both books are revealed.', 'Seeing almost any horror now costs sanity.'],
-    6: ['Three Eyes in the Wall.', 'In ordinary fights the tide turns at turn 35: both books are revealed.'],
+    3: ['Flooded aisles, and an Eye in the Wall: any piece of yours standing beside it is revealed to the horrors.', 'Seeing a horror now costs more sanity.', STARE_LINE()],
+    4: ['Narrow galleries cut through the salt, watched by two Eyes in the Wall.', STARE_LINE()],
+    5: ['Iron machinery and two Eyes.', 'In ordinary fights the tide turns at turn 35: both books are revealed.', 'Seeing almost any horror now costs sanity.', STARE_LINE()],
+    6: ['Three Eyes in the Wall.', 'In ordinary fights the tide turns at turn 35: both books are revealed.', STARE_LINE()],
   };
   const ORD = n => n + (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
   /* A master's doctrine: the rule changes its horrors fight by (engine mods, on the horror side).

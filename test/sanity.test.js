@@ -26,6 +26,8 @@ function runOn(player, enemy, opts) {
   opts = opts || {};
   const run = Run.newRun({ seed: opts.seed || 11, start: opts.start || 'grandarmy' });
   run.newFloor = false;
+  // The Leaf: seeing a horror costs nothing here, so each check reads the toll (or the stare) alone.
+  if (!opts.seeCosts) run.relics.push('torn_page');
   const node = Run.availableNodes(run).map(id => Run.nodeById(run, id)).find(n => n.kind === 'fight') || Run.nodeById(run, Run.availableNodes(run)[0]);
   run.map.rows.forEach(r => r.forEach(n => { if (n.id === node.id) n.kind = 'fight'; }));
   Run.enterNode(run, node.id);
@@ -250,10 +252,11 @@ test('Broken: two pieces start face up (never the Volume), each further loss sho
   const hidden = () => g.pieces.filter(p => p.owner === 'player' && p.alive && !p.revealed && p.type !== 'banner').length;
   const h0 = hidden();
   const p = g.pieces.find(x => x.owner === 'player' && x.alive && x.type === 'runner');
+  const wasHidden = !p.revealed;
   p.alive = false;
   Run.houseDrains(run, ev, ev, 0);
   assert.equal(ev.fired.filter(e => e.rule === 'fear').length, 1);
-  assert.equal(hidden(), h0 - (p.revealed ? 1 : 2) + (p.revealed ? 0 : 1) - 0, 'one more hidden piece shown');
+  assert.equal(hidden(), h0 - (wasHidden ? 1 : 0) - 1, 'one more hidden piece shown');
   // Above zero no fear: a gain lifts it.
   run.sanity = 5;
   const q = g.pieces.find(x => x.owner === 'player' && x.alive && x.type === 'runner' && x !== p);
@@ -267,8 +270,14 @@ test('Shaken stays one piece; a quick fight has no stare, no state and no toll',
   Run.enterNode(run, node.id); Run.lockLineup(run);
   assert.ok(run.fight.game.mods.player.shaken); assert.ok(!run.fight.game.mods.player.broken);
   assert.equal(run.fight.mind, 'shaken');
-  const q = Run.newQuick ? Run.newQuick('skirmish') : null;
-  if (q && q.fight && q.fight.game) assert.ok(!q.fight.game.mods.player.stare);
+  // A quick fight: no stare, no state, no toll (no field is counted).
+  const preset = Object.keys(Engine.PRESETS)[0];
+  const q = Run.quickFight(preset, 5);
+  assert.ok(!q.fight.game.mods.player.stare);
+  assert.ok(!(q.fight.field > 0));
+  assert.equal(Run.mindOf(q), 'steady');
+  const p = q.fight.game.pieces.find(x => x.owner === 'player' && x.type === 'runner');
+  if (p) { p.alive = false; const ev = { fired: [], reveals: [] }; Run.houseDrains(q, ev, ev); assert.ok(!ev.toll); }
 });
 
 /* ---------- The stare ---------- */
@@ -335,6 +344,37 @@ test('a wake costs 2, 2, 3, 3, 4, 4 by floor; a master killed in its sleep gives
   assert.equal(s.master, C.SANITY.bossWin);
 });
 
+test('the master’s box prints the wake’s price and the sleeping kill; the floors with Eyes print the stare', () => {
+  const run = Run.newRun({ seed: 9 });
+  for (let act = 1; act <= 6; act++) {
+    run.bosses[act] = C.BOSS_POOL[act].find(id => C.BOSSES[id].wake) || run.bosses[act];
+    const m = Run.masterPlan(run, act), lines = Run.masterRules(run, act);
+    const has = lines.some(l => l.indexOf(`Its waking costs you ${C.SANITY.wake[act - 1]} sanity`) === 0);
+    assert.equal(has, !!m.wake, 'act ' + act);
+  }
+  for (const act of [3, 4, 5, 6]) assert.ok(C.FLOOR_RULES[act].some(l => /stares at a piece of yours/.test(l)), 'floor ' + act);
+  for (const act of [1, 2]) assert.ok(!C.FLOOR_RULES[act].some(l => /stares/.test(l)));
+});
+
+test('the stare and fear are public: both views see the firing, and fear shows only what the rule names', () => {
+  const run = runOn([['runner', 5, 3], ['captain', 6, 6], ['banner', 7, 0]], [['captain', 0, 3], ['banner', 0, 0], ['major', 0, 7]], { board: EYE });
+  Engine.byId(run.fight.game, 'p0').revealed = true;
+  const ev = pm(run, 'p0', 4, 3);
+  for (const side of ['player', 'enemy']) assert.ok(Engine.firedFor(ev, side).some(e => e.rule === 'stare'), side);
+  // Broken: fear names a piece the horrors now see, and nothing else changes in their view.
+  run.sanity = 0;
+  const g = run.fight.game, before = Engine.viewFor(g, 'enemy').pieces.filter(p => p.owner === 'player' && p.revealed).length;
+  const q = Engine.byId(g, 'p0'); q.alive = false;
+  const e2 = { fired: [], reveals: [] };
+  Run.houseDrains(run, e2, e2, 0);
+  const shown = e2.fired.filter(e => e.rule === 'fear');
+  assert.equal(shown.length, 1);
+  const after = Engine.viewFor(g, 'enemy').pieces.filter(p => p.owner === 'player' && p.revealed && p.alive).length;
+  assert.equal(after, before, 'the fallen runner left the shown pieces; the fear shows one');
+  assert.ok(Engine.viewFor(g, 'enemy').pieces.find(p => p.id === shown[0].ids[0]).revealed);
+  assert.notEqual(shown[0].data.type, 'banner');
+});
+
 /* ---------- Saves ---------- */
 test('a version 7 save is carried over: no nights at the inn, a steady floor, a fight counts its fallen without charging them', () => {
   const run = Run.newRun({ seed: 9 });
@@ -356,6 +396,16 @@ test('a version 7 save is carried over: no nights at the inn, a steady floor, a 
   Run.houseDrains(back, ev, ev);
   assert.equal(back.sanity, s0, 'what fell before the save is not charged');
   assert.equal(Run.VERSION, 8);
+});
+
+test('the version 8 step is guarded: a save with no fight, or a fight with no game, carries over untouched', () => {
+  const run = Run.newRun({ seed: 9 });
+  const a = JSON.parse(JSON.stringify(run)); a.version = 7; delete a.innNights; delete a.floorRouted;
+  const back = Run.sanitize(a);
+  assert.equal(back.innNights, 0); assert.equal(back.floorRouted, false); assert.equal(back.fight, null);
+  const b = JSON.parse(JSON.stringify(run)); b.version = 7; b.innNights = 3; b.floorRouted = true;
+  const back2 = Run.sanitize(b);
+  assert.equal(back2.innNights, 3, 'kept'); assert.equal(back2.floorRouted, true);
 });
 
 /* ---------- Honesty ---------- */

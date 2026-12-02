@@ -814,6 +814,10 @@ body .spr.f2.blinker { display: none; }
 /* Turned Eye (roguelike pass 6): an Eye turned on the horrors looks the other way. */
 .wall-eye.turned .spr { transform: scaleX(-1); }
 /* The stare (docs/SANITY.md 6.1): a staring Eye's lid is open, its violet iris on you. */
+/* The rout's ticks (docs/SANITY.md 14) and the Order's due on a fallen chip. */
+.armycol-head .rout { white-space: nowrap; }
+.armycol-head .rout-tick { display: inline-block; width: 6px; height: 14px; margin-left: 3px; vertical-align: -2px; background: var(--sk-rout-tick) no-repeat; background-size: var(--sk-rout-tick-size); image-rendering: pixelated; }
+.pc.dead .pc-chalk.due { z-index: 3; left: auto; bottom: auto; right: -6px; top: -6px; font-size: 13px; line-height: 13px; }
 .wall-eye .lid-open { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; background: var(--sk-lid-open) no-repeat; background-size: var(--sk-lid-open-size); image-rendering: pixelated; }
 .cell.eye { cursor: help; }
 /* Engineer's Kit (roguelike pass 6): a barricade stands on the floor's own tile; a square the kit may change is lit. */
@@ -1008,6 +1012,14 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .rules-in-force li .dot { flex: none; width: 8px; height: 8px; margin: 6px 5px 0; background: var(--p-muted); }
 .rules-in-force p { margin: 0; font-size: 14px; }
 @media (max-width: 600px) { .rules-in-force { grid-template-columns: minmax(0, 1fr); } }
+/* Fight rules' "Your mind" (docs/SANITY.md 14): the same lines as the columns, under them. */
+.rif-mind { margin: 12px 0 0; }
+.rif-mind h3 { margin: 0 0 4px; font-size: 20px; color: var(--p-eld); }
+.rif-mind ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rif-mind li { display: flex; gap: 6px; align-items: flex-start; font-size: 15px; line-height: 1.3; padding: 0; background: none; }
+.rif-mind li::before { display: none; }
+.rif-mind li .rep-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.rif-mind li .rep-icon .spr { position: static; width: 18px; height: 18px; transform: none; }
 .rif-ai { margin: 10px 0 0; font-size: 15px; line-height: 1.3; }
 .rif-ai b { color: var(--p-eld); }
 /* The horrors' temperament (docs/AI.md 4): its 16x16 glyph at 2 CSS px a pixel, beside its line in Fight rules and on the end card. */

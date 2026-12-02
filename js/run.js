@@ -417,7 +417,9 @@
       const i = out.findIndex(l => /^Ordeal: Turncoats/.test(l));
       out.splice(i + 1, 0, tc.length ? `Would turn now: ${C.turnedWords(tc.map(u => u.type))}.` : 'Would turn now: nothing (your bench is empty).');
     }
-    return out.concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
+    // The wake's price and the sleeping kill (docs/SANITY.md 6.4), in a descent: printed on the master's box.
+    const wakeCost = m.wake && run.mode === 'run' ? [`Its waking costs you ${C.SANITY.wake[Math.max(0, Math.min(C.SANITY.wake.length, +act || 1) - 1)]} sanity; destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.`] : [];
+    return out.concat(wakeCost, run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
   }
 
   /* ---------- API for events and the UI ---------- */

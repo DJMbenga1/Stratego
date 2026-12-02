@@ -482,6 +482,8 @@
   // lit cap. The lid open: a staring Eye's violet iris, laid over the Eye while a piece of yours stands beside it.
   I['tube-notch'] = (() => { const g = grid(3, 12); for (let y = 0; y < 12; y++) { put(g, 0, y, M.brass.o); put(g, 1, y, y < 2 || y > 9 ? M.brass.h : M.brass.l); put(g, 2, y, M.brass.d); } return g; })();
   I['tube-crack'] = (() => { const g = grid(5, 12); for (const [x, y] of [[2, 0], [2, 1], [1, 2], [1, 3], [2, 4], [3, 5], [3, 6], [2, 7], [1, 8], [2, 9], [2, 10], [3, 11]]) put(g, x, y, '#e6d2fa'); return g; })();
+  // The rout's tick in your army column's head: a brass tick for each line passed (a quarter, half of your field fallen).
+  I['rout-tick'] = (() => { const g = grid(3, 7); for (let y = 0; y < 7; y++) { put(g, 0, y, M.brass.o); put(g, 1, y, y < 2 ? M.brass.h : M.brass.l); put(g, 2, y, M.brass.d); } return g; })();
   I['lid-open'] = (() => { const g = grid(8, 8); shade(g, ['.VVVV.', 'VVVVVV', 'VVKKVV', 'VVKKVV', '.VVVV.'], { V: M.violet, K: { o: '#07060b', d: '#07060b', m: '#07060b', l: '#07060b', h: '#07060b' } }, 1, 1); put(g, 3, 2, M.violet.h); return g; })();
   I.move = (() => { const g = grid(9, 9); shade(g, ['...B...', '..BBB..', '.BBBBB.', 'BBBBBBB', '.BBBBB.', '..BBB..', '...B...'], { B: M.amber }, 1, 1); return g; })();
   /* Figures on the board stand on a base: a disc seen at an angle, its top lit from the top left, its rim in shadow,

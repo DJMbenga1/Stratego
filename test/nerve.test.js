@@ -143,12 +143,13 @@ function bossWon(seed, act) {
 }
 test('a new floor raises the limit and restores nothing', () => {
   const run = bossWon(5, 1);
-  run.sanity = 20; const max = run.maxSanity;
+  run.sanity = 20; const max = run.maxSanity, routed = run.floorRouted;
   // afterReward is reached through chooseReward with nothing taken (silver).
   run.screen = 'reward'; run.pending.options = [];
   Run.chooseReward(run, null);
   assert.equal(run.act, 2);
-  assert.equal(run.maxSanity, max + C.SANITY.maxPerFloor);
+  // The sanity pass (docs/SANITY.md 5.2): the steady ceiling rises more after a floor with no rout.
+  assert.equal(run.maxSanity, max + (routed ? C.SANITY.maxPerFloor : C.SANITY.maxSteady));
   assert.equal(run.sanity, 20, 'no refill');
   // The dead fields are gone.
   for (const k of ['max', 'loss', 'eliteLoss']) assert.ok(!(k in C.SANITY), k);

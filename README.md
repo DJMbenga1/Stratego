@@ -138,12 +138,20 @@ The horrors read the ordeal from their own view only: their threat model leaves 
 
 ### Nerve
 
-**Sanity** drains when you see horrors (more the deeper you go) and when you spend it. **A new floor no longer refills it**: the limit rises by 4 and nothing comes back. Rest sites (15), the trader's inn, a fallen master (5), Laudanum and some events give it back (Smelling Salts and the Leaf make sights cheaper or free), so a rest competes with training, and the parties' different starting sanity (36 to 48) is a real trait.
+**Sanity** is the purse you keep (`docs/SANITY.md`): silver piles up, sanity must be maintained. It drains when you see horrors (more the deeper you go), when you spend it, and in every fight of a descent:
+- **The toll.** Each piece of yours that falls costs 1 (a 1 or 2), 2 (a 3, 4 or 5) or 3 (a 6 or 7); traps nothing. Animals and machines cost half, rounded down. The Asylum's patients (Runaway, Somnambulist, Crazed) cost nothing and its staff double. The Order pays at the fight's end, the tide's due, for each piece still down; each fallen Offering pays off the dearest other toll.
+- **The rout.** Past a quarter of the pieces you fielded fallen, each fall costs 1 more; past half, 2 more (the Order owes it for every fall, raised or not). Your army column counts your falls with a brass tick for each line passed.
+- **The roll call.** A won fight with none of yours fallen gives back 6; with a quarter or fewer, 3. Laudanum pays its 3 a copy only on a roll call.
+- **The house.** Each turn of yours that ends with a piece beside an open Eye in the Wall costs 1 (one an Eye; its lid opens on you), and so does a Cyclops once shown. The Hand Mirror shuts both; a turned Eye never stares. Each Listener of theirs standing adds 1 to every fall. A master's waking costs 2 (Floors I-II), 3 (III-IV) or 4 (V-VI); one destroyed before it wakes gives back 10, one awake 5.
+- **The ceiling.** A new floor does not refill it: after a master the limit rises by 6, or by 4 if any fight on that floor lost more than half its field.
+- **The inn** (at the trader) restores 12 and costs half as much again each night this descent: 30, 45, 70, 100, 150 silver (the Burglars' discount after the rise).
+
+Rest sites (15), the inn, a fallen master, the roll call and some events give it back (Smelling Salts and the Leaf make sights cheaper or free), so a rest competes with training, and the parties' different starting sanity (36 to 48) is a real trait. The tube shows your state: **Lucid** (three quarters of the limit or more, and at least 24) bone-white, **Shaken** red, **Broken** an empty, cracked glass.
 
 - **Steel** (the Grand Army's signature since 2 December 2026; E, once a fight, free of the turn): pay 3 sanity on Floors I-II, 4 on III-IV, 5 on V-VI. If this turn's attack would lose, your piece draws back instead, and both pieces are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends without one: a wasted Steel is the bet. It needs more sanity than it costs. While you carry the **Bull's-eye Lantern** you are not offered Steel: the Lantern already draws back every losing attack, the first free and each after it for 2 sanity.
 - **Shaken:** with sanity under a quarter of the limit as a fight is set up, one of your pieces (never the Volume) starts the fight face up.
-- **At zero** your pencil marks stop making sense, and Steel is gone, until you rest.
-- The Mourner and the Mare learn one of your pieces each time you lose sanity, Steel's price included.
+- **Broken** (at zero): two of your pieces start the fight face up instead of one, each further loss of sanity in a fight (a toll, a stare, a sight) shows one more of your hidden pieces to both sides (never the Volume), and your pencil marks and Steel are gone. Any sanity regained lifts it. Sanity never ends a descent.
+- The Mourner and the Mare learn one of your pieces each time you lose sanity, Steel's price and a move's toll included (all the sanity of one move is one loss).
 
 **The Eye in the Wall** reveals any piece of yours that stands beside it. **The tide** turns at turn 35 of ordinary fights on floors V and VI: both books are revealed. **Depth:** come back up from the Vault and a deeper descent opens, with one more rule against you, five in all.
 

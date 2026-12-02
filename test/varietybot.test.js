@@ -84,8 +84,10 @@ test('a fallen master gives back C.SANITY.bossWin (5 since the bot stage), never
   run.act = b.act; run.newFloor = false; run.bosses[b.act] = 'curator';
   run.pos = run.map.rows[2][0].id; Run.enterNode(run, run.map.rows[3][0].id); Run.lockLineup(run); Run.beginFight(run);
   run.sanity = 20;
-  const g = run.fight.game; g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
+  // Destroyed awake (the sanity pass: asleep it gives C.SANITY.bossSleep), with none of yours fallen: the roll call too.
+  const g = run.fight.game; g.phase = 'over'; g.winner = 'player'; g.reason = 'banner'; g.awake = true;
   const sum = Run.endFight(run);
   assert.ok(sum.won);
-  assert.equal(sum.sanity, 5); assert.equal(run.sanity, 25);
+  assert.equal(sum.master, 5);
+  assert.equal(sum.sanity, 5 + C.SANITY.rollCall.clean); assert.equal(run.sanity, 20 + 5 + C.SANITY.rollCall.clean);
 });

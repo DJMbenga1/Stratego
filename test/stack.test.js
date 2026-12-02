@@ -236,7 +236,7 @@ function fightRun(start, seed) {
   return run;
 }
 test('saves: a version 5 save migrates to 6 (the bottle\'s count, the memos in their counted shapes) and resumes mid-fight; a version 4 save runs both steps; a version 5 never re-reads its lineup', () => {
-  assert.equal(Run.VERSION, 7);   // 7 since the ordeals pass (docs/ORDEALS.md 4.2): the steps chain on to it
+  assert.equal(Run.VERSION, 8);   // 8 since the sanity pass (docs/SANITY.md 15): the steps chain on to it
   const run = fightRun('grandarmy', 11);
   assert.ok(run.fight && run.fight.game);
   const v5 = JSON.parse(JSON.stringify(run));

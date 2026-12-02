@@ -410,7 +410,7 @@ test('the AI: its threat model holds a kind your next turn freezes; it reads fig
 
 /* ---------- Saves and the Terrors' hooks ---------- */
 test('saves: version 7; a version 6 save is dealt its ordeals on its own stream, a fight under way keeps none, unknown ids are dropped', () => {
-  assert.equal(Run.VERSION, 7);
+  assert.equal(Run.VERSION, 8);   // 8 since the sanity pass (docs/SANITY.md 15)
   const run = K.fightRun(31, { floor: 3, kind: 'boss', boss: 'vigil' });
   Run.lockLineup(run); Run.beginFight(run);
   const v6 = JSON.parse(JSON.stringify(run));
@@ -418,7 +418,7 @@ test('saves: version 7; a version 6 save is dealt its ordeals on its own stream,
   v6.fight.game.ordeals = []; delete v6.fight.game.mods.player.ord_frost; delete v6.fight.game.memo.player.frost;
   delete v6.fight.game.ruled; delete v6.fight.game.ruledWhy; delete v6.fight.game.ordealBag;
   Run.sanitize(v6);
-  assert.equal(v6.version, 7);
+  assert.equal(v6.version, Run.VERSION);
   assert.ok(v6.ordeals && v6.ordealSeed > 0);
   assert.deepEqual(JSON.parse(JSON.stringify(Run.sanitize(JSON.parse(JSON.stringify(v6))).ordeals)), v6.ordeals, 'the migrated deal is kept');
   assert.deepEqual(v6.fight.ordeals, [], 'the fight under way keeps none');

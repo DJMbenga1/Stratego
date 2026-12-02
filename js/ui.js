@@ -76,7 +76,14 @@
     ordeal: () => 'A master’s ordeal is on the floor’s map from its first room: the whole floor is yours to prepare for it, and the lineup is where you answer it. Point at its plaque for how it works.',
     ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field before each fight.',
     doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of the strip above the board, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
-    mad: () => 'Your sanity is gone, and your pencil marks with it, and Steel. A new floor does not bring it back: rest at a rest site or the inn, or destroy a master.',
+    mad: () => `Broken: your sanity is gone. ${C.SANITY.brokenShown} of your pieces start each fight face up, each further loss in a fight shows one more, and Steel and your pencil marks are gone. Any sanity regained lifts it: a rest, the inn, a master, a careful win.`,
+    // The sanity pass (docs/SANITY.md 14): How to play's Tips, never shown in play.
+    toll: () => `Every piece of yours that falls costs sanity (${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3 to 5, ${C.SANITY.toll.warlord} for a 6 or 7), and more once a quarter of your field has fallen. Throwing pieces away wins fights and empties your mind.`,
+    rollcall: () => `A win with a quarter or fewer of your field fallen gives back ${C.SANITY.rollCall.few} sanity; with none fallen, ${C.SANITY.rollCall.clean}. A floor with no rout raises your limit by ${C.SANITY.maxSteady}, not ${C.SANITY.maxPerFloor}.`,
+    stare: () => 'Keep your pieces off the squares beside an Eye in the Wall, and away from a Cyclops once it is shown: each turn one stares at you costs sanity. The Hand Mirror shuts them all.',
+    listener: () => `Each of their ${C.plural('enemy', 'seer')} still standing makes every fall of yours cost ${C.SANITY.listener} more: hunt them first.`,
+    sleepkill: () => `A master destroyed before it wakes gives back ${C.SANITY.bossSleep} sanity, not ${C.SANITY.bossWin}, and its waking costs you some.`,
+    inn: () => `The inn costs half as much again for every night you have bought this descent (${[0, 1, 2, 3, 4].map(n => C.innPrice(n)).join(', ')}). Silver buys sanity back, but dearer each time.`,
     lanes: () => `A won fight offers three cards, one from each lane: Recruit (a new piece), Relic (a new rule) or Drill (shape a piece you have: teach it, promote it or retrain it). Take one, or take silver instead (X): ${C.TAKE_SILVER[0]} on the first floors, up to ${C.TAKE_SILVER[C.TAKE_SILVER.length - 1]} on the last. Elites and masters offer rarer relics and pieces with rarer abilities.`,
     teach: () => 'Teach: the named piece learns the ability you choose, for good. Teaching gives only common and uncommon abilities; a rare one comes from a master’s gift. A piece may hold any number of abilities.',
     calling: () => `A promotion you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. Retraining moves a 2 or a 1 sideways (a ${C.name('player', 'runner')} to a ${C.name('player', 'seer')}, one 1 to the other) and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. The piece keeps every ability; one its new role cannot use becomes another of the same rarity, and the screen says so.`,
@@ -99,7 +106,8 @@
     ['The horrors', [['volume_moves', 'Their Volume moves'], ['temper', 'Temperaments'], ['think', 'They look ahead'], ['hunting', 'The hunt']]],
     ['Masters', [['master', 'Masters'], ['ordeal', 'Ordeals'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
-    ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['mad', 'Sanity at zero']]],
+    ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['inn', 'The inn']]],
+    ['Your mind', [['toll', 'The toll'], ['rollcall', 'The roll call'], ['stare', 'The stare'], ['listener', 'The Listeners'], ['sleepkill', 'Masters asleep'], ['mad', 'Broken']]],
   ];
   /* How to play's ordeals, master by master (docs/ORDEALS.md 2.3): each built ordeal of each deck, by floor, its line
    * at the params it is dealt with, and how it works. */
@@ -1361,6 +1369,7 @@
     // its glass by the state of mind: bone-white Lucid, violet Steady, red Shaken, empty and cracked Broken.
     const mind = Run.mindOf(run), lucidAt = Math.min(1, Math.max(C.SANITY.lucid, C.SANITY.lucidMin / Math.max(1, run.maxSanity)));
     const notch = (x, cls) => `<span class="notch ${cls}" style="left:${(x * 100).toFixed(1)}%"></span>`;
+    return `<header class="box hud tabbed">
       <div class="act">Floor ${ROMAN[run.act - 1]}${run.depth ? ` <span class="depth-tag">Depth ${run.depth}</span>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
         <button type="button" class="stat sanbar mind-${mind} ${frac < C.SANITY.shaken ? 'low' : ''}" id="sanbar" data-act="sanity" data-tip="say:sanity" aria-label="Sanity ${run.sanity} of ${run.maxSanity}, ${MIND_WORD[mind]}">
@@ -1693,21 +1702,24 @@
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
   const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
+  const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight face up.', broken: 'Pieces start face up and every loss in a fight shows one more; no Steel.' };
   function mindLines(g, f) {
     if (!run || run.mode !== 'run') return [];
     const P = C.STARTS[run.startId] || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
     const field = f.field || (f.lineup || []).length || 0, L = C.routLines(field), out = [];
     let reading = '';
-    if (R && R.free) reading = ` Your ${R.free.map(t => C.plural('player', t)).join(', ')} cost nothing; the rest cost ${R.staff === 2 ? 'double' : R.staff + ' times'}.`;
-    else if ((P.animals || []).length || (P.machines || []).length) reading = ` Your ${(P.animals || []).concat(P.machines || []).map(t => C.plural('player', t)).join(', ')} cost half, rounded down.`;
+    const and = list => list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list.join('');
+    const kinds = list => and(list.filter((t, i) => list.indexOf(t) === i).map(t => C.plural('player', t)));
+    if (R && R.free) reading = ` Your ${kinds(R.free)} cost nothing; the rest cost ${R.staff === 2 ? 'double' : R.staff + ' times as much'}.`;
+    else if ((P.animals || []).length || (P.machines || []).length) reading = ` Your ${kinds((P.animals || []).concat(P.machines || []))} cost half, rounded down.`;
     out.push({ name: 'The toll', icon: 'i_skull', text: `Each piece of yours that falls costs sanity: ${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3, 4 or 5, ${C.SANITY.toll.warlord} for a 6 or 7; traps nothing.${reading}${fx.tideDue ? ' The tide takes it when the fight ends, for each piece still down; each fallen Offering pays the dearest other.' : ''}` });
     if (field) out.push({ name: 'The rout', icon: 'i_skull', text: `Past ${L.q} fallen, +${C.SANITY.rout.quarter} each; past ${L.h}, +${C.SANITY.rout.half}.${f.falls != null ? ` Fallen so far: ${f.falls}.` : ''} A win with ${L.q} or fewer fallen gives back ${C.SANITY.rollCall.few}, with none ${C.SANITY.rollCall.clean}.` });
     const n = g && g.pieces ? g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length : 0;
-    if (n) out.push({ name: C.plural('enemy', 'seer'), icon: 'i_stare', text: `${n === 1 ? 'Their Listener stands' : `${n} of their Listeners stand`}: every fall of yours costs ${n * C.SANITY.listener} more.` });
+    if (n) out.push({ name: C.plural('enemy', 'seer'), art: unitSpr('enemy', 'seer'), text: `${n === 1 ? 'Their Listener stands' : `${n} of their Listeners stand`}: every fall of yours costs ${n * C.SANITY.listener} more.` });
     const pm = (g && g.mods && g.mods.player) || {};
     if (pm.stare || f.lineup) out.push({ name: 'The stare', icon: 'i_stare', text: pm.mirror ? 'Your Hand Mirror shuts the Eyes and the Cyclops: they do not stare.' : `As each of your turns ends, each open Eye with a piece of yours beside it costs ${C.SANITY.stare}, and so does a shown Cyclops.` });
-    const mind = f.mind || Run.mindOf(run);
-    const say = { lucid: `At three quarters of your limit or more (and at least ${C.SANITY.lucidMin}).`, steady: 'Nothing special.', shaken: 'One of your pieces started face up.', broken: `${C.SANITY.brokenShown} of your pieces started face up, and each further loss shows one more. Any sanity regained lifts it.` };
+    const mind = Run.mindOf(run);
+    const say = { lucid: `At three quarters of your limit or more (and at least ${C.SANITY.lucidMin}).`, steady: 'Nothing special.', shaken: 'Under a quarter of your limit: one of your pieces starts each fight face up.', broken: `At zero: ${C.SANITY.brokenShown} of your pieces start each fight face up, and each further loss in a fight shows one more. Any sanity regained lifts it.` };
     out.push({ name: `Your mind: ${MIND_WORD[mind]}`, icon: mind === 'broken' ? 'i_fear' : 'i_sanity', text: say[mind] });
     if (f.kind === 'boss' && f.wake) out.push({ name: 'Its wake', icon: 'i_wake', text: `When it wakes you lose ${C.SANITY.wake[Math.max(0, Math.min(5, run.act - 1))]} sanity. Destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.` });
     return out;
@@ -1715,7 +1727,7 @@
   function mindBox(g, f) {
     const list = mindLines(g, f);
     if (!list.length) return '';
-    return `<section class="rif-mind" aria-label="Your mind"><h3>Your mind</h3><ul>${list.map(x => `<li class="rif-nerve"><span class="rep-icon">${spr(x.icon, '', '◆')}</span><span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`).join('')}</ul></section>`;
+    return `<section class="rif-mind" aria-label="Your mind"><h3>Your mind</h3><ul>${list.map(x => `<li class="rif-nerve"><span class="rep-icon">${x.art || spr(x.icon, '', '◆')}</span><span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`).join('')}</ul></section>`;
   }
 
   function renderBoard() {
@@ -2162,7 +2174,7 @@
     }
     const sel = ui.sel && byId(ui.sel);
     let hint = '';
-    if (mad()) hint = 'Sanity gone: no pencil marks, no Steel. Rest to recover.';
+    if (mad()) hint = 'Broken: every loss shows a piece of yours. No pencil marks, no Steel.';
     const myTurn = g.phase === 'battle' && g.turn === 'player' && !ui.busy;
     // One button per action the side holds (Engine.ACTIONS: Forward!, Sleight, Raise), each with its key: the
     // action's own (Q), or the next free one when two actions share it.
@@ -2313,7 +2325,7 @@
     if (run.mode === 'run') {
       const neg = (n, w) => { if (n > 0) san.push(`<span class="eldt">${w} −${n}</span>`); };
       const pos = (n, w) => { if (n > 0) san.push(`<span class="good">${w} +${n}</span>`); };
-      neg(s.toll, 'fallen'); neg(s.due, `the tide’s due${s.duePaid ? ` (${s.duePaid} paid by Offerings)` : ''}`); neg(s.stared, 'stare'); neg(s.sanityLost, 'seen');
+      neg(s.toll, 'fallen'); neg(s.due, `the tide’s due${s.duePaid ? ` (${s.duePaid} paid by Offerings)` : ''}`); neg(s.stared, 'stare'); neg(s.sanityLost, 'seen and spent');
       neg(s.steelPaid, 'Steel'); neg(s.sightPaid, 'sights'); neg(s.wakePaid, 'the wake'); pos(s.rollCall, 'roll call'); pos(s.master, 'the master');
     }
     if (s.ambushes) lines.push(`<span class="amb">${s.ambushes} ambush${s.ambushes > 1 ? 'es' : ''}</span>`);
@@ -2452,6 +2464,7 @@
     const g = game(), you = side === 'player', over = g.phase === 'over', R = ROSTER[side];
     const all = g.pieces.filter(p => p.owner === side && p.type && INFO[p.type]);
     const ruled = you ? [] : C.doctrineTypes(g.mods.enemy);
+    const inRun = you && run && run.mode === 'run' && run.fight && run.fight.field > 0, tideRun = inRun && !!Run.effects(run).run.tideDue;
     const rkTag = t => INFO[t].mover ? `<span class="pc-rk">${INFO[t].rank}</span>` : '';
     const chip = (t, st, key, label, badge) => `<span class="pc ${R.cls} ${st}" data-tip="${key}" tabindex="0" role="img" aria-label="${esc(label)}">${unitSpr(side, t)}${rkTag(t)}${badge || ''}</span>`;
     const groups = TYPES.filter(t => all.some(p => p.type === t)).sort(byRank).map(t => {
@@ -2461,7 +2474,9 @@
         // Yours keep the army's order, so a piece stays where it was when it falls.
         for (const p of of) {
           const st = !p.alive ? 'dead' : p.revealed ? 'seen' : '';
-          const badge = !p.alive ? '' : p.revealed ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : p.mask ? `<span class="pc-badge">${spr('i_mask', '', '☺')}</span>` : '';
+          // The Order (docs/SANITY.md 10.1): a fallen piece carries the tide's due in chalk, owed at the fight's end.
+          const due = !p.alive && tideRun ? C.tollOf(run.startId, p.type) : 0;
+          const badge = !p.alive ? (due ? `<span class="pc-chalk due" title="The tide’s due: ${due} sanity if it stays down">${due}</span>` : '') : p.revealed ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : p.mask ? `<span class="pc-badge">${spr('i_mask', '', '☺')}</span>` : '';
           chips += chip(t, st, `piece:${p.id}`, `Your ${name}: ${!p.alive ? 'destroyed' : p.revealed ? 'seen by the horrors' : p.mask ? 'disguised' : 'hidden from them'}`, badge);
         }
       } else {
@@ -2477,7 +2492,13 @@
       return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}${ord}</div><div class="rg-pcs">${chips}</div></div>`;
     }).join('');
     const up = all.filter(p => p.alive);
-    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}</small></div>${groups}</section>`;
+    // The rout (docs/SANITY.md 5.2, 14): your falls this fight, and a brass tick for each line passed (a quarter, half).
+    let rout = '';
+    if (inRun) {
+      const L = C.routLines(run.fight.field), n = run.fight.falls || 0, ticks = (n > L.q ? 1 : 0) + (n > L.h ? 1 : 0);
+      rout = ` · <span class="rout" title="Past ${L.q} fallen, each fall costs ${C.SANITY.rout.quarter} more sanity; past ${L.h}, ${C.SANITY.rout.half} more">${n} fallen${'<span class="rout-tick"></span>'.repeat(ticks)}</span>`;
+    }
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}${rout}</small></div>${groups}</section>`;
   }
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
   // A piece's sprite with what is done to it (the slate of Teach, the coats of Retrain) in the corner.
@@ -2787,7 +2808,7 @@
       body = `<h2>Sanity and silver</h2>
         <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` Last Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
-        <p>A new floor raises the limit by ${C.SANITY.maxPerFloor} and gives nothing back. Rest sites, the trader’s inn, a fallen master, some relics and some events do. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are shaken: one of your pieces starts each fight face up. At zero your pencil marks stop making sense and Steel is gone until you recover. Sanity never ends a descent; a lost fight does.</p>
+        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
     } else if (modal.kind === 'howto') {
       const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
@@ -2822,7 +2843,15 @@
         <ul><li>Shelving, water, brick and flesh stand where nothing can enter, and the Eyes in the Wall among them. With ${spr('r_kit', '', '')} <b>Engineer’s Kit</b> (J) a 3 of yours may raise a <b>barricade</b> ${spr('x_barricade', '', '')} on an empty square beside it, or clear one such square, once a fight: never an Eye, never in either side’s two rows, never so that the board is cut in two or a side is left with no move. A barricade is ground like any other: nothing stands on it, a tunnel passes under.</li></ul>
         <h3>Nerve</h3>
         <ul><li>${spr('i_steel', '', '')} <b>Steel</b> (E): once a fight, before you attack, pay sanity (${C.SANITY.steel[0]} on Floors I and II, ${C.SANITY.steel[2]} on III and IV, ${C.SANITY.steel[4]} on V and VI). If this turn’s attack would lose, your piece draws back instead, and both are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends. At zero sanity you cannot steel yourself. While you carry the Bull’s-eye Lantern you are not offered Steel: the Lantern already draws back every losing attack, for less.</li>
-          <li><b>Sanity does not come back with a new floor</b> (the limit rises by ${C.SANITY.maxPerFloor}). Rest sites, the inn, a fallen master and a few relics and events give it back. Under a quarter of the limit you are <b>shaken</b>: one of your pieces (never the ${P('banner')}) starts every fight face up. At zero your pencil marks go too.</li></ul>
+          <li><b>Sanity does not come back with a new floor.</b> Rest sites, the inn, a fallen master, a careful win and a few relics and events give it back (see Sanity).</li></ul>
+        <h3>Sanity</h3>
+        <p>Silver piles up; sanity must be kept. It is spent on Steel, the Order’s raisings and other prices, and it drains in every fight of a descent.</p>
+        <ul><li><b>The toll.</b> Each piece of yours that falls costs sanity: ${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3, 4 or 5, ${C.SANITY.toll.warlord} for a 6 or 7; traps nothing. Animals and machines cost half (rounded down). The Asylum’s patients cost nothing and its staff double; the Order pays when the fight ends, for each piece still down, and each fallen Offering pays the dearest other.</li>
+          <li><b>The rout.</b> Once a quarter of the pieces you fielded have fallen, each further fall costs ${C.SANITY.rout.quarter} more; past half, ${C.SANITY.rout.half} more. Your army column counts your falls, with a brass tick for each line passed.</li>
+          <li><b>The roll call.</b> A won fight with none of yours fallen gives back ${C.SANITY.rollCall.clean}; with a quarter or fewer, ${C.SANITY.rollCall.few}. After a master, your limit rises by ${C.SANITY.maxSteady} if no fight on that floor lost more than half its field, else by ${C.SANITY.maxPerFloor}.</li>
+          <li><b>The house.</b> As each of your turns ends, each open Eye in the Wall with a piece of yours beside it costs ${C.SANITY.stare} (one an Eye, not one a piece), and so does a Cyclops once it is shown. The Hand Mirror shuts both; an Eye you turned never stares. Each of their ${C.plural('enemy', 'seer')} standing adds ${C.SANITY.listener} to every fall. A master’s waking costs ${C.SANITY.wake[0]} (Floors I and II), ${C.SANITY.wake[2]} (III and IV) or ${C.SANITY.wake[4]} (V and VI); destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.</li>
+          <li><b>Your mind.</b> <b>Lucid</b> at three quarters of the limit or more (and at least ${C.SANITY.lucidMin}): the tube glows bone-white. <b>Shaken</b> under a quarter: one of your pieces (never the ${P('banner')}) starts every fight face up. <b>Broken</b> at zero: ${C.SANITY.brokenShown} start face up, every further loss in a fight shows one more, and Steel and your pencil marks are gone. Any sanity regained lifts it. Sanity never ends a descent.</li>
+          <li><b>The inn</b> (at the trader) restores ${C.INN.restore} and costs half as much again for every night already bought this descent: ${[0, 1, 2, 3, 4].map(n => C.innPrice(n)).join(', ')} silver.</li></ul>
         <h3>Relics that bend a fight</h3>
         <ul>${Object.values(C.RELICS).filter(r => r.howto).map(r => `<li>${spr(r.icon, '', '◆')} ${esc(r.howto)}</li>`).join('')}
           <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ ordeal, doctrine, wake and floor. In the fight its button (T) opens it again.</li>
@@ -3178,10 +3207,10 @@
     if (key === 'sanity') {
       const low = Math.ceil(run.maxSanity * C.SANITY.shaken);
       return tipHead('', spr('i_sanity', '', '✦'), 'Sanity', `${run.sanity} of ${run.maxSanity}`) + li([
-        'Seeing horrors, the Eye in the Wall and the Grand Army’s Steel drain it.',
-        `A new floor raises the limit by ${C.SANITY.maxPerFloor} and gives nothing back. Rest sites, the inn, a fallen master and some relics and events restore it.`,
-        `Under ${low} (a quarter), one of your pieces starts each fight face up.`,
-        'At zero, Steel and your pencil marks are gone until you rest. Sanity never ends a descent.']);
+        `${MIND_WORD[Run.mindOf(run)]}. ${MIND_SAY[Run.mindOf(run)]}`,
+        'Your falls, seeing horrors, the Eyes’ stare and the masters’ waking drain it.',
+        'Rest sites, the inn, a careful win, a fallen master and some relics and events restore it.',
+        `Under ${low} (a quarter) you are Shaken. Sanity never ends a descent.`]);
     }
     if (key === 'silver') return tipHead('', spr('i_silver', '', '$'), 'Silver', String(run.silver)) + li([
       'Spent at the trader: new pieces, relics, provisions and services.',
@@ -3564,7 +3593,7 @@
         if (id === 'promote') { modal = { kind: 'pick-unit', from: 'shop' }; return render(); }
         if (id === 'teach') { modal = { kind: 'study', from: 'shop' }; return render(); }
         if (id === 'cleanse') { modal = { kind: 'pick-cleanse' }; return render(); }
-        { const t = Run.buy(run, id); if (t) { ui.outcome = t; SND.play('coin'); if (id === 'rest') floatSanity(12); } } return render();
+        { const t = Run.buy(run, id); if (t) { ui.outcome = t; SND.play('coin'); if (id === 'rest') floatSanity(C.INN.restore); } } return render();
       case 'leave': Run.leave(run); ui = fresh(); return render();
       case 'camp-rest': { const n = Run.restAmount(run); const t = Run.campRest(run); ui = fresh(); ui.outcome = t; render(); floatSanity(n); return; }
       case 'camp-whelp': { const t = Run.campWhelp(run); ui = fresh(); ui.outcome = t; SND.play('select'); return render(); }
