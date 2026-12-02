@@ -16,16 +16,14 @@ const ABILITY_IDS = Object.keys(C.QUIRKS);
 // The types an ability fits (Marked: every piece but the Volume, so a test of it is not a test of the book).
 const fitting = q => Engine.TYPES.filter(t => t !== 'banner' && (C.QUIRKS[q].fits(t) || (q === 'marked' && t !== 'banner')) && (ARMY[t] || 0) > 0);
 
-// The mods a side holds for these relics at n copies each, after `glass` Twin Glasses and `press` Copying Presses (the
-// effective counts the rules read: docs/STACKING.md 7.11).
+// The mods a side holds for these relics at n copies each, with `glass` Twin Glasses and `press` Copying Presses
+// (their own records since the doublers stage: relicEffects gives the effective counts the rules read, 7.11).
 function modsFor(relics, n, glass, press) {
-  const f = 2 ** Math.min(20, glass || 0);
   const ids = [];
   for (const id of relics) for (let k = 0; k < n; k++) ids.push(id);
+  for (let k = 0; k < (glass || 0); k++) ids.push(C.GLASS);
+  for (let k = 0; k < (press || 0); k++) ids.push(C.PRESS);
   const m = C.relicEffects(ids).mods;
-  if (f > 1) for (const k in m) if (typeof m[k] === 'number' && k !== 'relicMult' && k !== 'abilityMult') m[k] = Math.min(Engine.MANY, m[k] * f);
-  m.relicMult = f;
-  m.abilityMult = Math.min(Engine.MANY, 2 ** Math.min(20, (press || 0) * f));
   if (Engine.turnsEyes(m)) m.eyesTurned = true;
   return m;
 }

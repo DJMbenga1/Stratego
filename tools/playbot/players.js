@@ -784,12 +784,44 @@ for (const id of Object.keys(C.RELICS)) RELIC_WORTH[id] = C.RELICS[id].rarity ==
  * Works against line names, plus how well the army feeds its rule (3 less when the army holds none of the kinds it
  * reads, a quarter more for each such piece past the first, at most 1). A Standing Order is worth what it adds over
  * the one it replaces. Without a run, the relic's own worth. */
+/* Copies (docs/STACKING.md 11): a relic held already is worth its first copy's worth times DUP_FADE[kind] for each
+ * copy held (an 'add' record 0.8, a 'custom' ladder 0.6, a doubler 1), its tag-sharing and links not counted again,
+ * and nothing when another copy would change nothing (Run.relicAddsNothing). The doublers are worth what they would
+ * double: the Twin Glass 0.6 of the worth of every other relic held, times its copies and the Glass's factor now;
+ * the Copying Press 0.5 of every ability in the lineup by its tier, times its copies and the abilityMult now. */
+const DUP_FADE = { add: 0.8, custom: 0.6, mult: 1 };
+function dupFactor(id, run) {
+  const R = C.RELICS[id], k = run && Array.isArray(run.relics) ? C.relicCount(run.relics, id) : 0;
+  if (!k) return 1;
+  if (Run.relicAddsNothing(run, id)) return 0;
+  return Math.pow(DUP_FADE[(R.stack && R.stack.kind) || 'add'] || 0.8, k);
+}
+function doublerWorth(id, run) {
+  if (!run || !Array.isArray(run.relics)) return 0;
+  if (id === C.GLASS) {
+    const F = C.relicMult(run.relics);
+    let sum = 0;
+    for (const [h, n] of Object.entries(C.relicCounts(run.relics))) if (h !== C.GLASS && C.RELICS[h]) sum += relicWorth(h) * n;
+    return 0.6 * sum * F;
+  }
+  const mult = C.abilityMult(run.relics), line = (run.lineup && run.lineup.length ? run.lineup : (run.army || []).map(u => u.uid));
+  let sum = 0;
+  for (const u of run.army || []) if (line.indexOf(u.uid) >= 0) for (const q of u.quirks || []) if (C.QUIRKS[q] && !C.QUIRKS[q].curse) sum += ABILITY_WORTH[C.QUIRKS[q].tier || 1];
+  return 0.5 * sum * mult;
+}
 function relicWorth(id, run) {
   const R = C.RELICS[id];
   if (!R) return 0;
-  if (R.rarity === 'provision') return provisionWorth(id, run);
+  if (R.rarity === 'provision') return provisionWorth(id, run) * dupFactor(id, run);
+  if (id === C.GLASS || id === C.PRESS) return run ? doublerWorth(id, run) : tagWorth(id);
   let v = tagWorth(id);
   if (!run) return v;
+  const dup = dupFactor(id, run);
+  if (dup !== 1) {
+    // A copy: what the first is worth before it was held, faded; the tags and links it shares were counted once.
+    const first = Object.assign({}, run, { relics: run.relics.filter(h => h !== id) });
+    return relicWorth(id, first) * dup;
+  }
   const skip = DOCTRINE_TAGS[run.startId] || [];
   const held = new Set();
   for (const h of run.relics || []) if (h !== id && C.RELICS[h] && C.RELICS[h].tags) for (const t of C.RELICS[h].tags) if (skip.indexOf(t) < 0) held.add(t);
@@ -819,7 +851,8 @@ function armyNeeds(run) {
 }
 // An ability adds to a piece's worth by its tier (rarer ones change more fights).
 const ABILITY_WORTH = { 1: 1.5, 2: 2.5, 3: 4 };
-const abilityWorth = qs => (qs || []).reduce((a, q) => a + (C.QUIRKS[q] && !C.QUIRKS[q].curse ? ABILITY_WORTH[C.QUIRKS[q].tier || 1] : -4), 0);
+// Each later copy of an ability on one piece counts 0.8 to the copies before it (docs/STACKING.md 11).
+const abilityWorth = qs => { const seen = {}; return (qs || []).reduce((a, q) => { const k = seen[q] = (seen[q] || 0) + 1; return a + (C.QUIRKS[q] && !C.QUIRKS[q].curse ? ABILITY_WORTH[C.QUIRKS[q].tier || 1] * Math.pow(0.8, k - 1) : -4); }, 0); };
 function unitWorth(run, type, quirks) { return UNIT_WORTH[type] + (armyNeeds(run)[type] || 0) + abilityWorth(quirks); }
 function runValue(run) {
   if (run.screen === 'over') return run.over && run.over.won ? 1000 : -1000;
@@ -847,7 +880,7 @@ function shapeWorth(run, o) {
     const lose = rest.some(x => x.type === u.type) ? 0 : (armyNeeds({ army: rest })[u.type] || 0);
     return UNIT_WORTH[to] - UNIT_WORTH[u.type] + 1 + (armyNeeds(run)[to] || 0) * 0.5 - lose;
   }
-  if (o.kind === 'teach') return abilityWorth([o.q]) + inLine;
+  if (o.kind === 'teach') return abilityWorth(u.quirks.concat([o.q])) - abilityWorth(u.quirks) + inLine;
   if (o.kind === 'refit') return ABILITY_WORTH[1] + inLine;
   if (o.kind === 'retrain') {
     const to = C.RETRAIN[u.type];

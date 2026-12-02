@@ -185,6 +185,18 @@ body.fit .app {
 .relic-btn .spr { width: 32px; height: 32px; }
 .relic-btn:hover .spr { transform: translateY(-2px); filter: drop-shadow(0 2px 0 #000); }
 .relic-btn:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 0; }
+/* The count plaque (docs/STACKING.md 10): "x2" in the pixel font on a brass plaque at an icon's foot, violet when the
+ * Twin Glass or the Copying Press raised it. Above 999 it prints x999 under a bar. Inline (.in) on an ability's chip. */
+.relic-btn, .relic-card .art, .tile.relic-tile { position: relative; }
+.cnt {
+  position: absolute; right: -6px; bottom: -6px; z-index: 2; pointer-events: none; white-space: nowrap;
+  font: 400 13px/9px var(--px); letter-spacing: 0; color: #f0d98c; padding: 0 1px;
+  border-style: solid; border-width: var(--sk-plq-count-bw); border-image: var(--sk-plq-count);
+}
+.cnt.eld { border-width: var(--sk-plq-count-eld-bw); border-image: var(--sk-plq-count-eld); color: #fff4fd; }
+.cnt.over::after { content: ''; position: absolute; left: 6px; right: 0; top: -2px; height: 2px; background: var(--sk-count-over) 0 0 / 100% 2px no-repeat; }
+.relic-card .art .cnt { font-size: 20px; line-height: 14px; right: -10px; bottom: -6px; }
+.cnt.in { position: relative; right: auto; bottom: auto; display: inline-block; margin: 0 -2px 0 4px; vertical-align: 0; font-size: 13px; line-height: 8px; }
 .hud .menu { display: flex; gap: 4px; }
 .hud .menu .btn { min-height: 40px; padding: 0 6px; font-size: 20px; }
 .hud.tabbed { grid-template-columns: auto minmax(0, 1fr) auto auto; }

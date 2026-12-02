@@ -403,6 +403,16 @@
   A['plq-you'] = plaque(M.brass);
   A['plq-foe'] = plaque({ o: '#1a0d1e', d: '#a07ca8', m: '#d8bedc', l: '#eddcf0', h: '#fbf2fc' });
   A['plq-dim'] = plaque(M.slate);
+  // The count plaque (docs/STACKING.md 10): "x2" on a relic's icon or an ability's chip, in brass; the violet tag-eld
+  // when the Twin Glass or the Copying Press raised it. Darker and tighter than a rank plaque, so it sits on an icon.
+  A['plq-count'] = frame({
+    t: 1, r: 1, b: 2, l: 1, e: 3, fill: M.brass.d,
+    p: { top: [M.brass.l], left: [M.brass.m], right: [M.brass.o], bottom: [M.brass.o, M.brass.o] },
+  });
+  A['plq-count-eld'] = frame({
+    t: 1, r: 1, b: 2, l: 1, e: 3, fill: M.violet.m,
+    p: { top: [M.violet.h], left: [M.violet.l], right: [M.violet.o], bottom: [M.violet.o, M.violet.o] },
+  });
   // Small tags (odds, labels).
   for (const [k, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood], ['eld', M.violet], ['bone', M.bone], ['iron', M.iron]]) A['tag-' + k] = plaque(m);
 
@@ -700,6 +710,12 @@
   }
   I['spark-rare'] = sparkSheet(M.violet);
   I['spark-legendary'] = sparkSheet(M.amber);
+  // Over a count too large to print (above 999), a one-pixel bar over the digits: "x999 and more". Brass, lit at its left.
+  I['count-over'] = (() => {
+    const g = grid(12, 1);
+    for (let x = 0; x < 12; x++) put(g, x, 0, x < 2 ? '#f0d98c' : '#c89c48');
+    return g;
+  })();
   // The shine that crosses a legendary card's ribbon: a slanted bar of light, hard-edged.
   I['shine'] = (() => {
     const g = grid(8, 12);

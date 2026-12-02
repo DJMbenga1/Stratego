@@ -140,6 +140,9 @@ const MAP = {
   r_salt: ['feat.circle', null],                // Salt Circle: a ring poured on the floor
   r_wards: ['item.wardstone', { zoom: 2 }],     // Walking Wards: a ward-stone, carried
   x_barricade: ['furn.stackedboards', null],    // A barricade raised by Engineer's Kit: planks piled across the square
+  // The stacking pass: the two doublers (docs/STACKING.md 5.3)
+  r_twinglass: ['odd.stereoscope', null],       // The Twin Glass: a stereoscope, two glasses giving back one sight twice
+  r_press: ['odd.copypress271', null],          // The Copying Press: a letter-copying press, its screw wound down
   // Roguelike pass 4: the reward choices
   i_teach: ['furn.dr.slate', null],          // Teach, Study, the tutor: a school slate
   i_retrain: ['furn.coatpegs', null],        // Retrain: two coats on their pegs

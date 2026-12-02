@@ -169,6 +169,8 @@
   const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${countWord(n)} times`);
   const timesCap = n => { const t = times(n); return t[0].toUpperCase() + t.slice(1); };
   const overTimes = n => times(n);
+  // A doubler's factor for n copies, in words: 2 to the n (two, four, eight, 16 ...), stored no higher than Engine.MANY.
+  const factorWord = n => countWord(2 ** Math.min(20, Math.max(0, n)));
   // "a 6, a 5 or a 4": the ranks from `hi` down to `lo`.
   const rankList = (hi, lo) => { const r = []; for (let k = hi; k >= lo; k--) r.push('a ' + k); return r.length > 1 ? r.slice(0, -1).join(', ') + ' or ' + r[r.length - 1] : r.join(''); };
   const QUIRKS = {
@@ -347,7 +349,7 @@
       mods: { conscription: 1 } },
     vengeance:      { name: 'Vengeance', icon: 'r_vengeance', rarity: 'uncommon', price: 85, tags: ['tempo', 'elite'],
       stack: { kind: 'custom', line: n => `Vengeance x${n}: when your 5, 6 or 7 falls, on your next turn one piece that stood beside it may move ${times(n + 1)}.` },
-      text: 'When one of your 5s, 6s or 7s is destroyed, on your next turn one of your pieces that stood beside it may move twice. It does not stack.',
+      text: 'When one of your 5s, 6s or 7s is destroyed, on your next turn one of your pieces that stood beside it may move twice. Two falling before that turn still give one piece the second move.',
       works: 'Officers that stand together; Pincer; Forced March.', against: 'An officer that walks alone: with no piece of yours beside it, nobody avenges it.',
       howto: 'Vengeance: when your 5, 6 or 7 falls, on your next turn one piece that stood beside it may move twice.',
       links: { with: ['pincer', 'forced_march'], against: [] },
@@ -420,6 +422,22 @@
       howto: 'Turned Eye (E at placement): switch the Eyes to watch the horrors. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and then closes for the fight. It starts switched off against the Mourner and the Mare. The horrors know: none of their officers starts beside an Eye.',
       links: { with: ['psalm', 'engineers_kit'], against: ['shell_game', 'p:asylum'] },
       mods: { turnedEye: 1 } },
+    /* The stacking pass (docs/STACKING.md 5): the two doublers. Each counts as 2 to its effective count, computed as
+     * 2 ** min(20, k) and clamped to Engine.MANY (relicEffects). The Glass never counts itself or another Glass; the Press
+     * is a relic, so the Glass counts it; the Press never copies a curse (Engine.setUndoubled). Neither doubles the
+     * party doctrine. Rules twinGlass and copyingPress in js/rules.js only report them as a fight starts. */
+    twin_glass:     { name: 'The Twin Glass', icon: 'r_twinglass', rarity: 'rare', price: 140, tags: [],
+      stack: { kind: 'mult', line: n => `The Twin Glass x${n}: every other relic you carry counts as ${factorWord(n)}.` },
+      text: 'A stereoscope: two glasses that give back whatever is set before them, twice. Every other relic you carry counts as two.', mods: { twinGlass: 1 },
+      works: 'Many relics, and many of one: a Lantern held twice counts four times.', against: 'An expedition that carries little.',
+      howto: 'The Twin Glass: every relic you carry but the Glass counts twice: twice the free draw-backs, twice the reach, twice the uses. Two Glasses count four times, three eight. It doubles the Copying Press as well, and what a relic asks of you as well as what it gives (the Leaf shows two of your pieces), but never a price paid for each use, and never your expedition’s doctrine.',
+      links: { with: ['copying_press'], against: [] } },
+    copying_press:  { name: 'The Copying Press', icon: 'r_press', rarity: 'rare', price: 140, tags: ['elite'],
+      stack: { kind: 'mult', line: n => `The Copying Press x${n}: each ability on your pieces counts as ${factorWord(n)}. The Marked curse is not copied.` },
+      text: 'An iron letter press, its screw wound down on a book of wet tissue. Every lesson your pieces have learned is taken off in a second copy: each ability on your pieces counts as two.', mods: { copyingPress: 1 },
+      works: 'Pieces with abilities: a Steady 7 is Steady twice, a Wary seer draws back twice.', against: 'Marked pieces: the house’s mark is not copied. An army with few abilities.',
+      howto: 'The Copying Press: every ability on your pieces counts twice, as if each had learned it twice. Two Presses count four times, and under a Twin Glass one Press counts as two (four times). The Marked curse is not copied. The horrors know you carry it, but not what a hidden piece has learned.',
+      links: { with: ['twin_glass', 'q:wary', 'q:steady'], against: ['q:marked'] } },
     /* Roguelike pass 6, the fortification stage (docs/ROGUELIKE.md 5): Engineer's Kit (the action fortify), Salt Circle
      * (a combat stage, saltCircle) and Walking Wards (a movement rule, walkingWards), in js/rules.js. */
     engineers_kit:  { name: 'Engineer’s Kit', icon: 'r_kit', rarity: 'uncommon', price: 85, tags: ['engineer', 'fort'],
@@ -1269,11 +1287,11 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other' };
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1350,7 +1368,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
@@ -1394,6 +1412,8 @@
     barbed: 'Barbed: a trap with two barbs or more that bite stands when a piece clears it, and the piece that cleared it falls; each barb that holds is spent. With one barb, the piece that clears it falls with it. Each copy of Forgery-sense past the first blunts one barb.',
     litCorners: 'Lit Corners held three times: a trap that destroys a piece attacking it goes face down again, and the other side forgets what it was.',
     fleet: 'Fleet held twice or more: once a fight for each copy past the first, after a run of two squares or more that does not attack, the piece may run again at once. Stand down (X) to let the turn pass instead.',
+    twinGlass: 'The Twin Glass: every other relic its holder carries counts twice (two Glasses four times, three eight), the Copying Press among them. Twice the uses, twice the reach, twice the free draw-backs; a price paid for each use stays the same. It says so as each fight starts.',
+    copyingPress: 'The Copying Press: every ability on its holder’s pieces counts twice (two Presses four times; under a Twin Glass, four times), as if each had learned it twice. The Marked curse is not copied. It says so as each fight starts.',
     standDown: 'Stand down (X): an extra move that a stacked relic or ability gives (Vengeance held twice from its second extra move, Fleet’s run again) may be refused. The piece holds, and the turn passes.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
   };
@@ -1512,6 +1532,11 @@
   FIRED.litCorners = (e, o) => e.side === o ? 'Lit Corners: your trap goes face down again. The horrors forget it.'
     : 'Lit Corners: their trap goes face down again. What you saw of it is forgotten.';
   FIRED.fleet = (e, o, g) => e.side === o ? `Fleet: your ${seenName(g, e.ids[0], o)} may run again at once.` : `Fleet: their ${seenName(g, e.ids[0], o)} runs again.`;
+  // The doublers (docs/STACKING.md 5.3): e.data { n: the factor this fight }.
+  FIRED.twinGlass = (e, o) => e.side === o ? `The Twin Glass: every relic you carry counts as ${countWord((e.data && e.data.n) || 2)} this fight.`
+    : `The horrors’ glass: every relic of theirs counts as ${countWord((e.data && e.data.n) || 2)}.`;
+  FIRED.copyingPress = (e, o) => e.side === o ? `The Copying Press: every ability on your pieces counts as ${countWord((e.data && e.data.n) || 2)}.`
+    : `The horrors’ press: every ability on their pieces counts as ${countWord((e.data && e.data.n) || 2)}.`;
   FIRED.standDown = (e, o) => e.side === o ? 'Stand down: your piece holds, and the turn passes.' : 'Stand down: their piece holds, and the turn passes.';
   /* The trades (roguelike pass 5): e.ids [the revealed piece, its partner]; e.data { src, shown: the revealed rank's
    * type }. The sentence never says whether they traded: the holder's screen says so in its own words. */
@@ -1677,6 +1702,6 @@
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
-    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce, tradeReport, TRADE_HINT,
+    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,
   };
 });

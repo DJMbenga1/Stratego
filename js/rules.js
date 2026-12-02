@@ -177,6 +177,19 @@
       },
     });
 
+    /* ---------- The doublers (docs/STACKING.md 5) ----------
+     * The Twin Glass and the Copying Press change no rule of their own: relicEffects has already raised every count
+     * they double (mods.relicMult, mods.abilityMult, both public). Each only tells the report, once, as a fight starts,
+     * with the factor it gives this fight. */
+    defineRule({
+      id: 'twinGlass', mod: 'twinGlass', seen: 'all',
+      on: { fightStart(s, ctx, side) { const m = s.mods[side]; return { ids: [], data: { n: Math.max(2, m.relicMult || 2) } }; } },
+    });
+    defineRule({
+      id: 'copyingPress', mod: 'copyingPress', seen: 'all',
+      on: { fightStart(s, ctx, side) { const m = s.mods[side]; return { ids: [], data: { n: Math.max(2, m.abilityMult || 2) } }; } },
+    });
+
     /* ---------- Faces known from the start ---------- */
     // Marked: this piece starts every fight revealed.
     defineRule({

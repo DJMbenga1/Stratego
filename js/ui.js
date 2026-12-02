@@ -152,8 +152,31 @@
   // A side whose traps walk (Chalk in the Pocket, Walking Wards) has traps that move and never attack.
   const kindWord = (t, side) => INFO[t].mover ? `rank ${INFO[t].rank}` : t === 'mine' ? (side && game() && Engine.trapsWalk(game().mods[side]) ? 'a trap: walks, never attacks' : 'a trap: never moves') : t === 'banner' ? 'the book: never moves' : 'never moves';
   // A short note that tells two pieces of the same rank apart: kills and quirks.
-  const unitNote = u => [u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : '', ...(u.quirks || []).map(q => C.QUIRKS[q].name)].filter(Boolean).join(' · ');
-  const quirkChips = qs => (qs || []).map(q => `<span class="quirk ${C.QUIRKS[q].curse ? 'curse' : ''}">${esc(C.QUIRKS[q].name)}</span>`).join('');
+  const unitNote = u => [u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : '', ...quirkGroups(u.quirks).map(quirkName)].filter(Boolean).join(' · ');
+  /* Copies on the screen (docs/STACKING.md 10). The count plaque: "x2" in the pixel font on a brass plaque, violet
+   * when the Twin Glass or the Copying Press raised it; nothing at one copy. Above 999 it prints x999 under a bar
+   * (the card gives the whole number). */
+  const countPlq = (eff, held, cls) => eff > 1 ? `<span class="cnt${eff > held ? ' eld' : ''}${eff > 999 ? ' over' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true">x${Math.min(999, eff)}</span>` : '';
+  // The run's abilityMult (the Copying Press, doubled by the Glass); 1 outside a descent.
+  const abilityMultNow = () => (run && Array.isArray(run.relics) ? C.abilityMult(run.relics) : 1);
+  // A piece's abilities grouped by id, in the order first learned: { q, held, eff } (a curse is never doubled).
+  function quirkGroups(qs) {
+    const out = [], at = {}, mult = abilityMultNow();
+    for (const q of qs || []) {
+      if (!C.QUIRKS[q]) continue;
+      if (at[q] == null) { at[q] = out.length; out.push({ q, held: 0 }); }
+      out[at[q]].held++;
+    }
+    for (const o of out) o.eff = C.QUIRKS[o.q].curse ? o.held : Math.min(Engine.MANY, o.held * mult);
+    return out;
+  }
+  // What an ability does at a count: its card text at one, its stack line above (no further than its max).
+  function quirkText(q, n) {
+    const Q = C.QUIRKS[q], mx = Q.stack && typeof Q.stack.max === 'number' ? Q.stack.max : null;
+    return n > 1 && Q.stack && Q.stack.line ? C.lineBody(Q.stack.line(mx ? Math.min(n, mx) : n)) : Q.text;
+  }
+  const quirkName = o => C.QUIRKS[o.q].name + (o.eff > 1 ? ` x${o.eff}` : '');
+  const quirkChips = qs => quirkGroups(qs).map(o => `<span class="quirk ${C.QUIRKS[o.q].curse ? 'curse' : ''}">${esc(C.QUIRKS[o.q].name)}${countPlq(o.eff, o.held, 'in')}</span>`).join('');
   const mad = () => !!(run && run.mode === 'run' && run.sanity <= 0);
   const deduceMode = () => mad() ? 'off' : settings.deduce;
 
@@ -1112,7 +1135,7 @@
         <button type="button" class="stat" data-act="sanity" title="Silver">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
         ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" title="Parts, for refits after a won fight">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
         ${run.rites ? `<span class="stat" title="Rites learned: raisings each fight">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
-        <span class="relics">${run.relics.map(id => `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" title="${esc(C.RELICS[id].name)}">${spr(C.RELICS[id].icon, '', '◆')}</button>`).join('')}</span>
+        <span class="relics">${Object.keys(C.relicCounts(run.relics)).map(id => { const held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" title="${esc(C.RELICS[id].name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(C.RELICS[id].icon, '', '◆')}${countPlq(eff, held)}</button>`; }).join('')}</span>
       </div>
       ${tabsHtml()}
       <div class="menu"><button type="button" class="btn ghost" data-act="howto">Rules</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div>
@@ -1303,9 +1326,9 @@
         <ul class="rules">${C.rules('player', t, g ? g.mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
         <div class="army-units">${us.map(u => `<div class="army-unit" data-tip="unit:${u.uid}" tabindex="0"><span class="art">${unitSpr('player', u.type)}</span><span class="who"><b>${esc(pl('player', u.type))}</b>
           <span class="dim">${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : 'No kills yet'}${status(u) ? ' · ' + status(u) : ''}</span>
-          ${u.quirks.map(q => `<span class="q-line">${quirkChips([q])} <span class="muted">${esc(C.QUIRKS[q].text)}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
+          ${quirkGroups(u.quirks).map(o => `<span class="q-line">${quirkChips(Array(o.held).fill(o.q))} <span class="muted">${esc(quirkText(o.q, o.eff))}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
     }).join('');
-    const relics = run.relics.length ? run.relics.map(id => { const r = C.RELICS[id]; return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicNotes(id)}</article>`; }).join('')
+    const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicHeld(id)}${relicNotes(id)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
       <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} piece${run.army.length === 1 ? '' : 's'} and the ${esc(P('banner'))} · up to ${cap} take the field</p>
@@ -1905,7 +1928,8 @@
     const total = (u ? u.kills : 0) + (p ? p.kills || 0 : 0);
     return `${total ? `${total} kill${total > 1 ? 's' : ''}` : 'No kills yet'}${p && p.kills ? ` (${p.kills} this fight)` : ''}`;
   };
-  const quirkLines = qs => qs && qs.length ? `<p class="q-list">${qs.map(q => `<span class="quirk ${C.QUIRKS[q].curse ? 'curse' : 'tier' + (C.QUIRKS[q].tier || 1)}" title="${esc(C.QUIRKS[q].curse ? 'A curse' : C.TIER_NAME[C.QUIRKS[q].tier || 1] + ' ability')}">${esc(C.QUIRKS[q].name)}</span> <span class="muted">${esc(C.QUIRKS[q].text)}</span>`).join('<br>')}</p>` : '';
+  // A piece's abilities, one line an ability: copies grouped ("Steady x2"), the line its count reads (docs/STACKING.md 10).
+  const quirkLines = qs => qs && qs.length ? `<p class="q-list">${quirkGroups(qs).map(o => { const Q = C.QUIRKS[o.q]; return `<span class="quirk ${Q.curse ? 'curse' : 'tier' + (Q.tier || 1)}" title="${esc((Q.curse ? 'A curse' : C.TIER_NAME[Q.tier || 1] + ' ability') + (o.eff > 1 ? `. Learned ${o.held === 1 ? 'once' : o.held + ' times'}${o.eff > o.held ? `; the Copying Press counts it as ${o.eff}` : ''}.` : ''))}">${esc(Q.name)}${countPlq(o.eff, o.held, 'in')}</span> <span class="muted">${esc(quirkText(o.q, o.eff))}${o.eff > o.held ? ` (Learned ${o.held === 1 ? 'once' : o.held + ' times'}; the Copying Press counts it as ${o.eff}.)` : ''}</span>`; }).join('<br>')}</p>` : '';
   const rulesList = (side, t) => `<ul class="rules">${C.rules(side, t, game() ? game().mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const candsHtml = b => `<div class="cands">${b.cands.map(t => `<span class="cand">${unitSpr('enemy', t)}${esc(pl('enemy', t))} <b>${C.MARKS.enemy[t]}</b></span>`).join('')}</div>`;
 
@@ -2001,7 +2025,7 @@
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
       head = rarity ? cardHead('relic', rarity) : cardHead('provision');
-      extra = relicNotes(o.id);
+      extra = relicOffered(o.id) + relicNotes(o.id);
     }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
@@ -2239,7 +2263,8 @@
     let body = '';
     if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
-      body = `<div class="insp-head"><span class="tile">${spr(r.icon, '', '◆')}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicNotes(modal.id)}`;
+      const held = run && Array.isArray(run.relics) ? C.relicCount(run.relics, modal.id) : 0, eff = held ? C.effCount(run.relics, modal.id) : 0;
+      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicHeld(modal.id)}${relicNotes(modal.id)}`;
     } else if (modal.kind === 'rif') {
       body = rulesBox();
     } else if (modal.kind === 'menu') {
@@ -2297,7 +2322,8 @@
         <h3>Relics that bend a fight</h3>
         <ul>${Object.values(C.RELICS).filter(r => r.howto).map(r => `<li>${spr(r.icon, '', '◆')} ${esc(r.howto)}</li>`).join('')}
           <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ doctrine, twists and floor. In the fight its button (T) opens it again.</li>
-          <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle, and each bottle the trader sells after the first costs half as much again.</li>
+          <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle, and each bottle the trader sells after the first costs half as much again. A relic or ability held more than once shows its count on its icon or its name (x2), and its card says what that count does.</li>
+          <li>${spr('r_twinglass', '', '')} ${spr('r_press', '', '')} <b>Two rare relics double.</b> The Twin Glass counts every other relic you carry twice, the Copying Press among them; the Copying Press counts every ability on your pieces twice, but never the Marked curse. A second of either doubles again (four times, then eight), and one Glass with one Press counts your abilities four times. Neither doubles your expedition’s doctrine or a price paid for each use. A count a doubler raised shows in violet, and the card says how many you hold.</li>
           <li><b>How copies add.</b> A once-a-fight relic or ability is used once more a fight for each copy. A reach grows a square a copy (Final Transmission, Tripwire, Captured Orders, the Prodding Rod, Soft Shoes, the Pincer, Shell Game, Chalk in the Pocket). Ties go to the strongest single claim: Steady held twice beats a piece that wins ties once, and two different claims do not add. Ironclad held twice needs a piece two ranks higher to destroy it; Giant-killer and Dynamite held more reach lower ranks; Grudge held more takes down an Ironclad killer. Barbed held twice stands when a piece clears it, and the clearer falls. Lit Corners, the Catalogue, the Planchette, the Hand Mirror, Shade and the Marked curse climb a ladder, one rung a copy, as each card says.</li>
           <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li></ul>
         <h3>Bluffing</h3>
@@ -2313,8 +2339,8 @@
           <li><b>Build your army</b> on the way down: rewards, recruits and the trader bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
           <li><b>After a won fight</b> take one of three cards, one from each lane: <b>Recruit</b> (a piece), <b>Relic</b> (a rule) or <b>Drill</b> (teach a piece an ability, promote it, retrain it, or for the Works a refit; a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench), or <b>take silver</b> instead (${C.TAKE_SILVER[0]}, ${C.TAKE_SILVER[2]} or ${C.TAKE_SILVER[4]}, deeper floors paying more). Elites offer two relics, uncommon or better, and a piece with an uncommon ability, sometimes a lesson instead of a relic; masters a relic, a piece with a rare ability and a rare or legendary relic. The last master gives no spoils: the descent is won.</li>
           <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
-          <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare you have been offered comes back only after every other rare has been; each legendary is offered once a descent, at most one to a screen, and once you hold one they come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out).</li>
-          <li><b>The trader</b> sells five hands (a light piece, a middle one, a heavy one, a trap and a <b>specialist</b>, a piece with an ability for certain), three relics (two common, one uncommon or rare, never legendary) and two things from the <b>Provisions</b> shelf: silver and sanity rather than rules (Library Stipend, dearer each floor; Laudanum; Ratcatcher’s Bounty; Smelling Salts; and from Floor III the Witch Bottle, once a descent). Provisions are never offered as a reward.</li>
+          <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare or a legendary you have been offered comes back only after every other of its rarity has been; at most one legendary comes to a screen, and while you hold one the others come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out).</li>
+          <li><b>The trader</b> sells five hands (a light piece, a middle one, a heavy one, a trap and a <b>specialist</b>, a piece with an ability for certain), three relics (two common, one uncommon or rare, never legendary) and two things from the <b>Provisions</b> shelf: silver and sanity rather than rules (Library Stipend, dearer each floor; Laudanum; Ratcatcher’s Bounty; Smelling Salts; and from Floor III the Witch Bottle, half as dear again for each bottle bought). Provisions are never offered as a reward.</li>
           <li><b>The Dig’s finds</b> turn up two relics after a won fight: keep one, or leave both, before the fight’s spoils.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
@@ -2401,6 +2427,31 @@
   }
   /* The one line a relic card adds to its rule: a Standing Order replaces the one you hold. What a relic works with
    * or against is left for the player to find out (owner, 1 Dec 2026); the data stays for the bot (relicWorth). */
+  /* A held relic's copies, said in words: "held 2, the Twin Glass doubles them: counts as 4". */
+  function heldWords(id, held, eff) {
+    const n = C.relicCount(run.relics, C.GLASS), by = n ? `the Twin Glass${n > 1 ? 'es' : ''}` : '';
+    const Cap = by.charAt(0).toUpperCase() + by.slice(1), it = held === 1 ? 'it' : 'them';
+    return `Held ${held}.` + (eff > held ? (n > 1 ? ` ${Cap} count ${it} as ${eff}.` : ` ${Cap} doubles ${it}: counts as ${eff}.`) : '');
+  }
+  /* A held relic's card (the bar, the army tab): held and counted, and what that count does (its stack line). */
+  function relicHeld(id) {
+    const R = C.RELICS[id];
+    if (!R || !run || run.mode !== 'run' || !Array.isArray(run.relics)) return '';
+    const held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id);
+    if (!held || eff <= 1 || !(R.stack && R.stack.line)) return '';
+    return `<p class="rnote"><b class="amb">${esc(heldWords(id, held, eff))}</b> ${esc(C.lineBody(R.stack.line(eff)))}</p>`;
+  }
+  /* An offered relic you hold already (a reward, the trader, a find): "You hold 2. A third:" and what the count after
+   * taking it does. */
+  const ORDINAL = ['', 'A first', 'A second', 'A third', 'A fourth', 'A fifth', 'A sixth', 'A seventh', 'An eighth', 'A ninth', 'A tenth'];
+  function relicOffered(id) {
+    const R = C.RELICS[id];
+    if (!R || !run || run.mode !== 'run' || !Array.isArray(run.relics)) return '';
+    const held = C.relicCount(run.relics, id);
+    if (!held || !(R.stack && R.stack.line) || R.order) return '';
+    const after = C.effCount(run.relics.concat([id]), id);
+    return `<p class="rnote"><b class="amb">You hold ${held}. ${ORDINAL[held + 1] || 'Another'}:</b> ${esc(C.lineBody(R.stack.line(after)))}</p>`;
+  }
   function relicNotes(id) {
     if (!C.RELICS[id] || !run || run.mode !== 'run') return '';
     const L = C.relicLinks(id, { relics: run.relics, quirks: [], types: [], party: run.startId });
@@ -2412,7 +2463,7 @@
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>');
-    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>` + relicNotes(o.id); }
+    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>` + relicOffered(o.id) + relicNotes(o.id); }
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
     if (!u) return '';

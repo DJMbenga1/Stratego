@@ -127,7 +127,8 @@ test('one-copy equivalence: Engine.outcome gives the fixture taken before the pa
 });
 
 test('one copy, no doubler: relicEffects writes the same rules as before (each flag 1), and relicMult and abilityMult are 1', () => {
-  for (const id of Object.keys(C.RELICS)) {
+  // The doublers themselves are left out: holding one is a doubler (test/doublers.test.js).
+  for (const id of Object.keys(C.RELICS).filter(x => x !== C.GLASS && x !== C.PRESS)) {
     const e = C.relicEffects(['pallid_mask', id]);
     assert.equal(e.mods.relicMult, 1); assert.equal(e.mods.abilityMult, 1);
     for (const [k, v] of Object.entries(C.RELICS[id].mods || {})) {
