@@ -136,6 +136,8 @@ test('relicDraw falls back through empty tiers: down first, then up, then nothin
   // A stub legendary is drawn when asked for, and never twice on one screen.
   withStubs({ __leg_x: { rarity: 'legendary' } }, () => {
     const r = fresh(5, 'grandarmy', 3);
+    // The real legendaries held (Shell Game, Walking Wards), so the stub is the one left to draw.
+    r.relics = r.relics.concat(realLegs);
     assert.equal(Run.relicDraw(r, 'master3', { rarity: 'legendary' }), '__leg_x');
     assert.notEqual(rarity(Run.relicDraw(r, 'master3', { rarity: 'legendary', not: ['__leg_x'] }) || 'pallid_mask'), 'legendary');
   });

@@ -883,6 +883,139 @@
       },
     });
 
+    /* ---------- Fortification and engineering (docs/ROGUELIKE.md 5, roguelike pass 6) ----------
+     * Engineer's Kit changes the ground (fx.terrain), Salt Circle bends the fight at the Volume (a combat stage), and
+     * Walking Wards lets traps run (a movement rule). All three are public: the ground is on both views, the circle's
+     * charge is a public counter, and the movement rule is the holder's public mod (Deduce reads Engine.staticSteps and
+     * Engine.farTypes, so a piece that has moved, or run, may still be a trap to the other side's marks). */
+
+    // Engineer's Kit: once a fight, instead of moving, a 3 of the holder's raises a barricade on an empty square beside
+    // it, or clears a square of shelving, water or barricade beside it. Never an Eye, never in a deployment row, and a
+    // barricade never cuts the board in two: every open square must still reach every other (pieces aside), so no
+    // piece is walled off and the two sides always meet. Nor is one raised that would leave either side nothing to do:
+    // its holder must keep a legal move (its own pieces are known to it), and the other side a piece that may move
+    // (hidden, or a known mover) with an empty square or a piece of the holder's beside it. The 3 is revealed (the
+    // act shows what it is) and the turn passes. What it raised and cleared is kept in the memo (public), for the
+    // board's drawing; the ground itself is the lake grid both views copy.
+    const midRow = (v, r) => r >= v.deployRows && r < v.rows - v.deployRows;
+    const eyeAt = (v, r, c) => (v.eyes || []).some(([er, ec]) => er === r && ec === c);
+    // Do the open squares of a lake grid make one region (pieces aside)?
+    function oneRegion(v, grid) {
+      let total = 0, start = -1;
+      for (let i = 0; i < grid.length; i++) if (grid[i] !== 1) { total++; if (start < 0) start = i; }
+      if (!total) return false;
+      const seen = new Uint8Array(grid.length), stack = [start];
+      seen[start] = 1;
+      let n = 0;
+      while (stack.length) {
+        const i = stack.pop(), r = Math.floor(i / v.cols), c = i % v.cols;
+        n++;
+        for (const [dr, dc] of Engine.DIRS) {
+          const r2 = r + dr, c2 = c + dc;
+          if (r2 < 0 || r2 >= v.rows || c2 < 0 || c2 >= v.cols) continue;
+          const j = r2 * v.cols + c2;
+          if (grid[j] !== 1 && !seen[j]) { seen[j] = 1; stack.push(j); }
+        }
+      }
+      return n === total;
+    }
+    Engine.oneRegion = oneRegion;
+    // A barricade on (r, c), tried on the holder's view: the board stays whole and both sides keep something to do.
+    function barricadeKeeps(view, side, r, c) {
+      const grid = view.lakeGrid.slice();
+      grid[r * view.cols + c] = 1;
+      if (!oneRegion(view, grid)) return false;
+      const v = Object.assign({}, view, { lakeGrid: grid, extra: { player: null, enemy: null } });
+      if (!Engine.legalMoves(v, side).length) return false;
+      const o = opponent(side);
+      return v.pieces.some(q => {
+        if (q.owner !== o || !q.alive || (q.revealed && q.type && !(INFO[q.type].mover || q.type === 'mine' && Engine.trapsWalk(v.mods[o])))) return false;
+        return Engine.DIRS.some(([dr, dc]) => {
+          const r2 = q.r + dr, c2 = q.c + dc;
+          if (!Engine.inBounds(v, r2, c2) || Engine.isLake(v, r2, c2)) return false;
+          const x = Engine.pieceAt(v, r2, c2);
+          return !x || x.owner === side;
+        });
+      });
+    }
+    Engine.barricadeKeeps = barricadeKeeps;
+    // The squares a side's Engineer's Kit raised (still standing) and cleared, from its memo (public).
+    Engine.barricades = s => {
+      const out = [];
+      for (const side of ['player', 'enemy']) {
+        const m = s.memo && s.memo[side] && s.memo[side].fortify;
+        for (const [r, c] of (m && m.raised) || []) if (Engine.isLake(s, r, c) && !out.some(x => x[0] === r && x[1] === c)) out.push([r, c]);
+      }
+      return out;
+    };
+    defineAction({
+      id: 'fortify', key: 'J', kind: 'turn', uses: m => (m.fortify ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].fortify || 0) > 0,
+      // { by: the 3, r, c, raise: true (a barricade on an empty square) | false (a lake, shelving or barricade cleared) }.
+      targets(view, side) {
+        const out = [];
+        for (const p of mine(view, side).filter(q => q.type === 'sapper').sort((a, b) => (a.id < b.id ? -1 : 1))) {
+          for (const [dr, dc] of Engine.DIRS) {
+            const r = p.r + dr, c = p.c + dc;
+            if (!Engine.inBounds(view, r, c) || !midRow(view, r) || eyeAt(view, r, c)) continue;
+            if (Engine.isLake(view, r, c)) out.push({ by: p.id, r, c, raise: false });
+            else if (!Engine.pieceAt(view, r, c) && barricadeKeeps(view, side, r, c)) out.push({ by: p.id, r, c, raise: true });
+          }
+        }
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const p = Engine.byId(s, t.by), at = [t.r, t.c];
+        const same = x => x[0] === t.r && x[1] === t.c;
+        const was = Engine.barricades(s).some(same);
+        const m = (s.memo[side] && s.memo[side].fortify) || { raised: [], cleared: [] };
+        fx.reveal(p.id, 'act');
+        fx.terrain(t.r, t.c, t.raise ? 1 : 0);
+        fx.memo(side, 'fortify', t.raise ? { raised: m.raised.filter(x => !same(x)).concat([at]), cleared: m.cleared.filter(x => !same(x)) }
+          : { raised: m.raised.filter(x => !same(x)), cleared: m.cleared.filter(x => !same(x)).concat([at]) });
+        fx.spend(side, 'fortify');
+        return { ids: [p.id], data: { kind: 'fortify', raise: !!t.raise, at, by: p.type, barricade: was } };
+      },
+    });
+
+    // Salt Circle: the first piece of the other side's to attack the holder's Volume each fight is destroyed, unless
+    // it is a 3, which takes it as usual (with Lit Corners, a 3 is destroyed too). The fight shows the Volume, as
+    // every fight shows both pieces, and it can never be hidden again (no trade moves a revealed Volume). The charge
+    // is a public counter (s.uses), so the stage is a pure function of what fightOpts builds from either view, and
+    // the odds on screen, the AI and the bot all see it. It is spent on the attack it decided, a draw-back included
+    // (the circle held, and was seen).
+    defineRule({
+      id: 'saltCircle', seen: 'all', uses: m => (m.saltCircle ? 1 : 0),
+      combat: {
+        stage: 'salt',
+        active: (o, att, def) => def === 'banner' && !!(o.defMods && o.defMods.saltCircle) && !!(o.defUses && o.defUses.saltCircle > 0),
+        apply: (r, att, def, o) => (r === 'capture' && (att !== 'sapper' || (o.defMods && o.defMods.wardsHold)) ? 'defender' : r),
+      },
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          if (!ctx.defender || ctx.defender.owner !== side || (ctx.by || []).indexOf('saltCircle') < 0) return;
+          fx.spend(side, 'saltCircle');
+          return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'salt', att: ctx.attacker.type, drew: ctx.result === 'withdrew' } };
+        },
+      },
+    });
+
+    // Walking Wards: the holder's traps step as Chalk in the Pocket's do, as often as it likes, and run: a trap may move
+    // in a straight line over empty squares as far as a runner can, never attacking (a trap is not a mover), and still
+    // destroys whatever attacks it. Public: the other side's marks keep a trap possible for a piece that has moved or
+    // run (Engine.staticSteps, Engine.farTypes), so a long move no longer proves a runner. Its firing (a trap's run of
+    // two squares or more) is told only to its holder: to the other side it was a move like any other.
+    defineRule({
+      id: 'walkingWards', seen: 'owner', moves: { span: 99, types: ['mine'] },
+      on: {
+        moved(s, ctx, side) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || p.type !== 'mine' || ctx.side !== side || !(ctx.span > 1)) return;
+          return { ids: [p.id], data: { kind: 'run', span: ctx.span, from: ctx.from.slice(), to: ctx.to.slice() } };
+        },
+      },
+    });
+
     /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
      * A master's wake is printed in its box: its trigger (a turn, or so many falls), the burst that comes at once and
      * the twists it has awake. At the end of every turn, either side's, the master's side checks its trigger from

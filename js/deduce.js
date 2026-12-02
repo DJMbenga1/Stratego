@@ -30,6 +30,9 @@
    * members already taken out by the engine, with n lowered for each that was of the type).
    * opts.farTypes: optional { type: span } (Engine.farTypes of that side's mods: Soft Shoes): a piece whose
    * longest move (far) is within a type's span may be that type as well as a runner.
+   * opts.staticSteps: optional number (Engine.staticSteps of that side's mods: Chalk in the Pocket, Walking Wards): a
+   * piece that has moved that many times or fewer (p.steps, public) may still be a trap, since that side's traps
+   * walk; any other moved piece is not. Infinity where the walking has no count. Read only from public mods.
    * opts.shownMay: optional [types] (False Colors: ['mine']): a face known from the start (seen 'start') may hide one
    * of these as well as being what it shows, so it counts as a hidden piece that is its face or one of them. Read
    * only from the other side's public mods (ofView), never from a piece.
@@ -50,7 +53,7 @@
     const DROPPED = [[], ['far'], ['far', 'moved'], ['far', 'moved', 'start'], ['far', 'moved', 'start', 'rules']];
     let res;
     for (let i = 0; i < tries.length; i++) {
-      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i], opts.farTypes || {}, opts.shownMay || []);
+      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i], opts.farTypes || {}, opts.shownMay || [], opts.staticSteps || 0);
       if (res.consistent) { res.relaxed = i > 0; res.dropped = DROPPED[i]; return res; }
     }
     res.relaxed = true;
@@ -58,7 +61,9 @@
     return res;
   }
 
-  function solve(pieces, army, exclude, zones, use, farTypes, shownMay) {
+  function solve(pieces, army, exclude, zones, use, farTypes, shownMay, staticSteps) {
+    // A moved piece is a mover, unless its side's traps walk (staticSteps: a trap may have moved that many times).
+    const stillOk = (p, t) => INFO[t].mover || (t === 'mine' && staticSteps > 0 && (p.steps || 0) <= staticSteps);
     // A long move marks a runner, or a kind a public rule lets step that far (Soft Shoes: a 1, up to two squares).
     const farOk = (p, t) => INFO[t].far || (farTypes[t] > 0 && (p.far || 0) <= farTypes[t]);
     // A face known from the start (seen 'start') is dropped in the fourth try: the piece counts as hidden. Under
@@ -88,7 +93,7 @@
       const ex = use.ex ? (exclude[p.id] || []) : [];
       const face = doubt(p) ? [p.type].concat(shownMay) : null;
       const allowed = types.filter(t => (!face || face.indexOf(t) >= 0) &&
-        (!use.moved || !p.moved || INFO[t].mover) && (!use.far || !p.movedFar || farOk(p, t)) && ex.indexOf(t) < 0);
+        (!use.moved || !p.moved || stillOk(p, t)) && (!use.far || !p.movedFar || farOk(p, t)) && ex.indexOf(t) < 0);
       // Pieces of one class are interchangeable: the same allowed set and the same zones.
       const inZones = zs.map((z, i) => (z.members.has(p.id) ? i : -1)).filter(i => i >= 0);
       const key = allowed.join(',') + '|' + inZones.join(',');
@@ -174,11 +179,11 @@
   }
 
   /* The pencil marks of `view.side` on the other side's pieces, from that view alone: its facts, zones and the
-   * movement the other side's public rules allow (Engine.farTypes). Every caller that reads a view uses this. */
+   * movement the other side's public rules allow (Engine.farTypes, Engine.staticSteps). Every caller that reads a view uses this. */
   function ofView(view, opts) {
     const opp = Engine.opponent(view.side);
     return deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts,
-      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]), shownMay: shownMayOf(view.mods[opp]) }, opts || {}));
+      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]), shownMay: shownMayOf(view.mods[opp]), staticSteps: Engine.staticSteps(view.mods[opp]) }, opts || {}));
   }
   /* What a face known from the start may hide, by the other side's public rules (False Colors: a trap). */
   function shownMayOf(mods) { return mods && mods.falseColors ? ['mine'] : []; }

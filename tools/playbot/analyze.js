@@ -95,6 +95,15 @@ function fightSummary(label, F) {
       `dispatches/fight ${f1(avg(ld.map(f => f.dispatches || 0)))} (in ${pct(ld.filter(f => f.dispatches > 0).length, ld.length)} of ${ld.length}) | turned on ${pct(te.filter(f => f.eyesTurned).length, te.length)} of ${te.length}, ` +
       `sights/fight ${f1(avg(te.map(f => f.sights || 0)))} | sanity on sights ${f1(avg(F.filter(f => f.sightPaid).map(f => f.sightPaid)))}`);
   }
+  // Roguelike pass 6, the fortification stage: Engineer's Kit used, Salt Circle's first attack met, Walking Wards' trap
+  // moves, and the horrors' attacks a turn in fights with Walking Wards against those without (the plan's 70% floor).
+  const fk = held('fortify'), sc = held('saltCircle'), ww = held('walkingWards');
+  if (fk.length || sc.length || ww.length) {
+    const atk = xs => xs.length ? (xs.reduce((a, f) => a + (f.enemyAttacks || 0), 0) / Math.max(1, xs.reduce((a, f) => a + (f.turns || 0), 0))).toFixed(3) : '-';
+    const nw = F.filter(f => (f.held || []).indexOf('walkingWards|player') < 0);
+    console.log(`  fort: fortify used in ${pct(fk.filter(f => f.actions && f.actions.fortify).length, fk.length)} of ${fk.length} | salt circle held in ${pct(sc.filter(f => f.fired && f.fired['saltCircle|player']).length, sc.length)} of ${sc.length} | ` +
+      `ward moves/fight ${f1(avg(ww.map(f => f.trapMoves || 0)))} (${ww.length}) | horrors' attacks/turn with wards ${atk(ww)}, without ${atk(nw)}`);
+  }
   const deep = F.filter(f => f.floor >= 5);
   if (deep.length) console.log(`  deep floors: tide turned in ${pct(deep.filter(f => f.tide).length, deep.length)} of fights | lit corners ${f1(avg(F.map(f => f.litCorners || 0)))}`);
 }

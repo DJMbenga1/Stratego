@@ -49,10 +49,12 @@
     const MS = yours ? MP : ME;                    // this piece's side's
     const MO = yours ? ME : MP;                    // the other side's
     if (type === 'banner') return ['Never moves.', yours ? 'If the horrors take it, you lose the fight.' : 'Take it and you win the fight.']
+      .concat(MS.saltCircle ? [`Salt Circle: once a fight, the first ${yours ? 'horror' : 'piece of yours'} to attack it is destroyed, unless it is a 3${MS.wardsHold ? ' (with Lit Corners, a 3 too)' : ', which takes it as usual'}. The attack shows it, for good.`] : [])
       .concat(MS.elasticDefense ? [`Elastic Defense: once a fight, while it is hidden, it may trade places, unseen, with an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares.`] : []);
-    if (type === 'mine') return ['Never moves.', yours && MP.wardsHold ? 'Destroys any piece that attacks it, a Hound of the Angles too.'
+    if (type === 'mine') return [MS.walkingWards || (yours && MP.wardsMove) ? 'Moves only as the rule below says.' : 'Never moves.', yours && MP.wardsHold ? 'Destroys any piece that attacks it, a Hound of the Angles too.'
       : `Destroys any piece that attacks it, except ${articleOf(N('sapper'))} ${N('sapper')}, which clears it safely.`]
-      .concat(yours && MP.wardsMove ? ['Chalk in the Pocket: it may be moved one square at a time, as often as you like. It never attacks.'] : [])
+      .concat(MS.walkingWards ? [`Walking Wards: it moves as a runner does, one square or any distance in a clear straight line, as often as ${yours ? 'you like' : 'they like'}. It never attacks. Any piece of ${yours ? 'yours' : 'theirs'} that has moved may be one.`]
+        : yours && MP.wardsMove ? ['Chalk in the Pocket: it may be moved one square at a time, as often as you like. It never attacks.'] : [])
       .concat(MS.tripwire ? [`Tripwire: when it destroys an attacker, ${yours ? 'you learn which hidden horrors' : 'the horrors learn which hidden pieces of yours'} beside the attacker’s square are rank 4 or higher.`] : [])
       .concat(MS.falseColors ? [`False Colors: it may wear any face, free of ${yours ? 'your' : 'their'} disguise count, and one may wear the ${yours ? 'Lullaby' : 'Volume'}’s. Any face ${yours ? 'of yours the horrors see' : 'of theirs you see'} as the fight starts may be one.`] : [])
       .concat(MS.coveredPit ? [`Covered Pit: once a fight, when it destroys an attacker, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece beside it.`] : []);
@@ -90,6 +92,8 @@
     if (type === 'sapper' && MS.survey) out.push(`Deep Reconnaissance: once a fight, instead of moving, it may survey: ${yours ? 'you learn' : 'the horrors learn'} how many traps stand in each of ${yours ? 'their' : 'your'} two rows. It is revealed itself.`);
     if (type === 'runner' && MS.scoutReport) out.push(`Scout Report: for each one fielded, ${yours ? 'you pick a hidden horror in their' : 'they pick a hidden piece in your'} front row at placement, and learn as the fight starts whether it is rank 4 or higher.`);
     if (type === 'runner' && MS.lastDispatch) out.push(`Last Dispatch: when it falls, on ${yours ? 'your' : 'their'} next turn ${yours ? 'you' : 'they'} may reveal a hidden ${yours ? 'horror' : 'piece of yours'} within two squares of where it fell${yours ? `, for ${SANITY.dispatch} sanity` : ''} (not its killer, not ${yours ? 'their' : 'your'} back row).`);
+    if (type === 'sapper' && MS.fortify) out.push(`Engineer’s Kit: once a fight, instead of moving, it may raise a barricade on an empty square beside it, or clear shelving, water or a barricade beside it (never an Eye, never in either side’s rows). It is revealed itself.`);
+    if (type === 'sapper' && MO.saltCircle) out.push(`Salt Circle: it alone takes ${yours ? 'their' : 'your'} ${yours ? 'Volume' : 'Lullaby'} on the circle’s first attack${MO.wardsHold ? ', and not even it, with Lit Corners' : ''}.`);
     if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
     if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
     if (r >= 5 && MS.vengeance) out.push(`Vengeance: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
@@ -207,12 +211,12 @@
     dynamite:       { name: 'Chalk in the Pocket', icon: 'r_chalk', rarity: 'common', price: 60, tags: ['fort', 'trap', 'deceive'],
       text: 'Your traps may be moved one square at a time, as often as you like. They never attack. The horrors will take a trap that walks for something that fights.', mods: { wardsMove: true },
       howto: 'Chalk in the Pocket: your traps may step one square at a time (choose the trap, then the square), as often as you like. They never attack, and they still destroy whatever attacks them.',
-      works: 'Tripwire (a trap walked forward to be attacked); Creeping traps.', against: 'A trap that has stepped loses the cover of never having moved.',
-      links: { with: ['tripwire', 'q:creeping', 'u:mine'], against: [] } },
+      works: 'Tripwire (a trap walked forward to be attacked); Creeping traps.', against: 'Walking Wards, which already holds its step. The horrors know any piece of yours that has moved may be a trap.',
+      links: { with: ['tripwire', 'q:creeping', 'u:mine'], against: ['walking_wards'] } },
     elder_sign:     { name: 'Lit Corners', icon: 'r_candle', rarity: 'common', price: 70, tags: ['fort', 'trap'],
       text: 'Candle stubs at the corners of your traps. A lit corner will not open for a Hound of the Angles: your traps hold Hounds too.', mods: { wardsHold: true },
-      works: 'Traps where the Hounds come; Tripwire.', against: 'Barbed traps, which already punish what clears them.',
-      links: { with: ['tripwire', 'u:mine'], against: ['q:barbed'] } },
+      works: 'Traps where the Hounds come; Tripwire; Salt Circle (your Lullaby’s circle holds a 3 too).', against: 'Barbed traps, which already punish what clears them.',
+      links: { with: ['tripwire', 'salt_circle', 'u:mine'], against: ['q:barbed'] } },
     funds:          { name: 'Library Stipend', icon: 'r_coin', rarity: 'provision', price: 50, tags: [],
       text: '+12 silver after every fight you win.', run: { silverPerWin: 12 },
       works: 'An early buy: it pays itself back in five won fights.', against: 'A late buy: its price rises with every floor.',
@@ -330,9 +334,9 @@
       mods: { coveredPit: true } },
     elastic_defense: { name: 'Elastic Defense', icon: 'r_elastic', rarity: 'rare', price: 110, tags: ['deceive', 'fort'], party: 'burglars',
       text: 'Once a fight, while your Lullaby is hidden, it trades places unseen with an unmoved hidden piece of yours within two squares of it (counting steps, not diagonals; no trap, no disguise). The horrors know only that it may have moved.',
-      works: 'The Burglars’ Sleight; Covered Pit; a back line that stays still.', against: 'The tide of the deep floors, which shows your Lullaby: a revealed Lullaby cannot move. A back line that has all moved.',
+      works: 'The Burglars’ Sleight; Covered Pit; a back line that stays still.', against: 'Salt Circle and the tide of the deep floors, which show your Lullaby: a revealed Lullaby cannot move. A back line that has all moved.',
       howto: 'Elastic Defense (the Burglars; I): once a fight, while your Lullaby is hidden, choose it, then an unmoved hidden piece within two squares, then Trade or Feint. The horrors’ notes on every unmoved piece of yours loosen, wherever it stood.',
-      links: { with: ['p:burglars', 'covered_pit'], against: [] },
+      links: { with: ['p:burglars', 'covered_pit'], against: ['salt_circle'] },
       mods: { elasticDefense: true } },
     shell_game:     { name: 'Shell Game', icon: 'r_shell', rarity: 'legendary', price: 160, tags: ['deceive'],
       text: 'Whenever one of your pieces is revealed without a fight (as the fight starts, by an Eye, a master or a rule), on your next turn it may trade places, unseen and free of your turn, with an unmoved hidden piece of yours within two squares. Neither may be a trap or your Lullaby. The horrors know the revealed rank is still among the pieces near it.',
@@ -363,10 +367,30 @@
       mods: { lastDispatch: true } },
     turned_eye:     { name: 'Turned Eye', icon: 'r_eye', rarity: 'rare', price: 110, tags: ['intel', 'engineer'], floorMin: 3, nerve: true,
       text: 'The Eyes in the Wall watch the horrors instead of you. From your first move, each Eye reveals the first hidden horror that stands beside it, then closes for the fight. Each sight costs 2 sanity. Switch it on or off before each fight, as you place your pieces.',
-      works: 'Floors with Eyes, from Floor III; herding horrors past an Eye; the Hand Mirror, for the fights you switch it off.', against: 'The Mourner and the Mare (each sight’s sanity teaches them a piece); Case files’ sanity; Shell Game, which the Eyes stop feeding.',
+      works: 'Floors with Eyes, from Floor III; Engineer’s Kit, to wall off every lane but one past an Eye; the Hand Mirror, for fights you switch it off.', against: 'The Mourner and the Mare (each sight’s sanity teaches them a piece); Case files’ sanity; Shell Game, which the Eyes stop feeding.',
       howto: 'Turned Eye (E at placement): switch the Eyes to watch the horrors. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and then closes for the fight. It starts switched off against the Mourner and the Mare. The horrors know: none of their officers starts beside an Eye.',
-      links: { with: ['psalm'], against: ['shell_game', 'p:asylum'] },
+      links: { with: ['psalm', 'engineers_kit'], against: ['shell_game', 'p:asylum'] },
       mods: { turnedEye: true } },
+    /* Roguelike pass 6, the fortification stage (docs/ROGUELIKE.md 5): Engineer's Kit (the action fortify), Salt Circle
+     * (a combat stage, saltCircle) and Walking Wards (a movement rule, walkingWards), in js/rules.js. */
+    engineers_kit:  { name: 'Engineer’s Kit', icon: 'r_kit', rarity: 'uncommon', price: 85, tags: ['engineer', 'fort'],
+      text: 'Once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears a square of shelving, water or barricade beside it. Never an Eye, never in either side’s two rows, and never a barricade that cuts the board in two. The 3 is revealed.',
+      works: 'Turned Eye (wall off every lane but one past an Eye); Prodding Rod; the Dig’s tunnels, which pass under a barricade; a second 3.', against: 'An army with no 3 left; a board already wide open, where one square changes little.',
+      howto: 'Engineer’s Kit (J): once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears shelving, water or a barricade beside it (the squares it may change are lit). Never an Eye, never in either side’s two rows, and never a barricade that would cut the board in two or leave a side no move. It costs your turn and shows your 3.',
+      links: { with: ['turned_eye', 'prodding_rod', 'p:dig', 'u:sapper'], against: [] },
+      mods: { fortify: true } },
+    salt_circle:    { name: 'Salt Circle', icon: 'r_salt', rarity: 'uncommon', price: 85, tags: ['fort'],
+      text: 'Once a fight, the first horror to attack your Lullaby is destroyed, unless it is a 3, which takes it as usual (with Lit Corners, a 3 is destroyed too). The attack shows your Lullaby, and it stays shown.',
+      works: 'Lit Corners (no horror takes it on the first attack); False Colors (a trap dressed as your Lullaby is a second one to fear).', against: 'Elastic Defense (once the circle has shown your Lullaby, it cannot move); hosts rich in 3s, which the horrors send for it.',
+      howto: 'Salt Circle: once a fight, the first horror to attack your Lullaby is destroyed instead of taking it, unless it is a 3 (with Lit Corners, a 3 too). The attack shows your Lullaby, and it stays shown. The horrors know: their 3s go looking for it, and the odds on screen count the circle.',
+      links: { with: ['elder_sign', 'false_colors'], against: ['elastic_defense'] },
+      mods: { saltCircle: true } },
+    walking_wards:  { name: 'Walking Wards', icon: 'r_wards', rarity: 'legendary', price: 160, tags: ['fort', 'trap'],
+      text: 'Your traps move as runners do: one square, or any distance in a clear straight line, as often as you like. They never attack, and still destroy whatever attacks them. The horrors know any piece of yours that has moved, or run, may be a trap.',
+      works: 'Tripwire (a wire run to the front); Covered Pit; Salt Circle; three or four traps fielded together.', against: 'Chalk in the Pocket, whose step it already holds. A lineup with no trap; and a draw still loses, so you need movers to win.',
+      howto: 'Walking Wards: your traps move as runners do (choose the trap, then any square in a clear straight line), as often as you like. They never attack, and still destroy whatever attacks them. The horrors know: any piece of yours that has moved may be a trap, and a long run no longer proves a runner.',
+      links: { with: ['tripwire', 'covered_pit', 'salt_circle', 'u:mine'], against: ['dynamite'] },
+      mods: { walkingWards: true } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -599,6 +623,9 @@
     if (m.scoutReport) out.push('Scout Report: for each of its runners, it learns as the fight starts whether a hidden piece in your front row is rank 4 or higher.');
     if (m.lastDispatch) out.push('Last Dispatch: when one of its runners falls, on its next turn it may reveal a hidden piece of yours within two squares of where it fell (not its killer, not your back row).');
     if (m.turnedEye && m.eyesTurned) out.push('Turned Eye: the Eyes watch you, each until it has seen once.');
+    if (m.fortify) out.push(`Engineer’s Kit: once a fight, instead of moving, one of its ${plural('enemy', 'sapper')} raises a barricade beside it, or clears shelving, water or a barricade.`);
+    if (m.saltCircle) out.push(`Salt Circle: once a fight, the first piece of yours to attack its Volume is destroyed, unless it is a 3${m.wardsHold ? ' (not even a 3)' : ''}.`);
+    if (m.walkingWards) out.push(`Walking Wards: its ${plural('enemy', 'mine')} move as runners do, never attacking. Any horror that has moved may be one.`);
     if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies || m.pincer) out.push('If your piece wins ties too, the tie stands: both fall.');
     return out;
   }
@@ -1065,6 +1092,8 @@
       const open = Engine.openEyes(g).length;
       return ` (Switched on: ${open} of ${g.eyes.length} Eye${g.eyes.length > 1 ? 's' : ''} still open.)`;
     }
+    // Salt Circle: once it has held, the Lullaby is shown for the rest of the fight.
+    if (id === 'salt_circle') return g.phase !== 'deploy' && g.uses && g.uses.player && g.uses.player.saltCircle === 0 ? ' (The circle has held: your Lullaby is shown.)' : '';
     if (id === 'scout_report') {
       const room = Engine.scoutRoom ? Engine.scoutRoom(g, 'player') : 0, n = Engine.scoutPicks ? Engine.scoutPicks(g, 'player').length : 0;
       return g.phase === 'deploy' ? ` (${n} of ${room} picked.)` : '';
@@ -1129,11 +1158,11 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal' };
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1158,7 +1187,7 @@
   /* What decided a clash beyond rank (Engine.explain's `by`), one rules-first sentence each, as `observer` reads
    * it. ctx = { attSide, result, attType, defType, observer, relics, startId, bossId }. The tie rules belong to the side that won,
    * the exceptions to the attacker, the protections to the defender. */
-  const BY_OWNER = { exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def' };
+  const BY_OWNER = { exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def' };
   const BY_TIE = ['formation', 'rally', 'pack', 'pincer', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
   function clashBy(by, ctx) {
     ctx = ctx || {};
@@ -1192,6 +1221,7 @@
         engineFive: () => `${named('The Walking Engine')}: ${w} 7 has no eye for a 1 to put out.`,
         tomeWarded: () => `${named('Warded book')}: the 1 is stopped dead at ${w} book.`,
         wardsHold: () => `${named('Lit Corners')}: ${w} trap holds against the 3.`,
+        saltCircle: () => `${named('Salt Circle')}: the circle round ${w} ${side === 'player' ? 'Lullaby' : 'Volume'} destroys the first that attacks it.`,
         sense: () => `Forgery-sense: ${w} piece cleared the trap.`,
         assassinKillsCaptain: () => `${named('The 1 strikes first')}: ${w} 1 struck the 6 down.`,
       };
@@ -1204,7 +1234,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
@@ -1242,6 +1272,9 @@
     scoutReport: 'Scout Report: at placement (U), one hidden piece in the other side’s front row is picked for each runner fielded; as the fight starts, each is told to be rank 4 or higher, or not. It never names a piece, and it stays on the card with a badge (≥4, ≤3).',
     lastDispatch: 'Last Dispatch (U): when a runner falls, on its side’s next turn one hidden piece within two squares of where it fell may be revealed (never its killer, never one in the back row, where the book stands), free of the turn. In a descent each costs you 2 sanity; the chance lapses when that turn ends.',
     turnedEye: 'Turned Eye: switched on at placement (E), the Eyes in the Wall watch the horrors instead of you. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and closes for the fight. The horrors know, and keep their hidden pieces off an open Eye.',
+    fortify: 'Engineer’s Kit (J): once a fight, instead of moving, a 3 raises a barricade on an empty square beside it (nothing can enter it but a tunnel, which passes under), or clears a square of shelving, water or barricade. Never an Eye, never in either side’s rows, and never one that cuts the board in two. The 3 is revealed and the turn passes.',
+    saltCircle: 'Salt Circle: once a fight, the first piece to attack the holder’s Volume is destroyed, unless it is a 3 (with Lit Corners, a 3 too). The attack shows the Volume, and it stays shown. Both sides know while the circle stands, and the odds on screen count it.',
+    walkingWards: 'Walking Wards: the holder’s traps move as runners do, one square or any distance in a clear straight line, never attacking. To the other side a trap’s run looks like any move, so its pencil marks keep “or a trap” on every piece that has moved, and a long run no longer proves a runner.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
   };
   const FIRED = (() => {
@@ -1315,7 +1348,7 @@
   /* A comparison (Final Transmission, Tripwire, Captured Orders): its holder is told how many of the hidden pieces
    * beside a square stand on each side of the line, never which; the other side is told only that it was asked.
    * e.data: { at, n, hi, ref, rank }; the reference piece (the killer, or the fallen) is always the other side's. */
-  const NUM_W = ['none', 'one', 'two', 'three', 'four'];
+  const NUM_W = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
   function compareText(e, o) {
     const d = e.data, nW = NUM_W[d.n] || String(d.n), holder = e.side === o;
     const refSide = e.side === 'player' ? 'enemy' : 'player';
@@ -1386,6 +1419,23 @@
   FIRED.turnedEye = (e, o, g) => {
     const d = e.data || {}, foe = e.side === 'player' ? 'enemy' : 'player', sq = g && d.at ? ' on ' + Engine.squareName(g, d.at[0], d.at[1]) : '';
     return e.side === o ? `Turned Eye: the Eye${sq} sees the ${short(foe, d.type)} beside it, and closes.` : `Turned Eye: the Eye${sq} sees your ${short(foe, d.type)} beside it, and closes.`;
+  };
+  /* Roguelike pass 6, the fortification stage. Engineer's Kit: e.ids [the 3]; e.data { raise, at, by, barricade }. */
+  FIRED.fortify = (e, o, g) => {
+    const d = e.data || {}, by = short(e.side, d.by || 'sapper'), sq = g && d.at ? Engine.squareName(g, d.at[0], d.at[1]) : 'a square';
+    const what = d.raise ? `raises a barricade on ${sq}` : d.barricade ? `clears the barricade on ${sq}` : `clears a way through ${sq}`;
+    return `Engineer’s Kit: ${e.side === o ? 'your' : 'their'} ${by} ${what}.`;
+  };
+  // Salt Circle: e.ids [the attacker, the Volume]; e.data { att, drew }.
+  FIRED.saltCircle = (e, o) => {
+    const d = e.data || {}, foe = e.side === 'player' ? 'enemy' : 'player', att = short(foe, d.att), vol = short(e.side, 'banner');
+    if (e.side === o) return d.drew ? `Salt Circle: the ${att} draws back from the circle round your ${vol}. It is shown.` : `Salt Circle: the ${att} that attacks your ${vol} is destroyed. Your ${vol} is shown.`;
+    return d.drew ? `Salt Circle: your ${att} draws back from the circle round their ${vol}.` : `Salt Circle: the circle round their ${vol} destroys your ${att}.`;
+  };
+  // Walking Wards (told to its holder only): e.ids [the trap]; e.data { span, from, to }.
+  FIRED.walkingWards = (e, o, g) => {
+    const d = e.data || {}, sq = g && d.to ? ' to ' + Engine.squareName(g, d.to[0], d.to[1]) : '';
+    return `Walking Wards: your trap runs ${NUM_W[d.span] || d.span} squares${sq}. To the horrors it was a move like any other.`;
   };
   /* The holder's own words for a trade it has just made (its screen knows which pieces): a, b the types before. */
   function tradeReport(src, a, b, swap) {

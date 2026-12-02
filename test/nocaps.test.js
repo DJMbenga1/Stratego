@@ -38,7 +38,7 @@ const att = (s, id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: []
 // The once-a-fight actions the owner kept (1 December 2026): Counterintelligence (roguelike pass 5) is one, once a
 // fight and no more. Every other relic keeps no count.
 // The once-a-fight actions the owner kept (Counterintelligence; Covered Pit; Elastic Defense, the one Volume relocation a fight).
-const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey' };
+const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey', engineers_kit: 'fortify', salt_circle: 'saltCircle' };
 test('no relic keeps a count of uses but Forced March (an action’s) and the once-a-fight actions: the relics’ mods fill no other s.uses entry', () => {
   for (const [id, R] of Object.entries(C.RELICS)) {
     const s = hand([['major', 5, 3], ['banner', 7, 7], ['sapper', 6, 0], ['seer', 6, 1], ['mine', 7, 3]], [['major', 0, 3], ['banner', 0, 0]], { player: R.mods || {} });

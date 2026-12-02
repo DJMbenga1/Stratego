@@ -788,6 +788,11 @@ body.blink .spr.f2.blinker { display: block; }
 /* Turned Eye (roguelike pass 6): an Eye turned on the horrors looks the other way. */
 .wall-eye.turned .spr { transform: scaleX(-1); }
 .cell.eye { cursor: help; }
+/* Engineer's Kit (roguelike pass 6): a barricade stands on the floor's own tile; a square the kit may change is lit. */
+.barricade-art { position: absolute; inset: 4%; display: grid; place-items: center; z-index: 2; pointer-events: none; }
+.barricade-art .spr { width: 100%; height: 100%; }
+.cell.lake.barricade { cursor: help; }
+.cell.lake.fortify { cursor: pointer; }
 .floor-intro { margin-bottom: 10px; }
 .floor-intro p { margin: 0 0 6px; max-width: 70ch; }
 .cell.lake::after { box-shadow: inset 2px 2px 0 rgba(7, 6, 11, .6), inset -2px -2px 0 rgba(255, 255, 255, .04); }

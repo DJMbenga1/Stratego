@@ -159,8 +159,10 @@
         case 'captain': return 7;
         case 'colonel': return 5;
         case 'major': return 4;
-        // A 3 clears traps; against False Colors any face from the start may be one, so it is worth more.
-        case 'sapper': return (left(other, 'mine') > 0 ? 3.6 : 2.5) + (owner === me && view.mods[other] && view.mods[other].falseColors ? 0.4 : 0);
+        // A 3 clears traps; against False Colors any face from the start may be one, and against a Salt Circle still
+        // standing it alone takes the other side's Volume on the first attack, so it is worth more (docs/ROGUELIKE.md 7).
+        case 'sapper': return (left(other, 'mine') > 0 ? 3.6 : 2.5) + (owner === me && view.mods[other] && view.mods[other].falseColors ? 0.4 : 0)
+          + (owner === me && view.mods[other] && view.mods[other].saltCircle && Engine.usesLeft(view, other, 'saltCircle') > 0 ? 0.4 : 0);
         case 'runner': return 1.6;
         case 'seer': return 2.2;
         case 'assassin': return left(other, 'warlord') > 0 ? 4 : 1;
@@ -383,6 +385,8 @@
     if (di) return di;
     const su = opts.survey === false ? null : chooseSurvey(view, opts);
     if (su) return su;
+    const fo = opts.fortify === false ? null : chooseFortify(view, opts);
+    if (fo) return fo;
     const me = view.side, A = Engine.ACTIONS.prod;
     if (!A || !A.canUse(view, me)) return null;
     const ts = A.targets(view, me);
@@ -440,6 +444,68 @@
     const back = me === 'enemy' ? -1 : 1;
     const by = ts.map(id => view.pieces.find(p => p.id === id)).sort((a, b) => (b.revealed - a.revealed) || (b.r - a.r) * back || (a.id < b.id ? -1 : 1))[0];
     return { id: 'survey', target: by.id };
+  }
+  /* Engineer's Kit from the view alone. The ground is public and so are positions, so the side weighs each square its
+   * 3s may change by how far it puts the other side's pieces from its own Volume (walking distance over open squares,
+   * pieces aside: each piece that may move counts by its chance of being a mover, read from the marks), and how near
+   * it brings its own movers to the other side's back row, where that Volume stands:
+   *   gain = sum over their pieces of (their distance to my Volume after - before)
+   *        + sum over my movers of (my distance to their back row before - after), each distance capped at 12,
+   * plus 1 for closing a column a runner could charge down (a lane, AI.laneColumns) between the rows. A 3 that would
+   * stand where a piece of theirs takes it next turn (threatOn) does not show itself. Used when the best gain reaches
+   * opts.minGain (2). Returns { id: 'fortify', target } or null. */
+  function walkDist(view, grid, from) {
+    const d = new Array(grid.length).fill(99), q = [];
+    for (const [r, c] of from) { const i = r * view.cols + c; if (grid[i] !== 1 && d[i] === 99) { d[i] = 0; q.push(i); } }
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], r = Math.floor(i / view.cols), c = i % view.cols;
+      for (const [dr, dc] of Engine.DIRS) {
+        const r2 = r + dr, c2 = c + dc;
+        if (r2 < 0 || r2 >= view.rows || c2 < 0 || c2 >= view.cols) continue;
+        const j = r2 * view.cols + c2;
+        if (grid[j] !== 1 && d[j] === 99) { d[j] = d[i] + 1; q.push(j); }
+      }
+    }
+    return d;
+  }
+  function chooseFortify(view, opts) {
+    opts = opts || {};
+    const me = view.side, opp = Engine.opponent(me), A = Engine.ACTIONS.fortify;
+    if (!A || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const belief = opts.belief || beliefs(view);
+    const vol = view.pieces.find(p => p.owner === me && p.alive && p.type === 'banner');
+    const theirBack = [], br = Engine.backRow(view, opp);
+    for (let c = 0; c < view.cols; c++) theirBack.push([br, c]);
+    const theirs = view.pieces.filter(q => q.owner === opp && q.alive).map(q => {
+      const dq = q.revealed && q.type && !(belief.pieces[q.id] && belief.pieces[q.id].doubted) ? { [q.type]: 1 } : Deduce.distOf(belief, q);
+      let w = 0; for (const t in dq) if (INFO[t] && INFO[t].mover) w += dq[t];
+      return { q, w };
+    }).filter(x => x.w > 0);
+    const mineMovers = view.pieces.filter(p => p.owner === me && p.alive && INFO[p.type] && INFO[p.type].mover);
+    const cap = x => Math.min(12, x);
+    const at = (d, p) => cap(d[p.r * view.cols + p.c]);
+    const score = grid => {
+      let v = 0;
+      if (vol) { const d = walkDist(view, grid, [[vol.r, vol.c]]); for (const x of theirs) v += x.w * at(d, x.q); }
+      const d2 = walkDist(view, grid, theirBack);
+      for (const p of mineMovers) v -= at(d2, p);
+      return v;
+    };
+    const base = score(view.lakeGrid), lanes = laneColumns(view);
+    let best = null, bv = -Infinity;
+    for (const t of ts) {
+      const by = view.pieces.find(p => p.id === t.by);
+      // A hidden 3 that would be shown where a horror can take it next turn keeps its cover.
+      if (!by.revealed && threatOn(view, belief, by.type, by.r, by.c, null, false) >= 0.5) continue;
+      const grid = view.lakeGrid.slice();
+      grid[t.r * view.cols + t.c] = t.raise ? 1 : 0;
+      let v = score(grid) - base;
+      if (t.raise && lanes.indexOf(t.c) >= 0) v += 1;
+      if (v > bv) { bv = v; best = t; }
+    }
+    return best && bv >= (opts.minGain != null ? opts.minGain : 2) ? { id: 'fortify', target: best } : null;
   }
   /* The choices a side makes at placement, from its view (the deploy actions, Engine.deployAction): Scout Report's
    * picks, the front-row pieces whose marks are most spread (all alike before the fight, so the nearest the middle
@@ -569,5 +635,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseSurvey, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

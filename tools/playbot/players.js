@@ -129,7 +129,7 @@ function playerBelief(g, blind) {
   let opp = view.pieces.filter(p => p.owner === 'enemy');
   // blind: knows the army list and what has been revealed, but draws no conclusions from movement.
   if (blind) opp = opp.map(p => Object.assign({}, p, { moved: false, movedFar: false }));
-  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones, farTypes: Engine.farTypes(view.mods.enemy), shownMay: Deduce.shownMayOf(view.mods.enemy) });
+  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones, farTypes: Engine.farTypes(view.mods.enemy), shownMay: Deduce.shownMayOf(view.mods.enemy), staticSteps: Engine.staticSteps(view.mods.enemy) });
 }
 
 /* A full game state built from the player's view, with each hidden horror given a type drawn from the belief.
@@ -185,8 +185,8 @@ function worldFromView(view, pick, rng) {
     if (!p.type) p.type = 'runner';
     p.mask = null; p.unit = null; p.kills = 0; p.lastFrom = null;
     p.withdraws = INFO[p.type].withdraw && !p.revealed ? INFO[p.type].withdraw + (em.extraWithdraw || 0) : 0;
-    // Chalk in the Pocket: a trap steps as often as it likes, so one that has moved may still step.
-    p.moveOnce = p.type === 'mine' && em.wardsMove ? 1 : 0;
+    // Chalk in the Pocket and Walking Wards: a trap steps as often as it likes, so one that has moved may still step.
+    p.moveOnce = p.type === 'mine' && Engine.trapsWalk(em) ? 1 : 0;
   }
   return w;
 }
@@ -211,6 +211,8 @@ function searchCore(g, cfg, rng, tele) {
   for (const m of pincerApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   // Late in the fight, the moves that go for the Volume.
   for (const m of huntApproach(view, belief, scored, cfg)) if (!cands.some(c => c.m === m.m)) cands.push(m);
+  // With Walking Wards, the trap runs that set a trap beside a horror that may attack it are looked at too.
+  for (const m of wardApproach(view, belief, scored, cfg)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   const K = cfg.samples || 8, depth = cfg.depth || 8;
   const worlds = [];
   for (let k = 0; k < K; k++) { const w = sampleWorld(g, belief, rng); if (w) worlds.push({ w, seed: (rng() * 4e9) >>> 0 }); }
@@ -478,6 +480,33 @@ function huntApproach(view, belief, scored, cfg) {
   return out;
 }
 
+/* Walking Wards (roguelike pass 6; cfg.wards false turns it off): a trap of yours that walks or runs is a trap the
+ * horrors' marks only doubt, so the moves that set one beside a horror likely to attack it (a mover that beats every
+ * one of your pieces it might take there, most of all a revealed officer) are put to the search: the two that stand
+ * beside the most valuable such horrors, a trap left beside the Lullaby kept where it is. The one-ply scores never
+ * move a trap on purpose. */
+function wardApproach(view, belief, scored, cfg) {
+  if (cfg.wards === false || !view.mods.player.walkingWards) return [];
+  const vol = view.pieces.find(p => p.owner === 'player' && p.alive && p.type === 'banner');
+  const worth = q => {
+    const d = q.revealed && q.type ? { [q.type]: 1 } : Deduce.distOf(belief, q);
+    let v = 0; for (const t in d) if (INFO[t] && INFO[t].mover && t !== 'sapper') v += d[t] * (INFO[t].rank || 0);
+    return v;
+  };
+  const foes = view.pieces.filter(q => q.owner === 'enemy' && q.alive).map(q => ({ q, w: worth(q) })).filter(x => x.w > 0);
+  const out = [];
+  for (const x of scored) {
+    if (x.m.attack) continue;
+    const p = view.pieces.find(q => q.id === x.m.pieceId);
+    if (p.type !== 'mine') continue;
+    if (vol && Math.abs(p.r - vol.r) + Math.abs(p.c - vol.c) === 1) continue;
+    let v = 0;
+    for (const f of foes) if (Math.abs(f.q.r - x.m.r) + Math.abs(f.q.c - x.m.c) === 1) v += f.w;
+    if (v > 0) out.push({ x, v });
+  }
+  return out.sort((a, b) => b.v - a.v).slice(0, 2).map(o => o.x);
+}
+
 function entropy(dist) { let h = 0; for (const t in dist) if (dist[t] > 0) h -= dist[t] * Math.log2(dist[t]); return h; }
 
 /* ---------- Disguises ---------- */
@@ -721,6 +750,7 @@ const RELIC_NEEDS = {
   grimoire: ['sapper'], telescope: ['seer'], silver_dagger: ['assassin'], dynamite: ['mine'], elder_sign: ['mine'],
   false_colors: ['mine'], covered_pit: ['mine'],
   deep_recon: ['sapper'], scout_report: ['runner'], last_dispatch: ['runner'],
+  engineers_kit: ['sapper'], walking_wards: ['mine'],
 };
 // How many of RELIC_NEEDS' kinds a rule wants to fire as often as its tags promise, and what each one short costs.
 const RELIC_MIN = { covered_pit: 2 };
@@ -1186,6 +1216,13 @@ function makePlayer(kind, cfg) {
       // Deep Reconnaissance: the turn and a 3's face, by the horrors' own rule (the traps in their rows still in doubt).
       if (acts && cfg.survey !== false && Engine.canAction(g, 'player', 'survey')) {
         const a = AI.chooseSurvey(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), minDoubt: cfg.surveyDoubt });
+        if (a) return { action: a };
+      }
+      // Engineer's Kit (roguelike pass 6): the turn and a 3's face, by the horrors' own rule (AI.chooseFortify: the square
+      // that most lengthens the horrors' walk to the Lullaby and shortens yours to their back row), at cfg.fortifyGain
+      // (default the rule's own, 2). A look-ahead of a few plies never sees what a barricade does over a fight.
+      if (acts && cfg.fortify !== false && Engine.canAction(g, 'player', 'fortify')) {
+        const a = AI.chooseFortify(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), minGain: cfg.fortifyGain });
         if (a) return { action: a };
       }
       const canSteel = acts && cfg.search && run.mode === 'run' && !Run.steelWhy(run);
