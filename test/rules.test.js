@@ -115,7 +115,7 @@ test('views: mods, lake grid, armies and facts are copies', () => {
   s.facts.player.e0 = ['mine'];
   const v = Engine.viewFor(s, 'player');
   v.mods.player.tiesWin = true; v.mods.enemy.pack.push('captain'); v.lakeGrid[0] = 1; v.armies.enemy.sapper = 9; v.facts.e0.push('banner');
-  assert.equal(s.mods.player.tiesWin, false);
+  assert.equal(s.mods.player.tiesWin, 0);   // a count since stacking
   assert.deepEqual(s.mods.enemy.pack, ['runner']);
   assert.equal(s.lakeGrid[0], 0);
   assert.notEqual(s.armies.enemy.sapper, 9);
@@ -1015,10 +1015,10 @@ test('endcard: each rule’s firings are counted for the fight, through the Run 
   assert.deepEqual(cf, { rule: 'caseFiles', side: 'player', n: 3 });
 });
 
-test('saves: version 5 (pass 3); sanitize drops unknown relic and ability ids everywhere a screen looks them up', () => {
-  assert.equal(Run.VERSION, 5);
+test('saves: version 6 (stacking; 5 since pass 3); sanitize drops unknown relic and ability ids everywhere a screen looks them up', () => {
+  assert.equal(Run.VERSION, 6);
   const run = fightRun('burglars', 9);
-  assert.equal(run.version, 5);
+  assert.equal(run.version, 6);
   run.relics.push('no_such_relic');
   run.army[0].quirks = ['steady', 'no_such_quirk'];
   run.fight.game.pieces.find(p => p.owner === 'player').quirks = ['ghostly'];

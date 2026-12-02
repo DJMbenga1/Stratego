@@ -305,7 +305,7 @@ test('the Order raises its fallen for sanity; the Kennel whelps; the Works refit
   assert.equal(Run.refitOffers(works).length, 0);
 });
 
-test('review fixes: boss armies trim safely, the Witch Bottle once, the retreat goes back, depth 5 knows two', () => {
+test('review fixes: boss armies trim safely, the Witch Bottle breaks, the retreat goes back, depth 5 knows two', () => {
   // Every master at every depth sets up without throwing, even with a tiny party.
   for (const id of Object.keys(C.BOSSES)) for (const depth of [0, 5]) {
     const run = Run.newRun({ seed: 2, depth });
@@ -327,7 +327,9 @@ test('review fixes: boss armies trim safely, the Witch Bottle once, the retreat 
   run.fight.game.phase = 'over'; run.fight.game.winner = 'enemy'; run.fight.game.reason = 'banner';
   Run.endFight(run);
   assert.equal(run.pos, null);   // a first-row loss goes back to before the first row
-  assert.ok(run.bottleBroken);
+  // A bottle is a charge (stacking, docs/STACKING.md 8.2): the loss breaks it, and the next on the shelf costs more.
+  assert.equal(run.relics.indexOf('witch_bottle'), -1, 'the bottle is broken');
+  assert.equal(run.bottlesBought, 1);
   for (let i = 0; i < 40; i++) assert.ok(!Run.giveRandomRelic(Object.assign({}, run, { relics: run.relics.slice() })) || true);
   assert.ok(!Object.keys(C.RELICS).filter(id => id === 'witch_bottle').some(() => {
     const pool = []; for (let i = 0; i < 200; i++) { const r = Object.assign({}, run, { relics: run.relics.slice(), rngState: 77 + i }); pool.push(Run.giveRandomRelic(r)); }

@@ -133,7 +133,7 @@ test('review: a piece a reward card names cannot be dismissed, and a card whose 
   assert.ok(run.pending, 'the reward waits');
 });
 
-test('no ability limit: a 6 or a 7 with two abilities is offered armour and gears like any piece; a refit of one it has is refused unspent', () => {
+test('no ability limit: a 6 or a 7 with two abilities is offered armour and gears like any piece; a refit of one it has adds a copy (stacking), and one past its max is refused unspent', () => {
   for (const type of ['captain', 'warlord']) {
     let armour = 0, gears = 0;
     for (let seed = 1; seed <= 12; seed++) {
@@ -148,12 +148,18 @@ test('no ability limit: a 6 or a 7 with two abilities is offered armour and gear
     const u = Run.addUnit(run, type); u.quirks = ['steady', 'quick', 'slayer', 'sense'];
     run.parts = 3; run.screen = 'reward';
     run.pending = { options: [{ kind: 'refit', what: 'armour', uid: u.uid }, { kind: 'refit', what: 'gears', uid: u.uid }] };
-    for (const i of [0, 1]) {
-      assert.match(Run.offerWhy(run, run.pending.options[i]), /already/);
-      assert.equal(Run.chooseReward(run, i), null);
-    }
+    // Stacking (docs/STACKING.md 4.3): armour on a Steady piece makes it Steady twice.
+    for (const i of [0, 1]) assert.equal(Run.offerWhy(run, run.pending.options[i]), null);
+    assert.ok(Run.chooseReward(run, 0));
+    assert.equal(run.parts, 0);
+    assert.deepEqual(u.quirks.filter(q => q === 'steady'), ['steady', 'steady']);
+    // Gears past Light-footed's max (six copies) would change nothing: refused, and nothing spent.
+    u.quirks = u.quirks.concat(Array(5).fill('quick'));
+    run.parts = 3; run.screen = 'reward';
+    run.pending = { options: [{ kind: 'refit', what: 'gears', uid: u.uid }] };
+    assert.match(Run.offerWhy(run, run.pending.options[0]), /no further/);
+    assert.equal(Run.chooseReward(run, 0), null);
     assert.equal(run.parts, 3, 'no parts spent');
-    assert.equal(u.quirks.length, 4);
   }
   assert.equal(Run.gainWhy('captain', ['slayer', 'sense'], 'steady'), null);
   // Gears (Light-footed) add nothing to a Fleet piece, so they are never offered to one.
@@ -171,10 +177,17 @@ test('the Order Book turns any 3 into a 6, keeping its abilities (no limit holds
   run.army = run.army.filter(u => u.type !== 'sapper');
   const full = Run.addUnit(run, 'sapper'); full.quirks = ['steady', 'slayer', 'sense'];
   run.screen = 'event'; run.pending = { id: 'orderbook', outcome: null };
-  assert.equal(Run.eventOptions(run)[0].ok, true, 'a 3 with three abilities may become a 6');
-  assert.ok(Run.eventChoose(run, 0));
+  // Stacking: reading it gives another Catalogue, held or not; taking up the calling is its second choice.
+  assert.equal(Run.eventOptions(run)[0].ok, true);
+  assert.equal(Run.eventOptions(run)[1].ok, true, 'a 3 with three abilities may become a 6');
+  assert.ok(Run.eventChoose(run, 1));
   assert.equal(full.type, 'captain');
   assert.deepEqual(full.quirks, ['steady', 'slayer', 'sense']);
+  const two = Run.newRun({ seed: 4, start: 'grandarmy' });
+  two.relics.push('grimoire');
+  two.screen = 'event'; two.pending = { id: 'orderbook', outcome: null };
+  assert.ok(Run.eventChoose(two, 0));
+  assert.equal(two.relics.filter(id => id === 'grimoire').length, 2, 'a second Catalogue');
 });
 test('on an event Dismiss is never open (nothing needs room); the Kennel cannot lose its Terrier first; an event that adds a piece is open with any roster', () => {
   const run = fullRun('kennel', 5);

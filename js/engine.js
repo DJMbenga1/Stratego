@@ -79,24 +79,27 @@
     f6c: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[3, 2], [4, 2], [3, 5], [4, 5], [2, 0], [5, 7]], eyes: [[3, 2], [4, 5], [2, 0]] },
   };
 
-  /* Rule changes a side can carry (from relics). All default off. */
+  /* Rule changes a side can carry (from relics, a doctrine or Nerve). All default off. A relic's key is a count since
+   * the stacking pass (docs/STACKING.md 3.2): relicEffects writes how many copies a side holds, after the Twin Glass,
+   * and a rule reads it through Engine.copies (a master's doctrine authored `true` reads as 1). The keys that stay a
+   * switch at any count (a doctrine's, Nerve's, A Borrowed Face's maskDebt) default to false. */
   const MOD_DEFAULTS = {
     masks: 0,               // disguises free at deployment
-    maskDebt: false,        // more disguises than masks may be worn, each paid for by a piece shown (A Borrowed Face)
-    tiesWin: false,         // this side wins tied fights
+    maskDebt: false,        // more disguises than masks may be worn, each paid for by a piece shown (A Borrowed Face; a flag at any count)
+    tiesWin: 0,             // this side wins tied fights (Flanders Medal; a master's doctrine)
     captainTies: false,     // this side's captains win tied fights
     warlordTies: false,     // this side's warlords win tied fights
-    mirror: false,          // an Eye in the Wall cannot see this side's pieces
-    assassinKillsCaptain: false,
-    wardsMove: false,       // each mine may step one square at a time, as often as it likes (Chalk in the Pocket)
-    wardsHold: false,       // mines also stop sappers
+    mirror: 0,              // an Eye in the Wall cannot see this side's pieces (Hand Mirror)
+    assassinKillsCaptain: 0, // Dynamite
+    wardsMove: 0,           // each mine may step one square at a time, as often as it likes (Chalk in the Pocket)
+    wardsHold: 0,           // mines also stop sappers (Lit Corners)
     tomeWarded: false,      // the banner kills an attacking assassin
     extraWithdraw: 0,       // seers withdraw this many more times a fight
     sapperWithdraw: false,  // sappers withdraw once a fight, as seers do
     anyWithdraw: 0,         // this many attacks a fight, by any piece, withdraw instead of losing (the Watchman)
-    planchette: false,      // seers draw back from every attack that goes wrong (the Planchette)
-    catalogue: false,       // sappers draw back from every attack that goes wrong (the Annotated Catalogue)
-    lanternBack: false,     // every attack that would lose draws back; each after the first a fight costs the run sanity (the Lantern)
+    planchette: 0,          // seers draw back from every attack that goes wrong (the Planchette)
+    catalogue: 0,           // sappers draw back from every attack that goes wrong (the Annotated Catalogue)
+    lanternBack: 0,         // every attack that would lose draws back; each after the first a fight costs the run sanity (the Lantern)
     // The expeditions' doctrines
     formation: false,       // a piece with a friend beside it wins tied fights (the Grand Army)
     forward: 0,             // times a fight two pieces move in one turn (the Grand Army)
@@ -106,28 +109,96 @@
     pack: null,             // types that move two squares and win ties attacking beside one another (the Kennel)
     unreadable: false,      // the other side learns nothing from this side's movement (the Asylum)
     engineFive: false,      // this side's 5 can't be killed by a 1, but moves only on odd turns (the Works)
-    exposeOne: false,       // one random own piece starts revealed to the enemy
+    exposeOne: 0,           // one random own piece starts revealed to the enemy (the Leaf)
     caseFiles: 0,           // this many hidden enemy pieces (never the book) are known as the fight starts (the Asylum's track)
     raise: 0,               // times a fight a fallen piece of this side may rise again (the Order; the run pays its sanity)
     steel: 0,               // once a fight this side may steel itself: its turn's first losing attack draws back (Nerve; the run pays its sanity)
     shaken: false,          // one random own piece (never the book) starts revealed: nerve under a quarter (Nerve)
+    // Roguelike pass 2: the relics of docs/ROGUELIKE.md 5
+    transmission: 0,        // a 2 that falls to a ranked piece compares the hidden pieces beside its killer (Final Transmission)
+    tripwire: 0,            // a trap's kill compares the hidden pieces beside the attacker's square with rank 4 (Tripwire)
+    capturedOrders: 0,      // a won attack compares the hidden pieces beside the fallen one (Captured Orders)
+    prod: 0,                // instead of moving, a 3 prods a hidden piece beside it (Prodding Rod)
+    softShoes: 0,           // the 1s step two squares in a line (Soft Shoes)
+    pincer: 0,              // an attacker with a friend just beyond the defender wins a tie (Pincer)
+    forcedMarch: 0,         // Forward! may move one piece twice (Forced March)
+    conscription: 0,        // every third fall, a fallen 1 or 2 stands up again (Conscription)
+    vengeance: 0,           // a fallen 5, 6 or 7 lets a piece beside it move twice (Vengeance)
     // Roguelike pass 5: deception
-    falseColors: false,     // this side's traps wear disguises free of its count, and one may wear the Volume's face (False Colors)
-    counterintel: false,    // once a fight a revealed piece and an unmoved hidden one within two squares go face down, maybe traded (Counterintelligence)
-    coveredPit: false,      // once a fight a trap that destroys an attacker may trade places unseen with an unmoved piece beside it (Covered Pit)
-    elasticDefense: false,  // once a fight the hidden Volume may trade places unseen with an unmoved piece within two squares (Elastic Defense)
-    shellGame: false,       // a piece revealed without a fight may trade, on its side's next turn, with an unmoved piece within two squares (Shell Game)
+    falseColors: 0,         // this side's traps wear disguises free of its count, and one may wear the Volume's face (False Colors)
+    counterintel: 0,        // once a fight a revealed piece and an unmoved hidden one within two squares go face down, maybe traded (Counterintelligence)
+    coveredPit: 0,          // once a fight a trap that destroys an attacker may trade places unseen with an unmoved piece beside it (Covered Pit)
+    elasticDefense: 0,      // once a fight the hidden Volume may trade places unseen with an unmoved piece within two squares (Elastic Defense)
+    shellGame: 0,           // a piece revealed without a fight may trade, on its side's next turn, with an unmoved piece within two squares (Shell Game)
     // Roguelike pass 6: the reveal power-ups and their intelligence
-    survey: false,          // once a fight, instead of moving, a 3 counts the traps in each of the other side's two rows (Deep Reconnaissance)
-    scoutReport: false,     // at deployment, one hidden piece on the other side's front row per runner fielded is compared with rank 4 (Scout Report)
-    lastDispatch: false,    // a runner that falls lets its side reveal a hidden piece within two squares, on its next turn (Last Dispatch; the run pays sanity)
-    turnedEye: false,       // the Eyes in the Wall may be turned on the other side, each seeing once (Turned Eye; the run pays sanity)
+    survey: 0,              // once a fight, instead of moving, a 3 counts the traps in each of the other side's two rows (Deep Reconnaissance)
+    scoutReport: 0,         // at deployment, one hidden piece on the other side's front row per runner fielded is compared with rank 4 (Scout Report)
+    lastDispatch: 0,        // a runner that falls lets its side reveal a hidden piece within two squares, on its next turn (Last Dispatch; the run pays sanity)
+    turnedEye: 0,           // the Eyes in the Wall may be turned on the other side, each seeing once (Turned Eye; the run pays sanity)
     eyesTurned: false,      // Turned Eye's switch, set at placement: the Eyes watch the other side this fight
     // Roguelike pass 6: fortification and engineering
-    fortify: false,         // once a fight, instead of moving, a 3 raises a barricade or clears a square beside it (Engineer's Kit)
-    saltCircle: false,      // the first attack each fight on this side's Volume destroys the attacker, unless a 3 (Salt Circle)
-    walkingWards: false,    // this side's traps step, and run in a straight line as a runner does, never attacking (Walking Wards)
+    fortify: 0,             // once a fight, instead of moving, a 3 raises a barricade or clears a square beside it (Engineer's Kit)
+    saltCircle: 0,          // the first attack each fight on this side's Volume destroys the attacker, unless a 3 (Salt Circle)
+    walkingWards: 0,        // this side's traps step, and run in a straight line as a runner does, never attacking (Walking Wards)
+    // Planned relics (docs/ROGUELIKE.md 5, passes 7 and 8), declared so that their keys read as counts from the start
+    pinningFire: 0, breakthrough: 0, chain: 0, armyWithdraw: 0,
+    // The stacking pass (docs/STACKING.md 5): the two doublers, and the factors relicEffects writes (public).
+    twinGlass: 0, copyingPress: 0,
+    relicMult: 1,           // every relic of this side counts this many times (2 to the Twin Glasses held)
+    abilityMult: 1,         // every ability on this side's pieces counts this many times, a curse aside (2 to the Copying Presses)
   };
+
+  /* ---------- Counts (docs/STACKING.md 3) ----------
+   * Relics and abilities may be held any number of times. A side's mods hold each relic's effective count, a piece's
+   * quirks list holds each ability once per copy. Counts saturate where nothing more could happen: MANY bounds every
+   * multiplier and count (a storage bound, never a limit in play), and fightBound what can be spent in one fight. */
+  const MANY = 2 ** 20;
+  const clampMany = n => (n > MANY ? MANY : n);
+  // How many copies of a mod key a side holds: true reads 1, a number itself (at most MANY), anything else set 1, unset 0.
+  function copies(m, k) {
+    const v = m && m[k];
+    if (v === true) return 1;
+    if (typeof v === 'number') return v > 0 ? (v >= MANY || !isFinite(v) ? MANY : v) : 0;
+    return v ? 1 : 0;
+  }
+  // Abilities never doubled by the Copying Press: the curses (content.js sets them from QUIRKS[q].curse at load).
+  const UNDOUBLED = new Set();
+  function setUndoubled(list) { UNDOUBLED.clear(); for (const q of list || []) UNDOUBLED.add(q); }
+  // The copies of ability q a piece carries (its quirks list may repeat).
+  function quirkCount(p, q) {
+    const l = p && p.quirks;
+    if (!l || !l.length) return 0;
+    let n = 0;
+    for (let i = 0; i < l.length; i++) if (l[i] === q) n++;
+    return n;
+  }
+  // What the rules read of ability q on a piece: its copies times its side's abilityMult (never a curse's), saturated.
+  function quirkN(s, p, q) {
+    const n = quirkCount(p, q);
+    if (!n || UNDOUBLED.has(q)) return n;
+    const m = s && s.mods && s.mods[p.owner];
+    const f = (m && m.abilityMult > 1) ? m.abilityMult : 1;
+    return clampMany(n * f);
+  }
+  /* The most moves a side may make in one turn: three, as ever, and one more for each copy of Chain of Command past the
+   * first (a planned relic, docs/STACKING.md 7.8), never more than the side's living pieces, since each link needs an
+   * unmoved piece. */
+  function maxMoves(s, side) {
+    const m = s && s.mods && s.mods[side], extra = Math.max(0, copies(m, 'chain') - 1);
+    if (!extra) return MAX_MOVES_A_TURN;
+    let alive = 0;
+    for (const p of s.pieces || []) if (p.owner === side && p.alive) alive++;
+    return MAX_MOVES_A_TURN + Math.min(extra, alive);
+  }
+  // What one side can spend in a fight at most: one use a move (uses, draw-backs, steps and charges are stored up to it).
+  function fightBound(s, side) { return ((s && s.maxTurns) || 60) * maxMoves(s, side); }
+  // The longest counted chain of extra moves in one turn: every square to stand on and every piece of the other side to attack.
+  function chainBound(s, side) {
+    let foes = 0;
+    for (const p of (s && s.pieces) || []) if (p.owner !== side && p.alive) foes++;
+    return ((s && s.rows) || 8) * ((s && s.cols) || 8) + foes;
+  }
+
   /* Whether a side's traps may step, by its public rules (Chalk in the Pocket, Walking Wards): every trap of its
    * keeps its step all fight. Creeping (an ability, hidden) is a trap's own and once a fight. */
   const trapsWalk = m => !!(m && (m.wardsMove || m.walkingWards));
@@ -260,7 +331,9 @@
     RULE_ORDER.push(rule.id);
     if (rule.combat) (COMBAT_STAGES[rule.combat.stage] = COMBAT_STAGES[rule.combat.stage] || []).push(RULES[rule.id]);
     if (rule.moves) {
-      if (!(rule.moves.span >= 2) || !Array.isArray(rule.moves.types)) throw new Error(`Rule ${rule.id}: moves needs a span of 2 or more and a list of types`);
+      // A span is a number, or a function of the side's mods (m => n: a span that grows with copies, docs/STACKING.md 3.7).
+      const sp = rule.moves.span;
+      if (!(typeof sp === 'function' || sp >= 2) || !Array.isArray(rule.moves.types)) throw new Error(`Rule ${rule.id}: moves needs a span of 2 or more (or a function of the mods) and a list of types`);
       MOVE_RULES.push(RULES[rule.id]);
     }
     if (rule.positional) POS_RULES.push(RULES[rule.id]);
@@ -506,7 +579,8 @@
     const movesBook = opts.swap !== false && (a.type === 'banner' || b.type === 'banner');
     if (movesBook) {
       if (!s.volumeMoves) s.volumeMoves = { player: 0, enemy: 0 };
-      if ((s.volumeMoves[side] || 0) >= 1) return false;
+      // One relocation a fight, or one for each copy of Elastic Defense (docs/STACKING.md 8.1).
+      if ((s.volumeMoves[side] || 0) >= Math.max(1, copies(s.mods && s.mods[side], 'elasticDefense'))) return false;
       s.volumeMoves[side] = (s.volumeMoves[side] || 0) + 1;
     }
     const obs = opponent(side);
@@ -826,11 +900,13 @@
     ensureRuleState(s);
     for (const side of ['player', 'enemy']) {
       s.uses[side] = {};
+      // Counts saturate where nothing more could happen: no side spends more uses than it has moves (docs/STACKING.md 3.4).
+      const bound = fightBound(s, side);
       for (const id of RULE_ORDER) {
         const r = RULES[id];
-        if (r.uses && holders(s, r, side).length) s.uses[side][id] = Math.max(0, r.uses(s.mods[side], s, side) || 0);
+        if (r.uses && holders(s, r, side).length) s.uses[side][id] = Math.min(bound, Math.max(0, r.uses(s.mods[side], s, side) || 0));
       }
-      for (const id in ACTIONS) if (!(id in s.uses[side]) && ACTIONS[id].uses && s.mods[side][ACTIONS[id].mod || id]) s.uses[side][id] = Math.max(0, ACTIONS[id].uses(s.mods[side], s, side) || 0);
+      for (const id in ACTIONS) if (!(id in s.uses[side]) && ACTIONS[id].uses && s.mods[side][ACTIONS[id].mod || id]) s.uses[side][id] = Math.min(bound, Math.max(0, ACTIONS[id].uses(s.mods[side], s, side) || 0));
     }
     return s.uses;
   }
@@ -842,7 +918,8 @@
       const r = RULES[id];
       if (!r.withdraws) continue;
       if (r.quirk ? !hasQuirk(p, r.quirk) : !holders(s, r, p.owner).length) continue;
-      for (let n = r.withdraws(s, p) || 0; n > 0; n--) out.push(id);
+      // Each source's draw-backs are stored up to what a fight could spend (docs/STACKING.md 3.4).
+      for (let n = Math.min(fightBound(s, p.owner), r.withdraws(s, p) || 0); n > 0; n--) out.push(id);
     }
     return out;
   }
@@ -940,11 +1017,13 @@
   /* How far a piece of `type` may step in a straight line by its side's public rules alone (abilities aside): 99
    * for a runner, 2 for the pack's dogs, and the span of any registry rule that names the kind (Soft Shoes: the
    * 1s). Reads only mods, so it is the same on the state and on any view (the AI's reach, Deduce, disguises). */
+  // A movement rule's span for a side (a number, or a function of the side's mods).
+  const spanOf = (r, m) => (typeof r.moves.span === 'function' ? r.moves.span(m) || 0 : r.moves.span);
   function stepReach(mods, type) {
     const m = mods || MOD_DEFAULTS;
     if (INFO[type] && INFO[type].far) return 99;
     let n = m.pack && m.pack.indexOf(type) >= 0 ? 2 : 1;
-    for (const r of MOVE_RULES) if (m[r.mod || r.id] && r.moves.types.indexOf(type) >= 0) n = Math.max(n, r.moves.span);
+    for (const r of MOVE_RULES) if (m[r.mod || r.id] && r.moves.types.indexOf(type) >= 0) n = Math.max(n, spanOf(r, m));
     return n;
   }
   /* What a side's straight moves of more than one square may be beside its runners, from its public rules:
@@ -953,7 +1032,7 @@
    * not here: its two-square steps read as single steps (applyMove). */
   function farTypes(mods) {
     const out = {};
-    for (const r of MOVE_RULES) if (mods && mods[r.mod || r.id]) for (const t of r.moves.types) out[t] = Math.max(out[t] || 0, r.moves.span);
+    for (const r of MOVE_RULES) if (mods && mods[r.mod || r.id]) for (const t of r.moves.types) out[t] = Math.max(out[t] || 0, spanOf(r, mods));
     return out;
   }
 
@@ -1084,6 +1163,17 @@
    * applyMove, the odds on screen, the AI and Deduce.attackOdds all come through here, so they agree.
    * att, def: pieces or ids. hyp (optional): { attType, defType, attAt, defAt, gone } for a guessed type or
    * square (see fightQuirks). */
+  // A piece's abilities as { quirk: effective count }, from its own quirks only (positional ties are in attSteady).
+  const NO_COUNTS = Object.freeze({});
+  function countsOf(s, p) {
+    const l = p && p.quirks;
+    if (!l || !l.length) return NO_COUNTS;
+    const out = {};
+    for (let i = 0; i < l.length; i++) out[l[i]] = (out[l[i]] || 0) + 1;
+    const m = s && s.mods && s.mods[p.owner], f = (m && m.abilityMult > 1) ? m.abilityMult : 1;
+    if (f > 1) for (const q in out) if (!UNDOUBLED.has(q)) out[q] = clampMany(out[q] * f);
+    return out;
+  }
   function fightOpts(s, att, def, hyp) {
     hyp = hyp || {};
     if (typeof att === 'string') att = byId(s, att);
@@ -1098,6 +1188,9 @@
       attMods: mods(att.owner), defMods: def ? mods(def.owner) : MOD_DEFAULTS,
       attQuirks: a.quirks, defQuirks: d.quirks, attSteady: a.steady, defSteady: d.steady,
       attUses: uses(att.owner), defUses: def ? uses(def.owner) : {},
+      // Each ability's effective count on either piece (Engine.quirkN), counted once here rather than in decide, which
+      // the AI's search calls millions of times (docs/STACKING.md 3.6). A test that builds opts by hand leaves them out.
+      attN: countsOf(s, att), defN: def ? countsOf(s, def) : NO_COUNTS,
     };
   }
 
@@ -1421,9 +1514,22 @@
   /* The Eyes still open (s or a view): every Eye, or with the Eyes turned, those that have not yet seen (the
    * turner's memo, public). */
   function openEyes(s) {
-    const t = eyesTurner(s), m = t && s.memo && s.memo[t] && s.memo[t].turnedEye, shut = (m && m.closed) || [];
-    return (s.eyes || []).filter(([r, c]) => !shut.some(e => e[0] === r && e[1] === c));
+    const t = eyesTurner(s);
+    if (!t) return (s.eyes || []).slice();
+    const seen = eyeSeen(s.memo && s.memo[t] && s.memo[t].turnedEye), n = eyeSights(s, t);
+    return (s.eyes || []).filter(([r, c]) => (seen[r + ',' + c] || 0) < n);
   }
+  /* What each turned Eye has seen this fight, { 'r,c': sights } (a copy), from the turner's memo: { seen } since save
+   * version 6, { closed: [[r, c]] } before (an Eye closed then has seen once). */
+  function eyeSeen(m) {
+    const out = {};
+    if (!m) return out;
+    if (m.seen && typeof m.seen === 'object') Object.assign(out, m.seen);
+    else for (const e of m.closed || []) out[e[0] + ',' + e[1]] = 1;
+    return out;
+  }
+  // How many hidden pieces each turned Eye shows before it closes: one (the per-Eye count of docs/STACKING.md 7.7 is built with Turned Eye's copies).
+  function eyeSights(s, side) { return 1; }
   function eyesLook(s) {
     const seen = [];
     if (!s.eyes || !s.eyes.length || s.mods.player.mirror || eyesTurner(s)) return seen;
@@ -1598,6 +1704,7 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
+    MANY, copies, quirkCount, quirkN, setUndoubled, maxMoves, fightBound, chainBound, eyeSeen, eyeSights,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     learn, forget, trade, enterPiece, armExtra, prodOne, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,

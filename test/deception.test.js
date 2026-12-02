@@ -321,7 +321,7 @@ test('False Colors fires when a dressed trap is attacked: the report names the f
 test('False Colors: its card, its rules text, the horrors’ doctrine line, the coach and How to play, and its icon', () => {
   const R = C.RELICS.false_colors;
   assert.equal(R.rarity, 'uncommon'); assert.equal(R.icon, 'r_colors');
-  assert.deepEqual(R.mods, { falseColors: true });
+  assert.deepEqual(R.mods, { falseColors: 1 });   // a count since stacking (docs/STACKING.md 3.2)
   assert.ok(R.works && R.against && R.howto && C.RULE_TIPS.falseColors);
   assert.match(R.text, /may hide a trap/);
   C.setParty('grandarmy');

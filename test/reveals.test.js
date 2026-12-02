@@ -255,7 +255,7 @@ test('Turned Eye: switched on at placement (key E), each Eye shows the first hid
   assert.ok(f, 'the Curator beside the Eye is seen');
   assert.equal(C.firedText(f, 'player', s), 'Turned Eye: the Eye on d5 sees the Curator beside it, and closes.');
   assert.equal(Engine.byId(s, 'e0').seen, 'rule');
-  assert.deepEqual(s.memo.player.turnedEye.closed, [[3, 3]]);
+  assert.deepEqual(s.memo.player.turnedEye, { seen: { '3,3': 1 } }, 'what each Eye has seen (save version 6)');
   assert.deepEqual(Engine.openEyes(s), []);
   // Closed: the 5 that steps beside it is not seen.
   Engine.applyMove(s, { pieceId: 'e1', r: 2, c: 4 });

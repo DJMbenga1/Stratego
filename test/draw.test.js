@@ -18,6 +18,12 @@ function withStubs(stubs, fn) {
   for (const [id, r] of Object.entries(stubs)) C.RELICS[id] = Object.assign({ name: id, icon: 'r_page', price: 1, text: 'x', tags: [] }, r);
   try { return fn(); } finally { for (const id of Object.keys(stubs)) delete C.RELICS[id]; }
 }
+// Relics taken out of the game for one test (a pool with nothing left in it), put back after.
+function withoutRelics(pred, fn) {
+  const gone = {};
+  for (const [id, r] of Object.entries(C.RELICS)) if (pred(id, r)) { gone[id] = r; delete C.RELICS[id]; }
+  try { return fn(); } finally { Object.assign(C.RELICS, gone); }
+}
 const stubs = (n, rar, extra) => { const o = {}; for (let i = 0; i < n; i++) o[`__${rar}_${i}`] = Object.assign({ rarity: rar }, extra || {}); return o; };
 const count = (n, f) => { const c = {}; for (let s = 1; s <= n; s++) { const k = f(s); c[k] = (c[k] || 0) + 1; } return c; };
 const near = (got, want, tol, what) => assert.ok(Math.abs(got - want) <= tol, `${what}: ${got.toFixed(3)} against ${want}`);
@@ -81,12 +87,20 @@ test('rare pity: after 8 reward relic cards below rare the next is rare, and a r
 });
 
 test('pity asks for a rare, and with no rare left it falls back like any draw (the count goes on)', () => {
-  const run = fresh(24, 'grandarmy', 2);
-  run.relics = run.relics.concat(Run.relicPool(run, 'rare'));
-  run.pity.rare = 8;
-  const id = Run.relicDraw(run, 'lane');
-  assert.equal(rarity(id), 'uncommon', 'down to uncommon');
-  assert.equal(run.pity.rare, 9);
+  // Stacking (docs/STACKING.md 4.2): a rare held is still offered, so pity with every rare held deals a rare.
+  const held = fresh(24, 'grandarmy', 2);
+  held.relics = held.relics.concat(Run.relicPool(held, 'rare'));
+  held.pity.rare = 8;
+  assert.equal(rarity(Run.relicDraw(held, 'lane')), 'rare', 'a held rare may come again');
+  assert.equal(held.pity.rare, 0);
+  // With no rare in the game, it falls back.
+  withoutRelics((id, r) => r.rarity === 'rare', () => {
+    const run = fresh(24, 'grandarmy', 2);
+    run.pity.rare = 8;
+    const id = Run.relicDraw(run, 'lane');
+    assert.equal(rarity(id), 'uncommon', 'down to uncommon');
+    assert.equal(run.pity.rare, 9);
+  });
 });
 
 /* ---------- Rotation ---------- */
@@ -110,16 +124,21 @@ test('rare rotation: a rare offered is not offered again until every other rare 
 });
 
 /* ---------- Legendaries ---------- */
-test('legendaries: each once a descent, at most one a screen, never at the trader, in a find or an event', () => {
+test('legendaries: each once before any comes again (they rotate, as rares do), at most one a screen, never at the trader, in a find or an event', () => {
   withStubs(stubs(3, 'legendary'), () => {
     const run = fresh(41, 'grandarmy', 4);
     const got = [];
     // Every legendary in the game: the three stubs and the real ones (Shell Game, roguelike pass 5).
     const all = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary').length;
-    for (let k = 0; k < all + 3; k++) { const id = Run.relicDraw(run, 'master3', { rarity: 'legendary' }); if (rarity(id) === 'legendary') got.push(id); }
+    for (let k = 0; k < all; k++) { const id = Run.relicDraw(run, 'master3', { rarity: 'legendary' }); if (rarity(id) === 'legendary') got.push(id); }
     assert.equal(got.length, all);
-    assert.equal(new Set(got).size, all, 'each legendary offered once a descent');
+    assert.equal(new Set(got).size, all, 'each legendary offered once before any comes again');
     assert.deepEqual(run.legendsOffered.slice().sort(), got.slice().sort());
+    // Stacking (docs/STACKING.md 4.2, question 8): the rotation begins again, so a legendary may be offered twice a descent.
+    const again = Run.relicDraw(run, 'master3', { rarity: 'legendary' });
+    assert.equal(rarity(again), 'legendary');
+    assert.deepEqual(run.legendsRound, [again]);
+    assert.equal(run.legendsOffered.length, all + 1, 'legendsOffered keeps every one dealt (Floor III pity)');
     for (let s = 1; s <= 200; s++) {
       const r = fresh(s, 'grandarmy', 5);
       assert.notEqual(rarity(Run.relicDraw(r, 'trader', { rarity: 'legendary' }) || 'pallid_mask'), 'legendary', 'never at the trader');
@@ -141,22 +160,29 @@ test('legendary pity: none offered by the end of Floor II, so Floor III’s mast
     const c = count(400, s => { const r = fresh(s, 'grandarmy', 3); r.legendsOffered = ['__legendary_0']; return rarity(Run.rewardOptions(r, 'boss')[2].id); });
     near((c.legendary || 0) / 400, C.MASTER_LEGENDARY[2], 0.07, 'Floor III after an offer');
   });
-  // With no legendary left to offer (each has been offered this descent), the pity falls back to a rare. (Roguelike
-  // pass 5 added the first real legendary, Shell Game, so the test offers every one first.)
-  const run = fresh(5, 'grandarmy', 3);
-  run.legendsOffered = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary');
-  assert.equal(rarity(Run.rewardOptions(run, 'boss')[2].id), 'rare');
+  // With no legendary in the game, the pity falls back to a rare.
+  withoutRelics((id, r) => r.rarity === 'legendary', () => {
+    const run = fresh(5, 'grandarmy', 3);
+    assert.equal(rarity(Run.rewardOptions(run, 'boss')[2].id), 'rare');
+  });
 });
 
-test('once a legendary is taken, legendary chances halve for the rest of the descent', () => {
+test('once a legendary is taken, the other legendaries halve, and the one held fades by a fifth (docs/STACKING.md 4.2)', () => {
   withStubs(stubs(3, 'legendary'), () => {
+    const L = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary').length;
+    // The legendary rarity's share with one held: the held one at 0.8, every other at 0.5.
+    const share = (0.8 + (L - 1) * C.LEGEND_TAKEN) / L;
     const rate = held => { const c = count(1200, s => { const r = fresh(s * 3, 'grandarmy', 5); r.legendsOffered = ['__x']; if (held) r.relics.push('__legendary_2'); return rarity(Run.rewardOptions(r, 'boss')[2].id); }); return (c.legendary || 0) / 1200; };
     near(rate(false), 0.45, 0.05, 'Floor V master');
-    near(rate(true), 0.225, 0.05, 'Floor V master, one held');
-    // The odds table's legendary weight halves as well (the elite of Floor II: 10 of 100, then 5).
+    near(rate(true), 0.45 * share, 0.05, 'Floor V master, one held');
+    // The odds table's legendary weight falls by the same share (the elite of Floor II: 10 of 100).
     const elite = held => { const c = count(2000, s => { const r = fresh(s * 5, 'grandarmy', 2); if (held) r.relics.push('__legendary_2'); return rarity(Run.relicDraw(r, 'elite')); }); return (c.legendary || 0) / 2000; };
     near(elite(false), 0.10, 0.025, 'Floor II elite');
-    near(elite(true), 0.05 / 0.95, 0.025, 'Floor II elite, one held');
+    near(elite(true), 0.10 * share / (0.9 + 0.10 * share), 0.025, 'Floor II elite, one held');
+    // Which legendary: the held one is offered 0.8 as often as another is at 0.5.
+    const r = fresh(7, 'grandarmy', 5); r.relics.push('__legendary_2');
+    near(Run.relicWeight(r, '__legendary_2'), 0.8, 1e-9, 'the held one fades');
+    near(Run.relicWeight(r, '__legendary_0'), 0.5, 1e-9, 'another halves');
   });
 });
 
@@ -223,11 +249,17 @@ test('events: one common, never a Standing Order, never a provision; 40 silver w
       assert.ok(!C.RELICS[id].order);
     }
   });
-  const run = fresh(3, 'grandarmy', 1);
-  run.relics = run.relics.concat(Run.relicPool(run));
-  const silver = run.silver;
-  assert.equal(Run.giveRandomRelic(run, 'common'), null);
-  assert.equal(run.silver, silver + 40);
+  // Stacking: a held common may come again, so holding every relic still gives one.
+  const all = fresh(3, 'grandarmy', 1);
+  all.relics = all.relics.concat(Run.relicPool(all));
+  assert.ok(Run.giveRandomRelic(all, 'common'));
+  // With nothing in the game to give, 40 silver.
+  withoutRelics((id, r) => r.rarity !== 'start' && r.rarity !== 'provision', () => {
+    const run = fresh(3, 'grandarmy', 1);
+    const silver = run.silver;
+    assert.equal(Run.giveRandomRelic(run, 'common'), null);
+    assert.equal(run.silver, silver + 40);
+  });
 });
 
 test('the trader: two commons and one uncommon or rare (rare 30%, 40% on Floors V-VI), never legendary', () => {
@@ -288,7 +320,10 @@ test('exclusions: Hand Mirror from Floor III, a party’s own relic, the Nerve r
     // The Nerve stage built VARIETY item 3, so a relic held back for it is dealt now (C.NERVE).
     assert.equal(Run.relicPool(dig).indexOf('__nerve') >= 0, C.NERVE, 'dealt once Nerve is built');
     assert.equal(C.NERVE, true);
-    assert.ok(Run.relicPool(dig).indexOf('__given') < 0, 'the Dig already tunnels');
+    // Stacking (docs/STACKING.md 3.3): what the doctrine gives counts as one copy held: offered, a fifth less often.
+    assert.ok(Run.relicPool(dig).indexOf('__given') >= 0, 'the Dig already tunnels: offered as a second copy');
+    assert.equal(Run.heldCopies(dig, '__given'), 1);
+    near(Run.relicWeight(dig, '__given'), C.STACK_FADE, 1e-9, 'the doctrine fades it');
     assert.ok(Run.relicPool(fresh(2, 'grandarmy', 3)).indexOf('__given') >= 0, 'another party may be offered it');
     assert.ok(Run.relicPool(fresh(2, 'burglars', 3)).indexOf('__more') >= 0, 'a number adds: more disguises are not what the doctrine gives');
   });
@@ -340,7 +375,7 @@ test('provisions are never dealt by a draw: the trader’s shelf alone sells the
   }
 });
 
-test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and once a descent, the Stipend dearer each floor', () => {
+test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and dearer for each one had, the Stipend dearer each floor', () => {
   let bottleEarly = 0, bottleLate = 0;
   for (let s = 1; s <= 300; s++) {
     for (const act of [1, 2, 3, 5]) {
@@ -358,12 +393,19 @@ test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and on
   assert.equal(bottleEarly, 0, 'no Witch Bottle before Floor III');
   assert.ok(bottleLate > 100, `${bottleLate}`);
   assert.ok(C.PROVISIONS.funds.price[5] > C.PROVISIONS.funds.price[0]);
-  // Broken, or held: never on the shelf again.
+  // Stacking (docs/STACKING.md 8.2, the owner's answer of 2 Dec 2026): bottles are charges; each one had (broken or
+  // held) makes the next dearer by half again: 110, 165, 250, 370.
   const run = fresh(9, 'grandarmy', 4);
-  run.bottleBroken = true;
-  assert.ok(Run.provisionPool(run).indexOf('witch_bottle') < 0);
-  const held = fresh(9, 'grandarmy', 4); held.relics.push('witch_bottle');
-  assert.ok(Run.provisionPool(held).indexOf('witch_bottle') < 0);
+  for (const want of [110, 165, 250, 370]) {
+    assert.ok(Run.provisionPool(run).indexOf('witch_bottle') >= 0);
+    assert.equal(Run.provisionPrice(run, 'witch_bottle'), want);
+    Run.giveRelic(run, 'witch_bottle');
+  }
+  assert.equal(run.bottlesBought, 4);
+  // A held provision is offered a fifth less often: the shelf draws by weight and never shows one twice.
+  const held = fresh(9, 'grandarmy', 4); held.relics.push('funds', 'funds');
+  near(Run.relicWeight(held, 'funds'), 0.64, 1e-9, 'two Stipends held');
+  for (let k = 0; k < 50; k++) { const sh = Run.provisionShelf(held); assert.equal(new Set(sh).size, sh.length); }
   // Bought: it works as before (a relic held), the Burglars' discount applies.
   const b = fresh(10, 'burglars', 3);
   Run.openShop(b);

@@ -61,7 +61,7 @@ test('Covered Pit: a trap that destroys an attacker may trade, on its holder’s
   const ev = Engine.applyMove(t, { pieceId: 'e0', r: 6, c: 3 });
   assert.equal(ev.attack.result, 'defender');
   assert.equal(t.turn, 'player');
-  assert.deepEqual(t.memo.player.coveredPit, { id: 'p0', on: 0 });
+  assert.deepEqual(t.memo.player.coveredPit, { ids: ['p0'], on: 0 }, 'a list of ready traps since save version 6 (stacking)');
   assert.deepEqual(fired(ev, 'coveredPit'), [], 'the chance is not announced: the memo is public, and the line comes with the trade');
   // The 4 beside it, not the other trap, not the Volume; feints too.
   assert.deepEqual(pairs(targets(t, 'player')), ['coveredPit:p0-p1']);

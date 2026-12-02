@@ -355,7 +355,9 @@ test('no ability limit (1 Dec 2026): a 6 or a 7 takes a third ability and more; 
   assert.equal(u.quirks.length, 6);
   assert.ok(Run.giveQuirk(run, u), 'an event or a master still gives an ability');
   assert.equal(u.quirks.length, 7);
-  assert.equal(Run.gainWhy('warlord', u.quirks, 'steady'), 'It has Steady already.', 'only what it has is refused');
+  // Stacking (docs/STACKING.md 4.3): one it holds may be learned again; only a copy past its max is refused.
+  assert.equal(Run.gainWhy('warlord', u.quirks, 'steady'), null, 'one it has may be learned again');
+  assert.equal(Run.gainWhy('major', Array(6).fill('quick'), 'quick'), 'Light-footed can carry it no further.');
   // Light-footed and Fleet: the engine runs both, so a piece may hold both; Light-footed is never offered to a Fleet piece.
   assert.equal(Run.gainWhy('major', ['fleet'], 'quick'), null);
   assert.equal(Run.gainWhy('major', ['quick'], 'fleet'), null);

@@ -256,7 +256,7 @@ test('the relic records: rule, icon, tags, works and against, How to play line, 
   for (const [id, rule] of Object.entries(ids)) {
     const r = C.RELICS[id];
     assert.ok(r, id);
-    assert.equal(r.mods[rule], true);
+    assert.equal(r.mods[rule], 1);   // a count since stacking (docs/STACKING.md 3.2)
     assert.ok(Engine.RULES[rule], rule);
     assert.ok(/^r_/.test(r.icon) && art.includes(`"${r.icon}"`), 'icon ported: ' + r.icon);
     assert.ok(r.tags.includes('intel'));
@@ -294,7 +294,7 @@ test('a run holding the relics carries their rules into its fights, with no coun
   if (!run.fight) return;   // the first row held no fight on this seed
   Run.beginFight(run);
   const g = run.fight.game;
-  assert.equal(g.mods.player.transmission, true);
+  assert.equal(g.mods.player.transmission, 1);   // one copy held (stacking)
   assert.deepEqual([g.uses.player.transmission, g.uses.player.tripwire, g.uses.player.capturedOrders], [undefined, undefined, undefined]);
   assert.equal(Engine.usesLeft(Engine.viewFor(g, 'enemy'), 'player', 'tripwire'), Infinity, 'held, with no count');
   const R = C.rulesInForce({ g, startId: run.startId, relics: run.relics, act: run.act });

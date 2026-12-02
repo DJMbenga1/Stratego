@@ -158,25 +158,40 @@
    * one its new role runs (Run.keepAbilities). Only your pieces carry them, so a hidden horror never breaks the
    * printed rules. */
   const I_ = t => Engine.INFO[t];
+  /* How copies stack (docs/STACKING.md 2 and 13): every QUIRKS and RELICS record declares `stack`:
+   *   kind 'add' (every value a count: n copies give n times one), 'mult' (each copy multiplies: the doublers) or
+   *   'custom' (its own rule, printed by line); line(n) the sentence for n copies (n of 2 or more, the effective count);
+   *   max the effective count past which a copy changes nothing (not offered then; for an ability, a number or a
+   *   function of the piece's type); flags the mod keys that stay one switch at any count.
+   * A count read by a rule goes through Engine.copies (a relic) or Engine.quirkN (an ability). */
+  const COUNT_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const countWord = n => (n >= 0 && n < COUNT_WORD.length ? COUNT_WORD[n] : String(n));
+  const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${countWord(n)} times`);
+  const timesCap = n => { const t = times(n); return t[0].toUpperCase() + t.slice(1); };
+  const overTimes = n => times(n);
+  // "a 6, a 5 or a 4": the ranks from `hi` down to `lo`.
+  const rankList = (hi, lo) => { const r = []; for (let k = hi; k >= lo; k--) r.push('a ' + k); return r.length > 1 ? r.slice(0, -1).join(', ') + ' or ' + r[r.length - 1] : r.join(''); };
   const QUIRKS = {
-    steady:   { name: 'Steady', tier: 1, tags: ['elite'], text: 'Wins tied fights.', fits: t => I_(t).mover },
-    sense:    { name: 'Forgery-sense', tier: 1, tags: ['engineer', 'probe'], text: 'Clears traps, as a 3 does.', fits: t => I_(t).mover && t !== 'sapper' },
-    quick:    { name: 'Light-footed', tier: 1, tags: ['tempo', 'deceive'], text: 'Can move two squares in a line. The horrors take it for a runner (in the Kennel, for a dog).', fits: t => I_(t).mover && !I_(t).far },
-    wary:     { name: 'Wary', tier: 1, tags: ['probe'], text: 'Once a fight, if its attack would lose, it draws back instead. Both pieces are still revealed.', fits: t => I_(t).mover },
-    fleet:    { name: 'Fleet', tier: 2, tags: ['tempo', 'flank'], text: 'Moves any distance in a straight line and can attack at the end, as a runner does. The horrors take it for a runner.', fits: t => I_(t).mover && !I_(t).far && I_(t).rank <= 5 },
-    grudge:   { name: 'Grudge', tier: 2, tags: ['attrition'], text: 'Whatever destroys it is destroyed too.', fits: t => I_(t).mover && !I_(t).martyr },
-    rally:    { name: 'Rallying', tier: 2, tags: ['swarm', 'elite'], text: 'Your pieces standing beside it win tied fights.', fits: t => I_(t).mover },
-    twofaced: { name: 'Two-faced', tier: 2, tags: ['deceive'], text: 'Starts every fight disguised as another of your ranks, free of your disguise count.', fits: t => I_(t).mover },
-    creeping: { name: 'Creeping', tier: 1, tags: ['trap', 'fort'], text: 'Once a fight, it may move one square.', fits: t => t === 'mine', runs: t => t === 'mine' },
-    barbed:   { name: 'Barbed', tier: 2, tags: ['trap', 'fort'], text: 'A piece that clears it falls with it.', fits: t => t === 'mine', runs: t => t === 'mine' },
-    slayer:   { name: 'Giant-killer', tier: 3, tags: ['elite'], text: `Attacking first, it destroys the 7, as a 1 does.`, fits: t => I_(t).mover && I_(t).rank >= 2 && I_(t).rank <= 4 },
-    iron:     { name: 'Ironclad', tier: 3, tags: ['elite'], text: 'Only a higher rank can destroy it (an equal one ties): not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.', fits: t => I_(t).mover && I_(t).rank >= 3 && I_(t).rank <= 6 },   // offered to 3s to 6s; a 6 promoted keeps it
-    shade:    { name: 'Shade', tier: 3, tags: ['deceive'], text: 'After it destroys a piece, it is hidden again: the horrors forget what it is.', fits: t => I_(t).mover },
-    marked:   { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true, fits: () => true, runs: () => true },
+    steady:   { name: 'Steady', tier: 1, tags: ['elite'], text: 'Wins tied fights.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Steady x${n}: wins tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}.` } },
+    sense:    { name: 'Forgery-sense', tier: 1, tags: ['engineer', 'probe'], text: 'Clears traps, as a 3 does.', fits: t => I_(t).mover && t !== 'sapper', stack: { kind: 'custom', line: n => `Forgery-sense x${n}: clears traps, as a 3 does, and ${n === 2 ? 'one barb' : `${countWord(n - 1)} barbs`} of a Barbed trap ${n === 2 ? 'does' : 'do'} not catch it.` } },
+    quick:    { name: 'Light-footed', tier: 1, tags: ['tempo', 'deceive'], text: 'Can move two squares in a line. The horrors take it for a runner (in the Kennel, for a dog).', fits: t => I_(t).mover && !I_(t).far, stack: { kind: 'custom', max: 6, line: n => `Light-footed x${n}: can move up to ${countWord(n + 1)} squares in a line. The horrors take it for a runner.` } },
+    wary:     { name: 'Wary', tier: 1, tags: ['probe'], text: 'Once a fight, if its attack would lose, it draws back instead. Both pieces are still revealed.', fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Wary x${n}: ${timesCap(n)} a fight, if its attack would lose, it draws back instead. Both pieces are still revealed.` } },
+    fleet:    { name: 'Fleet', tier: 2, tags: ['tempo', 'flank'], text: 'Moves any distance in a straight line and can attack at the end, as a runner does. The horrors take it for a runner.', fits: t => I_(t).mover && !I_(t).far && I_(t).rank <= 5, stack: { kind: 'custom', line: n => `Fleet x${n}: runs as a runner does; ${times(n - 1)} a fight, after a run that does not attack, it may run again at once.` } },
+    grudge:   { name: 'Grudge', tier: 2, tags: ['attrition'], text: 'Whatever destroys it is destroyed too.', fits: t => I_(t).mover && !I_(t).martyr, stack: { kind: 'custom', line: n => `Grudge x${n}: whatever destroys it is destroyed too, even an Ironclad piece${n > 2 ? ` (Ironclad up to x${n - 1})` : ''} or the Walking Engine.` } },
+    rally:    { name: 'Rallying', tier: 2, tags: ['swarm', 'elite'], text: 'Your pieces standing beside it win tied fights.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Rallying x${n}: your pieces beside it win tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}.` } },
+    twofaced: { name: 'Two-faced', tier: 2, tags: ['deceive'], text: 'Starts every fight disguised as another of your ranks, free of your disguise count.', fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Two-faced x${n}: starts every fight disguised, free of your disguise count, and gives you ${n === 2 ? 'one more free disguise' : `${countWord(n - 1)} more free disguises`}.` } },
+    creeping: { name: 'Creeping', tier: 1, tags: ['trap', 'fort'], text: 'Once a fight, it may move one square.', fits: t => t === 'mine', runs: t => t === 'mine', stack: { kind: 'add', line: n => `Creeping x${n}: ${timesCap(n)} a fight, it may move one square.` } },
+    barbed:   { name: 'Barbed', tier: 2, tags: ['trap', 'fort'], text: 'A piece that clears it falls with it.', fits: t => t === 'mine', runs: t => t === 'mine', stack: { kind: 'add', line: n => `Barbed x${n}: ${n === 2 ? 'the first piece that clears it falls and it stands' : `the first ${countWord(n - 1)} pieces that clear it fall and it stands`}; the ${n === 2 ? 'second' : 'next'} clears it and falls with it.` } },
+    slayer:   { name: 'Giant-killer', tier: 3, tags: ['elite'], text: `Attacking first, it destroys the 7, as a 1 does.`, fits: t => I_(t).mover && I_(t).rank >= 2 && I_(t).rank <= 4, stack: { kind: 'custom', max: t => Math.max(1, 8 - Engine.INFO[t].rank), line: n => `Giant-killer x${n}: attacking first, it destroys ${rankList(7, Math.max(2, 8 - n))}, as a 1 destroys the 7.` } },
+    iron:     { name: 'Ironclad', tier: 3, tags: ['elite'], text: 'Only a higher rank can destroy it (an equal one ties): not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.', fits: t => I_(t).mover && I_(t).rank >= 3 && I_(t).rank <= 6, stack: { kind: 'custom', line: n => `Ironclad x${n}: only a piece ${countWord(n)} ranks higher can destroy it; ${n === 2 ? 'one rank' : `one to ${countWord(n - 1)} ranks`} higher ties it. Not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.` } },   // offered to 3s to 6s; a 6 promoted keeps it
+    shade:    { name: 'Shade', tier: 3, tags: ['deceive'], text: 'After it destroys a piece, it is hidden again: the horrors forget what it is.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Shade x${n}: after it destroys a piece, attacking or attacked, it is hidden again: the horrors forget what it is${n > 2 ? `; and ${times(n - 2)} a fight, it is hidden again after one of its draw-backs` : ''}.` } },
+    marked:   { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true, fits: () => true, runs: () => true, stack: { kind: 'custom', max: 3, line: n => `Marked x${n}: the house knows its measure and its ways: it starts every fight revealed, abilities and all${n > 2 ? ', and nothing hides it again' : ''}.` } },
   };
   // Whether the engine can run ability q on a piece of this type (QUIRKS[q].runs, every mover by default).
   const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
   const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse);
+  // The curses are never doubled by the Copying Press (docs/STACKING.md 5.2): the engine learns which they are here.
+  Engine.setUndoubled(Object.keys(QUIRKS).filter(q => QUIRKS[q].curse));
   const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Rare' };
 
   /* ---------- Relics ---------- */
@@ -187,71 +202,87 @@
      * party say who may be offered it, order makes it a Standing Order (one held at a time), nerve holds it back
      * until VARIETY's Nerve is built (C.NERVE, true since the Nerve stage). A provision (rarity 'provision') is sold on the trader's shelf only. */
     pallid_mask:    { name: 'A Borrowed Face', icon: 'r_mask', rarity: 'start', price: 80, tags: ['deceive'],
+      stack: { kind: 'custom', flags: ['maskDebt'], line: n => `A Borrowed Face x${n}: ${countWord(n)} free disguises a fight; each one more shows one of your other pieces.` },
       text: 'Before each fight, any of your pieces may show the horrors a false rank. One disguise is free; each one more costs a truth: as the fight starts, one of your other pieces is shown to the horrors.', mods: { masks: 1, maskDebt: true },
       works: 'A Second Face; Two-faced pieces; a trap dressed as an officer, to be attacked.', against: 'A piece that moves unlike its false rank shows the lie (the Burglars’ disguises hold); every disguise past the free ones shows one of yours.',
       howto: 'A Borrowed Face (every expedition starts with it): disguise as many pieces as you like before a fight. The free ones cost nothing (one, more with A Second Face or the Burglars); each one more shows the horrors one of your other pieces as the fight starts, chosen at random, never your Volume.',
       links: { with: ['many_faces', 'q:twofaced', 'u:mine'], against: [] } },
     many_faces:     { name: 'A Second Face', icon: 'r_mask2', rarity: 'uncommon', price: 95, tags: ['deceive'],
+      stack: { kind: 'add', line: n => `A Second Face x${n}: ${countWord(n)} more free disguises a fight.` },
       text: 'One more free disguise a fight: a disguise it pays for shows none of your pieces.', mods: { masks: 1 },
       works: 'A Borrowed Face; the Burglars’ crew, whose disguises survive moving; Two-faced pieces.', against: 'The count: you cannot show more of a rank than you field.',
       links: { with: ['pallid_mask', 'p:burglars', 'q:twofaced'], against: [] } },
     lantern:        { name: 'Bull’s-eye Lantern', icon: 'r_lantern', rarity: 'uncommon', price: 100, tags: ['probe'],
-      text: 'Every attack of yours that would lose: your piece draws back instead of falling (a trade still trades). Both pieces are still revealed. The first each fight is free; each after it costs 2 sanity.', mods: { lanternBack: true },
+      stack: { kind: 'custom', line: n => `Bull’s-eye Lantern x${n}: every losing attack draws back; the first ${countWord(n)} each fight are free, each after costs 2 sanity.` },
+      text: 'Every attack of yours that would lose: your piece draws back instead of falling (a trade still trades). Both pieces are still revealed. The first each fight is free; each after it costs 2 sanity.', mods: { lanternBack: 1 },
       works: 'An officer sent to probe; Planchette; Wary pieces and seers, whose own draw-backs are spent first and show nothing.', against: 'A long probe: each draw-back after the first costs sanity, and a mind at zero cannot read its pencil marks.',
       howto: 'Bull’s-eye Lantern: every attack of yours that would lose draws back instead; one where both would fall (a tie, a martyr’s revenge) still trades. The first each fight is free; each after it costs 2 sanity (the lamp shows you more than you wished to see). A piece’s own draw-backs (a seer’s, Wary, the Planchette, the Catalogue) are spent first and cost nothing. While you carry it you are not offered Steel: the Lantern already draws back every losing attack, for less.',
       links: { with: ['telescope', 'q:wary'], against: [] } },
     iron_resolve:   { name: 'Flanders Medal', icon: 'r_medal', rarity: 'rare', price: 110, tags: ['elite'],
-      text: 'Ties go to you: when ranks are equal, only the horror dies.', mods: { tiesWin: true },
+      stack: { kind: 'custom', line: n => `Flanders Medal x${n}: ties go to you, even against a horror that wins ties itself ${overTimes(n - 1)} (Steady, a formation, a master's doctrine, a Medal).` },
+      text: 'Ties go to you: when ranks are equal, only the horror dies.', mods: { tiesWin: 1 },
       works: 'Your 7 against theirs: a tie becomes a kill; officers traded one for one.', against: 'Pincer, Steady and Rallying pieces and the Grand Army’s formation, which already win many of the same ties.',
       links: { with: ['u:warlord', 'u:captain'], against: ['pincer', 'q:steady', 'q:rally', 'p:grandarmy'] } },
     silver_dagger:  { name: 'Dynamite', icon: 'r_dynamite', rarity: 'common', price: 70, tags: ['swarm'],
-      text: 'Your rank 1 that destroys the 7 by striking first also destroys a 6 the same way.', mods: { assassinKillsCaptain: true },
+      stack: { kind: 'custom', max: 5, line: n => `Dynamite x${n}: your 1 that strikes first destroys the 7, ${rankList(6, Math.max(2, 7 - n))}.` },
+      text: 'Your rank 1 that destroys the 7 by striking first also destroys a 6 the same way.', mods: { assassinKillsCaptain: 1 },
       works: 'Soft Shoes; Final Transmission and Captured Orders, which tell where the officers stand.', against: 'An army with no 1 left to strike.',
       links: { with: ['soft_shoes', 'transmission', 'captured_orders', 'u:assassin'], against: [] } },
     dynamite:       { name: 'Chalk in the Pocket', icon: 'r_chalk', rarity: 'common', price: 60, tags: ['fort', 'trap', 'deceive'],
-      text: 'Your traps may be moved one square at a time, as often as you like. They never attack. The horrors will take a trap that walks for something that fights.', mods: { wardsMove: true },
+      stack: { kind: 'custom', max: 7, line: n => `Chalk in the Pocket x${n}: your traps may step up to ${countWord(n)} squares in a line, as often as you like. They never attack.` },
+      text: 'Your traps may be moved one square at a time, as often as you like. They never attack. The horrors will take a trap that walks for something that fights.', mods: { wardsMove: 1 },
       howto: 'Chalk in the Pocket: your traps may step one square at a time (choose the trap, then the square), as often as you like. They never attack, and they still destroy whatever attacks them.',
       works: 'Tripwire (a trap walked forward to be attacked); Creeping traps.', against: 'Walking Wards, which already holds its step. The horrors know any piece of yours that has moved may be a trap.',
       links: { with: ['tripwire', 'q:creeping', 'u:mine'], against: ['walking_wards'] } },
     elder_sign:     { name: 'Lit Corners', icon: 'r_candle', rarity: 'common', price: 70, tags: ['fort', 'trap'],
-      text: 'Candle stubs at the corners of your traps. A lit corner will not open for a Hound of the Angles: your traps hold Hounds too.', mods: { wardsHold: true },
+      stack: { kind: 'custom', max: 3, line: n => `Lit Corners x${n}: your traps hold 3s and Forgery-sense pieces: nothing clears them${n > 2 ? '; and a trap that destroys an attacker goes face down again' : ''}.` },
+      text: 'Candle stubs at the corners of your traps. A lit corner will not open for a Hound of the Angles: your traps hold Hounds too.', mods: { wardsHold: 1 },
       works: 'Traps where the Hounds come; Tripwire; Salt Circle (your Lullaby’s circle holds a 3 too).', against: 'Barbed traps, which already punish what clears them.',
       links: { with: ['tripwire', 'salt_circle', 'u:mine'], against: ['q:barbed'] } },
     funds:          { name: 'Library Stipend', icon: 'r_coin', rarity: 'provision', price: 50, tags: [],
+      stack: { kind: 'add', line: n => `Library Stipend x${n}: +${12 * n} silver after every fight you win.` },
       text: '+12 silver after every fight you win.', run: { silverPerWin: 12 },
       works: 'An early buy: it pays itself back in five won fights.', against: 'A late buy: its price rises with every floor.',
       links: { with: [], against: [] } },
     laudanum:       { name: 'Laudanum', icon: 'r_vial', rarity: 'provision', price: 60, tags: [],
+      stack: { kind: 'add', line: n => `Laudanum x${n}: recover ${3 * n} sanity after every fight you win.` },
       text: 'Recover 3 sanity after every fight you win.', run: { sanityPerWin: 3 },
       works: 'Long floors with many fights; the Order’s raisings, which cost sanity.', against: 'A descent that rests at every fire.',
       links: { with: ['p:order'], against: [] } },
     athame:         { name: 'Ratcatcher’s Bounty', icon: 'r_dagger', rarity: 'provision', price: 55, tags: [],
+      stack: { kind: 'add', line: n => `Ratcatcher’s Bounty x${n}: ambushes pay ${10 * n} more silver.` },
       text: 'Ambushes pay 10 more silver.', run: { ambushSilver: 10 },
       works: 'Pieces that strike from hiding; the Kennel’s pack.', against: 'A careful descent that springs few ambushes.',
       links: { with: ['p:kennel'], against: [] } },
     witch_bottle:   { name: 'Witch Bottle', icon: 'r_bottle', rarity: 'provision', price: 110, tags: [],
-      text: 'Nails, pins and a lock of hair, corked in glass. Once in a descent, a lost fight does not end it: you fall back to the map, and the bottle breaks.', run: { secondChance: 1 },
-      works: 'A descent that must risk its masters.', against: 'Once only: it breaks, and the shelf never holds another.',
+      stack: { kind: 'custom', line: n => `Witch Bottle x${n}: ${countWord(n)} lost fights do not end the descent; each breaks a bottle.` },
+      text: 'Nails, pins and a lock of hair, corked in glass. A lost fight does not end the descent: you fall back to the map, and the bottle breaks. Each bottle the shelf sells after it costs half as much again.', run: { secondChance: 1 },
+      works: 'A descent that must risk its masters.', against: 'It breaks, and the next costs more.',
       links: { with: [], against: [] } },
     grimoire:       { name: 'Annotated Catalogue', icon: 'r_tome', rarity: 'common', price: 70, tags: ['engineer', 'probe'],
-      text: 'Every attack of your rank 3 pieces that would lose draws back instead (a trade still trades). Both pieces are still revealed.', mods: { catalogue: true },
+      stack: { kind: 'custom', max: 3, line: n => `Annotated Catalogue x${n}: your 3s draw back from every attack that would lose or trade${n > 2 ? ', and the 3 that draws back goes face down' : ''}.` },
+      text: 'Every attack of your rank 3 pieces that would lose draws back instead (a trade still trades). Both pieces are still revealed.', mods: { catalogue: 1 },
       howto: 'Annotated Catalogue: every attack of your 3s that would lose draws back instead; both pieces are still revealed. A trade still trades, and a 3’s own draw-back is kept for one.',
       works: 'Prodding Rod; 3s sent ahead to clear the way.', against: 'An army with few 3s.',
       links: { with: ['prodding_rod', 'u:sapper'], against: [] } },
     telescope:      { name: 'Planchette', icon: 'r_telescope', rarity: 'common', price: 55, tags: ['probe'],
-      text: 'From a talking board of 1890. Every attack of your seers that would lose draws back instead (a trade still trades). Both pieces are still revealed.', mods: { planchette: true },
+      stack: { kind: 'custom', max: 3, line: n => `Planchette x${n}: your seers draw back from every attack that would lose or trade${n > 2 ? ', and the seer that draws back goes face down' : ''}.` },
+      text: 'From a talking board of 1890. Every attack of your seers that would lose draws back instead (a trade still trades). Both pieces are still revealed.', mods: { planchette: 1 },
       howto: 'Planchette: every attack of your seers that would lose draws back instead; both pieces are still revealed. A trade still trades, and a seer’s own draw-back is kept for one.',
       works: 'Seers sent to probe the officers; Bull’s-eye Lantern.', against: 'An army with few seers.',
       links: { with: ['lantern', 'u:seer'], against: [] } },
     psalm:          { name: 'Hand Mirror', icon: 'r_mirror', rarity: 'common', price: 65, tags: ['deceive', 'engineer'], floorMin: 3,
-      text: 'Held up, it shuts the Eye in the Wall: Eyes cannot see your pieces.', mods: { mirror: true },
+      stack: { kind: 'custom', line: n => `Hand Mirror x${n}: Eyes cannot see your pieces, and you may turn them: each Eye shows ${n === 2 ? 'one hidden horror' : `${countWord(n - 1)} hidden horrors`} beside it a fight, for 2 sanity a sight.` },
+      text: 'Held up, it shuts the Eye in the Wall: Eyes cannot see your pieces.', mods: { mirror: 1 },
       works: 'The floors with Eyes in the Wall, from Floor III; hidden officers that must cross an Eye’s sight.', against: 'A floor with no Eye, where it does nothing.',
       links: { with: [], against: [] } },
     torn_page:      { name: 'Leaf of the Forty-first Volume', icon: 'r_page', rarity: 'rare', price: 80, tags: ['intel'],
-      text: 'A space ruled with no title. Seeing horrors costs no sanity. But one of your pieces starts each fight exposed.', mods: { exposeOne: true }, run: { noRevealSanity: true },
+      stack: { kind: 'custom', line: n => `Leaf x${n}: seeing horrors costs no sanity; ${countWord(n)} of your pieces and ${n === 2 ? 'one horror' : `${countWord(n - 1)} horrors`} start each fight exposed.` },
+      text: 'A space ruled with no title. Seeing horrors costs no sanity. But one of your pieces starts each fight exposed.', mods: { exposeOne: 1 }, run: { noRevealSanity: 1 },
       works: 'Long fights against many horrors; the Order’s raisings, with sanity spared for them.', against: 'Smelling Salts, which it makes useless; Marked pieces, which are exposed already.',
       links: { with: ['p:order'], against: ['smelling_salts', 'q:marked'] } },
     smelling_salts: { name: 'Smelling Salts', icon: 'r_salts', rarity: 'provision', price: 50, tags: [],
+      stack: { kind: 'add', max: 4, line: n => `Smelling Salts x${n}: seeing a horror costs ${countWord(n)} less sanity.` },
       text: 'Seeing a horror costs 1 less sanity.', run: { revealDiscount: 1 },
       works: 'The deeper floors, where seeing a horror costs most.', against: 'The Leaf of the Forty-first Volume, which already makes seeing free.',
       links: { with: [], against: ['torn_page'] } },
@@ -259,138 +290,159 @@
      * the card), floorMin and party (who may be offered it), and howto (its line in How to play). The rules are
      * in js/rules.js under the mod's name. */
     transmission:   { name: 'Final Transmission', icon: 'r_transmission', rarity: 'common', price: 60, tags: ['probe', 'intel'],
+      stack: { kind: 'custom', max: 14, line: n => `Final Transmission x${n}: when your 2 falls to a horror, you learn which hidden horrors within ${countWord(n)} squares of its killer outrank the killer.` },
       text: 'When your 2 is destroyed by a horror (not a trap), you learn for each hidden horror beside that horror whether it outranks it.',
       works: 'Runners and seers sent into a crowd; Captured Orders.', against: 'Masters walled in traps: a trap’s kill tells nothing.',
       howto: 'Final Transmission: when your 2 falls to a horror, you learn which hidden horrors beside its killer outrank the killer.',
       links: { with: ['captured_orders', 'conscription', 'u:runner', 'u:seer'], against: [] },
-      mods: { transmission: true } },
+      mods: { transmission: 1 } },
     tripwire:       { name: 'Tripwire', icon: 'r_tripwire', rarity: 'common', price: 60, tags: ['intel', 'fort', 'trap'],
+      stack: { kind: 'custom', max: 14, line: n => `Tripwire x${n}: when your trap destroys an attacker, you learn which hidden horrors within ${countWord(n)} squares of the square it attacked from are rank 4 or higher.` },
       text: 'When one of your traps destroys a horror that attacked it, you learn for each hidden horror beside the square it attacked from whether it is rank 4 or higher.',
       works: 'Traps set forward; Final Transmission; Chalk in the Pocket.', against: 'Hosts rich in 3s, which clear a trap without setting it off.',
       howto: 'Tripwire: when your trap destroys an attacker, you learn which hidden horrors beside the attacker’s square are rank 4 or higher. When a place in your lineup falls free, a trap goes in first; a lineup you lock without one stays as you left it.',
       links: { with: ['transmission', 'dynamite', 'u:mine'], against: [] },
-      mods: { tripwire: true } },
+      mods: { tripwire: 1 } },
     captured_orders: { name: 'Captured Orders', icon: 'r_orders', rarity: 'uncommon', price: 85, tags: ['intel', 'elite'],
+      stack: { kind: 'custom', max: 14, line: n => `Captured Orders x${n}: when your attack destroys a horror, you learn which hidden horrors within ${countWord(n)} squares of it outrank it.` },
       text: 'When your piece wins an attack on a horror that has a rank, you learn for each hidden horror beside the square it fell on whether it outranks it.',
       works: 'Attacking into a crowd; Final Transmission; Dynamite.', against: 'Lone horrors: with none hidden beside the fallen one, nothing is learned.',
       howto: 'Captured Orders: when your attack destroys a horror, you learn which hidden horrors beside it outrank it.',
       links: { with: ['transmission', 'silver_dagger'], against: [] },
-      mods: { capturedOrders: true } },
+      mods: { capturedOrders: 1 } },
     prodding_rod:   { name: 'Prodding Rod', icon: 'r_rod', rarity: 'common', price: 60, tags: ['engineer', 'probe', 'trap'],
+      stack: { kind: 'custom', max: 7, line: n => `Prodding Rod x${n}: instead of moving, your 3 prods the first hidden horror up to ${countWord(n)} squares away in a straight line. A trap is revealed; anything else is marked "not a trap". Each prod costs your turn and reveals your 3.` },
       text: 'Instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. Each prod costs your turn and shows the horrors your prodding piece.',
       works: 'Masters walled in traps; Annotated Catalogue; the Dig’s tunnels.', against: 'A hurried fight: each prod costs your turn and shows the horrors your 3.',
       howto: 'Prodding Rod (K): instead of moving, your 3 prods a hidden horror beside it, as often as you like. A trap is revealed; anything else is marked “not a trap”. Each prod costs your turn and reveals your 3.',
       links: { with: ['grimoire', 'p:dig', 'u:sapper', 'q:sense'], against: [] },
-      mods: { prod: true } },
+      mods: { prod: 1 } },
     soft_shoes:     { name: 'Soft Shoes', icon: 'r_shoes', rarity: 'common', price: 55, tags: ['deceive', 'tempo'],
+      stack: { kind: 'custom', max: 6, line: n => `Soft Shoes x${n}: your 1s may move up to ${countWord(n + 1)} squares in a straight line. A move of up to ${countWord(n + 1)} squares then marks "a runner or a 1".` },
       text: 'Your 1s may move two squares in a straight line across an empty square. The horrors know it: a piece of yours that moved two squares may be a 1 or a runner.',
       works: 'The 1 that hunts the 7; Dynamite; martyrs sent deep.', against: 'Light-footed 1s, which move two squares already.',
       howto: 'Soft Shoes: your 1s may move two squares in a line. A two-square move then marks “a runner or a 1”; a longer run still marks a runner.',
       links: { with: ['silver_dagger', 'u:assassin', 'u:martyr'], against: ['q:quick'] },
-      mods: { softShoes: true } },
+      mods: { softShoes: 1 } },
     pincer:         { name: 'Pincer', icon: 'r_pincer', rarity: 'common', price: 60, tags: ['flank', 'swarm'],
+      stack: { kind: 'custom', max: 6, line: n => `Pincer x${n}: your attacker wins a tie when another of your pieces stands up to ${countWord(n)} squares beyond the horror, in the line of the attack, with nothing between.` },
       text: 'Your attacking piece wins a tied fight if another of your pieces stands on the square just beyond the horror, in the line of the attack.',
       works: 'Runners slipped behind the horror line; the Dig’s tunnels; the Kennel’s dogs.', against: 'Flanders Medal and the Grand Army’s formation, which already win many of the same ties.',
       howto: 'Pincer: your attacker wins a tie when another of your pieces stands just beyond the horror, in the line of the attack (hammer and anvil).',
       links: { with: ['p:dig', 'p:kennel'], against: ['iron_resolve', 'p:grandarmy'] },
-      mods: { pincer: true } },
+      mods: { pincer: 1 } },
     forced_march:   { name: 'Forced March', icon: 'r_march', rarity: 'common', price: 60, tags: ['tempo'], party: 'grandarmy',
+      stack: { kind: 'add', line: n => `Forced March x${n}: ${countWord(n)} more Forward! a fight (${countWord(n + 1)} in all), and one piece may make both moves if its first is not an attack.` },
       text: 'One more Forward! a fight. Your Forward! may move the same piece twice if its first move is not an attack.',
       works: 'Pincer; Vengeance; a revealed 7 two squares from its prey.', against: 'A trap in the path: a piece that marches into one is lost all the same.',
       howto: 'Forced March (the Grand Army; Q): one more Forward! a fight, and one piece may make both moves if its first is not an attack: step, then strike.',
       links: { with: ['pincer', 'vengeance'], against: [] },
-      mods: { forward: 1, forcedMarch: true } },
+      mods: { forward: 1, forcedMarch: 1 } },
     conscription:   { name: 'Conscription', icon: 'r_conscript', rarity: 'common', price: 55, tags: ['attrition', 'swarm'],
+      stack: { kind: 'custom', line: n => `Conscription x${n}: every third piece of yours that falls, your ${countWord(n)} lowest fallen 1s or 2s stand up again, face up, on your back row.` },
       text: 'Every third piece of yours that falls (the third, the sixth, the ninth…), your lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of your back row nearest where it fell.',
       works: 'Runners and martyrs spent early; Final Transmission (a returned 2 can fall again).', against: 'A full back row: with no empty square there, nobody stands up until one is free.',
       howto: 'Conscription: every third piece of yours that falls (the third, the sixth…), your lowest fallen 1 or 2 stands up again, face up, on your back row. Three falls pay for each rising.',
       links: { with: ['transmission', 'u:runner', 'u:martyr'], against: [] },
-      mods: { conscription: true } },
+      mods: { conscription: 1 } },
     vengeance:      { name: 'Vengeance', icon: 'r_vengeance', rarity: 'uncommon', price: 85, tags: ['tempo', 'elite'],
+      stack: { kind: 'custom', line: n => `Vengeance x${n}: when your 5, 6 or 7 falls, on your next turn one piece that stood beside it may move ${times(n + 1)}.` },
       text: 'When one of your 5s, 6s or 7s is destroyed, on your next turn one of your pieces that stood beside it may move twice. It does not stack.',
       works: 'Officers that stand together; Pincer; Forced March.', against: 'An officer that walks alone: with no piece of yours beside it, nobody avenges it.',
       howto: 'Vengeance: when your 5, 6 or 7 falls, on your next turn one piece that stood beside it may move twice.',
       links: { with: ['pincer', 'forced_march'], against: [] },
-      mods: { vengeance: true } },
+      mods: { vengeance: 1 } },
     /* Roguelike pass 5 (docs/ROGUELIKE.md 5): deception. Their rules are in js/rules.js (counterintel; Engine.trade)
      * and js/engine.js (falseColors in canMask) and js/deduce.js (opts.shownMay). */
     false_colors:   { name: 'False Colors', icon: 'r_colors', rarity: 'uncommon', price: 90, tags: ['deceive', 'trap'],
+      stack: { kind: 'custom', line: n => `False Colors x${n}: your traps dress free, and up to ${countWord(n)} of them may wear your Lullaby’s face.` },
       text: 'Your traps may wear disguises free of your disguise count, and one of them may wear your Lullaby’s face. The horrors know it: to them, any face of yours they see as the fight starts may hide a trap.',
       works: 'A Borrowed Face; Tripwire (a trap dressed as a 1 is attacked); Lit Corners; Chalk in the Pocket with the Burglars’ disguises, which hold.', against: 'Hosts rich in 3s, which clear a trap whatever face it wears; and the horrors doubt your true faces too.',
       howto: 'False Colors: at placement (G) your traps may wear any face, free of your disguise count, and one may wear your Lullaby’s. The horrors know you hold it, so to them every face they see as the fight starts may be a trap: a trap dressed as a 1 invites an attack, one dressed as the Lullaby splits the hunt.',
       links: { with: ['pallid_mask', 'many_faces', 'tripwire', 'elder_sign', 'u:mine'], against: [] },
-      mods: { falseColors: true } },
+      mods: { falseColors: 1 } },
     counterintelligence: { name: 'Counterintelligence', icon: 'r_counter', rarity: 'uncommon', price: 85, tags: ['deceive'],
+      stack: { kind: 'add', line: n => `Counterintelligence x${n}: ${times(n)} a fight, a revealed piece of yours and an unmoved hidden one within two squares go face down.` },
       text: 'Once a fight, free of your turn, a revealed piece of yours and an unmoved hidden piece of yours within two squares of it (counting steps) go face down, and you choose, unseen, whether they trade places. Neither may be a trap or your Lullaby. The horrors know the revealed rank is one of the two.',
       works: 'Masters that reveal your pieces; the Leaf; Marked pieces; the Burglars (their Sleight never touches a revealed piece; this does).', against: 'A front that has all moved: the partner must not have moved, and must wear no disguise.',
       howto: 'Counterintelligence (I): once a fight, free of your turn, choose a revealed piece of yours, then an unmoved hidden piece within two squares, then Trade or Feint. Both go face down; the horrors know only that the revealed rank is one of the two.',
       links: { with: ['torn_page', 'p:burglars', 'q:marked'], against: [] },
-      mods: { counterintel: true } },
+      mods: { counterintel: 1 } },
     covered_pit:    { name: 'Covered Pit', icon: 'r_pit', rarity: 'uncommon', price: 85, tags: ['fort', 'trap', 'deceive'],
+      stack: { kind: 'add', line: n => `Covered Pit x${n}: ${times(n)} a fight, a trap that destroys an attacker may slip aside, unseen, on your next turn.` },
       text: 'Once a fight, when one of your traps destroys an attacker, on your next turn it may trade places, unseen, with an unmoved hidden piece of yours beside it (no trap, no Lullaby, no disguise). The horrors know a trap is still among the pieces round that square.',
       works: 'Tripwire (the kill fires the wire, then the trap slips aside); Chalk in the Pocket; three or four traps fielded together.', against: 'A trap standing alone: with no unmoved piece beside it, it has nowhere to go.',
       howto: 'Covered Pit (I): once a fight, when your trap destroys an attacker, on your next turn choose it, then an unmoved hidden piece beside it, then Trade or Feint. The horrors know only that a trap is still among the pieces round that square.',
       links: { with: ['tripwire', 'dynamite', 'u:mine'], against: [] },
-      mods: { coveredPit: true } },
+      mods: { coveredPit: 1 } },
     elastic_defense: { name: 'Elastic Defense', icon: 'r_elastic', rarity: 'rare', price: 110, tags: ['deceive', 'fort'], party: 'burglars',
+      stack: { kind: 'add', line: n => `Elastic Defense x${n}: ${times(n)} a fight, your hidden Lullaby may trade places, unseen, with an unmoved piece within two squares.` },
       text: 'Once a fight, while your Lullaby is hidden, it trades places unseen with an unmoved hidden piece of yours within two squares of it (counting steps, not diagonals; no trap, no disguise). The horrors know only that it may have moved.',
       works: 'The Burglars’ Sleight; Covered Pit; a back line that stays still.', against: 'Salt Circle and the tide of the deep floors, which show your Lullaby: a revealed Lullaby cannot move. A back line that has all moved.',
       howto: 'Elastic Defense (the Burglars; I): once a fight, while your Lullaby is hidden, choose it, then an unmoved hidden piece within two squares, then Trade or Feint. The horrors’ notes on every unmoved piece of yours loosen, wherever it stood.',
       links: { with: ['p:burglars', 'covered_pit'], against: ['salt_circle'] },
-      mods: { elasticDefense: true } },
+      mods: { elasticDefense: 1 } },
     shell_game:     { name: 'Shell Game', icon: 'r_shell', rarity: 'legendary', price: 160, tags: ['deceive'],
+      stack: { kind: 'custom', max: 13, line: n => `Shell Game x${n}: a piece revealed without a fight may trade with an unmoved hidden piece within ${countWord(n + 1)} squares.` },
       text: 'Whenever one of your pieces is revealed without a fight (as the fight starts, by an Eye, a master or a rule), on your next turn it may trade places, unseen and free of your turn, with an unmoved hidden piece of yours within two squares. Neither may be a trap or your Lullaby. The horrors know the revealed rank is still among the pieces near it.',
       works: 'Masters that reveal your pieces (the Vigil, the Watchman, the Follower); the Eyes; the Leaf; Marked pieces; Counterintelligence.', against: 'The Hand Mirror, which shuts the Eyes that would give it pieces to hide. A front that has all moved.',
       howto: 'Shell Game (I): whenever a piece of yours is revealed without a fight, on your next turn choose it, then an unmoved hidden piece within two squares, then Trade or Feint. A curse that shows your pieces becomes a way to move them.',
       links: { with: ['torn_page', 'counterintelligence', 'q:marked'], against: ['psalm'] },
-      mods: { shellGame: true } },
+      mods: { shellGame: 1 } },
     /* Roguelike pass 6 (docs/ROGUELIKE.md 5): intelligence and the reveal power-ups. Their rules are in js/rules.js
      * (survey, scout and scoutReport, lastDispatch and dispatch, eyes and turnedEye). Last Dispatch and Turned Eye are
      * priced in sanity (C.SANITY.dispatch, C.SANITY.turnedEye), and neither has a count of uses (no caps). */
     deep_recon:     { name: 'Deep Reconnaissance', icon: 'r_survey', rarity: 'uncommon', price: 85, tags: ['intel', 'engineer'],
+      stack: { kind: 'add', line: n => `Deep Reconnaissance x${n}: ${times(n)} a fight, instead of moving, a 3 counts the traps in each of their two rows.` },
       text: 'Once a fight, instead of moving, your 3 surveys: you learn how many traps stand among the hidden horrors in their front row, and how many in their back row. The surveying 3 is revealed.',
       works: 'Prodding Rod (count the traps, then prod the likeliest); the Dig’s tunnels; runners sent down a row the survey found clear.', against: 'An army with no 3 left; a late survey, once the horrors’ rows have emptied.',
       howto: 'Deep Reconnaissance (Y): once a fight, instead of moving, your 3 counts the traps among the hidden horrors in each of their two rows (“1 of these 6 is a trap”). It costs your turn and shows your 3. The horrors know you hold it, and set fewer traps beside their book.',
       links: { with: ['prodding_rod', 'p:dig', 'u:sapper'], against: [] },
-      mods: { survey: true } },
+      mods: { survey: 1 } },
     scout_report:   { name: 'Scout Report', icon: 'r_report', rarity: 'common', price: 60, tags: ['intel', 'probe'],
+      stack: { kind: 'add', line: n => `Scout Report x${n}: pick ${countWord(n)} horrors in their front row for each runner you field.` },
       text: 'As you place your pieces, pick one hidden horror in their front row for each runner you field. When the fight starts, you learn for each whether it is rank 4 or higher.',
       works: 'Runners fielded in numbers; Dynamite and the 1 that hunts officers; Last Dispatch (send the runner where the report says).', against: 'A lineup with no runner: it picks nothing.',
       howto: 'Scout Report (U at placement): pick one hidden horror in their front row for each runner you field. As the fight starts you learn which of them are rank 4 or higher; it never names a piece, and it stays on each card with a badge (≥4 or ≤3).',
       links: { with: ['silver_dagger', 'last_dispatch', 'u:runner'], against: [] },
-      mods: { scoutReport: true } },
+      mods: { scoutReport: 1 } },
     last_dispatch:  { name: 'Last Dispatch', icon: 'r_dispatch', rarity: 'rare', price: 110, tags: ['probe', 'attrition'], nerve: true,
+      stack: { kind: 'add', line: n => `Last Dispatch x${n}: when your runner falls, reveal up to ${countWord(n)} hidden horrors within two squares of it, 2 sanity each.` },
       text: 'When one of your runners is destroyed, on your next turn you may pay 2 sanity to reveal a hidden horror of your choice within two squares of where it fell, free of your turn. Never its killer, never one in their back row. Every runner that falls may send one.',
       works: 'Runners spent on purpose; Conscription (a runner that comes back can fall again); Scout Report; Human Wave.', against: 'The Mourner and the Mare (each reveal’s sanity teaches them a piece); Case files, whose sightings already cost sanity.',
       howto: 'Last Dispatch (U): when your runner falls, on your next turn the hidden horrors within two squares of where it fell are lit (never its killer, never their back row); pick one and pay 2 sanity to reveal it, free of your turn. The chance lapses when that turn ends.',
       links: { with: ['conscription', 'scout_report', 'u:runner'], against: [] },
-      mods: { lastDispatch: true } },
+      mods: { lastDispatch: 1 } },
     turned_eye:     { name: 'Turned Eye', icon: 'r_eye', rarity: 'rare', price: 110, tags: ['intel', 'engineer'], floorMin: 3, nerve: true,
+      stack: { kind: 'add', line: n => `Turned Eye x${n}: each Eye shows ${countWord(n)} hidden horrors beside it before it closes, 2 sanity each.` },
       text: 'The Eyes in the Wall watch the horrors instead of you. From your first move, each Eye reveals the first hidden horror that stands beside it, then closes for the fight. Each sight costs 2 sanity. Switch it on or off before each fight, as you place your pieces.',
       works: 'Floors with Eyes, from Floor III; Engineer’s Kit, to wall off every lane but one past an Eye; the Hand Mirror, for fights you switch it off.', against: 'The Mourner and the Mare (each sight’s sanity teaches them a piece); Case files’ sanity; Shell Game, which the Eyes stop feeding.',
       howto: 'Turned Eye (E at placement): switch the Eyes to watch the horrors. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and then closes for the fight. It starts switched off against the Mourner and the Mare. The horrors know: none of their officers starts beside an Eye.',
       links: { with: ['psalm', 'engineers_kit'], against: ['shell_game', 'p:asylum'] },
-      mods: { turnedEye: true } },
+      mods: { turnedEye: 1 } },
     /* Roguelike pass 6, the fortification stage (docs/ROGUELIKE.md 5): Engineer's Kit (the action fortify), Salt Circle
      * (a combat stage, saltCircle) and Walking Wards (a movement rule, walkingWards), in js/rules.js. */
     engineers_kit:  { name: 'Engineer’s Kit', icon: 'r_kit', rarity: 'uncommon', price: 85, tags: ['engineer', 'fort'],
+      stack: { kind: 'add', line: n => `Engineer’s Kit x${n}: ${times(n)} a fight, instead of moving, a 3 raises or clears a barricade beside it.` },
       text: 'Once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears a square of shelving, water or barricade beside it. Never an Eye, never in either side’s two rows, and never a barricade that cuts the board in two. The 3 is revealed.',
       works: 'Turned Eye (wall off every lane but one past an Eye); Prodding Rod; the Dig’s tunnels, which pass under a barricade; a second 3.', against: 'An army with no 3 left; a board already wide open, where one square changes little.',
       howto: 'Engineer’s Kit (J): once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears shelving, water or a barricade beside it (the squares it may change are lit). Never an Eye, never in either side’s two rows, and never a barricade that would cut the board in two or leave a side no move. It costs your turn and shows your 3.',
       links: { with: ['turned_eye', 'prodding_rod', 'p:dig', 'u:sapper'], against: [] },
-      mods: { fortify: true } },
+      mods: { fortify: 1 } },
     salt_circle:    { name: 'Salt Circle', icon: 'r_salt', rarity: 'uncommon', price: 85, tags: ['fort'],
+      stack: { kind: 'add', line: n => `Salt Circle x${n}: the first ${countWord(n)} horrors to attack your Lullaby are destroyed, unless one is a 3.` },
       text: 'Once a fight, the first horror to attack your Lullaby is destroyed, unless it is a 3, which takes it as usual (with Lit Corners, a 3 is destroyed too). The attack shows your Lullaby, and it stays shown.',
       works: 'Lit Corners (no horror takes it on the first attack); False Colors (a trap dressed as your Lullaby is a second one to fear).', against: 'Elastic Defense (once the circle has shown your Lullaby, it cannot move); hosts rich in 3s, which the horrors send for it.',
       howto: 'Salt Circle: once a fight, the first horror to attack your Lullaby is destroyed instead of taking it, unless it is a 3 (with Lit Corners, a 3 too). The attack shows your Lullaby, and it stays shown. The horrors know: their 3s go looking for it, and the odds on screen count the circle.',
       links: { with: ['elder_sign', 'false_colors'], against: ['elastic_defense'] },
-      mods: { saltCircle: true } },
+      mods: { saltCircle: 1 } },
     walking_wards:  { name: 'Walking Wards', icon: 'r_wards', rarity: 'legendary', price: 160, tags: ['fort', 'trap'],
+      stack: { kind: 'custom', max: 1, line: n => `Walking Wards x${n}: your traps already run as runners do, as often as you like; another copy adds nothing.` },
       text: 'Your traps move as runners do: one square, or any distance in a clear straight line, as often as you like. They never attack, and still destroy whatever attacks them. The horrors know any piece of yours that has moved, or run, may be a trap.',
       works: 'Tripwire (a wire run to the front); Covered Pit; Salt Circle; three or four traps fielded together.', against: 'Chalk in the Pocket, whose step it already holds. A lineup with no trap; and a draw still loses, so you need movers to win.',
       howto: 'Walking Wards: your traps move as runners do (choose the trap, then any square in a clear straight line), as often as you like. They never attack, and still destroy whatever attacks them. The horrors know: any piece of yours that has moved may be a trap, and a long run no longer proves a runner.',
       links: { with: ['tripwire', 'covered_pit', 'salt_circle', 'u:mine'], against: ['dynamite'] },
-      mods: { walkingWards: true } },
+      mods: { walkingWards: 1 } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -421,15 +473,58 @@
     return out;
   }
 
+  /* ---------- Copies (docs/STACKING.md 3) ----------
+   * run.relics is a list in which a relic may repeat. relicCounts groups it ({ id: copies }, in the order first taken);
+   * the Twin Glass counts every other relic 2 to the Glasses held times, and the Copying Press every ability on your
+   * pieces 2 to its own effective count (it is a relic, so the Glass doubles it). Every factor is computed as
+   * 2 ** min(20, k) and every product clamped to Engine.MANY, so nothing reaches Infinity. */
+  const GLASS = 'twin_glass', PRESS = 'copying_press';
+  const MANY = Engine.MANY;
+  const clampMany = n => (n > MANY ? MANY : n);
+  const factor = k => 2 ** Math.min(20, Math.max(0, k));
+  // Each offer's weight is multiplied by STACK_FADE for every copy held (a relic, a provision, or an ability on the same piece).
+  const STACK_FADE = 0.8;
+  function relicCounts(ids) {
+    const out = {};
+    for (const id of ids || []) out[id] = (out[id] || 0) + 1;
+    return out;
+  }
+  function relicCount(ids, id) { let n = 0; for (const x of ids || []) if (x === id) n++; return n; }
+  function relicMult(ids) { return clampMany(factor(relicCount(ids, GLASS))); }
+  // A relic's effective count: copies held times the Glass's factor (the Glass itself is never doubled).
+  function effCount(ids, id) { const n = relicCount(ids, id); return id === GLASS ? n : clampMany(n * relicMult(ids)); }
+  function abilityMult(ids) { return clampMany(factor(effCount(ids, PRESS))); }
+  // A stack declaration's max for an item (an ability's may depend on the piece's type), or null.
+  function stackMax(rec, type) {
+    const m = rec && rec.stack && rec.stack.max;
+    return typeof m === 'function' ? (type ? m(type) : null) : m == null ? null : m;
+  }
+  /* The run's mods and run flags from the party doctrine (added once, never doubled) and the relics, each relic's
+   * values added as many times as its effective count (a `true` counts 1 a copy; a key in its stack.flags stays a
+   * switch). Writes mods.relicMult and mods.abilityMult, both public. */
   function relicEffects(ids, partyId) {
     const mods = {}, run = {};
     const P = partyId && STARTS[partyId];
-    const sources = (P ? [{ mods: P.mods, run: P.run }] : []).concat(ids.map(id => RELICS[id]));
-    for (const r of sources) {
-      if (!r) continue;
-      for (const [k, v] of Object.entries(r.mods || {})) mods[k] = typeof v === 'number' ? (mods[k] || 0) + v : v;
-      for (const [k, v] of Object.entries(r.run || {})) run[k] = typeof v === 'number' ? (run[k] || 0) + v : v;
+    if (P) {
+      for (const [k, v] of Object.entries(P.mods || {})) mods[k] = typeof v === 'number' ? (mods[k] || 0) + v : v;
+      for (const [k, v] of Object.entries(P.run || {})) run[k] = typeof v === 'number' ? (run[k] || 0) + v : v;
     }
+    const num = x => (x === true ? 1 : typeof x === 'number' ? x : 0);
+    const add = (into, vals, n, flags) => {
+      for (const [k, v] of Object.entries(vals || {})) {
+        if (flags.indexOf(k) >= 0 || (typeof v !== 'number' && v !== true)) into[k] = v;
+        else into[k] = clampMany(num(into[k]) + clampMany(num(v) * n));
+      }
+    };
+    for (const [id, held] of Object.entries(relicCounts(ids))) {
+      const R = RELICS[id];
+      if (!R || !held) continue;
+      const n = effCount(ids, id), flags = (R.stack && R.stack.flags) || [];
+      add(mods, R.mods, n, flags);
+      add(run, R.run, n, flags);
+    }
+    mods.relicMult = relicMult(ids || []);
+    mods.abilityMult = abilityMult(ids || []);
     return { mods, run };
   }
 
@@ -537,6 +632,8 @@
     witch_bottle: { price: 110, floorMin: 3 },           // a lost fight ends the descent: never a Floor I default
   };
   const PROVISION_SHELF = 2;
+  // Each Witch Bottle had this descent makes the next dearer by this factor (110, 165, 250, 370..., docs/STACKING.md 8.2).
+  const BOTTLE_RISE = 1.5;
   // VARIETY's Nerve pass is built (Steel, no free refill): a relic marked nerve (Last Dispatch, Turned Eye) may be dealt.
   const NERVE = true;
 
@@ -1013,17 +1110,21 @@
     { id: 'font', title: 'A Face in the Font',
       text: 'A stone font, brim-full of seawater that lies without a tremor. The face in it follows yours a little late, and it is offering you another.',
       options: [
-        { label: 'Drop 35 silver in the water', hint: 'Gain A Second Face', when: run => run.silver >= 35 && run.relics.indexOf('many_faces') < 0,
+        { label: 'Drop 35 silver in the water', hint: 'Gain A Second Face', when: run => run.silver >= 35,
           apply: (run, R) => { R.silver(run, -35); R.giveRelic(run, 'many_faces'); return 'The coins go down without a sound. The face you lift out is warm, as if someone had just taken it off.'; } },
         { label: 'Turn away', hint: 'Nothing happens', apply: () => 'When you look back, the face in the water is still looking at where you were.' },
       ] },
     { id: 'orderbook', title: 'The Order Book',
       text: 'An order book from the bindery. In every year since 1801 it has made up one volume to the account of "the Below", for delivery at a high tide. One of your Antiquarians wants to read it.',
       options: [
-        { label: 'Read it', hint: run => run.relics.indexOf('grimoire') < 0 ? 'Lose 8 sanity, gain the Annotated Catalogue' : 'Lose 8 sanity, an Antiquarian takes up the Cultist’s calling',
-          // With the Catalogue held, a 3 becomes a 6, keeping every ability the 6 can run (R.becomes, as a promotion).
+        // Another copy of the Catalogue, held or not (docs/STACKING.md 4.2); the Cultist's calling is its own choice.
+        { label: 'Read it', hint: 'Lose 8 sanity, gain the Annotated Catalogue',
           when: run => run.army.some(u => u.type === 'sapper'),
-          apply: (run, R) => { R.sanity(run, -8); if (run.relics.indexOf('grimoire') < 0) { R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } const u = run.army.find(x => x.type === 'sapper'); const r = R.becomes(run, u, 'captain'); return `Your ${name('player', 'sapper')} reads until the tide turns, and ties a cord at the wrist: now a ${label('player', u.type)}.${R.changedText(r)}`; } },
+          apply: (run, R) => { R.sanity(run, -8); R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } },
+        // A 3 becomes a 6, keeping every ability the 6 can run (R.becomes, as a promotion).
+        { label: 'Let them take up its calling', hint: 'Lose 8 sanity, an Antiquarian takes up the Cultist’s calling',
+          when: run => run.army.some(u => u.type === 'sapper'),
+          apply: (run, R) => { R.sanity(run, -8); const u = run.army.find(x => x.type === 'sapper'); const r = R.becomes(run, u, 'captain'); return `Your ${name('player', 'sapper')} reads until the tide turns, and ties a cord at the wrist: now a ${label('player', u.type)}.${R.changedText(r)}`; } },
         { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It burns slowly, page by page, as if it had time. You sleep well, after.'; } },
       ] },
     { id: 'congregant', title: 'A Woman on the Stair',
@@ -1035,7 +1136,8 @@
     { id: 'niche', title: 'The Empty Niche',
       text: 'A niche cut in the salt, and no skull in it. It has been made to your measure, and you are surprised how much you wish to lie down.',
       options: [
-        { label: 'Lie down a while', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.randomUnit(run, x => x.quirks.indexOf('marked') < 0); if (u) { u.quirks.push('marked'); return `You wake rested. Your ${label('player', u.type)} has been measured too, and the house remembers.`; } return 'You wake rested.'; } },
+        // Any piece may be marked again, each Mark it carries making it a fifth less likely; none past its third (docs/STACKING.md 4.3).
+        { label: 'Lie down a while', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.weightedUnit(run, x => { const n = x.quirks.filter(q => q === 'marked').length; return n >= stackMax(QUIRKS.marked) ? 0 : Math.pow(STACK_FADE, n); }); if (u) { u.quirks.push('marked'); return `You wake rested. Your ${label('player', u.type)} has been measured too, and the house remembers.`; } return 'You wake rested.'; } },
         { label: 'Take the coins left in it', hint: 'Gain 45 silver, lose 6 sanity', apply: (run, R) => { R.silver(run, 45); R.sanity(run, -6); return 'Obols, for the ferry. Whoever left them meant to come back.'; } },
         { label: 'Walk on', hint: 'Nothing happens', apply: () => 'You do not look back at it. That is a kind of courage.' },
       ] },
@@ -1057,7 +1159,7 @@
     { id: 'hearer', title: 'The Order’s Hearer',
       text: 'A young man in a plain coat, a Hearer by the look of him, holds out a leaf sewn into nothing. "The Order has no use for it," he says. "It is from the forty-first."',
       options: [
-        { label: 'Take the leaf', hint: 'Gain the Leaf of the Forty-first Volume', when: run => run.relics.indexOf('torn_page') < 0,
+        { label: 'Take the leaf', hint: 'Gain the Leaf of the Forty-first Volume',
           apply: (run, R) => { R.giveRelic(run, 'torn_page'); return 'You understand the horrors a little better now. They understand you, too.'; } },
         { label: 'Decline', hint: 'Recover 2 sanity', apply: (run, R) => { R.sanity(run, 2); return 'He seems disappointed, in a patient way, as if he will ask again on a lower floor.'; } },
       ] },
@@ -1070,7 +1172,7 @@
     { id: 'mirrorpool', title: 'The Mirror Pool',
       text: 'Black water, lying flat as slate. When you lean over it your reflection is there before you, looking up. In its hand is a small mirror.',
       options: [
-        { label: 'Reach in and take it', hint: 'Lose 4 sanity, gain the Hand Mirror', when: run => run.relics.indexOf('psalm') < 0,
+        { label: 'Reach in and take it', hint: 'Lose 4 sanity, gain the Hand Mirror',
           apply: (run, R) => { R.sanity(run, -4); R.giveRelic(run, 'psalm'); return 'The water is warm. Your reflection lets go of the mirror a moment after you take it.'; } },
         { label: 'Cover the pool with your coat', hint: 'Recover 4 sanity', apply: (run, R) => { R.sanity(run, 4); return 'Under the coat, something taps twice on the underside of the water.'; } },
       ] },
@@ -1100,6 +1202,8 @@
     }
     return '';
   }
+  // A stack line without its leading "Name xN: ", as a sentence (the entry's name already says it).
+  const lineBody = l => { const t = l.replace(/^[^:]*x\d+: /, ''); return t[0].toUpperCase() + t.slice(1); };
   function rulesInForce(ctx) {
     const g = ctx.g, P = STARTS[ctx.startId], yours = [], theirs = [];
     const left = (key) => {
@@ -1109,12 +1213,16 @@
     };
     if (P && P.doctrine) yours.push({ name: P.doctrine.name, text: P.doctrine.text, kind: 'doctrine' });
     if (P && P.track) yours.push({ name: P.track.name, text: P.track.text, kind: 'track' });
-    for (const id of ctx.relics || []) {
-      const r = RELICS[id];
-      if (!r || !r.mods) continue;
+    // One entry a relic, however many copies are held; with more than one, its name carries the effective count and
+    // its text is the card's line for that count (docs/STACKING.md 10).
+    for (const id of Object.keys(relicCounts(ctx.relics))) {
+      const r0 = RELICS[id];
+      if (!r0 || !r0.mods) continue;
+      const n = effCount(ctx.relics, id);
+      const r = n > 1 && r0.stack && r0.stack.line ? Object.assign({}, r0, { name: `${r0.name} x${n}`, text: lineBody(r0.stack.line(n)) }) : r0;
       const key = Object.keys(r.mods).find(k => Engine.RULES[k] || Engine.ACTIONS[k]);
       // A relic that adds to another rule's uses (Forced March: Forward!) says whose uses are left.
-      const l = key ? left(key) : '', other = key && RULE_NAMES[key] && RULE_NAMES[key] !== r.name ? RULE_NAMES[key] + ' ' : '';
+      const l = key ? left(key) : '', other = key && RULE_NAMES[key] && RULE_NAMES[key] !== r0.name ? RULE_NAMES[key] + ' ' : '';
       // The Lantern has no count: once the fight is on, it says whether this fight's free draw-back is spent.
       const lamp = id === 'lantern' && g && g.phase !== 'deploy' && g.memo && g.memo.player && g.memo.player.lanternBack ? ' (the free draw-back is spent)' : '';
       yours.push({ name: r.name, text: r.text + (l && other ? l.replace(' left)', ` ${other.trim()} left)`) : l) + lamp + relicState(id, g), icon: r.icon, kind: 'relic' });
@@ -1531,6 +1639,7 @@
 
   return {
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,

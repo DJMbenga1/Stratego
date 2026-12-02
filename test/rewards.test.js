@@ -117,27 +117,32 @@ test('a master of Floors I-V: an uncommon or rare relic, a piece with a rare abi
 });
 
 test('relicDraw falls back through empty tiers: down first, then up, then nothing', () => {
-  const run = fresh(3, 'grandarmy', 2);
-  // No legendary exists yet: a legendary card falls to a rare.
-  const realLegs = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary');
-  run.relics = run.relics.concat(realLegs);
-  assert.equal(rarity(Run.relicDraw(run, 'master3', { rarity: 'legendary' })), 'rare');
-  // Every rare held: down to uncommon.
-  run.relics = run.relics.concat(Run.relicPool(run, 'rare'));
-  assert.equal(rarity(Run.relicDraw(run, 'master3', { rarity: 'legendary' })), 'uncommon');
-  // Every common held: a common card goes up to uncommon.
-  run.relics = run.relics.concat(Run.relicPool(run, 'common'));
-  assert.equal(rarity(Run.relicDraw(run, 'lane', { rarity: 'common' })), 'uncommon');
-  // Nothing left: null, and the Relic lane offers a second piece instead.
-  run.relics = run.relics.concat(Run.relicPool(run));
-  assert.equal(Run.relicDraw(run, 'lane'), null);
-  const opts = Run.rewardOptions(run, 'fight');
-  assert.equal(opts.filter(o => o.kind === 'unit').length, 2);
+  // Stacking (docs/STACKING.md 4.2): a relic held may be offered again, so a tier is empty only when nothing in it
+  // may be offered at all. The test takes tiers out of the game to empty them.
+  const gone = {};
+  const take = pred => { for (const [id, r] of Object.entries(C.RELICS)) if (pred(r)) { gone[id] = r; delete C.RELICS[id]; } };
+  try {
+    const run = fresh(3, 'grandarmy', 2);
+    take(r => r.rarity === 'legendary');
+    assert.equal(rarity(Run.relicDraw(run, 'master3', { rarity: 'legendary' })), 'rare', 'no legendary: a legendary card falls to a rare');
+    take(r => r.rarity === 'rare');
+    assert.equal(rarity(Run.relicDraw(run, 'master3', { rarity: 'legendary' })), 'uncommon', 'no rare either: down to uncommon');
+    take(r => r.rarity === 'common');
+    assert.equal(rarity(Run.relicDraw(run, 'lane', { rarity: 'common' })), 'uncommon', 'no common: a common card goes up to uncommon');
+    take(r => r.rarity !== 'start' && r.rarity !== 'provision');
+    assert.equal(Run.relicDraw(run, 'lane'), null, 'nothing left');
+    const opts = Run.rewardOptions(run, 'fight');
+    assert.equal(opts.filter(o => o.kind === 'unit').length, 2, 'the Relic lane offers a second piece instead');
+  } finally { Object.assign(C.RELICS, gone); }
+  // Every relic held: still offered (each a fifth less often a copy).
+  const full = fresh(3, 'grandarmy', 2);
+  full.relics = full.relics.concat(Run.relicPool(full));
+  assert.ok(Run.relicDraw(full, 'lane'), 'a held relic may come again');
   // A stub legendary is drawn when asked for, and never twice on one screen.
   withStubs({ __leg_x: { rarity: 'legendary' } }, () => {
     const r = fresh(5, 'grandarmy', 3);
-    // The real legendaries held (Shell Game, Walking Wards), so the stub is the one left to draw.
-    r.relics = r.relics.concat(realLegs);
+    const realLegs = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary' && id !== '__leg_x');
+    r.legendsRound = realLegs.slice();   // the real legendaries offered this round, so the stub is the one left to draw
     assert.equal(Run.relicDraw(r, 'master3', { rarity: 'legendary' }), '__leg_x');
     assert.notEqual(rarity(Run.relicDraw(r, 'master3', { rarity: 'legendary', not: ['__leg_x'] }) || 'pallid_mask'), 'legendary');
   });

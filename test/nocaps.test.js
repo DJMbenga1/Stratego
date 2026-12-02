@@ -123,7 +123,7 @@ test('the Lantern in a run: the run pays its sanity for each draw-back after the
   Run.enterNode(run, id); Run.lockLineup(run);
   Run.beginFight(run);
   const g = run.fight.game;
-  assert.equal(g.mods.player.lanternBack, true);
+  assert.equal(g.mods.player.lanternBack, 1);   // one copy held (stacking)
   // Set a 4 of yours before a known 6 and let it attack three times.
   const me = g.pieces.find(p => p.owner === 'player' && p.alive && p.type === 'major');
   const foe = g.pieces.find(p => p.owner === 'enemy' && p.alive && p.type !== 'banner' && p.type !== 'mine');

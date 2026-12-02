@@ -35,9 +35,11 @@
 
   /* ---------- Run creation ---------- */
   // The save's shape (docs/ROGUELIKE.md 3.10): 4 since the rule registry (s.uses, s.extra, run.fight.report and
-  // run.fight.fired); 5 since the cap of 13 (run.lineup, run.fight.host and its lineup step, u.trackSteps, u.fights).
-  // A save of version 4 is carried over by sanitize (MIN_VERSION); an older one is not resumed (OLD_SAVE says why).
-  const VERSION = 5, MIN_VERSION = 4;
+  // run.fight.fired); 5 since the cap of 13 (run.lineup, run.fight.host and its lineup step, u.trackSteps, u.fights);
+  // 6 since stacking (docs/STACKING.md 3.5: the Witch Bottle's run.bottlesBought and run.bottleWear, and the memos of
+  // Turned Eye, Covered Pit and Last Dispatch in their counted shapes).
+  // A save of version 4 or 5 is carried over by sanitize (MIN_VERSION, the migrate chain); an older one is not resumed (OLD_SAVE says why).
+  const VERSION = 6, MIN_VERSION = 4;
   const OLD_SAVE = 'That descent was saved by an older version of the game and cannot be resumed.';
   const canResume = saved => !!(saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= MIN_VERSION);
   /* A save, made safe to load: relic and ability ids this build does not know are dropped (from the relics, the
@@ -111,16 +113,42 @@
     }
     return run;
   }
+  /* The migrate chain: each step carries a save up one version, guarded by the version it reads, so a save of
+   * version 5 never has its lineup read again off a board mid-fight. */
+  function migrate(run) {
+    const v = run.version || 1;
+    if (v < 5) migrate5(run);
+    if (v < 6) migrate6(run);
+    run.version = VERSION;
+  }
   /* A save of version 4 (before the cap of 13): its fight, if any, is already placed, so the lineup is read off the
    * board; nothing was raised by a track that the save can tell, and a piece with a kill has fought. */
-  function migrate(run) {
+  function migrate5(run) {
     for (const u of run.army || []) {
       if (!(u.fights >= 0)) u.fights = u.kills > 0 ? 1 : 0;
       if (!(u.trackSteps >= 0)) u.trackSteps = 0;
     }
     const g = run.fight && run.fight.game;
     if (g && Array.isArray(g.pieces)) run.lineup = g.pieces.filter(p => p.owner === 'player' && p.unit && p.unit !== 'tome').map(p => p.unit);
-    run.version = VERSION;
+  }
+  /* A save of version 5 (before stacking, docs/STACKING.md 3.5): the Witch Bottle's price counts every bottle had,
+   * broken or still held; and a fight saved mid-battle has its memos put in their counted shapes (an Eye closed has
+   * seen once, a ready trap is a list of one, a runner's word has one sight left). Old boolean mods read as 1. */
+  function migrate6(run) {
+    const held = Array.isArray(run.relics) ? run.relics.filter(id => id === 'witch_bottle').length : 0;
+    run.bottlesBought = (run.bottleBroken ? 1 : 0) + held;
+    run.bottleWear = 0;
+    delete run.bottleBroken;
+    const g = run.fight && run.fight.game;
+    for (const side of ['player', 'enemy']) {
+      const m = g && g.memo && g.memo[side];
+      if (!m || typeof m !== 'object') continue;
+      if (m.turnedEye && Array.isArray(m.turnedEye.closed)) m.turnedEye = { seen: Engine.eyeSeen(m.turnedEye) };
+      const pit = m.coveredPit;
+      if (pit && !Array.isArray(pit.ids) && pit.id != null) m.coveredPit = { ids: [pit.id], on: pit.on };
+      const word = d => { if (d && Array.isArray(d.list)) for (const x of d.list) if (x && !(x.left >= 1)) x.left = 1; };
+      if (m.lastDispatch) { word(m.lastDispatch); word(m.lastDispatch.later); }
+    }
   }
   function newRun(opts) {
     opts = opts || {};
@@ -199,26 +227,59 @@
     if (pay) silver(run, pay);
     return `Your ${C.label('player', u.type)} goes back up the stair${pay ? ` with ${pay} silver for the road` : ''}.`;
   }
-  // A Standing Order replaces the one you hold (docs/ROGUELIKE.md 6): only ever from a card you chose.
+  /* Every relic taken is one more copy (docs/STACKING.md 3.1): nothing refuses one already held. A Standing Order
+   * replaces every copy of a different order you hold (docs/ROGUELIKE.md 6), and a copy of the one you hold adds to it:
+   * only ever from a card you chose. A Witch Bottle had is counted for the next one's price (run.bottlesBought). */
   function giveRelic(run, id) {
     const R = C.RELICS[id];
     if (R && R.order) run.relics = run.relics.filter(h => h === id || !(C.RELICS[h] && C.RELICS[h].order));
-    if (run.relics.indexOf(id) < 0) run.relics.push(id);
+    run.relics.push(id);
+    if (id === 'witch_bottle') run.bottlesBought = (run.bottlesBought || 0) + 1;
     return id;
   }
-  /* Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
-   * belong to one expedition (party), wait for VARIETY's Nerve (nerve), and a relic whose every rule the doctrine
-   * already gives (a flag the party's own mods or run already set) is never offered. */
+  // Takes out one copy of a relic (never every copy). Returns whether one was held.
+  function takeRelic(run, id) {
+    const i = run.relics.lastIndexOf(id);
+    if (i < 0) return false;
+    run.relics.splice(i, 1);
+    return true;
+  }
+  // Copies held and effective counts (docs/STACKING.md 6): offers read the held, the rules the effective (after the Twin Glass).
+  const relicCounts = run => C.relicCounts(run.relics);
+  const relicCount = (run, id) => C.relicCount(run.relics, id);
+  const effCount = (run, id) => C.effCount(run.relics, id);
+  const relicMult = run => C.relicMult(run.relics);
+  /* Whether the party doctrine already gives every rule of a relic (each of its keys set by the party's own mods or
+   * run): it then counts as one copy held, for the offer fade (docs/STACKING.md 3.3). Returns 1 or 0. */
   function doctrineGives(run, R) {
     const P = C.STARTS[run.startId];
-    if (!P) return false;
-    const rules = Object.entries(R.mods || {}).map(e => ['mods', e]).concat(Object.entries(R.run || {}).map(e => ['run', e]));
-    return rules.length > 0 && rules.every(([k, [key, v]]) => typeof v !== 'number' && P[k] && P[k][key] != null && P[k][key] !== false && JSON.stringify(P[k][key]) === JSON.stringify(v));
+    if (!P || !R) return 0;
+    const rules = Object.entries(R.mods || {}).map(e => ['mods', e[0]]).concat(Object.entries(R.run || {}).map(e => ['run', e[0]]));
+    return rules.length > 0 && rules.every(([k, key]) => P[k] && P[k][key] != null && P[k][key] !== false && P[k][key] !== 0) ? 1 : 0;
   }
-  const relicOpen = (run, R) => (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) && !doctrineGives(run, R);
-  // The relics a draw may deal: not held, not the start relic, not a provision (the trader's shelf alone sells those).
+  // Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
+  // belong to one expedition (party), or wait for VARIETY's Nerve (nerve). Holding it never keeps it back.
+  const relicOpen = (run, R) => (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE);
+  // Copies of a relic held for the offer fade: those in run.relics, and one for a doctrine that gives it already.
+  const heldCopies = (run, id) => relicCount(run, id) + doctrineGives(run, C.RELICS[id]);
+  // Whether another copy of a relic would change nothing: its effective count is at its stack.max (docs/STACKING.md 4.4).
+  function relicAddsNothing(run, id) {
+    const max = C.stackMax(C.RELICS[id]);
+    return max != null && effCount(run, id) + doctrineGives(run, C.RELICS[id]) >= max;
+  }
+  /* An offer's weight for a relic (docs/STACKING.md 4.2): its base (1, or its affinity on a card drawn with
+   * affinity), times STACK_FADE for each copy held, times LEGEND_TAKEN for a legendary while you hold a different
+   * one, and 0 when another copy would change nothing. */
+  function relicWeight(run, id, base) {
+    if (relicAddsNothing(run, id)) return 0;
+    let w = (base == null ? 1 : base) * Math.pow(C.STACK_FADE, heldCopies(run, id));
+    if (C.RELICS[id].rarity === 'legendary' && !relicCount(run, id) && heldLegend(run)) w *= C.LEGEND_TAKEN;
+    return w;
+  }
+  // The relics a draw may deal: any you may be offered, held or not, but never the start relic or a provision (the
+  // trader's shelf alone sells those).
   function relicPool(run, rarity) {
-    return Object.keys(C.RELICS).filter(id => run.relics.indexOf(id) < 0 && C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' &&
+    return Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' &&
       relicOpen(run, C.RELICS[id]) && (!rarity || C.RELICS[id].rarity === rarity));
   }
   // An event's relic: one common (relicDraw's 'event' pool, never a Standing Order), or 40 silver when none is left.
@@ -232,30 +293,53 @@
     const list = run.army.filter(pred || (() => true));
     return list.length ? list[Math.floor(rand(run) * list.length)] : null;
   }
+  // A piece drawn by weight (weightOf(u), 0 leaves it out), or null.
+  function weightedUnit(run, weightOf) {
+    const w = {};
+    run.army.forEach((u, i) => { const x = weightOf(u); if (x > 0) w[i] = x; });
+    return Object.keys(w).length ? run.army[+pickWeighted(run, w)] : null;
+  }
   /* Abilities. A random one that fits the piece, common ones more often; minTier keeps only rarer ones. There is no
    * limit on how many a piece holds (no caps: the owner's decision of 1 December 2026). */
   const TIER_WEIGHT = { 1: 6, 2: 3, 3: 1 };
-  // What an offer leaves out because it would add nothing: Light-footed on a Fleet piece (Fleet already runs any
-  // distance). The engine runs both, so a piece may still hold both; it is only never offered the second.
-  const addsNothing = (have, q) => q === 'quick' && (have || []).indexOf('fleet') >= 0;
-  /* Why a piece cannot take ability q (from Teach, a refit, a gift), or null: one it has, or one that is not offered
-   * to its role (the ability's own fit: Ironclad to 3s to 6s, Creeping and Barbed to traps). Every way an ability is
-   * given asks this; no count limits it. */
-  function gainWhy(type, have, q) {
+  const copiesIn = (have, q) => { let n = 0; for (const x of have || []) if (x === q) n++; return n; };
+  /* What an offer leaves out because another copy would add nothing (docs/STACKING.md 4.4): an ability at its
+   * stack.max for the piece (Light-footed at 6, Giant-killer at 8 less the piece's rank, Marked at 3), counted after
+   * the Copying Press (mult, your abilityMult; never a curse), and Light-footed on a Fleet piece (Fleet already runs
+   * any distance). The engine runs both, so a piece may still hold both; it is only never offered the second. */
+  function addsNothing(have, q, type, mult) {
+    return (q === 'quick' && (have || []).indexOf('fleet') >= 0) || atMax(have, q, type, mult);
+  }
+  // Whether a piece holds an ability at its stack.max already (the one thing gainWhy refuses beside the fit).
+  function atMax(have, q, type, mult) {
+    const Q = C.QUIRKS[q], max = C.stackMax(Q, type);
+    if (max == null) return false;
+    const n = copiesIn(have, q) * (Q && Q.curse ? 1 : mult > 1 ? mult : 1);
+    return n >= max;
+  }
+  /* Why a piece cannot take ability q (from Teach, a refit, a gift), or null: one that is not offered to its role (the
+   * ability's own fit: Ironclad to 3s to 6s, Creeping and Barbed to traps), or one another copy of which would change
+   * nothing. A piece may learn an ability it holds already: each copy adds to it (docs/STACKING.md 4.3). Every way an
+   * ability is given asks this; no count limits it. `mult`: the run's abilityMult (the Copying Press), 1 if left out. */
+  function gainWhy(type, have, q, mult) {
     const Q = C.QUIRKS[q];
     if (!Q) return 'No such ability.';
-    if ((have || []).indexOf(q) >= 0) return `It has ${Q.name} already.`;
     if (!Q.fits(type)) return `${Q.name} does not fit ${articleOf(C.name('player', type)).toLowerCase()} ${C.name('player', type)}.`;
+    if (atMax(have, q, type, mult)) return `${Q.name} can carry it no further.`;
     return null;
   }
-  // maxTier keeps only commoner ones (Teach: tiers 1 and 2); `not` lists abilities already on offer beside it.
+  // The run's abilityMult (the Copying Press), which the adds-nothing test reads.
+  const abilityMultOf = run => (run && Array.isArray(run.relics) ? C.abilityMult(run.relics) : 1);
+  /* maxTier keeps only commoner ones (Teach: tiers 1 and 2); `not` lists abilities already on offer beside it. Each
+   * copy the piece already holds lowers an ability's weight by STACK_FADE (another piece's copies never do); one that
+   * would add nothing is never rolled. */
   function rollAbility(run, type, have, minTier, maxTier, not) {
-    const w = {};
+    const w = {}, mult = abilityMultOf(run);
     for (const q of C.EARNABLE) {
       const Q = C.QUIRKS[q];
-      if ((have || []).indexOf(q) >= 0 || (not || []).indexOf(q) >= 0 || !Q.fits(type) || (Q.tier || 1) < (minTier || 1) || (maxTier && (Q.tier || 1) > maxTier)) continue;
-      if (addsNothing(have, q)) continue;
-      w[q] = TIER_WEIGHT[Q.tier || 1];
+      if ((not || []).indexOf(q) >= 0 || !Q.fits(type) || (Q.tier || 1) < (minTier || 1) || (maxTier && (Q.tier || 1) > maxTier)) continue;
+      if (addsNothing(have, q, type, mult)) continue;
+      w[q] = TIER_WEIGHT[Q.tier || 1] * Math.pow(C.STACK_FADE, copiesIn(have, q));
     }
     return Object.keys(w).length ? pickWeighted(run, w) : null;
   }
@@ -308,10 +392,11 @@
    * left. Returns the changes, [{ from, to }] (to null when lost), for the screen to tell. */
   function keepAbilities(run, u, to) {
     const old = (u.quirks || []).slice(), keep = old.filter(q => C.abilityRuns(q, to)), changed = [];
+    // Each copy is turned on its own, and the copies already kept or turned fade its roll (docs/STACKING.md 4.3).
     for (const q of old) {
       if (C.abilityRuns(q, to)) continue;
       const Q = C.QUIRKS[q], t = (Q && Q.tier) || 1;
-      const n = Q && !Q.curse ? rollAbility(run, to, keep.concat(old), t, t) : null;
+      const n = Q && !Q.curse ? rollAbility(run, to, keep, t, t) : null;
       if (n) keep.push(n);
       changed.push({ from: q, to: n || null });
     }
@@ -377,10 +462,10 @@
   /* Teach (docs/ROGUELIKE.md 4.4): one of two abilities, of tiers 1 to 2 only, for a piece you name. Tier 3 comes
    * only from a master's gift and from kills. gainWhy decides what is offered; no count limits it. */
   const TEACH_MAX = Math.max.apply(null, C.TEACH_TIERS), TEACH_MIN = Math.min.apply(null, C.TEACH_TIERS);
-  const learnable = (u, minTier, maxTier) => C.EARNABLE.filter(q => { const t = C.QUIRKS[q].tier || 1; return t >= (minTier || TEACH_MIN) && t <= (maxTier || TEACH_MAX) && !gainWhy(u.type, u.quirks, q) && !addsNothing(u.quirks, q); });
+  const learnable = (run, u, minTier, maxTier) => C.EARNABLE.filter(q => { const t = C.QUIRKS[q].tier || 1; return t >= (minTier || TEACH_MIN) && t <= (maxTier || TEACH_MAX) && !gainWhy(u.type, u.quirks, q, abilityMultOf(run)) && !addsNothing(u.quirks, q, u.type, abilityMultOf(run)); });
   function teachWhy(run, u, minTier) {
     if (!u) return GONE;
-    if (!learnable(u, minTier).length) return 'There is nothing left it can learn.';
+    if (!learnable(run, u, minTier).length) return 'There is nothing left it can learn.';
     return null;
   }
   // Two different abilities (one, when only one is left) the piece could learn, rolled as a newcomer's are.
@@ -394,7 +479,7 @@
   }
   function teach(run, uid, q) {
     const u = run.army.find(x => x.uid === uid);
-    if (!u || !C.QUIRKS[q] || (C.QUIRKS[q].tier || 1) > TEACH_MAX || gainWhy(u.type, u.quirks, q)) return null;
+    if (!u || !C.QUIRKS[q] || (C.QUIRKS[q].tier || 1) > TEACH_MAX || gainWhy(u.type, u.quirks, q, abilityMultOf(run))) return null;
     u.quirks.push(q);
     return `Your ${C.label('player', u.type)} learns ${C.QUIRKS[q].name}.`;
   }
@@ -402,14 +487,14 @@
   function teachOffer(run, minTier) {
     const can = run.army.filter(u => !teachWhy(run, u, minTier));
     if (!can.length) return null;
-    const two = can.filter(u => learnable(u, minTier).length >= 2);
+    const two = can.filter(u => learnable(run, u, minTier).length >= 2);
     const u = drillPiece(run, two.length ? two : can);
     const qs = teachChoices(run, u, minTier);
     return qs.length ? { kind: 'teach', uid: u.uid, choices: qs.map(q => ({ q })) } : null;
   }
   const roleName = u => C.name('player', u.type), roleOf = t => C.name('player', t);
   const articleCap = w => /^[AEIOU]/.test(w) ? 'An' : 'A';
-  const R = { roleName, roleOf, sanity, silver, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand };
+  const R = { roleName, roleOf, sanity, silver, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic };
 
   /* ---------- Map ---------- */
   // Each floor: three rows of rooms, then the floor's master.
@@ -1165,10 +1250,12 @@
       if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner').length; run.parts = (run.parts || 0) + n; summary.parts = n; }
       if (heal) { sanity(run, heal); summary.sanity += heal; }
     } else {
-      // A lost fight ends the descent, unless the Witch Bottle breaks in its place.
-      if (fx.run.secondChance && !run.bottleBroken) {
-        run.bottleBroken = true;
-        run.relics = run.relics.filter(id => id !== 'witch_bottle');
+      // A lost fight ends the descent, unless a Witch Bottle breaks in its place: one bottle a loss (docs/STACKING.md
+      // 8.2). Under the Twin Glass a bottle counts F times: it cracks F - 1 times (run.bottleWear) before it breaks.
+      if (fx.run.secondChance && relicCount(run, 'witch_bottle') > 0) {
+        const wear = (run.bottleWear || 0) + 1;
+        if (wear < relicMult(run)) { run.bottleWear = wear; summary.bottleCracked = true; }
+        else { run.bottleWear = 0; takeRelic(run, 'witch_bottle'); }
         summary.secondChance = true;
       }
     }
@@ -1237,21 +1324,24 @@
     const up = run.army.filter(u => canPromote(u) && C.PROMOTE[u.type] !== 'warlord');
     if (up.length) out.push({ kind: 'refit', what: 'rank', uid: pick(up).uid });
     // Armour and gears are abilities (Steady, Light-footed): only a piece that can take one is offered it.
-    const armour = run.army.filter(u => INFO[u.type].mover && !gainWhy(u.type, u.quirks, 'steady'));
+    const armour = run.army.filter(u => INFO[u.type].mover && !gainWhy(u.type, u.quirks, 'steady', abilityMultOf(run)));
     if (armour.length) out.push({ kind: 'refit', what: 'armour', uid: pick(armour).uid });
-    const gears = run.army.filter(u => INFO[u.type].mover && !INFO[u.type].far && !gainWhy(u.type, u.quirks, 'quick') && !addsNothing(u.quirks, 'quick'));
+    const gears = run.army.filter(u => INFO[u.type].mover && !INFO[u.type].far && !gainWhy(u.type, u.quirks, 'quick', abilityMultOf(run)) && !addsNothing(u.quirks, 'quick', u.type, abilityMultOf(run)));
     if (gears.length) out.push({ kind: 'refit', what: 'gears', uid: pick(gears).uid });
     return out;
   }
   /* ---------- Reward choices (docs/ROGUELIKE.md 6, roguelike pass 4) ---------- */
   /* What the draw remembers over a descent (docs/ROGUELIKE.md 6, Cadence and pity): run.pity.rare counts reward relic
    * cards below rare since the last rare or better; run.raresOffered the rares dealt since the rotation last began
-   * again; run.legendsOffered every legendary dealt (each once a descent). Made on first use, so older saves load. */
+   * again; run.legendsOffered every legendary dealt this descent (for Floor III's pity); run.legendsRound the
+   * legendaries dealt since their rotation last began again (they rotate as the rares do, docs/STACKING.md 4.2). Made
+   * on first use, so older saves load. */
   function drawState(run) {
     if (!run.pity || typeof run.pity !== 'object') run.pity = { rare: 0 };
     if (!(run.pity.rare >= 0)) run.pity.rare = 0;
     if (!Array.isArray(run.raresOffered)) run.raresOffered = [];
     if (!Array.isArray(run.legendsOffered)) run.legendsOffered = [];
+    if (!Array.isArray(run.legendsRound)) run.legendsRound = run.legendsOffered.slice();
     return run;
   }
   const heldLegend = run => run.relics.some(id => C.RELICS[id] && C.RELICS[id].rarity === 'legendary');
@@ -1277,10 +1367,16 @@
    *   'find': the Dig's finds, the Relic lane's odds with no legendary and no Standing Order;
    *   'event': an event's relic, a common unless asked, never a Standing Order.
    * opts: rarity (asked for, else drawn from the odds), not (relics already on the screen; at most one legendary
-   * goes on a screen), affinity (weight by the tags you hold). A rarity with nothing left falls to the next one
-   * down, then up. Rares rotate: one dealt is not dealt again until every other rare you may hold has been. Each
-   * legendary is dealt once a descent, and once you hold one every legendary chance halves. Returns a relic id, or
-   * null when nothing is left. */
+   * goes on a screen), affinity (weight by the tags you hold), keepShare (with a rarity asked for: keep it with the
+   * chance its share gives, else fall to the next rarity down; the master's legendary card). A rarity with nothing
+   * left falls to the next one down, then up. Rares and legendaries rotate: one dealt is not dealt again until every
+   * other you may hold has been.
+   * Stacking (docs/STACKING.md 4.2): a relic you hold may be offered again. Each relic weighs relicWeight (its base
+   * times STACK_FADE a copy held, LEGEND_TAKEN for a legendary while you hold another, 0 when a copy would change
+   * nothing), and each rarity's odds are weighed by its share, the sum of its relics' weights over the sum of their
+   * bases: every copy held cuts that relic's own chance by a fifth, in a pool of one or of fourteen. With nothing held
+   * every weight and share is 1, and the draw is the one it always was. Returns a relic id, or null when nothing is
+   * left. */
   function relicDraw(run, source, opts) {
     opts = opts || {};
     drawState(run);
@@ -1290,33 +1386,47 @@
     const legOnScreen = not.some(id => C.RELICS[id] && C.RELICS[id].rarity === 'legendary');
     const noLegend = !reward || legOnScreen;
     const noOrders = source === 'find' || source === 'event';
-    const open = r => relicPool(run, r).filter(id => not.indexOf(id) < 0 && !(noOrders && C.RELICS[id].order) &&
-      !(r === 'legendary' && (noLegend || run.legendsOffered.indexOf(id) >= 0)));
+    const held = opts.affinity ? heldTags(run) : null;
+    const base = id => (held ? affinity(run, id, held) : 1);
+    const open = r => relicPool(run, r).filter(id => not.indexOf(id) < 0 && !(noOrders && C.RELICS[id].order) && !(r === 'legendary' && noLegend));
+    // A rarity's share: what its open relics weigh now over what they would weigh with nothing held (1 when it is empty).
+    const share = r => {
+      const pool = open(r);
+      let w = 0, b = 0;
+      for (const id of pool) { b += base(id); w += relicWeight(run, id, base(id)); }
+      return b > 0 ? w / b : 1;
+    };
     let want = opts.rarity;
+    const rank = r => C.RARITIES.indexOf(r);
     if (!want) {
       const odds = (C.RELIC_ODDS[source === 'find' ? 'lane' : source] || C.RELIC_ODDS.lane)[act], w = {};
-      C.RARITIES.forEach((r, i) => { w[r] = odds[i]; });
-      w.legendary = noLegend ? 0 : w.legendary * (heldLegend(run) ? C.LEGEND_TAKEN : 1);
+      C.RARITIES.forEach((r, i) => { w[r] = odds[i] * share(r); });
+      if (noLegend) w.legendary = 0;
       want = pickWeighted(run, w);
+    } else if (opts.keepShare) {
+      // The master's legendary card: a legendary you hold is kept as often as its share says, else a rare comes.
+      const sh = share(want);
+      if (sh < 1 && rand(run) >= sh) want = C.RARITIES[Math.max(0, rank(want) - 1)];
     }
-    const rank = r => C.RARITIES.indexOf(r);
     if (reward && run.pity.rare >= C.PITY_RARE && rank(want) < rank('rare')) want = 'rare';
     const i = rank(want);
     const order = [want].concat(C.RARITIES.slice(0, Math.max(0, i)).reverse(), C.RARITIES.slice(i + 1)).filter(r => !(noLegend && r === 'legendary'));
-    const held = opts.affinity ? heldTags(run) : null;
     for (const r of order) {
-      let pool = open(r);
+      let pool = open(r).filter(id => relicWeight(run, id, base(id)) > 0);
       if (!pool.length) continue;
-      if (r === 'rare') {
-        const fresh = pool.filter(id => run.raresOffered.indexOf(id) < 0);
+      if (r === 'rare' || r === 'legendary') {
+        const list = r === 'rare' ? 'raresOffered' : 'legendsRound';
+        const fresh = pool.filter(id => run[list].indexOf(id) < 0);
         if (fresh.length) pool = fresh;
-        else run.raresOffered = run.raresOffered.filter(id => pool.indexOf(id) < 0);   // every one offered: the rotation begins again
+        else run[list] = run[list].filter(id => pool.indexOf(id) < 0);   // every one offered: the rotation begins again
       }
-      let id;
-      if (held) { const w = {}; for (const x of pool) w[x] = affinity(run, x, held); id = pickWeighted(run, w); }
-      else id = pool[Math.floor(rand(run) * pool.length)];
+      const w = {};
+      let plain = !held;
+      for (const x of pool) { w[x] = relicWeight(run, x, base(x)); if (w[x] !== 1) plain = false; }
+      // Every weight 1 (nothing held, no affinity): the uniform pick it always was.
+      const id = plain ? pool[Math.floor(rand(run) * pool.length)] : pickWeighted(run, w);
       if (r === 'rare') run.raresOffered.push(id);
-      if (r === 'legendary') run.legendsOffered.push(id);
+      if (r === 'legendary') { run.legendsRound.push(id); run.legendsOffered.push(id); }
       if (reward) run.pity.rare = rank(r) >= rank('rare') ? 0 : run.pity.rare + 1;
       return id;
     }
@@ -1376,12 +1486,13 @@
     }
     if (kind === 'boss') {
       const a = relic('master1', { affinity: true });
-      // A legendary as often as the floor says (half as often once you hold one); and if none has been offered by
-      // the end of Floor II, Floor III's master deals one (legendary pity).
+      // A legendary as often as the floor says; and if none has been offered by the end of Floor II, Floor III's
+      // master deals one (legendary pity). The legendary card keeps its legendary as often as the rarity's share says
+      // (relicDraw's keepShare: a held one fades, another halves while you hold one; docs/STACKING.md 4.2).
       drawState(run);
-      let leg = rand(run) < C.MASTER_LEGENDARY[Math.max(0, Math.min(C.MASTER_LEGENDARY.length, run.act) - 1)] * (heldLegend(run) ? C.LEGEND_TAKEN : 1);
+      let leg = rand(run) < C.MASTER_LEGENDARY[Math.max(0, Math.min(C.MASTER_LEGENDARY.length, run.act) - 1)];
       if (run.act === C.LEGEND_PITY_FLOOR && !run.legendsOffered.length) leg = true;
-      const b = relic('master3', { rarity: leg ? 'legendary' : 'rare', not: a ? [a.id] : [] });
+      const b = relic('master3', { rarity: leg ? 'legendary' : 'rare', keepShare: leg, not: a ? [a.id] : [] });
       return [a, Object.assign(gifted(run, 3), { lane: 'recruit' }), b].filter(Boolean).concat(refits());
     }
     const recruit = Object.assign(unitOffers(run, 1)[0], { lane: 'recruit' });
@@ -1432,7 +1543,7 @@
     if (!u) return GONE;
     if ((run.parts || 0) < 3) return 'Needs 3 parts';
     if (o.what === 'rank') return promoteWhy(u);
-    return gainWhy(u.type, u.quirks, o.what === 'armour' ? 'steady' : 'quick');
+    return gainWhy(u.type, u.quirks, o.what === 'armour' ? 'steady' : 'quick', abilityMultOf(run));
   }
   const GONE = 'That piece is no longer with you';
   /* Why an offer cannot be taken now, or null: a promotion, a teaching, a retraining or a refit whose piece is gone
@@ -1449,7 +1560,7 @@
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') return null;
     if (o.kind === 'promote') return u ? promoteWhy(u, run, o.to != null ? o.to : undefined) : GONE;
-    if (o.kind === 'teach') return !u ? GONE : (C.QUIRKS[o.q] && (C.QUIRKS[o.q].tier || 1) > TEACH_MAX) ? 'Teach gives common and uncommon abilities only' : gainWhy(u.type, u.quirks, o.q);
+    if (o.kind === 'teach') return !u ? GONE : (C.QUIRKS[o.q] && (C.QUIRKS[o.q].tier || 1) > TEACH_MAX) ? 'Teach gives common and uncommon abilities only' : gainWhy(u.type, u.quirks, o.q, abilityMultOf(run));
     if (o.kind === 'retrain') return retrainWhy(run, u);
     if (o.kind === 'refit') return refitWhy(run, o);
     return null;
@@ -1542,25 +1653,43 @@
     const units = SHOP_SLOTS.map(sl => unitOffers(run, 1, ABILITY_CHANCE.shop, sl.types)[0]).map(price);
     units.push(price(Object.assign(gifted(run, run.act >= 3 ? 2 : 1), { slot: 'specialist' })));
     const relics = relicOffers(run).map(o => Object.assign(o, { price: priceOf(run, C.RELICS[o.id].price) }));
-    const provisions = shuffled(run, provisionPool(run)).slice(0, C.PROVISION_SHELF).map(id => ({ kind: 'relic', id, provision: true, price: provisionPrice(run, id) }));
+    const provisions = provisionShelf(run).map(id => ({ kind: 'relic', id, provision: true, price: provisionPrice(run, id) }));
     run.pending = { units, relics, provisions, sold: [] };
     run.screen = 'shop';
   }
-  // The provisions this visit's shelf may show: not held, open by floor, the Witch Bottle once a descent.
+  // The provisions this visit's shelf may show: those open by floor, held or not (docs/STACKING.md 4.2), save one
+  // whose next copy would change nothing.
   function provisionPool(run) {
-    return Object.keys(C.PROVISIONS).filter(id => C.RELICS[id] && run.relics.indexOf(id) < 0 && (run.act || 1) >= (C.PROVISIONS[id].floorMin || 1) &&
-      !(id === 'witch_bottle' && run.bottleBroken));
+    return Object.keys(C.PROVISIONS).filter(id => C.RELICS[id] && (run.act || 1) >= (C.PROVISIONS[id].floorMin || 1) && relicWeight(run, id) > 0);
   }
+  /* The shelf: C.PROVISION_SHELF provisions drawn by weight without replacement (each copy held fades one by
+   * STACK_FADE), so it never shows one twice. With nothing held, the shuffle it always was. */
+  function provisionShelf(run) {
+    const pool = provisionPool(run);
+    if (pool.every(id => relicWeight(run, id) === 1)) return shuffled(run, pool).slice(0, C.PROVISION_SHELF);
+    const out = [];
+    while (out.length < C.PROVISION_SHELF) {
+      const w = {};
+      for (const id of pool) if (out.indexOf(id) < 0) w[id] = relicWeight(run, id);
+      if (!Object.keys(w).length) break;
+      out.push(pickWeighted(run, w));
+    }
+    return out;
+  }
+  /* A provision's price on this floor, less the run's discount. The Witch Bottle's grows by half again for every
+   * bottle had this descent (run.bottlesBought): 110, 165, 250, 370..., rounded to 5 (docs/STACKING.md 8.2). */
   function provisionPrice(run, id) {
     const pr = C.PROVISIONS[id].price, act = Math.max(1, run.act || 1) - 1;
-    return priceOf(run, Array.isArray(pr) ? pr[Math.min(pr.length - 1, act)] : pr);
+    let p = Array.isArray(pr) ? pr[Math.min(pr.length - 1, act)] : pr;
+    if (id === 'witch_bottle' && run.bottlesBought > 0) p = Math.round(p * Math.pow(C.BOTTLE_RISE, run.bottlesBought) / 5) * 5;
+    return priceOf(run, p);
   }
   function priceOf(run, base) { return Math.round(base * (1 - (effects(run).run.discount || 0))); }
   const SERVICES = {
     rest: { name: 'A night at the inn', text: 'Recover 12 sanity.', price: 30 },
     promote: { name: 'Training', text: 'Promote one piece a rank.', price: C.PROMOTE_PRICE },
     teach: { name: 'A tutor', text: 'Teach one piece one of two abilities (common or uncommon).', price: C.TEACH_PRICE },
-    cleanse: { name: 'Cleansing rite', text: 'Remove the Marked curse from a piece.', price: 25 },
+    cleanse: { name: 'Cleansing rite', text: 'Remove one Mark from a piece.', price: 25 },
   };
   /* The two abilities a piece is offered to learn here (camp Study, the trader's tutor): rolled once a visit for
    * each piece and kept on the screen, so asking again shows the same two. They are rolled for the piece's role
@@ -1577,7 +1706,7 @@
     p.study = p.study || {};
     p.studyType = p.studyType || {};
     if (!p.study[uid] || (p.studyType[uid] && p.studyType[uid] !== u.type)) { p.study[uid] = teachChoices(run, u); p.studyType[uid] = u.type; }
-    return p.study[uid].filter(q => !gainWhy(u.type, u.quirks, q));
+    return p.study[uid].filter(q => !gainWhy(u.type, u.quirks, q, abilityMultOf(run)));
   }
   function buy(run, what, arg, choice) {
     const p = run.pending;
@@ -1596,7 +1725,13 @@
     if (what === 'rest') { sanity(run, 12); text = 'You sleep without dreaming. Mostly.'; }
     if (what === 'promote') { const r = promote(run, arg, false, choice); if (!r) return null; if (p.study) delete p.study[arg]; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
     if (what === 'teach') { if (studyChoices(run, arg).indexOf(choice) < 0) return null; text = teach(run, arg, choice); if (!text) return null; (p.taught = p.taught || []).push(arg); }
-    if (what === 'cleanse') { const u = run.army.find(x => x.uid === arg); if (!u || u.quirks.indexOf('marked') < 0) return null; u.quirks = u.quirks.filter(q => q !== 'marked'); text = `Your ${C.label('player', u.type)} is no longer watched.`; }
+    // Cleanse takes away one Mark, at its price per Mark (docs/STACKING.md 4.3).
+    if (what === 'cleanse') {
+      const u = run.army.find(x => x.uid === arg), i = u ? u.quirks.lastIndexOf('marked') : -1;
+      if (i < 0) return null;
+      u.quirks.splice(i, 1);
+      text = u.quirks.indexOf('marked') < 0 ? `Your ${C.label('player', u.type)} is no longer watched.` : `One Mark is lifted from your ${C.label('player', u.type)}; the house still watches it.`;
+    }
     silver(run, -price);
     return text;
   }
@@ -1678,7 +1813,8 @@
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
     bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyBeliefs, endFight,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
-    relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionPrice, doctrineGives, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
+    relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
+    takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventOf, eventOptions, eventChoose, eventDone, quickFight,
   };

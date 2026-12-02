@@ -573,7 +573,7 @@
     // other side keeps "one of these two is the revealed rank" (a zone), what it knew of both, and the partner rule
     // itself (neither is a trap or the Volume: opts.known). It differs from the Burglars' sleight, which never
     // touches a revealed piece.
-    defineRule({ id: 'counterintel', seen: 'all', uses: m => (m.counterintel ? 1 : 0) });
+    defineRule({ id: 'counterintel', seen: 'all', uses: m => Engine.copies(m, 'counterintel') });
     const CI_NOT = ['mine', 'banner'];
     // The partner stands within two squares, counting steps (roguelike pass 5, bot stage: beside it alone, the bot
     // found a partner in under a fight in five; within two, in one in three; HANDOFF.md).
@@ -619,34 +619,42 @@
       if (ctx.side === side && m && m.on < now) fx.memo(side, key, m.later && m.later.on >= now ? m.later : null);
     };
 
+    // The ready traps of a Covered Pit memo: { ids, on } since save version 6, { id, on } before (docs/STACKING.md 3.5).
+    const pitIds = m => (m ? (Array.isArray(m.ids) ? m.ids : m.id != null ? [m.id] : []) : []);
     // Covered Pit: once a fight, when one of the holder's traps destroys an attacker, on the holder's next turn it may
     // trade places, unseen, with an unmoved hidden piece of the holder's beside it (never another trap or the Volume;
     // no disguise). The other side's notes are rewritten over the trap and every piece beside it that it sees as
     // unmoved and hidden: at least one of them is a trap, and what it knew of them is kept where true of all.
     defineRule({
-      id: 'coveredPit', seen: 'all', uses: m => (m.coveredPit ? 1 : 0),
+      id: 'coveredPit', seen: 'all', uses: m => Engine.copies(m, 'coveredPit'),
       on: {
         attackResolved(s, ctx, side, fx) {
           const q = ctx.defender;
           if (!q || q.owner !== side || q.type !== 'mine' || ctx.result !== 'defender' || s.phase !== 'battle') return;
           if (!(Engine.usesLeft(s, side, 'coveredPit') > 0)) return;
-          fx.memo(side, 'coveredPit', { id: q.id, on: nextTurn(s, side) });
+          // The memo holds a list of ready traps (docs/STACKING.md 3.5); one copy readies the latest trap, as ever.
+          fx.memo(side, 'coveredPit', { ids: [q.id], on: nextTurn(s, side) });
         },
         turnEnd: lapse('coveredPit'),
       },
     });
     Engine.defineTrade({
       id: 'coveredPit', held: m => !!m.coveredPit, trap: true,
-      used: (s, side, t, fx) => fx.memo(side, 'coveredPit', null),
+      used(s, side, t, fx) {
+        const m = s.memo[side] && s.memo[side].coveredPit, ids = m ? pitIds(m).filter(id => id !== t.a) : [];
+        fx.memo(side, 'coveredPit', ids.length ? { ids, on: m.on } : null);
+      },
       targets(view, side) {
         const m = readyOn(view, side, 'coveredPit');
         if (!m || !(Engine.usesLeft(view, side, 'coveredPit') > 0)) return [];
-        const a = view.pieces.find(p => p.id === m.id);
-        if (!a || !a.alive || a.owner !== side || a.type !== 'mine') return [];
         const out = [];
-        for (const [dr, dc] of Engine.DIRS) {
-          const b = Engine.pieceAt(view, a.r + dr, a.c + dc);
-          if (partnerOk(b, side)) out.push(tradeTarget('coveredPit', a.id, b.id, true), tradeTarget('coveredPit', a.id, b.id, false));
+        for (const id of pitIds(m)) {
+          const a = view.pieces.find(p => p.id === id);
+          if (!a || !a.alive || a.owner !== side || a.type !== 'mine') continue;
+          for (const [dr, dc] of Engine.DIRS) {
+            const b = Engine.pieceAt(view, a.r + dr, a.c + dc);
+            if (partnerOk(b, side)) out.push(tradeTarget('coveredPit', a.id, b.id, true), tradeTarget('coveredPit', a.id, b.id, false));
+          }
         }
         return out;
       },
@@ -661,7 +669,7 @@
     // other side's notes are rewritten over every piece it sees as unmoved and hidden, wherever the Volume stands, so
     // the set tells nothing of its square. The one Volume relocation a fight (Engine.trade counts it). A Volume the
     // tide has shown stays where it is.
-    defineRule({ id: 'elasticDefense', seen: 'all', uses: m => (m.elasticDefense ? 1 : 0) });
+    defineRule({ id: 'elasticDefense', seen: 'all', uses: m => Engine.copies(m, 'elasticDefense') });
     Engine.defineTrade({
       id: 'elasticDefense', held: m => !!m.elasticDefense, volume: true,
       targets(view, side) {
@@ -736,7 +744,7 @@
     // exactly n of them). Rows, not halves: the Volume always stands on its back row, so the count never points at
     // its side of the board. The surveying 3 is revealed (the act shows what it is), and the turn passes.
     defineAction({
-      id: 'survey', key: 'Y', kind: 'turn', uses: m => (m.survey ? 1 : 0),
+      id: 'survey', key: 'Y', kind: 'turn', uses: m => Engine.copies(m, 'survey'),
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].survey || 0) > 0,
       targets: (view, side) => mine(view, side).filter(p => p.type === 'sapper').map(p => p.id).sort(),
       apply(s, side, id, fx) {
@@ -812,7 +820,8 @@
           const killer = ctx.killer ? ctx.killer.id : null, at = [p.r, p.c];
           if (!dispatchCands(s, side, at, killer).length) return;
           const on = nextTurn(s, side), cur = s.memo && s.memo[side] && s.memo[side].lastDispatch;
-          const add = m => ({ list: (m && m.on === on ? m.list : []).concat([{ at, killer }]), on });
+          // Each runner's word is one entry with the sights it has left (`left`: one, at one copy).
+          const add = m => ({ list: (m && m.on === on ? m.list : []).concat([{ at, killer, left: 1 }]), on });
           // A chance live this turn stays while its turn lasts; one readied in the holder's own turn waits for the next.
           const live = cur && cur.on < on && cur.on === ((s.moves && s.moves[side]) || 0) && s.turn === side;
           if (cur && cur.on === on) fx.memo(side, 'lastDispatch', Object.assign({}, cur, add(cur)));
@@ -837,7 +846,9 @@
       apply(s, side, t, fx) {
         const m = s.memo[side].lastDispatch, d = m.list[t.k], q = Engine.byId(s, t.at);
         fx.reveal(q.id, 'rule');
-        const list = m.list.filter((x, i) => i !== t.k);
+        // A word with sights left stays; its last sight spends it (an entry saved before version 6 has one).
+        const list = [];
+        m.list.forEach((x, i) => { if (i !== t.k) list.push(x); else if ((x.left || 1) > 1) list.push(Object.assign({}, x, { left: x.left - 1 })); });
         fx.memo(side, 'lastDispatch', list.length ? Object.assign({}, m, { list }) : m.later || null);
         return { rule: 'lastDispatch', ids: [q.id], data: { kind: 'dispatch', type: q.type, at: d.at.slice() } };
       },
@@ -861,9 +872,9 @@
         afterMove(s, ctx, side, fx) {
           if (s.phase !== 'battle' || !s.mods[side].turnedEye || Engine.eyesTurner(s) !== side) return;
           const o = opponent(side), m = s.memo && s.memo[side] && s.memo[side].turnedEye;
-          const shut = ((m && m.closed) || []).map(e => e.slice()), taken = [], out = [];
+          const seen = Engine.eyeSeen(m), sights = Engine.eyeSights(s, side), taken = [], out = [];
           for (const [r, c] of s.eyes || []) {
-            if (shut.some(e => e[0] === r && e[1] === c)) continue;
+            if ((seen[r + ',' + c] || 0) >= sights) continue;
             const beside = [];
             for (const [dr, dc] of Engine.DIRS) {
               const q = Engine.inBounds(s, r + dr, c + dc) && Engine.pieceAt(s, r + dr, c + dc);
@@ -873,11 +884,11 @@
             const q = beside.find(x => ctx.mover && x.id === ctx.mover.id) || beside.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
             taken.push(q.id);
             fx.reveal(q.id, 'eye');
-            shut.push([r, c]);
+            seen[r + ',' + c] = (seen[r + ',' + c] || 0) + 1;
             out.push({ ids: [q.id], data: { kind: 'sight', at: [r, c], type: q.type } });
           }
           if (!out.length) return;
-          fx.memo(side, 'turnedEye', { closed: shut });
+          fx.memo(side, 'turnedEye', { seen });
           return out;
         },
       },
@@ -949,7 +960,7 @@
       return out;
     };
     defineAction({
-      id: 'fortify', key: 'J', kind: 'turn', uses: m => (m.fortify ? 1 : 0),
+      id: 'fortify', key: 'J', kind: 'turn', uses: m => Engine.copies(m, 'fortify'),
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].fortify || 0) > 0,
       // { by: the 3, r, c, raise: true (a barricade on an empty square) | false (a lake, shelving or barricade cleared) }.
       targets(view, side) {
@@ -985,7 +996,7 @@
     // the odds on screen, the AI and the bot all see it. It is spent on the attack it decided, a draw-back included
     // (the circle held, and was seen).
     defineRule({
-      id: 'saltCircle', seen: 'all', uses: m => (m.saltCircle ? 1 : 0),
+      id: 'saltCircle', seen: 'all', uses: m => Engine.copies(m, 'saltCircle'),
       combat: {
         stage: 'salt',
         active: (o, att, def) => def === 'banner' && !!(o.defMods && o.defMods.saltCircle) && !!(o.defUses && o.defUses.saltCircle > 0),
