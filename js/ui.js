@@ -185,6 +185,21 @@
     if ((f.next || []).indexOf(r) >= 0) return `<span class="rime next" title="Frozen next turn">${spr('mk_rime_next', '', '')}</span>`;
     return '';
   }
+  /* The stage 2 and 3 ordeals' marks on a token (docs/ORDEALS.md 3.4 to 3.27), each from public facts only: your rested
+   * pieces' hourglass (Weary Feet), the ridden piece's bridle ring (the Rider), the hand-cart on the two the horrors
+   * swapped (Moving Day), and on a shown horror its cut stitch (The First Stitch). */
+  function ordMarks(g, p) {
+    if (!g || g.phase !== 'battle' || !p || !p.alive) return '';
+    const m = g.memo && g.memo[p.owner];
+    if (!m) return '';
+    let h = '';
+    if (m.rested && m.rested.indexOf(p.id) >= 0 && g.mods[p.owner].ord_wearyFeet) h += `<span class="omark rest" title="Resting: it moved last turn">${spr('mk_rest', '', '')}</span>`;
+    const R = Engine.riderNow && Engine.riderNow(g, p.owner);
+    if (R && R.id === p.id) h += `<span class="omark ride" title="Ridden: it must make this turn's first move">${spr('mk_ridden', '', '')}</span>`;
+    if (m.swapped && m.swapped.turn === g.turnCount && g.turn === p.owner && m.swapped.ids.indexOf(p.id) >= 0) h += `<span class="omark cart" title="Moved by the horrors on moving day">${spr('mk_swap', '', '')}</span>`;
+    if (m.struck && m.struck[p.id] && (p.owner === 'player' || p.revealed)) h += `<span class="omark thread" title="Its stitch is cut: the next blow finishes it">${spr('mk_struck', '', '')}</span>`;
+    return h;
+  }
   const unitOf = p => run && run.army && p && p.unit ? run.army.find(u => u.uid === p.unit) : null;
   const sq = rc => Engine.squareName(game(), rc[0], rc[1]);
   const pl = (side, t) => C.label(side, t);
@@ -989,6 +1004,8 @@
       const lead = `Your ${pl('player', A)} attacked ${at}: ${what}.`;
       if (r === 'capture') return { text: `Your ${pl('player', A)} seized the ${E('banner')} on ${at}.`, cls: 'good' };
       if (r === 'withdrew') return { text: `${lead} Your ${nm('player', A)} would have lost, and draws back${ev.attack.bySteel ? ' on your Steel' : ev.attack.byLantern ? ' by the Lantern' : ''}. Both are revealed.`, cls: 'eld' };
+      // The First Stitch: nothing falls, and both stand where they were.
+      if (r === 'held') return { text: `${lead} ${(ev.attack.by || []).indexOf('firstStitch') >= 0 && INFO[D].mover ? 'It is stitched, and stands; your ' + nm('player', A) + ' stands its ground.' : 'Your ' + nm('player', A) + ' is stitched, and stands its ground.'} Both are revealed.`, cls: 'eld' };
       if (r === 'attacker' && D === 'mine') return { text: `Your ${pl('player', A)} knows a forgery: the ${E('mine')} on ${at} is unmade.`, cls: 'good' };
       if (D === 'mine') return { text: `Your ${pl('player', A)} reached for a ${E('mine')} on ${at}${martyr ? ', and took it down with her' : '. Its bite was the end of it'}.`, cls: martyr ? 'warn' : 'bad' };
       if (r === 'attacker') return { text: `${lead} It’s destroyed.`, cls: 'good' };
@@ -999,6 +1016,7 @@
     const was = ev.wasRevealed ? '' : ` It was ${articleFor(nm('enemy', A))} ${pl('enemy', A)}.`;
     if (r === 'capture') return { text: `${who} took your ${P('banner')} on ${at}.${was}`, cls: 'bad' };
     if (r === 'withdrew') return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} It would have lost, and draws back. Both are revealed.`, cls: 'eld' };
+    if (r === 'held') return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} It would have fallen, but it is stitched, and stands where it was. Both are revealed.`, cls: 'eld' };
     if (r === 'attacker' && D === 'mine') return { text: `${who} went round your ${P('mine')} on ${at} by the corners.${was}`, cls: 'bad' };
     if (r === 'attacker') return { text: `${who} attacked your ${pl('player', D)} on ${at}.${was} Your ${nm('player', D)} was destroyed.`, cls: 'bad' };
     if (D === 'mine') return { text: `${who} stepped on your ${P('mine')} on ${at} and was held there for good.${was}`, cls: 'good' };
@@ -1049,6 +1067,7 @@
     const r = ev.attack.result, mine = ev.side === 'player';
     const won = (r === 'attacker' || r === 'capture') === mine;
     if (r === 'withdrew') return { word: 'Drawn back', cls: 'eld' };
+    if (r === 'held') return { word: 'Stitched', cls: 'eld' };
     if (r === 'both') return { word: 'Both fall', cls: 'warn' };
     if (r === 'capture') return { word: mine ? 'Seized!' : 'Taken!', cls: mine ? 'good' : 'bad' };
     if (ev.attack.defType === 'mine' && r !== 'attacker') return { word: 'Trapped', cls: mine ? 'bad' : 'good' };
@@ -1206,7 +1225,7 @@
         await sAnim(A, [{ transform: p3, easing: 'cubic-bezier(.3,.8,.5,1)' }, { transform: `translate(${dx}px,${dy - 6}px)`, offset: .45, easing: 'ease-in' },
           { transform: `translate(${dx}px,${dy}px) scale(1.1,.88)`, offset: .75, easing: 'ease-out' }, { transform: `translate(${dx}px,${dy}px)` }], 200);
         if (!SCENE.skip) fxPixels(ra.left + ra.width / 2, ra.top + ra.height * .84, ['#857b6c', '#5c4e3c'], 6, s * .3);
-      } else if (res === 'withdrew') {
+      } else if (res === 'withdrew' || res === 'held') {
         await sAnim(A, [{ transform: p3 }, { transform: 'translate(0,-6px)' }, { transform: 'none' }], 170, 'cubic-bezier(.3,1.4,.6,1)');
       } else if (res === 'defender') {
         await sAnim(D, [{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], 130, 'ease-out');
@@ -1728,6 +1747,9 @@
     const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
     const tile = (kind, r, c, n) => FT ? S.url(`t_f${floor}_${kind}_${(r * 7 + c * 3 + (r * c) % 5) % n}`) : S.url(kind === 'floor' ? 't_floor_' + ((r * 7 + c * 3) % 6) : 't_water');
     const isEye = (r, c) => (g.eyes || []).some(([er, ec]) => er === r && ec === c);
+    const candles = (g.phase !== 'deploy' && g.mods.player.ord_candles && g.memo && g.memo.player && g.memo.player.candles) || [];
+    const habits = {};
+    if (g.phase === 'deploy' && g.mods.player.ord_oldHabits) for (const e of g.oldSetup || []) habits[e.r + ',' + e.c] = { k: e.k, title: e.k.charAt(0) === 'r' ? 'rank ' + e.k.slice(1) : e.k === 'mine' ? 'a trap' : 'your Lullaby' };
     // An Eye is drawn shut under the Hand Mirror (while it is not turned), and once a turned Eye has seen.
     const turner = Engine.eyesTurner(g), open = Engine.openEyes(g);
     const eyeShut = (r, c) => turner ? !open.some(([er, ec]) => er === r && ec === c) : !!g.mods.player.mirror;
@@ -1790,6 +1812,11 @@
         let inner = '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}</span>`;
+        // Candles for the Dead: a candle stub where a horror fell (public).
+        if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
+        // Old Habits: in deployment, the pale mark of what stood on a square last fight (your own setup, your own view).
+        const hab = g.phase === 'deploy' ? habits[r + ',' + c] : null;
+        if (hab) inner += `<span class="habit" title="Last fight: ${esc(hab.title)}">${hab.k.charAt(0) === 'r' ? esc(hab.k.slice(1)) : unitSpr('player', hab.k)}</span>`;
         const p = Engine.pieceAt(g, r, c);
         const tr = trailAt(r, c);
         if (tr) inner += `<span class="trail ${tr}" aria-hidden="true"></span>`;
@@ -1974,11 +2001,12 @@
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
       // An ordeal's marks (docs/ORDEALS.md D-art): the chalk "fights as" numeral, and the Frost's rime.
-      const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type);
+      const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type) + ordMarks(g, p);
       return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr('player', p.type)}${rk}${badges}${belief}${ord}</div>`;
     }
     const badge = (mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
-    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
+    // A shown horror's ordeal marks: what it fights at (the Glutton's meals), its cut stitch.
+    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}</div>`;
     // A horror you know by a rule of your own (the Jemmy's peek): its kind shows on it, faintly, while it stays hidden.
     const fk = (g.facts && g.facts.player && g.facts.player[p.id]) || [];
     const only = fk.length === TYPES.length - 1 ? TYPES.find(t => fk.indexOf(t) < 0) : null;
@@ -2786,7 +2814,7 @@
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
         <h3>Masters and their ordeals</h3>
-        <ul><li>A master may bring an <b>ordeal</b>: one rule of its own that bends the whole fight, dealt from its deck when the descent sets out. It is printed with its plaque on the floor’s map from its first room, at the top of the lineup and above the board, and whole in Fight rules (T). It takes the place of what the master did asleep; its doctrine and its wake stay. No ordeal comes twice in one descent. A master whose deck holds none yet keeps its old twist.</li>
+        <ul><li>A master may bring an <b>ordeal</b>: one rule of its own that bends the whole fight, dealt from its deck when the descent sets out. It is printed with its plaque on the floor’s map from its first room, at the top of the lineup and above the board, and whole in Fight rules (T). It takes the place of what the master did asleep; its doctrine and its wake stay. No ordeal comes twice in one descent.</li>
           ${ordealHowto()}</ul>
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, drag one onto another to swap them). An empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. Every action has a button. Your setup is remembered from fight to fight: in the lineup, Fight (F) starts at once, Arrange (R) lets you change it first. Right-click the board, or click outside a box, to cancel.</li>
@@ -2987,7 +3015,7 @@
     const back = Engine.drawsBack(g, sel, 'defender'), backTie = Engine.drawsBack(g, sel, 'both');
     const word = t => {
       const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
-      return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : [backTie ? 'draws back' : 'both fall', 'amb'];
+      return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : r === 'held' ? ['is stitched: nothing falls', 'amb'] : [backTie ? 'draws back' : 'both fall', 'amb'];
     };
     // Pincer's note, only where a tie could happen (q known to be of sel's rank, or one of its candidates) and only
     // where the engine gives that tie to you by Pincer: a horror that wins ties too (a doctrine's Steady) leaves
@@ -3004,7 +3032,7 @@
     if (!b || mode === 'off') return '';
     if (mode === 'odds') {
       const o = Deduce.attackOdds(sel.type, b.probs, oddsOpts(sel, q));
-      return `${head}<p>Win <b class="good">${pct(o.win)}</b> · lose <b class="bad">${pct(o.lose)}</b> · both fall <b class="amb">${pct(o.tie)}</b></p>`;
+      return `${head}<p>Win <b class="good">${pct(o.win)}</b> · lose <b class="bad">${pct(o.lose)}</b> · both fall <b class="amb">${pct(o.tie)}</b>${o.held > 0 ? ` · stitched <b class="amb">${pct(o.held)}</b>` : ''}</p>`;
     }
     return `${head}<ul class="vs">${b.cands.map(t => { const [w, c] = word(t); return `<li>${esc(nm('enemy', t))}: <b class="${c}">${w}</b></li>`; }).join('')}</ul>`;
   }

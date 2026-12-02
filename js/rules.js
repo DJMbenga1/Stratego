@@ -1889,6 +1889,384 @@
       },
     });
 
+
+    /* ---------- The ordeals, stage 2: the fight's arithmetic (docs/ORDEALS.md 3.3 to 3.21) ----------
+     * Each reads only public facts (the kind, squares, the turn, the memo's marks: meals, skins, ebbs, struck, fought),
+     * so the engine, the odds on screen, the horrors' view and Deduce agree. None touches a relic; the Heavy Coat
+     * reads abilities: one rank for each copy an ability counts as (Engine.quirkN: the Copying Press counts as it
+     * says, "as if each had learned it twice"), curses aside (docs/STACKING.md). */
+    const memoOf = (s, side, key) => (s.memo && s.memo[side] && s.memo[side][key]) || null;
+    const others = side => Engine.opponent(side);
+    const near4 = (s, r, c) => Engine.DIRS.map(([dr, dc]) => [r + dr, c + dc]).filter(([a, b]) => Engine.inBounds(s, a, b));
+    // Out of Place (the Tall Curator): the holder's pieces fight k ranks lower where the fight is fought on the other
+    // side's two back rows (the defender's square), never below 1. byFight: the AI builds such fights whole.
+    defineRule({
+      id: 'outOfPlace', mod: 'ord_outOfPlace', seen: 'all', byFight: true,
+      rank: (s, p, t, r, at, fightAt) => { const q = fightAt || at; return q && Engine.inZone(s, others(p.owner), q[0], q[1]) ? r - (ordParams(s, p.owner, 'outOfPlace').k || 1) : r; },
+    });
+    // The Brand (the Watchman): one rank of the holder's is misfiled: it fights as 1 (the rest, its lost work and
+    // abilities, is the engine's: Engine.branded). The rank is dealt with the descent (params.rank, 'mine' for traps).
+    defineRule({ id: 'brand', mod: 'ord_brand', seen: 'all', rank: (s, p, t, r) => (Engine.branded(s.mods[p.owner], t) ? 1 : r) });
+    // The Pretender (the Mourner): the holder's highest rank with a living mover (by the public counts) fights as 1.
+    // Harsh: the two highest.
+    defineRule({
+      id: 'pretender', mod: 'ord_pretender', seen: 'all',
+      rank: (s, p, t, r) => { const top = Engine.liveRanksPublic(s, p.owner).slice(0, ordParams(s, p.owner, 'pretender').crowns || 1); return top.indexOf(INFO[t].rank) >= 0 ? 1 : r; },
+      on: {
+        // When the last of the crowned rank falls, the crown passes: told to both sides.
+        killed(s, ctx, side) {
+          const p = ctx.piece;
+          if (p.owner !== side || !INFO[p.type] || !INFO[p.type].mover) return;
+          const live = Engine.liveRanksPublic(s, side), was = INFO[p.type].rank;
+          if (live.indexOf(was) >= 0 || !live.length || live[0] > was) return;
+          return { ids: [], data: { kind: 'crown', from: was, to: live[0] } };
+        },
+      },
+    });
+    // The Heavy Coat (the Unpicker): one rank lower for each ability a piece holds, by its count (curses aside).
+    const coatOf = (s, p) => {
+      let n = 0;
+      const seen = {};
+      for (const q of p.quirks || []) { if (seen[q] || Engine.isCurse(q)) continue; seen[q] = 1; n += Engine.quirkN(s, p, q); }
+      return n;
+    };
+    Engine.coatOf = coatOf;
+    defineRule({ id: 'heavyCoat', mod: 'ord_heavyCoat', seen: 'all', rank: (s, p, t, r) => r - coatOf(s, p) * (ordParams(s, p.owner, 'heavyCoat').k || 1) });
+    // The Glutton (the Lodger): each of the holder's movers that destroys a piece of the other side's fights k ranks
+    // higher for the rest of the fight (memo.fed: { id: meals }, public: a meal happens in a fight, which shows both).
+    // A horror that falls loses its meals; a fed one is never traded or shuffled.
+    defineRule({
+      id: 'glutton', mod: 'ord_glutton', seen: 'all', each: 'piece',
+      rank: (s, p, t, r) => { const f = memoOf(s, p.owner, 'fed'); return f && f[p.id] ? r + f[p.id] * (ordParams(s, p.owner, 'glutton').k || 1) : r; },
+      binds: (s, p) => { const f = memoOf(s, p.owner, 'fed'); return !!(f && f[p.id]); },
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, k = ctx.killer, fed = Object.assign({}, memoOf(s, side, 'fed'));
+          if (p.owner === side) { if (fed[p.id]) { delete fed[p.id]; fx.memo(side, 'fed', fed); } return; }
+          if (!k || k.owner !== side || !k.alive || !INFO[k.type] || !INFO[k.type].mover) return;
+          fed[k.id] = (fed[k.id] || 0) + 1;
+          fx.memo(side, 'fed', fed);
+          return { ids: [k.id, p.id], data: { kind: 'meal', n: fed[k.id] } };
+        },
+      },
+    });
+    // Skin for Skin (the Restorer): a mover of the holder's that destroys one of the other side's movers and stands
+    // takes that mover's fighting rank for the rest of the fight (memo.skin: { id: rank }, public). Binding.
+    defineRule({
+      id: 'skinForSkin', mod: 'ord_skinForSkin', seen: 'all', each: 'piece',
+      rank: (s, p, t, r) => { const k = memoOf(s, p.owner, 'skin'); return k && k[p.id] != null ? k[p.id] : r; },
+      binds: (s, p) => { const k = memoOf(s, p.owner, 'skin'); return !!(k && k[p.id] != null); },
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, k = ctx.killer;
+          if (p.owner === side || !INFO[p.type] || !INFO[p.type].mover || !k || k.owner !== side || !k.alive || !INFO[k.type].mover) return;
+          const skin = Object.assign({}, memoOf(s, side, 'skin')), was = Engine.rankOf(s, k, k.type), to = Engine.rankOf(s, p, p.type);
+          skin[k.id] = to;
+          fx.memo(side, 'skin', skin);
+          return { ids: [k.id, p.id], data: { kind: 'skin', from: was, to } };
+        },
+      },
+    });
+    // The Ebb (the Climber): at the end of every nth round, each mover of the holder's that has not yet fought (memo
+    // fought: attacked, was attacked, drew back, met a trap) sinks one rank (memo.ebb: { id: n }), never below 1.
+    defineRule({
+      id: 'ebb', mod: 'ord_ebb', seen: 'all',
+      rank: (s, p, t, r) => { const e = memoOf(s, p.owner, 'ebb'); return e && e[p.id] ? r - e[p.id] : r; },
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const f = Object.assign({}, memoOf(s, side, 'fought'));
+          let n = 0;
+          for (const q of [ctx.attacker, ctx.defender]) if (q && q.owner === side && !f[q.id]) { f[q.id] = 1; n++; }
+          if (n) fx.memo(side, 'fought', f);
+        },
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side === side || s.phase !== 'battle') return;
+          const n = ordParams(s, side, 'ebb').n || 8;
+          if (s.turnCount % n !== 0) return;
+          const f = memoOf(s, side, 'fought') || {}, e = Object.assign({}, memoOf(s, side, 'ebb')), ids = [];
+          for (const q of s.pieces) if (q.owner === side && q.alive && INFO[q.type] && INFO[q.type].mover && !f[q.id]) { e[q.id] = (e[q.id] || 0) + 1; ids.push(q.id); }
+          if (!ids.length) return;
+          fx.memo(side, 'ebb', e);
+          return { ids, data: { kind: 'ebb', n: ids.length } };
+        },
+      },
+    });
+    // The First Stitch (the Restorer): each of the holder's movers of rank min to 7 is stitched once: the first fight
+    // that would destroy it leaves it standing ('held' where it alone would fall; the other piece alone falls where both
+    // would). Its unstruck pieces carry the flag (memo.struck: { id: 1 }, public: only a fight strikes, and shows both).
+    const stitchMin = (o, side) => { const m = side === 'att' ? o.attMods : o.defMods, v = m && m.ord_firstStitch; return (v && typeof v === 'object' && v.min) || 5; };
+    const stitchable = (t, min) => !!(INFO[t] && INFO[t].mover && INFO[t].rank >= min);
+    defineRule({
+      id: 'firstStitch', mod: 'ord_firstStitch', seen: 'all',
+      flag: { name: 'stitch', of: (s, p) => { const k = memoOf(s, p.owner, 'struck'); return !(k && k[p.id]); } },
+      combat: {
+        stage: 'stitch',
+        active: o => !!((o.attFlags && o.attFlags.stitch) || (o.defFlags && o.defFlags.stitch)),
+        apply(r, att, def, o) {
+          if (o.defFlags && o.defFlags.stitch && stitchable(def, stitchMin(o, 'def'))) {
+            if (r === 'attacker') return 'held';
+            if (r === 'both') return 'defender';
+          }
+          if (o.attFlags && o.attFlags.stitch && stitchable(att, stitchMin(o, 'att'))) {
+            if (r === 'defender') return 'held';
+            if (r === 'both') return 'attacker';
+          }
+          return r;
+        },
+      },
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          if (!ctx.by || ctx.by.indexOf('firstStitch') < 0) return;
+          const q = [ctx.attacker, ctx.defender].find(x => x && x.owner === side);
+          if (!q) return;
+          fx.memo(side, 'struck', Object.assign({}, memoOf(s, side, 'struck'), { [q.id]: 1 }));
+          return { ids: [q.id], data: { kind: 'stitched', held: ctx.result === 'held' } };
+        },
+      },
+    });
+    // Close Quarters (the Mourner): when two pieces whose fighting ranks are k or fewer apart (but not equal) fight,
+    // both fall; a strike holds, and so does Ironclad on the higher of the two. Both sides alike.
+    const ordOf = (o, id) => (o.attMods && o.attMods['ord_' + id]) || (o.defMods && o.defMods['ord_' + id]);
+    const ordP = (o, id) => { const v = ordOf(o, id); return v && typeof v === 'object' ? v : {}; };
+    defineRule({
+      id: 'closeQuarters', mod: 'ord_closeQuarters', seen: 'all',
+      combat: {
+        stage: 'close',
+        active: o => !!ordOf(o, 'closeQuarters'),
+        apply(r, att, def, o, X) {
+          if (!INFO[att].mover || !INFO[def].mover || X.strike || r === 'capture') return r;
+          const gap = Math.abs(X.ra - X.rd);
+          if (gap < 1 || gap > (ordP(o, 'closeQuarters').k || 1)) return r;
+          if ((X.ra > X.rd ? X.ironA : X.ironD) > 0) return r;
+          return 'both';
+        },
+      },
+    });
+    // The Lesser Hand (the Moth-Mother): a piece that attacks one k or more ranks above it wins. Ironclad (the stage
+    // after) and an engine refuse it, as they refuse the strike. Both sides alike.
+    defineRule({
+      id: 'lesserHand', mod: 'ord_lesserHand', seen: 'all',
+      combat: {
+        stage: 'exception',
+        active: o => !!ordOf(o, 'lesserHand'),
+        apply(r, att, def, o, X) {
+          if (!INFO[att].mover || !INFO[def].mover || X.engine) return r;
+          return X.rd - X.ra >= (ordP(o, 'lesserHand').k || 4) ? 'attacker' : r;
+        },
+      },
+    });
+    // Wet Powder (the Vigil): a trap of the holder's stops only an attacker fighting below min; one of min or more clears
+    // it, as a 3 does (Barbed, the stage after, still bites).
+    defineRule({
+      id: 'wetPowder', mod: 'ord_wetPowder', seen: 'all',
+      combat: {
+        stage: 'iron',
+        active: o => !!(o.defMods && o.defMods.ord_wetPowder),
+        apply(r, att, def, o, X) {
+          const v = o.defMods.ord_wetPowder, min = (v && typeof v === 'object' && v.min) || 5;
+          return def === 'mine' && r === 'defender' && INFO[att].mover && X.ra >= min ? 'attacker' : r;
+        },
+      },
+    });
+
+    /* ---------- The ordeals, stage 3: moves and sight (docs/ORDEALS.md 3.4 to 3.27) ---------- */
+    // Weary Feet (the Tall Curator): a piece of the holder's that moved in its last turn (or its last two, harsh) rests
+    // this one (memo.rested: the ids, public: everyone saw them move). A gate: it gives way when nothing else can move.
+    defineRule({
+      id: 'wearyFeet', mod: 'ord_wearyFeet', seen: 'all',
+      gate: (s, p) => { const r = memoOf(s, p.owner, 'rested'); return !(r && r.indexOf(p.id) >= 0); },
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side !== side || s.phase !== 'battle') return;
+          const k = ordParams(s, side, 'wearyFeet').turns || 1;
+          const now = ((s.movedThisTurn && s.movedThisTurn[side]) || []).filter((id, i, l) => l.indexOf(id) === i);
+          const hist = [now].concat(memoOf(s, side, 'restHist') || []).slice(0, k);
+          fx.memo(side, 'restHist', hist);
+          fx.memo(side, 'rested', [].concat(...hist).filter((id, i, l) => l.indexOf(id) === i));
+        },
+      },
+    });
+    // No Retreat (the Follower): a move of the holder's may not end nearer its own back row than it began (harsh:
+    // forward only, but along the back row).
+    defineRule({
+      id: 'noRetreat', mod: 'ord_noRetreat', seen: 'all',
+      gate: (s, p, move) => {
+        const fwd = p.owner === 'player' ? -1 : 1, d = (move.r - p.r) * fwd;
+        if (ordParams(s, p.owner, 'noRetreat').forward) return d > 0 || (d === 0 && p.r === Engine.backRow(s, p.owner));
+        return d >= 0;
+      },
+    });
+    // The Undertow (the Unpicker): while a piece of the holder's that has moved (any piece, harsh) stands beside one of
+    // the other side's, its move must be an attack, by any piece. Public facts only (moved, squares), so a walking trap
+    // compels as any piece does. When it has no attack at all the undertow gives way, and each hidden piece of its
+    // beside one of the other side's is known to have had no attack: not a mover, unless it may be resting, held or
+    // Hollow (the Order's tide-mark), when nothing is sure.
+    const besideFoe = (s, p) => near4(s, p.r, p.c).some(([r, c]) => { const q = Engine.pieceAt(s, r, c); return q && q.alive && q.owner !== p.owner; });
+    const compelled = (s, side) => {
+      const any = !!ordParams(s, side, 'undertow').any;
+      for (const q of s.pieces) if (q.owner === side && q.alive && (any || q.moved) && besideFoe(s, q)) return true;
+      return false;
+    };
+    Engine.undertowOn = compelled;
+    defineRule({
+      id: 'undertow', mod: 'ord_undertow', seen: 'all',
+      gate: (s, p, move) => !!move.attack || !compelled(s, p.owner),
+      holdsTurn: (s, side) => compelled(s, side),
+      lapse: (s, side) => ({
+        out(s2, q) {
+          if (s2.turnCount % 2 === 0 || (s2.mods[side] && s2.mods[side].drowned) || Engine.heldNow(s2, q) || Engine.heldDown(s2, q) || !besideFoe(s2, q)) return [];
+          return Engine.TYPES.filter(t => INFO[t].mover);
+        },
+      }),
+    });
+    // The Rider (the Mare): before the holder's move on every nth round the other side chooses, from its own view, one
+    // of the holder's pieces marked moved with an empty square or a foe beside it (Engine.CHOOSERS.pickPuppet); the
+    // first move of that turn must be that piece's (memo.rider: { id, turn }, public). If it cannot move, the turn is
+    // free and the ridden piece is shown (the other side would read why).
+    const riderNow = (s, side) => {
+      const R = memoOf(s, side, 'rider');
+      if (!R || R.turn !== s.turnCount || s.turn !== side || ((s.movedThisTurn && s.movedThisTurn[side]) || []).length) return null;
+      const q = Engine.byId(s, R.id);
+      return q && q.alive ? R : null;
+    };
+    Engine.riderNow = riderNow;
+    // The pieces the other side may choose, on its view: the holder's that it sees marked moved, with an empty square
+    // or one of its own beside them.
+    const puppets = (v, side) => v.pieces.filter(q => q.owner === side && q.alive && q.moved && near4(v, q.r, q.c).some(([r, c]) => {
+      if (Engine.isLake(v, r, c)) return false;
+      const x = Engine.pieceAt(v, r, c);
+      return !x || x.owner !== side;
+    }));
+    Engine.puppets = puppets;
+    defineRule({
+      id: 'rider', mod: 'ord_rider', seen: 'all',
+      gate: (s, p) => { const R = riderNow(s, p.owner); return !R || R.id === p.id; },
+      holdsTurn: (s, side) => !!riderNow(s, side),
+      lapse: (s, side) => { const R = riderNow(s, side); return R ? { reveal: [R.id] } : {}; },
+      binds: (s, p) => { const R = riderNow(s, p.owner); return !!(R && R.id === p.id); },
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side === side || s.phase !== 'battle') return;
+          const next = s.turnCount + 1, n = ordParams(s, side, 'rider').n || 3;
+          if (next % n !== 0) return;
+          const v = Engine.viewFor(s, others(side)), cands = puppets(v, side).map(q => q.id);
+          if (!cands.length) return;
+          let id = Engine.CHOOSERS.pickPuppet ? Engine.CHOOSERS.pickPuppet(v, side) : null;
+          if (cands.indexOf(id) < 0) id = cands[0];
+          fx.memo(side, 'rider', { id, turn: next });
+          return { ids: [id], data: { kind: 'ridden', turn: next } };
+        },
+      },
+    });
+    // Moving Day (the Lodger): before the holder's move on every nth round the other side swaps two of the holder's
+    // pieces that stand side by side, chosen from its own view (Engine.CHOOSERS.pickSwap). Not a move: neither is marked.
+    const swapPairs = (v, side) => {
+      const out = [];
+      for (const a of v.pieces) {
+        if (a.owner !== side || !a.alive) continue;
+        for (const [r, c] of [[a.r + 1, a.c], [a.r, a.c + 1]]) { const b = Engine.inBounds(v, r, c) && Engine.pieceAt(v, r, c); if (b && b.owner === side && b.alive) out.push([a.id, b.id]); }
+      }
+      return out;
+    };
+    Engine.swapPairs = swapPairs;
+    defineRule({
+      id: 'movingDay', mod: 'ord_movingDay', seen: 'all', depth: 1,
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side === side || s.phase !== 'battle') return;
+          const next = s.turnCount + 1, n = ordParams(s, side, 'movingDay').n || 4;
+          if (next % n !== 0) return;
+          const v = Engine.viewFor(s, others(side)), pairs = swapPairs(v, side);
+          if (!pairs.length) return;
+          let pr = Engine.CHOOSERS.pickSwap ? Engine.CHOOSERS.pickSwap(v, side) : null;
+          if (!pr || !pairs.some(x => (x[0] === pr[0] && x[1] === pr[1]) || (x[0] === pr[1] && x[1] === pr[0]))) pr = pairs[0];
+          fx.swap(pr[0], pr[1]);
+          fx.memo(side, 'swapped', { ids: pr.slice(), turn: next });
+          return { ids: pr.slice(), data: { kind: 'swap', turn: next } };
+        },
+      },
+    });
+    // Seen Is Spent (the Sleeper): at the end of the other side's move on every nth round, the holder's highest face-up
+    // mover of rank min or more falls with no killer (among equals, the one nearest the other side's back row, then the
+    // leftmost). Printed rank: nobody chooses, nothing is drawn.
+    const spentNext = (s, side) => {
+      const min = ordParams(s, side, 'seenIsSpent').min || 5, far = Engine.backRow(s, others(side));
+      let best = null;
+      for (const q of s.pieces) {
+        if (q.owner !== side || !q.alive || !q.revealed || !INFO[q.type] || !INFO[q.type].mover || INFO[q.type].rank < min) continue;
+        const k = [-INFO[q.type].rank, Math.abs(q.r - far), q.c];
+        if (!best || k[0] < best.k[0] || (k[0] === best.k[0] && (k[1] < best.k[1] || (k[1] === best.k[1] && k[2] < best.k[2])))) best = { q, k };
+      }
+      return best ? best.q : null;
+    };
+    Engine.spentNext = spentNext;
+    defineRule({
+      id: 'seenIsSpent', mod: 'ord_seenIsSpent', seen: 'all', depth: 1,
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side === side || s.phase !== 'battle') return;
+          if (s.turnCount % (ordParams(s, side, 'seenIsSpent').n || 6) !== 0) return;
+          const q = spentNext(s, side);
+          if (!q) return;
+          fx.slay(q.id, null, 'spent');
+          return { ids: [q.id], data: { kind: 'spent', type: q.type } };
+        },
+      },
+    });
+    // Old Habits (the Watchman): a piece of the holder's set where a piece of its rank (a mover), or of its kind (a trap,
+    // the Volume), stood at the start of its last fight (or its last three, harsh) starts this fight face up. The old
+    // setups are s.oldSetup (the run's record, in no view: the horrors are never given it). No face is put on such a
+    // piece (Engine.unmaskable).
+    const habitKey = t => (INFO[t] && INFO[t].mover ? 'r' + INFO[t].rank : t);
+    const habitOf = (s, p) => (s.oldSetup || []).some(e => e && e.r === p.r && e.c === p.c && e.k === habitKey(p.type));
+    Engine.habitOf = habitOf;
+    defineRule({
+      id: 'oldHabits', mod: 'ord_oldHabits', seen: 'all', depth: 1,
+      noMask: habitOf,
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const out = [];
+          for (const q of s.pieces) if (q.owner === side && q.alive && !q.revealed && habitOf(s, q)) { fx.reveal(q.id, 'start'); out.push({ ids: [q.id], data: { kind: 'habit' } }); }
+          return out;
+        },
+      },
+    });
+    // Family Likeness (the Sleeper): when a piece of the holder's is shown, every hidden piece of its rank is shown with
+    // it (both 2s share a rank, and both 1s; harsh: the ranks either side too). Engine.reveal asks it, as one volley.
+    defineRule({
+      id: 'familyLikeness', mod: 'ord_familyLikeness', seen: 'all',
+      alsoReveals(s, p) {
+        if (!INFO[p.type] || !INFO[p.type].mover) return [];
+        const r = INFO[p.type].rank, w = ordParams(s, p.owner, 'familyLikeness').spread || 0;
+        return s.pieces.filter(q => q !== p && q.owner === p.owner && q.alive && !q.revealed && INFO[q.type] && INFO[q.type].mover && Math.abs(INFO[q.type].rank - r) <= w).map(q => q.id);
+      },
+    });
+    // Candles for the Dead (the Moth-Mother): where a piece of the other side's falls a candle is set (the square it
+    // attacked from, if it fell attacking), and it burns all fight (memo.candles, public); after every move each hidden
+    // piece of the holder's on a candle or within radius of one is shown. The Hand Mirror shuts them, as it shuts the
+    // Eyes. Not an Eye: no sanity.
+    defineRule({
+      id: 'candles', mod: 'ord_candles', seen: 'all', each: 'piece', depth: 1,
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (p.owner === side) return;
+          const at = ctx.attacked === false && ctx.from ? ctx.from : [p.r, p.c], list = (memoOf(s, side, 'candles') || []).slice();
+          if (list.some(x => x[0] === at[0] && x[1] === at[1])) return;
+          list.push([at[0], at[1]]);
+          fx.memo(side, 'candles', list);
+          return { ids: [p.id], data: { kind: 'candle', at: at.slice() } };
+        },
+        afterMove(s, ctx, side, fx) {
+          const list = memoOf(s, side, 'candles');
+          if (!list || !list.length || (s.mods[side] && s.mods[side].mirror)) return;
+          const rad = ordParams(s, side, 'candles').radius || 1, ids = [];
+          for (const q of s.pieces) if (q.owner === side && q.alive && !q.revealed && list.some(x => Math.abs(x[0] - q.r) + Math.abs(x[1] - q.c) <= rad)) { fx.reveal(q.id, 'rule'); ids.push(q.id); }
+          if (ids.length) return { ids, data: { kind: 'lit' } };
+        },
+      },
+    });
+
     return Engine;
   };
 });

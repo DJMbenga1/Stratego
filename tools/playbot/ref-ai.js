@@ -252,7 +252,10 @@
       if (!h) {
         h = Engine.fightHalf(view, p, null, attacking, { type: type || undefined, at: at || undefined, gone: gone || undefined });
         const ck = p.owner + '|' + h.quirks.join(',') + '|' + h.steady.join(',') + '|' + (h.tie ? h.tie.n + h.tie.by : '') + '|' +
-          (attacking ? 's' + (p.steam || 0) : 'b' + (p.barbs != null ? p.barbs : ''));
+          (attacking ? 's' + (p.steam || 0) : 'b' + (p.barbs != null ? p.barbs : '')) +
+          // (The ordeals pass: the cache key holds what a half reads under an ordeal, its fighting ranks and its marks,
+          // so the yardstick's cache never serves one half's outcome for another. Its play is unchanged.)
+          (h.ranks ? '|r' + Engine.TYPES.map(t => h.ranks[t] || 0).join('.') : '') + (h.flags ? '|f' + Object.keys(h.flags).sort().join(',') : '');
         let uid = G.intern.get(ck);
         if (uid == null) { uid = G.intern.size; G.intern.set(ck, uid); }
         h.uid = uid;

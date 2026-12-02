@@ -113,7 +113,9 @@ test('the host is a prefix of one build: more strength only adds or raises a hor
         // Within the budget, unless at the floor's minimum.
         // A master's ordeal (docs/ORDEALS.md 2.5, the ordeals pass): the lineup is priced at the rank it fights at
         // under the Looking-Glass, and the host is eased by the ordeal's weight.
-        const S = uids.reduce((a, uid) => a + Run.unitStrength(run.army.find(u => u.uid === uid), f.ordeals), 0), d = run.depth >= 1 ? C.DEPTH_S : 0;
+        // (The Pretender crowns the lineup's highest rank, so a unit is priced against the lineup's kinds.)
+        const lineupKinds = uids.reduce((a, uid) => { const t = run.army.find(u => u.uid === uid).type; a[t] = (a[t] || 0) + 1; return a; }, { banner: 1 });
+        const S = uids.reduce((a, uid) => a + Run.unitStrength(run.army.find(u => u.uid === uid), f.ordeals, lineupKinds), 0), d = run.depth >= 1 ? C.DEPTH_S : 0;
         const H = Math.min(Math.round(S * C.SCALE_S[f.host.kind][act - 1]) + d, S + C.OVER_S[f.host.kind][act - 1] + d) - C.EMPTY_S * (C.CAP - n) - Run.ordealEase(f.ordeals);
         // (A kept assassin may match a step that adds one: allow for those the lineup's 7s keep.)
         const kept = uids.filter(uid => run.army.find(u => u.uid === uid).type === 'warlord').length;

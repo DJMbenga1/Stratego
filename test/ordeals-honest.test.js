@@ -27,6 +27,11 @@ const Run = require('../js/run.js');
 const K = require('./ai-kit.js');
 
 const ORDS = { frost: { floor: 3, boss: 'vigil' }, lookingGlass: { floor: 3, boss: 'follower' }, pinning: { floor: 6, boss: 'mare' }, turningGlass: { floor: 6, boss: 'sleeper' } };
+// Stages 2 and 3 (docs/ORDEALS.md 4.9): each over four fights, one for each expedition, the floor's layouts in turn.
+const MORE = { outOfPlace: 'curator', wearyFeet: 'curator', oldHabits: 'watchman', brand: 'watchman', firstStitch: 'restorer', skinForSkin: 'restorer', glutton: 'lodger', movingDay: 'lodger',
+  wetPowder: 'vigil', noRetreat: 'follower', closeQuarters: 'mourner', pretender: 'mourner', heavyCoat: 'unpicker', undertow: 'unpicker', ebb: 'climber', lesserHand: 'mothmother',
+  candles: 'mothmother', familyLikeness: 'sleeper', seenIsSpent: 'sleeper', rider: 'mare' };
+for (const [id, boss] of Object.entries(MORE)) ORDS[id] = { floor: C.BOSSES[boss].act, boss, few: true };
 const PARTIES = [{ start: 'grandarmy' }, { start: 'burglars' }, { start: 'asylum' }, { start: 'dig', relics: ['counterintelligence', 'shell_game'] }];
 
 function ordealFight(id, party, layout, seed) {
@@ -39,8 +44,10 @@ function ordealFight(id, party, layout, seed) {
   run.pos = run.map.rows[2][0].id; Run.enterNode(run, run.map.rows[3][0].id);
   run.fight.board = layout;
   Run.lockLineup(run);
-  // The Burglars wear their faces (masks: as many as their count allows).
   const g = run.fight.game;
+  // Old Habits: half your pieces stand where their ranks stood "last fight" (s.oldSetup, in no view).
+  if (id === 'oldHabits') g.oldSetup = g.pieces.filter((p, i) => p.owner === 'player' && i % 2 === 0).map(p => ({ r: p.r, c: p.c, k: Engine.INFO[p.type].mover ? 'r' + Engine.INFO[p.type].rank : p.type }));
+  // The Burglars wear their faces (masks: as many as their count allows).
   const rng = Engine.makeRng(seed * 31 + 7);
   for (const p of g.pieces.filter(q => q.owner === 'player' && q.type !== 'banner')) {
     const faces = Engine.TYPES.filter(t => t !== p.type && Engine.canMask(g, p, t));
@@ -64,7 +71,7 @@ function check(g, label) {
     if (!faces) for (const p of g.pieces) if (p.owner === opp && p.alive && !p.revealed && !(d.pieces[p.id] && d.pieces[p.id].probs[p.type] > 0)) bad(`${obs} gives ${p.id} (${p.type}) no weight (relaxed ${d.dropped})`);
     // 2. The whitelist; the bag of a draw in no view; one's own ruled facts only.
     for (const k of Object.keys(v)) if (!Engine.VIEW_TOP.includes(k)) bad(`view key ${k}`);
-    if ('ordealBag' in v || 'ruleRng' in v || 'rngState' in v) bad('a secret in a view');
+    if ('ordealBag' in v || 'ruleRng' in v || 'rngState' in v || 'oldSetup' in v) bad('a secret in a view');
     assert.deepEqual(v.ruled, JSON.parse(JSON.stringify(g.ruled[obs] || {})));
     // 6. Every ruled fact has its reason.
     for (const id in g.ruled[obs]) { const why = (g.ruledWhy[obs][id] || []).reduce((a, w) => a.concat(w.out), []); for (const t of g.ruled[obs][id]) if (!why.includes(t)) bad(`${obs}'s ruled ${t} on ${id} has no reason`); }
@@ -138,13 +145,14 @@ for (const id of Object.keys(ORDS)) {
     assert.equal(layouts.length, 3);
     let tot = { lapses: 0, ruled: 0, saves: 0, actions: 0, fights: 0 };
     PARTIES.forEach((party, pi) => layouts.forEach((layout, li) => {
-      const r = play(id, party, layout, 100 + pi * 10 + li, 70);
+      if (ORDS[id].few && li !== pi % 3) return;
+      const r = play(id, party, layout, 100 + pi * 10 + li, ORDS[id].few ? 60 : 70);
       for (const k of ['lapses', 'ruled', 'saves', 'actions']) tot[k] += r[k];
       tot.fights++;
     }));
     if (process.env.ORDEAL_TELL) console.log(id, JSON.stringify(tot));
-    assert.equal(tot.fights, 12);
-    assert.ok(tot.saves >= 12, 'reloads were checked');
+    assert.equal(tot.fights, ORDS[id].few ? 4 : 12);
+    assert.ok(tot.saves >= tot.fights, 'reloads were checked');
     assert.ok(tot.actions > 0, 'actions were taken');
     // The gates taught the horrors something, all of it true (checked after every move).
     if (id === 'frost' || id === 'pinning') assert.ok(tot.ruled > 0, `${id}: the moves taught the horrors (${tot.ruled})`);

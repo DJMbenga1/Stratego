@@ -13,7 +13,10 @@ const Run = require('../js/run.js');
 const K = require('./ai-kit.js');
 const { INFO, TYPES } = Engine;
 const MOVERS = TYPES.filter(t => INFO[t].mover);
-const BUILT = ['frost', 'lookingGlass', 'pinning', 'turningGlass'];
+// Built: the owner's four (stage 1) and the rank, combat, movement and sight ordeals (stages 2 and 3); the Drowning
+// Vault and Turncoats are stage 4's.
+const BUILT = ['frost', 'lookingGlass', 'pinning', 'turningGlass', 'outOfPlace', 'wearyFeet', 'oldHabits', 'brand', 'firstStitch', 'skinForSkin', 'glutton', 'movingDay',
+  'wetPowder', 'noRetreat', 'closeQuarters', 'pretender', 'heavyCoat', 'undertow', 'ebb', 'lesserHand', 'candles', 'familyLikeness', 'seenIsSpent', 'rider'];
 
 /* A small position (ai-kit's 6x6, no water) with an ordeal on the player's side, the player to move. */
 function ordPos(id, params, player, enemy, opts) {
@@ -88,20 +91,21 @@ test('dealing: one built ordeal of each dealt master\'s deck, on a stream of its
       if (d.second) { assert.ok(Run.ordealPairOk(d.id, d.second, run.bosses[act])); assert.ok(!firsts.includes(d.second) || d.second !== d.id); }
     }
     assert.equal(new Set(firsts).size, firsts.length, 'no ordeal twice in one descent');
-    if (run.bosses[3] === 'vigil') assert.equal(run.ordeals[3].id, 'frost');
-    if (run.bosses[3] === 'follower') assert.equal(run.ordeals[3].id, 'lookingGlass');
-    if (run.bosses[3] === 'follower' && run.bosses[4] === 'unpicker') assert.equal(run.ordeals[4].id, null, 'the Looking-Glass is not dealt twice');
-    if (run.bosses[6] === 'sleeper') assert.equal(run.ordeals[6].id, 'turningGlass');
-    if (run.bosses[6] === 'mare') assert.equal(run.ordeals[6].id, 'pinning');
+    // (Stages 2 and 3 built every ordeal of every deck but the Drowning Vault's and Turncoats', so every master deals one.)
+    for (const act of Object.keys(C.BOSS_POOL)) assert.ok(run.ordeals[act].id, `${seed} floor ${act} has an ordeal`);
+    if (run.ordeals[3].id === 'lookingGlass' && run.bosses[4] === 'unpicker') assert.notEqual(run.ordeals[4].id, 'lookingGlass', 'the Looking-Glass is not dealt twice');
+    if (run.bosses[5] === 'climber') assert.equal(run.ordeals[5].id, 'ebb', 'Turncoats is not built yet');
+    if (run.bosses[6] === 'mare') assert.ok(['pinning', 'rider'].includes(run.ordeals[6].id), 'the Drowning Vault is not built yet');
   }
-  assert.deepEqual([...seen[3]].sort(), ['frost', 'lookingGlass']);
-  assert.deepEqual([...seen[6]].sort(), ['pinning', 'turningGlass']);
+  assert.deepEqual([...seen[3]].sort(), ['frost', 'lookingGlass', 'noRetreat', 'wetPowder']);
+  assert.deepEqual([...seen[6]].sort(), ['familyLikeness', 'pinning', 'rider', 'seenIsSpent', 'turningGlass']);
+  assert.deepEqual([...seen[4]].sort(), ['closeQuarters', 'heavyCoat', 'lookingGlass', 'pretender', 'undertow']);
   // A floor's master set by hand (a test, the bot) is dealt for afresh, from its own deck.
   const run = Run.newRun({ seed: 5 });
   run.bosses[3] = 'vigil';
-  assert.equal(Run.ordealsFor(run, 3)[0].id, 'frost');
+  assert.ok(C.BOSSES.vigil.deck.includes(Run.ordealsFor(run, 3)[0].id));
   run.bosses[3] = 'follower';
-  assert.equal(Run.ordealsFor(run, 3)[0].id, 'lookingGlass');
+  assert.ok(C.BOSSES.follower.deck.includes(Run.ordealsFor(run, 3)[0].id));
 });
 
 test('a master with an ordeal: its asleep twists go, its doctrine and wake stay; a master with none keeps its old twist', () => {
@@ -463,7 +467,7 @@ test('the Terrors\' hooks (built as data, off until the Terrors pass): a second 
 });
 
 test('Fight rules and the box: the ordeal heads the horrors\' rules with its plaque and its live state', () => {
-  const run = K.fightRun(41, { floor: 3, kind: 'boss', boss: 'vigil' });
+  const run = K.fightRun(41, { floor: 3, kind: 'boss', boss: 'vigil', ordeal: 'frost' });
   Run.lockLineup(run); Run.beginFight(run);
   const g = run.fight.game;
   const R = C.rulesInForce({ g, startId: run.startId, relics: run.relics, boss: C.BOSSES.vigil, act: 3 });

@@ -219,11 +219,13 @@ test('depth: each level adds its rule', () => {
   // Depth 1: one more horror mover in a fight than at depth 0, on the same seed.
   const a = fightAt(5, 2, []), b = (() => { const run = Run.newRun({ seed: 5, depth: 1 }); run.act = 2; run.newFloor = false; run.map.rows[0][0].kind = 'fight'; Run.enterNode(run, run.map.rows[0][0].id); Run.lockLineup(run); return run; })();
   assert.ok(movers(b.fight.game, 'enemy') >= movers(a.fight.game, 'enemy'));
-  // Depth 3: the masters' twists come sooner.
+  // Depth 3: the masters' twists come sooner. (Since the ordeals' stages 2 and 3 every master brings an ordeal, which
+  // takes the place of its asleep twists: the wake's twists and an ordeal that counts turns come a turn sooner.)
   const r3 = Run.newRun({ seed: 6, depth: 3 });
-  r3.act = 2; r3.newFloor = false; r3.bosses[2] = 'restorer';
+  r3.act = 2; r3.newFloor = false; r3.bosses[2] = 'lodger'; r3.ordeals[2] = { id: 'movingDay', second: null, boss: 'lodger' };
   r3.pos = r3.map.rows[2][0].id; Run.enterNode(r3, r3.map.rows[3][0].id); Run.lockLineup(r3);
-  assert.equal(r3.fight.game.twists[0].every, C.BOSSES.restorer.twists[0].every - 1);
+  assert.equal(r3.fight.game.wake.twists[0].every, C.BOSSES.lodger.wake.twists[0].every - 1);
+  assert.equal(r3.fight.game.mods.player.ord_movingDay.n, C.ORDEALS.movingDay.params.n - 1);
 });
 
 

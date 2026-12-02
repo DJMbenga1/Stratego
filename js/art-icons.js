@@ -884,4 +884,282 @@
       '.....',
     ] },
   });
+
+  /* The stage 2 and 3 ordeals' plaques (docs/ORDEALS.md D-art): the same violet enamel in a brass rim, one emblem each,
+   * and their markers on tokens and squares. */
+  const OP = { w: '#e8dfc6', p: '#a08f6a', s: '#4b4559', K: '#07060b', G: '#9aa0ad', R: '#b0303a', B: '#7fb0d0', b: '#3d6a8a', O: '#e8a23a', Y: '#f2d36b', T: '#b08a5a' };
+  Object.assign(D, {
+    // Out of Place: a shelf-mark card, its number struck through.
+    o_outOfPlace: plaque([
+      'wwwwwwwwww',
+      'wwwsssswww',
+      'wwwswwwwww',
+      'wwwssswwww',
+      'RRRRRRRRRR',
+      'wwwwwwswww',
+      'wwwwwwswww',
+      'wwwssssww.',
+      'wwwwwwwww.',
+    ], OP),
+    // Weary Feet: an iron hourglass.
+    o_wearyFeet: plaque([
+      '.GGGGGGG..',
+      '..swwws...',
+      '...sws....',
+      '....s.....',
+      '...sps....',
+      '..spppp...',
+      '.GGGGGGG..',
+    ], OP),
+    // Old Habits: a dashed square with the pale numeral that stood there.
+    o_oldHabits: plaque([
+      'pp.pp.pp..',
+      'p.......p.',
+      '...www....',
+      'p....w..p.',
+      '....w.....',
+      'p..w....p.',
+      '...www....',
+      'p.......p.',
+      'pp.pp.pp..',
+    ], OP),
+    // The Brand: a catalogue card crossed out by the misfiling stamp.
+    o_brand: plaque([
+      'wwwwwwww..',
+      'wRwwwwRw..',
+      'wwRwwRww..',
+      'wwwRRwww..',
+      'wwwRRwww..',
+      'wwRwwRww..',
+      'wRwwwwRw..',
+      'wwwwwwww..',
+    ], OP),
+    // The First Stitch: a seam held by one cross-stitch.
+    o_firstStitch: plaque([
+      '.w......w.',
+      '..w....w..',
+      'pppppppppp',
+      '...w..w...',
+      '....ww....',
+      '....ww....',
+      '...w..w...',
+      'pppppppppp',
+      '..w....w..',
+    ], OP),
+    // Skin for Skin: a hide patch, stitched round.
+    o_skinForSkin: plaque([
+      '..TTTTT...',
+      '.TwTwTwT..',
+      'TTTTTTTTT.',
+      'TwTTTTTwT.',
+      'TTTTTTTTT.',
+      '.TwTwTwT..',
+      '..TTTTT...',
+    ], OP),
+    // The Glutton: an open jaw.
+    o_glutton: plaque([
+      '.KKKKKKKK.',
+      'KwKwKwKwKK',
+      'KRRRRRRRRK',
+      'KRRRRRRRRK',
+      'KwKwKwKwKK',
+      '.KKKKKKKK.',
+    ], OP),
+    // Moving Day: a hand-cart with a box on it.
+    o_movingDay: plaque([
+      '.......y..',
+      '......y...',
+      '.ppppppy..',
+      '.pwwwwp...',
+      '.pwwwwp...',
+      'yyyyyyy...',
+      '.KK..KK...',
+      '.KK..KK...',
+    ], OP),
+    // Wet Powder: a powder horn with a drip.
+    o_wetPowder: plaque([
+      '......yy..',
+      '.....ywwy.',
+      '....ywwy..',
+      '...ywwy...',
+      '..ywwy....',
+      '.ywy......',
+      '.yy.......',
+      '.B........',
+      '.B........',
+    ], OP),
+    // No Retreat: a single boot print pointing up the board.
+    o_noRetreat: plaque([
+      '...ww.....',
+      '..wwww....',
+      '..wwww....',
+      '..wwww....',
+      '...ww.....',
+      '..........',
+      '...ww.....',
+      '..wwww....',
+      '...ww.....',
+    ], OP),
+    // Close Quarters: two linked iron rings.
+    o_closeQuarters: plaque([
+      '.GGG..GGG.',
+      'G...GG...G',
+      'G...GG...G',
+      'G...GG...G',
+      '.GGG..GGG.',
+    ], OP),
+    // The Pretender: a brass crown.
+    o_pretender: plaque([
+      '.h..h..h..',
+      '.yh.yh.yh.',
+      '.yyyyyyyy.',
+      '.yRyyRyyy.',
+      '.yyyyyyyy.',
+      '.YYYYYYYY.',
+    ], OP),
+    // The Heavy Coat: a coat on its hook, iron weights at its hem.
+    o_heavyCoat: plaque([
+      '....y.....',
+      '...y.y....',
+      '.sssssss..',
+      'sssssssss.',
+      'sss.s.sss.',
+      '.ss.s.ss..',
+      '.ss...ss..',
+      '.GG...GG..',
+      '.GG...GG..',
+    ], OP),
+    // The Undertow: a whorl of water.
+    o_undertow: plaque([
+      '..BBBBB...',
+      '.B.....B..',
+      'B..BBB..B.',
+      'B.B...B.B.',
+      'B.B.B.B.B.',
+      'B..B..B...',
+      '.B...B....',
+      '..BBB.....',
+    ], OP),
+    // The Ebb: the tide going out under a falling line.
+    o_ebb: plaque([
+      'w.........',
+      '.w..w.....',
+      '..ww.w....',
+      '......w...',
+      'BBBBBBBBBB',
+      '.bb..bb..b',
+      'BBBBBBBBBB',
+    ], OP),
+    // The Lesser Hand: a small hand under a large one.
+    o_lesserHand: plaque([
+      '..wwwww...',
+      '.wwwwwww..',
+      '.wwwwwww..',
+      '..wwwww...',
+      '..........',
+      '....pp....',
+      '...pppp...',
+      '...pppp...',
+      '....pp....',
+    ], OP),
+    // Candles for the Dead: a candle stub, lit.
+    o_candles: plaque([
+      '....O.....',
+      '...OYO....',
+      '....O.....',
+      '....K.....',
+      '...www....',
+      '...www....',
+      '...www....',
+      '..ppppp...',
+    ], OP),
+    // Family Likeness: three figures alike (no faces).
+    o_familyLikeness: plaque([
+      '.w..p..w..',
+      'wwwpppwww.',
+      'wwwpppwww.',
+      'wwwpppwww.',
+      '.w..p..w..',
+    ], OP),
+    // Seen Is Spent: a closed eye.
+    o_seenIsSpent: plaque([
+      '..........',
+      '.w......w.',
+      '..wwwwww..',
+      '..s.s.s...',
+    ], OP),
+    // The Rider: a bridle ring.
+    o_rider: plaque([
+      '...yyyy...',
+      '..y....y..',
+      '.y......y.',
+      '.y......y.',
+      '.y......y.',
+      '..y....y..',
+      '...yyyy...',
+      '....ss....',
+      '....ss....',
+    ], { s: '#4b4559' }),
+    // Markers. An iron hourglass on a resting piece (Weary Feet; public).
+    mk_rest: { w: 7, h: 9, outline: '#07060b', pal: { G: '#9aa0ad', w: '#e8dfc6', s: '#4b4559' }, rows: [
+      'GGGGGGG',
+      '.swwws.',
+      '..sws..',
+      '...s...',
+      '..s.s..',
+      '.swwws.',
+      'GGGGGGG',
+      '.......',
+      '.......',
+    ] },
+    // A violet bridle ring round the ridden piece (the Rider; public), drawn the size of the token.
+    mk_ridden: { w: 16, h: 16, pal: { v: '#a04fae', V: '#6b2f78' }, rows: [
+      '.....vvvvvv.....',
+      '...vv......vv...',
+      '..v..........v..',
+      '.v............V.',
+      '.v............V.',
+      'v..............V',
+      'v..............V',
+      'v..............V',
+      'v..............V',
+      'v..............V',
+      'v..............V',
+      '.v............V.',
+      '.v............V.',
+      '..V..........V..',
+      '...VV......VV...',
+      '.....VVVVVV.....',
+    ] },
+    // A small hand-cart on the two pieces moved on moving day.
+    mk_swap: { w: 8, h: 6, outline: '#07060b', pal: { v: '#a04fae', p: '#a08f6a', K: '#24212e' }, rows: [
+      '......v.',
+      'pppppv..',
+      'pvvvp...',
+      'ppppp...',
+      '.K..K...',
+      '........',
+    ] },
+    // A cut violet thread on a struck horror (The First Stitch; drawn only on a shown one).
+    mk_struck: { w: 6, h: 6, outline: '#07060b', pal: { v: '#c070d0' }, rows: [
+      'v.....',
+      '.v....',
+      '..v...',
+      '....v.',
+      '.....v',
+      '......',
+    ] },
+    // A candle stub on a square (Candles for the Dead; public).
+    mk_candle: { w: 5, h: 9, outline: '#07060b', pal: { O: '#e8a23a', Y: '#f2d36b', K: '#07060b', w: '#e8dfc6', p: '#a08f6a' }, rows: [
+      '..O..',
+      '.OYO.',
+      '..O..',
+      '..K..',
+      '.www.',
+      '.www.',
+      '.wwp.',
+      'ppppp',
+      '.....',
+    ] },
+  });
 })(typeof self !== 'undefined' ? self : this);

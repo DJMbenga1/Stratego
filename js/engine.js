@@ -262,6 +262,8 @@
       awake: false, awakeAt: 0, wokeTurn: 0,
       ordeals,                     // public: printed on the floor card, the master's box and Fight rules
       ordealBag: { player: [], enemy: [] },   // a draw's bag (the Frost's ranks), in no view: s.ruleRng draws from it
+      // Old Habits: the squares and ranks of the player's last setups ([{ r, c, k }], k 'r<rank>' or a kind), in no view.
+      oldSetup: Array.isArray(cfg.oldSetup) ? cfg.oldSetup.map(e => ({ r: e.r, c: e.c, k: e.k })) : [],
       ruled: { player: {}, enemy: {} },       // ruled[observer][pieceId] = types a gated move ruled out (movement evidence)
       ruledWhy: { player: {}, enemy: {} },    // ruledWhy[observer][pieceId] = [{ rule, out, data }]: why, for the cards
       falls: { player: {}, enemy: {} },   // falls[side][type]: how many of that side's pieces of a type have fallen (public)
@@ -352,6 +354,11 @@
   // `type` may make that move, from public facts and the moving side's own pieces only).
   const RANK_RULES = [];
   const GATE_RULES = [];
+  // Rules that show more pieces with one (alsoReveals(s, p, cause) -> ids: Family Likeness), asked as a piece is shown.
+  const KIN_RULES = [];
+  // Rules that mark a piece for one fight (flag: { name, of(s, p) -> bool }, from public facts: The First Stitch's
+  // unstruck officers); steadyOf gathers them on the piece's half and decide's stages read o.attFlags / o.defFlags.
+  const FLAG_RULES = [];
   const EVENTS = ['deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
@@ -372,6 +379,8 @@
     if (rule.positional) POS_RULES.push(RULES[rule.id]);
     if (rule.rank) RANK_RULES.push(RULES[rule.id]);
     if (rule.gate) GATE_RULES.push(RULES[rule.id]);
+    if (rule.alsoReveals) KIN_RULES.push(RULES[rule.id]);
+    if (rule.flag) FLAG_RULES.push(RULES[rule.id]);
     return RULES[rule.id];
   }
   /* Who holds a rule on a side: [] (inactive), [null] (the side holds it) or the living pieces that carry it. */
@@ -510,6 +519,8 @@
       // A piece of `side` goes to an empty square without a fight (the Shaft, the Whistle): one step, as far as the
       // marks are concerned. how names it in the 'moved' event.
       shift: (id, r, c, how) => q('shift', id, r, c, how),
+      // Two pieces of one side change squares (Moving Day): not a move, so neither is marked; each keeps its id and marks.
+      swap: (aId, bId) => q('swap', aId, bId),
       // A piece is held (the Restraint): it neither moves nor attacks for its side's next n turns.
       hold: (id, n) => q('hold', id, n),
       // A piece is destroyed outside a fight (the Mob): revealed, then fallen, its killer credited.
@@ -559,6 +570,7 @@
       else if (k === 'spend') { const u = s.uses[a]; if (u && u[b] > 0) u[b]--; }
       else if (k === 'wake') wakeUp(s, a, ev);
       else if (k === 'shift') shiftPiece(s, a, b, c, d, depth, ev);
+      else if (k === 'swap') { const x = byId(s, a), y = byId(s, b); if (x && y && x !== y && x.alive && y.alive) { const r0 = x.r, c0 = x.c; x.r = y.r; x.c = y.c; y.r = r0; y.c = c0; } }
       else if (k === 'fuse') fusePieces(s, a, b, c, depth, ev);
       else if (k === 'steam') { const p = byId(s, a); if (p && p.alive) p.steam = b; }
       else if (k === 'gain') { const u = s.uses[a]; if (u) u[b] = (u[b] || 0) + c; }
@@ -575,7 +587,7 @@
       }
       else if (k === 'hold') { const p = byId(s, a); if (p && p.alive) p.heldTill = Math.max(p.heldTill || 0, ((s.moves && s.moves[p.owner]) || 0) + b); }
     }
-    if (g.effects.some(e => e[0] === 'shift')) { const seen = eyesLook(s); if (seen.length) { ev.eyeSeen = (ev.eyeSeen || []).concat(seen); checkMaskContradictions(s, ev.notes); } }
+    if (g.effects.some(e => e[0] === 'shift' || e[0] === 'swap')) { const seen = eyesLook(s); if (seen.length) { ev.eyeSeen = (ev.eyeSeen || []).concat(seen); checkMaskContradictions(s, ev.notes); } }
     for (const en of g.entries) { if (refused) en.data.refused = refused; ev.fired.push(en); }
   }
   /* Committal (the Asylum): a piece changes sides for the rest of the fight, face up. The counts follow it; what
@@ -713,7 +725,7 @@
     for (const p of [a, b]) {
       if (p.type === 'mine' && !opts.trap) return false;
       if (p.type === 'banner' && !opts.volume) return false;
-      if (!hideable(p)) return false;
+      if (!hideable(p) || bound(s, p)) return false;
     }
     // At most one Volume relocation a fight, from every source together (docs/ROGUELIKE.md 2): only Elastic Defense
     // passes opts.volume, once a fight, and this count (hidden: a feint does not move it) holds the line for any later
@@ -758,6 +770,13 @@
     return true;
   }
 
+  /* A piece no trade, feint or shuffle may move (docs/ORDEALS.md D-trades: a binding mark, Skin for Skin's skin, the
+   * Glutton's meals, the Rider's ridden piece before it moves): any rule its side holds whose binds(s, p) says so.
+   * Read from public marks. */
+  function bound(s, p) {
+    for (const id of RULE_ORDER) { const ru = RULES[id]; if (ru.binds && holders(s, ru, p.owner).length && ru.binds(s, p)) return true; }
+    return false;
+  }
   /* A piece stands up on the back rows of its side: a fallen piece rising (spec: its id) or a new one (spec:
    * { type, unit, quirks, id }). Face down, on an empty square of the back row if there is one. rng: the dice to
    * place it with (nextRand by default, as the Order's raise and the Restorer's mend always used). opts.at: that
@@ -863,7 +882,7 @@
   function useAction(s, side, id, target) {
     ensureRuleState(s);
     const A = ACTIONS[id];
-    if (!A || s.phase !== 'battle') return null;
+    if (!A || s.phase !== 'battle' || turnHeld(s, side, A)) return null;
     const view = viewFor(s, side);
     if (!A.canUse(view, side)) return null;
     const key = JSON.stringify(target == null ? null : target);
@@ -907,10 +926,16 @@
     if (!A.targets(view, side).some(t => JSON.stringify(t == null ? null : t) === key)) return false;
     return A.apply(s, side, target) !== false;
   }
+  function turnHeld(s, side, A) {
+    return A.kind === 'turn' && gated(s, side) && GATE_RULES.some(ru => heldBy(s.mods[side], ru) && ru.holdsTurn && ru.holdsTurn(s, side)) && !gatesLapse(s, side);
+  }
   function canAction(s, side, id) {
     const A = ACTIONS[id];
     if (!A || s.phase !== 'battle') return false;
     ensureRuleState(s);
+    // An action that takes the turn's move (the Prodding Rod) is shut while a gate says what that move must be (the
+    // Undertow's attack, the Rider's ridden piece: a rule's holdsTurn(s, side)), unless the gates give way.
+    if (turnHeld(s, side, A)) return false;
     const view = viewFor(s, side);
     return !!A.canUse(view, side) && A.targets(view, side).length > 0;
   }
@@ -1004,12 +1029,18 @@
     // The one exception is False Colors: a trap of its holder may wear it, and the other side knows that any face it
     // sees may hide a trap (Deduce's opts.shownMay); the count below still allows one false Volume at most.
     if ((type === 'banner' && !(p.type === 'mine' && s.mods[p.owner].falseColors)) || type === p.type || !(s.armies[p.owner][type] > 0)) return false;
+    // A rule that will show the piece as the fight begins (Old Habits' remembered squares) puts no face on it.
+    if (unmaskable(s, p)) return false;
     // No more faces of a rank than the army holds: two false Veterans in an army of one would give each other away.
     if (maskRoom(s, p, type) <= 0) return false;
     // A Borrowed Face (maskDebt): any number of disguises; those past the free ones are paid for when the fight
     // starts (js/rules.js, maskDebt).
     // A Two-faced piece's face is free of the count, whichever face it wears, and so is a trap's under False Colors.
     return p.mask || freeFace(s, p) ? true : masksUsed(s, p.owner) < freeMasks(s, p.owner) || !!s.mods[p.owner].maskDebt;
+  }
+  function unmaskable(s, p) {
+    for (const id of RULE_ORDER) { const ru = RULES[id]; if (ru.noMask && holders(s, ru, p.owner).length && ru.noMask(s, p)) return true; }
+    return false;
   }
   /* How many more pieces could show as `type` without the count giving the disguise away. */
   function maskRoom(s, p, type) {
@@ -1035,7 +1066,7 @@
       // Two-faced: a piece that starts every fight disguised, free of the side's disguise count, as a rank its army
       // could still show (the same limit as any disguise).
       for (const p of s.pieces) {
-        if (!p.alive || p.mask || !hasQuirk(p, 'twofaced')) continue;
+        if (!p.alive || p.mask || !hasQuirk(p, 'twofaced') || unmaskable(s, p)) continue;
         const faces = TYPES.filter(t => t !== p.type && t !== 'banner' && (s.armies[p.owner][t] || 0) > 0 && maskRoom(s, p, t) > 0);
         if (faces.length) p.mask = faces[Math.floor(nextRand(s) * faces.length)];
       }
@@ -1086,6 +1117,8 @@
    * (p.withdrawFrom; the rescue spends them from the front and reports each under its own rule). */
   function withdrawSources(s, p) {
     const out = [];
+    // A branded kind (the Brand) has no draw-back of its own: not its rank's, not an ability's.
+    if (branded(s.mods && s.mods[p.owner], p.type)) return out;
     for (const id of RULE_ORDER) {
       const r = RULES[id];
       if (!r.withdraws) continue;
@@ -1121,8 +1154,21 @@
       }
       fire(s, 'revealed', { piece: p, cause }, depth || 0);
     }
+    // Pieces shown with this one (Family Likeness: every hidden piece of its side of the same rank), at the same depth
+    // and as one volley: those it shows show no more.
+    if (KIN_RULES.length && !KIN_BUSY && s.phase !== 'deploy') {
+      for (const ru of KIN_RULES) {
+        if (!holders(s, ru, p.owner).length) continue;
+        const ids = (ru.alsoReveals(s, p, cause) || []).filter(id => { const q = byId(s, id); return q && q.alive && !q.revealed; });
+        if (!ids.length) continue;
+        KIN_BUSY = true;
+        try { for (const id of ids) reveal(s, byId(s, id), cause === 'start' ? 'start' : 'rule', depth); } finally { KIN_BUSY = false; }
+        if (sc) sc.ev.fired.push({ rule: ru.id, side: p.owner, ids: [p.id].concat(ids), data: { kind: 'kin', rank: INFO[p.type] ? INFO[p.type].rank : 0 }, seen: 'all' });
+      }
+    }
     return true;
   }
+  let KIN_BUSY = false;
 
   /* If the opponent has now seen more of a type than the army holds, disguises of that type are exposed. */
   function checkMaskContradictions(s, notes) {
@@ -1174,20 +1220,38 @@
     for (const ru of RANK_RULES) if (heldBy(m, ru)) return true;
     return false;
   }
-  function rankOf(s, p, type, at) {
+  function rankOf(s, p, type, at, fightAt) {
     const t = type || (p && p.type);
     if (!t || !INFO[t] || !INFO[t].mover) return 0;
     let r = INFO[t].rank;
     const m = p && s && s.mods && s.mods[p.owner];
-    if (m) for (const ru of RANK_RULES) if (heldBy(m, ru)) r = ru.rank(s, p, t, r, at || [p.r, p.c]);
+    // fightAt: the square the fight is fought on (the defender's: Out of Place reads it); its own square by default.
+    if (m) for (const ru of RANK_RULES) if (heldBy(m, ru)) { const a = at || [p.r, p.c]; r = ru.rank(s, p, t, r, a, fightAt || a); }
     return Math.max(1, r);
+  }
+  /* Whether a side's rank rules read the square a fight is fought on (Out of Place): then a piece's half alone cannot
+   * know its rank as an attacker, and the AI builds each fight whole (posRulesHeld). */
+  function rankByFight(s) {
+    for (const ru of RANK_RULES) if (ru.byFight) for (const sd of ['player', 'enemy']) if (heldBy(s && s.mods && s.mods[sd], ru)) return true;
+    return false;
+  }
+  /* The Brand (docs/ORDEALS.md 3.6): whether a kind is misfiled on a side (its mods' ord_brand: { rank: 7 to 1, or
+   * 'mine' }). A branded mover fights as 1 and loses its abilities and its rank's work (the 3 clears no trap, a runner
+   * steps one square, a seer has no draw-back, a 1 neither strikes nor drags its killer down); a branded trap gives
+   * way to any attacker. Read from the mods alone, so every view agrees. */
+  function branded(m, t) {
+    const b = m && m.ord_brand;
+    if (!b || !t || !INFO[t]) return false;
+    // rank: the branded rank; also: a second (the harsh form).
+    const rs = typeof b === 'object' ? [b.rank, b.also] : [];
+    return rs.some(r => (r === 'mine' ? t === 'mine' : r != null && INFO[t].mover && INFO[t].rank === r));
   }
   /* A piece's fighting rank for every kind of mover it could be, at a square: { type: rank }, or null when nothing
    * bends its side's ranks (the fight reads the printed ranks then). fightOpts and the AI's halves carry it. */
-  function rankTable(s, p, at) {
+  function rankTable(s, p, at, fightAt) {
     if (!p || !rankBent(s, p.owner)) return null;
     const out = {};
-    for (const t of MOVER_TYPES) out[t] = rankOf(s, p, t, at);
+    for (const t of MOVER_TYPES) out[t] = rankOf(s, p, t, at, fightAt);
     return out;
   }
   /* The gate hook: whether a piece of `type` (its own by default: a view of the other side asks it per candidate) may
@@ -1245,6 +1309,19 @@
     for (const p of s.pieces) if (p.owner === side && p.alive && INFO[p.type] && INFO[p.type].mover && out.indexOf(INFO[p.type].rank) < 0) out.push(INFO[p.type].rank);
     return out.sort((a, b) => b - a);
   }
+  /* The ranks of `side` with a living mover by the public counts alone (its army less its fallen pieces, which lie
+   * face up), highest first: the same on the state and on any view. */
+  function liveRanksPublic(s, side) {
+    const left = Object.assign({}, s.armies && s.armies[side]);
+    for (const p of s.pieces) if (p.owner === side && !p.alive && p.type) left[p.type] = (left[p.type] || 0) - 1;
+    const out = [];
+    for (const t of MOVER_TYPES) if ((left[t] || 0) > 0 && out.indexOf(INFO[t].rank) < 0) out.push(INFO[t].rank);
+    return out.sort((a, b) => b - a);
+  }
+  /* The horrors' choosers for the ordeals that let them choose (docs/ORDEALS.md 4.3: the Rider's pickPuppet, Moving
+   * Day's pickSwap): js/ai.js fills them, and each is given only the horrors' view. A rule falls back on a plain
+   * choice of its own when none is set (a test without the AI). */
+  const CHOOSERS = {};
   /* n ranks of `side`'s living ones, drawn without replacement from its bag (s.ordealBag, in no view), refilled when
    * empty, by the rules' own dice; never one in `not`, never one twice. The Frost and the Pinning draw from it. */
   function ordealDraw(s, side, n, not) {
@@ -1297,10 +1374,12 @@
     if (heldNow(s, p) && s.phase === 'battle' &&
         s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !heldNow(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && rawMoves(s, q).length)) return out;
     if (s.phase === 'battle' && heldDown(s, p)) return rawMoves(Object.assign({}, s, { mods: Object.assign({}, s.mods, { [p.owner === 'player' ? 'enemy' : 'player']: Object.assign({}, s.mods[p.owner === 'player' ? 'enemy' : 'player'], { holdDown: false }) }) }), p).filter(x => x.attack);
-    const far = INFO[p.type].far || hasQuirk(p, 'fleet');   // Fleet: runs like a 2
+    // A branded kind (the Brand) has lost its rank's work and its abilities: it steps one square.
+    const brandT = branded(m, p.type);
+    const far = !brandT && (INFO[p.type].far || hasQuirk(p, 'fleet'));   // Fleet: runs like a 2
     // The pack's dogs and the kinds a movement rule names (Soft Shoes: the 1s) step two squares; Light-footed too.
     // Light-footed: one square more for each copy (docs/STACKING.md 8.3); the board's edge bounds it.
-    const reach = far ? 99 : Math.max(hasQuirk(p, 'quick') ? 1 + quirkN(s, p, 'quick') : 1, stepReach(m, p.type));
+    const reach = far ? 99 : brandT ? 1 : Math.max(hasQuirk(p, 'quick') ? 1 + quirkN(s, p, 'quick') : 1, stepReach(m, p.type));
     const attacks = INFO[p.type].mover && !hasQuirk(p, 'hollow');   // Hollow (a tide-mark) never attacks
     // Tunnels: under one square of shelving, water or rock (never an Eye) to the open square beyond.
     if (m.tunnel && INFO[p.type].mover) {
@@ -1337,6 +1416,7 @@
   const spanOf = (r, m) => (typeof r.moves.span === 'function' ? r.moves.span(m) || 0 : r.moves.span);
   function stepReach(mods, type) {
     const m = mods || MOD_DEFAULTS;
+    if (branded(m, type)) return 1;
     if (INFO[type] && INFO[type].far) return 99;
     let n = m.pack && m.pack.indexOf(type) >= 0 ? 2 : 1;
     // Chalk in the Pocket: a trap steps up to as many squares in a line as the side holds copies (one at one copy).
@@ -1350,10 +1430,12 @@
    * not here: its two-square steps read as single steps (applyMove). */
   function farTypes(mods) {
     const out = {};
-    for (const r of MOVE_RULES) if (mods && mods[r.mod || r.id]) for (const t of r.moves.types) out[t] = Math.max(out[t] || 0, spanOf(r, mods));
+    for (const r of MOVE_RULES) if (mods && mods[r.mod || r.id]) for (const t of r.moves.types) if (!branded(mods, t)) out[t] = Math.max(out[t] || 0, spanOf(r, mods));
     // Chalk in the Pocket x2 and up: a trap's step of up to that many squares reads as a trap's, not only a runner's.
     const chalk = Math.min(rowsMax, copies(mods, 'wardsMove'));
     if (chalk >= 2) out.mine = Math.max(out.mine || 0, chalk);
+    // A branded runner (the Brand) steps one square: -1 tells Deduce a long move is not its.
+    for (const t of MOVER_TYPES) if (INFO[t].far && branded(mods, t)) out[t] = -1;
     return out;
   }
 
@@ -1432,10 +1514,15 @@
     // carried a table. Jobs stay with the kind: the 3 clears traps, the martyr takes its killer.
     const RA = o.attRanks && o.attRanks[att] != null ? o.attRanks[att] : INFO[att].rank;
     const RD = o.defRanks && o.defRanks[def] != null ? o.defRanks[def] : INFO[def].rank;
+    // The Brand (docs/ORDEALS.md 3.6): a branded kind has lost its rank's work (and, in fightOpts, its abilities).
+    const aBr = branded(am, att), dBr = branded(dm, def);
     // The strike: a 1 of the assassin kind attacking a piece that fights at 7 or more (with no rank bent, the 7 alone).
-    const strikeHit = att === 'assassin' && INFO[def].mover && RD >= TOP_RANK;
-    let r = def === 'banner' || def === 'mine' || (RA === INFO[att].rank && RD === INFO[def].rank) ? combat(att, def)
+    const strikeHit = att === 'assassin' && !aBr && INFO[def].mover && RD >= TOP_RANK;
+    // (combat() by kind, with the fighting ranks, the strike and the Brand: a branded 3 clears no trap, and any piece
+    // clears a branded trap.)
+    let r = def === 'banner' ? 'capture' : def === 'mine' ? (dBr || (att === 'sapper' && !aBr) ? 'attacker' : 'defender')
       : strikeHit ? 'attacker' : RA > RD ? 'attacker' : RA < RD ? 'defender' : 'both';
+    let strikeWon = strikeHit;
     // Underdogs (the Kennel's flanked 1s and 2s) fight one rank higher; a backstab (the Burglars, from behind) two.
     const under = o.attFlank && am.underdogs && INFO[att].mover && INFO[att].rank <= 2 ? 1 : 0;
     const stab = o.attBehind && am.backstab && INFO[att].mover ? 2 : 0;
@@ -1446,18 +1533,21 @@
       if (by && r !== was) by.push(stab ? 'backstab' : 'underdogs');
     }
     const set = (nr, id) => { if (nr !== r) { r = nr; if (by) by.push(id); } };
+    // A stage's rule reads, beside the result so far: the ranks the two fight at (ra: the attacker's, raised by
+    // Underdogs or a backstab), whether a strike won it, whether the defender is an engine, and Ironclad's counts.
     const stage = name => {
       const list = COMBAT_STAGES[name];
       if (!list) return;
       for (const ru of list) {
         const cb = ru.combat, k = ru.mod || ru.id;
         if (!(cb.active ? cb.active(o, att, def) : (am[k] || dm[k]))) continue;
-        set(cb.apply(r, att, def, o), ru.id);
+        set(cb.apply(r, att, def, o, { ra, rd, strike: strikeWon, engine: isEngine(dm, def, dq), attEngine: isEngine(am, att, aq), ironA: aN.iron || 0, ironD: dN.iron || 0 }), ru.id);
       }
     };
     if (by) {
       if (def === 'banner') by.push('capture');
-      else if (def === 'mine' && att === 'sapper') by.push('sapper');
+      else if (def === 'mine' && dBr) by.push('brand');
+      else if (def === 'mine' && att === 'sapper' && !aBr) by.push('sapper');
       else if (strikeHit) by.push('exception');
     }
     // The attacker's rank as it fights: Underdogs and a backstab raise it (Ironclad and a strike read it, as the plain
@@ -1475,13 +1565,13 @@
     }
     // Dynamite: a 1 striking first destroys the 6, and with more copies each rank below it down to the 2s.
     // Dynamite names its kinds (docs/ORDEALS.md D-rank: kind-named rules stay with the kind), so it reads printed ranks.
-    if (att === 'assassin' && am.assassinKillsCaptain && def !== 'warlord' && dMover && INFO[def].rank >= Math.max(2, 7 - copies(am, 'assassinKillsCaptain'))) set('attacker', 'assassinKillsCaptain');
+    if (att === 'assassin' && !aBr && am.assassinKillsCaptain && def !== 'warlord' && dMover && INFO[def].rank >= Math.max(2, 7 - copies(am, 'assassinKillsCaptain'))) { set('attacker', 'assassinKillsCaptain'); strikeWon = true; }
     if (strikeHit && isEngine(dm, def, dq)) set('defender', 'engineFive');   // a machine has no eye to put out
     // Giant-killer: strikes the 7 down as a 1 does, and with more copies each rank below it (8 - S and up).
     const S = aN.slayer || 0;
     // An equal rank's win by it is a strike too (without it the two would tie), so Ironclad answers it below.
     let slain = false;
-    if (S > 0 && dMover && rd >= 8 - S && !isEngine(dm, def, dq)) { set('attacker', 'slayer'); if (ra <= rd) { strike = S; slain = ra === rd; } }
+    if (S > 0 && dMover && rd >= 8 - S && !isEngine(dm, def, dq)) { set('attacker', 'slayer'); strikeWon = true; if (ra <= rd) { strike = S; slain = ra === rd; } }
     stage('exception');
     // Ironclad (7.3): a lower rank's strike destroys it only at a level above its copies; a higher rank must outrank it
     // by its copies, and by fewer it ties. An Ironclad attacker that a piece outranks by fewer than its copies ties too.
@@ -1494,6 +1584,7 @@
     }
     if (Ia > 1 && r === 'defender' && dMover && rd > ra && rd - ra < Ia) set('both', 'iron');
     stage('iron');
+    stage('close');
     if (r === 'both') {
       const aT = tieClaim(am, att, aN, o.attSteady, o.attTie), aBy = TIE_BY;
       const dT = tieClaim(dm, def, dN, o.defSteady, o.defTie), dBy = TIE_BY;
@@ -1505,13 +1596,13 @@
     // a martyr's own is 1) is above the killer's resistance (Ironclad's copies, one more for an engine). A martyr
     // never carries a Grudge (it does not fit), so the larger of the two is its level, and every one-copy result stands.
     if (r === 'defender') {
-      const G = Math.max(aN.grudge || 0, INFO[att].martyr ? 1 : 0);
-      if (G > 0 && G > Id + (isEngine(dm, def, dq) ? 1 : 0)) set('both', INFO[att].martyr ? 'martyr' : 'grudge');
+      const G = Math.max(aN.grudge || 0, INFO[att].martyr && !aBr ? 1 : 0);
+      if (G > 0 && G > Id + (isEngine(dm, def, dq) ? 1 : 0)) set('both', INFO[att].martyr && !aBr ? 'martyr' : 'grudge');
     }
     if (r === 'attacker') {
       // Hollow (a tide-mark) takes its killer down as a Grudge does, at its own level (its copies).
-      const G = Math.max(dN.grudge || 0, dN.hollow || 0, INFO[def].martyr ? 1 : 0);
-      if (G > 0 && G > Ia + (isEngine(am, att, aq) ? 1 : 0)) set('both', INFO[def].martyr ? 'martyr' : (dN.hollow || 0) >= G ? 'hollow' : 'grudge');
+      const G = Math.max(dN.grudge || 0, dN.hollow || 0, INFO[def].martyr && !dBr ? 1 : 0);
+      if (G > 0 && G > Ia + (isEngine(am, att, aq) ? 1 : 0)) set('both', INFO[def].martyr && !dBr ? 'martyr' : (dN.hollow || 0) >= G ? 'hollow' : 'grudge');
     }
     stage('grudge');
     // Barbed trap (7.2): its barbs, less the clearer's Forgery-sense copies past the first. One that bites takes the
@@ -1523,6 +1614,9 @@
     }
     stage('barbed');
     stage('salt');
+    // Last (docs/ORDEALS.md 4.3): The First Stitch, which may spare a piece from anything above, a revenge included;
+    // its result 'held' (nothing falls, nobody moves) is played as a draw-back that spends nothing.
+    stage('stitch');
     return r;
   }
   function outcome(att, def, o) { return decide(att, def, o, null); }
@@ -1540,8 +1634,11 @@
   /* fightQuirks, with what gave each Steady ('formation', 'rally', 'pack'), so a won tie can be named. */
   function steadyOf(s, p, foe, attacking, hyp) {
     hyp = hyp || {};
-    const m = (s.mods && s.mods[p.owner]) || MOD_DEFAULTS, out = (p.quirks || []).slice(), why = [];
-    const counts = countsOf(s, p);
+    const m = (s.mods && s.mods[p.owner]) || MOD_DEFAULTS, why = [];
+    // A branded kind (the Brand) fights with none of its abilities.
+    const brandT = branded(m, hyp.type || p.type);
+    const out = brandT ? [] : (p.quirks || []).slice();
+    const counts = brandT ? NO_COUNTS : countsOf(s, p);
     // The piece's own and positional claims on a tie (docs/STACKING.md 7.1): the strongest single one, named by the
     // first source that gives it (its own Steady, then Pincer, a formation, Rallying, the pack).
     let tie = null;
@@ -1554,9 +1651,9 @@
     const type = hyp.type || p.type, r = hyp.at ? hyp.at[0] : p.r, c = hyp.at ? hyp.at[1] : p.c;
     const foeId = foe ? (typeof foe === 'string' ? foe : foe.id) : null;
     const packed = attacking !== false && m.pack && m.pack.indexOf(type) >= 0;
+    const fp = hyp.foeAt ? { r: hyp.foeAt[0], c: hyp.foeAt[1] } : foe && typeof foe === 'object' ? foe : foeId ? byId(s, foeId) : null;
     // Positional rules (Pincer): from public positions only, so the odds on any view agree with the engine.
     if (POS_RULES.length && m) {
-      const fp = hyp.foeAt ? { r: hyp.foeAt[0], c: hyp.foeAt[1] } : foe && typeof foe === 'object' ? foe : foeId ? byId(s, foeId) : null;
       const ctx = { piece: p, type, at: [r, c], foe: foeId, foeAt: fp ? [fp.r, fp.c] : null, attacking: attacking !== false, gone: hyp.gone || null };
       for (const ru of POS_RULES) {
         if (!m[ru.mod || ru.id]) continue;
@@ -1579,7 +1676,11 @@
       if (packed && near.some(f => f.type && m.pack.indexOf(f.type) >= 0)) { out.push('steady'); why.push('pack'); claim(1, 'pack'); }
     }
     // The rank it fights at, for each kind it could be, at that square (the ordeals' rank hook; null when none bends).
-    return { quirks: out, steady: why, tie, counts, ranks: rankTable(s, p, [r, c]) };
+    // The fight is fought on the defender's square: an attacker that knows its foe reads that square (Out of Place).
+    const fightAt = attacking === false ? [r, c] : fp ? [fp.r, fp.c] : null;
+    let flags = null;
+    for (const ru of FLAG_RULES) if (heldBy(m, ru) && ru.flag.of(s, p)) (flags = flags || {})[ru.flag.name] = true;
+    return { quirks: out, steady: why, tie, counts, ranks: rankTable(s, p, [r, c], fightAt), flags };
   }
   /* The one builder of everything outcome() reads for an attack by att on def, on the state or on a view.
    * applyMove, the odds on screen, the AI and Deduce.attackOdds all come through here, so they agree.
@@ -1605,7 +1706,7 @@
     if (typeof att === 'string') att = byId(s, att);
     if (typeof def === 'string') def = byId(s, def);
     const a = steadyOf(s, att, def, true, { type: hyp.attType, at: hyp.attAt, gone: hyp.gone, foeAt: hyp.defAt });
-    const d = def ? steadyOf(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone, foeAt: hyp.attAt }) : { quirks: [], steady: [], tie: null, counts: NO_COUNTS, ranks: null };
+    const d = def ? steadyOf(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone, foeAt: hyp.attAt }) : { quirks: [], steady: [], tie: null, counts: NO_COUNTS, ranks: null, flags: null };
     return fightPair(s, att, def, a, d, hyp);
   }
   /* fightOpts from each piece's half (steadyOf, the piece alone at its square): the AI keeps the halves and builds a
@@ -1613,7 +1714,8 @@
   function fightHalf(s, p, foe, attacking, hyp) { return steadyOf(s, p, foe, attacking, hyp); }
   function posRulesHeld(s) {
     for (const ru of POS_RULES) for (const sd of ['player', 'enemy']) if (s.mods && s.mods[sd] && s.mods[sd][ru.mod || ru.id]) return true;
-    return false;
+    // A rank rule that reads the fight's square (Out of Place) needs the whole fight too.
+    return rankByFight(s);
   }
   function fightPair(s, att, def, a, d, hyp) {
     hyp = hyp || {};
@@ -1636,6 +1738,8 @@
       attSteam: att.steam || 0,
       // The fighting ranks (docs/ORDEALS.md D-rank): { type: rank } for each piece, or null where none is bent.
       attRanks: a.ranks || null, defRanks: (d && d.ranks) || null,
+      // Marks a rule sets on each piece for the fight (The First Stitch's unstruck officers), or null.
+      attFlags: a.flags || null, defFlags: (d && d.flags) || null,
     };
   }
 
@@ -1765,7 +1869,8 @@
         // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
         fire(s, 'attackResolved', { side: me, attacker: p, defender: q, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, rescuedBy });
         const fallen = [];
-        if (result === 'withdrew') { /* both stay where they stood */ }
+        // A draw-back, or a piece the First Stitch held up ('held'): both stay where they stood, and nothing is spent.
+        if (result === 'withdrew' || result === 'held') { /* both stay where they stood */ }
         else if (result === 'capture' || result === 'attacker') {
           fallen.push(fall(s, q, p, { attacked: true, capture: result === 'capture' }));
           p.kills++; p.lastFrom = from; p.r = to[0]; p.c = to[1];
@@ -1824,11 +1929,25 @@
     if (gatesLapse(s, me)) {
       ev.lapsed = held.map(ru => ru.id);
       for (const ru of held) ev.fired.push({ rule: ru.id, side: me, ids: [], data: { kind: 'lapse' }, seen: 'all' });
-      if (blind) return;
+      // A gate with a give-way of its own says what it shows (ru.lapse(s, side) -> { reveal: ids, out(s, q) -> kinds }:
+      // the Rider shows its ridden piece, the Undertow tells what stood beside a horror); the rest tell what each hidden
+      // piece could not be (giveWayOut).
+      let plain = null;
+      for (const ru of held) {
+        if (!ru.lapse) { plain = plain || ru; continue; }
+        const l = ru.lapse(s, me) || {};
+        for (const id of l.reveal || []) { const q = byId(s, id); if (q && q.alive && !q.revealed) { reveal(s, q, 'rule'); checkMaskContradictions(s, ev.notes); } }
+        if (l.out && !blind) for (const q of s.pieces) {
+          if (q.owner !== me || !q.alive || q.revealed) continue;
+          const out = l.out(s, q);
+          if (out && out.length) learnRuled(s, obs, q.id, out, { rule: ru.id, data: { lapse: true } });
+        }
+      }
+      if (blind || !plain) return;
       for (const q of s.pieces) {
         if (q.owner !== me || !q.alive || q.revealed) continue;
         const out = giveWayOut(s, q);
-        if (out.length) learnRuled(s, obs, q.id, out, { rule: held[0].id, data: { lapse: true } });
+        if (out.length) learnRuled(s, obs, q.id, out, { rule: plain.id, data: { lapse: true } });
       }
       return;
     }
@@ -2256,9 +2375,9 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    MANY, copies, quirkCount, quirkN, setUndoubled, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
+    MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    learn, learnRuled, forget, trade, enterPiece, liveRanks, ordealDraw, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    learn, learnRuled, forget, trade, bound, unmaskable, enterPiece, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,

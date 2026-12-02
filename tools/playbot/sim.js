@@ -134,6 +134,11 @@ function playFight(run, player, rng) {
     t.giveWays = (t.fired['frost|player'] || 0) + (t.fired['pinning|player'] || 0);
     t.ruled = Object.keys((g.ruled && g.ruled.enemy) || {}).length;
     t.frozenTurns = t.frozenTurns || 0;
+    // Stages 2 and 3: each ordeal's firings (both sides), and what its marks came to by the end.
+    t.ordealFired = {};
+    for (const o of g.ordeals) t.ordealFired[o.id] = (t.fired[o.id + '|player'] || 0) + (t.fired[o.id + '|enemy'] || 0);
+    const n = (side, k) => { const v = g.memo && g.memo[side] && g.memo[side][k]; return v ? (Array.isArray(v) ? v.length : Object.keys(v).length) : 0; };
+    t.ordealMarks = { meals: n('enemy', 'fed'), skins: n('player', 'skin'), ebbed: n('player', 'ebb'), struck: n('enemy', 'struck'), candles: n('player', 'candles') };
   }
   TEL.end(t, g);
   const sum = Run.endFight(run);

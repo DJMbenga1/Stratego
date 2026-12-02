@@ -18,6 +18,8 @@ function fightRun(seed, opts) {
   for (const id of opts.relics || []) Run.giveRelic(run, id);
   for (const t of EXTRA[floor]) Run.addUnit(run, t);
   if (opts.boss) run.bosses = Object.assign({}, run.bosses, { [floor]: opts.boss });
+  // A master's ordeal set by hand (the ordeals' tests): { [floor]: { id } } on its master.
+  if (opts.ordeal && run.ordeals) run.ordeals[floor] = { id: opts.ordeal, second: null, boss: run.bosses[floor] };
   run.map.rows[0][0].kind = kind === 'boss' ? 'fight' : kind;
   if (kind === 'boss') { run.pos = run.map.rows[2][0].id; Run.enterNode(run, run.map.rows[3][0].id); }
   else Run.enterNode(run, run.map.rows[0][0].id);

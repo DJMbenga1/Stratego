@@ -1366,3 +1366,21 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .rime.next { left: auto; right: 6%; width: 22%; }
 .rg-head .rime { position: static; display: inline-block; width: 32px; margin-left: 6px; align-self: center; }
 .rg-head .rime.next { width: 10px; }
+/* The stage 2 and 3 ordeals' marks (docs/ORDEALS.md 3.4 to 3.27): an iron hourglass on a resting piece (Weary Feet),
+ * a violet bridle ring round the ridden piece (the Rider), a hand-cart on the two moved on moving day, a cut thread on
+ * a struck horror (The First Stitch), a candle stub on a square (Candles for the Dead), and in deployment the pale
+ * numeral or figure of what stood on a square last fight (Old Habits). */
+.omark { position: absolute; z-index: 4; pointer-events: none; display: block; }
+.omark .spr, .omark canvas, .omark img { position: static; width: 100%; height: auto; transform: none; image-rendering: pixelated; display: block; }
+.omark.rest { left: 2%; top: 22%; width: 26%; max-width: 26px; }
+.omark.ride { left: 4%; top: 4%; width: 92%; height: 92%; }
+.omark.ride .spr, .omark.ride canvas, .omark.ride img { width: 100%; height: 100%; }
+.omark.cart { left: 4%; top: 4%; width: 26%; max-width: 26px; }
+.omark.thread { left: 2%; top: 30%; width: 22%; max-width: 22px; }
+.candle { position: absolute; left: 34%; top: 22%; width: 32%; z-index: 1; pointer-events: none; }
+.candle .spr, .candle canvas, .candle img { width: 100%; height: auto; image-rendering: pixelated; display: block; }
+.habit {
+  position: absolute; left: 4%; top: 2%; z-index: 5; pointer-events: none; display: block;
+  font: 400 22px/1 var(--px); color: rgba(244, 238, 216, 0.6); text-shadow: 2px 2px 0 #07060b;
+}
+.habit .spr, .habit canvas, .habit img { width: 22px; height: auto; opacity: 0.55; image-rendering: pixelated; display: block; }

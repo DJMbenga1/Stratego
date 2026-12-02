@@ -97,7 +97,7 @@ From depth 3 the awake twists, like the asleep ones, come a turn sooner.
 
 ### Ordeals
 
-**A master may bring an ordeal** (`docs/ORDEALS.md`; the owner's request of 2 December 2026, after Balatro's boss blinds): one rule that bends the whole fight, dealt from the master's deck of two or three when the descent sets out, never the same one twice in a descent. It is printed on its violet-and-brass plaque at the head of the master's box on the floor's map from the floor's first room, at the top of the lineup and above the board (with its live state), and whole in Fight rules (T) and How to play; pointing at the plaque says how it works. An ordeal takes the place of what the master did asleep; its doctrine and its wake stay, and its box then reads "Wakes ..." in one line. The host it brings is a little lighter for it (hidden). Four are built so far, the owner's two and their Floor VI forms; a master whose deck holds none yet keeps its old twist:
+**A master may bring an ordeal** (`docs/ORDEALS.md`; the owner's request of 2 December 2026, after Balatro's boss blinds): one rule that bends the whole fight, dealt from the master's deck of two or three when the descent sets out, never the same one twice in a descent. It is printed on its violet-and-brass plaque at the head of the master's box on the floor's map from the floor's first room, at the top of the lineup and above the board (with its live state), and whole in Fight rules (T) and How to play; pointing at the plaque says how it works. An ordeal takes the place of what the master did asleep; its doctrine and its wake stay, and its box then reads "Wakes ..." in one line. The host it brings is a little lighter for it (hidden). Twenty-four are built (all but the Drowning Vault and Turncoats), so every master brings one:
 
 | Ordeal | Master | What it does |
 | --- | --- | --- |
@@ -105,8 +105,28 @@ From depth 3 the awake twists, like the asleep ones, come a turn sooner.
 | **The Looking-Glass** | the Follower (III) or the Unpicker (IV) | Your ranks fight upside down: 7 as 1, 6 as 2, 5 as 3, 3 as 5, 2 as 6, 1 as 7; the 4s unchanged. Each keeps its work: 3s clear traps, runners fly, a 1 strikes a horror that fights at 7, a martyr drags its killer down; a 7 fighting as 1 has no strike. Your lineup is priced at the ranks it fights at. A chalk numeral beside each rank plaque. |
 | **The Turning Glass** | the Sleeper (VI) | On turns 6 to 10, 16 to 20, 26 to 30 and so on (a turn sooner at depth 3), the Looking-Glass; between, as printed. The log says when it turns. |
 | **The Pinning** | the Mare (VI) | The Frost with two ranks a turn (one when two are left). |
+| **Out of Place** | the Tall Curator (I) | Your pieces fight one rank lower where the fight is fought on its two back rows (the defender's square). |
+| **Weary Feet** | the Tall Curator (I) | A piece that moved on your last turn rests this one (an iron hourglass), unless nothing else can move. |
+| **Old Habits** | the Watchman (I) | A piece set where its rank (or a trap, or the Lullaby) stood as your last fight began starts face up; a pale numeral marks those squares in deployment, and the auto-place avoids them. |
+| **The Brand** | the Watchman (I) | One rank of yours, dealt with the descent and printed from the floor's first room, fights as 1 and loses its abilities and its work (or your traps give way to anything). Priced as 1s. |
+| **The First Stitch** | the Restorer (II) | Each of its 5s, 6s and 7s survives the first fight that would destroy it: nothing falls (or only yours, where both would). A struck horror wears a cut thread. |
+| **Skin for Skin** | the Restorer (II) | A mover of yours that destroys one of its movers takes the rank that mover fought at, and can no longer be traded. |
+| **The Glutton** | the Lodger (II) | Each of its movers that destroys a piece of yours fights a rank higher for the rest of the fight. |
+| **Moving Day** | the Lodger (II) | Every 4th turn, before your move, the horrors swap two of your pieces that stand side by side (chosen from what they can see; not a move). |
+| **Wet Powder** | the Vigil (III) | Your traps stop only its 4s and lower; a 5 or more clears one, as a 3 does. |
+| **No Retreat** | the Follower (III) | Your pieces move forward and sideways only. |
+| **Close Quarters** | the Mourner (IV) | Two pieces one rank apart that fight both fall, both sides; a strike and Ironclad on the higher still hold. |
+| **The Pretender** | the Mourner (IV) | Your highest rank with a piece standing fights as 1; when the last of it falls the next rank takes the crown. Priced as 1s. |
+| **The Heavy Coat** | the Unpicker (IV) | Each piece of yours fights a rank lower for every ability it holds, by its count (curses aside). Priced at that rank. |
+| **The Undertow** | the Unpicker (IV) | While a piece of yours that has moved stands beside a horror, your move must be an attack. |
+| **The Ebb** | the Climber (V) | Every 8th turn each mover of yours that has not yet fought sinks one rank. |
+| **The Lesser Hand** | the Moth-Mother (V) | A piece that attacks one four or more ranks above it wins, both sides; Ironclad and an engine refuse it. |
+| **Candles for the Dead** | the Moth-Mother (V) | Where a horror falls a candle burns all fight; after every move your hidden pieces on or beside one are shown (no sanity; the Hand Mirror shuts them). |
+| **Family Likeness** | the Sleeper (VI) | When a piece of yours is shown, every hidden piece of its rank is shown with it. |
+| **Seen Is Spent** | the Sleeper (VI) | Every 6th turn your highest face-up piece of rank 5 or more falls. |
+| **The Rider** | the Mare (VI) | Every 3rd turn the horrors choose one of your moved pieces (a ring round it); it must make your first move. |
 
-The horrors read the ordeal from their own view only: their threat model leaves out a piece of a rank frozen on your next turn, their odds go through the fighting ranks, and their look-ahead draws the Frost afresh in every world. The Terrors will be able to seal a master's ordeal until the battle begins and add a second (built as data, not yet switched on).
+The horrors read the ordeal from their own view only: their threat model leaves out a piece of a rank frozen on your next turn (or resting, or held back by a gate), their odds go through the fighting ranks (a hidden piece's abilities stay hidden, so under the Heavy Coat they read it as plain), the Rider and Moving Day choose from what they can see and their own pencil marks, and their look-ahead draws the Frost afresh in every world. Ranks an ordeal bends show as a chalk numeral beside the rank plaque, on your pieces and on a horror once it is shown. The Terrors will be able to seal a master's ordeal until the battle begins and add a second (built as data, not yet switched on).
 
 ### Nerve
 

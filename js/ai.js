@@ -469,7 +469,7 @@
     }
     k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]) + (view.ruled ? JSON.stringify(view.ruled) : '');
     const m = view.mods[opp] || {};
-    k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(m)) + '|' + Engine.staticSteps(m);
+    k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(m)) + '|' + Engine.staticSteps(m) + (m.ord_brand ? '|b' + JSON.stringify(m.ord_brand) : '');
     return k;
   }
   function beliefs(view) {
@@ -653,7 +653,8 @@
   const TI = {};
   TYPES.forEach((t, i) => { TI[t] = i; });
   const NT = TYPES.length;
-  const RCODE = ['attacker', 'defender', 'both', 'capture'], RIDX = { attacker: 0, defender: 1, both: 2, capture: 3 };
+  // 'held' (The First Stitch: nothing falls, nobody moves) is 4.
+  const RCODE = ['attacker', 'defender', 'both', 'capture', 'held'], RIDX = { attacker: 0, defender: 1, both: 2, capture: 3, held: 4 };
 
   /* The fights a scorer asks about, kept for one view (docs/AI.md 3.1, the speed port of design-support/ai-fast6.js).
    * Without a positional rule (Pincer) a fight is built from two halves, each piece alone at its square
@@ -687,6 +688,8 @@
         h = Engine.fightHalf(view, p, null, attacking, { type: type || undefined, at: at || undefined, gone: gone || undefined });
         const ck = p.owner + '|' + h.quirks.join(',') + '|' + h.steady.join(',') + '|' + (h.tie ? h.tie.n + h.tie.by : '') + '|' +
           (attacking ? 's' + (p.steam || 0) : 'b' + (p.barbs != null ? p.barbs : '')) +
+          // A rule's mark on it for the fight (the First Stitch's unstruck officers).
+          (h.flags ? '|f' + Object.keys(h.flags).sort().join(',') : '') +
           // The ranks it fights at under an ordeal (the rank hook): part of the half, so a turned glass is a new half.
           (h.ranks ? '|r' + Engine.TYPES.map(t => h.ranks[t] || 0).join('.') : '');
         let uid = G.intern.get(ck);
@@ -1312,6 +1315,9 @@
         if (res === 3) { capTerm += pr * capW; survive += pr; winTie += pr; }
         else if (res === 0) { ev += pr * kv; survive += pr; winTie += pr; dLead += pr * (STR[ty] || 0) / fOpp; if (INFO[ty].mover) winMover += pr; }
         else if (res === 1) { if (!safe) { ev -= pr * pv * lossK; dLead -= pr * (STR[p.type] || 0) / fMe; } }   // a withdrawal stays where it was
+        // Held (the First Stitch): nothing falls and the stitch is cut, so the next blow tells. (With no profile, the
+        // frozen reference's reading, which counts it with the trades, is kept: test/ai-fast.test.js.)
+        else if (res === 4 && P) { ev += pr * kv * 0.15; }
         else { winTie += pr; if (!safeTie) { ev += pr * (kv - pv * tradeK); dLead += pr * ((STR[ty] || 0) / fOpp - (STR[p.type] || 0) / fMe); if (INFO[ty].mover) winMover += pr; } }
       }
       let s = ev + capTerm;
@@ -1738,6 +1744,77 @@
    * a piece beside the square, or able to reach it in a line, beats the revealed piece (opts.near: one two squares
    * off counts at half). Returns { id, target } or null. Both the horrors (a master that carries it) and the
    * playtest bot use it (the bot with near, a lower bar and opts.late). */
+  /* ---------- The ordeals' choosers (docs/ORDEALS.md 3.10, 3.27) ----------
+   * Each is given the horrors' view alone and reads only it: positions, public marks and the horrors' own pencil marks. */
+  /* The Rider: of `side`'s pieces it sees marked moved, with a free square or a horror beside them (Engine.puppets), the one
+   * whose best answer is worst for that side, one ply: for each of its moves, an attack weighed over the marks' kinds by
+   * the engine's own outcome, a step by what of the horrors' could strike it where it lands. */
+  function pickPuppet(view, side) {
+    const cands = Engine.puppets(view, side);
+    if (!cands.length) return null;
+    const belief = beliefs(view), val = makeValuer(view), me = view.side;
+    const dist = q => (q.revealed && q.type ? { [q.type]: 1 } : Deduce.distOf(belief, q));
+    let best = null;
+    for (const q of cands) {
+      const dq = dist(q);
+      let top = -Infinity;
+      for (const [dr, dc] of Engine.DIRS) {
+        const r = q.r + dr, c = q.c + dc;
+        if (!Engine.inBounds(view, r, c) || Engine.isLake(view, r, c)) continue;
+        const x = Engine.pieceAt(view, r, c);
+        if (x && x.owner === side) continue;
+        let v = 0;
+        for (const t in dq) {
+          if (!dq[t] || !INFO[t].mover) continue;
+          if (x) {
+            const res = Engine.outcome(t, x.type, Engine.fightOpts(view, q, x, { attType: t }));
+            v += dq[t] * (res === 'attacker' || res === 'capture' ? val(x.type, me) : res === 'defender' ? -val(t, side) : res === 'both' ? val(x.type, me) - val(t, side) : 0);
+          } else {
+            // A step: what of mine beside the square could strike it there.
+            let worst = 0;
+            for (const [er, ec] of Engine.DIRS) {
+              const y = Engine.inBounds(view, r + er, c + ec) && Engine.pieceAt(view, r + er, c + ec);
+              if (!y || y.owner !== me || !y.alive || !INFO[y.type].mover) continue;
+              const res = Engine.outcome(y.type, t, Engine.fightOpts(view, y, q, { defType: t, defAt: [r, c] }));
+              if (res === 'attacker') worst = Math.max(worst, val(t, side));
+            }
+            v -= dq[t] * worst * 0.8;
+          }
+        }
+        top = Math.max(top, v);
+      }
+      if (top === -Infinity) top = 0;
+      if (!best || top < best.v - 1e-9) best = { id: q.id, v: top };
+    }
+    return best ? best.id : null;
+  }
+  /* Moving Day: of each two of `side`'s pieces standing side by side (Engine.swapPairs), the swap worth most by the
+   * horrors' marks: the piece likeliest to be the Volume pulled a square toward them, a shown officer pushed back
+   * behind its lines. */
+  function pickSwap(view, side) {
+    const pairs = Engine.swapPairs(view, side);
+    if (!pairs.length) return null;
+    const belief = beliefs(view), val = makeValuer(view), fwd = side === 'player' ? -1 : 1;
+    const pb = q => (q.revealed && q.type ? (q.type === 'banner' ? 1 : 0) : (Deduce.distOf(belief, q).banner || 0));
+    const worth = (a, b) => {
+      // a goes to b's square.
+      const d = (b.r - a.r) * fwd;
+      let w = 0;
+      if (d > 0) w += 3 * pb(a);
+      if (d < 0 && a.revealed && a.type && INFO[a.type] && INFO[a.type].mover) w += val(a.type, side) / 10;
+      return w;
+    };
+    let best = null;
+    for (const [ai, bi] of pairs) {
+      const a = view.pieces.find(x => x.id === ai), b = view.pieces.find(x => x.id === bi);
+      const w = worth(a, b) + worth(b, a);
+      if (!best || w > best.w + 1e-9) best = { pr: [ai, bi], w };
+    }
+    return best.pr;
+  }
+  Engine.CHOOSERS.pickPuppet = pickPuppet;
+  Engine.CHOOSERS.pickSwap = pickSwap;
+
   function threatOn(view, belief, type, r, c, ignore, near) {
     const me = view.side, opp = Engine.opponent(me);
     let t = 0;
@@ -1846,5 +1923,5 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  return { pickPuppet, pickSwap, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

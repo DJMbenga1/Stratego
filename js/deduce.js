@@ -67,7 +67,8 @@
     // A moved piece is a mover, unless its side's traps walk (staticSteps: a trap may have moved that many times).
     const stillOk = (p, t) => INFO[t].mover || (t === 'mine' && staticSteps > 0 && (p.steps || 0) <= staticSteps);
     // A long move marks a runner, or a kind a public rule lets step that far (Soft Shoes: a 1, up to two squares).
-    const farOk = (p, t) => INFO[t].far || (farTypes[t] > 0 && (p.far || 0) <= farTypes[t]);
+    // (-1: a kind that would fly but may not, a branded runner: docs/ORDEALS.md 3.6.)
+    const farOk = (p, t) => (INFO[t].far && !(farTypes[t] < 0)) || (farTypes[t] > 0 && (p.far || 0) <= farTypes[t]);
     // A face known from the start (seen 'start') is dropped in the fourth try: the piece counts as hidden. Under
     // False Colors (shownMay) it is doubted before that: a hidden piece that is its face or one of shownMay.
     const doubt = p => use.start && shownMay.length > 0 && p.alive && p.revealed && p.type && p.seen === 'start';
@@ -204,12 +205,14 @@
 
   /* Attack odds for an attacker type against a distribution of defender types. */
   function attackOdds(attType, dist, opts) {
-    const o = { win: 0, lose: 0, tie: 0, capture: 0 };
+    // held: The First Stitch holds the fight up (nothing falls, nobody moves).
+    const o = { win: 0, lose: 0, tie: 0, capture: 0, held: 0 };
     for (const t in dist) {
       const r = Engine.outcome(attType, t, opts);
       if (r === 'capture') { o.capture += dist[t]; o.win += dist[t]; }
       else if (r === 'attacker') o.win += dist[t];
       else if (r === 'defender') o.lose += dist[t];
+      else if (r === 'held') o.held += dist[t];
       else o.tie += dist[t];
     }
     return o;

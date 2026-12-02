@@ -2,7 +2,7 @@
 
 > The owner's master modifiers ("Ordeals"), designed 2 December 2026; approved with both defaults (section 7). Line numbers refer to commit ba11ff1.
 >
-> **Status (2 December 2026):** stage 1 of section 4.9 is built (the data and decks, the dealing on its own stream, saves version 7, every screen that shows an ordeal, the rank hook, the gate hook with its give-way and `ruled` facts, the honesty harness, and the owner's four: The Frost, The Looking-Glass, The Pinning, The Turning Glass). HANDOFF.md "Ordeals pass, ground stage" says how, and what was decided there. Stages 2 to 5 are still to build.
+> **Status (2 December 2026):** stage 1 of section 4.9 is built (the data and decks, the dealing on its own stream, saves version 7, every screen that shows an ordeal, the rank hook, the gate hook with its give-way and `ruled` facts, the honesty harness, and the owner's four: The Frost, The Looking-Glass, The Pinning, The Turning Glass). HANDOFF.md "Ordeals pass, ground stage" says how, and what was decided there. Stages 2 and 3 are built too (the rank and combat ordeals, then the movement and sight ordeals; HANDOFF.md "Ordeals pass, rank stage"). Stages 4 (the Drowning Vault, Turncoats) and 5 are still to build.
 
 A design for the owner's request of 1 December 2026: masters should have modifiers like Balatro's boss blinds. Nothing in it is built yet. It was written against the game as it stood on 1 December 2026 (`js/content.js` `BOSSES`, `BOSS_POOL`, `twistRules`, the wakes; `js/rules.js`; `js/engine.js`; `js/run.js` `masterPlan`; `docs/VARIETY.md`; `docs/ROGUELIKE.md`; `HANDOFF.md`). It curates 57 candidates from four brainstorms into 26, and stages the build. A skeptic's review on the same day cut three, reworked four and fixed the rest (section 6).
 

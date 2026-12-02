@@ -113,6 +113,8 @@
         }
       }
     }
+    // Old Habits' record of the last setups: a list of lists of { r, c, k }, or nothing.
+    if (run.lastSetups != null && !Array.isArray(run.lastSetups)) delete run.lastSetups;
     // The ordeals: an id this build does not know is dropped, from the descent's deal and from a fight's.
     if (run.mode === 'run') {
       if (run.ordeals && typeof run.ordeals === 'object') {
@@ -309,6 +311,28 @@
     const rng = Engine.makeRng(Engine.hashOf(run.ordealSeed || 1, act, bossId) || 1);
     return { id: deck[Math.floor(rng() * deck.length)], second: null, boss: bossId };
   }
+  const BRAND_RANKS = [7, 6, 5, 4, 3, 2, 1, 'mine'];
+  function brandParams(run, act, harsh) {
+    const rng = Engine.makeRng(Engine.hashOf(run.ordealSeed || 1, act, 'brand') || 1);
+    const rank = BRAND_RANKS[Math.floor(rng() * BRAND_RANKS.length)];
+    if (!harsh) return { rank };
+    const rest = BRAND_RANKS.filter(r => r !== rank);
+    return { rank, also: rest[Math.floor(rng() * rest.length)] };
+  }
+  /* Old Habits (docs/ORDEALS.md 3.5): the squares the player's pieces stood on as each of its last fights began
+   * (run.lastSetups, newest first, at most three): [{ r, c, k }], k 'r<rank>' for a mover, else its kind. */
+  const habitKey = t => (INFO[t] && INFO[t].mover ? 'r' + INFO[t].rank : t);
+  function recordSetup(run, g) {
+    if (!run || run.mode !== 'run' || !g) return;
+    const now = g.pieces.filter(p => p.owner === 'player' && p.alive).map(p => ({ r: p.r, c: p.c, k: habitKey(p.type) }));
+    run.lastSetups = [now].concat(Array.isArray(run.lastSetups) ? run.lastSetups : []).slice(0, 3);
+  }
+  function oldSetupFor(run, ords) {
+    const o = (ords || []).find(x => x && x.id === 'oldHabits');
+    if (!o || !Array.isArray(run.lastSetups)) return [];
+    const k = (o.params && o.params.fights) || 1;
+    return [].concat(...run.lastSetups.slice(0, k).filter(Array.isArray));
+  }
   function ordealsFor(run, act, opts) {
     let d = run && run.ordeals && run.ordeals[act];
     const bossId = bossOf(run, act);
@@ -322,6 +346,9 @@
       const O = C.ORDEALS[id];
       let params = opts.harsh && O.harsh ? O.harsh : O.params || null;
       if (run.depth >= 3 && O.sooner) params = O.sooner(params);
+      // The Brand's rank is dealt with the descent (docs/ORDEALS.md 2.2), on a stream of its own, and printed from the
+      // floor's first room; its harsh form brands a second rank too.
+      if (id === 'brand') params = brandParams(run, act, opts.harsh);
       return { id, params: params ? JSON.parse(JSON.stringify(params)) : null, side: O.side || 'player', sealed: !!opts.sealed, deck };
     });
   }
@@ -767,17 +794,19 @@
   // A rank's weight past 7 (no upper limit): the 7's and one more a rank.
   const rankStrength = r => RANK_STRENGTH[r] != null ? RANK_STRENGTH[r] : r > Engine.TOP_RANK ? RANK_STRENGTH[Engine.TOP_RANK] + (r - Engine.TOP_RANK) : RANK_STRENGTH[1];
   // The kind a lineup piece is priced as under a fight's ordeals: its own, or the one of the rank it fights at.
-  function pricedRank(type, ords) {
+  // u (optional): the unit, whose abilities the Heavy Coat weighs; army (optional): the lineup's kinds, whose highest
+  // rank the Pretender crowns (docs/ORDEALS.md 3.6, 3.16, 3.17: priced at the rank they fight at).
+  function pricedRank(type, ords, u, army) {
     const pr = (ords || []).filter(o => C.ORDEALS[o.id] && C.ORDEALS[o.id].pricesAs);
     if (!pr.length || !INFO[type] || !INFO[type].mover) return null;
     const mods = {};
     for (const o of pr) mods['ord_' + o.id] = o.params || true;
-    const s = { mods: { player: mods, enemy: {} }, turnCount: 1, phase: 'battle', pieces: [] };
-    return Engine.rankOf(s, { owner: 'player', r: 0, c: 0, type }, type);
+    const s = { mods: { player: mods, enemy: {} }, turnCount: 1, phase: 'battle', pieces: [], armies: { player: Object.assign({ [type]: 1 }, army || {}), enemy: {} } };
+    return Engine.rankOf(s, { owner: 'player', r: 0, c: 0, type, quirks: (u && u.quirks) || [] }, type);
   }
-  function unitStrength(u, ords) {
+  function unitStrength(u, ords, army) {
     if (!u || u.type === 'banner') return 0;
-    const fr = ords ? pricedRank(weighedType(u), ords) : null;
+    const fr = ords ? pricedRank(weighedType(u), ords, u, army) : null;
     const base = u.type === 'mine' ? C.TRAP_STRENGTH : fr != null ? rankStrength(fr) : (Engine.STRENGTH[weighedType(u)] || 0);
     const rare = (u.quirks || []).filter(q => C.QUIRKS[q] && C.QUIRKS[q].tier === 3).length;
     return base + rare * C.STRENGTH_RARE;
@@ -794,7 +823,8 @@
   const boardRoom = act => capacity(act || 1) - 1;
   // The strongest lineup the roster can field: its heaviest fieldCap pieces.
   function strongestStrength(run, ords) {
-    return run.army.map(u => unitStrength(u, ords)).sort((a, b) => b - a).slice(0, fieldCap(run)).reduce((a, b) => a + b, 0);
+    const army = composition(run.army);
+    return run.army.map(u => unitStrength(u, ords, army)).sort((a, b) => b - a).slice(0, fieldCap(run)).reduce((a, b) => a + b, 0);
   }
   // The strength a master's ordeals take off its host (docs/ORDEALS.md 2.5: ease, hidden).
   const ordealEase = ords => (ords || []).reduce((a, o) => a + ((C.ORDEALS[o.id] && C.ORDEALS[o.id].ease) || 0), 0);
@@ -918,7 +948,8 @@
   // What a lineup weighs to the horrors: Underfoot (the Kennel) counts its 1s and 2s at a share of their weight.
   function fieldWeight(run, units, ords) {
     const under = isRun(run) && run.mode === 'run' ? effects(run).run.underfoot : 0;
-    return units.reduce((a, u) => a + unitStrength(u, ords) * (under && INFO[u.type].mover && INFO[u.type].rank <= 2 ? under : 1), 0);
+    const army = composition(units);
+    return units.reduce((a, u) => a + unitStrength(u, ords, army) * (under && INFO[u.type].mover && INFO[u.type].rank <= 2 ? under : 1), 0);
   }
   function hostFor(run, uids) {
     const f = run.fight;
@@ -1079,6 +1110,8 @@
       mods: { player: pmods, enemy: f.boss ? C.bossDoctrine(f.boss, run.startId) : {} }, twists: f.twists, wake: f.wake || null, seed: f.seed,
       // The master's ordeals (docs/ORDEALS.md): the game runs them whether or not the screen may show them yet.
       ordeals: (f.ordeals || []).filter(o => o && C.ORDEALS[o.id]).map(o => ({ id: o.id, params: o.params || null, side: o.side || 'player' })),
+      // Old Habits' remembered squares: in the game, in no view (the horrors are never given your old layout).
+      oldSetup: f.kind === 'boss' ? oldSetupFor(run, f.ordeals) : [],
       tide: f.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
     return g;
@@ -1134,7 +1167,20 @@
   function playerSetup(run, g, rng) {
     // The bot's --horrors legacy keeps the classic layout on both sides, so an A/B measures the build before the library.
     const classic = !!run.aiLegacy || (run.mode === 'run' && !!run.firstDescent && !(run.stats && run.stats.fights));
-    return AI.chooseHorrorSetup(g, 'player', rng, { classic, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: 1 }).layout;
+    return avoidHabits(g, AI.chooseHorrorSetup(g, 'player', rng, { classic, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: 1 }).layout);
+  }
+  /* Under Old Habits the auto-placed setup avoids the remembered squares (docs/ORDEALS.md 3.5): a piece on a square where
+   * its rank stood last fight trades squares with one for which neither square is remembered, where one is found. */
+  function avoidHabits(g, layout) {
+    const old = (g && g.oldSetup) || [];
+    if (!old.length || !Array.isArray(layout)) return layout;
+    const hit = (t, r, c) => old.some(e => e.r === r && e.c === c && e.k === habitKey(t));
+    for (const a of layout) {
+      if (!hit(a.type, a.r, a.c)) continue;
+      const b = layout.find(x => x !== a && !hit(a.type, x.r, x.c) && !hit(x.type, a.r, a.c));
+      if (b) { const t = a.type; a.type = b.type; b.type = t; }
+    }
+    return layout;
   }
   /* The horrors' memory within a descent (docs/AI.md 3.5): their last four Volumes (layout and square) and the last six
    * squares where your Volume was seen by them. Saved on the run; sanitize drops a malformed one. */
@@ -1240,6 +1286,8 @@
     // The Dig's buried finds: hidden in the walls as the fight begins (the walls laid at placement included).
     if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, effects(run).run.buried);
     f.startNotes = Engine.startBattle(g, sev);
+    // Old Habits' record: where each of your pieces stood as this fight left deployment (read by the next master's).
+    recordSetup(run, g);
     const res = Engine.withEvent(g, sev, () => {
       if (run.depth >= 5 && f.kind === 'boss') {
         for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player', 'start'); if (id) f.startNotes.push({ kind: 'known', id }); }
