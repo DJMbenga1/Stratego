@@ -178,10 +178,17 @@
     iron:     { name: 'Ironclad', tier: 3, tags: ['elite'], text: 'Only a higher rank can destroy it (an equal one ties): not a 1 striking first, a Giant-killer, or a piece that takes its killer with it.', fits: t => I_(t).mover && I_(t).rank >= 3 && I_(t).rank <= 6 },   // offered to 3s to 6s; a 6 promoted keeps it
     shade:    { name: 'Shade', tier: 3, tags: ['deceive'], text: 'After it destroys a piece, it is hidden again: the horrors forget what it is.', fits: t => I_(t).mover },
     marked:   { name: 'Marked', text: 'The house knows its measure: it starts every fight revealed to the horrors.', curse: true, fits: () => true, runs: () => true },
+    // Expedition-only (docs/EXPEDITIONS.md): never in the common pool (EARNABLE); each comes only by its own way.
+    boiler:   { name: 'Boiler', tier: 2, only: 'works', tags: ['elite'], text: 'An engine: no 1 destroys it, no martyr takes it, it moves every other turn and builds steam.', fits: t => I_(t).mover },
+    drowned:  { name: 'Drowned', tier: 2, only: 'order', tags: ['attrition'], text: 'Starts every fight revealed. Once a fight, as it falls, it rises again on your back row.', fits: t => I_(t).mover },
+    barnacled:{ name: 'Barnacled', tier: 2, only: 'order', tags: ['elite'], text: 'Wins tied fights. Moves only every other turn.', fits: t => I_(t).mover },
+    hollow:   { name: 'Hollow', tier: 2, only: 'order', tags: ['attrition'], text: 'Never attacks. Whatever destroys it falls with it.', fits: t => I_(t).mover },
   };
+  // The Order's tide-marks (the Binding's mark): each with its price.
+  const TIDE_MARKS = ['drowned', 'barnacled', 'hollow'];
   // Whether the engine can run ability q on a piece of this type (QUIRKS[q].runs, every mover by default).
   const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
-  const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse);
+  const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only);
   const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Rare' };
 
   /* ---------- Relics ---------- */
@@ -446,7 +453,7 @@
   // of your pieces starts every fight shown. A new floor raises the limit by maxPerFloor and restores nothing.
   // dispatch and turnedEye (roguelike pass 6): the price of each reveal by Last Dispatch and of each sight of a turned
   // Eye, paid as Steel's is (not waived by the Leaf or Smelling Salts) and felt by the grief masters.
-  const SANITY = { treatment: 2, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2 };
+  const SANITY = { committal: 4, treatment: 2, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2 };
   const steelCost = act => SANITY.steel[Math.max(0, Math.min(SANITY.steel.length - 1, (act || 1) - 1))];
   // The Bull's-eye Lantern's price: sanity for each draw-back after the first in a fight (the no-caps pass).
   const LANTERN_SANITY = 2;
@@ -921,64 +928,64 @@
     grandarmy: { name: 'The Grand Army Post', unlock: null, short: 'Old soldiers who fight in formation.', cap: 13,
       text: 'Veterans of the Wrenhaven post of the Grand Army of the Republic.',
       names: { warlord: 'Colonel', captain: 'War Eagle', colonel: 'Drum Major', major: 'Orderly Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Field Photographer', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
-      doctrine: { name: 'Formation', text: 'Ties won beside a friend. Forward!: once a fight, two pieces move.' },
+      doctrine: { name: 'Formation', text: 'Ties won beside a friend. Forward! once a fight. Before each fight, a secret order of the day.' },
       signature: { id: 'steel', name: 'Steel', key: 'E', text: 'Once a fight, for sanity: a losing attack draws back.' },
       track: { name: 'Veterans', text: 'Kills 2, 5, 8: an ability. Every 3rd kill: a rank, up to 6.' },
       tags: ['tempo'],   // the doctrine's own tags add no reward affinity (docs/ROGUELIKE.md 6)
-      mods: { formation: true, forward: 1, steel: 1 }, run: { fieldPromote: 3, veterans: true },
+      mods: { formation: true, forward: 1, steel: 1 , orders: true}, run: { fieldPromote: 3, veterans: true },
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     dig: { name: 'The Antiquarian Society’s Dig', unlock: null, short: 'Diggers who go under walls and turn up finds.', cap: 13,
       text: 'The town’s Antiquarian Society, digging under its own library, with hired navvies and terriers for the burrows.',
       names: { warlord: 'Navvy', captain: 'Foreman', colonel: 'Ganger', major: 'Pitman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Jackdaw', assassin: 'Rat', martyr: 'Exploder', mine: 'Open Shaft' },
       animals: ['runner', 'seer', 'assassin'],
-      doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Twice a fight, a 3 digs out shelving beside it (and is revealed).' },
+      doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Twice a fight, a 3 digs out shelving beside it (and is revealed). Before each fight, move two walls.' },
       signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Once a fight, instead of moving: from beside water to beside other water.' },
-      track: { name: 'Finds', text: 'A relic from 1 win in 3, and from every elite and master.' },
-      mods: { tunnel: true, demolish: 2, shaft: true }, run: { finds: 0.34, findsSure: true },
+      track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. A relic from 1 win in 3, and from every elite and master.' },
+      mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2}, run: { finds: 0.34, findsSure: true , buried: 2},
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
     burglars: { name: 'The Burglars’ Crew', unlock: { floor: 2 }, short: 'Cracksmen who lie about every face.', cap: 11,
       text: 'Cracksmen off the Boston boats, paid to carry the book back out.',
       names: { warlord: 'Fence', captain: 'Cracksman', colonel: 'Bruiser', major: 'Dipper', sapper: 'Housebreaker', runner: 'Linkboy', seer: 'Lookout', assassin: 'Cat-burglar', martyr: 'Stooge', mine: 'Bell-wire' },
-      doctrine: { name: 'Every face a lie', text: 'Three free disguises, which hold when moving. Sleight once a fight. 1s and 3s step two.' },
+      doctrine: { name: 'Every face a lie', text: 'Three free disguises, which hold when moving. Sleight once a fight. 1s and 3s step two. An attack from behind fights two ranks higher.' },
       signature: { id: 'jemmy', name: 'The Jemmy', key: 'G', text: 'Once a fight, free: learn a hidden horror beside you. They never learn which.' },
-      track: { name: 'The take', text: 'Silver ×1.5. Traders 25% off.' },
+      track: { name: 'The take', text: 'Silver ×1.5. Traders 25% off, buy what you sell them, and keep one stolen relic under the counter.' },
       tags: ['deceive'],
-      mods: { masks: 1, masksHold: true, sleight: 1, lightFeet: true, jemmy: true }, run: { silverMult: 1.5, discount: 0.25 },
+      mods: { masks: 1, masksHold: true, sleight: 1, lightFeet: true, jemmy: true , backstab: true}, run: { silverMult: 1.5, discount: 0.25 , fence: true},
       units: ['warlord', 'captain', 'colonel', 'colonel', 'major', 'sapper', 'runner', 'seer', 'assassin', 'assassin', 'mine'], relics: ['pallid_mask', 'many_faces'], silver: 70, sanity: 36 },
     order: { name: 'The Order of the Quiet Tide', unlock: { floor: 3 }, short: 'Cultists who raise their fallen for sanity.', cap: 13,
       text: 'Hearers and Binders who walked out of the Order, and what followed them out.',
       names: { warlord: 'Arm of the Tide', captain: 'Cultist', colonel: 'Thurifer', major: 'Acolyte', sapper: 'Binder', runner: 'Familiar', seer: 'Parrot', assassin: 'Snatcher', martyr: 'Offering', mine: 'Chalk Sign' },
       animals: ['runner', 'seer'],
-      doctrine: { name: 'The tide gives back', text: 'Once a fight, 6 sanity: a fallen piece rises, face down, on your back row.' },
+      doctrine: { name: 'The tide gives back', text: 'Once a fight, 6 sanity: a fallen piece rises, face down. Every second of yours that falls adds a raising.' },
       signature: { id: 'hymn', name: 'The Hymn', key: 'G', text: 'Once a fight, free: two adjacent pieces become one, a rank above the higher, both revealed. The other falls.' },
-      track: { name: 'Rites and Bindings', text: 'Rites: +1 raise per elite, +2 per master. Rest sites: bind two pieces into one.' },
-      mods: { hymn: true }, run: { raise: 1, raiseCost: 6, rites: true, riteElite: 1, riteMaster: 2, binding: true },
+      track: { name: 'Rites and Bindings', text: 'Rites: +1 raise per elite, +2 per master. Rest sites: bind two pieces into one, marked by the tide.' },
+      mods: { hymn: true , offerings: true, drowned: true}, run: { raise: 1, raiseCost: 6, rites: true, riteElite: 1, riteMaster: 2, binding: true },
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 20, sanity: 44 },
     kennel: { name: 'The Ratcatcher’s Kennel', unlock: { floor: 4 }, short: 'A fast pack of dogs that hunts together.', cap: 20,
       text: 'The town ratcatcher, his trapper and his dogs, who have cleared every cellar in Wrenhaven but this one.',
       names: { warlord: 'Mastiff', captain: 'Ratcatcher', colonel: 'Dog Warden', major: 'Gamekeeper', sapper: 'Trapper', runner: 'Terrier', seer: 'Canary', assassin: 'Poisoner', martyr: 'Mad Dog', mine: 'Gin Trap' },
       animals: ['warlord', 'runner', 'martyr'],
-      doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. 1s and 2s attack a flanked horror a rank higher. 15 set up; the rest come out as yours fall.' },
+      doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. 1s and 2s attack a flanked horror a rank higher; three around a horror drag it down. 15 set up; the rest come out as yours fall.' },
       signature: { id: 'whistle', name: 'The Whistle', key: 'G', text: 'Once a fight, instead of moving: every dog steps toward a square. They learn which are dogs.' },
-      track: { name: 'Litters', text: 'After each master: a Terrier per 3 dogs. New 1s and 2s bring an ability. Rest sites: litters.' },
-      mods: { pack: ['warlord', 'runner', 'martyr'], underdogs: true, whistle: true }, run: { litters: true, follows: 3, runts: true },
+      track: { name: 'Litters', text: 'The horrors count your 1s and 2s at half. After each master, a Terrier per 3 dogs. New 1s and 2s bring an ability.' },
+      mods: { pack: ['warlord', 'runner', 'martyr'], underdogs: true, whistle: true , mob: true}, run: { litters: true, follows: 3, runts: true , underfoot: 0.5},
       units: ['warlord', 'major', 'major', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'runner', 'runner', 'runner', 'seer', 'assassin', 'assassin', 'martyr', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     asylum: { name: 'The Alienist’s Asylum', unlock: { floor: 5 }, short: 'Patients the horrors cannot read.', cap: 12,
       text: 'An alienist from the asylum on the hill, his attendants, and the patients who heard the singing too.',
       names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Warder', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
       doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack.' },
-      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act for 3 turns.' },
+      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act for 3 turns. If it lasts them, it fights for you (4 sanity).' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
-      mods: { unreadable: true, holdDown: true, restraint: true, treatment: true }, run: { caseFiles: true, treatment: true, sightHalf: true },
+      mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true}, run: { caseFiles: true, treatment: true, sightHalf: true },
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
     works: { name: 'The Machinist’s Works', unlock: { win: true }, short: 'Machines that are rebuilt between fights.', cap: 10,
       text: 'Machinists from the Tide Engine’s own shop, with the walking engine they built to carry the book.',
       names: { warlord: 'Walking Engine', captain: 'Clockwork Man', colonel: 'Steam Man', major: 'Riveter', sapper: 'Fitter', runner: 'Tin Runner', seer: 'Automaton', assassin: 'Clockwork Tick', martyr: 'Shotfirer', mine: 'Live Boiler' },
       machines: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'],
-      doctrine: { name: 'Walking Engines', text: '6s and 7s: immune to 1s and martyrs, move every other turn.' },
+      doctrine: { name: 'Walking Engines', text: '6s and 7s: immune to 1s and martyrs, move every other turn. Each turn one waits builds steam; at 3, a winning attack moves again.' },
       signature: { id: 'overhaul', name: 'Overhaul', key: 'G', text: 'Once a fight, 3 parts: a fallen machine returns, face down.' },
-      track: { name: 'Parts and fittings', text: 'Parts per horror destroyed (2 for 5+). Spend them on refits, or at rest sites: rank 4, armour 3, gears 3, plating 6.' },
-      mods: { engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'] }, run: { parts: true, heavy: true, workshop: true, overhaulCost: 3 },
+      track: { name: 'Parts and fittings', text: 'Parts per horror destroyed (2 for 5+). Rest sites: fit rank (up to 7), armour, gears, plating or a boiler, or scrap a piece for 2 parts.' },
+      mods: { engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'] , steam: true}, run: { parts: true, heavy: true, workshop: true, overhaulCost: 3 },
       units: ['warlord', 'captain', 'captain', 'colonel', 'colonel', 'major', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
   };
   STARTS.library = STARTS.grandarmy;   // old saves
@@ -1176,7 +1183,7 @@
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', demolish: 'r_kit', shaft: 'r_kit', jemmy: 'i_mask', hymn: 'i_rite', whistle: 'i_star', restraint: 'i_seen', treatment: 'i_sanity', overhaul: 'i_gear', kennel: 'i_star', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', demolish: 'r_kit', shaft: 'r_kit', jemmy: 'i_mask', hymn: 'i_rite', whistle: 'i_star', restraint: 'i_seen', treatment: 'i_sanity', overhaul: 'i_gear', kennel: 'i_star', orders: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1201,8 +1208,8 @@
   /* What decided a clash beyond rank (Engine.explain's `by`), one rules-first sentence each, as `observer` reads
    * it. ctx = { attSide, result, attType, defType, observer, relics, startId, bossId }. The tie rules belong to the side that won,
    * the exceptions to the attacker, the protections to the defender. */
-  const BY_OWNER = { exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def' };
-  const BY_TIE = ['formation', 'rally', 'pack', 'pincer', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
+  const BY_OWNER = { underdogs: 'att', backstab: 'att', exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def' };
+  const BY_TIE = ['hold', 'barnacled', 'formation', 'rally', 'pack', 'pincer', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
   function clashBy(by, ctx) {
     ctx = ctx || {};
     const def = ctx.attSide === 'player' ? 'enemy' : 'player';
@@ -1238,6 +1245,11 @@
         saltCircle: () => `${named('Salt Circle')}: the circle round ${w} ${side === 'player' ? 'Lullaby' : 'Volume'} destroys the first that attacks it.`,
         sense: () => `Forgery-sense: ${w} piece cleared the trap.`,
         assassinKillsCaptain: () => `${named('The 1 strikes first')}: ${w} 1 struck the 6 down.`,
+        underdogs: () => `Underdogs: ${w} small piece, flanked, fought a rank higher.`,
+        backstab: () => `Backstab: ${w} piece struck from behind, two ranks higher.`,
+        hold: () => `Hold the line: ${w} unmoved piece won the tie.`,
+        barnacled: () => `Barnacled: ${w} piece won the tie.`,
+        hollow: () => `Hollow: the piece that fell took its killer down with it.`,
       };
       if (S[id]) out.push(S[id]().replace(/^./, c => c.toUpperCase()).replace(/\.$/, undone ? ', but fell with its killer all the same.' : '.'));
     }
@@ -1248,7 +1260,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
@@ -1309,6 +1321,12 @@
       restraint: (e, o, g) => `The Restraint: ${e.side === o ? 'their' : 'your'} ${nm(g, e.ids[0])} is strapped down for ${e.data.turns} turns.`,
       treatment: (e, o, g) => `Treatment: the ${nm(g, e.ids[0])} was held when it fell. ${e.side === o ? `You recover ${SANITY.treatment} sanity.` : ''}`,
       overhaul: (e, o, g) => `Overhaul: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is rebuilt, face down, on the back row.`,
+      orders: (e, o) => e.data.order === 'hold' ? `${e.side === o ? 'Your' : 'Their'} order of the day shows: Hold the line.` : `${e.side === o ? 'Your' : 'Their'} order of the day: Advance (one more Forward!).`,
+      steam: (e, o, g) => `Full steam: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rolls on, and moves again.`,
+      mob: (e, o, g) => `The Mob: ${e.data.n} small dogs drag ${e.side === o ? 'the' : 'your'} ${nm(g, e.ids[0])} down.`,
+      committal: (e, o, g) => e.side === o ? `Committal: the ${nm(g, e.ids[0])} is yours for the rest of the fight. (−${SANITY.committal} sanity)` : `Committal: your ${nm(g, e.ids[0])} turns against you.`,
+      offerings: (e, o) => `Offerings: the tide takes ${e.side === o ? 'yours' : 'theirs'}, and gives back one more raising.`,
+      drowned: (e, o, g) => e.data.kind === 'rose' ? `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rises again on the back row.` : `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is plain to see.`,
       kennel: (e, o, g) => `The kennel: ${e.data.n === 1 ? `a ${nm(g, e.ids[0])} comes` : `${e.data.n} more come`} out to take the fallen one’s place.`,
       caseFiles: (e, o, g) => { const p = pc(g, e.ids[0]); return e.side === o ? `Case files: you know the ${nm(g, e.ids[0])}${p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : ''}.` : `Case files: they know your ${nm(g, e.ids[0])}.`; },
       forward: (e, o) => e.data && e.data.march ? `Forward!: two ${e.side === o ? 'moves of yours' : 'moves of theirs'} this turn; one piece may make both if the first is not an attack.`
@@ -1555,7 +1573,7 @@
   }
 
   return {
-    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,

@@ -363,6 +363,11 @@ function playExpedition(id, seed) {
   const board = Engine.BOARDS[ids[Math.floor(rng() * ids.length)]];
   const s = Engine.createGame(Object.assign({}, board, { armies: { player: ARMY, enemy: ARMY }, mods: { player: pm, enemy: {} }, seed: (rng() * 4e9) >>> 0 }));
   for (const side of ['enemy', 'player']) Engine.placeArmy(s, side, AI.chooseSetup(s, side, rng));
+  // The second pass's placement choices and hidden abilities, at random.
+  if (pm.orders) Engine.deployAction(s, 'player', 'orders', Engine.ORDERS[Math.floor(rng() * 4)]);
+  for (let k = 0; k < (pm.layWalls || 0); k++) { const ts = Engine.ACTIONS.lay.targets(Engine.viewFor(s, 'player'), 'player'); if (ts.length) Engine.deployAction(s, 'player', 'lay', ts[Math.floor(rng() * ts.length)]); }
+  const marks = id === 'order' ? ['drowned', 'barnacled', 'hollow'] : id === 'works' ? ['boiler'] : [];
+  for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && marks.length && rng() < 0.3) p.quirks = [marks[Math.floor(rng() * marks.length)]];
   Engine.startBattle(s);
   const used = {};
   let bad = null, plies = 0;
@@ -400,4 +405,207 @@ test('never misleading: 12 seeded fights for each expedition, its signature and 
     const sig = C.STARTS[id].signature.id;
     if (sig !== 'steel' && sig !== 'overhaul') assert.ok(used[sig] > 0, `${id} used ${sig}: ${JSON.stringify(used)}`);
   }
+});
+
+/* ---------- Second pass: one feature of its own kind each ---------- */
+test('Orders of the day: Hold the line wins ties for unmoved pieces and shows itself; Advance adds a Forward!', () => {
+  const s = hand([['major', 4, 3], ['banner', 7, 7]], [['major', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { orders: true, formation: false } });
+  s.orders = { player: 'hold' };
+  s.turn = 'enemy';
+  assert.equal(view(s, 'enemy').orders.player, undefined, 'secret from the horrors');
+  assert.equal(view(s, 'player').orders.player, 'hold');
+  const ev = Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 3 });
+  assert.equal(ev.attack.result, 'defender', 'the unmoved 4 holds');
+  assert.equal(Engine.orderOf(view(s, 'enemy'), 'player'), 'hold', 'now shown');
+  // Advance
+  const t = Engine.createGame(Object.assign({}, Engine.BOARDS.f1a, { armies: { player: ARMY, enemy: ARMY }, mods: { player: { orders: true, forward: 1 }, enemy: {} }, seed: 5 }));
+  for (const side of ['enemy', 'player']) Engine.placeArmy(t, side, AI.chooseSetup(t, side, Engine.makeRng(3)));
+  assert.ok(Engine.deployAction(t, 'player', 'orders', 'advance'));
+  Engine.startBattle(t);
+  assert.equal(t.uses.player.forward, 2);
+});
+
+test('Laying the walls: the Dig moves shelving in the middle rows at placement, twice, never cutting the board', () => {
+  const t = Engine.createGame(Object.assign({}, Engine.BOARDS.f1a, { armies: { player: ARMY, enemy: ARMY }, mods: { player: { layWalls: 2 }, enemy: {} }, seed: 5 }));
+  for (const side of ['enemy', 'player']) Engine.placeArmy(t, side, AI.chooseSetup(t, side, Engine.makeRng(3)));
+  const A = Engine.ACTIONS.lay;
+  const ts = A.targets(view(t, 'player'), 'player');
+  assert.ok(ts.length > 0);
+  const lakes = t.lakeGrid.reduce((a, x) => a + x, 0);
+  assert.ok(Engine.deployAction(t, 'player', 'lay', ts[0]));
+  assert.ok(!Engine.isLake(t, ...ts[0].from) && Engine.isLake(t, ...ts[0].to));
+  assert.equal(t.lakeGrid.reduce((a, x) => a + x, 0), lakes);
+  assert.ok(Engine.deployAction(t, 'player', 'lay', A.targets(view(t, 'player'), 'player')[0]));
+  assert.equal(Engine.ACTIONS.lay.canUse(view(t, 'player'), 'player'), false, 'twice');
+});
+
+test('Backstab: a Burglar attacking from behind fights two ranks higher', () => {
+  // The horrors' back row is row 0: "behind" a horror on row 3 is row 2.
+  const s = hand([['sapper', 2, 3], ['banner', 7, 7]], [['colonel', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { backstab: true } });
+  const o = Engine.fightOpts(s, 'p0', 'e0');
+  assert.ok(o.attBehind);
+  assert.equal(Engine.outcome('sapper', 'colonel', o), 'both', 'a 3 from behind fights as a 5');
+  const front = hand([['sapper', 4, 3], ['banner', 7, 7]], [['colonel', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { backstab: true } });
+  assert.ok(!Engine.fightOpts(front, 'p0', 'e0').attBehind);
+});
+
+test('Steam: an engine that waits builds steam; at full steam a winning attack rolls on', () => {
+  const s = hand([['captain', 4, 3], ['runner', 7, 0], ['banner', 7, 7]], [['major', 3, 3], ['runner', 1, 0], ['major', 2, 6], ['banner', 0, 7]],
+    { player: { engines: ['captain'], steam: true } });
+  for (let i = 0; i < 3; i++) {
+    s.turnCount = 1;   // an odd turn: the engine could move, but waits
+    Engine.applyMove(s, { pieceId: 'p1', r: i % 2 ? 7 : 6, c: 0 });
+    Engine.applyMove(s, { pieceId: 'e1', r: i % 2 ? 1 : 0, c: 0 });
+  }
+  assert.equal(byId(s, 'p0').steam, 3);
+  s.turnCount = 1;
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
+  assert.equal(ev.attack.result, 'attacker');
+  assert.ok(ev.fired.some(e => e.rule === 'steam'), 'rolls on');
+  assert.equal(s.turn, 'player', 'it moves again');
+  assert.equal(byId(s, 'p0').steam, 0);
+  assert.ok(Engine.legalMoves(s, 'player').every(m => m.pieceId === 'p0'));
+});
+
+test('Boiler: any piece fitted with it is an engine', () => {
+  const m = Object.assign({}, Engine.MOD_DEFAULTS);
+  assert.equal(Engine.outcome('martyr', 'major', { defMods: m, defQuirks: ['boiler'] }), 'defender', 'no martyr takes it');
+  assert.ok(Engine.isEngine(m, 'major', ['boiler']));
+});
+
+test('The Mob: three Kennel 1s and 2s around a horror drag it down at the end of the turn', () => {
+  const s = hand([['runner', 2, 3], ['assassin', 3, 2], ['martyr', 3, 5], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { mob: true } });
+  const ev = Engine.applyMove(s, { pieceId: 'p2', r: 3, c: 4 });
+  assert.ok(!byId(s, 'e0').alive);
+  assert.ok(ev.fired.some(e => e.rule === 'mob'));
+  assert.equal(byId(s, 'p0').kills, 1);
+});
+
+test('Committal: a horror strapped its full three turns turns to your side', () => {
+  const s = hand([['major', 5, 3], ['runner', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['major', 1, 5], ['banner', 0, 7]], { player: { restraint: true, committal: true } });
+  show(s, 'e0');
+  Engine.useAction(s, 'player', 'restraint', 'e0');
+  for (let i = 0; i < 3; i++) { Engine.applyMove(s, { pieceId: 'p1', r: i % 2 ? 7 : 6, c: 0 }); Engine.applyMove(s, { pieceId: 'e1', r: i % 2 ? 0 : 1, c: 0 }); }
+  const q = byId(s, 'e0');
+  assert.equal(q.owner, 'player');
+  assert.equal(s.armies.player.captain, 1); assert.equal(s.armies.enemy.captain, 0);
+  assert.ok(Engine.movesFor(s, q).length > 0, 'it fights for you');
+});
+
+test('Offerings: every second piece of the Order that falls adds a raising', () => {
+  const s = hand([['runner', 4, 3], ['runner', 4, 5], ['major', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['captain', 3, 5], ['runner', 0, 0], ['banner', 0, 7]], { player: { offerings: true, raise: 1 } });
+  Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
+  Engine.applyMove(s, { pieceId: 'e2', r: 1, c: 0 });
+  assert.equal(s.uses.player.raise, 1);
+  Engine.applyMove(s, { pieceId: 'p1', r: 3, c: 5 });
+  assert.equal(s.uses.player.raise, 2);
+});
+
+test('Tide-marks: Drowned rises once as it falls and starts shown; Hollow never attacks but takes its killer; Barnacled rests', () => {
+  const t = Engine.createGame(Object.assign({}, Engine.BOARDS.f1a, { armies: { player: ARMY, enemy: ARMY }, mods: { player: { drowned: true }, enemy: {} }, seed: 5 }));
+  for (const side of ['enemy', 'player']) Engine.placeArmy(t, side, AI.chooseSetup(t, side, Engine.makeRng(3)));
+  const d = t.pieces.find(p => p.owner === 'player' && p.type === 'major'); d.quirks = ['drowned'];
+  Engine.startBattle(t);
+  assert.ok(d.revealed, 'shown from the start');
+  const s = hand([['runner', 4, 3], ['major', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { drowned: true } });
+  byId(s, 'p0').quirks = ['drowned'];
+  Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
+  assert.ok(byId(s, 'p0').alive && byId(s, 'p0').r >= 6, 'rose on the back rows');
+  const h = hand([['major', 4, 3], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]]);
+  byId(h, 'p0').quirks = ['hollow'];
+  assert.ok(!Engine.movesFor(h, byId(h, 'p0')).some(m => m.attack), 'never attacks');
+  assert.equal(Engine.outcome('captain', 'major', { defQuirks: ['hollow'] }), 'both');
+  const b = hand([['major', 4, 3], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 0, 3], ['banner', 0, 7]]);
+  byId(b, 'p0').quirks = ['barnacled']; b.turnCount = 2;
+  assert.equal(Engine.movesFor(b, byId(b, 'p0')).length, 0);
+});
+
+test('The Grand Army’s order is remembered, set as the lineup locks; Fix bayonets makes Steel free; No quarter doubles Veterans’ kills', () => {
+  const run = fresh(31, 'grandarmy');
+  run.lastOrder = 'bayonets';
+  enterFight(run, 'fight'); Run.lockLineup(run);
+  assert.equal(run.fight.game.orders.player, 'bayonets');
+  Run.beginFight(run);
+  assert.equal(Run.steelCost(run), 0);
+  const nq = fresh(32, 'grandarmy'); nq.lastOrder = 'noQuarter';
+  const sum = winFight(nq, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 1; });
+  assert.ok(nq.army.some(u => u.kills === 2), 'one kill counted twice');
+  assert.ok(sum.quirks.length >= 1, 'a Veteran’s lesson at 2');
+});
+
+test('The Dig’s buried finds: two hide in the walls; one dug out is kept when the fight is won', () => {
+  const run = fresh(33, 'dig');
+  enterFight(run, 'fight'); Run.lockLineup(run); Run.beginFight(run);
+  const f = run.fight, g = f.game;
+  assert.equal(f.buried.length, 2);
+  for (const [r, c] of f.buried) assert.ok(Engine.isLake(g, r, c));
+  const before = run.relics.length;
+  f.dug = 1;
+  g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
+  const sum = Run.endFight(run);
+  assert.equal(sum.dug.length, 1);
+  assert.ok(run.relics.length >= before + 1);
+});
+
+test('The fence: the Burglars sell relics at the trader for half, and a stolen rare waits under the counter', () => {
+  const run = fresh(34, 'burglars', 3);
+  Run.openShop(run);
+  assert.ok(run.pending.relics.some(o => o.stolen));
+  const id = run.relics[0], s0 = run.silver;
+  assert.equal(Run.sellWhy(run, id), null);
+  assert.ok(Run.sell(run, id));
+  assert.equal(run.silver, s0 + Run.sellPrice(id));
+  assert.ok(run.relics.indexOf(id) < 0);
+  const ga = fresh(34, 'grandarmy', 3); Run.openShop(ga);
+  assert.ok(!ga.pending.relics.some(o => o.stolen));
+  assert.ok(Run.sellWhy(ga, ga.relics[0]));
+});
+
+test('The Binding marks with the Order’s own tide-marks, which no one else is offered', () => {
+  const run = fresh(35, 'order');
+  run.screen = 'camp'; run.pending = {};
+  const rs = run.army.filter(u => u.type === 'martyr');
+  Run.bind(run, rs[0].uid, rs[1].uid);
+  const k = run.army.find(u => u.uid === rs[0].uid);
+  assert.ok(k.quirks.some(q => C.TIDE_MARKS.indexOf(q) >= 0));
+  for (const q of ['drowned', 'barnacled', 'hollow', 'boiler']) assert.ok(C.EARNABLE.indexOf(q) < 0, q);
+});
+
+test('Underfoot: the horrors weigh the Kennel’s 1s and 2s at half', () => {
+  const k = fresh(36, 'kennel'), g = fresh(36, 'grandarmy');
+  const runners = k.army.filter(u => u.type === 'runner');
+  assert.equal(Run.fieldWeight(k, runners), runners.length * 0.5);
+  assert.equal(Run.fieldWeight(g, runners), runners.length);
+});
+
+test('The Works’ Workshop fits a 6 up to a 7 and any piece with a Boiler; scrap breaks a piece up for parts', () => {
+  const run = fresh(37, 'works');
+  run.screen = 'camp'; run.pending = {}; run.parts = 20;
+  const six = run.army.find(u => u.type === 'captain');
+  assert.equal(Run.fitWhy(run, six.uid, 'rank'), null);
+  Run.fit(run, six.uid, 'rank');
+  assert.equal(six.type, 'warlord');
+  assert.ok(Run.fitWhy(run, six.uid, 'boiler'), 'a 7 is an engine already');
+  const four = run.army.find(u => u.type === 'major');
+  Run.fit(run, four.uid, 'boiler');
+  assert.ok(four.quirks.indexOf('boiler') >= 0);
+  const n = run.army.length, light = run.army.find(u => u.type === 'runner');
+  assert.ok(Run.scrap(run, light.uid));
+  assert.equal(run.army.length, n - 1);
+  assert.equal(run.parts, 20 - 4 - 5 + Run.SCRAP_PARTS);
+});
+
+test('Committal costs the Asylum its sanity when a horror turns', () => {
+  const run = fresh(38, 'asylum');
+  enterFight(run, 'fight'); Run.lockLineup(run); Run.beginFight(run);
+  const g = run.fight.game, q = g.pieces.find(p => p.owner === 'enemy' && p.type !== 'banner' && p.type !== 'mine');
+  q.revealed = true; q.seen = 'fight';
+  assert.ok(Run.useAction(run, 'restraint', q.id));
+  let guard = 0, paid = 0;
+  while (q.owner === 'enemy' && g.phase === 'battle' && guard++ < 20) {
+    if (g.turn === 'player') Run.playerMove(run, Engine.legalMoves(g, 'player').find(x => !x.attack));
+    else { const ev = Run.enemyMove(run, Engine.makeRng(guard)); if (ev.fired.some(e => e.rule === 'committal')) paid = ev.sanityLoss; }
+  }
+  assert.equal(q.owner, 'player', 'it turned after its three turns');
+  assert.equal(paid, C.SANITY.committal);
 });

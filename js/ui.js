@@ -414,6 +414,7 @@
     // Engineer's Kit works on squares, shelving and water among them.
     if (ui.fortifyMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return fortifyClick(r, c);
     if (ui.sigMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return sigClick(r, c);
+    if (ui.layMode && g.phase === 'deploy') return layClick(r, c);
     if (Engine.isLake(g, r, c)) {
       if ((g.eyes || []).some(([er, ec]) => er === r && ec === c)) { ui.inspect = 'eye'; render(); }
       return;
@@ -789,6 +790,7 @@
     }
     if (ev.ambush) items.push(line(`Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`, 'other', 'good'));
     if (ev.deathSilver) items.push(line(`+${ev.deathSilver} silver for the fallen.`, 'other'));
+    if (ev.dug) items.push(line('A find in the wall: yours if you win.', 'other', 'good'));
     if (ev.steelSpent) items.push(line(C.steelSpentText(ev.steelSpent, ev.steelBy), 'other', 'rule', { icon: 'i_steel', rule: 'steel' }));
     const burst = (ev.shuffled ? [line(`${shuffleWords()}: its hidden horrors have traded places, and your notes on them are void.`, 'fact', 'eld')] : []).concat(twistLines(ev));
     items.push(...burst);
@@ -1457,13 +1459,14 @@
     const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy, wake, run.relics) : C.doctrineLines(g.mods.enemy);
     const ruleCls = x => /^Asleep:/.test(x) ? ' class="asleep"' : /^Awake/.test(x) ? ` class="awake${wake && wake.awake ? ' now' : ''}"` : '';
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
+    const findChip = f.buried && g.phase === 'battle' ? `<span class="find-chip" title="Finds hidden in the walls, and dug out">Finds ${f.buried.length}${f.dug ? ` · ${f.dug} dug` : ''}</span>` : '';
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
     /* The board fills the height. On a wide screen the fight's name, the report and the hint stand above your army
      * (left), the buttons and the fight's own rules above theirs (right); on a phone they stack above the board. */
     return `<div class="fight">
       <section class="arena ${lu ? 'lu' : ''}" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
         <section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}</span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more}</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
         </section>
         <section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
@@ -1577,6 +1580,11 @@
       else { fortLit[by] = 'cursor'; fortSq = ts.filter(t => t.by === by); }
     }
     const sigL = ui.sigMode && g.phase === 'battle' && !ui.lastFight ? sigLight() : null;
+    // The Dig's walls at placement: the walls that may move, then where the chosen one may go.
+    const layL = ui.layMode && g.phase === 'deploy' ? (() => { const ts = layTargets(), sq = {};
+      if (!ui.layFrom) for (const t of ts) sq[t.from.join(',')] = 'can-gaze';
+      else { sq[ui.layFrom.join(',')] = 'cursor'; for (const t of ts.filter(x => x.from[0] === ui.layFrom[0] && x.from[1] === ui.layFrom[1])) sq[t.to.join(',')] = 'can-move'; }
+      return sq; })() : null;
     // Barricades raised by an Engineer's Kit (either side's): drawn over the floor, and nothing enters them.
     const bars = Engine.barricades(g);
     const isBar = (r, c) => bars.some(([br, bc]) => br === r && bc === c);
@@ -1638,6 +1646,7 @@
         if (pickLit) { const sp = Engine.pieceAt(g, r, c); if (sp && pickLit[sp.id]) cls.push(pickLit[sp.id]); }
         if (fortLit) { const sp = Engine.pieceAt(g, r, c); if (sp && fortLit[sp.id]) cls.push(fortLit[sp.id]); }
         if (fortSq && fortSq.some(t => t.r === r && t.c === c)) cls.push('can-move', 'fortify');
+        if (layL && layL[r + ',' + c]) cls.push(layL[r + ',' + c], 'fortify');
         if (sigL) { const sp = Engine.pieceAt(g, r, c); if (sp && sigL.lit[sp.id]) cls.push(sigL.lit[sp.id]); if (sigL.sq[r + ',' + c]) cls.push(sigL.sq[r + ',' + c], 'fortify'); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
@@ -1825,6 +1834,8 @@
       // Salt Circle: a ring round your Lullaby while the circle stands.
       else if (p.type === 'banner' && g.mods.player.saltCircle && Engine.usesLeft(g, 'player', 'saltCircle') > 0) badges += `<span class="badge l" title="Salt Circle">${spr('r_salt', '', 'o')}</span>`;
       if (p.revealed) badges += `<span class="badge r">${spr('i_seen', '', '◉')}</span>`;
+      // Steam (the Works): its gauge, 1 to 3.
+      if (p.steam) badges += `<span class="psteam s${p.steam}" title="Steam ${p.steam} of ${Engine.STEAM_FULL}">${p.steam}/${Engine.STEAM_FULL}</span>`;
       let belief = '';
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
@@ -1867,6 +1878,18 @@
     return '';
   }
 
+  const ORDER_NAME = { hold: 'Hold the line', advance: 'Advance', bayonets: 'Fix bayonets', noQuarter: 'No quarter' };
+  const ORDER_TEXT = { hold: 'Unmoved pieces win ties when attacked.', advance: 'One more Forward!', bayonets: 'Steel costs no sanity.', noQuarter: 'Kills count double for Veterans.' };
+  const layTargets = () => { const g = game(); return g && g.phase === 'deploy' && Engine.ACTIONS.lay.canUse(Engine.viewFor(g, 'player'), 'player') ? Engine.ACTIONS.lay.targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  function layClick(r, c) {
+    const ts = layTargets(), at = x => x[0] === r && x[1] === c;
+    if (ui.layFrom) {
+      const t = ts.find(x => x.from[0] === ui.layFrom[0] && x.from[1] === ui.layFrom[1] && at(x.to));
+      if (t) { Engine.deployAction(game(), 'player', 'lay', t); SND.play('move'); ui.layFrom = null; if (!layTargets().length) ui.layMode = false; return render(); }
+    }
+    if (ts.some(x => at(x.from))) { ui.layFrom = [r, c]; SND.play('tick'); return render(); }
+    ui.layMode = false; ui.layFrom = null; return render();
+  }
   const ACTION_KEYS = ['V', 'X'];   // for a second action that shares a key with the first
   function renderActions() {
     const g = game();
@@ -1912,6 +1935,17 @@
         tip('rule_turnedEye');
         deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="eyes" data-k="E" aria-pressed="${on}" ${eyes ? '' : 'disabled title="No Eye on this board."'}>${spr('r_eye', '', '')}${on ? 'Eyes on the horrors' : 'Eyes on you'}</button>`;
         if (eyes && run.fight && run.fight.grief && on) hint = `<span class="hint warn">Turned Eye: each sight costs ${C.SANITY.turnedEye} sanity, and this master learns one of your pieces for every loss of sanity.</span>`;
+      }
+      // The Grand Army's order of the day (O, cycles), the Dig's walls (W): choices made at placement.
+      if (g.mods.player.orders) {
+        const o = (g.orders && g.orders.player) || 'hold';
+        deployBtns += `<button type="button" class="btn ghost" data-act="order" data-k="O" title="${esc(ORDER_TEXT[o])}">${spr('i_star', '', '')}${esc(ORDER_NAME[o])}</button>`;
+        if (!ui.layMode && !ui.scoutMode && !ui.maskMode) hint = `<span class="hint">Order of the day: ${esc(ORDER_NAME[o])}. ${esc(ORDER_TEXT[o])}</span>`;
+      }
+      if (g.mods.player.layWalls) {
+        const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
+        if (ui.layMode) hint = `<span class="hint">${ui.layFrom ? 'Choose a lit square for the wall.' : 'Choose a wall in the middle rows to move.'}</span>`;
+        deployBtns += `<button type="button" class="btn ${ui.layMode ? 'on' : 'ghost'}" data-act="laymode" data-k="W" ${left > 0 ? '' : 'disabled'}>${spr('r_kit', '', '')}Walls ${left}</button>`;
       }
       return { hint, extra: maskUi + benchUi, buttons: `<button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
         ${masks || g.mods.player.falseColors ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${masks} free)` : `${used}/${masks}`}</button>` : ''}
@@ -2081,6 +2115,7 @@
     const quirks = (s.quirks.length ? `<p><b class="amb">Veterans:</b> ${s.quirks.map(q => `${cap1(role(q.type))} learned <span class="quirk">${esc(C.QUIRKS[q.quirk].name)}</span> <span class="muted">${esc(C.QUIRKS[q.quirk].text)}</span>`).join(', ')}</p>` : '')
       + (s.promoted ? `<p><b class="good">Field promotion:</b> ${s.promoted.map(x => `${cap1(role(x.from))} is now a ${esc(pl('player', x.to))}`).join(', ')}${esc(Run.changedText({ changed: [].concat(...s.promoted.map(x => x.changed || [])) }))}</p>` : '')
       + (s.find ? `<p><b class="good">A find:</b> ${esc(s.find)}</p>` : '')
+      + (s.dug && s.dug.length ? `<p><b class="good">Dug from the walls:</b> ${esc(s.dug.join(', '))}</p>` : '')
       + (s.rite ? `<p><b class="eldt">${s.rite > 1 ? s.rite + ' rites' : 'A rite'} learned:</b> ${s.rite > 1 ? s.rite + ' more raisings' : 'one more raising'} every fight.</p>` : '')
       + (s.parts ? `<p><b class="amb">Parts:</b> +${s.parts} from the horrors destroyed.</p>` : '')
       + (s.fired && s.fired.length ? `<p class="fired-tally"><b class="rulet">Rules that fired:</b> ${s.fired.map(f => `${esc(C.RULE_NAMES[f.rule] || f.rule)} ×${f.n}${f.side === 'player' ? '' : ' (theirs)'}`).join(' · ')}</p>` : '');
@@ -2252,7 +2287,7 @@
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
       head = rarity ? cardHead('relic', rarity) : cardHead('provision');
-      extra = relicNotes(o.id);
+      extra = relicNotes(o.id) + (o.stolen ? '<p class="small amb">Stolen: under the counter, for you only.</p>' : '');
     }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
@@ -2365,6 +2400,7 @@
       ${dismissedNote()}<h2 class="section">Hands for hire</h2><div class="cards">${hands}</div>
       <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
       ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
+      ${Run.effects(run).run.fence && run.relics.length ? `<h2 class="section">The fence</h2><div class="roster fence">${run.relics.map(id => { const R = C.RELICS[id], why = Run.sellWhy(run, id); return R ? `<button type="button" class="unit-chip" data-act="sell" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${spr(R.icon, '', '◆')}<span><b>${esc(R.name)}</b><br><span class="muted">Sell for ${Run.sellPrice(id)} silver</span></span></button>` : ''; }).join('')}</div>` : ''}
       <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.priceOf(run, s.price) ? 'disabled' : ''}>${spr('i_silver', '', '$')}${Run.priceOf(run, s.price)}</button></article>`).join('')}</div>
       <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
@@ -2383,6 +2419,7 @@
       <div class="cards camp-extra">
         ${Run.effects(run).run.binding ? `<article class="box card paper"><span class="art">${spr('i_rite', '', '+')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>The Binding</h3><p>Two pieces become one: the higher role, a rank up if equal, every ability of both and one more. The other is gone.</p>${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' ? '<p class="full-line">One binding a night.</p>' : ''}<button type="button" class="btn" data-act="bind-pick" ${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' || run.army.length < 2 ? 'disabled' : ''}>Choose two</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">${run.parts || 0} parts · the night stays yours</span><h3>The Workshop</h3><p>Fit a piece: ${Object.values(Run.FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} parts.</p><button type="button" class="btn" data-act="fit-pick" ${run.army.some(u => Object.keys(Run.FITTINGS).some(w => !Run.fitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose who</button></article>` : ''}
+        ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
@@ -2606,6 +2643,10 @@
         body = `<h2>Who studies?</h2>${cost}<p class="muted">Each is offered two abilities, common or uncommon. A piece may hold any number.</p>
           <div class="roster">${paged(list.map(v => { const why = Run.studyWhy(run, v); return `<button type="button" class="unit-chip" data-act="study-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b><br><span class="muted">${esc(why || unitNote(v) || 'No abilities yet')}</span></span></button>`; }))}</div>`;
       }
+    } else if (modal.kind === 'scrap') {
+      const list = run.army.slice().sort(byUnit);
+      body = `<h2>Scrap whom?</h2><p class="muted">${Run.SCRAP_PARTS} parts each. It cannot be undone.</p>
+        <div class="roster">${paged(list.map(u => { const why = Run.scrapWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="scrap" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(why || unitNote(u) || 'No abilities')}</span></span></button>`; }))}</div>`;
     } else if (modal.kind === 'bind') {
       // The Binding: the one that stays, then the one bound into it.
       const k = modal.keep && run.army.find(u => u.uid === modal.keep);
@@ -3096,6 +3137,11 @@
       }
       case 'retrain-pick': modal = { kind: 'retrain' }; hideTip(); return render();
       case 'bind-pick': modal = { kind: 'bind' }; hideTip(); return render();
+      case 'scrap-pick': modal = { kind: 'scrap' }; hideTip(); return render();
+      case 'scrap': { const t = Run.scrap(run, id); modal = null; if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
+      case 'sell': { const t = Run.sell(run, id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
+      case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('select'); return render(); }
+      case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
       case 'bind-keep': modal = { kind: 'bind', keep: id }; hideTip(); return render();
       case 'bind': { const t = Run.bind(run, modal && modal.keep, id); modal = null; if (t) { ui.outcome = t; SND.play('gaze'); } return render(); }
       case 'fit-pick': modal = { kind: 'fit' }; hideTip(); return render();
@@ -3152,7 +3198,7 @@
     if (modal) { modal = null; return; }
     if (tab === 'army') { tab = 'game'; return; }
     ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
-    ui.scoutMode = false; ui.surveyMode = false; ui.dispatchMode = false; ui.fortifyMode = false; ui.fortifyBy = null; ui.sigMode = null; ui.sigBy = null;
+    ui.scoutMode = false; ui.surveyMode = false; ui.dispatchMode = false; ui.fortifyMode = false; ui.fortifyBy = null; ui.sigMode = null; ui.sigBy = null; ui.layMode = false; ui.layFrom = null;
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
@@ -3161,7 +3207,7 @@
     'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };

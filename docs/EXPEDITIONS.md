@@ -65,3 +65,18 @@ The board has 15 places and the Volume's. The Kennel fields up to 20: the first 
 - Light feet: a movement rule (`MOVE_RULES`), so `Engine.farTypes` tells Deduce.
 - The Shaft and the Whistle move pieces through the `shift` effect: a one-square move as far as the marks are concerned, firing `moved`.
 - The Jemmy writes facts for its holder only (`fx.learn`), never a public reveal.
+
+## Second pass: one feature of its own kind each (2 Dec 2026)
+The owner: more uniqueness, a real playstyle each (the Works powering up its 6s and 7s, the Kennel wanting its low ranks), but **not the same mechanic on every faction**. Each expedition owns a different part of the game, and each feature is of a different kind: a command choice, the ground and treasure, a black market and position, mutation and sacrifice, surrounding, conversion, charging up. The owner chose the list from a proposal; the Burglars' backstab and the Dig's walls were his additions.
+
+| Expedition | Owns | New |
+| --- | --- | --- |
+| Grand Army | command | **Orders of the day**: at placement (O, cycles; remembered) one secret order: **Hold the line** (unmoved pieces win ties when attacked; shown the first time it wins one), **Advance** (one more Forward!; shown at once by the counter), **Fix bayonets** (Steel costs no sanity), **No quarter** (kills count double for Veterans). |
+| Dig | the ground | **Laying the walls**: at placement (W), move two squares of shelving or water in the middle rows, never cutting the board. **Buried finds**: two of the middle rows' walls hide a find each (the count shows, the squares do not); dug out by Pick and shovel or tunnelled under, each is an uncommon relic if the fight is won. |
+| Burglars | faces, money, position | **Backstab**: an attack from behind (from the defender's own side, in its column) fights two ranks higher. **The fence**: at the trader, sell any relic for half its price; one stolen rare (or better) waits under the counter at a fifth over its price. |
+| Order | death and change | **Offerings**: every second piece of yours that falls adds a raising this fight (not the one the Hymn sings away). **Tide-marks**: the Binding's mark is one of the Order's own hidden abilities, each with a price: **Drowned** (starts every fight revealed; once a fight it rises again as it falls), **Barnacled** (wins ties; moves every other turn), **Hollow** (never attacks; takes its killer down). |
+| Kennel | numbers | **The Mob**: at the end of your turn, a horror (never the Volume) with three or more of your 1s and 2s beside it is dragged down. **Underfoot**: the horrors weigh your 1s and 2s at half. |
+| Asylum | denial | **Committal**: a horror the Restraint holds for its full three turns fights for you for the rest of the fight (face up; 4 sanity). |
+| Works | heavy engines | **Steam**: each turn an engine waits it builds steam (shown, up to 3); moving spends it; at full steam a winning attack rolls on, and the engine moves again at once. The Workshop's **Rank** goes up to 7, **Boiler** (5 parts, Works only) makes any piece an engine, and **Scrap** breaks a piece up for 2 parts. |
+
+Engine: `orderOf`, `s.orders` (own view only; `memo.orders.shown` once seen), `behind` (fightOpts `attBehind`), `rests` (engines and Barnacled), Boiler in `isEngine`, the effects `slay`, `steam`, `convert`, `gain`; rules `orders`, `lay` (deploy), `steam`, `mob`, `committal`, `offerings`, `drowned`. Run: `run.lastOrder`, `buryFinds`/`digAt` (`run.fight.buried`, `dug`), `sell`/`sellWhy`, the stolen relic in `openShop`, `fieldWeight` (Underfoot), `commit` (Committal's price), `scrap`, the Workshop's rank and boiler. Abilities with `only` are never in `EARNABLE`.

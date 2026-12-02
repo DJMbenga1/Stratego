@@ -1353,6 +1353,7 @@
       targets: (view, side) => view.pieces.filter(q => q.owner === opponent(side) && q.alive && q.revealed && q.type && INFO[q.type].mover).map(q => q.id).sort(),
       apply(s, side, id, fx) {
         fx.hold(id, RESTRAINT_TURNS);
+        if (s.mods[side].committal) fx.memo(side, 'committal', { id, till: ((s.moves && s.moves[opponent(side)]) || 0) + RESTRAINT_TURNS });
         fx.spend(side, 'restraint');
         return { ids: [id], data: { kind: 'restraint', turns: RESTRAINT_TURNS } };
       },
@@ -1431,6 +1432,161 @@
           if (ctx.side !== side || !m || !m.owed || s.phase !== 'battle') return;
           const ids = kennelOut(s, side, fx, 0);
           return ids.length ? { ids, data: { kind: 'kennel', n: ids.length } } : undefined;
+        },
+      },
+    });
+
+    /* ---------- The expeditions, second pass (docs/EXPEDITIONS.md): one feature of its own kind each ---------- */
+
+    // Orders of the day (the Grand Army): one order chosen at placement (the deploy action 'orders', key O), secret
+    // (s.orders, on its own side's view only) until it shows: Hold the line when it wins a tie, Advance as the fight
+    // starts (the Forward! counter shows it). Fix bayonets (Steel free) and No quarter (kills count double for
+    // Veterans) are the run's.
+    const ORDERS = ['hold', 'advance', 'bayonets', 'noQuarter'];
+    Engine.ORDERS = ORDERS;
+    defineAction({
+      id: 'orders', key: 'O', kind: 'deploy', held: m => !!m.orders,
+      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].orders,
+      targets: () => ORDERS.slice(),
+      apply(s, side, id) { s.orders = Object.assign({}, s.orders, { [side]: id }); return true; },
+    });
+    defineRule({
+      id: 'orders', seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          if (!s.orders || s.orders[side] !== 'advance') return;
+          fx.gain(side, 'forward', 1);
+          fx.memo(side, 'orders', { shown: 'advance' });
+          return { ids: [], data: { kind: 'order', order: 'advance' } };
+        },
+        attackResolved(s, ctx, side, fx) {
+          if (!ctx.defender || ctx.defender.owner !== side || (ctx.by || []).indexOf('hold') < 0) return;
+          if (s.memo[side] && s.memo[side].orders) return;
+          fx.memo(side, 'orders', { shown: 'hold' });
+          return { ids: [ctx.defender.id], data: { kind: 'order', order: 'hold' } };
+        },
+      },
+    });
+
+    // Laying the walls (the Dig): at placement, up to mods.layWalls times, a square of shelving or water in the middle
+    // rows (never an Eye) is moved to an empty square of the middle rows, so long as the board stays whole. The count
+    // is kept in the memo (public: the walls are in plain sight).
+    const midSq = (v, r, c) => r >= v.deployRows && r < v.rows - v.deployRows;
+    const eyeSq = (v, r, c) => (v.eyes || []).some(([er, ec]) => er === r && ec === c);
+    const laid = (v, side) => ((v.memo && v.memo[side] && v.memo[side].lay) || { n: 0 }).n;
+    defineAction({
+      id: 'lay', key: 'W', kind: 'deploy', held: m => !!m.layWalls,
+      canUse: (view, side) => view.phase === 'deploy' && laid(view, side) < (view.mods[side].layWalls || 0),
+      // { from: [r, c], to: [r, c] }
+      targets(view, side) {
+        const out = [], from = [], to = [];
+        for (let r = 0; r < view.rows; r++) for (let c = 0; c < view.cols; c++) {
+          if (!midSq(view, r, c) || eyeSq(view, r, c)) continue;
+          if (Engine.isLake(view, r, c)) from.push([r, c]);
+          else if (!Engine.pieceAt(view, r, c)) to.push([r, c]);
+        }
+        for (const f of from) for (const t of to) {
+          const g = view.lakeGrid.slice();
+          g[f[0] * view.cols + f[1]] = 0; g[t[0] * view.cols + t[1]] = 1;
+          if (Engine.oneRegion(view, g)) out.push({ from: f, to: t });
+        }
+        return out;
+      },
+      apply(s, side, t) {
+        s.lakeGrid[t.from[0] * s.cols + t.from[1]] = 0;
+        s.lakeGrid[t.to[0] * s.cols + t.to[1]] = 1;
+        s.memo[side].lay = { n: laid(s, side) + 1 };
+        return true;
+      },
+    });
+
+    // Steam (the Works): at the end of its side's turn, every engine that did not move builds one steam, up to full
+    // (Engine.STEAM_FULL). Moving spends it; at full steam a winning attack rolls on (the engine's applyMove).
+    defineRule({
+      id: 'steam', seen: 'all',
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side !== side || s.phase !== 'battle') return;
+          const moved = (s.movedThisTurn && s.movedThisTurn[side]) || [];
+          for (const p of s.pieces) {
+            if (p.owner !== side || !p.alive || moved.indexOf(p.id) >= 0 || !Engine.isEngine(s.mods[side], p.type, p.quirks)) continue;
+            if ((p.steam || 0) < Engine.STEAM_FULL) fx.steam(p.id, (p.steam || 0) + 1);
+          }
+        },
+      },
+    });
+
+    // The Mob (the Kennel): at the end of its side's turn, a piece of the other side's (never the Volume) with three or
+    // more of the holder's 1s and 2s beside it is dragged down.
+    const lowDog = q => q && q.alive && INFO[q.type] && INFO[q.type].mover && INFO[q.type].rank <= 2;
+    defineRule({
+      id: 'mob', seen: 'all',
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side !== side || s.phase !== 'battle') return;
+          const o = opponent(side), out = [];
+          for (const q of s.pieces.filter(x => x.owner === o && x.alive && x.type !== 'banner').sort((a, b) => (a.id < b.id ? -1 : 1))) {
+            const dogs = Engine.DIRS.map(([dr, dc]) => Engine.inBounds(s, q.r + dr, q.c + dc) && Engine.pieceAt(s, q.r + dr, q.c + dc))
+              .filter(x => x && x.owner === side && lowDog(x)).sort((a, b) => (a.id < b.id ? -1 : 1));
+            if (dogs.length < 3) continue;
+            fx.slay(q.id, dogs[0].id, 'mob');
+            out.push({ ids: [q.id], data: { kind: 'mob', type: q.type, n: dogs.length } });
+          }
+          return out;
+        },
+      },
+    });
+
+    // Committal (the Asylum): a piece strapped down by the Restraint for its full three turns turns to the holder's
+    // side for the rest of the fight, face up (the run pays its sanity). The Restraint notes it in the memo.
+    defineRule({
+      id: 'committal', seen: 'all',
+      on: {
+        turnEnd(s, ctx, side, fx) {
+          const o = opponent(side), m = s.memo[side] && s.memo[side].committal;
+          if (ctx.side !== o || !m || s.phase !== 'battle') return;
+          const q = Engine.byId(s, m.id);
+          if (!q || !q.alive || q.owner !== o) { fx.memo(side, 'committal', null); return; }
+          if (((s.moves && s.moves[o]) || 0) < m.till) return;
+          fx.convert(q.id, side);
+          fx.memo(side, 'committal', null);
+          return { ids: [q.id], data: { kind: 'committal', type: q.type } };
+        },
+      },
+    });
+
+    // Offerings (the Order): every second piece of the holder's that falls (never the Volume) adds a raising this fight.
+    defineRule({
+      id: 'offerings', seen: 'all', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || p.type === 'banner' || s.phase !== 'battle' || ctx.cause === 'hymn') return;
+          const n = ((s.memo[side] && s.memo[side].offerings) || 0) + 1;
+          fx.memo(side, 'offerings', n);
+          if (n % 2) return;
+          fx.gain(side, 'raise', 1);
+          return { ids: [p.id], data: { kind: 'offering' } };
+        },
+      },
+    });
+
+    // Drowned (a tide-mark): it starts every fight revealed, and once a fight, as it falls, it rises again, face down,
+    // on its side's back row (mods.drowned: the Order; the memo keeps which have risen, public).
+    defineRule({
+      id: 'drowned', seen: 'all', depth: 1, each: 'piece',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const out = [];
+          for (const p of s.pieces) if (p.owner === side && p.alive && !p.revealed && Engine.hasQuirk(p, 'drowned')) { fx.reveal(p.id, 'start'); out.push({ ids: [p.id], data: { kind: 'shown' } }); }
+          return out;
+        },
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, used = (s.memo[side] && s.memo[side].drowned) || [];
+          if (!p || p.owner !== side || !Engine.hasQuirk(p, 'drowned') || used.indexOf(p.id) >= 0 || s.phase !== 'battle') return;
+          fx.enter(side, p.id);
+          fx.memo(side, 'drowned', used.concat([p.id]));
+          return { ids: [p.id], data: { kind: 'rose' } };
         },
       },
     });

@@ -1142,7 +1142,14 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 @keyframes land { 0% { transform: scale(1.1, .88); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .piece.slide, .trail.from { animation: none; } }
 
-/* A held horror (the Hymn, the Restraint): a sleeping mark in its lower corner. */
+/* Steam (the Works): the gauge in the lower right of an engine. */
+.psteam { position: absolute; left: 2%; top: 30%; z-index: 4; pointer-events: none; display: flex; align-items: center; gap: 2px; padding: 0 .2em;
+  font: 400 max(13px, calc(var(--cell) * .24))/1.1 var(--px); color: #23160a; background: #c89c48; box-shadow: 2px 2px 0 #07060b; }
+.psteam .spr, .psteam canvas, .psteam img { width: max(11px, calc(var(--cell) * .18)); height: auto; image-rendering: pixelated; }
+.psteam.s3 { background: #ff9a3c; }
+.find-chip { margin-left: 8px; font: 400 13px/1 var(--px); color: #e6c66a; }
+
+/* A held horror (the Restraint): a sleeping mark in its lower corner. */
 .pheld { position: absolute; left: 2%; bottom: 4%; z-index: 4; pointer-events: none; width: 40%; max-width: 32px; }
 .pheld .spr, .pheld canvas, .pheld img { width: 100%; height: auto; image-rendering: pixelated; }
 
