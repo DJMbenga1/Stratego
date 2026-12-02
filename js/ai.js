@@ -467,7 +467,7 @@
       k += p.id + (p.alive ? 'a' : 'd') + (p.revealed ? 'r' + p.type + (p.seen || '') : 'h') + (p.moved ? 'm' : '') +
         (p.movedFar ? 'f' : '') + (p.far ? 'x' + p.far : '') + (p.steps ? 's' + p.steps : '') + ',';
     }
-    k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]);
+    k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]) + (view.ruled ? JSON.stringify(view.ruled) : '');
     const m = view.mods[opp] || {};
     k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(m)) + '|' + Engine.staticSteps(m);
     return k;
@@ -686,7 +686,9 @@
       if (!h) {
         h = Engine.fightHalf(view, p, null, attacking, { type: type || undefined, at: at || undefined, gone: gone || undefined });
         const ck = p.owner + '|' + h.quirks.join(',') + '|' + h.steady.join(',') + '|' + (h.tie ? h.tie.n + h.tie.by : '') + '|' +
-          (attacking ? 's' + (p.steam || 0) : 'b' + (p.barbs != null ? p.barbs : ''));
+          (attacking ? 's' + (p.steam || 0) : 'b' + (p.barbs != null ? p.barbs : '')) +
+          // The ranks it fights at under an ordeal (the rank hook): part of the half, so a turned glass is a new half.
+          (h.ranks ? '|r' + Engine.TYPES.map(t => h.ranks[t] || 0).join('.') : '');
         let uid = G.intern.get(ck);
         if (uid == null) { uid = G.intern.size; G.intern.set(ck, uid); }
         h.uid = uid;
@@ -1756,6 +1758,9 @@
         // Beside it, or a clear line it can run; near: two squares off, a step and then the attack, at half.
         const w = d === 1 || (line && Engine.stepReach(view.mods[opp], ty) >= d) ? 1 : near && d === 2 ? 0.5 : 0;
         if (!w) continue;
+        // An ordeal's gate (the Frost) holds a kind it freezes on that side's coming turn: asked per candidate, from
+        // public facts only (docs/ORDEALS.md 3.11 "AI").
+        if (!Engine.gateOk(view, q, { pieceId: q.id, r, c, attack: Engine.pieceAt(view, r, c) ? Engine.pieceAt(view, r, c).id : null }, ty)) continue;
         const res = Engine.outcome(ty, type, Engine.fightOpts(view, q, Engine.pieceAt(view, r, c), { attType: ty, defType: type }));
         if (res === 'attacker') pr += w * dq[ty];
       }

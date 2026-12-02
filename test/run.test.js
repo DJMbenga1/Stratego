@@ -356,14 +356,16 @@ test('review fixes: the Order raises once a fight; the Dig finds relics', () => 
   assert.ok(finds >= 1 && finds <= 10, 'finds ' + finds);
 });
 
-test('master doctrines: every master fights by a rule of its own, stated first in its box', () => {
+test('master doctrines: every master fights by a rule of its own, stated first in its box (after its ordeal, the ordeals pass)', () => {
   for (const id of Object.keys(C.BOSSES)) {
     const b = C.BOSSES[id];
     const run = Run.newRun({ seed: 4 });
     run.act = b.act; run.newFloor = false; run.bosses[b.act] = id;
     const lines = Run.masterRules(run, b.act), doc = C.doctrineLines(C.bossDoctrine(id, run.startId));
+    // A master's ordeal heads its box (docs/ORDEALS.md 1.4); its doctrine comes next.
+    const ol = C.ordealLines(Run.masterPlan(run, b.act).ordeals).length;
     assert.ok(doc.length >= 1, id + ' has no doctrine');
-    assert.deepEqual(lines.slice(0, doc.length), doc, id + ': the doctrine is not first');
+    assert.deepEqual(lines.slice(ol, ol + doc.length), doc, id + ': the doctrine is not first after its ordeal');
     run.pos = run.map.rows[2][0].id;
     Run.enterNode(run, run.map.rows[3][0].id); Run.lockLineup(run);
     const m = run.fight.game.mods.enemy;

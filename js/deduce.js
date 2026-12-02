@@ -50,10 +50,12 @@
       { far: false, moved: false, start: false, ex: true },
       { far: false, moved: false, start: false, ex: false },
     ];
-    const DROPPED = [[], ['far'], ['far', 'moved'], ['far', 'moved', 'start'], ['far', 'moved', 'start', 'rules']];
+    // What an ordeal's gate showed ('ruled', docs/ORDEALS.md 4.4) goes with 'moved', and is named where there is any.
+    const R = opts.ruled && Object.keys(opts.ruled).length ? ['ruled'] : [];
+    const DROPPED = [[], ['far'], ['far', 'moved'].concat(R), ['far', 'moved'].concat(R, ['start']), ['far', 'moved'].concat(R, ['start', 'rules'])];
     let res;
     for (let i = 0; i < tries.length; i++) {
-      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i], opts.farTypes || {}, opts.shownMay || [], opts.staticSteps || 0);
+      res = solve(pieces, army, facts || {}, opts.zones || [], tries[i], opts.farTypes || {}, opts.shownMay || [], opts.staticSteps || 0, opts.ruled || null);
       if (res.consistent) { res.relaxed = i > 0; res.dropped = DROPPED[i]; return res; }
     }
     res.relaxed = true;
@@ -61,7 +63,7 @@
     return res;
   }
 
-  function solve(pieces, army, exclude, zones, use, farTypes, shownMay, staticSteps) {
+  function solve(pieces, army, exclude, zones, use, farTypes, shownMay, staticSteps, ruled) {
     // A moved piece is a mover, unless its side's traps walk (staticSteps: a trap may have moved that many times).
     const stillOk = (p, t) => INFO[t].mover || (t === 'mine' && staticSteps > 0 && (p.steps || 0) <= staticSteps);
     // A long move marks a runner, or a kind a public rule lets step that far (Soft Shoes: a 1, up to two squares).
@@ -91,9 +93,12 @@
     const classOf = {};
     for (const p of hidden) {
       const ex = use.ex ? (exclude[p.id] || []) : [];
+      // What an ordeal's gate showed (opts.ruled: the Frost's "moved while the 6s were frozen", a give-way's): movement
+      // evidence, kept and dropped with the moves.
+      const ru = use.moved && ruled ? (ruled[p.id] || []) : [];
       const face = doubt(p) ? [p.type].concat(shownMay) : null;
       const allowed = types.filter(t => (!face || face.indexOf(t) >= 0) &&
-        (!use.moved || !p.moved || stillOk(p, t)) && (!use.far || !p.movedFar || farOk(p, t)) && ex.indexOf(t) < 0);
+        (!use.moved || !p.moved || stillOk(p, t)) && (!use.far || !p.movedFar || farOk(p, t)) && ex.indexOf(t) < 0 && ru.indexOf(t) < 0);
       // Pieces of one class are interchangeable: the same allowed set and the same zones.
       const inZones = zs.map((z, i) => (z.members.has(p.id) ? i : -1)).filter(i => i >= 0);
       const key = allowed.join(',') + '|' + inZones.join(',');
@@ -183,7 +188,7 @@
   function ofView(view, opts) {
     const opp = Engine.opponent(view.side);
     return deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts,
-      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]), shownMay: shownMayOf(view.mods[opp]), staticSteps: Engine.staticSteps(view.mods[opp]) }, opts || {}));
+      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]), shownMay: shownMayOf(view.mods[opp]), staticSteps: Engine.staticSteps(view.mods[opp]), ruled: view.ruled || null }, opts || {}));
   }
   /* What a face known from the start may hide, by the other side's public rules (False Colors: a trap). */
   function shownMayOf(mods) { return mods && mods.falseColors ? ['mine'] : []; }

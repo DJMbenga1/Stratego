@@ -789,11 +789,13 @@
     return null;
   }
   // relics (optional): yours, so a master that feels grief can say which of them feed it (roguelike pass 6).
-  function twistRules(boss, twists, maxTurns, doctrine, wake, relics) {
-    const out = doctrineLines(doctrine);
+  // ordeals (docs/ORDEALS.md 1.4): the master's ordeals, its headline, printed first; a master with one wakes with no
+  // "Asleep" line (nothing runs asleep but the ordeal).
+  function twistRules(boss, twists, maxTurns, doctrine, wake, relics, ordeals) {
+    const out = ordealLines(ordeals).concat(doctrineLines(doctrine));
     if (boss.wall) out.push('Its Volume starts with traps (Counterfeits) around it. Bring a 3 to clear them.');
     if (boss.army.length) out.push('Its host copies the party you bring, and adds more.');
-    if (wake) out.push(...wakeLines(wake, maxTurns));
+    if (wake) out.push(...wakeLines(wake, maxTurns, !!(ordeals && ordeals.length)));
     else for (const t of twists || []) { const x = twistSentence(t, maxTurns); if (x) out.push(x); }
     if (boss.grief) out.push('Each time you lose sanity, it learns one of your hidden pieces.');
     const feed = (relics || []).filter(id => id === 'last_dispatch' || id === 'turned_eye').map(id => id === 'last_dispatch' ? 'Last Dispatch' : 'a turned Eye’s sight');
@@ -849,7 +851,7 @@
   const lower1 = t => t.charAt(0).toLowerCase() + t.slice(1);
   /* The box's two lines: Asleep (the twists it has now) and Awake (its trigger with the counter, the burst and the
    * twists it will have). Once awake, one line: what it does now. */
-  function wakeLines(w, maxTurns) {
+  function wakeLines(w, maxTurns, ordeal) {
     const plain = t => lower1((twistSentence(t, maxTurns) || '').replace(/\.$/, ''));
     const doc = w.doctrine ? doctrineLines(w.doctrine).filter(l => !/^If your piece wins ties too/.test(l)) : [];
     if (w.awake) {
@@ -860,10 +862,11 @@
     // A twist that repeats the burst is told with it ("…, and again every 3rd turn"); the rest follow it.
     const again = (w.twists || []).filter(t => BURST_TWIST[w.burst] === t.kind);
     const rest = (w.twists || []).filter(t => again.indexOf(t) < 0).map(plain).filter(Boolean);
-    const awake = `Awake, ${wakeWhen(w, w.left)}: at once, ${WAKE_BURST[w.burst]}`
+    const awake = `${ordeal && !asleep.length ? 'Wakes' : 'Awake,'} ${wakeWhen(w, w.left)}: at once, ${WAKE_BURST[w.burst]}`
       + again.map(t => `, and again every ${ORD(t.every)} turn`).join('')
       + (rest.length ? `; then ${rest.join('; and ')}` : '') + '.'
       + (doc.length ? ` Its horrors also: ${doc.map(lower1).join(' ')}` : '');
+    if (ordeal && !asleep.length) return [awake];
     return [`Asleep: ${asleep.length ? asleep.join(' ') : 'no twist.'}`, awake];
   }
   /* A master's wake as its box reads it: from a game (its live count), or from the record alone (the map, before
@@ -1001,7 +1004,129 @@
   const BOSS_TEMPER = { curator: 'patient', watchman: 'searching', restorer: 'cunning', lodger: 'cunning', vigil: 'cunning', follower: 'hungry',
     mourner: 'patient', unpicker: 'patient', climber: 'patient', mothmother: 'hungry', sleeper: 'mirror', mare: 'mirror' };
   for (const id of Object.keys(BOSS_TEMPER)) if (BOSSES[id]) BOSSES[id].temper = BOSS_TEMPER[id];
+  /* ---------- The masters' ordeals (docs/ORDEALS.md) ----------
+   * Each master holds a deck of two or three ordeals (BOSSES[id].deck); one built ordeal of its deck is dealt with the
+   * descent (Run.dealOrdeals, on a stream of its own), and it takes the place of the master's asleep twists. A master
+   * whose deck holds no built ordeal keeps its old asleep twist (the transitional rule, docs/ORDEALS.md 1.4). Every
+   * ordeal's line is made from the params that run it (VARIETY principle 3). built: its rule is in js/rules.js.
+   * side: whose pieces it bends (the player's, for all of them). weight: 1 light, 2 medium, 3 heavy. ease: strength
+   * points taken off the master's host (never shown; docs/ORDEALS.md 2.5: the design's first guesses, the weight).
+   * pricesAs: the lineup is priced at fighting rank against the host (Run.unitStrength). sooner(params): the form a
+   * turn sooner (depth 3). harsh: the harsh form's params (a Terrors hook, not yet switched on). */
+  const rankWords = r => `your ${list1(Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank === r).map(t => plural('player', t)))} (${r})`;
+  const ranksWords = rs => (rs && rs.length ? list1(rs.map(rankWords)) : '');
+  const GIVE_WAY = 'If this leaves you no move, it gives way for that move, and the horrors learn which of your pieces could not move.';
+  function freezeLine(verb, k) {
+    return k === 1 ? `Each turn one rank of yours is ${verb} and cannot move (never your last); the next rank to be ${verb} is shown a turn ahead.`
+      : `Each turn ${numWord(k)} ranks of yours are ${verb} and cannot move (never your last); the next ${numWord(k)} are shown a turn ahead.`;
+  }
+  function freezeState(verb, Verb) {
+    return g => {
+      const f = g && g.memo && g.memo.player && g.memo.player.frost;
+      if (!g || g.phase === 'deploy' || !f) return `The first ranks are drawn as the battle begins.`;
+      const now = f.now || [], next = f.next || [];
+      return (now.length ? `${Verb}: ${ranksWords(now)}.` : `Nothing is ${verb}: your last rank moves.`) + (next.length ? ` Next: ${ranksWords(next)}.` : '');
+    };
+  }
+  const glassTurns = n => `${n + 1} to ${2 * n}, ${3 * n + 1} to ${4 * n}, ${5 * n + 1} to ${6 * n}`;
+  const ORDEALS = {
+    outOfPlace: { name: 'Out of Place', weight: 2, groups: ['rankBend'], line: () => 'Your pieces fight one rank lower on its two back rows, never below 1.' },
+    wearyFeet: { name: 'Weary Feet', weight: 1, groups: ['gate'], line: () => 'A piece of yours that moved on your last turn cannot move on this one, unless nothing else of yours can.' },
+    oldHabits: { name: 'Old Habits', weight: 1, line: () => 'A piece of yours set where a piece of the same rank (or a trap, or your Lullaby) stood at the start of your last fight starts this fight face up.' },
+    brand: { name: 'The Brand', weight: 2, groups: ['rankBend'], line: () => 'One rank of yours is misfiled: it fights as 1s, and loses its abilities and its rank’s work.' },
+    firstStitch: { name: 'The First Stitch', weight: 2, line: () => 'Each of its 5s, 6s and 7s is stitched once: the first fight that would destroy it leaves it standing, shown. What happens to your piece is unchanged.' },
+    skinForSkin: { name: 'Skin for Skin', weight: 2, groups: ['rankBend'], line: () => 'A mover of yours that destroys one of its movers takes that mover’s rank for the rest of the fight.' },
+    glutton: { name: 'The Glutton', weight: 2, groups: ['rankBend'], line: () => 'Each of its movers that destroys a piece of yours fights one rank higher for the rest of the fight.' },
+    movingDay: { name: 'Moving Day', weight: 2, line: () => 'Every 4th turn, before your move, the horrors swap two pieces of yours that stand side by side.' },
+    frost: {
+      name: 'The Frost', built: true, icon: 'o_frost', weight: 2, ease: 2, groups: ['gate'], side: 'player',
+      params: { ranks: 1 }, harsh: { ranks: 2 },
+      line: p => freezeLine('frozen', (p && p.ranks) || 1), state: freezeState('frozen', 'Frozen'),
+      howto: 'A frozen piece cannot move or attack that turn; it defends as ever, keeps its abilities, and may still trade. Both 2s share a rank, and both 1s. The ranks come out of a bag of those you still have, so every rank is frozen once before any is frozen twice. A hidden piece of yours that moves while a rank is frozen tells the horrors it is not of that rank, and its card says so.',
+    },
+    wetPowder: { name: 'Wet Powder', weight: 1, line: () => 'Your traps stop only horrors of rank 4 or lower; a 5, 6 or 7 that attacks one clears it, as a 3 does.' },
+    lookingGlass: {
+      name: 'The Looking-Glass', built: true, icon: 'o_lookingGlass', weight: 3, ease: 3, groups: ['rankBend'], side: 'player', pricesAs: true,
+      line: () => 'Your ranks fight upside down: 7 as 1, 6 as 2, 5 as 3, 3 as 5, 2 as 6, 1 as 7. Each keeps its work.',
+      state: () => 'Your ranks fight upside down.',
+      howto: 'Your 4s are unchanged. Your 3s still clear traps, your runners still fly, your 1s strike a horror that fights at 7 and your martyrs still drag their killer down; your 7s, fighting as 1, have no strike. The horrors you meet are sized for the ranks your pieces fight at.',
+    },
+    noRetreat: { name: 'No Retreat', weight: 2, groups: ['gate'], line: () => 'Your pieces may not move toward your own back row: forward and sideways only.' },
+    closeQuarters: { name: 'Close Quarters', weight: 2, line: () => 'When two pieces one rank apart fight (a 5 and a 4), both fall. A 1’s strike and Ironclad still hold.' },
+    pretender: { name: 'The Pretender', weight: 2, groups: ['rankBend'], line: () => 'Your highest rank on the board fights as 1; when the last of it falls, the next rank down takes the crown.' },
+    heavyCoat: { name: 'The Heavy Coat', weight: 2, groups: ['rankBend'], line: () => 'Each piece of yours fights one rank lower for every ability it holds (curses aside), never below 1.' },
+    undertow: { name: 'The Undertow', weight: 2, groups: ['gate'], line: () => 'While a piece of yours that has moved stands beside a horror, your move must be an attack, by any piece of yours.' },
+    ebb: { name: 'The Ebb', weight: 2, groups: ['rankBend'], line: () => 'Every 8th turn, each mover of yours that has not yet fought sinks one rank, never below 1.' },
+    turncoats: { name: 'Turncoats', weight: 2, line: () => 'Your three strongest benched pieces fight for the horrors, without their abilities.' },
+    lesserHand: { name: 'The Lesser Hand', weight: 2, line: () => 'A piece that attacks one four or more ranks above it wins: a 3 takes a 7, a 2 a 6, a 1 a 5. Ironclad still holds.' },
+    candles: { name: 'Candles for the Dead', weight: 2, line: () => 'Where a horror falls she sets a candle that burns all fight: a piece of yours on or beside it is revealed.' },
+    turningGlass: {
+      name: 'The Turning Glass', built: true, icon: 'o_turningGlass', weight: 3, ease: 3, groups: ['rankBend'], side: 'player', showdown: true,
+      params: { n: 5 }, harsh: { n: 3 }, sooner: p => ({ n: Math.max(2, ((p && p.n) || 5) - 1) }),
+      line: p => `On turns ${glassTurns((p && p.n) || 5)} and so on, your ranks fight upside down (7 as 1, 1 as 7); between, as printed.`,
+      state: g => {
+        const n = Math.max(1, (g && g.mods && g.mods.player.ord_turningGlass && g.mods.player.ord_turningGlass.n) || 5), t = (g && g.turnCount) || 1;
+        const turned = Math.floor((t - 1) / n) % 2 === 1, at = (Math.floor((t - 1) / n) + 1) * n + 1, k = at - t;
+        return turned ? `Turned: your ranks fight upside down until turn ${at - 1}.` : `The glass turns on turn ${at}${g && g.phase === 'battle' ? ` (in ${k} turn${k > 1 ? 's' : ''})` : ''}.`;
+      },
+      howto: 'While the glass is turned it is the Looking-Glass: 7 as 1, 6 as 2, 5 as 3, 3 as 5, 2 as 6, 1 as 7, your 4s unchanged, and each rank keeps its work. The log says when it turns, before your move.',
+    },
+    familyLikeness: { name: 'Family Likeness', weight: 3, showdown: true, line: () => 'When a piece of yours is shown, every piece of yours of the same rank is shown with it.' },
+    seenIsSpent: { name: 'Seen Is Spent', weight: 3, showdown: true, line: () => 'Every 6th turn, your highest-ranked face-up piece of rank 5 or more falls (among equals, the one farthest forward).' },
+    pinning: {
+      name: 'The Pinning', built: true, icon: 'o_pinning', weight: 3, ease: 3, groups: ['gate'], side: 'player', showdown: true,
+      params: { ranks: 2 }, harsh: { ranks: 3 },
+      line: p => freezeLine('pinned', (p && p.ranks) || 2), state: freezeState('pinned', 'Pinned'),
+      howto: 'The Frost with more ranks a turn, drawn from the same kind of bag; it never pins every rank you have (with two left, one is pinned; with one, none). A pinned piece defends as ever and may still trade. A hidden piece of yours that moves while a rank is pinned tells the horrors it is not of that rank.',
+    },
+    rider: { name: 'The Rider', weight: 3, showdown: true, groups: ['gate'], line: () => 'Every 3rd turn the horrors choose which of your moved pieces must move; you choose where.' },
+    drowningVault: { name: 'The Drowning Vault', weight: 3, showdown: true, line: () => 'At turns 20 and 40 the sea takes both back rows: what stands there drowns, and each Volume floats a row forward, shown.' },
+  };
+  for (const id of Object.keys(ORDEALS)) Object.assign(ORDEALS[id], { id, groups: ORDEALS[id].groups || [], side: ORDEALS[id].side || 'player', ease: ORDEALS[id].ease != null ? ORDEALS[id].ease : ORDEALS[id].weight });
+  // Never two of a group on a second draw (a Terrors hook): two rank bends, or two gates that would lapse as one.
+  const ORDEAL_GROUPS = { rankBend: ['lookingGlass', 'turningGlass', 'brand', 'pretender', 'heavyCoat', 'skinForSkin', 'ebb', 'glutton', 'outOfPlace'],
+    gate: ['frost', 'pinning', 'wearyFeet', 'noRetreat', 'undertow', 'rider'] };
+  // Pairs never dealt together ('wall': any walled master; 'brand:sapper': the Brand on your 3s).
+  const ORDEAL_EXCLUDE = [['familyLikeness', 'seenIsSpent'], ['brand:sapper', 'wall'], ['brand:mine', 'wall']];
+  /* The Terrors' hooks (docs/TERRORS.md 14, built as data for the Terrors pass to switch on): at Terror 3 a master's
+   * ordeals are sealed (its deck shown) until the battle begins, after the lineup is locked; at Terror 5 every master
+   * brings a second ordeal from its deck (or its floor's pool), sealed too under Terror 3. */
+  const ORDEAL_TERRORS = { seal: 3, second: 5 };
+  const ordealLine = (o) => { const O = ORDEALS[o.id]; return O ? O.line(o.params || O.params || null) : ''; };
+  // The ordeal's state for the fight bar ('' when it has none).
+  const ordealState = (o, g) => { const O = ORDEALS[o.id]; return O && O.state ? O.state(g, o) : ''; };
+  /* An ordeal's lines in a master's box and Fight rules: "Ordeal: The Frost. <its line>", and a gate's give-way line.
+   * A sealed ordeal (a Terrors hook) names its deck instead. */
+  function ordealLines(ordeals) {
+    const out = [];
+    for (const o of ordeals || []) {
+      const O = ORDEALS[o.id];
+      if (!O) continue;
+      if (o.sealed) {
+        const may = (o.deck || []).filter(id => ORDEALS[id] && ORDEALS[id].built).map(id => ORDEALS[id].name);
+        out.push(may.length > 1 ? `Ordeal: sealed until the battle begins: ${may.slice(0, -1).join(', ')} or ${may[may.length - 1]}.` : 'Ordeal: sealed until the battle begins.');
+        continue;
+      }
+      out.push(`Ordeal: ${O.name}. ${ordealLine(o)}`);
+    }
+    if ((ordeals || []).some(o => !o.sealed && ORDEALS[o.id] && ORDEALS[o.id].groups.indexOf('gate') >= 0)) out.push(GIVE_WAY);
+    return out;
+  }
   const BOSS_BY_ACT = { 1: 'curator', 2: 'restorer', 3: 'vigil', 4: 'mourner', 5: 'climber', 6: 'sleeper' };
+  // Each master's deck (docs/ORDEALS.md 2.1), and its text without the asleep twist an ordeal replaces.
+  const BOSS_DECKS = { curator: ['outOfPlace', 'wearyFeet'], watchman: ['oldHabits', 'brand'], restorer: ['firstStitch', 'skinForSkin'], lodger: ['glutton', 'movingDay'],
+    vigil: ['frost', 'wetPowder'], follower: ['lookingGlass', 'noRetreat'], mourner: ['closeQuarters', 'pretender'], unpicker: ['lookingGlass', 'heavyCoat', 'undertow'],
+    climber: ['ebb', 'turncoats'], mothmother: ['lesserHand', 'candles'], sleeper: ['turningGlass', 'familyLikeness', 'seenIsSpent'], mare: ['pinning', 'rider', 'drowningVault'] };
+  const ORDEAL_TEXT = {
+    vigil: 'It calls its singers, and its cold comes up through the water.',
+    follower: 'It walks where you have walked, a step behind, and sees you in a glass.',
+    unpicker: 'It unpicks what was sewn and sews it again.',
+    sleeper: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and two more.',
+    mare: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more, and it feels every loss of your sanity and learns one of your pieces by it.',
+  };
+  for (const id of Object.keys(BOSS_DECKS)) if (BOSSES[id]) { BOSSES[id].deck = BOSS_DECKS[id].slice(); if (ORDEAL_TEXT[id]) BOSSES[id].ordealText = ORDEAL_TEXT[id]; }
+  // A master's text as this descent meets it: without its asleep twist when an ordeal replaces it.
+  const bossText = (b, ordeals) => ((ordeals && ordeals.length && b.ordealText) || b.text);
   const BOSS_POOL = { 1: ['curator', 'watchman'], 2: ['restorer', 'lodger'], 3: ['vigil', 'follower'], 4: ['mourner', 'unpicker'], 5: ['climber', 'mothmother'], 6: ['sleeper', 'mare'] };
 
   /* Depth: each return from the Vault opens a harder descent, one more rule against you each time. */
@@ -1289,7 +1414,19 @@
     }
     if (pm.shaken) yours.push({ name: 'Shaken', text: 'Your sanity is under a quarter: one of your pieces starts this fight face up.', icon: 'i_seen', kind: 'nerve' });
     const m = g && g.mods ? g.mods.enemy : {};
-    const lines = ctx.boss ? twistRules(ctx.boss, g ? g.twists : [], g ? g.maxTurns : 60, m, wakeOf(g, ctx.boss), ctx.relics) : doctrineLines(m);
+    // A master's ordeals first (docs/ORDEALS.md 2.3), each with its plaque and its live state, then its other rules.
+    const ords = (g && g.ordeals) || ctx.ordeals || [];
+    for (const o of ords) {
+      const O = ORDEALS[o.id];
+      if (!O) continue;
+      if (o.sealed) { theirs.push({ name: 'Ordeal', text: ordealLines([o])[0].replace(/^Ordeal: /, ''), icon: 'o_sealed', kind: 'ordeal' }); continue; }
+      const st = g ? ordealState(o, g) : '';
+      theirs.push({ name: `Ordeal: ${O.name}`, text: ordealLine(o) + (st ? ` (${st})` : ''), icon: O.icon, kind: 'ordeal' });
+      if (O.groups.indexOf('gate') >= 0) theirs.push({ name: `Ordeal: ${O.name}`, text: GIVE_WAY, icon: O.icon, kind: 'ordeal' });
+    }
+    // The ordeals' own lines are above, with their plaques: the master's other rules follow.
+    const told = ordealLines(ords);
+    const lines = ctx.boss ? twistRules(ctx.boss, g ? g.twists : [], g ? g.maxTurns : 60, m, wakeOf(g, ctx.boss), ctx.relics, ords).filter(t => told.indexOf(t) < 0) : doctrineLines(m);
     for (const t of lines) theirs.push({ name: ctx.boss ? ctx.boss.name : 'Their doctrine', text: t, kind: 'doctrine' });
     for (const t of FLOOR_RULES[ctx.act] || []) theirs.push({ name: 'The floor', text: t, kind: 'floor' });
     return { yours, theirs };
@@ -1316,11 +1453,11 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other' };
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', demolish: 'r_kit', shaft: 'r_kit', jemmy: 'i_mask', hymn: 'i_rite', whistle: 'i_star', restraint: 'i_seen', treatment: 'i_sanity', overhaul: 'i_gear', kennel: 'i_star', orders: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press' };
+  const RULE_ICON = { wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', sleight: 'i_mask', forward: 'i_star', raise: 'i_sanity', steel: 'i_steel', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', demolish: 'r_kit', shaft: 'r_kit', jemmy: 'i_mask', hymn: 'i_rite', whistle: 'i_star', restraint: 'i_seen', treatment: 'i_sanity', overhaul: 'i_gear', kennel: 'i_star', orders: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press', frost: 'o_frost', pinning: 'o_pinning', lookingGlass: 'o_lookingGlass', turningGlass: 'o_turningGlass' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1402,7 +1539,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press' };
+  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   const RULE_TIPS = {
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
@@ -1485,6 +1622,13 @@
     };
   })();
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.withdraw;
+  // The ordeals (docs/ORDEALS.md): a gate that gives way (D-lapse), and the Turning Glass as it turns.
+  const giveWayText = (verb, mine) => mine ? `The ${verb} gives way: none of your pieces could move, so this move is free of it. The horrors learn which of your hidden pieces could not move.`
+    : `The ${verb} gives way: none of their pieces could move, so this move is free of it.`;
+  FIRED.frost = (e, o) => giveWayText('frost', e.side === o);
+  FIRED.pinning = (e, o) => giveWayText('pinning', e.side === o);
+  FIRED.turningGlass = (e, o) => e.data && e.data.kind === 'righted' ? `The glass turns back: ${e.side === o ? 'your' : 'their'} ranks fight as printed.`
+    : `The glass turns: ${e.side === o ? 'your' : 'their'} ranks fight upside down, 7 as 1 and 1 as 7.`;
   // Steel: the press (e.data.kind 'steel') and the draw-back it buys (kind 'withdraw': e.ids [attacker, defender]).
   FIRED.steel = (e, o, g) => {
     const mine = e.side === o;
@@ -1726,6 +1870,19 @@
   }
   /* The badge a piece's comparisons earn on the board: "≥4", "≤3", "4–5" (rank bounds every comparison agrees
    * on), or '' when nothing it was told is a comparison. whys: s.factWhy[observer][id]. */
+  /* What an ordeal's gate showed of a piece (s.ruledWhy; docs/ORDEALS.md 3.11 "Honest"): "Moved while your Captains (6)
+   * were frozen: not a 6", or a give-way's "The frost gave way: it could not move: not a 2, a 3 or a 4". */
+  function ruledLine(owner, why) {
+    const out = (why.out || []).filter(t => Engine.INFO[t]);
+    const ranks = [];
+    for (const t of out) if (Engine.INFO[t].mover && ranks.indexOf(Engine.INFO[t].rank) < 0) ranks.push(Engine.INFO[t].rank);
+    ranks.sort((a, b) => b - a);
+    const verb = why.rule === 'pinning' ? 'pinned' : 'frozen', d = why.data || {};
+    const nots = `not ${listOr(ranks.map(r => 'a ' + r))}`;
+    if (d.lapse) return `The ${why.rule === 'pinning' ? 'pinning' : 'frost'} gave way, and it could not move: ${nots}.`;
+    if (d.ranks && d.ranks.length) return `Moved while ${ranksWords(d.ranks)} were ${verb}: ${nots}.`;
+    return `${RULE_NAMES[why.rule] || 'A trade'}: ${nots}.`;
+  }
   function factBadge(whys) {
     let lo = null, hi = null;
     for (const w of whys || []) {
@@ -1887,8 +2044,9 @@
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     SANITY, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
+    ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
     TEMPERS, TEMPER_MEMO, TEMPER_MIRROR, MIRROR, TEMPER_PHASE, ANSWER_LINES, temperSay,
-    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,
+    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, ruledLine, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,
   };
 });

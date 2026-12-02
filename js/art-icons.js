@@ -779,4 +779,109 @@
       ],
     },
   });
+
+  /* ---------- The masters' ordeals (docs/ORDEALS.md D-art) ----------
+   * Each ordeal's plaque: violet enamel in a brass rim (the horrors' doing), lit from the top left, with one emblem
+   * in bone and slate. o_<id> is the plaque; mk_rime and mk_rime_next are the Frost's markers on your own tokens. */
+  const PLQ = { h: '#f0d98c', y: '#c89c48', Y: '#5c3f16', l: '#a04fae', v: '#6b2f78', V: '#3e1c4a' };
+  function plaque(emblem, pal) {
+    const rows = [];
+    for (let y = 0; y < 16; y++) {
+      let r = '';
+      for (let x = 0; x < 16; x++) {
+        let c = '.';
+        if (x >= 1 && x <= 14 && y >= 1 && y <= 14) {
+          if (y === 1 || x === 1) c = 'h';
+          else if (y === 14 || x === 14) c = 'Y';
+          else if (y === 2 || x === 2) c = 'V';
+          else if (y === 13 || x === 13) c = 'l';
+          else c = 'v';
+          const ey = y - 3, ex = x - 3;
+          if (ey >= 0 && ey < emblem.length && ex >= 0 && ex < (emblem[ey] || '').length && emblem[ey][ex] !== '.') c = emblem[ey][ex];
+        }
+        r += c;
+      }
+      rows.push(r);
+    }
+    return { w: 16, h: 16, outline: '#07060b', pal: Object.assign({}, PLQ, pal), rows };
+  }
+  const ICE = { w: '#f4eed8', p: '#c9ccd3', s: '#4b4559' };
+  Object.assign(D, {
+    // The Frost: a crystal of rime.
+    o_frost: plaque([
+      '....w.....',
+      '.p..w..p..',
+      '..p.w.p...',
+      '...www....',
+      'pwwwwwwwp.',
+      '...www....',
+      '..p.w.p...',
+      '.p..w..p..',
+      '....w.....',
+    ], ICE),
+    // The Pinning: a dark shape crouched on a sleeper's chest (no face).
+    o_pinning: plaque([
+      '...kk.....',
+      '..kkkk....',
+      '..kkkkk...',
+      '.kkkkkkk..',
+      '.kkkkkkk..',
+      'kkkkkkkkk.',
+      'wwwwwwwwww',
+      'pwwwwwwwwp',
+      '.pppppppp.',
+    ], { k: '#07060b', w: '#e8dfc6', p: '#a08f6a' }),
+    // The Looking-Glass: a hand glass drawn upside down, its handle up.
+    o_lookingGlass: plaque([
+      '....yy....',
+      '....yy....',
+      '....yy....',
+      '...yyyy...',
+      '..ygggwy..',
+      '.yggwgggy.',
+      '.ygwggggy.',
+      '.yggggggy.',
+      '..yggggy..',
+      '...yyyy...',
+    ], { g: '#9aa0ad', w: '#e8dfc6' }),
+    // The Turning Glass: a dressing glass on its pivots, half turned.
+    o_turningGlass: plaque([
+      '...yyyy...',
+      '..yggwgy..',
+      '.yggwgggy.',
+      'yy.gggg.yy',
+      '.yssssssy.',
+      '..yssssy..',
+      '...yyyy...',
+      '..y....y..',
+      '.yy....yy.',
+    ], { g: '#9aa0ad', w: '#e8dfc6', s: '#4b4559' }),
+    // A sealed ordeal (a Terrors hook): a folded letter under a wax seal.
+    o_sealed: plaque([
+      'wwwwwwwwww',
+      'wpwwwwwwpw',
+      'wwpwwwwpww',
+      'wwwpbbpwww',
+      'wwwbbbbwww',
+      'wwwbBBbwww',
+      'wwwwbbwwww',
+      'wwwwwwwwww',
+    ], { w: '#e8dfc6', p: '#a08f6a', b: '#b0303a', B: '#7a1f24' }),
+    // Rime along a frozen token's top edge (drawn only on your own pieces, in your own view).
+    mk_rime: { w: 16, h: 5, pal: ICE, rows: [
+      '................',
+      '.w...w....w...w.',
+      'wsw.wpw..wsw.wpw',
+      '.s...s....s...s.',
+      '................',
+    ] },
+    // One crystal: this rank is frozen next.
+    mk_rime_next: { w: 5, h: 5, pal: ICE, rows: [
+      '.....',
+      '..w..',
+      '.wpw.',
+      '..s..',
+      '.....',
+    ] },
+  });
 })(typeof self !== 'undefined' ? self : this);

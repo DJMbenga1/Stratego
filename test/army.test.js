@@ -111,8 +111,10 @@ test('the host is a prefix of one build: more strength only adds or raises a hor
         last = i; lastW = weight(core);
         assert.ok(Engine.armySize(host) <= Run.capacity(act), 'fits the 16 squares');
         // Within the budget, unless at the floor's minimum.
-        const S = lineupStrength(run, uids), d = run.depth >= 1 ? C.DEPTH_S : 0;
-        const H = Math.min(Math.round(S * C.SCALE_S[f.host.kind][act - 1]) + d, S + C.OVER_S[f.host.kind][act - 1] + d) - C.EMPTY_S * (C.CAP - n);
+        // A master's ordeal (docs/ORDEALS.md 2.5, the ordeals pass): the lineup is priced at the rank it fights at
+        // under the Looking-Glass, and the host is eased by the ordeal's weight.
+        const S = uids.reduce((a, uid) => a + Run.unitStrength(run.army.find(u => u.uid === uid), f.ordeals), 0), d = run.depth >= 1 ? C.DEPTH_S : 0;
+        const H = Math.min(Math.round(S * C.SCALE_S[f.host.kind][act - 1]) + d, S + C.OVER_S[f.host.kind][act - 1] + d) - C.EMPTY_S * (C.CAP - n) - Run.ordealEase(f.ordeals);
         // (A kept assassin may match a step that adds one: allow for those the lineup's 7s keep.)
         const kept = uids.filter(uid => run.army.find(u => u.uid === uid).type === 'warlord').length;
         assert.ok(i === 0 || weight(core) <= H + 1.5 * (kept >= 3 ? 2 : kept ? 1 : 0), `act ${act} ${kind}: ${weight(core)} within ${H}`);
@@ -189,7 +191,10 @@ test('the masters of Floors I-V grow from their printed army; Floor VI copies th
     assert.equal(theirs.warlord, mine.warlord, 'every 7 you field is copied');
     assert.equal(theirs.assassin || 0, mine.assassin || 0, 'exactly your assassins, no kept one');
     assert.ok(Engine.armySize(theirs) <= Run.capacity(6));
-    assert.ok((theirs.captain || 0) > (mine.captain || 0), 'and its own');
+    // and its own, unless an ordeal's ease took them (docs/ORDEALS.md 2.5: the ordeals pass takes the copy's extras first).
+    const ease = Run.ordealEase(run.fight.ordeals);
+    if (!ease) assert.ok((theirs.captain || 0) > (mine.captain || 0), 'and its own');
+    else assert.ok(Engine.armySize(theirs) >= Engine.armySize(mine), 'a copy at least');
     assert.deepEqual(theirs, preview, 'the board holds the copy shown');
   }
 });

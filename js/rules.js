@@ -1816,6 +1816,79 @@
       },
     });
 
+    /* ---------- The masters' ordeals (docs/ORDEALS.md), stage 1: the owner's four ----------
+     * An ordeal is held by the side whose pieces it bends (s.mods[side]['ord_' + id], its params or true; createGame
+     * sets it from s.ordeals). None touches a relic or an ability, so none has copies to count (docs/STACKING.md). */
+    const ordParams = (s, side, id) => { const v = s.mods && s.mods[side] && s.mods[side]['ord_' + id]; return v && typeof v === 'object' ? v : {}; };
+    const RANK_KINDS = r => Engine.TYPES.filter(t => INFO[t].mover && INFO[t].rank === r);
+    /* The Frost (the Vigil) and the Pinning (the Mare): each turn some ranks of the holder's are frozen and cannot move
+     * or attack, never its last; the next are shown a turn ahead. memo.frost = { now, next } (public); the bag the draws
+     * come from is in no view (Engine.ordealDraw). Draws are of the ranks that still have a living mover; with k ranks
+     * frozen a turn, at most (living ranks - 1) are. */
+    const frostMemo = (s, side) => (s.memo && s.memo[side] && s.memo[side].frost) || null;
+    // The ranks frozen for a side's turn: this turn's while it is that side's turn, else the next (the one it plays next).
+    Engine.frozenRanks = (s, side) => { const f = frostMemo(s, side); return f ? ((s.turn === side ? f.now : f.next) || []) : []; };
+    function freezeRule(id, defRanks) {
+      const many = (s, side) => Math.max(0, Math.min(ordParams(s, side, id).ranks || defRanks, Engine.liveRanks(s, side).length - 1));
+      const drawSet = (s, side, k, not) => {
+        let out = Engine.ordealDraw(s, side, k, not);
+        if (out.length < k) out = out.concat(Engine.ordealDraw(s, side, k - out.length, out)).sort((a, b) => b - a);
+        return out;
+      };
+      defineRule({
+        id, mod: 'ord_' + id, seen: 'all',
+        // A frozen piece neither moves nor attacks; it defends as ever. Traps and the Volume have no rank.
+        gate: (s, p, move, type) => !INFO[type] || !INFO[type].mover || Engine.frozenRanks(s, p.owner).indexOf(INFO[type].rank) < 0,
+        // A hidden piece that moves is not of a frozen rank (movement evidence; docs/ORDEALS.md 3.11 "Honest").
+        learns(s, p) {
+          const fr = Engine.frozenRanks(s, p.owner);
+          return fr.length ? { out: [].concat(...fr.map(RANK_KINDS)), data: { ranks: fr.slice() } } : null;
+        },
+        on: {
+          fightStart(s, ctx, side, fx) {
+            const k = many(s, side), now = drawSet(s, side, k, []), next = drawSet(s, side, k, now);
+            fx.memo(side, 'frost', { now, next });
+          },
+          // The holder's turn begins when the other side's ends: this turn's ranks are the ones shown, those still with a
+          // living mover, made up from the bag if one has gone; and the next are drawn.
+          turnEnd(s, ctx, side, fx) {
+            if (ctx.side === side || s.phase !== 'battle') return;
+            const f = frostMemo(s, side) || { now: [], next: [] }, live = Engine.liveRanks(s, side), k = many(s, side);
+            let now = (f.next || []).filter(r => live.indexOf(r) >= 0).slice(0, k);
+            if (now.length < k) now = now.concat(drawSet(s, side, k - now.length, now)).sort((a, b) => b - a);
+            fx.memo(side, 'frost', { now, next: drawSet(s, side, k, now) });
+          },
+        },
+      });
+    }
+    freezeRule('frost', 1);
+    freezeRule('pinning', 2);
+
+    /* The Looking-Glass (the Follower, the Unpicker): the holder's ranks fight upside down, 7 as 1 and 1 as 7; its 4s are
+     * unchanged, and each rank keeps its work (the 3 clears traps, runners fly, the assassin strikes a piece that
+     * fights at 7 or more, the martyr drags its killer down). The Turning Glass (the Sleeper): the same on turns n+1 to
+     * 2n, 3n+1 to 4n and so on (n = 5; 4 at depth 3), and as printed between; the log says when it turns. */
+    const flip = r => Engine.TOP_RANK + 1 - r;
+    defineRule({ id: 'lookingGlass', mod: 'ord_lookingGlass', seen: 'all', rank: (s, p, t, r) => flip(r) });
+    const glassTurned = (s, side, turn) => {
+      const n = Math.max(1, ordParams(s, side, 'turningGlass').n || 5);
+      return Math.floor(((turn || s.turnCount || 1) - 1) / n) % 2 === 1;
+    };
+    Engine.glassTurned = glassTurned;
+    defineRule({
+      id: 'turningGlass', mod: 'ord_turningGlass', seen: 'all',
+      rank: (s, p, t, r) => (glassTurned(s, p.owner) ? flip(r) : r),
+      on: {
+        // The glass turns before the first move of a round (the player's): told as the round before it ends.
+        turnEnd(s, ctx, side) {
+          if (ctx.side !== 'enemy' || s.phase !== 'battle') return;
+          const now = glassTurned(s, side, s.turnCount), then = glassTurned(s, side, s.turnCount + 1);
+          if (now === then) return;
+          return { ids: [], data: { kind: then ? 'turned' : 'righted', turn: s.turnCount + 1 } };
+        },
+      },
+    });
+
     return Engine;
   };
 });

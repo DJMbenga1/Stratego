@@ -1339,3 +1339,30 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .manuscript .rules-page h3::first-letter { font-size: 44px; color: #8f1f27; }
 .manuscript .rules-page li b { color: #3e1c4a; }
 @media (prefers-reduced-motion: reduce) { #stack-eyes .eyes { animation: none; } }
+
+/* ---------- The masters' ordeals (docs/ORDEALS.md D-art) ----------
+ * The ordeal heads a master's rules: its violet-and-brass plaque, its name and its live state. Markers on your own
+ * tokens: the chalk "fights as" numeral (bone on slate, beside the brass rank plaque) where an ordeal bends a rank,
+ * and the Frost's rime along the top edge of a frozen piece (a single crystal on the next rank to freeze). */
+.fight-rules li.ordeal { display: flex; gap: 6px; align-items: flex-start; padding-left: 0; background: none; color: var(--glow); }
+.fight-rules li.ordeal b { color: var(--ink); }
+.fight-rules li.ordeal .rep-icon, .rules li.ordeal .rep-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.fight-rules li.ordeal .rep-icon .spr, .rules li.ordeal .rep-icon .spr { width: 18px; height: 18px; }
+.rules li.ordeal { display: flex; gap: 6px; align-items: flex-start; padding-left: 0; }
+.rules li.ordeal::before { display: none; }
+.rules li.ordeal b { color: var(--glow); }
+.chalk {
+  position: absolute; right: 18px; bottom: -8px; z-index: 3; min-width: 16px; text-align: center; pointer-events: none;
+  font: 400 15px/14px var(--px); color: #f4eed8; background: #24212e; box-shadow: 0 0 0 2px #07060b;
+}
+@container (min-width: 600px) { .chalk { font-size: 20px; line-height: 18px; min-width: 20px; right: 22px; } }
+.pc-chalk, .rg-chalk {
+  position: absolute; left: -4px; bottom: -6px; z-index: 2; font: 400 15px/1 var(--px); color: #f4eed8; padding: 0 2px;
+  background: #24212e; box-shadow: 0 0 0 2px #07060b;
+}
+.rg-chalk { position: static; margin-left: 6px; }
+.rime { position: absolute; left: 12%; width: 76%; top: -6%; z-index: 4; pointer-events: none; display: block; }
+.rime .spr, .rime canvas, .rime img { position: static; width: 100%; height: auto; transform: none; image-rendering: pixelated; display: block; }
+.rime.next { left: auto; right: 6%; width: 22%; }
+.rg-head .rime { position: static; display: inline-block; width: 32px; margin-left: 6px; align-self: center; }
+.rg-head .rime.next { width: 10px; }

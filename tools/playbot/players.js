@@ -132,7 +132,7 @@ function playerBelief(g, blind) {
   let opp = view.pieces.filter(p => p.owner === 'enemy');
   // blind: knows the army list and what has been revealed, but draws no conclusions from movement.
   if (blind) opp = opp.map(p => Object.assign({}, p, { moved: false, movedFar: false }));
-  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones, farTypes: Engine.farTypes(view.mods.enemy), shownMay: Deduce.shownMayOf(view.mods.enemy), staticSteps: Engine.staticSteps(view.mods.enemy) });
+  return Deduce.deduce(opp, view.armies.enemy, blind ? {} : view.facts, { zones: blind ? [] : view.zones, farTypes: Engine.farTypes(view.mods.enemy), shownMay: Deduce.shownMayOf(view.mods.enemy), staticSteps: Engine.staticSteps(view.mods.enemy), ruled: blind ? null : view.ruled || null });
 }
 
 /* A full game state built from the player's view, with each hidden horror given a type drawn from the belief.
@@ -177,6 +177,8 @@ function worldFromView(view, pick, rng) {
     // The rules' counters and the extra-move state are public; zones and fact reasons are the player's own.
     uses: view.uses, extra: view.extra, movedThisTurn: view.movedThisTurn, memo: view.memo || { player: {}, enemy: {} },
     factWhy: { player: view.factWhy, enemy: {} }, zones: { player: view.zones, enemy: [] }, deployChoices: { player: [], enemy: [] },
+    // A master's ordeals are public; what a gate showed is the player's own; a draw's bag is in no view.
+    ordeals: view.ordeals || [], ordealBag: { player: [], enemy: [] }, ruled: { player: view.ruled || {}, enemy: {} }, ruledWhy: { player: view.ruledWhy || {}, enemy: {} },
     ruleRng: ((rng() * 4294967295) >>> 0) || 1,
     pieces: view.pieces,
   });

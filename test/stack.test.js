@@ -236,7 +236,7 @@ function fightRun(start, seed) {
   return run;
 }
 test('saves: a version 5 save migrates to 6 (the bottle\'s count, the memos in their counted shapes) and resumes mid-fight; a version 4 save runs both steps; a version 5 never re-reads its lineup', () => {
-  assert.equal(Run.VERSION, 6);
+  assert.equal(Run.VERSION, 7);   // 7 since the ordeals pass (docs/ORDEALS.md 4.2): the steps chain on to it
   const run = fightRun('grandarmy', 11);
   assert.ok(run.fight && run.fight.game);
   const v5 = JSON.parse(JSON.stringify(run));
@@ -251,7 +251,7 @@ test('saves: a version 5 save migrates to 6 (the bottle\'s count, the memos in t
   // A lineup that is not the board's: version 5 keeps it (migrate5 runs for version 4 only).
   v5.lineup = v5.lineup.slice(0, 5);
   Run.sanitize(v5);
-  assert.equal(v5.version, 6);
+  assert.equal(v5.version, Run.VERSION);
   assert.equal(v5.bottlesBought, 2, 'one broken and one held');
   assert.equal(v5.bottleWear, 0);
   assert.ok(!('bottleBroken' in v5));
@@ -273,7 +273,7 @@ test('saves: a version 5 save migrates to 6 (the bottle\'s count, the memos in t
   // A version 4 save: migrate5 reads the lineup off the board, then migrate6.
   const v4 = JSON.parse(JSON.stringify(run)); v4.version = 4; delete v4.lineup;
   Run.sanitize(v4);
-  assert.equal(v4.version, 6);
+  assert.equal(v4.version, Run.VERSION);
   assert.equal(v4.lineup.length, run.fight.game.pieces.filter(p => p.owner === 'player' && p.unit && p.unit !== 'tome').length);
   assert.equal(v4.bottlesBought, 0);
 });

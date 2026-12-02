@@ -245,6 +245,10 @@
     for (const [r, c] of cfg.eyes || []) lakeGrid[r * cfg.cols + c] = 1;
     const mods = { player: Object.assign({}, MOD_DEFAULTS, cfg.mods && cfg.mods.player),
                    enemy: Object.assign({}, MOD_DEFAULTS, cfg.mods && cfg.mods.enemy) };
+    // A master's ordeals (docs/ORDEALS.md 4.2): [{ id, params, side }]. Each sets the flag its rule is held by,
+    // mods[side]['ord_' + id] (its params, or true), on the side whose pieces it bends, so both views print it.
+    const ordeals = (cfg.ordeals || []).filter(o => o && o.id).map(o => ({ id: o.id, params: o.params ? JSON.parse(JSON.stringify(o.params)) : null, side: o.side || 'player' }));
+    for (const o of ordeals) mods[o.side]['ord_' + o.id] = o.params ? JSON.parse(JSON.stringify(o.params)) : true;
     return {
       presetId: cfg.presetId || null,
       cols: cfg.cols, rows: cfg.rows, deployRows: cfg.deployRows, maxTurns: cfg.maxTurns || 40,
@@ -256,6 +260,10 @@
       // trigger is met (wakeLeft 0) the wake rule (js/rules.js) wakes it: s.awake, the burst, the awake twists.
       wake: cfg.wake ? makeWake(cfg.wake, cfg.twists || (cfg.twist ? [cfg.twist] : [])) : null,
       awake: false, awakeAt: 0, wokeTurn: 0,
+      ordeals,                     // public: printed on the floor card, the master's box and Fight rules
+      ordealBag: { player: [], enemy: [] },   // a draw's bag (the Frost's ranks), in no view: s.ruleRng draws from it
+      ruled: { player: {}, enemy: {} },       // ruled[observer][pieceId] = types a gated move ruled out (movement evidence)
+      ruledWhy: { player: {}, enemy: {} },    // ruledWhy[observer][pieceId] = [{ rule, out, data }]: why, for the cards
       falls: { player: {}, enemy: {} },   // falls[side][type]: how many of that side's pieces of a type have fallen (public)
       eyes: (cfg.eyes || []).map(([r, c]) => [r, c]),
       tide: cfg.tide || 0,         // on this turn the tide turns and both books are found out (deep floors)
@@ -339,6 +347,11 @@
   // with a positional hook (positional(s, ctx): extra quirks for one fight, from public positions only).
   const MOVE_RULES = [];
   const POS_RULES = [];
+  // The masters' ordeals (docs/ORDEALS.md 4.3): rules with a rank hook (rank(s, p, type, r, at) -> the rank a piece of
+  // `type` fights at, from public facts only) and rules with a gate hook (gate(s, p, move, type) -> whether a piece of
+  // `type` may make that move, from public facts and the moving side's own pieces only).
+  const RANK_RULES = [];
+  const GATE_RULES = [];
   const EVENTS = ['deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
@@ -357,6 +370,8 @@
       MOVE_RULES.push(RULES[rule.id]);
     }
     if (rule.positional) POS_RULES.push(RULES[rule.id]);
+    if (rule.rank) RANK_RULES.push(RULES[rule.id]);
+    if (rule.gate) GATE_RULES.push(RULES[rule.id]);
     return RULES[rule.id];
   }
   /* Who holds a rule on a side: [] (inactive), [null] (the side holds it) or the living pieces that carry it. */
@@ -401,6 +416,10 @@
     if (!s.falls) s.falls = { player: {}, enemy: {} };
     if (!s.deployChoices) s.deployChoices = two(() => []);
     if (!s.ruleRng) s.ruleRng = ((s.rngState >>> 0) ^ 0x5bd1e995) >>> 0 || 1;
+    if (!s.ordeals) s.ordeals = [];
+    if (!s.ordealBag) s.ordealBag = { player: [], enemy: [] };
+    if (!s.ruled) s.ruled = two(() => ({}));
+    if (!s.ruledWhy) s.ruledWhy = two(() => ({}));
     return s;
   }
   /* The rules' own dice (s.ruleRng), so twists, raises and shuffles keep their nextRand sequence. */
@@ -632,10 +651,22 @@
   }
   /* Everything known of these pieces is void (a re-hide, a rising, a shuffle): their facts go, and every zone that
    * holds one of them goes whole, so no stale count is left behind. */
+  /* learnRuled(s, obs, id, types, why): obs knows piece id is none of types, by what a gate let it do (docs/ORDEALS.md
+   * 4.4): movement evidence, relaxed with `moved` before faces and rule facts (Deduce), so a face that held keeps its
+   * meaning. why: { rule, data }. */
+  function learnRuled(s, obs, id, types, why) {
+    ensureRuleState(s);
+    if (!types || !types.length) return;
+    const cur = s.ruled[obs][id] || [];
+    for (const t of types) if (cur.indexOf(t) < 0) cur.push(t);
+    s.ruled[obs][id] = cur;
+    const w = why && typeof why === 'object' ? why : { rule: why || null };
+    (s.ruledWhy[obs][id] = s.ruledWhy[obs][id] || []).push(Object.assign({ rule: w.rule || null, out: types.slice() }, w.data ? { data: Object.assign({}, w.data) } : {}));
+  }
   function forget(s, ids) {
     ensureRuleState(s);
     for (const obs of ['player', 'enemy']) {
-      for (const id of ids) { delete s.facts[obs][id]; delete s.factWhy[obs][id]; }
+      for (const id of ids) { delete s.facts[obs][id]; delete s.factWhy[obs][id]; delete s.ruled[obs][id]; delete s.ruledWhy[obs][id]; }
       s.zones[obs] = s.zones[obs].filter(z => !z.ids.some(id => ids.indexOf(id) >= 0));
     }
   }
@@ -700,6 +731,10 @@
     const exOf = p => p.revealed ? TYPES.filter(t => t !== p.type) : (s.facts[obs][p.id] || []);
     const known = opts.known || [];
     const inter = TYPES.filter(t => known.indexOf(t) >= 0 || elig.every(p => exOf(p).indexOf(t) >= 0));
+    // What a gate ruled out (docs/ORDEALS.md 4.4) follows the identity as the facts do: each keeps only what is true of
+    // every eligible piece (a revealed one is "every type but its own"); read before the swap, written after it.
+    const ruOf = p => p.revealed ? TYPES.filter(t => t !== p.type) : (s.ruled[obs][p.id] || []);
+    const ruInter = TYPES.filter(t => elig.every(p => ruOf(p).indexOf(t) >= 0));
     const shown = {};
     for (const p of elig) if (p.revealed) shown[p.type] = (shown[p.type] || 0) + 1;
     if (opts.swap !== false) for (const k of ['type', 'unit', 'quirks', 'kills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns']) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
@@ -709,6 +744,8 @@
     for (const p of elig) {
       if (inter.length) { s.facts[obs][p.id] = inter.slice(); s.factWhy[obs][p.id] = [{ rule: why || 'trade', out: inter.slice() }]; }
       else { delete s.facts[obs][p.id]; delete s.factWhy[obs][p.id]; }
+      if (ruInter.length) { s.ruled[obs][p.id] = ruInter.slice(); s.ruledWhy[obs][p.id] = [{ rule: why || 'trade', out: ruInter.slice() }]; }
+      else { delete s.ruled[obs][p.id]; delete s.ruledWhy[obs][p.id]; }
     }
     const hiddenIds = elig.filter(p => !p.revealed).map(p => p.id);
     for (const t in shown) {
@@ -1124,9 +1161,124 @@
     return n >= 2;
   }
 
+  /* ---------- The ordeals' hooks (docs/ORDEALS.md 3.1 and 4.3) ----------
+   * The rank hook: the rank a mover fights at is its printed rank passed through every rank rule its side holds, in
+   * rule order, never below 1 and with no upper limit. Traps and the Volume have no rank. Every rank rule reads only
+   * public facts (the kind, the square, the turn, public marks), so every view gives the same number for a piece it
+   * can name. at: the square it fights from (its own by default). */
+  const MOVER_TYPES = TYPES.filter(t => INFO[t].mover);
+  const heldBy = (m, ru) => !!(m && m[ru.mod || ru.id]);
+  function rankBent(s, side) {
+    const m = s && s.mods && s.mods[side];
+    if (!m || !RANK_RULES.length) return false;
+    for (const ru of RANK_RULES) if (heldBy(m, ru)) return true;
+    return false;
+  }
+  function rankOf(s, p, type, at) {
+    const t = type || (p && p.type);
+    if (!t || !INFO[t] || !INFO[t].mover) return 0;
+    let r = INFO[t].rank;
+    const m = p && s && s.mods && s.mods[p.owner];
+    if (m) for (const ru of RANK_RULES) if (heldBy(m, ru)) r = ru.rank(s, p, t, r, at || [p.r, p.c]);
+    return Math.max(1, r);
+  }
+  /* A piece's fighting rank for every kind of mover it could be, at a square: { type: rank }, or null when nothing
+   * bends its side's ranks (the fight reads the printed ranks then). fightOpts and the AI's halves carry it. */
+  function rankTable(s, p, at) {
+    if (!p || !rankBent(s, p.owner)) return null;
+    const out = {};
+    for (const t of MOVER_TYPES) out[t] = rankOf(s, p, t, at);
+    return out;
+  }
+  /* The gate hook: whether a piece of `type` (its own by default: a view of the other side asks it per candidate) may
+   * make a move, by every gate its side holds. A gate reads only public state and the moving side's own pieces. */
+  function gated(s, side) {
+    const m = s && s.mods && s.mods[side];
+    if (!m || !GATE_RULES.length || s.phase !== 'battle') return false;
+    for (const ru of GATE_RULES) if (heldBy(m, ru)) return true;
+    return false;
+  }
+  function gateOk(s, p, move, type) {
+    const m = s.mods && s.mods[p.owner];
+    if (!m || s.phase !== 'battle') return true;
+    for (const ru of GATE_RULES) if (heldBy(m, ru) && !ru.gate(s, p, move, type || p.type)) return false;
+    return true;
+  }
+  /* The gates give way (D-lapse): when they would leave a side to move with no move it could otherwise make, they
+   * lapse for that move. Never under an armed extra move: that move simply lapses, as it does with no legal move. */
+  function gatesLapse(s, side) {
+    if (!gated(s, side)) return false;
+    const ex = s.extra && s.extra[side];
+    if (ex && ex.armed) return false;
+    let any = false;
+    for (const q of s.pieces) {
+      if (q.owner !== side || !q.alive) continue;
+      const raw = rawMoves(s, q);
+      if (!raw.length) continue;
+      any = true;
+      for (const mv of raw) if (gateOk(s, q, mv)) return false;
+    }
+    return any;
+  }
+  /* The kinds a hidden piece cannot be, once its side's gates gave way (D-lapse): every mover kind that would surely
+   * have had an allowed move from its square: a step to an empty square the gates allow. Nothing is sure of a piece
+   * that may be resting (an even turn: an engine, a Boiler or Barnacled, hidden), held, held down or locked out of an
+   * extra move, so such a piece is told nothing. Read from public state and the kind alone, so the fact never excludes
+   * the truth and tells nothing of hidden abilities. */
+  function giveWayOut(s, p) {
+    if (!p || !p.alive || (s.turnCount % 2 === 0) || heldNow(s, p) || heldDown(s, p)) return [];
+    const out = [];
+    for (const t of MOVER_TYPES) {
+      for (const [dr, dc] of DIRS) {
+        const r = p.r + dr, c = p.c + dc;
+        if (!inBounds(s, r, c) || isLake(s, r, c) || pieceAt(s, r, c)) continue;
+        if (gateOk(s, p, { pieceId: p.id, r, c, attack: null }, t)) { out.push(t); break; }
+      }
+    }
+    return out;
+  }
+
+  /* The ranks of `side` with a living mover (public: its army less its fallen pieces, which lie face up), highest
+   * first. Both 2s share a rank, and both 1s. */
+  function liveRanks(s, side) {
+    const out = [];
+    for (const p of s.pieces) if (p.owner === side && p.alive && INFO[p.type] && INFO[p.type].mover && out.indexOf(INFO[p.type].rank) < 0) out.push(INFO[p.type].rank);
+    return out.sort((a, b) => b - a);
+  }
+  /* n ranks of `side`'s living ones, drawn without replacement from its bag (s.ordealBag, in no view), refilled when
+   * empty, by the rules' own dice; never one in `not`, never one twice. The Frost and the Pinning draw from it. */
+  function ordealDraw(s, side, n, not) {
+    ensureRuleState(s);
+    const live = liveRanks(s, side), out = [], skip = r => out.indexOf(r) >= 0 || (not || []).indexOf(r) >= 0;
+    let bag = (s.ordealBag[side] || []).filter(r => live.indexOf(r) >= 0), refilled = false;
+    while (out.length < n) {
+      let cands = bag.filter(r => !skip(r));
+      if (!cands.length) {
+        if (refilled) break;
+        bag = live.slice(); refilled = true;
+        cands = bag.filter(r => !skip(r));
+        if (!cands.length) break;
+      }
+      const r = cands[Math.floor(ruleRand(s) * cands.length)];
+      bag.splice(bag.indexOf(r), 1);
+      out.push(r);
+    }
+    s.ordealBag[side] = bag;
+    return out.sort((a, b) => b - a);
+  }
+
   /* Legal moves for one piece. Needs only own types and board positions,
-   * so it also works on a view where opponent types are hidden. */
+   * so it also works on a view where opponent types are hidden. Under an ordeal's gate (the Frost) only the moves the
+   * gates allow, unless they give way. */
   function movesFor(s, p) {
+    const raw = rawMoves(s, p);
+    if (!raw.length || !gated(s, p.owner)) return raw;
+    const ok = raw.filter(mv => gateOk(s, p, mv));
+    if (ok.length) return ok;
+    return gatesLapse(s, p.owner) ? raw : ok;
+  }
+  /* The moves a piece could make with no gate. */
+  function rawMoves(s, p) {
     const out = [];
     if (!p.alive || !p.type || !INFO[p.type]) return out;
     const canStep = INFO[p.type].mover || (p.type === 'mine' && p.moveOnce > 0);
@@ -1136,15 +1288,15 @@
     const ex = s.extra && s.extra[p.owner];
     const locked = ex && ex.armed && s.turn === p.owner;
     if (locked && (!lockAllows(s, p.owner, ex.lock, p.id) || (ex.noHidden && !p.revealed))) return out;
-    if (locked && ex.noAttack) return movesFor(Object.assign({}, s, { extra: null }), p).filter(m => !m.attack);
+    if (locked && ex.noAttack) return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => !m.attack);
     // The Walking Engine rests on even turns, unless nothing else of its side could move (other engines rest too,
     // so two engines never ask each other).
     if (rests(m, p) && s.phase === 'battle' && s.turnCount % 2 === 0 &&
-        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !rests(m, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && movesFor(s, q).length)) return out;
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !rests(m, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && rawMoves(s, q).length)) return out;
     // A held piece (the Restraint) waits, unless nothing else of its side could move: the holds lapse then.
     if (heldNow(s, p) && s.phase === 'battle' &&
-        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !heldNow(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && movesFor(s, q).length)) return out;
-    if (s.phase === 'battle' && heldDown(s, p)) return movesFor(Object.assign({}, s, { mods: Object.assign({}, s.mods, { [p.owner === 'player' ? 'enemy' : 'player']: Object.assign({}, s.mods[p.owner === 'player' ? 'enemy' : 'player'], { holdDown: false }) }) }), p).filter(x => x.attack);
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !heldNow(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && rawMoves(s, q).length)) return out;
+    if (s.phase === 'battle' && heldDown(s, p)) return rawMoves(Object.assign({}, s, { mods: Object.assign({}, s.mods, { [p.owner === 'player' ? 'enemy' : 'player']: Object.assign({}, s.mods[p.owner === 'player' ? 'enemy' : 'player'], { holdDown: false }) }) }), p).filter(x => x.attack);
     const far = INFO[p.type].far || hasQuirk(p, 'fleet');   // Fleet: runs like a 2
     // The pack's dogs and the kinds a movement rule names (Soft Shoes: the 1s) step two squares; Light-footed too.
     // Light-footed: one square more for each copy (docs/STACKING.md 8.3); the board's edge bounds it.
@@ -1207,8 +1359,15 @@
 
   function legalMoves(s, side) {
     const out = [];
-    for (const p of s.pieces) if (p.owner === side && p.alive) out.push(...movesFor(s, p));
-    return out;
+    if (!gated(s, side)) {
+      for (const p of s.pieces) if (p.owner === side && p.alive) out.push(...rawMoves(s, p));
+      return out;
+    }
+    // Under a gate: the moves it allows, or every move when it gives way (gatesLapse, read off the same lists).
+    const raw = [];
+    for (const p of s.pieces) if (p.owner === side && p.alive) for (const mv of rawMoves(s, p)) { raw.push(mv); if (gateOk(s, p, mv)) out.push(mv); }
+    const ex = s.extra && s.extra[side];
+    return out.length || (ex && ex.armed) ? out : raw;
   }
 
   /* Base combat by type: 'capture' | 'attacker' | 'defender' | 'both'. */
@@ -1269,13 +1428,20 @@
     const aN = o.attN || listCounts(o.attQuirks), dN = o.defN || listCounts(o.defQuirks);
     // The lists, for what is a switch at any count (a Boiler makes an engine: isEngine).
     const aq = o.attQuirks || [], dq = o.defQuirks || [];
-    let r = combat(att, def);
+    // The ranks the two fight at (the ordeals' rank hook, docs/ORDEALS.md D-rank): the printed ones unless fightOpts
+    // carried a table. Jobs stay with the kind: the 3 clears traps, the martyr takes its killer.
+    const RA = o.attRanks && o.attRanks[att] != null ? o.attRanks[att] : INFO[att].rank;
+    const RD = o.defRanks && o.defRanks[def] != null ? o.defRanks[def] : INFO[def].rank;
+    // The strike: a 1 of the assassin kind attacking a piece that fights at 7 or more (with no rank bent, the 7 alone).
+    const strikeHit = att === 'assassin' && INFO[def].mover && RD >= TOP_RANK;
+    let r = def === 'banner' || def === 'mine' || (RA === INFO[att].rank && RD === INFO[def].rank) ? combat(att, def)
+      : strikeHit ? 'attacker' : RA > RD ? 'attacker' : RA < RD ? 'defender' : 'both';
     // Underdogs (the Kennel's flanked 1s and 2s) fight one rank higher; a backstab (the Burglars, from behind) two.
     const under = o.attFlank && am.underdogs && INFO[att].mover && INFO[att].rank <= 2 ? 1 : 0;
     const stab = o.attBehind && am.backstab && INFO[att].mover ? 2 : 0;
     const boost = under + stab;
-    if (boost && INFO[def].mover && !(att === 'assassin' && def === 'warlord')) {
-      const a = INFO[att].rank + boost, d = INFO[def].rank, was = r;
+    if (boost && INFO[def].mover && !strikeHit) {
+      const a = RA + boost, d = RD, was = r;
       r = a > d ? 'attacker' : a < d ? 'defender' : 'both';
       if (by && r !== was) by.push(stab ? 'backstab' : 'underdogs');
     }
@@ -1292,11 +1458,11 @@
     if (by) {
       if (def === 'banner') by.push('capture');
       else if (def === 'mine' && att === 'sapper') by.push('sapper');
-      else if (att === 'assassin' && def === 'warlord') by.push('exception');
+      else if (strikeHit) by.push('exception');
     }
     // The attacker's rank as it fights: Underdogs and a backstab raise it (Ironclad and a strike read it, as the plain
     // comparison above does).
-    const ra = INFO[att].rank + boost, rd = INFO[def].rank, dMover = INFO[def].mover;
+    const ra = RA + boost, rd = RD, dMover = INFO[def].mover;
     // The level of a strike by a lower rank that won (7.3): a 1's (the exception, Dynamite) is 1, a Giant-killer's S.
     let strike = 1;
     if (def === 'banner' && att === 'assassin' && dm.tomeWarded) set('defender', 'tomeWarded');
@@ -1308,8 +1474,9 @@
       if (aN.sense > 0 && lit < 2) set('attacker', 'sense');   // Forgery-sense: knows a Counterfeit, as an Antiquarian does
     }
     // Dynamite: a 1 striking first destroys the 6, and with more copies each rank below it down to the 2s.
-    if (att === 'assassin' && am.assassinKillsCaptain && def !== 'warlord' && dMover && rd >= Math.max(2, 7 - copies(am, 'assassinKillsCaptain'))) set('attacker', 'assassinKillsCaptain');
-    if (att === 'assassin' && def === 'warlord' && isEngine(dm, def, dq)) set('defender', 'engineFive');   // a machine has no eye to put out
+    // Dynamite names its kinds (docs/ORDEALS.md D-rank: kind-named rules stay with the kind), so it reads printed ranks.
+    if (att === 'assassin' && am.assassinKillsCaptain && def !== 'warlord' && dMover && INFO[def].rank >= Math.max(2, 7 - copies(am, 'assassinKillsCaptain'))) set('attacker', 'assassinKillsCaptain');
+    if (strikeHit && isEngine(dm, def, dq)) set('defender', 'engineFive');   // a machine has no eye to put out
     // Giant-killer: strikes the 7 down as a 1 does, and with more copies each rank below it (8 - S and up).
     const S = aN.slayer || 0;
     // An equal rank's win by it is a strike too (without it the two would tie), so Ironclad answers it below.
@@ -1411,7 +1578,8 @@
       if (rally) { out.push('steady'); why.push('rally'); claim(rally, 'rally'); }
       if (packed && near.some(f => f.type && m.pack.indexOf(f.type) >= 0)) { out.push('steady'); why.push('pack'); claim(1, 'pack'); }
     }
-    return { quirks: out, steady: why, tie, counts };
+    // The rank it fights at, for each kind it could be, at that square (the ordeals' rank hook; null when none bends).
+    return { quirks: out, steady: why, tie, counts, ranks: rankTable(s, p, [r, c]) };
   }
   /* The one builder of everything outcome() reads for an attack by att on def, on the state or on a view.
    * applyMove, the odds on screen, the AI and Deduce.attackOdds all come through here, so they agree.
@@ -1437,7 +1605,7 @@
     if (typeof att === 'string') att = byId(s, att);
     if (typeof def === 'string') def = byId(s, def);
     const a = steadyOf(s, att, def, true, { type: hyp.attType, at: hyp.attAt, gone: hyp.gone, foeAt: hyp.defAt });
-    const d = def ? steadyOf(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone, foeAt: hyp.attAt }) : { quirks: [], steady: [], tie: null, counts: NO_COUNTS };
+    const d = def ? steadyOf(s, def, att, false, { type: hyp.defType, at: hyp.defAt, gone: hyp.gone, foeAt: hyp.attAt }) : { quirks: [], steady: [], tie: null, counts: NO_COUNTS, ranks: null };
     return fightPair(s, att, def, a, d, hyp);
   }
   /* fightOpts from each piece's half (steadyOf, the piece alone at its square): the AI keeps the halves and builds a
@@ -1466,6 +1634,8 @@
       attFlank: !!(def && mods(att.owner).underdogs && flanked(s, att, def, hyp)),
       attBehind: !!(def && mods(att.owner).backstab && behind(s, att, def, hyp)),
       attSteam: att.steam || 0,
+      // The fighting ranks (docs/ORDEALS.md D-rank): { type: rank } for each piece, or null where none is bent.
+      attRanks: a.ranks || null, defRanks: (d && d.ranks) || null,
     };
   }
 
@@ -1531,6 +1701,9 @@
     };
     return withEvent(s, ev, () => {
       const me = p.owner;
+      // The ordeals' gates (docs/ORDEALS.md 4.3), read before anything moves: whether they gave way for this move, a
+      // face the gates would have held (it breaks), and what the move or the give-way shows the other side.
+      if (gated(s, me)) gateFacts(s, p, legal, ev);
       // An armed extra move is spent by this move; a primed one (Forward!) waits for the move to end.
       let spent = null;
       if (s.extra[me] && s.extra[me].armed) { spent = s.extra[me]; ev.extraMove = s.extra[me].src || true; s.extra[me] = null; }
@@ -1554,7 +1727,7 @@
       const maskPack = pk && p.mask && pk.indexOf(p.mask) >= 0;
       // A rule that lets the false rank step that far (Soft Shoes for a false 1) keeps it, and so does a pack's
       // two-square step when the false rank may itself step two by the side's public rules (a runner, a 1 in shoes).
-      if (p.mask && !s.mods[me].masksHold && (!INFO[p.mask].mover || (dist > 1 && stepReach(s.mods[me], p.mask) < dist) || (packStep && !maskPack && stepReach(s.mods[me], p.mask) < 2))) {
+      if (p.mask && !s.mods[me].masksHold && (!INFO[p.mask].mover || (dist > 1 && stepReach(s.mods[me], p.mask) < dist) || (packStep && !maskPack && stepReach(s.mods[me], p.mask) < 2) || ev.gateBreaks)) {
         ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' });
         p.mask = null;
       }
@@ -1637,6 +1810,34 @@
       checkEnd(s, ev);
       return ev;
     });
+  }
+
+  /* What a move under the gates shows (docs/ORDEALS.md D-lapse, 3.11): read on the state before the move. When the
+   * gates gave way, the log says so to both sides and every hidden piece of the mover's side is told what it could
+   * not be (giveWayOut); otherwise a hidden piece that moves is told what the gates would have held (each gate rule's
+   * learns: the Frost's frozen ranks), as movement evidence. A face the gates would have held breaks (ev.gateBreaks;
+   * the Burglars' masksHold keeps it, and the evidence is then relaxed before the face). Against a side whose
+   * movement is unreadable (the Asylum) nothing is learned. */
+  function gateFacts(s, p, move, ev) {
+    const me = p.owner, obs = opponent(me), blind = !!(s.mods[me] && s.mods[me].unreadable);
+    const held = GATE_RULES.filter(ru => heldBy(s.mods[me], ru));
+    if (gatesLapse(s, me)) {
+      ev.lapsed = held.map(ru => ru.id);
+      for (const ru of held) ev.fired.push({ rule: ru.id, side: me, ids: [], data: { kind: 'lapse' }, seen: 'all' });
+      if (blind) return;
+      for (const q of s.pieces) {
+        if (q.owner !== me || !q.alive || q.revealed) continue;
+        const out = giveWayOut(s, q);
+        if (out.length) learnRuled(s, obs, q.id, out, { rule: held[0].id, data: { lapse: true } });
+      }
+      return;
+    }
+    if (p.mask && !gateOk(s, p, move, p.mask)) ev.gateBreaks = true;
+    if (blind || p.revealed) return;
+    for (const ru of held) {
+      const l = ru.learns && ru.learns(s, p, move);
+      if (l && l.out && l.out.length) learnRuled(s, obs, p.id, l.out, { rule: ru.id, data: l.data || null });
+    }
   }
 
   /* The capture and movers checks (after every move, free ones included, and after an action). True if over. */
@@ -1954,7 +2155,8 @@
   const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldTill', 'steam', 'seen', 'quirks', 'killedBy', 'barbs'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide', 'strength',
-    'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders'];
+    'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
+    'ordeals', 'ruled', 'ruledWhy'];
   const copyMods = m => Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
   function viewFor(s, side) {
     const facts = {}, factWhy = {};
@@ -1998,6 +2200,10 @@
       // A side's own order of the day (the Grand Army); the other side's only once it has shown (orderOf reads memo).
       orders: s.orders && s.orders[side] ? { [side]: s.orders[side] } : {},
       facts, factWhy,
+      // A master's ordeals are printed (their bag is not: s.ordealBag is in no view); what the gates showed this side.
+      ordeals: (s.ordeals || []).map(o => ({ id: o.id, params: o.params ? JSON.parse(JSON.stringify(o.params)) : null, side: o.side })),
+      ruled: JSON.parse(JSON.stringify((s.ruled && s.ruled[side]) || {})),
+      ruledWhy: JSON.parse(JSON.stringify((s.ruledWhy && s.ruledWhy[side]) || {})),
       zones: ((s.zones && s.zones[side]) || []).map(z => Object.assign({ ids: z.ids.slice(), type: z.type, n: z.n, why: z.why }, z.atLeast ? { atLeast: true } : {})),
       pieces: s.pieces.map(p => {
         const killedBy = p.killedBy && killerKnown(p) ? p.killedBy : null;
@@ -2052,7 +2258,7 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, setUndoubled, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    learn, forget, trade, enterPiece, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    learn, learnRuled, forget, trade, enterPiece, liveRanks, ordealDraw, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,

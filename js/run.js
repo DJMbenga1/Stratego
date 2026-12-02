@@ -38,8 +38,10 @@
   // run.fight.fired); 5 since the cap of 13 (run.lineup, run.fight.host and its lineup step, u.trackSteps, u.fights);
   // 6 since stacking (docs/STACKING.md 3.5: the Witch Bottle's run.bottlesBought and run.bottleWear, and the memos of
   // Turned Eye, Covered Pit and Last Dispatch in their counted shapes).
-  // A save of version 4 or 5 is carried over by sanitize (MIN_VERSION, the migrate chain); an older one is not resumed (OLD_SAVE says why).
-  const VERSION = 6, MIN_VERSION = 4;
+  // 7 since the masters' ordeals (docs/ORDEALS.md 4.2: run.ordeals, run.ordealSeed, run.fight.ordeals, and on a game
+  // s.ordeals, s.ordealBag, s.ruled and s.ruledWhy, every one optional and filled by Engine.ensureRuleState).
+  // A save of version 4 to 6 is carried over by sanitize (MIN_VERSION, the migrate chain); an older one is not resumed (OLD_SAVE says why).
+  const VERSION = 7, MIN_VERSION = 4;
   const OLD_SAVE = 'That descent was saved by an older version of the game and cannot be resumed.';
   const canResume = saved => !!(saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= MIN_VERSION);
   /* A save, made safe to load: relic and ability ids this build does not know are dropped (from the relics, the
@@ -111,6 +113,20 @@
         }
       }
     }
+    // The ordeals: an id this build does not know is dropped, from the descent's deal and from a fight's.
+    if (run.mode === 'run') {
+      if (run.ordeals && typeof run.ordeals === 'object') {
+        for (const act of Object.keys(run.ordeals)) {
+          const d = run.ordeals[act];
+          if (!d || typeof d !== 'object') { run.ordeals[act] = null; continue; }
+          if (d.id != null && !C.ORDEALS[d.id]) d.id = null;
+          if (d.second != null && !C.ORDEALS[d.second]) d.second = null;
+        }
+      }
+      const f = run.fight;
+      if (f && typeof f === 'object' && Array.isArray(f.ordeals)) f.ordeals = f.ordeals.filter(o => o && C.ORDEALS[o.id]);
+      if (f && f.game && Array.isArray(f.game.ordeals)) f.game.ordeals = f.game.ordeals.filter(o => o && C.ORDEALS[o.id]);
+    }
     sanitizeMemo(run);
     if (run.fight && typeof run.fight === 'object' && run.fight.game) sanitizePlan(run.fight.game);
     return run;
@@ -162,7 +178,18 @@
     const v = run.version || 1;
     if (v < 5) migrate5(run);
     if (v < 6) migrate6(run);
+    if (v < 7) migrate7(run);
     run.version = VERSION;
+  }
+  /* A save of version 6 (before the ordeals): the descent is dealt its ordeals now, on a stream of its own made from
+   * what the save keeps of the descent (its masters and expedition; its first seed is not kept), so the map and the
+   * rooms are as they were. A fight already under way keeps none (its game has none, and its twists stay). */
+  function migrate7(run) {
+    if (run.ordeals && typeof run.ordeals === 'object') return;
+    if (!(run.ordealSeed > 0)) run.ordealSeed = Engine.hashOf(JSON.stringify(run.bosses || {}), run.startId || '', 'ordeals') || 1;
+    run.ordeals = dealOrdeals(run);
+    const f = run.fight;
+    if (f && typeof f === 'object' && f.kind === 'boss' && !Array.isArray(f.ordeals)) f.ordeals = [];
   }
   /* A save of version 4 (before the cap of 13): its fight, if any, is already placed, so the lineup is read off the
    * board; nothing was raised by a track that the save can tell, and a piece with a kill has fought. */
@@ -198,10 +225,11 @@
     const startId = C.STARTS[opts.start] ? (opts.start === 'library' ? 'grandarmy' : opts.start) : 'grandarmy';
     const start = C.STARTS[startId];
     C.setParty(startId);
+    const seed0 = (opts.seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1;
     const run = {
       version: VERSION, mode: 'run', startId, startName: start.name,
       depth: Math.max(0, Math.min(C.DEPTHS.length, opts.depth | 0)),
-      rngState: (opts.seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1,
+      rngState: seed0,
       act: 1, map: null, pos: null,
       army: [], nextUid: 1, relics: start.relics.slice(),
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
@@ -216,24 +244,108 @@
     // Dealt once for the descent: which master keeps each floor.
     run.bosses = {};
     for (const act of Object.keys(C.BOSS_POOL)) { const pool = C.BOSS_POOL[act]; run.bosses[act] = pool[Math.floor(rand(run) * pool.length)]; }
+    // The masters' ordeals (docs/ORDEALS.md 2.2), on a stream of their own, so the map's and the fights' dice never move.
+    run.ordealSeed = Engine.hashOf(seed0, 'ordeals') || 1;
+    run.ordeals = dealOrdeals(run);
     if (run.depth >= 4) { run.maxSanity -= 6; run.sanity -= 6; }
     return run;
   }
   function bossOf(run, act) { return (run.bosses && run.bosses[act]) || C.BOSS_BY_ACT[act]; }
+  /* ---------- The masters' ordeals (docs/ORDEALS.md 2.2 and 2.6) ----------
+   * run.ordeals[act] = { id, second } | null: for each floor, one built ordeal of its dealt master's deck, uniform, never
+   * one dealt to an earlier floor of the descent (the Looking-Glass is in two decks); null where the deck holds no built
+   * one (that master keeps its old asleep twist). The second (a Terrors hook, docs/TERRORS.md 14: Terror 5) is dealt
+   * after every first, so the firsts never move: from the deck, else the floor's pool, never of the first's group (two
+   * rank bends, two gates), never an excluded pair, never one dealt before. One draw a floor whatever the deck holds, so
+   * one master's deck never moves another's draw. */
+  const builtOrdeal = id => !!(C.ORDEALS[id] && C.ORDEALS[id].built);
+  function ordealPairOk(a, b, bossId) {
+    const A = C.ORDEALS[a], B = C.ORDEALS[b];
+    if (!A || !B || a === b) return false;
+    for (const g of A.groups) if (B.groups.indexOf(g) >= 0) return false;
+    const tag = (id, x) => [id].concat(id === 'brand' && x ? ['brand:' + x] : []);
+    const wall = C.BOSSES[bossId] && C.BOSSES[bossId].wall;
+    for (const [x, y] of C.ORDEAL_EXCLUDE) {
+      const has = k => k === 'wall' ? !!wall : tag(a).concat(tag(b)).indexOf(k) >= 0;
+      if (has(x) && has(y)) return false;
+    }
+    return true;
+  }
+  function dealOrdeals(run) {
+    const rng = Engine.makeRng((run.ordealSeed >>> 0) || 1), out = {}, used = [];
+    const acts = Object.keys(C.BOSS_POOL).sort((a, b) => a - b);
+    for (const act of acts) {
+      const b = C.BOSSES[bossOf(run, act)], x = rng();
+      const deck = ((b && b.deck) || []).filter(id => builtOrdeal(id) && used.indexOf(id) < 0);
+      if (!deck.length) { out[act] = { id: null, second: null, boss: bossOf(run, act) }; continue; }
+      const id = deck[Math.floor(x * deck.length)];
+      used.push(id);
+      out[act] = { id, second: null, boss: bossOf(run, act) };
+    }
+    for (const act of acts) {
+      const y = rng(), d = out[act];
+      if (!d.id) continue;
+      const bossId = bossOf(run, act), b = C.BOSSES[bossId];
+      const ok = id => builtOrdeal(id) && used.indexOf(id) < 0 && ordealPairOk(d.id, id, bossId);
+      let cands = ((b && b.deck) || []).filter(ok);
+      if (!cands.length) cands = (C.BOSS_POOL[act] || []).reduce((l, m) => l.concat((C.BOSSES[m] && C.BOSSES[m].deck) || []), []).filter((id, i, l) => l.indexOf(id) === i && ok(id));
+      if (cands.length) { d.second = cands[Math.floor(y * cands.length)]; used.push(d.second); }
+    }
+    return out;
+  }
+  /* The Terrors' switches for the ordeals (docs/TERRORS.md 14; C.ORDEAL_TERRORS): off until the Terrors pass gives the
+   * run a Terror (run.terror). */
+  const terrorAt = (run, n) => typeof run.terror === 'number' && run.terror >= n;
+  /* A floor's ordeals as this descent meets them: [{ id, params, side, sealed, deck }]. The one function the Terrors
+   * hooks change (docs/ORDEALS.md 4.2): opts.harsh (the harsh forms), opts.second (the second ordeal), opts.sealed (shown
+   * only once the battle begins). Depth 3 brings an ordeal that counts turns a turn sooner. */
+  /* The deal for one floor whose master is not the one dealt for (a test or the bot that sets a floor's master by
+   * hand): one built ordeal of this master's deck, on a stream of the floor and the master, never one dealt to
+   * another floor. Pure: the run keeps its deal. */
+  function dealFor(run, act, bossId) {
+    const b = C.BOSSES[bossId], used = Object.keys(run.ordeals || {}).filter(a => String(a) !== String(act) && run.ordeals[a] && run.ordeals[a].id).map(a => run.ordeals[a].id);
+    const deck = ((b && b.deck) || []).filter(id => builtOrdeal(id) && used.indexOf(id) < 0);
+    if (!deck.length) return null;
+    const rng = Engine.makeRng(Engine.hashOf(run.ordealSeed || 1, act, bossId) || 1);
+    return { id: deck[Math.floor(rng() * deck.length)], second: null, boss: bossId };
+  }
+  function ordealsFor(run, act, opts) {
+    let d = run && run.ordeals && run.ordeals[act];
+    const bossId = bossOf(run, act);
+    // A floor dealt for another master (its master set by hand: a test, the bot) is dealt again for this one.
+    if (d && d.boss && d.boss !== bossId) d = dealFor(run, act, bossId);
+    if (!d || !d.id || !C.ORDEALS[d.id]) return [];
+    opts = Object.assign({ sealed: terrorAt(run, C.ORDEAL_TERRORS.seal), second: terrorAt(run, C.ORDEAL_TERRORS.second), harsh: false }, opts || {});
+    const deck = ((C.BOSSES[bossOf(run, act)] || {}).deck || []).slice();
+    const ids = [d.id].concat(opts.second && d.second && C.ORDEALS[d.second] ? [d.second] : []);
+    return ids.map(id => {
+      const O = C.ORDEALS[id];
+      let params = opts.harsh && O.harsh ? O.harsh : O.params || null;
+      if (run.depth >= 3 && O.sooner) params = O.sooner(params);
+      return { id, params: params ? JSON.parse(JSON.stringify(params)) : null, side: O.side || 'player', sealed: !!opts.sealed, deck };
+    });
+  }
+  /* The ordeals a fight shows the player now: none while sealed (until the battle begins). */
+  function ordealsShown(run) {
+    const f = run && run.fight;
+    return ((f && f.ordeals) || []).filter(o => !o.sealed);
+  }
   /* A floor's master as this descent meets it: its twists, its turn limit and its wake. Depth 3 brings every twist,
    * asleep and awake, a turn sooner, and the Climber's limit 5 turns sooner. */
   function masterPlan(run, act) {
     const id = bossOf(run, act), b = C.BOSSES[id];
     const sooner = list => (list || []).map(t => t.every && run.depth >= 3 ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : Object.assign({}, t));
-    const twists = sooner(b.twists);
+    // An ordeal takes the place of the asleep twists (docs/ORDEALS.md 1.4); the Climber's timer is a condition, and stays.
+    const ordeals = ordealsFor(run, act);
+    const twists = sooner(b.twists).filter(t => !ordeals.length || t.kind === 'timer');
     let maxTurns = b.maxTurns || 0;
     if (run.depth >= 3 && maxTurns) maxTurns -= 5;
     const wake = b.wake ? Object.assign(JSON.parse(JSON.stringify(b.wake)), { twists: sooner(b.wake.twists), asleep: twists.map(t => Object.assign({}, t)) }) : null;
-    return { id, boss: b, twists, maxTurns, wake };
+    return { id, boss: b, twists, maxTurns, wake, ordeals };
   }
   function masterRules(run, act) {
     const m = masterPlan(run, act);
-    return C.twistRules(m.boss, m.twists, m.maxTurns, C.bossDoctrine(m.id, run.startId), C.wakeOf(null, m.boss, m), run.relics).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
+    return C.twistRules(m.boss, m.twists, m.maxTurns, C.bossDoctrine(m.id, run.startId), C.wakeOf(null, m.boss, m), run.relics, m.ordeals).concat(run.depth >= 5 ? ['It starts the fight knowing two of your pieces.'] : []);
   }
 
   /* ---------- API for events and the UI ---------- */
@@ -648,9 +760,25 @@
     for (let i = 0; i < (u.trackSteps || 0) && UNPROMOTE[t]; i++) t = UNPROMOTE[t];
     return t;
   }
-  function unitStrength(u) {
+  /* The weight of each rank (every kind of a rank weighs the same on Engine.STRENGTH), for a lineup priced at the
+   * rank its pieces fight at (docs/ORDEALS.md 2.5: an ordeal marked pricesAs, the Looking-Glass). */
+  const RANK_STRENGTH = {};
+  for (const t of Engine.TYPES) if (INFO[t].mover) RANK_STRENGTH[INFO[t].rank] = Engine.STRENGTH[t] || 0;
+  // A rank's weight past 7 (no upper limit): the 7's and one more a rank.
+  const rankStrength = r => RANK_STRENGTH[r] != null ? RANK_STRENGTH[r] : r > Engine.TOP_RANK ? RANK_STRENGTH[Engine.TOP_RANK] + (r - Engine.TOP_RANK) : RANK_STRENGTH[1];
+  // The kind a lineup piece is priced as under a fight's ordeals: its own, or the one of the rank it fights at.
+  function pricedRank(type, ords) {
+    const pr = (ords || []).filter(o => C.ORDEALS[o.id] && C.ORDEALS[o.id].pricesAs);
+    if (!pr.length || !INFO[type] || !INFO[type].mover) return null;
+    const mods = {};
+    for (const o of pr) mods['ord_' + o.id] = o.params || true;
+    const s = { mods: { player: mods, enemy: {} }, turnCount: 1, phase: 'battle', pieces: [] };
+    return Engine.rankOf(s, { owner: 'player', r: 0, c: 0, type }, type);
+  }
+  function unitStrength(u, ords) {
     if (!u || u.type === 'banner') return 0;
-    const base = u.type === 'mine' ? C.TRAP_STRENGTH : (Engine.STRENGTH[weighedType(u)] || 0);
+    const fr = ords ? pricedRank(weighedType(u), ords) : null;
+    const base = u.type === 'mine' ? C.TRAP_STRENGTH : fr != null ? rankStrength(fr) : (Engine.STRENGTH[weighedType(u)] || 0);
     const rare = (u.quirks || []).filter(q => C.QUIRKS[q] && C.QUIRKS[q].tier === 3).length;
     return base + rare * C.STRENGTH_RARE;
   }
@@ -665,9 +793,11 @@
   // The pieces that set up on the board (its deploy squares, less the Volume's); a larger field waits in the kennel.
   const boardRoom = act => capacity(act || 1) - 1;
   // The strongest lineup the roster can field: its heaviest fieldCap pieces.
-  function strongestStrength(run) {
-    return run.army.map(unitStrength).sort((a, b) => b - a).slice(0, fieldCap(run)).reduce((a, b) => a + b, 0);
+  function strongestStrength(run, ords) {
+    return run.army.map(u => unitStrength(u, ords)).sort((a, b) => b - a).slice(0, fieldCap(run)).reduce((a, b) => a + b, 0);
   }
+  // The strength a master's ordeals take off its host (docs/ORDEALS.md 2.5: ease, hidden).
+  const ordealEase = ords => (ords || []).reduce((a, o) => a + ((C.ORDEALS[o.id] && C.ORDEALS[o.id].ease) || 0), 0);
   const unitsOf = (run, uids) => uids.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
   // The movers' budget for a lineup of n pieces and strength S: round(S x SCALE_S) + d, at most S + OVER_S + d, less
   // EMPTY_S for each place of the cap left empty. More pieces or more strength only ever raise it.
@@ -723,7 +853,7 @@
   const LIGHT = ['martyr', 'runner', 'seer', 'assassin'];
   const RAISE = LIGHT.concat(['sapper', 'major', 'colonel', 'captain']);
   const KEEP_3 = 2;
-  function hostList(run, k, act, seed, enc, base) {
+  function hostList(run, k, act, seed, enc, base, ords) {
     const rng = Engine.makeRng(seed >>> 0), cap = capacity(act);
     const army = Object.assign({}, base || C.enemyArmy(act, k === 'elite' ? 'elite' : 'fight', enc, rng, cap));
     // The squares a kept assassin will need: one if the roster owns a 7, two if it owns three or more (less any
@@ -735,7 +865,7 @@
       if (!t) break;
       army[t]--; if (!army[t]) delete army[t];
     }
-    const max = budget(run, k, act, strongestStrength(run), Math.min(run.army.length, fieldCap(run)));
+    const max = budget(run, k, act, strongestStrength(run, ords), Math.min(run.army.length, fieldCap(run)));
     const w = Object.assign({}, C.MOVER_WEIGHTS[act]);
     for (const [t, b] of Object.entries((enc && enc.bias) || {})) w[t] = (w[t] || 0) + b;
     const draw = () => {
@@ -786,17 +916,17 @@
   /* The army a lineup (a list of uids) meets: the longest prefix within its budget, never less than the minimum
    * host, plus its kept assassins. The Floor VI masters copy the lineup instead. */
   // What a lineup weighs to the horrors: Underfoot (the Kennel) counts its 1s and 2s at a share of their weight.
-  function fieldWeight(run, units) {
+  function fieldWeight(run, units, ords) {
     const under = isRun(run) && run.mode === 'run' ? effects(run).run.underfoot : 0;
-    return units.reduce((a, u) => a + unitStrength(u) * (under && INFO[u.type].mover && INFO[u.type].rank <= 2 ? under : 1), 0);
+    return units.reduce((a, u) => a + unitStrength(u, ords) * (under && INFO[u.type].mover && INFO[u.type].rank <= 2 ? under : 1), 0);
   }
   function hostFor(run, uids) {
     const f = run.fight;
     if (!f || !f.host) return null;
     const units = unitsOf(run, uids || f.lineup || []);
-    if (f.host.copy) return copyArmy(f.host.copy, composition(units));
-    const host = f.host, S = fieldWeight(run, units);
-    const H = budget(run, host.kind, host.act, S, units.length);
+    if (f.host.copy) return copyArmy(f.host.copy, composition(units), ordealEase(f.ordeals));
+    const host = f.host, S = fieldWeight(run, units, f.ordeals);
+    const H = budget(run, host.kind, host.act, S, units.length) - ordealEase(f.ordeals);
     let army = null;
     for (const a of shrinkSteps(host)) if (armyStrength(a) <= H) { army = a; break; }
     army = army || Object.assign({}, host.base);
@@ -812,18 +942,20 @@
   function hostBudget(run, uids) {
     const f = run.fight;
     if (!f || !f.host) return null;
-    const units = unitsOf(run, uids || f.lineup || []), S = fieldWeight(run, units);
+    const units = unitsOf(run, uids || f.lineup || []), S = fieldWeight(run, units, f.ordeals);
     const met = armyStrength(hostFor(run, uids) || {});
     if (f.host.copy) return { S, H: null, met, bound: 'copy' };
     const { kind: k, act } = f.host, d = run.depth >= 1 ? C.DEPTH_S : 0;
     const scaled = Math.round(S * (C.SCALE_S[k][act - 1] || 0)) + d, over = S + (C.OVER_S[k][act - 1] || 0) + d;
-    const H = budget(run, k, act, S, units.length);
+    const H = budget(run, k, act, S, units.length) - ordealEase(f.ordeals);
     return { S, H, met, bound: armyStrength(f.host.base) > H ? 'min' : over < scaled ? 'over' : 'scale' };
   }
   /* The Floor VI masters (the Sleeper, the Mare) dream your locked lineup back at you, piece for piece, and add their
    * one or two. Every 7 and every assassin you field is copied; a board too full gives up runners first. */
-  function copyArmy(bossId, fielded) {
+  function copyArmy(bossId, fielded, ease) {
     const a = C.BOSSES[bossId].army(Object.assign({}, fielded)), cap = capacity(6);
+    // An ordeal's ease takes the copy's "one more" or "two more" first, one a point, then nothing (docs/ORDEALS.md 2.5).
+    for (let e = ease || 0, i = 0; e > 0 && i < 2; i++) for (const t of ['major', 'captain']) if (e > 0 && (a[t] || 0) > (fielded[t] || 0)) { a[t]--; if (!a[t]) delete a[t]; e--; }
     while (Engine.armySize(a) > cap) {
       const t = ['runner', 'martyr', 'seer', 'sapper', 'major', 'colonel', 'captain'].find(x => (a[x] || 0) > 0) || ((a.mine || 0) > 1 ? 'mine' : null);
       if (!t) break;
@@ -839,14 +971,14 @@
    * moves between the lineup and the bench. */
   function setupFight(run, node) {
     const act = run.act, board = boardOf(act, run), cap = capacity(act);
-    let enc, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns, host, wake = null;
+    let enc, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns, host, wake = null, ordeals = [];
     const k = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'fight';
     if (node.kind === 'boss') {
       bossId = bossOf(run, act);
       const b = C.BOSSES[bossId];
-      enc = { name: b.name, text: b.text };
       const plan = masterPlan(run, act);
-      twists = plan.twists; wall = !!b.wall; maxTurns = plan.maxTurns || maxTurns; wake = plan.wake;
+      enc = { name: b.name, text: C.bossText(b, plan.ordeals) };
+      twists = plan.twists; wall = !!b.wall; maxTurns = plan.maxTurns || maxTurns; wake = plan.wake; ordeals = plan.ordeals;
     } else {
       const pool = (node.kind === 'elite' ? C.ELITES : C.ENCOUNTERS).filter(e => e.act === act);
       enc = pool[Math.floor(rand(run) * pool.length)];
@@ -864,13 +996,13 @@
           base[t]--;
         }
       }
-      host = hostList(run, k, act, hostSeed, enc, base);
+      host = hostList(run, k, act, hostSeed, enc, base, ordeals);
     }
     const lineup = defaultFielded(run);
     run.fight = {
       stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
-      board: board.id, maxTurns, twists, wake, wall, seed: (rand(run) * 4294967295) >>> 0,
+      board: board.id, maxTurns, twists, wake, wall, ordeals, seed: (rand(run) * 4294967295) >>> 0,
       host, lineup, game: null, bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
     };
@@ -945,6 +1077,8 @@
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy: enemyArmy }, maxTurns: f.maxTurns,
       mods: { player: pmods, enemy: f.boss ? C.bossDoctrine(f.boss, run.startId) : {} }, twists: f.twists, wake: f.wake || null, seed: f.seed,
+      // The master's ordeals (docs/ORDEALS.md): the game runs them whether or not the screen may show them yet.
+      ordeals: (f.ordeals || []).filter(o => o && C.ORDEALS[o.id]).map(o => ({ id: o.id, params: o.params || null, side: o.side || 'player' })),
       tide: f.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
     }));
     return g;
@@ -1097,6 +1231,8 @@
   function beginFight(run) {
     if (inLineup(run) && !lockLineup(run)) return null;   // a lineup still open is locked as it stands
     const f = run.fight, g = f.game;
+    // A sealed ordeal (a Terrors hook) opens as the battle begins, after the lineup is locked.
+    for (const o of f.ordeals || []) if (o && o.sealed) o.sealed = false;
     // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
     // files fire on fightStart (js/rules.js); depth 5's masters and the Eyes look right after.
     const sev = { fired: [], reveals: [], notes: [] };
@@ -2302,7 +2438,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
-    bossOf, masterPlan, masterRules, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
+    bossOf, masterPlan, masterRules, dealOrdeals, ordealsFor, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,

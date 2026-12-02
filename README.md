@@ -95,6 +95,19 @@ Six floors, each on an 8×8 board set up two rows deep, with three layouts per f
 
 From depth 3 the awake twists, like the asleep ones, come a turn sooner.
 
+### Ordeals
+
+**A master may bring an ordeal** (`docs/ORDEALS.md`; the owner's request of 2 December 2026, after Balatro's boss blinds): one rule that bends the whole fight, dealt from the master's deck of two or three when the descent sets out, never the same one twice in a descent. It is printed on its violet-and-brass plaque at the head of the master's box on the floor's map from the floor's first room, at the top of the lineup and above the board (with its live state), and whole in Fight rules (T) and How to play; pointing at the plaque says how it works. An ordeal takes the place of what the master did asleep; its doctrine and its wake stay, and its box then reads "Wakes ..." in one line. The host it brings is a little lighter for it (hidden). Four are built so far, the owner's two and their Floor VI forms; a master whose deck holds none yet keeps its old twist:
+
+| Ordeal | Master | What it does |
+| --- | --- | --- |
+| **The Frost** | the Vigil (III) | Each turn one rank of yours is frozen and cannot move or attack (never your last); the next is shown a turn ahead. The ranks come from a bag of those you still have, so each is frozen once before any twice. A frozen piece defends as ever and may still trade. A hidden piece that moves while a rank is frozen tells the horrors it is not of that rank (on its card); against the Asylum, nothing. If it leaves you no move it gives way for that move, and the horrors learn which of your pieces could not move. Rime on your frozen pieces (your view only), a crystal on the next rank. |
+| **The Looking-Glass** | the Follower (III) or the Unpicker (IV) | Your ranks fight upside down: 7 as 1, 6 as 2, 5 as 3, 3 as 5, 2 as 6, 1 as 7; the 4s unchanged. Each keeps its work: 3s clear traps, runners fly, a 1 strikes a horror that fights at 7, a martyr drags its killer down; a 7 fighting as 1 has no strike. Your lineup is priced at the ranks it fights at. A chalk numeral beside each rank plaque. |
+| **The Turning Glass** | the Sleeper (VI) | On turns 6 to 10, 16 to 20, 26 to 30 and so on (a turn sooner at depth 3), the Looking-Glass; between, as printed. The log says when it turns. |
+| **The Pinning** | the Mare (VI) | The Frost with two ranks a turn (one when two are left). |
+
+The horrors read the ordeal from their own view only: their threat model leaves out a piece of a rank frozen on your next turn, their odds go through the fighting ranks, and their look-ahead draws the Frost afresh in every world. The Terrors will be able to seal a master's ordeal until the battle begins and add a second (built as data, not yet switched on).
+
 ### Nerve
 
 **Sanity** drains when you see horrors (more the deeper you go) and when you spend it. **A new floor no longer refills it**: the limit rises by 4 and nothing comes back. Rest sites (15), the trader's inn, a fallen master (5), Laudanum and some events give it back (Smelling Salts and the Leaf make sights cheaper or free), so a rest competes with training, and the parties' different starting sanity (36 to 48) is a real trait.
@@ -217,7 +230,7 @@ Fortification and engineering (`docs/ROGUELIKE.md`, pass 6). The ground, the Lul
 
 | File | What it does |
 | --- | --- |
-| `js/engine.js` | Rules: the 8×8 boards, moves (tunnels, the pack, the resting engine), combat with relic, quirk and doctrine rules, withdrawals, disguises, Forward!, sleight, raising, the Eye in the Wall, the tide, the masters' twists, per-side views |
+| `js/engine.js` | Rules: the 8×8 boards, moves (tunnels, the pack, the resting engine), combat with relic, quirk and doctrine rules, withdrawals, disguises, Forward!, sleight, raising, the Eye in the Wall, the tide, the masters' twists, the ordeals' rank and gate hooks (fighting ranks, gates that give way, `s.ruled` movement evidence), per-side views |
 | `js/deduce.js` | Candidate sets and odds for hidden pieces |
 | `js/ai.js` | Setup and move choice from a view, never the true state: a fast one-ply scorer (memoised marks and fights) with layers the horrors' skill turns on (`C.AI_SKILL`, `Run.aiProfile`: their private prior on your Lullaby, the Volume's worth, the value of information, the moth's economy, the guard, free kills, the 7 that fears the 1, the clock with its Hunting and Holding phases, bluff, the descent's memory, the endgame's hunter, the masters' twists and wake), and the Volume library (`AI.chooseHorrorSetup`, `C.HORROR_LAYOUTS`: six named layouts, decoy nests, sentinels with a stay; the plan `g.aiPlan`, never in a view; their memory `run.aiMemo`); `docs/AI.md` section 0 is the table of its numbers |
 | `js/search.js` | The horrors' look-ahead (skill 3 and up): worlds drawn from their own weighted marks, each candidate played a few moves forward in every world with both sides reading their own views, the end scored by `AI.evaluate`; a resumable job the game slices into the pause after your move (`Run.enemyThink`, `Run.enemyCommit`), its budget a count of playouts, not a clock |

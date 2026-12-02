@@ -72,7 +72,8 @@
     moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}.`,
     trap: () => `${articleFor(E('mine'))} ${E('mine')}: only your 3, the ${P('sapper')}, can clear one. Anything else that attacks it is destroyed.`,
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
-    master: () => 'A floor’s master has a twist, told in the strip above the board. The fight is won the same way.',
+    master: () => 'A floor’s master has an ordeal or a twist, told in the strip above the board. The fight is won the same way.',
+    ordeal: () => 'A master’s ordeal is on the floor’s map from its first room: the whole floor is yours to prepare for it, and the lineup is where you answer it. Point at its plaque for how it works.',
     ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field before each fight.',
     doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of the strip above the board, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
     mad: () => 'Your sanity is gone, and your pencil marks with it, and Steel. A new floor does not bring it back: rest at a rest site or the inn, or destroy a master.',
@@ -96,10 +97,26 @@
   const TIP_GROUPS = [
     ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'The turn limit'], ['deploy', 'Setting up']]],
     ['The horrors', [['volume_moves', 'Their Volume moves'], ['temper', 'Temperaments'], ['think', 'They look ahead'], ['hunting', 'The hunt']]],
-    ['Masters', [['master', 'Masters'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
+    ['Masters', [['master', 'Masters'], ['ordeal', 'Ordeals'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
     ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['mad', 'Sanity at zero']]],
   ];
+  /* How to play's ordeals, master by master (docs/ORDEALS.md 2.3): each built ordeal of each deck, by floor, its line
+   * at the params it is dealt with, and how it works. */
+  function ordealHowto() {
+    const by = {}, order = [];
+    for (const act of Object.keys(C.BOSS_POOL)) for (const id of C.BOSS_POOL[act]) {
+      for (const oid of C.BOSSES[id].deck || []) {
+        if (!C.ORDEALS[oid] || !C.ORDEALS[oid].built) continue;
+        if (!by[oid]) { by[oid] = []; order.push(oid); }
+        by[oid].push(`${C.BOSSES[id].name}, Floor ${ROMAN[act - 1]}`);
+      }
+    }
+    return order.map(oid => {
+      const O = C.ORDEALS[oid];
+      return `<li>${spr(O.icon, '', '◆')} <b>${esc(O.name)}</b> (${esc(by[oid].join('; '))}): ${esc(O.line(O.params || null))} ${esc(O.howto || '')}${O.groups.indexOf('gate') >= 0 ? ' ' + esc(C.GIVE_WAY) : ''}</li>`;
+    }).join('');
+  }
   // Rules, relics and actions, A to Z, one entry a name (the three ways to draw back share one).
   function ruleTipList() {
     const seen = new Set(), out = [];
@@ -148,6 +165,26 @@
   const inLineup = () => !ui.lastFight && !!run && Run.inLineup(run);
   const game = () => ui.lastFight ? ui.lastFight.game : run && run.fight && (run.fight.game || (inLineup() ? lineupGame() : null));
   const byId = id => Engine.byId(game(), id);
+  /* The master's ordeals this screen may show (docs/ORDEALS.md 2.3): the game's, less any still sealed (a Terrors
+   * hook: sealed until the battle begins). */
+  function ordealsOn(g) {
+    const f = ui.lastFight || (run && run.fight);
+    const sealed = ((f && f.ordeals) || []).filter(o => o && o.sealed).map(o => o.id);
+    return ((g && g.ordeals) || []).filter(o => C.ORDEALS[o.id] && sealed.indexOf(o.id) < 0);
+  }
+  // The rank a piece of yours fights at, where an ordeal bends it (else null): the chalk numeral on its token.
+  const fightsAs = (g, p, type) => (g && p && Engine.rankBent(g, p.owner) && INFO[type || p.type] && INFO[type || p.type].mover
+    ? (r => (r !== INFO[type || p.type].rank ? r : null))(Engine.rankOf(g, p, type || p.type)) : null);
+  const chalk = (r, cls) => (r != null ? `<span class="${cls || 'chalk'}" title="Fights as ${r}">${r}</span>` : '');
+  // The Frost's marks on your own pieces (your view only): rime on this turn's frozen ranks, a crystal on the next.
+  function frostMark(g, t) {
+    const f = g && g.phase === 'battle' && g.memo && g.memo.player && g.memo.player.frost;
+    if (!f || !INFO[t] || !INFO[t].mover) return '';
+    const r = INFO[t].rank;
+    if ((f.now || []).indexOf(r) >= 0) return `<span class="rime" title="Frozen this turn">${spr('mk_rime', '', '')}</span>`;
+    if ((f.next || []).indexOf(r) >= 0) return `<span class="rime next" title="Frozen next turn">${spr('mk_rime_next', '', '')}</span>`;
+    return '';
+  }
   const unitOf = p => run && run.army && p && p.unit ? run.army.find(u => u.uid === p.unit) : null;
   const sq = rc => Engine.squareName(game(), rc[0], rc[1]);
   const pl = (side, t) => C.label(side, t);
@@ -1471,7 +1508,12 @@
       <aside class="side">
         <section class="box">
           <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><div><h3>${esc(boss.name)}</h3><span class="muted">The master of the floor</span></div></div>
-          <ul class="rules">${Run.masterRules(run, run.act).map(x => `<li>${esc(x)}</li>`).join('')}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}<li class="floor-ai">${esc(C.aiFloorSay(run.act))}</li></ul>
+          <ul class="rules">${(() => { const ords = Run.masterPlan(run, run.act).ordeals; return Run.masterRules(run, run.act).map(x => {
+            // The ordeal is the headline (docs/ORDEALS.md 2.3), on its plaque, from the floor's first room.
+            const o = /^Ordeal: /.test(x) && ords.find(k => !k.sealed && x.indexOf(C.ORDEALS[k.id].name + '.') === 8);
+            return o ? `<li class="ordeal" data-tip="ordeal:${o.id}" tabindex="0"><span class="rep-icon">${spr(C.ORDEALS[o.id].icon, '', '◆')}</span><span><b>${esc(C.ORDEALS[o.id].name)}.</b> ${esc(C.ordealLine(o))}</span></li>`
+              : /^Ordeal: sealed/.test(x) ? `<li class="ordeal"><span class="rep-icon">${spr('o_sealed', '', '◆')}</span><span>${esc(x.replace(/^Ordeal: /, 'Ordeal ').replace(/^Ordeal sealed/, 'Its ordeal is sealed'))}</span></li>` : `<li>${esc(x)}</li>`;
+          }).join(''); })()}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}<li class="floor-ai">${esc(C.aiFloorSay(run.act))}</li></ul>
         </section>
         ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}
         ${r ? `<p class="${r.won ? 'good' : 'bad'} party-line">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke.' : ''}</p>` : ''}
@@ -1534,8 +1576,12 @@
     // The rules of this fight that are not the usual ones: a master's twists, or the horrors' doctrine.
     // They stay in sight above the board, before deployment and after.
     const wake = isBoss ? C.wakeOf(g, C.BOSSES[f.boss]) : null;
-    const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy, wake, run.relics) : C.doctrineLines(g.mods.enemy);
-    const ruleCls = x => /^Asleep:/.test(x) ? ' class="asleep"' : /^Awake/.test(x) ? ` class="awake${wake && wake.awake ? ' now' : ''}"` : '';
+    // A master's ordeal heads its rules, as its plaque, its name and its live state (its whole line is in Fight rules).
+    const ords = isBoss ? ordealsOn(g) : [];
+    const told = C.ordealLines(ords);
+    const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy, wake, run.relics, ords).filter(x => told.indexOf(x) < 0) : C.doctrineLines(g.mods.enemy);
+    const ordRows = ords.map(o => { const O = C.ORDEALS[o.id], st = C.ordealState(o, g); return `<li class="ordeal" data-tip="ordeal:${o.id}" tabindex="0"><span class="rep-icon">${spr(O.icon, '', '◆')}</span><span><b>${esc(O.name)}.</b> ${esc(st || C.ordealLine(o))}</span></li>`; }).join('');
+    const ruleCls = x => /^Asleep:/.test(x) ? ' class="asleep"' : /^(Awake|Wakes)/.test(x) ? ` class="awake${wake && wake.awake ? ' now' : ''}"` : '';
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
     const findChip = f.buried && g.phase === 'battle' ? `<span class="find-chip" title="Finds hidden in the walls, and dug out">Finds ${f.buried.length}${f.dug ? ` · ${f.dug} dug` : ''}</span>` : '';
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
@@ -1549,7 +1595,7 @@
         </section>
         <section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
           <div class="acts row">${acts.buttons}${ui.lastFight ? '' : `<button type="button" class="btn ghost" data-act="rulesin">Fight rules</button>`}</div>
-          ${rules.length ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${rules.map(x => `<li${ruleCls(x)}>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${rules.length || ordRows ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${ordRows}${rules.map(x => `<li${ruleCls(x)}>${esc(x)}</li>`).join('')}</ul>` : ''}
           ${acts.extra}
         </section>
         ${lu ? lineupRoster('player') : renderRoster('player')}
@@ -1566,8 +1612,10 @@
     const ab = (u.quirks || []).filter(q => q !== 'marked');
     const badge = ab.length ? `<span class="pc-badge">${spr('i_star', '', '★')}</span>` : u.quirks.indexOf('marked') >= 0 ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : '';
     const rk = INFO[u.type].mover ? `<span class="pc-rk">${INFO[u.type].rank}</span>` : '';
+    // Under an ordeal that bends ranks, the rank it would fight at, in chalk.
+    const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
     const where = row === 0 ? 'in the lineup: send to the bench' : 'on the bench: take the field';
-    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${pl('player', u.type)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}`)}">${unitSpr('player', u.type)}${rk}${badge}</button>`;
+    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${pl('player', u.type)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}`)}">${unitSpr('player', u.type)}${rk}${fa}${badge}</button>`;
   }
   function lineupActions() {
     const why = Run.lockWhy(run);
@@ -1925,7 +1973,9 @@
       let belief = '';
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
-      return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr('player', p.type)}${rk}${badges}${belief}</div>`;
+      // An ordeal's marks (docs/ORDEALS.md D-art): the chalk "fights as" numeral, and the Frost's rime.
+      const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type);
+      return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr('player', p.type)}${rk}${badges}${belief}${ord}</div>`;
     }
     const badge = (mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
     if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}</div>`;
@@ -2272,6 +2322,8 @@
   function ruleKnown(obs, p) {
     const g = game(), out = [];
     for (const w of ((g.factWhy && g.factWhy[obs]) || {})[p.id] || []) out.push(C.factLine(p.owner, w));
+    // What an ordeal's gate showed (the Frost: "Moved while your 6s were frozen: not a 6").
+    for (const w of ((g.ruledWhy && g.ruledWhy[obs]) || {})[p.id] || []) out.push(C.ruledLine(p.owner, w));
     for (const z of zonesOf(obs, p)) out.push(C.zoneLine(p.owner, z));
     return out;
   }
@@ -2342,7 +2394,9 @@
         for (const p of dead) chips += chip(t, 'dead', `piece:${p.id}`, `${name}: destroyed`);
       }
       const star = ruled.indexOf(t) >= 0 ? '<span class="ruled">✦</span>' : '';
-      return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}</div><div class="rg-pcs">${chips}</div></div>`;
+      // Yours under an ordeal: the rank this kind fights at, and the Frost's rime on the row of a frozen rank.
+      const ord = you ? chalk(fightsAs(g, of[0], t), 'rg-chalk') + frostMark(g, t) : '';
+      return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}${ord}</div><div class="rg-pcs">${chips}</div></div>`;
     }).join('');
     const up = all.filter(p => p.alive);
     return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}</small></div>${groups}</section>`;
@@ -2731,6 +2785,9 @@
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
+        <h3>Masters and their ordeals</h3>
+        <ul><li>A master may bring an <b>ordeal</b>: one rule of its own that bends the whole fight, dealt from its deck when the descent sets out. It is printed with its plaque on the floor’s map from its first room, at the top of the lineup and above the board, and whole in Fight rules (T). It takes the place of what the master did asleep; its doctrine and its wake stay. No ordeal comes twice in one descent. A master whose deck holds none yet keeps its old twist.</li>
+          ${ordealHowto()}</ul>
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, drag one onto another to swap them). An empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. Every action has a button. Your setup is remembered from fight to fight: in the lineup, Fight (F) starts at once, Arrange (R) lets you change it first. Right-click the board, or click outside a box, to cancel.</li>
           <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
@@ -3005,12 +3062,25 @@
     if (kind === 'offer') { const o = offerOf(a, b); return o ? offerTip(o) : ''; }
     if (kind === 'report') return reportTip();
     if (kind === 'say') return sayTip(a);
+    if (kind === 'ordeal') return ordealTip(a);
     if (kind === 'node') return nodeTip(a);
     if (kind === 'act') return actTip(el, a, b);
     if (kind === 'note') return el.dataset.why ? `<p>${esc(el.dataset.why)}</p>` : '';
     // A relic in the bar: pointing at it says what it does (owner, 2 Dec 2026: on hover, not a click).
     if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>${relicHeld(a)}${relicNotes(a)}` : ''; }
     return '';
+  }
+  /* A master's ordeal, pointed at (docs/ORDEALS.md 2.3): its plaque, its line, how it works and, in a fight, where it
+   * stands now. The params are the ones this descent meets (the fight's, else the floor's plan). */
+  function ordealTip(id) {
+    const O = C.ORDEALS[id], g = game();
+    if (!O) return '';
+    const inFight = g && ordealsOn(g).find(o => o.id === id);
+    const o = inFight || (run && run.mode === 'run' ? Run.masterPlan(run, run.act).ordeals.find(x => x.id === id && !x.sealed) : null) || { id, params: O.params || null };
+    const st = inFight ? C.ordealState(o, g) : '';
+    const bossName = run && run.mode === 'run' ? C.BOSSES[Run.bossOf(run, run.act)].name : '';
+    return tipHead('', spr(O.icon, '', '◆'), esc(O.name), esc(`Ordeal${bossName ? ' of ' + bossName : ''}`)) + `<p>${esc(C.ordealLine(o))}</p>`
+      + (O.howto ? `<p>${esc(O.howto)}</p>` : '') + (O.groups.indexOf('gate') >= 0 ? `<p>${esc(C.GIVE_WAY)}</p>` : '') + (st ? `<p class="muted">${esc(st)}</p>` : '');
   }
   /* ---------- Everything says what it does when pointed at (owner, 2 Dec 2026) ----------
    * The bar's counters (sayTip), every action button in a fight or its setup (actTip: the rule it comes from, by

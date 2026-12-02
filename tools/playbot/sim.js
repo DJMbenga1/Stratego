@@ -67,6 +67,7 @@ function playFight(run, player, rng) {
     if (g.awake && t.wakeIdx == null) { t.wakeIdx = t.leads.length; t.leadAtWake = +(material(g, 'player') - material(g, 'enemy')).toFixed(1); }
     if (g.turn === 'player') {
       TEL.tick(t, g);
+      if (g.memo && g.memo.player && g.memo.player.frost && (g.memo.player.frost.now || []).length) t.frozenTurns = (t.frozenTurns || 0) + 1;
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
       const a = player.act(run, rng, t.decisions);
@@ -126,6 +127,14 @@ function playFight(run, player, rng) {
   t.timeout = g.reason === 'turns';
   // Masters that wake (docs/VARIETY.md item 2): whether it woke, and on which turn.
   if (g.wake) { t.hasWake = true; t.woke = !!g.awake; t.turnWoke = g.awake ? g.wokeTurn || null : null; }
+  // The ordeals (docs/ORDEALS.md 4.8): which, how often the gates gave way, your turns with a rank frozen, and what the
+  // gates taught the horrors (pieces with a ruled fact at the end).
+  if (g.ordeals && g.ordeals.length) {
+    t.ordeals = g.ordeals.map(o => o.id);
+    t.giveWays = (t.fired['frost|player'] || 0) + (t.fired['pinning|player'] || 0);
+    t.ruled = Object.keys((g.ruled && g.ruled.enemy) || {}).length;
+    t.frozenTurns = t.frozenTurns || 0;
+  }
   TEL.end(t, g);
   const sum = Run.endFight(run);
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
@@ -281,6 +290,13 @@ function horrorsCfg(run, cfg) {
   if (cfg && cfg.temper) run.aiTemperForce = cfg.temper;
   // cfg.search: a multiple of the horrors' search playouts (0: one ply only, for a quick batch; docs/AI.md 3.11).
   if (cfg && cfg.search != null) run.aiSearchScale = +cfg.search;
+  // The masters' ordeals (docs/ORDEALS.md 4.8): cfg.noOrdeal, the control (no master brings one); cfg.ordeal, one forced on
+  // every floor whose master's deck holds it (the rest as dealt).
+  if (cfg && (cfg.noOrdeal || cfg.ordeal) && run.ordeals) for (const act of Object.keys(run.ordeals)) {
+    const boss = Run.bossOf(run, act), deck = (C.BOSSES[boss] && C.BOSSES[boss].deck) || [];
+    if (cfg.noOrdeal) run.ordeals[act] = { id: null, second: null, boss };
+    else if (deck.indexOf(cfg.ordeal) >= 0 && C.ORDEALS[cfg.ordeal] && C.ORDEALS[cfg.ordeal].built) run.ordeals[act] = { id: cfg.ordeal, second: null, boss };
+  }
 }
 
 /* A whole descent. */
@@ -361,6 +377,7 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
     if (!C.BOSSES[cfg.boss]) throw new Error('no master ' + cfg.boss);
     floor = C.BOSSES[cfg.boss].act; nodeKind = 'boss';
     run.bosses = Object.assign({}, run.bosses, { [floor]: cfg.boss });
+    horrorsCfg(run, cfg);   // again, so a forced ordeal meets the master just set
   }
   run.act = floor; run.newFloor = false;
   for (const id of (cfg && cfg.relics) || []) Run.giveRelic(run, id);

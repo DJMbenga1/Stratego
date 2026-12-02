@@ -60,6 +60,10 @@
       uses: view.uses, extra: view.extra, movedThisTurn: view.movedThisTurn, memo: view.memo || { player: {}, enemy: {} },
       orders: view.orders || {},
       factWhy: { [me]: view.factWhy || {}, [opp]: {} }, zones: { [me]: view.zones || [], [opp]: [] }, deployChoices: { player: [], enemy: [] },
+      // A master's ordeals are public; what a gate showed is view.side's own; the bag of a draw is in no view, so a
+      // world draws its Frost afresh from its own dice.
+      ordeals: view.ordeals || [], ordealBag: { player: [], enemy: [] },
+      ruled: { [me]: view.ruled || {}, [opp]: {} }, ruledWhy: { [me]: view.ruledWhy || {}, [opp]: {} },
       ruleRng: ((rng() * 4294967295) >>> 0) || 1,
       pieces: view.pieces,
     });
