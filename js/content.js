@@ -144,8 +144,8 @@
   }
 
   /* ---------- Quirks (earned by kills, or by events) ---------- */
-  /* Abilities: any new piece may come with one (rewards, recruits, the trader, the stair, events), and kills teach
-   * them. Each is a rule of its own, stated in one line. `tier` sets how rare it is; `fits(type)` which pieces it is
+  /* Abilities: any new piece may come with one (rewards, recruits, the trader, events); kills no longer teach
+   * them (pass 5.5). Each is a rule of its own, stated in one line. `tier` sets how rare it is; `fits(type)` which pieces it is
    * offered to; `runs(type)` which pieces the engine can run it on (every mover, unless it says otherwise). There is
    * no limit on how many a piece holds (the owner's decision of 1 December 2026: no caps), and a promotion keeps every
    * one its new role runs (Run.keepAbilities). Only your pieces carry them, so a hidden horror never breaks the
