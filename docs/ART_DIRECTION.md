@@ -104,5 +104,13 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
   way taken before you go in.
 - **Settings:** Animations Full, Quick (half the time) or Off (results at once, the old instant impact for a
   clash); Pieces on framed tiles brings back the rimmed tiles round the figures (they still idle).
+- **The restricted stacks** (owner, 2 Dec 2026, chosen from `tools/thematic-mockups.html`): the screens between
+  fights (spoils, trader, recruits, the stair, a find, a rest, an event) are things pulled from where the horrors
+  keep them. Deep shelves behind (`tex-deep`) with eyes blinking in the gaps, a violet fog over their floor
+  (`fog-floor`), ink dripping from the heading (`drip`), violet headings. Every card and page there is damp at the
+  edges with violet mould creeping in from the lower right corner (more the rarer the card), drawn to its size in
+  `ui.js` (`wearArt`); rare and legendary cards carry a violet RESTRICTED stamp. How to play and the fight's rules
+  are a forbidden manuscript: the same damp, illuminated initials, eyes in the margin, a candle burn (`burn`) at
+  the corner. Wear stays at the edges: text reads exactly as before. The fight and the map are untouched.
 - Ambient: slow fog, a few motes of dust in the lamplight, candle flames on the title, the hidden horrors
   blinking. All of it stops under `prefers-reduced-motion`.

@@ -1286,3 +1286,30 @@ body.anim-off .piece.slide, body.anim-off .piece.arrive, body.anim-off .piece.fl
 #fx .card.card-back { display: grid; place-items: center; }
 .card-seal { width: 46px; height: 18px; background: var(--sk-ornament) 0 0 / 46px 18px no-repeat; image-rendering: pixelated; }
 .map .node.going .plate { transform: translateY(-4px); }
+
+/* ---------- The restricted stacks: the screens between fights (ui.js restrictedStacks) ---------- */
+body.stacks { background-color: #07060b; background-image: var(--sk-tex-deep); background-size: var(--sk-tex-deep-size); }
+body.stacks::after { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 96px; z-index: 0; pointer-events: none;
+  background: var(--sk-fog-floor) 0 0 / var(--sk-fog-floor-size) repeat-x; image-rendering: pixelated; }
+#stack-eyes { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+#stack-eyes .eyes { position: absolute; width: 32px; height: 10px; background: var(--sk-eyes) 0 0 / 32px 10px no-repeat; image-rendering: pixelated;
+  animation: eyeblink var(--t, 5s) steps(1) infinite; animation-delay: var(--d, 0s); }
+@keyframes eyeblink { 0%, 93% { opacity: 1; } 94%, 97% { opacity: 0; } 98%, 100% { opacity: 1; } }
+body.stacks .screen-head h1 { color: #e0a0e8; text-shadow: 0 4px 0 #3e1c4a, 0 8px 0 #07060b; }
+body.stacks .screen-head h1::after { content: ''; display: block; width: 240px; height: 24px; margin: 2px auto -8px; background: var(--sk-drip) 0 0 / 240px 24px no-repeat; image-rendering: pixelated; }
+body.stacks .card, body.stacks #screen .box.paper { position: relative; }
+body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
+.damp { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: no-repeat 0 0 / 100% 100%; mix-blend-mode: multiply; image-rendering: pixelated; }
+.card > .stamp, .manu > .stamp { position: absolute; right: 14px; z-index: 4; pointer-events: none; color: #6b2f78; font: 400 20px/1 var(--px); letter-spacing: .12em; text-transform: uppercase;
+  padding: 2px 6px; border: 2px solid currentColor; mix-blend-mode: multiply; transform: rotate(-9deg); opacity: .7; white-space: nowrap; }
+.card > .stamp::after, .manu > .stamp::after { content: ''; position: absolute; inset: 2px; border: 1px solid currentColor; }
+/* The manuscript (How to play, the fight's rules): damp vellum, illuminated initials, eyes in the margin, a burn. */
+.modal > .manu { position: absolute; pointer-events: none; z-index: 2; }
+.modal > .box.manuscript { position: relative; z-index: 1; }
+.manu > .burn { position: absolute; right: -2px; top: -2px; width: 80px; height: 80px; background: var(--sk-burn) 0 0 / 80px 80px no-repeat; image-rendering: pixelated; }
+.manu > .doodle { position: absolute; width: 32px; height: 32px; background: var(--ic-eye) 0 0 / 32px 32px no-repeat; image-rendering: pixelated; opacity: .5; mix-blend-mode: multiply; }
+.manu > .stamp { top: 112px; right: 48px; }
+.manuscript .rules-page h3 { color: #6b2f78; }
+.manuscript .rules-page h3::first-letter { font-size: 44px; color: #8f1f27; }
+.manuscript .rules-page li b { color: #3e1c4a; }
+@media (prefers-reduced-motion: reduce) { #stack-eyes .eyes { animation: none; } }

@@ -61,10 +61,10 @@
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Press F to start. Your setup is remembered for the next fight, so from the lineup you can go straight to the fight (Fight, F) or arrange first (Arrange, R).`,
     battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
-    attack: () => 'Red rings are attacks; clicking one attacks at once. The badge on each shows your odds, and the letters on a hidden horror are what it could still be. Point at one to see what your attack would do against each.',
+    attack: () => 'Red rings are attacks; clicking one attacks at once. With Deduction help on (Settings), the letters on a hidden horror are what it could still be, a badge on each ring shows your odds, and pointing at one shows what your attack would do against each.',
     reveal: () => 'Now you know that one. Attacking is the only sure way to learn what a horror is.',
     notes: () => 'Keep your own notes: right-click a hidden horror (a long press on a touch screen, or K on the keyboard cursor) to tag a guess in its corner (a rank, T for a trap, B for the book, or ?) or strike pencil letters you have ruled out. Type a rank on the pad to tag it at once. The game never reads your notes. The horrors’ last move stays drawn in violet until you move: brackets where it started and ended, dots on the squares it crossed.',
-    moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}: those letters are struck off it.`,
+    moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}.`,
     trap: () => `${articleFor(E('mine'))} ${E('mine')}: only your 3, the ${P('sapper')}, can clear one. Anything else that attacks it is destroyed.`,
     fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
     master: () => 'A floor’s master has a twist, told in the strip above the board. The fight is won the same way.',
@@ -1198,6 +1198,7 @@
     // The map and the board fill the window; the other panels fit round them.
     document.body.classList.toggle('fit', page === 'run' && !!run && !(tab === 'army' && run.mode === 'run') && (!!ui.lastFight || run.screen === 'fight' || run.screen === 'map'));
     renderModal();
+    restrictedStacks();
     renderNotepad();
     drawPaths();
     assignKeys();
@@ -1228,7 +1229,7 @@
         <button type="button" class="stat" data-act="sanity" title="Silver">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
         ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" title="Parts, for refits after a won fight">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
         ${run.rites ? `<span class="stat" title="Rites learned: raisings each fight">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
-        <span class="relics">${run.relics.map(id => `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" title="${esc(C.RELICS[id].name)}">${spr(C.RELICS[id].icon, '', '◆')}</button>`).join('')}</span>
+        <span class="relics">${run.relics.map(id => `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(C.RELICS[id].name)}">${spr(C.RELICS[id].icon, '', '◆')}</button>`).join('')}</span>
       </div>
       ${tabsHtml()}
       <div class="menu"><button type="button" class="btn ghost" data-act="howto">Rules</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div>
@@ -1698,6 +1699,89 @@
       img.data[i] = 6; img.data[i + 1] = 5; img.data[i + 2] = 10; img.data[i + 3] = Math.round(255 * LAMP_MAX * lvl / 3);
     }
     ctx.putImageData(img, 0, 0);
+  }
+
+  /* ---------- The restricted stacks (owner, 2 Dec 2026) ----------
+   * The screens between fights (spoils, the trader, recruits, the stair, a find, a rest, an event) are things pulled
+   * from where the horrors keep them: the deep shelves behind (skin.js tex-deep, fog-floor) with eyes in the gaps,
+   * ink dripping from the heading, and every card and page gone damp at the edges with violet mould creeping in
+   * from a corner, more on rarer cards; rare and legendary cards carry the RESTRICTED stamp. How to play and the
+   * fight's rules are a forbidden manuscript. The wear stays at the edges: the text reads as before. */
+  const STACK_SCREENS = new Set(['reward', 'shop', 'recruit', 'stair', 'find', 'camp', 'event']);
+  const stacksScreen = () => page === 'run' && !!run && run.mode === 'run' && tab === 'game' && !ui.lastFight && STACK_SCREENS.has(run.screen);
+  const wearCache = new Map();
+  function wearArt(w, h, seed, mould) {
+    const key = `${w}x${h}:${seed}:${mould}`;
+    if (wearCache.has(key)) return wearCache.get(key);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), dot = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    let v = (seed * 2654435761 >>> 0) % 2147483647 || 7; const R = () => (v = v * 16807 % 2147483647) / 2147483647;
+    // Damp: the edges darkened and blotched in a dither.
+    const depth = 6 + mould * 1.5;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const e = Math.min(x, y, w - 1 - x, h - 1 - y) + Math.sin(x * .3 + y * .2) * 1.5 + Math.sin(y * .23) * 1.2;
+      if (e < depth && BAYER4[(y & 3) * 4 + (x & 3)] / 16 < (depth - e) / depth * .9) dot(x, y, e < depth / 3 ? 'rgba(40,20,40,.55)' : 'rgba(70,45,60,.32)');
+    }
+    // Mould from the lower right corner (where no text is): violet, a sickly green, black.
+    const n = 40 + mould * 70, reach = 18 + mould * 9;
+    for (let i = 0; i < n; i++) {
+      const d = Math.pow(R(), 1.7) * reach, a = R() * Math.PI / 2;
+      dot(Math.max(0, Math.round(w - 1 - Math.cos(a) * d)), Math.max(0, Math.round(h - 1 - Math.sin(a) * d)), R() < .6 ? 'rgba(107,47,120,.6)' : R() < .5 ? 'rgba(79,138,79,.45)' : 'rgba(30,14,36,.6)');
+    }
+    // A thread of ink run down from the top edge.
+    const ix = Math.round(w * (.2 + R() * .6)), len = 4 + Math.floor(R() * 10);
+    for (let y = 0; y < len; y++) dot(ix + (y > len * .6 ? 1 : 0), y, 'rgba(20,10,24,.55)');
+    const url = c.toDataURL();
+    if (wearCache.size > 60) wearCache.clear();
+    wearCache.set(key, url);
+    return url;
+  }
+  const textSeed = str => { let x = 7; for (const ch of String(str || '')) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x % 997 + 1; };
+  function ageEl(el, seed, mould) {
+    const w = Math.round(el.offsetWidth / 2), h = Math.round(el.offsetHeight / 2);
+    if (w < 8 || h < 8) return;
+    let a = el.querySelector(':scope > .damp');
+    if (!a) { a = document.createElement('i'); a.className = 'damp'; a.setAttribute('aria-hidden', 'true'); el.append(a); }
+    a.style.backgroundImage = `url(${wearArt(w, h, seed, mould)})`;
+  }
+  function restrictedStacks() {
+    const on = stacksScreen();
+    document.body.classList.toggle('stacks', on);
+    let eyes = document.getElementById('stack-eyes');
+    if (on && !eyes && !reduced) {
+      eyes = document.createElement('div'); eyes.id = 'stack-eyes'; eyes.setAttribute('aria-hidden', 'true');
+      eyes.innerHTML = [[4, 18, 4.2, -1], [93, 26, 6.3, -3], [7, 64, 5.1, -2.2], [90, 74, 7, -.6], [50, 4, 5.7, -4], [22, 88, 6.6, -5]]
+        .map(([x, y, t, d]) => `<span class="eyes" style="left:${x}%;top:${y}%;--t:${t}s;--d:${d}s"></span>`).join('');
+      document.body.prepend(eyes);
+    }
+    if (eyes) eyes.hidden = !on;
+    if (on) {
+      document.querySelectorAll('#screen .card').forEach(card => {
+        const r = card.classList.contains('rc-legendary') ? 3 : card.classList.contains('rc-rare') ? 2 : card.classList.contains('rc-uncommon') ? 1 : 0;
+        ageEl(card, textSeed(card.querySelector('h3') && card.querySelector('h3').textContent), r);
+        if (r >= 2 && !card.querySelector(':scope > .stamp') && !card.classList.contains('sold')) {
+          const art = card.querySelector('.art'), st = document.createElement('span');
+          st.className = 'stamp'; st.textContent = 'Restricted'; st.setAttribute('aria-hidden', 'true');
+          st.style.top = Math.round((art ? art.offsetTop + art.offsetHeight / 2 : 60) - 10) + 'px';
+          card.append(st);
+        }
+      });
+      document.querySelectorAll('#screen .box.paper:not(.card)').forEach(box => ageEl(box, textSeed(box.textContent.slice(0, 40)), 1));
+    }
+    // How to play and the fight's rules: the forbidden manuscript. Its wear lies over the page and does not scroll.
+    const mbox = document.querySelector('#modal > .box');
+    const manu = modal && (modal.kind === 'howto' || modal.kind === 'rif') && mbox;
+    let over = document.querySelector('#modal > .manu');
+    if (!manu) { if (over) over.remove(); if (mbox) mbox.classList.remove('manuscript'); return; }
+    mbox.classList.add('manuscript');
+    if (!over) {
+      over = document.createElement('div'); over.className = 'manu'; over.setAttribute('aria-hidden', 'true');
+      over.innerHTML = '<i class="damp"></i><i class="burn"></i><span class="doodle" style="left:-6px;top:30%"></span><span class="doodle" style="right:-6px;top:52%"></span><span class="doodle" style="left:-6px;top:78%"></span><span class="stamp">Restricted</span>';
+      mbox.parentElement.append(over);
+    }
+    const r = mbox.getBoundingClientRect(), pr = mbox.parentElement.getBoundingClientRect();
+    over.style.cssText = `left:${r.left - pr.left}px;top:${r.top - pr.top}px;width:${r.width}px;height:${r.height}px`;
+    over.querySelector('.damp').style.backgroundImage = `url(${wearArt(Math.round(r.width / 2), Math.round(r.height / 2), 3, 2)})`;
   }
 
   /* Dust drifting in the light over the board (a few pixels, a slow climb). Each mote keeps its phase across
@@ -2734,6 +2818,8 @@
     if (kind === 'hid') return INFO[a] ? hiddenKindTip(a) : '';
     if (kind === 'offer') { const o = offerOf(a, b); return o ? offerTip(o) : ''; }
     if (kind === 'report') return reportTip();
+    // A relic in the bar: pointing at it says what it does (owner, 2 Dec 2026: on hover, not a click).
+    if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>${relicNotes(a)}` : ''; }
     return '';
   }
   const tipKey = el => el.classList.contains('cell') ? `cell:${el.dataset.r}:${el.dataset.c}` : el.dataset.tip;
@@ -2840,7 +2926,7 @@
     });
     document.addEventListener('focusout', e => { if (!e.relatedTarget && tipFrom && tipFrom.src === 'focus') hideTip(); });
     window.addEventListener('scroll', () => { if (tipFrom && tipFrom.src !== 'cursor') hideTip(); }, { passive: true });
-    window.addEventListener('resize', () => { if (tipFrom && tipFrom.el.isConnected) placeTip(tipEl(), tipFrom.el); drawPaths(); });
+    window.addEventListener('resize', () => { if (tipFrom && tipFrom.el.isConnected) placeTip(tipEl(), tipFrom.el); drawPaths(); restrictedStacks(); });
   }
   // On a touch screen a tap on a row or card (not on its button) shows its card; a tap elsewhere hides it.
   function tapTip(e) {
