@@ -43,7 +43,7 @@
   // A save of version 4 to 7 is carried over by sanitize (MIN_VERSION, the migrate chain); an older one is not resumed (OLD_SAVE says why).
   // 8 since the sanity pass (docs/SANITY.md 15: run.innNights and run.floorRouted; on a fight under way f.field, f.falls,
   // f.down, f.tollPaid, f.fallOrder, f.stared, f.wakePaid and f.mind, each optional).
-  const VERSION = 11, MIN_VERSION = 4;
+  const VERSION = 12, MIN_VERSION = 4;
   const OLD_SAVE = 'That descent was saved by an older version of the game and cannot be resumed.';
   const canResume = saved => !!(saved && saved.mode === 'run' && saved.screen !== 'over' && (saved.version || 1) >= MIN_VERSION);
   /* A save, made safe to load: relic and ability ids this build does not know are dropped (from the relics, the
@@ -95,6 +95,10 @@
     }
     if (run.mode === 'run') {
       run.ritebook = Array.isArray(run.ritebook) ? run.ritebook.filter(id => Object.hasOwn(C.RITES, id)) : [];
+      run.witnesses = Array.isArray(run.witnesses) ? run.witnesses.filter(uid => typeof uid === 'string') : [];
+      if (run.fight && Array.isArray(run.fight.witnessAttacks)) {
+        run.fight.witnessAttacks = run.fight.witnessAttacks.filter(uid => run.witnesses.includes(uid));
+      }
       run.pacts = Array.isArray(run.pacts) ? run.pacts.filter(id => Object.hasOwn(C.PACTS, id)) : [];
       run.lore = Object.fromEntries(Object.entries(C.LORE).flatMap(([id, item]) =>
         run.lore?.[id] > 0 ? [[id, Math.min(item.max || Engine.MANY, Engine.copies(run.lore, id))]] : []));
@@ -205,6 +209,7 @@
       run.haunts = 0;
       if (run.startId === 'order' && Array.isArray(run.ritebook)) run.ritebook = [...new Set(run.ritebook)];
     }
+    if (v < 12) run.witnesses = [];
     run.version = VERSION;
   }
   /* A save of version 7 (before the sanity pass): no nights at the inn are counted, the floor is taken as steady, and a
@@ -267,7 +272,7 @@
     const run = {
       version: VERSION, mode: 'run', startId, startName: start.name,
       depth: Math.max(0, Math.min(C.DEPTHS.length, opts.depth | 0)),
-      rngState: seed0, rngState0: seed0, ritebook: [], lore: {}, bargains: {}, pacts: [], haunts: 0,
+      rngState: seed0, rngState0: seed0, ritebook: [], witnesses: [], lore: {}, bargains: {}, pacts: [], haunts: 0,
       act: 1, map: null, pos: null,
       army: [], nextUid: 1, relics: start.relics.slice(),
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
@@ -986,10 +991,18 @@
     return true;
   }
 
+  function witnessChoices(run, i) {
+    if (readingWhy(run, i) || run.pending.types?.indexOf('rite') !== i ||
+        run.pending.shelves[i].kind !== 'rite' || run.sanity <= C.WITNESS_PAGE.stake) return [];
+    return run.army.filter(u => INFO[u.type].mover);
+  }
+
   function buyReading(run, i, slot) {
     if (readingWhy(run, i)) return null;
     const card = run.pending.shelves[i];
-    const price = readingPrice(run, i);
+    const pledge = card.kind === 'rite' && slot != null;
+    if (pledge && !witnessChoices(run, i).some(u => u.uid === slot)) return null;
+    const price = pledge ? C.WITNESS_PAGE.stake : readingPrice(run, i);
     if (card.kind === 'bargain' && card.id === 'tradeOrdeal') {
       const choices = bargainChoices(run);
       if (choices.length === 1) [slot] = choices;
@@ -1010,7 +1023,10 @@
     else if (card.kind === 'lore') (run.lore ||= {})[card.id] = loreCount(run, card.id) + 1;
     else if (card.kind === 'pact') (run.pacts ||= []).push(card.id);
     else if (card.kind === 'bargain') ((run.bargains ||= {})[run.act] ||= []).push(card.id);
-    else run.ritebook.push(card.id);
+    else {
+      run.ritebook.push(card.id);
+      if (pledge) run.witnesses.push(slot);
+    }
     return readingItem(card).name;
   }
 
@@ -1789,7 +1805,12 @@
     const steeled = Engine.steeled(g, 'player');
     // Authorize only the affordable sights. The horrors' view and search never receive the purse or this allowance.
     const playerEyeSights = run.mode === 'run' ? Math.max(0, Math.floor((s0 - 1) / C.SANITY.turnedEye)) : Infinity;
+    const uid = run.witnesses?.length ? Engine.byId(g, move.pieceId)?.unit : null;
     const ev = Engine.applyMove(g, move, playerEyeSights);
+    if (ev.side === 'player' && ev.attack && uid && run.witnesses.includes(uid)) {
+      const attacked = run.fight.witnessAttacks ||= [];
+      if (!attacked.includes(uid)) attacked.push(uid);
+    }
     planShuffled(g, ev);
     // Steel is spent by this turn's first attack whatever it gave, and lapses with the turn: the report says which.
     if (steeled && !Engine.steeled(g, 'player') && !(ev.attack && ev.attack.bySteel)) ev.steelSpent = steelSpent(ev);
@@ -2432,6 +2453,15 @@
         run.floorRouted = true; summary.routed = true;
         if (won) haunt(run);
       }
+    }
+    if (run.witnesses?.length) {
+      const standing = new Set(g.pieces.filter(p => p.owner === 'player' && p.alive).map(p => p.unit));
+      const fulfilled = won ? run.witnesses.filter(uid => f.witnessAttacks?.includes(uid) && standing.has(uid)).length : 0;
+      const before = run.sanity;
+      if (fulfilled) sanity(run, fulfilled * C.WITNESS_PAGE.stake);
+      summary.witness = { fulfilled, forfeited: run.witnesses.length - fulfilled, refund: run.sanity - before };
+      summary.sanity += summary.witness.refund;
+      run.witnesses = [];
     }
     run.result = summary;
     run.fight = null;
@@ -3191,7 +3221,7 @@
   }
 
   return {
-    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, riteCost, riteTargets,
+    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,

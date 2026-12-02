@@ -410,7 +410,7 @@ test('the AI: its threat model holds a kind your next turn freezes; it reads fig
 
 /* ---------- Saves and the Terrors' hooks ---------- */
 test('saves: version 7; a version 6 save is dealt its ordeals on its own stream, a fight under way keeps none, unknown ids are dropped', () => {
-  assert.equal(Run.VERSION, 11);   // 11 since the expedition additions (docs/SANITY.md 15)
+  assert.equal(Run.VERSION, 12);   // 12 since the Witness Page (docs/SANITY.md 15)
   const run = K.fightRun(31, { floor: 3, kind: 'boss', boss: 'vigil' });
   Run.lockLineup(run); Run.beginFight(run);
   const v6 = JSON.parse(JSON.stringify(run));

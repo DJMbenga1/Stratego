@@ -1710,6 +1710,8 @@
   /* The lineup step's bar and its two rows of chips, the lineup and the bench: a chip moves across when it is
    * tapped (or Enter on the keyboard's cursor). With all places full, a bench piece waits, chosen, for the lineup
    * piece it replaces. No weight or price is shown anywhere: what a piece brings shows in the horrors' column. */
+  const isWitness = uid => uid && run?.witnesses?.includes(uid);
+  const witnessPin = uid => isWitness(uid) ? '<span class="witness-pin" aria-hidden="true"></span>' : '';
   function lineupChip(u, row, i) {
     const cur = ui.kbd && ui.luCur && ui.luCur.row === row && luCursorUid() === u.uid;
     const ab = (u.quirks || []).filter(q => q !== 'marked');
@@ -1719,7 +1721,7 @@
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
     const relapsed = Run.relapses(run, u);
     const where = relapsed ? 'relapsed to the horrors' : row === 0 ? 'in the lineup: send to the bench' : 'on the bench: take the field';
-    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}`)}" ${relapsed ? 'disabled' : ''}>${unitSpr(u.admitted ? 'enemy' : 'player', u.type)}${rk}${fa}${badge}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
+    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}${isWitness(u.uid) ? ', witness pledged' : ''}`)}" ${relapsed ? 'disabled' : ''}>${unitSpr(u.admitted ? 'enemy' : 'player', u.type)}${rk}${fa}${badge}${witnessPin(u.uid)}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
   }
   function lineupActions() {
     const why = Run.lockWhy(run);
@@ -1797,6 +1799,7 @@
       const item = C.PACTS[id];
       if (item) out.push({ name: item.name, icon: item.icon, text: count > 1 ? item.stack.line(count) : item.text });
     }
+    if (run.witnesses?.length) out.push({ name: C.WITNESS_PAGE.name, icon: 'i_lore_names', text: C.WITNESS_PAGE.text });
     if (pm.composure) out.push({ name: 'Composure', icon: 'i_admission', text: 'Their losing attacks cannot draw back.' });
     if (f.relapsed && f.relapsed.length) out.push({ name: 'Relapse', icon: 'i_ward', text: f.relapsed.map(t => nm('enemy', t)).join(', ') });
     if (f.kind === 'boss') for (const text of Run.bargainLines(run, run.act)) {
@@ -2413,6 +2416,11 @@
       const neg = (n, w) => { if (n > 0) san.push(`<span class="eldt">${w} −${n}</span>`); };
       const pos = (n, w) => { if (n > 0) san.push(`<span class="good">${w} +${n}</span>`); };
       pos(s.evensong, 'Evensong');
+      if (s.witness) {
+        if (s.witness.refund) pos(s.witness.refund, 'witness stake');
+        else if (s.witness.fulfilled) san.push('<span class="good">Witness fulfilled</span>');
+        if (s.witness.forfeited) san.push(`<span class="eldt">Witness ${s.witness.forfeited === 1 ? 'stake' : 'stakes'} lost</span>`);
+      }
       neg(s.toll, 'fallen'); neg(s.due, `the tide’s due${s.duePaid ? ` (${s.duePaid} paid by Offerings)` : ''}`); neg(s.stared, 'stare'); neg(s.sanityLost, 'seen and spent');
       neg(s.steelPaid, 'Steel'); neg(s.sightPaid, 'sights'); neg(s.wakePaid, 'the wake'); pos(s.rollCall, 'roll call'); pos(s.master, 'the master');
     }
@@ -2566,7 +2574,7 @@
           // The Order (docs/SANITY.md 10.1): a fallen piece carries the tide's due in chalk, owed at the fight's end.
           const due = !p.alive && tideRun && p.type !== 'martyr' ? (run.fight.fallOrder || []).findLast(mark => mark.id === p.id)?.toll || 0 : 0;
           const badge = !p.alive ? (due ? `<span class="pc-chalk due ${ledger?.covered.includes(p.id) ? 'paid' : ''}" title="The tide’s due: ${due} sanity if it stays down">${due}</span>` : '') : p.revealed ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : p.mask ? `<span class="pc-badge">${spr('i_mask', '', '☺')}</span>` : '';
-          chips += chip(t, st, `piece:${p.id}`, `Your ${name}: ${!p.alive ? 'destroyed' : p.revealed ? 'seen by the horrors' : p.mask ? 'disguised' : 'hidden from them'}`, badge);
+          chips += chip(t, st, `piece:${p.id}`, `Your ${name}: ${!p.alive ? 'destroyed' : p.revealed ? 'seen by the horrors' : p.mask ? 'disguised' : 'hidden from them'}${isWitness(p.unit) ? ', witness pledged' : ''}`, badge + witnessPin(p.unit));
         }
       } else {
         // Theirs: the ones you have found, then the ones still hidden, then the fallen.
@@ -2785,7 +2793,7 @@
         <div class="card-head rb-ash"><span>${esc(card.kind)}</span></div>
         ${portrait}
         <h3>${esc(item.name + held)}</h3><p>${esc(item.text)}</p>${card.quirks ? quirkLines(card.quirks) : ''}
-        <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.readingPriceLine(run, i)}</button>
+        <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.witnessChoices(run, i).length ? 'Buy or pledge' : Run.readingPriceLine(run, i)}</button>
         <button type="button" class="btn ghost" data-act="read-ask" data-id="${i}" ${Run.readingWhy(run, i, true) ? 'disabled' : ''}>Ask for another · ${C.READING.reroll}</button></div>
       </article>`;
     }).join('');
@@ -2954,6 +2962,16 @@
         const q = C.QUIRKS[id];
         return `<button type="button" class="unit-chip" data-act="night-apply" data-id="${id}">${spr(q.icon || 'i_immersion', '', '')}<span><b>${esc(q.name)}</b><br>${esc(q.text)}</span></button>`;
       }).join('')}</div>`;
+    } else if (modal.kind === 'witness-terms') {
+      const page = C.WITNESS_PAGE, rite = run.pending.shelves[modal.shelf];
+      const motion = settings.anim === 'off' ? ' still' : settings.anim === 'quick' ? ' quick' : '';
+      body = `<span class="rite-print witness-print${motion}" aria-hidden="true"></span>
+        <h2>${esc(page.name)}</h2><p>${esc(C.RITES[rite.id].name)}. ${esc(page.text)}</p>
+        <div class="row"><button type="button" class="btn" data-act="read-pay">Buy · ${Run.readingPriceLine(run, modal.shelf)}</button>
+        <button type="button" class="btn eld" data-act="witness-choose">Name a witness · ${page.stake} sanity</button></div>`;
+    } else if (modal.kind === 'witness-piece') {
+      const units = Run.witnessChoices(run, modal.shelf);
+      body = `<h2>Name a witness</h2><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="witness-name" data-id="${u.uid}">${unitSpr(u.admitted ? 'enemy' : 'player', u.type)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
     } else if (modal.kind === 'pact') {
       const item = C.PACTS[modal.id], count = Run.pactCount(run, modal.id);
       body = `<h2>${spr(item.icon, '', '')} ${esc(item.name)}</h2><p>${esc(count > 1 ? item.stack.line(count) : item.text)}</p><p>${count * item.upkeep} sanity at each stair.</p>`;
@@ -3047,6 +3065,7 @@
         <h3>Sanity</h3>
         <ul>
           <li><b>The Reading Room.</b> Spend sanity on rites, mutations and Changed recruits. Read a rite with V at its printed price. Lucid adds a shelf and makes the first reading cost one less. The Unburnt Margin adds a reading per copy.</li>
+          <li><b>The Witness Page.</b> Stake ${C.WITNESS_PAGE.stake} sanity on a Reading Room rite. To recover it, your witness must attack at least once in the next fight and still be standing when you win it.</li>
           <li><b>Lore, bargains and pacts.</b> Lore cuts your sanity limit. A bargain changes this floor’s master fight. Pacts collect when you sign and at every stair. Break a pact or miss a payment and your strongest piece is Marked.</li>
           <li><b>Haunted.</b> A rout you survive or an event may leave a Haunt. Each one costs one sanity on room entry. Rest or the inn lifts them all. Defeat a master to lift one.</li>
           <li><b>The Asylum.</b> Lucid Composure denies the horrors’ draw-backs. Admission keeps a living horror turned by Committal, but below half sanity it fights for the host. Transference restores sanity by passing a mutation to a patient.</li>
@@ -3779,16 +3798,28 @@
         modal = null;
         return render();
       }
+      case 'witness-choose':
+        modal = { kind: 'witness-piece', shelf: modal.shelf, page: 0 };
+        return render();
+      case 'read-pay':
+      case 'witness-name':
       case 'read-buy': {
-        const card = run.pending.shelves[Number(id)];
-        if (card?.id === 'tradeOrdeal' && Run.bargainChoices(run).length > 1) {
-          modal = { kind: 'ordeal-trade', shelf: Number(id) };
+        const shelf = act === 'read-buy' ? Number(id) : modal.shelf;
+        const card = run.pending.shelves[shelf];
+        if (act === 'read-buy' && Run.witnessChoices(run, shelf).length) {
+          modal = { kind: 'witness-terms', shelf };
           return render();
         }
-        const name = Run.buyReading(run, Number(id));
+        if (card?.id === 'tradeOrdeal' && Run.bargainChoices(run).length > 1) {
+          modal = { kind: 'ordeal-trade', shelf };
+          return render();
+        }
+        const name = Run.buyReading(run, shelf, act === 'witness-name' ? id : undefined);
+        modal = null;
         if (name) {
-          ui.outcome = name;
-          const card = el && el.closest('.card');
+          const u = act === 'witness-name' && run.army.find(u => u.uid === id);
+          ui.outcome = u ? `${Run.roleName(u)} witnessed ${name}.` : name;
+          const card = $(`[data-reading-shelf="${shelf}"]`);
           if (card) flyCard(card);
         }
         return render();
@@ -3914,7 +3945,7 @@
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-ask', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-ask', 'read-pay', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };

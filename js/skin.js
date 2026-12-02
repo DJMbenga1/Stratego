@@ -870,6 +870,38 @@
     I['rite-' + id] = sheet;
   }
 
+  // The witness signs in iron-gall ink. The wax looks back once the signature is complete.
+  I['witness-page'] = (() => {
+    const w = 48, h = 32, sheet = grid(w * 6, h);
+    for (let f = 0; f < 6; f++) {
+      const g = grid(w, h);
+      const rect = (x, y, wide, tall, color) => {
+        for (let yy = y; yy < y + tall; yy++) for (let xx = x; xx < x + wide; xx++) put(g, xx, yy, color);
+      };
+      rect(0, 0, w, h, M.violet.o);
+      rect(1, 1, w - 2, h - 2, M.oak.l);
+      rect(2, 2, w - 4, h - 4, M.oak.d);
+      rect(10, 5, 29, 23, M.oak.o);
+      for (let y = 4; y < 27; y++) for (let x = 8; x < 37; x++) {
+        put(g, x, y, x === 8 || y === 4 ? M.paper.h : hash(x, y, 24) < .19 ? M.paper.d : M.paper.m);
+      }
+      rect(12, 8, 20, 1, M.paper.d);
+      rect(12, 11, 16, 1, M.paper.d);
+      for (let i = 0; i <= f * 3; i++) put(g, 12 + i, 17 - [0, 2, 1, 0, 3][i % 5], M.violet.d);
+      if (f < 5) {
+        shade(g, ['....HH.', '...HHH.', '..HHH..', '.HHH...', '.HH....', 'H......'],
+          { H: M.iron }, 12 + f * 3, 12);
+      }
+      shade(g, ['.VVVV.', 'VVVVVV', 'VVVVVV', 'VVVVVV', '.VVVV.'], { V: M.blood }, 29, 20);
+      if (f >= 4) rect(30, 22, 4, 1, M.bone.h);
+      if (f === 5) put(g, 32, 22, M.violet.o);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) put(sheet, f * w + x, y, get(g, x, y));
+    }
+    return sheet;
+  })();
+  I['witness-pin'] = shade(grid(7, 7), ['..VVV..', '.VVVVV.', 'VVHHHVV', 'VVHYHVV', 'VVHHHVV', '.VVVVV.', '..VVV..'],
+    { V: M.violet, H: M.brass, Y: M.violet.o }, 0, 0);
+
   // Animated prints on the pact cards. Each moves a step at the same scale as a tile on the board.
   for (const id of ['hungryShelf', 'longTable', 'borrowedHours']) {
     const width = 48, height = 40, frames = 6, sheet = grid(width * frames, height);

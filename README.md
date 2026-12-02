@@ -69,6 +69,8 @@ Every expedition plays the same ranks with the same Stratego roles, but each cal
 
 Keep sanity for the fight or spend it in the Reading Room. Falls, open Eyes, waking masters and Haunts drain it. Careful wins and sleep restore it. Rites spend sanity again when read. Mutations change a specific piece and carry a flaw. Lore reduces the sanity limit, bargains change a master’s fight, and pacts charge upkeep at every stair.
 
+The Witness Page lets any expedition stake 6 sanity on a Reading Room rite. Recover the stake by winning the next fight with the named witness still standing after making an attack.
+
 The Asylum denies the horrors’ draw-backs while Lucid. It can admit a committed horror or pass madness to a patient through Transference. The Order keeps its rites in the Tide-Book and earns Evensong for raised pieces that survive a win. The Unburnt Margin gives any expedition an additional reading per copy.
 
 ## The descent

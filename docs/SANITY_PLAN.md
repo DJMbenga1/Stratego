@@ -74,6 +74,7 @@ Each build stage ends with `npm test` green, a commit on the branch, and a brows
 | C. bargains | **Done** | `1df7a1b` | Lore, master bargains, stair upkeep and the inn lockout. Save version 10. |
 | D. asylumorder | **Done** | `78032f4` | Asylum and Order tracks, Haunts, events and art. Save version 11. |
 | Review and fix | **Done** | `611ed90` | Hidden-information, fall accounting and deployment fixes, with animated prints for all six rites. |
+| Witness Page | **Done** | Witness Page follow-up | Optional rite pledge for every expedition, with a single roster seal. Save version 12. |
 | On `main` | [GitHub release status](https://github.com/DJMbenga1/Stratego/commits/main/) | Merge with `origin/main` | Fast-forward after the merged suite passes. Pages publishes after its CI run. |
 
 ---
@@ -117,3 +118,5 @@ Each build stage ends with `npm test` green, a commit on the branch, and a brows
 - **2 Dec 2026.** The rules and hidden-information review fixed Lidless disclosures and restricted the Cleared Aisle's replanning to the horror view. The regressions and interface review fixed the rout count for immediate risings, protected the last sanity point from chosen rites and Turned Eye sights, and kept compulsory positions and admitted identities when restoring a lineup. Added six animated rite engravings and anchored toll, stare and wake effects to their sources. All 48 test files, JavaScript syntax checks, desktop and phone Chromium checks, the one-file build and the two-descent bot smoke passed.
 
 - **2 Dec 2026.** Merged the finished pass with `origin/main` at `ee4238a`. The merge kept the completed plan and brought the top of the handoff up to date. The merge commit is the release candidate for the final test run and fast-forward.
+
+- **2 Dec 2026.** Added the Witness Page to the first rite shelf for every expedition. Buying outright remains an option. A pledge settles after the next fight and uses one wax seal on the witness's army chip and the result's existing sanity line. Passed all 48 test files, JavaScript syntax checks, desktop and phone Chromium walkthroughs, two smoke descents with zero illegal moves, and the one-file build.

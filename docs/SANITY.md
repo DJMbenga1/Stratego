@@ -315,6 +315,14 @@ Honesty: the Cleared Aisle is a public setup rule, so the pencil marks may use i
 
 Build: `C.RITES = { id: { name, buy, read, text, kind: 'free' | 'deploy' | 'attack', stack } }` with `RULE_NAMES`, `FIRED`, `RULE_ICON`; one `defineAction('rite')` in `js/rules.js` whose uses come from `m.rites` (1, the Order 2), each rite a branch; the True Name arms a one-attack flag read in `Engine.decide` (a `clashBy` line), as `steelArmed` is. `Run.useAction` pays the read price (Lucid's discount) and calls `grieve`. **Name clash:** `run.rites` is already the Order's count of raisings, so the book is `run.ritebook`.
 
+### The Witness Page
+
+Every expedition can buy the first rite on offer in the Reading Room or take it by staking 6 sanity and naming a mover from its roster. The rite enters the book immediately and its usual reading price still applies. The stake must leave at least one point in the purse.
+
+The next fight settles the pledge. The named piece must make an attack and still be standing when the player wins. A piece returned to the field can still fulfill the pledge. A benching, a retreat or a defeat forfeits the stake. Each pledge accounts for its own stake, including when multiple pledges name the same piece. A small wax seal marks the witness in the army column. The details live under Fight rules and the result uses the end card's sanity line.
+
+Version 12 saves keep the pledges and the witnesses who have attacked. Earlier saves begin with an empty list. The pledge lives in the run and the horrors do not receive it.
+
 ### 7.3 Mutations
 "A mutation changes one piece for the whole descent, and its flaw comes with it."
 

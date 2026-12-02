@@ -47,6 +47,72 @@ test('a lucid visit stocks six shelves; a sale and reroll use only sanity and le
   assert.equal(run.silver, silver);
 });
 
+test('every expedition can pledge the first rite shelf on the same terms', () => {
+  for (const start of Object.keys(C.STARTS)) {
+    const run = R.newRun({ seed: 72, start });
+    R.openReading(run);
+    const before = run.sanity, rite = run.pending.shelves[0].id;
+    const [witness] = R.witnessChoices(run, 0);
+    assert.ok(witness, start);
+    assert.ok(R.witnessChoices(run, 0).every(u => E.INFO[u.type].mover));
+    assert.deepEqual(R.witnessChoices(run, 1), []);
+    assert.equal(R.buyReading(run, 0, 'tome'), null);
+    run.sanity = C.WITNESS_PAGE.stake;
+    assert.equal(R.buyReading(run, 0, witness.uid), null);
+    run.sanity = before;
+    assert.ok(R.buyReading(run, 0, witness.uid));
+    assert.deepEqual(run.witnesses, [witness.uid]);
+    assert.ok(run.ritebook.includes(rite));
+    assert.equal(run.sanity, before - C.WITNESS_PAGE.stake);
+    assert.equal(R.buyReading(run, 0, witness.uid), null);
+  }
+});
+
+test('an attack by the witness survives a save, with only standing witnesses repaid on a win', () => {
+  const run = setup();
+  R.beginFight(run);
+  let g = run.fight.game;
+  const witness = g.pieces.find(p => p.owner === 'player' && p.type === 'warlord');
+  const other = g.pieces.find(p => p.owner === 'player' && p.type === 'runner');
+  const volume = g.pieces.find(p => p.owner === 'enemy' && p.type === 'banner');
+  g.pieces = g.pieces.filter(p => [witness, other, volume].includes(p) || (p.owner === 'player' && p.type === 'banner'));
+  Object.assign(witness, { r: 1, c: 0 });
+  Object.assign(volume, { r: 0, c: 0 });
+  run.sanity = 15;
+  run.witnesses = [witness.unit, witness.unit, other.unit];
+  const event = R.playerMove(run, { pieceId: witness.id, r: 0, c: 0 });
+  assert.ok(event.attack);
+  assert.equal(g.winner, 'player');
+  assert.equal(E.viewFor(g, 'enemy').witnesses, undefined);
+  assert.equal(E.viewFor(g, 'enemy').witnessAttacks, undefined);
+  const resumed = R.sanitize(JSON.parse(JSON.stringify(run)));
+  g = resumed.fight.game;
+  assert.ok(E.byId(g, witness.id).alive);
+  assert.deepEqual(resumed.fight.witnessAttacks, [witness.unit]);
+  assert.deepEqual(R.endFight(resumed).witness, { fulfilled: 2, forfeited: 1, refund: 12 });
+  assert.deepEqual(resumed.witnesses, []);
+});
+
+test('a retreat forfeits a witness stake and old saves begin with no pledges', () => {
+  const run = setup();
+  R.beginFight(run);
+  run.version = 11;
+  delete run.witnesses;
+  R.sanitize(run);
+  assert.equal(run.version, R.VERSION);
+  assert.deepEqual(run.witnesses, []);
+
+  const g = run.fight.game, witness = g.pieces.find(p => p.owner === 'player' && p.unit !== 'tome');
+  run.witnesses.push(witness.unit);
+  run.fight.witnessAttacks = [witness.unit];
+  run.relics.push('witch_bottle');
+  g.phase = 'over'; g.winner = 'enemy';
+  const summary = R.endFight(run);
+  assert.equal(summary.secondChance, true);
+  assert.deepEqual(summary.witness, { fulfilled: 0, forfeited: 1, refund: 0 });
+  assert.deepEqual(run.witnesses, []);
+});
+
 test('Late Hour uses one copy and one reading and gives Lucid its discount', () => {
   const run = setup(['lateHour', 'lateHour', 'quietMind']);
   R.beginFight(run);

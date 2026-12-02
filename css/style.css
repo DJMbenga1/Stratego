@@ -431,6 +431,11 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .pc.foe .pc-rk { color: var(--glow); }
 .pc-badge { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; display: grid; place-items: center; z-index: 2; }
 .pc-badge .spr { position: static; width: 16px; height: 16px; transform: none; }
+.witness-pin {
+  position: absolute; top: 0; left: 0; width: 14px; height: 14px; z-index: 2;
+  background: var(--sk-witness-pin) 0 0 / 14px 14px no-repeat;
+  image-rendering: pixelated; pointer-events: none;
+}
 .pc.foe { border-image: var(--sk-chip-foe); }
 .pc.you.seen .spr { filter: none; }
 /* A horror not found yet: a grey shape, its kind known from the army list but not where it stands. */
@@ -1425,6 +1430,13 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .reading-card .rite-print { animation: rite-print 2.4s steps(6, end) infinite; }
 .reading-card .rite-print.quick { animation-duration: 1.2s; }
 .reading-card .rite-print.still { animation: none; }
+.witness-print {
+  --rite-print: var(--sk-witness-page);
+  margin-bottom: 6px;
+  animation: rite-print 2.4s steps(6, end) infinite;
+}
+.witness-print.quick { animation-duration: 1.2s; }
+.witness-print.still { animation: none; }
 .card .rite-emblem { width: 112px; height: 80px; }
 @keyframes rite-print { to { background-position: -576px 0; } }
 .rite-impression {
@@ -1444,7 +1456,7 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
   to { transform: translateY(-10px); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .reading-card .rite-print { animation: none; }
+  .reading-card .rite-print, .witness-print { animation: none; }
   .rite-impression { display: none; }
 }
 
