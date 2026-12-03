@@ -2413,6 +2413,35 @@
     killer.kills = (killer.kills || 0) + 1;
     if (s.turned && s.turned.ids && s.turned.ids[victim.id] && killer.owner !== victim.owner) killer.turnKills = (killer.turnKills || 0) + 1;
   }
+  /* Draw the Wire (the Watch): empty squares on the line between two anchor traps (it moves with them). */
+  function wireCells(s, side) {
+    const w = s.memo && s.memo[side] && s.memo[side].wire;
+    if (!w || !s.mods[side] || !s.mods[side].layLine) return [];
+    const a = byId(s, w.a), b = byId(s, w.b);
+    if (!a || !b || !a.alive || !b.alive || a.type !== 'mine' || b.type !== 'mine' || a.owner !== side || b.owner !== side) return [];
+    if (a.r !== b.r && a.c !== b.c) return [];
+    const out = [];
+    if (a.r === b.r) {
+      const lo = Math.min(a.c, b.c), hi = Math.max(a.c, b.c);
+      if (hi - lo < 2) return [];
+      for (let c = lo + 1; c < hi; c++) if (!pieceAt(s, a.r, c)) out.push([a.r, c]);
+    } else {
+      const lo = Math.min(a.r, b.r), hi = Math.max(a.r, b.r);
+      if (hi - lo < 2) return [];
+      for (let r = lo + 1; r < hi; r++) if (!pieceAt(s, r, a.c)) out.push([r, a.c]);
+    }
+    return out;
+  }
+  function clearWatchWireIfAnchor(s, p) {
+    if (p.type !== 'mine' || !p.owner) return;
+    for (const side of ['player', 'enemy']) {
+      if (!s.mods[side] || !s.mods[side].layLine) continue;
+      const mem = s.memo[side] || (s.memo[side] = {});
+      const w = mem.wire;
+      if (w && (p.id === w.a || p.id === w.b)) delete mem.wire;
+    }
+  }
+
   function fall(s, p, killer, ctx) {
     p.alive = false;
     p.killedBy = killer ? killer.type : null; p.killerId = killer ? killer.id : null;
@@ -2430,6 +2459,7 @@
     if (!s.falls) s.falls = { player: {}, enemy: {} };
     s.falls[p.owner][p.type] = (s.falls[p.owner][p.type] || 0) + 1;
     zoneDrop(s, p);
+    clearWatchWireIfAnchor(s, p);
     return Object.assign({ piece: p, killer: killer || null, cause: 'fight' }, ctx);
   }
 
@@ -2493,26 +2523,26 @@
       // The ordeals' gates (docs/ORDEALS.md 4.3), read before anything moves: whether they gave way for this move, a
       // face the gates would have held (it breaks), and what the move or the give-way shows the other side.
       if (gated(s, me)) gateFacts(s, p, legal, ev);
-      const wireSide = (s.mods.player.layLine && 'player') || (s.mods.enemy.layLine && 'enemy') || null;
-      if (wireSide) {
+      for (const wireSide of ['player', 'enemy']) {
+        if (!s.mods[wireSide] || !s.mods[wireSide].layLine) continue;
         const w = s.memo[wireSide] && s.memo[wireSide].wire;
-        if (w && !w.used && p.owner !== wireSide) {
-          let wr = p.r, wc = p.c;
-          const dr = Math.sign(to[0] - wr) || 0, dc = Math.sign(to[1] - wc) || 0;
-          if (dr || dc) while (wr !== to[0] || wc !== to[1]) {
-            wr += dr; wc += dc;
-            if (wr === w.r && wc === w.c) {
-              w.used = true;
-              reveal(s, p, 'rule');
-              to = [wr, wc];
-              ev.wireStop = true;
-              ev.fired.push({ rule: 'drawWire', side: wireSide, ids: [p.id], data: { kind: 'wire', at: to.slice() }, seen: 'all' });
-              break;
-            }
+        if (!w || p.owner === wireSide) continue;
+        const set = new Set(wireCells(s, wireSide).map(([r, c]) => r + ',' + c));
+        if (!set.size) continue;
+        let wr = p.r, wc = p.c;
+        const dr = Math.sign(to[0] - wr) || 0, dc = Math.sign(to[1] - wc) || 0;
+        if (dr || dc) while (wr !== to[0] || wc !== to[1]) {
+          wr += dr; wc += dc;
+          if (set.has(wr + ',' + wc)) {
+            to = [wr, wc];
+            ev.wireKill = true;
+            ev.fired.push({ rule: 'drawWire', side: wireSide, ids: [p.id], data: { kind: 'wireKill', at: to.slice() }, seen: 'all' });
+            break;
           }
         }
+        if (ev.wireKill) break;
       }
-      if (ev.wireStop) {
+      if (ev.wireKill) {
         legal.attack = null;
         move.attack = null;
         ev.to = to.slice();
@@ -2558,6 +2588,10 @@
           if (!p.revealed) reveal(s, p, 'fight');
           const kk = fall(s, p, null, { cause: 'tide', attacked: false });
           fire(s, 'killed', Object.assign({ side: me, result: 'tide', from, to }, kk));
+        } else if (ev.wireKill) {
+          if (!p.revealed) reveal(s, p, 'rule');
+          const kk = fall(s, p, null, { cause: 'wire', attacked: false });
+          fire(s, 'killed', Object.assign({ side: me, result: 'wire', from, to: to.slice() }, kk));
         } else {
           // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
           if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
@@ -3165,6 +3199,6 @@
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
-    makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS,
+    makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireCells,
   };
 });

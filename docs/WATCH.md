@@ -10,7 +10,7 @@
 
 ## Signature — Draw the Wire (G)
 
-Once per fight, free: wire the **empty square between two of your traps** (orthogonal, one square apart). The first horror to cross **stops there and is revealed**. Your pieces cross freely. No damage.
+Once per fight, free: string a **tripwire between two traps** on one row or column. Every **empty square between them** is wired; the line **moves when the traps move**. A horror that steps onto the wire is **destroyed**. Your pieces cross freely. If **either anchor trap** is cleared, the wire is gone.
 
 ## Track — Salvage
 

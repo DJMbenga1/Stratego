@@ -51,7 +51,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 
 ## Wrenhaven Watch: traps forward, salvage
 - **The line advances**: with **salvage parts** in the bag, a mover may take a one-square step and leave a **trap** on the square it left (the bag is public). Your movers may **vault a friendly trap** to attack the piece immediately beyond; the fight is by rank—take the Volume and you win.
-- **Draw the Wire** (G): once a fight, free: string a visible wire across the empty square **between two of your traps**. The first horror to cross it stops there and is revealed; your pieces cross freely. No damage.
+- **Draw the Wire** (G): once a fight, free: string a **tripwire between two traps** on one row or column. Every empty square between them is wired and **moves when the traps move**; a horror that steps onto it is **destroyed**. Yours cross freely. If **either anchor** is cleared, the wire is gone.
 - **Salvage**: after a **won** fight, gain parts for each of your traps the horrors cleared. At rest, **the Trapworks** spends salvage to refit roster traps (Barbed, Creeping, …).
 
 ## Machinist's Works: slow engines, parts, fittings

@@ -833,7 +833,7 @@ test('Watch: lay trap spends salvage from the bag', () => {
   assert.ok(s.pieces.some(p => p.type === 'mine' && p.r === 6 && p.c === 4));
 });
 
-test('Watch: Draw the Wire stops the first horror and reveals it', () => {
+test('Watch: Draw the Wire destroys a horror on the line', () => {
   const s = hand([['mine', 6, 2], ['mine', 6, 4], ['major', 7, 3], ['banner', 7, 7]], [['runner', 2, 3], ['banner', 0, 7]],
     { player: { layLine: true, drawWire: true }, enemy: {} });
   const m0 = s.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
@@ -845,5 +845,32 @@ test('Watch: Draw the Wire stops the first horror and reveals it', () => {
   assert.ok(mv);
   Engine.applyMove(s, mv);
   assert.equal(foe.r, 6);
+  assert.equal(foe.c, 3);
+  assert.ok(!foe.alive);
   assert.ok(foe.revealed);
+});
+
+test('Watch: tripwire spans between anchors and moves with them', () => {
+  const s = hand([['mine', 6, 2], ['mine', 6, 4]], [['banner', 0, 7]],
+    { player: { layLine: true, drawWire: true }, enemy: {} });
+  const mines = s.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { a: mines[0].id, b: mines[1].id, r: 6, c: 3 }));
+  assert.deepEqual(Engine.wireCells(s, 'player'), [[6, 3]]);
+  mines[0].r = 6; mines[0].c = 1;
+  assert.deepEqual(Engine.wireCells(s, 'player').sort((a, b) => a[1] - b[1]), [[6, 2], [6, 3]]);
+});
+
+test('Watch: tripwire breaks when an anchor trap is cleared', () => {
+  const s = hand([['mine', 6, 2], ['mine', 6, 4], ['major', 7, 3], ['banner', 7, 7]], [['sapper', 5, 2], ['banner', 0, 7]],
+    { player: { layLine: true, drawWire: true }, enemy: {} });
+  const mines = s.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { a: mines[0].id, b: mines[1].id, r: 6, c: 3 }));
+  const trap = mines[0];
+  s.turn = 'enemy';
+  const sapper = s.pieces.find(p => p.owner === 'enemy' && p.type === 'sapper');
+  const atk = Engine.movesFor(s, sapper).find(m => m.attack === trap.id);
+  assert.ok(atk);
+  Engine.applyMove(s, atk);
+  assert.ok(!trap.alive);
+  assert.equal(s.memo.player.wire, undefined);
 });

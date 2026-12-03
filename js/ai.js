@@ -1263,6 +1263,25 @@
     const lossMul = t => (hold ? CLOCK.holdLoss : 1) * pressCut * (mendSoon && on('twists') ? TWIST.mendLoss : 1) * (wakeByLoss(t) ? TWIST.wakeLoss : 1);
     const wakeByKill = !!(wake && wake.kind === 'moversLost' && wake.side === opp);
 
+    // Draw the Wire (the Watch): stepping onto the tripwire between two anchor traps is lethal.
+    const WATCH_WIRE = 14;
+    function crossesWatchWire(p, m) {
+      const holder = opp;
+      if (!view.mods[holder] || !view.mods[holder].layLine) return 0;
+      if (!view.memo[holder] || !view.memo[holder].wire) return 0;
+      const cells = Engine.wireCells(view, holder);
+      if (!cells.length) return 0;
+      const set = new Set(cells.map(([r, c]) => r + ',' + c));
+      let wr = p.r, wc = p.c;
+      const dr = Math.sign(m.r - wr) || 0, dc = Math.sign(m.c - wc) || 0;
+      if (!dr && !dc) return 0;
+      while (wr !== m.r || wc !== m.c) {
+        wr += dr; wc += dc;
+        if (set.has(wr + ',' + wc)) return -val(p.type, me) * WATCH_WIRE;
+      }
+      return 0;
+    }
+
     // temper, cunning: the bait (the horrors' own piece, by the plan) stands in front of a hidden 6 or 7 of theirs; once
     // it has fallen, that 6 or 7 strikes whatever stands where it fell. The Lantern's free probes take the bait off.
     const baitOn = tmp === 'cunning' && PL.bait != null && !(ans && ans.noBait);
@@ -1297,7 +1316,7 @@
         const q0 = positional(m.r, m.c, p) - H.pos + here - there + back + noise - eyeCost(m.r, m.c, p);
         if (!P) return q0;
         const st = stayCost(p);
-        const sound = sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + repeats(p, m) + knownUse(p) + baitStep(p, m);
+        const sound = sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + repeats(p, m) + knownUse(p) + baitStep(p, m) + crossesWatchWire(p, m);
         const info = { why: 'quiet' };
         if (st) info.stay = st;
         if (hunter && p.id === hunter.id) info.hunter = true;

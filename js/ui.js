@@ -774,7 +774,7 @@
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
     restraint: ['The Restraint: choose a lit horror to strap down for three turns.'],
-    drawWire: ['Draw the Wire: choose the empty square between two of your traps (orthogonal, one square apart).'],
+    drawWire: ['Draw the Wire: choose any empty square on the line between two traps (same row or column). The wire spans between them and moves when they move.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
   };
   const sigTargets = id => { const g = game(); return g && Engine.canAction(g, 'player', id) ? Engine.ACTIONS[id].targets(Engine.viewFor(g, 'player'), 'player') : []; };
@@ -1583,6 +1583,7 @@
     kennel: ['runner', 'warlord', 'major'],
     asylum: ['runner', 'captain', 'martyr'],
     works: ['captain', 'warlord', 'colonel'],
+    watch: ['mine', 'warlord', 'sapper'],
   };
   let wheelAt = null, wheelDir = 0;
   function wheelIndex() {
@@ -2081,8 +2082,12 @@
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         if (qm && qm.r === r && qm.c === c) cls.push('quick-to');
         if (qFrom && qFrom.r === r && qFrom.c === c) cls.push('quick-from');
-        const wire = g.mods.player.layLine && g.memo && g.memo.player && g.memo.player.wire;
-        if (wire && !wire.used && wire.r === r && wire.c === c) cls.push('watch-wire');
+        if (g.mods.player.layLine && g.memo && g.memo.player && g.memo.player.wire) {
+          for (const [wr, wc] of Engine.wireCells(g, 'player')) if (wr === r && wc === c) cls.push('watch-wire');
+        }
+        if (g.mods.enemy.layLine && g.memo && g.memo.enemy && g.memo.enemy.wire) {
+          for (const [wr, wc] of Engine.wireCells(g, 'enemy')) if (wr === r && wc === c) cls.push('watch-wire');
+        }
         let inner = '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
