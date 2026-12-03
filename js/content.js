@@ -1446,7 +1446,7 @@
       names: { warlord: 'Navvy', captain: 'Foreman', colonel: 'Ganger', major: 'Pitman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Jackdaw', assassin: 'Rat', martyr: 'Exploder', mine: 'Open Shaft' },
       animals: ['runner', 'seer', 'assassin'],
       doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Twice a fight, a 3 digs out shelving beside it (and is revealed). Before each fight, move two walls.' },
-      signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Once a fight, spend your turn to move a piece from beside a wall or water to an empty square beside a different wall or water tile.' },
+      signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Tunnel from one wall or water tile to another. Pick a piece beside the entrance, then a highlighted empty square at the far end. Uses your turn, once per fight.' },
       track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. A relic from 1 win in 3, and from every elite and master.' },
       mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2}, run: { finds: 0.34, findsSure: true , buried: 2},
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
@@ -2350,7 +2350,7 @@
     conscription: 'They counted your 1s and 2s cheaper, for Conscription stands them up again.',
     overhaul: 'They counted your machines cheaper while Overhaul could rebuild one.',
     steel: 'They guarded their Volume closer while Steel was in hand.',
-    shaft: 'They guarded a Volume beside the water closer while the Shaft was open.',
+    shaft: 'They guarded their Volume more closely against The Shaft.',
   };
   /* The temperament as Fight rules says it: its name and clause (a mirror master names what it dreams). */
   function temperSay(t, mirror) {

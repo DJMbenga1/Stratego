@@ -723,7 +723,7 @@
   const SIGS = ['demolish', 'shaft', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul'];
   const SIG_HINT = {
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
-    shaft: ['The Shaft: choose a piece beside a wall or water.', 'The Shaft: choose an empty square beside a different wall or water tile. It costs your turn.'],
+    shaft: ['Choose a piece next to a wall or water.', 'Choose a highlighted square to surface. This ends your turn.'],
     jemmy: ['The Jemmy: choose a piece of yours beside a hidden horror.', 'The Jemmy: choose the lit horror to peek at.'],
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
