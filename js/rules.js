@@ -2900,6 +2900,12 @@
       call(s, ctx, side, fx) { return fearShow(s, side, fx, 1, [], 'rule'); },
     });
 
+    // Add the Standard after ordeals set a mover's fighting rank.
+    defineRule({
+      id: 'gildedStandard',
+      rank: (s, p, t, r) => Math.max(1, r) + Engine.copies(s.mods[p.owner], 'gildedStandard'),
+    });
+
     return Engine;
   };
 });

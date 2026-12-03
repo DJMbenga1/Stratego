@@ -2197,11 +2197,11 @@
       }
       const attacker = Engine.byId(g, ev.pieceId);
       if (ev.attack.result === 'attacker' && attacker?.alive && !g.turned?.ids?.[ev.attack.defenderId]) {
-        const duel = (f.duelPursePaid || 0) < (fx.duelPurse || 0) && INFO[ev.type].rank < INFO[ev.attack.defType].rank;
+        const duel = INFO[ev.type].rank < INFO[ev.attack.defType].rank ? fx.duelPurse || 0 : 0;
         const scavenged = ev.attack.defType === 'mine' ? 3 * Engine.quirkN(g, attacker, 'scavenger') : 0;
-        if (duel) { f.duelPursePaid = (f.duelPursePaid || 0) + 1; reward('duelPurse', 4); }
+        reward('duelPurse', duel);
         reward('scavenger', scavenged);
-        if (duel || scavenged) silver(run, (duel ? 4 : 0) + scavenged);
+        if (duel || scavenged) silver(run, duel + scavenged);
       }
     }
     tally(run, ev.fired);

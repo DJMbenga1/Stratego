@@ -1087,9 +1087,9 @@ test('Content: Duelist’s Purse counts qualifying wins and Scavenger pays for c
   assert.ok(make('p0', 1).fired.some(e => e.rule === 'duelPurse'));
   const second = make('p1', 3);
   assert.equal(second.attack.result, 'attacker');
-  assert.ok(!second.fired.some(e => e.rule === 'duelPurse'));
+  assert.ok(second.fired.some(e => e.rule === 'duelPurse' && e.data.amount === 4));
   assert.ok(make('p2', 5).fired.some(e => e.rule === 'scavenger' && e.data.amount === 6));
-  assert.equal(run.silver, silver + 10);
+  assert.equal(run.silver, silver + 14);
 });
 
 test('Content: Mercy Ledger pays on the first draw-back and Unshaken reduces base toll', () => {
@@ -1136,4 +1136,42 @@ test('Content: Field Baton promotes the roster piece that captured the Volume tw
   const result = Run.endFight(run);
   assert.equal(result.promoted.length, 2);
   assert.equal(unit.type, 'captain');
+});
+
+test('Gilded Standard raises fighting ranks and concedes ties despite faction and ability claims', () => {
+  const gilded = C.relicEffects(['gilded_standard', 'iron_resolve', 'iron_resolve', 'iron_resolve']).mods;
+  const s = hand([['major', 5, 1], ['major', 5, 3], ['banner', 7, 7]],
+    [['colonel', 4, 1], ['colonel', 4, 3], ['runner', 1, 0], ['banner', 0, 7]],
+    { player: { ...gilded, formation: true } });
+  const p = byId(s, 'p0'), q = byId(s, 'e0');
+  byId(s, 'p1').c = 2;
+  p.quirks = ['steady', 'steady', 'slayer', 'slayer', 'slayer'];
+  show(s, 'p0'); show(s, 'e0');
+  assert.equal(Engine.rankOf(s, p), 5);
+  assert.equal(Engine.INFO[p.type].rank, 4);
+  const player = view(s, 'player');
+  assert.equal(Deduce.attackOdds(p.type, { colonel: 1 }, Engine.fightOpts(player, p.id, q.id)).lose, 1);
+  assert.equal(AI.estimate(view(s, 'enemy'), q.id, p.id), 1);
+
+  const attack = Engine.explain('major', 'colonel', Engine.fightOpts(s, p, q));
+  const defense = Engine.explain('colonel', 'major', Engine.fightOpts(s, q, p));
+  assert.deepEqual(attack, { result: 'defender', by: ['gildedStandard'] });
+  assert.deepEqual(defense, { result: 'attacker', by: ['gildedStandard'] });
+  const ev = Engine.applyMove(s, { pieceId: p.id, r: 4, c: 1 });
+  assert.equal(ev.attack.result, 'defender');
+  assert.match(C.clashBy(ev.attack.by, { attSide: 'player', result: ev.attack.result })[0], /bearer’s side loses the tie/);
+});
+
+test('Gilded Standard stacks through the Twin Glass and keeps the combat exceptions', () => {
+  const mods = C.relicEffects(['gilded_standard', 'gilded_standard', 'twin_glass']).mods;
+  assert.equal(mods.gildedStandard, 4);
+  const s = hand([['major', 5, 1], ['sapper', 5, 3], ['banner', 7, 7]],
+    [['warlord', 4, 1], ['mine', 4, 3], ['assassin', 1, 0], ['banner', 0, 7]], { player: mods });
+  const major = byId(s, 'p0'), sapper = byId(s, 'p1'), trap = byId(s, 'e1'), assassin = byId(s, 'e2');
+  assert.equal(Engine.rankOf(s, major), 8);
+  assert.equal(Engine.resolve(s, major, byId(s, 'e0')), 'attacker');
+  assert.equal(Engine.resolve(s, sapper, trap), 'attacker');
+  assert.equal(Engine.resolve(s, major, trap), 'defender');
+  assert.equal(Engine.resolve(s, major, byId(s, 'e3')), 'capture');
+  assert.equal(Engine.resolve(s, assassin, major), 'attacker', 'the first strike still works against fighting ranks 7 and above');
 });

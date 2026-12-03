@@ -1876,6 +1876,12 @@
 
   const contentPal = { a: '#15141d', b: '#5b4140', c: '#94644b', d: '#d8a860', e: '#f3d58f', f: '#fff0c4', g: '#36495b', h: '#6b8996', i: '#a8bdb7', j: '#6b3a48', k: '#b86b6e', l: '#dca18a', m: '#5e4b74', n: '#a77699' };
   for (const [id, rows] of Object.entries({
+    r_gilded_standard: [
+      '................', '......ee........', '......ed........', '...aaaaaa.......',
+      '...acddda.......', '...acjjda.......', '...ackkja.......', '...ackjka.......',
+      '...ackjka.......', '...acjjja.......', '...adaada.......', '...aa..aa.......',
+      '......dc........', '......dc........', '.....aaa........', '................',
+    ],
     r_surveyors_pegs: [
       '................', '................', '...........aa...', '....aaa..aadffa.',
       '..aaceea.affdda.', '..aeecca..akeda.', '..acccca.kkjjda.', '...ekkkkkjjcda..',

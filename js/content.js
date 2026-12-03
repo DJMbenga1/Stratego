@@ -78,7 +78,13 @@
     const winsTies = tieRule(MS), losesTies = tieRule(MO);
     const tie = winsTies && losesTies ? `Ties with a ${r}: both fall (both sides win ties).` : winsTies ? `Wins against a ${r}.` : losesTies ? `Loses to a ${r} as well.` : `Ties with a ${r}: both fall.`;
     const TOP = Engine.TOP_RANK;
-    if (r === TOP) out.push(`Beats every rank below ${TOP}. ${tie}`);
+    const standardOverrides = !!MS.gildedStandard !== !!MO.gildedStandard;
+    if (MS.gildedStandard || MO.gildedStandard) {
+      const own = Engine.copies(MS, 'gildedStandard'), foe = Engine.copies(MO, 'gildedStandard');
+      if (own) out.push(`The Gilded Standard: fights ${own === 1 ? 'one rank' : own + ' ranks'} higher.`);
+      if (foe) out.push(`The opposing Gilded Standard raises each opposing mover by ${foe === 1 ? 'one rank' : foe + ' ranks'}.`);
+      if (standardOverrides) out.push(own ? 'Loses ties, even with a rule that normally wins them.' : 'Wins ties against the side holding the Standard.');
+    } else if (r === TOP) out.push(`Beats every rank below ${TOP}. ${tie}`);
     else out.push(`${below ? `Beats ${below}. ` : ''}${tie} Loses to ${r === TOP - 1 ? `a ${TOP}` : `rank ${r + 1} and above`}.`);
     if (type === 'warlord') out.push(MS.engineFive ? `${yours ? 'A machine: n' : 'N'}o 1 can destroy it, by attacking it or by falling to it. It moves only on odd-numbered turns, unless nothing of ${yours ? 'yours' : 'theirs'} but a ${yours ? Engine.TOP_RANK : name('enemy', 'warlord')} can move.` : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
     if (MS.engines && MS.engines.indexOf(type) >= 0 && type !== 'warlord') out.push(`${yours ? 'An engine: n' : 'N'}o 1 can destroy it, and a martyr does not take it down. It moves only on odd-numbered turns, unless nothing else of ${yours ? 'yours' : 'theirs'} can move.`);
@@ -93,15 +99,15 @@
     else if (type === 'sapper' && MS.sapperWithdraw) out.push('Once a fight, if its attack would lose, it draws back instead.');
     if (yours && MS.lanternBack) out.push(`Bull’s-eye Lantern: if its attack would lose, it draws back instead. The first draw-back each fight is free; each after it costs ${LANTERN_SANITY} sanity.`);
     if (!yours && MS.anyWithdraw) out.push(`${MS.anyWithdraw === 1 ? 'Once' : MS.anyWithdraw === 2 ? 'Twice' : MS.anyWithdraw + ' times'} a fight, shared by all the horrors (and besides a Listener’s own), an attack that would lose draws back instead.`);
-    if (MS.formation) out.push(`Wins tied fights when another of ${its} pieces stands beside it, unless the other piece wins ties too.`);
-    if (MO.formation) out.push(`Loses tied fights to ${yours ? 'a horror' : 'a piece of yours'} with another of ${yours ? 'its' : 'yours'} beside it, unless it wins ties too.`);
-    if (dog) out.push(yours ? 'Wins tied fights when it attacks beside another of your dogs.' : `Wins tied fights when it attacks beside another of its ${MS.pack.map(t => plural('enemy', t)).join(' or ')}.`);
+    if (MS.formation && !standardOverrides) out.push(`Wins tied fights when another of ${its} pieces stands beside it, unless the other piece wins ties too.`);
+    if (MO.formation && !standardOverrides) out.push(`Loses tied fights to ${yours ? 'a horror' : 'a piece of yours'} with another of ${yours ? 'its' : 'yours'} beside it, unless it wins ties too.`);
+    if (dog && !standardOverrides) out.push(yours ? 'Wins tied fights when it attacks beside another of your dogs.' : `Wins tied fights when it attacks beside another of its ${MS.pack.map(t => plural('enemy', t)).join(' or ')}.`);
     if (MS.tunnel) out.push('Can tunnel under one square of shelving, water or rock (never an Eye) to the open square beyond.');
     if (yours && MS.underdogs && (r === 1 || r === 2)) out.push('Underdogs: attacking a horror that another of your pieces already stands beside, it fights as one rank higher.');
     if (!yours && MP.holdDown && I.mover) out.push('Held down: with two or more of your pieces beside it, it cannot step away; it may still attack.');
     if (type === 'sapper' && yours && MS.demolish) out.push(`Pick and shovel: ${MS.demolish === 1 ? 'once' : MS.demolish === 2 ? 'twice' : MS.demolish + ' times'} a fight, instead of moving, it may knock down a square of shelving, water or rock beside it, for the fight. It is revealed itself.`);
-    if (MS.pincer) out.push(`Pincer: wins a tied fight it starts when another of ${yours ? 'your pieces' : 'its pieces'} stands just beyond the ${yours ? 'horror' : 'piece'} it attacks, in the line of the attack.`);
-    if (MO.pincer) out.push(`Loses a tied fight to ${yours ? 'a horror' : 'a piece of yours'} that attacks it with another of ${yours ? 'its' : 'yours'} standing just beyond it, in the line of the attack (Pincer).`);
+    if (MS.pincer && !standardOverrides) out.push(`Pincer: wins a tied fight it starts when another of ${yours ? 'your pieces' : 'its pieces'} stands just beyond the ${yours ? 'horror' : 'piece'} it attacks, in the line of the attack.`);
+    if (MO.pincer && !standardOverrides) out.push(`Loses a tied fight to ${yours ? 'a horror' : 'a piece of yours'} that attacks it with another of ${yours ? 'its' : 'yours'} standing just beyond it, in the line of the attack (Pincer).`);
     if (r === 1 && MS.softShoes) out.push(`Soft Shoes: its two squares cross an empty square, and it can attack at the end. A two-square move marks it only as a runner or a 1.`);
     if (type === 'sapper' && MS.survey) out.push(`Deep Reconnaissance: once a fight, instead of moving, it may survey: ${yours ? 'you learn' : 'the horrors learn'} how many traps stand in each of ${yours ? 'their' : 'your'} two rows. It is revealed itself.`);
     if (type === 'runner' && MS.scoutReport) out.push(`Scout Report: for each one fielded, ${yours ? 'you pick a hidden horror in their' : 'they pick a hidden piece in your'} front row at placement, and learn as the fight starts whether it is rank 4 or higher.`);
@@ -290,26 +296,44 @@
     surveyors_pegs: { name: 'Surveyor’s Pegs', icon: 'r_surveyors_pegs', rarity: 'uncommon', price: 95, tags: ['fort', 'trap'],
       text: 'During setup, place one of your fielded traps on an empty square in the middle rows. It starts face up.',
       mods: { forwardTraps: 1 },
+      works: 'The Watch’s traps can guard the middle rows from the first turn.', against: 'Revealed traps can be avoided or cleared by sappers.',
+      links: { with: ['p:watch', 'u:mine'], against: [] },
       stack: { kind: 'add', line: n => `Surveyor’s Pegs x${n}: place up to ${n} fielded traps in the middle rows. They start face up.` } },
-    spare_wick: { name: 'The Spare Wick', icon: 'r_spare_wick', rarity: 'common', price: 60, tags: ['sanity'],
+    spare_wick: { name: 'The Spare Wick', icon: 'r_spare_wick', rarity: 'common', price: 60, tags: ['attrition'],
       text: 'Recover 2 sanity after the first Unknown room you resolve on each floor.',
       run: { eventWick: 2 },
+      works: 'Take an Unknown room when you have sanity to recover.', against: 'Floors where you skip Unknown rooms.',
+      links: { with: [], against: [] },
       stack: { kind: 'add', line: n => `The Spare Wick x${n}: recover ${2 * n} sanity after the first Unknown room you resolve on each floor.` } },
-    duelists_purse: { name: 'Duelist’s Purse', icon: 'r_duelists_purse', rarity: 'uncommon', price: 90, tags: ['silver', 'attrition'],
-      text: 'Once a fight, earn 4 silver when one of your pieces attacks and defeats a higher printed rank without falling.',
-      run: { duelPurse: 1 },
-      stack: { kind: 'add', line: n => `Duelist’s Purse x${n}: up to ${n} times a fight, earn 4 silver for attacking and defeating a higher printed rank without falling.` } },
-    counterseal: { name: 'The Counterseal', icon: 'r_counterseal', rarity: 'rare', price: 120, floorMin: 2, tags: ['sanity', 'silver'],
+    duelists_purse: { name: 'Duelist’s Purse', icon: 'r_duelists_purse', rarity: 'uncommon', price: 90, tags: ['flank', 'attrition'],
+      text: 'Earn 4 silver whenever one of your pieces attacks and defeats a higher printed rank without falling.',
+      run: { duelPurse: 4 },
+      works: 'Burglars and Giant-killers can bring down much higher ranks on attack.', against: 'Trades and defending victories pay no bounty.',
+      links: { with: ['u:assassin', 'q:slayer', 'silver_dagger'], against: [] },
+      stack: { kind: 'add', line: n => `Duelist’s Purse x${n}: earn ${4 * n} silver whenever one of your pieces attacks and defeats a higher printed rank without falling.` } },
+    counterseal: { name: 'The Counterseal', icon: 'r_counterseal', rarity: 'rare', price: 120, floorMin: 2, tags: ['attrition'],
       text: 'At each trader, recover 3 sanity after buying your first relic.',
       run: { relicPurchaseHeal: 3 },
+      works: 'Spend silver earned from Duelist’s Purse on a relic when you need sanity.', against: 'A visit where you buy only provisions.',
+      links: { with: ['duelists_purse'], against: [] },
       stack: { kind: 'add', line: n => `The Counterseal x${n}: recover ${3 * n} sanity after your first relic purchase at each trader.` } },
-    mercy_ledger: { name: 'Mercy Ledger', icon: 'r_mercy_ledger', rarity: 'rare', price: 125, floorMin: 2, tags: ['sanity', 'probe'],
+    mercy_ledger: { name: 'Mercy Ledger', icon: 'r_mercy_ledger', rarity: 'rare', price: 125, floorMin: 2, tags: ['probe', 'attrition'],
       text: 'Recover 2 sanity the first time one of your pieces draws back from an attack each fight.',
       run: { retreatHeal: 2 },
+      works: 'Seers, Wary pieces and the Bull’s-eye Lantern can all draw back from a losing attack.', against: 'No Retreat prevents the draw-back and the recovery.',
+      links: { with: ['u:seer', 'q:wary', 'lantern'], against: [] },
       stack: { kind: 'add', line: n => `Mercy Ledger x${n}: recover ${2 * n} sanity on your first draw-back each fight.` } },
+    gilded_standard: { name: 'The Gilded Standard', icon: 'r_gilded_standard', rarity: 'legendary', price: 190, tags: ['elite', 'attrition'],
+      text: 'Your movers fight one rank higher. The horrors win every tied fight, even against a rule that would give you the tie.',
+      mods: { gildedStandard: 1 },
+      works: 'The Twin Glass adds another rank. A Veteran can fight above the usual rank seven.', against: 'Overrides the Flanders Medal, Pincer, Steady, Rally and the Grand Army’s formation.',
+      links: { with: ['twin_glass', 'u:warlord'], against: ['iron_resolve', 'pincer', 'q:steady', 'q:rally', 'p:grandarmy'] },
+      stack: { kind: 'add', line: n => `The Gilded Standard x${n}: your movers fight ${n} ranks higher. The horrors win every tie and override your tie-winning rules.` } },
     field_baton: { name: 'The Field Baton', icon: 'r_field_baton', rarity: 'legendary', price: 185, tags: ['elite', 'tempo'],
       text: 'When one of your roster pieces captures the Volume, it earns a promotion.',
       run: { capturePromote: 1 },
+      works: 'A Terrier can reach the Volume from far away when a lane opens.', against: 'Summoned pieces and pieces at the top of their rank line cannot be promoted.',
+      links: { with: ['u:runner'], against: [] },
       stack: { kind: 'add', line: n => `The Field Baton x${n}: a roster piece that captures the Volume earns up to ${n} promotions.` } },
 
     unburnt_margin: { name: 'The Unburnt Margin', icon: 'r_unburnt_margin', rarity: 'rare', price: 125, floorMin: 3, tags: ['tempo'],
@@ -1919,6 +1943,7 @@
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
   const RULE_ICON = {
+    gildedStandard: 'r_gilded_standard',
     forwardTraps: 'r_surveyors_pegs', groundreader: 'q_groundreader', duelPurse: 'r_duelists_purse', retreatHeal: 'r_mercy_ledger', scavenger: 'q_scavenger',
     forward: 'act_forward', steel: 'act_steel', orders: 'act_orders',
     lay: 'act_lay', demolish: 'act_demolish', shaft: 'act_shaft',
@@ -1974,6 +1999,7 @@
       const S = {
         trueName: () => ctx.result === 'attacker' ? 'The name was true.' : 'The name was wrong.',
         exception: () => `The exception: a 1 that attacks the 7 strikes it down.`,
+        gildedStandard: () => 'The Gilded Standard: the bearer’s side loses the tie.',
         formation: () => `${named('Formation')}: ${w} piece with a friend beside it won the tie.`,
         rally: () => `Rallying: ${w} piece beside a Rallying piece won the tie.`,
         pincer: () => `${named('Pincer')}: ${w} piece won the tie, with a friend just beyond its foe.`,
@@ -2013,7 +2039,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = {forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
+  const RULE_NAMES = { gildedStandard: 'The Gilded Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   for (const [id, rite] of Object.entries(RITES)) {
     RULE_NAMES[id] = rite.name;
@@ -2040,6 +2066,7 @@
     seize: 'i_sanity', tidepool: 'i_rite', buyoff: 'i_silver', memory: 'i_star', burrow: 'act_burrow', couple: 'i_gear', train: 'i_gear',
   });
   const RULE_TIPS = {
+    gildedStandard: 'The Gilded Standard adds one fighting rank per copy to each of your movers. Compare the adjusted ranks. Any tie goes to the horrors, even if your faction or an ability normally wins it.',
     pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
     breakthrough: 'Breakthrough: after a piece destroys an enemy by attacking, it may step one square to an empty square, or stay. A piece that steps stays face up. Twice a fight at one copy, and twice that again for each copy. Chain of Command, if you hold it, comes after the step.',
     chain: 'Chain of Command: when a piece destroys an enemy by attacking, another piece that has not moved this turn may move at once. It may attack only a revealed piece, never the Volume. Three links a fight at one copy. One copy allows three moves in a turn; each copy past the first allows one more.',

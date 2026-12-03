@@ -87,6 +87,7 @@
     masks: 0,               // disguises free at deployment
     maskDebt: false,        // more disguises than masks may be worn, each paid for by a piece shown (A Borrowed Face; a flag at any count)
     tiesWin: 0,             // this side wins tied fights (Flanders Medal; a master's doctrine)
+    gildedStandard: 0,      // movers fight higher and concede ties to the other side
     captainTies: false,     // this side's captains win tied fights
     warlordTies: false,     // this side's warlords win tied fights
     mirror: 0,              // an Eye in the Wall cannot see this side's pieces (Hand Mirror)
@@ -2155,10 +2156,12 @@
     const aN = o.attN || listCounts(o.attQuirks), dN = o.defN || listCounts(o.defQuirks);
     // The lists, for what is a switch at any count (a Boiler makes an engine: isEngine).
     const aq = o.attQuirks || [], dq = o.defQuirks || [];
-    // The ranks the two fight at (the ordeals' rank hook, docs/ORDEALS.md D-rank): the printed ones unless fightOpts
-    // carried a table. Jobs stay with the kind: the 3 clears traps, the martyr takes its killer.
-    const RA = o.attRanks && o.attRanks[att] != null ? o.attRanks[att] : INFO[att].rank;
-    const RD = o.defRanks && o.defRanks[def] != null ? o.defRanks[def] : INFO[def].rank;
+    // fightOpts carries the adjusted fighting ranks. Direct calls have printed ranks and the Standard's flat bonus.
+    // Jobs stay with the kind: the 3 clears traps, the martyr takes its killer.
+    const gildedA = am.gildedStandard ? copies(am, 'gildedStandard') : 0;
+    const gildedD = dm.gildedStandard ? copies(dm, 'gildedStandard') : 0;
+    const RA = o.attRanks?.[att] ?? (INFO[att].rank + (INFO[att].mover ? gildedA : 0));
+    const RD = o.defRanks?.[def] ?? (INFO[def].rank + (INFO[def].mover ? gildedD : 0));
     // The Brand (docs/ORDEALS.md 3.6): a branded kind has lost its rank's work (and, in fightOpts, its abilities).
     const aBr = branded(am, att), dBr = branded(dm, def);
     // The strike: a 1 of the assassin kind attacking a piece that fights at 7 or more (with no rank bent, the 7 alone).
@@ -2232,7 +2235,14 @@
     // Close Quarters' 'both' (ranks one apart) is not a tie, so no tie claim overturns it (docs/ORDEALS.md 3.15).
     const preClose = r;
     stage('close');
-    if (r === 'both' && preClose === 'both') {
+    const tied = r === 'both' && preClose === 'both';
+    const equalRanks = INFO[att].mover && dMover && ra === rd;
+    if ((tied || equalRanks) && !!gildedA !== !!gildedD) {
+      const winner = gildedA ? 'defender' : 'attacker';
+      // A strike can turn equal ranks into a win before tie claims are counted. The Standard takes precedence.
+      if (equalRanks && r !== winner && by) by.length = 0;
+      set(winner, 'gildedStandard');
+    } else if (tied) {
       const aT = tieClaim(am, att, aN, o.attSteady, o.attTie), aBy = TIE_BY;
       const dT = tieClaim(dm, def, dN, o.defSteady, o.defTie), dBy = TIE_BY;
       if (aT > dT) set('attacker', aBy);

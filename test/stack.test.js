@@ -354,9 +354,12 @@ test('the fade: STACK_FADE is 0.8; a Lantern held twice is offered 0.64 as often
 test('the fade reaches the rarity: a held legendary is offered 0.8 as often a copy on the master\'s card, another legendary halves, and nothing held keeps today\'s odds', () => {
   const N = 8000;
   const rate = (held, id) => {
+    // Sample independent starting states so the rarity roll and the card roll do not correlate across seeds.
+    const rng = Engine.makeRng(73);
     let n = 0;
     for (let s = 1; s <= N; s++) {
       const r = fresh(s, 'grandarmy', 5);
+      r.rngState = Math.floor(rng() * 0x100000000);
       if (held) r.relics.push(held);
       if (Run.relicDraw(r, 'master3', { rarity: 'legendary', keepShare: true }) === id) n++;
     }
