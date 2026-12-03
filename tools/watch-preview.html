@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Wrenhaven Watch — sprite draft</title>
+<style>
+  body { margin: 0; padding: 16px; background: #0d0b12; color: #ece3c8; font: 15px/1.4 Jersey, system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { max-width: 52em; color: #c2b597; }
+  section { margin: 24px 0; }
+  .row { margin: 12px 0; }
+  .row h2 { font-size: 14px; color: #857b6c; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 8px; }
+  .cell { display: inline-block; vertical-align: top; margin: 4px 8px 12px 0; text-align: center; }
+  canvas { background: #353042; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+  .name { font-size: 12px; }
+</style>
+<h1>Wrenhaven Watch — draft sprites</h1>
+<p>Proposal art in <code>js/art-watch-draft.js</code>. Production port: <code>node tools/port-wrenhaven.js</code> after Wrenhaven checkout (see <code>PARTIES.watch</code>). Design: <code>docs/WATCH.md</code>.</p>
+<div id="root"></div>
+<script src="../js/art-wrenhaven.js"></script>
+<script src="../js/art-watch-draft.js"></script>
+<script>
+const SCALE = 3;
+const DATA = [
+  { label: 'The Watch (draft)', items: [
+    ['7 Captain', 'dw_watch_warlord'],
+    ['3 Sawyer', 'dw_watch_sapper'],
+    ['4 Beadle (watcher)', 'dw_watch_major'],
+    ['martyr Bollard', 'dw_watch_martyr'],
+    ['mine Man-trap', 'dw_watch_mine'],
+    ['Watchman boss ref', 'b_watchman'],
+  ]},
+  { label: 'Trap & 7 silhouettes elsewhere', items: [
+    ['Grand Army 7', 'pp_grandarmy_warlord'],
+    ['Kennel trap', 'pp_kennel_mine'],
+    ['Burglars bell-wire', 'pp_burglars_mine'],
+    ['Dig open shaft', 'pp_dig_mine'],
+    ['Asylum door', 'pp_asylum_mine'],
+    ['Works boiler', 'pp_works_mine'],
+  ]},
+];
+const D = (self.FD && self.FD.SpriteData) || {};
+const root = document.getElementById('root');
+
+function draw(def, black) {
+  const w = def.w, h = def.h, rows = def.rows, pal = def.pal, outline = def.outline;
+  const c = document.createElement('canvas');
+  c.width = w * SCALE; c.height = h * SCALE;
+  const g = c.getContext('2d');
+  const at = (x, y) => {
+    const ch = (rows[y] || '')[x];
+    if (!ch || ch === '.' || ch === ' ') return null;
+    return pal[ch] || '#ff00ff';
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let col = at(x, y);
+    if (!col && outline && !black && [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => {
+      const nx = x + dx, ny = y + dy;
+      return nx >= 0 && nx < w && ny >= 0 && ny < h && at(nx, ny);
+    })) col = outline;
+    if (!col) continue;
+    g.fillStyle = black ? '#000' : col;
+    g.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
+  }
+  return c;
+}
+
+for (const row of DATA) {
+  const sec = document.createElement('section');
+  sec.className = 'row';
+  sec.innerHTML = '<h2>' + row.label + '</h2>';
+  for (const [label, id] of row.items) {
+    const def = D[id];
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    if (!def) {
+      cell.innerHTML = '<div class="name">' + label + ' (missing ' + id + ')</div>';
+    } else {
+      cell.appendChild(draw(def, false));
+      const sil = draw(def, true);
+      sil.style.opacity = '0.35';
+      sil.style.marginTop = '2px';
+      cell.appendChild(sil);
+      const cap = document.createElement('div');
+      cap.className = 'name';
+      cap.textContent = label;
+      cell.appendChild(cap);
+    }
+    sec.appendChild(cell);
+  }
+  root.appendChild(sec);
+}
+</script>

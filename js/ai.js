@@ -470,7 +470,7 @@
     }
     k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]) + (view.ruled ? JSON.stringify(view.ruled) : '') + '|sale' + (view.sales || 0);
     const m = view.mods[opp] || {};
-    k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(Engine.modsWithNails(view, opp))) + '|' + Engine.staticSteps(m) + (m.ord_brand ? '|b' + JSON.stringify(m.ord_brand) : '') + (view.nailed && view.nailed.length ? JSON.stringify(view.nailed) : '');
+    k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(m)) + '|' + Engine.staticSteps(m) + (m.ord_brand ? '|b' + JSON.stringify(m.ord_brand) : '') + (view.burrow && view.burrow.length ? JSON.stringify(view.burrow) : '');
     return k;
   }
   function beliefs(view) {

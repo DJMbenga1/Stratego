@@ -171,7 +171,7 @@
     stackMax: 0,            // dogs that may share a square, the top one included (the Kennel; 0 is one)
     memory: false,          // a veteran's kills of a horror kind are remembered (the Grand Army)
     knownRanks: null,       // horror kinds that start face up, from earlier in the descent
-    nail: false,            // a relic may be nailed to a wall at placement (the Dig)
+    burrow: false,          // a 3 opens two mouths on shelving or water; either side may step through (the Dig)
     train: false,           // four engines may be coupled into one train at placement (the Works)
   };
 
@@ -306,7 +306,7 @@
       ruleRng: (((cfg.seed >>> 0) || 1234567) ^ 0x5bd1e995) >>> 0 || 1, // the rules' own dice, so nextRand sequences do not shift
       pieces: [],
       pools: [],           // the Order's flood: { r, c, owner, pieceId, fresh } (not lakes; public)
-      nailed: [],          // the Dig's nailed relics: { side, id, r, c, mods } (public)
+      burrow: [],          // the Dig's mouths, [r, c] then [r, c]: open once both stand on shelving (public)
       sanity: cfg.sanity || null,   // { n, max } while a descent is in the fight; the gates read it live
       silver: cfg.silver || 0,
       phase: 'deploy',     // deploy | battle | over
@@ -326,7 +326,8 @@
     if (!w.when || WAKE_WHEN.indexOf(w.when.kind) < 0) throw new Error('A wake needs a trigger: ' + JSON.stringify(w.when));
     if (WAKE_BURSTS.indexOf(w.burst) < 0) throw new Error('No such burst: ' + w.burst);
     return JSON.parse(JSON.stringify({ side: w.side || 'enemy', when: w.when, burst: w.burst, twists: w.twists || [],
-      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null, notBefore: w.notBefore || undefined }));
+      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null, notBefore: w.notBefore || undefined,
+      lightHalf: w.lightHalf || undefined }));
   }
 
   function nextRand(s) {
@@ -438,73 +439,25 @@
     forget(s, [next.id]);
     return next;
   }
-  /* Fight mods of one piece: its side's, plus a nailed relic's while it stands beside that wall. */
+  /* Fight mods of one piece: its side's. */
   function pieceMods(s, p) {
-    const base = (s.mods && p && s.mods[p.owner]) || MOD_DEFAULTS;
-    if (!p || !s.nailed || !s.nailed.length) return base;
-    let extra = null;
-    for (const n of s.nailed) {
-      if (!n || n.side !== p.owner) continue;
-      if (Math.abs(n.r - p.r) + Math.abs(n.c - p.c) !== 1) continue;
-      extra = Object.assign(extra || {}, n.mods);
-    }
-    if (!extra) return base;
-    const out = Object.assign({}, base);
-    for (const k of Object.keys(extra)) {
-      const v = extra[k];
-      if (typeof v === 'number') out[k] = Math.min(MANY, (typeof out[k] === 'number' ? out[k] : 0) + v);
-      else if (v && !out[k]) out[k] = v;
-    }
-    return out;
+    return (s.mods && p && s.mods[p.owner]) || MOD_DEFAULTS;
   }
-  /* The side's mods plus every nailed relic of its, for pencil marks: a two-square step beside a nailed pair of
-   * shoes may be a 1, and a mark that forgot the nail would rule that 1 out. Extra candidates are allowed. */
-  function modsWithNails(s, side) {
-    const base = (s.mods && s.mods[side]) || MOD_DEFAULTS;
-    if (!s.nailed || !s.nailed.length) return base;
-    let extra = null;
-    for (const n of s.nailed) if (n && n.side === side) extra = Object.assign(extra || {}, n.mods);
-    if (!extra) return base;
-    const out = Object.assign({}, base);
-    for (const k of Object.keys(extra)) {
-      const v = extra[k];
-      if (typeof v === 'number') out[k] = Math.min(MANY, (typeof out[k] === 'number' ? out[k] : 0) + v);
-    }
-    return out;
+  /* The Dig's burrow, once both mouths still stand on shelving or water. A cleared mouth breaks it. */
+  function burrowPair(s) {
+    const b = s.burrow;
+    if (!b || b.length < 2) return null;
+    const a = b[0], c = b[1];
+    if (!a || !c || !isLake(s, a[0], a[1]) || !isLake(s, c[0], c[1])) return null;
+    return [a, c];
   }
-  function takeNail(s, side, nail) {
-    if (!nail || nail.id == null || !inBounds(s, nail.r, nail.c) || !isLake(s, nail.r, nail.c)) return false;
-    if ((s.eyes || []).some(([r, c]) => r === nail.r && c === nail.c)) return false;
-    const src = nail.mods || {};
-    if (src.twinGlass || src.copyingPress) return false;
-    const mods = {};
-    for (const k of Object.keys(src)) {
-      if (k === 'relicMult' || k === 'abilityMult' || k === 'twinGlass' || k === 'copyingPress') continue;
-      const v = src[k];
-      if (typeof v === 'number' || v) mods[k] = v;
-    }
-    if (!Object.keys(mods).length) return false;
-    s.nailed = s.nailed || [];
-    const prev = s.nailed.find(n => n.side === side && n.id === nail.id);
-    if (prev) unnail(s, prev);
-    s.nailed.push({ side, id: nail.id, r: nail.r, c: nail.c, mods });
-    const m = s.mods[side];
-    for (const k of Object.keys(mods)) {
-      const v = mods[k];
-      if (typeof v === 'number' && typeof m[k] === 'number') m[k] = Math.max(0, m[k] - v);
-      if (s.uses && s.uses[side] && typeof s.uses[side][k] === 'number' && typeof v === 'number') s.uses[side][k] = Math.max(0, s.uses[side][k] - v);
-    }
-    return true;
-  }
-  function unnail(s, n) {
-    s.nailed = (s.nailed || []).filter(x => x !== n);
-    const m = s.mods[n.side];
-    if (!m) return;
-    for (const k of Object.keys(n.mods || {})) {
-      const v = n.mods[k];
-      if (typeof v === 'number' && typeof m[k] === 'number') m[k] += v;
-      if (s.uses && s.uses[n.side] && typeof s.uses[n.side][k] === 'number' && typeof v === 'number') s.uses[n.side][k] += v;
-    }
+  /* The other mouth, when (r, c) is one of them. */
+  function burrowOther(s, r, c) {
+    const pair = burrowPair(s);
+    if (!pair) return null;
+    if (pair[0][0] === r && pair[0][1] === c) return pair[1];
+    if (pair[1][0] === r && pair[1][1] === c) return pair[0];
+    return null;
   }
   /* A hidden horror bought for this fight. It changes sides at once and stays face down: the army counts wait
    * until it is revealed, so the other horrors' pencil marks do not lose its kind early. */
@@ -748,7 +701,7 @@
     if (!s.ruled) s.ruled = two(() => ({}));
     if (!s.ruledWhy) s.ruledWhy = two(() => ({}));
     if (!s.pools) s.pools = [];
-    if (!s.nailed) s.nailed = [];
+    if (!s.burrow) s.burrow = [];
     return s;
   }
   /* The rules' own dice (s.ruleRng), so twists, raises and shuffles keep their nextRand sequence. */
@@ -1537,9 +1490,9 @@
       fillUses(s);
       for (const side of ['player', 'enemy']) s.strength[side] = strengthOf(s, side);
       // A wake on half of a kind ("half its Drowned") counts how many of that kind stood as the fight began.
-      if (s.wake && s.wake.when.kind === 'fallen' && s.wake.when.half && !s.wake.need) {
+      if (s.wake && s.wake.when.kind === 'fallen' && s.wake.when.half && (!s.wake.need || s.wake.lightHalf)) {
         const n = s.pieces.filter(p => p.owner === s.wake.side && p.type === s.wake.when.type).length;
-        s.wake.need = Math.max(1, Math.ceil(n / 2));
+        s.wake.need = Math.max(1, Math.ceil(n / 2) - (s.wake.lightHalf || 0));
       }
       const from = ev.fired.length;
       fire(s, 'fightStart', { side: 'player' });
@@ -1914,6 +1867,19 @@
         const q = pieceAt(s, r2, c2);
         if (!q) out.push({ pieceId: p.id, r: r2, c: c2, attack: null, tunnel: true });
         else if (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner')) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, tunnel: true });
+      }
+    }
+    // The Dig's burrow: step into a mouth and come out the far side of the other, still one square to the other side.
+    // Either army may. The way you entered is the way you leave.
+    if (INFO[p.type].mover && burrowPair(s)) {
+      for (const [dr, dc] of DIRS) {
+        const other = burrowOther(s, p.r + dr, p.c + dc);
+        if (!other) continue;
+        const r = other[0] + dr, c = other[1] + dc;
+        if (!inBounds(s, r, c) || isLake(s, r, c) || (r === p.r && c === p.c)) continue;
+        const q = pieceAt(s, r, c);
+        if (!q) out.push({ pieceId: p.id, r, c, attack: null, burrow: true });
+        else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r, c, attack: q.id, burrow: true });
       }
     }
     const gills = !brandT && hasQuirk(p, 'gills');
@@ -2458,9 +2424,9 @@
       // Where a side's pack walks two squares, any two-square step of that side reads the same way, runners'
       // included, or a runner going exactly two would give itself away against the dogs.
       const pk = s.mods[me].pack, span = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
-      const packStep = !legal.tunnel && !legal.diagonal && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
-      const dist = legal.tunnel || legal.diagonal || packStep ? 1 : span;
-      ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.packStep = !!packStep;
+      const packStep = !legal.tunnel && !legal.burrow && !legal.diagonal && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
+      const dist = legal.tunnel || legal.burrow || legal.diagonal || packStep ? 1 : span;
+      ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.burrow = !!legal.burrow; ev.packStep = !!packStep;
       p.moved = true;
       const steamed = (p.steam || 0) >= STEAM_FULL && s.mods[me].steam && isEngine(s.mods[me], p.type, p.quirks);
       if (p.steam) p.steam = 0;   // moving spends the steam
@@ -2494,7 +2460,7 @@
         } else {
           // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
           if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
-          fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
+          fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.burrow ? 'burrow' : legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
         }
       } else {
         const named = s.memo[me].trueName;
@@ -2951,7 +2917,7 @@
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
-    'ordeals', 'ruled', 'ruledWhy', 'volumeMoves', 'pools', 'nailed', 'seizable', 'sales', 'sanity', 'silver'];
+    'ordeals', 'ruled', 'ruledWhy', 'volumeMoves', 'pools', 'burrow', 'seizable', 'sales', 'sanity', 'silver'];
   const copyMods = (m, own) => {
     const out = Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
     if (!own && out.kennel) {
@@ -3012,7 +2978,7 @@
       memo: { player: JSON.parse(JSON.stringify((s.memo && s.memo.player) || {})), enemy: JSON.parse(JSON.stringify((s.memo && s.memo.enemy) || {})) },
       moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
       pools: (s.pools || []).map(p => ({ r: p.r, c: p.c, owner: p.owner, pieceId: p.pieceId || null, fresh: !!p.fresh })),
-      nailed: (s.nailed || []).map(n => ({ side: n.side, id: n.id, r: n.r, c: n.c, mods: Object.assign({}, n.mods) })),
+      burrow: (s.burrow || []).map(p => p.slice()),
       // Sanity and silver are the player's purse. The horrors' view never carries them (test/sanity.test.js).
       ...(side === 'player' && s.sanity ? { sanity: { n: s.sanity.n, max: s.sanity.max } } : {}),
       ...(side === 'player' ? { silver: s.silver || 0 } : {}),
@@ -3088,7 +3054,7 @@
     learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
-    mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, modsWithNails, takeNail, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
+    mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS,
   };
