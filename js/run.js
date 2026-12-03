@@ -995,7 +995,7 @@
         }
       }
     }
-    const map = { act: run.act, rows };
+    const map = { act: run.act, rows, trail: [] };
     stockReadingRooms(run, map);
     return map;
   }
@@ -1244,6 +1244,21 @@
 
   function allNodes(run) { return run.map.rows.flat(); }
   function nodeById(run, id) { return allNodes(run).find(n => n.id === id) || null; }
+  // Older saves kept visited rooms without ordering them. Follow their links backward from the current room.
+  function mapTrail(run) {
+    const at = nodeById(run, run.pos);
+    if (!at) return [];
+    if (Array.isArray(run.map.trail) && run.map.trail.at(-1) === at.id) return run.map.trail;
+    const trail = [];
+    let node = at;
+    while (node) {
+      trail.unshift(node.id);
+      const linksHere = n => n.visited && n.links.includes(node.id);
+      const previous = node === at && nodeById(run, run.prevPos);
+      node = previous && linksHere(previous) ? previous : run.map.rows[node.row - 1]?.find(linksHere);
+    }
+    return trail;
+  }
   function availableNodes(run) {
     if (run.screen !== 'map') return [];
     if (!run.pos) return run.map.rows[0].map(n => n.id);
@@ -1255,6 +1270,7 @@
     if (availableNodes(run).indexOf(id) < 0) throw new Error('Node not reachable');
     run.newFloor = false;
     const node = nodeById(run, id);
+    run.map.trail = mapTrail(run).concat(id);
     run.prevPos = run.pos;   // where the Witch Bottle sends you back to
     run.pos = id;
     node.visited = true;
@@ -2917,6 +2933,7 @@
     else {
       run.screen = 'map';
       // Saved by the bottle: fall back one step from whatever beat you.
+      run.map.trail = mapTrail(run).slice(0, -1);
       run.pos = run.prevPos || null;
       summary.retreat = true;
     }
@@ -3775,7 +3792,7 @@
   return {
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
-    canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
+    canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
     bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,

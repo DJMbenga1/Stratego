@@ -408,10 +408,10 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .node.boss .plate { width: 86px; height: 86px; background-image: var(--sk-node-boss); background-size: 86px 86px; }
 .node.boss .plate .spr { width: 64px; height: 64px; }
 .node.boss .lbl { font: 400 24px/1 var(--title); text-transform: none; letter-spacing: 0; color: #e0a0e8; }
-.node.open { cursor: pointer; }
+.node.open { cursor: pointer; z-index: 2; }
 .node.open .plate { background-image: var(--sk-node-open); animation: beckon calc(var(--tick) * 20) steps(2) infinite; }
 .node.boss.open .plate { background-image: var(--sk-node-boss-open); }
-.node.open .lbl { color: #f0d98c; }
+.node.open .lbl { color: #fff0be; box-shadow: 0 2px 0 #aa7842; }
 .node.open:hover .plate { transform: translateY(-4px); }
 .node.open:hover .lbl { color: #fff3c8; }
 .node.open:active .plate { transform: translateY(0); }
@@ -419,13 +419,12 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .node.open:focus-visible .plate { outline: 2px dashed var(--amber-l); outline-offset: 2px; }
 .node.done .plate { background-image: var(--sk-node-done); }
 .node.done .plate .spr { opacity: .4; filter: grayscale(.7); }
+.node.here { z-index: 2; }
 .node.here .plate { background-image: var(--sk-node-here); }
+.node.here .lbl { color: #fff0d7; box-shadow: 0 2px 0 #cc5950; }
 .node.here .plate .spr { opacity: 1; filter: none; }
-.node.far .plate .spr { opacity: .7; filter: grayscale(.4) brightness(.8); }
+.node.far .plate .spr { opacity: .55; filter: grayscale(.4) brightness(.8); }
 @keyframes beckon { 50% { transform: translateY(-2px); } }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 15px; color: #b3a37f; text-transform: uppercase; letter-spacing: .08em; }
-.legend span { display: inline-flex; gap: 4px; align-items: center; }
-.legend .spr { width: 32px; height: 32px; }
 
 /* ---------- Fight layout ---------- */
 .fight { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -791,7 +790,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .screen-head h1 { font: 400 72px/1 var(--title); margin: 0; color: var(--ink); text-shadow: 0 4px 0 #3e1c4a, 0 8px 0 var(--void); }
 @media (max-width: 640px) { .screen-head h1 { font-size: 48px; } }
 .screen-head p { margin: 8px auto 0; color: var(--muted); max-width: 40em; }
-.cards { display: grid; gap: 14px 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.cards { display: grid; gap: 14px 12px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
 .card {
   display: flex; flex-direction: column; gap: 6px; align-items: flex-start; position: relative;
   border-width: var(--sk-paper-bw); border-image: var(--sk-paper); color: var(--pink); padding: 6px 10px 26px;
@@ -1196,6 +1195,27 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .rg.lu-bench { margin-bottom: 6px; }
 /* An offer card's head: a ribbon for what it is (a new piece, an upgrade, a relic, a provision) and a tag for its
  * rarity. Offers open no details card, so they do not lift under the pointer. */
+.shop-stock { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; }
+.shop-stock .section { font-size: clamp(24px, 3vw, 36px); }
+.shop-stock .cards { grid-template-columns: minmax(0, 1fr); }
+.catalogue-card { gap: 10px; }
+.catalogue-card.sold::before { display: none; }
+.offer-title { display: flex; align-items: center; gap: 12px; align-self: stretch; }
+.offer-title .art { width: 62px; height: 62px; flex: none; }
+.offer-title .art .spr { width: 48px; height: 48px; }
+.offer-title h3 { overflow-wrap: anywhere; }
+.catalogue-card .offer-effect { font-size: 17px; }
+.catalogue-card .offer-stack {
+  align-self: stretch; padding: 5px 8px; color: #412b4a; background: #ac978a30;
+  border-left: 3px solid #685474; font-size: 15px;
+}
+.offer-stack b { color: #3d2548; }
+.offer-actions { display: grid; align-self: stretch; margin-top: auto; gap: 4px; }
+.offer-actions .offer-action { justify-content: flex-start; width: 100%; }
+.offer-price { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.offer-price .spr { width: 24px; height: 24px; }
+.offer-actions .offer-action > .hk:last-child { margin-left: auto; }
+.offer-actions .offer-price + .hk:last-child { margin-left: 0; }
 .card.offer { padding-top: 6px; }
 .card .art .art-rank {
   position: absolute; right: -6px; bottom: -8px; font: 400 20px/1 var(--px); color: var(--brass-l); z-index: 2;

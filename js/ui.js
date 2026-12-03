@@ -379,11 +379,13 @@
 
   /* The way to the chosen room draws itself on the chart, in the ink of a way taken, before you go in. */
   let travelling = false;
-  function travelTo(id) {
-    if (travelling) return;
+  function travelTo(id, keyboard) {
+    if (travelling || !Run.availableNodes(run).includes(id)) return;
+    const descent = run, floor = run.map;
+    const stillHere = () => page === 'run' && tab === 'game' && run === descent && run.map === floor && run.screen === 'map';
     const cv = document.querySelector('.map canvas.paths'), here = document.querySelector('.map .node.here');
     const to = document.querySelector(`.map .node[data-id="${CSS.escape(String(id))}"]`), k = animK();
-    if (!cv || !to || !k) return enterNode(id);
+    if (!cv || !to || !k) return enterNode(id, keyboard);
     // From the room you stand in; on a new floor, from the stair at the top of the chart, straight down to the room.
     const cr = cv.getBoundingClientRect(), b = to.getBoundingClientRect(), U = 2;
     const x2 = Math.round((b.left + b.width / 2 - cr.left) / U), y2 = Math.round((b.top + b.height / 2 - cr.top) / U);
@@ -398,25 +400,29 @@
     const dur = 300 * k, t0 = performance.now(), ctx = cv.getContext('2d');
     let inked = 0, revision = pathsRevision;
     const step = now => {
+      if (!stillHere() || !cv.isConnected) { travelling = false; return; }
       const t = Math.min(1, (now - t0) / dur), n = Math.round(pts.length * (1 - (1 - t) * (1 - t)));
       if (revision !== pathsRevision) { inked = 0; revision = pathsRevision; }
       for (; inked < n; inked++) {
         const [x, y] = pts[inked];
-        ctx.fillStyle = '#a8323a'; ctx.fillRect(x, y, 1, 1);
-        ctx.fillStyle = '#4a1218'; ctx.fillRect(x + 1, y + 1, 1, 1);
+        inkPathPixel(ctx, x, y, 'done');
       }
       if (t < 1) return requestAnimationFrame(step);
-      requestAnimationFrame(() => { travelling = false; enterNode(id); });
+      requestAnimationFrame(() => {
+        travelling = false;
+        if (stillHere() && cv.isConnected) enterNode(id, keyboard);
+      });
     };
     requestAnimationFrame(step);
   }
-  function enterNode(id) {
+  function enterNode(id, keyboard) {
     const sanityBefore = run.sanity;
     Run.enterNode(run, id);
     ui = fresh();
     if (inLineup()) arrangeFight();
     SND.play('select');
     render();
+    if (keyboard) $('[data-act="start"]')?.focus({ preventScroll: true });
     if (run.sanity < sanityBefore) floatSanity(run.sanity - sanityBefore, '.haunt-plaque');
   }
 
@@ -489,7 +495,7 @@
         if (p.owner === 'player' && masks.has(p.unit)) Engine.setMask(f.game, p.id, masks.get(p.unit));
       }
     }
-    say(kept && !previous ? 'Your pieces stand as they did last fight.' : 'Tap two of your pieces to swap them.', f.kind === 'boss' ? 'eld' : '');
+    say(kept && !previous ? 'Your pieces stand as they did last fight.' : 'Start with this lineup, or select two of your pieces to swap them.', f.kind === 'boss' ? 'eld' : '');
   }
   function cancelLineup() {
     run.fight.lineup = run.lineup.slice();
@@ -569,7 +575,7 @@
   }
 
   /* ---------- Fight: deploy ---------- */
-  function beginFight() {
+  function beginFight(keyboard) {
     if (inLineup() || game()?.phase !== 'deploy') return;
     rememberSetup();
     const res = Run.beginFight(run);
@@ -588,6 +594,7 @@
     if (res.sanityLoss) floatSanity(-res.sanityLoss);
     if (res.reveals.length) { ui.flips = res.reveals.slice(); SND.play('reveal'); }
     render();
+    if (keyboard) focusBoard();
     ui.flips = [];
   }
 
@@ -1601,6 +1608,7 @@
     if (ui.slide && (!animK() || (ui.slide.start != null && performance.now() >= ui.slide.start + ui.slide.duration))) ui.slide = null;
     cancelWheelDrag();
     const root = $('#screen');
+    const focusedRoom = document.activeElement?.matches('[data-act="node"]') ? document.activeElement.dataset.id : null;
     let html = '', boardModel = null, fightPanels = null;
     if (page === 'starts') {
       if (!$('#expedition-status')) announceExpedition('');
@@ -1633,7 +1641,8 @@
     paintBoardCursor();
     // A new screen arrives with a short rise. Ordinary redraws don't replay the entrance.
     const key = `${page}:${run ? run.screen : ''}:${ui.lastFight ? 'f' : ''}:${tab}`;
-    if (key !== screenKey) {
+    const changed = key !== screenKey;
+    if (changed) {
       screenKey = key;
       root.classList.add('enter');
       clearTimeout(enterTimer); enterTimer = setTimeout(() => root.classList.remove('enter'), 240);
@@ -1654,6 +1663,11 @@
     assignKeys();
     saveRun();
     refreshTip();
+    if (!modal && tab === 'game') {
+      if (page === 'run' && run.screen === 'map' && !ui.lastFight && (changed || focusedRoom)) focusMapRoom(focusedRoom);
+      if (changed && ui.lastFight && ui.showEnd && ui.kbd) $('.endcard [data-act="continue-fight"]')?.focus({ preventScroll: true });
+      if (changed && run?.screen === 'reward' && !ui.lastFight) $('.spoils [data-act="reward"]:not(:disabled)')?.focus({ preventScroll: true });
+    }
     SND.setMenu(page === 'title');
   }
   // What the main tab is called on each screen.
@@ -1974,9 +1988,30 @@
   }
 
   /* ---------- Map ---------- */
+  let focusingRoom = false;
+  function focusMapRoom(id) {
+    const rooms = [...document.querySelectorAll('.map [data-act="node"]')];
+    const room = rooms.find(el => el.dataset.id === id) || rooms[0];
+    focusingRoom = true;
+    room?.focus();
+    focusingRoom = false;
+  }
+  function stepMapFocus(from, direction) {
+    const rooms = [...document.querySelectorAll('.map [data-act="node"]')];
+    const next = Math.max(0, Math.min(rooms.length - 1, rooms.indexOf(from) + direction));
+    focusMapRoom(rooms[next]?.dataset.id);
+  }
   /* The map's paths, inked in pixels on a canvas at the interface's own scale (2 CSS pixels a pixel):
-   * dotted for the ways not taken, solid red for the way you came, brass dashes that march for the ways open. */
+   * faint dots for later routes, solid red for the way taken, bright brass dashes for reachable rooms. */
   let pathPhase = 0, pathsRevision = 0;
+  const mapInk = { '': '#514435', done: '#cc5950', open: '#f1ca78' };
+  const mapEdge = { done: '#531c24', open: '#6f4c21' };
+  function inkPathPixel(ctx, x, y, style) {
+    if (style) { ctx.fillStyle = mapEdge[style]; ctx.fillRect(x, y, 3, 3); }
+    ctx.fillStyle = mapInk[style];
+    const size = style ? 2 : 1;
+    ctx.fillRect(x, y, size, size);
+  }
   function drawPaths() {
     const cv = document.querySelector('.map canvas.paths');
     if (!cv) return;
@@ -1988,7 +2023,6 @@
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, W, H);
     const list = JSON.parse(cv.dataset.paths || '[]');
-    const ink = { '': '#5e4c39', done: '#a8323a', open: '#e2b55a' };
     // Ways not taken first, then the way you came, then the open ways on top.
     for (const k of ['', 'done', 'open']) for (const [x1, y1, x2, y2, cls] of list) {
       if (cls !== k) continue;
@@ -1997,11 +2031,8 @@
       const dx = Math.abs(ex - x), dy = -Math.abs(ey - y), sx = x < ex ? 1 : -1, sy = y < ey ? 1 : -1;
       let err = dx + dy, i = 0;
       for (;;) {
-        const on = cls === 'done' ? true : cls === 'open' ? ((i + pathPhase) % 6) < 3 : (i % 4) < 2;
-        if (on) {
-          ctx.fillStyle = ink[cls]; ctx.fillRect(x, y, 1, 1);
-          if (cls) { ctx.fillStyle = cls === 'open' ? '#5c3f16' : '#4a1218'; ctx.fillRect(x + 1, y + 1, 1, 1); }
-        }
+        const on = cls === 'done' || (cls === 'open' ? (i + pathPhase) % 8 < 5 : i % 4 === 0);
+        if (on) inkPathPixel(ctx, x, y, cls);
         if (x === ex && y === ey) break;
         const e2 = 2 * err;
         if (e2 >= dy) { err += dy; x += sx; }
@@ -2012,25 +2043,31 @@
   }
   function renderMap() {
     const rows = run.map.rows, n = rows.length;
-    const open = Run.availableNodes(run);
+    const open = new Set(Run.availableNodes(run));
     const Y = row => 9 + row / (n - 1) * 80;   // you go down: the first rooms at the top, the master at the bottom
     const X = node => Math.max(9, Math.min(91, node.x * 100));
-    const visited = new Set(Run.allNodes(run).filter(x => x.visited).map(x => x.id));
+    const trail = Run.mapTrail(run);
+    const steps = new Map(trail.slice(1).map((id, i) => [trail[i], id]));
     const boss = C.BOSSES[Run.bossOf(run, run.act)];
     const paths = [];
     let nodes = '';
     for (const row of rows) for (const node of row) {
       for (const id of node.links) {
         const m = Run.nodeById(run, id);
-        const cls = visited.has(node.id) && visited.has(id) ? 'done' : run.pos === node.id ? 'open' : '';
+        const cls = steps.get(node.id) === id ? 'done' : run.pos === node.id && open.has(id) ? 'open' : '';
         paths.push([X(node), Y(node.row), X(m), Y(m.row), cls]);
       }
-      const isOpen = open.indexOf(node.id) >= 0;
-      const cls = ['node', node.kind === 'boss' ? 'boss' : '', isOpen ? 'open' : '', visited.has(node.id) ? 'done' : '', run.pos === node.id ? 'here' : '', !isOpen && !visited.has(node.id) ? 'far' : ''].join(' ');
+      const isOpen = open.has(node.id), here = run.pos === node.id;
+      const state = here ? 'here' : isOpen ? 'open' : node.visited ? 'done' : 'far';
+      const cls = ['node', node.kind === 'boss' ? 'boss' : '', state].join(' ');
+      if (node.row === 0 && (!run.pos || trail[0] === node.id)) {
+        paths.push([X(node), 0, X(node), Y(0), isOpen ? 'open' : 'done']);
+      }
       const info = NODE_INFO[node.kind];
       const icon = node.kind === 'boss' ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]);
       const label = node.kind === 'boss' ? boss.name : info.name;
-      nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'} data-tip="node:${node.kind}" aria-label="${esc(label)}">
+      const status = here ? 'current room' : isOpen ? 'reachable' : node.visited ? 'visited' : 'out of reach';
+      nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'}${here ? ' aria-current="location"' : ''} data-tip="node:${node.kind}" aria-label="${esc(label + ', ' + status)}">
         <span class="plate">${icon}</span><span class="lbl">${esc(label)}</span></button>`;
     }
     const A = C.ACTS[run.act - 1];
@@ -2042,7 +2079,6 @@
         <div class="map-head"><h2>Floor ${ROMAN[run.act - 1]}: ${esc(A.name)}</h2></div>
         ${ui.outcome ? `<p class="good outcome">${esc(ui.outcome)}</p>` : ''}
         <div class="map"><canvas class="paths" aria-hidden="true" data-paths='${JSON.stringify(paths)}'></canvas>${nodes}</div>
-        <div class="legend">${Object.entries(NODE_INFO).filter(([k]) => k !== 'boss').map(([, v]) => `<span>${spr(v.icon, '', v.name[0])}${v.name}</span>`).join('')}</div>
       </section>
       <aside class="side">
         <section class="box">
@@ -3149,7 +3185,7 @@
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
       head = rarity ? cardHead('relic', rarity) : cardHead('provision');
-      extra = relicOffered(o.id) + relicNotes(o.id) + (o.stolen ? '<p class="small amb">Stolen: under the counter, for you only.</p>' : '');
+      extra = (sold ? '' : relicOffered(o.id) + relicNotes(o.id)) + (o.stolen ? '<p class="small amb">Stolen: under the counter, for you only.</p>' : '');
     }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
@@ -3190,18 +3226,24 @@
       if (tos.length > 1) { extra = `<ul class="callings">${tos.map(t => `<li><b>${esc(pl('player', t))}</b> ${esc(cardRules(t))}</li>`).join('')}</ul>`; choices = tos.map((t, i) => ({ i, label: pl('player', t), why: Run.offerWhy(run, o, i) })); }
     }
     const afford = price == null || run.silver >= price;
-    // A card that cannot be taken (its piece gone, or nothing left it can take) says why.
-    const full = !sold && run.mode === 'run' && Run.offerWhy(run, o);
-    if (full) extra += `<p class="full-line">${esc(full.replace(/\.$/, ''))}.</p>`;
+    const why = !sold && (Run.offerWhy(run, o) || (!afford && `Need ${price - run.silver} more silver`));
+    const label = sold ? (action === 'stair' ? 'Taken' : 'Sold') : price != null ? (o.kind === 'unit' ? 'Hire' : 'Buy')
+      : ({ unit: 'Recruit', teach: 'Teach', promote: 'Promote', retrain: 'Retrain', refit: 'Refit' }[o.kind] || 'Take');
+    const payment = price != null && !sold ? offerPrice(price) : '';
+    const buttonName = text => esc(`${text} ${title}${price != null && !sold ? ` for ${price} silver` : ''}`);
     const btns = choices && !sold
-      ? `<div class="choices">${choices.map(c => `<button type="button" class="btn choice" data-act="${action}" data-id="${idx}.${c.i}" ${c.why || !afford ? `disabled title="${esc(c.why || '')}"` : ''}>${price != null ? `${spr('i_silver', '', '$')}${price} ` : ''}${esc(c.label)}</button>`).join('')}</div>`
-      : `<button type="button" class="btn" data-act="${action}" data-id="${idx}" ${sold || !afford || full ? 'disabled' : ''}>${sold ? (action === 'stair' ? 'Taken' : 'Sold') : full ? 'Cannot' : price != null ? `${spr('i_silver', '', '$')}${price}` : o.kind === 'retrain' ? 'Retrain' : 'Take'}</button>`;
+      ? `<div class="choices">${choices.map(c => `<button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${esc(c.label)}${payment}</button>`).join('')}</div>`
+      : `<button type="button" class="btn offer-action" data-act="${action}" data-id="${idx}" aria-label="${buttonName(label)}" ${sold || why ? 'disabled' : ''}>${label}${payment}</button>`;
     // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
     const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : 'plain';
     const look = ck === 'plain' && !(rarity && rarity !== 'common') ? '' : `ck-${ck} rc-${rarity || 'common'}`;
     const relic = ck === 'relic' ? ` data-relic="${esc(o.id)}"` : '';
-    return `<article class="box card paper offer ${look} ${sold ? (action === 'stair' ? 'sold taken' : 'sold') : ''}"${relic}>${sold ? '' : sparkles(rarity)}${head}<span class="art">${art}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
-      ${btns}</article>`;
+    return `<article class="box card paper offer catalogue-card ${look} ${sold ? 'sold' : ''}"${relic}>
+      ${sold ? '' : sparkles(rarity)}${head}
+      <div class="offer-title"><span class="art">${art}</span><h3>${esc(title)}</h3></div>
+      ${text ? `<p class="offer-effect">${esc(text)}</p>` : ''}${extra}
+      <div class="offer-actions">${why ? `<p class="full-line">${esc(why.replace(/\.$/, ''))}.</p>` : ''}${btns}</div>
+    </article>`;
   }
   // The offer behind a card, for its details card.
   function offerOf(action, idx) {
@@ -3222,10 +3264,10 @@
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
     const head = p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
-    return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p></section>
+    return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p></section><div class="spoils">
       ${dismissedNote()}<div class="cards">${cards}</div>
       ${admissionCards()}
-      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver</button>${dismissBtn()}</div>`;
+      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver</button>${dismissBtn()}</div></div>`;
   }
   /* The stair after a master (docs/ROGUELIKE.md 6): take 2 of 4 who came down after you (3 of 5 from Floor V), or
    * spend one pick on the lesson. */
@@ -3313,19 +3355,30 @@
       <div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="read-ask" ${Run.readingRerollWhy(run) ? 'disabled' : ''}>Reroll · ${C.READING.reroll} sanity</button><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
+  const offerPrice = price => `<span class="offer-price">${spr('i_silver', '', '$')}${price}<span class="sr"> silver</span></span>`;
   function renderShop() {
     const p = run.pending;
     const services = Object.entries(Run.SERVICES).filter(([k]) => Run.shopHasService(run, k))
       .filter(([k]) => k !== 'cleanse' || run.army.some(u => u.quirks.indexOf('marked') >= 0))
       .filter(([k]) => k !== 'promote' || run.army.some(u => Run.canPromote(u, run)))
       .filter(([k]) => k !== 'teach' || run.army.some(u => !Run.studyWhy(run, u)));
-    const hands = p.units.map((o, i) => offerCard(o, 'buy-unit', i, o.price, p.sold.indexOf('unit' + i) >= 0)).join('');
-    const prov = p.provisions || [];
-    return `<section class="screen-head"><h1>The trader</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section>
-      ${dismissedNote()}<div class="cards">${hands}
-      ${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.includes('relic' + i))).join('')}
-      ${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.includes('provision' + i))).join('')}
-      ${services.map(([k, service]) => `<article class="box card paper"><h3>${esc(service.name)}</h3><p>${esc(k === 'rest' ? `Recover ${Run.innRestore(run)} sanity and lift all Haunts. Each night costs half as much again.` : service.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.servicePrice(run, k) ? 'disabled' : ''}>${spr('i_silver', '', '$') + Run.servicePrice(run, k)}</button></article>`).join('')}</div>
+    const offers = (kind, list) => (list || []).map((o, i) => offerCard(o, `buy-${kind}`, i, o.price, p.sold.includes(kind + i))).join('');
+    const serviceCards = services.map(([key, service]) => {
+      const price = Run.servicePrice(run, key);
+      const desc = key === 'rest' ? `Recover ${Run.innRestore(run)} sanity and lift all Haunts. Each night costs half as much again.` : service.text;
+      const short = price - run.silver;
+      return `<article class="box card paper catalogue-card"><h3>${esc(service.name)}</h3><p class="offer-effect">${esc(desc)}</p>
+        <div class="offer-actions">${short > 0 ? `<p class="full-line">Need ${short} more silver.</p>` : ''}
+        <button type="button" class="btn offer-action" data-act="service" data-id="${key}" aria-label="${esc(`${service.name} for ${price} silver`)}" ${short > 0 ? 'disabled' : ''}>Select${offerPrice(price)}</button></div></article>`;
+    }).join('');
+    const shelf = (name, cards) => cards ? `<section><h2 class="section">${name}</h2><div class="cards">${cards}</div></section>` : '';
+    return `<section class="screen-head"><h1>The trader</h1>${ui.outcome ? `<p class="good" role="status">${esc(ui.outcome)}</p>` : ''}</section>
+      ${dismissedNote()}<div class="shop-stock">
+        ${shelf('Relics', offers('relic', p.relics))}
+        ${shelf('Recruits', offers('unit', p.units))}
+        ${shelf('Provisions', offers('provision', p.provisions))}
+        ${shelf('Services', serviceCards)}
+      </div>
       ${Run.effects(run).run.fence && run.relics.length ? `<details><summary>Sell relics</summary><div class="roster fence">${[...new Set(run.relics)].map(id => { const R = C.RELICS[id], why = Run.sellWhy(run, id); return R ? `<button type="button" class="unit-chip" data-act="sell" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${spr(R.icon, '', '◆')}<span><b>${esc(R.name)}</b><br><span class="muted">Sell for ${Run.sellPrice(id)} silver</span></span></button>` : ''; }).join('')}</div></details>` : ''}
       <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
@@ -3828,16 +3881,15 @@
     if (!held || eff <= 1 || !(R.stack && R.stack.line)) return '';
     return `<p class="rnote"><b class="amb">${esc(heldWords(id, held, eff))}</b> ${esc(C.lineBody(R.stack.line(eff)))}</p>`;
   }
-  /* An offered relic you hold already (a reward, the trader, a find): "You hold 2. A third:" and what the count after
-   * taking it does. */
-  const ORDINAL = ['', 'A first', 'A second', 'A third', 'A fourth', 'A fifth', 'A sixth', 'A seventh', 'An eighth', 'A ninth', 'A tenth'];
+  /* Report the actual stack after the pick, including the Twin Glass and the first copy it counts twice. */
   function relicOffered(id) {
     const R = C.RELICS[id];
-    if (!R || !run || run.mode !== 'run' || !Array.isArray(run.relics)) return '';
-    const held = C.relicCount(run.relics, id);
-    if (!held || !(R.stack && R.stack.line) || R.order) return '';
-    const after = C.effCount(run.relics.concat([id]), id);
-    return `<p class="rnote"><b class="amb">You hold ${held}. ${ORDINAL[held + 1] || 'Another'}:</b> ${esc(C.lineBody(R.stack.line(after)))}</p>`;
+    if (!R?.stack?.line || !run || run.mode !== 'run' || !Array.isArray(run.relics)) return '';
+    const held = C.relicCount(run.relics, id), before = C.effCount(run.relics, id);
+    const after = C.effCount(run.relics.concat(id), id);
+    if (!held && after <= 1) return '';
+    const counts = after !== held + 1 || before !== held ? ` · Effective copies ${before} → ${after}` : '';
+    return `<p class="rnote offer-stack"><b>Copies ${held} → ${held + 1}${counts}</b><br>${esc(C.lineBody(R.stack.line(after)))}</p>`;
   }
   function relicNotes(id) {
     if (!C.RELICS[id] || !run || run.mode !== 'run') return '';
@@ -4230,6 +4282,7 @@
         return;
       }
       const t = e.target.closest && e.target.closest('[data-tip]');
+      if (focusingRoom && e.target.matches('.node')) return;
       if (t && e.target.matches(':focus-visible')) showTip(t, 'focus');
       else if (tipFrom && (tipFrom.src === 'focus' || tipFrom.src === 'cursor')) hideTip();   // Tab moved on from the board or a row
     });
@@ -4252,7 +4305,7 @@
   }
 
   /* ---------- Input ---------- */
-  function onAct(act, id, el) {
+  function onAct(act, id, el, keyboard = false) {
     SND.unlock();
     const pickedCard = () => el?.closest('.card.offer');
     switch (act) {
@@ -4464,13 +4517,13 @@
       case 'read-ask':
         ui.outcome = Run.askReading(run) ? null : 'The shelves offer nothing new.';
         return render();
-      case 'node': ui.outcome = null; return travelTo(id);
+      case 'node': ui.outcome = null; return travelTo(id, keyboard);
       // Deploy
       case 'shuffle': if (run.mode === 'run') Run.reshuffle(run); else { const g = game(); Engine.placeArmy(g, 'player', Run.playerSetup(run, g, Math.random)); } ui.deploySel = null; SND.play('move'); return render();
       case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; ui.scoutMode = false; return render();
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
-      case 'start': ui.rules = null; ui.scoutMode = false; return beginFight();
+      case 'start': ui.rules = null; ui.scoutMode = false; return beginFight(keyboard);
       case 'lu': lineupToggle(id); return render();
       case 'edit-lineup':
         if (!Run.editLineup(run)) return;
@@ -4538,7 +4591,18 @@
         return render();
       }
       case 'recruit': { const t = Run.recruitPick(run, id === '' ? null : +id); ui = fresh(); ui.outcome = t; return renderPicked(t && pickedCard()); }
-      case 'buy-unit': case 'buy-relic': case 'buy-provision': { const t = Run.buy(run, act.slice(4), +id); if (t) { ui.outcome = t; SND.play('coin'); } return renderPicked(t && pickedCard()); }
+      case 'buy-unit': case 'buy-relic': case 'buy-provision': {
+        const slot = keyboard ? [...document.querySelectorAll('.shop-stock button[data-act]')].indexOf(el) : -1;
+        const t = Run.buy(run, act.slice(4), +id);
+        if (t) { ui.outcome = t; SND.play('coin'); }
+        renderPicked(t && pickedCard());
+        if (t && slot >= 0) {
+          const buttons = [...document.querySelectorAll('.shop-stock button[data-act]')];
+          const next = buttons.slice(slot + 1).find(b => !b.disabled) || buttons.find(b => !b.disabled) || $('[data-act="leave"]');
+          next?.focus();
+        }
+        return;
+      }
       case 'find': { const t = Run.takeFind(run, id === '' ? null : +id); if (t) { ui = fresh(); ui.outcome = t; SND.play('select'); } return renderPicked(t && pickedCard()); }
       case 'service':
         if (id === 'promote') { modal = { kind: 'pick-unit', from: 'shop' }; return render(); }
@@ -4632,8 +4696,9 @@
       const act = el.dataset.act;
       if (act === 'cell' || act === 'rim' || act === 'relic' || act === 'lu') continue;   // the board's squares and the lineup's chips go by the arrows
       let key = keyFor(el);
-      if (!key && NUMBERED.indexOf(act) >= 0 && !el.disabled && !((act === 'reward' || act === 'recruit' || act === 'find') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : (n++, spare.shift() || null);
-      if (!key) continue;
+      // A trader's stock keeps its shortcuts after a sale or a change in your silver.
+      if (!key && NUMBERED.indexOf(act) >= 0 && (!el.disabled || el.closest('.shop-stock')) && !((act === 'reward' || act === 'recruit' || act === 'find') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : (n++, spare.shift() || null);
+      if (!key || el.disabled && el.closest('.shop-stock')) continue;
       const same = `${act}:${el.dataset.id || ''}`;
       if (used.has(key) && used.get(key) !== same) continue;
       used.set(key, same);
@@ -4754,6 +4819,11 @@
       SND.play('tick'); render(); return;
     }
     if (page === 'starts' && !modal && ARROWS[e.key] && ARROWS[e.key][1]) { e.preventDefault(); turnWheel(ARROWS[e.key][1]); return; }
+    if (!modal && t?.matches('.map [data-act="node"]') && ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      stepMapFocus(t, ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 1);
+      return;
+    }
     if (boardShown() && ARROWS[e.key]) { e.preventDefault(); moveCursor(...ARROWS[e.key]); return; }
     if (boardShown() && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nextPiece(e.shiftKey ? -1 : 1); return; }
     // On the note pad: a rank, T, B or ? tags the horror at once.
@@ -4785,7 +4855,7 @@
       if (tapTip(e)) return;
       const el = e.target.closest('[data-act]');
       if (!el || el.disabled) return;
-      if (el.dataset.act !== 'cell') return onAct(el.dataset.act, el.dataset.id, el);
+      if (el.dataset.act !== 'cell') return onAct(el.dataset.act, el.dataset.id, el, e.detail === 0);
       ui.cursor = { r: +el.dataset.r, c: +el.dataset.c }; ui.kbd = false;
       // On a touch screen there is no pointing: a tap that looks at a piece (rather than moving one) shows its card.
       ui.inspect = null;

@@ -244,16 +244,26 @@ test('fallen pieces stand up after a won fight, and a lost fight ends the descen
 });
 
 test('the Witch Bottle turns one lost fight into a retreat, and then it is gone', () => {
-  const run = fightAt(5, 1, []);
+  const run = Run.newRun({ seed: 5 });
   Run.giveRelic(run, 'witch_bottle');
-  run.fight = null; run.screen = 'map'; run.pos = null;
-  run.map.rows[0][1].kind = 'fight';
-  Run.enterNode(run, run.map.rows[0][1].id); Run.lockLineup(run);
+  const first = run.map.rows[0][1];
+  first.kind = 'shop';
+  Run.enterNode(run, first.id);
+  Run.leave(run);
+  const second = Run.nodeById(run, first.links[0]);
+  second.kind = 'fight';
+  Run.enterNode(run, second.id); Run.lockLineup(run);
+  assert.deepEqual(Run.mapTrail(run), [first.id, second.id]);
+  const saved = JSON.parse(JSON.stringify(run));
+  delete saved.map.trail;
+  assert.deepEqual(Run.mapTrail(saved), [first.id, second.id]);
   Run.beginFight(run);
   run.fight.game.phase = 'over'; run.fight.game.winner = 'enemy'; run.fight.game.reason = 'banner';
   const sum = Run.endFight(run);
   assert.ok(sum.secondChance && sum.retreat);
   assert.equal(run.screen, 'map');
+  assert.deepEqual(Run.mapTrail(run), [first.id]);
+  assert.ok(Run.availableNodes(run).includes(second.id));
   assert.ok(!run.relics.includes('witch_bottle'));
 });
 
@@ -325,6 +335,7 @@ test('review fixes: boss armies trim safely, the Witch Bottle breaks, the retrea
   run.fight.game.phase = 'over'; run.fight.game.winner = 'enemy'; run.fight.game.reason = 'banner';
   Run.endFight(run);
   assert.equal(run.pos, null);   // a first-row loss goes back to before the first row
+  assert.deepEqual(Run.mapTrail(run), []);
   // A bottle is a charge (stacking, docs/STACKING.md 8.2): the loss breaks it, and the next on the shelf costs more.
   assert.equal(run.relics.indexOf('witch_bottle'), -1, 'the bottle is broken');
   assert.equal(run.bottlesBought, 1);

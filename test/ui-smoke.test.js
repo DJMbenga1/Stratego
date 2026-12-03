@@ -296,6 +296,79 @@ test('a short desktop window keeps the board and its details separate, and resto
   } finally { await browser.close(); }
 });
 
+test('spoils show the resulting relic stack and return focus to a reachable room', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const run = Run.newRun({ seed: 8, start: 'grandarmy' });
+    const entrance = run.map.rows[0][0];
+    Run.enterNode(run, entrance.id);
+    Run.giveRelic(run, 'salt_circle');
+    Run.giveRelic(run, 'twin_glass');
+    run.fight = null;
+    run.screen = 'reward';
+    run.pending = { options: [{ kind: 'relic', id: 'salt_circle' }] };
+    await page.addInitScript(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="continue"]').click();
+
+    const offer = page.getByRole('button', { name: 'Take Salt Circle', exact: true });
+    assert.ok(await offer.evaluate(el => el === document.activeElement));
+    assert.match(await page.locator('.offer-stack').innerText(), /Copies 1 → 2 · Effective copies 2 → 4/);
+    await page.keyboard.press('1');
+    const paths = JSON.parse(await page.locator('.map canvas.paths').getAttribute('data-paths'));
+    assert.equal(paths.filter(path => path[4] === 'done').length, 1);
+    assert.equal(paths.filter(path => path[4] === 'open').length, entrance.links.length);
+    assert.equal(await page.locator('.map [aria-current="location"]').count(), 1);
+    assert.equal(await page.locator('.map + .legend').count(), 0);
+    assert.ok(entrance.links.includes(await page.locator('.map :focus').getAttribute('data-id')));
+    const relics = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).relics);
+    assert.equal(C.relicCount(relics, 'salt_circle'), 2);
+  } finally { await browser.close(); }
+});
+
+test('trader prices and shortcuts stay clear after a keyboard purchase', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    const run = Run.newRun({ seed: 8, start: 'grandarmy' });
+    const entrance = run.map.rows[0][0];
+    entrance.kind = 'shop';
+    Run.enterNode(run, entrance.id);
+    run.silver = 30;
+    run.pending.relics = [
+      { kind: 'relic', id: 'salt_circle', price: 5 },
+      { kind: 'relic', id: 'walking_wards', price: 7 },
+      { kind: 'relic', id: 'engineers_kit', price: 29 },
+    ];
+    await page.addInitScript(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="continue"]').click();
+
+    const first = page.getByRole('button', { name: 'Buy Salt Circle for 5 silver', exact: true });
+    const second = page.getByRole('button', { name: 'Buy Walking Wards for 7 silver', exact: true });
+    const third = page.locator('[data-relic="engineers_kit"]');
+    assert.equal(await first.getAttribute('data-key'), '1');
+    assert.equal(await second.getAttribute('data-key'), '2');
+    assert.ok(await third.getByRole('button').isEnabled());
+    await page.keyboard.press('1');
+    assert.ok(await page.getByRole('button', { name: 'Sold Salt Circle', exact: true }).isDisabled());
+    assert.equal(await second.getAttribute('data-key'), '2');
+    assert.ok(await second.evaluate(el => document.activeElement === el));
+    assert.equal(await third.locator('.full-line').innerText(), 'Need 4 more silver.');
+    assert.ok(await third.getByRole('button').isDisabled());
+    await page.keyboard.press('1');
+    assert.ok(await second.isEnabled());
+    await page.keyboard.press('2');
+    assert.ok(await page.getByRole('button', { name: 'Sold Walking Wards', exact: true }).isDisabled());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  } finally { await browser.close(); }
+});
+
 test('the fight screen renders and starts with every action relic held, and the Eyes switch shows for the Mirror x2', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
