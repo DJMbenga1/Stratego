@@ -1545,11 +1545,11 @@
     if (!old) {
       root.innerHTML = `${hud}<div class="fight">
         <section class="${arena}" aria-label="Board" style="--cols:${cols};--rows:${rows}"><div class="arena-in">
-          ${panels.info}${panels.actions}${panels.you}
+          <div class="fight-rail player">${panels.info}${panels.you}</div>
           <div class="stage"><div class="housing" style="--cols:${cols};--rows:${rows}">
-            <div class="board" role="grid"></div>${panels.motes}${panels.wake}${panels.end}
+            <div class="board" role="grid" aria-label="Battle board" tabindex="0"></div>${panels.motes}${panels.wake}${panels.end}
           </div></div>
-          ${panels.foe}
+          <div class="fight-rail enemy">${panels.actions}${panels.foe}</div>
         </div></section>
       </div>`;
     } else {
@@ -1573,7 +1573,7 @@
     if (!old) {
       board.style.cssText = `--cols:${g.cols};--rows:${g.rows}`;
       board.innerHTML = cells.map(({ classes, style, r, c, label, inner }) =>
-        `<div class="${classes}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${esc(label)}">${inner}</div>`
+        `<div id="square-${r}-${c}" class="${classes}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${esc(label)}">${inner}</div>`
       ).join('') + `<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div>`;
       model.nodes = [...board.querySelectorAll('.cell')];
     } else {
@@ -2087,7 +2087,7 @@
     const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicHeld(id)}${relicNotes(id)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     return `<section class="army-view">
-      <div class="box army-top"><div><h2>${esc(s.name)}</h2><p class="muted">${run.army.length} piece${run.army.length === 1 ? '' : 's'} and the ${esc(P('banner'))} · up to ${cap} take the field</p>
+      <div class="box army-top"><div><h2 tabindex="-1">${esc(s.name)}</h2><p class="muted">${run.army.length} piece${run.army.length === 1 ? '' : 's'} and the ${esc(P('banner'))} · up to ${cap} take the field</p>
         ${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}
         ${canDismiss ? '<div class="row"><button type="button" class="btn ghost small" data-act="dismiss-pick">Dismiss a piece</button></div>' : ''}</div>
         <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
@@ -2211,7 +2211,7 @@
       + (tp ? `<p class="rif-ai rif-temper">${temperGlyph(tp.temper, tp.mirror)}<span>${esc(C.temperSay(tp.temper, tp.mirror))}</span></p>` : '');
     const held = run.mode === 'run' ? Run.terrorsHeld(run) : [];
     const terror = held.length ? `<section class="rif-terror"><h3>Terror ${run.terror}</h3><ul>${held.map(t => `<li><b>${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul></section>` : '';
-    return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${terror}${how}${mindBox(g, f)}`;
+    return `<h2 id="fight-rules-heading">Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${terror}${how}${mindBox(g, f)}`;
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
   const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
@@ -3466,15 +3466,19 @@
     return modal?.kind === 'expedition-details' || modal?.kind === 'terror';
   }
   function closeModal() {
-    const from = expeditionDialog() ? modal.kind : null;
+    const from = expeditionDialog() ? modal.kind : modal?.kind === 'rif' ? 'rulesin' : null;
+    const previous = modal?.returnFocus;
     modal = null;
     render();
-    if (from) $(`[data-act="${from}"]`)?.focus();
+    const focus = previous?.isConnected ? previous : from && $(`[data-act="${from}"]`);
+    if (focus) focus.focus({ preventScroll: true });
+    else if (from === 'rulesin') focusBoard();
   }
+  let modalMarkup = '';
   function renderModal() {
     let el = $('#modal');
-    $('#screen').inert = expeditionDialog();
-    if (!modal) { if (el) el.remove(); return; }
+    $('#screen').inert = expeditionDialog() || modal?.kind === 'rif';
+    if (!modal) { if (el) el.remove(); modalMarkup = ''; return; }
     if (!el) { el = document.createElement('div'); el.id = 'modal'; el.className = 'modal'; document.body.append(el); }
     let body = '';
     if (modal.kind === 'expedition-details') {
@@ -3770,7 +3774,19 @@
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
       body = `<h2>Cleanse whom?</h2><div class="roster">${paged(list.map(u => `<button type="button" class="unit-chip" data-act="cleanse" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`))}</div>`;
     }
-    el.innerHTML = `<div class="box paper${expeditionDialog() ? ' expedition-dialog' : ''}" role="dialog" aria-modal="true"${expeditionDialog() ? ' aria-labelledby="expedition-dialog-name"' : ''}>${body}<div class="center"><button type="button" class="btn ghost" data-act="close">Close</button></div></div>`;
+    const fightRules = modal.kind === 'rif';
+    const name = expeditionDialog() ? ' aria-labelledby="expedition-dialog-name"' : fightRules ? ' aria-labelledby="fight-rules-heading" tabindex="-1"' : '';
+    const markup = `<div class="box paper${expeditionDialog() ? ' expedition-dialog' : ''}" role="dialog" aria-modal="true"${name}>${body}<div class="center"><button type="button" class="btn ghost" data-act="close">Close</button></div></div>`;
+    if (modalMarkup === markup) return;
+    const oldDialog = el.firstElementChild;
+    const oldScroll = oldDialog?.scrollTop || 0, closeFocused = document.activeElement?.matches('#modal [data-act="close"]');
+    modalMarkup = markup;
+    el.innerHTML = markup;
+    if (fightRules) {
+      const dialog = el.firstElementChild;
+      (closeFocused ? dialog.querySelector('[data-act="close"]') : dialog).focus({ preventScroll: true });
+      dialog.scrollTop = oldScroll;
+    }
   }
 
   /* ---------- Details cards: point at (or focus) any piece to read it ----------
@@ -4099,25 +4115,45 @@
     t.style.width = '';
     const r = el.getBoundingClientRect();
     let tw = t.offsetWidth, th = t.offsetHeight, x = null, y = null;
-    // On the board, or in the army columns beside it, the card stands beside the arena, level with the piece,
-    // when the window leaves room there. Otherwise it lies over the far side of the arena from the piece,
-    // so the piece and the squares round it stay in sight. On a phone it takes the top or bottom of the screen.
-    const arena = ((el.classList.contains('cell') || el.closest('.armycol')) && el.closest('.arena')) || (el.classList.contains('report') && $('.arena'));
-    if (arena && vw < 600) {
-      t.style.width = (vw - 2 * m) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; x = m;
+    // Reserve the stone frame and every square for play. On wider windows, use a full-width outside gutter
+    // when one is available, then fit the card in the space alongside the board.
+    const arena = el.closest('.arena');
+    const isFightDetail = arena && el.closest('.cell, .rim, .armycol, .fight-info, .fight-acts');
+    const housing = isFightDetail && arena.querySelector('.housing').getBoundingClientRect();
+    t.classList.remove('side-docked');
+    if (housing && vw >= 900) {
+      const onLeft = r.left + r.width / 2 < (housing.left + housing.right) / 2;
+      const { left, right } = arena.querySelector('.arena-in').getBoundingClientRect();
+      const slots = [
+        { from: m, to: left - m, side: 'left', outside: true },
+        { from: right + m, to: vw - m, side: 'right', outside: true },
+        { from: m, to: housing.left - m, side: 'left' },
+        { from: housing.right + m, to: vw - m, side: 'right' },
+      ];
+      const preferred = onLeft ? 'right' : 'left';
+      const useful = slot => slot.to - slot.from >= (slot.outside ? 280 : 145);
+      const slot = slots.find(slot => slot.outside && slot.side === preferred && useful(slot))
+        || slots.find(slot => slot.outside && useful(slot))
+        || slots.find(slot => slot.side === preferred && useful(slot))
+        || slots.find(useful);
+      if (slot) {
+        t.classList.add('side-docked');
+        t.style.width = Math.min(360, Math.floor(slot.to - slot.from)) + 'px';
+        tw = t.offsetWidth; th = t.offsetHeight;
+        x = slot.side === 'left' ? slot.to - tw : slot.from;
+        const panel = arena.querySelector(slot.side === 'left' ? '.fight-info' : '.fight-acts');
+        const below = slot.outside ? m : panel.getBoundingClientRect().bottom + m;
+        y = Math.max(below + th <= vh - m ? below : m, r.top + (r.height - th) / 2);
+      }
+    }
+    if (housing && x == null) {
+      // In a stacked layout, keep the card at the end of the screen furthest from the target.
+      if (vw < 600) {
+        t.style.width = (vw - 2 * m) + 'px';
+        tw = t.offsetWidth; th = t.offsetHeight;
+      }
+      x = (vw - tw) / 2;
       y = r.top + r.height / 2 < vh / 2 ? vh - th - m : m;
-    } else if (arena) {
-      const rs = [...arena.querySelectorAll('.housing, .armycol')].map(x => x.getBoundingClientRect()).filter(x => x.width);
-      const b = { left: Math.min(...rs.map(x => x.left)), right: Math.max(...rs.map(x => x.right)) };
-      const roomL = b.left - 2 * m, roomR = vw - b.right - 2 * m, onLeft = r.left + r.width / 2 < (b.left + b.right) / 2;
-      const fit = w => { t.style.width = Math.min(340, w) + 'px'; tw = t.offsetWidth; th = t.offsetHeight; };
-      if (Math.max(roomL, roomR) >= 260) {
-        const right = roomR >= 260 && (onLeft || roomL < 260);
-        fit(right ? roomR : roomL); x = right ? b.right + m : b.left - m - tw;
-      } else x = onLeft ? b.right - tw : b.left;
-      // Never over the panels above the armies (the report and the buttons) when the card fits below them.
-      const top = Math.max(arena.getBoundingClientRect().top, ...[...arena.querySelectorAll('.fight-info, .fight-acts')].map(e => e.getBoundingClientRect().bottom + m));
-      y = Math.max(top, r.top + r.height / 2 - th / 2);
     }
     // An offer card's details go below it, so the cards beside it (and their buttons) stay in sight.
     if (x == null && el.classList.contains('card') && r.bottom + m + th <= vh) { x = r.left; y = r.bottom + m; }
@@ -4160,7 +4196,7 @@
   }
   // After every render the card follows its target (the same square, row or card), or goes.
   function refreshTip() {
-    if (boardShown() && ui.kbd && ui.cursor && !(ui.lastFight && ui.showEnd)) {
+    if (boardShown() && document.activeElement?.matches('.board') && ui.kbd && ui.cursor && !(ui.lastFight && ui.showEnd)) {
       const cell = findTip(`cell:${ui.cursor.r}:${ui.cursor.c}`);
       const html = cell && tipHtml(cell);
       if (html) return showTip(cell, 'cursor', html);
@@ -4188,12 +4224,21 @@
       if (tipFrom && tipFrom.src === 'hover') hideTip(); else clearTimeout(hoverTimer);
     });
     document.addEventListener('focusin', e => {
+      if (e.target.matches('.board:focus-visible') && boardShown() && !inLineup()) {
+        if (!ui.kbd) moveCursor(0, 0);
+        else queueCursorTip();
+        return;
+      }
       const t = e.target.closest && e.target.closest('[data-tip]');
       if (t && e.target.matches(':focus-visible')) showTip(t, 'focus');
       else if (tipFrom && (tipFrom.src === 'focus' || tipFrom.src === 'cursor')) hideTip();   // Tab moved on from the board or a row
     });
     document.addEventListener('focusout', e => { if (!e.relatedTarget && tipFrom && tipFrom.src === 'focus') hideTip(); });
-    window.addEventListener('scroll', () => { if (tipFrom && tipFrom.src !== 'cursor') hideTip(); }, { passive: true });
+    document.addEventListener('scroll', () => {
+      if (!tipFrom) return;
+      if (tipFrom.src === 'cursor') queueCursorTip();
+      else hideTip();
+    }, { capture: true, passive: true });
     window.addEventListener('resize', () => { if (tipFrom && tipFrom.el.isConnected) placeTip(tipEl(), tipFrom.el); drawPaths(); restrictedStacks(); });
   }
   // On a touch screen a tap on a row or card (not on its button) shows its card; a tap elsewhere hides it.
@@ -4264,7 +4309,12 @@
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); }
         return render();
       }
-      case 'rulesin': modal = { kind: 'rif' }; hideTip(); return render();
+      case 'rulesin': {
+        const previous = document.activeElement;
+        modal = { kind: 'rif', returnFocus: previous?.matches('.board') ? previous : el };
+        hideTip();
+        return render();
+      }
       case 'report-more': {
         // The move's whole report, beside the board; pressed again (or a click elsewhere), it closes.
         if (tipFrom && tipFrom.key === 'report' && tipFrom.src === 'pin') hideTip();
@@ -4339,8 +4389,8 @@
       case 'title': return toTitle();
       case 'howto': modal = { kind: 'howto' }; return render();
       case 'menu': modal = { kind: 'menu' }; return render();
-      case 'roster': case 'tab': tab = id === 'game' ? 'game' : 'army'; hideTip(); SND.play('tick'); return render();
-      case 'tab-back': tab = 'game'; hideTip(); return render();
+      case 'roster': case 'tab': SND.play('tick'); return switchTab(id === 'game' ? 'game' : 'army');
+      case 'tab-back': return switchTab('game');
       case 'relic': modal = { kind: 'relic', id }; return render();
       case 'sanity': modal = { kind: 'sanity' }; return render();
       case 'close': return closeModal();
@@ -4527,6 +4577,15 @@
   }
 
   /* ---------- Keyboard and mouse: every action both ways ---------- */
+  function switchTab(to) {
+    if (to === 'army') ui.armyFromBoard = document.activeElement?.matches('.board');
+    tab = to;
+    hideTip();
+    render();
+    if (to === 'army') $('.army-top h2')?.focus({ preventScroll: true });
+    else if (ui.armyFromBoard && boardShown()) focusBoard();
+    else $('[data-act="tab"][data-id="army"]')?.focus({ preventScroll: true });
+  }
   function cancelAll() {
     if (ui.notePad) { ui.notePad = null; return; }
     if (modal) { modal = null; return; }
@@ -4613,10 +4672,20 @@
     if (!board) return;
     board.querySelector('.kbd-cursor')?.classList.remove('kbd-cursor');
     const cell = ui.kbd && ui.cursor && findTip(`cell:${ui.cursor.r}:${ui.cursor.c}`);
-    cell?.classList?.add('kbd-cursor');
+    if (cell) {
+      cell.classList.add('kbd-cursor');
+      board.setAttribute('aria-activedescendant', cell.id);
+    } else board.removeAttribute('aria-activedescendant');
     paintQuickMove(cell, false);
   }
   let cursorFrame = 0;
+  function queueCursorTip() {
+    if (!cursorFrame) cursorFrame = requestAnimationFrame(() => { cursorFrame = 0; refreshTip(); });
+  }
+  function focusBoard() {
+    const board = $('.board');
+    if (board && board !== document.activeElement) board.focus({ preventScroll: true });
+  }
   function moveCursor(dr, dc) {
     const g = game();
     if (!ui.cursor) {
@@ -4633,9 +4702,10 @@
     ui.kbd = true;
     const p = Engine.pieceAt(g, ui.cursor.r, ui.cursor.c);
     if (p && !ui.maskMode) ui.inspect = p.id;
+    focusBoard();
     if (ui.sigMode === 'burrow') return render();
     paintBoardCursor();
-    if (!cursorFrame) cursorFrame = requestAnimationFrame(() => { cursorFrame = 0; refreshTip(); });
+    queueCursorTip();
   }
   // N: the next of your pieces that can move, in reading order.
   function nextPiece(dir) {
@@ -4648,6 +4718,7 @@
     ui.sel = p.id; ui.inspect = p.id; ui.cursor = { r: p.r, c: p.c }; ui.kbd = true;
     SND.play('tick');
     render();
+    focusBoard();
   }
   const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1], W: [-1, 0], S: [1, 0], A: [0, -1], D: [0, 1] };
   function onKey(e) {
@@ -4656,10 +4727,16 @@
     const typing = t && (t.tagName === 'SELECT' || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
     if (e.key === 'Escape') {
       e.preventDefault(); hideTip();
-      if (expeditionDialog()) return closeModal();
-      if (page === 'starts' && !modal) return toTitle();
+      if (modal && !ui.notePad) return closeModal();
+      if (tab === 'army' && !ui.notePad) return switchTab('game');
+      if (page === 'starts') return toTitle();
       if (boardShown() && inLineup() && run.fight.game) return cancelLineup();
       cancelAll(); render(); return;
+    }
+    if (modal?.kind === 'rif' && e.key === 'Tab') {
+      e.preventDefault();
+      $('#modal [data-act="close"]')?.focus();
+      return;
     }
     if (typing) return;
     SND.unlock();
@@ -4773,20 +4850,31 @@
     let drag = null;
     function dragStart(e) {
       const g = game(), c = e.target.closest && e.target.closest('.cell');
-      if (!g || !c || ui.lastFight || ui.woke || modal || ui.notePad || inLineup()) return;
+      if (!e.isPrimary || drag || !g || !c || ui.lastFight || ui.woke || modal || ui.notePad || inLineup()) return;
       const p = Engine.pieceAt(g, +c.dataset.r, +c.dataset.c);
       if (!p || p.owner !== 'player') return;
       const battle = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.prodMode && !ui.tradeMode && !ui.sleightMode && !ui.sigMode && Engine.movesFor(g, p).length;
       const setup = g.phase === 'deploy' && !ui.maskMode;
       if (!battle && !setup) return;
       const cr = c.getBoundingClientRect();
-      drag = { x: e.clientX, y: e.clientY, r: p.r, c: p.c, id: p.id, on: false, setup, size: cr.width, cx: cr.left + cr.width / 2, cy: cr.top + cr.height / 2 };
+      drag = { pointer: e.pointerId, board: c.closest('.board'), x: e.clientX, y: e.clientY,
+        r: p.r, c: p.c, id: p.id, on: false, setup, size: cr.width, cx: cr.left + cr.width / 2, cy: cr.top + cr.height / 2 };
+    }
+    function clearDrag() {
+      const d = drag;
+      drag = null;
+      if (!d?.on) return;
+      $('#dragghost')?.remove();
+      ui.dragId = null;
+      if (d.board.hasPointerCapture(d.pointer)) d.board.releasePointerCapture(d.pointer);
+      return d;
     }
     document.addEventListener('pointermove', e => {
-      if (!drag) return;
+      if (!drag || e.pointerId !== drag.pointer) return;
       if (!drag.on) {
         if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 8) return;
         drag.on = true; hideTip();
+        if (e.pointerType === 'mouse') drag.board.setPointerCapture(e.pointerId);
         if (drag.setup) ui.deploySel = { r: drag.r, c: drag.c }; else ui.sel = drag.id;
         ui.dragId = drag.id;
         render();
@@ -4802,13 +4890,14 @@
       e.preventDefault();
     });
     document.addEventListener('pointerup', e => {
-      const d = drag; drag = null;
-      if (!d || !d.on) return;
-      const gh = $('#dragghost'); if (gh) gh.remove();
-      ui.dragId = null; eatClick();
-      const at = document.elementFromPoint(e.clientX, e.clientY), c = at && at.closest('.board .cell');
+      if (!drag || e.pointerId !== drag.pointer) return;
+      const d = clearDrag();
+      if (!d) return;
+      eatClick();
       const g = game();
-      if (!g) return render();
+      if (!g || !d.board.isConnected || !boardShown() || ui.woke || ui.lastFight) return render();
+      if (d.setup ? g.phase !== 'deploy' : g.phase !== 'battle' || g.turn !== 'player' || ui.busy) return render();
+      const at = document.elementFromPoint(e.clientX, e.clientY), c = at && at.closest('.board .cell');
       if (d.setup) {
         if (c) {
           const r = +c.dataset.r, cc = +c.dataset.c;
@@ -4837,7 +4926,9 @@
       }
       return best && moveAt(moves, best.r, best.c);
     }
-    document.addEventListener('pointercancel', () => { if (drag && drag.on) { const gh = $('#dragghost'); if (gh) gh.remove(); ui.dragId = null; render(); } drag = null; });
+    document.addEventListener('pointercancel', e => { if (e.pointerId === drag?.pointer && clearDrag()) render(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') clearDrag(); }, true);
+    window.addEventListener('blur', () => { if (clearDrag()) render(); });
 
     /* One click: pointing at an empty square only one of your pieces can step to shows which piece will go (its
      * brackets) and where (the move mark), before you click. */

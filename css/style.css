@@ -76,10 +76,15 @@ body.fit .app {
   padding-left: max(1.2vw, 10px, env(safe-area-inset-left, 0px));
   padding-right: max(1.2vw, 10px, env(safe-area-inset-right, 0px));
 }
+@media (min-width: 900px) and (min-height: 480px) {
+  body.fit.infight .app { max-width: 2360px; height: 100svh; padding-block: 8px 10px; display: flex; flex-direction: column; }
+  body.fit.infight #screen { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  body.fit.infight .hud { flex: none; margin-bottom: 6px; }
+}
 @media (min-width: 900px) and (min-height: 620px) {
-  body.fit .app { height: 100vh; height: 100svh; padding-block: 8px 10px; display: flex; flex-direction: column; }
-  body.fit #screen { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-  body.fit .hud { flex: none; margin-bottom: 6px; }
+  body.fit:not(.infight) .app { height: 100svh; padding-block: 8px 10px; display: flex; flex-direction: column; }
+  body.fit:not(.infight) #screen { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  body.fit:not(.infight) .hud { flex: none; margin-bottom: 6px; }
 }
 
 /* ---------- Type ---------- */
@@ -450,8 +455,9 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .arena { --rw: 0px; --rwmax: 168px; --gap: 6px; min-width: 0; }
 .arena-in { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); grid-template-areas: "info" "acts" "theirs" "stage" "yours"; }
 .arena-in > .stage { grid-area: stage; }
-.arena-in > .armycol.you { grid-area: yours; }
-.arena-in > .armycol.foe { grid-area: theirs; }
+.arena-in .armycol.you { grid-area: yours; }
+.arena-in .armycol.foe { grid-area: theirs; }
+.fight-rail { display: contents; }
 .stage { display: grid; justify-items: center; }
 .housing { width: min(100%, max(300px, calc(100svh - 150px))); }
 @media (min-width: 900px) {
@@ -459,25 +465,26 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   .arena-in { grid-template-columns: var(--rw) minmax(0, 1fr) var(--rw); grid-template-areas: "info info info" "acts acts acts" "yours stage theirs"; align-items: start; }
 }
 @media (min-width: 1240px) { .arena { --rw: 156px; --rwmax: 220px; } }
-@media (min-width: 900px) and (min-height: 620px) {
+@media (min-width: 900px) and (min-height: 480px) {
   body.fit .fight { flex: 1 1 0; min-height: 0; }
-  body.fit .arena { --rw: 190px; --rwmax: 280px; flex: 1 1 0; min-height: 300px; container-type: size; }
+  body.fit .arena { --rw: 160px; --rwmax: 340px; flex: 1 1 0; min-height: 300px; container-type: size; }
   body.fit .arena-in {
     --side: clamp(var(--rw), calc((100cqw - 100cqh * var(--cols) / var(--rows)) / 2 - var(--gap)), var(--rwmax));
     --bw: min(calc(100cqw - 2 * var(--side) - 2 * var(--gap)), calc(100cqh * var(--cols) / var(--rows)));
-    height: 100%; grid-template-columns: var(--side) var(--bw) var(--side); grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "info stage acts" "yours stage theirs";
-    justify-content: center; align-content: stretch; align-items: stretch;
+    height: 100%; grid-template-columns: var(--side) var(--bw) var(--side); grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "player stage enemy"; justify-content: center; align-items: stretch;
   }
-  body.fit .arena-in > .fight-info, body.fit .arena-in > .fight-acts { align-self: start; }
-  body.fit .stage { grid-row: 1 / span 2; min-height: 0; place-items: center; }
+  body.fit .fight-rail { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+  body.fit .fight-rail.player { grid-area: player; }
+  body.fit .fight-rail.enemy { grid-area: enemy; }
+  body.fit .fight-rail > :is(.fight-info, .fight-acts) { flex: none; max-height: 62%; overflow-y: auto; }
+  body.fit .stage { min-height: 0; place-items: center; }
   body.fit .housing { width: 100%; }
-  body.fit .armycol { overflow-y: auto; overscroll-behavior: contain; }
-  /* In a side column the report may take three lines, so nothing is cut short; it keeps two lines' room. */
-  body.fit .fight-info .rep-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  body.fit .armycol { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+  body.fit .fight-info .rep-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; }
   body.fit .fight-info .report { min-height: 56px; font-size: 16px; line-height: 1.25; }
 }
-@media (min-width: 1240px) and (min-height: 620px) { body.fit .arena { --rw: 230px; --rwmax: 400px; } }
+@media (min-width: 1240px) and (min-height: 480px) { body.fit .arena { --rw: 210px; --rwmax: 400px; } }
 @media (max-width: 699px) {
   .fight-info .report { font-size: 15px; line-height: 1.25; }
 }
@@ -937,7 +944,9 @@ body .spr.f2.blinker { display: none; }
 .event .opt .hk { position: absolute; right: 10px; top: 8px; }
 .event .opt { position: relative; }
 .card .btn .hk { margin-left: 6px; }
-.cell:is(.cursor, .kbd-cursor)::after { border-style: solid; border-width: 12px; border-image: var(--sk-brk-cur); inset: 2px; z-index: 6; opacity: 1; box-shadow: none; }
+.cell.cursor::after { border-style: solid; border-width: 12px; border-image: var(--sk-brk-cur); inset: 2px; z-index: 6; opacity: 1; box-shadow: none; }
+.board:focus-visible { outline: 2px solid var(--brass-l); outline-offset: 3px; }
+.cell.kbd-cursor { outline: 2px dashed #fff0c3; outline-offset: -4px; }
 button.stat { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; }
 button.stat:hover .num { color: var(--amber-l); }
 button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
@@ -984,6 +993,7 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
   animation: unfold calc(130ms * var(--motion)) var(--ease-out);
 }
 @keyframes unfold { from { transform: translateY(-4px); opacity: 0; } }
+.tooltip.side-docked { overflow-wrap: anywhere; }
 .tooltip.side-foe .tip-head { border-bottom-color: #6b2f78; }
 .tooltip[hidden] { display: none; }
 .tip-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 2px solid #b0303a; box-shadow: 0 2px 0 #e6dcbc; }

@@ -254,6 +254,48 @@ function fightRun(relics) {
   throw new Error('no Floor III fight with an Eye');
 }
 
+test('a short desktop window keeps the board and its details separate, and restores keyboard focus', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const page = await browser.newPage({ viewport: { width: 911, height: 512 }, reducedMotion: 'reduce' });
+    const run = fightRun([]);
+    Run.beginFight(run);
+    await page.addInitScript(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="continue"]').click();
+    const board = page.getByRole('grid', { name: 'Battle board' });
+    await board.locator('.cell:has(.piece.you)').first().hover();
+    const tip = page.locator('#tooltip');
+    await tip.waitFor();
+    const field = await board.boundingBox(), card = await tip.boundingBox();
+    assert.ok(field.height >= 300 && field.y + field.height <= 512);
+    assert.ok(card.x + card.width <= field.x || card.x >= field.x + field.width);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
+
+    await page.keyboard.press('ArrowLeft');
+    const active = await board.getAttribute('aria-activedescendant');
+    assert.ok(active);
+    const focused = () => board.evaluate(el => document.activeElement === el);
+    assert.ok(await focused());
+    await page.keyboard.press('t');
+    const rules = page.getByRole('dialog', { name: 'Rules in force' });
+    assert.ok(await rules.evaluate(el => el.contains(document.activeElement)));
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator(':focus').getAttribute('data-act'), 'close');
+    await page.keyboard.press('Escape');
+    assert.ok(await focused());
+    assert.equal(await board.getAttribute('aria-activedescendant'), active);
+
+    await page.keyboard.press('p');
+    assert.ok(await page.locator('.army-top h2').evaluate(el => document.activeElement === el));
+    await page.keyboard.press('Escape');
+    assert.ok(await focused());
+    assert.equal(await board.getAttribute('aria-activedescendant'), active);
+  } finally { await browser.close(); }
+});
+
 test('the fight screen renders and starts with every action relic held, and the Eyes switch shows for the Mirror x2', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
