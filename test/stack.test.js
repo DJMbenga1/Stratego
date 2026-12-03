@@ -442,7 +442,8 @@ test('keepAbilities turns each copy on its own; Cleanse lifts one Mark; the nich
   for (const q of u.quirks) assert.equal(C.QUIRKS[q].tier, 1);
   // Cleanse.
   const c = fresh(13);
-  Run.openShop(c);
+  c.screen = 'shop';
+  c.pending = { services: ['cleanse'] };
   c.silver = 200;
   const m = c.army[0]; m.quirks = ['marked', 'marked', 'steady'];
   assert.ok(Run.buy(c, 'cleanse', m.uid));

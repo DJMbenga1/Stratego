@@ -2987,7 +2987,15 @@
     })).filter(g => g.items.length);
     const stock = { units: [], relics: [], provisions: [], services: [], sold: [] };
     const count = rng() < 0.5 ? 3 : 4;
-    for (const group of shuffleWith(groups, rng).slice(0, 3)) stock[group.key].push(group.items.pop());
+    const first = shuffleWith(groups, rng);
+    const fence = first.findIndex(g => g.key === 'relics' && g.items.some(o => o.stolen));
+    if (fence >= 0) {
+      const [group] = first.splice(fence, 1);
+      const stolen = group.items.findIndex(o => o.stolen);
+      group.items.push(...group.items.splice(stolen, 1));
+      first.unshift(group);
+    }
+    for (const group of first.slice(0, 3)) stock[group.key].push(group.items.pop());
     for (let size = Math.min(3, groups.length); size < count; size++) {
       const remaining = groups.filter(g => g.items.length);
       if (!remaining.length) break;
