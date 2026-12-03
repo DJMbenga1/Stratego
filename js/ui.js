@@ -4295,6 +4295,8 @@
   }
 
   function bind() {
+    // Browsers block audio until a gesture; any tap on the page unlocks SFX and title ambience.
+    document.addEventListener('pointerdown', () => SND.unlock(), { passive: true });
     document.addEventListener('click', e => {
       if (pressed) { pressed = false; e.preventDefault(); return; }   // the click that ends a long press
       if (e.target.id === 'modal') return closeModal();   // a click outside a dialog closes it

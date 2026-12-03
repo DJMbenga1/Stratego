@@ -6,7 +6,7 @@
   let ctx = null, master = null;
   let menuTrack = null;
   const MENU_SRC = 'audio/the-door-that-should-not-open.mp3';
-  const MENU_VOL = 0.14;
+  const MENU_VOL = 0.28;
 
   function ensure() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
@@ -87,6 +87,7 @@
     if (self.muted || !self.menuOn) { stopMenu(); return; }
     const a = menuEl();
     if (!a) return;
+    if (!a.paused) return;
     const p = a.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
   }
