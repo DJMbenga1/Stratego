@@ -2182,6 +2182,28 @@
     if (ev.side === 'player' && ev.tunnel) digAt(run, ev, (ev.from[0] + ev.to[0]) / 2, (ev.from[1] + ev.to[1]) / 2);
     houseDrains(run, ev, ev, s0);
     grieve(run, ev);
+    if (run.mode === 'run' && ev.side === 'player' && ev.attack) {
+      const f = run.fight, fx = effects(run).run;
+      const reward = (rule, amount) => {
+        if (amount > 0) ev.fired.push({ rule, side: 'player', ids: [ev.pieceId], data: { amount }, seen: 'owner' });
+      };
+      if (ev.attack.result === 'withdrew' && !f.firstDrawBack) {
+        f.firstDrawBack = true;
+        if (fx.retreatHeal) {
+          const before = run.sanity;
+          sanity(run, fx.retreatHeal);
+          reward('retreatHeal', run.sanity - before);
+        }
+      }
+      const attacker = Engine.byId(g, ev.pieceId);
+      if (ev.attack.result === 'attacker' && attacker?.alive && !g.turned?.ids?.[ev.attack.defenderId]) {
+        const duel = (f.duelPursePaid || 0) < (fx.duelPurse || 0) && INFO[ev.type].rank < INFO[ev.attack.defType].rank;
+        const scavenged = ev.attack.defType === 'mine' ? 3 * Engine.quirkN(g, attacker, 'scavenger') : 0;
+        if (duel) { f.duelPursePaid = (f.duelPursePaid || 0) + 1; reward('duelPurse', 4); }
+        reward('scavenger', scavenged);
+        if (duel || scavenged) silver(run, (duel ? 4 : 0) + scavenged);
+      }
+    }
     tally(run, ev.fired);
     if (ev.attack && estimate != null) {
       const r = ev.attack.result;
@@ -2452,8 +2474,13 @@
   /* The Listeners of theirs standing (their living seers, hidden or shown: the army column prints the count). */
   const listenersOf = g => g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length;
   /* What one of your pieces costs when it falls now, before the rout (the Listeners included): for the cards. */
-  const unitToll = (run, type, quirks, admitted) =>
-    (admitted ? C.SANITY.toll[type] || 0 : C.tollOf(run.startId, type)) + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
+  function unitToll(run, type, quirks, admitted) {
+    const base = admitted ? C.SANITY.toll[type] || 0 : C.tollOf(run.startId, type);
+    const g = run.fight?.game;
+    const relief = quirks.includes('unshaken') ? Engine.quirkN(g || { mods: { player: effects(run).mods } },
+      { owner: 'player', type, quirks }, 'unshaken') : 0;
+    return Math.max(0, base - relief) + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
+  }
   function tollNow(run, type, quirks = [], admitted) {
     if (!run || run.mode !== 'run') return 0;
     const g = run.fight && run.fight.game;
@@ -2769,6 +2796,17 @@
     }
     let found = [];
     if (won) {
+      const capture = g.lastMove;
+      if (fx.run.capturePromote && capture?.side === 'player' && capture.attack?.result === 'capture') {
+        const attacker = Engine.byId(g, capture.pieceId);
+        if (attacker?.owner === 'player' && attacker.alive) {
+          for (let i = 0; i < fx.run.capturePromote; i++) {
+            const p = promote(run, attacker.unit, false);
+            if (!p) break;
+            (summary.promoted ||= []).push({ name: roleOf(p.from), from: p.from, to: p.to, changed: p.changed });
+          }
+        }
+      }
       if (f.kind === 'boss' && run.haunts) run.haunts--;
       if (run.startId === 'asylum') summary.admissions = g.pieces.filter(p =>
         p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => ({ id: p.id, type: p.type }));
@@ -3435,8 +3473,14 @@
       if (!o || p.sold.indexOf(what + arg) >= 0 || offerWhy(run, o)) return null;
       price = o.price;
       if (run.silver < price) return null;
+      const heal = what === 'relic' && !p.sold.some(id => id.startsWith('relic')) ? effects(run).run.relicPurchaseHeal || 0 : 0;
       silver(run, -price); p.sold.push(what + arg);
-      return takeOffer(run, o);
+      const offer = takeOffer(run, o);
+      if (!heal) return offer;
+      const before = run.sanity;
+      sanity(run, heal);
+      const gained = run.sanity - before;
+      return gained ? `${offer} The Counterseal restores ${gained} sanity.` : offer;
     }
     const s = SERVICES[what];
     if (!s || !shopHasService(run, what) || run.silver < servicePrice(run, what)) return null;
@@ -3676,7 +3720,14 @@
   function eventChoose(run, idx) {
     const o = eventChoices(run)[idx];
     if (!o || (o.when && !o.when(run, R)) || run.pending.outcome) return null;
+    const heal = run.lastUnknownFloor === run.act ? 0 : effects(run).run.eventWick || 0;
     run.pending.outcome = o.apply(run, R) || '';
+    run.lastUnknownFloor = run.act;
+    if (heal) {
+      const before = run.sanity;
+      sanity(run, heal);
+      if (run.sanity > before) run.pending.outcome += ` The Spare Wick restores ${run.sanity - before} sanity.`;
+    }
     return run.pending.outcome;
   }
   function eventDone(run) {

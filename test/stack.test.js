@@ -402,12 +402,14 @@ test('events give another copy: A Second Face, the Leaf and the Hand Mirror are 
 test('abilities: a piece may learn one it holds; each copy on the same piece fades it by a fifth; another piece\'s copies do not; Teach shows two different', () => {
   const run = fresh(6);
   assert.equal(Run.gainWhy('major', ['steady', 'steady'], 'steady'), null);
-  // Tier 1 abilities that fit a 4: Steady, Forgery-sense, Light-footed, Wary, each weighing 6; Steady held once weighs 4.8.
+  // All common abilities have the same starting weight. Each held copy discounts Steady's share of the pool.
   const N = 12000;
   const p = have => { let n = 0; for (let k = 0; k < N; k++) if (Run.rollAbility(run, 'major', have, 1, 1) === 'steady') n++; return n / N; };
-  near(p([]), 0.25, 0.02, 'none held');
-  near(p(['steady']), 4.8 / 22.8, 0.02, 'one held');
-  near(p(['steady', 'steady']), 3.84 / 21.84, 0.02, 'two held');
+  const peers = C.EARNABLE.filter(id => id !== 'steady' && C.QUIRKS[id].tier === 1 && C.QUIRKS[id].fits('major')).length;
+  const expected = held => C.STACK_FADE ** held / (peers + C.STACK_FADE ** held);
+  near(p([]), expected(0), 0.02, 'none held');
+  near(p(['steady']), expected(1), 0.02, 'one held');
+  near(p(['steady', 'steady']), expected(2), 0.02, 'two held');
   // Another piece's copies never lower it: the roll reads only the piece's own list.
   const a = fresh(9), b = fresh(9);
   b.army[1].quirks = ['steady', 'steady', 'steady'];

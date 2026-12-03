@@ -1024,3 +1024,116 @@ test('Watch: the two trap kits survive save reloads and old rosters pick up both
   const offer = Run.newcomer(run, 'mine', 0);
   assert.ok(C.WATCH_TRAPS.includes(C.watchTrap(offer)));
 });
+
+test('Content: Surveyor’s Pegs place existing traps in the middle and Twin Glass adds a slot', () => {
+  const mods = C.relicEffects(['surveyors_pegs', 'twin_glass']).mods;
+  assert.equal(mods.forwardTraps, 2);
+  const s = hand([['mine', 6, 1], ['mine', 6, 2], ['mine', 6, 3], ['major', 7, 3], ['banner', 7, 7]],
+    [['runner', 0, 1], ['banner', 0, 7]], { player: mods }, { lakes: [[4, 6]] });
+  s.phase = 'deploy';
+  const place = (fr, fc, r, c) => Engine.swapInZone(s, 'player', { r: fr, c: fc }, { r, c });
+  assert.equal(place(7, 3, 4, 3), false);
+  assert.equal(place(6, 1, 4, 6), false);
+  assert.equal(place(6, 1, 1, 3), false);
+  assert.ok(place(6, 1, 4, 3));
+  assert.ok(place(6, 2, 3, 3));
+  assert.equal(place(6, 3, 4, 5), false);
+  assert.equal(place(6, 3, 3, 3), false);
+  assert.ok(place(4, 3, 6, 1));
+  assert.ok(place(6, 3, 4, 5));
+  Engine.startBattle(s);
+  assert.equal(s.armies.player.mine, 3);
+  assert.equal(byId(s, 'p0').revealed, false);
+  assert.equal(byId(s, 'p1').revealed, true);
+  assert.equal(byId(s, 'p2').revealed, true);
+  assert.equal(marksTrue(s), null);
+});
+
+test('Content: Groundreader learns honest private counts and Copying Press grants a second reading', () => {
+  const s = hand([['runner', 5, 4], ['banner', 7, 7]],
+    [['mine', 4, 3], ['major', 5, 5], ['seer', 1, 0], ['banner', 0, 7]],
+    { player: C.relicEffects(['copying_press']).mods });
+  byId(s, 'p0').quirks = ['groundreader'];
+  for (const [r, c, n] of [[4, 4, 1], [5, 4, 0], [4, 4, null]]) {
+    s.turn = 'player';
+    const ev = Engine.applyMove(s, { pieceId: 'p0', r, c });
+    const read = ev.fired.find(e => e.rule === 'groundreader');
+    assert.equal(read ? read.data.n : null, n);
+    assert.equal(Engine.firedFor(ev, 'enemy').some(e => e.rule === 'groundreader'), false);
+    assert.equal(marksTrue(s), null);
+  }
+});
+
+function contentFight(run, s) {
+  enterFight(run, 'fight');
+  Run.lockLineup(run);
+  Run.beginFight(run);
+  run.fight.game = s;
+}
+
+test('Content: Duelist’s Purse counts qualifying wins and Scavenger pays for cleared traps', () => {
+  const run = fresh(11);
+  run.relics.push('duelists_purse', 'copying_press');
+  const s = hand([['assassin', 5, 1], ['major', 5, 3], ['sapper', 5, 5], ['banner', 7, 7]],
+    [['warlord', 4, 1], ['colonel', 4, 3], ['mine', 4, 5], ['runner', 1, 0], ['banner', 0, 7]],
+    { player: C.relicEffects(run.relics, run.startId).mods });
+  byId(s, 'p1').quirks = ['slayer'];
+  byId(s, 'p2').quirks = ['scavenger'];
+  byId(s, 'e1').type = 'warlord';
+  s.armies.enemy.colonel = 0; s.armies.enemy.warlord = 2;
+  contentFight(run, s);
+  const silver = run.silver;
+  const make = (pieceId, c) => { s.turn = 'player'; return Run.playerMove(run, { pieceId, r: 4, c }); };
+  assert.ok(make('p0', 1).fired.some(e => e.rule === 'duelPurse'));
+  const second = make('p1', 3);
+  assert.equal(second.attack.result, 'attacker');
+  assert.ok(!second.fired.some(e => e.rule === 'duelPurse'));
+  assert.ok(make('p2', 5).fired.some(e => e.rule === 'scavenger' && e.data.amount === 6));
+  assert.equal(run.silver, silver + 10);
+});
+
+test('Content: Mercy Ledger pays on the first draw-back and Unshaken reduces base toll', () => {
+  const run = fresh(9);
+  run.relics.push('mercy_ledger', 'twin_glass');
+  const s = hand([['seer', 5, 1], ['seer', 5, 3], ['banner', 7, 7]],
+    [['major', 4, 1], ['major', 4, 3], ['runner', 1, 0], ['banner', 0, 7]], { player: {} });
+  s.phase = 'deploy'; Engine.startBattle(s);
+  contentFight(run, s);
+  run.sanity = 12;
+  const act = (pieceId, c) => { s.turn = 'player'; return Run.playerMove(run, { pieceId, r: 4, c }); };
+  assert.ok(act('p0', 1).fired.some(e => e.rule === 'retreatHeal' && e.data.amount === 4));
+  assert.ok(!act('p1', 3).fired.some(e => e.rule === 'retreatHeal'));
+  assert.equal(Run.tollNow(run, 'major', ['unshaken']), Run.tollNow(run, 'major') - 1);
+});
+
+test('Content: Spare Wick and Counterseal apply once at their run entry points', () => {
+  const run = fresh(1, 'watch');
+  run.relics = ['spare_wick', 'counterseal', 'twin_glass'];
+  run.sanity = 10;
+  run.screen = 'event';
+  run.pending = { id: 'watchLocker' };
+  assert.match(Run.eventChoose(run, 1), /restores 4 sanity/);
+  assert.equal(run.sanity, 17);
+  run.pending = { id: 'watchLocker' };
+  assert.doesNotMatch(Run.eventChoose(run, 1), /Spare Wick/);
+  run.screen = 'shop';
+  run.pending = { relics: [{ kind: 'relic', id: 'tripwire', price: 1 }, { kind: 'relic', id: 'silver_pin', price: 1 }], sold: [] };
+  assert.match(Run.buy(run, 'relic', 0), /restores 6 sanity/);
+  assert.equal(run.sanity, 26);
+  run.pending.relics[1].id = 'pallid_mask';
+  assert.ok(Run.buy(run, 'relic', 1));
+  assert.equal(run.sanity, 26);
+});
+
+test('Content: Field Baton promotes the roster piece that captured the Volume twice with Twin Glass', () => {
+  const run = fresh(3);
+  run.relics.push('field_baton', 'twin_glass');
+  const s = hand([['major', 5, 1], ['banner', 7, 7]], [['banner', 4, 1], ['runner', 1, 0]]);
+  const unit = run.army.find(u => u.type === 'major');
+  byId(s, 'p0').unit = unit.uid;
+  contentFight(run, s);
+  assert.equal(Run.playerMove(run, { pieceId: 'p0', r: 4, c: 1 }).attack.result, 'capture');
+  const result = Run.endFight(run);
+  assert.equal(result.promoted.length, 2);
+  assert.equal(unit.type, 'captain');
+});

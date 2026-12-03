@@ -216,6 +216,19 @@
   }
   const QUIRKS = {
     ...MUTATIONS,
+    groundreader: { name: 'Groundreader', tier: 2, tags: ['intel', 'trap'], icon: 'q_groundreader',
+      text: 'Once a fight, after an ordinary one-square step, count the traps among adjacent hidden horrors.',
+      fits: t => t === 'runner' || t === 'seer',
+      stack: { kind: 'add', line: n => `Groundreader x${n}: count adjacent hidden traps after up to ${n} ordinary steps each fight.` } },
+    scavenger: { name: 'Scavenger', tier: 1, tags: ['engineer', 'trap'], icon: 'q_scavenger',
+      text: 'Earn 3 silver when this piece clears a trap and survives.',
+      fits: t => t === 'sapper',
+      stack: { kind: 'add', line: n => `Scavenger x${n}: earn ${3 * n} silver when it clears a trap and survives.` } },
+    unshaken: { name: 'Unshaken', tier: 1, tags: ['attrition'], icon: 'q_unshaken',
+      text: 'If this piece falls, its base sanity toll is 1 lower.',
+      fits: t => I_(t).mover,
+      stack: { kind: 'add', line: n => `Unshaken x${n}: reduce its base sanity toll by ${n}, to a minimum of zero.` } },
+
     relapsing: { name: 'Relapsing', only: 'asylum', icon: 'i_admission', text: 'Below half sanity, this horror rejoins the host for that fight.',
       fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Relapsing x${n}: the horror rejoins its host below half sanity.` } },
     steady:   { name: 'Steady', tier: 1, tags: ['elite'], text: 'Wins tied fights.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Steady x${n}: wins tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}.` } },
@@ -274,6 +287,31 @@
 
   /* ---------- Relics ---------- */
   const RELICS = {
+    surveyors_pegs: { name: 'Surveyor’s Pegs', icon: 'r_surveyors_pegs', rarity: 'uncommon', price: 95, tags: ['fort', 'trap'],
+      text: 'During setup, place one of your fielded traps on an empty square in the middle rows. It starts face up.',
+      mods: { forwardTraps: 1 },
+      stack: { kind: 'add', line: n => `Surveyor’s Pegs x${n}: place up to ${n} fielded traps in the middle rows. They start face up.` } },
+    spare_wick: { name: 'The Spare Wick', icon: 'r_spare_wick', rarity: 'common', price: 60, tags: ['sanity'],
+      text: 'Recover 2 sanity after the first Unknown room you resolve on each floor.',
+      run: { eventWick: 2 },
+      stack: { kind: 'add', line: n => `The Spare Wick x${n}: recover ${2 * n} sanity after the first Unknown room you resolve on each floor.` } },
+    duelists_purse: { name: 'Duelist’s Purse', icon: 'r_duelists_purse', rarity: 'uncommon', price: 90, tags: ['silver', 'attrition'],
+      text: 'Once a fight, earn 4 silver when one of your pieces attacks and defeats a higher printed rank without falling.',
+      run: { duelPurse: 1 },
+      stack: { kind: 'add', line: n => `Duelist’s Purse x${n}: up to ${n} times a fight, earn 4 silver for attacking and defeating a higher printed rank without falling.` } },
+    counterseal: { name: 'The Counterseal', icon: 'r_counterseal', rarity: 'rare', price: 120, floorMin: 2, tags: ['sanity', 'silver'],
+      text: 'At each trader, recover 3 sanity after buying your first relic.',
+      run: { relicPurchaseHeal: 3 },
+      stack: { kind: 'add', line: n => `The Counterseal x${n}: recover ${3 * n} sanity after your first relic purchase at each trader.` } },
+    mercy_ledger: { name: 'Mercy Ledger', icon: 'r_mercy_ledger', rarity: 'rare', price: 125, floorMin: 2, tags: ['sanity', 'probe'],
+      text: 'Recover 2 sanity the first time one of your pieces draws back from an attack each fight.',
+      run: { retreatHeal: 2 },
+      stack: { kind: 'add', line: n => `Mercy Ledger x${n}: recover ${2 * n} sanity on your first draw-back each fight.` } },
+    field_baton: { name: 'The Field Baton', icon: 'r_field_baton', rarity: 'legendary', price: 185, tags: ['elite', 'tempo'],
+      text: 'When one of your roster pieces captures the Volume, it earns a promotion.',
+      run: { capturePromote: 1 },
+      stack: { kind: 'add', line: n => `The Field Baton x${n}: a roster piece that captures the Volume earns up to ${n} promotions.` } },
+
     unburnt_margin: { name: 'The Unburnt Margin', icon: 'r_unburnt_margin', rarity: 'rare', price: 125, floorMin: 3, tags: ['tempo'],
       text: 'There is room for one more reading in each fight. Each rite still costs the sanity printed on its page.',
       mods: { extraRite: 1 }, stack: { kind: 'add', line: n => `The Unburnt Margin x${n}: read ${n} more rites each fight.` },
@@ -1876,11 +1914,12 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', nameFaces: 'reveal', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', signaller: 'fact', warden: 'fact', bellSnare: 'fact', cartographer: 'fact', recruiter: 'other', bodyguard: 'other', mason: 'other', decoy: 'reveal', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
+  const FIRED_KIND = {groundreader: 'fact', forwardTraps: 'reveal',  wake: 'other', nameFaces: 'reveal', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', signaller: 'fact', warden: 'fact', bellSnare: 'fact', cartographer: 'fact', recruiter: 'other', bodyguard: 'other', mason: 'other', decoy: 'reveal', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
   const RULE_ICON = {
+    forwardTraps: 'r_surveyors_pegs', groundreader: 'q_groundreader', duelPurse: 'r_duelists_purse', retreatHeal: 'r_mercy_ledger', scavenger: 'q_scavenger',
     forward: 'act_forward', steel: 'act_steel', orders: 'act_orders',
     lay: 'act_lay', demolish: 'act_demolish', shaft: 'act_shaft',
     sleight: 'act_sleight', jemmy: 'act_jemmy', raise: 'act_raise', hymn: 'act_hymn',
@@ -1974,7 +2013,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
+  const RULE_NAMES = {forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   for (const [id, rite] of Object.entries(RITES)) {
     RULE_NAMES[id] = rite.name;
@@ -2244,6 +2283,11 @@
       : d.hi === 0 ? (d.n === 2 ? `neither ${them}` : `none of the ${nW} ${them}s`) : `${NUM_W[d.hi]} of the ${nW} ${them}s`;
     return `${N}: ${head} ${beside} ${ref} ${yes(d.hi === 1 || d.hi === 0)}.`;
   }
+  FIRED.forwardTraps = e => `Surveyor’s Pegs: ${e.ids.length} forward ${e.ids.length === 1 ? 'trap starts' : 'traps start'} face up.`;
+  FIRED.groundreader = e => `Groundreader: ${e.data.n} of ${e.data.total} adjacent hidden horrors ${e.data.n === 1 ? 'is a trap' : 'are traps'}.`;
+  FIRED.duelPurse = e => `Duelist’s Purse: +${e.data.amount} silver.`;
+  FIRED.scavenger = e => `Scavenger: +${e.data.amount} silver.`;
+  FIRED.retreatHeal = e => `Mercy Ledger: +${e.data.amount} sanity.`;
   FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = FIRED.signaller = FIRED.warden = FIRED.bellSnare = compareText;
   FIRED.recruiter = (e, o, g) => {
     const d = e.data || {}, mine = e.side === o;

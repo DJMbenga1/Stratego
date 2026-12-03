@@ -515,6 +515,22 @@
         },
       },
     });
+    defineRule({
+      id: 'groundreader', always: true, seen: 'owner',
+      on: {
+        moved(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || !ctx.from || ctx.how !== 'step' ||
+              (p.groundReads || 0) >= Engine.quirkN(s, p, 'groundreader')) return;
+          const hidden = hiddenWithin(s, opponent(side), p.r, p.c, 1);
+          if (!hidden.length) return;
+          const n = hidden.filter(q => q.type === 'mine').length;
+          fx.count(p.id, 'groundReads');
+          fx.zone(side, hidden.map(q => q.id), 'mine', n, 'groundreader');
+          return { ids: [p.id], data: { n, total: hidden.length } };
+        },
+      },
+    });
     defineRule({ id: 'decoy', quirk: 'decoy' });
     defineRule({ id: 'mason', quirk: 'mason' });
     defineRule({ id: 'bodyguard', quirk: 'bodyguard', seen: 'all' });

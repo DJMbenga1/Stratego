@@ -527,7 +527,8 @@
       const sq = last[p.unit];
       if (sq && ok(...sq) && !taken.has(sq.join())) { take(p, sq); kept++; }
     }
-    if (!kept) return false;
+    const forward = g.mods.player.forwardTraps ? mine.filter(p => p.type === 'mine' && last[p.unit] && Engine.middleDeploy(g, ...last[p.unit])) : [];
+    if (!kept && !forward.length) return false;
     const left = free.filter(sq => !taken.has(sq.join()));
     for (const p of mine) {
       if (at.has(p)) continue;
@@ -535,7 +536,11 @@
       at.set(p, left.splice(i >= 0 ? i : 0, 1)[0]);
     }
     Engine.placeArmy(g, 'player', mine.map(p => ({ type: p.type, r: at.get(p)[0], c: at.get(p)[1], unit: p.unit, quirks: p.quirks.slice(), admitted: p.admitted })));
-    return true;
+    for (const trap of forward) {
+      const [r, c] = last[trap.unit], [fromR, fromC] = at.get(trap);
+      if (Engine.swapInZone(g, 'player', { r: fromR, c: fromC }, { r, c })) kept++;
+    }
+    return kept > 0;
   }
 
   /* ---------- Fight: deploy ---------- */
@@ -573,10 +578,13 @@
       if (p && p.owner === 'player' && p.type !== 'banner') { ui.maskFor = p.id; ui.inspect = p.id; SND.play('tick'); }
       return render();
     }
-    if (!Engine.inZone(g, 'player', r, c)) { if (p) ui.inspect = p.id; return render(); }
-    if (!ui.deploySel) { if (p) { ui.deploySel = { r, c }; ui.inspect = p.id; SND.play('tick'); } }
-    else if (ui.deploySel.r === r && ui.deploySel.c === c) ui.deploySel = null;
-    else { Engine.swapInZone(g, 'player', ui.deploySel, { r, c }); ui.deploySel = null; SND.play('move'); }
+    if (!ui.deploySel) {
+      if (p?.owner === 'player') { ui.deploySel = { r, c }; ui.inspect = p.id; SND.play('tick'); }
+      else if (p) ui.inspect = p.id;
+    } else if (ui.deploySel.r === r && ui.deploySel.c === c) ui.deploySel = null;
+    else if (Engine.swapInZone(g, 'player', ui.deploySel, { r, c })) { ui.deploySel = null; SND.play('move'); }
+    else if (p?.owner === 'player') { ui.deploySel = { r, c }; ui.inspect = p.id; }
+    else if (p) ui.inspect = p.id;
     render();
   }
 
@@ -2079,9 +2087,9 @@
           if (isEye(r, c)) cls.push('eye');
         }
         else style = `background-image:url(${FT ? tile('floor', r, c, FT.floor) : S.url('t_floor_' + ((r * 7 + c * 3 + (r * c) % 5) % 6))})`;
-        if (g.phase === 'deploy' && Engine.inZone(g, 'player', r, c)) {
-          cls.push('zone');
-          if (ds && !(ds.r === r && ds.c === c) && !Engine.pieceAt(g, r, c)) cls.push('can-move');
+        if (g.phase === 'deploy') {
+          if (Engine.inZone(g, 'player', r, c)) cls.push('zone');
+          if (ds && !Engine.pieceAt(g, r, c) && Engine.canSwapInZone(g, 'player', ds, { r, c })) cls.push('can-move', 'zone');
         }
         if (lm && g.phase !== 'deploy' && !fm) {
           if (lm.from[0] === r && lm.from[1] === c) cls.push('last-from');
@@ -2437,6 +2445,12 @@
         const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
         if (ui.layMode) hint = `<span class="hint">${ui.layFrom ? 'Choose a lit square for the wall.' : 'Choose a wall in the middle rows to move.'}</span>`;
         deployBtns += `<button type="button" class="btn ${ui.layMode ? 'on' : 'ghost'}" data-act="laymode" data-k="W" ${left > 0 ? '' : 'disabled'}>${spr(C.RULE_ICON.lay, '', '')}Walls ${left}</button>`;
+      }
+      if (!ui.maskMode && !ui.layMode && !ui.scoutMode && g.mods.player.forwardTraps) {
+        const traps = g.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
+        const ahead = traps.filter(p => Engine.middleDeploy(g, p.r, p.c)).length;
+        const cap = Math.min(g.mods.player.forwardTraps, traps.length);
+        if (traps.length) hint = `<span class="hint">Surveyor’s Pegs: select a trap and an empty middle square (${ahead}/${cap}).</span>`;
       }
       if (g.mods.player.train && Engine.longestTrain(g, 'player')) {
         const on = !!(g.memo && g.memo.player && g.memo.player.train);
@@ -4467,7 +4481,7 @@
       if (d.setup) {
         if (c) {
           const r = +c.dataset.r, cc = +c.dataset.c;
-          if (Engine.inZone(g, 'player', r, cc) && !(r === d.r && cc === d.c)) { Engine.swapInZone(g, 'player', { r: d.r, c: d.c }, { r, c: cc }); ui.deploySel = null; SND.play('move'); }
+          if (Engine.swapInZone(g, 'player', { r: d.r, c: d.c }, { r, c: cc })) { ui.deploySel = null; SND.play('move'); }
         }
         return render();
       }

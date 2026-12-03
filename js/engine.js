@@ -119,6 +119,7 @@
     layLine: false,         // movers lay portable traps behind them and vault friendly traps to strike beyond (the Watch)
     // docs/EXPEDITIONS.md, the second pass: one feature of its own kind for each expedition
     orders: false,          // an order of the day is chosen at placement, secret until it shows (the Grand Army; s.orders)
+    forwardTraps: 0,        // extra placement squares for fielded traps in the middle rows
     layWalls: 0,            // shelving squares in the middle rows that may be moved at placement (the Dig)
     backstab: false,        // an attack from behind (from the defender's own side, in its column) fights two ranks higher (the Burglars)
     offerings: false,       // every second piece of this side's that falls adds a raising this fight (the Order)
@@ -1424,14 +1425,28 @@
     });
   }
 
-  function swapInZone(s, side, a, b) {
-    if (s.phase !== 'deploy') return false;
-    if (!inZone(s, side, a.r, a.c) || !inZone(s, side, b.r, b.c)) return false;
+  const middleDeploy = (s, r, c) => inBounds(s, r, c) && !isLake(s, r, c) && r >= s.deployRows && r < s.rows - s.deployRows;
+  const forwardTrap = (s, p) => p.type === 'mine' && copies(s.mods[p.owner], 'forwardTraps') > 0 && middleDeploy(s, p.r, p.c);
+  function canSwapInZone(s, side, a, b) {
+    if (s.phase !== 'deploy' || (a.r === b.r && a.c === b.c)) return false;
+    const aHome = inZone(s, side, a.r, a.c), bHome = inZone(s, side, b.r, b.c);
     const pa = pieceAt(s, a.r, a.c), pb = pieceAt(s, b.r, b.c);
+    if ((pa && pa.owner !== side) || (pb && pb.owner !== side)) return false;
     const front = frontRow(s, side);
     if ((pa && hasQuirk(pa, 'manyJointed') && b.r !== front) || (pb && hasQuirk(pb, 'manyJointed') && a.r !== front)) return false;
-    if (pa) { pa.r = b.r; pa.c = b.c; }
-    if (pb) { pb.r = a.r; pb.c = a.c; }
+    if (aHome && bHome) return true;
+    const cap = copies(s.mods[side], 'forwardTraps');
+    if (!cap || (!aHome && !middleDeploy(s, a.r, a.c)) || (!bHome && !middleDeploy(s, b.r, b.c))) return false;
+    if ((!bHome && (pb || pa?.type !== 'mine')) || (!aHome && pb && pb.type !== 'mine')) return false;
+    if (!aHome || bHome) return !!pa && pa.type === 'mine';
+    return s.pieces.filter(p => p.alive && p.owner === side && forwardTrap(s, p)).length < cap;
+  }
+
+  function swapInZone(s, side, a, b) {
+    if (!canSwapInZone(s, side, a, b)) return false;
+    const pa = pieceAt(s, a.r, a.c), pb = pieceAt(s, b.r, b.c);
+    if (pa) { pa.r = b.r; pa.c = b.c; if (forwardTrap(s, pa)) pa.mask = null; }
+    if (pb) { pb.r = a.r; pb.c = a.c; if (forwardTrap(s, pb)) pb.mask = null; }
     return true;
   }
 
@@ -1484,6 +1499,7 @@
     return p.mask || freeFace(s, p) ? true : masksUsed(s, p.owner) < freeMasks(s, p.owner) || !!s.mods[p.owner].maskDebt;
   }
   function unmaskable(s, p) {
+    if (s.phase === 'deploy' && forwardTrap(s, p)) return true;
     for (const id of RULE_ORDER) { const ru = RULES[id]; if (ru.noMask && holders(s, ru, p.owner).length && ru.noMask(s, p)) return true; }
     return false;
   }
@@ -1551,6 +1567,12 @@
         s.wake.need = Math.max(1, Math.ceil(n / 2) - (s.wake.lightHalf || 0));
       }
       const from = ev.fired.length;
+      for (const side of ['player', 'enemy']) {
+        const traps = s.pieces.filter(p => p.alive && p.owner === side && forwardTrap(s, p));
+        if (!traps.length) continue;
+        for (const trap of traps) reveal(s, trap, 'act');
+        ev.fired.push({ rule: 'forwardTraps', side, ids: traps.map(p => p.id), data: { kind: 'forwardTraps' }, seen: 'all' });
+      }
       fire(s, 'fightStart', { side: 'player' });
       checkMaskContradictions(s, ev.notes);
       const notes = ev.fired.slice(from).filter(e => e.data && e.data.kind)
@@ -3190,7 +3212,7 @@
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
-    pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
+    pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireCells, wireHit,

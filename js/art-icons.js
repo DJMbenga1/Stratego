@@ -1873,4 +1873,62 @@
       '.....',
     ] },
   });
+
+  const contentPal = { a: '#15141d', b: '#5b4140', c: '#94644b', d: '#d8a860', e: '#f3d58f', f: '#fff0c4', g: '#36495b', h: '#6b8996', i: '#a8bdb7', j: '#6b3a48', k: '#b86b6e', l: '#dca18a', m: '#5e4b74', n: '#a77699' };
+  for (const [id, rows] of Object.entries({
+    r_surveyors_pegs: [
+      '................', '................', '...........aa...', '....aaa..aadffa.',
+      '..aaceea.affdda.', '..aeecca..akeda.', '..acccca.kkjjda.', '...ekkkkkjjcda..',
+      '...acjjjj.acda..', '...acca...acda..', '...acca...acda..', '...acca...aaa...',
+      '...aca....a.....', '...aa...........', '...a............', '................',
+    ],
+    r_spare_wick: [
+      '................', '........a.......', '.......ada......', '.......ada......',
+      '......adfda.....', '.....addfda.....', '.....adffda.....', '.....adffa......',
+      '.....aaddaa.....', '....aaaaehaaa...', '...agahhbbhaga..', '...agabbhhaaga..',
+      '...agigaaaggga..', '....aagggggaa...', '......aaaaa.....', '................',
+    ],
+    r_duelists_purse: [
+      '................', '................', '................', '......aaaaaa....',
+      '......llllja....', '......ajjja.....', '.....dddddd.....', '....aajjjjja....',
+      '...ajkjjjjjja...', '...ajkjjjjjaa...', '...akjjjjjaeea..', '..ajkjjjjaeddea.',
+      '..ajjkjjjadddda.', '...aajjjjaadca..', '.....aaaa..aa...', '................',
+    ],
+    r_counterseal: [
+      '................', '................', '.....aaaaaa.....', '.....aiiiiga....',
+      '.....agggiga....', '.....agggiga....', '.....agggga.....', '......ahgga.....',
+      '....aaghgggaa...', '...aggghggggga..', '..aeeeeeeeegga..', '..algggggggee...',
+      '...adddddddda...', '...aaaaaaaaaa...', '................', '................',
+    ],
+    r_mercy_ledger: [
+      '................', '................', '.......aaa......', '....aaaaamaa....',
+      '..aamaffjaamaa..', '..aafflljllaaa..', '..aalllljlllaa..', '..aalllljlklaa..',
+      '..aalleejknkaa..', '..aaeelljlkkaa..', '..aalllljlklaa..', '..aaallljlllaa..',
+      '..aamaaljlaaaa..', '....aaaaaaaa....', '.......aaa......', '................',
+    ],
+    r_field_baton: [
+      '................', '................', '...........aaa..', '..........adfma.',
+      '.........adedma.', '........amedmd..', '.......amehmd...', '......amehma....',
+      '.....amkhma.....', '....amehma......', '...amehma.......', '..amehma........',
+      '..admma.........', '..amdd..........', '...aa...........', '................',
+    ],
+    q_groundreader: [
+      '................', '........a.......', '.......ada......', '.......afa......',
+      '.......afa......', '......adfa......', '......ada.......', '.....agagaaaa...',
+      '....aghhhgghha..', '...ahhggghhgga..', '..ahggcccggigga.', '...igcgggccgga..',
+      '...agggggggga...', '....aaaaaaaa....', '................', '................',
+    ],
+    q_scavenger: [
+      '................', '................', '.....aa.........', '....aca.........',
+      '....ada.........', '....acd.........', '....accd........', '.....acda.aaaa..',
+      '......acdaceeea.', '....aa.aaddccea.', '...aiia..aaccea.', '..aihhia..acca..',
+      '..ahhgha.accca..', '...ahha..acaa...', '....aa....a.....', '................',
+    ],
+    q_unshaken: [
+      '................', '................', '........a.......', '......aagaa.....',
+      '....aagaaggaa...', '...agaaiiaagga..', '...aaiihhhhaga..', '...aahhhehhaga..',
+      '....aafffffaa...', '....aahhehhaa...', '....agahehaga...', '.....agaeaga....',
+      '......agaga.....', '.......aga......', '........a.......', '................',
+    ],
+  })) D[id] = { w: 16, h: 16, outline: contentPal.a, pal: contentPal, rows };
 })(typeof self !== 'undefined' ? self : this);
