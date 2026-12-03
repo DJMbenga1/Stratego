@@ -164,6 +164,7 @@ test('every expedition’s fight renders and starts with stacked relics and both
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
   try {
     for (const start of Object.keys(C.STARTS).filter(k => C.STARTS[k].signature)) {
+      const actions = FACTION_ACTIONS[start === 'library' ? 'grandarmy' : start];
       const run = Run.newRun({ seed: 11, start });
       run.act = 3; run.newFloor = false;
       // (Not the Lantern: Steel, the Grand Army's signature, is never fielded beside it.)
@@ -181,10 +182,10 @@ test('every expedition’s fight renders and starts with stacked relics and both
         await page.reload();
         await page.click('[data-act="continue"]');
         await page.waitForSelector('[data-act="start"]', { timeout: 5000 });
-        await checkFactionActions(page, FACTION_ACTIONS[start].deploy);
+        await checkFactionActions(page, actions.deploy);
         await page.click('[data-act="start"]');
         await page.waitForTimeout(250);
-        await checkFactionActions(page, FACTION_ACTIONS[start].battle);
+        await checkFactionActions(page, actions.battle);
         const sig = C.STARTS[start].signature;
         const shown = await page.$$eval('[data-act]', (els, nm) => els.some(e => (e.textContent || '').indexOf(nm) >= 0), sig.name);
         assert.ok(shown, `${start}: ${sig.name} on the screen`);
