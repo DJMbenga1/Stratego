@@ -192,6 +192,9 @@ body.infight .sanbar .notch, body.infight .sanbar .crack { height: 16px; margin-
 @keyframes hit { 0%, 100% { transform: none; } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 /* Relics stand in small niches. */
 .relics { display: flex; gap: 2px; flex-wrap: wrap; }
+.hud-tab-tools { display: flex; align-items: center; gap: 6px; }
+.hud .hud-relics { min-height: 32px; font-size: 16px; padding: 0 4px; gap: 6px; }
+.hud-relic-count { color: var(--amber-l); font-variant-numeric: tabular-nums; }
 .relic-btn {
   width: 40px; height: 40px; padding: 0; cursor: pointer; display: grid; place-items: center; background: none;
   border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
@@ -229,6 +232,13 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   .hud .stats { grid-column: 1 / -1; order: 3; }
   .hud .tabs { grid-column: 1 / -1; order: 4; margin-bottom: -4px; }
   .hud .tabs .tab { flex: 1 1 0; justify-content: center; }
+  .hud-tab-tools { grid-column: 1 / -1; order: 4; align-items: flex-end; }
+  .hud-tab-tools .tabs { flex: 1 1 0; min-width: 0; }
+  body.infight .hud .stats { gap: 4px 6px; }
+  body.infight .hud .stat, body.infight .hud .num { font-size: 16px; line-height: 16px; }
+  body.infight .hud .stat .spr { width: 22px; height: 22px; }
+  body.infight .hud .sanbar .track { width: clamp(48px, 14vw, 68px); height: 16px; }
+  body.infight .hud :is(button.stat, .hud-relics) { min-height: 44px; }
 }
 
 /* ---------- Title ---------- */
@@ -444,7 +454,13 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .fight-id .tile, .fight-id .tile.foe { width: 44px; height: 44px; background: var(--sk-medal) 0 0 / 44px 44px no-repeat; border: 0; border-image: none; }
 .fight-id .tile .spr { width: 28px; height: 28px; margin: -2px 0 0 -2px; }
 .fight-action-main, .fight-action-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.fight-action-main :is(.action-primary, :only-child) { grid-column: 1 / -1; }
+.fight-action-main > :is(.action-primary, .guided-action, :only-child) { grid-column: 1 / -1; }
+.guided-action { display: grid; gap: 2px; min-width: 0; }
+.action-prompt, .action-guidance {
+  margin: 0; padding: 3px 6px; color: var(--ink); border-left: 2px solid var(--amber);
+  font-size: 15px; line-height: 1.25;
+}
+.action-guidance .hint.warn { color: var(--amber-l); }
 .fight-acts .fight-action {
   min-width: 0; min-height: 36px; padding: 1px 6px; gap: 4px; text-align: left; justify-content: flex-start;
   font-size: 16px; letter-spacing: 0; line-height: 1.12;
@@ -533,6 +549,8 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   border-style: solid; border-width: var(--sk-panel-bw); border-image: var(--sk-panel);
 }
 .armycol.foe { border-image: var(--sk-panel-foe); }
+.foe-full { display: contents; }
+.foe-compact { display: none; }
 .armycol-head { display: grid; line-height: 1.1; padding: 0 2px 4px; }
 .armycol-head b { font: 400 24px/1 var(--title); color: var(--brass-l); font-weight: 400; text-shadow: 0 2px 0 var(--void); }
 .armycol.foe .armycol-head b { color: var(--glow); }
@@ -587,14 +605,40 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   .rg-head { padding: 0 0 8px; }
   .rg-nm { display: none; }
   .pc { --pc: 28px; }
+  .foe-full { display: none; }
+  .foe-compact {
+    display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px;
+  }
+  .foe-rank {
+    display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px; padding: 0 1px;
+    color: var(--glow); background: none; border: solid var(--sk-inset-bw); border-image: var(--sk-inset);
+    font: 400 15px/1 var(--px); cursor: pointer;
+  }
+  .foe-rank:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2px; }
+  .foe-rank-role { display: grid; place-items: center; }
+  .foe-rank-role .spr { width: 18px; height: 18px; }
+  .foe-rank-count { color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .foe-rank-count::before { content: '×'; color: var(--muted); }
+  .foe-rank.empty :is(.foe-rank-role, .foe-rank-count) { opacity: .65; }
 }
+.foe-found-list { display: grid; gap: 6px; padding: 0; list-style: none; }
+.foe-found { padding: 0 8px 4px; border: 1px solid var(--p-muted); }
+.foe-found summary { padding: 8px 0 4px; cursor: pointer; }
+.foe-found[open] summary { margin-bottom: 6px; }
+.relic-index { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
+.relic-index-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 8px 0;
+  border-bottom: 1px solid #a8988e;
+}
+.relic-index-item .tile { width: 46px; height: 46px; }
+.relic-index-item .tile .spr { width: 32px; height: 32px; }
+.relic-index-item h3 { color: var(--pink); margin: 0; }
+.relic-index-item p { margin: 4px 0; }
 @media (min-width: 900px) and (max-width: 1239px) { .rg { display: grid; } }
 @media (min-width: 1240px) and (min-height: 620px) { body.fit .armycol .pc { --pc: 44px; } }
 .tile.hidden-kind .spr { filter: grayscale(1) brightness(.6); }
 .report { min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 20px; line-height: 1.25; padding: 2px 8px; border-style: solid; border-width: var(--sk-slot-bw); border-image: var(--sk-slot); }
 .rep-body { display: grid; gap: 2px; min-width: 0; }
-.rep-body .hint { color: var(--dim); font-size: 15px; }
-.rep-body .hint.warn { color: var(--amber); }
 .report .dot { flex: none; width: 16px; height: 16px; background: var(--sk-gem-dim) 0 0 / 16px 16px no-repeat; }
 .report.good .dot { background-image: var(--sk-gem-good); }
 .report.bad .dot { background-image: var(--sk-gem-bad); }
@@ -1143,7 +1187,7 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 .rep-more .hk { font-size: 15px; min-width: 18px; }
 .report:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-#fight-status { position: fixed; inset: 0 auto auto 0; }
+#fight-status, #fight-guidance-live { position: fixed; inset: 0 auto auto 0; }
 .tooltip .rep-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 6px; }
 .tooltip .rep-list li { display: flex; gap: 6px; align-items: flex-start; }
 .tooltip .rep-list li .dot { flex: none; width: 16px; height: 16px; margin: 0; background: var(--sk-gem-dim) 0 0 / 16px 16px no-repeat; }

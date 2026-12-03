@@ -366,6 +366,79 @@ test('a relic-heavy boss fight keeps ready actions close and the rest in an acce
   } finally { await browser.close(); }
 });
 
+test('battle inspectors group relics and phone ranks without disclosing unfound squares', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const Engine = require('../js/engine.js');
+    const run = fightRun(['salt_circle', 'salt_circle', 'twin_glass', 'deep_recon', 'engineers_kit']);
+    Run.beginFight(run);
+    const g = run.fight.game;
+    const runner = g.pieces.find(p => p.owner === 'enemy' && p.type === 'runner');
+    const runners = g.pieces.filter(p => p.owner === 'enemy' && p.type === runner.type && p.alive);
+    assert.ok(runners.length > 1);
+    for (const p of runners) p.revealed = p === runner;
+    const found = Engine.squareName(g, runner.r, runner.c);
+
+    for (const touch of [false, true]) {
+      const viewport = touch ? { width: 390, height: 844 } : { width: 1366, height: 768 };
+      const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      await page.addInitScript(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
+      await page.goto(GAME_URL);
+      await page.locator('[data-act="continue"]').click();
+
+      const arsenal = page.locator('.hud [data-act="battle-relics"]');
+      const rank = page.locator('.foe-compact [data-id="runner"]');
+      assert.equal(await page.locator('.hud [data-act="relic"]').count(), 0);
+      assert.ok(await page.locator('.hud #sanbar').isVisible());
+      assert.ok(await page.locator('.hud [data-tip="say:silver"]').isVisible());
+      assert.ok(await page.locator('.fight-id .tc').isVisible());
+      assert.equal(await page.locator('.foe-full .pc:visible').count() > 0, !touch);
+      assert.equal(await rank.isVisible(), touch);
+      if (touch) {
+        assert.equal(await rank.locator('.foe-rank-count').innerText(), String(runners.length));
+        await rank.tap();
+        const rankDialog = page.locator('#modal [role="dialog"]');
+        const known = rankDialog.locator('.foe-found > summary');
+        assert.deepEqual(await known.allTextContents(), [found]);
+        await known.tap();
+        assert.ok(await rankDialog.locator('.foe-found[open] .tip-head').isVisible());
+        assert.match(await rankDialog.textContent(), new RegExp(`${runners.length - 1} unfound`));
+        await page.keyboard.press('Escape');
+        assert.ok(await rank.evaluate(el => el === document.activeElement));
+      }
+
+      await (touch ? arsenal.tap() : arsenal.click());
+      const relicDialog = page.getByRole('dialog', { name: 'Relics' });
+      assert.equal(await relicDialog.locator('.relic-index-item').count(), new Set(run.relics).size);
+      const salt = relicDialog.locator('.relic-index-item', { hasText: 'Salt Circle' });
+      assert.match(await salt.textContent(), /Held 2.*counts as 4/);
+      assert.ok(await page.locator('#screen').evaluate(el => el.inert));
+      await page.keyboard.press('Escape');
+      assert.ok(await arsenal.evaluate(el => el === document.activeElement));
+
+      const report = await page.locator('.report .rep-text').textContent();
+      await page.keyboard.press('j');
+      const fortify = page.locator('.fight-action-main [data-act="fortify"]');
+      assert.equal(await fortify.getAttribute('aria-describedby'), 'target-fortify');
+      assert.match(await page.locator('#target-fortify').textContent(), /Choose.*(lit square|3)/);
+      assert.equal(await page.locator('.report .rep-text').textContent(), report);
+      assert.equal(await page.locator('.report .action-prompt').count(), 0);
+      await page.keyboard.press('y');
+      assert.match(await page.locator('#target-survey').textContent(), /Choose a highlighted 3/);
+      assert.equal(await page.locator('#target-fortify').count(), 0);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#target-survey').count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('spoils show the resulting relic stack and return focus to a reachable room', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
@@ -612,8 +685,9 @@ test('every expedition’s fight renders and starts with stacked relics and both
         const sig = C.STARTS[start].signature;
         const shown = await page.$$eval('[data-act]', (els, nm) => els.some(e => (e.textContent || '').indexOf(nm) >= 0), sig.name);
         assert.ok(shown, `${start}: ${sig.name} on the screen`);
-        const plaques = await page.$$eval('.relics .relic-btn', els => els.length);
-        assert.equal(plaques, new Set(run.relics).size, `${start}: one button a relic, however many held`);
+        const relics = page.locator('.hud [data-act="battle-relics"]');
+        assert.equal(await relics.count(), 1, `${start}: one battle relic control`);
+        assert.equal(await relics.locator('.hud-relic-count').innerText(), String(run.relics.length));
         assert.deepEqual(errs, [], `${start} at ${vp.width}`);
         await page.close();
       }
