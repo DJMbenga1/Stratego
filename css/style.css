@@ -39,6 +39,8 @@
   --title: 'Jacquard 24', 'UnifrakturCook', Georgia, serif;
   --px: 'Jersey 10', 'Pixelify Sans', ui-monospace, 'Courier New', monospace;
   --tick: 70ms;
+  --motion: 1;
+  --ease-out: cubic-bezier(.2, .75, .28, 1);
 }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -160,7 +162,7 @@ hr.rule {   /* only the separator: .rule also marks a rule's report line (ui.js)
   display: inline-block; min-width: 2.2em; padding: 0 4px; text-align: right; font-size: 20px; line-height: 20px; color: var(--ink);
   border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset); font-variant-numeric: tabular-nums;
 }
-.num.roll { animation: roll calc(var(--tick) * 4) steps(4); }
+.num.roll { animation: roll calc(180ms * var(--motion)) var(--ease-out); }
 @keyframes roll { 0% { color: var(--amber-l); transform: translateY(-4px); } 50% { color: var(--amber-l); } 100% { transform: none; } }
 .sanbar { display: inline-flex; align-items: center; gap: 6px; }
 .sanbar .track {
@@ -170,11 +172,11 @@ hr.rule {   /* only the separator: .rule also marks a rule's report line (ui.js)
 .sanbar .fill {
   position: absolute; left: 0; top: 0; bottom: 0; max-width: 100%;
   background: #7d54a8; box-shadow: inset 0 2px 0 #c8a4ee, inset 0 -2px 0 #4e2f70;
-  transition: width calc(var(--tick) * 6) steps(6);
+  transition: width calc(240ms * var(--motion)) ease-out;
 }
 .sanbar .fill::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: #e6d2fa; }
 .sanbar.low .fill { background: #8f1f27; box-shadow: inset 0 2px 0 #ef7b72, inset 0 -2px 0 #5a1218; }
-.sanbar.hit { animation: hit calc(var(--tick) * 6) steps(6); }
+.sanbar.hit { animation: hit calc(240ms * var(--motion)) ease-out; }
 /* The sanity pass (docs/SANITY.md 14): the tube's brass notches (a quarter; the Lucid line) and its glass by the state. */
 .sanbar .notch { position: absolute; top: 50%; width: 6px; height: 24px; margin: -12px 0 0 -3px; background: var(--sk-tube-notch) no-repeat; background-size: var(--sk-tube-notch-size); image-rendering: pixelated; pointer-events: none; }
 .sanbar.mind-lucid .fill { background: #d9cfb2; box-shadow: inset 0 2px 0 #f4ecd6, inset 0 -2px 0 #8f8466; }
@@ -236,7 +238,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .meta-line { font-size: 15px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
 
 /* Expedition wheel: a party waiting at the service stair. */
-.expedition-select { --wheel-turn: 270ms; --wheel-scene: 2.6s; --wheel-idle: 4s; padding-top: clamp(8px, 3vh, 36px); }
+.expedition-select { --wheel-scene: 2.6s; --wheel-idle: 4s; padding-top: clamp(8px, 3vh, 36px); }
 .expedition-select .screen-head { margin: 0 0 22px; }
 .expedition-select .screen-head h1 { font-size: clamp(36px, 7vw, 64px); }
 .wheel { touch-action: pan-y; }
@@ -278,14 +280,16 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   51%, 65% { translate: var(--lean) -2px; }
   57% { translate: var(--lean) -4px; }
 }
-.wheel-copy { padding: 12px 10px 8px; background: var(--sk-tex-velvet) repeat; border-top: 2px solid #735337; }
+/* All expeditions contribute to the row sizes so the arrows stay under the pointer. */
+.wheel-info { display: grid; }
+.wheel-measure { display: contents; visibility: hidden; }
+.wheel-copy { grid-area: 1 / 1; padding: 12px 10px 8px; background: var(--sk-tex-velvet) repeat; border-top: 2px solid #735337; }
 .wheel-copy h2 { margin: 0; font-size: clamp(29px, 4.8vw, 46px); }
 .wheel-copy h2:focus { outline: none; }
 .wheel-copy p { margin: 5px 0 0; color: var(--muted); }
-.wheel-actions { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 8px 12px; background: var(--sk-tex-velvet) repeat; }
-.wheel-actions [data-act="begin"] { min-width: 136px; }
-.wheel-lock { color: var(--brass-l); margin: 0; font-size: 18px; }
-.wheel-card.locked .wheel-figures, .wheel-preview.locked .wheel-figure { filter: grayscale(.8) brightness(.68); }
+.wheel-actions { grid-area: 2 / 1; display: flex; align-content: start; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 8px 12px; background: var(--sk-tex-velvet) repeat; }
+.wheel-actions .wheel-begin { min-width: 136px; }
+.wheel-actions > p { color: var(--brass-l); margin: 0; font-size: 18px; }
 .wheel-card.locked .wheel-stage::after, .wheel-preview.locked::after {
   content: ''; position: absolute; top: 4px; right: 4px; width: 44px; height: 44px;
   background: var(--sk-seal) center / contain no-repeat; pointer-events: none;
@@ -300,11 +304,8 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .wheel-preview:hover, .wheel-preview:focus-visible { color: var(--brass-l); transform: translateY(-4px); }
 .wheel-preview:focus-visible, .wheel-stop:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
 .wheel-preview.locked::after { width: 32px; height: 32px; }
-.wheel-track.spin-r { --wheel-slide: 26px; }
-.wheel-track.spin-l { --wheel-slide: -26px; }
-.wheel-track:is(.spin-l, .spin-r) .wheel-card { animation: wheel-settle var(--wheel-turn) cubic-bezier(.2, .8, .35, 1); }
-.wheel-track:is(.spin-l, .spin-r) .wheel-figures { animation: wheel-settle var(--wheel-turn) cubic-bezier(.2, .78, .42, 1.15); --wheel-lift: -10px; }
-@keyframes wheel-settle { from { transform: translate(var(--wheel-slide), var(--wheel-lift, 0)); } }
+.wheel-figures.wheel-leaving { position: absolute; inset: auto 0 0; pointer-events: none; }
+.wheel-figures[data-locked="true"], .wheel-preview.locked .wheel-figure { filter: grayscale(.8) brightness(.68); }
 .wheel-nav, .wheel-footer { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .seals { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
 .seal { width: 18px; height: 18px; image-rendering: pixelated; background: var(--sk-seal-off) center / var(--sk-seal-off-size) no-repeat; }
@@ -343,14 +344,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .expedition-supplies { border-top: 2px solid #a08f6a; margin: 12px 0 0; padding-top: 8px; }
 .expedition-roster { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 4px 0 12px; padding: 0; }
 .expedition-roster .spr { display: block; width: 32px; height: 32px; }
-body.anim-quick .expedition-select { --wheel-turn: 135ms; --wheel-scene: 1.3s; --wheel-idle: 2s; }
-body.anim-off .enter > .expedition-select, body.anim-off .expedition-select *,
-body.anim-off .wheel-track .wheel-card, body.anim-off .wheel-track .wheel-figures,
-body.anim-off .modal > .expedition-dialog { animation: none; transition: none; }
-body.anim-off .wheel-figure > .spr.f1 { display: block; }
-body.anim-off .wheel-figure > .spr.f2 { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .wheel-preview { transition: none; }
   .wheel-figure > .spr.f1 { display: block; }
   .wheel-figure > .spr.f2 { display: none; }
 }
@@ -363,14 +357,14 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
   .wheel-stage { min-height: 190px; }
   .wheel-figure { --figure: 64px; }
   .wheel-figures .wheel-figure:nth-child(2) { --figure: 96px; margin-inline: -8px; }
-  .wheel-lock { flex-basis: 100%; }
+  .wheel-actions > p { flex-basis: 100%; }
 }
 @media (max-width: 360px) {
   .expedition-select .screen-head h1 { font-size: 30px; }
   .wheel-stage { min-height: 174px; }
   .wheel-nav { margin-top: 14px; }
   .wheel-actions .btn { padding-inline: 4px; font-size: 18px; }
-  .wheel-actions [data-act="begin"] { min-width: 0; }
+  .wheel-actions .wheel-begin { min-width: 0; }
 }
 
 /* ---------- Map: a dark survey chart ---------- */
@@ -488,8 +482,6 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 @media (max-width: 699px) {
   .fight-info .report { font-size: 15px; line-height: 1.25; }
 }
-.arena.shake .arena-in { animation: shake calc(var(--tick) * 4) steps(4); }
-@keyframes shake { 25% { transform: translate(-4px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-2px, 0); } }
 
 /* The army columns: a case of shelves, one shelf a rank, highest first. */
 .armycol {
@@ -564,8 +556,8 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 .report.bad .dot { background-image: var(--sk-gem-bad); }
 .report.warn .dot { background-image: var(--sk-gem-warn); }
 .report.eld .dot { background-image: var(--sk-gem-eld); }
-.report.fresh .rep-text { animation: pop calc(var(--tick) * 3) steps(3); }
-.report.fresh .dot { animation: gem calc(var(--tick) * 4) steps(2); }
+.report.fresh .rep-text { animation: pop calc(130ms * var(--motion)) var(--ease-out); }
+.report.fresh .dot { animation: gem calc(170ms * var(--motion)) ease-out; }
 @keyframes pop { from { transform: translateY(-4px); opacity: .3; } }
 @keyframes gem { 50% { transform: translateY(-4px); } }
 
@@ -608,7 +600,7 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 .cell.can-attack:hover::after { inset: 4px; animation: none; }
 .cell.lamp::after { background: rgba(255, 210, 122, .2); box-shadow: inset 0 0 0 2px rgba(255, 210, 122, .6); z-index: 4; }
 .cell.lamp-target { cursor: crosshair; }
-.cell.clash { animation: clash calc(var(--tick) * 5) steps(5); z-index: 5; }
+.cell.clash { animation: clash calc(180ms * var(--motion)) ease-out; z-index: 5; }
 @keyframes clash { 0% { filter: brightness(2.6) saturate(0); } 40% { filter: brightness(1.6); } 100% { filter: none; } }
 
 /* Tokens: a rimmed tile (brass yours, violet theirs, slate hidden). On the board a piece is a figure instead (.fig, below). */
@@ -672,22 +664,22 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 .odds.warn { border-image: var(--sk-tag-warn); color: #2a1404; }
 .odds.bad { border-image: var(--sk-tag-bad); color: #fff1ee; }
 .odds.eld { border-image: var(--sk-tag-eld); color: #fff4fd; }
-.wraith { position: absolute; inset: 3%; z-index: 6; pointer-events: none; animation: dissolve calc(var(--tick) * 8) steps(6) forwards; }
+.wraith { position: absolute; inset: 3%; z-index: 6; pointer-events: none; animation: dissolve calc(290ms * var(--motion)) ease-out forwards; }
 .wraith .spr { position: absolute; left: 50%; top: 46%; width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); transform: translate(-50%, -50%); }
 @keyframes dissolve { 0% { opacity: 1; filter: brightness(3) saturate(0); } 50% { opacity: .7; transform: translateY(-4px); } 100% { opacity: 0; transform: translateY(-12px); } }
-.piece.flip { animation: flip calc(var(--tick) * 5) steps(5); }
+.piece.flip { animation: flip calc(160ms * var(--motion)) var(--ease-out); }
 @keyframes flip { 0% { transform: scaleX(.1); filter: brightness(3) saturate(0); } 40% { transform: scaleX(.6); } 100% { transform: none; } }
-.piece.arrive { animation: arrive calc(var(--tick) * 3) steps(3); }
+.piece.arrive { animation: arrive calc(145ms * var(--motion)) var(--ease-out); }
 @keyframes arrive { 0% { transform: translateY(-6px) scaleY(1.05); } 66% { transform: translateY(1px) scaleY(.94); } }
 
 /* Impact: sparks thrown from a fight, and the word that says how it went. */
-.spark { position: absolute; width: 4px; height: 4px; z-index: 8; pointer-events: none; animation: spark calc(var(--tick) * 8) steps(8) forwards; }
-@keyframes spark { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+.spark { position: absolute; width: 4px; height: 4px; z-index: 8; pointer-events: none; animation: impact-spark calc(320ms * var(--motion)) ease-out forwards; }
+@keyframes impact-spark { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
 .impact {
   position: absolute; z-index: 9; pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap;
   font: 400 30px/1 var(--px); letter-spacing: .04em; color: var(--ink);
   text-shadow: 2px 0 0 var(--void), -2px 0 0 var(--void), 0 2px 0 var(--void), 0 -2px 0 var(--void), 0 4px 0 var(--void);
-  animation: impact calc(var(--tick) * 14) steps(14) forwards;
+  animation: impact calc(650ms * var(--motion)) ease-out forwards;
 }
 .impact.good { color: var(--moss); } .impact.bad { color: var(--blood); } .impact.warn { color: var(--amber); } .impact.eld { color: var(--glow); }
 @keyframes impact { 0% { transform: translate(-50%, -60%) scale(1.4); opacity: 0; } 14% { transform: translate(-50%, -100%) scale(1); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -160%); opacity: 0; } }
@@ -710,7 +702,7 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
   position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; padding: 12px;
   background: rgba(7, 6, 11, .72);
 }
-.endbox { width: min(100%, 460px); max-height: 100%; overflow-y: auto; animation: rise calc(var(--tick) * 4) steps(4); }
+.endbox { width: min(100%, 460px); max-height: 100%; overflow-y: auto; animation: rise calc(160ms * var(--motion)) var(--ease-out); }
 .endbox h2 { font-size: 48px; text-align: center; margin: 4px 0 6px; }
 .endbox.win h2 { color: var(--moss); }
 .endbox.loss h2 { color: var(--blood); }
@@ -719,13 +711,13 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 .bigtext {
   position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 50; pointer-events: none; white-space: nowrap;
   font: 400 72px/1 var(--title); color: var(--amber-l);
-  text-shadow: 0 4px 0 #5c3f16, 0 8px 0 var(--void); animation: big calc(var(--tick) * 20) steps(10) forwards;
+  text-shadow: 0 4px 0 #5c3f16, 0 8px 0 var(--void); animation: big calc(950ms * var(--motion)) ease-out forwards;
 }
 .bigtext.eld { color: var(--glow); text-shadow: 0 4px 0 #3e1c4a, 0 8px 0 var(--void); }
 @media (max-width: 640px) { .bigtext { font-size: 48px; } }
 @keyframes big { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%); } }
-.floater { position: fixed; z-index: 50; pointer-events: none; font: 400 30px/1 var(--px); animation: float calc(var(--tick) * 16) steps(8) forwards; text-shadow: 2px 2px 0 var(--void), 0 4px 0 var(--void); }
-.floater.sanity-loss { color: #f6efd9; animation-duration: 800ms; animation-timing-function: steps(2, end); }
+.floater { position: fixed; z-index: 50; pointer-events: none; font: 400 30px/1 var(--px); animation: float calc(740ms * var(--motion)) ease-out forwards; text-shadow: 2px 2px 0 var(--void), 0 4px 0 var(--void); }
+.floater.sanity-loss { color: #f6efd9; }
 @keyframes float { to { transform: translateY(-40px); opacity: 0; } }
 .madness .board { filter: saturate(.6) hue-rotate(-20deg); }
 
@@ -855,7 +847,7 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 /* ---------- Dialogs: a page of the expedition's manual ---------- */
 .modal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(7, 6, 11, .8); }
 .modal > .box {
-  width: min(100%, 600px); max-height: calc(100svh - 32px); overflow-y: auto; animation: rise calc(var(--tick) * 4) steps(4);
+  width: min(100%, 600px); max-height: calc(100svh - 32px); overflow-y: auto; animation: rise calc(160ms * var(--motion)) var(--ease-out);
   border-width: var(--sk-paper-bw); border-image: var(--sk-paper); color: var(--pink); padding: 8px 18px 14px;
   scrollbar-color: #8a6326 #c9b994;
 }
@@ -874,14 +866,14 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 .rules li { margin: 6px 0; }
 @keyframes rise { from { transform: translateY(12px); opacity: 0; } 50% { opacity: 1; } }
 
-/* Screens arrive: their panels rise a few pixels, in steps. */
-.enter > * { animation: rise calc(var(--tick) * 4) steps(4) both; }
-.enter > *:nth-child(2) { animation-delay: 30ms; }
-.enter > *:nth-child(3) { animation-delay: 60ms; }
-.enter > *:nth-child(4) { animation-delay: 90ms; }
+/* Screens arrive with a brief rise. */
+.enter > :not(.hud) { animation: rise calc(160ms * var(--motion)) var(--ease-out) both; }
+.enter > *:nth-child(2) { animation-delay: calc(18ms * var(--motion)); }
+.enter > *:nth-child(3) { animation-delay: calc(36ms * var(--motion)); }
+.enter > *:nth-child(4) { animation-delay: calc(54ms * var(--motion)); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
   .wraith, .spark, .impact { display: none; }
 }
 
@@ -895,8 +887,13 @@ body .spr.f1.blinker { display: block; }
 body .spr.f2.blinker { display: none; }
 .blink > .spr.f1.blinker { display: none; }
 .blink > .spr.f2.blinker { display: block; }
-#fog { background-repeat: repeat; background-size: 120vmax 67.5vmax; animation: drift 90s steps(180) infinite linear; }
-@keyframes drift { from { background-position: 0 0; } to { background-position: 120vmax 20vmax; } }
+#fog { overflow: hidden; }
+#fog::before {
+  content: ''; position: absolute; inset: -10vmax 0 0 -36vmax;
+  background: var(--fog-art) 0 0 / 60vmax 33.75vmax repeat;
+  animation: drift 55s ease-in-out infinite alternate;
+}
+@keyframes drift { to { transform: translate(36vmax, 10vmax); } }
 /* The title scene: the service stair through its arch. The flames move; now and then the thing on the stair blinks. */
 .title-art .scene {
   width: 352px; height: 216px; margin: 0 auto; image-rendering: pixelated;
@@ -913,7 +910,6 @@ body .spr.f2.blinker { display: none; }
 .piece .spr.fb { font-size: calc(var(--cell) * .44); color: inherit; }
 .piece.you .spr.fb { color: var(--amber-l); }
 .piece.foe .spr.fb { color: #f0c8f0; }
-@media (prefers-reduced-motion: reduce) { #fog { animation: none; } }
 
 /* ---------- Wrenhaven floors: the Eye in the Wall, floor introductions ---------- */
 .wall-eye { position: absolute; inset: 8%; display: grid; place-items: center; z-index: 2; pointer-events: none; }
@@ -986,9 +982,9 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
   position: fixed; z-index: 60; width: min(360px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow: hidden;
   pointer-events: none; padding: 6px 12px 10px; font-size: 15px; line-height: 1.3;
   border-width: var(--sk-paper-bw); border-image: var(--sk-paper); color: var(--pink);
-  animation: unfold calc(var(--tick) * 2) steps(2);
+  animation: unfold calc(130ms * var(--motion)) var(--ease-out);
 }
-@keyframes unfold { from { transform: translateY(-4px); clip-path: inset(0 0 60% 0); } }
+@keyframes unfold { from { transform: translateY(-4px); opacity: 0; } }
 .tooltip.side-foe .tip-head { border-bottom-color: #6b2f78; }
 .tooltip[hidden] { display: none; }
 .tip-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 2px solid #b0303a; box-shadow: 0 2px 0 #e6dcbc; }
@@ -1057,7 +1053,7 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 ::-webkit-scrollbar-thumb { border-style: solid; border-width: var(--sk-thumb-bw); border-image: var(--sk-thumb); background: none; }
 ::-webkit-scrollbar-corner { background: #0b0910; }
 /* The end card waits a moment, so the last blow lands where you can see it. */
-.endcard { animation: endin calc(var(--tick) * 4) steps(4) 560ms both; }
+.endcard { animation: endin calc(150ms * var(--motion)) ease-out calc(130ms * var(--motion)) both; }
 @keyframes endin { from { opacity: 0; } }
 .screen-head h1.bad { color: var(--blood); text-shadow: 0 4px 0 #4a1218, 0 8px 0 var(--void); }
 .screen-head h1.good { color: var(--moss); text-shadow: 0 4px 0 #1f3b2c, 0 8px 0 var(--void); }
@@ -1157,7 +1153,7 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
   position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; padding: 12px;
   background: rgba(13, 6, 16, .62);
 }
-.wakebox { width: min(100%, 440px); max-height: 100%; overflow-y: auto; border-image: var(--sk-panel-foe); animation: rise calc(var(--tick) * 4) steps(4); }
+.wakebox { width: min(100%, 440px); max-height: 100%; overflow-y: auto; border-image: var(--sk-panel-foe); animation: rise calc(160ms * var(--motion)) var(--ease-out); }
 .wake-head { display: flex; align-items: center; gap: 10px; }
 .wake-head .tile { width: 50px; height: 50px; flex: none; background: var(--sk-medal) 0 0 / 50px 50px no-repeat; border: 0; border-image: none; display: grid; place-items: center; }
 .wake-head .tile .spr { width: 32px; height: 32px; margin: -2px 0 0 -2px; }
@@ -1241,11 +1237,11 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 @keyframes spark { to { background-position: -176px 0; } }
 .card-head .shine {
   position: absolute; top: 0; left: 0; width: 16px; height: 24px; pointer-events: none; image-rendering: pixelated;
-  background: var(--sk-shine) 0 0 / 16px 24px no-repeat; animation: shine 3s steps(24) infinite;
+  background: var(--sk-shine) 0 0 / 16px 24px no-repeat; animation: shine 3s linear infinite;
 }
 @keyframes shine { 0% { transform: translateX(-24px); } 50%, 100% { transform: translateX(440px); } }
 /* A rare or legendary card arrives with a flash: two steps bright, then itself. */
-.enter .card.rc-rare, .enter .card.rc-legendary { animation-name: card-flash; animation-duration: calc(var(--tick) * 4); animation-timing-function: steps(4); }
+.enter .card.rc-rare, .enter .card.rc-legendary { animation: card-flash calc(180ms * var(--motion)) ease-out; }
 @keyframes card-flash { 0%, 50% { filter: brightness(1.5); } }
 @media (prefers-reduced-motion: reduce) { .spark, .card-head .shine { display: none; } .card.offer.rc-legendary, .card.rc-rare .art, .card.rc-legendary .art { animation: none; } }
 
@@ -1256,28 +1252,19 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .trail.to { inset: 2%; border-style: solid; border-width: 12px; border-image: var(--sk-brk-alt); z-index: 4; }
 @keyframes trail-blink { 50% { opacity: .3; } }
 
-/* ---------- A piece slides from its square (owner, 2 Dec 2026: weight in the motion) ----------
- * Eased, with a small hop, a little overshoot and a squash as it lands; ui.js puts a puff of dust under it. A
- * horror's piece lifts and waits a moment first, so you see its move coming. --sq is the squares crossed. */
+/* A step has a short lift and a soft landing. The enemy's extra time gives its move a visible cue. */
 .cell.sliding { z-index: 6; }
-.piece.slide { transform-origin: 50% 90%; animation: slide calc(110ms + var(--sq, 1) * 70ms) linear, land 90ms ease-out calc(110ms + var(--sq, 1) * 70ms); }
-.piece.foe.slide { animation: slide-wary calc(300ms + var(--sq, 1) * 70ms) linear, land 90ms ease-out calc(300ms + var(--sq, 1) * 70ms); }
+.piece.slide {
+  --step-x: calc(var(--dc) * var(--cell)); --step-y: calc(var(--dr) * var(--cell)); --lift: 4px;
+  transform-origin: 50% 90%; animation: slide var(--slide-time) linear var(--slide-delay);
+}
+.piece.foe.slide { --lift: 7px; }
 @keyframes slide {
-  0% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
-  45% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
-  82% { transform: translate(calc(var(--dc) * var(--cell) * -.04), calc(var(--dr) * var(--cell) * -.04)); animation-timing-function: ease-out; }
-  100% { transform: none; }
+  0% { translate: var(--step-x) var(--step-y); animation-timing-function: ease-out; }
+  20% { translate: calc(var(--step-x) * .94) calc(var(--step-y) * .94 - var(--lift)); animation-timing-function: cubic-bezier(.48, .05, .42, 1); }
+  80% { translate: 0 0; scale: 1.06 .93; animation-timing-function: ease-out; }
+  100% { translate: 0 0; scale: 1; }
 }
-@keyframes slide-wary {
-  0% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell))); animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  18% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); }
-  40% { transform: translate(calc(var(--dc) * var(--cell)), calc(var(--dr) * var(--cell) - 8px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
-  70% { transform: translate(calc(var(--dc) * var(--cell) * .5), calc(var(--dr) * var(--cell) * .5 - 10px)); animation-timing-function: cubic-bezier(.35, .1, .3, 1); }
-  92% { transform: translate(calc(var(--dc) * var(--cell) * -.04), calc(var(--dr) * var(--cell) * -.04)); animation-timing-function: ease-out; }
-  100% { transform: none; }
-}
-@keyframes land { 0% { transform: scale(1.1, .88); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .piece.slide, .trail.from { animation: none; } }
 
 /* Steam (the Works): the gauge in the lower right of an engine. */
 .psteam { position: absolute; left: 2%; top: 30%; z-index: 4; pointer-events: none; display: flex; align-items: center; gap: 2px; padding: 0 .2em;
@@ -1420,14 +1407,23 @@ body.infight .stage .board { filter: brightness(1.14) saturate(1.08); }
 /* ---------- The lantern: the squares far from your pieces sit a little in the dark (ui.js drawLamp) ---------- */
 .board canvas.lamp { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; image-rendering: pixelated; }
 
-/* ---------- Animations: Quick halves the slides, Off drops them (Settings; the clash scene reads the same) ---------- */
-body.anim-quick .piece.slide { animation-duration: calc((110ms + var(--sq, 1) * 70ms) / 2), 45ms; animation-delay: 0s, calc((110ms + var(--sq, 1) * 70ms) / 2); }
-body.anim-quick .piece.foe.slide { animation-duration: calc((300ms + var(--sq, 1) * 70ms) / 2), 45ms; animation-delay: 0s, calc((300ms + var(--sq, 1) * 70ms) / 2); }
-body.anim-off .piece.slide, body.anim-off .piece.arrive, body.anim-off .piece.flip { animation: none; }
+/* Animation preferences share the same scale for foreground CSS and JavaScript effects. */
+body.anim-quick { --motion: .5; }
+body.anim-off *, body.anim-off *::before, body.anim-off *::after {
+  animation: none !important; transition: none !important;
+}
+body.anim-off :is(.spr.f2, .wraith, .card-head .shine, .card .spark, #motes) { display: none; }
+body.anim-off .spr.f1 { display: block; }
+body.anim-off .cell:is(.lake, .tidepool) { background-image: var(--w1); }
 
-/* ---------- A taken card: it flips to its back (an ornament on bone paper) and flies off (ui.js flyCard) ---------- */
-#fx .card { pointer-events: none; }
-#fx .card.card-back { display: grid; place-items: center; }
+/* Both faces travel together while the picked card flips. */
+.card-flight { position: absolute; pointer-events: none; transform-style: preserve-3d; }
+#fx .card-flight > .card {
+  position: absolute; inset: 0; margin: 0; backface-visibility: hidden;
+  transition: none; animation: none; pointer-events: none;
+}
+#fx .card-flight .card * { animation: none; }
+#fx .card-flight .card-back { display: grid; place-items: center; transform: rotateY(180deg); }
 .card-seal { width: 46px; height: 18px; background: var(--sk-ornament) 0 0 / 46px 18px no-repeat; image-rendering: pixelated; }
 .map .node.going .plate { transform: translateY(-4px); }
 

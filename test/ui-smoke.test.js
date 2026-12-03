@@ -68,6 +68,24 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     const setOut = page.locator('[data-act="begin"]');
     assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
     assert.equal(await page.locator('.wheel-card .wheel-figure').count(), 3);
+    const roll = await page.locator('.expedition-select').evaluate(async picker => {
+      await Promise.allSettled(picker.getAnimations().map(animation => animation.finished));
+      const scenery = picker.querySelector('.wheel-scenery');
+      const next = picker.querySelector('.wheel-arrow[data-id="1"]');
+      const stops = picker.querySelectorAll('.wheel-stop');
+      const top = next.getBoundingClientRect().top;
+      let drift = 0, leaving = 0;
+      next.focus();
+      for (let i = 0; i < stops.length; i++) {
+        next.click();
+        drift = Math.max(drift, Math.abs(top - next.getBoundingClientRect().top));
+        leaving = Math.max(leaving, picker.querySelectorAll('.wheel-leaving').length);
+      }
+      return { sceneryKept: scenery.isConnected, focusKept: document.activeElement === next, drift, leaving };
+    });
+    assert.deepEqual(roll, { sceneryKept: true, focusKept: true, drift: 0, leaving: 1 });
+    assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
+    await name.focus();
     await page.keyboard.press('ArrowLeft');
     assert.equal(await name.textContent(), C.STARTS.watch.name);
     assert.match(await page.locator('.wheel-lock').textContent(), /unlock/);

@@ -288,6 +288,7 @@
   const deduceMode = () => mad() ? 'off' : settings.deduce;
   // How long the game's motion takes, as a share of full (0: none, the result at once).
   const animK = () => reduced || settings.anim === 'off' ? 0 : settings.anim === 'quick' ? 0.5 : 1;
+  const slideTime = (side, distance) => (135 + Math.min(distance, 7) * 27 + (side === 'enemy' ? 40 : 0)) * animK();
 
   function playerBelief() {
     const g = game();
@@ -335,26 +336,40 @@
     if (fromPicker) $('[data-act="starts"]').focus({ preventScroll: true });
   }
 
-  /* A card you take flips over and flies off to where it now belongs: a relic to the relics in the bar above,
-   * anything else to your Army tab. A copy flies in the #fx layer, so the next screen can arrive under it. */
-  const TAKES = new Set(['reward', 'stair', 'recruit', 'buy-unit', 'buy-relic', 'buy-provision', 'find']);
-  function flyCard(card) {
+  /* Capture the picked card before the screen changes, then fly it to its new HUD position. */
+  function renderPicked(card) {
     const k = animK();
-    if (!k) return;
-    const r = card.getBoundingClientRect(), relic = card.classList.contains('ck-relic');
-    const c = card.cloneNode(true);
-    c.classList.remove('hot'); c.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;transform:none;animation:none`;
-    c.querySelectorAll('button').forEach(b => b.remove());
-    const fx = fxLayer(); fx.append(c);
-    const aim = (relic && document.querySelector('.hud .relic-btn:last-of-type')) || document.querySelector('[data-act="tab"][data-id="army"]') || document.querySelector('.hud');
-    const t = aim ? aim.getBoundingClientRect() : { left: innerWidth / 2, top: 0, width: 0, height: 0 };
-    const dx = t.left + t.width / 2 - (r.left + r.width / 2), dy = t.top + t.height / 2 - (r.top + r.height / 2);
-    c.animate([{ transform: 'perspective(700px) rotateY(0deg)' }, { transform: 'perspective(700px) translateY(-16px) rotateY(90deg)' }], { duration: 140 * k, easing: 'ease-in', fill: 'forwards' }).finished.then(() => {
-      c.classList.add('card-back'); c.innerHTML = '<span class="card-seal" aria-hidden="true"></span>';
-      return c.animate([{ transform: 'perspective(700px) translateY(-16px) rotateY(90deg)', opacity: 1 },
-        { transform: 'perspective(700px) translateY(-16px) rotateY(0deg) scale(1)', opacity: 1, offset: .35 },
-        { transform: `translate(${dx}px,${dy}px) scale(.12)`, opacity: .2 }], { duration: 480 * k, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' }).finished;
-    }).then(() => c.remove(), () => c.remove());
+    if (!k || !card) return render();
+    const r = card.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const style = getComputedStyle(card);
+    const pose = `${style.transform === 'none' ? '' : style.transform} ${style.rotate === 'none' ? '' : `rotate(${style.rotate})`}`;
+    const relic = card.dataset.relic;
+    const front = card.cloneNode(true);
+    front.classList.remove('hot');
+    front.style.cssText = '';
+    front.querySelectorAll('[data-act]').forEach(el => el.removeAttribute('data-act'));
+
+    render();
+    const aim = (relic && $(`.hud .relic-btn[data-id="${CSS.escape(relic)}"]`)) || $('.hud .tabs [data-id="army"]') || $('.hud');
+    if (!aim) return;
+    const t = aim.getBoundingClientRect(), dx = t.left + t.width / 2 - x, dy = t.top + t.height / 2 - y;
+    const fly = document.createElement('div');
+    fly.className = 'card-flight';
+    fly.inert = true;
+    fly.style.cssText = `left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px`;
+    const back = document.createElement('div');
+    back.className = 'box card paper card-back';
+    back.innerHTML = '<span class="card-seal"></span>';
+    fly.append(front, back);
+    fxLayer().append(fly);
+    if (pose.trim()) front.animate([{ transform: pose }, { transform: 'none' }], { duration: 100 * k, easing: 'ease-out' });
+    const flat = 'perspective(900px)';
+    fly.animate([
+      { transform: `${flat} translate(0,0) rotateY(0deg) scale(1)`, easing: 'cubic-bezier(.26,.6,.5,1)' },
+      { transform: `${flat} translate(${dx * .16}px,${dy * .16 - 12}px) rotateY(-180deg) scale(.84)`, offset: .42, easing: 'cubic-bezier(.4,0,.6,1)' },
+      { transform: `${flat} translate(${dx}px,${dy}px) rotateY(-180deg) scale(.06)` },
+    ], { duration: 360 * k, fill: 'forwards' }).finished.then(() => fly.remove(), () => fly.remove());
   }
 
   /* The way to the chosen room draws itself on the chart, in the ink of a way taken, before you go in. */
@@ -375,13 +390,18 @@
       for (;;) { pts.push([x, y]); if (x === x2 && y === y2) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x += sx; } if (e2 <= dx) { err += dx; y += sy; } } }
     travelling = true; SND.play('tick');
     to.classList.add('going');
-    const dur = 420 * k, t0 = performance.now(), ctx = cv.getContext('2d');
+    const dur = 300 * k, t0 = performance.now(), ctx = cv.getContext('2d');
+    let inked = 0, revision = pathsRevision;
     const step = now => {
       const t = Math.min(1, (now - t0) / dur), n = Math.round(pts.length * (1 - (1 - t) * (1 - t)));
-      drawPaths();
-      for (let i = 0; i < n; i++) { const [x, y] = pts[i]; ctx.fillStyle = '#a8323a'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = '#4a1218'; ctx.fillRect(x + 1, y + 1, 1, 1); }
+      if (revision !== pathsRevision) { inked = 0; revision = pathsRevision; }
+      for (; inked < n; inked++) {
+        const [x, y] = pts[inked];
+        ctx.fillStyle = '#a8323a'; ctx.fillRect(x, y, 1, 1);
+        ctx.fillStyle = '#4a1218'; ctx.fillRect(x + 1, y + 1, 1, 1);
+      }
       if (t < 1) return requestAnimationFrame(step);
-      setTimeout(() => { travelling = false; enterNode(id); }, 90 * k);
+      requestAnimationFrame(() => { travelling = false; enterNode(id); });
     };
     requestAnimationFrame(step);
   }
@@ -720,7 +740,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 250 * animK()); }
   }
 
   /* Deep Reconnaissance (Y): the 3 that surveys (chosen for you when only one can), then the turn passes. */
@@ -733,7 +753,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 250 * animK()); }
   }
   function surveyClick(p) {
     if (p && surveyBys().indexOf(p.id) >= 0) return survey(p.id);
@@ -760,7 +780,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 250 * animK()); }
   }
   /* Last Dispatch (U): the hidden horrors the fallen runner's word may show are lit; one is picked, for its sanity.
    * Free of the turn. */
@@ -827,7 +847,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const tk = ++fightToken; horrorsThink(tk, 900); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const tk = ++fightToken; horrorsThink(tk, 250 * animK()); }
   }
   function sigClick(r, c) {
     const id = ui.sigMode, g = game(), ts = sigTargets(id), p = Engine.pieceAt(g, r, c);
@@ -880,7 +900,7 @@
     handleEvent(ev, before, note);
     if (g.phase === 'battle' && g.turn === 'enemy' && !ui.woke) {
       const t = ++fightToken;
-      horrorsThink(t, ev.attack ? 200 : 160 + 220 * animK());
+      horrorsThink(t, ev.attack ? 0 : (ui.slide?.duration || 0) + 35);
     }
   }
 
@@ -917,9 +937,9 @@
     setTimeout(slice, 0);
   }
   function enemyTurn(t, T) {
-    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t, T), 140 * animK())); return; }
     const g = run && run.fight && run.fight.game;
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
+    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t, T), 55 * animK())); return; }
     ui.thinking = false;
     const before = snapshot();
     // A thought made for another position (it never should be) is not played: they think again, with the clock's guard.
@@ -928,7 +948,7 @@
     const again = g.phase === 'battle' && g.turn === 'enemy';
     ui.busy = again;
     handleEvent(ev, before, '');
-    if (again && !ui.woke) horrorsThink(t, 700);
+    if (again && !ui.woke) horrorsThink(t, ev.attack ? 0 : (ui.slide?.duration || 0) + 35);
   }
 
   function snapshot() {
@@ -1014,10 +1034,15 @@
     ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id) && shown.indexOf(p.id) < 0).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type, quirks: p.quirks }));
     ui.clashAt = ev.attack && !scened ? ev.to : null;
     ui.arrive = !ev.attack && !ev.action ? ev.pieceId : null;
-    // The mover slides from its square to where it stands now, a few stepped frames a square (if it still stands).
+    // Keep the slide's start time across redraws, including when a player selects their next piece.
+    ui.slide = null;
     const mover = ev.pieceId && !ev.action && ev.from && ev.to ? byId(ev.pieceId) : null;
-    ui.slide = !scened && mover && mover.alive && mover.r === ev.to[0] && mover.c === ev.to[1] ? { id: mover.id, dr: ev.from[0] - ev.to[0], dc: ev.from[1] - ev.to[1] } : null;
-    if (ui.slide) ui.arrive = null;
+    if (animK() && !scened && mover?.alive && mover.r === ev.to[0] && mover.c === ev.to[1]) {
+      const dr = ev.from[0] - mover.r, dc = ev.from[1] - mover.c;
+      const duration = slideTime(mover.owner, Math.abs(dr) + Math.abs(dc));
+      ui.slide = { id: mover.id, r: mover.r, c: mover.c, dr, dc, duration, start: null };
+      ui.arrive = null;
+    }
     // The horrors' last move stays drawn on the board (a trail from where it started) until you move.
     if (ev.side === 'enemy' && ev.from && ev.to && !ev.action) ui.foeMove = { from: ev.from, to: ev.to };
     const fired = Engine.firedFor(ev, 'player');
@@ -1073,8 +1098,11 @@
     if (g.phase === 'over') finishFight();
     render();
     if (!scened) impact(ev);
-    if (ui.slide && animK()) landDust(ui.slide.id);
-    ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null; ui.slide = null;
+    if (ui.slide) {
+      ui.slide.start = performance.now();
+      landDust(ui.slide);
+    }
+    ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null;
   }
 
   function finishFight() {
@@ -1174,7 +1202,7 @@
    * how it went for you. The game state is already updated; this only plays over it. */
   const SPARK = { good: ['#8fc26a', '#c7e88a', '#ece3c8'], bad: ['#ef7b72', '#c23a40', '#ece3c8'], warn: ['#ffd27a', '#f2a93b', '#ece3c8'], eld: ['#e0a0e8', '#a04fae', '#ece3c8'] };
   function impact(ev) {
-    if (reduced || !ev || !ev.attack || !ev.to) return;
+    if (!animK() || !ev || !ev.attack || !ev.to) return;
     const cell = document.querySelector(`.cell[data-r="${ev.to[0]}"][data-c="${ev.to[1]}"]`);
     const board = cell && cell.closest('.board');
     if (!board) return;
@@ -1193,8 +1221,7 @@
     w.className = 'impact ' + cls; w.textContent = word;
     w.style.left = Math.round(x) + 'px'; w.style.top = Math.round(cell.offsetTop) + 'px';
     add(w);
-    const arena = board.closest('.arena');
-    if (arena) { arena.classList.remove('shake'); void arena.offsetWidth; arena.classList.add('shake'); setTimeout(() => arena.classList.remove('shake'), 320); }
+    fxShake(board.closest('.housing') || board, 4);
   }
   // How a clash went for you: the word that pops, and its colour.
   function clashWord(ev) {
@@ -1219,8 +1246,8 @@
   /* ---------- The clash as a scene (owner, 2 Dec 2026) ----------
    * Played on the board as it stood before the move (the game state is already decided): the attacker lifts,
    * draws back and lunges; everything freezes on a white frame for a beat; a hidden piece turns over; both ranks
-   * slam up large; the loser breaks into pixel pieces and the winner lands on its square. About a second and a
-   * half. A click or a key skips to the end. Motion here is eased (ART_DIRECTION.md, Motion). The pieces and
+   * slam up large; the loser breaks into pixel pieces and the winner lands on its square.
+   * A click or a key skips to the end. The pieces and
    * the words that outlive the board's redraw fly in a fixed layer over the page (#fx). Returns a promise of
    * { ids } (the pieces it showed), or null where it can't play (reduced motion, no board, a piece not drawn). */
   const SCENE = { skip: false, k: 1, anims: new Set(), waits: new Set() };
@@ -1236,7 +1263,7 @@
     const t = setTimeout(done, ms * SCENE.k); SCENE.waits.add(done);
   });
   function sAnim(el, kf, ms, ease) {
-    const a = el.animate(kf, { duration: SCENE.skip ? 1 : ms * SCENE.k, easing: ease || 'linear', fill: 'forwards' });
+    const a = el.animate(kf, { duration: ms * SCENE.k, easing: ease || 'linear', fill: 'forwards' });
     SCENE.anims.add(a);
     return a.finished.catch(() => {}).then(() => SCENE.anims.delete(a));
   }
@@ -1247,7 +1274,7 @@
   }
   // Pixels thrown from a point (screen coordinates), falling as they go.
   function fxPixels(x, y, cols, n, spread) {
-    const fx = fxLayer();
+    const fx = document.createDocumentFragment();
     for (let i = 0; i < n; i++) {
       const e = document.createElement('span'); e.className = 'fx-px';
       const sz = i % 3 === 0 ? 8 : 4, a = Math.random() * Math.PI * 2, d = spread * (.5 + Math.random() * .7);
@@ -1255,14 +1282,15 @@
       fx.append(e);
       const dx = Math.cos(a) * d, dy = Math.sin(a) * d;
       e.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy - 10}px)`, opacity: 1, offset: .5 }, { transform: `translate(${dx * 1.3}px,${dy + 26}px)`, opacity: 0 }],
-        { duration: 560, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+        { duration: 300 * animK(), easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
     }
+    fxLayer().append(fx);
   }
   // A piece breaks: its sprite cut into a 4x4 of chunks that fly and fall; the piece itself is hidden.
   function fxShatter(piece) {
     const im = [...piece.querySelectorAll('.spr')].find(e => e.offsetWidth > 0);
     if (im) {
-      const r = im.getBoundingClientRect(), n = 4, w = r.width / n, fx = fxLayer(), mir = piece.classList.contains('mir');
+      const r = im.getBoundingClientRect(), n = 4, w = r.width / n, fx = document.createDocumentFragment(), mir = piece.classList.contains('mir');
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
         const e = document.createElement('span'); e.className = 'fx-chunk';
         const sx = mir ? n - 1 - i : i;
@@ -1270,8 +1298,9 @@
         fx.append(e);
         const vx = (i - 1.5) * (14 + Math.random() * 16), vy = -30 - Math.random() * 30 + j * 6, kf = [];
         for (let k = 0; k <= 8; k++) { const t = k / 8; kf.push({ transform: `translate(${vx * t * 2}px,${vy * t * 2 + 140 * t * t}px)${mir ? ' scaleX(-1)' : ''}`, opacity: t < .6 ? 1 : 1 - (t - .6) / .4 }); }
-        e.animate(kf, { duration: 620 + Math.random() * 160, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+        e.animate(kf, { duration: (360 + Math.random() * 100) * animK(), fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
       }
+      fxLayer().append(fx);
     }
     piece.style.visibility = 'hidden';
   }
@@ -1280,13 +1309,15 @@
     e.style.left = Math.round(x) + 'px'; e.style.top = Math.round(y) + 'px'; fxLayer().append(e);
     e.animate([{ transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.92)', opacity: 1, offset: .2 },
       { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-75%)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-95%)', opacity: 0 }],
-      { duration: 1000, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+      { duration: 690 * animK(), fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
   }
   function fxShake(el, mag) {
-    const kf = [];
-    for (let i = 0; i < 7; i++) { const m = mag * (1 - i / 7), q = () => Math.round((Math.random() - .5) * m) * 2; kf.push({ transform: `translate(${q()}px,${q()}px)` }); }
-    kf.push({ transform: 'none' });
-    el.animate(kf, { duration: 300, easing: 'steps(1)' });
+    el.animate([
+      { translate: `${-mag}px ${mag / 2}px` },
+      { translate: `${mag / 2}px ${-mag / 4}px`, offset: .32 },
+      { translate: `${-mag / 5}px 0`, offset: .66 },
+      { translate: '0 0' },
+    ], { duration: 150 * animK(), easing: 'ease-out' });
   }
   const rankWord = t => INFO[t].mover ? String(INFO[t].rank) : t === 'mine' ? 'Trap' : 'Book';
 
@@ -1301,6 +1332,8 @@
     if (!def || !att) return null;
     return (async () => {
       SCENE.skip = false; SCENE.k = animK();
+      const done = { ids: [att.id, def.id] };
+      const skipped = () => { clashSound(ev); return done; };
       const res = ev.attack.result, s = cd.offsetWidth;
       const dx = (ev.to[1] - ev.from[1]) * s, dy = (ev.to[0] - ev.from[0]) * s, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       const housing = board.closest('.housing') || board;
@@ -1310,27 +1343,31 @@
       A.style.zIndex = 30; ca.style.zIndex = 30;
       const p2 = `translate(${-ux * 8}px,${-uy * 8 - 8}px)`, p3 = `translate(${dx - ux * s * .5}px,${dy - uy * s * .5 - 4}px)`;
       // Lift and draw back, then lunge: one motion (a dragged piece was already in the air: it only lunges).
-      if (dragged) await sAnim(A, [{ transform: 'none' }, { transform: p3 }], 90, 'cubic-bezier(.5,0,1,.7)');
-      else await sAnim(A, [{ transform: 'none', easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: p2, offset: .5, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: p3 }], 160);
+      if (dragged) await sAnim(A, [{ transform: 'none' }, { transform: p3 }], 72, 'cubic-bezier(.5,0,1,.7)');
+      else await sAnim(A, [{ transform: 'none', easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: p2, offset: .5, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: p3 }], 120);
+      if (SCENE.skip) return skipped();
       // Contact: a white frame, held for a beat.
       const ra = cd.getBoundingClientRect(), mx = ra.left + ra.width / 2 - ux * s * .5, my = ra.top + ra.height / 2 - uy * s * .5;
       const sprites = [...A.querySelectorAll('.spr'), ...D.querySelectorAll('.spr')];
       sprites.forEach(e => { e.style.filter = 'brightness(0) invert(1)'; });
       SND.play('select');
-      await sWait(60);
+      await sWait(34);
       sprites.forEach(e => { e.style.filter = ''; });
-      fxShake(housing, 8);
+      if (SCENE.skip) return skipped();
+      fxShake(housing, 5);
       fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], 10, s * .5);
       // A hidden piece turns over.
       const turn = async (el, p, type) => {
-        await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 50, 'ease-in');
+        await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 40, 'ease-in');
+        if (SCENE.skip) return;
         el.className = el.className.replace(/\b(hidden|deduced|unveiled)\b/g, '');
         el.innerHTML = stand() + pieceSpr(p.owner, type === p.type ? p : { type }) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
-        await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 90, 'ease-out');
+        await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 65, 'ease-out');
       };
       const unseen = ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed;
       if (ev.side === 'player' && unseen) await turn(D, def, ev.attack.defType);
       else if (ev.side === 'enemy' && unseen) await turn(A, att, ev.type);
+      if (SCENE.skip) return skipped();
       // Both ranks, large: yours on the left, theirs on the right.
       const mine = ev.side === 'player', yT = mine ? ev.type : ev.attack.defType, tT = mine ? ev.attack.defType : ev.type;
       const vs = document.createElement('div'); vs.className = 'fx-vs';
@@ -1338,14 +1375,16 @@
       const top = Math.min(ra.top, ra.top - uy * s);
       vs.style.left = Math.round(Math.min(innerWidth - 110, Math.max(110, mx))) + 'px'; vs.style.top = Math.round(Math.max(40, top - 6)) + 'px';
       fxLayer().append(vs);
-      await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 110, 'ease-out');
-      await sWait(unseen ? 240 : 150);
+      await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 85, 'ease-out');
+      await sWait(unseen ? 150 : 95);
+      if (SCENE.skip) { vs.remove(); return skipped(); }
       const yLost = mine ? (res === 'defender' || res === 'both') : (res === 'attacker' || res === 'capture' || res === 'both');
       const tLost = mine ? (res === 'attacker' || res === 'capture' || res === 'both') : (res === 'defender' || res === 'both');
       const bs = vs.querySelectorAll('b');
-      if (yLost) bs[0].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 220, fill: 'forwards' });
-      if (tLost) bs[1].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 220, fill: 'forwards' });
-      setTimeout(() => vs.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.then(() => vs.remove(), () => vs.remove()), SCENE.skip ? 0 : 300);
+      if (yLost) bs[0].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 150 * SCENE.k, fill: 'forwards' });
+      if (tLost) bs[1].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 150 * SCENE.k, fill: 'forwards' });
+      vs.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 145 * SCENE.k, duration: 120 * SCENE.k, fill: 'forwards' })
+        .finished.then(() => vs.remove(), () => vs.remove());
       // The loser breaks; the word says how it went.
       if (res === 'attacker' || res === 'capture') fxShatter(D);
       else if (res === 'defender') fxShatter(A);
@@ -1354,38 +1393,34 @@
       const { word, cls } = clashWord(ev);
       fxWord(mx, my, word, cls);
       fxShake(housing, 4);
-      await sWait(110);
       if (res === 'attacker' || res === 'capture') {
         await sAnim(A, [{ transform: p3, easing: 'cubic-bezier(.3,.8,.5,1)' }, { transform: `translate(${dx}px,${dy - 6}px)`, offset: .45, easing: 'ease-in' },
-          { transform: `translate(${dx}px,${dy}px) scale(1.1,.88)`, offset: .75, easing: 'ease-out' }, { transform: `translate(${dx}px,${dy}px)` }], 200);
+          { transform: `translate(${dx}px,${dy}px) scale(1.1,.88)`, offset: .75, easing: 'ease-out' }, { transform: `translate(${dx}px,${dy}px)` }], 150);
         if (!SCENE.skip) fxPixels(ra.left + ra.width / 2, ra.top + ra.height * .84, ['#857b6c', '#5c4e3c'], 6, s * .3);
       } else if (res === 'withdrew' || res === 'held') {
-        await sAnim(A, [{ transform: p3 }, { transform: 'translate(0,-6px)' }, { transform: 'none' }], 170, 'cubic-bezier(.3,1.4,.6,1)');
+        await sAnim(A, [{ transform: p3 }, { transform: 'translate(0,-6px)' }, { transform: 'none' }], 125, 'cubic-bezier(.3,1.4,.6,1)');
       } else if (res === 'defender') {
-        await sAnim(D, [{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], 130, 'ease-out');
+        await sAnim(D, [{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], 100, 'ease-out');
       }
-      await sWait(40);
-      SCENE.anims.clear();
-      return { ids: [att.id, def.id] };
+      if (SCENE.skip) vs.remove();
+      return done;
     })();
   }
 
-  /* A slide ends in a puff of dust under the piece as it lands (the slide's timing is in the stylesheet: a horror's
-   * piece lifts and waits first, so you see it coming). */
-  function landDust(id) {
-    const p = byId(id), el = p && document.querySelector(`.cell[data-r="${p.r}"][data-c="${p.c}"]`);
-    if (!el) return;
-    const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc), wait = ((p.owner === 'enemy' ? 300 : 110) + d * 70) * animK();
+  /* A slide kicks up dust near the landing. Look up the cell again if the board redrew mid-flight. */
+  function landDust(slide) {
     setTimeout(() => {
-      if (!el.isConnected) return;
+      if (ui.slide !== slide || ui.scene || !animK()) return;
+      const el = $(`.board .cell[data-r="${slide.r}"][data-c="${slide.c}"]`);
+      if (!el) return;
       const r = el.getBoundingClientRect();
-      fxPixels(r.left + r.width / 2, r.top + r.height * .86, ['#857b6c', '#5c4e3c', '#9c8a64'], 6, r.width * .28);
-    }, wait);
+      fxPixels(r.left + r.width / 2, r.top + r.height * .86, ['#857b6c', '#5c4e3c', '#9c8a64'], 5, r.width * .28);
+    }, Math.max(0, slide.start + slide.duration * .8 - performance.now()));
   }
   /* Offer cards float a little, each at its own phase (kept across redraws by the clock), and tilt toward the
    * pointer (bindCards). A few degrees of rotation, for cards only (ART_DIRECTION.md, Motion). */
   function floatCards() {
-    if (reduced) return;
+    if (!animK()) return;
     const now = performance.now();
     document.querySelectorAll('.card.offer:not(.sold)').forEach((el, i) => {
       el.animate([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -4px', rotate: (i % 2 ? -.5 : .5) + 'deg' }, { translate: '0 0', rotate: '0deg' }],
@@ -1394,16 +1429,16 @@
   }
   let hotCard = null;
   function tiltCard(e) {
-    const card = !reduced && e.target.closest && e.target.closest('.card.offer:not(.sold)');
+    const card = animK() && e.pointerType !== 'touch' && e.target.isConnected && e.target.closest('.card.offer:not(.sold)');
     if (hotCard && hotCard !== card) { hotCard.classList.remove('hot'); hotCard.style.transform = ''; hotCard = null; }
-    if (!card || e.pointerType === 'touch') return;
+    if (!card) return;
     const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
     hotCard = card; card.classList.add('hot');
     card.style.transform = `perspective(700px) translateY(-8px) rotateX(${(-y * 10).toFixed(1)}deg) rotateY(${(x * 12).toFixed(1)}deg)`;
   }
 
   function bigText(t, cls) {
-    if (reduced) return;
+    if (!animK()) return;
     const el = document.createElement('div');
     el.className = 'bigtext ' + (cls || ''); el.textContent = t;
     document.body.append(el);
@@ -1416,7 +1451,7 @@
       const bar = $('#sanbar');
       if (!bar) return;
       bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit');
-      if (reduced) return;
+      if (!animK()) return;
       const source = anchor && $(anchor);
       const r = (source || bar).getBoundingClientRect();
       const el = document.createElement('div');
@@ -1454,6 +1489,7 @@
   let screenKey = '', enterTimer = 0;
   function render() {
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
+    if (ui.slide && (!animK() || (ui.slide.start != null && performance.now() >= ui.slide.start + ui.slide.duration))) ui.slide = null;
     const root = $('#screen');
     let html = '';
     if (page === 'starts') {
@@ -1478,14 +1514,15 @@
       else if (run.screen === 'event') html += renderEvent();
       else if (run.screen === 'over') html += renderOver();
     }
+    hotCard = null;
     root.innerHTML = html;
-    // A new screen arrives: its panels rise into place in a few steps (not on every redraw).
+    // A new screen arrives with a short rise. Ordinary redraws don't replay the entrance.
     const key = `${page}:${run ? run.screen : ''}:${ui.lastFight ? 'f' : ''}:${tab}`;
     if (key !== screenKey) {
       screenKey = key;
-      root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
-      clearTimeout(enterTimer); enterTimer = setTimeout(() => root.classList.remove('enter'), 360);
-    }
+      root.classList.add('enter');
+      clearTimeout(enterTimer); enterTimer = setTimeout(() => root.classList.remove('enter'), 240);
+    } else root.classList.remove('enter');
     floatCards();
     drawLamp();
     document.body.classList.toggle('anim-quick', settings.anim === 'quick');
@@ -1605,7 +1642,7 @@
     works: ['captain', 'warlord', 'colonel'],
     watch: ['mine', 'warlord', 'grate'],
   };
-  let wheelAt = null, wheelDir = 0;
+  let wheelAt = null;
   function wheelIndex() {
     const ids = startIds();
     if (wheelAt == null) wheelAt = Math.max(0, ids.indexOf(meta.startPick));
@@ -1617,16 +1654,51 @@
     const focus = document.activeElement;
     wheelAt = to != null ? to : (at + d + n) % n;
     if (wheelAt === at) return;
-    wheelDir = d;
     SND.play('tick');
-    render();
-    if (focus.matches('.wheel-arrow, .wheel-stop')) {
-      $(`.expedition-select [data-act="${focus.dataset.act}"][data-id="${focus.dataset.id}"]`).focus({ preventScroll: true });
-    } else if (focus.closest('.expedition-select')) {
-      $('#expedition-name').focus({ preventScroll: true });
+    const track = $('.wheel-track'), center = track.querySelector('.wheel-card');
+    const oldArt = center.querySelector('.wheel-stage > .wheel-figures:not(.wheel-leaving)');
+    const ids = startIds(), id = ids[wheelAt], start = C.STARTS[id], locked = !partyOpen(id);
+    const next = document.createElement('template');
+    next.innerHTML = wheelPreviews(ids, wheelAt, -1) + wheelArt(id) + wheelDetails(id) + wheelPreviews(ids, wheelAt, 1);
+    const [left, art, copy, actions, right] = next.content.children;
+    rollPortraits(oldArt, art, d);
+    track.firstElementChild.replaceWith(left);
+    track.lastElementChild.replaceWith(right);
+    center.dataset.party = id;
+    center.classList.toggle('locked', locked);
+    center.querySelector('.wheel-info > .wheel-copy').replaceWith(copy);
+    center.querySelector('.wheel-info > .wheel-actions').replaceWith(actions);
+    if (animK()) {
+      for (const preview of [left, right]) {
+        preview.querySelector('.wheel-mini').animate(
+          [{ translate: `${d * 16}px 0`, opacity: .55 }, { translate: '0 0', opacity: 1 }],
+          { duration: 160 * animK(), easing: 'ease-out' }
+        );
+      }
     }
-    const id = startIds()[wheelAt], s = C.STARTS[id];
-    announceExpedition(`${s.name}. ${partyOpen(id) ? s.short : unlockText(s.unlock)}`);
+
+    $('.wheel-stop[aria-current]').removeAttribute('aria-current');
+    $(`.wheel-stop[data-id="${wheelAt}"]`).setAttribute('aria-current', 'true');
+    assignKeysIn(center);
+    if (!focus.isConnected) $('#expedition-name').focus({ preventScroll: true });
+    announceExpedition(`${start.name}. ${locked ? unlockText(start.unlock) : start.short}`);
+  }
+  function rollPortraits(outgoing, incoming, direction) {
+    const stage = outgoing.parentElement, k = animK();
+    stage.querySelector('.wheel-leaving')?.remove();
+    if (!k) { outgoing.replaceWith(incoming); return; }
+
+    // A new turn can start while the current portraits are still moving.
+    const style = getComputedStyle(outgoing);
+    const from = { transform: style.transform, opacity: style.opacity };
+    outgoing.getAnimations().forEach(a => a.cancel());
+    outgoing.classList.add('wheel-leaving');
+    stage.append(incoming);
+    const shift = `clamp(36px, 9vw, 68px)`;
+    const options = { duration: 220 * k, easing: 'cubic-bezier(.2,.75,.28,1)' };
+    outgoing.animate([from, { transform: `translateX(calc(${shift} * ${-direction}))`, opacity: 0 }], options)
+      .finished.then(() => outgoing.remove(), () => outgoing.remove());
+    incoming.animate([{ transform: `translateX(calc(${shift} * ${direction}))`, opacity: .35 }, { transform: 'none', opacity: 1 }], options);
   }
   function announceExpedition(message) {
     let status = $('#expedition-status');
@@ -1639,45 +1711,57 @@
     }
     status.textContent = message;
   }
-  function wheelCard(id, k, idx) {
-    const s = C.STARTS[id], open = partyOpen(id);
-    const portraits = WHEEL_PORTRAITS[id] || [...new Set(s.units)].slice(0, 3);
-    const art = types => types.map(t => `<span class="wheel-figure">${STAND_FIG}${unitSpr('player', t, '', id)}</span>`).join('');
-    const locked = open ? '' : ' locked';
-    if (k) return `<button type="button" class="box wheel-preview${locked}" data-party="${id}" data-act="wheel-to" data-id="${idx}" aria-label="${esc(s.name)}${open ? '' : ' (locked)'}">
-      <span class="wheel-mini" aria-hidden="true">${art([portraits[1]])}</span><span>${esc(s.name)}</span>
+  const wheelPortraits = id => WHEEL_PORTRAITS[id] || [...new Set(C.STARTS[id].units)].slice(0, 3);
+  const wheelFigure = (id, type) => `<span class="wheel-figure">${STAND_FIG}${unitSpr('player', type, '', id)}</span>`;
+  function wheelArt(id) {
+    return `<div class="wheel-figures" data-locked="${!partyOpen(id)}">${wheelPortraits(id).map(type => wheelFigure(id, type)).join('')}</div>`;
+  }
+  function wheelPreviews(ids, at, step) {
+    const idx = (at + step + ids.length) % ids.length;
+    const id = ids[idx], name = esc(C.STARTS[id].name), locked = !partyOpen(id);
+    return `<button type="button" class="box wheel-preview${locked ? ' locked' : ''}" data-party="${id}" data-act="wheel-to" data-id="${idx}" aria-label="${name}${locked ? ' (locked)' : ''}">
+      <span class="wheel-mini" aria-hidden="true">${wheelFigure(id, wheelPortraits(id)[1])}</span><span>${name}</span>
     </button>`;
-    return `<article class="box wheel-card${locked}" data-party="${id}" aria-labelledby="expedition-name">
-      <div class="wheel-stage" aria-hidden="true">
-        <span class="wheel-scenery"></span><span class="wheel-floor"></span>
-        <div class="wheel-figures">${art(portraits)}</div>
-      </div>
-      <div class="wheel-copy">
-        <h2 id="expedition-name" tabindex="-1">${esc(s.name)}</h2>
+  }
+  function wheelDetails(id, measure = false) {
+    const s = C.STARTS[id], open = partyOpen(id);
+    const details = measure ? '' : `data-act="expedition-details" data-id="${id}"`;
+    const begin = measure ? '' : `data-act="begin" data-id="${id}"`;
+    return `<div class="wheel-copy">
+        <h2 ${measure ? '' : 'id="expedition-name" tabindex="-1"'}>${esc(s.name)}</h2>
         <p>${esc(s.short)}</p>
         ${open ? sealRow(id) : ''}
       </div>
       <div class="wheel-actions">
-        <button type="button" class="btn ghost" data-act="expedition-details" data-id="${id}">Details</button>
-        ${open ? `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>` : `<p class="wheel-lock">${unlockText(s.unlock)}</p>`}
-      </div>
-    </article>`;
+        <button type="button" class="btn ghost" ${details}>Details${measure ? '<kbd class="hk">I</kbd>' : ''}</button>
+        ${open ? `<button type="button" class="btn wheel-begin" ${begin}>Set out${measure ? '<kbd class="hk">↵</kbd>' : ''}</button>` : `<p ${measure ? '' : 'class="wheel-lock"'}>${unlockText(s.unlock)}</p>`}
+      </div>`;
   }
   function renderStarts() {
-    const ids = startIds(), n = ids.length, at = wheelIndex();
-    const cards = [-1, 0, 1].map(k => { const i = (at + k + n) % n; return wheelCard(ids[i], k, i); }).join('');
+    const ids = startIds(), at = wheelIndex(), id = ids[at];
     const dots = ids.map((id, i) => {
       const open = partyOpen(id), name = C.STARTS[id].name;
       return `<button type="button" class="wheel-stop${open ? '' : ' locked'}" data-act="wheel-to" data-id="${i}" ${i === at ? 'aria-current="true"' : ''} aria-label="${esc(name)}${open ? '' : ' (locked)'}" title="${esc(name)}"></button>`;
     }).join('');
-    const spin = wheelDir < 0 ? 'spin-l' : wheelDir > 0 ? 'spin-r' : '';
-    wheelDir = 0;
     const arrow = (left, act, label, disabled = false) => `<button type="button" class="btn ghost wheel-arrow" data-act="${act}" ${act === 'wheel' ? `data-id="${left ? -1 : 1}"` : ''} aria-label="${label}" title="${label}" ${disabled ? 'disabled' : ''}>${spr(left ? 'i_left' : 'i_right', '', left ? '<' : '>')}</button>`;
     const note = meta.terrorNote ? `<p class="meta-line">Your old Depth ${meta.terrorNote} carries over: every expedition may set out up to Terror ${meta.terrorNote}. Seals are won anew.</p>` : '';
     return `<section class="expedition-select">
       <header class="screen-head"><h1>Choose your expedition</h1>${note}</header>
       <div class="wheel" role="group" aria-label="Expeditions">
-        <div class="wheel-track ${spin}">${cards}</div>
+        <div class="wheel-track">
+          ${wheelPreviews(ids, at, -1)}
+          <article class="box wheel-card${partyOpen(id) ? '' : ' locked'}" data-party="${id}" aria-labelledby="expedition-name">
+            <div class="wheel-stage" aria-hidden="true">
+              <span class="wheel-scenery"></span><span class="wheel-floor"></span>
+              ${wheelArt(id)}
+            </div>
+            <div class="wheel-info">
+              <div class="wheel-measure" aria-hidden="true" inert>${ids.map(id => wheelDetails(id, true)).join('')}</div>
+              ${wheelDetails(id)}
+            </div>
+          </article>
+          ${wheelPreviews(ids, at, 1)}
+        </div>
         <div class="wheel-nav">
           ${arrow(true, 'wheel', 'Previous expedition')}
           <div class="wheel-stops" role="group" aria-label="Choose an expedition">${dots}</div>
@@ -1691,10 +1775,11 @@
   /* ---------- Map ---------- */
   /* The map's paths, inked in pixels on a canvas at the interface's own scale (2 CSS pixels a pixel):
    * dotted for the ways not taken, solid red for the way you came, brass dashes that march for the ways open. */
-  let pathPhase = 0;
+  let pathPhase = 0, pathsRevision = 0;
   function drawPaths() {
     const cv = document.querySelector('.map canvas.paths');
     if (!cv) return;
+    pathsRevision++;
     const box = cv.parentElement, U = 2;
     const W = Math.max(1, Math.floor(box.clientWidth / U)), H = Math.max(1, Math.floor(box.clientHeight / U));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -2171,27 +2256,36 @@
     return g && settings.lamp ? g.pieces.filter(p => p.owner === 'player' && p.alive && p.r != null) : [];
   }
   function lampLight(src, x, y) {
-    let L = 0;
-    for (const p of src) L = Math.max(L, Math.min(1, Math.max(0, 1 - Math.hypot(x - (p.c + .5), y - (p.r + .5)) / LAMP_R) * 1.8));
-    return L;
+    let nearest = LAMP_R * LAMP_R;
+    for (const p of src) {
+      const dx = x - p.c - .5, dy = y - p.r - .5;
+      nearest = Math.min(nearest, dx * dx + dy * dy);
+    }
+    return Math.min(1, (1 - Math.sqrt(nearest) / LAMP_R) * 1.8);
   }
   function lampDark(r, c) {
     if (!settings.lamp || r == null) return 0;
     const src = lampSources();
     return src.length ? (1 - lampLight(src, c + .5, r + .5)) * LAMP_MAX : 0;
   }
+  let lampRaster = null;
   function drawLamp() {
-    const cv = document.querySelector('.board canvas.lamp');
+    const cv = $('.board canvas.lamp');
     if (!cv) return;
-    const src = lampSources(), W = cv.width, H = cv.height, ctx = cv.getContext('2d'), img = ctx.createImageData(W, H);
-    if (src.length) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const v = (1 - lampLight(src, (x + .5) / 16, (y + .5) / 16)) * 3, lo = Math.floor(v);
-      const lvl = Math.min(3, lo + (BAYER4[(y % 4) * 4 + (x % 4)] / 16 < v - lo ? 1 : 0));
-      if (!lvl) continue;
-      const i = (y * W + x) * 4;
-      img.data[i] = 6; img.data[i + 1] = 5; img.data[i + 2] = 10; img.data[i + 3] = Math.round(255 * LAMP_MAX * lvl / 3);
+    const src = lampSources(), W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+    const key = `${W}x${H}:${src.map(p => `${p.r},${p.c}`).sort().join(';')}`;
+    if (lampRaster?.key !== key) {
+      const img = ctx.createImageData(W, H);
+      if (src.length) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const v = (1 - lampLight(src, (x + .5) / 16, (y + .5) / 16)) * 3, lo = Math.floor(v);
+        const lvl = Math.min(3, lo + (BAYER4[(y % 4) * 4 + (x % 4)] / 16 < v - lo ? 1 : 0));
+        if (!lvl) continue;
+        const i = (y * W + x) * 4;
+        img.data[i] = 6; img.data[i + 1] = 5; img.data[i + 2] = 10; img.data[i + 3] = Math.round(255 * LAMP_MAX * lvl / 3);
+      }
+      lampRaster = { key, img };
     }
-    ctx.putImageData(img, 0, 0);
+    ctx.putImageData(lampRaster.img, 0, 0);
   }
 
   /* ---------- The restricted stacks (owner, 2 Dec 2026) ----------
@@ -2280,7 +2374,7 @@
   /* Dust drifting in the light over the board (a few pixels, a slow climb). Each mote keeps its phase across
    * redraws by the clock, so a move doesn't restart them. */
   function boardMotes() {
-    if (reduced) return '';
+    if (!animK()) return '';
     const now = performance.now() / 1000;
     let h = '';
     for (let i = 0; i < 14; i++) {
@@ -2301,10 +2395,11 @@
     let st = `--d:${(-((performance.now() / 1000 + h * 3) % bt)).toFixed(2)}s;--bt:${bt.toFixed(2)}s`;
     if (p.owner === 'enemy' && h > .5 && !settings.frames) extra.push('mir');
     if (Engine.pinOf(g, p)) extra.push('pinned');
-    if (ui.slide && ui.slide.id === p.id) {
-      const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc);
+    const slide = ui.slide;
+    if (slide?.id === p.id) {
       extra.push('slide');
-      st += `;--dr:${ui.slide.dr};--dc:${ui.slide.dc};--n:${Math.min(12, 2 + d * 2)};--sq:${d}`;
+      const elapsed = slide.start == null ? 0 : performance.now() - slide.start;
+      st += `;--dr:${slide.dr};--dc:${slide.dc};--slide-time:${slide.duration}ms;--slide-delay:${-elapsed}ms`;
     }
     const dk = lampDark(p.r, p.c);
     if (dk > 0.02) st += `;filter:brightness(${(1 - dk * 0.55).toFixed(2)})`;
@@ -2606,7 +2701,7 @@
     if (!ui.woke) return;
     ui.woke = null;
     const g = game();
-    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 500); }
+    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 150 * animK()); }
     else ui.busy = false;
     render();
   }
@@ -2904,7 +2999,8 @@
     // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
     const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : 'plain';
     const look = ck === 'plain' && !(rarity && rarity !== 'common') ? '' : `ck-${ck} rc-${rarity || 'common'}`;
-    return `<article class="box card paper offer ${look} ${sold ? (action === 'stair' ? 'sold taken' : 'sold') : ''}">${sold ? '' : sparkles(rarity)}${head}<span class="art">${art}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
+    const relic = ck === 'relic' ? ` data-relic="${esc(o.id)}"` : '';
+    return `<article class="box card paper offer ${look} ${sold ? (action === 'stair' ? 'sold taken' : 'sold') : ''}"${relic}>${sold ? '' : sparkles(rarity)}${head}<span class="art">${art}</span><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${extra}
       ${btns}</article>`;
   }
   // The offer behind a card, for its details card.
@@ -3906,7 +4002,7 @@
   /* ---------- Input ---------- */
   function onAct(act, id, el) {
     SND.unlock();
-    if (TAKES.has(act) && el && !el.disabled) { const card = el.closest('.card.offer'); if (card) flyCard(card); }
+    const pickedCard = () => el?.closest('.card.offer');
     switch (act) {
       case 'cell': case 'rim': return onCell(+el.dataset.r, +el.dataset.c);
       case 'continue': {
@@ -3954,7 +4050,7 @@
           ui.sel = null;
           if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
           handleEvent(ev, before, '');
-          if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 380); }
+          if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 200 * animK()); }
           return;
         }
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); }
@@ -4058,8 +4154,7 @@
       case 'rite-read': return modal && castRite(Run.riteTargets(run, modal.id)[Number(id)]);
       case 'admit': {
         const name = Run.admit(run, id), card = el && el.closest('.card');
-        if (name && card) flyCard(card);
-        return render();
+        return renderPicked(name && card);
       }
       case 'night-change': modal = { kind: 'night-change', change: id }; return render();
       case 'night-who': modal = { kind: 'night-choice', change: modal.change, uid: id }; return render();
@@ -4104,8 +4199,7 @@
         if (name) {
           const u = act === 'witness-name' && run.army.find(u => u.uid === id);
           ui.outcome = u ? `${Run.roleName(u)} witnessed ${name}.` : name;
-          const card = $(`[data-reading-shelf="${shelf}"]`);
-          if (card) flyCard(card);
+          return renderPicked($(`[data-reading-shelf="${shelf}"]`));
         }
         return render();
       }
@@ -4137,13 +4231,14 @@
         const [i, sub] = id === '' ? [null, null] : String(id).split('.').map(Number);
         const t = Run.chooseReward(run, i, Number.isFinite(sub) ? sub : null);
         if (t == null) return render();
-        if (run.screen === 'over') recordRunEnd(); ui = fresh(); ui.outcome = t; SND.play(i == null ? 'coin' : 'select'); return render();
+        if (run.screen === 'over') recordRunEnd(); ui = fresh(); ui.outcome = t; SND.play(i == null ? 'coin' : 'select');
+        return renderPicked(pickedCard());
       }
       case 'stair': {
         const [k, sub] = String(id).split('.');
         const t = Run.stairPick(run, k === 'teach' ? 'teach' : +k, sub != null ? +sub : null);
         if (t) { ui = fresh(); ui.outcome = t; SND.play('select'); }
-        return render();
+        return renderPicked(t && pickedCard());
       }
       case 'stair-done': Run.stairDone(run); ui = fresh(); return render();
       case 'study-pick': modal = { kind: 'study', from: id || 'camp' }; hideTip(); return render();
@@ -4184,9 +4279,9 @@
         if (t) { ui.outcome = t; SND.play('select'); render(); floatSanity(run.sanity - before); return; }
         return render();
       }
-      case 'recruit': { const t = Run.recruitPick(run, id === '' ? null : +id); ui = fresh(); ui.outcome = t; return render(); }
-      case 'buy-unit': case 'buy-relic': case 'buy-provision': { const t = Run.buy(run, act.slice(4), +id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
-      case 'find': { const t = Run.takeFind(run, id === '' ? null : +id); if (t) { ui = fresh(); ui.outcome = t; SND.play('select'); } return render(); }
+      case 'recruit': { const t = Run.recruitPick(run, id === '' ? null : +id); ui = fresh(); ui.outcome = t; return renderPicked(t && pickedCard()); }
+      case 'buy-unit': case 'buy-relic': case 'buy-provision': { const t = Run.buy(run, act.slice(4), +id); if (t) { ui.outcome = t; SND.play('coin'); } return renderPicked(t && pickedCard()); }
+      case 'find': { const t = Run.takeFind(run, id === '' ? null : +id); if (t) { ui = fresh(); ui.outcome = t; SND.play('select'); } return renderPicked(t && pickedCard()); }
       case 'service':
         if (id === 'promote') { modal = { kind: 'pick-unit', from: 'shop' }; return render(); }
         if (id === 'teach') { modal = { kind: 'study', from: 'shop' }; return render(); }
@@ -4220,7 +4315,7 @@
 
   function resumeFight() {
     const g = run && run.fight && run.fight.game;
-    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 500); }
+    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 150 * animK()); }
   }
 
   /* ---------- Keyboard and mouse: every action both ways ---------- */
@@ -4390,7 +4485,18 @@
       saveSettings();
       render();
     });
-    document.addEventListener('pointermove', tiltCard);
+    let latestPoint, tiltFrame = 0;
+    document.addEventListener('pointermove', e => {
+      if (!hotCard && !e.target.closest?.('.card.offer')) return;
+      latestPoint = e;
+      if (!tiltFrame) tiltFrame = requestAnimationFrame(() => { tiltFrame = 0; tiltCard(latestPoint); });
+    }, { passive: true });
+    document.addEventListener('animationend', e => {
+      if (e.animationName === 'slide') {
+        e.target.classList.remove('slide');
+        e.target.closest('.cell')?.classList.remove('sliding');
+      }
+    });
     // A clash scene takes the next click or key to skip to its end; nothing else reaches the game meanwhile.
     for (const type of ['pointerdown', 'click', 'keydown', 'contextmenu']) document.addEventListener(type, e => {
       if (!ui.scene) return;
@@ -4527,10 +4633,11 @@
     });
     // Two-frame idle animation for sprites that have a second frame, and the water.
     if (!reduced) {
-      setInterval(() => document.body.classList.toggle('frame2'), 650);
-      setInterval(() => { if (!travelling && document.querySelector('.map canvas.paths')) { pathPhase = (pathPhase + 5) % 6; drawPaths(); } }, 220);
+      setInterval(() => { if (!document.hidden && animK()) document.body.classList.toggle('frame2'); }, 650);
+      setInterval(() => { if (!document.hidden && animK() && !travelling && $('.map canvas.paths')) { pathPhase = (pathPhase + 5) % 6; drawPaths(); } }, 220);
       // The hidden horrors blink one at a time, each on its own moment, so they never read as a row of clones.
       setInterval(() => {
+        if (document.hidden || !animK()) return;
         const all = document.querySelectorAll('.spr.f1.blinker');
         if (!all.length || Math.random() < .35) return;
         const el = all[Math.floor(Math.random() * all.length)].parentElement;
@@ -4553,7 +4660,7 @@
     size(); addEventListener('resize', size);
     for (let i = 0; i < 26; i++) motes.push({ x: Math.random() * W, y: Math.random() * H, v: 0.15 + Math.random() * 0.35, p: Math.random() * 6, b: Math.random() < 0.3 });
     setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || !animK()) return;
       ctx.clearRect(0, 0, W, H);
       for (const m of motes) {
         m.y -= m.v; m.p += 0.05; m.x += Math.sin(m.p) * 0.25;
@@ -4586,7 +4693,7 @@
       img.data[i] = 72; img.data[i + 1] = 56; img.data[i + 2] = 98; img.data[i + 3] = Math.min(150, a);
     }
     ctx.putImageData(img, 0, 0);
-    el.style.backgroundImage = `url(${cv.toDataURL()})`;
+    el.style.setProperty('--fog-art', `url(${cv.toDataURL()})`);
   }
 
   function start(data) {
