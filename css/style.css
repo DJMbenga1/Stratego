@@ -431,7 +431,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 /* The fight's name, the report and the hint (above your army on a wide screen), and the buttons with the fight's own
  * rules (above theirs). On a phone they stack above the board. */
 .fight-info { grid-area: info; display: grid; gap: 4px; align-content: start; min-width: 0; padding: 2px 6px 4px; border-width: var(--sk-rail-bw); border-image: var(--sk-rail); }
-.fight-acts { grid-area: acts; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.fight-acts { grid-area: acts; container-type: inline-size; display: grid; gap: 6px; align-content: start; min-width: 0; }
 .fight-id { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .fight-id > div { display: grid; gap: 4px; min-width: 0; }
 .fight-id .name { font: 400 24px/1 var(--title); color: var(--ink); text-shadow: 0 2px 0 var(--void); }
@@ -443,15 +443,53 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 /* A master's portrait sits in a violet medallion. */
 .fight-id .tile, .fight-id .tile.foe { width: 44px; height: 44px; background: var(--sk-medal) 0 0 / 44px 44px no-repeat; border: 0; border-image: none; }
 .fight-id .tile .spr { width: 28px; height: 28px; margin: -2px 0 0 -2px; }
-.fight-acts .acts { min-width: 0; flex-wrap: wrap; gap: 6px; }
-.fight-acts .acts .btn { min-height: 40px; flex: 1 1 auto; }
-.fight-acts .acts .btn .spr { flex: none; }
-/* A master's rules (or the horrors' doctrine), each behind a broken red seal. */
-.fight-rules {
-  margin: 0; padding: 4px 6px; list-style: none; display: grid; gap: 2px; font-size: 15px; line-height: 1.25; color: var(--ink);
-  border-width: var(--sk-rail-bw); border-image: var(--sk-rail); border-style: solid;
+.fight-action-main, .fight-action-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.fight-action-main :is(.action-primary, :only-child) { grid-column: 1 / -1; }
+.fight-acts .fight-action {
+  min-width: 0; min-height: 36px; padding: 1px 6px; gap: 4px; text-align: left; justify-content: flex-start;
+  font-size: 16px; letter-spacing: 0; line-height: 1.12;
 }
-.fight-rules li { padding-left: 22px; background: var(--ic-twist) 0 0 / 16px 16px no-repeat; }
+.fight-acts .fight-action.on, .fight-acts .fight-action:disabled, .fight-acts .fight-action:disabled:hover { transform: none; }
+.fight-acts .fight-action:disabled { color: var(--muted); }
+.fight-action > .spr { width: 24px; height: 24px; flex: none; margin: 0; }
+.action-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.action-meter, .action-cost { flex: none; font-size: 13px; white-space: nowrap; color: var(--amber-l); }
+.action-meter { padding: 2px 3px; background-color: var(--void); }
+.action-cost { display: inline-flex; align-items: center; gap: 2px; }
+.action-cost .spr { width: 16px; height: 16px; margin: 0; }
+.fight-action:disabled :is(.action-meter, .action-cost) { color: var(--muted); }
+.fight-acts .hk { flex: none; margin: 0; }
+.fight-action-tools {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 2px;
+  border: solid var(--sk-slot-bw); border-image: var(--sk-slot);
+}
+.fight-action-tools .btn {
+  box-sizing: border-box; min-width: 0; min-height: 28px; border: none; font-size: 14px; padding-inline: 2px; gap: 4px;
+  color: var(--muted); letter-spacing: 0;
+}
+.fight-action-tools .btn:hover, .fight-action-tools .btn[aria-expanded="true"] { color: var(--amber-l); }
+.fight-action-tools .btn:active { transform: none; }
+.fight-action-tools .btn:only-child { grid-column: 1 / -1; }
+.fight-action-tools .btn + .btn { border-left: 1px solid #3a3145; }
+.action-tools-toggle::after { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-2px); }
+.action-tools-toggle[aria-expanded="true"]::after { transform: rotate(225deg) translateY(-2px); }
+.fight-action-extra:not([hidden]) {
+  display: grid; gap: 5px; padding: 3px 4px; max-height: min(34svh, 260px); overflow-y: auto; overscroll-behavior: contain;
+  background-color: var(--void); border: solid var(--sk-rail-bw); border-image: var(--sk-rail);
+}
+.action-group-label { color: var(--muted); font-size: 13px; padding-inline: 2px; }
+@container (min-width: 400px) {
+  .fight-action-main, .fight-action-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 240px) {
+  .fight-rules-prefix { display: none; }
+}
+@media (pointer: coarse) {
+  .fight-acts .fight-action, .fight-acts .fight-action-tools .btn { min-height: 44px; }
+  @container (min-width: 325px) {
+    .fight-action-main, .fight-action-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}
 .arena { --rw: 0px; --rwmax: 168px; --gap: 6px; min-width: 0; }
 .arena-in { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); grid-template-areas: "info" "acts" "theirs" "stage" "yours"; }
 .arena-in > .stage { grid-area: stage; }
@@ -1164,9 +1202,6 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
  * The box's two lines (Asleep, Awake) carry their own marks, the counter sits beside the turn in a sunk violet
  * slot, and the banner when it wakes stands over the board in the horrors' violet-stained panel until it is read. */
-.fight-rules li.asleep { background-image: var(--ic-asleep); color: var(--muted); }
-.fight-rules li.awake { background-image: var(--ic-wake); }
-.fight-rules li.awake.now { color: var(--glow); }
 .wake-chip {
   display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px 0 2px; white-space: nowrap;
   border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
@@ -1505,10 +1540,8 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
  * The ordeal heads a master's rules: its violet-and-brass plaque, its name and its live state. Markers on your own
  * tokens: the chalk "fights as" numeral (bone on slate, beside the brass rank plaque) where an ordeal bends a rank,
  * and the Frost's rime along the top edge of a frozen piece (a single crystal on the next rank to freeze). */
-.fight-rules li.ordeal { display: flex; gap: 6px; align-items: flex-start; padding-left: 0; background: none; color: var(--glow); }
-.fight-rules li.ordeal b { color: var(--ink); }
-.fight-rules li.ordeal .rep-icon, .rules li.ordeal .rep-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
-.fight-rules li.ordeal .rep-icon .spr, .rules li.ordeal .rep-icon .spr { width: 18px; height: 18px; }
+.rules li.ordeal .rep-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.rules li.ordeal .rep-icon .spr { width: 18px; height: 18px; }
 .rules li.ordeal { display: flex; gap: 6px; align-items: flex-start; padding-left: 0; }
 .rules li.ordeal::before { display: none; }
 .rules li.ordeal b { color: var(--glow); }

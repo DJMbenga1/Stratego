@@ -130,7 +130,7 @@ test('the fight screen calls no tip() (the coach is gone): the deploy and battle
 
 test('the Hand Mirror x2 (or one under the Twin Glass) gives the Eyes switch: the same test as the engine\'s action', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.ok(/if \(Engine\.turnsEyes\(g\.mods\.player\)\) \{[\s\S]{0,200}data-act="eyes"/.test(src) || /Engine\.turnsEyes\(g\.mods\.player\)[\s\S]{0,400}data-act="eyes"/.test(src), 'the deploy switch is gated on Engine.turnsEyes');
+  assert.match(src, /if \(Engine\.turnsEyes\(g\.mods\.player\)\) \{[\s\S]{0,200}fightAction\('eyes'/, 'the deploy switch is gated on Engine.turnsEyes');
   for (const relics of [['psalm', 'psalm'], ['psalm', 'twin_glass'], ['turned_eye']]) {
     let run = null;
     for (let seed = 1; seed < 40 && !run; seed++) {

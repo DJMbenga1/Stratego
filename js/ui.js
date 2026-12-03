@@ -1644,6 +1644,8 @@
     const root = $('#screen');
     const active = document.activeElement;
     const armyFocused = active?.closest('.army-view') ? active : null;
+    const actionFocused = active?.matches('.fight-acts button[data-act]') ? active : null;
+    const actionScroll = $('#fight-action-extra:not([hidden])')?.scrollTop;
     const oldLineup = root.querySelector('.arena.lu');
     const lineupScroll = oldLineup ? ['you', 'foe'].map(side => oldLineup.querySelector(`.armycol.${side}`).scrollTop) : [];
     const focusedRoom = document.activeElement?.matches('[data-act="node"]') ? document.activeElement.dataset.id : null;
@@ -1705,6 +1707,14 @@
     else announceFightStatus('');
     refreshTip();
     if (!modal && tab === 'game') {
+      const expanded = $('#fight-action-extra:not([hidden])');
+      if (expanded && actionScroll != null) expanded.scrollTop = actionScroll;
+      if (actionFocused && !actionFocused.isConnected && boardModel) {
+        const next = [...document.querySelectorAll('.fight-acts button[data-act]:not(:disabled)')].find(el =>
+          el.dataset.act === actionFocused.dataset.act && el.dataset.id === actionFocused.dataset.id && !el.closest('[hidden]'));
+        const target = next || $('[data-act="fight-actions"]') || $('[data-act="rulesin"]');
+        target?.focus({ preventScroll: true });
+      }
       if (page === 'run' && run.screen === 'map' && !ui.lastFight && (changed || focusedRoom)) focusMapRoom(focusedRoom);
       if (changed && ui.lastFight && ui.showEnd && ui.kbd) $('.endcard [data-act="continue-fight"]')?.focus({ preventScroll: true });
       if (changed && run?.screen === 'reward' && !ui.lastFight) $('.spoils [data-act="reward"]:not(:disabled)')?.focus({ preventScroll: true });
@@ -2245,6 +2255,51 @@
     if (line.textContent !== status) line.innerHTML = turnText(status);
     announceFightStatus(status);
   }
+  function fightAction(act, name, options = {}) {
+    const { id, key, icon, uses, cost, meter, disabled, active, pressed, why, core, preferred, primary } = options;
+    const state = active ? ' on' : primary ? '' : ' ghost';
+    const mark = uses == null || (active && uses === 0) ? '' : `<span class="action-meter"><span aria-hidden="true">${uses === 0 ? 'Spent' : uses}</span><span class="sr">${uses === 0 ? 'Spent' : `${uses} ${uses === 1 ? 'use' : 'uses'} left`}</span></span>`;
+    const [amount, resource] = cost?.split(' ') || [];
+    const priceIcon = { sanity: 'i_sanity', silver: 'i_silver', parts: 'i_gear' }[resource];
+    const price = cost ? `<span class="action-cost"><span aria-hidden="true">−${esc(amount)}</span>${spr(priceIcon, '', '')}<span class="sr">Costs ${esc(cost)}</span></span>` : '';
+    return {
+      uid: `${act}:${id ?? ''}`, disabled, active, core, preferred,
+      html: `<button type="button" class="btn fight-action${state}${primary ? ' action-primary' : ''}" data-act="${act}"${id == null ? '' : ` data-id="${esc(id)}"`}${key ? ` data-k="${esc(key)}"` : ''}${disabled ? ' disabled' : ''}${pressed == null ? '' : ` aria-pressed="${pressed}"`}${why ? ` title="${esc(why)}"` : ''}>
+        ${icon ? spr(icon, '', '') : ''}<span class="action-name">${esc(name)}</span>${mark}${meter ? `<span class="action-meter">${esc(meter)}</span>` : ''}${price}
+      </button>`,
+    };
+  }
+  function fightActionPanel({ actions, extra }, g) {
+    const main = actions.filter(a => a.core || a.active);
+    const optional = actions.filter(a => !main.includes(a));
+    if (g.phase === 'battle' && !inLineup() && !ui.lastFight) {
+      const slots = Math.max(0, 2 - main.length);
+      // Keep the same buttons in place when the turn passes, even though their readiness changes.
+      const resting = g.turn !== 'player' || ui.busy;
+      const ready = optional.filter(a => !a.disabled);
+      const quick = resting ? (ui.quickFightActions || []).map(uid => optional.find(a => a.uid === uid)).filter(Boolean).slice(0, slots) : [
+        ...ready.filter(a => a.preferred), ...ready.filter(a => !a.preferred),
+      ].slice(0, slots);
+      if (!resting) ui.quickFightActions = quick.map(a => a.uid);
+      main.push(...quick);
+    }
+    const rest = optional.filter(a => !main.includes(a));
+    const enabled = rest.filter(a => !a.disabled), disabled = rest.filter(a => a.disabled);
+    if (!rest.length) ui.fightActionsOpen = false;
+    const open = rest.length > 0 && !!ui.fightActionsOpen;
+    const buttons = list => list.map(a => a.html).join('');
+    return `<section class="fight-acts" aria-label="Battle actions">
+      ${main.length ? `<div class="fight-action-main">${buttons(main)}</div>` : ''}
+      ${ui.lastFight ? '' : `<div class="fight-action-tools">
+        ${rest.length ? `<button type="button" class="btn ghost action-tools-toggle" data-act="fight-actions" aria-label="${main.length ? 'More actions' : 'Actions'}" aria-expanded="${open}" aria-controls="fight-action-extra">Actions</button>` : ''}
+        <button type="button" class="btn ghost" data-act="rulesin" aria-label="Fight rules"><span class="fight-rules-prefix">Fight</span> Rules</button>
+      </div>`}
+      ${rest.length ? `<div id="fight-action-extra" class="fight-action-extra" ${open ? '' : 'hidden'}>
+        ${enabled.length ? `<div class="fight-action-list" role="group" aria-label="Available actions">${buttons(enabled)}</div>` : ''}
+        ${disabled.length ? `<div class="action-group-label" id="unavailable-actions">Unavailable</div><div class="fight-action-list" role="group" aria-labelledby="unavailable-actions">${buttons(disabled)}</div>` : ''}
+      </div>` : ''}${extra}
+    </section>`;
+  }
   function renderFight() {
     const g = game();
     const f = ui.lastFight || run.fight;
@@ -2257,30 +2312,17 @@
     const first = rep.items[0], more = rep.items.length - 1;
     const lead = first && first.icon ? `<span class="rep-icon">${spr(first.icon, '', '◆')}</span>` : '<span class="dot"></span>';
     const acts = renderActions();
-    // The rules of this fight that are not the usual ones: a master's twists, or the horrors' doctrine.
-    // They stay in sight above the board, before deployment and after.
     const wake = isBoss ? C.wakeOf(g, C.BOSSES[f.boss]) : null;
-    // A master's ordeal heads its rules, as its plaque, its name and its live state (its whole line is in Fight rules).
-    const ords = isBoss ? ordealsOn(g) : [];
-    const told = C.ordealLines(ords);
-    const rules = isBoss ? C.twistRules(C.BOSSES[f.boss], g.twists, g.maxTurns, g.mods.enemy, wake, run.relics, ords).filter(x => told.indexOf(x) < 0) : C.doctrineLines(g.mods.enemy);
-    const ordRows = ords.map(o => { const O = C.ORDEALS[o.id], st = C.ordealState(o, g); return `<li class="ordeal" data-tip="ordeal:${o.id}" tabindex="0"><span class="rep-icon">${spr(O.icon, '', '◆')}</span><span><b>${esc(O.name)}.</b> ${esc(st || C.ordealLine(o))}</span></li>`; }).join('');
-    const ruleCls = x => /^Asleep:/.test(x) ? ' class="asleep"' : /^(Awake|Wakes)/.test(x) ? ` class="awake${wake && wake.awake ? ' now' : ''}"` : '';
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
     const findChip = f.buried && g.phase === 'battle' ? `<span class="find-chip" title="Finds hidden in the walls, and dug out">Finds ${f.buried.length}${f.dug ? ` · ${f.dug} dug` : ''}</span>` : '';
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
-    /* The board fills the height. On a wide screen the fight's name, the report and the hint stand above your army
-     * (left), the buttons and the fight's own rules above theirs (right); on a phone they stack above the board. */
+    /* On a wide screen the report stands above your army and the action controls above theirs. */
     return {
       info: `<section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
           <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st" data-ready="${ready}">${turnText(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more}</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
         </section>`,
-      actions: `<section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
-          <div class="acts row">${acts.buttons}${ui.lastFight ? '' : `<button type="button" class="btn ghost" data-act="rulesin">Fight rules</button>`}</div>
-          ${rules.length || ordRows ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${ordRows}${rules.map(x => `<li${ruleCls(x)}>${esc(x)}</li>`).join('')}</ul>` : ''}
-          ${acts.extra}
-        </section>`,
+      actions: fightActionPanel(acts, g),
       you: lu ? lineupRoster('player') : renderRoster('player'),
       foe: lu ? lineupRoster('enemy') : renderRoster('enemy'),
       motes: animK() ? (mountedFight?.game === g && mountedFight.panels.motes || boardMotes()) : '',
@@ -2310,8 +2352,9 @@
     if (ui.luSel) hint = 'Now the piece it replaces.';
     else if (why) hint = why;
     const pa = !why && Run.effCount(run, 'professional_army') && run.fight.lineup.length > 10 ? 'Professional Army: field 10 or fewer' : '';
-    return { hint: (hint || pa) ? `<span class="hint ${hint ? 'warn' : ''}">${esc(hint || pa)}</span>` : '', extra: '',
-      buttons: `${run.fight.game ? '<button type="button" class="btn ghost" data-act="lineup-cancel">Cancel</button>' : ''}<button type="button" class="btn" data-act="lock" ${why ? 'disabled' : ''}>Arrange</button>` };
+    const actions = [fightAction('lock', 'Arrange', { core: true, primary: true, disabled: !!why, why })];
+    if (run.fight.game) actions.push(fightAction('lineup-cancel', 'Cancel', { core: true }));
+    return { hint: (hint || pa) ? `<span class="hint ${hint ? 'warn' : ''}">${esc(hint || pa)}</span>` : '', extra: '', actions };
   }
   /* The army columns in the lineup step: yours as the lineup stands, theirs as that lineup would meet them, by rank
    * (their kinds and counts, never their squares: they are not placed until the lineup is locked). */
@@ -2857,9 +2900,9 @@
   function renderActions() {
     const g = game();
     if (ui.lastFight) {
-      return { hint: '', extra: '',
-        buttons: `${ui.showEnd ? '' : '<button type="button" class="btn ghost" data-act="result">Result</button>'}
-        <button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button>` };
+      const actions = [fightAction('continue-fight', run.mode === 'quick' ? 'Next fight' : 'Continue', { core: true, primary: true })];
+      if (!ui.showEnd) actions.push(fightAction('result', 'Result', { core: true }));
+      return { hint: '', extra: '', actions };
     }
     if (inLineup()) return lineupActions();
     if (g.phase === 'deploy') {
@@ -2883,31 +2926,35 @@
             <span class="dim">A disguise holds until the piece fights, moves in a way its false rank can’t, or the horrors see the real one. You can’t show them more of a rank than your party has.</span></div>`;
         }
       }
-      // Reserves stay off the board once the lineup is locked (pass 3): nothing moves between them at placement.
-      const benchUi = '';
+      const actions = [fightAction('start', 'Start fight', { core: true, primary: true })];
+      if (Run.canEditLineup(run)) actions.push(fightAction('edit-lineup', 'Lineup', { core: true }));
+      actions.push(fightAction('shuffle', 'Shuffle', { core: true }));
+      if (masks || g.mods.player.falseColors) actions.push(fightAction('maskmode', 'Disguise', {
+        icon: 'i_mask', active: ui.maskMode, pressed: !!ui.maskMode, meter: g.mods.player.maskDebt ? `${used} used · ${masks} free` : `${used}/${masks}`,
+      }));
       // Roguelike pass 6: Scout Report's picks (U) and Turned Eye's switch (E), the choices made at placement.
-      let deployBtns = Run.riteTargets(run, 'clearedAisle').length ? riteButton() : '';
+      if (Run.riteTargets(run, 'clearedAisle').length) actions.push(riteButton());
       if (g.mods.player.scoutReport) {
         const room = Engine.scoutRoom(g, 'player'), n = Engine.scoutPicks(g, 'player').length;
         if (ui.scoutMode) hint = `<span class="hint">Scout Report: tap a hidden horror in their front row to pick it (again to take it back): one for each runner you field. ${n} of ${room} picked; you learn as the fight starts whether each is rank 4 or higher.</span>`;
-        deployBtns += `<button type="button" class="btn ${ui.scoutMode ? 'on' : 'ghost'}" data-act="scoutmode" data-k="U" ${room ? '' : 'disabled title="Field a runner to pick a horror."'}>${spr('r_report', '', '')}Scout ${n}/${room}</button>`;
+        actions.push(fightAction('scoutmode', 'Scout', { icon: 'r_report', key: 'U', active: ui.scoutMode, pressed: !!ui.scoutMode, meter: `${n}/${room}`, disabled: !room, why: room ? '' : 'Field a runner to pick a horror.' }));
       }
       // The switch is the holder's whenever the Eyes can be turned: Turned Eye, or the Hand Mirror held twice (the Twin
       // Glass counts), as the engine's action and the fight's setup have it.
       if (Engine.turnsEyes(g.mods.player)) {
         const on = !!g.mods.player.eyesTurned, eyes = (g.eyes || []).length;
-        deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="eyes" data-k="E" aria-pressed="${on}" ${eyes ? '' : 'disabled title="No Eye on this board."'}>${spr('r_eye', '', '')}${on ? 'Eyes on the horrors' : 'Eyes on you'}</button>`;
+        actions.push(fightAction('eyes', on ? 'Eyes on the horrors' : 'Eyes on you', { icon: 'r_eye', key: 'E', pressed: on, disabled: !eyes, why: eyes ? '' : 'No Eye on this board.' }));
       }
       // The Grand Army's order of the day (O, cycles), the Dig's walls (W): choices made at placement.
       if (g.mods.player.orders) {
         const o = (g.orders && g.orders.player) || 'hold';
-        deployBtns += `<button type="button" class="btn ghost" data-act="order" data-k="O" title="${esc(ORDER_TEXT[o])}">${spr(C.RULE_ICON.orders, '', '')}${esc(ORDER_NAME[o])}</button>`;
+        actions.push(fightAction('order', ORDER_NAME[o], { icon: C.RULE_ICON.orders, key: 'O', why: ORDER_TEXT[o] }));
         if (!ui.layMode && !ui.scoutMode && !ui.maskMode) hint = `<span class="hint">Order of the day: ${esc(ORDER_NAME[o])}. ${esc(ORDER_TEXT[o])}</span>`;
       }
       if (g.mods.player.layWalls) {
         const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
         if (ui.layMode) hint = `<span class="hint">${ui.layFrom ? 'Choose a lit square for the wall.' : 'Choose a wall in the middle rows to move.'}</span>`;
-        deployBtns += `<button type="button" class="btn ${ui.layMode ? 'on' : 'ghost'}" data-act="laymode" data-k="W" ${left > 0 ? '' : 'disabled'}>${spr(C.RULE_ICON.lay, '', '')}Walls ${left}</button>`;
+        actions.push(fightAction('laymode', 'Walls', { icon: C.RULE_ICON.lay, key: 'W', active: ui.layMode, pressed: !!ui.layMode, uses: left, disabled: left <= 0 }));
       }
       if (!ui.maskMode && !ui.layMode && !ui.scoutMode && g.mods.player.forwardTraps) {
         const traps = g.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
@@ -2917,15 +2964,10 @@
       }
       if (g.mods.player.train && Engine.longestTrain(g, 'player')) {
         const on = !!(g.memo && g.memo.player && g.memo.player.train);
-        deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="couple" data-k="C">${spr(C.RULE_ICON.train, '', '')}${on ? 'Coupled' : 'Couple'}</button>`;
+        actions.push(fightAction('couple', on ? 'Coupled' : 'Couple', { icon: C.RULE_ICON.train, key: 'C', pressed: on }));
       }
-      return { hint, extra: maskUi + benchUi, buttons: `${Run.canEditLineup(run) ? '<button type="button" class="btn ghost" data-act="edit-lineup">Lineup</button>' : ''}
-        <button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
-        ${masks || g.mods.player.falseColors ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${masks} free)` : `${used}/${masks}`}</button>` : ''}
-        ${deployBtns}
-        <button type="button" class="btn" data-act="start">Start fight</button>` };
+      return { hint, extra: maskUi, actions };
     }
-    const sel = ui.sel && byId(ui.sel);
     let hint = '';
     const myTurn = g.phase === 'battle' && g.turn === 'player' && !ui.busy;
     // One button per action the side holds (Engine.ACTIONS: Forward!, Sleight, Raise), each with its key: the
@@ -2939,16 +2981,19 @@
         if (A.id === 'rite' || A.kind === 'deploy' || ((A.id === 'standDown' || A.id === 'stay') ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
         const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
         keys.push(key);
-        const k = key ? ` data-k="${key}"` : '';
         if (A.id === 'forward') {
           const on = !!ex && ex.src === 'forward';
           // Forced March: after a step that was not an attack, the same piece may move again (the lock is lifted).
           if (on) hint = ex.armed ? (ex.lock == null ? 'Forced March: move again, the same piece or another.' : 'Forward!: now move a different piece.')
             : m.forcedMarch ? 'Forward!: make the first of two moves. After a step that is not an attack, the same piece may move again.' : 'Forward!: move two different pieces this turn.';
-          acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="forward"${k} ${myTurn && Engine.canForward(g, 'player') ? '' : 'disabled'}>${spr(C.RULE_ICON.forward, '', '')}Forward! (${uses.forward || 0})</button>`);
+          acts.push(fightAction('forward', 'Forward!', { icon: C.RULE_ICON.forward, key, preferred: true, active: on, pressed: on,
+            uses: uses.forward || 0, disabled: !(myTurn && Engine.canForward(g, 'player')),
+          }));
         } else if (A.id === 'sleight') {
           if (ui.sleightMode) hint = ui.sleightFirst ? 'Sleight: now the second piece to trade with.' : 'Sleight: choose one of your pieces that hasn’t moved.';
-          acts.push(`<button type="button" class="btn ${ui.sleightMode ? 'on' : 'eld'}" data-act="sleight"${k} ${myTurn && Engine.canSleight(g, 'player') ? '' : 'disabled'}>${spr(C.RULE_ICON.sleight, '', '')}Sleight (${uses.sleight || 0})</button>`);
+          acts.push(fightAction('sleight', 'Sleight', { icon: C.RULE_ICON.sleight, key, preferred: true, active: ui.sleightMode, pressed: !!ui.sleightMode,
+            uses: uses.sleight || 0, disabled: !(myTurn && Engine.canSleight(g, 'player')),
+          }));
         } else if (A.id === 'trade') {
           // Trade (I): Counterintelligence, Covered Pit, Elastic Defense and Shell Game. One source: the button
           // carries its name. The count is the counted sources' uses left (Shell Game has none, and shows none).
@@ -2956,18 +3001,18 @@
           const counted = srcs.every(t => t.id in uses), left = srcs.reduce((n, t) => n + (uses[t.id] || 0), 0);
           const can = myTurn && Engine.canAction(g, 'player', 'trade');
           const offered = can ? tradeTargets() : [];
-                    const live = srcs.filter(t => offered.some(x => x.src === t.id && (!ui.tradeA || x.a === ui.tradeA)));
+          const live = srcs.filter(t => offered.some(x => x.src === t.id && (!ui.tradeA || x.a === ui.tradeA)));
           const H = (k) => (live.length ? live : srcs).map(t => C.TRADE_HINT[t.id] && C.TRADE_HINT[t.id][k]).filter((x, i, a) => x && a.indexOf(x) === i).join(', or ');
           // The source the button stands for: once the pair is chosen, the one the trade will use (Engine.tradePick: a
           // source with no count before a counted one); before that, the one with something to offer, uncounted first.
           const picked = ui.tradeMode && ui.tradeA && ui.tradeB ? Engine.tradePick(Engine.viewFor(g, 'player'), 'player', ui.tradeA, ui.tradeB, true) : null;
           const lead = picked ? picked.src : ((live.length ? live : srcs).slice().sort((x, y) => (x.id in uses) - (y.id in uses))[0] || {}).id;
-          const icon = spr(C.RULE_ICON[lead || ''] || 'i_mask', '', '');
+          const icon = C.RULE_ICON[lead || ''] || 'i_mask';
           if (ui.tradeMode && ui.tradeA && ui.tradeB) {
             const nm = picked ? C.RULE_NAMES[picked.src] : name;
             hint = `${nm}: trade them (${key}), or feint (V): both go face down either way, and the horrors cannot tell which you chose.`;
-            acts.push(`<button type="button" class="btn on" data-act="trade-go" data-id="1"${k}>${icon}Trade them</button>`,
-              `<button type="button" class="btn eld" data-act="trade-go" data-id="0" data-k="V">Feint</button>`);
+            acts.push(fightAction('trade-go', 'Trade them', { id: '1', key, icon, core: true, primary: true }),
+              fightAction('trade-go', 'Feint', { id: '0', key: 'V', core: true }));
             keys.push('V');
             continue;
           }
@@ -2977,22 +3022,22 @@
             if (offered.some(x => x.src === 'coveredPit')) hint = `Covered Pit: your trap may slip aside this turn (${key}). The chance lapses when the turn ends.`;
             else if (offered.some(x => x.src === 'shellGame')) hint = `Shell Game: a piece of yours that was revealed may trade places this turn (${key}). The chance lapses when the turn ends.`;
           }
-          acts.push(`<button type="button" class="btn ${ui.tradeMode ? 'on' : 'eld'}" data-act="trade"${k} ${can ? '' : 'disabled'}>${icon}${esc(name)}${counted ? ` (${left})` : ''}</button>`);
+          acts.push(fightAction('trade', name, { icon, key, active: ui.tradeMode, pressed: !!ui.tradeMode, uses: counted ? left : null, disabled: !can }));
         } else if (A.id === 'prod') {
           const can = myTurn && Engine.canAction(g, 'player', 'prod');
           if (ui.prodMode) hint = prodBy() ? 'Prodding Rod: now the hidden horror beside it to prod. It costs your turn and shows your piece.' : 'Prodding Rod: choose your 3 (or a piece with Forgery-sense) to prod with.';
-          acts.push(`<button type="button" class="btn ${ui.prodMode ? 'on' : 'eld'}" data-act="prod"${k} ${can ? '' : 'disabled'}>${spr('r_rod', '', '')}Prod</button>`);
+          acts.push(fightAction('prod', 'Prod', { icon: 'r_rod', key, active: ui.prodMode, pressed: !!ui.prodMode, disabled: !can }));
         } else if (A.id === 'survey') {
           // Deep Reconnaissance (Y): once a fight, the turn and a 3's face.
           const can = myTurn && Engine.canAction(g, 'player', 'survey');
           if (ui.surveyMode) hint = 'Deep Reconnaissance: choose the 3 that surveys. It is revealed, and the turn passes.';
-          acts.push(`<button type="button" class="btn ${ui.surveyMode ? 'on' : 'eld'}" data-act="survey"${k} ${can ? '' : 'disabled'}>${spr('r_survey', '', '')}Survey (${uses.survey || 0})</button>`);
+          acts.push(fightAction('survey', 'Survey', { icon: 'r_survey', key, active: ui.surveyMode, pressed: !!ui.surveyMode, uses: uses.survey || 0, disabled: !can }));
         } else if (A.id === 'fortify') {
           // Engineer's Kit (J): once a fight, the turn and a 3's face.
           const can = myTurn && Engine.canAction(g, 'player', 'fortify');
           if (ui.fortifyMode) hint = fortifyBy() ? 'Engineer’s Kit: choose a lit square. An empty one takes a barricade; shelving, water or a barricade is cleared. Your 3 is revealed, and the turn passes.'
             : 'Engineer’s Kit: choose the 3 that works.';
-          acts.push(`<button type="button" class="btn ${ui.fortifyMode ? 'on' : 'eld'}" data-act="fortify"${k} ${can ? '' : 'disabled'}>${spr('r_kit', '', '')}Fortify (${uses.fortify || 0})</button>`);
+          acts.push(fightAction('fortify', 'Fortify', { icon: 'r_kit', key, active: ui.fortifyMode, pressed: !!ui.fortifyMode, uses: uses.fortify || 0, disabled: !can }));
         } else if (A.id === 'dispatch') {
           // Last Dispatch (U): live on the turn after a runner fell, for its sanity.
           const ts = myTurn ? dispatchTargets() : [], why = run.mode === 'run' ? Run.dispatchWhy(run) : (ts.length ? null : 'Not now.');
@@ -3001,31 +3046,44 @@
             if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && !ui.surveyMode && !ui.fortifyMode) hint = ui.dispatchMode ? `Last Dispatch: choose the lit horror to reveal (${C.SANITY.dispatch} sanity).`
               : `Last Dispatch: your fallen runner’s word may show one of the lit horrors (${key}, ${C.SANITY.dispatch} sanity). The chance lapses when the turn ends.${why ? ' ' + why : ''}`;
           }
-          if (ts.length || ui.dispatchMode) acts.push(`<button type="button" class="btn ${ui.dispatchMode ? 'on' : 'eld'}" data-act="dispatch"${k} ${can ? '' : 'disabled'} title="${esc(why || 'Reveal a hidden horror near your fallen runner.')}">${spr('r_dispatch', '', '')}Dispatch <span class="cost">−${C.SANITY.dispatch}</span></button>`);
+          if (ts.length || ui.dispatchMode) acts.push(fightAction('dispatch', 'Dispatch', {
+            icon: 'r_dispatch', key, core: can, active: ui.dispatchMode, pressed: !!ui.dispatchMode,
+            disabled: !can, cost: `${C.SANITY.dispatch} sanity`, why: why || 'Reveal a hidden horror near your fallen runner.',
+          }));
         } else if (A.id === 'steel') {
           // Steel (Nerve): once a fight, for sanity by floor; lit while it is armed for this turn's attack.
           const on = Engine.steeled(g, 'player'), why = run.mode === 'run' ? Run.steelWhy(run) : (Engine.canAction(g, 'player', 'steel') ? null : 'Not now.');
           const can = myTurn && !why, cost = run.mode === 'run' ? Run.steelCost(run) : 0, spent = !on && !(Engine.usesLeft(g, 'player', 'steel') > 0);
           if (on) hint = 'Steeled: if this turn’s attack would lose, your piece draws back instead. Both are still revealed.';
-          acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="steel"${k} ${can || (on && myTurn) ? '' : 'disabled'} aria-pressed="${on}" title="${esc(why || 'Steel yourself: this turn’s attack, if it would lose, draws back.')}">${spr(C.RULE_ICON.steel, '', '')}${on ? 'Steeled' : spent ? 'Steel spent' : 'Steel'}${cost && !on && !spent ? ` <span class="cost">−${cost}</span>` : ''}</button>`);
+          acts.push(fightAction('steel', on ? 'Steeled' : 'Steel', {
+            icon: C.RULE_ICON.steel, key, preferred: true, active: on, pressed: on, disabled: !(can || (on && myTurn)),
+            uses: spent ? 0 : null, cost: cost && !on && !spent ? `${cost} sanity` : '', why: why || 'Steel yourself: this turn’s attack, if it would lose, draws back.',
+          }));
         } else if (SIGS.indexOf(A.id) >= 0) {
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
           const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
           if (ui.sigMode === A.id) { const ts = sigTargets(A.id), h = SIG_HINT[A.id] || []; hint = h[sigHasBy(ts) && sigBy(ts) ? 1 : 0] || h[0] || ''; }
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
-          const cost = A.id === 'overhaul' && run.mode === 'run' ? ` <span class="cost">−${Run.overhaulCost(run)} parts</span>` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? ` <span class="cost">−${Run.seizeCost(run)}</span>` : '';
-          acts.push(`<button type="button" class="btn ${ui.sigMode === A.id ? 'on' : 'eld'}" data-act="sig" data-id="${A.id}"${k} ${can ? '' : 'disabled'}${why ? ` title="${esc(why)}"` : ''}>${spr(C.RULE_ICON[A.id] || 'i_star', '', '')}${esc(C.RULE_NAMES[A.id])}${A.id === 'demolish' || A.id === 'burrow' ? ` (${left})` : left ? '' : ' (spent)'}${cost}</button>`);
+          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : '';
+          acts.push(fightAction('sig', C.RULE_NAMES[A.id], {
+            id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: true, active: ui.sigMode === A.id, pressed: ui.sigMode === A.id,
+            disabled: !can, uses: A.uses ? left : null, cost, why,
+          }));
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
-          acts.push(`<button type="button" class="btn eld" data-act="buyoff"${k} ${can ? '' : 'disabled'} title="${esc(why || 'Buy one hidden horror onto your side. You do not learn what it is.')}">${spr(C.RULE_ICON.buyoff, '', '')}Buy <span class="cost">−40</span></button>`);
+          acts.push(fightAction('buyoff', 'Buy', { icon: C.RULE_ICON.buyoff, key, disabled: !can, cost: '40 silver', why: why || 'Buy one hidden horror onto your side. You do not learn what it is.' }));
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run);
-          acts.push(`<button type="button" class="btn eld" data-act="raise"${k} ${myTurn && t ? '' : 'disabled'}>${spr(C.RULE_ICON.raise, '', '')}Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${Run.raisesLeft(run)})</button>`);
+          acts.push(fightAction('raise', t ? `Raise ${nm('player', t.type)}` : 'Raise', {
+            icon: C.RULE_ICON.raise, key, preferred: true, disabled: !(myTurn && t), cost: `${Run.raiseCost(run)} sanity`, uses: Run.raisesLeft(run),
+          }));
         } else if (A.id !== 'raise') {
           // An action with no screen of its own yet: one target or none, used at once.
           const can = myTurn && Engine.canAction(g, 'player', A.id);
-          acts.push(`<button type="button" class="btn eld" data-act="action" data-id="${A.id}"${k} ${can ? '' : 'disabled'}>${esc(C.RULE_NAMES[A.id] || A.id)}${A.uses ? ` (${uses[A.id] || 0})` : ''}</button>`);
+          acts.push(fightAction('action', C.RULE_NAMES[A.id] || A.id, {
+            id: A.id, key, core: A.id === 'stay' || A.id === 'standDown', disabled: !can, uses: A.uses ? uses[A.id] || 0 : null,
+          }));
         }
       }
     }
@@ -3038,15 +3096,16 @@
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
       if (Engine.legalMoves(g, 'player').some(m => m.pass)) {
         hint = hint || 'Pinned: the only attacks are on the pieces that hold you. Pass (B) waits.';
-        acts.push(`<button type="button" class="btn eld" data-act="pass" data-k="B">Pass</button>`);
+        acts.push(fightAction('pass', 'Pass', { key: 'B', core: true }));
       }
       if (g.mods.player.layLine) {
         const bag = g.memo.player?.trapBag || 0;
-        if (bag) acts.push(`<button type="button" class="btn ${ui.layTrap ? 'on' : 'eld'}" data-act="lay-trap" aria-pressed="${!!ui.layTrap}" title="Step and leave a Bell Snare on the square you left.">${spr(C.RULE_ICON.layLine, '', '')}Lay behind (${bag})</button>`);
+        if (bag) acts.push(fightAction('lay-trap', 'Lay behind', {
+          icon: C.RULE_ICON.layLine, active: ui.layTrap, pressed: !!ui.layTrap, meter: `${bag} traps`, why: 'Step and leave a Bell Snare on the square you left.',
+        }));
       }
     }
-    const action = acts.join('');
-    return { hint: hint ? `<span class="hint">${hint}</span>` : '', buttons: action, extra: '' };
+    return { hint: hint ? `<span class="hint">${hint}</span>` : '', actions: acts, extra: '' };
   }
 
   /* The banner when a master wakes (docs/VARIETY.md item 2): over the board, like the end card, until it is read.
@@ -3442,7 +3501,7 @@
       <div class="center"><button type="button" class="btn ghost" data-act="recruit" data-id="">Turn them away</button>${dismissBtn()}</div>`;
   }
   function riteButton() {
-    return `<button type="button" class="btn eld" data-act="rites" data-k="V">${spr('n_reading', '', '')}Read a rite</button>`;
+    return fightAction('rites', 'Read a rite', { key: 'V', icon: 'n_reading' });
   }
   function pactPortrait(id, broken = false) {
     const motion = settings.anim === 'off' ? ' still' : settings.anim === 'quick' ? ' quick' : '';
@@ -4238,7 +4297,7 @@
     dispatch: ['lastDispatch'], scoutmode: ['scoutReport'], eyes: ['turnedEye'], trade: ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'], 'trade-go': ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'] };
   const RULE_OF = { forward: 'forward', sleight: 'sleight', raise: 'raise', prod: 'prod', survey: 'survey', fortify: 'fortify', dispatch: 'lastDispatch', scoutmode: 'scoutReport', eyes: 'turnedEye', steel: 'steel' };
   function actTip(el, act, id) {
-    const label = (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*[A-Z]$/, '');
+    const label = el.querySelector('.action-name')?.textContent || (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*[A-Z]$/, '');
     // Why it can't be used now (a disabled button's reason); an enabled one's old title only restated the rule.
     const why = el.dataset.why && el.disabled ? `<p class="muted">${esc(el.dataset.why)}</p>` : '';
     const rid = act === 'action' || act === 'sig' ? id : RULE_OF[act];
@@ -4274,7 +4333,7 @@
   // After each render: action buttons get their card, and any browser title becomes a details card instead.
   function labelTips() {
     let n = 0;
-    document.querySelectorAll('#screen .fight-acts [data-act], #screen .fight-info [data-act], #screen .acts [data-act]').forEach(b => {
+    document.querySelectorAll('#screen .fight-acts [data-act], #screen .fight-info [data-act]').forEach(b => {
       if (b.dataset.tip || b.closest('.notepad') || b.classList.contains('rep-more')) return;
       if (b.title) { b.dataset.why = b.title; b.removeAttribute('title'); }
       b.dataset.tip = `act:${b.dataset.act}:${b.dataset.id || ''}`;
@@ -4442,6 +4501,7 @@
   /* ---------- Input ---------- */
   function onAct(act, id, el, keyboard = false) {
     SND.unlock();
+    if (ui.fightActionsOpen && el?.closest('.fight-action-extra') && !['order', 'eyes', 'couple'].includes(act)) ui.fightActionsOpen = false;
     const pickedCard = () => el?.closest('.card.offer');
     switch (act) {
       case 'cell': case 'rim': return onCell(+el.dataset.r, +el.dataset.c);
@@ -4503,6 +4563,10 @@
         hideTip();
         return render();
       }
+      case 'fight-actions':
+        hideTip();
+        ui.fightActionsOpen = !ui.fightActionsOpen;
+        return render(false);
       case 'report-more': {
         // The move's whole report, beside the board; pressed again (or a click elsewhere), it closes.
         if (tipFrom && tipFrom.key === 'report' && tipFrom.src === 'pin') hideTip();
@@ -4970,6 +5034,11 @@
     if (e.key === 'Escape') {
       e.preventDefault(); hideTip();
       if (modal && !ui.notePad) return closeModal();
+      if (!ui.notePad && $('#fight-action-extra:not([hidden])')) {
+        ui.fightActionsOpen = false;
+        render(false);
+        return $('[data-act="fight-actions"]')?.focus({ preventScroll: true });
+      }
       if (tab === 'army' && !ui.notePad) return switchTab('game');
       if (page === 'starts') return toTitle();
       if (boardShown() && inLineup() && run.fight.game) return cancelLineup();

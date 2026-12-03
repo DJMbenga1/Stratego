@@ -296,6 +296,76 @@ test('a short desktop window keeps the board and its details separate, and resto
   } finally { await browser.close(); }
 });
 
+test('a relic-heavy boss fight keeps ready actions close and the rest in an accessible drawer', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const run = Run.newRun({ seed: 11, start: 'grandarmy' });
+    run.act = 3;
+    run.map = Run.generateMap(run);
+    const room = run.map.rows[0][0];
+    room.kind = 'boss';
+    room.boss = Run.bossOf(run, run.act);
+    for (const id of ['deep_recon', 'scout_report', 'turned_eye', 'prodding_rod', 'engineers_kit', 'shell_game']) Run.giveRelic(run, id);
+    Run.enterNode(run, room.id);
+    Run.lockLineup(run, true);
+
+    for (const touch of [false, true]) {
+      const viewport = touch ? { width: 390, height: 844 } : { width: 1366, height: 768 };
+      const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      await page.addInitScript(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
+      await page.goto(GAME_URL);
+      await page.locator('[data-act="continue"]').click();
+      const dock = page.getByRole('region', { name: 'Battle actions' });
+      const drawer = page.locator('#fight-action-extra');
+      const toggle = dock.locator('[data-act="fight-actions"]');
+      const eyes = dock.locator('[data-act="eyes"]');
+      assert.ok(await dock.locator('[data-act="start"]').isVisible());
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      assert.ok(await eyes.isHidden());
+      const eyesBefore = await eyes.getAttribute('aria-pressed');
+      await page.keyboard.press('e');
+      assert.notEqual(await eyes.getAttribute('aria-pressed'), eyesBefore);
+      assert.ok(await drawer.isHidden());
+      await dock.locator('[data-act="start"]').click();
+
+      const survey = dock.locator('[data-act="survey"]');
+      const fortify = dock.locator('[data-act="fortify"]');
+      assert.equal(await dock.locator('.fight-action-main button:visible').count(), 2);
+      assert.ok(await dock.locator('[data-act="steel"]').isVisible());
+      assert.ok(await survey.isHidden());
+      assert.equal(await survey.getAttribute('data-key'), 'Y');
+      await page.keyboard.press('y');
+      assert.ok(await survey.isVisible());
+      assert.equal(await survey.getAttribute('aria-pressed'), 'true');
+      assert.ok(await drawer.isHidden());
+
+      await (touch ? toggle.tap() : toggle.click());
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+      assert.ok(await fortify.isVisible());
+      assert.ok(await drawer.getByRole('group', { name: 'Unavailable' }).isVisible());
+      await (touch ? fortify.tap() : fortify.click());
+      assert.equal(await fortify.getAttribute('aria-pressed'), 'true');
+      assert.ok(await fortify.isVisible());
+      assert.ok(await drawer.isHidden());
+      await toggle.click();
+      await page.keyboard.press('Escape');
+      assert.ok(await drawer.isHidden());
+      assert.equal(await page.locator(':focus').getAttribute('data-act'), 'fight-actions');
+
+      await dock.locator('[data-act="rulesin"]').click();
+      const rules = page.getByRole('dialog', { name: 'Rules in force' });
+      assert.match(await rules.textContent(), /The Looking-Glass/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('spoils show the resulting relic stack and return focus to a reachable room', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
