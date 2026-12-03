@@ -188,8 +188,12 @@
    * movement the other side's public rules allow (Engine.farTypes, Engine.staticSteps). Every caller that reads a view uses this. */
   function ofView(view, opts) {
     const opp = Engine.opponent(view.side);
-    return deduce(view.pieces.filter(p => p.owner === opp), view.armies[opp], view.facts,
-      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]), shownMay: shownMayOf(view.mods[opp]), staticSteps: Engine.staticSteps(view.mods[opp]), ruled: view.ruled || null }, opts || {}));
+    const pieces = view.pieces.filter(p => p.owner === opp);
+    // A bought horror left this army but its kind is still in the count. A hidden slot off the board holds it,
+    // so the pieces still on the board are not told what was bought.
+    for (let i = 0; i < (view.sales || 0); i++) pieces.push({ id: '~sale' + i, owner: opp, alive: true, revealed: false, type: null, moved: false, movedFar: false, far: 0, steps: 0 });
+    return deduce(pieces, view.armies[opp], view.facts,
+      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(Engine.modsWithNails(view, opp)), shownMay: shownMayOf(view.mods[opp]), staticSteps: Engine.staticSteps(view.mods[opp]), ruled: view.ruled || null }, opts || {}));
   }
   /* What a face known from the start may hide, by the other side's public rules (False Colors: a trap). */
   function shownMayOf(mods) { return mods && mods.falseColors ? ['mine'] : []; }

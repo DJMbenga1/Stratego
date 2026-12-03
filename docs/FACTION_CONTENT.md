@@ -53,8 +53,15 @@ Every new rule or action needs: a `RULE_NAMES` entry, a `FIRED` line (one senten
 | Pre-fight command choice | Orders of the day (GA) |
 | Economy | the take and the fence (Burglars), parts and scrap (Works), finds (Dig) |
 | Growing the army | litters and the pack follows (Kennel), Veterans (GA) |
+| Sanity as a weapon | Seize (Asylum): under half sanity, once a fight, take one horror's move |
+| Corpse-flood | the Order, at or above half sanity: flood on the empty square, one charge; it spreads while Lucid |
+| Buying a piece for the fight | the Burglars: 40 silver, hidden, gone after the fight; twice at 100 |
+| Stacking a square | the Kennel, at 12 dogs (three) and 16 (five): an attack kills only the top |
+| Remembered ranks | the Grand Army: the second veteran kill of a kind starts that kind face up next fight |
+| A relic nailed to a wall | the Dig: that fight, the relic's rules hold only beside the nail |
+| A coupled train | the Works, at four engines: the front's one step along the line pulls the cars |
 
-Still unused, and open to whoever fits: **trading information with the horrors** (giving something away to learn something), **timing and the turn limit**, **the Volume itself** (moving it, guarding it, decoys), **the map** (route choices, rooms only one expedition can enter), **sanity as a weapon**, **the horrors' setup** (forcing or reading it), **morale** (pieces that falter or rally).
+Still unused, and open to whoever fits: **trading information with the horrors** (giving something away to learn something), **timing and the turn limit**, **the Volume itself** (moving it, guarding it, decoys), **the map** (route choices, rooms only one expedition can enter), **the horrors' setup** (forcing or reading it), **morale** (pieces that falter or rally).
 
 ## 4. Idea bank by expedition
 

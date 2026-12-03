@@ -473,8 +473,18 @@
   }
 
   /* ---------- API for events and the UI ---------- */
-  function sanity(run, d) { run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d)); return run.sanity; }
-  function silver(run, d) { run.silver = Math.max(0, run.silver + d); return run.silver; }
+  function sanity(run, d) {
+    run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d));
+    const g = run.fight && run.fight.game;
+    if (g) g.sanity = { n: run.sanity, max: run.maxSanity };
+    return run.sanity;
+  }
+  function silver(run, d) {
+    run.silver = Math.max(0, run.silver + d);
+    const g = run.fight && run.fight.game;
+    if (g) g.silver = run.silver;
+    return run.silver;
+  }
   /* A new piece joins the roster (and waits on the bench: the lineup changes only by your choosing). The roster has
    * no limit (no caps: the owner's decision of 1 December 2026); only the field is capped (C.CAP). */
   function addUnit(run, type) {
@@ -1488,6 +1498,15 @@
       if (pmods.extraCaseFiles && !(run.mastersSlain > 0)) pmods.extraCaseFiles--;
     }
     if (run.startId === 'asylum' && mindOf(run) === 'lucid') pmods.composure = true;
+    if (pmods.memory) {
+      const known = Object.keys(run.remembered || {}).filter(t => run.remembered[t] >= 2);
+      if (known.length) pmods.knownRanks = known;
+    }
+    if (run.startId === 'burglars') pmods.buyoff = (run.silver || 0) >= BUYOFF_TWICE ? 2 : (run.silver || 0) >= BUYOFF ? 1 : 0;
+    if (pmods.pack) {
+      const dogs = (run.army || []).filter(u => pmods.pack.indexOf(u.type) >= 0).length;
+      pmods.stackMax = dogs >= 16 ? 5 : dogs >= 12 ? 3 : 0;
+    }
     // Nerve (docs/VARIETY.md item 3): Steel once a fight (the run pays its sanity: steelWhy, useAction), never with
     // the Bull's-eye Lantern, which already draws back every losing attack for less; and under a quarter of the
     // limit, one of your pieces starts the fight shown (the shaken rule).
@@ -1532,6 +1551,8 @@
       // Old Habits' remembered squares: in the game, in no view (the horrors are never given your old layout).
       oldSetup: f.kind === 'boss' ? oldSetupFor(run, f.ordeals) : [],
       tide: f.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
+      sanity: run.mode === 'run' ? { n: run.sanity, max: run.maxSanity } : null,
+      silver: run.silver || 0,
     }));
     // Turncoats (docs/ORDEALS.md 3.20): which of yours the host holds (lockLineup names their pieces); in no view.
     if ((f.ordeals || []).some(o => o && o.id === 'turncoats')) {
@@ -1991,6 +2012,28 @@
     if (!Engine.canAction(g, 'player', 'overhaul')) return 'No fallen machine to rebuild, or no room on your rows.';
     return null;
   }
+  const BUYOFF = 40, BUYOFF_TWICE = 100;
+  function seizeCost(run) {
+    if (!run || run.mode !== 'run') return 0;
+    if (run.sanity * 4 < run.maxSanity) return 0;
+    return C.SANITY.seize;
+  }
+  function seizeWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !g.mods.player.seize) return 'No seizing in this fight.';
+    if (!(Engine.usesLeft(g, 'player', 'seize') > 0)) return 'Already used this fight.';
+    if (run.mode === 'run' && run.sanity < seizeCost(run)) return `It takes ${seizeCost(run)} sanity.`;
+    if (!Engine.canAction(g, 'player', 'seize')) return 'Only under half sanity, on your turn, with a horror that can move.';
+    return null;
+  }
+  function buyoffWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !(g.mods.player.buyoff > 0)) return 'Nothing is for sale in this fight.';
+    if (!(Engine.usesLeft(g, 'player', 'buyoff') > 0)) return 'Already bought this fight.';
+    if (run.mode === 'run' && (run.silver || 0) < BUYOFF) return `It takes ${BUYOFF} silver.`;
+    if (!Engine.canAction(g, 'player', 'buyoff')) return 'No hidden horror left to buy.';
+    return null;
+  }
   function dispatchWhy(run) {
     const g = run.fight && run.fight.game;
     if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Last Dispatch in this fight.';
@@ -2069,6 +2112,8 @@
     if (id === 'steel' && steelWhy(run)) return null;
     if (id === 'dispatch' && dispatchWhy(run)) return null;
     if (id === 'overhaul' && overhaulWhy(run)) return null;
+    if (id === 'seize' && seizeWhy(run)) return null;
+    if (id === 'buyoff' && buyoffWhy(run)) return null;
     const steeled = Engine.steeled(g, 'player'), s0 = run.sanity;
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
@@ -2086,6 +2131,12 @@
       sanity(run, -cost); ev.dispatchSanity = cost;
       run.fight.dispatches = (run.fight.dispatches || 0) + 1; run.fight.sightPaid = (run.fight.sightPaid || 0) + cost;
     }
+    if (id === 'seize' && run.mode === 'run') {
+      const cost = seizeCost(run);
+      if (cost) sanity(run, -cost);
+      ev.seizeSanity = cost;
+    }
+    if (id === 'buyoff' && run.mode === 'run') { silver(run, -BUYOFF); ev.silverSpent = BUYOFF; }
     actionCosts(run, ev, s0);
     return ev;
   }
@@ -2431,6 +2482,10 @@
     // Turncoats: destroying one of your own turned pieces earns no kill (docs/ORDEALS.md 3.20).
     // Each piece counts those kills apart as it makes them (Engine's turnKills), so a trade cannot carry one off.
     const turned = (g.turned && g.turned.ids) || {};
+    if (fx.run.veterans && g.memo && g.memo.player && g.memo.player.memory) {
+      run.remembered = run.remembered || {};
+      for (const t in g.memo.player.memory) run.remembered[t] = (run.remembered[t] || 0) + g.memo.player.memory[t];
+    }
     for (const p of g.pieces.filter(x => x.owner === 'player' && x.unit && x.unit !== 'tome')) {
       const u = run.army.find(x => x.uid === p.unit);
       if (!u) continue;
@@ -3340,7 +3395,7 @@
 
   return {
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

@@ -867,8 +867,9 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 }
 
 /* ---------- Idle frames, water, fog, title art, fallbacks ---------- */
-.cell.lake { background-image: var(--w1); }
-body.frame2 .cell.lake { background-image: var(--w2); }
+.cell.lake, .cell.tidepool { background-image: var(--w1); }
+body.frame2 .cell.lake, body.frame2 .cell.tidepool { background-image: var(--w2); }
+.ppile { position: absolute; right: 1px; bottom: 0; font: 400 10px/1 var(--px); color: var(--brass); }
 body.frame2 .spr.f1 { display: none; }
 body:not(.frame2) .spr.f2 { display: none; }
 body .spr.f1.blinker { display: block; }

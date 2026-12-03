@@ -545,6 +545,7 @@
     if (ui.fortifyMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return fortifyClick(r, c);
     if (ui.sigMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return sigClick(r, c);
     if (ui.layMode && g.phase === 'deploy') return layClick(r, c);
+    if (ui.nailMode && g.phase === 'deploy') return nailClick(r, c);
     const selected = ui.sel && byId(ui.sel);
     if (Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c) &&
         !(selected && Engine.movesFor(g, selected).some(m => m.r === r && m.c === c))) {
@@ -720,7 +721,7 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['demolish', 'shaft', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul'];
+  const SIGS = ['demolish', 'shaft', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'seize'];
   const SIG_HINT = {
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
     shaft: ['Choose a piece next to a wall or water.', 'Choose a highlighted square to surface. This ends your turn.'],
@@ -728,6 +729,7 @@
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
     restraint: ['The Restraint: choose a lit horror to strap down for three turns.'],
+    seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
   };
   const sigTargets = id => { const g = game(); return g && Engine.canAction(g, 'player', id) ? Engine.ACTIONS[id].targets(Engine.viewFor(g, 'player'), 'player') : []; };
   const sigHasBy = ts => ts.length > 0 && ts[0] && typeof ts[0] === 'object' && 'by' in ts[0];
@@ -775,7 +777,7 @@
     const by = sigBy(ts);
     const t = by && ts.find(x => x.by === by && ((x.at && p && x.at === p.id) || (x.r === r && x.c === c)));
     if (t) return sigUse(id, t);
-    if (p && p.owner === 'player' && ts.some(x => x.by === p.id)) { ui.sigBy = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
+    if (p && ts.some(x => x.by === p.id) && (p.owner === 'player' || id === 'seize')) { ui.sigBy = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
     ui.sigMode = null; ui.sigBy = null;
     return render();
   }
@@ -797,7 +799,7 @@
     const g = game();
     const me = byId(mv.pieceId);
     let note = '';
-    if (mv.attack && deduceMode() === 'odds') {
+    if (mv.attack && deduceMode() === 'odds' && !(me && me.borrowed && !me.revealed)) {
       const q = byId(mv.attack);
       if (!q.revealed) note = ` (You had ${pct(Deduce.attackOdds(me.type, Deduce.distOf(playerBelief(), q), oddsOpts(me, q)).win)} to win.)`;
     }
@@ -1928,6 +1930,11 @@
       if (!ui.layFrom) for (const t of ts) sq[t.from.join(',')] = 'can-gaze';
       else { sq[ui.layFrom.join(',')] = 'cursor'; for (const t of ts.filter(x => x.from[0] === ui.layFrom[0] && x.from[1] === ui.layFrom[1])) sq[t.to.join(',')] = 'can-move'; }
       return sq; })() : null;
+    const nailL = ui.nailMode && g.phase === 'deploy' ? (() => {
+      const sq = {};
+      for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) if (Engine.isLake(g, r, c) && !(g.eyes || []).some(([er, ec]) => er === r && ec === c)) sq[r + ',' + c] = 'can-move';
+      return sq;
+    })() : null;
     // Barricades raised by an Engineer's Kit (either side's): drawn over the floor, and nothing enters them.
     const bars = Engine.barricades(g);
     const isBar = (r, c) => bars.some(([br, bc]) => br === r && bc === c);
@@ -1977,6 +1984,9 @@
           // The Drowning Vault's sea: seawater, whatever the floor.
           cls.push('lake', 'sea');
           style = `--w1:url(${S.url('t_water')});--w2:url(${S.url('t_water@2')})`;
+        } else if (!lake && Engine.poolAt(g, r, c)) {
+          cls.push('tidepool');
+          style = `--w1:url(${S.url('t_water')});--w2:url(${S.url('t_water@2')})`;
         } else if (lake) {
           cls.push('lake');
           // Seawater moves; shelving, brick, salt, iron and flesh keep still.
@@ -2003,6 +2013,7 @@
         if (fortLit) { const sp = Engine.pieceAt(g, r, c); if (sp && fortLit[sp.id]) cls.push(fortLit[sp.id]); }
         if (fortSq && fortSq.some(t => t.r === r && t.c === c)) cls.push('can-move', 'fortify');
         if (layL && layL[r + ',' + c]) cls.push(layL[r + ',' + c], 'fortify');
+        if (nailL && nailL[r + ',' + c]) cls.push(nailL[r + ',' + c], 'fortify');
         if (sigL) { const sp = Engine.pieceAt(g, r, c); if (sp && sigL.lit[sp.id]) cls.push(sigL.lit[sp.id]); if (sigL.sq[r + ',' + c]) cls.push(sigL.sq[r + ',' + c], 'fortify'); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
@@ -2024,7 +2035,7 @@
         if (p && ui.slide && ui.slide.id === p.id) cls.push('sliding');
         if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id]);
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${unitSpr(gh.side, gh.type)}</span>`;
-        const words = p ? ', ' + (p.owner === 'player' ? 'your ' + pl('player', p.type) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && isBar(r, c) ? ', a barricade' : '';
+        const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pl('player', p.type) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
         html += `<div class="${cls.join(' ')}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${esc(sq([r, c]) + words)}">${inner}</div>`;
       }
     }
@@ -2189,8 +2200,12 @@
     const sl = ` style="${st}"`;
     if ((sel && sel.id === p.id) || (ui.deploySel && ui.deploySel.r === p.r && ui.deploySel.c === p.c) || ui.maskFor === p.id) extra.push('selected');
     const rk = INFO[p.type].mover ? `<span class="rk">${INFO[p.type].rank}</span>` : '';
+    if (p.owner === 'player' && p.borrowed && !p.revealed) {
+      return `<div class="piece you hidden ${extra.join(' ')}"${sl}>${stand()}${spr('e_hidden', 'veil', '?')}<span class="ppile" title="You do not know what it is">?</span></div>`;
+    }
     if (p.owner === 'player') {
       let badges = '';
+      if (p.under && p.under.length) badges += `<span class="ppile" title="${p.under.length + 1} on this square">${p.under.length + 1}</span>`;
       if (p.mask) badges += `<span class="badge l">${spr('i_mask', '', '☺')}</span>`;
       else if (p.quirks.some(q => C.MUTATIONS[q])) {
         const mark = C.MUTATIONS[p.quirks.find(q => C.MUTATIONS[q])];
@@ -2210,7 +2225,7 @@
       const strapped = p.admitted || p.committed;
       return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr(strapped ? 'enemy' : 'player', p.type)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
     }
-    const badge = (mv && sel && mv.attack ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
+    const badge = (mv && sel && mv.attack && !(sel.borrowed && !sel.revealed) ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
     // A shown horror's ordeal marks: what it fights at (the Glutton's meals), its cut stitch.
     // A shown turncoat (Turncoats) is one of yours, in your party's art, with the horrors' violet cockade.
     const tc = (p.revealed || g.phase === 'over') && g.turned && g.turned.ids && g.turned.ids[p.id];
@@ -2262,6 +2277,14 @@
     }
     if (ts.some(x => at(x.from))) { ui.layFrom = [r, c]; SND.play('tick'); return render(); }
     ui.layMode = false; ui.layFrom = null; return render();
+  }
+  function nailClick(r, c) {
+    const g = game();
+    const relic = ui.nailRelic && C.RELICS[ui.nailRelic];
+    if (!relic || !Engine.isLake(g, r, c) || (g.eyes || []).some(([er, ec]) => er === r && ec === c)) { ui.nailMode = false; return render(); }
+    g.nailPick = { id: ui.nailRelic, mods: relic.mods };
+    if (Engine.deployAction(g, 'player', 'nail', { r, c })) { SND.play('select'); ui.nailMode = false; }
+    return render();
   }
   const ACTION_KEYS = ['V', 'X', 'Z'];   // for a second action that shares a key with the first
   function renderActions() {
@@ -2318,6 +2341,16 @@
         const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
         if (ui.layMode) hint = `<span class="hint">${ui.layFrom ? 'Choose a lit square for the wall.' : 'Choose a wall in the middle rows to move.'}</span>`;
         deployBtns += `<button type="button" class="btn ${ui.layMode ? 'on' : 'ghost'}" data-act="laymode" data-k="W" ${left > 0 ? '' : 'disabled'}>${spr(C.RULE_ICON.lay, '', '')}Walls ${left}</button>`;
+      }
+      if (g.mods.player.nail) {
+        const relics = (run.relics || []).filter((id, i, a) => a.indexOf(id) === i && C.RELICS[id] && C.RELICS[id].mods && !C.RELICS[id].mods.twinGlass && !C.RELICS[id].mods.copyingPress);
+        if (!ui.nailRelic || relics.indexOf(ui.nailRelic) < 0) ui.nailRelic = relics[0] || null;
+        if (ui.nailMode) hint = `<span class="hint">Nail ${ui.nailRelic ? esc(C.RELICS[ui.nailRelic].name) : 'a relic'} to a lit wall. This fight, its rules hold only beside that square.</span>`;
+        deployBtns += `<button type="button" class="btn ${ui.nailMode ? 'on' : 'ghost'}" data-act="nailmode" data-k="N" ${relics.length ? '' : 'disabled'}>${spr(C.RULE_ICON.nail, '', '')}Nail</button>`;
+      }
+      if (g.mods.player.train && Engine.longestTrain(g, 'player')) {
+        const on = !!(g.memo && g.memo.player && g.memo.player.train);
+        deployBtns += `<button type="button" class="btn ${on ? 'on' : 'ghost'}" data-act="couple" data-k="C">${spr(C.RULE_ICON.train, '', '')}${on ? 'Coupled' : 'Couple'}</button>`;
       }
       return { hint, extra: maskUi + benchUi, buttons: `${Run.canEditLineup(run) ? '<button type="button" class="btn ghost" data-act="edit-lineup">Lineup</button>' : ''}
         <button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
@@ -2413,8 +2446,12 @@
           const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
           if (ui.sigMode === A.id) { const ts = sigTargets(A.id), h = SIG_HINT[A.id] || []; hint = h[sigHasBy(ts) && sigBy(ts) ? 1 : 0] || h[0] || ''; }
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
-          const cost = A.id === 'overhaul' && run.mode === 'run' ? ` <span class="cost">−${Run.overhaulCost(run)} parts</span>` : '';
+          const cost = A.id === 'overhaul' && run.mode === 'run' ? ` <span class="cost">−${Run.overhaulCost(run)} parts</span>` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? ` <span class="cost">−${Run.seizeCost(run)}</span>` : '';
           acts.push(`<button type="button" class="btn ${ui.sigMode === A.id ? 'on' : 'eld'}" data-act="sig" data-id="${A.id}"${k} ${can ? '' : 'disabled'}${why ? ` title="${esc(why)}"` : ''}>${spr(C.RULE_ICON[A.id] || 'i_star', '', '')}${esc(C.RULE_NAMES[A.id])}${A.id === 'demolish' ? ` (${left})` : left ? '' : ' (spent)'}${cost}</button>`);
+        } else if (A.id === 'buyoff') {
+          const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
+          const can = myTurn && !why;
+          acts.push(`<button type="button" class="btn eld" data-act="buyoff"${k} ${can ? '' : 'disabled'} title="${esc(why || 'Buy one hidden horror onto your side. You do not learn what it is.')}">${spr(C.RULE_ICON.buyoff, '', '')}Buy <span class="cost">−40</span></button>`);
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run);
           acts.push(`<button type="button" class="btn eld" data-act="raise"${k} ${myTurn && t ? '' : 'disabled'}>${spr(C.RULE_ICON.raise, '', '')}Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${Run.raisesLeft(run)})</button>`);
@@ -2621,7 +2658,7 @@
   };
   function renderRoster(side) {
     const g = game(), you = side === 'player', over = g.phase === 'over', R = ROSTER[side];
-    const all = g.pieces.filter(p => p.owner === side && p.type && INFO[p.type]);
+    const all = g.pieces.filter(p => p.type && INFO[p.type] && (p.borrowed && !p.revealed ? side === 'enemy' : p.owner === side));
     const ruled = you ? [] : C.doctrineTypes(g.mods.enemy);
     const inRun = you && run && run.mode === 'run' && run.fight && run.fight.field > 0, tideRun = inRun && !!Run.effects(run).run.tideDue;
     const rkTag = t => INFO[t].mover ? `<span class="pc-rk">${INFO[t].rank}</span>` : '';
@@ -3386,8 +3423,12 @@
       return tipHead('foe', spr(shutEye ? 'x_eye_shut' : 'x_eye', '', 'O'), 'The Eye in the Wall', 'set in the masonry') + `<p>${eyeText(r, c)}</p>`;
     }
     const p = Engine.pieceAt(g, r, c);
-    if (!p) return '';
+    if (!p) {
+      if (Engine.poolAt(g, r, c)) return tipHead('you', spr('i_rite', '', ''), 'Flood', 'You can walk it. The first horror to enter it falls, and the flood dries.');
+      return '';
+    }
     const where = sq([r, c]);
+    if (p.borrowed && !p.revealed) return tipHead('you', spr('e_hidden', '', '?'), 'A bought piece', `On ${where}. You do not know what it is.`);
     if (p.owner === 'player') {
       const u = unitOf(p);
       let belief = '';
@@ -3974,7 +4015,20 @@
       case 'scrap': { const t = Run.scrap(run, id); modal = null; if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
       case 'sell': { const t = Run.sell(run, id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
       case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('select'); return render(); }
-      case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
+      case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.nailMode = false; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
+      case 'nailmode': {
+        const relics = (run.relics || []).filter((rid, i, a) => a.indexOf(rid) === i && C.RELICS[rid] && C.RELICS[rid].mods && !C.RELICS[rid].mods.twinGlass && !C.RELICS[rid].mods.copyingPress);
+        if (ui.nailMode && relics.length > 1) ui.nailRelic = relics[(relics.indexOf(ui.nailRelic) + 1) % relics.length];
+        ui.nailMode = true; ui.layMode = false; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; return render();
+      }
+      case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('select'); return render(); }
+      case 'buyoff': {
+        const before = snapshot(), ev = Run.useAction(run, 'buyoff', null);
+        if (!ev) return render();
+        setReport([firedLine(Engine.firedFor(ev, 'player').find(e => e.rule === 'buyoff'), 'Bought: a hidden horror crosses to your side. You do not know what it is.')]);
+        SND.play('coin');
+        return render();
+      }
       case 'bind-keep': modal = { kind: 'bind', keep: id }; hideTip(); return render();
       case 'bind': { const t = Run.bind(run, modal && modal.keep, id); modal = null; if (t) { ui.outcome = t; SND.play('gaze'); } return render(); }
       case 'fit-pick': modal = { kind: 'fit' }; hideTip(); return render();

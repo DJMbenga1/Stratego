@@ -468,9 +468,9 @@
       k += p.id + (p.alive ? 'a' : 'd') + (p.revealed ? 'r' + p.type + (p.seen || '') : 'h') + (p.moved ? 'm' : '') +
         (p.movedFar ? 'f' : '') + (p.far ? 'x' + p.far : '') + (p.steps ? 's' + p.steps : '') + ',';
     }
-    k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]) + (view.ruled ? JSON.stringify(view.ruled) : '');
+    k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]) + (view.ruled ? JSON.stringify(view.ruled) : '') + '|sale' + (view.sales || 0);
     const m = view.mods[opp] || {};
-    k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(m)) + '|' + Engine.staticSteps(m) + (m.ord_brand ? '|b' + JSON.stringify(m.ord_brand) : '');
+    k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(Engine.modsWithNails(view, opp))) + '|' + Engine.staticSteps(m) + (m.ord_brand ? '|b' + JSON.stringify(m.ord_brand) : '') + (view.nailed && view.nailed.length ? JSON.stringify(view.nailed) : '');
     return k;
   }
   function beliefs(view) {
