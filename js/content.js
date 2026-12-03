@@ -674,6 +674,11 @@
     buySleep: { name: 'Buy its sleep', icon: 'i_bargain_sleep', price: 6, max: 1, turn: 20, text: 'The master cannot wake before turn 20.' },
     sellFace: { name: 'Sell it a face', icon: 'i_bargain_face', price: -10, text: 'The master learns one of your hidden pieces at the start. If it cannot take a face, it takes 10 sanity.' },
     sellHour: { name: 'Sell it an hour', icon: 'i_bargain_hour', price: -8, turn: 10, min: 20, text: 'The master’s fight ends 10 turns earlier, to a minimum of 20. Its limit cannot be extended.' },
+    // The four Terror reserves, kept as choices (the switches stay off). Each is this floor's master fight only.
+    lightSleep: { name: 'Let it sleep light', icon: 'i_bargain_light', price: -8, text: 'This master wakes sooner, and its twists come a turn sooner. The Climber’s fight is 5 turns shorter.' },
+    nameFaces: { name: 'Name two faces', icon: 'i_bargain_faces', price: -14, short: 10, text: 'This master learns two of your pieces at the start, never your Lullaby, a disguised piece or a Lidless one. Each face it cannot take costs 10 sanity.' },
+    harshForm: { name: 'Take the harsh form', icon: 'i_bargain_harsh', price: -8, max: 1, text: 'This master’s ordeal takes its harsh form.' },
+    dreadToll: { name: 'Pay the dread', icon: 'i_bargain_dread', price: -6, text: 'In this master’s fight, seeing a horror that already costs sanity costs 1 more.' },
   };
   const PACTS = {
     hungryShelf: { name: 'The Hungry Shelf', icon: 'i_pact_shelf', upkeep: 4, silver: 15, text: 'Earn 15 more silver for every won fight. The inn closes to you.' },
@@ -688,6 +693,10 @@
     buySleep: n => `Buy its sleep x${n}: the master’s earliest wake remains turn 20.`,
     sellFace: n => `Sell it a face x${n}: the master takes up to ${n} faces, or 10 sanity for each it cannot take.`,
     sellHour: n => `Sell it an hour x${n}: shorten the limit by up to ${10 * n} turns, to a minimum of 20.`,
+    lightSleep: n => `Let it sleep light x${n}: its wake and its twists come ${n} steps sooner, and the Climber’s fight is ${5 * n} turns shorter.`,
+    nameFaces: n => `Name two faces x${n}: the master learns up to ${2 * n} of your pieces, or takes 10 sanity for each it cannot.`,
+    harshForm: n => `Take the harsh form x${n}: the ordeal stays in its harsh form.`,
+    dreadToll: n => `Pay the dread x${n}: in this master’s fight, a sighting that already costs sanity costs ${n} more.`,
     hungryShelf: n => `The Hungry Shelf x${n}: earn ${15 * n} more silver per win, with ${4 * n} sanity upkeep. The inn refuses you.`,
     longTable: n => `The Long Table x${n}: field ${n} more pieces, with ${3 * n} sanity upkeep.`,
     borrowedHours: n => `Borrowed Hours x${n}: add ${10 * n} turns, with ${3 * n} sanity upkeep.`,
@@ -1446,6 +1455,7 @@
     { n: 5, id: 'two', name: 'Two Ordeals', line: 'Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force.' },
   ];
   // Reserves (docs/TERRORS.md 14 and section 2). All off. A bot run may name them in opts.reserves.
+  // The four ideas are in the game as Reading Room bargains (lightSleep, nameFaces, harshForm, dreadToll), this floor's master only.
   const TERROR_RESERVES = {
     lightSleepers: { on: false, name: 'Light Sleepers', line: 'Every master wakes sooner, and its twists come a turn sooner. The Climber gives you 5 turns fewer.' },
     knownFaces: { on: false, name: 'Known Faces', line: 'Every elite and master starts the fight knowing two of your pieces, never your Lullaby and never a disguised piece.' },
@@ -1803,7 +1813,7 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
+  const FIRED_KIND = { wake: 'other', nameFaces: 'reveal', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
@@ -1915,6 +1925,8 @@
   RULE_ICON.secondCatalogue = LORE.secondCatalogue.icon;
   RULE_NAMES.sellFace = BARGAINS.sellFace.name;
   RULE_ICON.sellFace = BARGAINS.sellFace.icon;
+  RULE_NAMES.nameFaces = BARGAINS.nameFaces.name;
+  RULE_ICON.nameFaces = BARGAINS.nameFaces.icon;
   Object.assign(RULE_NAMES, {
     pinningFire: 'Pinning Fire', breakthrough: 'Breakthrough', chain: 'Chain of Command',
     humanWave: 'Human Wave', professionalArmy: 'Professional Army', armyWithdraw: 'Professional Army', stay: 'Stay',
@@ -1932,6 +1944,7 @@
     professionalArmy: 'Professional Army, a Standing Order: field 10 or fewer besides your Lullaby, and three times a fight (three more for each copy) a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. Taking another Standing Order replaces this one.',
     armyWithdraw: 'Professional Army: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
     stay: 'Stay (Z): the piece does not take Breakthrough’s step. The turn passes, unless Chain of Command still has a move from that kill.',
+    nameFaces: 'Name two faces: at the start of this master’s fight it learns two of your pieces for each copy, never your Lullaby, a disguised piece or a Lidless one. You see which. Each face it cannot take costs 10 sanity.',
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
     sapperWithdraw: 'Draw back (rank 3): every rank 3 piece of the side that holds this can draw back from one attack that goes wrong each fight, as a rank 2 seer does. Both pieces are still revealed.',
@@ -1987,6 +2000,7 @@
     return {
       secondCatalogue: () => 'The Second Catalogue reads the squares behind the fallen horror.',
       sellFace: e => e.data.short ? 'The master takes sanity for the face it could not find.' : 'The master collects the face it bought.',
+    nameFaces: e => e.data.short ? 'The master takes sanity for a face it could not learn.' : 'The master learns a piece it was named.',
       paleHunger: e => e.data.feed ? 'Pale Hunger feeds. You recover 1 sanity.' : 'Pale Hunger starts face up.',
       lidless: () => 'Lidless passes unseen through the Eye’s sight.',
       lateHour: () => 'The Late Hour puts the turn limit and tide ten turns farther off.',

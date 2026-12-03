@@ -376,8 +376,12 @@ Honesty: the Second Catalogue writes through `fx.learn` with a reason (`{ rule: 
 | **Buy its sleep** | 6 | It cannot wake before turn 20 of its fight. | ladder, max 1 |
 | **Sell it a face** | gives 10 | At its fight's start it learns one hidden piece of yours, of its choice, never your Volume and never a Lidless piece. | add: n pieces; not offered once the faces sold reach your roster's pieces it could choose (not the Volume, not Lidless). A face it cannot take at the fight's start (too few hidden pieces it may choose) is collected as 10 sanity instead, so a sell is never free. |
 | **Sell it an hour** | gives 8 | Its fight's turn limit is 10 turns shorter (never under 20). Nothing lengthens that fight's limit again: the Late Hour and Borrowed Hours pass it by. | add, to the floor of 20; not offered at the floor |
+| **Let it sleep light** | gives 8 | This master wakes sooner, and a twist that counts turns comes a step sooner. The Climber's fight is 5 turns shorter a copy. Not offered once another copy would change nothing. The Terror of the same idea stays off. | add |
+| **Name two faces** | gives 14 | At its fight's start it learns two hidden pieces of yours a copy, never the Volume, a disguised piece or a Lidless one. You see which. A face it cannot take is collected as 10 sanity. Not offered once the faces already sold, including Sell it a face, leave fewer than two it could choose. | add |
+| **Take the harsh form** | gives 8 | This master's ordeal uses its harsh parameters. Under Two Ordeals, both do. | ladder, max 1 |
+| **Pay the dread** | gives 6 | In this master's fight, a sighting that already costs sanity costs 1 more a copy. Other fights on the floor are unchanged. The Terror of the same idea stays off. | add |
 
-- The sells are the only cards in the Reading Room that give sanity, and the only cards a Shaken or Broken mind is shown. They are the way out of a bad floor, paid for in the master's fight.
+- The sells are the cards in the Reading Room that give sanity, and the only cards a Shaken or Broken mind is shown. They are the way out of a bad floor, paid for in the master's fight. Let it sleep light, Name two faces, Take the harsh form and Pay the dread are the four Terror reserves, kept as these bargains so the ideas stay in the game. The reserve switches stay off.
 - Honest: everything is printed before the fight. "Sell it a face" reveals through `Engine.callOne`, so the horrors' view stays exact. The redeal uses the ordeals' own stream (`makeRng(hash(run.rngState0, 'ordeals', 'bargain', act, n))`).
 
 ### 7.7 Pacts at the stair

@@ -107,7 +107,7 @@ Six floors, each on an 8×8 board set up two rows deep, with three layouts per f
 | The Sleeper | on turn 15 | two of your pieces are dreamed true | it shifts and dreams one true every 3rd turn |
 | The Mare | when the first of its Tall Curators falls | its eyes open: a 3×3 of yours is revealed | it shifts every 3rd turn and looks every 5th |
 
-A master's awake twists keep the turns printed above. (Light Sleepers, which would bring them a turn sooner, is a reserve and is not in the game.)
+A master's awake twists keep the turns printed above. Let it sleep light, a Reading Room bargain, brings this floor's master a step sooner. The Terror of that name stays off.
 
 ### Ordeals
 

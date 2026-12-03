@@ -570,3 +570,114 @@ test('Evensong pays only for a surviving piece raised through the Raise action',
   g.winner = 'player'; g.phase = 'over';
   assert.equal(R.endFight(run).evensong, C.EVENSONG);
 });
+
+function buyBargain(run, id) {
+  if (C.BARGAINS[id].price < 0) run.sanity = Math.min(run.sanity, run.maxSanity + C.BARGAINS[id].price);
+  const before = run.sanity;
+  shelf(run, 'bargain', id);
+  assert.equal(R.buyReading(run, 0), C.BARGAINS[id].name, id);
+  assert.equal(run.sanity, before - C.BARGAINS[id].price);
+}
+
+test('the four reserve ideas are bargains with this floor’s master, and the Terror switches stay off', () => {
+  for (const id of ['lightSleepers', 'knownFaces', 'dread', 'harsh']) assert.equal(C.TERROR_RESERVES[id].on, false);
+  const plain = R.newRun({ seed: 4 });
+  plain.bosses[1] = 'watchman';
+  R.setupFight(plain, { kind: 'boss', id: '1-boss' });
+  assert.equal(plain.fight.wake.when.n, 20);
+  assert.equal(plain.fight.maxTurns, 60);
+
+  const light = R.newRun({ seed: 4 });
+  light.bosses[1] = 'watchman';
+  buyBargain(light, 'lightSleep');
+  buyBargain(light, 'lightSleep');
+  R.setupFight(light, { kind: 'boss', id: '1-boss' });
+  assert.equal(light.fight.wake.when.n, 10);
+  assert.equal(light.fight.wake.twists[0].every, 2);
+  assert.match(R.masterRules(light, 1).join('\n'), /Let it sleep light x2/);
+
+  const vigil = R.newRun({ seed: 4 });
+  vigil.act = 3; vigil.bosses[3] = 'vigil';
+  buyBargain(vigil, 'lightSleep');
+  R.setupFight(vigil, { kind: 'boss', id: '3-boss' });
+  assert.ok(R.lockLineup(vigil));
+  R.beginFight(vigil);
+  const martyrs = vigil.fight.game.pieces.filter(p => p.owner === 'enemy' && p.type === 'martyr').length;
+  assert.equal(vigil.fight.game.wake.need, Math.max(1, Math.ceil(martyrs / 2) - 1));
+
+  const climb = R.newRun({ seed: 4 });
+  climb.act = 5; climb.bosses[5] = 'climber';
+  buyBargain(climb, 'lightSleep');
+  R.setupFight(climb, { kind: 'boss', id: '5-boss' });
+  assert.equal(climb.fight.maxTurns, 35);
+
+  const moth = R.newRun({ seed: 4 });
+  moth.act = 5; moth.bosses[5] = 'mothmother';
+  moth.ordeals[5] = { id: 'wetPowder', second: null, boss: 'mothmother' };
+  shelf(moth, 'bargain', 'lightSleep');
+  assert.equal(R.buyReading(moth, 0), null);
+
+  const named = R.newRun({ seed: 4 });
+  buyBargain(named, 'nameFaces');
+  R.setupFight(named, { kind: 'boss', id: '1-boss' });
+  assert.ok(R.lockLineup(named));
+  const namedEv = R.beginFight(named);
+  const learned = namedEv.fired.filter(e => e.rule === 'nameFaces' && e.ids && e.ids.length);
+  assert.equal(learned.length, 2);
+  for (const e of learned) {
+    const p = E.byId(named.fight.game, e.ids[0]);
+    assert.notEqual(p.type, 'banner');
+    assert.equal(p.revealed, true);
+  }
+  const blind = R.newRun({ seed: 4 });
+  buyBargain(blind, 'nameFaces');
+  R.setupFight(blind, { kind: 'boss', id: '1-boss' });
+  assert.ok(R.lockLineup(blind));
+  for (const p of blind.fight.game.pieces.filter(p => p.owner === 'player' && p.type !== 'banner')) p.quirks.push('lidless');
+  const blindEv = R.beginFight(blind);
+  assert.ok(blindEv.fired.some(e => e.rule === 'nameFaces' && e.data.short === 2));
+  assert.ok(blind.fight.game.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').every(p => !p.revealed));
+
+  const harsh = R.newRun({ seed: 4 });
+  harsh.act = 2; harsh.bosses[2] = 'lodger';
+  harsh.ordeals[2] = { id: 'movingDay', second: null, boss: 'lodger' };
+  buyBargain(harsh, 'harshForm');
+  shelf(harsh, 'bargain', 'harshForm');
+  assert.equal(R.buyReading(harsh, 0), null);
+  R.setupFight(harsh, { kind: 'boss', id: '2-boss' });
+  const ordeal = harsh.fight.ordeals.find(o => o.id === 'movingDay');
+  assert.equal(ordeal.params.n, C.ORDEALS.movingDay.harsh.n);
+
+  const dread = R.newRun({ seed: 4 });
+  buyBargain(dread, 'dreadToll');
+  const bossCost = captainSight(dread, 'boss');
+  const fight = R.newRun({ seed: 4 });
+  buyBargain(fight, 'dreadToll');
+  const ordinary = captainSight(fight, 'fight');
+  assert.equal(bossCost, C.revealCost('captain', 1) + 1);
+  assert.equal(ordinary, C.revealCost('captain', 1));
+});
+
+function captainSight(run, kind) {
+  R.setupFight(run, { kind, id: kind === 'boss' ? '1-boss' : '1-fight' });
+  assert.ok(R.lockLineup(run));
+  R.beginFight(run);
+  const g = run.fight.game;
+  const ours = g.pieces.find(p => p.owner === 'player' && p.alive && E.INFO[p.type].mover);
+  const foe = g.pieces.find(p => p.owner === 'enemy' && p.alive && E.INFO[p.type].mover);
+  assert.ok(ours && foe, g.pieces.map(p => p.owner + ':' + p.type).join(' '));
+  ours.type = 'warlord';
+  foe.type = 'captain';
+  const blocked = (r, c, keep) => !E.inBounds(g, r, c) || E.isLake(g, r, c) || g.pieces.some(p => p !== keep && p.alive && p.r === r && p.c === c);
+  let placed = false;
+  for (let r = 2; r <= 5 && !placed; r++) for (let c = 0; c < 8 && !placed; c++) {
+    if (blocked(r, c, ours) || blocked(r - 1, c, foe)) continue;
+    ours.r = r; ours.c = c; foe.r = r - 1; foe.c = c; placed = true;
+  }
+  assert.equal(placed, true);
+  foe.revealed = false;
+  const before = run.sanity;
+  const ev = R.playerMove(run, { pieceId: ours.id, r: foe.r, c: foe.c });
+  assert.equal(ev.attack.result, 'attacker');
+  return before - run.sanity;
+}

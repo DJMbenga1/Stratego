@@ -464,11 +464,13 @@
     const ids = [d.id].concat(opts.second && d.second && C.ORDEALS[d.second] ? [d.second] : []);
     return ids.map((id, k) => {
       const O = C.ORDEALS[id];
-      let params = opts.harsh && O.harsh ? O.harsh : O.params || null;
-      if (hasReserve(run, 'lightSleepers') && O.sooner) params = O.sooner(params);
+      const steps = lightSteps(run, act);
+      const harsh = opts.harsh || hasReserve(run, 'harsh') || bargainCount(run, 'harshForm', act) > 0;
+      let params = harsh && O.harsh ? O.harsh : O.params || null;
+      if (steps && O.sooner) for (let i = 0; i < steps; i++) params = O.sooner(params);
       // The Brand's rank is dealt with the descent (docs/ORDEALS.md 2.2), on a stream of its own, and printed from the
       // floor's first room; its harsh form brands a second rank too.
-      if (id === 'brand') params = brandParams(run, act, opts.harsh);
+      if (id === 'brand') params = brandParams(run, act, harsh);
       const may = k ? secondCands(run, act, bossId, d.id, []) : deck;
       return { id, params: params ? JSON.parse(JSON.stringify(params)) : null, side: O.side || 'player', sealed: !!opts.sealed, deck: may.indexOf(id) >= 0 ? may.slice() : may.concat([id]) };
     });
@@ -490,6 +492,17 @@
   const pactCount = (run, id) => Engine.copies(C.relicCounts(run.pacts || []), id);
   const loreCount = (run, id) => Engine.copies(run.lore || {}, id);
   const bargainCount = (run, id, act) => Engine.copies(C.relicCounts(bargainsAt(run, act)), id);
+  // Light Sleepers, the reserve, is one step. Let it sleep light, the bargain, adds a step a copy.
+  function lightSteps(run, act) {
+    return (hasReserve(run, 'lightSleepers') ? 1 : 0) + bargainCount(run, 'lightSleep', act);
+  }
+  function easeWake(wake, steps) {
+    if (!wake || !steps || !wake.when) return;
+    const when = wake.when;
+    if (when.kind === 'turn') when.n = Math.max(1, when.n - 5 * steps);
+    else if (when.half) wake.lightHalf = steps;
+    else if (when.n) when.n = Math.max(1, when.n - steps);
+  }
   const bargainLimit = (limit, count) => count ? Math.max(C.BARGAINS.sellHour.min, limit - count * C.BARGAINS.sellHour.turn) : limit;
   function bargainLines(run, act) {
     const counts = C.relicCounts(bargainsAt(run, act));
@@ -500,14 +513,15 @@
   }
   function masterPlan(run, act) {
     const id = bossOf(run, act), b = C.BOSSES[id];
-    const light = hasReserve(run, 'lightSleepers');
-    const sooner = list => (list || []).map(t => t.every && light ? Object.assign({}, t, { every: Math.max(2, t.every - 1) }) : Object.assign({}, t));
+    const steps = lightSteps(run, act);
+    const sooner = list => (list || []).map(t => t.every && steps ? Object.assign({}, t, { every: Math.max(2, t.every - steps) }) : Object.assign({}, t));
     // An ordeal takes the place of the asleep twists (docs/ORDEALS.md 1.4); the Climber's timer is a condition, and stays.
     const ordeals = ordealsFor(run, act);
     const twists = sooner(b.twists).filter(t => !ordeals.length || t.kind === 'timer');
     let maxTurns = b.maxTurns || 0;
-    if (light && maxTurns) maxTurns -= 5;
+    if (steps && maxTurns) maxTurns = Math.max(1, maxTurns - 5 * steps);
     const wake = b.wake ? Object.assign(JSON.parse(JSON.stringify(b.wake)), { twists: sooner(b.wake.twists), asleep: twists.map(t => Object.assign({}, t)) }) : null;
+    easeWake(wake, steps);
     if (wake && bargainCount(run, 'buySleep', act)) wake.notBefore = C.BARGAINS.buySleep.turn;
     const sold = bargainCount(run, 'sellHour', act);
     if (sold) maxTurns = bargainLimit(maxTurns || boardOf(+act).maxTurns, sold);
@@ -998,12 +1012,40 @@
       .filter(slot => ordealTrades(run, slot).length);
   }
 
+  // Another copy of Let it sleep light would still move a printed number.
+  function lightOpen(run) {
+    const act = run.act, b = C.BOSSES[bossOf(run, act)];
+    if (!b) return false;
+    const now = lightSteps(run, act);
+    if (b.maxTurns && Math.max(1, b.maxTurns - 5 * now) > 1) return true;
+    const when = b.wake && b.wake.when;
+    if (when && when.kind === 'turn' && Math.max(1, when.n - 5 * now) > 1) return true;
+    if (when && when.half) {
+      const n = (b.army({})[when.type] || 0);
+      if (Math.max(1, Math.ceil(n / 2) - now) > 1) return true;
+    } else if (when && when.n > 1 && Math.max(1, when.n - now) > 1) return true;
+    const everyOpen = list => (list || []).some(t => t.every && t.every - now > 2);
+    if (everyOpen(b.twists) || everyOpen(b.wake && b.wake.twists)) return true;
+    const deal = run.ordeals && run.ordeals[act];
+    for (const id of deal ? [deal.id, deal.second].filter(Boolean) : []) {
+      const O = C.ORDEALS[id];
+      if (!O || !O.sooner) continue;
+      let p = O.params;
+      for (let i = 0; i < now; i++) p = O.sooner(p);
+      if (JSON.stringify(O.sooner(p)) !== JSON.stringify(p)) return true;
+    }
+    return false;
+  }
   function bargainAvailable(run, id) {
     switch (id) {
       case 'tradeOrdeal': return bargainChoices(run).length > 0;
       case 'buySleep': return !!C.BOSSES[bossOf(run, run.act)].wake && !bargainCount(run, id);
       case 'sellFace': return bargainCount(run, id) < run.army.filter(u => !u.quirks.includes('lidless')).length;
       case 'sellHour': return (masterPlan(run, run.act).maxTurns || boardOf(run.act).maxTurns) > C.BARGAINS.sellHour.min;
+      case 'lightSleep': return lightOpen(run);
+      case 'nameFaces': return bargainCount(run, 'sellFace') + 2 * bargainCount(run, 'nameFaces') + 2 <= run.army.filter(u => !u.quirks.includes('lidless')).length;
+      case 'harshForm': return !bargainCount(run, id);
+      case 'dreadToll': return true;
       default: return false;
     }
   }
@@ -1677,6 +1719,7 @@
       if (loreCount(run, 'secondCatalogue')) pmods.secondCatalogue = loreCount(run, 'secondCatalogue');
       if (f.soldHour) pmods.soldHour = true;
       if (f.kind === 'boss' && bargainCount(run, 'sellFace')) pmods.sellFace = bargainCount(run, 'sellFace');
+      if (f.kind === 'boss' && bargainCount(run, 'nameFaces')) pmods.nameFaces = bargainCount(run, 'nameFaces');
       if (run.ritebook && run.ritebook.length) pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite');
     }
     // A field past the board's room (the Kennel's): the rest wait in the kennel, in lineup order.
@@ -1965,9 +2008,10 @@
         for (let i = 0; i < 2; i++) { const id = Engine.callOne(g, 'player', 'start', eligible); if (id) f.startNotes.push({ kind: 'known', id }); }
         Engine.checkMaskContradictions(g, f.startNotes);
       }
-      const face = sev.fired.filter(e => e.rule === 'sellFace').reduce((n, e) => n + (e.data.short || 0), 0);
+      const shortOf = rule => sev.fired.filter(e => e.rule === rule).reduce((n, e) => n + ((e.data && e.data.short) || 0), 0);
       const cost = g.pieces.filter(p => p.alive && p.owner === 'player' && Engine.abilityHeld(g, p, 'lidless')).length * C.MUTATION.lidless
-        - face * C.BARGAINS.sellFace.price;
+        + shortOf('sellFace') * -C.BARGAINS.sellFace.price
+        + shortOf('nameFaces') * C.BARGAINS.nameFaces.short;
       sanity(run, -cost);
       f.sanityLost += cost;
       const r = { notes: f.startNotes, sanityLoss: (f.ritePaidAtDeploy || 0) + cost, reveals: [], fired: sev.fired };
@@ -2009,7 +2053,7 @@
     for (const p of seen) {
       run.stats.horrors++;
       const base = C.revealCost(p.type, run.act || 1);
-      const dread = hasReserve(run, 'dread') && base > 0 ? 1 : 0;
+      const dread = base > 0 ? (hasReserve(run, 'dread') ? 1 : 0) + (run.fight && run.fight.kind === 'boss' ? bargainCount(run, 'dreadToll') : 0) : 0;
       let cost = fx.run.noRevealSanity ? 0 : Math.max(0, base + dread - (base ? fx.run.revealDiscount || 0 : 0));
       if (fx.run.sightHalf) cost = Math.floor(cost / 2);   // the Asylum: they have seen worse
       if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }

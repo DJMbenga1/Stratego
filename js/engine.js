@@ -326,7 +326,8 @@
     if (!w.when || WAKE_WHEN.indexOf(w.when.kind) < 0) throw new Error('A wake needs a trigger: ' + JSON.stringify(w.when));
     if (WAKE_BURSTS.indexOf(w.burst) < 0) throw new Error('No such burst: ' + w.burst);
     return JSON.parse(JSON.stringify({ side: w.side || 'enemy', when: w.when, burst: w.burst, twists: w.twists || [],
-      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null, notBefore: w.notBefore || undefined }));
+      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null, notBefore: w.notBefore || undefined,
+      lightHalf: w.lightHalf || undefined }));
   }
 
   function nextRand(s) {
@@ -1470,9 +1471,9 @@
       fillUses(s);
       for (const side of ['player', 'enemy']) s.strength[side] = strengthOf(s, side);
       // A wake on half of a kind ("half its Drowned") counts how many of that kind stood as the fight began.
-      if (s.wake && s.wake.when.kind === 'fallen' && s.wake.when.half && !s.wake.need) {
+      if (s.wake && s.wake.when.kind === 'fallen' && s.wake.when.half && (!s.wake.need || s.wake.lightHalf)) {
         const n = s.pieces.filter(p => p.owner === s.wake.side && p.type === s.wake.when.type).length;
-        s.wake.need = Math.max(1, Math.ceil(n / 2));
+        s.wake.need = Math.max(1, Math.ceil(n / 2) - (s.wake.lightHalf || 0));
       }
       const from = ev.fired.length;
       fire(s, 'fightStart', { side: 'player' });

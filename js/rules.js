@@ -1438,6 +1438,21 @@
         return out;
       } },
     });
+    defineRule({
+      id: 'nameFaces', seen: 'all',
+      on: { fightStart(s, ctx, side, fx) {
+        const pending = fx.pending();
+        const pool = mine(s, side).filter(p => !p.revealed && p.type !== 'banner' && !p.mask && !Engine.abilityHeld(s, p, 'lidless') && !pending.includes(p.id));
+        const count = Engine.copies(s.mods[side], 'nameFaces') * 2, out = [];
+        for (let i = 0; i < count && pool.length; i++) {
+          const p = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
+          fx.reveal(p.id, 'start');
+          out.push({ ids: [p.id], data: {} });
+        }
+        if (out.length < count) out.push({ data: { short: count - out.length } });
+        return out;
+      } },
+    });
     const bookPartners = (s, side) => mine(s, side).filter(p => !p.revealed && !p.mask && !p.moved && !Engine.bound(s, p));
     const hiddenFoe = (s, side) => s.pieces.filter(p => p.owner === opponent(side) && p.alive && !p.revealed && p.r !== Engine.backRow(s, p.owner));
     Engine.defineTrade({
