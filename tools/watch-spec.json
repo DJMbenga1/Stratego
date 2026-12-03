@@ -40,8 +40,12 @@
           "sprite": "pp_watch_martyr"
         },
         {
-          "name": "Man-trap",
+          "name": "Bell Snare",
           "sprite": "pp_watch_mine"
+        },
+        {
+          "name": "Drop Grate",
+          "sprite": "pp_watch_grate"
         },
         {
           "name": "Lullaby",

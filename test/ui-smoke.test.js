@@ -78,6 +78,8 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     assert.ok(await modal.isVisible());
     assert.ok(await page.locator('#screen').evaluate(el => el.inert));
     assert.equal(await modal.locator('.expedition-roster li').count(), C.STARTS.watch.units.length);
+    assert.equal(await modal.locator('.expedition-roster [aria-label="Bell Snare"]').count(), 3);
+    assert.equal(await modal.locator('.expedition-roster [aria-label="Drop Grate"]').count(), 3);
     assert.match(await modal.textContent(), /Draw the Wire/);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator(':focus').getAttribute('data-act'), 'expedition-details');

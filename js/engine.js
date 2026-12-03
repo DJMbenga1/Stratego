@@ -1537,8 +1537,8 @@
         p.withdrawFrom = withdrawSources(s, p);
         p.withdraws = p.withdrawFrom.length;
         const m = s.mods[p.owner];
-        // A trap's steps this fight: one kept all fight where its side's traps walk, else one for each copy of Creeping.
-        p.moveOnce = p.type !== 'mine' ? 0 : trapsWalk(m) ? 1 : Math.min(fightBound(s, p.owner), quirkN(s, p, 'creeping'));
+        // Walking traps keep their step all fight. Creeping and Drop Grate each give one step per copy.
+        p.moveOnce = p.type !== 'mine' ? 0 : trapsWalk(m) ? 1 : Math.min(fightBound(s, p.owner), quirkN(s, p, 'creeping') + quirkN(s, p, 'dropGrate'));
         // A Barbed trap's barbs (docs/STACKING.md 7.2): one for each copy; one is spent each time a barb holds.
         if (p.type === 'mine' && abilityHeld(s, p, 'barbed')) p.barbs = Math.min(fightBound(s, p.owner), quirkN(s, p, 'barbed'));
         else if (p.barbs != null) delete p.barbs;
@@ -2590,12 +2590,13 @@
           // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
           if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
           if (legal.layTrap) {
-            const id = enterPiece(s, me, { type: 'mine' }, { at: from, revealed: true });
+            const id = enterPiece(s, me, { type: 'mine', quirks: ['bellSnare'] }, { at: from, revealed: true });
             if (id) {
               s.memo[me].trapBag--;
               ev.fired.push({ rule: 'layLine', side: me, ids: [p.id, id], data: { kind: 'trapLaid', at: from }, seen: 'all' });
             }
           }
+          if (p.type === 'mine' && !p.revealed && abilityHeld(s, p, 'dropGrate')) reveal(s, p, 'act');
           fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.burrow ? 'burrow' : legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
         }
       } else {

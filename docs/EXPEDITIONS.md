@@ -50,7 +50,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 - **Case files** (as before) and **Treatment**: every horror destroyed while held down or strapped down returns 2 sanity, and seeing a horror costs the Asylum half (rounded down). Sanity is the Asylum's to keep high. (The owner had not chosen between high and low; this is the high reading. The low reading would instead make the Restraint and Held down stronger under half sanity.)
 
 ## Wrenhaven Watch: traps forward, salvage
-- **The line advances:** spend one salvage to leave a visible trap behind a one-square step. Movers can vault a friendly trap to strike the horror immediately beyond it. A vault can capture the Volume.
+- **The line advances:** spend one salvage to leave a visible Bell Snare behind a one-square step. Bell Snares mark nearby high ranks when they destroy an attacker. Drop Grates can move once per fight, revealing themselves. Movers can vault a friendly trap to strike the horror immediately beyond it. A vault can capture the Volume.
 - **Draw the Wire** (G): once a fight, free, choose two aligned traps across open ground. Both are shown. A horror that crosses an empty square on the wire falls there. The wire follows its anchors while they line up and breaks if either falls.
 - **Salvage:** start with two. After a win, recover one per trap the horrors cleared. At rest, spend two salvage per **Barbed** or **Creeping** refit. The Watch Locker supplies wire, and The Last Gate offers a Steady Beadle. See [Watch rules](WATCH.md).
 

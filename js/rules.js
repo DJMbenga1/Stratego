@@ -389,7 +389,7 @@
     const transmissionRad = (s, side, p) => Math.max(Engine.copies(s.mods[side], 'transmission') ? radiusOf(s, side, 'transmission') : 0,
       p && Engine.abilityHeld(s, p, 'signaller') ? Math.min(s.rows + s.cols - 2, Engine.quirkN(s, p, 'signaller')) : 0) || 1;
     const tripwireRad = (s, side, trap) => Math.max(Engine.copies(s.mods[side], 'tripwire') ? radiusOf(s, side, 'tripwire') : 0,
-      trap && Engine.abilityHeld(s, trap, 'warden') ? Math.min(s.rows + s.cols - 2, Engine.quirkN(s, trap, 'warden')) : 0) || 1;
+      trap ? Math.min(s.rows + s.cols - 2, Math.max(Engine.quirkN(s, trap, 'warden'), Engine.quirkN(s, trap, 'bellSnare'))) : 0) || 1;
     Engine.hiddenWithin = hiddenWithin;
     Engine.transmissionRad = transmissionRad;
     Engine.tripwireRad = tripwireRad;
@@ -448,6 +448,21 @@
       },
     });
     defineRule({ id: 'warden', quirk: 'warden' });
+
+    // Bell Snares use the same comparison as Tripwire. The relic takes over when held.
+    defineRule({
+      id: 'bellSnare', always: true, seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const victim = ctx.piece, trap = ctx.killer;
+          if (!trap || trap.owner !== side || trap.type !== 'mine' || !Engine.abilityHeld(s, trap, 'bellSnare') ||
+              victim.owner === side || ctx.attacked || !ctx.from || Engine.copies(s.mods[side], 'tripwire')) return;
+          const radius = tripwireRad(s, side, trap);
+          const list = hiddenWithin(s, victim.owner, ctx.from[0], ctx.from[1], radius, [victim.id]);
+          if (list.length) return compare(s, side, list, 4, victim, fx, { trap: trap.id, radius });
+        },
+      },
+    });
 
     // Recruiter: when the holder's piece with Recruiter destroys an enemy, the lowest fallen runner or seer rises.
     const RISES = Engine.TYPES.filter(t => t === 'runner' || t === 'seer');

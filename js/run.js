@@ -62,9 +62,24 @@
       for (const id of run.relics) if (C.RETIRED_RELICS[id] && !C.RELICS[id]) run.silver = (run.silver || 0) + C.RETIRED_RELICS[id].price;
       run.relics = run.relics.filter(okRelic);
     }
-    for (const u of run.army || []) u.quirks = quirks(u.quirks);
+    let trapIndex = 0;
+    const kits = new Map();
+    for (const u of run.army || []) {
+      u.quirks = quirks(u.quirks);
+      if (run.startId === 'watch' && u.type === 'mine' && !u.admitted) {
+        const base = C.watchTrap(u);
+        const kit = base || C.WATCH_TRAPS[trapIndex % C.WATCH_TRAPS.length];
+        if (!base) u.quirks.push(kit);
+        kits.set(u.uid, kit);
+        trapIndex++;
+      }
+    }
     const g = run.fight && run.fight.game;
-    if (g) for (const p of g.pieces || []) p.quirks = quirks(p.quirks);
+    // Upgrade arranged pieces before their first turn. A battle in progress keeps the rules it started with.
+    if (g) for (const p of g.pieces || []) {
+      p.quirks = quirks(p.quirks);
+      if (g.phase === 'deploy' && p.owner === 'player' && kits.has(p.unit) && !C.watchTrap(p)) p.quirks.push(kits.get(p.unit));
+    }
     if (g?.memo?.player?.wire && run.startId === 'watch') {
       const { a, b } = g.memo.player.wire;
       for (const id of [a, b]) {
@@ -569,6 +584,10 @@
    * no limit (no caps: the owner's decision of 1 December 2026); only the field is capped (C.CAP). */
   function addUnit(run, type) {
     const u = { uid: 'u' + run.nextUid++, type, name: C.unitName(type, rngOf(run)), kills: 0, quirks: [], joinedAct: run.act, fights: 0, trackSteps: 0 };
+    if (run.startId === 'watch' && type === 'mine') {
+      const n = run.army.filter(v => v.type === 'mine').length;
+      u.quirks.push(C.WATCH_TRAPS[n % C.WATCH_TRAPS.length]);
+    }
     run.army.push(u);
     return u;
   }
@@ -724,7 +743,9 @@
     // Runts (the Kennel): every 1 or 2 that joins brings an ability.
     const runt = isRun(run) && run.mode === 'run' && effects(run).run.runts && INFO[type] && INFO[type].mover && INFO[type].rank <= 2;
     const q = (minTier || runt || rand(run) < chance) ? rollAbility(run, type, [], minTier) : null;
-    return { kind: 'unit', type, quirks: q ? [q] : [] };
+    const quirks = q ? [q] : [];
+    if (run.startId === 'watch' && type === 'mine') quirks.push(C.WATCH_TRAPS[Math.floor(rand(run) * C.WATCH_TRAPS.length)]);
+    return { kind: 'unit', type, quirks };
   }
   function recruitUnit(run, type, chance) {
     const u = addUnit(run, type);
@@ -874,7 +895,7 @@
     const rank = INFO[u.type] && INFO[u.type].mover ? INFO[u.type].rank : '';
     return `${S.label} (${rank})${abName ? ` · ${abName}` : ''}`;
   }
-  const roleName = u => specialistTitle(u) || C.name(u.admitted ? 'enemy' : 'player', u.type), roleOf = t => C.name('player', t);
+  const roleName = u => specialistTitle(u) || C.QUIRKS[C.watchTrap(u)]?.name || C.name(u.admitted ? 'enemy' : 'player', u.type), roleOf = t => C.name('player', t);
   const articleCap = w => /^[AEIOU]/.test(w) ? 'An' : 'A';
   const haunt = run => { run.haunts = (run.haunts || 0) + 1; };
   function mutatedRecruit(run, type) {
@@ -3026,6 +3047,7 @@
     let type = S.type;
     if (S.types) type = S.types[Math.floor(rand(run) * S.types.length)];
     const o = { kind: 'unit', type, quirks: S.quirks.slice(), specialist: id, slot: 'specialist' };
+    if (run.startId === 'watch' && type === 'mine') o.quirks.push('dropGrate');
     if (S.strength0) o.levy = true;
     return o;
   }
@@ -3107,11 +3129,14 @@
     if (o.kind === 'unit') {
       const u = addUnit(run, o.type);
       if (!u) return null;
+      const kit = C.watchTrap(u);
       u.quirks = (o.quirks || []).slice();
+      if (kit && !C.watchTrap(u)) u.quirks.push(kit);
       if (o.specialist) u.specialist = o.specialist;
       if (o.levy) u.levy = true;
-      const name = u.specialist ? specialistTitle(u) : `${C.label('player', u.type)}`;
-      return `${articleCap(name)}${u.quirks.length && !u.specialist ? ` (${u.quirks.map(quirkName).join(', ')})` : ''} joins the expedition.`;
+      const name = u.specialist || C.watchTrap(u) ? roleName(u) : C.label('player', u.type);
+      const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
+      return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition.`;
     }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
     if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
@@ -3544,7 +3569,7 @@
     const u = run.army.find(x => x.uid === uid), F = TRAP_FITTINGS[what];
     run.trapParts -= F.cost;
     u.quirks.push(what);
-    return `Your ${C.name('player', u.type)} gains ${F.name}.`;
+    return `Your ${roleName(u)} gains ${F.name}.`;
   }
   /* Scrap (the Works): break up a piece for parts at rest. Never the last piece that moves. */
   const SCRAP_PARTS = 2;

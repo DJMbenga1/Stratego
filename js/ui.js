@@ -28,6 +28,12 @@
   // Your pieces are drawn as your party's people; the party's own drawing if there is one, else the old one.
   const partySpr = (id, type) => { const n = `pp_${id}_${type}`; return S.has(n) ? n : 'p_' + type; };
   const unitSpr = (side, type, cls, partyId) => spr(side === 'player' ? partySpr(partyId || C.partyOf(), type) : 'e_' + type, cls, C.MARKS[side][type]);
+  const trapSpec = (side, piece) => side === 'player' ? C.QUIRKS[C.watchTrap(piece)] : undefined;
+  const pieceSpr = (side, p, cls) => {
+    const spec = trapSpec(side, p);
+    return spec ? spr(spec.icon, cls, C.MARKS[side].mine) : unitSpr(side, p.type, cls);
+  };
+  const pieceLabel = (side, p) => trapSpec(side, p)?.name || C.label(side, p.type);
   const NODE_INFO = {
     fight: { name: 'Fight', icon: 'n_fight' }, elite: { name: 'Elite', icon: 'n_elite' }, boss: { name: 'Boss', icon: 'n_boss' },
     shop: { name: 'Trader', icon: 'n_shop' }, camp: { name: 'Rest', icon: 'n_camp' }, event: { name: 'Unknown', icon: 'n_event' },
@@ -241,7 +247,7 @@
   const byRank = (a, b) => rankKey(b) - rankKey(a) || TYPES.indexOf(a) - TYPES.indexOf(b);
   const maxRank = () => Math.max(...TYPES.map(t => INFO[t].mover ? INFO[t].rank : 0));
   // A side whose traps walk (Chalk in the Pocket, Walking Wards) has traps that move and never attack.
-  const kindWord = (t, side) => INFO[t].mover ? `rank ${INFO[t].rank}` : t === 'mine' ? (side && game() && Engine.trapsWalk(game().mods[side]) ? 'a trap: walks, never attacks' : 'a trap: never moves') : t === 'banner' ? 'the book: never moves' : 'never moves';
+  const kindWord = (t, side, piece) => INFO[t].mover ? `rank ${INFO[t].rank}` : t === 'mine' ? (piece?.quirks?.some(q => q === 'dropGrate' || q === 'creeping') ? 'a trap: never attacks' : side && game() && Engine.trapsWalk(game().mods[side]) ? 'a trap: walks, never attacks' : 'a trap: never moves') : t === 'banner' ? 'the book: never moves' : 'never moves';
   // A short note that tells two pieces of the same rank apart: kills and quirks.
   const unitNote = u => [u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : '', ...quirkGroups(u.quirks).map(quirkName)].filter(Boolean).join(' · ');
   /* Copies on the screen (docs/STACKING.md 10). The count plaque: "x2" in the pixel font on a brass plaque, violet
@@ -997,7 +1003,7 @@
     const g = game();
     const shown = scened ? scened.ids : [];   // the pieces the scene already turned over or broke
     ui.flips = g.pieces.filter(p => p.alive && p.revealed && !before.revealed.has(p.id) && shown.indexOf(p.id) < 0).map(p => p.id);
-    ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id) && shown.indexOf(p.id) < 0).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type }));
+    ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id) && shown.indexOf(p.id) < 0).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type, quirks: p.quirks }));
     ui.clashAt = ev.attack && !scened ? ev.to : null;
     ui.arrive = !ev.attack && !ev.action ? ev.pieceId : null;
     // The mover slides from its square to where it stands now, a few stepped frames a square (if it still stands).
@@ -1101,7 +1107,10 @@
   function articleFor(word) { return /^[AEIOU]/.test(word) ? 'an' : 'a'; }
   function describeMove(ev) {
     const from = sq(ev.from), to = sq(ev.to);
-    if (ev.side === 'player') return `You moved your ${pl('player', ev.type)} ${from} → ${to}.`;
+    if (ev.side === 'player') {
+      const spec = trapSpec('player', ev.type === 'mine' ? byId(ev.pieceId) : null);
+      return `You moved your ${spec?.name || pl('player', ev.type)} ${from} → ${to}.`;
+    }
     if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.`;
     const help = deduceMode() !== 'off';
     if (ev.far) {
@@ -1308,7 +1317,7 @@
       const turn = async (el, p, type) => {
         await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 50, 'ease-in');
         el.className = el.className.replace(/\b(hidden|deduced|unveiled)\b/g, '');
-        el.innerHTML = stand() + unitSpr(p.owner, type) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
+        el.innerHTML = stand() + pieceSpr(p.owner, type === p.type ? p : { type }) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
         await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 90, 'ease-out');
       };
       const unseen = ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed;
@@ -1586,7 +1595,7 @@
     kennel: ['runner', 'warlord', 'major'],
     asylum: ['runner', 'captain', 'martyr'],
     works: ['captain', 'warlord', 'colonel'],
-    watch: ['mine', 'warlord', 'sapper'],
+    watch: ['mine', 'warlord', 'grate'],
   };
   let wheelAt = null, wheelDir = 0;
   function wheelIndex() {
@@ -1777,7 +1786,7 @@
       const us = run.army.filter(u => u.type === t).sort((a, b) => b.kills - a.kills);
       return `<section class="box army-type"><div class="insp-head"><span class="tile you">${unitSpr('player', t)}</span><div><h3>${esc(nm('player', t))} <span class="rank-tag">${esc(rankOf(t))}</span></h3><span class="muted">${us.length} in your party</span></div></div>
         <ul class="rules">${C.rules('player', t, g ? g.mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-        <div class="army-units">${us.map(u => `<div class="army-unit" data-tip="unit:${u.uid}" tabindex="0"><span class="art">${unitSpr(u.admitted ? 'enemy' : 'player', u.type)}</span><span class="who"><b>${esc(Run.roleName(u))}</b>
+        <div class="army-units">${us.map(u => `<div class="army-unit" data-tip="unit:${u.uid}" tabindex="0"><span class="art">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}</span><span class="who"><b>${esc(Run.roleName(u))}</b>
           <span class="dim">${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : 'No kills yet'}${status(u) ? ' · ' + status(u) : ''}</span>
           ${quirkGroups(u.quirks).map(o => `<span class="q-line">${quirkChips(Array(o.held).fill(o.q))} <span class="muted">${esc(quirkText(o.q, o.eff))}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
     }).join('');
@@ -1853,7 +1862,7 @@
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
     const relapsed = Run.relapses(run, u);
     const where = relapsed ? 'relapsed to the horrors' : row === 0 ? 'in the lineup: send to the bench' : 'on the bench: take the field';
-    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}${isWitness(u.uid) ? ', witness pledged' : ''}`)}" ${relapsed ? 'disabled' : ''}>${unitSpr(u.admitted ? 'enemy' : 'player', u.type)}${rk}${fa}${badge}${witnessPin(u.uid)}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
+    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}${isWitness(u.uid) ? ', witness pledged' : ''}`)}" ${relapsed ? 'disabled' : ''}>${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${rk}${fa}${badge}${witnessPin(u.uid)}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
   }
   function lineupActions() {
     const why = Run.lockWhy(run);
@@ -2109,8 +2118,8 @@
         if (tr) inner += `<span class="trail ${tr}" aria-hidden="true"></span>`;
         if (p && ui.slide && ui.slide.id === p.id) cls.push('sliding');
         if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id]);
-        for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${unitSpr(gh.side, gh.type)}</span>`;
-        const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pl('player', p.type) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
+        for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${pieceSpr(gh.side, gh)}</span>`;
+        const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pieceLabel('player', p) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
         html += `<div class="${cls.join(' ')}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${esc(sq([r, c]) + words)}">${inner}</div>`;
       }
     }
@@ -2298,6 +2307,7 @@
       return `<div class="piece you hidden ${extra.join(' ')}"${sl}>${stand()}${spr('e_hidden', 'veil', '?')}<span class="ppile" title="You do not know what it is">?</span></div>`;
     }
     if (p.owner === 'player') {
+      const upgrades = p.quirks.filter(q => q !== 'marked' && !C.WATCH_TRAPS.includes(q));
       let badges = '';
       if (p.under && p.under.length) badges += `<span class="ppile" title="${p.under.length + 1} on this square">${p.under.length + 1}</span>`;
       if (p.mask) badges += `<span class="badge l">${spr('i_mask', '', '☺')}</span>`;
@@ -2305,7 +2315,7 @@
         const mark = C.MUTATIONS[p.quirks.find(q => C.MUTATIONS[q])];
         badges += `<span class="badge l mutation-mark" title="${esc(mark.name)}">${spr(mark.icon, '', '')}</span>`;
       }
-      else if (p.quirks.some(q => q !== 'marked')) badges += `<span class="badge l">${abilityBadges(p.quirks)}</span>`;
+      else if (upgrades.length) badges += `<span class="badge l">${abilityBadges(upgrades)}</span>`;
       // Salt Circle: a ring round your Lullaby while the circle stands.
       else if (p.type === 'banner' && g.mods.player.saltCircle && Engine.usesLeft(g, 'player', 'saltCircle') > 0) badges += `<span class="badge l" title="Salt Circle">${spr('r_salt', '', 'o')}</span>`;
       if (p.revealed) badges += `<span class="badge r">${spr('i_seen', '', '◉')}</span>`;
@@ -2317,13 +2327,13 @@
       // An ordeal's marks (docs/ORDEALS.md D-art): the chalk "fights as" numeral, and the Frost's rime.
       const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type) + ordMarks(g, p);
       const strapped = p.admitted || p.committed;
-      return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${unitSpr(strapped ? 'enemy' : 'player', p.type)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
+      return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${pieceSpr(strapped ? 'enemy' : 'player', p)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
     }
     const badge = (mv && sel && mv.attack && !(sel.borrowed && !sel.revealed) ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
     // A shown horror's ordeal marks: what it fights at (the Glutton's meals), its cut stitch.
     // A shown turncoat (Turncoats) is one of yours, in your party's art, with the horrors' violet cockade.
     const tc = (p.revealed || g.phase === 'over') && g.turned && g.turned.ids && g.turned.ids[p.id];
-    if (tc) return `<div class="piece foe turncoat ${extra.join(' ')}"${sl}>${stand()}${unitSpr('player', p.type)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}<span class="omark turned" title="A turncoat: your own piece, fighting for the horrors">${spr('mk_turned', '', '')}</span></div>`;
+    if (tc) return `<div class="piece foe turncoat ${extra.join(' ')}"${sl}>${stand()}${pieceSpr('player', p)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}<span class="omark turned" title="A turncoat: your own piece, fighting for the horrors">${spr('mk_turned', '', '')}</span></div>`;
     if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}</div>`;
     // A horror you know by a rule of your own (the Jemmy's peek): its kind shows on it, faintly, while it stays hidden.
     const fk = (g.facts && g.facts.player && g.facts.player[p.id]) || [];
@@ -2555,7 +2565,7 @@
       }
       if (g.mods.player.layLine) {
         const bag = g.memo.player?.trapBag || 0;
-        if (bag) acts.push(`<button type="button" class="btn ${ui.layTrap ? 'on' : 'eld'}" data-act="lay-trap" aria-pressed="${!!ui.layTrap}" title="Step and leave a trap on the square you left.">${spr(C.RULE_ICON.layLine, '', '')}Lay behind (${bag})</button>`);
+        if (bag) acts.push(`<button type="button" class="btn ${ui.layTrap ? 'on' : 'eld'}" data-act="lay-trap" aria-pressed="${!!ui.layTrap}" title="Step and leave a Bell Snare on the square you left.">${spr(C.RULE_ICON.layLine, '', '')}Lay behind (${bag})</button>`);
       }
     }
     const action = acts.join('');
@@ -2721,7 +2731,7 @@
   };
   // A piece's abilities, one line an ability: copies grouped ("Steady x2"), the line its count reads (docs/STACKING.md 10).
   const quirkLines = qs => qs && qs.length ? `<p class="q-list">${quirkGroups(qs).map(o => { const Q = C.QUIRKS[o.q]; return `<span class="quirk ${Q.curse ? 'curse' : 'tier' + (Q.tier || 1)}" title="${esc((Q.curse ? 'A curse' : C.TIER_NAME[Q.tier || 1] + ' ability') + (o.eff > 1 ? `. Learned ${o.held === 1 ? 'once' : o.held + ' times'}${o.eff > o.held ? `; the Copying Press counts it as ${o.eff}` : ''}.` : ''))}">${esc(Q.name)}${countPlq(o.eff, o.held, 'in')}</span> <span class="muted">${esc(quirkText(o.q, o.eff))}${o.eff > o.held ? ` (Learned ${o.held === 1 ? 'once' : o.held + ' times'}; the Copying Press counts it as ${o.eff}.)` : ''}</span>`; }).join('<br>')}</p>` : '';
-  const rulesList = (side, t) => `<ul class="rules">${C.rules(side, t, game() ? game().mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const rulesList = (side, t, quirks) => `<ul class="rules">${C.rules(side, t, game() ? game().mods : undefined, quirks).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const candsHtml = b => `<div class="cands">${b.cands.map(t => `<span class="cand">${unitSpr('enemy', t)}${esc(pl('enemy', t))} <b>${C.MARKS.enemy[t]}</b></span>`).join('')}</div>`;
 
   // The Eye in the Wall, as this fight has it: watching you (or shut by the Hand Mirror), or turned on the horrors
@@ -2753,7 +2763,7 @@
     const ruled = you ? [] : C.doctrineTypes(g.mods.enemy);
     const inRun = you && run && run.mode === 'run' && run.fight && run.fight.field > 0, tideRun = inRun && !!Run.effects(run).run.tideDue;
     const rkTag = t => INFO[t].mover ? `<span class="pc-rk">${INFO[t].rank}</span>` : '';
-    const chip = (t, st, key, label, badge) => `<span class="pc ${R.cls} ${st}" data-tip="${key}" tabindex="0" role="img" aria-label="${esc(label)}">${unitSpr(side, t)}${rkTag(t)}${badge || ''}</span>`;
+    const chip = (t, st, key, label, badge, p) => `<span class="pc ${R.cls} ${st}" data-tip="${key}" tabindex="0" role="img" aria-label="${esc(label)}">${p ? pieceSpr(side, p) : unitSpr(side, t)}${rkTag(t)}${badge || ''}</span>`;
     const ledger = tideRun ? Run.tideLedger(run, g) : null;
     const groups = TYPES.filter(t => all.some(p => p.type === t)).sort(byRank).map(t => {
       const of = all.filter(p => p.type === t), name = nm(side, t);
@@ -2765,7 +2775,7 @@
           // The Order (docs/SANITY.md 10.1): a fallen piece carries the tide's due in chalk, owed at the fight's end.
           const due = !p.alive && tideRun && p.type !== 'martyr' ? (run.fight.fallOrder || []).findLast(mark => mark.id === p.id)?.toll || 0 : 0;
           const badge = !p.alive ? (due ? `<span class="pc-chalk due ${ledger?.covered.includes(p.id) ? 'paid' : ''}" title="The tide’s due: ${due} sanity if it stays down">${due}</span>` : '') : p.revealed ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : p.mask ? `<span class="pc-badge">${spr('i_mask', '', '☺')}</span>` : '';
-          chips += chip(t, st, `piece:${p.id}`, `Your ${name}: ${!p.alive ? 'destroyed' : p.revealed ? 'seen by the horrors' : p.mask ? 'disguised' : 'hidden from them'}${isWitness(p.unit) ? ', witness pledged' : ''}`, badge + witnessPin(p.unit));
+          chips += chip(t, st, `piece:${p.id}`, `Your ${pieceLabel('player', p)}: ${!p.alive ? 'destroyed' : p.revealed ? 'seen by the horrors' : p.mask ? 'disguised' : 'hidden from them'}${isWitness(p.unit) ? ', witness pledged' : ''}`, badge + witnessPin(p.unit), p);
         }
       } else {
         // Theirs: the ones you have found, then the ones still hidden, then the fallen.
@@ -2810,7 +2820,7 @@
   // A role's rules on a card, without the "Rank 6." the art's corner and the title already show.
   const cardRules = t => C.rulesLine('player', t).replace(/^Rank \d+\. /, '');
   // A piece's art with its rank in the corner, as on the board.
-  const rankedArt = type => `${unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank">${INFO[type].rank}</span>` : ''}`;
+  const rankedArt = (type, p) => `${p ? pieceSpr('player', p) : unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank">${INFO[type].rank}</span>` : ''}`;
   /* One card. A card with choices (Teach's two abilities, a promotion's callings, the Works' refits) has a button
    * for each, data-id "index.choice"; the rest one button. `sold` marks a card already taken (the trader's sold,
    * the stair's taken). No details card opens over an offer: the card says all it needs. */
@@ -2818,10 +2828,10 @@
     let art, title, text = '', extra = '', choices = null, head, rarity = null;
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') {
-      art = rankedArt(o.type);
-      title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${INFO[o.type].rank})` : pl('player', o.type);
+      art = rankedArt(o.type, o);
+      title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${INFO[o.type].rank})` : pieceLabel('player', o);
       text = cardRules(o.type);
-      const q = (o.quirks || [])[0];
+      const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
       rarity = q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null;
       head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
       if (o.quirks && o.quirks.length) extra = quirkLines(o.quirks);
@@ -3160,12 +3170,14 @@
     if (modal.kind === 'expedition-details') {
       const id = modal.id, s = C.STARTS[id];
       const rules = [s.doctrine, s.signature, s.track].filter(Boolean);
+      let trapIndex = 0;
       body = `<h2 id="expedition-dialog-name" tabindex="-1">${esc(s.name)}</h2>
         <dl class="expedition-brief">${rules.map(r => `<div><dt>${esc(r.name)}${r.key ? ` (${esc(r.key)})` : ''}</dt><dd>${esc(r.text)}</dd></div>`).join('')}</dl>
         <p class="expedition-supplies">${s.units.length} starting pieces · Fields up to ${s.cap || C.CAP} · ${s.silver} silver · ${s.sanity} sanity</p>
         <ul class="expedition-roster" aria-label="Starting roster">${s.units.slice().sort(byRank).map(t => {
-          const role = s.names[t] || INFO[t].name || t;
-          return `<li title="${esc(role)}" aria-label="${esc(role)}">${unitSpr('player', t, '', id)}</li>`;
+          const spec = id === 'watch' && t === 'mine' ? C.QUIRKS[C.WATCH_TRAPS[trapIndex++ % C.WATCH_TRAPS.length]] : null;
+          const role = spec?.name || s.names[t] || INFO[t].name || t;
+          return `<li title="${esc(role)}" aria-label="${esc(role)}">${spec ? spr(spec.icon, '', 'T') : unitSpr('player', t, '', id)}</li>`;
         }).join('')}</ul>`;
     } else if (modal.kind === 'terror') {
       const id = modal.id, s = C.STARTS[id], open = Run.terrorOpen(meta, id), pick = Math.max(0, Math.min(open, modal.pick | 0));
@@ -3197,7 +3209,7 @@
         <button type="button" class="btn eld" data-act="witness-choose">Name a witness · ${page.stake} sanity</button></div>`;
     } else if (modal.kind === 'witness-piece') {
       const units = Run.witnessChoices(run, modal.shelf);
-      body = `<h2>Name a witness</h2><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="witness-name" data-id="${u.uid}">${unitSpr(u.admitted ? 'enemy' : 'player', u.type)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
+      body = `<h2>Name a witness</h2><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="witness-name" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
     } else if (modal.kind === 'pact') {
       const item = C.PACTS[modal.id], count = Run.pactCount(run, modal.id);
       body = `<h2>${spr(item.icon, '', '')} ${esc(item.name)}</h2><p>${esc(count > 1 ? item.stack.line(count) : item.text)}</p><p>${count * item.upkeep} sanity at each stair.</p>`;
@@ -3417,13 +3429,13 @@
     } else if (modal.kind === 'trap-fit') {
       const u = modal.uid && run.army.find(x => x.uid === modal.uid);
       if (u) {
-        body = `<h2>Refit your ${esc(pl('player', u.type))}</h2><p class="muted">${run.trapParts || 0} salvage parts.</p>
+        body = `<h2>Refit your ${esc(pieceLabel('player', u))}</h2><p class="muted">${run.trapParts || 0} salvage parts.</p>
           <div class="roster">${Object.entries(Run.TRAP_FITTINGS).map(([w, F]) => { const why = Run.trapFitWhy(run, u.uid, w); return `<button type="button" class="unit-chip" data-act="trap-fit" data-id="${w}" ${why ? 'disabled' : ''}>${spr(C.RULE_ICON.layLine, '', '*')}<span><b>${esc(F.name)}</b> · ${F.cost} salvage<br><span class="muted">${esc(why || F.text)}</span></span></button>`; }).join('')}</div>
           <div class="row"><button type="button" class="btn ghost" data-act="trap-fit-pick">Another trap</button></div>`;
       } else {
         const list = run.army.filter(x => x.type === 'mine').sort(byUnit);
         body = `<h2>Which trap?</h2><p class="muted">${run.trapParts || 0} salvage parts.</p>
-          <div class="roster">${paged(list.map(v => { const ok = Object.keys(Run.TRAP_FITTINGS).some(w => !Run.trapFitWhy(run, v.uid, w)); return `<button type="button" class="unit-chip" data-act="trap-fit-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${ok ? '' : 'disabled'}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b><br><span class="muted">${esc(ok ? unitNote(v) || 'No abilities' : 'Nothing it can take now')}</span></span></button>`; }))}</div>`;
+          <div class="roster">${paged(list.map(v => { const ok = Object.keys(Run.TRAP_FITTINGS).some(w => !Run.trapFitWhy(run, v.uid, w)); return `<button type="button" class="unit-chip" data-act="trap-fit-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${ok ? '' : 'disabled'}>${pieceSpr('player', v)}<span><b>${esc(pieceLabel('player', v))}</b><br><span class="muted">${esc(ok ? unitNote(v) || 'No abilities' : 'Nothing it can take now')}</span></span></button>`; }))}</div>`;
       }
     } else if (modal.kind === 'retrain') {
       const list = run.army.filter(u => C.RETRAIN[u.type]).sort(byUnit);
@@ -3468,11 +3480,11 @@
   function tipHead(cls, art, title, sub) {
     return `<div class="tip-head"><span class="tile ${cls}">${art}</span><div><b>${title}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div></div>`;
   }
-  const sideWord = (side, t) => (side === 'player' ? 'Yours' : 'A horror') + (INFO[t].mover ? ` · rank ${INFO[t].rank}` : ` · ${kindWord(t, side === 'player' ? 'player' : 'enemy')}`);
+  const sideWord = (side, t, p) => (side === 'player' ? 'Yours' : 'A horror') + (INFO[t].mover ? ` · rank ${INFO[t].rank}` : ` · ${kindWord(t, side, p)}`);
   // A master's doctrine line, on the card of a horror kind it changes.
   const typeRuled = t => { const g = game(); return g && C.doctrineTypes(g.mods.enemy).indexOf(t) >= 0 ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${C.doctrineLines(g.mods.enemy).map(esc).join(' ')}</p>` : ''; };
-  function typeTip(side, t, extra) {
-    return tipHead(side === 'player' ? 'you' : 'foe', unitSpr(side, t), esc(pl(side, t)), sideWord(side, t)) + rulesList(side, t) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
+  function typeTip(side, t, extra, p) {
+    return tipHead(side === 'player' ? 'you' : 'foe', p ? pieceSpr(side, p) : unitSpr(side, t), esc(p ? pieceLabel(side, p) : pl(side, t)), sideWord(side, t, p)) + rulesList(side, t, p?.quirks) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
   }
   /* The one line a relic card adds to its rule: a Standing Order replaces the one you hold. What a relic works with
    * or against is left for the player to find out (owner, 1 Dec 2026); the data stays for the bot (relicWorth). */
@@ -3515,10 +3527,10 @@
   }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
-    return typeTip(u.admitted ? 'enemy' : 'player', u.type, `${quirkLines(u.quirks)}${fallsLine(u.type, u.quirks, u.admitted)}<p class="tip-kills">${kills(u, p)}</p>`);
+    return typeTip(u.admitted ? 'enemy' : 'player', u.type, `${quirkLines(u.quirks)}${fallsLine(u.type, u.quirks, u.admitted)}<p class="tip-kills">${kills(u, p)}</p>`, u);
   }
   function offerTip(o) {
-    if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>');
+    if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>', o);
     if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>` + relicOffered(o.id) + relicNotes(o.id); }
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
@@ -3555,8 +3567,8 @@
         const b = enemyBelief().pieces[p.id];
         if (b) belief = `<div class="tip-sub">What the horrors think it is</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0.005).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(nm('player', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
       }
-      return tipHead('you', unitSpr('player', p.type), 'Your ' + esc(pl('player', p.type)), `On ${where} · ${INFO[p.type].mover ? 'rank ' + INFO[p.type].rank : kindWord(p.type, 'player')}`)
-        + rulesList('player', p.type) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type, p.quirks, p.admitted) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
+      return tipHead('you', pieceSpr('player', p), 'Your ' + esc(pieceLabel('player', p)), `On ${where} · ${INFO[p.type].mover ? 'rank ' + INFO[p.type].rank : kindWord(p.type, 'player', p)}`)
+        + rulesList('player', p.type, p.quirks) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type, p.quirks, p.admitted) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
     }
     if (p.revealed || g.phase === 'over') return typeTip('enemy', p.type, `<ul class="facts"><li>${p.revealed ? 'Revealed' : 'Never revealed during the fight'}, on ${where}.</li></ul>${attackTip(p, null)}`);
     const mode = deduceMode(), b = playerBelief().pieces[p.id];
@@ -3604,7 +3616,7 @@
     if (p.alive && p.r != null) return cellTip(p.r, p.c);
     if (p.owner === 'player') {
       const u = unitOf(p);
-      return typeTip('player', p.type, `${quirkLines(p.quirks)}<ul class="facts"><li>Destroyed in this fight. Every piece recovers after a fight.</li></ul><p class="tip-kills">${kills(u, p)}</p>`);
+      return typeTip('player', p.type, `${quirkLines(p.quirks)}<ul class="facts"><li>Destroyed in this fight. Every piece recovers after a fight.</li></ul><p class="tip-kills">${kills(u, p)}</p>`, p);
     }
     return typeTip('enemy', p.type, '<ul class="facts"><li>Destroyed.</li></ul>');
   }

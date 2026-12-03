@@ -23,13 +23,16 @@
   const { Content, Engine, Sprites } = FD;
   const roster = document.querySelector('.roster');
   Content.setParty('watch');
-  for (const type of Engine.TYPES) {
+  const entries = Engine.TYPES.flatMap(type => type === 'mine'
+    ? Content.WATCH_TRAPS.map(id => [Content.QUIRKS[id].name, Content.QUIRKS[id].icon])
+    : [[Content.name('player', type), 'pp_watch_' + type]]);
+  for (const [name, id] of entries) {
     const figure = document.createElement('figure');
     const sprite = document.createElement('img');
-    sprite.src = Sprites.url('pp_watch_' + type);
+    sprite.src = Sprites.url(id);
     sprite.alt = '';
     const caption = document.createElement('figcaption');
-    caption.textContent = Content.name('player', type);
+    caption.textContent = name;
     figure.append(sprite, caption);
     roster.append(figure);
   }

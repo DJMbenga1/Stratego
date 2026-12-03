@@ -373,6 +373,8 @@ function playExpedition(id, seed) {
   else if (id === 'order') s.sanity = { n: 36, max: 44 };
   if (id === 'burglars') { s.mods.player.buyoff = 1; s.silver = 80; }
   if (id === 'kennel') s.mods.player.stackMax = 3;
+  if (pm.layLine) s.pieces.filter(p => p.owner === 'player' && p.type === 'mine')
+    .forEach((p, i) => p.quirks.push(C.WATCH_TRAPS[i % C.WATCH_TRAPS.length]));
   Engine.startBattle(s);
   if (pm.layLine) { s.memo.player = s.memo.player || {}; s.memo.player.trapBag = 3; }
   const used = {};
@@ -834,7 +836,9 @@ test('Watch: lay trap spends salvage from the bag', () => {
   assert.ok(step, 'lay-trap step');
   Engine.applyMove(s, step);
   assert.equal(s.memo.player.trapBag, 0);
-  assert.ok(s.pieces.some(p => p.type === 'mine' && p.r === 6 && p.c === 4));
+  const trap = Engine.pieceAt(s, 6, 4);
+  assert.equal(C.watchTrap(trap), 'bellSnare');
+  assert.ok(trap.revealed);
 });
 
 test('Watch: Draw the Wire destroys a horror on the line', () => {
@@ -935,7 +939,7 @@ test('Watch: portable traps stay spent after a win, and Trapworks spends the sam
   const trap = run.army.find(p => p.type === 'mine');
   assert.ok(Run.trapFit(run, trap.uid, 'creeping'));
   assert.equal(run.trapParts, 0);
-  assert.deepEqual(trap.quirks, ['creeping']);
+  assert.deepEqual(trap.quirks, ['bellSnare', 'creeping']);
   assert.equal(Run.trapFit(run, trap.uid, 'barbed'), null);
 });
 
@@ -957,4 +961,66 @@ test('Watch: expedition events trade sanity for supplies and salvage for a recru
   assert.equal(run.trapParts, 3);
   assert.equal(run.army.at(-1).type, 'major');
   assert.deepEqual(run.army.at(-1).quirks, ['steady']);
+});
+
+test('Watch: a Bell Snare marks nearby ranks after a kill and shares one scan with Tripwire', () => {
+  for (const tripwire of [0, 2]) {
+    const s = hand([['mine', 6, 2], ['major', 7, 3], ['banner', 7, 7]],
+      [['runner', 5, 2], ['major', 5, 3], ['assassin', 5, 1], ['banner', 0, 7]],
+      { player: { layLine: true, tripwire } });
+    byId(s, 'p0').quirks = ['bellSnare'];
+    s.turn = 'enemy';
+    const ev = enemyMove(s, 'e0', 6, 2);
+    const scans = ev.fired.filter(x => x.rule === 'bellSnare' || x.rule === 'tripwire');
+    assert.equal(scans.length, 1);
+    assert.equal(scans[0].rule, tripwire ? 'tripwire' : 'bellSnare');
+    assert.deepEqual(scans[0].ids, ['e0', 'e1', 'e2']);
+    assert.ok(s.facts.player.e1.includes('sapper'));
+    assert.ok(s.facts.player.e2.includes('major'));
+    assert.equal(marksTrue(s), null);
+  }
+});
+
+test('Watch: a Drop Grate spends one move, exposes itself and carries its wire', () => {
+  const s = hand([['mine', 6, 2], ['mine', 6, 5], ['major', 7, 3], ['banner', 7, 7]],
+    [['runner', 0, 1], ['banner', 0, 7]], { player: { layLine: true, drawWire: true } });
+  const grate = byId(s, 'p0');
+  grate.quirks = ['dropGrate'];
+  byId(s, 'p1').quirks = ['bellSnare'];
+  s.phase = 'deploy';
+  Engine.startBattle(s);
+  assert.equal(grate.moveOnce, 1);
+  assert.equal(byId(s, 'p1').moveOnce, 0);
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { by: 'p0', at: 'p1' }));
+  Engine.applyMove(s, Engine.movesFor(s, grate).find(m => m.r === 6 && m.c === 1));
+  assert.ok(grate.revealed);
+  assert.equal(grate.moveOnce, 0);
+  assert.deepEqual(Engine.movesFor(s, grate), []);
+  assert.deepEqual(Engine.wireCells(s, 'player'), [[6, 2], [6, 3], [6, 4]]);
+
+  const hidden = hand([['mine', 6, 2], ['major', 7, 3], ['banner', 7, 7]],
+    [['runner', 0, 1], ['banner', 0, 7]], { player: { layLine: true } });
+  byId(hidden, 'p0').quirks = ['dropGrate', 'creeping'];
+  hidden.phase = 'deploy';
+  Engine.startBattle(hidden);
+  assert.equal(byId(hidden, 'p0').moveOnce, 2);
+  assert.ok(!byId(hidden, 'p0').revealed);
+  Engine.applyMove(hidden, { pieceId: 'p0', r: 6, c: 1 });
+  assert.ok(view(hidden, 'enemy').pieces.find(p => p.id === 'p0').revealed);
+  assert.equal(byId(hidden, 'p0').moveOnce, 1);
+  assert.equal(marksTrue(hidden), null);
+});
+
+test('Watch: the two trap kits survive save reloads and old rosters pick up both', () => {
+  const run = fresh(3, 'watch');
+  const traps = run.army.filter(u => u.type === 'mine');
+  const expected = ['bellSnare', 'dropGrate', 'bellSnare', 'dropGrate', 'bellSnare', 'dropGrate'];
+  assert.deepEqual(traps.map(C.watchTrap), expected);
+  for (const trap of traps) trap.quirks = ['barbed'];
+  Run.sanitize(run);
+  Run.sanitize(run);
+  assert.deepEqual(traps.map(C.watchTrap), expected);
+  assert.ok(traps.every(u => u.quirks.length === 2 && u.quirks.includes('barbed')));
+  const offer = Run.newcomer(run, 'mine', 0);
+  assert.ok(C.WATCH_TRAPS.includes(C.watchTrap(offer)));
 });

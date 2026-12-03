@@ -1,10 +1,17 @@
 # Wrenhaven Watch
 
-The eighth expedition unlocks on reaching Floor VI. It fields up to 14 pieces plus the Lullaby and starts with six Man-traps and two salvage.
+The eighth expedition unlocks on reaching Floor VI. It fields up to 14 pieces plus the Lullaby and starts with three Bell Snares, three Drop Grates, and two salvage.
+
+## Traps
+
+- **Bell Snare.** When it destroys an attacker, it tells you which hidden horrors beside the attacker's starting square are rank 4 or higher. The Tripwire relic and Warden use the same comparison. The largest available radius applies once.
+- **Drop Grate.** Once a fight, slide it one square onto an empty space. Moving reveals it to the horrors. A Creeping refit adds an extra step.
+
+Both count as traps for attacks, vaulting, Draw the Wire, and salvage. The horrors can clear either with a 3 unless another rule changes the fight.
 
 ## The line advances
 
-- Toggle **Lay behind**, then make a one-square step. The mover leaves a visible Man-trap on the square it left and spends one salvage. The toggle resets after a trap is laid.
+- Toggle **Lay behind**, then make a one-square step. The mover leaves a visible Bell Snare on the square it left and spends one salvage. The toggle resets after a trap is laid.
 - A mover can vault a friendly trap to strike the horror immediately beyond it. Resolve the attack normally. A vault can capture the Volume.
 
 ## Draw the Wire (G)
