@@ -215,7 +215,7 @@ After a master you go straight down to the next floor: no free pieces follow you
 
 ## Relics and events
 
-40 relics in Wrenhaven's world: the Borrowed Face you start with (disguises), 34 rules dealt as cards (14 common, 10 uncommon, 8 rare and 2 legendary, Shell Game and Walking Wards; more come in later passes) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Flanders Medal (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Fourteen events drawn from the house.
+45 relics in Wrenhaven's world: the Borrowed Face you start with (disguises), 39 rules dealt as cards (15 common, 13 uncommon, 9 rare and 2 legendary, Shell Game and Walking Wards) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Flanders Medal (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Fourteen events drawn from the house.
 
 The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without naming a piece:
 | Relic | Rarity | Rule |
@@ -231,6 +231,15 @@ The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without
 | Vengeance | uncommon | When one of your 5s, 6s or 7s is destroyed, on your next turn one of your pieces that stood beside it may move twice (the pieces are lit). A second officer falling before then only adds its neighbours; held more than once, the avenger moves once more a copy. |
 
 Prodding Rod, Soft Shoes and Pincer are tools: Prodding Rod is the first action that costs the turn; Soft Shoes and Pincer are public rules the horrors read as you do (their pencil marks on you stay exact, their odds count your anvil). Forced March, Conscription and Vengeance are tempo: every extra move is an ordinary one-square move both sides watch, and the horrors count a double move two squares off as a threat.
+
+Mobility and composition (`docs/ROGUELIKE.md`, pass 7). Human Wave and Professional Army are Standing Orders: you hold one, and taking the other replaces it.
+| Relic | Rarity | Rule |
+| --- | --- | --- |
+| Pinning Fire | common | A horror with your pieces on two opposite sides of it may only attack those two. A side whose only moves are those attacks may **Pass** (B). Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer cannot be pinned. |
+| Breakthrough | uncommon | Twice a fight, a piece that destroys a horror by attacking may step one square onto an empty square, or **Stay** (Z). A piece that steps stays face up. |
+| Chain of Command | uncommon | Three times a fight, a kill lets another of your pieces that has not moved go at once. That move may attack only a revealed horror, never the Volume. Three moves in one turn at one copy. |
+| Human Wave | rare, a Standing Order | Two places past your usual line. Only a 1 or a 2 may stand in them, never a trap. The horrors answer every piece you field. |
+| Professional Army | uncommon, a Standing Order | Field 10 or fewer besides your Lullaby, and three times a fight a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. |
 
 Deception (`docs/ROGUELIKE.md`, pass 5) hides what the horrors have seen, and never lies to their pencil marks (or yours, when a master holds it):
 | Relic | Rarity | Rule |

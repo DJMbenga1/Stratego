@@ -84,7 +84,7 @@
     think: () => 'From the Floor II master and the Floor IV fights on, the horrors look ahead, using only what they have seen of your pieces. Hide what matters; show what misleads.',
     hunting: () => `When the report says "The horrors begin to hunt.", they think they have narrowed down your ${P('banner')}, or they are behind with the turns running out. Guard it, or let them strike a decoy. "The horrors hold what they have." means they are ahead near the limit and will draw home.`,
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
-    lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Press Arrange (R) to place your lineup.`,
+    lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces, and your ${P('banner')}.${Run.waveOf(run) ? ` Human Wave: two of those places take ranks 1 to ${Run.waveOf(run).rank}, never a trap.` : ''} The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Press Arrange (R) to place your lineup.`,
     roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Your setup is remembered for the next fight. Press Start fight (F) when ready.`,
     battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
@@ -991,6 +991,8 @@
       // A draw-back is told by the clash itself; the line carries the rule's icon (the Lantern, say).
       const { text, cls } = describeClash(ev), by = clashByLines(ev), w = fired.find(e => e.data && e.data.kind === 'withdraw');
       items.push(line([text, ...by].join(' ') + note, 'reveal', cls, w ? { icon: C.ruleIcon(w.rule, w.side, run.relics), rule: w.rule } : null));
+    } else if (ev.pass) {
+      items.push(line(ev.side === 'player' ? 'You pass.' : 'The horrors pass.', 'other'));
     } else {
       const taught = ev.side === 'enemy' && !ev.wasRevealed && (ev.far || ev.firstMove) && deduceMode() !== 'off';
       items.push(line(describeMove(ev) + note, taught ? 'fact' : 'other'));
@@ -1833,7 +1835,8 @@
     let hint = '';
     if (ui.luSel) hint = 'Now the piece it replaces.';
     else if (why) hint = why;
-    return { hint: hint ? `<span class="hint warn">${esc(hint)}</span>` : '', extra: '',
+    const pa = !why && Run.effCount(run, 'professional_army') && run.fight.lineup.length > 10 ? 'Professional Army: field 10 or fewer' : '';
+    return { hint: (hint || pa) ? `<span class="hint ${hint ? 'warn' : ''}">${esc(hint || pa)}</span>` : '', extra: '',
       buttons: `${run.fight.game ? '<button type="button" class="btn ghost" data-act="lineup-cancel">Cancel</button>' : ''}<button type="button" class="btn" data-act="lock" ${why ? 'disabled' : ''}>Arrange</button>` };
   }
   /* The army columns in the lineup step: yours as the lineup stands, theirs as that lineup would meet them, by rank
@@ -2224,6 +2227,7 @@
     const bt = 1.3 + h * .9;
     let st = `--d:${(-((performance.now() / 1000 + h * 3) % bt)).toFixed(2)}s;--bt:${bt.toFixed(2)}s`;
     if (p.owner === 'enemy' && h > .5 && !settings.frames) extra.push('mir');
+    if (Engine.pinOf(g, p)) extra.push('pinned');
     if (ui.slide && ui.slide.id === p.id) {
       const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc);
       extra.push('slide');
@@ -2381,7 +2385,7 @@
       const m = g.mods.player, uses = (g.uses && g.uses.player) || {}, ex = g.extra && g.extra.player;
       for (const A of Object.values(Engine.ACTIONS)) {
         // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
-        if (A.id === 'rite' || A.kind === 'deploy' || (A.id === 'standDown' ? !(myTurn && Engine.canAction(g, 'player', 'standDown')) : !Engine.actionHeld(g, 'player', A.id))) continue;
+        if (A.id === 'rite' || A.kind === 'deploy' || ((A.id === 'standDown' || A.id === 'stay') ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
         const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
         keys.push(key);
         const k = key ? ` data-k="${key}"` : '';
@@ -2474,7 +2478,13 @@
     if (g.phase === 'battle' && g.turn === 'player') {
       const ex = g.extra && g.extra.player;
       if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `Vengeance: your ${nm('player', a.type)} moves again.`; }
+      else if (ex && ex.armed && ex.src === 'breakthrough') hint = ex.thenChain ? 'Breakthrough: step one square, or stay (Z). Chain of Command still comes after.' : 'Breakthrough: step one square onto an empty square, or stay (Z).';
+      else if (ex && ex.armed && ex.src === 'chain') hint = 'Chain of Command: move a piece that has not moved. It may attack only a revealed horror, never the Volume.';
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
+      if (Engine.legalMoves(g, 'player').some(m => m.pass)) {
+        hint = hint || 'Pinned: the only attacks are on the pieces that hold you. Pass (B) waits.';
+        acts.push(`<button type="button" class="btn eld" data-act="pass" data-k="B">Pass</button>`);
+      }
     }
     const action = acts.join('');
     return { hint: hint ? `<span class="hint">${hint}</span>` : '', buttons: action, extra: '' };
@@ -3224,7 +3234,9 @@
           <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle (under the Twin Glass a bottle cracks first, and breaks when it has saved as many fights as the Glass counts it), and each bottle the trader sells after the first costs half as much again. A relic or ability held more than once shows its count on its icon or its name (x2), and its card says what that count does.</li>
           <li>${spr('r_twinglass', '', '')} ${spr('r_press', '', '')} <b>Two rare relics double.</b> The Twin Glass counts every other relic you carry twice, the Copying Press among them; the Copying Press counts every ability on your pieces twice, but never the Marked curse. A second of either doubles again (four times, then eight), and one Glass with one Press counts your abilities four times. Neither doubles your expedition’s doctrine or a price paid for each use. A count a doubler raised shows in violet, and the card says how many you hold.</li>
           <li><b>How copies add.</b> A once-a-fight relic or ability is used once more a fight for each copy. A reach grows a square a copy (Final Transmission, Tripwire, Captured Orders, the Prodding Rod, Soft Shoes, the Pincer, Shell Game, Chalk in the Pocket). Ties go to the strongest single claim: Steady held twice beats a piece that wins ties once, and two different claims do not add. Ironclad held twice needs a piece two ranks higher to destroy it; Giant-killer and Dynamite held more reach lower ranks; Grudge held more takes down an Ironclad killer. Barbed held twice stands when a piece clears it, and the clearer falls. Lit Corners, the Catalogue, the Planchette, the Hand Mirror, Shade and the Marked curse climb a ladder, one rung a copy, as each card says.</li>
-          <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li></ul>
+          <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Breakthrough and Chain of Command, held twice, may be stood down the same way. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li>
+          <li><b>Stay (Z).</b> Breakthrough’s step is a choice: step one square onto an empty square, or stay. The piece that steps stays face up.</li>
+          <li><b>Pass (B).</b> Pinning Fire holds a piece between two of the other side’s. When a side can only attack the pieces that pin it, it may pass. Two passes in a row end the fight.</li></ul>
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>How the horrors play</h3>
@@ -3813,12 +3825,13 @@
       case 'expedition-details':
         modal = { kind: act, id }; render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
       case 'wake-ok': return wakeDone();
+      case 'pass': return playerMove({ pass: true });
       case 'forward': case 'action': {
         const aid = act === 'forward' ? 'forward' : id, A = Engine.ACTIONS[aid];
         const before = snapshot();
         const ev = Run.useAction(run, aid, null);
         // An action that uses the turn (Stand down) hands it to the horrors, as a move does.
-        if (ev && A && A.kind === 'turn') {
+        if (ev && A && (A.kind === 'turn' || (game().phase === 'battle' && game().turn === 'enemy') || game().phase === 'over')) {
           const gm = game();
           ui.sel = null;
           if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;

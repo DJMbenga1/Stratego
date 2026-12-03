@@ -1283,6 +1283,7 @@
       return h;
     }
     function score(m) {
+      if (m.pass) return 0;
       const p = byId.get(m.pieceId);
       const pv = val(p.type, me);
       const noise = opts.noise === false ? 0 : (rng() - 0.5) * (P ? P.noise : 0.3);
@@ -1584,6 +1585,8 @@
     opts = opts || {};
     // Stand down (docs/STACKING.md 7.8): an extra move a stacked count armed is refused when no move under its lock
     // scores above standing still (opts.standDown false: the caller weighs it itself).
+    const stay = opts.standDown === false ? null : chooseStay(view, opts);
+    if (stay) return stay;
     const sd = opts.standDown === false ? null : chooseStandDown(view, opts);
     if (sd) return sd;
     // opts.trade === false: the caller weighs trades itself (the playtest bot's search).
@@ -1617,6 +1620,12 @@
 
   /* Stand down, from the view alone: when an extra move that may be refused is armed and every move its lock allows
    * scores below standing still (0: the move scores are each what it changes). Returns { id, target } or null. */
+  function chooseStay(view, opts) {
+    const A = Engine.ACTIONS.stay, me = view.side;
+    if (!A || !A.canUse(view, me)) return null;
+    const scored = scoreMoves(view, Object.assign({}, opts, { noise: false }));
+    return scored.length && scored.some(x => x.s > 0) ? null : { id: 'stay', target: null };
+  }
   function chooseStandDown(view, opts) {
     const A = Engine.ACTIONS.standDown, me = view.side;
     if (!A || !A.canUse(view, me)) return null;

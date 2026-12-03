@@ -618,6 +618,7 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 .piece.foe.unveiled .spr { opacity: .8; }
 /* The selected piece lifts off the board, and brass brackets breathe round it. */
 .piece.selected { transform: translateY(-6px); z-index: 6; }
+.piece.pinned { outline: 2px solid #be963c; outline-offset: -4px; }
 .piece.selected::before { content: ''; position: absolute; left: 2px; right: -2px; bottom: -14px; height: 6px; background: rgba(4, 3, 8, .5); z-index: -1; }
 .piece.selected::after {
   content: ''; position: absolute; inset: -12px -14px -18px -12px; pointer-events: none;

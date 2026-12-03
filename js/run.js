@@ -1234,15 +1234,37 @@
     for (const [t, k] of Object.entries(army)) if (INFO[t] && INFO[t].mover) n += typeStrength(t) * k;
     return n;
   }
+  // Human Wave (docs/ROGUELIKE.md 32): two places past the expedition's own line. They admit ranks 1 to n+1, never a trap.
+  // The two places stay two however many copies are held (docs/STACKING.md). The old "at most two 6s and 7s" is not a rule.
+  function waveOf(run) {
+    const n = run && run.mode === 'run' ? effCount(run, 'human_wave') : 0;
+    if (!n) return null;
+    return { places: 2, rank: Math.min(7, n + 1) };
+  }
+  function waveOk(u, w) {
+    const I = u && INFO[u.type];
+    return !!(w && I && I.mover && u.type !== 'mine' && I.rank >= 1 && I.rank <= w.rank);
+  }
   // Each expedition fields its own number (docs/EXPEDITIONS.md: the Kennel up to 20, the Works 10); C.CAP otherwise.
-  const fieldCap = run => run && run.mode === 'run'
-    ? ((C.STARTS[run.startId] && C.STARTS[run.startId].cap) || C.CAP) + pactCount(run, 'longTable') : C.CAP;
+  const fieldCap = run => {
+    const base = run && run.mode === 'run'
+      ? ((C.STARTS[run.startId] && C.STARTS[run.startId].cap) || C.CAP) + pactCount(run, 'longTable') : C.CAP;
+    const w = waveOf(run);
+    return base + (w ? w.places : 0);
+  };
   // The pieces that set up on the board (its deploy squares, less the Volume's); a larger field waits in the kennel.
   const boardRoom = act => capacity(act || 1) - 1;
   // The strongest lineup the roster can field: its heaviest fieldCap pieces.
   function strongestStrength(run, ords) {
     const army = composition(run.army);
-    return run.army.map(u => unitStrength(u, ords, army)).sort((a, b) => b - a).slice(0, fieldCap(run)).reduce((a, b) => a + b, 0);
+    const all = run.army.map(u => ({ u, s: unitStrength(u, ords, army) })).sort((a, b) => b.s - a.s);
+    const w = waveOf(run);
+    if (!w) return all.slice(0, fieldCap(run)).reduce((a, b) => a + b.s, 0);
+    const base = fieldCap(run) - w.places;
+    const picked = all.slice(0, base);
+    const taken = new Set(picked.map(x => x.u));
+    const extra = all.filter(x => !taken.has(x.u) && waveOk(x.u, w)).slice(0, w.places);
+    return picked.concat(extra).reduce((a, b) => a + b.s, 0);
   }
   // The strength a master's ordeals take off its host (docs/ORDEALS.md 2.5: ease, hidden).
   const ordealEase = ords => (ords || []).reduce((a, o) => a + ((C.ORDEALS[o.id] && C.ORDEALS[o.id].ease) || 0), 0);
@@ -1283,7 +1305,12 @@
       const hasTrap = out.some(uid => run.army.find(u => u.uid === uid).type === 'mine');
       const trap = bench.find(u => u.type === 'mine');
       if (!hasTrap && trap) { out.push(trap.uid); bench.splice(bench.indexOf(trap), 1); }
-      while (out.length < size && bench.length) out.push(bench.shift().uid);
+      const w = waveOf(run), base = w ? fieldCap(run) - w.places : size;
+      while (out.length < size && bench.length) {
+        const i = w && out.length >= base ? bench.findIndex(u => waveOk(u, w)) : 0;
+        if (i < 0) break;
+        out.push(bench.splice(i, 1)[0].uid);
+      }
     }
     return out;
   }
@@ -1551,6 +1578,11 @@
     if (!unit || f.lineup.indexOf(uid) >= 0) return 'Not on the bench.';
     if (relapses(run, unit)) return 'Relapsed to the host.';
     if (f.lineup.length >= fieldCap(run)) return `${f.lineup.length} of ${fieldCap(run)}: take one out first`;
+    const w = waveOf(run);
+    if (w && !waveOk(unit, w)) {
+      const heavy = unitsOf(run, f.lineup).filter(u => !waveOk(u, w)).length;
+      if (heavy >= fieldCap(run) - w.places) return `Human Wave: the extra places take ranks 1 to ${w.rank}, never a trap`;
+    }
     return null;
   }
   function benchAdd(run, uid) {
@@ -1585,6 +1617,8 @@
     const other = run.army.filter(u => u.transferred && !u.quirks.includes('manyJointed') && !relapses(run, u));
     if (units.filter(u => u.transferred && !u.quirks.includes('manyJointed')).length < Math.min(fieldCap(run) - jointed, other.length)) return 'Field the patients who took Transference.';
     if (units.length > fieldCap(run)) return `${units.length} of ${fieldCap(run)}: take one out first`;
+    const w = waveOf(run);
+    if (w && units.filter(u => !waveOk(u, w)).length > fieldCap(run) - w.places) return `Human Wave: the extra places take ranks 1 to ${w.rank}, never a trap`;
     if (!units.some(u => INFO[u.type].mover)) return 'Field at least one piece that moves.';
     return null;
   }
@@ -1596,6 +1630,10 @@
     // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
     // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
     const pmods = Object.assign({}, fx.mods);
+    // Professional Army: the pool exists only when the locked lineup is 10 or fewer besides the Lullaby.
+    const pa = Engine.copies(pmods, 'professionalArmy');
+    delete pmods.professionalArmy;
+    if (pa && units.length <= 10) pmods.armyWithdraw = 3 * pa;
     const raises = (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0);
     if (raises) pmods.raise = raises;
     if (fx.run.caseFiles) {
@@ -3469,6 +3507,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo,
-    fieldCap, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, VETERAN_AT,
+    fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, VETERAN_AT,
   };
 });

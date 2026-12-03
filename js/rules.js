@@ -116,6 +116,21 @@
         return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', pool: true, left: u.anyWithdraw } };
       },
     });
+    /* Professional Army (docs/ROGUELIKE.md 33): a pool of 3n draw-backs when the lineup fields 10 or fewer. Run sets
+     * the pool at setup; here it is spent after a piece's own draw-backs and the free ones, before the Lantern,
+     * and never when a trap destroyed the piece. */
+    defineRule({
+      id: 'armyWithdraw',
+      uses: m => Engine.copies(m, 'armyWithdraw'),
+      drawsBack: (s, p, result) => INFO[p.type].mover && result !== 'both' && ((s.uses && s.uses[p.owner] && s.uses[p.owner].armyWithdraw) || 0) > 0,
+      rescue(s, ctx, side) {
+        if (ctx.result !== 'defender' || ctx.defender.type === 'mine') return null;
+        const u = s.uses[side];
+        if (!(u.armyWithdraw > 0)) return null;
+        u.armyWithdraw--;
+        return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', pool: true, army: true, left: u.armyWithdraw } };
+      },
+    });
     /* The Bull's-eye Lantern: every attack of the holder's that would lose draws back instead, all fight (not a
      * trade: lossOnly, above). The first each fight is free; each after it is paid for in sanity by the run (Run:
      * C.LANTERN_SANITY, from the entry's data.paid; a fight outside a run, or a side with no sanity, pays nothing).
@@ -1531,6 +1546,85 @@
         // shows a Fleet extra): standing it down is told to the holder only, and for the other side the turn simply
         // passes, as after a single run. A Vengeance chain is public, and so is refusing it.
         return src === 'fleet' ? { data: { kind: 'standDown', src }, seen: 'owner' } : { data: { kind: 'standDown', src } };
+      },
+    });
+
+    /* ---------- Roguelike pass 7: mobility (docs/ROGUELIKE.md 9, 24, 36) ----------
+     * Pinning is Engine.pinOf (positions only). Breakthrough and Chain of Command arm an extra move after a kill
+     * by attacking. Breakthrough resolves first: the step, then the chain, and the step is one square or Stay (Z). */
+    const emptyBeside = (s, p) => Engine.DIRS.some(([dr, dc]) => {
+      const r = p.r + dr, c = p.c + dc;
+      return Engine.inBounds(s, r, c) && !Engine.isLake(s, r, c) && !Engine.pieceAt(s, r, c);
+    });
+    const chainExtra = (s, side) => ({
+      lock: { not: (s.movedThisTurn[side] || []).slice() },
+      noHidden: true, noVolume: true, openTarget: true, src: 'chain',
+      standDown: Engine.copies(s.mods[side], 'chain') >= 2,
+    });
+    // The killer, when this side destroyed a piece by attacking and still stands.
+    const killerOf = (ctx, side) => {
+      if (!ctx || (ctx.cause && ctx.cause !== 'fight') || ctx.side !== side || !ctx.attacked) return null;
+      const k = ctx.killer;
+      if (!k || k.owner !== side || !k.alive) return null;
+      if (ctx.piece && ctx.piece.owner === side && ctx.piece !== k) return null;
+      return k;
+    };
+    defineRule({ id: 'pinningFire' });
+    defineRule({
+      id: 'breakthrough',
+      uses: m => 2 * Engine.copies(m, 'breakthrough'),
+      on: {
+        killed(s, ctx, side, fx) {
+          const k = killerOf(ctx, side);
+          if (!k || !((s.uses[side] || {}).breakthrough > 0) || !emptyBeside(s, k)) return;
+          const n = Engine.copies(s.mods[side], 'breakthrough');
+          fx.spend(side, 'breakthrough');
+          fx.arm(side, {
+            lock: { only: k.id }, noAttack: true, oneStep: true, src: 'breakthrough', stay: true,
+            standDown: n >= 2, thenChain: ((s.uses[side] || {}).chain || 0) > 0,
+          });
+          return { ids: [k.id], data: { kind: 'breakthrough', type: k.type } };
+        },
+      },
+    });
+    defineRule({
+      id: 'chain',
+      uses: m => 3 * Engine.copies(m, 'chain'),
+      on: {
+        killed(s, ctx, side, fx) {
+          const k = killerOf(ctx, side);
+          if (!k || !((s.uses[side] || {}).chain > 0)) return;
+          // Breakthrough takes this kill's extra move; the chain is armed after the step, or when the piece stays.
+          if (((s.uses[side] || {}).breakthrough || 0) > 0 && emptyBeside(s, k)) return;
+          fx.spend(side, 'chain');
+          fx.arm(side, chainExtra(s, side));
+          return { ids: [k.id], data: { kind: 'chain', type: k.type } };
+        },
+        afterMove(s, ctx, side, fx) {
+          const x = ctx.extra;
+          if (!x || x.src !== 'breakthrough' || !x.thenChain || ctx.side !== side) return;
+          if (!((s.uses[side] || {}).chain > 0)) return;
+          fx.spend(side, 'chain');
+          fx.arm(side, chainExtra(s, side));
+          return { ids: [ctx.mover.id], data: { kind: 'chain', after: true } };
+        },
+      },
+    });
+    // Stay (Z): decline Breakthrough's step. A chain that was waiting on that kill still comes.
+    defineAction({
+      id: 'stay', key: 'Z', kind: 'free',
+      held: () => false,
+      canUse: (view, side) => myTurn(view, side) && !!(view.extra[side] && view.extra[side].armed && view.extra[side].stay),
+      targets: () => [null],
+      apply(s, side) {
+        const x = s.extra[side];
+        s.extra[side] = null;
+        if (x && x.thenChain && (s.uses[side].chain || 0) > 0 && Engine.armExtra(s, side, chainExtra(s, side))) {
+          s.uses[side].chain--;
+          return { data: { kind: 'stay', chained: true } };
+        }
+        s.passTurn = side;
+        return { data: { kind: 'stay' } };
       },
     });
 

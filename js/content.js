@@ -102,6 +102,10 @@
     if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
     if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
     if (r >= 5 && MS.vengeance) out.push(`Vengeance: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
+    if (MS.breakthrough) out.push(`Breakthrough: ${times(2 * (MS.breakthrough || 1)).toLowerCase()} a fight, after it destroys ${yours ? 'a horror' : 'a piece of yours'} by attacking, it may step one square, or stay.`);
+    if (MS.chain) out.push(`Chain of Command: when a piece of ${yours ? 'yours' : 'theirs'} destroys ${yours ? 'a horror' : 'a piece of yours'} by attacking, another that has not moved may move at once, and may attack only a revealed piece, never the ${yours ? 'Volume' : 'Lullaby'}.`);
+    if (!yours && MS.pinningFire) out.push('Pinning Fire: with their pieces on two opposite sides of yours, that piece may only attack those two.');
+    if (yours && MS.armyWithdraw) out.push(`Professional Army: ${times(MS.armyWithdraw).toLowerCase()} a fight, shared, an attack that would lose draws back, unless a trap destroyed it.`);
     if (MS.counterintel) out.push(`Counterintelligence: once a fight, once it is revealed, it and an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares may go face down, traded or not, unseen.`);
     if (MS.shellGame) out.push(`Shell Game: when it is revealed without a fight, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece within two squares.`);
     if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer.`);
@@ -392,6 +396,47 @@
       howto: 'Vengeance: when your 5, 6 or 7 falls, on your next turn one piece that stood beside it may move twice.',
       links: { with: ['pincer', 'forced_march'], against: [] },
       mods: { vengeance: 1 } },
+    /* Roguelike pass 7 (docs/ROGUELIKE.md 9, 24, 32, 33, 36). Human Wave and Professional Army are Standing Orders:
+     * one at a time. The officer cap in the old Human Wave line is not a rule (no caps, 1 Dec 2026). */
+    pinning_fire:   { name: 'Pinning Fire', icon: 'r_pin', rarity: 'common', price: 65, tags: ['flank', 'swarm'],
+      stack: { kind: 'custom', max: 4, line: n => {
+        const k = Math.min(n, 4);
+        const bit = ['', 'orthogonal pairs pin, and a side of two movers or fewer is spared', 'diagonal pairs pin too, and only a side\'s last mover is spared', 'diagonal pairs pin too, and nobody is spared', 'diagonal pairs pin too, nobody is spared, and a pinned piece may not attack its pinners'][k];
+        return `Pinning Fire x${n}: ${bit}.`;
+      } },
+      text: 'A horror with your pieces on two opposite sides of it is pinned: it may only attack those two pieces. A side whose only moves are those attacks may pass. A side with two movers or fewer cannot be pinned. Two passes in a row end the fight.',
+      works: 'Pincer; Forced March; cheap pieces set on either side of a revealed 7.', against: 'A side with two movers or fewer, which cannot be pinned.',
+      howto: 'Pinning Fire: a horror between two of your pieces, left and right or in front and behind, may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight. A side with two movers or fewer is spared.',
+      links: { with: ['pincer', 'forced_march', 'u:martyr'], against: [] },
+      mods: { pinningFire: 1 } },
+    breakthrough:   { name: 'Breakthrough', icon: 'r_break', rarity: 'uncommon', price: 85, tags: ['tempo', 'elite'],
+      stack: { kind: 'add', line: n => `Breakthrough x${n}: ${times(2 * n)} a fight, a piece that destroys a horror by attacking may step on.` },
+      text: 'Twice a fight, after your piece destroys a horror by attacking, it may step one square to an empty square, or stay (Z). A piece that steps stays face up.',
+      works: 'Chain of Command (the step comes first); Pincer; a piece that should not stand where it struck.', against: 'Shade, which does not hide a piece that steps.',
+      howto: 'Breakthrough: twice a fight, a piece that destroys a horror by attacking may step one square onto an empty square, or stay (Z). A piece that steps stays face up. Held twice, the step may also be stood down (X).',
+      links: { with: ['chain_of_command', 'pincer'], against: ['q:shade'] },
+      mods: { breakthrough: 1 } },
+    chain_of_command: { name: 'Chain of Command', icon: 'r_chain', rarity: 'uncommon', price: 95, tags: ['tempo', 'flank'],
+      stack: { kind: 'add', line: n => `Chain of Command x${n}: ${countWord(3 * n)} links a fight, up to ${countWord(n + 2)} moves in one turn.` },
+      text: 'Three times a fight, when a piece of yours destroys a horror by attacking, another of your pieces that has not moved this turn may move at once. It may attack only a revealed horror, never the Volume. No more than three moves in one turn.',
+      works: 'Last Dispatch; Captured Orders; Breakthrough, which steps first.', against: 'A turn in which every other piece has already moved.',
+      howto: 'Chain of Command: three times a fight, a kill lets another of your pieces that has not moved go at once. That move may attack only a revealed horror, never the Volume. Three moves in one turn at one copy; each copy past the first allows one move more.',
+      links: { with: ['breakthrough', 'last_dispatch', 'captured_orders'], against: [] },
+      mods: { chain: 1 } },
+    human_wave:     { name: 'Human Wave', icon: 'r_wave', rarity: 'rare', price: 110, tags: ['swarm'], order: true,
+      stack: { kind: 'custom', max: 6, line: n => `Human Wave x${n}: two places beyond your usual line, open to your ${n + 1 >= 7 ? '1s through 7s' : n + 1 === 3 ? '1s, 2s and 3s' : n + 1 <= 2 ? '1s and 2s' : '1s through ' + (n + 1) + 's'}.` },
+      text: 'Two places beyond your usual line. Every piece in those places is a 1 or a 2, never a trap. The horrors still answer the strength of every piece you field.',
+      works: 'Conscription; Last Dispatch; Pinning Fire.', against: 'A roster with no 1s or 2s: the extra places stay empty.',
+      howto: 'Human Wave (a Standing Order): two places past your usual line, and only a 1 or a 2 may stand in them, never a trap. Another Standing Order replaces this one. The horrors answer every piece you field.',
+      links: { with: ['conscription', 'pinning_fire', 'last_dispatch'], against: [] },
+      mods: { humanWave: 1 } },
+    professional_army: { name: 'Professional Army', icon: 'r_army', rarity: 'uncommon', price: 80, tags: ['elite', 'attrition'], order: true,
+      stack: { kind: 'add', line: n => `Professional Army x${n}: field 10 or fewer, and ${countWord(3 * n)} times a fight a losing attack draws back.` },
+      text: 'When you field 10 pieces or fewer besides your Lullaby, three times a fight a losing attack draws back instead, unless a trap destroyed it.',
+      works: 'Breakthrough; Vengeance; a small field of strong pieces.', against: 'A lineup of 11 or more: the draw-backs do not apply, and the lineup says so.',
+      howto: 'Professional Army (a Standing Order): field 10 or fewer besides your Lullaby, and three times a fight a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing. Another Standing Order replaces this one.',
+      links: { with: ['breakthrough', 'vengeance'], against: [] },
+      mods: { professionalArmy: 1 } },
     /* Roguelike pass 5 (docs/ROGUELIKE.md 5): deception. Their rules are in js/rules.js (counterintel; Engine.trade)
      * and js/engine.js (falseColors in canMask) and js/deduce.js (opts.shownMay). */
     false_colors:   { name: 'False Colors', icon: 'r_colors', rarity: 'uncommon', price: 90, tags: ['deceive', 'trap'],
@@ -1670,6 +1715,7 @@
     }
     // Salt Circle: once it has held, the Lullaby is shown for the rest of the fight.
     if (id === 'salt_circle') return g.phase !== 'deploy' && g.uses && g.uses.player && g.uses.player.saltCircle === 0 ? ' (The circle has held: your Lullaby is shown.)' : '';
+    if (id === 'professional_army' && !Engine.copies(pm, 'armyWithdraw')) return ' (Field 10 or fewer for its draw-backs.)';
     if (id === 'scout_report') {
       const room = Engine.scoutRoom ? Engine.scoutRoom(g, 'player') : 0, n = Engine.scoutPicks ? Engine.scoutPicks(g, 'player').length : 0;
       return g.phase === 'deploy' ? ` (${n} of ${room} picked.)` : '';
@@ -1869,7 +1915,21 @@
   RULE_ICON.secondCatalogue = LORE.secondCatalogue.icon;
   RULE_NAMES.sellFace = BARGAINS.sellFace.name;
   RULE_ICON.sellFace = BARGAINS.sellFace.icon;
+  Object.assign(RULE_NAMES, {
+    pinningFire: 'Pinning Fire', breakthrough: 'Breakthrough', chain: 'Chain of Command',
+    humanWave: 'Human Wave', professionalArmy: 'Professional Army', armyWithdraw: 'Professional Army', stay: 'Stay',
+  });
+  Object.assign(RULE_ICON, {
+    pinningFire: 'r_pin', breakthrough: 'r_break', chain: 'r_chain', humanWave: 'r_wave', professionalArmy: 'r_army', armyWithdraw: 'r_army', stay: 'r_break',
+  });
   const RULE_TIPS = {
+    pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
+    breakthrough: 'Breakthrough: after a piece destroys an enemy by attacking, it may step one square to an empty square, or stay. A piece that steps stays face up. Twice a fight at one copy, and twice that again for each copy. Chain of Command, if you hold it, comes after the step.',
+    chain: 'Chain of Command: when a piece destroys an enemy by attacking, another piece that has not moved this turn may move at once. It may attack only a revealed piece, never the Volume. Three links a fight at one copy. One copy allows three moves in a turn; each copy past the first allows one more.',
+    humanWave: 'Human Wave, a Standing Order: two places past your usual line, open to your 1s and 2s (and one rank higher for each copy past the first), never a trap. The two places stay two. The horrors answer the strength of every piece you field. Taking another Standing Order replaces this one.',
+    professionalArmy: 'Professional Army, a Standing Order: field 10 or fewer besides your Lullaby, and three times a fight (three more for each copy) a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. Taking another Standing Order replaces this one.',
+    armyWithdraw: 'Professional Army: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
+    stay: 'Stay (Z): the piece does not take Breakthrough’s step. The turn passes, unless Chain of Command still has a move from that kill.',
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
     sapperWithdraw: 'Draw back (rank 3): every rank 3 piece of the side that holds this can draw back from one attack that goes wrong each fight, as a rank 2 seer does. Both pieces are still revealed.',
@@ -1964,7 +2024,11 @@
       raise: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} fallen ${nm(g, e.ids[0])} rises again, face down, on the back row.`,
     };
   })();
-  FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.withdraw;
+  FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
+  FIRED.pinningFire = (e, o) => e.side === o ? 'Pinning Fire: a horror is held between two of your pieces.' : 'Pinning Fire: one of your pieces is held between two of theirs.';
+  FIRED.breakthrough = (e, o) => e.side === o ? 'Breakthrough: your piece may step one square, or stay.' : 'Breakthrough: their piece may step one square.';
+  FIRED.chain = (e, o) => e.side === o ? 'Chain of Command: another of your pieces may move.' : 'Chain of Command: another of their pieces may move.';
+  FIRED.stay = (e, o) => e.data && e.data.chained ? (e.side === o ? 'Stay: the step is declined, and a piece of yours may still move.' : 'Stay: their step is declined.') : (e.side === o ? 'Stay: your piece holds.' : 'Stay: their piece holds.');
   // The ordeals (docs/ORDEALS.md): a gate that gives way (D-lapse), and the Turning Glass as it turns.
   const giveWayText = (verb, mine) => mine ? `The ${verb} gives way: none of your pieces could move, so this move is free of it. The horrors learn which of your hidden pieces could not move.`
     : `The ${verb} gives way: none of their pieces could move, so this move is free of it.`;
