@@ -28,20 +28,23 @@ test('every new map has a reachable Reading Room, with an alternate route', () =
   }
 });
 
-test('a lucid visit stocks six shelves; a sale and reroll use only sanity and leave the run dice alone', () => {
+test('a lucid visit stocks three shelves; a sale and general reroll use only sanity and leave the run dice alone', () => {
   const run = R.newRun({ seed: 28 }), { rngState, silver } = run;
   R.openReading(run);
-  assert.equal(run.pending.shelves.length, 6);
+  assert.equal(run.pending.shelves.length, 3);
   const cost = R.readingPrice(run, 0);
   run.sanity = cost;
   assert.equal(R.buyReading(run, 0), null);
   run.sanity = cost + 1;
   assert.ok(R.buyReading(run, 0));
   assert.equal(run.sanity, 1);
-  assert.equal(R.askReading(run, 0), false);
+  assert.equal(R.askReading(run), false);
   assert.equal(R.buyReading(run, 0), null);
   run.sanity = 3;
-  assert.ok(R.askReading(run, 1));
+  const before = run.pending.shelves.slice();
+  assert.ok(R.askReading(run));
+  assert.equal(run.pending.shelves[0], before[0], 'the sold shelf stays sold');
+  assert.notDeepEqual(run.pending.shelves.slice(1), before.slice(1));
   assert.equal(run.sanity, 1);
   assert.equal(run.rngState, rngState);
   assert.equal(run.silver, silver);
@@ -331,7 +334,7 @@ test('Broken shops offer only sales and a sold shelf cannot profit twice', () =>
   assert.ok(R.buyReading(run, 0));
   assert.equal(run.sanity, -price);
   assert.equal(R.buyReading(run, 0), null);
-  assert.equal(R.askReading(run, 0), false);
+  assert.equal(R.askReading(run), false);
 });
 
 test('sold hours lock the shortened clock against pacts and rites', () => {

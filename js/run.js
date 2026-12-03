@@ -25,11 +25,7 @@
     for (const [k, w] of entries) { roll -= w; if (roll <= 0) return k; }
     return entries[entries.length - 1][0];
   }
-  function shuffled(run, arr) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(run) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-    return a;
-  }
+  const shuffled = (run, arr) => shuffleWith(arr, rngOf(run));
   const range = (run, [a, b]) => a + Math.floor(rand(run) * (b - a + 1));
   const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? run.startId : null);
 
@@ -89,6 +85,14 @@
       clean(pend.then);
     };
     clean(run.pending);
+    if (run.screen === 'shop' && run.pending && !Array.isArray(run.pending.services)) {
+      const p = run.pending;
+      for (const [key, kind] of [['units', 'unit'], ['relics', 'relic'], ['provisions', 'provision']]) {
+        p[key] = (p[key] || []).filter((_, i) => !(p.sold || []).includes(kind + i));
+      }
+      const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'shop stock', run.act, run.pos));
+      run.pending = pickShopStock(run, p, rng);
+    }
     if (run.screen === 'find' && !(run.pending && Array.isArray(run.pending.find) && run.pending.find.length)) {
       const then = run.pending && run.pending.then;
       run.pending = then || null; run.screen = then ? 'reward' : 'map';
@@ -105,6 +109,11 @@
       run.bargains = Object.fromEntries(Object.keys(C.BOSS_POOL).flatMap(act => Array.isArray(run.bargains?.[act])
         ? [[act, run.bargains[act].filter(id => Object.hasOwn(C.BARGAINS, id))]] : []));
       if (run.screen === 'reading' && (!run.pending || !Array.isArray(run.pending.shelves))) openReading(run);
+      if (run.screen === 'reading' && run.pending.shelves.length > 3) {
+        const p = run.pending;
+        const keep = p.shelves.map((card, i) => card && !p.sold[i] ? i : -1).filter(i => i >= 0).slice(0, 3);
+        run.pending = { types: keep.map(i => p.types[i]), shelves: keep.map(i => p.shelves[i]), sold: [], rerolls: 0 };
+      }
       drawState(run);
       run.raresOffered = run.raresOffered.filter(okRelic);
       run.legendsOffered = run.legendsOffered.filter(id => typeof id === 'string');
@@ -902,7 +911,7 @@
     }
   }
 
-  function readingDraw(run, shelf, nonce, previous) {
+  function readingDraw(run, shelf, nonce, previous, avoid) {
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'reading', run.act, run.pos, shelf, nonce));
     if (shelf === 'extra') shelf = rng() < 0.5 ? 'changed' : 'mutation';
     if (shelf === 'changed') {
@@ -925,6 +934,7 @@
       if (shelf === 'bargain' || shelf === 'sell') return (shelf !== 'sell' || C.BARGAINS[id].price < 0) && bargainAvailable(run, id);
       return true;
     });
+    if (avoid) entries = entries.filter(id => id !== avoid.id);
     if (entries.length > 1 && previous) entries = entries.filter(id => id !== previous.id);
     if (!entries.length) return null;
     const counts = shelf === 'lore' ? run.lore || {} : C.relicCounts(shelf === 'rite' ? run.ritebook : shelf === 'pact' ? run.pacts || [] : bargainsAt(run));
@@ -940,9 +950,17 @@
     const types = mind === 'broken' || mind === 'shaken' ? ['sell'] : ['rite', 'rite', 'mutation', 'lore', 'bargain'];
     if (types.length > 1 && run.act >= 2) types.push('pact');
     if (mind === 'lucid') types.push('extra');
-    const shelves = [];
-    for (const [i, type] of types.entries()) shelves.push(readingDraw(run, type, i, i === 1 ? shelves[0] : null));
-    run.pending = { types, shelves, sold: [], asked: [] };
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'reading shelves', run.act, run.pos));
+    const first = types.shift();
+    const order = [first, ...shuffleWith(types, rng)];
+    const chosen = [], shelves = [];
+    for (const [i, type] of order.entries()) {
+      const card = readingDraw(run, type, i, type === 'rite' ? shelves.find(o => o.kind === 'rite') : null);
+      if (!card) continue;
+      chosen.push(type); shelves.push(card);
+      if (shelves.length === 3) break;
+    }
+    run.pending = { types: chosen, shelves, sold: [], rerolls: 0 };
     run.screen = 'reading';
   }
 
@@ -966,27 +984,37 @@
     return (card.kind === 'changed' ? C.CHANGED.price : C.MUTATION.price) + (deep ? C.MUTATION.deep : 0);
   }
 
-  function readingWhy(run, i, ask = false) {
+  function readingWhy(run, i) {
     if (run.screen !== 'reading' || !run.pending.shelves[i] || run.pending.sold[i]) return 'This shelf is empty.';
     const card = run.pending.shelves[i];
-    if (!ask && card.kind === 'mutation' && !run.army.some(u => u.uid === card.uid && C.MUTATIONS[card.id].fits(u.type) && !u.quirks.includes(card.id))) return 'This role can no longer take the mutation.';
-    if (!ask && card.kind === 'rite' && run.startId === 'order' && run.ritebook.includes(card.id)) return 'Already in the Tide-Book.';
-    if (!ask && card.kind === 'lore') {
+    if (card.kind === 'mutation' && !run.army.some(u => u.uid === card.uid && C.MUTATIONS[card.id].fits(u.type) && !u.quirks.includes(card.id))) return 'This role can no longer take the mutation.';
+    if (card.kind === 'rite' && run.startId === 'order' && run.ritebook.includes(card.id)) return 'Already in the Tide-Book.';
+    if (card.kind === 'lore') {
       if (loreCount(run, card.id) >= (C.LORE[card.id].max || Infinity)) return 'You have read all this page teaches.';
       return run.maxSanity - readingPrice(run, i) < C.SANITY.limitFloor ? `Keep a limit of at least ${C.SANITY.limitFloor}.` : null;
     }
-    if (!ask && card.kind === 'bargain' && !bargainAvailable(run, card.id)) return 'The bargain is closed.';
-    const price = ask ? C.READING.reroll : readingPrice(run, i);
+    if (card.kind === 'bargain' && !bargainAvailable(run, card.id)) return 'The bargain is closed.';
+    const price = readingPrice(run, i);
     if (price >= 0 && run.sanity <= price) return 'Keep at least one sanity.';
     return null;
   }
 
-  function askReading(run, i) {
-    if (readingWhy(run, i, true)) return false;
-    const p = run.pending;
-    p.asked[i] = (p.asked[i] || 0) + 1;
-    const next = readingDraw(run, p.types[i], i + p.asked[i] * p.types.length, p.shelves[i]);
-    p.shelves[i] = next;
+  function readingRerollWhy(run) {
+    if (run.screen !== 'reading' || !run.pending.shelves.some((card, i) => card && !run.pending.sold[i])) return 'The shelves are empty.';
+    return run.sanity <= C.READING.reroll ? 'Keep at least one sanity.' : null;
+  }
+  function askReading(run) {
+    if (readingRerollWhy(run)) return false;
+    const p = run.pending, nonce = (p.rerolls || 0) + 1;
+    const next = p.shelves.slice();
+    for (const [i, card] of p.shelves.entries()) {
+      if (!card || p.sold[i]) continue;
+      const avoid = p.types[i] === 'rite' ? next.find((other, j) => j !== i && other?.kind === 'rite' && !p.sold[j]) : null;
+      next[i] = readingDraw(run, p.types[i], i + nonce * p.types.length, card, avoid) || card;
+    }
+    p.rerolls = nonce;
+    if (JSON.stringify(next) === JSON.stringify(p.shelves)) return false;
+    p.shelves = next;
     sanity(run, -C.READING.reroll);
     return true;
   }
@@ -2931,7 +2959,7 @@
   /* The trader (docs/ROGUELIKE.md 6): a light piece, a middle one, a heavy one, a trap and a specialist (a piece
    * with an ability for certain, uncommon or rarer from Floor III); three relics (relicOffers); and the Provisions
    * shelf, C.PROVISION_SHELF of the provisions that may be sold here. */
-  function openShop(run) {
+  function shopOffers(run) {
     const price = o => Object.assign(o, { price: priceOf(run, Math.round(C.UNIT_PRICE[o.type] * abilityPrice(o))) });
     const units = SHOP_SLOTS.map(sl => unitOffers(run, 1, ABILITY_CHANCE.shop, sl.types)[0]).map(price);
     units.push(price(Object.assign(gifted(run, run.act >= 3 ? 2 : 1), { slot: 'specialist' })));
@@ -2942,8 +2970,52 @@
       const id = relicDraw(run, 'trader', { rarity: 'rare', not: relics.map(o => o.id) });
       if (id) relics.push({ kind: 'relic', id, stolen: true, price: priceOf(run, Math.round(C.RELICS[id].price * 1.2)) });
     }
-    run.pending = { units, relics, provisions, sold: [] };
+    return { units, relics, provisions };
+  }
+  function shuffleWith(items, rng) {
+    const out = items.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+  function pickShopStock(run, offers, rng) {
+    const services = Object.keys(SERVICES).filter(k => serviceAvailable(run, k));
+    const groups = Object.entries({ units: offers.units, relics: offers.relics, provisions: offers.provisions, services }).map(([key, items]) => ({
+      key, items: shuffleWith(items, rng),
+    })).filter(g => g.items.length);
+    const stock = { units: [], relics: [], provisions: [], services: [], sold: [] };
+    const count = rng() < 0.5 ? 3 : 4;
+    for (const group of shuffleWith(groups, rng).slice(0, 3)) stock[group.key].push(group.items.pop());
+    for (let size = Math.min(3, groups.length); size < count; size++) {
+      const remaining = groups.filter(g => g.items.length);
+      if (!remaining.length) break;
+      const group = remaining[Math.floor(rng() * remaining.length)];
+      stock[group.key].push(group.items.pop());
+    }
+    return stock;
+  }
+  function openShop(run) {
+    const seen = (run.raresOffered || []).slice();
+    const offers = shopOffers(run);
+    run.pending = pickShopStock(run, offers, rngOf(run));
+    // Only curios that reach the trader's display count toward the rare rotation.
+    const shown = new Set(run.pending.relics.map(o => o.id));
+    const discarded = new Set(offers.relics.filter(o => !shown.has(o.id)).map(o => o.id));
+    run.raresOffered = run.pending.relics.some(o => C.RELICS[o.id].rarity === 'rare')
+      ? run.raresOffered.filter(id => !discarded.has(id) || seen.includes(id))
+      : seen;
     run.screen = 'shop';
+  }
+  function serviceAvailable(run, what) {
+    if (what === 'rest') return !pactCount(run, 'hungryShelf');
+    if (what === 'cleanse') return run.army.some(u => u.quirks.includes('marked'));
+    if (what === 'promote') return run.army.some(u => canPromote(u, run));
+    return run.army.some(u => !teachWhy(run, u));
+  }
+  function shopHasService(run, what) {
+    return !run.pending?.services || run.pending.services.includes(what);
   }
   // The provisions this visit's shelf may show: those open by floor, held or not (docs/STACKING.md 4.2), save one
   // whose next copy would change nothing.
@@ -3015,7 +3087,7 @@
       return takeOffer(run, o);
     }
     const s = SERVICES[what];
-    if (!s || run.silver < servicePrice(run, what)) return null;
+    if (!s || !shopHasService(run, what) || run.silver < servicePrice(run, what)) return null;
     price = servicePrice(run, what);
     if (what === 'rest') { sanity(run, innRestore(run)); run.haunts = 0; run.innNights = (run.innNights || 0) + 1; text = 'You sleep without dreaming. Mostly.'; }
     if (what === 'promote') { const r = promote(run, arg, false, choice); if (!r) return null; if (p.study) delete p.study[arg]; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
@@ -3259,8 +3331,8 @@
   }
 
   return {
-    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
+    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

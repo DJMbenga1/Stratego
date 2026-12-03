@@ -1079,13 +1079,13 @@ const smartChoices = {
         items.push({ kind: 'provision', i, v: relicWorth(o.id, run) * rw(cfg, 'rwRelic'), cost: o.price });
       });
       const tutor = Run.priceOf(run, Run.SERVICES.teach.price), train = Run.priceOf(run, Run.SERVICES.promote.price);
-      if (!used.teach && run.silver >= tutor) {
+      if (!used.teach && Run.shopHasService(run, 'teach') && run.silver >= tutor) {
         const c = [];
         for (const u of run.army) for (const q of Run.studyChoices(run, u.uid)) c.push({ kind: 'teach', uid: u.uid, q });
         const top = rolloutBest(run, c, cfg, base)[0];
         if (top) items.push({ kind: 'teach', v: top.v, cost: tutor, o: top.o });
       }
-      if (!used.promote && run.silver >= train) {
+      if (!used.promote && Run.shopHasService(run, 'promote') && run.silver >= train) {
         const c = [];
         for (const u of run.army) for (const to of Run.promoteTargets(u, run)) c.push({ kind: 'promote', uid: u.uid, to });
         const top = rolloutBest(run, c, cfg, base)[0];

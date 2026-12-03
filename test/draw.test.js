@@ -268,12 +268,12 @@ test('the trader: two commons and one uncommon or rare (rare 30%, 40% on Floors 
       let rares = 0;
       for (let s = 1; s <= 600; s++) {
         const run = fresh(s * 11 + act, 'grandarmy', act);
-        Run.openShop(run);
-        const r = run.pending.relics.map(o => rarity(o.id));
+        const { relics } = Run.shopOffers(run);
+        const r = relics.map(o => rarity(o.id));
         assert.deepEqual(r.slice(0, 2), ['common', 'common']);
         assert.ok(['uncommon', 'rare'].indexOf(r[2]) >= 0, r[2]);
         if (r[2] === 'rare') rares++;
-        assert.equal(new Set(run.pending.relics.map(o => o.id)).size, 3);
+        assert.equal(new Set(relics.map(o => o.id)).size, 3);
       }
       near(rares / 600, p, 0.06, `Floor ${act} trader rare`);
     }
@@ -380,8 +380,7 @@ test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and de
   for (let s = 1; s <= 300; s++) {
     for (const act of [1, 2, 3, 5]) {
       const run = fresh(s * 4 + act, 'grandarmy', act);
-      Run.openShop(run);
-      const p = run.pending.provisions;
+      const p = Run.shopOffers(run).provisions;
       assert.equal(p.length, C.PROVISION_SHELF);
       assert.notEqual(p[0].id, p[1].id);
       for (const o of p) {
@@ -408,7 +407,7 @@ test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and de
   for (let k = 0; k < 50; k++) { const sh = Run.provisionShelf(held); assert.equal(new Set(sh).size, sh.length); }
   // Bought: it works as before (a relic held), the Burglars' discount applies.
   const b = fresh(10, 'burglars', 3);
-  Run.openShop(b);
+  b.screen = 'shop'; b.pending = { ...Run.shopOffers(b), services: [], sold: [] };
   const o = b.pending.provisions[0];
   const base = C.PROVISIONS[o.id].price;
   assert.equal(o.price, Math.round((Array.isArray(base) ? base[2] : base) * (1 - C.STARTS.burglars.run.discount)));
@@ -425,11 +424,37 @@ test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and de
   assert.deepEqual(back.pending.sold, ['provision0']);
 });
 
+test('traders stock three or four mixed offers, and saves keep the same stock', () => {
+  const sizes = new Set(), categories = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    const run = fresh(seed, 'grandarmy', 3);
+    Run.openShop(run);
+    const stock = run.pending;
+    const keys = ['units', 'relics', 'provisions', 'services'];
+    const count = keys.reduce((n, k) => n + stock[k].length, 0);
+    assert.ok(count === 3 || count === 4);
+    assert.ok(keys.filter(k => stock[k].length).length >= 3);
+    sizes.add(count);
+    for (const k of keys.filter(k => stock[k].length)) categories.add(k);
+    const unavailable = Object.keys(Run.SERVICES).find(k => !stock.services.includes(k));
+    run.silver = 999;
+    assert.equal(Run.buy(run, unavailable), null);
+    assert.deepEqual(Run.sanitize(JSON.parse(JSON.stringify(run))).pending, stock);
+  }
+  assert.equal(sizes.size, 2);
+  assert.equal(categories.size, 4);
+  const legacy = fresh(13, 'grandarmy', 3);
+  legacy.screen = 'shop';
+  legacy.pending = { ...Run.shopOffers(legacy), sold: ['unit0'] };
+  const sold = legacy.pending.units[0];
+  Run.sanitize(legacy);
+  assert.ok(!legacy.pending.units.some(o => JSON.stringify(o) === JSON.stringify(sold)));
+});
+
 test('the trader’s specialist slot: a fifth hand with an ability for certain, uncommon or rarer from Floor III', () => {
   for (let s = 1; s <= 200; s++) {
     const act = 1 + s % 6, run = fresh(s, 'grandarmy', act);
-    Run.openShop(run);
-    const sp = run.pending.units[4];
+    const sp = Run.shopOffers(run).units[4];
     assert.equal(sp.slot, 'specialist');
     assert.ok(sp.quirks.length >= 1);
     if (act >= 3) assert.ok((C.QUIRKS[sp.quirks[0]].tier || 1) >= 2, `Floor ${act}: ${sp.quirks}`);

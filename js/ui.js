@@ -93,7 +93,7 @@
     stair: () => 'After a master, more of the town comes down the stair. Take the pieces you want (they wait on the bench), or spend one pick on the lesson: teach a piece an ability instead of adding one. Go down (X) when you are done.',
     camp: () => `A rest site gives one night: rest, train a piece (promote it), or study (teach it one of two abilities). Retraining one piece sideways costs ${C.SANITY.retrain} sanity and leaves the night free; so does dismissing.`,
     rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others.`,
-    provisions: () => `The Provisions shelf: things that pay in silver or sanity rather than change a rule. The trader shows ${C.PROVISION_SHELF} a visit; the Witch Bottle (a lost fight that does not end the descent) only from Floor III. The fifth hand for hire is a specialist: a piece with an ability for certain.`,
+    provisions: () => `The trader offers three or four choices from recruits, curios, provisions and services. Specialists come with an ability. The Witch Bottle can appear from Floor III.`,
     find: () => 'The Dig turned something up. Keep one of the two relics, or leave both; the reward screen comes next as usual.',
     dawn: () => 'Dawn is near. If neither book has fallen at the turn limit, the side with the larger share of its strength still standing wins, measured against what it brought (higher ranks weigh more). Equal shares are a draw, and a draw ends the descent.',
   };
@@ -723,7 +723,7 @@
   const SIGS = ['demolish', 'shaft', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul'];
   const SIG_HINT = {
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
-    shaft: ['The Shaft: choose a piece beside shelving or water.', 'The Shaft: choose a lit square to come up on. It costs your turn.'],
+    shaft: ['The Shaft: choose a piece beside a wall or water.', 'The Shaft: choose an empty square beside a different wall or water tile. It costs your turn.'],
     jemmy: ['The Jemmy: choose a piece of yours beside a hidden horror.', 'The Jemmy: choose the lit horror to peek at.'],
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
@@ -2856,27 +2856,27 @@
         <div class="card-head rb-ash"><span>${esc(card.kind)}</span></div>
         ${portrait}
         <h3>${esc(item.name + held)}</h3><p>${esc(item.text)}</p>${card.quirks ? quirkLines(card.quirks) : ''}
-        <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.witnessChoices(run, i).length ? 'Buy or pledge' : Run.readingPriceLine(run, i)}</button>
-        <button type="button" class="btn ghost" data-act="read-ask" data-id="${i}" ${Run.readingWhy(run, i, true) ? 'disabled' : ''}>Ask for another · ${C.READING.reroll}</button></div>
+        <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.witnessChoices(run, i).length ? 'Buy or pledge' : Run.readingPriceLine(run, i)}</button></div>
       </article>`;
     }).join('');
     return `<section class="screen-head reading-head"><span class="reading-lectern ${settings.anim === 'off' ? 'still' : settings.anim === 'quick' ? 'quick' : ''}" aria-hidden="true"></span><h1>The Reading Room</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section>
       <div class="cards">${cards}</div>
-      <div class="center"><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
+      <div class="center"><button type="button" class="btn ghost" data-act="read-ask" ${Run.readingRerollWhy(run) ? 'disabled' : ''}>Reroll · ${C.READING.reroll} sanity</button><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
   function renderShop() {
     const p = run.pending;
-    const services = Object.entries(Run.SERVICES).filter(([k]) => k !== 'cleanse' || run.army.some(u => u.quirks.indexOf('marked') >= 0))
+    const services = Object.entries(Run.SERVICES).filter(([k]) => Run.shopHasService(run, k))
+      .filter(([k]) => k !== 'cleanse' || run.army.some(u => u.quirks.indexOf('marked') >= 0))
       .filter(([k]) => k !== 'promote' || run.army.some(u => Run.canPromote(u, run)))
       .filter(([k]) => k !== 'teach' || run.army.some(u => !Run.studyWhy(run, u)));
     const hands = p.units.map((o, i) => offerCard(o, 'buy-unit', i, o.price, p.sold.indexOf('unit' + i) >= 0)).join('');
     const prov = p.provisions || [];
     return `<section class="screen-head"><h1>The trader</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section>
-      ${dismissedNote()}<h2 class="section">Hands for hire</h2><div class="cards">${hands}</div>
-      <h2 class="section">Curios</h2><div class="cards">${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.indexOf('relic' + i) >= 0)).join('')}</div>
-      ${prov.length ? `<h2 class="section shelf-head">${spr('i_provisions', '', '#')}Provisions</h2><div class="cards">${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.indexOf('provision' + i) >= 0)).join('')}</div>` : ''}
-      ${Run.effects(run).run.fence && run.relics.length ? `<h2 class="section">The fence</h2><div class="roster fence">${run.relics.map(id => { const R = C.RELICS[id], why = Run.sellWhy(run, id); return R ? `<button type="button" class="unit-chip" data-act="sell" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${spr(R.icon, '', '◆')}<span><b>${esc(R.name)}</b><br><span class="muted">Sell for ${Run.sellPrice(id)} silver</span></span></button>` : ''; }).join('')}</div>` : ''}
-      <h2 class="section">Services</h2><div class="cards">${services.map(([k, s]) => `<article class="box card paper"><h3>${esc(s.name)}</h3><p>${esc(k === 'rest' && Run.pactCount(run, 'hungryShelf') ? 'The shelf has eaten the bread.' : k === 'rest' ? `Recover ${Run.innRestore(run)} sanity and lift all Haunts. Each night costs half as much again.` : s.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.servicePrice(run, k) ? 'disabled' : ''}>${Number.isFinite(Run.servicePrice(run, k)) ? spr('i_silver', '', '$') + Run.servicePrice(run, k) : 'Closed'}</button></article>`).join('')}</div>
+      ${dismissedNote()}<div class="cards">${hands}
+      ${p.relics.map((o, i) => offerCard(o, 'buy-relic', i, o.price, p.sold.includes('relic' + i))).join('')}
+      ${prov.map((o, i) => offerCard(o, 'buy-provision', i, o.price, p.sold.includes('provision' + i))).join('')}
+      ${services.map(([k, service]) => `<article class="box card paper"><h3>${esc(service.name)}</h3><p>${esc(k === 'rest' ? `Recover ${Run.innRestore(run)} sanity and lift all Haunts. Each night costs half as much again.` : service.text)}</p><button type="button" class="btn" data-act="service" data-id="${k}" ${run.silver < Run.servicePrice(run, k) ? 'disabled' : ''}>${spr('i_silver', '', '$') + Run.servicePrice(run, k)}</button></article>`).join('')}</div>
+      ${Run.effects(run).run.fence && run.relics.length ? `<details><summary>Sell relics</summary><div class="roster fence">${[...new Set(run.relics)].map(id => { const R = C.RELICS[id], why = Run.sellWhy(run, id); return R ? `<button type="button" class="unit-chip" data-act="sell" data-id="${id}" ${why ? `disabled title="${esc(why)}"` : ''}>${spr(R.icon, '', '◆')}<span><b>${esc(R.name)}</b><br><span class="muted">Sell for ${Run.sellPrice(id)} silver</span></span></button>` : ''; }).join('')}</div></details>` : ''}
       <div class="center">${dismissBtn()}<button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
   function renderCamp() {
@@ -3200,7 +3200,7 @@
           <li><b>After a won fight</b> take one of three cards, one from each lane: <b>Recruit</b> (a piece), <b>Relic</b> (a rule) or <b>Drill</b> (teach a piece an ability, promote it, retrain it, or for the Works a refit; a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench), or <b>take silver</b> instead (${C.TAKE_SILVER[0]}, ${C.TAKE_SILVER[2]} or ${C.TAKE_SILVER[4]}, deeper floors paying more). Elites offer two relics, uncommon or better, and a piece with an uncommon ability, sometimes a lesson instead of a relic; masters a relic, a piece with a rare ability and a rare or legendary relic. The last master gives no spoils: the descent is won.</li>
           <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
           <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare or a legendary you have been offered comes back only after every other of its rarity has been; at most one legendary comes to a screen, and while you hold one the others come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out).</li>
-          <li><b>The trader</b> sells five hands (a light piece, a middle one, a heavy one, a trap and a <b>specialist</b>, a piece with an ability for certain), three relics (two common, one uncommon or rare, never legendary) and two things from the <b>Provisions</b> shelf: silver and sanity rather than rules (Library Stipend, dearer each floor; Laudanum; Ratcatcher’s Bounty; Smelling Salts; and from Floor III the Witch Bottle, half as dear again for each bottle bought). Provisions are never offered as a reward.</li>
+          <li><b>The trader</b> offers three or four choices from hires, curios, provisions and services. A specialist always brings an ability. The Witch Bottle can appear from Floor III, and each one bought raises the price of the next by half.</li>
           <li><b>The Dig’s finds</b> turn up two relics after a won fight: keep one, or leave both, before the fight’s spoils.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
@@ -3922,16 +3922,9 @@
         }
         return render();
       }
-      case 'read-ask': {
-        if (!Run.askReading(run, Number(id))) return;
-        ui.outcome = null;
-        render();
-        const replacement = $(`[data-reading-shelf="${Number(id)}"]`);
-        if (replacement && animK()) replacement.animate(
-          [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: .7, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
-          { duration: 300 * animK(), easing: 'steps(4, end)' });
-        return;
-      }
+      case 'read-ask':
+        ui.outcome = Run.askReading(run) ? null : 'The shelves offer nothing new.';
+        return render();
       case 'node': ui.outcome = null; return travelTo(id);
       // Deploy
       case 'shuffle': if (run.mode === 'run') Run.reshuffle(run); else { const g = game(); Engine.placeArmy(g, 'player', Run.playerSetup(run, g, Math.random)); } ui.deploySel = null; SND.play('move'); return render();
@@ -4044,11 +4037,11 @@
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     begin: 'Enter', continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'R', 'edit-lineup': 'B', 'lineup-cancel': 'Escape',
-    'expedition-details': 'I', 'expedition-depth': 'V',
+    'read-ask': 'R', 'expedition-details': 'I', 'expedition-depth': 'V',
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-ask', 'read-pay', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→' };
