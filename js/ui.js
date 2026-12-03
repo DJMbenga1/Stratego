@@ -750,7 +750,7 @@
   const SIGS = ['demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'seize'];
   const SIG_HINT = {
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
-    burrow: ['Burrow: choose the 3.', 'Burrow: choose the shelving or water beside it. Your 3 is revealed, and the turn passes. The second mouth joins the two. Either side may step through.'],
+    burrow: ['Burrow: choose the 3.', 'Burrow: choose the shelving, the water, or the stone around the board beside it. Your 3 is revealed, and the turn passes. The second mouth joins the two. Either side may step through.'],
     shaft: ['Choose a piece next to a wall or water.', 'Choose a highlighted square to surface. This ends your turn.'],
     jemmy: ['The Jemmy: choose a piece of yours beside a hidden horror.', 'The Jemmy: choose the lit horror to peek at.'],
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
@@ -2065,7 +2065,7 @@
         let inner = '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
-        if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth" title="${(g.burrow || []).length < 2 ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out the far side of the other. Either side may.'}">${spr('act_shaft', '', '')}</span>`;
+        if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${(g.burrow || []).length < 2 ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
         if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at the end of turn ${vault.next}">${spr('mk_ripple', '', '')}</span>`;
         // Candles for the Dead: a candle stub where a horror fell (public).
         if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
@@ -2086,7 +2086,25 @@
     const files = Array.from({ length: g.cols }, (_, c) => `<span>${'abcdefghij'[c]}</span>`).join('');
     const ranks = Array.from({ length: g.rows }, (_, r) => `<span>${g.rows - r}</span>`).join('');
     const lamp = settings.lamp ? `<canvas class="lamp" width="${g.cols * 16}" height="${g.rows * 16}" aria-hidden="true"></canvas>` : '';
-    return `<div class="board c${g.cols}${settings.frames ? '' : ' figs'}" style="--cols:${g.cols};--rows:${g.rows}" role="grid">${lamp}${html}<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div></div>`;
+    // The stone around the board: a mouth cut in it, or a lit place a 3 may cut one.
+    let rims = '';
+    if ((g.mods.player && g.mods.player.burrow) || (g.burrow || []).length) {
+      const slots = [];
+      for (let c = 0; c < g.cols; c++) { slots.push([-1, c, 'n']); slots.push([g.rows, c, 's']); }
+      for (let r = 0; r < g.rows; r++) { slots.push([r, -1, 'w']); slots.push([r, g.cols, 'e']); }
+      const said = (g.burrow || []).length < 2 ? 'A mouth in the stone. It opens when the second is cut.' : 'A mouth of the burrow, in the stone around the board. Stepping in comes out beside the other. Either side may.';
+      for (const [r, c, side] of slots) {
+        const open = (g.burrow || []).some(([br, bc]) => br === r && bc === c);
+        const lit = sigL && sigL.sq[r + ',' + c];
+        const cur = ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c;
+        if (!open && !lit && !cur) continue;
+        const cls = ['rim', side];
+        if (lit) cls.push(lit);
+        if (cur) cls.push('cursor');
+        rims += `<button type="button" class="${cls.join(' ')}" data-act="rim" data-r="${r}" data-c="${c}" style="--i:${side === 'n' || side === 's' ? c : r}" aria-label="${esc(Engine.mouthName(g, r, c))}"${open ? ` title="${esc(said)}"` : ''}>${open ? `<span class="mouth wall">${spr('x_mouth_wall', '', '')}</span>` : ''}</button>`;
+      }
+    }
+    return `<div class="board c${g.cols}${settings.frames ? '' : ' figs'}" style="--cols:${g.cols};--rows:${g.rows}" role="grid">${lamp}${html}${rims}<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div></div>`;
   }
 
   // A figure stands on a base with its shadow under it (skin.js: base-you, base-foe, base-hid, pshadow).
@@ -3813,7 +3831,7 @@
     SND.unlock();
     if (TAKES.has(act) && el && !el.disabled) { const card = el.closest('.card.offer'); if (card) flyCard(card); }
     switch (act) {
-      case 'cell': return onCell(+el.dataset.r, +el.dataset.c);
+      case 'cell': case 'rim': return onCell(+el.dataset.r, +el.dataset.c);
       case 'continue': {
         const saved = store.get('facedown.run', null);
         if (!Run.canResume(saved)) return;
@@ -4169,7 +4187,7 @@
     let n = 0;
     for (const el of els) {
       const act = el.dataset.act;
-      if (act === 'cell' || act === 'relic' || act === 'lu') continue;   // the board's squares and the lineup's chips go by the arrows
+      if (act === 'cell' || act === 'rim' || act === 'relic' || act === 'lu') continue;   // the board's squares and the lineup's chips go by the arrows
       let key = keyFor(el);
       if (!key && NUMBERED.indexOf(act) >= 0 && !el.disabled && !((act === 'reward' || act === 'recruit' || act === 'find') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : (n++, spare.shift() || null);
       if (!key) continue;
@@ -4192,7 +4210,12 @@
       const mine = g.pieces.find(p => p.owner === 'player' && p.alive && p.type !== 'banner') || { r: g.rows - 1, c: 0 };
       ui.cursor = { r: mine.r, c: mine.c };
     } else {
-      ui.cursor = { r: Math.max(0, Math.min(g.rows - 1, ui.cursor.r + dr)), c: Math.max(0, Math.min(g.cols - 1, ui.cursor.c + dc)) };
+      const rim = ui.sigMode === 'burrow';
+      let r = ui.cursor.r + dr, c = ui.cursor.c + dc;
+      r = Math.max(rim ? -1 : 0, Math.min(rim ? g.rows : g.rows - 1, r));
+      c = Math.max(rim ? -1 : 0, Math.min(rim ? g.cols : g.cols - 1, c));
+      if ((r < 0 || r >= g.rows) && (c < 0 || c >= g.cols)) { ui.kbd = true; render(); return; }
+      ui.cursor = { r, c };
     }
     ui.kbd = true;
     const p = Engine.pieceAt(g, ui.cursor.r, ui.cursor.c);

@@ -19,7 +19,7 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
   | Party | Field | Doctrine (engine mods) | Signature (action) | Track (run flags) |
   | --- | --- | --- | --- | --- |
   | grandarmy | 13 | formation, forward, orders, memory | steel | fieldPromote, veterans (kills teach abilities at 2, 5, 8; the second veteran kill of a kind starts that kind face up next fight) |
-  | dig | 13 | tunnel, demolish 2 (Pick and shovel), layWalls, burrow (two mouths; either side steps through) | shaft | finds 0.34, findsSure (elites, masters), buried |
+  | dig | 13 | tunnel, demolish 2 (Pick and shovel), layWalls, burrow (two mouths, on shelving or the stone around the board; either side steps through) | shaft | finds 0.34, findsSure (elites, masters), buried |
   | burglars | 11 | masks +1, masksHold, sleight, lightFeet, backstab, buyoff | jemmy | silverMult 1.5, discount 0.25; 40 silver buys a hidden horror for the fight (twice at 100) |
   | order | 13 | hymn, offerings, drowned, tidepool (flood at or above half sanity; Raise stays on the back row) | hymn | raise, rites (riteElite 1, riteMaster 2), binding (rest site) |
   | kennel | 20 (15 set up, the rest in `mods.kennel`) | pack, underdogs, mob, stackMax (3 at 12 dogs, 5 at 16) | whistle | litters, follows 3, runts |

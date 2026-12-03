@@ -443,12 +443,45 @@
   function pieceMods(s, p) {
     return (s.mods && p && s.mods[p.owner]) || MOD_DEFAULTS;
   }
-  /* The Dig's burrow, once both mouths still stand on shelving or water. A cleared mouth breaks it. */
+  /* The stone that encloses the board: one square outside each edge, never a corner. */
+  function edgeWall(s, r, c) {
+    return (r === -1 && c >= 0 && c < s.cols) || (r === s.rows && c >= 0 && c < s.cols)
+      || (c === -1 && r >= 0 && r < s.rows) || (c === s.cols && r >= 0 && r < s.rows);
+  }
+  /* The board square just inside an enclosing-wall mouth. */
+  function burrowInside(s, r, c) {
+    if (r === -1) return [0, c];
+    if (r === s.rows) return [s.rows - 1, c];
+    if (c === -1) return [r, 0];
+    if (c === s.cols) return [r, s.cols - 1];
+    return null;
+  }
+  /* A barricade still standing (an Engineer's Kit). Read from the memo, so a view works too. */
+  function raisedHere(s, r, c) {
+    for (const side of ['player', 'enemy']) {
+      const m = s.memo && s.memo[side] && s.memo[side].fortify;
+      if ((m && m.raised || []).some(([br, bc]) => br === r && bc === c)) return true;
+    }
+    return false;
+  }
+  /* Shelving or water (never an Eye, never a barricade), or the stone around the board. A cleared shelf breaks it. */
+  function mouthStands(s, r, c) {
+    if (edgeWall(s, r, c)) return true;
+    if (!inBounds(s, r, c) || !isLake(s, r, c)) return false;
+    if ((s.eyes || []).some(([er, ec]) => er === r && ec === c)) return false;
+    if (raisedHere(s, r, c)) return false;
+    return true;
+  }
+  /* A square a 3 may open: a standing mouth that is not one already. */
+  function mouthOpen(s, r, c) {
+    return mouthStands(s, r, c) && !(s.burrow || []).some(([br, bc]) => br === r && bc === c);
+  }
+  /* The Dig's burrow, once both mouths still stand. */
   function burrowPair(s) {
     const b = s.burrow;
     if (!b || b.length < 2) return null;
     const a = b[0], c = b[1];
-    if (!a || !c || !isLake(s, a[0], a[1]) || !isLake(s, c[0], c[1])) return null;
+    if (!a || !c || !mouthStands(s, a[0], a[1]) || !mouthStands(s, c[0], c[1])) return null;
     return [a, c];
   }
   /* The other mouth, when (r, c) is one of them. */
@@ -458,6 +491,26 @@
     if (pair[0][0] === r && pair[0][1] === c) return pair[1];
     if (pair[1][0] === r && pair[1][1] === c) return pair[0];
     return null;
+  }
+  /* Where a step through comes out. A shelf's far side keeps the way you walked in. The stone around the
+   * board puts you on the square just inside it. */
+  function burrowLand(s, other, dr, dc, fromR, fromC) {
+    const ok = (r, c) => inBounds(s, r, c) && !isLake(s, r, c) && !(r === fromR && c === fromC);
+    if (edgeWall(s, other[0], other[1])) {
+      const inn = burrowInside(s, other[0], other[1]);
+      return inn && ok(inn[0], inn[1]) ? inn : null;
+    }
+    const r = other[0] + dr, c = other[1] + dc;
+    return ok(r, c) ? [r, c] : null;
+  }
+  function mouthName(s, r, c) {
+    if (!s || r == null) return 'the wall';
+    if (edgeWall(s, r, c)) {
+      const side = r === -1 ? 'north' : r === s.rows ? 'south' : c === -1 ? 'west' : 'east';
+      const inn = burrowInside(s, r, c);
+      return `the ${side} wall (${squareName(s, inn[0], inn[1])})`;
+    }
+    return inBounds(s, r, c) ? squareName(s, r, c) : 'the wall';
   }
   /* A hidden horror bought for this fight. It changes sides at once and stays face down: the army counts wait
    * until it is revealed, so the other horrors' pencil marks do not lose its kind early. */
@@ -1850,14 +1903,15 @@
         else if (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner')) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, tunnel: true });
       }
     }
-    // The Dig's burrow: step into a mouth and come out the far side of the other, still one square to the other side.
-    // Either army may. The way you entered is the way you leave.
+    // The Dig's burrow: step into a mouth and come out beside the other, still one square. Either army may.
+    // A shelf keeps the way you walked in. The stone around the board puts you on the square just inside it.
     if (INFO[p.type].mover && burrowPair(s)) {
       for (const [dr, dc] of DIRS) {
         const other = burrowOther(s, p.r + dr, p.c + dc);
         if (!other) continue;
-        const r = other[0] + dr, c = other[1] + dc;
-        if (!inBounds(s, r, c) || isLake(s, r, c) || (r === p.r && c === p.c)) continue;
+        const land = burrowLand(s, other, dr, dc, p.r, p.c);
+        if (!land) continue;
+        const [r, c] = land;
         const q = pieceAt(s, r, c);
         if (!q) out.push({ pieceId: p.id, r, c, attack: null, burrow: true });
         else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r, c, attack: q.id, burrow: true });
@@ -3005,7 +3059,7 @@
     learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
-    mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
+    mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS,
   };

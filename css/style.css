@@ -1489,8 +1489,22 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .omark.ride .spr, .omark.ride canvas, .omark.ride img { width: 100%; height: 100%; }
 .omark.cart { left: 4%; top: 4%; width: 26%; max-width: 26px; }
 .omark.thread { left: 2%; top: 30%; width: 22%; max-width: 22px; }
-.mouth { position: absolute; left: 28%; top: 28%; width: 44%; z-index: 2; pointer-events: none; }
-.mouth .spr, .mouth canvas, .mouth img { width: 100%; height: auto; image-rendering: pixelated; display: block; }
+.mouth { position: absolute; inset: 8%; z-index: 2; pointer-events: none; display: grid; place-items: center; }
+.mouth .spr, .mouth canvas, .mouth img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+/* A mouth cut in the stone around the board. 20px is the housing's stone border. */
+.rim { position: absolute; margin: 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; z-index: 4; display: grid; place-items: center; }
+.rim.n, .rim.s { height: 20px; width: calc(100% / var(--cols)); left: calc(var(--i) * 100% / var(--cols)); }
+.rim.n { top: -20px; }
+.rim.s { bottom: -20px; }
+.rim.w, .rim.e { width: 20px; height: calc(100% / var(--rows)); top: calc(var(--i) * 100% / var(--rows)); }
+.rim.w { left: -20px; }
+.rim.e { right: -20px; }
+.rim .mouth { position: relative; inset: auto; width: 16px; height: 16px; }
+.rim.can-move::before {
+  content: ''; width: 12px; height: 12px; background: var(--sk-move) 0 0 / 12px 12px no-repeat;
+  animation: bob calc(var(--tick) * 10) steps(2) infinite;
+}
+.rim.cursor { outline: 2px solid #f0d98c; outline-offset: -2px; }
 .candle { position: absolute; left: 34%; top: 22%; width: 32%; z-index: 1; pointer-events: none; }
 /* The Drowning Vault: stepped slate-blue ripples along a row the sea takes next (under the pieces). */
 .ripple { position: absolute; left: 0; right: 0; bottom: 4%; z-index: 1; pointer-events: none; }

@@ -1517,7 +1517,7 @@
       text: 'The town’s Antiquarian Society, digging under its own library, with hired navvies and terriers for the burrows.',
       names: { warlord: 'Navvy', captain: 'Foreman', colonel: 'Ganger', major: 'Pitman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Jackdaw', assassin: 'Rat', martyr: 'Exploder', mine: 'Open Shaft' },
       animals: ['runner', 'seer', 'assassin'],
-      doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Twice a fight, a 3 digs out shelving beside it (and is revealed). Before each fight, move two walls. A 3, instead of moving, opens a mouth on shelving or water beside it (it is revealed). The second mouth joins the two: a piece that steps into one comes out the far side of the other. Either side may.' },
+      doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Pick and shovel: twice a fight, a 3 digs out shelving beside it, and is revealed. Laying the walls: before each fight, move two walls. Burrow: a 3, instead of moving, opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed. The second mouth joins the two. A piece that steps into one comes out beside the other. Either side may.' },
       signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Tunnel from one wall or water tile to another. Pick a piece beside the entrance, then a highlighted empty square at the far end. Uses your turn, once per fight.' },
       track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. A relic from 1 win in 3, and from every elite and master.' },
       mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2, burrow: true}, run: { finds: 0.34, findsSure: true , buried: 2},
@@ -1934,7 +1934,7 @@
   });
   Object.assign(RULE_ICON, {
     pinningFire: 'r_pin', breakthrough: 'r_break', chain: 'r_chain', humanWave: 'r_wave', professionalArmy: 'r_army', armyWithdraw: 'r_army', stay: 'r_break',
-    seize: 'i_sanity', tidepool: 'i_rite', buyoff: 'i_silver', memory: 'i_star', burrow: 'act_shaft', couple: 'i_gear', train: 'i_gear',
+    seize: 'i_sanity', tidepool: 'i_rite', buyoff: 'i_silver', memory: 'i_star', burrow: 'act_burrow', couple: 'i_gear', train: 'i_gear',
   });
   const RULE_TIPS = {
     pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
@@ -1992,6 +1992,7 @@
     copyingPress: 'The Copying Press: every ability on its holder’s pieces counts twice (two Presses four times; under a Twin Glass, four times), as if each had learned it twice. The Marked curse is not copied. It says so as each fight starts.',
     standDown: 'Stand down (X): an extra move that a stacked relic or ability gives (Vengeance held twice from its second extra move, Fleet’s run again) may be refused. The piece holds, and the turn passes.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
+    burrow: 'Burrow (L): instead of moving, a 3 opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed. The second mouth joins the two. A piece that steps into one comes out beside the other. Past a shelf, the way it was walking; from the stone, onto the board. Either side may. An Eye or a barricade cannot be a mouth. One mouth goes nowhere.',
   };
   const FIRED = (() => {
     const pc = (g, id) => (g && id ? Engine.byId(g, id) : null);
@@ -2021,9 +2022,9 @@
       demolish: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} ${nm(g, e.ids[0])} knocks down the shelving on ${g ? Engine.squareName(g, e.data.at[0], e.data.at[1]) : 'its side'}: the way is open.`,
       shaft: (e, o, g) => e.side === o ? `The Shaft: your ${nm(g, e.ids[0])} drops under the floor and comes up on ${g ? Engine.squareName(g, e.data.to[0], e.data.to[1]) : 'the far side'}.` : 'The Shaft: one of their pieces drops under the floor and comes up elsewhere.',
       burrow: (e, o, g) => {
-        const at = g && e.data && e.data.at ? Engine.squareName(g, e.data.at[0], e.data.at[1]) : 'the wall';
+        const at = g && e.data && e.data.at ? Engine.mouthName(g, e.data.at[0], e.data.at[1]) : 'the wall';
         return e.data && e.data.kind === 'join'
-          ? (e.side === o ? `Burrow: the second mouth is on ${at}. The two are joined. Either side may step through.` : `Burrow: the mouths are joined. Either side may step through.`)
+          ? (e.side === o ? `Burrow: the second mouth is on ${at}. The two are joined. Either side may.` : `Burrow: the mouths are joined. Either side may.`)
           : (e.side === o ? `Burrow: your ${nm(g, e.ids[0])} opens a mouth on ${at}. It waits for the second.` : `Burrow: they open a mouth on ${at}.`);
       },
       jemmy: (e, o, g) => e.data.kind === 'peek' ? `The Jemmy: your ${nm(g, e.ids[0])} peeks. The horror beside it is ${typeWord('enemy', e.data.type)}.` : e.side === o ? 'The Jemmy: the horrors know a lock was picked, not where.' : 'The Jemmy: somewhere a lock is picked. They know one of yours, and not which.',

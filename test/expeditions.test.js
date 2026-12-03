@@ -762,6 +762,31 @@ test('A 3 cuts a burrow during the fight, and either side comes out the far side
   assert.equal(byId(s, 'e0').c, 1);
 });
 
+test('A mouth can be cut in the stone around the board, and a step through comes out on the board', () => {
+  const s = hand(
+    [['sapper', 0, 2], ['major', 0, 5], ['banner', 7, 0]],
+    [['warlord', 7, 4], ['banner', 0, 0]],
+    { player: { burrow: true } }, { lakes: [] });
+  const targets = () => Engine.ACTIONS.burrow.targets(view(s, 'player'), 'player');
+  assert.ok(targets().some(t => t.r === -1 && t.c === 2), 'the north wall beside the 3');
+  assert.equal(targets().some(t => t.r === -1 && t.c === -1), false, 'not a corner');
+  assert.equal(Engine.useAction(s, 'player', 'burrow', { by: 'p0', r: -1, c: 7 }), null, 'not a wall the 3 is not beside');
+  assert.ok(Engine.useAction(s, 'player', 'burrow', { by: 'p0', r: -1, c: 2 }));
+  byId(s, 'p0').r = 7; byId(s, 'p0').c = 5;
+  s.turn = 'player';
+  assert.ok(Engine.useAction(s, 'player', 'burrow', { by: 'p0', r: s.rows, c: 5 }));
+  byId(s, 'p0').r = 6; byId(s, 'p0').c = 0;
+  s.turn = 'player';
+  // The major stands on the north edge, on the same file as the north mouth, and steps into the stone.
+  byId(s, 'p1').c = 2;
+  const step = Engine.movesFor(s, byId(s, 'p1')).find(m => m.burrow && !m.attack);
+  assert.deepEqual([step.r, step.c], [s.rows - 1, 5], 'out of the north wall, onto the board beside the south mouth');
+  Engine.applyMove(s, { pieceId: 'p1', r: step.r, c: step.c });
+  assert.equal(byId(s, 'p1').movedFar, false);
+  assert.equal(byId(s, 'p1').r, 7);
+  assert.equal(byId(s, 'p1').c, 5);
+});
+
 test('Four engines couple into a train: the front pulls the cars, and a fallen front does not', () => {
   const s = hand([['captain', 4, 3], ['captain', 5, 3], ['captain', 6, 3], ['captain', 7, 3], ['major', 7, 6], ['banner', 7, 0]], [['warlord', 2, 3], ['banner', 0, 0]], { player: { train: true, engines: ['captain', 'warlord'], engineFive: true } });
   s.phase = 'deploy';

@@ -80,6 +80,12 @@
       '.bBbbby.Bb..', '.bBbbbyyBb..', '..bB....bB..', '..bB....bB..',
       '..BBbbbbbbb.', '..ByybbBbbB.', '..BBBBBBBBB.', '............',
     ],
+    // A hole cut in a course of stone.
+    burrow: [
+      '............', '.SSSSSSSSSS.', '.SssssssssS.', '.Ss......sS.',
+      '.Ss......sS.', '.Ss......sS.', '.Ss......sS.', '.SssssssssS.',
+      '.SSSSSSSSSS.', '............', '............', '............',
+    ],
     // A spanner over a new shower of sparks.
     overhaul: [
       '.......ss.ss', '...y...ws.ws', '...y...wwwws', '.yybyy..wws.',
@@ -1799,6 +1805,48 @@
       'vvwwvv',
       'vVvvVv',
       '.vvvv.',
+    ] },
+    // A burrowed shelf: the books part around a hole. Lit from the top left; the hole is in shadow.
+    x_mouth: { w: 16, h: 16, outline: '#07060b', pal: {
+      o: '#1f1410', m: '#33211a', h: '#664632', l: '#c9b98e', p: '#8a6340', d: '#4a3124', k: '#07060b',
+    }, rows: [
+      '................',
+      '.mmmmmmmmmmmmmm.',
+      '.mhhhppppphhhhm.',
+      '.mhhpkkkkkkphhm.',
+      '.mhpkkkkkkkkphm.',
+      '.mhpkkkkkkkkphm.',
+      '.mdpkkkkkkkkpdm.',
+      '.mdpkkkkkkkkpdm.',
+      '.mdpkkkkkkkkpdm.',
+      '.mhpkkkkkkkkphm.',
+      '.mhpkkkkkkkkphm.',
+      '.mhhpkkkkkkphhm.',
+      '.mllllppppplllm.',
+      '.mmmmmmmmmmmmmm.',
+      '.oooooooooooooo.',
+      '................',
+    ] },
+    // The same hole cut in the stone that encloses the board.
+    x_mouth_wall: { w: 16, h: 16, outline: '#07060b', pal: {
+      o: '#07060b', d: '#16141d', m: '#24212e', l: '#353042', h: '#4b4559', k: '#050408',
+    }, rows: [
+      '................',
+      '.mmmmmmmmmmmmmm.',
+      '.mllhhhhhhlllhm.',
+      '.mlhkkkkkkhlhhm.',
+      '.mhkkkkkkkkkhhm.',
+      '.mhkkkkkkkkkhhm.',
+      '.mdkkkkkkkkkddm.',
+      '.mdkkkkkkkkkddm.',
+      '.mdkkkkkkkkkddm.',
+      '.mhkkkkkkkkkhhm.',
+      '.mhkkkkkkkkkhhm.',
+      '.mlhkkkkkkhlhhm.',
+      '.mllhhhhhhlllhm.',
+      '.mmmmmmmmmmmmmm.',
+      '.oooooooooooooo.',
+      '................',
     ] },
     // A candle stub on a square (Candles for the Dead; public).
     mk_candle: { w: 5, h: 9, outline: '#07060b', pal: { O: '#e8a23a', Y: '#f2d36b', K: '#07060b', w: '#e8dfc6', p: '#a08f6a' }, rows: [
