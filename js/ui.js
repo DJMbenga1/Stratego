@@ -3185,7 +3185,8 @@
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
       head = rarity ? cardHead('relic', rarity) : cardHead('provision');
-      extra = (sold ? '' : relicOffered(o.id) + relicNotes(o.id)) + (o.stolen ? '<p class="small amb">Stolen: under the counter, for you only.</p>' : '');
+      if (!sold) extra = relicOffered(o.id) + relicNotes(o.id);
+      if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
     }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
