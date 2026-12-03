@@ -11,6 +11,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 | Kennel | 20 | the pack; the runts; litters (the swarm) | The pack, **Underdogs** | **The Whistle** | **Litters**, **the pack follows**, **runts** |
 | Asylum | 12 | sanity; holding horrors down; unreadable | Unreadable, **Held down** | **The Restraint** | **Case files**, **Treatment** |
 | Works | 10 | slow, heavy engines; parts; fittings | **Walking Engines**, heavy hiring | **Overhaul** | **Parts and fittings** |
+| Watch | 14 | traps pushed forward; salvage | **The line advances** | **Draw the Wire** | **Salvage** |
 
 ## Grand Army: formation and veterans
 - **Formation** (as before): a piece with one of yours beside it wins tied fights. **Forward!** once a fight.
@@ -47,6 +48,11 @@ The owner (2 December 2026): every expedition should play around one or two them
 - **Held down**: a horror with two or more of your pieces beside it cannot step away; it may still attack.
 - **The Restraint** (G): once a fight, free of the turn, a revealed horror (not the Volume) is strapped down: it cannot move or attack for its next three turns.
 - **Case files** (as before) and **Treatment**: every horror destroyed while held down or strapped down returns 2 sanity, and seeing a horror costs the Asylum half (rounded down). Sanity is the Asylum's to keep high. (The owner had not chosen between high and low; this is the high reading. The low reading would instead make the Restraint and Held down stronger under half sanity.)
+
+## Wrenhaven Watch: traps forward, salvage
+- **The line advances**: with **salvage parts** in the bag, a mover may take a one-square step and leave a **trap** on the square it left (the bag is public). Your movers may **vault a friendly trap** to attack the piece immediately beyond; the fight is by rank—take the Volume and you win.
+- **Draw the Wire** (G): once a fight, free: string a visible wire across the empty square **between two of your traps**. The first horror to cross it stops there and is revealed; your pieces cross freely. No damage.
+- **Salvage**: after a **won** fight, gain parts for each of your traps the horrors cleared. At rest, **the Trapworks** spends salvage to refit roster traps (Barbed, Creeping, …).
 
 ## Machinist's Works: slow engines, parts, fittings
 - **Walking Engines**: your 6s and 7s are engines. No 1 destroys them and no martyr takes them down, but each moves only every other turn (unless nothing else can move). The Works starts heavier (two 6s, two 5s, fewer light pieces), and its new pieces lean heavy (4s and up twice as often, 1s and 2s half as often).

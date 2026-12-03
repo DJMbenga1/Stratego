@@ -1947,6 +1947,39 @@
       },
     });
 
+    // Draw the Wire (the Watch): once a fight, free, string a visible wire across the empty square between two of
+    // your traps. The first horror to cross it stops there and is revealed; yours cross freely. No damage.
+    defineAction({
+      id: 'drawWire', key: 'G', kind: 'free', uses: m => (m.drawWire ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].drawWire || 0) > 0 && !(view.memo[side] && view.memo[side].wire),
+      targets(view, side) {
+        const mines = mine(view, side).filter(p => p.type === 'mine').sort((a, b) => (a.id < b.id ? -1 : 1)), out = [];
+        for (let i = 0; i < mines.length; i++) for (let j = i + 1; j < mines.length; j++) {
+          const a = mines[i], b = mines[j];
+          if (a.r !== b.r && a.c !== b.c) continue;
+          if (a.r === b.r) {
+            const lo = Math.min(a.c, b.c), hi = Math.max(a.c, b.c);
+            if (hi - lo !== 2) continue;
+            const c = lo + 1;
+            if (Engine.pieceAt(view, a.r, c)) continue;
+            out.push({ a: a.id, b: b.id, r: a.r, c });
+          } else {
+            const lo = Math.min(a.r, b.r), hi = Math.max(a.r, b.r);
+            if (hi - lo !== 2) continue;
+            const r = lo + 1;
+            if (Engine.pieceAt(view, r, a.c)) continue;
+            out.push({ a: a.id, b: b.id, r, c: a.c });
+          }
+        }
+        return out;
+      },
+      apply(s, side, t, fx) {
+        fx.memo(side, 'wire', { r: t.r, c: t.c, a: t.a, b: t.b, used: false });
+        fx.spend(side, 'drawWire');
+        return { ids: [t.a, t.b], data: { kind: 'wire', at: [t.r, t.c] }, seen: 'all' };
+      },
+    });
+
     // The kennel (the Kennel's field of up to 20): the pieces past the board's room wait in the kennel (mods.kennel,
     // public, in order). Each time a piece of the holder's falls, the next comes out, shown, on an empty square of its
     // rows (the back row first); one owed while the rows are full comes out when there is room, at its turn's end.

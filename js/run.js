@@ -2012,6 +2012,10 @@
     if (g.orders && g.orders.player) run.lastOrder = g.orders.player;
     // The Dig's buried finds: hidden in the walls as the fight begins (the walls laid at placement included).
     if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, effects(run).run.buried);
+    if (effects(run).mods.layLine) {
+      g.memo.player = g.memo.player || {};
+      g.memo.player.trapBag = run.trapParts || 0;
+    }
     f.startNotes = Engine.startBattle(g, sev);
     if (run.startId === 'asylum') run.extraCaseFiles = 0;
     if (f.ritePaidAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - 1);
@@ -2754,6 +2758,10 @@
       if (rites) { run.rites = (run.rites || 0) + rites; summary.rite = rites; }
       // Parts (the Works): one a horror destroyed, two an officer of rank 5 or higher.
       if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner' && !turned[p.id]).reduce((a, p) => a + (INFO[p.type].rank >= 5 ? 2 : 1), 0); run.parts = (run.parts || 0) + n; summary.parts = n; }
+      if (fx.run.salvage) {
+        const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' && p.killerId && Engine.byId(g, p.killerId) && Engine.byId(g, p.killerId).owner === 'enemy').length;
+        if (n) { run.trapParts = (run.trapParts || 0) + n; summary.salvage = n; }
+      }
       // The roll call (docs/SANITY.md 5.2): a won fight with none of yours fallen, or no more than a quarter of the field.
       // Not after the Floor VI master (the descent is won there). Laudanum pays its copies only when it does.
       if (f.field > 0 && !last) {
@@ -3501,6 +3509,25 @@
   }
   /* Scrap (the Works): at a rest site, free of the night, a piece is broken up for C.SCRAP_PARTS parts. Never the
    * last piece that moves. */
+  const TRAP_FITTINGS = { barbed: { cost: 2, name: 'Barbs', q: 'barbed', text: 'a barbed trap' }, creeping: { cost: 2, name: 'Creeping', q: 'creeping', text: 'steps once a fight' } };
+  function trapFitWhy(run, uid, what) {
+    const F = TRAP_FITTINGS[what];
+    if (!F) return 'No such fitting.';
+    if (!effects(run).run.trapworks) return 'Only the Watch refits traps.';
+    if (run.screen !== 'camp') return 'Only at a rest site.';
+    const u = run.army.find(x => x.uid === uid);
+    if (!u) return GONE;
+    if (u.type !== 'mine') return 'Only a trap on your roster.';
+    if ((run.trapParts || 0) < F.cost) return `Needs ${F.cost} salvage parts`;
+    return gainWhy(u.type, u.quirks, F.q, abilityMultOf(run));
+  }
+  function trapFit(run, uid, what) {
+    if (trapFitWhy(run, uid, what)) return null;
+    const u = run.army.find(x => x.uid === uid), F = TRAP_FITTINGS[what];
+    run.trapParts -= F.cost;
+    u.quirks.push(F.q);
+    return `Refitted: your ${C.label('player', u.type)} is ${F.text}.`;
+  }
   const SCRAP_PARTS = 2;
   function scrapWhy(run, uid) {
     if (!effects(run).run.workshop) return 'Only the Works scraps its pieces.';
@@ -3644,6 +3671,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo,
-    fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, VETERAN_AT,
+    fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, TRAP_FITTINGS, trapFitWhy, trapFit, VETERAN_AT,
   };
 });

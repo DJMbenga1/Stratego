@@ -126,7 +126,7 @@ Each idea is marked **S** (supplements the playstyle) or **C** (changes or branc
 - **Economy, S:** at the trader, sell parts for silver, or buy them (an exchange rate per floor).
 - **Unlock, C: the Foundry variant:** fields 7, all engines; steam builds twice as fast.
 
-### 4.9 Wrenhaven Watch (traps, the unmoved post) — proposal in `docs/WATCH.md`
+### 4.9 Wrenhaven Watch (traps pushed forward, salvage) — live; see `docs/WATCH.md` and `docs/EXPEDITIONS.md`
 - **Doctrine C: On the beat** — front-row trap deploy; unmoved pieces beside a trap win ties when attacked; traps start with Tripwire in-fight.
 - **Signature S: The Rattle** — once a fight, free: a revealed horror beside an unmoved sentry cannot move next turn.
 - **Track S: The ward ledger** — marks for unmoved traps/martyrs and trap kills; spend for Barbed, a spare trap token, or silver.

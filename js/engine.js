@@ -115,7 +115,8 @@
     underdogs: false,       // this side's 1s and 2s attack one rank higher where a friend already stands beside the foe (the Kennel)
     lightFeet: false,       // this side's 1s and 3s step up to two squares (the Burglars; a movement rule in js/rules.js)
     demolish: 0,            // times a fight a 3 knocks down shelving beside it, instead of moving (the Dig)
-    shaft: false, jemmy: false, hymn: false, whistle: false, restraint: false, overhaul: false,   // the signatures (once a fight)
+    shaft: false, jemmy: false, hymn: false, whistle: false, restraint: false, overhaul: false, drawWire: false,   // the signatures (once a fight)
+    layLine: false,         // movers lay portable traps behind them and vault friendly traps to strike beyond (the Watch)
     // docs/EXPEDITIONS.md, the second pass: one feature of its own kind for each expedition
     orders: false,          // an order of the day is chosen at placement, secret until it shows (the Grand Army; s.orders)
     layWalls: 0,            // shelving squares in the middle rows that may be moved at placement (the Dig)
@@ -1954,7 +1955,18 @@
         if (lake && (n > 0 || !canEnterLake || !canEnterLake(r, c))) break;
         const q = pieceAt(s, r, c);
         if (q) {
-          if (q.owner === p.owner && canPile(s, p, q)) out.push({ pieceId: p.id, r, c, attack: null, pile: q.id });
+          if (q.owner === p.owner && q.type === 'mine' && m.layLine && attacks) {
+            let r2 = r + dr, c2 = c + dc, n2 = n + 1;
+            while (inBounds(s, r2, c2) && n2 <= reach + 1) {
+              if (isLake(s, r2, c2)) break;
+              const q2 = pieceAt(s, r2, c2);
+              if (q2) {
+                if (q2.owner !== p.owner || (s.seizeGen && q2.type !== 'banner')) out.push({ pieceId: p.id, r: r2, c: c2, attack: q2.id, vault: true });
+                break;
+              }
+              break;
+            }
+          } else if (q.owner === p.owner && canPile(s, p, q)) out.push({ pieceId: p.id, r, c, attack: null, pile: q.id });
           // Seize plays one horror move, and that move may strike its own side. A horror's own turn never offers it.
           else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !far ? true : undefined });
           break;
@@ -1963,6 +1975,14 @@
         out.push({ pieceId: p.id, r, c, attack: null, step2: n > 0 && !far ? true : undefined, drown: pool && pool.owner !== p.owner ? true : undefined });
         if (lake) break;
         r += dr; c += dc; n++;
+      }
+    }
+    const bag = (s.memo[p.owner] && s.memo[p.owner].trapBag) | 0;
+    if (m.layLine && bag > 0 && INFO[p.type].mover) {
+      for (const mv of out.slice()) {
+        if (mv.attack || mv.vault || mv.tunnel || mv.burrow || mv.diagonal || mv.pile) continue;
+        if (Math.abs(mv.r - p.r) + Math.abs(mv.c - p.c) !== 1) continue;
+        out.push(Object.assign({}, mv, { layTrap: true }));
       }
     }
     const pin = pinOf(s, p);
@@ -2455,12 +2475,15 @@
     s.passStreak = 0;
     const p = byId(s, move.pieceId);
     if (!p || !p.alive || p.owner !== s.turn) throw new Error('Not your piece to move');
-    const legal = movesFor(s, p).find(m => m.r === move.r && m.c === move.c);
+    const candidates = movesFor(s, p).filter(m => m.r === move.r && m.c === move.c);
+    let legal = candidates.find(m => !!m.layTrap === !!move.layTrap && !!m.vault === !!move.vault);
+    if (!legal) legal = candidates[0];
     if (!legal) throw new Error('Illegal move');
 
-    const from = [p.r, p.c], to = [move.r, move.c];
+    const from = [p.r, p.c];
+    let to = [move.r, move.c];
     const ev = {
-      side: p.owner, pieceId: p.id, type: p.type, from, to, far: false,
+      side: p.owner, pieceId: p.id, type: p.type, from, to: to.slice(), far: false,
       wasRevealed: p.revealed, wasMask: p.mask, firstMove: !p.moved, attack: null,
       reveals: [], notes: [], fired: [], turnCount: s.turnCount, shuffled: false,
     };
@@ -2470,6 +2493,30 @@
       // The ordeals' gates (docs/ORDEALS.md 4.3), read before anything moves: whether they gave way for this move, a
       // face the gates would have held (it breaks), and what the move or the give-way shows the other side.
       if (gated(s, me)) gateFacts(s, p, legal, ev);
+      const wireSide = (s.mods.player.layLine && 'player') || (s.mods.enemy.layLine && 'enemy') || null;
+      if (wireSide) {
+        const w = s.memo[wireSide] && s.memo[wireSide].wire;
+        if (w && !w.used && p.owner !== wireSide) {
+          let wr = p.r, wc = p.c;
+          const dr = Math.sign(to[0] - wr) || 0, dc = Math.sign(to[1] - wc) || 0;
+          if (dr || dc) while (wr !== to[0] || wc !== to[1]) {
+            wr += dr; wc += dc;
+            if (wr === w.r && wc === w.c) {
+              w.used = true;
+              reveal(s, p, 'rule');
+              to = [wr, wc];
+              ev.wireStop = true;
+              ev.fired.push({ rule: 'drawWire', side: wireSide, ids: [p.id], data: { kind: 'wire', at: to.slice() }, seen: 'all' });
+              break;
+            }
+          }
+        }
+      }
+      if (ev.wireStop) {
+        legal.attack = null;
+        move.attack = null;
+        ev.to = to.slice();
+      }
       // An armed extra move is spent by this move; a primed one (Forward!) waits for the move to end.
       let spent = null;
       if (s.extra[me] && s.extra[me].armed) { spent = s.extra[me]; ev.extraMove = s.extra[me].src || true; s.extra[me] = null; }
@@ -2514,7 +2561,15 @@
         } else {
           // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
           if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
-          fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.burrow ? 'burrow' : legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
+          if (legal.layTrap && s.mods[me].layLine) {
+            const bag = s.memo[me] || (s.memo[me] = {});
+            if ((bag.trapBag | 0) > 0 && !pieceAt(s, from[0], from[1])) {
+              bag.trapBag--;
+              const id = enterPiece(s, me, { type: 'mine' }, { at: from });
+              if (id) ev.fired.push({ rule: 'layLine', side: me, ids: [p.id, id], data: { kind: 'trapLaid', at: from }, seen: 'all' });
+            }
+          }
+          fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.vault ? 'vault' : legal.burrow ? 'burrow' : legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
         }
       } else {
         const named = s.memo[me].trueName;

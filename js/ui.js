@@ -610,7 +610,7 @@
     }
     if (ui.sel) {
       const moves = Engine.movesFor(g, byId(ui.sel));
-      const mv = moves.find(m => m.r === r && m.c === c);
+      const mv = moveAt(moves, r, c, {});
       if (mv) return playerMove(mv);
     }
     // One click: an empty square only one of your pieces can step to moves that piece there (never an attack).
@@ -637,12 +637,20 @@
     let found = null;
     for (const q of g.pieces) {
       if (q.owner !== 'player' || !q.alive) continue;
-      const mv = Engine.movesFor(g, q).find(m => m.r === r && m.c === c && !m.attack);
+      const mv = moveAt(Engine.movesFor(g, q), r, c, { attack: false });
       if (!mv) continue;
       if (found) return null;
       found = mv;
     }
     return found;
+  }
+  function moveAt(moves, r, c, opts) {
+    const pool = moves.filter(m => m.r === r && m.c === c && (!opts || opts.attack === undefined || (opts.attack ? m.attack : !m.attack)));
+    if (!pool.length) return null;
+    if (pool.length === 1) return pool[0];
+    const lay = ui.layTrap && pool.find(m => m.layTrap);
+    if (lay) return lay;
+    return pool.find(m => !m.layTrap) || pool[0];
   }
 
   /* Vengeance's avengers on the turn it is live for you (none once one has moved or an extra move is pending). */
@@ -757,7 +765,7 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'seize'];
+  const SIGS = ['demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize'];
   const SIG_HINT = {
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
     burrow: ['Burrow: choose the 3.', 'Burrow: choose the shelving, the water, or the stone around the board beside it. Your 3 is revealed, and the turn passes. The second mouth joins the two. Either side may step through.'],
@@ -766,6 +774,7 @@
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
     restraint: ['The Restraint: choose a lit horror to strap down for three turns.'],
+    drawWire: ['Draw the Wire: choose the empty square between two of your traps (orthogonal, one square apart).'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
   };
   const sigTargets = id => { const g = game(); return g && Engine.canAction(g, 'player', id) ? Engine.ACTIONS[id].targets(Engine.viewFor(g, 'player'), 'player') : []; };
@@ -2072,6 +2081,8 @@
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         if (qm && qm.r === r && qm.c === c) cls.push('quick-to');
         if (qFrom && qFrom.r === r && qFrom.c === c) cls.push('quick-from');
+        const wire = g.mods.player.layLine && g.memo && g.memo.player && g.memo.player.wire;
+        if (wire && !wire.used && wire.r === r && wire.c === c) cls.push('watch-wire');
         let inner = '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
@@ -2530,6 +2541,10 @@
       if (Engine.legalMoves(g, 'player').some(m => m.pass)) {
         hint = hint || 'Pinned: the only attacks are on the pieces that hold you. Pass (B) waits.';
         acts.push(`<button type="button" class="btn eld" data-act="pass" data-k="B">Pass</button>`);
+      }
+      if (g.mods.player.layLine) {
+        const bag = (g.memo.player && g.memo.player.trapBag) | 0;
+        if (bag) acts.push(`<button type="button" class="btn ${ui.layTrap ? 'on' : 'eld'}" data-act="lay-trap" title="Step and leave a trap on the square you left.">${spr('r_tripwire', '', '')}Lay behind (${bag})</button>`);
       }
     }
     const action = acts.join('');
@@ -3000,6 +3015,7 @@
         ${run.army.some(u => u.quirks.some(q => C.MUTATIONS[q])) ? `<article class="box card paper reading-card"><span class="art">${spr('i_gills', '', '')}</span><h3>Cut it out</h3><p>Remove one mutation for ${C.MUTATION.cut} sanity. The night stays yours.</p><button type="button" class="btn eld" data-act="cut-pick" ${run.sanity <= C.MUTATION.cut ? 'disabled' : ''}>Choose a mutation</button></article>` : ''}
         ${Run.effects(run).run.binding ? `<article class="box card paper"><span class="art">${spr('i_rite', '', '+')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>The Binding</h3><p>Two pieces become one: the higher role, a rank up if equal, every ability of both and one more. The other is gone.</p>${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' ? '<p class="full-line">One binding a night.</p>' : ''}<button type="button" class="btn" data-act="bind-pick" ${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' || run.army.length < 2 ? 'disabled' : ''}>Choose two</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">${run.parts || 0} parts · the night stays yours</span><h3>The Workshop</h3><p>Fit a piece: ${Object.values(Run.FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} parts.</p><button type="button" class="btn" data-act="fit-pick" ${run.army.some(u => Object.keys(Run.FITTINGS).some(w => !Run.fitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose who</button></article>` : ''}
+        ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr('r_tripwire', '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.TRAP_FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.TRAP_FITTINGS).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
@@ -3385,6 +3401,17 @@
         const list = run.army.filter(x => INFO[x.type].mover).sort(byUnit);
         body = `<h2>Who is fitted?</h2><p class="muted">${run.parts || 0} parts.</p>
           <div class="roster">${paged(list.map(v => { const ok = Object.keys(Run.FITTINGS).some(w => !Run.fitWhy(run, v.uid, w)); return `<button type="button" class="unit-chip" data-act="fit-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${ok ? '' : 'disabled'}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b><br><span class="muted">${esc(ok ? unitNote(v) || 'No abilities' : 'Nothing it can take now')}</span></span></button>`; }))}</div>`;
+      }
+    } else if (modal.kind === 'trap-fit') {
+      const u = modal.uid && run.army.find(x => x.uid === modal.uid);
+      if (u) {
+        body = `<h2>Refit your ${esc(pl('player', u.type))}</h2><p class="muted">${run.trapParts || 0} salvage parts.</p>
+          <div class="roster">${Object.entries(Run.TRAP_FITTINGS).map(([w, F]) => { const why = Run.trapFitWhy(run, u.uid, w); return `<button type="button" class="unit-chip" data-act="trap-fit" data-id="${w}" ${why ? 'disabled' : ''}>${spr('r_tripwire', '', '*')}<span><b>${esc(F.name)}</b> · ${F.cost} salvage<br><span class="muted">${esc(why || F.text)}</span></span></button>`; }).join('')}</div>
+          <div class="row"><button type="button" class="btn ghost" data-act="trap-fit-pick">Another trap</button></div>`;
+      } else {
+        const list = run.army.filter(x => x.type === 'mine').sort(byUnit);
+        body = `<h2>Which trap?</h2><p class="muted">${run.trapParts || 0} salvage parts.</p>
+          <div class="roster">${paged(list.map(v => { const ok = Object.keys(Run.TRAP_FITTINGS).some(w => !Run.trapFitWhy(run, v.uid, w)); return `<button type="button" class="unit-chip" data-act="trap-fit-who" data-id="${v.uid}" data-tip="unit:${v.uid}" ${ok ? '' : 'disabled'}>${unitSpr('player', v.type)}<span><b>${esc(pl('player', v.type))}</b><br><span class="muted">${esc(ok ? unitNote(v) || 'No abilities' : 'Nothing it can take now')}</span></span></button>`; }))}</div>`;
       }
     } else if (modal.kind === 'retrain') {
       const list = run.army.filter(u => C.RETRAIN[u.type]).sort(byUnit);
@@ -3878,6 +3905,7 @@
         modal = { kind: act, id }; render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
       case 'wake-ok': return wakeDone();
       case 'pass': return playerMove({ pass: true });
+      case 'lay-trap': ui.layTrap = !ui.layTrap; return render();
       case 'forward': case 'action': {
         const aid = act === 'forward' ? 'forward' : id, A = Engine.ACTIONS[aid];
         const before = snapshot();
@@ -4109,6 +4137,9 @@
       case 'fit-pick': modal = { kind: 'fit' }; hideTip(); return render();
       case 'fit-who': modal = { kind: 'fit', uid: id }; hideTip(); return render();
       case 'fit': { const t = Run.fit(run, modal && modal.uid, id); if (t) { ui.outcome = t; SND.play('coin'); modal = null; } return render(); }
+      case 'trap-fit-pick': modal = { kind: 'trap-fit' }; hideTip(); return render();
+      case 'trap-fit-who': modal = { kind: 'trap-fit', uid: id }; hideTip(); return render();
+      case 'trap-fit': { const t = Run.trapFit(run, modal && modal.uid, id); if (t) { ui.outcome = t; SND.play('coin'); modal = null; } return render(); }
       case 'retrain': {
         const before = run.sanity; modal = null;
         const t = Run.campRetrain(run, id);
@@ -4418,7 +4449,7 @@
       }
       // Dropped on a square it can reach, it goes there; dropped anywhere else, it goes the way it was thrown.
       const p = byId(d.id), moves = p ? Engine.movesFor(g, p) : [];
-      const mv = (c && moves.find(m => m.r === +c.dataset.r && m.c === +c.dataset.c)) || aimedMove(moves, d, e);
+      const mv = (c && moveAt(moves, +c.dataset.r, +c.dataset.c, {})) || aimedMove(moves, d, e);
       if (mv) return playerMove(mv);
       render();
     });

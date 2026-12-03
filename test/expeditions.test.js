@@ -374,14 +374,16 @@ function playExpedition(id, seed) {
   if (id === 'burglars') { s.mods.player.buyoff = 1; s.silver = 80; }
   if (id === 'kennel') s.mods.player.stackMax = 3;
   Engine.startBattle(s);
+  if (pm.layLine) { s.memo.player = s.memo.player || {}; s.memo.player.trapBag = 3; }
   const used = {};
   let bad = null, plies = 0;
   const look = ev => (!ev ? 'an action the view offered was refused' : ev.fired.some(e => e.data.tooDeep) ? 'chained too deep' : notesTrue(s) || (plies % 3 === 0 ? marksTrue(s) : null));
-  const SIG = ['demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'sleight', 'raise', 'forward', 'seize', 'buyoff'];
+  const SIG = ['demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'sleight', 'raise', 'forward', 'seize', 'buyoff'];
   while (s.phase === 'battle' && plies++ < 300 && !bad) {
     const side = s.turn;
     if (side === 'player') {
-      const a = SIG.find(x => Engine.canAction(s, 'player', x) && rng() < 0.15);
+      const sigBoost = id === 'watch' ? 0.45 : 0.15;
+      const a = SIG.find(x => Engine.canAction(s, 'player', x) && rng() < sigBoost);
       if (a) {
         const ts = Engine.ACTIONS[a].targets(Engine.viewFor(s, 'player'), 'player');
         const t = ts.length ? ts[Math.floor(rng() * ts.length)] : null;
@@ -807,4 +809,41 @@ test('Four engines couple into a train: the front pulls the cars, and a fallen f
   assert.equal(byId(s, 'p1').r, 4, 'the cars stay where they are');
   assert.ok(s.memo.player.train.ids.indexOf('p0') < 0);
   assert.ok(s.memo.player.train.ids.length >= 2);
+});
+
+test('Watch: vault over a friendly trap attacks beyond', () => {
+  const s = hand([['major', 6, 3], ['mine', 5, 3], ['banner', 7, 7]], [['runner', 4, 3], ['runner', 0, 0], ['banner', 0, 7]],
+    { player: { layLine: true, drawWire: true }, enemy: {} });
+  const pm = byId(s, 'p0'), foe = byId(s, 'e0');
+  const mv = Engine.movesFor(s, pm).find(m => m.vault && m.attack === foe.id);
+  assert.ok(mv, 'vault attack exists');
+  Engine.applyMove(s, mv);
+  assert.ok(!foe.alive);
+  assert.equal(s.phase, 'battle');
+});
+
+test('Watch: lay trap spends salvage from the bag', () => {
+  const s = hand([['major', 6, 4], ['banner', 7, 7]], [['runner', 0, 0], ['banner', 0, 7]],
+    { player: { layLine: true, drawWire: true }, enemy: {} });
+  s.memo.player = { trapBag: 1 };
+  const step = Engine.movesFor(s, byId(s, 'p0')).find(m => m.layTrap && m.r === 6 && m.c === 3);
+  assert.ok(step, 'lay-trap step');
+  Engine.applyMove(s, step);
+  assert.equal(s.memo.player.trapBag, 0);
+  assert.ok(s.pieces.some(p => p.type === 'mine' && p.r === 6 && p.c === 4));
+});
+
+test('Watch: Draw the Wire stops the first horror and reveals it', () => {
+  const s = hand([['mine', 6, 2], ['mine', 6, 4], ['major', 7, 3], ['banner', 7, 7]], [['runner', 2, 3], ['banner', 0, 7]],
+    { player: { layLine: true, drawWire: true }, enemy: {} });
+  const m0 = s.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
+  const foe = byId(s, 'e0');
+  foe.revealed = false;
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { a: m0[0].id, b: m0[1].id, r: 6, c: 3 }));
+  s.turn = 'enemy';
+  const mv = Engine.movesFor(s, foe).find(m => m.r === 6 && m.c === 3);
+  assert.ok(mv);
+  Engine.applyMove(s, mv);
+  assert.equal(foe.r, 6);
+  assert.ok(foe.revealed);
 });
