@@ -1475,6 +1475,7 @@
     assignKeys();
     saveRun();
     refreshTip();
+    SND.setMenu(page === 'title');
   }
   // What the main tab is called on each screen.
   const SCREEN_TAB = { stair: 'Stair', 'pact-stair': 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
@@ -4314,6 +4315,7 @@
       if (!k) return;
       settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
       SND.muted = !settings.sound;
+      SND.setMenu(page === 'title');
       saveSettings();
       render();
     });

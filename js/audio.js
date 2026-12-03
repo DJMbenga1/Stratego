@@ -1,9 +1,12 @@
-/* None of Us May Wake: tiny WebAudio synth for sound effects. No audio files.
- * FD.Audio.play(name); FD.Audio.muted = true|false. Starts on the first user gesture. */
+/* None of Us May Wake: tiny WebAudio synth for sound effects, plus a quiet loop on the title screen.
+ * FD.Audio.play(name); FD.Audio.muted = true|false; FD.Audio.setMenu(true|false). Starts on the first user gesture. */
 (function (root) {
   'use strict';
   const FD = root.FD = root.FD || {};
   let ctx = null, master = null;
+  let menuTrack = null;
+  const MENU_SRC = 'audio/the-door-that-should-not-open.mp3';
+  const MENU_VOL = 0.14;
 
   function ensure() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
@@ -64,13 +67,43 @@
     shuffle: () => { for (let i = 0; i < 6; i++) tone(200 + Math.random() * 300, 0.1, { type: 'sawtooth', vol: 0.12, delay: i * 0.06 }); },
   };
 
+  function menuEl() {
+    if (menuTrack) return menuTrack;
+    try {
+      menuTrack = new Audio(MENU_SRC);
+      menuTrack.loop = true;
+      menuTrack.preload = 'auto';
+      menuTrack.volume = MENU_VOL;
+    } catch (e) { menuTrack = null; }
+    return menuTrack;
+  }
+
+  function stopMenu() {
+    if (!menuTrack) return;
+    menuTrack.pause();
+  }
+
+  function tryMenu(self) {
+    if (self.muted || !self.menuOn) { stopMenu(); return; }
+    const a = menuEl();
+    if (!a) return;
+    const p = a.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  }
+
   FD.Audio = {
     muted: false,
+    menuOn: false,
     play(name) {
       if (this.muted || !SOUNDS[name]) return;
       if (!ensure()) return;
       try { SOUNDS[name](); } catch (e) { /* ignore */ }
     },
-    unlock() { ensure(); },
+    unlock() { ensure(); tryMenu(this); },
+    setMenu(on) {
+      this.menuOn = !!on;
+      if (!on) stopMenu();
+      else tryMenu(this);
+    },
   };
 })(typeof self !== 'undefined' ? self : this);
