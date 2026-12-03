@@ -239,8 +239,8 @@ test('on an event Dismiss is never open (nothing needs room); the Kennel cannot 
 test('review: the printed lines say what the code does (depth 1, Floor VI 7s, Tripwire), and the slip shows only where a piece is offered', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
-  assert.ok(!/one more mover/.test(C.DEPTHS[0]));
-  assert.match(C.DEPTHS[0], /Floor VI/);
+  assert.ok(!/one more mover/.test(C.TERRORS[3].line));
+  assert.match(C.TERRORS[3].line, /Floor VI/);
   for (const t of [ui, readme]) assert.match(t, /three 7s meet two \(the Floor VI masters copy your own lineup instead\)/);
   for (const t of [C.RELICS.tripwire.howto, readme]) { assert.ok(!/keeps a trap on the board/.test(t)); }
   assert.match(C.RELICS.tripwire.howto, /lineup you lock without one stays/);

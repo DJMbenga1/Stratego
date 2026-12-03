@@ -1016,9 +1016,9 @@ test('endcard: each rule’s firings are counted for the fight, through the Run 
 });
 
 test('saves: version 7 (the ordeals; 6 since stacking, 5 since pass 3); sanitize drops unknown relic and ability ids everywhere a screen looks them up', () => {
-  assert.equal(Run.VERSION, 12);   // 12 since the Witness Page (docs/SANITY.md 15)
+  assert.equal(Run.VERSION, 13);   // 13 since the Terrors (docs/TERRORS.md 14)
   const run = fightRun('burglars', 9);
-  assert.equal(run.version, 12);
+  assert.equal(run.version, 13);
   run.relics.push('no_such_relic');
   run.army[0].quirks = ['steady', 'no_such_quirk'];
   run.fight.game.pieces.find(p => p.owner === 'player').quirks = ['ghostly'];

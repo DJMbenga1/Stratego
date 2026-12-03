@@ -211,17 +211,14 @@ test('the Asylum’s case files: one more hidden horror known at the start of a 
   assert.equal(run.fight.startNotes.filter(n => n.kind === 'casefile').length, 0);
 });
 
-test('depth: each level adds its rule', () => {
-  const r0 = Run.newRun({ seed: 3 }), r4 = Run.newRun({ seed: 3, depth: 4 });
-  assert.equal(r4.maxSanity, r0.maxSanity - 6);
-  assert.equal(Run.restAmount(Run.newRun({ seed: 3, depth: 2 })), C.SANITY.rest - 5);
+test('terrors: Lean Nights cuts the purse, and Light Sleepers (a reserve) brings the twists sooner', () => {
+  const r0 = Run.newRun({ seed: 3 }), r4 = Run.newRun({ seed: 3, terror: 4 });
+  assert.equal(r4.maxSanity, r0.maxSanity - C.TERROR.sanity);
+  assert.equal(Run.restAmount(Run.newRun({ seed: 3, terror: 2 })), C.SANITY.rest - C.TERROR.rest);
   assert.equal(Run.restAmount(r0), C.SANITY.rest);
-  // Depth 1: one more horror mover in a fight than at depth 0, on the same seed.
-  const a = fightAt(5, 2, []), b = (() => { const run = Run.newRun({ seed: 5, depth: 1 }); run.act = 2; run.newFloor = false; run.map.rows[0][0].kind = 'fight'; Run.enterNode(run, run.map.rows[0][0].id); Run.lockLineup(run); return run; })();
-  assert.ok(movers(b.fight.game, 'enemy') >= movers(a.fight.game, 'enemy'));
-  // Depth 3: the masters' twists come sooner. (Since the ordeals' stages 2 and 3 every master brings an ordeal, which
-  // takes the place of its asleep twists: the wake's twists and an ordeal that counts turns come a turn sooner.)
-  const r3 = Run.newRun({ seed: 6, depth: 3 });
+  assert.equal(Run.innRestore(r0), C.INN.restore);
+  assert.equal(Run.innRestore(r4), C.INN.restore - C.TERROR.inn);
+  const r3 = Run.newRun({ seed: 6, bot: true, reserves: ['lightSleepers'] });
   r3.act = 2; r3.newFloor = false; r3.bosses[2] = 'lodger'; r3.ordeals[2] = { id: 'movingDay', second: null, boss: 'lodger' };
   r3.pos = r3.map.rows[2][0].id; Run.enterNode(r3, r3.map.rows[3][0].id); Run.lockLineup(r3);
   assert.equal(r3.fight.game.wake.twists[0].every, C.BOSSES.lodger.wake.twists[0].every - 1);
@@ -307,10 +304,10 @@ test('the Order raises its fallen for sanity; the Kennel whelps; the Works refit
   assert.equal(Run.refitOffers(works).length, 0);
 });
 
-test('review fixes: boss armies trim safely, the Witch Bottle breaks, the retreat goes back, depth 5 knows two', () => {
-  // Every master at every depth sets up without throwing, even with a tiny party.
-  for (const id of Object.keys(C.BOSSES)) for (const depth of [0, 5]) {
-    const run = Run.newRun({ seed: 2, depth });
+test('review fixes: boss armies trim safely, the Witch Bottle breaks, the retreat goes back, Terror 5 sets up', () => {
+  // Every master at Terror 0 and Terror 5 sets up without throwing, even with a tiny party.
+  for (const id of Object.keys(C.BOSSES)) for (const terror of [0, 5]) {
+    const run = Run.newRun({ seed: 2, terror });
     run.act = C.BOSSES[id].act; run.newFloor = false; run.bosses[run.act] = id;
     run.army = run.army.slice(0, 3);
     run.pos = run.map.rows[2][0].id;
@@ -318,8 +315,7 @@ test('review fixes: boss armies trim safely, the Witch Bottle breaks, the retrea
     const g = run.fight.game;
     assert.ok(Engine.armySize(g.armies.enemy) <= Run.capacity(run.act), id);
     assert.ok(!Object.keys(g.armies.enemy).includes('undefined'), id);
-    const res = Run.beginFight(run);
-    if (depth === 5) assert.ok(g.pieces.filter(p => p.owner === 'player' && p.revealed).length >= 1, id + ' knows your pieces');
+    Run.beginFight(run);
   }
   const run = Run.newRun({ seed: 8 });
   Run.giveRelic(run, 'witch_bottle');

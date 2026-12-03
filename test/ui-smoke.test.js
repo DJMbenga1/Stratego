@@ -104,14 +104,15 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     assert.equal(await phone.locator('.wheel-figures .spr').first().evaluate(el => getComputedStyle(el).animationName), 'none');
     await phone.getByRole('button', { name: C.STARTS.works.name }).tap();
     assert.equal(await phone.locator('#expedition-name').textContent(), C.STARTS.works.name);
-    await phone.getByRole('button', { name: 'Deeper' }).tap();
-    await phone.getByRole('button', { name: 'Depth 1 rules' }).tap();
-    assert.equal(await phone.getByRole('dialog').locator('ol li').count(), 1);
-    await phone.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
     await phone.locator('[data-act="begin"]').tap();
+    const sheet = phone.getByRole('dialog');
+    await sheet.waitFor();
+    await sheet.locator('[data-act="terror-pick"][data-id="1"]').tap();
+    await sheet.locator('[data-act="terror-go"]').tap();
     const run = await phone.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
     assert.equal(run.startId, 'works');
-    assert.equal(run.depth, 1);
+    assert.equal(run.terror, 1);
+    assert.equal(run.depth, undefined);
   } finally { await browser.close(); }
 });
 

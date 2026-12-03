@@ -305,7 +305,19 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .wheel-track:is(.spin-l, .spin-r) .wheel-card { animation: wheel-settle var(--wheel-turn) cubic-bezier(.2, .8, .35, 1); }
 .wheel-track:is(.spin-l, .spin-r) .wheel-figures { animation: wheel-settle var(--wheel-turn) cubic-bezier(.2, .78, .42, 1.15); --wheel-lift: -10px; }
 @keyframes wheel-settle { from { transform: translate(var(--wheel-slide), var(--wheel-lift, 0)); } }
-.wheel-nav, .wheel-footer, .wheel-depth { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.wheel-nav, .wheel-footer { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.seals { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.seal { width: 18px; height: 18px; image-rendering: pixelated; background: var(--sk-seal-off) center / var(--sk-seal-off-size) no-repeat; }
+.seal.on { background-image: var(--sk-seal-on); background-size: var(--sk-seal-on-size); }
+.seal.top { background-image: var(--sk-seal-top); background-size: var(--sk-seal-top-size); }
+.terror-open { font: 400 12px/1 var(--px); letter-spacing: .08em; text-transform: uppercase; color: var(--eld); }
+.terror-sheet { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
+.expedition-dialog:has(.terror-sheet) h2 { font-size: 32px; margin-bottom: 4px; }
+.terror-row { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; text-align: left; padding: 2px 8px; background: none; color: var(--pink); border: 0; cursor: pointer; font-size: 16px; line-height: 1.2; }
+.terror-row .terror-name { font: 400 16px/1 var(--px); letter-spacing: .06em; text-transform: uppercase; }
+.terror-row.on .terror-name { border: solid; border-width: var(--sk-tag-eld-bw); border-image: var(--sk-tag-eld); color: #fff4fd; padding: 2px 6px; }
+.terror-row.dim { opacity: .45; }
+.rif-terror { margin: 8px 0; }
 .wheel-nav { margin-top: 18px; }
 .wheel-footer { flex-wrap: wrap; margin-top: 6px; }
 .wheel-arrow { min-width: 44px; min-height: 44px; padding: 0 3px; gap: 0; }
@@ -606,6 +618,7 @@ body.anim-off .wheel-figure > .spr.f2 { display: none; }
 .piece.foe.unveiled .spr { opacity: .8; }
 /* The selected piece lifts off the board, and brass brackets breathe round it. */
 .piece.selected { transform: translateY(-6px); z-index: 6; }
+.piece.pinned { outline: 2px solid #be963c; outline-offset: -4px; }
 .piece.selected::before { content: ''; position: absolute; left: 2px; right: -2px; bottom: -14px; height: 6px; background: rgba(4, 3, 8, .5); z-index: -1; }
 .piece.selected::after {
   content: ''; position: absolute; inset: -12px -14px -18px -12px; pointer-events: none;
@@ -929,7 +942,7 @@ button.stat:hover .num { color: var(--amber-l); }
 button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
 
 /* Depth: the harder descents that open after coming back up */
-.depth-tag { font: 400 15px/1 var(--px); color: var(--glow); margin-left: 6px; letter-spacing: .1em; text-transform: uppercase; vertical-align: middle; }
+.terror-tag { font: 400 15px/1 var(--px); color: #fff1ee; margin-left: 6px; letter-spacing: .1em; text-transform: uppercase; vertical-align: middle; border: solid; border-width: var(--sk-tag-bad-bw); border-image: var(--sk-tag-bad); background: none; padding: 2px 6px; cursor: pointer; }
 
 /* Rules lists and the rank ladder */
 .rules { margin: 6px 0 8px; padding-left: 0; list-style: none; }

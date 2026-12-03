@@ -107,7 +107,7 @@ Six floors, each on an 8×8 board set up two rows deep, with three layouts per f
 | The Sleeper | on turn 15 | two of your pieces are dreamed true | it shifts and dreams one true every 3rd turn |
 | The Mare | when the first of its Tall Curators falls | its eyes open: a 3×3 of yours is revealed | it shifts every 3rd turn and looks every 5th |
 
-From depth 3 the awake twists come a turn sooner, and so does every ordeal that counts turns (Moving Day, the Ebb, the Turning Glass, Seen Is Spent, the Rider; the Drowning Vault's sea keeps its turns).
+A master's awake twists keep the turns printed above. (Light Sleepers, which would bring them a turn sooner, is a reserve and is not in the game.)
 
 ### Ordeals
 
@@ -117,7 +117,7 @@ From depth 3 the awake twists come a turn sooner, and so does every ordeal that 
 | --- | --- | --- |
 | **The Frost** | the Vigil (III) | Each turn one rank of yours is frozen and cannot move or attack (never your last); the next is shown a turn ahead. The ranks come from a bag of those you still have, so each is frozen once before any twice. A frozen piece defends as ever and may still trade. A hidden piece that moves while a rank is frozen tells the horrors it is not of that rank (on its card); against the Asylum, nothing. If it leaves you no move it gives way for that move, and the horrors learn which of your pieces could not move. Rime on your frozen pieces (your view only), a crystal on the next rank. |
 | **The Looking-Glass** | the Follower (III) or the Unpicker (IV) | Your ranks fight upside down: 7 as 1, 6 as 2, 5 as 3, 3 as 5, 2 as 6, 1 as 7; the 4s unchanged. Each keeps its work: 3s clear traps, runners fly, a 1 strikes a horror that fights at 7, a martyr drags its killer down; a 7 fighting as 1 has no strike. Your lineup is priced at the ranks it fights at. A chalk numeral beside each rank plaque. |
-| **The Turning Glass** | the Sleeper (VI) | On turns 6 to 10, 16 to 20, 26 to 30 and so on (a turn sooner at depth 3), the Looking-Glass; between, as printed. The log says when it turns. |
+| **The Turning Glass** | the Sleeper (VI) | On turns 6 to 10, 16 to 20, 26 to 30 and so on, the Looking-Glass; between, as printed. The log says when it turns. |
 | **The Pinning** | the Mare (VI) | The Frost with two ranks a turn (one when two are left). |
 | **Out of Place** | the Tall Curator (I) | Your pieces fight one rank lower where the fight is fought on its two back rows (the defender's square). |
 | **Weary Feet** | the Tall Curator (I) | A piece that moved on your last turn rests this one (an iron hourglass), unless nothing else can move. A piece that stands up again (Drowned, a raise) comes in unrested. |
@@ -142,7 +142,7 @@ From depth 3 the awake twists come a turn sooner, and so does every ordeal that 
 | **The Drowning Vault** | the Mare (VI) | At turns 20 and 40 the sea takes both back rows, then the rows before them: every piece there drowns, yours and theirs, with no killer, and each Volume floats a row forward, shown (not a move). Ripples mark the rows three turns ahead; the drowned rows are seawater. A piece that stands up again uses the nearest dry row. |
 | **Turncoats** | the Climber (V) | Your three strongest benched pieces (abilities aside) fight for the horrors, without their abilities, on top of the host your lineup buys (a full host gives up its weakest movers for them). The box says from the floor's first room what would turn now, and the lineup changes it. A shown turncoat is drawn as your own piece with the horrors' violet cockade; destroying one earns no kill. |
 
-The horrors read the ordeal from their own view only: their threat model leaves out a piece of a rank frozen on your next turn (or resting, or held back by a gate), their odds go through the fighting ranks (a hidden piece's abilities stay hidden, so under the Heavy Coat they read it as plain), the Rider and Moving Day choose from what they can see and their own pencil marks, and their look-ahead draws the Frost afresh in every world. Ranks an ordeal bends show as a chalk numeral beside the rank plaque, on your pieces and on a horror once it is shown. The horrors also keep their own pieces off a row the sea takes soon (their own term, from public facts). The Terrors will seal a master's ordeal until the battle begins (Terror 3) and add a second from its deck or its floor (Terror 5, sealed too under Terror 3), never two that may not stand together: built as data and a dealing function (`Run.ordealsAtTerror`), not yet switched on.
+The horrors read the ordeal from their own view only: their threat model leaves out a piece of a rank frozen on your next turn (or resting, or held back by a gate), their odds go through the fighting ranks (a hidden piece's abilities stay hidden, so under the Heavy Coat they read it as plain), the Rider and Moving Day choose from what they can see and their own pencil marks, and their look-ahead draws the Frost afresh in every world. Ranks an ordeal bends show as a chalk numeral beside the rank plaque, on your pieces and on a horror once it is shown. The horrors also keep their own pieces off a row the sea takes soon (their own term, from public facts). At Terror 3 the ordeal is sealed until the battle begins (the deck is named, not which one). At Terror 5 every master brings a second ordeal from its deck or its floor, sealed as well while Sealed Ordeals is in force, and never two that may not stand together.
 
 ### Nerve
 
@@ -152,7 +152,7 @@ The horrors read the ordeal from their own view only: their threat model leaves 
 - **The roll call.** A won fight with none of yours fallen gives back 6; with a quarter or fewer, 3. Laudanum pays its 3 a copy only on a roll call.
 - **The house.** Each turn of yours that ends with a piece beside an open Eye in the Wall costs 1 (one an Eye; its lid opens on you), and so does a Cyclops once shown. The Hand Mirror shuts both; a turned Eye never stares. Each Listener of theirs standing adds 1 to every fall. A master's waking costs 2 (Floors I-II), 3 (III-IV) or 4 (V-VI); one destroyed before it wakes gives back 10, one awake 5.
 - **The ceiling.** A new floor does not refill it: after a master the limit rises by 6, or by 4 if any fight on that floor lost more than half its field.
-- **The inn** (at the trader) restores 12 and costs half as much again each night this descent: 30, 45, 70, 100, 150 silver (the Burglars' discount after the rise).
+- **The inn** (at the trader) restores 12 (7 at Terror 2) and costs half as much again each night this descent: 30, 45, 70, 100, 150 silver (the Burglars' discount after the rise).
 
 Rest sites (15), the inn, a fallen master, the roll call and some events give it back (Smelling Salts and the Leaf make sights cheaper or free), so a rest competes with training, and the parties' different starting sanity (36 to 48) is a real trait. The tube shows your state: **Lucid** (three quarters of the limit or more, and at least 24) bone-white, **Shaken** red, **Broken** an empty, cracked glass.
 
@@ -161,7 +161,19 @@ Rest sites (15), the inn, a fallen master, the roll call and some events give it
 - **Broken** (at zero): two of your pieces start the fight face up instead of one, each further loss of sanity in a fight (a toll, a stare, a sight) shows one more of your hidden pieces to both sides (never the Volume), and your pencil marks and Steel are gone. Any sanity regained lifts it. Sanity never ends a descent.
 - The Mourner and the Mare learn one of your pieces each time you lose sanity, Steel's price and a move's toll included (all the sanity of one move is one loss).
 
-**The Eye in the Wall** reveals any piece of yours that stands beside it. **The tide** turns at turn 35 of ordinary fights on floors V and VI: both books are revealed. **Depth:** come back up from the Vault and a deeper descent opens, with one more rule against you, five in all.
+**The Eye in the Wall** reveals any piece of yours that stands beside it. **The tide** turns at turn 35 of ordinary fights on floors V and VI: both books are revealed.
+
+**Terrors.** Come back up from the Vault with an expedition and that expedition may set out at Terror 1. Win at a Terror to open the next, up to 5. Each keeps the rules before it, and each expedition keeps its own. A wax seal on the expedition card marks each one won. Nothing open sets out at once; otherwise you choose on a card before you go down, and the choice is remembered.
+
+| Terror | Name | Rule |
+| --- | --- | --- |
+| 1 | Crowded Halls | Every floor holds one more elite fight. |
+| 2 | Lean Nights | You go down with 6 less sanity, a night’s rest restores 5 less, and the inn restores 7. |
+| 3 | Sealed Ordeals | A master’s ordeal is hidden, its deck shown, until the battle begins. |
+| 4 | The Host Swells | The horrors answer your lineup with a tenth more strength, masters included. A Floor VI master raises one copied piece a rank. |
+| 5 | Two Ordeals | Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force. |
+
+Floors are longer from Floor II: three rows of rooms before the master on Floor I, four on II and III, five on IV, V and VI. The gates in `docs/TERRORS.md` section 14 (how often a descent should be won) have not been measured; the owner playtests balance.
 
 ## Building your army
 
@@ -203,7 +215,7 @@ After a master you go straight down to the next floor: no free pieces follow you
 
 ## Relics and events
 
-40 relics in Wrenhaven's world: the Borrowed Face you start with (disguises), 34 rules dealt as cards (14 common, 10 uncommon, 8 rare and 2 legendary, Shell Game and Walking Wards; more come in later passes) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Flanders Medal (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Fourteen events drawn from the house.
+45 relics in Wrenhaven's world: the Borrowed Face you start with (disguises), 39 rules dealt as cards (15 common, 13 uncommon, 9 rare and 2 legendary, Shell Game and Walking Wards) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Flanders Medal (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Fourteen events drawn from the house.
 
 The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without naming a piece:
 | Relic | Rarity | Rule |
@@ -219,6 +231,15 @@ The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without
 | Vengeance | uncommon | When one of your 5s, 6s or 7s is destroyed, on your next turn one of your pieces that stood beside it may move twice (the pieces are lit). A second officer falling before then only adds its neighbours; held more than once, the avenger moves once more a copy. |
 
 Prodding Rod, Soft Shoes and Pincer are tools: Prodding Rod is the first action that costs the turn; Soft Shoes and Pincer are public rules the horrors read as you do (their pencil marks on you stay exact, their odds count your anvil). Forced March, Conscription and Vengeance are tempo: every extra move is an ordinary one-square move both sides watch, and the horrors count a double move two squares off as a threat.
+
+Mobility and composition (`docs/ROGUELIKE.md`, pass 7). Human Wave and Professional Army are Standing Orders: you hold one, and taking the other replaces it.
+| Relic | Rarity | Rule |
+| --- | --- | --- |
+| Pinning Fire | common | A horror with your pieces on two opposite sides of it may only attack those two. A side whose only moves are those attacks may **Pass** (B). Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer cannot be pinned. |
+| Breakthrough | uncommon | Twice a fight, a piece that destroys a horror by attacking may step one square onto an empty square, or **Stay** (Z). A piece that steps stays face up. |
+| Chain of Command | uncommon | Three times a fight, a kill lets another of your pieces that has not moved go at once. That move may attack only a revealed horror, never the Volume. Three moves in one turn at one copy. |
+| Human Wave | rare, a Standing Order | Two places past your usual line. Only a 1 or a 2 may stand in them, never a trap. The horrors answer every piece you field. |
+| Professional Army | uncommon, a Standing Order | Field 10 or fewer besides your Lullaby, and three times a fight a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. |
 
 Deception (`docs/ROGUELIKE.md`, pass 5) hides what the horrors have seen, and never lies to their pencil marks (or yours, when a master holds it):
 | Relic | Rarity | Rule |

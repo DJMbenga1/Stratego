@@ -307,11 +307,19 @@ function horrorsCfg(run, cfg) {
   }
 }
 
+/* cfg.terror (or the older cfg.runDepth) is the Terror the descent sets out at. cfg.terrorSet and cfg.reserves are bot-only. */
+function terrorOpts(cfg) {
+  if (!cfg) return {};
+  const terror = cfg.terror != null ? cfg.terror : cfg.runDepth;
+  const bot = !!(cfg.terrorSet || cfg.reserves);
+  return { terror, bot, terrorSet: cfg.terrorSet, reserves: cfg.reserves };
+}
+
 /* A whole descent. */
 function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
-  const run = Run.newRun({ seed, start: (cfg && cfg.start) || 'library', depth: cfg && cfg.runDepth });
+  const run = Run.newRun(Object.assign({ seed, start: (cfg && cfg.start) || 'library' }, terrorOpts(cfg)));
   horrorsCfg(run, cfg);
   const out = { seed, kind, cfg: player.cfg, party: run.startId, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], offers: [], dismissals: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
@@ -407,7 +415,7 @@ function playDescent(seed, kind, cfg) {
 function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 40503 >>> 0);
-  const run = Run.newRun({ seed, start: cfg && cfg.start, depth: cfg && cfg.runDepth });
+  const run = Run.newRun(Object.assign({ seed, start: cfg && cfg.start }, terrorOpts(cfg)));
   horrorsCfg(run, cfg);
   if (cfg && cfg.boss) {
     if (!C.BOSSES[cfg.boss]) throw new Error('no master ' + cfg.boss);

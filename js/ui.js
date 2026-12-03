@@ -47,15 +47,35 @@
   // framed tiles instead of standing figures; lamp: the lantern's light over the board (owner, 2 Dec 2026).
   const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true }, savedSettings || {}, { v: 2 });
   if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
-  const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {} }, store.get('facedown.meta', {}));
+  const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
   const saveSettings = () => store.set('facedown.settings', settings);
   const saveMeta = () => store.set('facedown.meta', meta);
+  // Once, when the old Depth ladder is still on the meta (docs/TERRORS.md 6): it carries over as open Terrors, and no seal is lit.
+  if ((meta.v | 0) < 2) {
+    const carried = Math.min(5, meta.depth || 0);
+    meta.carriedAll = carried;
+    meta.terrors = meta.terrors || {};
+    const pick = Math.min(meta.depthPick || 0, carried);
+    for (const id of Object.keys(C.STARTS)) {
+      if (id === 'library') continue;
+      const u = C.STARTS[id].unlock;
+      const open = !u || (u.floor ? (meta.bestAct || 1) >= u.floor : (meta.wins || 0) > 0);
+      if (open) meta.terrors[id] = { won: -1, pick, carried };
+    }
+    if (carried) meta.terrorNote = carried;
+    delete meta.depth;
+    delete meta.depthPick;
+    meta.v = 2;
+    saveMeta();
+  }
 
   /* ---------- Tips: every rule explained, on its own page (How to play, Tips), never over the play ----------
    * (owner, 1 Dec 2026: the coach that popped up in play is gone; whoever wants to learn more opens the page). */
   const TIPS = {
     visitReading: () => 'Buying a rite and reading it are two separate prices. Save enough to read it in the fight where it matters.',
+    terrorOpen: () => 'You came back up. This expedition can now set out at Terror 1: one more rule against you. Win at a Terror to open the next, up to 5. Each expedition keeps its own.',
+    terrorRun: () => 'A Terror’s rules are under Rules in force (T), and on the floor’s card.',
     haunted: () => 'Each Haunt drains sanity as soon as you enter a room. A night’s rest clears them all.',
     tideBook: () => 'The Tide-Book keeps its pages. Raise a piece that can live through the fight and Evensong pays one sanity back.',
     // The horrors (docs/AI.md 4): on How to play's Tips page only; nothing is shown in play.
@@ -64,7 +84,7 @@
     think: () => 'From the Floor II master and the Floor IV fights on, the horrors look ahead, using only what they have seen of your pieces. Hide what matters; show what misleads.',
     hunting: () => `When the report says "The horrors begin to hunt.", they think they have narrowed down your ${P('banner')}, or they are behind with the turns running out. Guard it, or let them strike a decoy. "The horrors hold what they have." means they are ahead near the limit and will draw home.`,
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
-    lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces of any kind, and your ${P('banner')}. The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Press Arrange (R) to place your lineup.`,
+    lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces, and your ${P('banner')}.${Run.waveOf(run) ? ` Human Wave: two of those places take ranks 1 to ${Run.waveOf(run).rank}, never a trap.` : ''} The horrors answer the strength you field: stronger pieces bring more horrors, or stronger ones. Their column shows the army this lineup meets. Press Arrange (R) to place your lineup.`,
     roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Your setup is remembered for the next fight. Press Start fight (F) when ready.`,
     battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
@@ -109,7 +129,7 @@
     ['The horrors', [['volume_moves', 'Their Volume moves'], ['temper', 'Temperaments'], ['think', 'They look ahead'], ['hunting', 'The hunt']]],
     ['Masters', [['master', 'Masters'], ['ordeal', 'Ordeals'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
-    ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['inn', 'The inn']]],
+    ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['inn', 'The inn'], ['terrorOpen', 'Terrors'], ['terrorRun', 'Rules in force']]],
     ['Your mind', [['toll', 'The toll'], ['rollcall', 'The roll call'], ['stare', 'The stare'], ['listener', 'The Listeners'], ['sleepkill', 'Masters asleep'], ['mad', 'Broken'], ['visitReading', 'Reading Room'], ['haunted', 'Haunts'], ['tideBook', 'The Tide-Book']]],
   ];
   /* How to play's ordeals, master by master (docs/ORDEALS.md 2.3): each built ordeal of each deck, by floor, its line
@@ -271,9 +291,15 @@
   const oddsOpts = (p, q) => { const v = Engine.viewFor(game(), 'player'); return Engine.fightOpts(v, p.id, q ? q.id : null); };
 
   /* ---------- Flow ---------- */
-  function startRun(startId) {
+  function startRun(startId, terror) {
     if (!partyOpen(startId)) return;
-    run = Run.newRun({ start: startId, depth: Math.min(meta.depthPick || 0, meta.depth || 0), first: !meta.runs });
+    const open = Run.terrorOpen(meta, startId);
+    const n = Math.max(0, Math.min(open, terror | 0));
+    const row = Run.terrorRow(meta, startId);
+    meta.terrors = meta.terrors || {};
+    meta.terrors[startId] = { won: row.won, pick: n, carried: row.carried };
+    delete meta.terrorNote;
+    run = Run.newRun({ start: startId, terror: n, first: !meta.runs });
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
     SND.play('select');
@@ -288,6 +314,7 @@
   }
   function toTitle() {
     const fromPicker = page === 'starts';
+    if (fromPicker && meta.terrorNote) { delete meta.terrorNote; saveMeta(); }
     page = 'title'; modal = null; tab = 'game'; ui = fresh(); fightToken++; render();
     if (fromPicker) $('[data-act="starts"]').focus({ preventScroll: true });
   }
@@ -966,6 +993,8 @@
       // A draw-back is told by the clash itself; the line carries the rule's icon (the Lantern, say).
       const { text, cls } = describeClash(ev), by = clashByLines(ev), w = fired.find(e => e.data && e.data.kind === 'withdraw');
       items.push(line([text, ...by].join(' ') + note, 'reveal', cls, w ? { icon: C.ruleIcon(w.rule, w.side, run.relics), rule: w.rule } : null));
+    } else if (ev.pass) {
+      items.push(line(ev.side === 'player' ? 'You pass.' : 'The horrors pass.', 'other'));
     } else {
       const taught = ev.side === 'enemy' && !ev.wasRevealed && (ev.far || ev.firstMove) && deduceMode() !== 'off';
       items.push(line(describeMove(ev) + note, taught ? 'fact' : 'other'));
@@ -1039,7 +1068,10 @@
     const before = Object.keys(C.STARTS).filter(id => id !== 'library' && partyOpen(id));
     meta.bestAct = Math.max(meta.bestAct || 1, o.act);
     if (o.act >= 3) meta.unlocked.deep = true;
-    if (o.won) { meta.wins++; meta.unlocked.win = true; meta.depth = Math.max(meta.depth || 0, Math.min(C.DEPTHS.length, (run.depth || 0) + 1)); }
+    const beforeMeta = JSON.parse(JSON.stringify(meta));
+    Object.assign(meta, Run.metaAfterEnd(meta, { startId: run.startId, terror: Run.terror(run), won: !!o.won, act: o.act }));
+    o.terrorLine = o.won ? (Run.terror(run) >= 5 ? `${run.startName.replace(/^The /, 'The ')} has come back up from every Terror.` : `Terror ${Math.min(5, Run.terror(run) + 1)} opens for ${run.startName.replace(/^The /, 'the ')}.`) : (run.migratedTerror ? `This descent began before the Terrors; it counts as Terror ${Run.terror(run)}.` : '');
+    if (!o.won) Object.assign(meta, beforeMeta);
     run.newlyOpen = Object.keys(C.STARTS).filter(id => id !== 'library' && partyOpen(id) && before.indexOf(id) < 0);
     saveMeta();
     store.del('facedown.run');
@@ -1459,7 +1491,7 @@
     }).join('');
     const notch = (x, cls) => `<span class="notch ${cls}" style="left:${(x * 100).toFixed(1)}%"></span>`;
     return `<header class="box hud tabbed">
-      <div class="act">Floor ${ROMAN[run.act - 1]}${run.depth ? ` <span class="depth-tag">Depth ${run.depth}</span>` : ''}<small>${esc(act.name)}</small></div>
+      <div class="act">Floor ${ROMAN[run.act - 1]}${run.terror ? ` <button type="button" class="terror-tag" data-act="terror-list" data-tip="note:The Terrors in force this descent.">Terror ${run.terror}</button>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
         <button type="button" class="stat sanbar mind-${mind} ${frac < C.SANITY.shaken ? 'low' : ''}" id="sanbar" data-act="sanity" data-tip="say:sanity" aria-label="Sanity ${run.sanity} of ${run.maxSanity}, ${MIND_WORD[mind]}">
           ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:${(frac * 100).toFixed(1)}%"></span>${notch(C.SANITY.shaken, 'q')}${lucidAt < 1 ? notch(lucidAt, 'l') : ''}${mind === 'broken' ? '<span class="crack"></span>' : ''}</span>
@@ -1491,10 +1523,27 @@
         <button type="button" class="btn ghost" data-act="menu">Settings</button>
       </div>
       ${oldSave ? `<p class="meta-line">${esc(Run.OLD_SAVE)}</p>` : ''}
-      <p class="meta-line">${meta.runs ? `Descents: ${meta.runs} · Deepest: Floor ${ROMAN[Math.min(6, meta.bestAct) - 1]} · Came back up: ${meta.wins}${meta.depth ? ` · Depth ${meta.depth} open` : ''}` : 'The service stair is behind the circulation desk.'}</p>
+      <p class="meta-line">${meta.runs ? `Descents: ${meta.runs} · Deepest: Floor ${ROMAN[Math.min(6, meta.bestAct) - 1]} · Came back up: ${meta.wins}${terrorBlurb()}` : 'The service stair is behind the circulation desk.'}</p>
     </section>`;
   }
 
+  function terrorBlurb() {
+    const won = Object.keys(C.STARTS).filter(id => id !== 'library').map(id => {
+      const t = Run.terrorRow(meta, id);
+      return t.won >= 0 ? { name: C.STARTS[id].name.replace(/^The /, 'the '), n: t.won } : null;
+    }).filter(Boolean).sort((a, b) => b.n - a.n);
+    if (!won.length) return '';
+    const show = won.slice(0, 3).map(x => `${x.name} ${x.n}`).join(' · ');
+    return ` · Terrors won: ${show}${won.length > 3 ? ` and ${won.length - 3} more` : ''}`;
+  }
+  function sealRow(id) {
+    const t = Run.terrorRow(meta, id), open = Run.terrorOpen(meta, id);
+    const seal = (n, lit, top, label) => `<span class="seal ${top ? 'top' : lit ? 'on' : 'off'}" role="img" aria-label="${label}"></span>`;
+    const seals = seal(0, t.won >= 0, false, t.won >= 0 ? 'Came back up' : 'Not yet come back up')
+      + [1, 2, 3, 4, 5].map(n => seal(n, t.won >= n, n === 5 && t.won >= 5, t.won >= n ? `Terror ${n} won` : `Terror ${n} unwon`)).join('');
+    const tag = open > 0 ? `<span class="terror-open">Terror ${open} open</span>` : '';
+    return `<div class="seals">${seals}${tag}</div>`;
+  }
   function partyOpen(id) {
     const u = C.STARTS[id] && C.STARTS[id].unlock;
     if (!u) return true;
@@ -1565,6 +1614,7 @@
       <div class="wheel-copy">
         <h2 id="expedition-name" tabindex="-1">${esc(s.name)}</h2>
         <p>${esc(s.short)}</p>
+        ${open ? sealRow(id) : ''}
       </div>
       <div class="wheel-actions">
         <button type="button" class="btn ghost" data-act="expedition-details" data-id="${id}">Details</button>
@@ -1581,15 +1631,10 @@
     }).join('');
     const spin = wheelDir < 0 ? 'spin-l' : wheelDir > 0 ? 'spin-r' : '';
     wheelDir = 0;
-    const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
     const arrow = (left, act, label, disabled = false) => `<button type="button" class="btn ghost wheel-arrow" data-act="${act}" ${act === 'wheel' ? `data-id="${left ? -1 : 1}"` : ''} aria-label="${label}" title="${label}" ${disabled ? 'disabled' : ''}>${spr(left ? 'i_left' : 'i_right', '', left ? '<' : '>')}</button>`;
-    const depthUi = maxD ? `<div class="wheel-depth" role="group" aria-label="Descent depth">
-      ${arrow(true, 'depth-down', 'Shallower', d <= 0)}
-      <button type="button" class="btn ghost" data-act="expedition-depth" aria-label="Depth ${d} rules">Depth ${d}</button>
-      ${arrow(false, 'depth-up', 'Deeper', d >= maxD)}
-    </div>` : '';
+    const note = meta.terrorNote ? `<p class="meta-line">Your old Depth ${meta.terrorNote} carries over: every expedition may set out up to Terror ${meta.terrorNote}. Seals are won anew.</p>` : '';
     return `<section class="expedition-select">
-      <header class="screen-head"><h1>Choose your expedition</h1></header>
+      <header class="screen-head"><h1>Choose your expedition</h1>${note}</header>
       <div class="wheel" role="group" aria-label="Expeditions">
         <div class="wheel-track ${spin}">${cards}</div>
         <div class="wheel-nav">
@@ -1598,7 +1643,7 @@
           ${arrow(false, 'wheel', 'Next expedition')}
         </div>
       </div>
-      <footer class="wheel-footer">${depthUi}<button type="button" class="btn ghost" data-act="title">Back</button></footer>
+      <footer class="wheel-footer"><button type="button" class="btn ghost" data-act="title">Back</button></footer>
     </section>`;
   }
 
@@ -1680,7 +1725,7 @@
             const o = /^Ordeal: /.test(x) && ords.find(k => !k.sealed && x.indexOf(C.ORDEALS[k.id].name + '.') === 8);
             return o ? `<li class="ordeal" data-tip="ordeal:${o.id}" tabindex="0"><span class="rep-icon">${spr(C.ORDEALS[o.id].icon, '', '◆')}</span><span><b>${esc(C.ORDEALS[o.id].name)}.</b> ${esc(C.ordealLine(o))}</span></li>`
               : /^Ordeal: sealed/.test(x) ? `<li class="ordeal"><span class="rep-icon">${spr('o_sealed', '', '◆')}</span><span>${esc(x.replace(/^Ordeal: /, 'Ordeal ').replace(/^Ordeal sealed/, 'Its ordeal is sealed'))}</span></li>` : `<li>${esc(x)}</li>`;
-          }).join(''); })()}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}<li class="floor-ai">${esc(C.aiFloorSay(run.act))}</li></ul>
+          }).join(''); })()}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}${Run.terrorsHeld(run).map(t => `<li class="floor-rule">${esc(t.name)}. ${esc(t.line)}</li>`).join('')}<li class="floor-ai">${esc(C.aiFloorSay(run.act))}</li></ul>
         </section>
         ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}
         ${r ? `<p class="${r.won ? 'good' : 'bad'} party-line">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke.' : ''}</p>` : ''}
@@ -1792,7 +1837,8 @@
     let hint = '';
     if (ui.luSel) hint = 'Now the piece it replaces.';
     else if (why) hint = why;
-    return { hint: hint ? `<span class="hint warn">${esc(hint)}</span>` : '', extra: '',
+    const pa = !why && Run.effCount(run, 'professional_army') && run.fight.lineup.length > 10 ? 'Professional Army: field 10 or fewer' : '';
+    return { hint: (hint || pa) ? `<span class="hint ${hint ? 'warn' : ''}">${esc(hint || pa)}</span>` : '', extra: '',
       buttons: `${run.fight.game ? '<button type="button" class="btn ghost" data-act="lineup-cancel">Cancel</button>' : ''}<button type="button" class="btn" data-act="lock" ${why ? 'disabled' : ''}>Arrange</button>` };
   }
   /* The army columns in the lineup step: yours as the lineup stands, theirs as that lineup would meet them, by rank
@@ -1836,7 +1882,9 @@
     const tp = L ? (L.temper ? { temper: L.temper, mirror: L.mirror } : null) : Run.aiTemper(run, f);
     const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill, f.kind))}</p>`
       + (tp ? `<p class="rif-ai rif-temper">${temperGlyph(tp.temper, tp.mirror)}<span>${esc(C.temperSay(tp.temper, tp.mirror))}</span></p>` : '');
-    return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${how}${mindBox(g, f)}`;
+    const held = run.mode === 'run' ? Run.terrorsHeld(run) : [];
+    const terror = held.length ? `<section class="rif-terror"><h3>Terror ${run.terror}</h3><ul>${held.map(t => `<li><b>${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul></section>` : '';
+    return `<h2>Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${terror}${how}${mindBox(g, f)}`;
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
   const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
@@ -2190,6 +2238,7 @@
     const bt = 1.3 + h * .9;
     let st = `--d:${(-((performance.now() / 1000 + h * 3) % bt)).toFixed(2)}s;--bt:${bt.toFixed(2)}s`;
     if (p.owner === 'enemy' && h > .5 && !settings.frames) extra.push('mir');
+    if (Engine.pinOf(g, p)) extra.push('pinned');
     if (ui.slide && ui.slide.id === p.id) {
       const d = Math.abs(ui.slide.dr) + Math.abs(ui.slide.dc);
       extra.push('slide');
@@ -2346,7 +2395,7 @@
         const relics = (run.relics || []).filter((id, i, a) => a.indexOf(id) === i && C.RELICS[id] && C.RELICS[id].mods && !C.RELICS[id].mods.twinGlass && !C.RELICS[id].mods.copyingPress);
         if (!ui.nailRelic || relics.indexOf(ui.nailRelic) < 0) ui.nailRelic = relics[0] || null;
         if (ui.nailMode) hint = `<span class="hint">Nail ${ui.nailRelic ? esc(C.RELICS[ui.nailRelic].name) : 'a relic'} to a lit wall. This fight, its rules hold only beside that square.</span>`;
-        deployBtns += `<button type="button" class="btn ${ui.nailMode ? 'on' : 'ghost'}" data-act="nailmode" data-k="N" ${relics.length ? '' : 'disabled'}>${spr(C.RULE_ICON.nail, '', '')}Nail</button>`;
+        deployBtns += `<button type="button" class="btn ${ui.nailMode ? 'on' : 'ghost'}" data-act="nailmode" data-k="L" ${relics.length ? '' : 'disabled'}>${spr(C.RULE_ICON.nail, '', '')}Nail</button>`;
       }
       if (g.mods.player.train && Engine.longestTrain(g, 'player')) {
         const on = !!(g.memo && g.memo.player && g.memo.player.train);
@@ -2369,7 +2418,7 @@
       const m = g.mods.player, uses = (g.uses && g.uses.player) || {}, ex = g.extra && g.extra.player;
       for (const A of Object.values(Engine.ACTIONS)) {
         // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
-        if (A.id === 'rite' || A.kind === 'deploy' || (A.id === 'standDown' ? !(myTurn && Engine.canAction(g, 'player', 'standDown')) : !Engine.actionHeld(g, 'player', A.id))) continue;
+        if (A.id === 'rite' || A.kind === 'deploy' || ((A.id === 'standDown' || A.id === 'stay') ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
         const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
         keys.push(key);
         const k = key ? ` data-k="${key}"` : '';
@@ -2466,7 +2515,13 @@
     if (g.phase === 'battle' && g.turn === 'player') {
       const ex = g.extra && g.extra.player;
       if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `Vengeance: your ${nm('player', a.type)} moves again.`; }
+      else if (ex && ex.armed && ex.src === 'breakthrough') hint = ex.thenChain ? 'Breakthrough: step one square, or stay (Z). Chain of Command still comes after.' : 'Breakthrough: step one square onto an empty square, or stay (Z).';
+      else if (ex && ex.armed && ex.src === 'chain') hint = 'Chain of Command: move a piece that has not moved. It may attack only a revealed horror, never the Volume.';
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
+      if (Engine.legalMoves(g, 'player').some(m => m.pass)) {
+        hint = hint || 'Pinned: the only attacks are on the pieces that hold you. Pass (B) waits.';
+        acts.push(`<button type="button" class="btn eld" data-act="pass" data-k="B">Pass</button>`);
+      }
     }
     const action = acts.join('');
     return { hint: hint ? `<span class="hint">${hint}</span>` : '', buttons: action, extra: '' };
@@ -2982,6 +3037,7 @@
           <span>Horrors destroyed</span><b>${s.kills}</b>
         </div>
         ${firedOver()}
+        ${o.terrorLine ? `<p class="amb">${esc(o.terrorLine)}</p>` : ''}
         ${unlocks.length ? `<p class="amb">Unlocked: ${unlocks.map(esc).join(', ')}.</p>` : ''}
         <div class="center"><button type="button" class="btn" data-act="starts">Begin a new descent</button><button type="button" class="btn ghost" data-act="title">Title</button></div>
       </div>`;
@@ -3048,7 +3104,7 @@
       + `<div class="row page-row"><button type="button" class="btn ghost small" data-act="page-prev" ${at ? '' : 'disabled'}>Earlier</button><span class="muted">${at * PAGE + 1}-${Math.min(rows.length, at * PAGE + PAGE)} of ${rows.length}</span><button type="button" class="btn ghost small" data-act="page-next" ${at < pages - 1 ? '' : 'disabled'}>More</button></div>`;
   }
   function expeditionDialog() {
-    return modal?.kind === 'expedition-details' || modal?.kind === 'expedition-depth';
+    return modal?.kind === 'expedition-details' || modal?.kind === 'terror';
   }
   function closeModal() {
     const from = expeditionDialog() ? modal.kind : null;
@@ -3072,10 +3128,17 @@
           const role = s.names[t] || INFO[t].name || t;
           return `<li title="${esc(role)}" aria-label="${esc(role)}">${unitSpr('player', t, '', id)}</li>`;
         }).join('')}</ul>`;
-    } else if (modal.kind === 'expedition-depth') {
-      const d = Math.min(meta.depthPick || 0, meta.depth || 0);
-      body = `<h2 id="expedition-dialog-name" tabindex="-1">Depth ${d}</h2>
-        ${d ? `<ol>${C.DEPTHS.slice(0, d).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p>No additional rules at this depth.</p>'}`;
+    } else if (modal.kind === 'terror') {
+      const id = modal.id, s = C.STARTS[id], open = Run.terrorOpen(meta, id), pick = Math.max(0, Math.min(open, modal.pick | 0));
+      modal.pick = pick;
+      const row = n => {
+        const on = n <= pick, name = n ? C.TERRORS[n - 1].name : 'No Terror', line = n ? C.TERRORS[n - 1].line : 'The descent as first made.';
+        return `<button type="button" class="terror-row ${on ? 'on' : 'dim'}" data-act="terror-pick" data-id="${n}" aria-pressed="${n === pick}"><span class="terror-name">${esc(name)}</span><span>${esc(line)}</span></button>`;
+      };
+      body = `<h2 id="expedition-dialog-name" tabindex="-1">${esc(s.name)}</h2><p>Choose how far the Terrors go. Each one keeps the rules before it.</p><div class="terror-sheet" role="listbox">${[...Array(open + 1).keys()].map(row).join('')}</div><div class="center"><button type="button" class="btn" data-act="terror-go">Set out</button></div>`;
+    } else if (modal.kind === 'terror-list') {
+      const held = Run.terrorsHeld(run);
+      body = `<h2>Terror ${run.terror}</h2><ul>${held.map(t => `<li><b>${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul>`;
     } else if (modal.kind === 'night-change') {
       const units = run.army.filter(u => Run.nightChoices(run, u.uid, modal.change).length);
       const heading = modal.change === 'transference' ? 'Transference' : 'Immersion';
@@ -3208,7 +3271,9 @@
           <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle (under the Twin Glass a bottle cracks first, and breaks when it has saved as many fights as the Glass counts it), and each bottle the trader sells after the first costs half as much again. A relic or ability held more than once shows its count on its icon or its name (x2), and its card says what that count does.</li>
           <li>${spr('r_twinglass', '', '')} ${spr('r_press', '', '')} <b>Two rare relics double.</b> The Twin Glass counts every other relic you carry twice, the Copying Press among them; the Copying Press counts every ability on your pieces twice, but never the Marked curse. A second of either doubles again (four times, then eight), and one Glass with one Press counts your abilities four times. Neither doubles your expedition’s doctrine or a price paid for each use. A count a doubler raised shows in violet, and the card says how many you hold.</li>
           <li><b>How copies add.</b> A once-a-fight relic or ability is used once more a fight for each copy. A reach grows a square a copy (Final Transmission, Tripwire, Captured Orders, the Prodding Rod, Soft Shoes, the Pincer, Shell Game, Chalk in the Pocket). Ties go to the strongest single claim: Steady held twice beats a piece that wins ties once, and two different claims do not add. Ironclad held twice needs a piece two ranks higher to destroy it; Giant-killer and Dynamite held more reach lower ranks; Grudge held more takes down an Ironclad killer. Barbed held twice stands when a piece clears it, and the clearer falls. Lit Corners, the Catalogue, the Planchette, the Hand Mirror, Shade and the Marked curse climb a ladder, one rung a copy, as each card says.</li>
-          <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li></ul>
+          <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Breakthrough and Chain of Command, held twice, may be stood down the same way. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li>
+          <li><b>Stay (Z).</b> Breakthrough’s step is a choice: step one square onto an empty square, or stay. The piece that steps stays face up.</li>
+          <li><b>Pass (B).</b> Pinning Fire holds a piece between two of the other side’s. When a side can only attack the pieces that pin it, it may pass. Two passes in a row end the fight.</li></ul>
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
         <h3>How the horrors play</h3>
@@ -3241,7 +3306,11 @@
           <li><b>The Dig’s finds</b> turn up two relics after a won fight: keep one, or leave both, before the fight’s spoils.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
-          <li>Come back up from the Vault and a deeper descent opens, with one more rule against you.</li></ul>
+          <li>Come back up from the Vault and that expedition may set out at Terror 1.</li></ul>
+        <h3>Going deeper</h3>
+        <ul><li>Each floor down, the horrors field more against the strength you bring.</li>
+          <li>Win a descent with an expedition to open its next Terror. Each Terror adds one rule against you and keeps the ones before it. There are five: Crowded Halls, Lean Nights, Sealed Ordeals, The Host Swells, Two Ordeals.</li>
+          <li>Each expedition keeps its own Terrors. A wax seal marks each one you have won.</li></ul>
         <h3>Ordeals</h3>
         <ul><li>Every master brings an <b>ordeal</b>: one rule that bends its whole fight, as a boss bends a round. Each master has a deck of two or three, and one is dealt when the descent sets out; no ordeal comes twice in one descent. Most punish one shape of army (a stack of 7s, a trap wall, one piece that carries the fight, a heavy bench), and each has an answer.</li>
           <li>You see it coming: its plaque and line head the master’s box on the floor’s map from the floor’s first room (point at the plaque for how it works), and it stands at the top of the lineup, where you choose who takes the field against it, above the board with its live state, and whole in Fight rules (T).</li>
@@ -3780,18 +3849,30 @@
         resumeFight(); render(); return;
       }
       case 'starts': page = 'starts'; modal = null; render(); return $('#expedition-name').focus({ preventScroll: true });
-      case 'begin': meta.startPick = id; return startRun(id);
+      case 'begin': {
+        meta.startPick = id;
+        const open = Run.terrorOpen(meta, id);
+        if (open > 0) {
+          modal = { kind: 'terror', id, pick: Math.min(open, Run.terrorRow(meta, id).pick) };
+          render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
+        }
+        return startRun(id, 0);
+      }
+      case 'terror-pick': if (modal && modal.kind === 'terror') { modal.pick = +id; SND.play('tick'); render(); } return;
+      case 'terror-go': if (modal && modal.kind === 'terror') { const tid = modal.id, n = modal.pick; meta.startPick = tid; return startRun(tid, n); } return;
+      case 'terror-list': modal = { kind: 'terror-list' }; return render();
       case 'wheel': return turnWheel(+id);
       case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
-      case 'expedition-details': case 'expedition-depth':
+      case 'expedition-details':
         modal = { kind: act, id }; render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
       case 'wake-ok': return wakeDone();
+      case 'pass': return playerMove({ pass: true });
       case 'forward': case 'action': {
         const aid = act === 'forward' ? 'forward' : id, A = Engine.ACTIONS[aid];
         const before = snapshot();
         const ev = Run.useAction(run, aid, null);
         // An action that uses the turn (Stand down) hands it to the horrors, as a move does.
-        if (ev && A && A.kind === 'turn') {
+        if (ev && A && (A.kind === 'turn' || (game().phase === 'battle' && game().turn === 'enemy') || game().phase === 'over')) {
           const gm = game();
           ui.sel = null;
           if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
@@ -3873,18 +3954,6 @@
       case 'note-clear': if (run.fight.notes) delete run.fight.notes[ui.notePad]; ui.notePad = null; return render();
       case 'note-close': ui.notePad = null; return render();
       case 'howto-sec': modal.sec = id; { const d = document.querySelector('#modal .rules-page'); if (d) d.scrollTop = 0; } return render();
-      case 'depth-up': case 'depth-down': {
-        const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
-        const next = Math.max(0, Math.min(maxD, d + (act === 'depth-up' ? 1 : -1)));
-        if (next === d) return;
-        const wasOnDepth = document.activeElement.closest('.wheel-depth');
-        meta.depthPick = next; saveMeta(); SND.play('tick'); render();
-        const step = $(`[data-act="${act}"]`);
-        if (wasOnDepth) (step.disabled ? $('[data-act="expedition-depth"]') : step).focus({ preventScroll: true });
-        else $('#expedition-name').focus({ preventScroll: true });
-        announceExpedition(`Depth ${next}.`);
-        return;
-      }
       case 'quick': return quick(id);
       case 'title': return toTitle();
       case 'howto': modal = { kind: 'howto' }; return render();
@@ -4091,8 +4160,8 @@
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     begin: 'Enter', continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'R', 'edit-lineup': 'B', 'lineup-cancel': 'Escape',
-    'read-ask': 'R', 'expedition-details': 'I', 'expedition-depth': 'V',
-    'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
+    'read-ask': 'R', 'expedition-details': 'I', 'terror-go': 'Enter',
+    'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
   const NUMBERED = ['admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
@@ -4102,6 +4171,7 @@
   function keyFor(el) {
     const act = el.dataset.act, id = el.dataset.id;
     if (el.dataset.k) return el.dataset.k;   // an action's own key (Engine.ACTIONS), set where it is drawn
+    if (act === 'terror-pick') return id;
     if (act === 'wheel') return id === '-1' ? 'ArrowLeft' : 'ArrowRight';
     if ((act === 'reward' || act === 'recruit' || act === 'find') && id === '') return 'X';
     if (act === 'title') return page === 'starts' ? 'X' : 'T';
@@ -4186,6 +4256,12 @@
       if ((e.key === 'Enter' || e.key === ' ') && !onBtn && ui.kbd && luCursorUid()) { e.preventDefault(); lineupToggle(luCursorUid()); render(); return; }
     }
     // The expedition wheel turns on the left and right arrows (or A and D).
+    if (modal && modal.kind === 'terror' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      const open = Run.terrorOpen(meta, modal.id), dir = e.key === 'ArrowDown' ? 1 : -1;
+      modal.pick = Math.max(0, Math.min(open, (modal.pick | 0) + dir));
+      SND.play('tick'); render(); return;
+    }
     if (page === 'starts' && !modal && ARROWS[e.key] && ARROWS[e.key][1]) { e.preventDefault(); turnWheel(ARROWS[e.key][1]); return; }
     if (boardShown() && ARROWS[e.key]) { e.preventDefault(); moveCursor(...ARROWS[e.key]); return; }
     if (boardShown() && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nextPiece(e.shiftKey ? -1 : 1); return; }

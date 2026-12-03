@@ -561,6 +561,7 @@
       return h;
     }
     function score(m) {
+      if (m.pass) return 0;
       const p = byId.get(m.pieceId);
       const pv = val(p.type, me);
       const noise = opts.noise === false ? 0 : (rng() - 0.5) * (P ? P.noise : 0.3);

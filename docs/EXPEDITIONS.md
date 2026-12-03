@@ -86,12 +86,12 @@ The owner wanted each expedition to change the fight, not a number on the same r
 
 | Expedition | When it has a lot of | The power |
 | --- | --- | --- |
-| Asylum | low sanity | Under half sanity, once a fight (Z), spend 4 sanity to take one horror's move, even an attack into its own side. Not either Volume. The turn stays yours. Free while Shaken. |
+| Asylum | low sanity | Under half sanity, once a fight (H), spend 4 sanity to take one horror's move, even an attack into its own side. Not either Volume. The turn stays yours. Free while Shaken. |
 | Order | high sanity | At or above half sanity, a piece of yours that falls on an empty square (not a lake, not an Eye) leaves flood there. You can walk it. The first horror to enter falls, and that flood dries. Raising the piece still puts it on the back row and dries its flood. While Lucid, each pool that was already standing spreads one empty square at the end of your turn. |
-| Burglars | silver | Once a fight (B), 40 silver buys one hidden horror onto your side for that fight. You are not told what it is, and the pencil marks do not learn it. At 100 silver as the fight starts, twice. Not the Volume. It is gone after the fight. |
+| Burglars | silver | Once a fight (S), 40 silver buys one hidden horror onto your side for that fight. You are not told what it is, and the pencil marks do not learn it. At 100 silver as the fight starts, twice. Not the Volume. It is gone after the fight. |
 | Kennel | dogs | At 12 dogs in the roster, up to three share a square. An attack kills only the top; the next stays hidden where it stood, and the attacker does not step in. At 16, five. The Whistle can pile a dog onto another with room. |
 | Grand Army | veterans | A piece with 3 kills is a veteran. The second time veterans destroy a kind of horror, that kind starts the next fight face up. |
-| Dig | relics | Before the fight (N), nail one relic to a wall. For that fight its rules hold only for pieces standing one square from that wall. The Twin Glass and the Copying Press are not nailed. |
+| Dig | relics | Before the fight (L), nail one relic to a wall. For that fight its rules hold only for pieces standing one square from that wall. The Twin Glass and the Copying Press are not nailed. |
 | Works | engines | At four engines, before the fight (C), couple the longest line of four or more. One step of the front, along the line, pulls every car. A step off the line does not. They still rest on even turns. If the front falls, the train does not follow. |
 
 Engine: `mindLow` / `mindHigh` / `mindLucid` (live sanity; a fight with no sanity does neither), `playSeized` (the turn does not pass; a fight-ending capture still ends it), `s.pools` (one charge, not the Drowning Vault's rows; a horror that falls in one is shown), `borrowPiece` (the army count waits until the piece is revealed; Deduce keeps an off-board slot so the other horrors are not told), `stackMax` and `peelUnder`, `knownRanks` from `run.remembered`, `takeNail` / `pieceMods` (Deduce uses the union, so a far step beside a nail is not ruled out), `longestTrain` / `dragTrain`. The horrors' view never carries sanity or silver.

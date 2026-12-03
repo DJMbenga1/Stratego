@@ -159,6 +159,7 @@
     walkingWards: 0,        // this side's traps step, and run in a straight line as a runner does, never attacking (Walking Wards)
     // Planned relics (docs/ROGUELIKE.md 5, passes 7 and 8), declared so that their keys read as counts from the start
     pinningFire: 0, breakthrough: 0, chain: 0, armyWithdraw: 0,
+    humanWave: 0, professionalArmy: 0,
     // The stacking pass (docs/STACKING.md 5): the two doublers, and the factors relicEffects writes (public).
     twinGlass: 0, copyingPress: 0,
     relicMult: 1,           // every relic of this side counts this many times (2 to the Twin Glasses held)
@@ -219,7 +220,16 @@
     return MAX_MOVES_A_TURN + Math.min(extra, alive);
   }
   // What one side can spend in a fight at most: one use a move (uses, draw-backs, steps and charges are stored up to it).
-  function fightBound(s, side) { return ((s && s.maxTurns) || 60) * maxMoves(s, side); }
+  // The ceiling counts every piece of the side still on the record, fallen ones included, so a death does not shrink it
+  // under a number already stored. The turn itself still stops at maxMoves, which counts only the living.
+  function fightBound(s, side) {
+    const turns = (s && s.maxTurns) || 60;
+    const extra = Math.max(0, copies(s && s.mods && s.mods[side], 'chain') - 1);
+    if (!extra) return turns * MAX_MOVES_A_TURN;
+    let n = 0;
+    for (const p of (s && s.pieces) || []) if (p.owner === side) n++;
+    return turns * (MAX_MOVES_A_TURN + Math.min(extra, n));
+  }
   // The longest counted chain of extra moves in one turn: every square to stand on and every piece of the other side to attack.
   function chainBound(s, side) {
     let foes = 0;
@@ -1310,6 +1320,13 @@
       g.entries = outs.map(e => entryOf(g.rule, side, e));
       applyGroup(s, g, 0);
       if (ev.fired.some(e => e.data.refused)) return null;
+      // Stay (Breakthrough) clears the step and, when no chain follows, passes the turn.
+      if (s.passTurn) {
+        const sd = s.passTurn;
+        s.passTurn = null;
+        if (s.phase === 'battle' && s.turn === sd) checkEnd(s, ev);
+        return ev;
+      }
       // A turn-using action (Prod) is the side's move: the turn passes, with every check a move's end runs.
       if (A.kind === 'turn') { if (s.phase === 'battle') checkEnd(s, ev); return ev; }
       // An action can empty a side of movers (a raise never does, a later one might): the end checks run. It can
@@ -1770,6 +1787,58 @@
   /* Legal moves for one piece. Needs only own types and board positions,
    * so it also works on a view where opponent types are hidden. Under an ordeal's gate (the Frost) only the moves the
    * gates allow, unless they give way. */
+  /* Pinning Fire (docs/ROGUELIKE.md 24, docs/STACKING.md 7): a mover with the other side's pieces on two opposite
+   * sides is pinned. Orthogonal pairs at one copy; diagonal pairs from the second. A side of two movers or fewer
+   * is spared, one mover at two copies, nobody from three. At four copies a pinned piece may not attack its
+   * pinners. Positions and owners only, so a view and the state agree. */
+  function pinOf(s, p) {
+    if (!p || !p.alive || !INFO[p.type] || !INFO[p.type].mover || !s || !s.mods) return null;
+    const foe = opponent(p.owner);
+    const n = Math.min(4, copies(s.mods[foe], 'pinningFire'));
+    if (!n) return null;
+    let movers = 0;
+    for (const q of s.pieces) if (q.owner === p.owner && q.alive && INFO[q.type] && INFO[q.type].mover) movers++;
+    const spare = n >= 3 ? 0 : n >= 2 ? 1 : 2;
+    if (movers <= spare) return null;
+    const axes = [[[-1, 0], [1, 0]], [[0, -1], [0, 1]]];
+    if (n >= 2) axes.push([[-1, -1], [1, 1]], [[-1, 1], [1, -1]]);
+    const ids = [];
+    for (const [a, b] of axes) {
+      const A = pieceAt(s, p.r + a[0], p.c + a[1]), B = pieceAt(s, p.r + b[0], p.c + b[1]);
+      if (A && B && A.alive && B.alive && A.owner === foe && B.owner === foe) ids.push(A.id, B.id);
+    }
+    if (!ids.length) return null;
+    const seen = [];
+    for (const id of ids) if (seen.indexOf(id) < 0) seen.push(id);
+    return { ids: seen, freeze: n >= 4 };
+  }
+  function sidePinned(s, side) {
+    for (const p of s.pieces || []) if (p.owner === side && pinOf(s, p)) return true;
+    return false;
+  }
+  function withPass(s, side, moves) {
+    if (!s || s.phase !== 'battle') return moves;
+    if (moves.some(m => !m.pinned)) return moves;
+    if (moves.length || sidePinned(s, side)) moves.push({ pass: true });
+    return moves;
+  }
+  // Once a turn, the log names a pin when it has taken moves away.
+  function notePins(s, ev, side) {
+    if (!ev || !ev.fired) return;
+    const mark = (s.turnCount || 0) + ':' + side;
+    if (s.pinNoted === mark) return;
+    const ids = [];
+    for (const p of s.pieces) if (p.owner === side && pinOf(s, p)) ids.push(p.id);
+    if (!ids.length) return;
+    s.pinNoted = mark;
+    ev.fired.push({ rule: 'pinningFire', side: opponent(side), ids, data: { kind: 'pin', n: ids.length }, seen: 'all' });
+  }
+  function scoreByTurns(s, ev) {
+    const a = strengthShare(s, 'player'), b = strengthShare(s, 'enemy');
+    if (ev) ev.shares = { player: a, enemy: b };
+    return finish(s, a > b + 1e-9 ? 'player' : b > a + 1e-9 ? 'enemy' : 'draw', 'turns');
+  }
+
   function movesFor(s, p) {
     const raw = rawMoves(s, p);
     if (!raw.length || !gated(s, p.owner)) return raw;
@@ -1790,7 +1859,18 @@
     const ex = s.extra && s.extra[p.owner];
     const locked = ex && ex.armed && s.turn === p.owner;
     if (locked && (!lockAllows(s, p.owner, ex.lock, p.id) || (ex.noHidden && !p.revealed))) return out;
-    if (locked && ex.noAttack) return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => !m.attack);
+    // Breakthrough steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
+    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.oneStep)) {
+      return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => {
+        if (ex.oneStep && Math.abs(m.r - p.r) + Math.abs(m.c - p.c) !== 1) return false;
+        if (!m.attack) return true;
+        if (ex.noAttack) return false;
+        const tgt = pieceAt(s, m.r, m.c);
+        if (ex.noVolume && tgt && tgt.type === 'banner') return false;
+        if (ex.openTarget && tgt && !tgt.revealed) return false;
+        return true;
+      });
+    }
     // The Walking Engine rests on even turns, unless nothing else of its side could move (other engines rest too,
     // so two engines never ask each other).
     if (rests(m, p) && s.phase === 'battle' && s.turnCount % 2 === 0 &&
@@ -1846,7 +1926,10 @@
         r += dr; c += dc; n++;
       }
     }
-    return out;
+    const pin = pinOf(s, p);
+    if (!pin) return out;
+    if (pin.freeze) return [];
+    return out.filter(m => m.attack && pin.ids.indexOf(m.attack) >= 0).map(m => Object.assign({}, m, { pinned: true }));
   }
 
   /* How far a piece of `type` may step in a straight line by its side's public rules alone (abilities aside): 99
@@ -1881,17 +1964,55 @@
     return out;
   }
 
+  /* Extra moves the other side can still spend on this piece, this turn and the next (docs/ROGUELIKE.md 3.5): an
+   * armed or primed extra, Forward! uses left, and the kill-then-move rules (Breakthrough, Chain of Command).
+   * Vengeance's waiting avenger counts too. Capped by the moves still allowed this turn plus a full next turn. */
+  function reachOf(view, q) {
+    if (!q || !view) return 0;
+    const foe = opponent(q.owner);
+    const m = (view.mods && view.mods[foe]) || {};
+    const uses = (view.uses && view.uses[foe]) || {};
+    const ex = view.extra && view.extra[foe];
+    let n = 0;
+    if (ex && (ex.armed || ex.primed)) n += 1;
+    n += uses.forward || 0;
+    n += uses.breakthrough || 0;
+    n += uses.chain || 0;
+    const ven = view.memo && view.memo[foe] && view.memo[foe].vengeance;
+    if (ven && ven.among && ven.among.length) n += Math.max(1, copies(m, 'vengeance'));
+    const moved = ((view.movedThisTurn && view.movedThisTurn[foe]) || []).length;
+    const room = Math.max(0, maxMoves(view, foe) - moved) + maxMoves(view, foe);
+    return Math.min(n, room);
+  }
+  /* Who on a side may move twice on its next turn, from public rules (the AI's two-step threat). Forced March with
+   * a Forward! left: any piece. Vengeance: the avengers. An armed extra locked to one piece: that piece. Chain of
+   * Command is a different piece after a kill, counted by reachOf, not as one piece stepping twice. */
+  function doubleMovers(view, side) {
+    const m = (view && view.mods && view.mods[side]) || {};
+    const uses = (view && view.uses && view.uses[side]) || {};
+    const ex = view && view.extra && view.extra[side];
+    const ven = view && view.memo && view.memo[side] && view.memo[side].vengeance;
+    const ids = [];
+    if (ven && Array.isArray(ven.among)) for (const id of ven.among) if (ids.indexOf(id) < 0) ids.push(id);
+    if (ex && ex.armed && ex.lock && ex.lock.only && ids.indexOf(ex.lock.only) < 0) ids.push(ex.lock.only);
+    const all = (copies(m, 'forcedMarch') > 0 && (uses.forward || 0) > 0) || !!(ex && ex.src === 'forward' && (ex.primed || ex.armed));
+    let times = 2;
+    const vN = copies(m, 'vengeance');
+    if (vN > 1) times = Math.max(times, 1 + Math.min(vN, chainBound(view, side)));
+    return { all, ids, times };
+  }
+
   function legalMoves(s, side) {
     const out = [];
     if (!gated(s, side)) {
       for (const p of s.pieces) if (p.owner === side && p.alive) out.push(...rawMoves(s, p));
-      return out;
+      return withPass(s, side, out);
     }
     // Under a gate: the moves it allows, or every move when it gives way (gatesLapse, read off the same lists).
     const raw = [];
     for (const p of s.pieces) if (p.owner === side && p.alive) for (const mv of rawMoves(s, p)) { raw.push(mv); if (gateOk(s, p, mv)) out.push(mv); }
     const ex = s.extra && s.extra[side];
-    return out.length || (ex && ex.armed) ? out : raw;
+    return withPass(s, side, out.length || (ex && ex.armed) ? out : raw);
   }
 
   /* Base combat by type: 'capture' | 'attacker' | 'defender' | 'both'. */
@@ -2257,6 +2378,19 @@
   function applyMove(s, move, playerEyeSights = Infinity) {
     if (s.phase !== 'battle') throw new Error('Not in battle');
     ensureRuleState(s);
+    // A pinned side may pass. Two passes in a row end the fight, scored as at the turn limit.
+    if (move && move.pass) {
+      if (!legalMoves(s, s.turn).some(m => m.pass)) throw new Error('Illegal move');
+      const ev = { side: s.turn, pass: true, fired: [], reveals: [], notes: [], turnCount: s.turnCount };
+      return withEvent(s, ev, () => {
+        notePins(s, ev, s.turn);
+        s.passStreak = (s.passStreak || 0) + 1;
+        if (s.passStreak >= 2) return scoreByTurns(s, ev);
+        checkEnd(s, ev);
+        return ev;
+      });
+    }
+    s.passStreak = 0;
     const p = byId(s, move.pieceId);
     if (!p || !p.alive || p.owner !== s.turn) throw new Error('Not your piece to move');
     const legal = movesFor(s, p).find(m => m.r === move.r && m.c === move.c);
@@ -2270,6 +2404,7 @@
     };
     return withEvent(s, ev, () => {
       const me = p.owner;
+      notePins(s, ev, me);
       // The ordeals' gates (docs/ORDEALS.md 4.3), read before anything moves: whether they gave way for this move, a
       // face the gates would have held (it breaks), and what the move or the give-way shows the other side.
       if (gated(s, me)) gateFacts(s, p, legal, ev);
@@ -2314,7 +2449,11 @@
           if (!p.revealed) reveal(s, p, 'fight');
           const kk = fall(s, p, null, { cause: 'tide', attacked: false });
           fire(s, 'killed', Object.assign({ side: me, result: 'tide', from, to }, kk));
-        } else fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
+        } else {
+          // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
+          if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
+          fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
+        }
       } else {
         const named = s.memo[me].trueName;
         const namedFight = named && !q.revealed && q.type !== 'banner';
@@ -2569,10 +2708,8 @@
       // Time limit (the owner's decision, 1 December 2026): each side is scored on the share of the strength it
       // fielded that still stands (Engine.STRENGTH; pieces that entered mid-fight count from their entry). The
       // higher share wins; equal shares are a draw. A swarm that hides cannot win on its count.
-      const a = strengthShare(s, 'player'), b = strengthShare(s, 'enemy');
       s.turnCount = s.maxTurns;
-      ev.shares = { player: a, enemy: b };
-      return finish(s, a > b + 1e-9 ? 'player' : b > a + 1e-9 ? 'enemy' : 'draw', 'turns');
+      return scoreByTurns(s, ev);
     }
     if (!hasRealMove(s, them)) return finish(s, me, 'stuck');
   }
@@ -2847,7 +2984,7 @@
         const pile = (p.under && p.under.length) || 0;
         if (p.owner === side) {
           return { id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!p.revealed, type: p.type,
-            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!p.pinned, heldTill: p.heldTill || 0, steam: p.steam || 0, seen: p.seen || null,
+            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!pinOf(s, p), heldTill: p.heldTill || 0, steam: p.steam || 0, seen: p.seen || null,
             quirks: (p.quirks || []).slice(), killedBy, pile, piled: !!p.piled, borrowed: !!p.borrowed,
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.barbs != null ? { barbs: p.barbs } : {}) };
@@ -2864,7 +3001,7 @@
           id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
           type: p.revealed || sold ? p.type : masked ? p.mask : null, pile, piled: !!p.piled, sold: !!sold,
           moved: blind ? false : !!p.moved, movedFar: blind ? false : !!p.movedFar,
-          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!p.pinned, heldTill: p.heldTill || 0, seen,
+          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!pinOf(s, p), heldTill: p.heldTill || 0, seen,
           // Steam shows only on a piece truly face up whose engine is public: by its type (the side's engines are printed)
           // or by a Boiler its fight has shown. A hidden or disguised piece's steam would tell it is an engine.
           steam: p.revealed && (ways || isEngine(s.mods[p.owner], p.type, null)) ? p.steam || 0 : 0,
@@ -2903,7 +3040,7 @@
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, modsWithNails, takeNail, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
-    backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
+    backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS,
   };
 });

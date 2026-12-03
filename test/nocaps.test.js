@@ -36,15 +36,20 @@ const fired = (ev, rule) => ev.fired.filter(e => e.rule === rule);
 const att = (s, id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return Engine.applyMove(s, { pieceId: id, r, c }); };
 
 // The once-a-fight actions the owner kept (1 December 2026): Counterintelligence (roguelike pass 5) is one, once a
-// fight and no more. Every other relic keeps no count.
-// The once-a-fight actions the owner kept (Counterintelligence; Covered Pit; Elastic Defense, the one Volume relocation a fight).
+// fight and no more. Pass 7's Breakthrough, Chain of Command and Professional Army keep a count that grows with
+// copies (docs/STACKING.md 8.4); Professional Army's pool is set when the lineup locks, not by the relic's mod.
 const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey', engineers_kit: 'fortify', salt_circle: 'saltCircle' };
-test('no relic keeps a count of uses but Forced March (an action’s) and the once-a-fight actions: the relics’ mods fill no other s.uses entry', () => {
+const COUNTED = { breakthrough: ['breakthrough', 2], chain_of_command: ['chain', 3] };
+const CARD_COUNT = new Set(['breakthrough', 'chain_of_command', 'professional_army']);
+test('no relic keeps a count of uses but Forced March (an action’s), the once-a-fight actions, and the pass 7 counts: the relics’ mods fill no other s.uses entry', () => {
   for (const [id, R] of Object.entries(C.RELICS)) {
     const s = hand([['major', 5, 3], ['banner', 7, 7], ['sapper', 6, 0], ['seer', 6, 1], ['mine', 7, 3]], [['major', 0, 3], ['banner', 0, 0]], { player: R.mods || {} });
-    const counted = Object.keys(s.uses.player).filter(k => k !== 'forward' && k !== ONCE_A_FIGHT[id]);
+    const own = COUNTED[id] && COUNTED[id][0];
+    const counted = Object.keys(s.uses.player).filter(k => k !== 'forward' && k !== ONCE_A_FIGHT[id] && k !== own);
     assert.deepEqual(counted, [], `${R.name} counts ${counted.join(', ')}`);
     if (ONCE_A_FIGHT[id]) { assert.equal(s.uses.player[ONCE_A_FIGHT[id]], 1, R.name + ': once a fight'); assert.match(R.text, /^Once a fight/, R.name); continue; }
+    if (own) { assert.equal(s.uses.player[own], COUNTED[id][1], R.name); continue; }
+    if (CARD_COUNT.has(id)) continue;
     assert.doesNotMatch(R.text, /(once|twice|three times) (a|per) fight/i, R.name + ': no count on the card');
   }
   // Forward! is a once-a-fight action; Forced March adds one more (the owner kept once-a-fight actions).
