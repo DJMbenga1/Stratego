@@ -23,6 +23,7 @@ const FACTION_ACTIONS = {
   kennel: { battle: { 'sig:whistle': 'whistle' } },
   asylum: { battle: { 'sig:restraint': 'restraint' } },
   works: { battle: { 'sig:overhaul': 'overhaul' } },
+  watch: { battle: { 'sig:drawWire': 'drawWire', 'lay-trap': 'layLine' } },
 };
 test('faction actions each have their own valid sprite', () => {
   const { FD } = require('../js/art-icons.js');
@@ -68,16 +69,16 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
     assert.equal(await page.locator('.wheel-card .wheel-figure').count(), 3);
     await page.keyboard.press('ArrowLeft');
-    assert.equal(await name.textContent(), C.STARTS.works.name);
+    assert.equal(await name.textContent(), C.STARTS.watch.name);
     assert.match(await page.locator('.wheel-lock').textContent(), /unlock/);
     await page.keyboard.press('Enter');
     assert.equal(await setOut.count(), 0);
     await page.keyboard.press('I');
-    const modal = page.getByRole('dialog', { name: C.STARTS.works.name });
+    const modal = page.getByRole('dialog', { name: C.STARTS.watch.name });
     assert.ok(await modal.isVisible());
     assert.ok(await page.locator('#screen').evaluate(el => el.inert));
-    assert.equal(await modal.locator('.expedition-roster li').count(), C.STARTS.works.units.length);
-    assert.match(await modal.textContent(), /Overhaul/);
+    assert.equal(await modal.locator('.expedition-roster li').count(), C.STARTS.watch.units.length);
+    assert.match(await modal.textContent(), /Draw the Wire/);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator(':focus').getAttribute('data-act'), 'expedition-details');
     await page.locator('.wheel-preview').last().click();
@@ -102,15 +103,15 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     });
     await phone.getByRole('heading', { name: C.STARTS.dig.name }).waitFor();
     assert.equal(await phone.locator('.wheel-figures .spr').first().evaluate(el => getComputedStyle(el).animationName), 'none');
-    await phone.getByRole('button', { name: C.STARTS.works.name }).tap();
-    assert.equal(await phone.locator('#expedition-name').textContent(), C.STARTS.works.name);
+    await phone.getByRole('button', { name: C.STARTS.watch.name }).tap();
+    assert.equal(await phone.locator('#expedition-name').textContent(), C.STARTS.watch.name);
     await phone.locator('[data-act="begin"]').tap();
     const sheet = phone.getByRole('dialog');
     await sheet.waitFor();
     await sheet.locator('[data-act="terror-pick"][data-id="1"]').tap();
     await sheet.locator('[data-act="terror-go"]').tap();
     const run = await phone.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
-    assert.equal(run.startId, 'works');
+    assert.equal(run.startId, 'watch');
     assert.equal(run.terror, 1);
     assert.equal(run.depth, undefined);
   } finally { await browser.close(); }

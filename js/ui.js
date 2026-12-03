@@ -181,7 +181,7 @@
   function fresh() {
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
       busy: false, thinking: false, flips: [], ghosts: [], clashAt: null, arrive: null,
-      fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false,
+      fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false, layTrap: false,
     };
   }
 
@@ -610,7 +610,7 @@
     }
     if (ui.sel) {
       const moves = Engine.movesFor(g, byId(ui.sel));
-      const mv = moveAt(moves, r, c, {});
+      const mv = moveAt(moves, r, c);
       if (mv) return playerMove(mv);
     }
     // One click: an empty square only one of your pieces can step to moves that piece there (never an attack).
@@ -628,7 +628,7 @@
   // The one-click move a square would make now (your turn, nothing chosen, an empty square only one piece reaches).
   function quickMoveAt(r, c) {
     const g = game();
-    if (!g || ui.lastFight || ui.sel || ui.busy || g.phase !== 'battle' || g.turn !== 'player' || ui.prodMode || ui.tradeMode || ui.sleightMode || ui.woke) return null;
+    if (!g || ui.lastFight || ui.sel || ui.busy || g.phase !== 'battle' || g.turn !== 'player' || ui.prodMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.woke) return null;
     if (Engine.pieceAt(g, r, c) || Engine.isLake(g, r, c)) return null;
     return onlyMove(g, r, c);
   }
@@ -637,20 +637,20 @@
     let found = null;
     for (const q of g.pieces) {
       if (q.owner !== 'player' || !q.alive) continue;
-      const mv = moveAt(Engine.movesFor(g, q), r, c, { attack: false });
+      const mv = moveAt(Engine.movesFor(g, q), r, c, true);
       if (!mv) continue;
       if (found) return null;
       found = mv;
     }
     return found;
   }
-  function moveAt(moves, r, c, opts) {
-    const pool = moves.filter(m => m.r === r && m.c === c && (!opts || opts.attack === undefined || (opts.attack ? m.attack : !m.attack)));
-    if (!pool.length) return null;
-    if (pool.length === 1) return pool[0];
-    const lay = ui.layTrap && pool.find(m => m.layTrap);
-    if (lay) return lay;
-    return pool.find(m => !m.layTrap) || pool[0];
+  function moveAt(moves, r, c, quiet = false) {
+    const matches = m => m.r === r && m.c === c && (!quiet || !m.attack);
+    if (ui.layTrap) {
+      const lay = moves.find(m => m.layTrap && matches(m));
+      if (lay) return lay;
+    }
+    return moves.find(m => !m.layTrap && matches(m));
   }
 
   /* Vengeance's avengers on the turn it is live for you (none once one has moved or an extra move is pending). */
@@ -774,7 +774,7 @@
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
     restraint: ['The Restraint: choose a lit horror to strap down for three turns.'],
-    drawWire: ['Draw the Wire: choose any empty square on the line between two traps (same row or column). The wire spans between them and moves when they move.'],
+    drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be shown.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
   };
   const sigTargets = id => { const g = game(); return g && Engine.canAction(g, 'player', id) ? Engine.ACTIONS[id].targets(Engine.viewFor(g, 'player'), 'player') : []; };
@@ -836,7 +836,7 @@
     else {
       const by = sigBy(ts);
       if (!by) for (const x of ts) lit[x.by] = 'can-gaze';
-      else { lit[by] = 'cursor'; for (const x of ts.filter(y => y.by === by)) { if (x.at) lit[x.at] = 'can-attack'; else sq[x.r + ',' + x.c] = 'can-move'; } }
+      else { lit[by] = 'cursor'; for (const x of ts.filter(y => y.by === by)) { if (x.at) lit[x.at] = id === 'drawWire' ? 'can-gaze' : 'can-attack'; else sq[x.r + ',' + x.c] = 'can-move'; } }
     }
     return { lit, sq };
   }
@@ -852,6 +852,7 @@
     const before = snapshot();
     const ev = Run.playerMove(run, mv);
     ui.sel = null; ui.foeMove = null;
+    if (mv.layTrap) ui.layTrap = false;
     // A second move armed for one piece (Vengeance's avenger), or free for the same piece (Forced March): it stays
     // picked, so the next click is its move.
     const ex = g.phase === 'battle' && g.turn === 'player' && g.extra && g.extra.player;
@@ -1510,6 +1511,7 @@
       return item ? `<button type="button" class="relic-btn pact-seal" data-act="pact" data-id="${id}" aria-label="${esc(item.name)}. ${n * item.upkeep} sanity upkeep.">${spr(item.icon, '', '')}${countPlq(n, n)}<span class="pact-due">${n * item.upkeep}</span></button>` : '';
     }).join('');
     const notch = (x, cls) => `<span class="notch ${cls}" style="left:${(x * 100).toFixed(1)}%"></span>`;
+    const salvage = C.STARTS[run.startId].run.salvage ? (run.fight?.game?.memo?.player?.trapBag ?? run.trapParts ?? 0) : null;
     return `<header class="box hud tabbed">
       <div class="act">Floor ${ROMAN[run.act - 1]}${run.terror ? ` <button type="button" class="terror-tag" data-act="terror-list" data-tip="note:The Terrors in force this descent.">Terror ${run.terror}</button>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
@@ -1518,6 +1520,7 @@
           <span class="num ${rolled('sanity', run.sanity)}">${run.sanity}<span class="dim">/${run.maxSanity}</span></span></button>
         ${haunt}<button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
         ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
+        ${salvage != null ? `<span class="stat" title="Salvage" aria-label="Salvage ${salvage}">${spr(C.RULE_ICON.layLine, '', '')}<span class="num">${salvage}</span></span>` : ''}
         ${run.rites ? `<span class="stat" data-tip="say:rites" tabindex="0">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
         <span class="relics">${Object.keys(C.relicCounts(run.relics)).map(id => { const held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(C.RELICS[id].name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(C.RELICS[id].icon, '', '◆')}${countPlq(eff, held)}</button>`; }).join('')}${pactSeals}</span>
       </div>
@@ -1954,6 +1957,14 @@
     const eb = settings.enemyView && g.phase !== 'deploy' ? enemyBelief() : null;
     const sel = ui.sel ? byId(ui.sel) : null;
     const moves = sel ? Engine.movesFor(g, sel) : [];
+    const wire = new Map();
+    for (const side of ['player', 'enemy']) {
+      const cells = Engine.wireCells(g, side);
+      if (!cells.length) continue;
+      const { a, b } = g.memo[side].wire;
+      const alongRow = byId(a).r === byId(b).r;
+      for (const [r, c] of cells) wire.set(r + ',' + c, alongRow ? 'horizontal' : 'vertical');
+    }
     const lm = g.lastMove;
     const ds = ui.deploySel;
     // Prodding Rod: the chosen prodder ringed, the pieces it may prod (or the pieces that may prod) lit.
@@ -2067,7 +2078,7 @@
           if (lm.from[0] === r && lm.from[1] === c) cls.push('last-from');
           if (lm.to[0] === r && lm.to[1] === c) cls.push('last-to');
         }
-        const mv = moves.find(m => m.r === r && m.c === c);
+        const mv = moveAt(moves, r, c);
         if (mv) cls.push(mv.attack ? 'can-attack' : 'can-move');
         if (ui.sleightMode) { const sp = Engine.pieceAt(g, r, c); if (sp && Engine.sleightPieces(g, 'player').includes(sp)) cls.push(ui.sleightFirst === sp.id ? 'cursor' : 'can-gaze'); }
         if (prodLit) { const sp = Engine.pieceAt(g, r, c); if (sp && prodLit[sp.id]) cls.push(prodLit[sp.id]); }
@@ -2082,13 +2093,8 @@
         if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
         if (qm && qm.r === r && qm.c === c) cls.push('quick-to');
         if (qFrom && qFrom.r === r && qFrom.c === c) cls.push('quick-from');
-        if (g.mods.player.layLine && g.memo && g.memo.player && g.memo.player.wire) {
-          for (const [wr, wc] of Engine.wireCells(g, 'player')) if (wr === r && wc === c) cls.push('watch-wire');
-        }
-        if (g.mods.enemy.layLine && g.memo && g.memo.enemy && g.memo.enemy.wire) {
-          for (const [wr, wc] of Engine.wireCells(g, 'enemy')) if (wr === r && wc === c) cls.push('watch-wire');
-        }
-        let inner = '';
+        const wireDir = wire.get(r + ',' + c);
+        let inner = wireDir ? `<span class="watch-wire ${wireDir}" title="Tripwire"></span>` : '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
         if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${(g.burrow || []).length < 2 ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
@@ -2548,8 +2554,8 @@
         acts.push(`<button type="button" class="btn eld" data-act="pass" data-k="B">Pass</button>`);
       }
       if (g.mods.player.layLine) {
-        const bag = (g.memo.player && g.memo.player.trapBag) | 0;
-        if (bag) acts.push(`<button type="button" class="btn ${ui.layTrap ? 'on' : 'eld'}" data-act="lay-trap" title="Step and leave a trap on the square you left.">${spr('r_tripwire', '', '')}Lay behind (${bag})</button>`);
+        const bag = g.memo.player?.trapBag || 0;
+        if (bag) acts.push(`<button type="button" class="btn ${ui.layTrap ? 'on' : 'eld'}" data-act="lay-trap" aria-pressed="${!!ui.layTrap}" title="Step and leave a trap on the square you left.">${spr(C.RULE_ICON.layLine, '', '')}Lay behind (${bag})</button>`);
       }
     }
     const action = acts.join('');
@@ -2621,6 +2627,7 @@
       + (s.find ? `<p><b class="good">A find:</b> ${esc(s.find)}</p>` : '')
       + (s.dug && s.dug.length ? `<p><b class="good">Dug from the walls:</b> ${esc(s.dug.join(', '))}</p>` : '')
       + (s.rite ? `<p><b class="eldt">${s.rite > 1 ? s.rite + ' rites' : 'A rite'} learned:</b> ${s.rite > 1 ? s.rite + ' more raisings' : 'one more raising'} every fight.</p>` : '')
+      + (s.salvage || s.salvageSpent ? `<p><b class="amb">Salvage:</b> ${[s.salvage ? '+' + s.salvage + ' recovered' : '', s.salvageSpent ? '−' + s.salvageSpent + ' laid' : ''].filter(Boolean).join(' · ')}.</p>` : '')
       + (s.parts ? `<p><b class="amb">Parts:</b> +${s.parts} from the horrors destroyed.</p>` : '')
       + (s.fired && s.fired.length ? `<p class="fired-tally"><b class="rulet">Rules that fired:</b> ${s.fired.map(f => `${esc(C.RULE_NAMES[f.rule] || f.rule)} ×${f.n}${f.side === 'player' ? '' : ' (theirs)'}`).join(' · ')}</p>` : '');
     const extra = s.secondChance ? `<p class="amb">The Witch Bottle ${s.bottleCracked ? 'cracks' : 'breaks'} in your pocket. You fall back to the map; the descent goes on.</p>`
@@ -3020,7 +3027,7 @@
         ${run.army.some(u => u.quirks.some(q => C.MUTATIONS[q])) ? `<article class="box card paper reading-card"><span class="art">${spr('i_gills', '', '')}</span><h3>Cut it out</h3><p>Remove one mutation for ${C.MUTATION.cut} sanity. The night stays yours.</p><button type="button" class="btn eld" data-act="cut-pick" ${run.sanity <= C.MUTATION.cut ? 'disabled' : ''}>Choose a mutation</button></article>` : ''}
         ${Run.effects(run).run.binding ? `<article class="box card paper"><span class="art">${spr('i_rite', '', '+')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>The Binding</h3><p>Two pieces become one: the higher role, a rank up if equal, every ability of both and one more. The other is gone.</p>${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' ? '<p class="full-line">One binding a night.</p>' : ''}<button type="button" class="btn" data-act="bind-pick" ${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' || run.army.length < 2 ? 'disabled' : ''}>Choose two</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">${run.parts || 0} parts · the night stays yours</span><h3>The Workshop</h3><p>Fit a piece: ${Object.values(Run.FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} parts.</p><button type="button" class="btn" data-act="fit-pick" ${run.army.some(u => Object.keys(Run.FITTINGS).some(w => !Run.fitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose who</button></article>` : ''}
-        ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr('r_tripwire', '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.TRAP_FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.TRAP_FITTINGS).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
+        ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr(C.RULE_ICON.layLine, '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.TRAP_FITTINGS).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.TRAP_FITTINGS).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
@@ -3411,7 +3418,7 @@
       const u = modal.uid && run.army.find(x => x.uid === modal.uid);
       if (u) {
         body = `<h2>Refit your ${esc(pl('player', u.type))}</h2><p class="muted">${run.trapParts || 0} salvage parts.</p>
-          <div class="roster">${Object.entries(Run.TRAP_FITTINGS).map(([w, F]) => { const why = Run.trapFitWhy(run, u.uid, w); return `<button type="button" class="unit-chip" data-act="trap-fit" data-id="${w}" ${why ? 'disabled' : ''}>${spr('r_tripwire', '', '*')}<span><b>${esc(F.name)}</b> · ${F.cost} salvage<br><span class="muted">${esc(why || F.text)}</span></span></button>`; }).join('')}</div>
+          <div class="roster">${Object.entries(Run.TRAP_FITTINGS).map(([w, F]) => { const why = Run.trapFitWhy(run, u.uid, w); return `<button type="button" class="unit-chip" data-act="trap-fit" data-id="${w}" ${why ? 'disabled' : ''}>${spr(C.RULE_ICON.layLine, '', '*')}<span><b>${esc(F.name)}</b> · ${F.cost} salvage<br><span class="muted">${esc(why || F.text)}</span></span></button>`; }).join('')}</div>
           <div class="row"><button type="button" class="btn ghost" data-act="trap-fit-pick">Another trap</button></div>`;
       } else {
         const list = run.army.filter(x => x.type === 'mine').sort(byUnit);
@@ -4412,7 +4419,7 @@
       if (!g || !c || ui.lastFight || ui.woke || modal || ui.notePad || inLineup()) return;
       const p = Engine.pieceAt(g, +c.dataset.r, +c.dataset.c);
       if (!p || p.owner !== 'player') return;
-      const battle = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.prodMode && !ui.tradeMode && !ui.sleightMode && Engine.movesFor(g, p).length;
+      const battle = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.prodMode && !ui.tradeMode && !ui.sleightMode && !ui.sigMode && Engine.movesFor(g, p).length;
       const setup = g.phase === 'deploy' && !ui.maskMode;
       if (!battle && !setup) return;
       const cr = c.getBoundingClientRect();
@@ -4454,7 +4461,7 @@
       }
       // Dropped on a square it can reach, it goes there; dropped anywhere else, it goes the way it was thrown.
       const p = byId(d.id), moves = p ? Engine.movesFor(g, p) : [];
-      const mv = (c && moveAt(moves, +c.dataset.r, +c.dataset.c, {})) || aimedMove(moves, d, e);
+      const mv = (c && moveAt(moves, +c.dataset.r, +c.dataset.c)) || aimedMove(moves, d, e);
       if (mv) return playerMove(mv);
       render();
     });
@@ -4471,7 +4478,7 @@
         const dist = Math.hypot(vx - ux, vy - uy);
         if (dist < bestD) { best = m; bestD = dist; }
       }
-      return best;
+      return best && moveAt(moves, best.r, best.c);
     }
     document.addEventListener('pointercancel', () => { if (drag && drag.on) { const gh = $('#dragghost'); if (gh) gh.remove(); ui.dragId = null; render(); } drag = null; });
 

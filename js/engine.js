@@ -1031,6 +1031,7 @@
     const p = byId(s, id);
     if (!p || !p.alive || !inBounds(s, r, c) || isLake(s, r, c) || pieceAt(s, r, c)) return false;
     const me = p.owner, from = [p.r, p.c], m = s.mods[me] || MOD_DEFAULTS;
+    const hit = wireHit(p, { r, c }, wireCells(s, opponent(me)), true);
     p.lastFrom = from; p.r = r; p.c = c;
     p.moved = true; p.steps = (p.steps || 0) + 1; p.far = Math.max(p.far || 0, 1);
     if (p.type === 'mine' && !trapsWalk(m)) p.moveOnce = 0;
@@ -1038,7 +1039,8 @@
     const dogFace = how === 'whistle' && p.mask && !(m.pack && m.pack.indexOf(p.mask) >= 0);
     if (p.mask && ((!m.masksHold && !INFO[p.mask].mover) || dogFace)) { ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' }); p.mask = null; }
     if (s.lastMoved) s.lastMoved[me] = p.id;
-    fire(s, 'moved', { side: me, piece: p, from, to: [r, c], span: 1, how: how || 'step' }, depth + 1);
+    if (hit) springWire(s, p, from, hit, ev, depth + 1);
+    else fire(s, 'moved', { side: me, piece: p, from, to: [r, c], span: 1, how: how || 'step' }, depth + 1);
     return true;
   }
   /* The entries one observer may read: a rule seen only by its holder is dropped for the other side. */
@@ -1955,20 +1957,16 @@
         if (lake && (n > 0 || !canEnterLake || !canEnterLake(r, c))) break;
         const q = pieceAt(s, r, c);
         if (q) {
-          if (q.owner === p.owner && q.type === 'mine' && m.layLine && attacks) {
-            let r2 = r + dr, c2 = c + dc, n2 = n + 1;
-            while (inBounds(s, r2, c2) && n2 <= reach + 1) {
-              if (isLake(s, r2, c2)) break;
-              const q2 = pieceAt(s, r2, c2);
-              if (q2) {
-                if (q2.owner !== p.owner || (s.seizeGen && q2.type !== 'banner')) out.push({ pieceId: p.id, r: r2, c: c2, attack: q2.id, vault: true });
-                break;
-              }
-              break;
+          if (q.owner === p.owner) {
+            if (canPile(s, p, q)) out.push({ pieceId: p.id, r, c, attack: null, pile: q.id });
+            if (q.type === 'mine' && m.layLine && attacks) {
+              const r2 = r + dr, c2 = c + dc;
+              const foe = inBounds(s, r2, c2) && !isLake(s, r2, c2) && pieceAt(s, r2, c2);
+              if (foe && foe.owner !== p.owner) out.push({ pieceId: p.id, r: r2, c: c2, attack: foe.id, vault: true });
             }
-          } else if (q.owner === p.owner && canPile(s, p, q)) out.push({ pieceId: p.id, r, c, attack: null, pile: q.id });
+          }
           // Seize plays one horror move, and that move may strike its own side. A horror's own turn never offers it.
-          else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !far ? true : undefined });
+          if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !far ? true : undefined });
           break;
         }
         const pool = poolAt(s, r, c);
@@ -1977,8 +1975,7 @@
         r += dr; c += dc; n++;
       }
     }
-    const bag = (s.memo[p.owner] && s.memo[p.owner].trapBag) | 0;
-    if (m.layLine && bag > 0 && INFO[p.type].mover) {
+    if (m.layLine && s.memo[p.owner]?.trapBag > 0 && INFO[p.type].mover && !isLake(s, p.r, p.c)) {
       for (const mv of out.slice()) {
         if (mv.attack || mv.vault || mv.tunnel || mv.burrow || mv.diagonal || mv.pile) continue;
         if (Math.abs(mv.r - p.r) + Math.abs(mv.c - p.c) !== 1) continue;
@@ -2413,24 +2410,43 @@
     killer.kills = (killer.kills || 0) + 1;
     if (s.turned && s.turned.ids && s.turned.ids[victim.id] && killer.owner !== victim.owner) killer.turnKills = (killer.turnKills || 0) + 1;
   }
-  /* Draw the Wire (the Watch): empty squares on the line between two anchor traps (it moves with them). */
-  function wireCells(s, side) {
-    const w = s.memo && s.memo[side] && s.memo[side].wire;
-    if (!w || !s.mods[side] || !s.mods[side].layLine) return [];
-    const a = byId(s, w.a), b = byId(s, w.b);
-    if (!a || !b || !a.alive || !b.alive || a.type !== 'mine' || b.type !== 'mine' || a.owner !== side || b.owner !== side) return [];
-    if (a.r !== b.r && a.c !== b.c) return [];
-    const out = [];
-    if (a.r === b.r) {
-      const lo = Math.min(a.c, b.c), hi = Math.max(a.c, b.c);
-      if (hi - lo < 2) return [];
-      for (let c = lo + 1; c < hi; c++) if (!pieceAt(s, a.r, c)) out.push([a.r, c]);
-    } else {
-      const lo = Math.min(a.r, b.r), hi = Math.max(a.r, b.r);
-      if (hi - lo < 2) return [];
-      for (let r = lo + 1; r < hi; r++) if (!pieceAt(s, r, a.c)) out.push([r, a.c]);
+  // A wire spans two aligned traps on open ground. Pieces standing on the line cover their squares.
+  function wireBetween(s, a, b) {
+    if (!a || !b || !a.alive || !b.alive || a.piled || b.piled || a.r < 0 || b.r < 0 ||
+        a.type !== 'mine' || b.type !== 'mine' || a.owner !== b.owner || (a.r !== b.r && a.c !== b.c)) return [];
+    const dr = Math.sign(b.r - a.r), dc = Math.sign(b.c - a.c);
+    const span = Math.abs(b.r - a.r) + Math.abs(b.c - a.c);
+    const cells = [];
+    for (let n = 1; n < span; n++) {
+      const r = a.r + n * dr, c = a.c + n * dc;
+      if (isLake(s, r, c)) return [];
+      if (!pieceAt(s, r, c)) cells.push([r, c]);
     }
-    return out;
+    return cells;
+  }
+  function wireCells(s, side) {
+    const w = s.memo?.[side]?.wire;
+    if (!w || !s.mods[side]?.layLine) return [];
+    const a = byId(s, w.a), b = byId(s, w.b);
+    return a?.owner === side ? wireBetween(s, a, b) : [];
+  }
+  function wireHit(p, move, cells, landingOnly = false) {
+    if (!cells.length) return null;
+    const dr = move.r - p.r, dc = move.c - p.c;
+    // Burrows and tunnels bypass intermediate ground. Special shifts also check only where they land.
+    if (landingOnly || move.burrow || move.tunnel || (dr && dc))
+      return cells.find(([r, c]) => r === move.r && c === move.c) || null;
+    for (let n = 1; n <= Math.abs(dr || dc); n++) {
+      const r = p.r + n * Math.sign(dr), c = p.c + n * Math.sign(dc);
+      if (cells.some(([wr, wc]) => wr === r && wc === c)) return [r, c];
+    }
+    return null;
+  }
+  function springWire(s, p, from, to, ev, depth = 0) {
+    ev.fired.push({ rule: 'drawWire', side: opponent(p.owner), ids: [p.id], data: { kind: 'wireKill', at: to }, seen: 'all' });
+    if (!p.revealed) reveal(s, p, 'act');
+    const kill = fall(s, p, null, { cause: 'wire', attacked: false });
+    fire(s, 'killed', Object.assign({ side: p.owner, result: 'wire', from, to }, kill), depth);
   }
   function clearWatchWireIfAnchor(s, p) {
     if (p.type !== 'mine' || !p.owner) return;
@@ -2502,16 +2518,17 @@
         return ev;
       });
     }
-    s.passStreak = 0;
     const p = byId(s, move.pieceId);
     if (!p || !p.alive || p.owner !== s.turn) throw new Error('Not your piece to move');
     const candidates = movesFor(s, p).filter(m => m.r === move.r && m.c === move.c);
-    let legal = candidates.find(m => !!m.layTrap === !!move.layTrap && !!m.vault === !!move.vault);
-    if (!legal) legal = candidates[0];
+    const legal = candidates.find(m => ['layTrap', 'vault', 'burrow', 'tunnel', 'diagonal', 'pile']
+      .every(k => !move[k] || move[k] === m[k]) && !!m.layTrap === !!move.layTrap);
     if (!legal) throw new Error('Illegal move');
+    s.passStreak = 0;
 
     const from = [p.r, p.c];
-    let to = [move.r, move.c];
+    const hit = wireHit(p, legal, wireCells(s, opponent(p.owner)));
+    const to = hit || [move.r, move.c];
     const ev = {
       side: p.owner, pieceId: p.id, type: p.type, from, to: to.slice(), far: false,
       wasRevealed: p.revealed, wasMask: p.mask, firstMove: !p.moved, attack: null,
@@ -2523,30 +2540,6 @@
       // The ordeals' gates (docs/ORDEALS.md 4.3), read before anything moves: whether they gave way for this move, a
       // face the gates would have held (it breaks), and what the move or the give-way shows the other side.
       if (gated(s, me)) gateFacts(s, p, legal, ev);
-      for (const wireSide of ['player', 'enemy']) {
-        if (!s.mods[wireSide] || !s.mods[wireSide].layLine) continue;
-        const w = s.memo[wireSide] && s.memo[wireSide].wire;
-        if (!w || p.owner === wireSide) continue;
-        const set = new Set(wireCells(s, wireSide).map(([r, c]) => r + ',' + c));
-        if (!set.size) continue;
-        let wr = p.r, wc = p.c;
-        const dr = Math.sign(to[0] - wr) || 0, dc = Math.sign(to[1] - wc) || 0;
-        if (dr || dc) while (wr !== to[0] || wc !== to[1]) {
-          wr += dr; wc += dc;
-          if (set.has(wr + ',' + wc)) {
-            to = [wr, wc];
-            ev.wireKill = true;
-            ev.fired.push({ rule: 'drawWire', side: wireSide, ids: [p.id], data: { kind: 'wireKill', at: to.slice() }, seen: 'all' });
-            break;
-          }
-        }
-        if (ev.wireKill) break;
-      }
-      if (ev.wireKill) {
-        legal.attack = null;
-        move.attack = null;
-        ev.to = to.slice();
-      }
       // An armed extra move is spent by this move; a primed one (Forward!) waits for the move to end.
       let spent = null;
       if (s.extra[me] && s.extra[me].armed) { spent = s.extra[me]; ev.extraMove = s.extra[me].src || true; s.extra[me] = null; }
@@ -2556,7 +2549,9 @@
       // included, or a runner going exactly two would give itself away against the dogs.
       const pk = s.mods[me].pack, span = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
       const packStep = !legal.tunnel && !legal.burrow && !legal.diagonal && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
-      const dist = legal.tunnel || legal.burrow || legal.diagonal || packStep ? 1 : span;
+      // The Watch's vault adds one square to the attack. Only the approach to the trap shows a mover's reach.
+      const vault = legal.vault && !hit;
+      const dist = legal.tunnel || legal.burrow || legal.diagonal || packStep ? 1 : span - (vault ? 1 : 0);
       ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.burrow = !!legal.burrow; ev.packStep = !!packStep;
       p.moved = true;
       const steamed = (p.steam || 0) >= STEAM_FULL && s.mods[me].steam && isEngine(s.mods[me], p.type, p.quirks);
@@ -2574,7 +2569,7 @@
         ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' });
         p.mask = null;
       }
-      if (legal.pile) {
+      if (legal.pile && !hit) {
         const host = byId(s, legal.pile);
         if (!pileOnto(s, p, host)) throw new Error('Illegal pile');
         fire(s, 'moved', { side: me, piece: p, from, to, span, how: 'pile' });
@@ -2583,27 +2578,25 @@
       if (!q) {
         p.lastFrom = from; p.r = to[0]; p.c = to[1];
         const pool = poolAt(s, to[0], to[1]);
-        if (pool && pool.owner !== me) {
+        if (hit) {
+          ev.wireKill = true;
+          springWire(s, p, from, to, ev);
+        } else if (pool && pool.owner !== me) {
           s.pools = s.pools.filter(x => x !== pool);
           if (!p.revealed) reveal(s, p, 'fight');
           const kk = fall(s, p, null, { cause: 'tide', attacked: false });
           fire(s, 'killed', Object.assign({ side: me, result: 'tide', from, to }, kk));
-        } else if (ev.wireKill) {
-          if (!p.revealed) reveal(s, p, 'rule');
-          const kk = fall(s, p, null, { cause: 'wire', attacked: false });
-          fire(s, 'killed', Object.assign({ side: me, result: 'wire', from, to: to.slice() }, kk));
         } else {
           // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
           if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
-          if (legal.layTrap && s.mods[me].layLine) {
-            const bag = s.memo[me] || (s.memo[me] = {});
-            if ((bag.trapBag | 0) > 0 && !pieceAt(s, from[0], from[1])) {
-              bag.trapBag--;
-              const id = enterPiece(s, me, { type: 'mine' }, { at: from });
-              if (id) ev.fired.push({ rule: 'layLine', side: me, ids: [p.id, id], data: { kind: 'trapLaid', at: from }, seen: 'all' });
+          if (legal.layTrap) {
+            const id = enterPiece(s, me, { type: 'mine' }, { at: from, revealed: true });
+            if (id) {
+              s.memo[me].trapBag--;
+              ev.fired.push({ rule: 'layLine', side: me, ids: [p.id, id], data: { kind: 'trapLaid', at: from }, seen: 'all' });
             }
           }
-          fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.vault ? 'vault' : legal.burrow ? 'burrow' : legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
+          fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.burrow ? 'burrow' : legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
         }
       } else {
         const named = s.memo[me].trueName;
@@ -3199,6 +3192,6 @@
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
-    makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireCells,
+    makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireCells, wireHit,
   };
 });

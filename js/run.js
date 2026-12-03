@@ -65,6 +65,13 @@
     for (const u of run.army || []) u.quirks = quirks(u.quirks);
     const g = run.fight && run.fight.game;
     if (g) for (const p of g.pieces || []) p.quirks = quirks(p.quirks);
+    if (g?.memo?.player?.wire && run.startId === 'watch') {
+      const { a, b } = g.memo.player.wire;
+      for (const id of [a, b]) {
+        const p = Engine.byId(g, id);
+        if (p?.alive && p.owner === 'player' && p.type === 'mine' && !p.revealed) Engine.reveal(g, p, 'act');
+      }
+    }
     // A waiting screen's cards; the Dig's find keeps the reward screen that follows it (pend.then).
     const clean = pend => {
       if (!pend || typeof pend !== 'object') return;
@@ -301,6 +308,7 @@
       act: 1, map: null, pos: null,
       army: [], nextUid: 1, relics: start.relics.slice(),
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
+      ...(start.trapParts ? { trapParts: start.trapParts } : {}),
       screen: 'map', pending: null, fight: null, result: null, over: null, newFloor: true,
       seenEvents: [], innNights: 0, floorRouted: false, pity: { rare: 0 }, raresOffered: [], legendsOffered: [],
       // The very first descent keeps the classic lineup in its first fight (docs/AI.md 10, decision 4).
@@ -2699,6 +2707,14 @@
     // Your rules' firings over the descent, for the score screen.
     for (const x of summary.fired) if (x.side === 'player') { run.stats.fired = run.stats.fired || {}; run.stats.fired[x.rule] = (run.stats.fired[x.rule] || 0) + x.n; }
     const fx = effects(run);
+    // Portable traps spend salvage even when a Witch Bottle lets the Watch retreat from a loss.
+    if (fx.run.salvage && Number.isSafeInteger(g.memo.player?.trapBag)) {
+      const spent = (run.trapParts || 0) - g.memo.player.trapBag;
+      if (spent > 0) {
+        run.trapParts -= spent;
+        summary.salvageSpent = spent;
+      }
+    }
     // Turncoats: destroying one of your own turned pieces earns no kill (docs/ORDEALS.md 3.20).
     // Each piece counts those kills apart as it makes them (Engine's turnKills), so a trade cannot carry one off.
     const turned = (g.turned && g.turned.ids) || {};
@@ -2759,7 +2775,8 @@
       // Parts (the Works): one a horror destroyed, two an officer of rank 5 or higher.
       if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner' && !turned[p.id]).reduce((a, p) => a + (INFO[p.type].rank >= 5 ? 2 : 1), 0); run.parts = (run.parts || 0) + n; summary.parts = n; }
       if (fx.run.salvage) {
-        const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' && p.killerId && Engine.byId(g, p.killerId) && Engine.byId(g, p.killerId).owner === 'enemy').length;
+        const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' &&
+          Engine.byId(g, p.killerId)?.owner === 'enemy' && !turned[p.killerId]).length;
         if (n) { run.trapParts = (run.trapParts || 0) + n; summary.salvage = n; }
       }
       // The roll call (docs/SANITY.md 5.2): a won fight with none of yours fallen, or no more than a quarter of the field.
@@ -3507,27 +3524,29 @@
     u.quirks.push(F.q);
     return `Fitted: your ${C.label('player', u.type)} has ${F.name.toLowerCase()} (${F.text}).`;
   }
-  /* Scrap (the Works): at a rest site, free of the night, a piece is broken up for C.SCRAP_PARTS parts. Never the
-   * last piece that moves. */
-  const TRAP_FITTINGS = { barbed: { cost: 2, name: 'Barbs', q: 'barbed', text: 'a barbed trap' }, creeping: { cost: 2, name: 'Creeping', q: 'creeping', text: 'steps once a fight' } };
+  const TRAP_FITTINGS = {
+    barbed: { cost: 2, name: C.QUIRKS.barbed.name, text: C.QUIRKS.barbed.text },
+    creeping: { cost: 2, name: C.QUIRKS.creeping.name, text: C.QUIRKS.creeping.text },
+  };
   function trapFitWhy(run, uid, what) {
+    if (!Object.hasOwn(TRAP_FITTINGS, what)) return 'No such fitting.';
     const F = TRAP_FITTINGS[what];
-    if (!F) return 'No such fitting.';
     if (!effects(run).run.trapworks) return 'Only the Watch refits traps.';
     if (run.screen !== 'camp') return 'Only at a rest site.';
     const u = run.army.find(x => x.uid === uid);
     if (!u) return GONE;
     if (u.type !== 'mine') return 'Only a trap on your roster.';
     if ((run.trapParts || 0) < F.cost) return `Needs ${F.cost} salvage parts`;
-    return gainWhy(u.type, u.quirks, F.q, abilityMultOf(run));
+    return gainWhy(u.type, u.quirks, what, abilityMultOf(run));
   }
   function trapFit(run, uid, what) {
     if (trapFitWhy(run, uid, what)) return null;
     const u = run.army.find(x => x.uid === uid), F = TRAP_FITTINGS[what];
     run.trapParts -= F.cost;
-    u.quirks.push(F.q);
-    return `Refitted: your ${C.label('player', u.type)} is ${F.text}.`;
+    u.quirks.push(what);
+    return `Your ${C.name('player', u.type)} gains ${F.name}.`;
   }
+  /* Scrap (the Works): break up a piece for parts at rest. Never the last piece that moves. */
   const SCRAP_PARTS = 2;
   function scrapWhy(run, uid) {
     if (!effects(run).run.workshop) return 'Only the Works scraps its pieces.';

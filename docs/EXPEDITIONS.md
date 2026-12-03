@@ -50,9 +50,9 @@ The owner (2 December 2026): every expedition should play around one or two them
 - **Case files** (as before) and **Treatment**: every horror destroyed while held down or strapped down returns 2 sanity, and seeing a horror costs the Asylum half (rounded down). Sanity is the Asylum's to keep high. (The owner had not chosen between high and low; this is the high reading. The low reading would instead make the Restraint and Held down stronger under half sanity.)
 
 ## Wrenhaven Watch: traps forward, salvage
-- **The line advances**: with **salvage parts** in the bag, a mover may take a one-square step and leave a **trap** on the square it left (the bag is public). Your movers may **vault a friendly trap** to attack the piece immediately beyond; the fight is by rank—take the Volume and you win.
-- **Draw the Wire** (G): once a fight, free: string a **tripwire between two traps** on one row or column. Every empty square between them is wired and **moves when the traps move**; a horror that steps onto it is **destroyed**. Yours cross freely. If **either anchor** is cleared, the wire is gone.
-- **Salvage**: after a **won** fight, gain parts for each of your traps the horrors cleared. At rest, **the Trapworks** spends salvage to refit roster traps (Barbed, Creeping, …).
+- **The line advances:** spend one salvage to leave a visible trap behind a one-square step. Movers can vault a friendly trap to strike the horror immediately beyond it. A vault can capture the Volume.
+- **Draw the Wire** (G): once a fight, free, choose two aligned traps across open ground. Both are shown. A horror that crosses an empty square on the wire falls there. The wire follows its anchors while they line up and breaks if either falls.
+- **Salvage:** start with two. After a win, recover one per trap the horrors cleared. At rest, spend two salvage per **Barbed** or **Creeping** refit. The Watch Locker supplies wire, and The Last Gate offers a Steady Beadle. See [Watch rules](WATCH.md).
 
 ## Machinist's Works: slow engines, parts, fittings
 - **Walking Engines**: your 6s and 7s are engines. No 1 destroys them and no martyr takes them down, but each moves only every other turn (unless nothing else can move). The Works starts heavier (two 6s, two 5s, fewer light pieces), and its new pieces lean heavy (4s and up twice as often, 1s and 2s half as often).

@@ -1602,10 +1602,10 @@
       text: 'The town watch and their sawyers, who ring the cellars with iron as the column advances.',
       names: { warlord: 'Watch Captain', captain: 'Sergeant', colonel: 'Inspector', major: 'Beadle', sapper: 'Sawyer', runner: 'Urchin', seer: 'Lamplighter', assassin: 'Spring-gun', martyr: 'Bollard', mine: 'Man-trap' },
       doctrine: { name: 'The line advances', text: 'Lay a trap behind a step; vault your traps to strike beyond. A portable trap spends from salvage.' },
-      signature: { id: 'drawWire', name: 'Draw the Wire', key: 'G', text: 'Once a fight, free: string a tripwire between two traps on one line. It moves with them; a horror on the wire is destroyed. Yours cross freely.' },
-      track: { name: 'Salvage', text: 'After a win, parts from traps the horrors cleared. At rest, spend them to refit your traps.' },
+      signature: { id: 'drawWire', name: 'Draw the Wire', key: 'G', text: 'Once a fight, free: show two aligned traps and link them across open ground. The wire moves with them and kills horrors that cross it. Yours cross freely.' },
+      track: { name: 'Salvage', text: 'Start with 2 salvage. Gain 1 per trap the horrors clear in a fight you win. Spend it on portable traps or refits at rest.' },
       mods: { layLine: true, drawWire: true },
-      run: { salvage: true, trapworks: true },
+      run: { salvage: true, trapworks: true }, trapParts: 2,
       units: ['mine', 'mine', 'mine', 'mine', 'mine', 'mine', 'warlord', 'captain', 'colonel', 'sapper', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
   };
   STARTS.library = STARTS.grandarmy;   // old saves
@@ -1643,6 +1643,20 @@
   /* ---------- Events ----------
    * Each option: { label, hint, when?(run, R), apply(run, R) -> result text }. R is the Run API. */
   const EVENTS = [
+    { id: 'watchLocker', title: 'The Watch Locker', icon: 'act_drawWire', when: run => run.startId === 'watch',
+      text: 'A locker stamped with the town seal stands open. Inside, three coils of wire hang from a nail. Something keeps tugging at the free ends.',
+      options: [
+        { label: 'Cut the coils free', hint: 'Spend 4 sanity. Gain 3 salvage.', when: run => run.sanity >= 4,
+          apply: (run, R) => { R.sanity(run, -4); run.trapParts = (run.trapParts || 0) + 3; return 'You cut through the wire, one strand at a time. The tugging stops.'; } },
+        { label: 'Bolt the locker', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'You slide the bolt home. For a while, you can hear yourself think.'; } },
+      ] },
+    { id: 'watchGate', title: 'The Last Gate', icon: 'act_drawWire', when: run => run.startId === 'watch',
+      text: 'A Beadle holds a gate shut with both hands. The hinge has come away from the stone.',
+      options: [
+        { label: 'Brace the gate', hint: 'Spend 2 salvage. A Steady Beadle (4) joins.', when: run => (run.trapParts || 0) >= 2,
+          apply: (run, R) => { run.trapParts -= 2; R.addUnit(run, 'major').quirks.push('steady'); return 'You run the wire through the hinge. The Beadle tests it once, then falls in beside you.'; } },
+        { label: 'Relieve the Beadle', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You take a turn at the gate while the Beadle rests. By the time you leave, the other side has gone quiet.'; } },
+      ] },
     { id: 'lockedWard', title: 'The Locked Ward', icon: 'i_ward', when: run => run.startId === 'asylum',
       text: 'Two patients wait behind the grille. Your key turns by itself. In the next ward there are two more shadows than beds.',
       options: [
@@ -1862,7 +1876,7 @@
     forward: 'act_forward', steel: 'act_steel', orders: 'act_orders',
     lay: 'act_lay', demolish: 'act_demolish', shaft: 'act_shaft',
     sleight: 'act_sleight', jemmy: 'act_jemmy', raise: 'act_raise', hymn: 'act_hymn',
-    whistle: 'act_whistle', restraint: 'act_restraint', overhaul: 'act_overhaul', drawWire: 'act_drawWire',
+    whistle: 'act_whistle', restraint: 'act_restraint', overhaul: 'act_overhaul', drawWire: 'act_drawWire', layLine: 'act_layLine',
     wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', treatment: 'i_sanity', kennel: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press', frost: 'o_frost', pinning: 'o_pinning', lookingGlass: 'o_lookingGlass', turningGlass: 'o_turningGlass', outOfPlace: 'o_outOfPlace', wearyFeet: 'o_wearyFeet', oldHabits: 'o_oldHabits', brand: 'o_brand', firstStitch: 'o_firstStitch', skinForSkin: 'o_skinForSkin', glutton: 'o_glutton', movingDay: 'o_movingDay', wetPowder: 'o_wetPowder', noRetreat: 'o_noRetreat', closeQuarters: 'o_closeQuarters', pretender: 'o_pretender', heavyCoat: 'o_heavyCoat', undertow: 'o_undertow', ebb: 'o_ebb', lesserHand: 'o_lesserHand', candles: 'o_candles', familyLikeness: 'o_familyLikeness', seenIsSpent: 'o_seenIsSpent', rider: 'o_rider', drowningVault: 'o_drowningVault',     turncoats: 'o_turncoats', stare: 'i_stare', fear: 'i_fear', signaller: 'r_transmission', warden: 'r_tripwire', decoy: 'r_colors', recruiter: 'r_conscript', cartographer: 'r_survey', mason: 'r_kit', bodyguard: 'r_elastic' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
@@ -2028,7 +2042,7 @@
     saltCircle: 'Salt Circle: once a fight, the first piece to attack the holder’s Volume is destroyed, unless it is a 3 (with Lit Corners, a 3 too). The attack shows the Volume, and it stays shown. Both sides know while the circle stands, and the odds on screen count it.',
     walkingWards: 'Walking Wards: the holder’s traps move as runners do, one square or any distance in a clear straight line, never attacking. To the other side a trap’s run looks like any move, so its pencil marks keep “or a trap” on every piece that has moved, and a long run no longer proves a runner.',
     layLine: 'The line advances (the Watch): with portable traps in the bag (from Salvage), a mover may step one square and leave a trap on the square it left. Your movers may vault a friendly trap to strike the piece beyond; the fight is by rank. Take the Volume and you win.',
-    drawWire: 'Draw the Wire (G, the Watch): once a fight, free, string a tripwire between two of your traps on one row or column. Every empty square between them is wired; the line moves when the traps move. A horror that steps onto the wire is destroyed (and shown). Yours cross freely. If either anchor trap is cleared, the wire is gone.',
+    drawWire: 'Draw the Wire (G, the Watch): once a fight, free, choose two of your traps on one row or column with open ground between them. Both are shown. Empty squares on the line kill horrors that cross them. The wire follows the anchors while they line up and breaks if either falls. Yours cross freely.',
     barbed: 'Barbed: a trap with two barbs or more that bite stands when a piece clears it, and the piece that cleared it falls; each barb that holds is spent. With one barb, the piece that clears it falls with it. Each copy of Forgery-sense past the first blunts one barb.',
     litCorners: 'Lit Corners held three times: a trap that destroys a piece attacking it goes face down again, and the other side forgets what it was.',
     fleet: 'Fleet held twice or more: once a fight for each copy past the first, after a run of two squares or more that does not attack, the piece may run again at once. Stand down (X) to let the turn pass instead.',
@@ -2082,8 +2096,10 @@
       restraint: (e, o, g) => `The Restraint: ${e.side === o ? 'their' : 'your'} ${nm(g, e.ids[0])} is strapped down for ${e.data.turns} turns.`,
       treatment: (e, o, g) => `Treatment: the ${nm(g, e.ids[0])} was held when it fell. ${e.side === o ? `You recover ${SANITY.treatment} sanity.` : ''}`,
       overhaul: (e, o, g) => `Overhaul: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is rebuilt, face down, on the back row.`,
-      drawWire: (e, o, g) => `Draw the Wire: a tripwire between ${nm(g, e.ids[0])} and ${nm(g, e.ids[1])}.`,
-      layLine: (e, o, g) => `The line advances: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} laid a trap behind.`,
+      drawWire: (e, o, g) => e.data.kind === 'wireKill'
+        ? `Draw the Wire: the ${nm(g, e.ids[0])} caught the wire and fell.`
+        : 'Draw the Wire: the two traps are linked.',
+      layLine: (e, o) => `The line advances: ${e.side === o ? 'you leave' : 'they leave'} a trap behind.`,
       orders: (e, o) => e.data.order === 'hold' ? `${e.side === o ? 'Your' : 'Their'} order of the day shows: Hold the line.` : `${e.side === o ? 'Your' : 'Their'} order of the day: Advance (one more Forward!).`,
       steam: (e, o, g) => `Full steam: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rolls on, and moves again.`,
       mob: (e, o, g) => `The Mob: ${e.data.n} small dogs drag ${e.side === o ? 'the' : 'your'} ${nm(g, e.ids[0])} down.`,

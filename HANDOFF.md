@@ -1345,3 +1345,10 @@ Still open (small):
 - Works parts are not counted for a fight the Witch Bottle turns into a retreat.
 - The walled masters (Curator, Lodger) place two traps at random among the squares around their Volume, so it is rarely fully walled; the text now says "traps around it". `AI.chooseSetup` with `wall` could place them orthogonally instead.
 - **Decided (30 Nov 2026): a drawn fight stays a loss**, masters included. The owner chose to keep it; do not change it without asking.
+
+## Wrenhaven Watch audit
+
+- Draw the Wire uses an explicit pair of visible anchors. Board rendering, movement and AI use the same wire geometry. A run into the wire ends at the first wired square. Burrows and tunnels test their landing square. Blocking terrain interrupts the wire.
+- Portable traps spend salvage across fights. The Watch starts with two salvage and can gain more at the Watch Locker or spend it to recruit a Steady Beadle at the Last Gate.
+- All eleven Watch sprites, including the Lullaby, have new pixel art. The sprite preview renders the live assets from `js/art-watch.js`.
+- Expedition regressions cover wire interception, burrows, anchor choice, salvage, Trapworks, and the new encounters. [Watch rules](docs/WATCH.md)

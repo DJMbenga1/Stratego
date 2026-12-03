@@ -1,21 +1,26 @@
-# Wrenhaven Watch (eighth expedition)
+# Wrenhaven Watch
 
-**In game:** `STARTS.watch` — floor VI unlock, field cap **14**, **six traps** in the starting roster.
+The eighth expedition unlocks on reaching Floor VI. It fields up to 14 pieces plus the Lullaby and starts with six Man-traps and two salvage.
 
-## Doctrine — The line advances
+## The line advances
 
-- **Salvage parts** (`trapBag`, public) come from **Salvage** after wins and feed portable traps in-fight.
-- With parts in the bag, a **mover** may step one square and **leave a trap** on the square it left (toggle **Lay behind** in-fight, or pick the lay-marked move).
-- Movers may **vault a friendly trap** to attack the horror **immediately beyond**; the fight is by rank. Take the Volume and you win.
+- Toggle **Lay behind**, then make a one-square step. The mover leaves a visible Man-trap on the square it left and spends one salvage. The toggle resets after a trap is laid.
+- A mover can vault a friendly trap to strike the horror immediately beyond it. Resolve the attack normally. A vault can capture the Volume.
 
-## Signature — Draw the Wire (G)
+## Draw the Wire (G)
 
-Once per fight, free: string a **tripwire between two traps** on one row or column. Every **empty square between them** is wired; the line **moves when the traps move**. A horror that steps onto the wire is **destroyed**. Your pieces cross freely. If **either anchor trap** is cleared, the wire is gone.
+Once a fight, choose two of your traps on the same row or column with open ground and at least one empty square between them. This reveals both traps and leaves the turn yours.
 
-## Track — Salvage
+An opposing piece that enters an empty square on the wire falls there. A runner can catch the wire before it reaches its destination, including on the way to an attack. Tunnels and burrows check the landing square. Your own pieces cross freely.
 
-After a **won** fight, gain one salvage part per **trap the horrors cleared**. At rest, **the Trapworks** spends parts to refit roster traps (Barbed, Creeping, …).
+The wire follows its anchors while they line up with open ground between them. If either anchor falls, the wire breaks.
 
-## Art
+## Salvage
 
-Draft sprites: `js/art-watch-draft.js`, `tools/watch-preview.html`. Port: `PARTIES.watch` in `tools/port-wrenhaven.js`.
+After a win, recover one salvage per trap the horrors cleared. Portable traps and Trapworks refits draw from the same supply. Each **Barbed** or **Creeping** refit costs two salvage and uses the existing ability stacking rules.
+
+Two unknown-room encounters are exclusive to the Watch. **The Watch Locker** trades sanity for supplies. **The Last Gate** offers a Steady Beadle for salvage. Both offer a chance to recover sanity.
+
+## Sprites
+
+[Watch sprite preview](../tools/watch-preview.html) shows every piece, including the Lullaby, from the original pixel art in `js/art-watch.js`.

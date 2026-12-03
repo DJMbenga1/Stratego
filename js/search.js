@@ -58,7 +58,7 @@
       moves: view.moves ? { player: view.moves.player, enemy: view.moves.enemy } : { player: 0, enemy: 0 },
       tideTurned: !!(view.tide && view.turnCount >= view.tide), winner: null, reason: null, lastMove: null, history: [],
       uses: view.uses, extra: view.extra, movedThisTurn: view.movedThisTurn, memo: view.memo || { player: {}, enemy: {} },
-      orders: view.orders || {},
+      orders: view.orders || {}, burrow: view.burrow || [],
       factWhy: { [me]: view.factWhy || {}, [opp]: {} }, zones: { [me]: view.zones || [], [opp]: [] }, deployChoices: { player: [], enemy: [] },
       // A master's ordeals are public; what a gate showed is view.side's own; the bag of a draw is in no view, so a
       // world draws its Frost afresh from its own dice.

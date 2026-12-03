@@ -211,7 +211,7 @@ function winFight(run, kind, before) {
 }
 
 test('Each expedition fields its own number: the Kennel 20 (15 on the board, the rest in the kennel), the Works 10', () => {
-  const caps = { grandarmy: 13, dig: 13, burglars: 11, order: 13, kennel: 20, asylum: 12, works: 10 };
+  const caps = { grandarmy: 13, dig: 13, burglars: 11, order: 13, kennel: 20, asylum: 12, works: 10, watch: 14 };
   for (const [id, n] of Object.entries(caps)) {
     const run = fresh(5, id);
     assert.equal(Run.fieldCap(run), n, id);
@@ -228,7 +228,7 @@ test('Each expedition fields its own number: the Kennel 20 (15 on the board, the
 });
 
 test('Steel is the Grand Army’s alone; the signatures are each expedition’s own', () => {
-  const sig = { grandarmy: 'steel', dig: 'shaft', burglars: 'jemmy', order: 'hymn', kennel: 'whistle', asylum: 'restraint', works: 'overhaul' };
+  const sig = { grandarmy: 'steel', dig: 'shaft', burglars: 'jemmy', order: 'hymn', kennel: 'whistle', asylum: 'restraint', works: 'overhaul', watch: 'drawWire' };
   for (const [id, a] of Object.entries(sig)) {
     const run = fresh(11, id);
     enterFight(run, 'fight'); Run.lockLineup(run); Run.beginFight(run);
@@ -817,9 +817,13 @@ test('Watch: vault over a friendly trap attacks beyond', () => {
   const pm = byId(s, 'p0'), foe = byId(s, 'e0');
   const mv = Engine.movesFor(s, pm).find(m => m.vault && m.attack === foe.id);
   assert.ok(mv, 'vault attack exists');
+  pm.quirks = ['shade'];
   Engine.applyMove(s, mv);
   assert.ok(!foe.alive);
   assert.equal(s.phase, 'battle');
+  assert.equal(pm.revealed, false, 'Shade hides the victor');
+  assert.equal(pm.movedFar, false, 'an adjacent trap gives the vault its extra square');
+  assert.equal(marksTrue(s), null, 'the vault does not give the horrors false movement evidence');
 });
 
 test('Watch: lay trap spends salvage from the bag', () => {
@@ -839,11 +843,19 @@ test('Watch: Draw the Wire destroys a horror on the line', () => {
   const m0 = s.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
   const foe = byId(s, 'e0');
   foe.revealed = false;
-  assert.ok(Engine.useAction(s, 'player', 'drawWire', { a: m0[0].id, b: m0[1].id, r: 6, c: 3 }));
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { by: m0[0].id, at: m0[1].id }));
   s.turn = 'enemy';
-  const mv = Engine.movesFor(s, foe).find(m => m.r === 6 && m.c === 3);
+  assert.deepEqual(Engine.wireCells(view(s, 'enemy'), 'player'), [[6, 3]], 'the horrors can see both anchors');
+  const mv = Engine.movesFor(s, foe).find(m => m.attack === 'p2');
   assert.ok(mv);
-  Engine.applyMove(s, mv);
+  const score = AI.scoreMoves(view(s, 'enemy')).find(x => x.m.attack === 'p2');
+  assert.equal(score.info.why, 'wire', 'the AI avoids attacks the wire would intercept');
+  const ev = Engine.applyMove(s, Object.freeze(mv));
+  assert.equal(ev.attack, null);
+  assert.ok(byId(s, 'p2').alive);
+  const fired = ev.fired.find(x => x.data.kind === 'wireKill');
+  assert.deepEqual(fired.data.at, [6, 3]);
+  assert.match(C.firedText(fired, 'player', s), /caught the wire/);
   assert.equal(foe.r, 6);
   assert.equal(foe.c, 3);
   assert.ok(!foe.alive);
@@ -854,7 +866,7 @@ test('Watch: tripwire spans between anchors and moves with them', () => {
   const s = hand([['mine', 6, 2], ['mine', 6, 4]], [['banner', 0, 7]],
     { player: { layLine: true, drawWire: true }, enemy: {} });
   const mines = s.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
-  assert.ok(Engine.useAction(s, 'player', 'drawWire', { a: mines[0].id, b: mines[1].id, r: 6, c: 3 }));
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { by: mines[0].id, at: mines[1].id }));
   assert.deepEqual(Engine.wireCells(s, 'player'), [[6, 3]]);
   mines[0].r = 6; mines[0].c = 1;
   assert.deepEqual(Engine.wireCells(s, 'player').sort((a, b) => a[1] - b[1]), [[6, 2], [6, 3]]);
@@ -864,7 +876,7 @@ test('Watch: tripwire breaks when an anchor trap is cleared', () => {
   const s = hand([['mine', 6, 2], ['mine', 6, 4], ['major', 7, 3], ['banner', 7, 7]], [['sapper', 5, 2], ['banner', 0, 7]],
     { player: { layLine: true, drawWire: true }, enemy: {} });
   const mines = s.pieces.filter(p => p.owner === 'player' && p.type === 'mine');
-  assert.ok(Engine.useAction(s, 'player', 'drawWire', { a: mines[0].id, b: mines[1].id, r: 6, c: 3 }));
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { by: mines[0].id, at: mines[1].id }));
   const trap = mines[0];
   s.turn = 'enemy';
   const sapper = s.pieces.find(p => p.owner === 'enemy' && p.type === 'sapper');
@@ -873,4 +885,76 @@ test('Watch: tripwire breaks when an anchor trap is cleared', () => {
   Engine.applyMove(s, atk);
   assert.ok(!trap.alive);
   assert.equal(s.memo.player.wire, undefined);
+});
+
+test('Watch: a burrow checks the landing square and ignores the ground it bypasses', () => {
+  const s = hand([['mine', 3, 1], ['mine', 3, 5], ['major', 7, 3], ['banner', 7, 7]],
+    [['runner', 1, 0], ['runner', 0, 1], ['banner', 0, 7]],
+    { player: { layLine: true, drawWire: true } }, { lakes: [[1, 1], [5, 3]] });
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { by: 'p0', at: 'p1' }));
+  s.burrow = [[1, 1], [5, 3]];
+  s.turn = 'enemy';
+  const mv = Engine.movesFor(s, byId(s, 'e0')).find(m => m.burrow);
+  assert.deepEqual([mv.r, mv.c], [5, 4]);
+  Engine.applyMove(s, mv);
+  assert.ok(byId(s, 'e0').alive, 'an off-axis burrow does not cross intervening ground');
+  assert.deepEqual(Engine.wireHit({ r: 1, c: 0 }, { r: 3, c: 4, burrow: true }, [[3, 4]]), [3, 4]);
+});
+
+test('Watch: anchor pairs are selectable in either order, with no wire through terrain', () => {
+  const s = hand([['mine', 5, 1], ['mine', 5, 3], ['mine', 5, 6], ['major', 7, 3], ['banner', 7, 7]],
+    [['runner', 0, 1], ['banner', 0, 7]], { player: { layLine: true, drawWire: true } }, { lakes: [[5, 5]] });
+  assert.deepEqual(Engine.ACTIONS.drawWire.targets(view(s, 'player'), 'player'), [{ by: 'p0', at: 'p1' }, { by: 'p1', at: 'p0' }]);
+  assert.equal(Engine.useAction(s, 'player', 'drawWire', { by: 'p1', at: 'p2' }), null);
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { by: 'p1', at: 'p0' }));
+  assert.equal(s.uses.player.drawWire, 0);
+  assert.equal(s.turn, 'player');
+  byId(s, 'p0').r--;
+  assert.deepEqual(Engine.wireCells(s, 'player'), []);
+  byId(s, 'p0').r++;
+  assert.deepEqual(Engine.wireCells(s, 'player'), [[5, 2]]);
+});
+
+test('Watch: portable traps stay spent after a win, and Trapworks spends the same salvage', () => {
+  const run = fresh(3, 'watch');
+  const res = winFight(run, 'fight', g => {
+    assert.equal(g.memo.player.trapBag, 2);
+    const mv = Engine.legalMoves(g, 'player').find(m => m.layTrap);
+    assert.ok(mv);
+    const ev = Run.playerMove(run, mv);
+    assert.ok(byId(g, ev.fired.find(x => x.rule === 'layLine').ids[1]).revealed);
+    const trap = g.pieces.find(p => p.owner === 'player' && p.type === 'mine' && p.unit);
+    const clearer = g.pieces.find(p => p.owner === 'enemy' && INFO[p.type].mover);
+    trap.alive = false;
+    trap.killerId = clearer.id;
+  });
+  assert.equal(res.salvageSpent, 1);
+  assert.equal(res.salvage, 1);
+  assert.equal(run.trapParts, 2);
+  run.screen = 'camp';
+  const trap = run.army.find(p => p.type === 'mine');
+  assert.ok(Run.trapFit(run, trap.uid, 'creeping'));
+  assert.equal(run.trapParts, 0);
+  assert.deepEqual(trap.quirks, ['creeping']);
+  assert.equal(Run.trapFit(run, trap.uid, 'barbed'), null);
+});
+
+test('Watch: expedition events trade sanity for supplies and salvage for a recruit', () => {
+  const run = fresh(1, 'watch');
+  const other = fresh(1, 'dig');
+  for (const id of ['watchLocker', 'watchGate']) {
+    const event = C.EVENTS.find(e => e.id === id);
+    assert.ok(event.when(run));
+    assert.ok(!event.when(other));
+  }
+  run.screen = 'event'; run.pending = { id: 'watchLocker' };
+  assert.ok(Run.eventChoose(run, 0));
+  assert.equal(run.sanity, 36);
+  assert.equal(run.trapParts, 5);
+  assert.equal(Run.eventChoose(run, 0), null);
+  run.pending = { id: 'watchGate' };
+  assert.ok(Run.eventChoose(run, 0));
+  assert.equal(run.trapParts, 3);
+  assert.equal(run.army.at(-1).type, 'major');
+  assert.deepEqual(run.army.at(-1).quirks, ['steady']);
 });

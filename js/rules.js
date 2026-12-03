@@ -1947,48 +1947,26 @@
       },
     });
 
-    // Draw the Wire (the Watch): once a fight, free, string a tripwire between two traps on one line. It spans every
-    // empty square between them and moves when they do; a horror that steps onto it is destroyed. Either anchor cleared
-    // breaks the wire. Yours cross freely.
+    // Both anchors are chosen explicitly and shown to the other side. The wire follows their positions.
     defineAction({
       id: 'drawWire', key: 'G', kind: 'free', uses: m => (m.drawWire ? 1 : 0),
-      canUse: (view, side) => myTurn(view, side) && (view.uses[side].drawWire || 0) > 0 && !(view.memo[side] && view.memo[side].wire),
+      canUse: (view, side) => myTurn(view, side) && view.mods[side].layLine &&
+        (view.uses[side].drawWire || 0) > 0 && !view.memo[side].wire,
       targets(view, side) {
-        const mines = mine(view, side).filter(p => p.type === 'mine').sort((a, b) => (a.id < b.id ? -1 : 1)), out = [];
-        const seen = new Set();
-        for (let i = 0; i < mines.length; i++) for (let j = i + 1; j < mines.length; j++) {
-          const a = mines[i], b = mines[j];
-          if (a.r !== b.r && a.c !== b.c) continue;
-          const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
-          if (seen.has(key)) continue;
-          if (a.r === b.r) {
-            const lo = Math.min(a.c, b.c), hi = Math.max(a.c, b.c);
-            if (hi - lo < 2) continue;
-            let ok = false;
-            for (let c = lo + 1; c < hi; c++) {
-              if (Engine.pieceAt(view, a.r, c)) continue;
-              ok = true;
-              out.push({ a: a.id, b: b.id, r: a.r, c });
-            }
-            if (ok) seen.add(key);
-          } else {
-            const lo = Math.min(a.r, b.r), hi = Math.max(a.r, b.r);
-            if (hi - lo < 2) continue;
-            let ok = false;
-            for (let r = lo + 1; r < hi; r++) {
-              if (Engine.pieceAt(view, r, a.c)) continue;
-              ok = true;
-              out.push({ a: a.id, b: b.id, r, c: a.c });
-            }
-            if (ok) seen.add(key);
-          }
+        const traps = mine(view, side).filter(p => p.type === 'mine');
+        const out = [];
+        for (let i = 0; i < traps.length; i++) for (let j = i + 1; j < traps.length; j++) {
+          const a = traps[i], b = traps[j];
+          if (!Engine.wireBetween(view, a, b).length) continue;
+          out.push({ by: a.id, at: b.id }, { by: b.id, at: a.id });
         }
         return out;
       },
       apply(s, side, t, fx) {
-        fx.memo(side, 'wire', { a: t.a, b: t.b });
+        fx.memo(side, 'wire', { a: t.by, b: t.at });
         fx.spend(side, 'drawWire');
-        return { ids: [t.a, t.b], data: { kind: 'wire', a: t.a, b: t.b, at: [t.r, t.c] }, seen: 'all' };
+        for (const id of [t.by, t.at]) if (!Engine.byId(s, id).revealed) fx.reveal(id, 'act');
+        return { ids: [t.by, t.at], data: { kind: 'wire' }, seen: 'all' };
       },
     });
 
