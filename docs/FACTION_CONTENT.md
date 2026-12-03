@@ -126,6 +126,14 @@ Each idea is marked **S** (supplements the playstyle) or **C** (changes or branc
 - **Economy, S:** at the trader, sell parts for silver, or buy them (an exchange rate per floor).
 - **Unlock, C: the Foundry variant:** fields 7, all engines; steam builds twice as fast.
 
+### 4.9 Wrenhaven Watch (traps, the unmoved post) — proposal in `docs/WATCH.md`
+- **Doctrine C: On the beat** — front-row trap deploy; unmoved pieces beside a trap win ties when attacked; traps start with Tripwire in-fight.
+- **Signature S: The Rattle** — once a fight, free: a revealed horror beside an unmoved sentry cannot move next turn.
+- **Track S: The ward ledger** — marks for unmoved traps/martyrs and trap kills; spend for Barbed, a spare trap token, or silver.
+- **Deploy S: Beating the rounds** — swap traps or trap with unmoved back-rank piece before the fight.
+- **Unit S: Gatekeeper** (4, Steady) at the Watch trader after two trap kills in one descent.
+- **Variant C: The Paving** — cap 16, four starting traps, one 6/7 only.
+
 ### 4.8 Across expeditions
 - **Masters that answer an expedition:** a master with a twist aimed at one faction's strength (one that breaks walls the Dig laid, one that frees strapped horrors, one that drowns the Kennel's reserve). Offered only to that expedition, from Terror 2 up (docs/TERRORS.md).
 - **Expedition events:** each expedition gets two or three events in `C.EVENTS` that only it sees, with choices that pay in its own currency (parts, rites, finds, silver, litters).
