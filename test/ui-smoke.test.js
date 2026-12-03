@@ -85,6 +85,26 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     });
     assert.deepEqual(roll, { sceneryKept: true, focusKept: true, drift: 0, leaving: 1 });
     assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
+    const scenery = page.locator('.wheel-stage');
+    const bounds = await scenery.boundingBox();
+    const x1 = bounds.x + bounds.width / 2, y1 = bounds.y + bounds.height / 2;
+    await page.mouse.move(x1, y1);
+    await page.mouse.down();
+    await page.mouse.move(x1 - 24, y1, { steps: 3 });
+    await scenery.locator('.wheel-drag-preview').waitFor();
+    assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
+    assert.match(await scenery.locator('.wheel-figures:not(.wheel-drag-preview)').evaluate(el => el.style.transform), /translateX\(-24px\)/);
+    await page.mouse.move(x1 - 3, y1);
+    await page.mouse.up();
+    await scenery.locator('.wheel-drag-preview').waitFor({ state: 'detached' });
+    assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
+    await page.mouse.move(x1, y1);
+    await page.mouse.down();
+    await page.mouse.move(x1 - 105, y1, { steps: 4 });
+    await page.mouse.up();
+    await page.getByRole('heading', { name: C.STARTS.dig.name }).waitFor();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
     await name.focus();
     await page.keyboard.press('ArrowLeft');
     assert.equal(await name.textContent(), C.STARTS.watch.name);
@@ -116,15 +136,8 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     const wheel = phone.locator('.wheel');
     assert.equal(await phone.locator('.wheel-preview').first().isVisible(), false);
     assert.ok(await wheel.evaluate(el => el.scrollWidth <= el.clientWidth));
-    await wheel.locator('.wheel-track').evaluate(target => {
-      const point = x => new Touch({ identifier: 0, target, clientX: x, clientY: 200 });
-      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [point(250)] }));
-      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [point(100)] }));
-    });
-    await phone.getByRole('heading', { name: C.STARTS.dig.name }).waitFor();
-    assert.equal(await phone.locator('.wheel-figures .spr').first().evaluate(el => getComputedStyle(el).animationName), 'none');
     await phone.getByRole('button', { name: C.STARTS.watch.name }).tap();
-    assert.equal(await phone.locator('#expedition-name').textContent(), C.STARTS.watch.name);
+    await phone.getByRole('heading', { name: C.STARTS.watch.name }).waitFor();
     await phone.locator('[data-act="begin"]').tap();
     const sheet = phone.getByRole('dialog');
     await sheet.waitFor();
@@ -134,6 +147,20 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     assert.equal(run.startId, 'watch');
     assert.equal(run.terror, 1);
     assert.equal(run.depth, undefined);
+    // Exercise a real touch drag after the touch buttons, in a fresh picker.
+    await phone.reload();
+    await phone.locator('[data-act="starts"]').tap();
+    await wheel.locator('.wheel-stage').scrollIntoViewIfNeeded();
+    const stage = await wheel.locator('.wheel-stage').boundingBox();
+    const touch = await phone.context().newCDPSession(phone);
+    const y = Math.round(stage.y + stage.height / 2), x = Math.round(stage.x + stage.width * .75);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const dx of [18, 55, 110]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - dx, y }] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await phone.getByRole('heading', { name: C.STARTS.dig.name }).waitFor();
+    assert.equal(await phone.locator('.wheel-figures .spr').first().evaluate(el => getComputedStyle(el).animationName), 'none');
   } finally { await browser.close(); }
 });
 
@@ -196,6 +223,16 @@ test('every fight opens in Arrange and combat starts from the arranged board', a
       }
       await page.keyboard.press('F');
       assert.equal((await saved()).fight.game.phase, 'battle');
+      const kept = await page.evaluate(() => {
+        const board = document.querySelector('.board');
+        const cell = board.querySelector('.cell');
+        const lamp = board.querySelector('canvas.lamp');
+        const pressed = key => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        pressed('ArrowRight');
+        pressed('n');
+        return { board: board.isConnected, cell: cell.isConnected, lamp: lamp.isConnected, cursor: !!board.querySelector('.kbd-cursor') };
+      });
+      assert.deepEqual(kept, { board: true, cell: true, lamp: true, cursor: true });
     }
     await page.reload();
     await page.locator('[data-act="quick"]').click();

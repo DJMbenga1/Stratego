@@ -4,6 +4,9 @@
 (function () {
   'use strict';
   const FD = window.FD;
+  const scriptUrl = document.currentScript?.src;
+  let workerUrl = scriptUrl && /^https?:/.test(scriptUrl) ? new URL('horror-worker.js', scriptUrl) : null;
+  if (workerUrl) workerUrl.search = new URL(scriptUrl).search;
   const { Engine, Deduce, AI, Run } = FD;
   const C = FD.Content, S = FD.Sprites, SND = FD.Audio;
   const { INFO, TYPES } = Engine;
@@ -323,6 +326,7 @@
     render();
   }
   function quick(preset) {
+    stopEnemyWorker(); fightToken++;
     C.setParty('grandarmy');
     run = Run.quickFight(preset);
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
@@ -332,6 +336,7 @@
   function toTitle() {
     const fromPicker = page === 'starts';
     if (fromPicker && meta.terrorNote) { delete meta.terrorNote; saveMeta(); }
+    stopEnemyWorker();
     page = 'title'; modal = null; tab = 'game'; ui = fresh(); fightToken++; render();
     if (fromPicker) $('[data-act="starts"]').focus({ preventScroll: true });
   }
@@ -904,12 +909,47 @@
     }
   }
 
-  /* The horrors' turn (docs/AI.md 3.12): their thought (Run.enemyThink) starts as soon as your move is handled and is
-   * stepped in slices of THINK.slice ms with the page free between them, so the board, the keys and the scene stay
-   * live; it is played (Run.enemyCommit) once both the thought and the pause (`pause` ms, as before the search) are
-   * done. A thought for an old token (Abandon, the title, a new fight, a reload) is dropped. If it outlasts the pause
-   * by THINK.show ms the status reads "The horrors weigh their move." beside a still hourglass. */
-  const THINK = { slice: 10, show: 400, guard: 1600 };
+  /* Search on a worker. Keep the sliced job for environments that block workers. */
+  const THINK = { slice: 10, show: 400, guard: 1600, workerTimeout: 10000 };
+  let enemyWorker = null, pendingThought = null, workerFailed = false;
+  function stopEnemyWorker() {
+    if (!pendingThought) return;
+    clearTimeout(pendingThought.timer);
+    enemyWorker.terminate();
+    enemyWorker = pendingThought = null;
+  }
+  function thinkOnWorker(input, finish, fallback) {
+    if (workerFailed || typeof Worker === 'undefined') return false;
+    stopEnemyWorker();
+    let request;
+    const failed = () => {
+      if (pendingThought !== request) return;
+      stopEnemyWorker();
+      workerFailed = true;
+      fallback();
+    };
+    try {
+      const embedded = !workerUrl && $('#horror-worker-source');
+      if (embedded) workerUrl = URL.createObjectURL(new Blob([JSON.parse(embedded.textContent)], { type: 'text/javascript' }));
+      if (!workerUrl) return false;
+      enemyWorker ||= new Worker(workerUrl);
+      pendingThought = request = { timer: setTimeout(failed, THINK.workerTimeout) };
+      enemyWorker.onmessage = e => {
+        if (pendingThought !== request) return;
+        clearTimeout(request.timer);
+        pendingThought = null;
+        finish(Run.enemyThought(input, e.data));
+      };
+      enemyWorker.onerror = e => { e.preventDefault(); failed(); };
+      enemyWorker.onmessageerror = failed;
+      enemyWorker.postMessage(input);
+      return true;
+    } catch {
+      stopEnemyWorker();
+      workerFailed = true;
+      return false;
+    }
+  }
   function horrorsThink(t, pause) {
     const t0 = Date.now();
     let T = null;
@@ -917,24 +957,28 @@
       const g = run && run.fight && run.fight.game;
       return t === fightToken && g && g.phase === 'battle' && g.turn === 'enemy';
     };
+    const hint = setTimeout(() => {
+      if (live()) { ui.thinking = true; render(); }
+    }, pause + THINK.show);
     function slice() {
       if (!live()) return;
       try {
         if (!T) T = Run.enemyThink(run);
         if (!T.done) T.step(THINK.slice);
-      } catch (e) { console.error(e); T = null; return finish(); }
-      if (!T.done) {
-        if (!ui.thinking && Date.now() - t0 > pause + THINK.show) { ui.thinking = true; render(); }
-        setTimeout(slice, 0);
-        return;
-      }
-      finish();
+      } catch (e) { console.error(e); return finish(null); }
+      if (T.done) finish(T);
+      else setTimeout(slice, 0);
     }
-    function finish() {
+    function finish(thought) {
+      clearTimeout(hint);
+      if (!live()) return;
       const wait = pause - (Date.now() - t0);
-      if (wait > 0) setTimeout(() => enemyTurn(t, T), wait); else enemyTurn(t, T);
+      if (wait > 0) setTimeout(() => enemyTurn(t, thought), wait);
+      else enemyTurn(t, thought);
     }
-    setTimeout(slice, 0);
+    if (workerFailed || !thinkOnWorker(Run.enemyInput(run), finish, () => setTimeout(slice, 0))) {
+      setTimeout(slice, 0);
+    }
   }
   function enemyTurn(t, T) {
     const g = run && run.fight && run.fight.game;
@@ -1337,6 +1381,8 @@
       const res = ev.attack.result, s = cd.offsetWidth;
       const dx = (ev.to[1] - ev.from[1]) * s, dy = (ev.to[0] - ev.from[0]) * s, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       const housing = board.closest('.housing') || board;
+      // The scene temporarily edits the two pieces and the attacker's stacking order.
+      ca.dataset.clashScene = cd.dataset.clashScene = '';
       const dragged = A.classList.contains('carried');
       A.classList.remove('carried', 'flip', 'arrive', 'slide');
       A.classList.add('acting');
@@ -1486,12 +1532,76 @@
   }
 
   /* ---------- Rendering: shell ---------- */
-  let screenKey = '', enterTimer = 0;
+  let screenKey = '', enterTimer = 0, mountedFight = null;
+  const FIGHT_PANELS = {
+    hud: '.hud', info: '.fight-info', actions: '.fight-acts', you: '.armycol.you', foe: '.armycol.foe',
+    motes: '.bmotes', wake: '.wakecard', end: '.endcard',
+  };
+  function updateFight(root, hud, model, parts) {
+    const old = mountedFight?.game === model.game ? mountedFight : null;
+    const panels = model.panels = { ...parts, hud };
+    const { cols, rows } = model.game;
+    const arena = inLineup() ? 'arena lu' : 'arena';
+    if (!old) {
+      root.innerHTML = `${hud}<div class="fight">
+        <section class="${arena}" aria-label="Board" style="--cols:${cols};--rows:${rows}"><div class="arena-in">
+          ${panels.info}${panels.actions}${panels.you}
+          <div class="stage"><div class="housing" style="--cols:${cols};--rows:${rows}">
+            <div class="board" role="grid"></div>${panels.motes}${panels.wake}${panels.end}
+          </div></div>
+          ${panels.foe}
+        </div></section>
+      </div>`;
+    } else {
+      const section = root.querySelector('.arena');
+      if (section.className !== arena) section.className = arena;
+      for (const [name, selector] of Object.entries(FIGHT_PANELS)) {
+        const html = panels[name];
+        if (html === old.panels[name]) continue;
+        const panel = root.querySelector(selector);
+        if (panel) panel.outerHTML = html;
+        else if (html) root.querySelector('.housing').insertAdjacentHTML('beforeend', html);
+      }
+    }
+    patchBoard(root.querySelector('.board'), model, old);
+    mountedFight = model;
+  }
+
+  function patchBoard(board, model, old) {
+    const { cells, rims, lamp, files, ranks, game: g } = model;
+    board.className = `board c${g.cols}${settings.frames ? '' : ' figs'}`;
+    if (!old) {
+      board.style.cssText = `--cols:${g.cols};--rows:${g.rows}`;
+      board.innerHTML = cells.map(({ classes, style, r, c, label, inner }) =>
+        `<div class="${classes}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${esc(label)}">${inner}</div>`
+      ).join('') + `<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div>`;
+      model.nodes = [...board.querySelectorAll('.cell')];
+    } else {
+      model.nodes = old.nodes;
+      cells.forEach(({ classes, style, label, inner, key }, i) => {
+        const prev = old.cells[i], cell = model.nodes[i], scened = cell.hasAttribute('data-clash-scene');
+        if (prev.classes !== classes) cell.className = classes;
+        if (scened || prev.style !== style) cell.style.cssText = style;
+        if (prev.label !== label) cell.setAttribute('aria-label', label);
+        if (scened || prev.key !== key) cell.innerHTML = inner;
+        if (scened) cell.removeAttribute('data-clash-scene');
+      });
+    }
+    if (old?.lamp !== lamp) {
+      board.querySelector('canvas.lamp')?.remove();
+      if (lamp) board.insertAdjacentHTML('afterbegin', lamp);
+    }
+    if (old?.rims !== rims) {
+      board.querySelectorAll('.rim').forEach(el => el.remove());
+      board.querySelector('.coords').insertAdjacentHTML('beforebegin', rims);
+    }
+  }
   function render() {
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
     if (ui.slide && (!animK() || (ui.slide.start != null && performance.now() >= ui.slide.start + ui.slide.duration))) ui.slide = null;
+    cancelWheelDrag();
     const root = $('#screen');
-    let html = '';
+    let html = '', boardModel = null, fightPanels = null;
     if (page === 'starts') {
       if (!$('#expedition-status')) announceExpedition('');
       html = renderStarts();
@@ -1501,7 +1611,10 @@
       if (run.mode === 'run') html += renderHud();
       else html += `<header class="box hud"><div class="act">Quick skirmish<small>One fight, no descent</small></div><div></div><div class="menu"><button type="button" class="btn ghost" data-act="howto">Rules</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div></header>`;
       if (tab === 'army' && run.mode === 'run') html += renderArmy();
-      else if (ui.lastFight || run.screen === 'fight') html += renderFight();
+      else if (ui.lastFight || run.screen === 'fight') {
+        fightPanels = renderFight();
+        boardModel = renderBoard();
+      }
       else if (run.screen === 'map') html += renderMap();
       else if (run.screen === 'reward') html += renderReward();
       else if (run.screen === 'find') html += renderFind();
@@ -1515,7 +1628,9 @@
       else if (run.screen === 'over') html += renderOver();
     }
     hotCard = null;
-    root.innerHTML = html;
+    if (boardModel) updateFight(root, html, boardModel, fightPanels);
+    else { mountedFight = null; root.innerHTML = html; }
+    paintBoardCursor();
     // A new screen arrives with a short rise. Ordinary redraws don't replay the entrance.
     const key = `${page}:${run ? run.screen : ''}:${ui.lastFight ? 'f' : ''}:${tab}`;
     if (key !== screenKey) {
@@ -1648,7 +1763,10 @@
     if (wheelAt == null) wheelAt = Math.max(0, ids.indexOf(meta.startPick));
     return (wheelAt % ids.length + ids.length) % ids.length;
   }
-  function turnWheel(d, to) {
+  const currentPortraits = stage => stage.querySelector('.wheel-figures:not(.wheel-leaving, .wheel-drag-preview)');
+  let wheelDrag = null;
+  function turnWheel(d, to, release) {
+    cancelWheelDrag();
     const n = startIds().length;
     const at = wheelIndex();
     const focus = document.activeElement;
@@ -1656,12 +1774,12 @@
     if (wheelAt === at) return;
     SND.play('tick');
     const track = $('.wheel-track'), center = track.querySelector('.wheel-card');
-    const oldArt = center.querySelector('.wheel-stage > .wheel-figures:not(.wheel-leaving)');
+    const oldArt = currentPortraits(center.querySelector('.wheel-stage'));
     const ids = startIds(), id = ids[wheelAt], start = C.STARTS[id], locked = !partyOpen(id);
     const next = document.createElement('template');
     next.innerHTML = wheelPreviews(ids, wheelAt, -1) + wheelArt(id) + wheelDetails(id) + wheelPreviews(ids, wheelAt, 1);
     const [left, art, copy, actions, right] = next.content.children;
-    rollPortraits(oldArt, art, d);
+    rollPortraits(oldArt, art, d, release);
     track.firstElementChild.replaceWith(left);
     track.lastElementChild.replaceWith(right);
     center.dataset.party = id;
@@ -1683,22 +1801,105 @@
     if (!focus.isConnected) $('#expedition-name').focus({ preventScroll: true });
     announceExpedition(`${start.name}. ${locked ? unlockText(start.unlock) : start.short}`);
   }
-  function rollPortraits(outgoing, incoming, direction) {
+  function rollPortraits(outgoing, incoming, direction, release) {
     const stage = outgoing.parentElement, k = animK();
     stage.querySelector('.wheel-leaving')?.remove();
     if (!k) { outgoing.replaceWith(incoming); return; }
 
     // A new turn can start while the current portraits are still moving.
     const style = getComputedStyle(outgoing);
-    const from = { transform: style.transform, opacity: style.opacity };
+    const from = release ? { transform: wheelTranslate(release.x), opacity: 1 } : { transform: style.transform, opacity: style.opacity };
     outgoing.getAnimations().forEach(a => a.cancel());
     outgoing.classList.add('wheel-leaving');
     stage.append(incoming);
-    const shift = `clamp(36px, 9vw, 68px)`;
+    const shift = release ? `${release.travel}px` : 'clamp(36px, 9vw, 68px)';
+    const enter = release ? { transform: wheelTranslate(release.x + direction * release.travel), opacity: 1 }
+      : { transform: `translateX(calc(${shift} * ${direction}))`, opacity: .35 };
     const options = { duration: 220 * k, easing: 'cubic-bezier(.2,.75,.28,1)' };
     outgoing.animate([from, { transform: `translateX(calc(${shift} * ${-direction}))`, opacity: 0 }], options)
       .finished.then(() => outgoing.remove(), () => outgoing.remove());
-    incoming.animate([{ transform: `translateX(calc(${shift} * ${direction}))`, opacity: .35 }, { transform: 'none', opacity: 1 }], options);
+    incoming.animate([enter, { transform: 'none', opacity: 1 }], options);
+  }
+  const wheelTranslate = x => `translateX(${x}px)`;
+  function wheelDragPosition(drag, dx) {
+    return Math.max(-drag.travel, Math.min(drag.travel, dx));
+  }
+  function drawWheelDrag(drag) {
+    const { art, travel, x } = drag;
+    const direction = x < 0 ? 1 : -1;
+    if (direction !== drag.direction) {
+      drag.preview?.remove();
+      const ids = startIds();
+      const next = document.createElement('template');
+      next.innerHTML = wheelArt(ids[(wheelIndex() + direction + ids.length) % ids.length]);
+      drag.preview = next.content.firstElementChild;
+      drag.preview.classList.add('wheel-drag-preview');
+      art.parentElement.append(drag.preview);
+      drag.direction = direction;
+    }
+    art.style.transform = wheelTranslate(x);
+    drag.preview.style.transform = wheelTranslate(x + direction * travel);
+    drag.preview.style.opacity = String(Math.min(1, Math.abs(x) / 24));
+  }
+  function cancelWheelDrag(settle = false) {
+    const drag = wheelDrag;
+    if (!drag) return;
+    wheelDrag = null;
+    cancelAnimationFrame(drag.frame);
+    const { art, preview, stage } = drag;
+    if (stage.hasPointerCapture(drag.id)) stage.releasePointerCapture(drag.id);
+    const transform = art.style.transform;
+    art.style.transform = '';
+    if (!settle || !preview || !animK() || !art.isConnected) { preview?.remove(); return; }
+    const timing = { duration: 170 * animK(), easing: 'cubic-bezier(.2,.75,.28,1)' };
+    art.animate([{ transform }, { transform: 'none' }], timing);
+    preview.animate([{ transform: preview.style.transform }, { transform: wheelTranslate(drag.direction * drag.travel), opacity: 0 }], timing)
+      .finished.then(() => preview.remove(), () => preview.remove());
+  }
+  function bindWheelDrag() {
+    document.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || modal || wheelDrag) return;
+      const stage = e.target.closest('.wheel-stage');
+      if (!stage) return;
+      wheelDrag = { id: e.pointerId, stage, art: currentPortraits(stage), startX: e.clientX, startY: e.clientY,
+        travel: Math.min(320, Math.round(stage.clientWidth * .78)), horizontal: false, x: 0, frame: 0 };
+    });
+    document.addEventListener('pointermove', e => {
+      const drag = wheelDrag;
+      if (!drag || drag.released || e.pointerId !== drag.id) return;
+      if (!drag.stage.isConnected || modal) return cancelWheelDrag();
+      const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+      if (!drag.horizontal) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return cancelWheelDrag();
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+        drag.horizontal = true;
+        // Touch already has implicit capture on the original target.
+        if (e.pointerType === 'mouse') drag.stage.setPointerCapture(e.pointerId);
+        drag.stage.querySelectorAll('.wheel-leaving, .wheel-drag-preview').forEach(el => el.remove());
+        drag.art.getAnimations().forEach(animation => animation.cancel());
+      }
+      drag.x = wheelDragPosition(drag, dx);
+      if (animK() && !drag.frame) drag.frame = requestAnimationFrame(() => {
+        drag.frame = 0;
+        if (wheelDrag === drag && drag.art.isConnected) drawWheelDrag(drag);
+      });
+    }, { passive: true });
+    document.addEventListener('pointerup', e => {
+      const drag = wheelDrag;
+      if (!drag || e.pointerId !== drag.id) return;
+      const x = wheelDragPosition(drag, e.clientX - drag.startX);
+      if (drag.horizontal && Math.abs(x) >= Math.min(62, drag.travel * .33) && page === 'starts' && !modal && drag.stage.isConnected) {
+        const direction = x < 0 ? 1 : -1;
+        // Let touchend reach its original portrait before the next expedition replaces it.
+        drag.released = true;
+        requestAnimationFrame(() => {
+          if (wheelDrag === drag && drag.stage.isConnected && !modal) turnWheel(direction, null, { x, travel: drag.travel });
+        });
+      } else cancelWheelDrag(true);
+    });
+    const lost = e => { if (e.pointerId === wheelDrag?.id && !wheelDrag.released) cancelWheelDrag(true); };
+    document.addEventListener('pointercancel', lost);
+    document.addEventListener('lostpointercapture', e => { if (e.target === wheelDrag?.stage) lost(e); });
   }
   function announceExpedition(message) {
     let status = $('#expedition-status');
@@ -1925,21 +2126,22 @@
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
     /* The board fills the height. On a wide screen the fight's name, the report and the hint stand above your army
      * (left), the buttons and the fight's own rules above theirs (right); on a phone they stack above the board. */
-    return `<div class="fight">
-      <section class="arena ${lu ? 'lu' : ''}" aria-label="Board" style="--cols:${g.cols};--rows:${g.rows}"><div class="arena-in">
-        <section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
+    return {
+      info: `<section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
           <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${ui.thinking && g.turn === 'enemy' ? '<span class="think" aria-hidden="true"></span>' : ''}${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more}</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
-        </section>
-        <section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
+        </section>`,
+      actions: `<section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
           <div class="acts row">${acts.buttons}${ui.lastFight ? '' : `<button type="button" class="btn ghost" data-act="rulesin">Fight rules</button>`}</div>
           ${rules.length || ordRows ? `<ul class="fight-rules" aria-label="${isBoss ? 'Its rules' : 'The horrors’ rule'}">${ordRows}${rules.map(x => `<li${ruleCls(x)}>${esc(x)}</li>`).join('')}</ul>` : ''}
           ${acts.extra}
-        </section>
-        ${lu ? lineupRoster('player') : renderRoster('player')}
-        <div class="stage"><div class="housing" style="--cols:${g.cols};--rows:${g.rows}">${renderBoard()}${boardMotes()}${renderWake()}${renderEndcard()}</div></div>
-        ${lu ? lineupRoster('enemy') : renderRoster('enemy')}
-      </div></section></div>`;
+        </section>`,
+      you: lu ? lineupRoster('player') : renderRoster('player'),
+      foe: lu ? lineupRoster('enemy') : renderRoster('enemy'),
+      motes: animK() ? (mountedFight?.game === g && mountedFight.panels.motes || boardMotes()) : '',
+      wake: renderWake(),
+      end: renderEndcard(),
+    };
   }
 
   /* The lineup step's bar and its two rows of chips, the lineup and the bench: a chip moves across when it is
@@ -2055,7 +2257,7 @@
 
   function renderBoard() {
     const g = game();
-    const pb = playerBelief();
+    const pb = deduceMode() === 'off' ? null : playerBelief();
     const eb = settings.enemyView && g.phase !== 'deploy' ? enemyBelief() : null;
     const sel = ui.sel ? byId(ui.sel) : null;
     const moves = sel ? Engine.movesFor(g, sel) : [];
@@ -2144,9 +2346,7 @@
       return '';
     };
     const notes = (run && run.fight && run.fight.notes) || {};
-    // The keyboard's cursor on a one-click square shows the piece that would go there.
-    const qm = ui.kbd && ui.cursor ? quickMoveAt(ui.cursor.r, ui.cursor.c) : null, qFrom = qm && byId(qm.pieceId);
-    let html = '';
+    const cells = [];
     for (let r = 0; r < g.rows; r++) {
       for (let c = 0; c < g.cols; c++) {
         const cls = ['cell'];
@@ -2192,9 +2392,6 @@
         if (sigL) { const sp = Engine.pieceAt(g, r, c); if (sp && sigL.lit[sp.id]) cls.push(sigL.lit[sp.id]); if (sigL.sq[r + ',' + c]) cls.push(sigL.sq[r + ',' + c], 'fortify'); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
-        if (ui.kbd && ui.cursor && ui.cursor.r === r && ui.cursor.c === c) cls.push('cursor');
-        if (qm && qm.r === r && qm.c === c) cls.push('quick-to');
-        if (qFrom && qFrom.r === r && qFrom.c === c) cls.push('quick-from');
         const wireDir = wire.get(r + ',' + c);
         let inner = wireDir ? `<span class="watch-wire ${wireDir}" title="Tripwire"></span>` : '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
@@ -2213,7 +2410,8 @@
         if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id]);
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${pieceSpr(gh.side, gh)}</span>`;
         const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pieceLabel('player', p) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
-        html += `<div class="${cls.join(' ')}" style="${style}" data-act="cell" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${esc(sq([r, c]) + words)}">${inner}</div>`;
+        const key = p?.id === ui.slide?.id && ui.slide ? inner.replace(/--slide-delay:[^;"]+/, '') : inner;
+        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words, inner, key });
       }
     }
     // Coordinates are engraved in the stone round the board.
@@ -2238,7 +2436,7 @@
         rims += `<button type="button" class="${cls.join(' ')}" data-act="rim" data-r="${r}" data-c="${c}" style="--i:${side === 'n' || side === 's' ? c : r}" aria-label="${esc(Engine.mouthName(g, r, c))}"${open ? ` title="${esc(said)}"` : ''}>${open ? `<span class="mouth wall">${spr('x_mouth_wall', '', '')}</span>` : ''}</button>`;
       }
     }
-    return `<div class="board c${g.cols}${settings.frames ? '' : ' figs'}" style="--cols:${g.cols};--rows:${g.rows}" role="grid">${lamp}${html}${rims}<div class="coords files" aria-hidden="true">${files}</div><div class="coords ranks" aria-hidden="true">${ranks}</div></div>`;
+    return { game: g, cells, lamp, rims, files, ranks };
   }
 
   // A figure stands on a base with its shadow under it (skin.js: base-you, base-foe, base-hid, pshadow).
@@ -2268,7 +2466,7 @@
     const src = lampSources();
     return src.length ? (1 - lampLight(src, c + .5, r + .5)) * LAMP_MAX : 0;
   }
-  let lampRaster = null;
+  let lampRaster = null, lampCanvas = null;
   function drawLamp() {
     const cv = $('.board canvas.lamp');
     if (!cv) return;
@@ -2285,7 +2483,9 @@
       }
       lampRaster = { key, img };
     }
+    if (lampCanvas?.node === cv && lampCanvas.key === key) return;
     ctx.putImageData(lampRaster.img, 0, 0);
+    lampCanvas = { node: cv, key };
   }
 
   /* ---------- The restricted stacks (owner, 2 Dec 2026) ----------
@@ -2392,7 +2592,7 @@
     // Each figure idles at its own pace (and a horror faces its own way), from a hash of its id: steady across renders.
     const h = idHash(p.id);
     const bt = 1.3 + h * .9;
-    let st = `--d:${(-((performance.now() / 1000 + h * 3) % bt)).toFixed(2)}s;--bt:${bt.toFixed(2)}s`;
+    let st = `--d:${(-(h * 3 % bt)).toFixed(2)}s;--bt:${bt.toFixed(2)}s`;
     if (p.owner === 'enemy' && h > .5 && !settings.frames) extra.push('mir');
     if (Engine.pinOf(g, p)) extra.push('pinned');
     const slide = ui.slide;
@@ -3878,9 +4078,15 @@
       if (b.title) { b.dataset.why = b.title; b.removeAttribute('title'); }
       b.dataset.tip = `act:${b.dataset.act}:${b.dataset.id || ''}`;
     });
-    document.querySelectorAll('#screen [title]').forEach(e => {
-      if (e.dataset.tip) { e.removeAttribute('title'); return; }
-      e.dataset.why = e.title; e.removeAttribute('title'); e.dataset.tip = `note:${n++}`;
+    document.querySelectorAll('#screen [title], #screen [data-tip^="note:"]').forEach(e => {
+      if (e.hasAttribute('title')) {
+        if (e.dataset.tip) { e.removeAttribute('title'); return; }
+        e.dataset.why = e.title;
+        e.removeAttribute('title');
+      }
+      const key = `note:${n++}`;
+      if (e.dataset.tip !== key) e.dataset.tip = key;
+      if (tipFrom?.el === e) tipFrom.key = key;
     });
   }
   const tipKey = el => el.classList.contains('cell') ? `cell:${el.dataset.r}:${el.dataset.c}` : el.dataset.tip;
@@ -3934,10 +4140,10 @@
     for (const obs of ['player', 'enemy']) for (const z of zonesOf(obs, p)) if (obs === 'player' || p.owner === 'player') z.ids.forEach(id => id !== p.id && ids.add(id));
     for (const id of ids) { const q = Engine.byId(g, id); const c = q && q.alive && findTip(`cell:${q.r}:${q.c}`); if (c) c.classList.add('zone-mate'); }
   }
-  function showTip(el, src) {
+  function showTip(el, src, html) {
     if (ui.notePad) return hideTip();
     markZone(el);
-    const html = tipHtml(el);
+    html ??= tipHtml(el);
     if (!html) return hideTip();
     const t = tipEl();
     t.innerHTML = html; t.hidden = false;
@@ -3956,7 +4162,8 @@
   function refreshTip() {
     if (boardShown() && ui.kbd && ui.cursor && !(ui.lastFight && ui.showEnd)) {
       const cell = findTip(`cell:${ui.cursor.r}:${ui.cursor.c}`);
-      if (cell && tipHtml(cell)) return showTip(cell, 'cursor');
+      const html = cell && tipHtml(cell);
+      if (html) return showTip(cell, 'cursor', html);
     }
     if (!tipFrom) return;
     if (tipFrom.src === 'cursor') return hideTip();
@@ -4008,6 +4215,7 @@
       case 'continue': {
         const saved = store.get('facedown.run', null);
         if (!Run.canResume(saved)) return;
+        stopEnemyWorker(); fightToken++;
         run = Run.sanitize(saved); page = 'run'; ui = fresh(); modal = null; tab = 'game';
         C.setParty(run.startId);
         if (inLineup() && !run.fight.game) arrangeFight();
@@ -4137,7 +4345,7 @@
       case 'sanity': modal = { kind: 'sanity' }; return render();
       case 'close': return closeModal();
       case 'abandon': modal.confirm = true; return render();
-      case 'abandon-yes': fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; ui = fresh(); return render();
+      case 'abandon-yes': stopEnemyWorker(); fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; ui = fresh(); return render();
       case 'cut-pick': modal = { kind: 'cut' }; return render();
       case 'cut': {
         const [uid, mutation] = id.split(':');
@@ -4370,7 +4578,7 @@
       const same = `${act}:${el.dataset.id || ''}`;
       if (used.has(key) && used.get(key) !== same) continue;
       used.set(key, same);
-      el.dataset.key = key;
+      if (el.dataset.key !== key) el.dataset.key = key;
       if (!el.querySelector('.hk')) {
         const k = document.createElement('kbd');
         k.className = 'hk'; k.textContent = KEY_LABEL[key] || key;
@@ -4380,6 +4588,35 @@
   }
 
   const boardShown = () => page === 'run' && run && (ui.lastFight || run.screen === 'fight') && !modal && tab === 'game';
+  function paintQuickMove(cell, ghost) {
+    const board = $('.board');
+    if (!board) return;
+    board.querySelectorAll('.quick-to, .quick-from').forEach(el => el.classList.remove('quick-to', 'quick-from'));
+    board.querySelector('.quick-ghost')?.remove();
+    if (!cell) return;
+    const move = quickMoveAt(+cell.dataset.r, +cell.dataset.c);
+    if (!move) return;
+    const from = byId(move.pieceId), source = from && findTip(`cell:${from.r}:${from.c}`);
+    cell.classList.add('quick-to');
+    source?.classList.add('quick-from');
+    const sprite = ghost && source?.querySelector('.piece .spr');
+    if (sprite) {
+      const image = document.createElement('span');
+      image.className = 'quick-ghost';
+      image.setAttribute('aria-hidden', 'true');
+      image.append(sprite.cloneNode(true));
+      cell.append(image);
+    }
+  }
+  function paintBoardCursor() {
+    const board = $('.board');
+    if (!board) return;
+    board.querySelector('.kbd-cursor')?.classList.remove('kbd-cursor');
+    const cell = ui.kbd && ui.cursor && findTip(`cell:${ui.cursor.r}:${ui.cursor.c}`);
+    cell?.classList?.add('kbd-cursor');
+    paintQuickMove(cell, false);
+  }
+  let cursorFrame = 0;
   function moveCursor(dr, dc) {
     const g = game();
     if (!ui.cursor) {
@@ -4396,7 +4633,9 @@
     ui.kbd = true;
     const p = Engine.pieceAt(g, ui.cursor.r, ui.cursor.c);
     if (p && !ui.maskMode) ui.inspect = p.id;
-    render();
+    if (ui.sigMode === 'burrow') return render();
+    paintBoardCursor();
+    if (!cursorFrame) cursorFrame = requestAnimationFrame(() => { cursorFrame = 0; refreshTip(); });
   }
   // N: the next of your pieces that can move, in reading order.
   function nextPiece(dir) {
@@ -4504,21 +4743,7 @@
       if (type !== 'click') skipScene();
     }, true);
     document.addEventListener('keydown', onKey);
-    // A swipe across the expedition wheel turns it.
-    let swipe = null;
-    document.addEventListener('touchstart', e => {
-      swipe = e.target.closest('.wheel-track') && !e.target.closest('button') && e.touches.length === 1
-        ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
-    }, { passive: true });
-    document.addEventListener('touchend', e => {
-      if (!swipe || page !== 'starts' || modal) { swipe = null; return; }
-      const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
-      swipe = null;
-      if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) {
-        requestAnimationFrame(() => { if (page === 'starts' && !modal) turnWheel(dx < 0 ? 1 : -1); });
-      }
-    }, { passive: true });
-    document.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+    bindWheelDrag();
     bindTips();
     // Right-click on a hidden horror opens your note on it; anywhere else on the board it cancels whatever is half
     // done, as Escape does. A long press (touch) on a hidden horror opens the note too.
@@ -4617,19 +4842,9 @@
     /* One click: pointing at an empty square only one of your pieces can step to shows which piece will go (its
      * brackets) and where (the move mark), before you click. */
     document.addEventListener('mouseover', e => {
-      const c = e.target.closest && e.target.closest('.board .cell');
-      for (const x of document.querySelectorAll('.quick-to, .quick-from')) x.classList.remove('quick-to', 'quick-from');
-      for (const x of document.querySelectorAll('.quick-ghost')) x.remove();
-      if (!c || drag) return;
-      const mv = quickMoveAt(+c.dataset.r, +c.dataset.c);
-      if (!mv) return;
-      const from = byId(mv.pieceId);
-      c.classList.add('quick-to');
-      const fc = from && document.querySelector(`.cell[data-r="${from.r}"][data-c="${from.c}"]`);
-      if (fc) fc.classList.add('quick-from');
-      // A faint print of the piece on the square it would go to.
-      const img = fc && fc.querySelector('.piece .spr');
-      if (img) { const q = document.createElement('span'); q.className = 'quick-ghost'; q.setAttribute('aria-hidden', 'true'); q.append(img.cloneNode(true)); c.append(q); }
+      const cell = e.target.closest?.('.board .cell');
+      if (cell === e.relatedTarget?.closest?.('.board .cell')) return;
+      paintQuickMove(drag ? null : cell, true);
     });
     // Two-frame idle animation for sprites that have a second frame, and the water.
     if (!reduced) {

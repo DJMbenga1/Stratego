@@ -205,6 +205,24 @@ test('19: Run.enemyThink stepped in slices gives the same move as Run.enemyMove,
   assert.ok(checked >= 5, `${checked} searched thoughts sliced`);
 });
 
+test('the worker input survives a round trip and its decision uses the same commit path', () => {
+  const run = K.fightRun(1600, { floor: 4 });
+  K.begin(run);
+  run.aiSearchScale = 0;
+  const g = run.fight.game;
+  Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(18) }));
+  const input = structuredClone(Run.enemyInput(run));
+  assert.equal(input.view.side, 'enemy');
+  assert.equal(input.view.sanity, undefined);
+  assert.ok(input.view.pieces.some(p => p.owner === 'player' && !p.type));
+  const decision = structuredClone(Run.enemyDecision(input));
+  const expected = Run.enemyMove(structuredClone(run));
+  const thought = Run.enemyThought(input, decision);
+  const ev = Run.enemyCommit(run, thought);
+  assert.deepEqual([ev.pieceId, ev.to, ev.action], [expected.pieceId, expected.to, expected.action]);
+  assert.equal(Run.enemyCommit(run, thought), null);
+});
+
 test('the leaf: AI.evaluate is symmetric between the sides but for a drawn fight, which is near a win for the horrors', () => {
   for (const { g } of views().slice(0, 10)) {
     const a = AI.evaluate(g, 'enemy'), b = AI.evaluate(g, 'player');

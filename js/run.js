@@ -2593,12 +2593,13 @@
   /* The horrors' own stream for one decision (docs/AI.md 3.2): from the fight's seed, the turn, their moves so far and
    * the actions taken this turn, so their play never draws on the run's stream (rewards and maps do not depend on how
    * they played) and a reload gives the same move. */
-  function aiRng(run) {
+  function aiSeed(run) {
     const f = run.fight, g = f.game;
     if (!(f.seed > 0)) f.seed = ((rand(run) * 4294967295) >>> 0) || 1;
     const key = (g.moves && g.moves.enemy) || 0, was = f.aiTraded && f.aiTraded.on === key ? f.aiTraded.srcs.length : 0;
-    return Engine.makeRng(Engine.hashOf(f.seed, g.turnCount || 0, key, 'ai', was));
+    return Engine.hashOf(f.seed, g.turnCount || 0, key, 'ai', was);
   }
+  const aiRng = run => Engine.makeRng(aiSeed(run));
   /* The horrors' skill for this fight (docs/AI.md 2.2): the floor, the kind of fight and the Terror hook. */
   function aiSkill(run, f) {
     f = f || run.fight;
@@ -2626,27 +2627,44 @@
 
   /* The horrors' turn in two steps (docs/AI.md 3.11-3.12): enemyThink starts the decision as a job (an action, or a
    * move with the search behind it when their skill and the position call for it), enemyCommit plays what it chose.
-   * The game steps the job in slices inside the pause it already has (js/ui.js); enemyMove does both at once (Node,
+   * The browser runs the same decision in a worker or in slices; enemyMove does both at once (Node,
    * the tests and the bots, with no clock guard). Everything the job reads is the horrors' own view, their plan and the
    * Lullaby squares their views showed; its stream is theirs (aiRng), so a reload thinks the same thought again.
    * opts: { rng, guardMs (default: the skill's own; Infinity from enemyMove), now (a clock, for tests) }. */
-  function enemyThink(run, opts) {
-    opts = opts || {};
+  function enemyInput(run, ownRng) {
     const g = run.fight.game;
-    const view = Engine.viewFor(g, 'enemy');
-    // An action, when the horrors hold one and it is worth more than a move (AI.chooseAction): a turn-using one
-    // (Prod) is their move; a free one (a trade) is made first, and they move after it (the caller asks again).
-    // Each trade source once a turn at most (docs/STACKING.md 3.7, a policy of the horrors' program, not a rule).
-    const key = (g.moves && g.moves.enemy) || 0, was = run.fight.aiTraded && run.fight.aiTraded.on === key ? run.fight.aiTraded.srcs : [];
-    const rng = opts.rng || aiRng(run);
-    const profile = aiProfile(run);
-    const stamp = aiStamp(g);
+    const key = (g.moves && g.moves.enemy) || 0;
+    const was = run.fight.aiTraded?.on === key ? run.fight.aiTraded.srcs : [];
+    return { view: Engine.viewFor(g, 'enemy'), key, was, seed: ownRng ? null : aiSeed(run), profile: aiProfile(run),
+      stamp: aiStamp(g), plan: g.aiPlan || null, memo: aiMemoLull(run), scale: run.aiSearchScale ?? 1 };
+  }
+  function enemyThink(run, opts) {
+    return thinkFromView(enemyInput(run, opts?.rng), opts);
+  }
+  function thinkFromView(input, opts = {}) {
+    const { view, key, was, seed, profile, stamp, plan, memo, scale } = input;
+    const rng = opts.rng || Engine.makeRng(seed);
+    // A worthwhile action can consume the turn or precede a move. A trade source is used at most once a turn.
     const a = AI.chooseAction(view, { rng, traded: was, profile });
     if (a) return { done: true, stamp, action: a, key, was, profile, rng, step: () => true };
-    const J = Search.job(view, profile, { rng, plan: g.aiPlan || null, memo: aiMemoLull(run), guardMs: opts.guardMs, now: opts.now,
-      scale: run.aiSearchScale != null ? run.aiSearchScale : 1 });
+    const J = Search.job(view, profile, { rng, plan, memo, guardMs: opts.guardMs, now: opts.now, scale });
     const T = { done: J.done, stamp, profile, job: J, step(ms) { const d = J.step(ms); T.done = d; return d; } };
     return T;
+  }
+  // The worker takes the same public view and seed as the sliced job. Send only its decision back.
+  function enemyDecision(input) {
+    const rng = Engine.makeRng(input.seed);
+    let draws = 0;
+    const T = thinkFromView(input, { rng: () => { draws++; return rng(); } });
+    while (!T.done) T.step(Infinity);
+    return T.action ? { action: T.action, draws } : { result: T.job.result() };
+  }
+  function enemyThought(input, decision) {
+    const { stamp, profile, key, was, seed } = input;
+    if (!decision.action) return { done: true, stamp, profile, result: decision.result };
+    const rng = Engine.makeRng(seed);
+    for (let i = 0; i < decision.draws; i++) rng();
+    return { done: true, stamp, profile, action: decision.action, key, was, rng };
   }
   /* Where the fight stands for a horror decision: a thought made for another position is never played. */
   const aiStamp = g => [g.turnCount || 0, (g.moves && g.moves.enemy) || 0, (g.moves && g.moves.player) || 0, g.turn, g.phase,
@@ -2664,7 +2682,7 @@
       // An action the engine refused: the horrors move instead, on the same stream (as before the split).
       return enemyMove(run, T.rng, { noAction: true });
     }
-    const R = T.job.result();
+    const R = T.result || T.job.result();
     const view = Engine.viewFor(g, 'enemy');
     const move = R.move;
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
@@ -3760,7 +3778,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
-    bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
+    bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,

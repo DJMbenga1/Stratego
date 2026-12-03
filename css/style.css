@@ -241,13 +241,12 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .expedition-select { --wheel-scene: 2.6s; --wheel-idle: 4s; padding-top: clamp(8px, 3vh, 36px); }
 .expedition-select .screen-head { margin: 0 0 22px; }
 .expedition-select .screen-head h1 { font-size: clamp(36px, 7vw, 64px); }
-.wheel { touch-action: pan-y; }
 .wheel-track { display: grid; grid-template-columns: minmax(0, 160px) minmax(0, 512px) minmax(0, 160px); align-items: center; justify-content: center; gap: 14px; }
 .wheel-card {
   position: relative; z-index: 1; padding: 0; text-align: center;
   box-shadow: 0 8px 0 #07060b, 0 16px 0 #07060b70;
 }
-.wheel-stage { position: relative; display: grid; place-items: end center; overflow: hidden; min-height: 216px; background: #100d16; }
+.wheel-stage { position: relative; display: grid; place-items: end center; overflow: hidden; min-height: 216px; background: #100d16; cursor: grab; user-select: none; touch-action: pan-y; }
 .wheel-scenery {
   position: absolute; inset: 0;
   background: var(--sk-title-0) 50% 100% / 352px 216px no-repeat;
@@ -304,7 +303,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .wheel-preview:hover, .wheel-preview:focus-visible { color: var(--brass-l); transform: translateY(-4px); }
 .wheel-preview:focus-visible, .wheel-stop:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
 .wheel-preview.locked::after { width: 32px; height: 32px; }
-.wheel-figures.wheel-leaving { position: absolute; inset: auto 0 0; pointer-events: none; }
+.wheel-figures:is(.wheel-leaving, .wheel-drag-preview) { position: absolute; inset: auto 0 0; pointer-events: none; }
 .wheel-figures[data-locked="true"], .wheel-preview.locked .wheel-figure { filter: grayscale(.8) brightness(.68); }
 .wheel-nav, .wheel-footer { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .seals { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
@@ -938,7 +937,7 @@ body .spr.f2.blinker { display: none; }
 .event .opt .hk { position: absolute; right: 10px; top: 8px; }
 .event .opt { position: relative; }
 .card .btn .hk { margin-left: 6px; }
-.cell.cursor::after { border-style: solid; border-width: 12px; border-image: var(--sk-brk-cur); inset: 2px; z-index: 6; opacity: 1; box-shadow: none; }
+.cell:is(.cursor, .kbd-cursor)::after { border-style: solid; border-width: 12px; border-image: var(--sk-brk-cur); inset: 2px; z-index: 6; opacity: 1; box-shadow: none; }
 button.stat { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; }
 button.stat:hover .num { color: var(--amber-l); }
 button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
