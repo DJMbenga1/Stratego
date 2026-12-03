@@ -50,7 +50,7 @@ async function checkFactionActions(page, actions) {
     const button = `.fight-acts [data-act="${act}"]${id ? `[data-id="${id}"]` : ''}`;
     const url = await page.evaluate(icon => FD.Sprites.url(icon), C.RULE_ICON[rule]);
     assert.ok(url, `${rule}: renders a sprite`);
-    assert.equal(await page.locator(button + ' img.spr').getAttribute('src'), url, `${rule}: action displays its own art`);
+    assert.equal(await page.locator(button + ' > img.spr').getAttribute('src'), url, `${rule}: action displays its own art`);
   }
 }
 
