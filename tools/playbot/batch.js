@@ -19,6 +19,8 @@ if (isMainThread) {
   if (args.skill != null) cfg.skill = +args.skill;
   if (args.search != null) cfg.search = +args.search;   // --search 0: the horrors play one ply (a quick batch)
   if (args.temper) cfg.temper = args.temper;   // --temper hungry|patient|searching|cunning: every fight's temperament, masters' too (P8)
+  if (args.terror != null) cfg.terror = +args.terror;   // --terror n: the descent sets out at Terror n
+  if (args['terror-only'] != null) cfg.terrorSet = [+args['terror-only']];   // --terror-only n: that rule alone
   const jobs = Array.from({ length: runs }, (_, i) => seed0 + i);
   const results = [];
   let next = 0, done = 0;

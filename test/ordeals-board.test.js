@@ -259,12 +259,12 @@ test('every deck is complete and every asleep twist retired; the masters\' texts
   }
 });
 
-test('the Terrors\' dealing (off until the Terrors pass): sealed at 3, a second at 5, the true one always among those named, never a pair that may not stand together', () => {
+test('the Terrors\' dealing: sealed at 3, a second at 5, the true one always among those named, never a pair that may not stand together', () => {
   assert.deepEqual(C.ORDEAL_TERRORS, { seal: 3, second: 5 });
   let seconds = 0;
   for (let seed = 1; seed <= 150; seed++) {
     const run = Run.newRun({ seed });
-    assert.equal(run.terror, undefined, 'no run has a Terror yet');
+    assert.equal(run.terror, 0);
     for (const act of [1, 2, 3, 4, 5, 6]) {
       const t0 = Run.ordealsAtTerror(run, act, 0), t3 = Run.ordealsAtTerror(run, act, 3), t5 = Run.ordealsAtTerror(run, act, 5);
       assert.deepEqual(t0.map(o => o.id), Run.ordealsFor(run, act).map(o => o.id), 'Terror 0 is the game as it is');

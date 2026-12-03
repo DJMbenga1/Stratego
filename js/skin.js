@@ -682,6 +682,15 @@
   I['node-boss-open'] = disc(20, M.blood, '#2a0a10');
   // A wax seal for what is still locked.
   I.seal = (() => { const g = disc(14, M.blood, '#8f1f27'); shade(g, ['..KKK..', '.K...K.', 'K..K..K', '.K...K.', '..KKK..'], { K: { o: '#4a1218', d: '#5a1218', m: '#5a1218', l: '#5a1218', h: '#5a1218' } }, 12, 13, { outline: false }); return g; })();
+  // The six seals on an expedition card: unwon iron, won brass, Terror 5 violet (docs/TERRORS.md 5).
+  const waxSeal = mat => {
+    const g = grid(9, 9);
+    shade(g, ['...OOO...', '..OOOOO..', '.OOOOOOO.', 'OOOOOOOOO', 'OOOO.OOOO', 'OOOOOOOOO', '.OOOOOOO.', '..OOOOO..', '...OOO...'], { O: mat }, 0, 0);
+    return g;
+  };
+  I['seal-off'] = waxSeal(M.iron);
+  I['seal-on'] = waxSeal(M.brass);
+  I['seal-top'] = waxSeal(M.violet);
   // A medallion for a master's portrait in the fight bar.
   I.medal = disc(11, M.violet, '#160b1b');
 

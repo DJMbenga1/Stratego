@@ -930,7 +930,7 @@ function probeWorth(run, cfg) {
   let tot = 0, n = 0;
   kinds.forEach((kind, i) => {
     const r = clone(run);
-    r.rngState = (Math.imul((run.act || 1) * 31 + (run.depth || 0), 7919) + 104729 * (i + 1)) >>> 0;
+    r.rngState = (Math.imul((run.act || 1) * 31 + (run.terror || 0), 7919) + 104729 * (i + 1)) >>> 0;
     r.pending = null; r.fight = null; r.mode = 'run';
     Run.setupFight(r, { kind, id: 'probe' });
     const b = bestLineup(r, cfg);

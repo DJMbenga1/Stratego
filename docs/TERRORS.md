@@ -455,6 +455,8 @@ Supporting files are in `docs/design-support/ (some study files were not kept) `
 
 ## 14. The owner's words after this design was written (1-2 December 2026), which override it
 
+Built 3 December 2026 (saves version 13). The five rules below are in the game, longer floors and the host curve with them. The calibration gates in item 1 are unmeasured: the owner playtests balance.
+
 1. **Calibration.** "I want the game to be hard obviously but not impossible except for like floor 6, Terror 5 should be really hard." So the curve's targets in section 11 move: at Terror 0, floors I to V are hard but fair and each ends fewer descents than Floor VI by a wide margin; Floor VI is the wall. First-guess gates with the full bot as the skilled player (reduced bot numbers scaled in pass 9): descents won at Terror 0 about 30-40%; chance a floor ends the descent about I 5-8%, II 7-10%, III 8-12%, IV 10-14%, V 12-16%, VI 30-40%; each Terror lowers descents won; Terror 5 about 5-10%.
 2. **The AI never cheats** (standing rule; section 4 already keeps it).
 3. **A Terror seals the Ordeals** (BOSS_MODIFIERS.md): "Maybe 1 terror can make the ordeals hidden until the fight", and "terrors are additive not replacements". The shipped five become:

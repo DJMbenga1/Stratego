@@ -127,10 +127,14 @@ test('a master with an ordeal: its asleep twists go, its doctrine and wake stay;
   assert.deepEqual(w.twists, []);
   for (const id of Object.keys(C.BOSSES)) assert.deepEqual((C.BOSSES[id].twists || []).map(t => t.kind).filter(k => k !== 'timer'), [], id + ' keeps no asleep twist');
   assert.deepEqual(C.BOSSES.climber.twists, [{ kind: 'timer' }]);
-  // Depth 3 brings the Turning Glass a turn sooner.
-  const d3 = Run.newRun({ seed: 2, depth: 3 });
+  // Light Sleepers, a reserve, brings the Turning Glass a turn sooner. Shipped Terror 3 seals it instead.
+  const d3 = Run.newRun({ seed: 2, bot: true, reserves: ['lightSleepers'] });
   d3.bosses[6] = 'sleeper'; d3.ordeals[6] = { id: 'turningGlass', second: null, boss: 'sleeper' };
   assert.deepEqual(Run.ordealsFor(d3, 6)[0].params, { n: 4 });
+  const sealed = Run.newRun({ seed: 2, terror: 3 });
+  sealed.bosses[6] = 'sleeper'; sealed.ordeals[6] = { id: 'turningGlass', second: 'familyLikeness', boss: 'sleeper' };
+  assert.equal(Run.ordealsFor(sealed, 6)[0].sealed, true);
+  assert.equal(Run.ordealsFor(sealed, 6).length, 1, 'the second ordeal waits for Terror 5');
   // The fight carries it: the lineup's preview, the locked game, and the flag its rule is held by.
   const f = K.fightRun(11, { floor: 3, kind: 'boss', boss: 'vigil' });
   assert.equal(f.fight.ordeals[0].id, 'frost');
@@ -410,7 +414,7 @@ test('the AI: its threat model holds a kind your next turn freezes; it reads fig
 
 /* ---------- Saves and the Terrors' hooks ---------- */
 test('saves: version 7; a version 6 save is dealt its ordeals on its own stream, a fight under way keeps none, unknown ids are dropped', () => {
-  assert.equal(Run.VERSION, 12);   // 12 since the Witness Page (docs/SANITY.md 15)
+  assert.equal(Run.VERSION, 13);   // 13 since the Terrors (docs/TERRORS.md 14)
   const run = K.fightRun(31, { floor: 3, kind: 'boss', boss: 'vigil' });
   Run.lockLineup(run); Run.beginFight(run);
   const v6 = JSON.parse(JSON.stringify(run));

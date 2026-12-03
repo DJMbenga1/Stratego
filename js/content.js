@@ -690,26 +690,28 @@
    * owner's decision of 1 December 2026).
    * The horrors answer the strength you field: every fielded piece has a hidden weight (Engine.STRENGTH for a mover,
    * TRAP_STRENGTH for a trap, the Volume nothing, STRENGTH_RARE more for each tier-3 ability), and the host's movers
-   * may weigh round(S x SCALE_S[kind][floor]) + d, never more than S + OVER_S[kind][floor] + d, where d is DEPTH_S at
-   * depth 1 and deeper, less EMPTY_S for each of the CAP places left empty, and never less than the floor's own
-   * minimum host. None of these numbers is ever shown. */
+   * may weigh round(S x SCALE_S[kind][floor]), never more than S + OVER_S[kind][floor], and at Terror 4 a tenth more
+   * with 2 added to the cap (C.TERROR). DEPTH_S is retired. Less EMPTY_S for each of the CAP places left empty, and
+   * never less than the floor's own minimum host. None of these numbers is ever shown. */
   const CAP = 13;
   const TRAP_STRENGTH = 1;
   const STRENGTH_RARE = 1;
-  const DEPTH_S = 2;           // depth 1 and deeper: the old extra mover, in strength
+  const DEPTH_S = 0;           // retired (docs/TERRORS.md 14): the old flat +2 is gone; Terror 4 scales the host instead
   const DISMISS_SILVER = 5;    // paid for a dismissed piece that has fought at least one fight
   // Each place of the 13 left empty lowers the horrors' budget by this much (docs/ROGUELIKE.md 4.6, the elite's lever:
   // pass 3's fixed-lineup fights put a 9-piece elite 38 points under the starting party on Floor II without it).
   const EMPTY_S = 1;
+  // The host curve (docs/TERRORS.md 3.2a): softer on Floor I, steeper from Floor III. Never falls by floor.
+  // Floor VI's masters copy the lineup (no boss ratio there).
   const SCALE_S = {
-    fight: [0.80, 0.85, 0.95, 1.0, 1.05, 1.1],
-    elite: [0.9, 0.95, 1.05, 1.1, 1.15, 1.2],
-    boss:  [0.9, 0.95, 1.0, 1.05, 1.1],      // floor VI's masters copy your locked lineup instead
+    fight: [0.78, 0.84, 0.94, 1.04, 1.14, 1.24],
+    elite: [0.88, 0.94, 1.04, 1.13, 1.22, 1.30],
+    boss:  [0.85, 0.94, 1.02, 1.10, 1.18],
   };
   const OVER_S = {
-    fight: [2, 2, 2, 4, 4, 4],
-    elite: [2, 4, 4, 4, 4, 6],
-    boss:  [2, 2, 4, 4, 4, 6],
+    fight: [2, 2, 3, 4, 5, 6],
+    elite: [2, 3, 4, 5, 6, 7],
+    boss:  [2, 3, 4, 5, 6],
   };
   const SILVER = { win: [14, 24], elite: [30, 40], boss: 45, ambush: 6 };
   const UNIT_PRICE = { runner: 25, assassin: 30, martyr: 30, mine: 35, seer: 40, sapper: 40, major: 50, colonel: 65, captain: 80, warlord: 120 };
@@ -1055,7 +1057,7 @@
     vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil', doctrine: { assassinKillsCaptain: true },
       wake: { when: { kind: 'fallen', type: 'martyr', half: true }, burst: 'call2', twists: [{ kind: 'vigil', every: 3 }] },
       text: 'It calls its singers, and its cold comes up through the water.',
-      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }) },
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }), keep: ['martyr'] },
     mourner: { act: 4, name: 'The Mourner', sprite: 'b_mourner', doctrine: { tiesWin: true },
       wake: { when: { kind: 'moversLost', n: 3, side: 'player' }, burst: 'call', twists: [{ kind: 'vigil', every: 4 }] },
       text: 'She cannot see or hear. She feels grief: every time you lose sanity, she learns what one of your hidden pieces is.',
@@ -1063,7 +1065,7 @@
     climber: { act: 5, name: 'The Climber', sprite: 'b_climber', doctrine: { engineFive: true },
       text: 'It is going up, to the town, a floor at a time. Take its Volume within 40 turns, or it reaches the stair and you lose.',
       army: () => ({ warlord: 2, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
-      twists: [{ kind: 'timer' }], maxTurns: 40 },
+      keep: ['warlord'], twists: [{ kind: 'timer' }], maxTurns: 40 },
     sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper', doctrine: 'party',
       wake: { when: { kind: 'turn', n: 15 }, burst: 'call2', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'vigil', every: 3 }] },
       text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and two more.',
@@ -1095,7 +1097,7 @@
       army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }) },
     mothmother: { act: 5, name: 'The Moth-Mother', sprite: 'b_mothmother', alt: true, doctrine: { pack: ['runner'] },
       text: 'Her moths come to every light. Her host is mostly Lamp-Moths.',
-      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }) },
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }), keep: ['runner'] },
     mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true, doctrine: { captainTies: true, warlordTies: true },
       wake: { when: { kind: 'fallen', type: 'captain', n: 1 }, burst: 'lamp', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'lamp', every: 5 }] },
       text: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more, and it feels every loss of your sanity and learns one of your pieces by it.',
@@ -1388,14 +1390,29 @@
   const bossText = b => b.text;
   const BOSS_POOL = { 1: ['curator', 'watchman'], 2: ['restorer', 'lodger'], 3: ['vigil', 'follower'], 4: ['mourner', 'unpicker'], 5: ['climber', 'mothmother'], 6: ['sleeper', 'mare'] };
 
-  /* Depth: each return from the Vault opens a harder descent, one more rule against you each time. */
-  const DEPTHS = [
-    'The horrors answer a strong lineup with a little more strength (the Floor VI masters still copy it).',
-    'Rest sites restore 10 sanity, not 15.',
-    'The masters’ twists come a turn sooner, and the Climber gives you 5 turns fewer.',
-    'You go down with 6 less sanity, and every horror you see costs 1 more.',
-    'Every master starts the fight knowing two of your pieces.',
+  /* Terrors (docs/TERRORS.md 14, which overrides section 2). Five rules, one added at each Terror, kept by
+   * the ones below. A win at Terror n with an expedition opens Terror n+1 for that expedition only. */
+  const TERROR = { rest: 5, sanity: 6, scale: 1.1, over: 2, inn: 5 };
+  const TERRORS = [
+    { n: 1, id: 'crowded', name: 'Crowded Halls', line: 'Every floor holds one more elite fight.' },
+    { n: 2, id: 'lean', name: 'Lean Nights', line: 'You go down with 6 less sanity, a night’s rest restores 5 less, and the inn restores 7.' },
+    { n: 3, id: 'sealed', name: 'Sealed Ordeals', line: 'A master’s ordeal is hidden, its deck shown, until the battle begins.' },
+    { n: 4, id: 'swell', name: 'The Host Swells', line: 'The horrors answer your lineup with a tenth more strength, masters included. A Floor VI master raises one copied piece a rank.' },
+    { n: 5, id: 'two', name: 'Two Ordeals', line: 'Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force.' },
   ];
+  // Reserves (docs/TERRORS.md 14 and section 2). All off. A bot run may name them in opts.reserves.
+  const TERROR_RESERVES = {
+    lightSleepers: { on: false, name: 'Light Sleepers', line: 'Every master wakes sooner, and its twists come a turn sooner. The Climber gives you 5 turns fewer.' },
+    knownFaces: { on: false, name: 'Known Faces', line: 'Every elite and master starts the fight knowing two of your pieces, never your Lullaby and never a disguised piece.' },
+    dread: { on: false, name: 'Dread', line: 'Seeing a horror that already costs sanity costs 1 more.' },
+    harsh: { on: false, name: 'Harsh Ordeals', line: 'Every master’s ordeal takes its harsh form.' },
+  };
+  // Held levers (docs/TERRORS.md 3.2d), switched off. Turned on only if a curve gate fails.
+  const HELD_LEVERS = { floor1: false, restTaper: false, deepMines: false };
+  // Rows of rooms before the master (docs/TERRORS.md 14): Floor I stays short.
+  const FLOOR_ROWS = [3, 4, 4, 5, 5, 5];
+  // One release: old callers still read DEPTHS. The lines are the Terrors'.
+  const DEPTHS = TERRORS.map(t => t.line);
 
   // Where each horror is found: the Curators in the stacks, the Drowned in the chapel, and so on.
   const MOVER_WEIGHTS = {
@@ -2407,6 +2424,7 @@
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
+    TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
     TEMPERS, TEMPER_MEMO, TEMPER_MIRROR, MIRROR, TEMPER_PHASE, ANSWER_LINES, temperSay,
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, ruledLine, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,

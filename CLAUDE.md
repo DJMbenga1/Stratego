@@ -12,6 +12,7 @@ A Stratego-style roguelike in plain JavaScript: open `index.html`, no build step
 - **Pieces are called by their role**, never a personal name. Ranks run 7 to 1.
 - **Every expedition plays differently** (owner, 2 Dec 2026): each plays around one or two themes through its doctrine, one signature action (once a fight, key G; the Grand Army's Steel E), its in-run track and its own field size (the Kennel's swarm fields 20, the Works 10), while every rank keeps its Stratego role. All should be fun and unique. `docs/EXPEDITIONS.md` holds the design; `docs/FACTION_CONTENT.md` is the guide and idea bank for more faction content. Don't stamp one mechanic on every faction, and not every faction needs something new.
 - **Boards are 8×8 on every floor**, set up two rows deep, with three layouts per floor.
+- **Terrors** (3 Dec 2026, `docs/TERRORS.md` section 14): each expedition opens the next by winning at the one before, up to 5. Crowded Halls, Lean Nights, Sealed Ordeals, The Host Swells, Two Ordeals. Floors grow from II (`C.FLOOR_ROWS`). The balance gates are unmeasured.
 
 - **Sanity is the purse you keep.** The Reading Room and the Order’s Tide-Book spend sanity. Losses and Haunts must be paid as you descend.
 

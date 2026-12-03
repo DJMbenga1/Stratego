@@ -209,7 +209,7 @@ test('wake: the box prints two lines and a counter, and they match the twists th
       // Awake: every twist it will run, at the depth's pace, and the burst.
       for (const t of g.wake.twists) assert.ok(awake[0].includes(`every ${t.every}`.replace(/(\d+)$/, n => n + (n === '2' ? 'nd' : n === '3' ? 'rd' : 'th'))), `${id}: awake line misses every ${t.every}`);
       assert.ok(awake[0].includes(C.WAKE_BURST[g.wake.burst]), id + ': the burst');
-      if (depth === 3) for (const t of g.wake.twists) assert.ok(t.every === Math.max(2, b.wake.twists.find(x => x.kind === t.kind).every - 1), id + ': depth 3 brings the awake twists a turn sooner');
+      if (depth === 3) for (const t of g.wake.twists) assert.equal(t.every, b.wake.twists.find(x => x.kind === t.kind).every, id + ': Terror 3 seals the ordeal and does not bring the twists sooner');
       // The map's box says the same before the fight (without the live count).
       // A master with an ordeal (the ordeals pass, docs/ORDEALS.md 1.4) has nothing asleep but the ordeal: one line, "Wakes".
       const plan = Run.masterRules(run, b.act).filter(l => /^Asleep:|^Awake|^Wakes/.test(l));
