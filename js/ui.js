@@ -287,7 +287,11 @@
     say('A single fight, outside any descent. Arrange your pieces, then start.');
     render();
   }
-  function toTitle() { page = 'title'; modal = null; tab = 'game'; ui = fresh(); fightToken++; render(); }
+  function toTitle() {
+    const fromPicker = page === 'starts';
+    page = 'title'; modal = null; tab = 'game'; ui = fresh(); fightToken++; render();
+    if (fromPicker) $('[data-act="starts"]').focus({ preventScroll: true });
+  }
 
   /* A card you take flips over and flies off to where it now belongs: a relic to the relics in the bar above,
    * anything else to your Army tab. A copy flies in the #fx layer, so the next screen can arrive under it. */
@@ -965,7 +969,7 @@
     if (ev.ambush) items.push(line(`Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`, 'other', 'good'));
     if (ev.deathSilver) items.push(line(`+${ev.deathSilver} silver for the fallen.`, 'other'));
     if (ev.dug) items.push(line('A find in the wall: yours if you win.', 'other', 'good'));
-    if (ev.steelSpent) items.push(line(C.steelSpentText(ev.steelSpent, ev.steelBy), 'other', 'rule', { icon: 'i_steel', rule: 'steel' }));
+    if (ev.steelSpent) items.push(line(C.steelSpentText(ev.steelSpent, ev.steelBy), 'other', 'rule', { icon: C.RULE_ICON.steel, rule: 'steel' }));
     const burst = (ev.shuffled ? [line(`${shuffleWords()}: its hidden horrors have traded places, and your notes on them are void.`, 'fact', 'eld')] : []).concat(twistLines(ev));
     items.push(...burst);
     for (const e of fired) if (!(e.data && e.data.kind === 'withdraw' && !e.data.tooDeep)) items.push(firedLine(e));
@@ -1372,7 +1376,10 @@
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
     const root = $('#screen');
     let html = '';
-    if (page === 'starts') html = renderStarts();
+    if (page === 'starts') {
+      if (!$('#expedition-status')) announceExpedition('');
+      html = renderStarts();
+    }
     else if (page === 'title' || !run) html = renderTitle();
     else {
       if (run.mode === 'run') html += renderHud();
@@ -1485,9 +1492,18 @@
     return true;
   }
   function unlockText(u) { return u.floor ? `Reach Floor ${ROMAN[u.floor - 1]} to unlock.` : 'Come back up from the Vault to unlock.'; }
-  /* The expedition wheel: one expedition at a time in the middle, its neighbours to either side, turned by the
-   * arrows (or the arrow keys, A and D, or a click on a neighbour). It goes round: past the last comes the first. */
+  /* The expedition wheel wraps, with shortcuts for the two neighbours and each stop. The scene shows a
+   * representative trio from the starting party. The full roster and rules are in the brief. */
   const startIds = () => Object.keys(C.STARTS).filter(id => id !== 'library');
+  const WHEEL_PORTRAITS = {
+    grandarmy: ['runner', 'warlord', 'assassin'],
+    dig: ['runner', 'sapper', 'major'],
+    burglars: ['seer', 'captain', 'assassin'],
+    order: ['runner', 'captain', 'sapper'],
+    kennel: ['runner', 'warlord', 'major'],
+    asylum: ['runner', 'captain', 'martyr'],
+    works: ['captain', 'warlord', 'colonel'],
+  };
   let wheelAt = null, wheelDir = 0;
   function wheelIndex() {
     const ids = startIds();
@@ -1496,46 +1512,83 @@
   }
   function turnWheel(d, to) {
     const n = startIds().length;
-    wheelAt = to != null ? to : (wheelIndex() + d + n) % n;
+    const at = wheelIndex();
+    const focus = document.activeElement;
+    wheelAt = to != null ? to : (at + d + n) % n;
+    if (wheelAt === at) return;
     wheelDir = d;
     SND.play('tick');
     render();
+    if (focus.matches('.wheel-arrow, .wheel-stop')) {
+      $(`.expedition-select [data-act="${focus.dataset.act}"][data-id="${focus.dataset.id}"]`).focus({ preventScroll: true });
+    } else if (focus.closest('.expedition-select')) {
+      $('#expedition-name').focus({ preventScroll: true });
+    }
+    const id = startIds()[wheelAt], s = C.STARTS[id];
+    announceExpedition(`${s.name}. ${partyOpen(id) ? s.short : unlockText(s.unlock)}`);
+  }
+  function announceExpedition(message) {
+    let status = $('#expedition-status');
+    if (!status) {
+      status = document.createElement('div');
+      status.id = 'expedition-status';
+      status.className = 'sr';
+      status.setAttribute('role', 'status');
+      document.body.append(status);
+    }
+    status.textContent = message;
   }
   function wheelCard(id, k, idx) {
     const s = C.STARTS[id], open = partyOpen(id);
-    const units = `<div class="units">${s.units.slice().sort(byRank).map(t => `<span>${unitSpr('player', t, '', id)}</span>`).join('')}</div>`;
-    if (k) return `<article class="box start-card wheel-card side-card pos${k} ${open ? '' : 'locked'}" data-act="wheel-to" data-id="${idx}" aria-label="${esc(s.name)}"><h2>${esc(s.name)}</h2>${units}</article>`;
-    return `<article class="box start-card wheel-card pos0 ${open ? '' : 'locked'}" aria-live="polite">
-      <h2>${esc(s.name)}</h2>
-      <p class="party-short">${esc(s.short)}</p>
-      ${units}
-      <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
-      ${s.signature ? `<p><b class="good">${esc(s.signature.name).toUpperCase()} (${esc(s.signature.key)})</b> ${esc(s.signature.text)}</p>` : ''}
-      <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p>
-      <p class="dim">${s.units.length} pieces · fields up to ${s.cap || C.CAP} · ${s.silver} silver · ${s.sanity} sanity</p>
-      ${open ? `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>` : `<p class="amb lock-line">${unlockText(s.unlock)}</p>`}
+    const portraits = WHEEL_PORTRAITS[id] || [...new Set(s.units)].slice(0, 3);
+    const art = types => types.map(t => `<span class="wheel-figure">${STAND_FIG}${unitSpr('player', t, '', id)}</span>`).join('');
+    const locked = open ? '' : ' locked';
+    if (k) return `<button type="button" class="box wheel-preview${locked}" data-party="${id}" data-act="wheel-to" data-id="${idx}" aria-label="${esc(s.name)}${open ? '' : ' (locked)'}">
+      <span class="wheel-mini" aria-hidden="true">${art([portraits[1]])}</span><span>${esc(s.name)}</span>
+    </button>`;
+    return `<article class="box wheel-card${locked}" data-party="${id}" aria-labelledby="expedition-name">
+      <div class="wheel-stage" aria-hidden="true">
+        <span class="wheel-scenery"></span><span class="wheel-floor"></span>
+        <div class="wheel-figures">${art(portraits)}</div>
+      </div>
+      <div class="wheel-copy">
+        <h2 id="expedition-name" tabindex="-1">${esc(s.name)}</h2>
+        <p>${esc(s.short)}</p>
+      </div>
+      <div class="wheel-actions">
+        <button type="button" class="btn ghost" data-act="expedition-details" data-id="${id}">Details</button>
+        ${open ? `<button type="button" class="btn" data-act="begin" data-id="${id}">Set out</button>` : `<p class="wheel-lock">${unlockText(s.unlock)}</p>`}
+      </div>
     </article>`;
   }
   function renderStarts() {
     const ids = startIds(), n = ids.length, at = wheelIndex();
-    const reach = Math.min(2, Math.floor((n - 1) / 2));
-    let cards = '';
-    for (let k = -reach; k <= reach; k++) { const i = (at + k + n) % n; cards += wheelCard(ids[i], k, i); }
-    const dots = ids.map((id, i) => `<span class="wheel-dot ${i === at ? 'on' : ''} ${partyOpen(id) ? '' : 'locked'}"></span>`).join('');
+    const cards = [-1, 0, 1].map(k => { const i = (at + k + n) % n; return wheelCard(ids[i], k, i); }).join('');
+    const dots = ids.map((id, i) => {
+      const open = partyOpen(id), name = C.STARTS[id].name;
+      return `<button type="button" class="wheel-stop${open ? '' : ' locked'}" data-act="wheel-to" data-id="${i}" ${i === at ? 'aria-current="true"' : ''} aria-label="${esc(name)}${open ? '' : ' (locked)'}" title="${esc(name)}"></button>`;
+    }).join('');
     const spin = wheelDir < 0 ? 'spin-l' : wheelDir > 0 ? 'spin-r' : '';
     wheelDir = 0;
     const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
-    const depthUi = maxD ? `<section class="box depth-box"><div class="depth-head"><h2>Depth ${d}</h2>
-        <span class="row"><button type="button" class="btn ghost small" data-act="depth-down" ${d <= 0 ? 'disabled' : ''}>Shallower</button><button type="button" class="btn ghost small" data-act="depth-up" ${d >= maxD ? 'disabled' : ''}>Deeper</button></span></div>
-        ${d ? `<ol class="depth-rules">${C.DEPTHS.slice(0, d).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}</section>` : '';
-    return `<section class="screen-head compact"><h1>Choose your expedition</h1></section>
+    const arrow = (left, act, label, disabled = false) => `<button type="button" class="btn ghost wheel-arrow" data-act="${act}" ${act === 'wheel' ? `data-id="${left ? -1 : 1}"` : ''} aria-label="${label}" title="${label}" ${disabled ? 'disabled' : ''}>${spr(left ? 'i_left' : 'i_right', '', left ? '<' : '>')}</button>`;
+    const depthUi = maxD ? `<div class="wheel-depth" role="group" aria-label="Descent depth">
+      ${arrow(true, 'depth-down', 'Shallower', d <= 0)}
+      <button type="button" class="btn ghost" data-act="expedition-depth" aria-label="Depth ${d} rules">Depth ${d}</button>
+      ${arrow(false, 'depth-up', 'Deeper', d >= maxD)}
+    </div>` : '';
+    return `<section class="expedition-select">
+      <header class="screen-head"><h1>Choose your expedition</h1></header>
       <div class="wheel" role="group" aria-label="Expeditions">
-        <button type="button" class="btn ghost wheel-arrow" data-act="wheel" data-id="-1" aria-label="Previous expedition">${spr('i_left', '', '<')}</button>
         <div class="wheel-track ${spin}">${cards}</div>
-        <button type="button" class="btn ghost wheel-arrow" data-act="wheel" data-id="1" aria-label="Next expedition">${spr('i_right', '', '>')}</button>
+        <div class="wheel-nav">
+          ${arrow(true, 'wheel', 'Previous expedition')}
+          <div class="wheel-stops" role="group" aria-label="Choose an expedition">${dots}</div>
+          ${arrow(false, 'wheel', 'Next expedition')}
+        </div>
       </div>
-      <div class="wheel-dots" aria-hidden="true">${dots}</div>
-      ${depthUi}<div class="center"><button type="button" class="btn ghost" data-act="title">Back</button></div>`;
+      <footer class="wheel-footer">${depthUi}<button type="button" class="btn ghost" data-act="title">Back</button></footer>
+    </section>`;
   }
 
   /* ---------- Map ---------- */
@@ -2249,13 +2302,13 @@
       // The Grand Army's order of the day (O, cycles), the Dig's walls (W): choices made at placement.
       if (g.mods.player.orders) {
         const o = (g.orders && g.orders.player) || 'hold';
-        deployBtns += `<button type="button" class="btn ghost" data-act="order" data-k="O" title="${esc(ORDER_TEXT[o])}">${spr('i_star', '', '')}${esc(ORDER_NAME[o])}</button>`;
+        deployBtns += `<button type="button" class="btn ghost" data-act="order" data-k="O" title="${esc(ORDER_TEXT[o])}">${spr(C.RULE_ICON.orders, '', '')}${esc(ORDER_NAME[o])}</button>`;
         if (!ui.layMode && !ui.scoutMode && !ui.maskMode) hint = `<span class="hint">Order of the day: ${esc(ORDER_NAME[o])}. ${esc(ORDER_TEXT[o])}</span>`;
       }
       if (g.mods.player.layWalls) {
         const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
         if (ui.layMode) hint = `<span class="hint">${ui.layFrom ? 'Choose a lit square for the wall.' : 'Choose a wall in the middle rows to move.'}</span>`;
-        deployBtns += `<button type="button" class="btn ${ui.layMode ? 'on' : 'ghost'}" data-act="laymode" data-k="W" ${left > 0 ? '' : 'disabled'}>${spr('r_kit', '', '')}Walls ${left}</button>`;
+        deployBtns += `<button type="button" class="btn ${ui.layMode ? 'on' : 'ghost'}" data-act="laymode" data-k="W" ${left > 0 ? '' : 'disabled'}>${spr(C.RULE_ICON.lay, '', '')}Walls ${left}</button>`;
       }
       return { hint, extra: maskUi + benchUi, buttons: `<button type="button" class="btn ghost" data-act="shuffle">Shuffle</button>
         ${masks || g.mods.player.falseColors ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${masks} free)` : `${used}/${masks}`}</button>` : ''}
@@ -2282,10 +2335,10 @@
           // Forced March: after a step that was not an attack, the same piece may move again (the lock is lifted).
           if (on) hint = ex.armed ? (ex.lock == null ? 'Forced March: move again, the same piece or another.' : 'Forward!: now move a different piece.')
             : m.forcedMarch ? 'Forward!: make the first of two moves. After a step that is not an attack, the same piece may move again.' : 'Forward!: move two different pieces this turn.';
-          acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="forward"${k} ${myTurn && Engine.canForward(g, 'player') ? '' : 'disabled'}>Forward! (${uses.forward || 0})</button>`);
+          acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="forward"${k} ${myTurn && Engine.canForward(g, 'player') ? '' : 'disabled'}>${spr(C.RULE_ICON.forward, '', '')}Forward! (${uses.forward || 0})</button>`);
         } else if (A.id === 'sleight') {
           if (ui.sleightMode) hint = ui.sleightFirst ? 'Sleight: now the second piece to trade with.' : 'Sleight: choose one of your pieces that hasn’t moved.';
-          acts.push(`<button type="button" class="btn ${ui.sleightMode ? 'on' : 'eld'}" data-act="sleight"${k} ${myTurn && Engine.canSleight(g, 'player') ? '' : 'disabled'}>Sleight (${uses.sleight || 0})</button>`);
+          acts.push(`<button type="button" class="btn ${ui.sleightMode ? 'on' : 'eld'}" data-act="sleight"${k} ${myTurn && Engine.canSleight(g, 'player') ? '' : 'disabled'}>${spr(C.RULE_ICON.sleight, '', '')}Sleight (${uses.sleight || 0})</button>`);
         } else if (A.id === 'trade') {
           // Trade (I): Counterintelligence, Covered Pit, Elastic Defense and Shell Game. One source: the button
           // carries its name. The count is the counted sources' uses left (Shell Game has none, and shows none).
@@ -2344,7 +2397,7 @@
           const on = Engine.steeled(g, 'player'), why = run.mode === 'run' ? Run.steelWhy(run) : (Engine.canAction(g, 'player', 'steel') ? null : 'Not now.');
           const can = myTurn && !why, cost = run.mode === 'run' ? Run.steelCost(run) : 0, spent = !on && !(Engine.usesLeft(g, 'player', 'steel') > 0);
           if (on) hint = 'Steeled: if this turn’s attack would lose, your piece draws back instead. Both are still revealed.';
-          acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="steel"${k} ${can || (on && myTurn) ? '' : 'disabled'} aria-pressed="${on}" title="${esc(why || 'Steel yourself: this turn’s attack, if it would lose, draws back.')}">${spr('i_steel', '', '')}${on ? 'Steeled' : spent ? 'Steel spent' : 'Steel'}${cost && !on && !spent ? ` <span class="cost">−${cost}</span>` : ''}</button>`);
+          acts.push(`<button type="button" class="btn ${on ? 'on' : 'eld'}" data-act="steel"${k} ${can || (on && myTurn) ? '' : 'disabled'} aria-pressed="${on}" title="${esc(why || 'Steel yourself: this turn’s attack, if it would lose, draws back.')}">${spr(C.RULE_ICON.steel, '', '')}${on ? 'Steeled' : spent ? 'Steel spent' : 'Steel'}${cost && !on && !spent ? ` <span class="cost">−${cost}</span>` : ''}</button>`);
         } else if (SIGS.indexOf(A.id) >= 0) {
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
           const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
@@ -2354,7 +2407,7 @@
           acts.push(`<button type="button" class="btn ${ui.sigMode === A.id ? 'on' : 'eld'}" data-act="sig" data-id="${A.id}"${k} ${can ? '' : 'disabled'}${why ? ` title="${esc(why)}"` : ''}>${spr(C.RULE_ICON[A.id] || 'i_star', '', '')}${esc(C.RULE_NAMES[A.id])}${A.id === 'demolish' ? ` (${left})` : left ? '' : ' (spent)'}${cost}</button>`);
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run);
-          acts.push(`<button type="button" class="btn eld" data-act="raise"${k} ${myTurn && t ? '' : 'disabled'}>Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${Run.raisesLeft(run)})</button>`);
+          acts.push(`<button type="button" class="btn eld" data-act="raise"${k} ${myTurn && t ? '' : 'disabled'}>${spr(C.RULE_ICON.raise, '', '')}Raise${t ? ' ' + esc(nm('player', t.type)) : ''} <span class="cost">−${Run.raiseCost(run)}</span> (${Run.raisesLeft(run)})</button>`);
         } else if (A.id !== 'raise') {
           // An action with no screen of its own yet: one target or none, used at once.
           const can = myTurn && Engine.canAction(g, 'player', A.id);
@@ -2947,12 +3000,36 @@
     return rows.slice(at * PAGE, at * PAGE + PAGE).join('')
       + `<div class="row page-row"><button type="button" class="btn ghost small" data-act="page-prev" ${at ? '' : 'disabled'}>Earlier</button><span class="muted">${at * PAGE + 1}-${Math.min(rows.length, at * PAGE + PAGE)} of ${rows.length}</span><button type="button" class="btn ghost small" data-act="page-next" ${at < pages - 1 ? '' : 'disabled'}>More</button></div>`;
   }
+  function expeditionDialog() {
+    return modal?.kind === 'expedition-details' || modal?.kind === 'expedition-depth';
+  }
+  function closeModal() {
+    const from = expeditionDialog() ? modal.kind : null;
+    modal = null;
+    render();
+    if (from) $(`[data-act="${from}"]`)?.focus();
+  }
   function renderModal() {
     let el = $('#modal');
+    $('#screen').inert = expeditionDialog();
     if (!modal) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'modal'; el.className = 'modal'; document.body.append(el); }
     let body = '';
-    if (modal.kind === 'night-change') {
+    if (modal.kind === 'expedition-details') {
+      const id = modal.id, s = C.STARTS[id];
+      const rules = [s.doctrine, s.signature, s.track].filter(Boolean);
+      body = `<h2 id="expedition-dialog-name" tabindex="-1">${esc(s.name)}</h2>
+        <dl class="expedition-brief">${rules.map(r => `<div><dt>${esc(r.name)}${r.key ? ` (${esc(r.key)})` : ''}</dt><dd>${esc(r.text)}</dd></div>`).join('')}</dl>
+        <p class="expedition-supplies">${s.units.length} starting pieces · Fields up to ${s.cap || C.CAP} · ${s.silver} silver · ${s.sanity} sanity</p>
+        <ul class="expedition-roster" aria-label="Starting roster">${s.units.slice().sort(byRank).map(t => {
+          const role = s.names[t] || INFO[t].name || t;
+          return `<li title="${esc(role)}" aria-label="${esc(role)}">${unitSpr('player', t, '', id)}</li>`;
+        }).join('')}</ul>`;
+    } else if (modal.kind === 'expedition-depth') {
+      const d = Math.min(meta.depthPick || 0, meta.depth || 0);
+      body = `<h2 id="expedition-dialog-name" tabindex="-1">Depth ${d}</h2>
+        ${d ? `<ol>${C.DEPTHS.slice(0, d).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p>No additional rules at this depth.</p>'}`;
+    } else if (modal.kind === 'night-change') {
       const units = run.army.filter(u => Run.nightChoices(run, u.uid, modal.change).length);
       const heading = modal.change === 'transference' ? 'Transference' : 'Immersion';
       body = `<h2>${heading}</h2><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="night-who" data-id="${u.uid}">${unitSpr('player', u.type)}${esc(Run.roleName(u))}</button>`))}</div>`;
@@ -3060,7 +3137,7 @@
         <h3>The ground</h3>
         <ul><li>Shelving, water, brick and flesh stand where nothing can enter, and the Eyes in the Wall among them. With ${spr('r_kit', '', '')} <b>Engineer’s Kit</b> (J) a 3 of yours may raise a <b>barricade</b> ${spr('x_barricade', '', '')} on an empty square beside it, or clear one such square, once a fight: never an Eye, never in either side’s two rows, never so that the board is cut in two or a side is left with no move. A barricade is ground like any other: nothing stands on it, a tunnel passes under.</li></ul>
         <h3>Nerve</h3>
-        <ul><li>${spr('i_steel', '', '')} <b>Steel</b> (E): once a fight, before you attack, pay sanity (${C.SANITY.steel[0]} on Floors I and II, ${C.SANITY.steel[2]} on III and IV, ${C.SANITY.steel[4]} on V and VI). If this turn’s attack would lose, your piece draws back instead, and both are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends. At zero sanity you cannot steel yourself. While you carry the Bull’s-eye Lantern you are not offered Steel: the Lantern already draws back every losing attack, for less.</li>
+        <ul><li>${spr(C.RULE_ICON.steel, '', '')} <b>Steel</b> (E): once a fight, before you attack, pay sanity (${C.SANITY.steel[0]} on Floors I and II, ${C.SANITY.steel[2]} on III and IV, ${C.SANITY.steel[4]} on V and VI). If this turn’s attack would lose, your piece draws back instead, and both are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends. At zero sanity you cannot steel yourself. While you carry the Bull’s-eye Lantern you are not offered Steel: the Lantern already draws back every losing attack, for less.</li>
           <li><b>Sanity does not come back with a new floor.</b> Rest sites, the inn, a fallen master, a careful win and a few relics and events give it back (see Sanity).</li></ul>
         <h3>Sanity</h3>
         <ul>
@@ -3205,7 +3282,7 @@
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
       body = `<h2>Cleanse whom?</h2><div class="roster">${paged(list.map(u => `<button type="button" class="unit-chip" data-act="cleanse" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`))}</div>`;
     }
-    el.innerHTML = `<div class="box paper" role="dialog" aria-modal="true">${body}<div class="center"><button type="button" class="btn ghost" data-act="close">Close</button></div></div>`;
+    el.innerHTML = `<div class="box paper${expeditionDialog() ? ' expedition-dialog' : ''}" role="dialog" aria-modal="true"${expeditionDialog() ? ' aria-labelledby="expedition-dialog-name"' : ''}>${body}<div class="center"><button type="button" class="btn ghost" data-act="close">Close</button></div></div>`;
   }
 
   /* ---------- Details cards: point at (or focus) any piece to read it ----------
@@ -3489,7 +3566,7 @@
     const ruleText = rid && TIPS['rule_' + rid] ? TIPS['rule_' + rid]() : '';
     if (act === 'trade' || act === 'trade-go') return relics.map(r => tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>`).join('') + why;
     if (rid || relics.length) {
-      const icon = relics[0] ? spr(relics[0].icon, '', '◆') : spr(act === 'steel' ? 'i_steel' : 'i_star', '', '★');
+      const icon = relics[0] ? spr(relics[0].icon, '', '◆') : spr(C.RULE_ICON[rid] || 'i_star', '', '★');
       const sub = relics[0] ? relics[0].name : sig ? `${P.name}: its signature` : party ? `${P.name}: ${P.doctrine.name}` : act === 'steel' ? 'Nerve' : '';
       // A stacked relic's line says what its count does; the rule's own one-copy explanation would disagree with it.
       const text = (relics[0] && relics[0].stacked ? relics[0].text : '') || ruleText || (sig ? sig.text : relics[0] ? relics[0].text : party ? P.doctrine.text : '');
@@ -3650,10 +3727,12 @@
         }
         resumeFight(); render(); return;
       }
-      case 'starts': page = 'starts'; modal = null; return render();
+      case 'starts': page = 'starts'; modal = null; render(); return $('#expedition-name').focus({ preventScroll: true });
       case 'begin': meta.startPick = id; return startRun(id);
       case 'wheel': return turnWheel(+id);
       case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
+      case 'expedition-details': case 'expedition-depth':
+        modal = { kind: act, id }; render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
       case 'wake-ok': return wakeDone();
       case 'forward': case 'action': {
         const aid = act === 'forward' ? 'forward' : id, A = Engine.ACTIONS[aid];
@@ -3744,7 +3823,15 @@
       case 'howto-sec': modal.sec = id; { const d = document.querySelector('#modal .rules-page'); if (d) d.scrollTop = 0; } return render();
       case 'depth-up': case 'depth-down': {
         const maxD = meta.depth || 0, d = Math.min(meta.depthPick || 0, maxD);
-        meta.depthPick = Math.max(0, Math.min(maxD, d + (act === 'depth-up' ? 1 : -1))); saveMeta(); SND.play('tick'); return render();
+        const next = Math.max(0, Math.min(maxD, d + (act === 'depth-up' ? 1 : -1)));
+        if (next === d) return;
+        const wasOnDepth = document.activeElement.closest('.wheel-depth');
+        meta.depthPick = next; saveMeta(); SND.play('tick'); render();
+        const step = $(`[data-act="${act}"]`);
+        if (wasOnDepth) (step.disabled ? $('[data-act="expedition-depth"]') : step).focus({ preventScroll: true });
+        else $('#expedition-name').focus({ preventScroll: true });
+        announceExpedition(`Depth ${next}.`);
+        return;
       }
       case 'quick': return quick(id);
       case 'title': return toTitle();
@@ -3754,7 +3841,7 @@
       case 'tab-back': tab = 'game'; hideTip(); return render();
       case 'relic': modal = { kind: 'relic', id }; return render();
       case 'sanity': modal = { kind: 'sanity' }; return render();
-      case 'close': modal = null; return render();
+      case 'close': return closeModal();
       case 'abandon': modal.confirm = true; return render();
       case 'abandon-yes': fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; ui = fresh(); return render();
       case 'cut-pick': modal = { kind: 'cut' }; return render();
@@ -3942,16 +4029,18 @@
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
   const FIXED_KEYS = {
     begin: 'Enter', continue: 'C', starts: 'N', quick: 'Q', howto: 'H', menu: 'M', tab: 'P', 'tab-back': 'Escape', shuffle: 'R', maskmode: 'G', start: 'F', lock: 'R', go: 'F',
+    'expedition-details': 'I', 'expedition-depth': 'V',
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'depth-down': '[', 'depth-up': ']', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
   const NUMBERED = ['admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-ask', 'read-pay', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
-  const KEY_LABEL = { Enter: '↵', Escape: 'Esc' };
+  const KEY_LABEL = { Enter: '↵', Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→' };
   function keyFor(el) {
     const act = el.dataset.act, id = el.dataset.id;
     if (el.dataset.k) return el.dataset.k;   // an action's own key (Engine.ACTIONS), set where it is drawn
+    if (act === 'wheel') return id === '-1' ? 'ArrowLeft' : 'ArrowRight';
     if ((act === 'reward' || act === 'recruit' || act === 'find') && id === '') return 'X';
     if (act === 'title') return page === 'starts' ? 'X' : 'T';
     return FIXED_KEYS[act] || null;
@@ -4019,7 +4108,12 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
     const typing = t && (t.tagName === 'SELECT' || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
-    if (e.key === 'Escape') { hideTip(); cancelAll(); if (!modal && page === 'starts') page = 'title'; render(); e.preventDefault(); return; }
+    if (e.key === 'Escape') {
+      e.preventDefault(); hideTip();
+      if (expeditionDialog()) return closeModal();
+      if (page === 'starts' && !modal) return toTitle();
+      cancelAll(); render(); return;
+    }
     if (typing) return;
     SND.unlock();
     // The lineup step: the arrows walk the chips (the lineup's row and the bench's), Enter or Space moves one across.
@@ -4053,7 +4147,7 @@
   function bind() {
     document.addEventListener('click', e => {
       if (pressed) { pressed = false; e.preventDefault(); return; }   // the click that ends a long press
-      if (e.target.id === 'modal') { modal = null; return render(); }   // a click outside a dialog closes it
+      if (e.target.id === 'modal') return closeModal();   // a click outside a dialog closes it
       if (ui.notePad && !e.target.closest('#notepad')) { ui.notePad = null; return render(); }   // a click outside the pad only closes it
       if (tipFrom && tipFrom.src === 'pin' && !e.target.closest('.rep-more')) hideTip();   // the report's list closes
       if (tapTip(e)) return;
@@ -4084,13 +4178,19 @@
     document.addEventListener('keydown', onKey);
     // A swipe across the expedition wheel turns it.
     let swipe = null;
-    document.addEventListener('touchstart', e => { swipe = e.target.closest('.wheel') && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+    document.addEventListener('touchstart', e => {
+      swipe = e.target.closest('.wheel-track') && !e.target.closest('button') && e.touches.length === 1
+        ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    }, { passive: true });
     document.addEventListener('touchend', e => {
-      if (!swipe || page !== 'starts') return;
+      if (!swipe || page !== 'starts' || modal) { swipe = null; return; }
       const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
       swipe = null;
-      if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) turnWheel(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) {
+        requestAnimationFrame(() => { if (page === 'starts' && !modal) turnWheel(dx < 0 ? 1 : -1); });
+      }
     }, { passive: true });
+    document.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
     bindTips();
     // Right-click on a hidden horror opens your note on it; anywhere else on the board it cancels whatever is half
     // done, as Escape does. A long press (touch) on a hidden horror opens the note too.

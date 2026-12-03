@@ -235,51 +235,131 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .menu-list .btn { width: 100%; min-height: 52px; font-size: 20px; }
 .meta-line { font-size: 15px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
 
-.starts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); width: 100%; text-align: left; }
-.start-card { display: flex; flex-direction: column; gap: 6px; }
-.start-card { position: relative; }
-.start-card.locked > * { filter: grayscale(.8) brightness(.6); }
-.start-card.locked::after { content: ''; position: absolute; right: 2px; top: -6px; width: 62px; height: 62px; background: var(--sk-seal) 0 0 / 62px 62px no-repeat; }
-.start-card .units { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset); }
-.start-card .btn { margin-top: auto; }
-.start-card .units .spr { width: 32px; height: 32px; }
-
-/* The expedition wheel: the chosen expedition in the middle, its neighbours to either side, smaller and darker the
- * farther round they are. A turn slides the cards in from the side it came from, in a few steps. */
-.screen-head.compact { margin-bottom: 8px; }
-.screen-head.compact h1 { font-size: 56px; }
-.wheel { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
-.wheel-arrow { flex: none; min-width: 52px; min-height: 72px; padding: 0 6px; }
-.wheel-arrow .spr { width: 32px; height: 32px; }
-.wheel-track { flex: 0 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
-.wheel-card { text-align: left; }
-.wheel-card.pos0 { flex: none; width: min(420px, 100%); min-height: 460px; z-index: 2; }
-.wheel-card.pos0 .units .spr { width: 40px; height: 40px; }
-.wheel-card.side-card { flex: none; width: 170px; cursor: pointer; opacity: .62; filter: brightness(.8); }
-.wheel-card.side-card h2 { font-size: 20px; }
-.wheel-card.side-card .units .spr { width: 24px; height: 24px; }
-.wheel-card.side-card:hover { opacity: .9; filter: none; transform: translateY(-2px); }
-.wheel-card.side-card { min-height: 300px; }
-.wheel-card.pos-2, .wheel-card.pos2 { width: 130px; min-height: 240px; opacity: .35; filter: brightness(.6); }
-.wheel-card.pos-2 .units, .wheel-card.pos2 .units { display: none; }
-.wheel-card.side-card.locked::after { width: 40px; height: 40px; background-size: 40px 40px; }
-.wheel-track.spin-r > .wheel-card { animation: wheel-r calc(var(--tick) * 3) steps(3); }
-.wheel-track.spin-l > .wheel-card { animation: wheel-l calc(var(--tick) * 3) steps(3); }
-@keyframes wheel-r { from { transform: translateX(48px); } }
-@keyframes wheel-l { from { transform: translateX(-48px); } }
-.wheel-dots { display: flex; justify-content: center; gap: 8px; margin: 12px 0; }
-.wheel-dot { width: 10px; height: 10px; background: #3d3150; box-shadow: 0 2px 0 var(--void); }
-.wheel-dot.on { background: var(--brass-l); }
-.wheel-dot.locked:not(.on) { background: #241d30; }
-.lock-line { margin-top: auto !important; }
-@media (max-width: 1180px) { .wheel-card.pos-2, .wheel-card.pos2 { display: none; } }
-@media (max-width: 760px) {
-  .wheel-card.side-card { display: none; }
-  .wheel-card.pos0 { min-height: 0; }
-  .wheel-arrow { min-width: 40px; }
-  .wheel { gap: 4px; }
+/* Expedition wheel: a party waiting at the service stair. */
+.expedition-select { --wheel-turn: 270ms; --wheel-scene: 2.6s; --wheel-idle: 4s; padding-top: clamp(8px, 3vh, 36px); }
+.expedition-select .screen-head { margin: 0 0 22px; }
+.expedition-select .screen-head h1 { font-size: clamp(36px, 7vw, 64px); }
+.wheel { touch-action: pan-y; }
+.wheel-track { display: grid; grid-template-columns: minmax(0, 160px) minmax(0, 512px) minmax(0, 160px); align-items: center; justify-content: center; gap: 14px; }
+.wheel-card {
+  position: relative; z-index: 1; padding: 0; text-align: center;
+  box-shadow: 0 8px 0 #07060b, 0 16px 0 #07060b70;
 }
-@media (prefers-reduced-motion: reduce) { .wheel-track > .wheel-card { animation: none !important; } }
+.wheel-stage { position: relative; display: grid; place-items: end center; overflow: hidden; min-height: 216px; background: #100d16; }
+.wheel-scenery {
+  position: absolute; inset: 0;
+  background: var(--sk-title-0) 50% 100% / 352px 216px no-repeat;
+  animation: wheel-candles var(--wheel-scene) steps(1) infinite;
+}
+@keyframes wheel-candles {
+  18%, 72% { background-image: var(--sk-title-1); }
+  35%, 58% { background-image: var(--sk-title-2); }
+  48%, 89% { background-image: var(--sk-title-0); }
+}
+.wheel-floor {
+  position: absolute; inset: auto 0 0; height: 50px;
+  background: var(--sk-tex-chart) 0 0 / 128px 128px;
+  border-top: 2px solid #524032; box-shadow: inset 0 4px 0 #110d14, inset 0 -4px 0 #110d14;
+}
+.wheel-figures { display: flex; align-items: end; justify-content: center; position: relative; margin-bottom: 12px; }
+.wheel-figure { --figure: 96px; --lean: -2px; position: relative; display: block; width: var(--figure); height: calc(var(--figure) + 12px); }
+.wheel-figures .wheel-figure:nth-child(2) { --figure: 128px; --lean: 2px; z-index: 1; margin: 0 -16px -8px; }
+.wheel-figures .wheel-figure:nth-child(3) { --lean: 0; }
+.wheel-figure > .spr { position: absolute; inset: auto 0 10px; width: 100%; height: auto; }
+.wheel-figure > .psh, .wheel-figure > .pb { position: absolute; background: no-repeat center / 100% 100%; }
+.wheel-figure > .psh { inset: auto 2% 0 10%; height: 16px; background-image: var(--sk-pshadow); }
+.wheel-figure > .pb { inset: auto 16% 1px; height: 22px; background-image: var(--sk-base-you); }
+.wheel-figures .spr { animation: wheel-idle var(--wheel-idle) steps(1) -600ms infinite; }
+.wheel-figures .wheel-figure:nth-child(2) .spr { animation-duration: calc(var(--wheel-idle) * 1.2); animation-delay: -2300ms; }
+.wheel-figures .wheel-figure:nth-child(3) .spr { animation-duration: calc(var(--wheel-idle) * .86); animation-delay: -1200ms; }
+@keyframes wheel-idle {
+  0%, 39%, 83%, 100% { translate: 0 0; }
+  26%, 73% { translate: 0 -2px; }
+  51%, 65% { translate: var(--lean) -2px; }
+  57% { translate: var(--lean) -4px; }
+}
+.wheel-copy { padding: 12px 10px 8px; background: var(--sk-tex-velvet) repeat; border-top: 2px solid #735337; }
+.wheel-copy h2 { margin: 0; font-size: clamp(29px, 4.8vw, 46px); }
+.wheel-copy h2:focus { outline: none; }
+.wheel-copy p { margin: 5px 0 0; color: var(--muted); }
+.wheel-actions { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 8px 12px; background: var(--sk-tex-velvet) repeat; }
+.wheel-actions [data-act="begin"] { min-width: 136px; }
+.wheel-lock { color: var(--brass-l); margin: 0; font-size: 18px; }
+.wheel-card.locked .wheel-figures, .wheel-preview.locked .wheel-figure { filter: grayscale(.8) brightness(.68); }
+.wheel-card.locked .wheel-stage::after, .wheel-preview.locked::after {
+  content: ''; position: absolute; top: 4px; right: 4px; width: 44px; height: 44px;
+  background: var(--sk-seal) center / contain no-repeat; pointer-events: none;
+}
+.wheel-preview {
+  position: relative; display: grid; justify-items: center; align-items: center; align-content: center; gap: 6px;
+  min-height: 170px; cursor: pointer; color: var(--muted); text-align: center;
+  box-shadow: 0 6px 0 #07060b; transition: transform 150ms ease-out, color 150ms ease-out;
+}
+.wheel-preview .wheel-figure { --figure: 64px; }
+.wheel-preview > span:last-child { font: 400 24px/1 var(--title); }
+.wheel-preview:hover, .wheel-preview:focus-visible { color: var(--brass-l); transform: translateY(-4px); }
+.wheel-preview:focus-visible, .wheel-stop:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
+.wheel-preview.locked::after { width: 32px; height: 32px; }
+.wheel-track.spin-r { --wheel-slide: 26px; }
+.wheel-track.spin-l { --wheel-slide: -26px; }
+.wheel-track:is(.spin-l, .spin-r) .wheel-card { animation: wheel-settle var(--wheel-turn) cubic-bezier(.2, .8, .35, 1); }
+.wheel-track:is(.spin-l, .spin-r) .wheel-figures { animation: wheel-settle var(--wheel-turn) cubic-bezier(.2, .78, .42, 1.15); --wheel-lift: -10px; }
+@keyframes wheel-settle { from { transform: translate(var(--wheel-slide), var(--wheel-lift, 0)); } }
+.wheel-nav, .wheel-footer, .wheel-depth { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.wheel-nav { margin-top: 18px; }
+.wheel-footer { flex-wrap: wrap; margin-top: 6px; }
+.wheel-arrow { min-width: 44px; min-height: 44px; padding: 0 3px; gap: 0; }
+.wheel-arrow .spr { width: 24px; height: 24px; }
+.wheel-arrow .hk { min-width: 0; }
+.wheel-stops { display: flex; }
+.wheel-stop {
+  display: grid; place-items: center; width: clamp(24px, 6.7vw, 32px); height: 44px;
+  padding: 0; border: 0; background: none; cursor: pointer;
+}
+.wheel-stop::before {
+  content: ''; width: 10px; height: 10px; background: #766f82;
+  box-shadow: inset 0 2px 0 #93899f, 0 2px 0 var(--void);
+}
+.wheel-stop.locked::before { width: 8px; height: 8px; background: none; border: 1px solid #93899f; box-shadow: none; }
+.wheel-stop:hover::before, .wheel-stop[aria-current="true"]::before { background: var(--brass); box-shadow: inset 0 2px 0 var(--brass-l), 0 2px 0 var(--void); }
+.wheel-stop[aria-current="true"]::before { width: 14px; height: 14px; }
+.wheel-stop[aria-current="true"].locked::before { background: none; border: 2px solid var(--brass-l); box-shadow: 0 2px 0 var(--void); }
+.expedition-dialog h2:focus { outline: none; }
+.expedition-brief { display: grid; gap: 8px; margin: 0; }
+.expedition-brief dt { color: var(--p-bad); }
+.expedition-brief dd { margin: 0; }
+.expedition-supplies { border-top: 2px solid #a08f6a; margin: 12px 0 0; padding-top: 8px; }
+.expedition-roster { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 4px 0 12px; padding: 0; }
+.expedition-roster .spr { display: block; width: 32px; height: 32px; }
+body.anim-quick .expedition-select { --wheel-turn: 135ms; --wheel-scene: 1.3s; --wheel-idle: 2s; }
+body.anim-off .enter > .expedition-select, body.anim-off .expedition-select *,
+body.anim-off .wheel-track .wheel-card, body.anim-off .wheel-track .wheel-figures,
+body.anim-off .modal > .expedition-dialog { animation: none; transition: none; }
+body.anim-off .wheel-figure > .spr.f1 { display: block; }
+body.anim-off .wheel-figure > .spr.f2 { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wheel-preview { transition: none; }
+  .wheel-figure > .spr.f1 { display: block; }
+  .wheel-figure > .spr.f2 { display: none; }
+}
+@media (max-width: 680px) {
+  .wheel-track { grid-template-columns: minmax(0, 512px); }
+  .wheel-preview { display: none; }
+}
+@media (max-width: 420px) {
+  .expedition-select .screen-head { margin-bottom: 14px; }
+  .wheel-stage { min-height: 190px; }
+  .wheel-figure { --figure: 64px; }
+  .wheel-figures .wheel-figure:nth-child(2) { --figure: 96px; margin-inline: -8px; }
+  .wheel-lock { flex-basis: 100%; }
+}
+@media (max-width: 360px) {
+  .expedition-select .screen-head h1 { font-size: 30px; }
+  .wheel-stage { min-height: 174px; }
+  .wheel-nav { margin-top: 14px; }
+  .wheel-actions .btn { padding-inline: 4px; font-size: 18px; }
+  .wheel-actions [data-act="begin"] { min-width: 0; }
+}
 
 /* ---------- Map: a dark survey chart ---------- */
 .map-wrap { display: grid; gap: 10px; grid-template-areas: "map" "side"; grid-template-columns: minmax(0, 1fr); }
@@ -355,6 +435,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .fight-id .tile .spr { width: 28px; height: 28px; margin: -2px 0 0 -2px; }
 .fight-acts .acts { min-width: 0; flex-wrap: wrap; gap: 6px; }
 .fight-acts .acts .btn { min-height: 40px; flex: 1 1 auto; }
+.fight-acts .acts .btn .spr { flex: none; }
 /* A master's rules (or the horrors' doctrine), each behind a broken red seal. */
 .fight-rules {
   margin: 0; padding: 4px 6px; list-style: none; display: grid; gap: 2px; font-size: 15px; line-height: 1.25; color: var(--ink);
@@ -848,11 +929,6 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 
 /* Depth: the harder descents that open after coming back up */
 .depth-tag { font: 400 15px/1 var(--px); color: var(--glow); margin-left: 6px; letter-spacing: .1em; text-transform: uppercase; vertical-align: middle; }
-.depth-box { max-width: 560px; margin: 0 auto 14px; }
-.depth-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.depth-head h2 { margin: 0; }
-.depth-rules { margin: 8px 0; padding-left: 22px; }
-.depth-rules li { margin: 2px 0; }
 
 /* Rules lists and the rank ladder */
 .rules { margin: 6px 0 8px; padding-left: 0; list-style: none; }
@@ -884,8 +960,6 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .howto-ranks td:last-child { color: var(--p-muted); }
 .howto-ranks th:last-child, .howto-ranks td:last-child { text-align: left; }
 
-.party-short { font-size: 20px; margin: 2px 0 6px; color: var(--ink); }
-.start-card p { margin: 6px 0; }
 
 /* Details cards: point at (or focus) a piece, a rank or an offer. A catalogue card. */
 .tooltip {
@@ -1087,9 +1161,6 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 }
 @media (max-width: 699px) { .fight-id .turn { flex-wrap: wrap; row-gap: 2px; white-space: normal; } }
 @media (max-width: 640px) {
-  .screen-head.compact h1 { font-size: 40px; }
-  .wheel-arrow { min-width: 36px; padding: 0 2px; }
-  .wheel-card.pos0 .units .spr { width: 32px; height: 32px; }
 }
 /* The Tips page: each subject a short entry. */
 .howto-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 6px; }

@@ -7,12 +7,114 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
+const { pathToFileURL } = require('node:url');
 const Run = require('../js/run.js');
 
 let chromium = null;
 try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
 
-const ROOT = path.join(__dirname, '..');
+const GAME_URL = process.env.STRATEGO_TEST_URL || pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+const C = require('../js/content.js');
+const FACTION_ACTIONS = {
+  grandarmy: { deploy: { order: 'orders' }, battle: { forward: 'forward', steel: 'steel' } },
+  dig: { deploy: { laymode: 'lay' }, battle: { 'sig:demolish': 'demolish', 'sig:shaft': 'shaft' } },
+  burglars: { battle: { sleight: 'sleight', 'sig:jemmy': 'jemmy' } },
+  order: { battle: { raise: 'raise', 'sig:hymn': 'hymn' } },
+  kennel: { battle: { 'sig:whistle': 'whistle' } },
+  asylum: { battle: { 'sig:restraint': 'restraint' } },
+  works: { battle: { 'sig:overhaul': 'overhaul' } },
+};
+test('faction actions each have their own valid sprite', () => {
+  const { FD } = require('../js/art-icons.js');
+  const drawings = new Set();
+  for (const phases of Object.values(FACTION_ACTIONS)) {
+    for (const actions of Object.values(phases)) {
+      for (const rule of Object.values(actions)) {
+        const icon = C.RULE_ICON[rule];
+        const entry = FD.SpriteData[icon];
+        assert.ok(entry, `${rule}: registered sprite`);
+        assert.equal(entry.rows.length, entry.h, icon);
+        assert.ok(entry.rows.every(row => row.length === entry.w && [...row].every(ch => ch === '.' || entry.pal[ch])), icon);
+        const drawing = entry.rows.join('');
+        assert.ok(!drawings.has(drawing), `${rule}: distinct drawing`);
+        drawings.add(drawing);
+      }
+    }
+  }
+});
+
+async function checkFactionActions(page, actions) {
+  for (const [key, rule] of Object.entries(actions || {})) {
+    const [act, id] = key.split(':');
+    const button = `.fight-acts [data-act="${act}"]${id ? `[data-id="${id}"]` : ''}`;
+    const url = await page.evaluate(icon => FD.Sprites.url(icon), C.RULE_ICON[rule]);
+    assert.ok(url, `${rule}: renders a sprite`);
+    assert.equal(await page.locator(button + ' img.spr').getAttribute('src'), url, `${rule}: action displays its own art`);
+  }
+}
+
+test('the expedition wheel keeps locked choices, details and navigation usable on desktop and touch', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="starts"]').click();
+    const name = page.locator('#expedition-name');
+    const setOut = page.locator('[data-act="begin"]');
+    assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
+    assert.equal(await page.locator('.wheel-card .wheel-figure').count(), 3);
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await name.textContent(), C.STARTS.works.name);
+    assert.match(await page.locator('.wheel-lock').textContent(), /unlock/);
+    await page.keyboard.press('Enter');
+    assert.equal(await setOut.count(), 0);
+    await page.keyboard.press('I');
+    const modal = page.getByRole('dialog', { name: C.STARTS.works.name });
+    assert.ok(await modal.isVisible());
+    assert.ok(await page.locator('#screen').evaluate(el => el.inert));
+    assert.equal(await modal.locator('.expedition-roster li').count(), C.STARTS.works.units.length);
+    assert.match(await modal.textContent(), /Overhaul/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator(':focus').getAttribute('data-act'), 'expedition-details');
+    await page.locator('.wheel-preview').last().click();
+    assert.equal(await name.textContent(), C.STARTS.grandarmy.name);
+    await page.keyboard.press('D');
+    assert.equal(await name.textContent(), C.STARTS.dig.name);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).startId), 'dig');
+    assert.deepEqual(errors, []);
+
+    const phone = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    await phone.addInitScript(() => localStorage.setItem('facedown.meta', JSON.stringify({ bestAct: 6, wins: 1, depth: 2 })));
+    await phone.goto(GAME_URL);
+    await phone.locator('[data-act="starts"]').tap();
+    const wheel = phone.locator('.wheel');
+    assert.equal(await phone.locator('.wheel-preview').first().isVisible(), false);
+    assert.ok(await wheel.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await wheel.locator('.wheel-track').evaluate(target => {
+      const point = x => new Touch({ identifier: 0, target, clientX: x, clientY: 200 });
+      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [point(250)] }));
+      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [point(100)] }));
+    });
+    await phone.getByRole('heading', { name: C.STARTS.dig.name }).waitFor();
+    assert.equal(await phone.locator('.wheel-figures .spr').first().evaluate(el => getComputedStyle(el).animationName), 'none');
+    await phone.getByRole('button', { name: C.STARTS.works.name }).tap();
+    assert.equal(await phone.locator('#expedition-name').textContent(), C.STARTS.works.name);
+    await phone.getByRole('button', { name: 'Deeper' }).tap();
+    await phone.getByRole('button', { name: 'Depth 1 rules' }).tap();
+    assert.equal(await phone.getByRole('dialog').locator('ol li').count(), 1);
+    await phone.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
+    await phone.locator('[data-act="begin"]').tap();
+    const run = await phone.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
+    assert.equal(run.startId, 'works');
+    assert.equal(run.depth, 1);
+  } finally { await browser.close(); }
+});
+
 function fightRun(relics) {
   for (let seed = 2; seed < 60; seed++) {
     const run = Run.newRun({ seed, start: 'grandarmy' });
@@ -40,7 +142,7 @@ test('the fight screen renders and starts with every action relic held, and the 
       const errs = [];
       page.on('pageerror', e => errs.push(e.message));
       page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-      await page.goto('file://' + path.join(ROOT, 'index.html'));
+      await page.goto(GAME_URL);
       await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), fightRun(relics));
       await page.reload();
       await page.click('[data-act="continue"]');
@@ -60,7 +162,6 @@ test('every expedition’s fight renders and starts with stacked relics and both
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
-  const C = require('../js/content.js');
   try {
     for (const start of Object.keys(C.STARTS).filter(k => C.STARTS[k].signature)) {
       const run = Run.newRun({ seed: 11, start });
@@ -75,13 +176,15 @@ test('every expedition’s fight renders and starts with stacked relics and both
         const errs = [];
         page.on('pageerror', e => errs.push(e.message));
         page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-        await page.goto('file://' + path.join(ROOT, 'index.html'));
+        await page.goto(GAME_URL);
         await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), run);
         await page.reload();
         await page.click('[data-act="continue"]');
         await page.waitForSelector('[data-act="start"]', { timeout: 5000 });
+        await checkFactionActions(page, FACTION_ACTIONS[start].deploy);
         await page.click('[data-act="start"]');
         await page.waitForTimeout(250);
+        await checkFactionActions(page, FACTION_ACTIONS[start].battle);
         const sig = C.STARTS[start].signature;
         const shown = await page.$$eval('[data-act]', (els, nm) => els.some(e => (e.textContent || '').indexOf(nm) >= 0), sig.name);
         assert.ok(shown, `${start}: ${sig.name} on the screen`);

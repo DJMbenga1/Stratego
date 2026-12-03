@@ -2,6 +2,99 @@
 (function (root) {
   const FD = root.FD = root.FD || {};
   const D = FD.SpriteData = FD.SpriteData || {};
+  // Expedition actions: individual silhouettes on the fight's violet enamel buttons.
+  const actionPalette = {
+    w: '#f4eed8', s: '#9aa0ad', S: '#50576a', y: '#f0d98c', b: '#c89c48', B: '#76542a',
+    r: '#b6414b', R: '#732938', a: '#7ec9bf', A: '#367a80', v: '#dab4ec', V: '#9060a8',
+  };
+  const actionIcons = {
+    // A regimental pennant.
+    forward: [
+      '..y.........', '..yrrrrrrr..', '..yrrrrrR...', '..yrrrR.....',
+      '..yrrrrrR...', '..bRRRRRRR..', '..b.........', '..b.........',
+      '..b.........', '..b.........', '.BBB........', '............',
+    ],
+    // A braced breastplate.
+    steel: [
+      '...s....s...', '..sws..sws..', '.swwsssswwS.', '.wswwwwwwsS.',
+      '..swwwwwwS..', '..sswsswsS..', '..sswwwwsS..', '..swwwwssS..',
+      '..swssssSS..', '..swwsssSS..', '..SSSSSSSS..', '............',
+    ],
+    // Folded dispatch with a wax seal.
+    orders: [
+      '............', '.wwwwwwwwws.', '.wsssssssws.', '.wswwwwwsws.',
+      '.wswwwwwsws.', '.wsswwwssws.', '.wwwswswwws.', '.wwwwrwwwws.',
+      '.wwwrrRwwws.', '.sssrRRssss.', '....R.R.....', '............',
+    ],
+    // A run of brickwork with gaps between the courses.
+    lay: [
+      '............', '............', '.rrrr.rrrr..', '.rrrR.rrrR..',
+      '............', '.rr.rrrr.rr.', '.rR.rrrR.rR.', '............',
+      '.rrrr.rrrr..', '.rrrR.rrrR..', '............', '............',
+    ],
+    // Pick and shovel crossed at the hafts.
+    demolish: [
+      '....sss.....', '...swwss....', '..ss.bsS....', '..s..bBs..w.',
+      '.....BB..ws.', '......B.ss..', '......BBs...', '.....BBb....',
+      '....BB.bB...', '...BB...BB..', '..BB.....BB.', '............',
+    ],
+    // A ladder descending between the stones.
+    shaft: [
+      '..ss....ss..', '.sS.bbb..Ss.', 'sS..b.b...Ss', 'sS..bbb...Ss',
+      'sS..b.b...Ss', 'sS..bbb...Ss', 'sS..b.b...Ss', 'sS..bbb...Ss',
+      '.aA.b.b.AAa.', 'AAaaAAAaaAAA', '.AAAAAAaAA..', '............',
+    ],
+    // Two slipped playing cards.
+    sleight: [
+      '............', '....ssssss..', '....ssrrss..', '..wwwwwrss..',
+      '..wwvwwsss..', '..wvvVwsss..', '..wwVwwsss..', '..wwwwws....',
+      '..wwwwws....', '..ssssss....', '............', '............',
+    ],
+    // A crowbar with a hooked, split end.
+    jemmy: [
+      '......swss..', '.....sws.Ss.', '....sws...S.', '....ws......',
+      '...ws.......', '...ws.......', '..ws........', '..ws........',
+      '.ws.........', '.ws.........', '.sS.........', '............',
+    ],
+    // Two voices drawn as linked notes.
+    hymn: [
+      '........vV..', '....vvvvvV..', '....vVVVvV..', '....v...vV..',
+      '....v...vV..', '....v.vvvV..', '..vvv.vvvV..', '..vvV..VV...',
+      '...VV.......', '............', '............', '............',
+    ],
+    // The tide lifting a hand.
+    raise: [
+      '....w.......', '....w.w.....', '....w.w.w...', '..w.w.w.w...',
+      '..s.w.w.w...', '..swwwwws...', '...wwwwws...', 'A...wwss...A',
+      'aAA.wwss.AAa', '.AAAAaaaAAA.', '..AAaAAAAA..', '............',
+    ],
+    // A brass dog whistle and its call.
+    whistle: [
+      '.......y....', '.......y.y..', '.........y..', '......y.....',
+      '..bbbbbb....', '.byyyyby..b.', '.byyBbbbybb.', '.byyybbbBbb.',
+      '..bbbbbBB...', '...BBB......', '............', '............',
+    ],
+    // Buckled restraint straps.
+    restraint: [
+      '............', '..BB........', '..bB..BBBB..', '.bbbbbyyBb..',
+      '.bBbbby.Bb..', '.bBbbbyyBb..', '..bB....bB..', '..bB....bB..',
+      '..BBbbbbbbb.', '..ByybbBbbB.', '..BBBBBBBBB.', '............',
+    ],
+    // A spanner over a new shower of sparks.
+    overhaul: [
+      '.......ss.ss', '...y...ws.ws', '...y...wwwws', '.yybyy..wws.',
+      '...y...wws..', '...y..wws...', '.....wws....', '....wws...b.',
+      '...wws...byb', '..wws.....b.', '..sS........', '............',
+    ],
+  };
+  for (const [id, rows] of Object.entries(actionIcons)) {
+    const blank = '................';
+    D['act_' + id] = {
+      w: 16, h: 16, outline: '#07060b', pal: actionPalette,
+      rows: [blank, blank, ...rows.map(row => '..' + row + '..'), blank, blank],
+    };
+  }
+
   // The Reading Room's ash, brass and violet icons are drawn at two CSS pixels per pixel.
   const readingPalette = { h: '#e1d1a6', a: '#aa9275', y: '#c5a157', Y: '#826333', d: '#6b4730', D: '#392927',
     H: '#ede2ff', v: '#ab81b0', V: '#69466e', k: '#21172b', b: '#78674d' };
