@@ -193,7 +193,7 @@
     // so the pieces still on the board are not told what was bought.
     for (let i = 0; i < (view.sales || 0); i++) pieces.push({ id: '~sale' + i, owner: opp, alive: true, revealed: false, type: null, moved: false, movedFar: false, far: 0, steps: 0 });
     return deduce(pieces, view.armies[opp], view.facts,
-      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(Engine.modsWithNails(view, opp)), shownMay: shownMayOf(view.mods[opp]), staticSteps: Engine.staticSteps(view.mods[opp]), ruled: view.ruled || null }, opts || {}));
+      Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]), shownMay: shownMayOf(view.mods[opp]), staticSteps: Engine.staticSteps(view.mods[opp]), ruled: view.ruled || null }, opts || {}));
   }
   /* What a face known from the start may hide, by the other side's public rules (False Colors: a trap). */
   function shownMayOf(mods) { return mods && mods.falseColors ? ['mine'] : []; }

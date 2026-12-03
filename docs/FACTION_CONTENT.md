@@ -58,7 +58,7 @@ Every new rule or action needs: a `RULE_NAMES` entry, a `FIRED` line (one senten
 | Buying a piece for the fight | the Burglars: 40 silver, hidden, gone after the fight; twice at 100 |
 | Stacking a square | the Kennel, at 12 dogs (three) and 16 (five): an attack kills only the top |
 | Remembered ranks | the Grand Army: the second veteran kill of a kind starts that kind face up next fight |
-| A relic nailed to a wall | the Dig: that fight, the relic's rules hold only beside the nail |
+| A burrow between two walls | the Dig: a 3 cuts a mouth, then a second; either side may step through |
 | A coupled train | the Works, at four engines: the front's one step along the line pulls the cars |
 
 Still unused, and open to whoever fits: **trading information with the horrors** (giving something away to learn something), **timing and the turn limit**, **the Volume itself** (moving it, guarding it, decoys), **the map** (route choices, rooms only one expedition can enter), **the horrors' setup** (forcing or reading it), **morale** (pieces that falter or rally).

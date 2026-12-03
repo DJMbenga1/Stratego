@@ -1507,10 +1507,10 @@
       text: 'The town’s Antiquarian Society, digging under its own library, with hired navvies and terriers for the burrows.',
       names: { warlord: 'Navvy', captain: 'Foreman', colonel: 'Ganger', major: 'Pitman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Jackdaw', assassin: 'Rat', martyr: 'Exploder', mine: 'Open Shaft' },
       animals: ['runner', 'seer', 'assassin'],
-      doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Twice a fight, a 3 digs out shelving beside it (and is revealed). Before each fight, move two walls. Nail one relic to a wall: that fight, its rules hold only for your pieces beside that square.' },
+      doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Twice a fight, a 3 digs out shelving beside it (and is revealed). Before each fight, move two walls. A 3, instead of moving, opens a mouth on shelving or water beside it (it is revealed). The second mouth joins the two: a piece that steps into one comes out the far side of the other. Either side may.' },
       signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Tunnel from one wall or water tile to another. Pick a piece beside the entrance, then a highlighted empty square at the far end. Uses your turn, once per fight.' },
       track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. A relic from 1 win in 3, and from every elite and master.' },
-      mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2, nail: true}, run: { finds: 0.34, findsSure: true , buried: 2},
+      mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2, burrow: true}, run: { finds: 0.34, findsSure: true , buried: 2},
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
     burglars: { name: 'The Burglars’ Crew', unlock: { floor: 2 }, short: 'Cracksmen who lie about every face.', cap: 11,
       text: 'Cracksmen off the Boston boats, paid to carry the book back out.',
@@ -1918,11 +1918,11 @@
   Object.assign(RULE_NAMES, {
     pinningFire: 'Pinning Fire', breakthrough: 'Breakthrough', chain: 'Chain of Command',
     humanWave: 'Human Wave', professionalArmy: 'Professional Army', armyWithdraw: 'Professional Army', stay: 'Stay',
-    seize: 'Seize', tidepool: 'Flood', buyoff: 'Buy', memory: 'Veterans’ memory', nail: 'Nail', couple: 'Couple', train: 'The train',
+    seize: 'Seize', tidepool: 'Flood', buyoff: 'Buy', memory: 'Veterans’ memory', burrow: 'Burrow', couple: 'Couple', train: 'The train',
   });
   Object.assign(RULE_ICON, {
     pinningFire: 'r_pin', breakthrough: 'r_break', chain: 'r_chain', humanWave: 'r_wave', professionalArmy: 'r_army', armyWithdraw: 'r_army', stay: 'r_break',
-    seize: 'i_sanity', tidepool: 'i_rite', buyoff: 'i_silver', memory: 'i_star', nail: 'act_shaft', couple: 'i_gear', train: 'i_gear',
+    seize: 'i_sanity', tidepool: 'i_rite', buyoff: 'i_silver', memory: 'i_star', burrow: 'act_shaft', couple: 'i_gear', train: 'i_gear',
   });
   const RULE_TIPS = {
     pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
@@ -2006,6 +2006,12 @@
         : `The Leaf betrays ${whose(e.side, o)} ${nm(g, e.ids[0])}: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
       demolish: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} ${nm(g, e.ids[0])} knocks down the shelving on ${g ? Engine.squareName(g, e.data.at[0], e.data.at[1]) : 'its side'}: the way is open.`,
       shaft: (e, o, g) => e.side === o ? `The Shaft: your ${nm(g, e.ids[0])} drops under the floor and comes up on ${g ? Engine.squareName(g, e.data.to[0], e.data.to[1]) : 'the far side'}.` : 'The Shaft: one of their pieces drops under the floor and comes up elsewhere.',
+      burrow: (e, o, g) => {
+        const at = g && e.data && e.data.at ? Engine.squareName(g, e.data.at[0], e.data.at[1]) : 'the wall';
+        return e.data && e.data.kind === 'join'
+          ? (e.side === o ? `Burrow: the second mouth is on ${at}. The two are joined. Either side may step through.` : `Burrow: the mouths are joined. Either side may step through.`)
+          : (e.side === o ? `Burrow: your ${nm(g, e.ids[0])} opens a mouth on ${at}. It waits for the second.` : `Burrow: they open a mouth on ${at}.`);
+      },
       jemmy: (e, o, g) => e.data.kind === 'peek' ? `The Jemmy: your ${nm(g, e.ids[0])} peeks. The horror beside it is ${typeWord('enemy', e.data.type)}.` : e.side === o ? 'The Jemmy: the horrors know a lock was picked, not where.' : 'The Jemmy: somewhere a lock is picked. They know one of yours, and not which.',
       hymn: (e, o, g) => `The Hymn: ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.gone)} is sung into ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.from)}, which rises: ${typeWord(e.side, e.data.to)} for this fight.`,
       whistle: (e, o) => `The Whistle: ${e.data.n} ${e.data.n === 1 ? 'dog comes' : 'dogs come'} to heel.`,

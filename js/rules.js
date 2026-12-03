@@ -2689,22 +2689,29 @@
       },
     });
 
-    // The Dig: before the fight, nail a relic to a wall. Its fight rules then hold only beside that square.
+    // The Dig's burrow: during the fight, a 3 beside shelving or water (never an Eye, never a barricade) opens a
+    // mouth there, instead of moving, and is revealed. The second mouth joins the two. A piece that steps into one
+    // comes out the far side of the other. Either side may, so the mouths are public.
+    const mouthSq = (v, r, c) => lakeNotEye(v, r, c) && !Engine.barricades(v).some(([br, bc]) => br === r && bc === c)
+      && !(v.burrow || []).some(([br, bc]) => br === r && bc === c);
     defineAction({
-      id: 'nail', key: 'L', kind: 'deploy', uses: m => (m.nail ? 1 : 0),
-      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].nail,
-      targets(view) {
+      id: 'burrow', key: 'L', kind: 'turn', uses: m => (m.burrow ? 2 : 0),
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].burrow || 0) > 0 && (view.burrow || []).length < 2,
+      targets(view, side) {
         const out = [];
-        for (let r = 0; r < view.rows; r++) for (let c = 0; c < view.cols; c++) {
-          if (!Engine.isLake(view, r, c)) continue;
-          if ((view.eyes || []).some(([er, ec]) => er === r && ec === c)) continue;
-          out.push({ r, c });
-        }
+        for (const p of mine(view, side).filter(q => q.type === 'sapper').sort((a, b) => (a.id < b.id ? -1 : 1)))
+          for (const [dr, dc] of Engine.DIRS) if (mouthSq(view, p.r + dr, p.c + dc)) out.push({ by: p.id, r: p.r + dr, c: p.c + dc });
         return out;
       },
-      apply(s, side, t) {
-        if (!s.nailPick) return false;
-        return Engine.takeNail(s, side, { id: s.nailPick.id, r: t.r, c: t.c, mods: s.nailPick.mods });
+      apply(s, side, t, fx) {
+        const p = Engine.byId(s, t.by);
+        if (!p || p.type !== 'sapper') return false;
+        s.burrow = s.burrow || [];
+        if (s.burrow.length >= 2 || s.burrow.some(([r, c]) => r === t.r && c === t.c)) return false;
+        fx.reveal(p.id, 'act');
+        s.burrow.push([t.r, t.c]);
+        fx.spend(side, 'burrow');
+        return { ids: [p.id], data: { kind: s.burrow.length === 1 ? 'open' : 'join', at: [t.r, t.c], n: s.burrow.length } };
       },
     });
 

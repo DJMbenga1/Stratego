@@ -377,7 +377,7 @@ function playExpedition(id, seed) {
   const used = {};
   let bad = null, plies = 0;
   const look = ev => (!ev ? 'an action the view offered was refused' : ev.fired.some(e => e.data.tooDeep) ? 'chained too deep' : notesTrue(s) || (plies % 3 === 0 ? marksTrue(s) : null));
-  const SIG = ['demolish', 'shaft', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'sleight', 'raise', 'forward', 'seize', 'buyoff'];
+  const SIG = ['demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'sleight', 'raise', 'forward', 'seize', 'buyoff'];
   while (s.phase === 'battle' && plies++ < 300 && !bad) {
     const side = s.turn;
     if (side === 'player') {
@@ -733,27 +733,33 @@ test('The second time a veteran destroys a kind of horror, that kind starts face
   assert.equal(byId(s2, 'e1').revealed, false);
 });
 
-test('A nailed relic holds only for pieces beside its wall', () => {
-  const lakes = [[3, 1]];
-  const s = hand([['major', 4, 1], ['major', 5, 5], ['assassin', 3, 2], ['assassin', 6, 6], ['banner', 7, 7]], [['major', 4, 2], ['major', 4, 5], ['banner', 0, 0]], { player: { tiesWin: 1, softShoes: 1, nail: true } }, { lakes });
-  s.phase = 'deploy';
-  s.nailPick = { id: 'medal', mods: { tiesWin: 1, softShoes: 1 } };
-  assert.equal(Engine.deployAction(s, 'player', 'nail', { r: 3, c: 1 }), true);
-  assert.equal(s.mods.player.tiesWin, 0);
-  assert.equal(s.mods.player.softShoes, 0);
-  s.phase = 'battle';
-  show(s, 'p0'); show(s, 'e0'); show(s, 'p1'); show(s, 'e1');
-  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 2 });
-  assert.equal(byId(s, 'p0').alive, true, 'beside the nail, the tie is yours');
-  assert.equal(byId(s, 'e0').alive, false);
+test('A 3 cuts a burrow during the fight, and either side comes out the far side of the other mouth', () => {
+  const s = hand(
+    [['sapper', 3, 2], ['major', 4, 5], ['major', 4, 1], ['banner', 7, 7]],
+    [['warlord', 2, 5], ['banner', 0, 0]],
+    { player: { burrow: true } }, { lakes: [[3, 1], [3, 5], [1, 1]], eyes: [[1, 1]] });
+  const targets = () => Engine.ACTIONS.burrow.targets(view(s, 'player'), 'player');
+  assert.equal(Engine.canAction(s, 'player', 'burrow'), true);
+  assert.equal(targets().some(t => t.r === 1 && t.c === 1), false, 'not an Eye');
+  assert.equal(targets().some(t => t.by !== 'p0'), false, 'only a 3 cuts a mouth');
+  assert.ok(Engine.useAction(s, 'player', 'burrow', { by: 'p0', r: 3, c: 1 }));
+  assert.equal(byId(s, 'p0').revealed, true, 'cutting a mouth shows the 3');
   s.turn = 'player';
-  Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 5 });
-  assert.equal(byId(s, 'p1').alive, false, 'away from the nail, the tie stands');
-  assert.equal(byId(s, 'e1').alive, false);
-  const near = Engine.movesFor(s, byId(s, 'p2')).some(m => Math.abs(m.r - 3) + Math.abs(m.c - 2) === 2);
-  const far = Engine.movesFor(s, byId(s, 'p3')).some(m => Math.abs(m.r - 6) + Math.abs(m.c - 6) === 2);
-  assert.equal(near, true);
-  assert.equal(far, false);
+  assert.equal(Engine.movesFor(s, byId(s, 'p1')).some(m => m.burrow), false, 'one mouth goes nowhere');
+  byId(s, 'p0').r = 3; byId(s, 'p0').c = 4;
+  assert.ok(Engine.useAction(s, 'player', 'burrow', { by: 'p0', r: 3, c: 5 }));
+  byId(s, 'p0').r = 6; byId(s, 'p0').c = 6;
+  s.turn = 'player';
+  const step = Engine.movesFor(s, byId(s, 'p1')).find(m => m.burrow && !m.attack);
+  assert.deepEqual([step.r, step.c], [2, 1], 'south of one mouth, out north of the other');
+  Engine.applyMove(s, { pieceId: 'p1', r: step.r, c: step.c });
+  assert.equal(byId(s, 'p1').movedFar, false, 'the step through is one square');
+  const back = Engine.movesFor(s, byId(s, 'e0')).find(m => m.burrow && m.attack === 'p2');
+  assert.ok(back, 'a horror comes out the far side and may attack');
+  Engine.applyMove(s, { pieceId: 'e0', r: back.r, c: back.c });
+  assert.equal(byId(s, 'p2').alive, false);
+  assert.equal(byId(s, 'e0').r, 4);
+  assert.equal(byId(s, 'e0').c, 1);
 });
 
 test('Four engines couple into a train: the front pulls the cars, and a fallen front does not', () => {
