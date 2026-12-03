@@ -469,7 +469,7 @@ test('the interface: the find screen, the shelf, the lines on every relic card, 
   assert.match(ui, /act === 'find'\) && id === ''\) return 'X'/, 'Leave both has its key');
   for (const id of ['rarity', 'provisions', 'find']) assert.match(ui, new RegExp(`\\n    ${id}: \\(\\) =>`), `the coach explains ${id}`);
   assert.match(ui, /<b>Relic cards<\/b> come common, uncommon, rare or legendary/);
-  assert.match(ui, /<b>The trader<\/b> sells five hands/);
+  assert.match(ui, /<b>The trader<\/b> offers three or four choices/);
   assert.match(ui, /<b>The Dig’s finds<\/b>/);
   // What a relic works with or against is the player's to find out (owner, 1 Dec 2026): no card prints it; a card
   // still says when taking it replaces a Standing Order.
