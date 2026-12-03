@@ -115,6 +115,73 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
   } finally { await browser.close(); }
 });
 
+test('every fight opens in Arrange and combat starts from the arranged board', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(GAME_URL);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
+    const arrange = async () => {
+      await page.locator('[data-act="start"]').waitFor();
+      assert.equal(await page.locator('.fight-id .st').textContent(), 'Arrange');
+    };
+    for (const kind of ['fight', 'elite', 'boss']) {
+      const run = Run.newRun({ seed: 11, start: 'grandarmy' });
+      Run.addUnit(run, 'runner');
+      const node = run.map.rows[0][0];
+      node.kind = kind;
+      await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), run);
+      await page.reload();
+      await page.locator('[data-act="continue"]').click();
+      await page.locator(`[data-act="node"][data-id="${node.id}"]`).click();
+      await arrange();
+      const before = (await saved()).fight;
+      assert.equal(before.kind, kind);
+      assert.equal(before.game.phase, 'deploy');
+      assert.ok(before.game.pieces.length);
+      assert.equal(await page.locator('[data-act="go"], [data-act="lock"]').count(), 0);
+
+      if (kind === 'fight') {
+        const own = before.game.pieces.filter(p => p.owner === 'player').slice(0, 2);
+        for (const p of own) await page.locator(`.cell[data-r="${p.r}"][data-c="${p.c}"]`).click();
+        const moved = (await saved()).fight.game;
+        const square = (game, unit) => game.pieces.filter(p => p.unit === unit).map(p => [p.r, p.c])[0];
+        assert.deepEqual(square(moved, own[0].unit), [own[1].r, own[1].c]);
+        await page.keyboard.press('B');
+        await page.locator('[data-act="lock"]').waitFor();
+        await page.keyboard.press('F');
+        assert.equal((await saved()).fight.stage, 'lineup');
+        const changed = before.lineup.find(uid => !own.some(p => p.unit === uid));
+        await page.locator(`[data-act="lu"][data-id="${changed}"]`).click();
+        await page.keyboard.press('R');
+        await arrange();
+        const edited = (await saved()).fight;
+        assert.equal(edited.lineup.includes(changed), false);
+        assert.deepEqual(square(edited.game, own[0].unit), square(moved, own[0].unit));
+        await page.keyboard.press('B');
+        await page.locator('[data-act="lu"]').first().click();
+        await page.keyboard.press('Escape');
+        await arrange();
+        assert.deepEqual((await saved()).fight.lineup, edited.lineup);
+        await page.reload();
+        await page.locator('[data-act="continue"]').click();
+        await arrange();
+        assert.deepEqual(square((await saved()).fight.game, own[0].unit), square(moved, own[0].unit));
+      }
+      await page.keyboard.press('F');
+      assert.equal((await saved()).fight.game.phase, 'battle');
+    }
+    await page.reload();
+    await page.locator('[data-act="quick"]').click();
+    await arrange();
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 function fightRun(relics) {
   for (let seed = 2; seed < 60; seed++) {
     const run = Run.newRun({ seed, start: 'grandarmy' });

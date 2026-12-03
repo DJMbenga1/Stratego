@@ -34,6 +34,7 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 
 - The wheel shows three figures from the selected expedition at the service stair, with one line about the party. Details (I) opens the doctrine, signature, track, supplies and full starting roster. After a win, Depth rules (V) opens the selected depth's modifiers. The wheel turns by arrows, A/D, swipe, the side portraits or its stops. Full, Quick and Off set the motion alongside the browser's reduced-motion preference.
 - The 13 faction actions in the fight controls have separate sprites, including Orders of the day and Laying the walls during deployment. The browser smoke tests check the wheel and the icons where they appear.
+- Fights open in Arrange with the remembered setup. Start fight (F) begins combat. Lineup (B) opens the bench and Arrange (R) places the revised lineup. Cancel returns to the current layout. Editing an arrangement preserves compatible deployment choices. Reading Cleared Aisle commits the arranged host because the rite takes effect at once.
 
 ## Expedition themes (2 Dec 2026)
 The owner asked for every expedition to play around one or two themes, with its own field size ("the rat catcher could hold up to 20 units ... the machinist less than 13; all should be fun and unique"), and for the seven signatures another chat had drafted to fit them. Built in one pass; `docs/EXPEDITIONS.md` has every rule and number.

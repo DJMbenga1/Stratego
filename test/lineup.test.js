@@ -80,7 +80,8 @@ test('no ability blocks a promotion (1 Dec 2026): an Ironclad 6 becomes a 7 and 
 });
 test('the lineup screen: keys, the coach tip, How to play, and no weight named', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.match(ui, /lock: 'R', go: 'F'/, 'Arrange and Fight have their keys');
+  assert.match(ui, /start: 'F', lock: 'R', 'edit-lineup': 'B'/, 'Start fight, Arrange and Lineup have their keys');
+  assert.doesNotMatch(ui, /data-act="go"/, 'combat starts from Arrange');
   assert.match(ui, /'dismiss-yes': 'Y'/);
   assert.match(ui, /'dismiss-pick': 'D'/);
   assert.match(ui, /'dismiss-ask'\]/, 'each Dismiss button is numbered');
@@ -92,6 +93,29 @@ test('the lineup screen: keys, the coach tip, How to play, and no weight named',
   // No emoji or unicode icon stands for a button on the lineup screen.
   const block = ui.slice(ui.indexOf('function lineupChip'), ui.indexOf('function lineupRoster'));
   assert.ok(!/[←-⇿☀-➿]/.test(block.replace(/'★'|'◉'/g, '')), 'no arrows or symbols as icons');
+});
+
+test('an editable arrangement keeps its draft through a save and records only the setup that enters battle', () => {
+  const run = lineupRun(11, ['runner']);
+  assert.ok(Run.lockLineup(run, true));
+  assert.equal(run.fight.game.phase, 'deploy');
+  assert.ok(Run.canEditLineup(run));
+  assert.equal(run.aiMemo, undefined);
+  assert.ok(Run.editLineup(run));
+  const resumed = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  assert.ok(Run.inLineup(resumed));
+  const previous = resumed.fight.game;
+  assert.ok(Run.lockLineup(resumed, true));
+  assert.equal(resumed.fight.game, previous);
+  assert.ok(Run.editLineup(resumed));
+  assert.ok(Run.benchSwap(resumed, resumed.fight.lineup[0], resumed.fight.bench[0]));
+  assert.ok(Run.lockLineup(resumed, true));
+  assert.notEqual(resumed.fight.game, previous);
+  assert.equal(resumed.aiMemo, undefined);
+  assert.ok(Run.beginFight(resumed));
+  assert.equal(resumed.fight.game.phase, 'battle');
+  assert.equal(resumed.aiMemo.vols.length, 1);
+  assert.ok(!Run.canEditLineup(resumed));
 });
 
 test('Dismiss on a recruit screen is a free choice: the piece is taken whether or not one goes', () => {

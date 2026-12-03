@@ -246,7 +246,7 @@ test('the texts: Rules in force, the firing, the coach, the Lantern beside Steel
   assert.ok(line && /Once a fight \(E\), for 3 sanity/.test(line.text), JSON.stringify(R.yours));
   assert.ok(C.RULE_TIPS.steel && C.RULE_TIPS.shaken);
   assert.equal(C.RULE_NAMES.steel, 'Steel');
-  assert.equal(C.ruleIcon('steel', 'player', []), 'i_steel');
+  assert.equal(C.ruleIcon('steel', 'player', []), 'act_steel');
   assert.equal(Engine.ACTIONS.steel.key, 'E');
   const press = C.firedText({ rule: 'steel', side: 'player', ids: [], data: { kind: 'steel' } }, 'player', g);
   assert.match(press, /^Steel: you steel yourself/);

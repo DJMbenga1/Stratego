@@ -1339,11 +1339,9 @@
     return a;
   }
 
-  /* ---------- A fight: the lineup step, then placement ----------
-   * setupFight deals the floor's board and encounter and builds the host list; the fight waits in its lineup step
-   * (run.fight.stage 'lineup', no game yet), where pieces move between the lineup and the bench. lockLineup fixes the
-   * host for the lineup, places the horrors on a board with none of your pieces, then lays yours out; after it nothing
-   * moves between the lineup and the bench. */
+  /* ---------- A fight: lineup and arrangement ----------
+   * setupFight deals the board, encounter and host list. lockLineup gives that lineup its host, places the horrors on
+   * a board with none of your pieces, then lays yours out. The UI does this on entry and can reopen an editable setup. */
   function setupFight(run, node) {
     const act = run.act, board = boardOf(act, run), cap = capacity(act);
     let enc, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns, host, wake = null, ordeals = [];
@@ -1519,10 +1517,22 @@
     if (!inLineup(run)) return null;
     return fightGame(run, unitsOf(run, run.fight.lineup), hostFor(run, run.fight.lineup));
   }
-  function lockLineup(run) {
+  const canEditLineup = run => !!(run?.fight?.setupRecord && run.fight.game?.phase === 'deploy' && !inLineup(run));
+  function editLineup(run) {
+    if (!canEditLineup(run)) return false;
+    run.fight.stage = 'lineup';
+    return true;
+  }
+  function lockLineup(run, deferSetupMemory = false) {
     if (lockWhy(run)) return false;
     const f = run.fight;
     f.lineup = f.lineup.filter(uid => run.army.some(u => u.uid === uid));
+    // Keep the arranged board and all its choices if the lineup editor changed nothing.
+    if (f.game && run.lineup?.length === f.lineup.length && f.lineup.every((uid, i) => uid === run.lineup[i])) {
+      delete f.stage;
+      syncBench(run);
+      return true;
+    }
     const units = unitsOf(run, f.lineup);
     const g = fightGame(run, units, hostFor(run, f.lineup));
     // The horrors are placed first, on a board that holds none of your pieces, so they can never read your layout.
@@ -1548,12 +1558,17 @@
     markTurncoats(run, g);
     g.aiPlan = AI.planOf(Engine.viewFor(g, 'enemy'), 'enemy', setup);
     if (!g.aiPlan) delete g.aiPlan;
-    else if (tp) { g.aiPlan.temper = tp.temper; if (tp.mirror) g.aiPlan.mirror = true; rememberTemper(run, tp.temper); }
-    if (setup.plan) remember(run, { floor: run.act || 1, board: f.board, tpl: setup.tpl, r: setup.plan.vol.r, c: setup.plan.vol.c });
+    else if (tp) { g.aiPlan.temper = tp.temper; if (tp.mirror) g.aiPlan.mirror = true; }
+    f.setupRecord = {
+      temper: g.aiPlan?.temper,
+      volume: setup.plan ? { floor: run.act || 1, board: f.board, tpl: setup.tpl, r: setup.plan.vol.r, c: setup.plan.vol.c } : null,
+    };
+    if (!deferSetupMemory) commitSetupMemory(run);
     const placed = units.slice().sort((a, b) => Number(b.quirks.includes('manyJointed')) - Number(a.quirks.includes('manyJointed'))).slice(0, boardRoom(run.act));
     Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), placed, Engine.frontRow(g, 'player')));
     // The Grand Army's order of the day: the last one given, until it is changed at placement (O).
     if (g.mods.player.orders) Engine.deployAction(g, 'player', 'orders', Engine.ORDERS.indexOf(run.lastOrder) >= 0 ? run.lastOrder : 'hold');
+    if (f.game) carryDeployment(f.game, g);
     f.game = g;
     delete f.stage;
     // The sanity pass (docs/SANITY.md 5): the field the rout is counted on (the lineup: the Kennel's reserve included,
@@ -1563,6 +1578,27 @@
     run.lineup = f.lineup.slice();
     syncBench(run);
     return true;
+  }
+
+  function carryDeployment(previous, game) {
+    game.lakeGrid = previous.lakeGrid.slice();
+    if (previous.memo.player.lay) game.memo.player.lay = { ...previous.memo.player.lay };
+    if (Engine.turnsEyes(game.mods.player)) Engine.deployAction(game, 'player', 'eyes', !!previous.mods.player.eyesTurned);
+    // Scout Report marks a square in the hidden front row. Reapply each surviving choice to that square.
+    for (const id of Engine.scoutPicks(previous, 'player')) {
+      const old = Engine.byId(previous, id);
+      const piece = old && Engine.pieceAt(game, old.r, old.c);
+      if (piece) Engine.deployAction(game, 'player', 'scout', piece.id);
+    }
+  }
+
+  // An editable arrangement is a preview of this fight. Count only the setup that goes into play.
+  function commitSetupMemory(run) {
+    const f = run.fight, record = f.setupRecord;
+    if (!record) return;
+    if (record.temper) rememberTemper(run, record.temper);
+    if (record.volume) remember(run, record.volume);
+    delete f.setupRecord;
   }
 
   /* Turncoats: each turned piece of yours is one of the horrors' pieces of its kind, the last by id not yet named (they
@@ -1705,6 +1741,7 @@
   function beginFight(run) {
     if (inLineup(run) && !lockLineup(run)) return null;   // a lineup still open is locked as it stands
     const f = run.fight, g = f.game;
+    commitSetupMemory(run);
     // A sealed ordeal (a Terrors hook) opens as the battle begins, after the lineup is locked.
     for (const o of f.ordeals || []) if (o && o.sealed) o.sealed = false;
     // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
@@ -1974,6 +2011,7 @@
 
   function clearAisle(run) {
     const f = run.fight, g = f.game, pm = g.mods.player, plan = g.aiPlan;
+    commitSetupMemory(run);   // this rite pays now and its effect belongs to this arranged host
     const rng = Engine.makeRng(Engine.hashOf(f.seed, 'cleared aisle'));
     const view = Engine.viewFor(g, 'enemy');
     const setup = AI.chooseHorrorSetup(view, 'enemy', rng, {
@@ -3225,7 +3263,7 @@
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
-    setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, previewGame,
+    setupFight, defaultFielded, hostFor, hostBudget, hostList, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
     bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
