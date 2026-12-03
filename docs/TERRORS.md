@@ -113,6 +113,8 @@ A Terror passes only if it changes a decision the player makes. A Terror that on
 - it moves its own target by less than half its band; or
 - it cuts descents won by more than 40% relative.
 
+The four reserves Light Sleepers, Known Faces, Harsh Ordeals and Dread are in the game as Reading Room bargains (Let it sleep light, Name two faces, Take the harsh form, Pay the dread). Each changes this floor's master fight and is paid for in sanity given now. The reserve switches stay off; a bot may still name them in `opts.reserves`.
+
 | Reserve | Line | Touches |
 |---|---|---|
 | The Vault Keeps Both | When the first master of the Vault falls, the second takes the field at once. | `endFight` on act 6: `run.vaultPair`, `setupFight` with the other `BOSS_POOL[6]`, back to the lineup (Design 1's T5) |

@@ -164,6 +164,15 @@
     twinGlass: 0, copyingPress: 0,
     relicMult: 1,           // every relic of this side counts this many times (2 to the Twin Glasses held)
     abilityMult: 1,         // every ability on this side's pieces counts this many times, a curse aside (2 to the Copying Presses)
+    // Third pass: each expedition's own power (docs/EXPEDITIONS.md). Counts are filled as the fight is set up.
+    seize: false,           // under half sanity, once a fight, move one horror (the Asylum)
+    tidepool: false,        // at or above half sanity, a fallen piece leaves flood (the Order)
+    buyoff: 0,              // times a fight a hidden horror may be bought (the Burglars; the run pays silver)
+    stackMax: 0,            // dogs that may share a square, the top one included (the Kennel; 0 is one)
+    memory: false,          // a veteran's kills of a horror kind are remembered (the Grand Army)
+    knownRanks: null,       // horror kinds that start face up, from earlier in the descent
+    burrow: false,          // a 3 opens two mouths on shelving or water; either side may step through (the Dig)
+    train: false,           // four engines may be coupled into one train at placement (the Works)
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -296,6 +305,10 @@
       rngState: (cfg.seed >>> 0) || 1234567,
       ruleRng: (((cfg.seed >>> 0) || 1234567) ^ 0x5bd1e995) >>> 0 || 1, // the rules' own dice, so nextRand sequences do not shift
       pieces: [],
+      pools: [],           // the Order's flood: { r, c, owner, pieceId, fresh } (not lakes; public)
+      burrow: [],          // the Dig's mouths, [r, c] then [r, c]: open once both stand on shelving (public)
+      sanity: cfg.sanity || null,   // { n, max } while a descent is in the fight; the gates read it live
+      silver: cfg.silver || 0,
       phase: 'deploy',     // deploy | battle | over
       turn: 'player',
       turnCount: 1,        // full rounds; increments after the enemy moves
@@ -313,7 +326,8 @@
     if (!w.when || WAKE_WHEN.indexOf(w.when.kind) < 0) throw new Error('A wake needs a trigger: ' + JSON.stringify(w.when));
     if (WAKE_BURSTS.indexOf(w.burst) < 0) throw new Error('No such burst: ' + w.burst);
     return JSON.parse(JSON.stringify({ side: w.side || 'enemy', when: w.when, burst: w.burst, twists: w.twists || [],
-      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null, notBefore: w.notBefore || undefined }));
+      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null, notBefore: w.notBefore || undefined,
+      lightHalf: w.lightHalf || undefined }));
   }
 
   function nextRand(s) {
@@ -340,8 +354,247 @@
   function frontRow(s, side) { return side === 'enemy' ? s.deployRows - 1 : s.rows - s.deployRows; }
 
   function pieceAt(s, r, c) {
+    // A piled dog stands off the board (r < 0), so a coordinate check never has to read that flag. The horrors'
+    // view may not be asked for it (test/honesty.test.js).
     for (const p of s.pieces) if (p.alive && p.r === r && p.c === c) return p;
     return null;
+  }
+  /* Sanity gates for the Asylum and the Order, read live (a toll mid-fight moves them). No sanity object: the gate
+   * is shut, so a skirmish with the doctrine and no descent does not seize or flood. The lines match Content.SANITY. */
+  function mindOfGame(s) {
+    const z = s && s.sanity;
+    return z && z.max > 0 ? z : null;
+  }
+  const mindHigh = s => { const z = mindOfGame(s); return !!z && z.n * 2 >= z.max; };
+  const mindLow = s => { const z = mindOfGame(s); return !!z && z.n * 2 < z.max; };
+  const mindLucid = s => { const z = mindOfGame(s); return !!z && z.n * 4 >= z.max * 3 && z.n >= 24; };
+  const mindShaken = s => { const z = mindOfGame(s); return !!z && z.n * 4 < z.max; };
+  function poolAt(s, r, c) {
+    if (!s.pools) return null;
+    for (const p of s.pools) if (p.r === r && p.c === c) return p;
+    return null;
+  }
+  function addPool(s, side, r, c, pieceId) {
+    if (!inBounds(s, r, c) || isLake(s, r, c) || poolAt(s, r, c)) return false;
+    if ((s.eyes || []).some(([er, ec]) => er === r && ec === c)) return false;
+    s.pools.push({ r, c, owner: side, pieceId: pieceId || null, fresh: true });
+    return true;
+  }
+  function dryPools(s, pieceId) {
+    if (!s.pools || !pieceId) return;
+    s.pools = s.pools.filter(p => p.pieceId !== pieceId);
+  }
+  /* One square of flood, orthogonally, for each pool that was already standing. A pool laid this turn waits. */
+  function spreadPools(s, side) {
+    if (!s.pools) return 0;
+    const born = s.pools.filter(p => p.owner === side && !p.fresh);
+    let n = 0;
+    for (const p of born) {
+      for (const [dr, dc] of DIRS) {
+        const r = p.r + dr, c = p.c + dc;
+        if (!inBounds(s, r, c) || isLake(s, r, c) || pieceAt(s, r, c) || poolAt(s, r, c)) continue;
+        if ((s.eyes || []).some(([er, ec]) => er === r && ec === c)) continue;
+        s.pools.push({ r, c, owner: side, pieceId: null, fresh: true });
+        n++;
+        break;
+      }
+    }
+    for (const p of s.pools) if (p.owner === side) p.fresh = false;
+    return n;
+  }
+  const pileCount = p => (p && ((p.under && p.under.length) || p.pile)) || 0;
+  /* Dogs of one pack may share a square, up to the side's stack (the top counted). The mover brings no dog of its own. */
+  function canPile(s, mover, host) {
+    if (!mover || !host || mover === host || mover.r < 0 || host.r < 0 || mover.owner !== host.owner) return false;
+    const m = (s.mods && s.mods[mover.owner]) || {};
+    const max = m.stackMax || 0;
+    if (!(max > 1) || pileCount(host) + 1 >= max) return false;
+    if (pileCount(mover)) return false;
+    const pk = m.pack || [];
+    return pk.indexOf(mover.type) >= 0 && pk.indexOf(host.type) >= 0;
+  }
+  function pileOnto(s, mover, host) {
+    if (!canPile(s, mover, host)) return false;
+    host.under = host.under || [];
+    host.under.push(mover.id);
+    mover.piled = true;
+    mover.underHost = host.id;
+    mover.under = [];
+    mover.r = -1; mover.c = -1;
+    return true;
+  }
+  /* The next dog in the pile stands on the square, still hidden. The attacker does not step in. */
+  function peelUnder(s, top) {
+    const ids = top.under || [];
+    if (!ids.length) return null;
+    const next = byId(s, ids[0]);
+    top.under = [];
+    if (!next) return null;
+    next.piled = false;
+    next.underHost = null;
+    next.r = top.r; next.c = top.c;
+    next.under = ids.slice(1);
+    next.revealed = false; next.seen = null; next.mask = null;
+    for (const id of next.under) { const u = byId(s, id); if (u) u.underHost = next.id; }
+    forget(s, [next.id]);
+    return next;
+  }
+  /* Fight mods of one piece: its side's. */
+  function pieceMods(s, p) {
+    return (s.mods && p && s.mods[p.owner]) || MOD_DEFAULTS;
+  }
+  /* The Dig's burrow, once both mouths still stand on shelving or water. A cleared mouth breaks it. */
+  function burrowPair(s) {
+    const b = s.burrow;
+    if (!b || b.length < 2) return null;
+    const a = b[0], c = b[1];
+    if (!a || !c || !isLake(s, a[0], a[1]) || !isLake(s, c[0], c[1])) return null;
+    return [a, c];
+  }
+  /* The other mouth, when (r, c) is one of them. */
+  function burrowOther(s, r, c) {
+    const pair = burrowPair(s);
+    if (!pair) return null;
+    if (pair[0][0] === r && pair[0][1] === c) return pair[1];
+    if (pair[1][0] === r && pair[1][1] === c) return pair[0];
+    return null;
+  }
+  /* A hidden horror bought for this fight. It changes sides at once and stays face down: the army counts wait
+   * until it is revealed, so the other horrors' pencil marks do not lose its kind early. */
+  function borrowPiece(s, id, side) {
+    const p = byId(s, id);
+    if (!p || !p.alive || p.owner === side || p.revealed || p.type === 'banner' || p.borrowed) return false;
+    p.wasOwner = p.owner;
+    p.owner = side;
+    p.borrowed = true;
+    p.unit = null;
+    return true;
+  }
+  function claimBorrowed(s, p) {
+    if (!p || !p.borrowed || p.claimed) return;
+    p.claimed = true;
+    const from = p.wasOwner;
+    if (from && s.armies && s.armies[from] && s.armies[from][p.type]) s.armies[from][p.type]--;
+    if (s.armies && s.armies[p.owner]) s.armies[p.owner][p.type] = (s.armies[p.owner][p.type] || 0) + 1;
+    if (s.strength && from) {
+      const w = STRENGTH[p.type] || 0;
+      s.strength[from] = Math.max(0, (s.strength[from] || 0) - w);
+      s.strength[p.owner] = (s.strength[p.owner] || 0) + w;
+    }
+  }
+  function trainOf(s, owner) {
+    const tr = s.memo && s.memo[owner] && s.memo[owner].train;
+    return tr && tr.ids && tr.ids.length >= 2 ? tr : null;
+  }
+  /* The longest orthogonal line of engines, front first: the end nearer the other side (the lower row, or the
+   * lower column of a row). Four or more, or null. */
+  function longestTrain(s, side) {
+    const eng = s.pieces.filter(p => p.alive && p.r >= 0 && p.owner === side && isEngine(s.mods[side], p.type, p.quirks));
+    let best = null;
+    const consider = (line) => {
+      if (line.length < 4) return;
+      if (!best || line.length > best.length) best = line;
+    };
+    const byRow = {};
+    const byCol = {};
+    for (const p of eng) {
+      (byRow[p.r] || (byRow[p.r] = [])).push(p);
+      (byCol[p.c] || (byCol[p.c] = [])).push(p);
+    }
+    const runs = (list, key) => {
+      list.sort((a, b) => a[key] - b[key]);
+      let run = [];
+      for (const p of list) {
+        if (run.length && p[key] !== run[run.length - 1][key] + 1) { consider(run.map(x => x.id)); run = []; }
+        run.push(p);
+      }
+      if (run.length) consider(run.map(x => x.id));
+    };
+    for (const r in byRow) runs(byRow[r], 'c');
+    for (const c in byCol) runs(byCol[c], 'r');
+    if (!best) return null;
+    const a = byId(s, best[0]), b = byId(s, best[best.length - 1]);
+    if (a && b && (a.r > b.r || (a.r === b.r && a.c > b.c))) best.reverse();
+    return best;
+  }
+  function trainOk(s, side, ids) {
+    if (!ids || ids.length < 4) return false;
+    const ps = ids.map(id => byId(s, id));
+    if (ps.some(p => !p || !p.alive || p.r < 0 || p.owner !== side || !isEngine(s.mods[side], p.type, p.quirks))) return false;
+    const sameR = ps.every(p => p.r === ps[0].r), sameC = ps.every(p => p.c === ps[0].c);
+    if (sameR === sameC) return false;
+    const key = sameC ? 'r' : 'c';
+    for (let i = 1; i < ps.length; i++) if (ps[i][key] !== ps[i - 1][key] + 1) return false;
+    return true;
+  }
+  function breakTrain(s, side, id) {
+    const tr = trainOf(s, side);
+    if (!tr) return;
+    const i = tr.ids.indexOf(id);
+    if (i < 0) return;
+    const left = tr.ids.slice(0, i), right = tr.ids.slice(i + 1);
+    let keep = null;
+    if (left.length >= 2 && left.length >= right.length) keep = left.slice();
+    else if (right.length >= 2) keep = right.slice();
+    if (!keep) { delete s.memo[side].train; return; }
+    const a = byId(s, keep[0]), b = byId(s, keep[keep.length - 1]);
+    if (a && b && (a.r > b.r || (a.r === b.r && a.c > b.c))) keep.reverse();
+    s.memo[side].train = { ids: keep };
+  }
+  /* The cars follow a one-step move of the front along the line. A gap, or a front that fell, leaves them. */
+  function dragTrain(s, p, from) {
+    const tr = trainOf(s, p.owner);
+    if (!tr || tr.ids[0] !== p.id || !p.alive) return false;
+    const mr = p.r - from[0], mc = p.c - from[1];
+    if (Math.abs(mr) + Math.abs(mc) !== 1) return false;
+    const second = byId(s, tr.ids[1]);
+    if (!second || second.r !== from[0] - mr || second.c !== from[1] - mc) return false;
+    const plan = [];
+    let destR = from[0], destC = from[1];
+    for (let i = 1; i < tr.ids.length; i++) {
+      const car = byId(s, tr.ids[i]);
+      if (!car || !car.alive || car.r < 0 || car.r !== destR - mr || car.c !== destC - mc) return false;
+      plan.push(car);
+      destR = car.r; destC = car.c;
+    }
+    destR = from[0]; destC = from[1];
+    for (const car of plan) {
+      const nr = car.r, nc = car.c;
+      car.r = destR; car.c = destC; car.moved = true;
+      destR = nr; destC = nc;
+    }
+    return true;
+  }
+  /* One move of a horror, played on the player's turn: the turn does not pass and their turn is not spent. */
+  function seizeList(s, side) {
+    const o = opponent(side), out = [];
+    s.seizeGen = true;
+    try {
+      for (const mv of legalMoves(s, o)) {
+        const p = byId(s, mv.pieceId);
+        if (!p || p.type === 'banner') continue;
+        const q = mv.attack ? byId(s, mv.attack) : null;
+        if (q && q.type === 'banner' && q.owner === o) continue;
+        out.push({ by: p.id, r: mv.r, c: mv.c });
+      }
+    } finally { s.seizeGen = false; }
+    return out;
+  }
+  function playSeized(s, side, move) {
+    const p = byId(s, move.by || move.pieceId);
+    if (!p || !p.alive || p.owner === side || p.type === 'banner') return null;
+    const q = move.attack ? byId(s, move.attack) : pieceAt(s, move.r, move.c);
+    if (q && q.type === 'banner' && q.owner === p.owner) return null;
+    const prev = s.turn;
+    s.turn = p.owner;
+    s.seizeHold = true;
+    s.seizeGen = true;
+    let ev;
+    try { ev = applyMove(s, { pieceId: p.id, r: move.r, c: move.c }); }
+    finally { s.seizeHold = false; s.seizeGen = false; }
+    s.turn = prev;
+    if (s.extra) s.extra[p.owner] = null;
+    return ev;
   }
   function byId(s, id) { return s.pieces.find(p => p.id === id) || null; }
   const hasQuirk = (p, q) => !!(p.quirks && p.quirks.indexOf(q) >= 0);
@@ -447,6 +700,8 @@
     if (!s.ordealBag) s.ordealBag = { player: [], enemy: [] };
     if (!s.ruled) s.ruled = two(() => ({}));
     if (!s.ruledWhy) s.ruledWhy = two(() => ({}));
+    if (!s.pools) s.pools = [];
+    if (!s.burrow) s.burrow = [];
     return s;
   }
   /* The rules' own dice (s.ruleRng), so twists, raises and shuffles keep their nextRand sequence. */
@@ -562,6 +817,10 @@
       // both pieces' abilities. Both should be revealed first (the act shows them).
       fuse: (aId, bId, to) => q('fuse', aId, bId, to),
       spend: (side, id) => q('spend', side, id || g.rule.id),
+      pool: (r, c, pieceId) => q('pool', r, c, pieceId || null),
+      spread: () => q('spread'),
+      borrow: (id, side) => q('borrow', id, side),
+      pile: (id, hostId) => q('pile', id, hostId),
       // A master wakes (the wake rule): its burst, its awake twists and doctrine (wakeUp).
       wake: side => q('wake', side),
       rand: () => ruleRand(s),   // a draw now, from the rules' own dice
@@ -631,6 +890,13 @@
         }
       }
       else if (k === 'hold') { const p = byId(s, a); if (p && p.alive) p.heldTill = Math.max(p.heldTill || 0, ((s.moves && s.moves[p.owner]) || 0) + b); }
+      else if (k === 'pool') addPool(s, g.side, a, b, c);
+      else if (k === 'spread') spreadPools(s, g.side);
+      else if (k === 'borrow') borrowPiece(s, a, b);
+      else if (k === 'pile') {
+        const p = byId(s, a), host = byId(s, b);
+        if (p && host && pileOnto(s, p, host)) { p.moved = true; fire(s, 'moved', { side: p.owner, piece: p, from: null, to: [host.r, host.c], how: 'pile' }, depth + 1); }
+      }
     }
     if (g.effects.some(e => e[0] === 'shift' || e[0] === 'swap' || e[0] === 'place')) { const seen = eyesLook(s); if (seen.length) { ev.eyeSeen = (ev.eyeSeen || []).concat(seen); checkMaskContradictions(s, ev.notes); } }
     for (const en of g.entries) { if (refused) en.data.refused = refused; ev.fired.push(en); }
@@ -902,7 +1168,7 @@
     // A fallen piece that stands up again is a fresh body: a rule that keeps marks by piece (Weary Feet's rest, Skin
     // for Skin's skin, the Ebb's sinking) drops this piece's marks (its `rises` hook; docs/ORDEALS.md 3.4 Edges: a raised
     // piece enters unrested).
-    if (typeof spec === 'string') risen(s, p);
+    if (typeof spec === 'string') { risen(s, p); dryPools(s, p.id); }
     if (opts.revealed && wasShown) { p.revealed = true; p.seen = 'rule'; }
     else if (opts.revealed) reveal(s, p, 'rule');
     return p.id;
@@ -1205,9 +1471,9 @@
       fillUses(s);
       for (const side of ['player', 'enemy']) s.strength[side] = strengthOf(s, side);
       // A wake on half of a kind ("half its Drowned") counts how many of that kind stood as the fight began.
-      if (s.wake && s.wake.when.kind === 'fallen' && s.wake.when.half && !s.wake.need) {
+      if (s.wake && s.wake.when.kind === 'fallen' && s.wake.when.half && (!s.wake.need || s.wake.lightHalf)) {
         const n = s.pieces.filter(p => p.owner === s.wake.side && p.type === s.wake.when.type).length;
-        s.wake.need = Math.max(1, Math.ceil(n / 2));
+        s.wake.need = Math.max(1, Math.ceil(n / 2) - (s.wake.lightHalf || 0));
       }
       const from = ev.fired.length;
       fire(s, 'fightStart', { side: 'player' });
@@ -1260,6 +1526,7 @@
   const canReveal = (s, p, cause) => cause === 'fight' || cause === 'paleHunger' || cause === 'act' || !abilityHeld(s, p, 'lidless');
   function reveal(s, p, cause, depth) {
     if (!canReveal(s, p, cause)) return false;
+    if (p.borrowed && !p.revealed) claimBorrowed(s, p);
     const was = p.revealed;
     p.revealed = true;
     p.mask = null;
@@ -1535,10 +1802,12 @@
   /* The moves a piece could make with no gate. */
   function rawMoves(s, p) {
     const out = [];
-    if (!p.alive || !p.type || !INFO[p.type]) return out;
+    if (!p.alive || !p.type || !INFO[p.type] || p.r < 0) return out;
     const canStep = INFO[p.type].mover || (p.type === 'mine' && p.moveOnce > 0);
     if (!canStep) return out;
-    const m = s.mods[p.owner] || MOD_DEFAULTS;
+    const tr = trainOf(s, p.owner);
+    if (tr && tr.ids.indexOf(p.id) > 0) return out;
+    const m = pieceMods(s, p);
     // An extra move in this turn (Forward! and its kind) may be locked to some pieces, or barred from attacking.
     const ex = s.extra && s.extra[p.owner];
     const locked = ex && ex.armed && s.turn === p.owner;
@@ -1578,7 +1847,20 @@
         if (!inBounds(s, r2, c2) || isLake(s, r2, c2)) continue;
         const q = pieceAt(s, r2, c2);
         if (!q) out.push({ pieceId: p.id, r: r2, c: c2, attack: null, tunnel: true });
-        else if (q.owner !== p.owner) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, tunnel: true });
+        else if (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner')) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, tunnel: true });
+      }
+    }
+    // The Dig's burrow: step into a mouth and come out the far side of the other, still one square to the other side.
+    // Either army may. The way you entered is the way you leave.
+    if (INFO[p.type].mover && burrowPair(s)) {
+      for (const [dr, dc] of DIRS) {
+        const other = burrowOther(s, p.r + dr, p.c + dc);
+        if (!other) continue;
+        const r = other[0] + dr, c = other[1] + dc;
+        if (!inBounds(s, r, c) || isLake(s, r, c) || (r === p.r && c === p.c)) continue;
+        const q = pieceAt(s, r, c);
+        if (!q) out.push({ pieceId: p.id, r, c, attack: null, burrow: true });
+        else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r, c, attack: q.id, burrow: true });
       }
     }
     const gills = !brandT && hasQuirk(p, 'gills');
@@ -1589,7 +1871,7 @@
         const r = p.r + dr, c = p.c + dc;
         if (!inBounds(s, r, c) || (isLake(s, r, c) && !(canEnterLake && canEnterLake(r, c)))) continue;
         const q = pieceAt(s, r, c);
-        if (!q || (attacks && q.owner !== p.owner)) out.push({ pieceId: p.id, r, c, attack: q ? q.id : null, diagonal: true });
+        if (!q || (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner')))) out.push({ pieceId: p.id, r, c, attack: q ? q.id : null, diagonal: true });
       }
     }
     for (const [dr, dc] of DIRS) {
@@ -1599,10 +1881,13 @@
         if (lake && (n > 0 || !canEnterLake || !canEnterLake(r, c))) break;
         const q = pieceAt(s, r, c);
         if (q) {
-          if (q.owner !== p.owner && attacks) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !far ? true : undefined });
+          if (q.owner === p.owner && canPile(s, p, q)) out.push({ pieceId: p.id, r, c, attack: null, pile: q.id });
+          // Seize plays one horror move, and that move may strike its own side. A horror's own turn never offers it.
+          else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r, c, attack: q.id, step2: n > 0 && !far ? true : undefined });
           break;
         }
-        out.push({ pieceId: p.id, r, c, attack: null, step2: n > 0 && !far ? true : undefined });
+        const pool = poolAt(s, r, c);
+        out.push({ pieceId: p.id, r, c, attack: null, step2: n > 0 && !far ? true : undefined, drown: pool && pool.owner !== p.owner ? true : undefined });
         if (lake) break;
         r += dr; c += dc; n++;
       }
@@ -1969,10 +2254,10 @@
   }
   function fightPair(s, att, def, a, d, hyp) {
     hyp = hyp || {};
-    const mods = side => (s.mods && s.mods[side]) || MOD_DEFAULTS;
+    const attM = pieceMods(s, att), defM = def ? pieceMods(s, def) : MOD_DEFAULTS;
     const uses = side => (s.uses && s.uses[side]) || {};
     return {
-      attMods: mods(att.owner), defMods: def ? mods(def.owner) : MOD_DEFAULTS,
+      attMods: attM, defMods: defM,
       attQuirks: a.quirks, defQuirks: d.quirks, attSteady: a.steady, defSteady: d.steady,
       attUses: uses(att.owner), defUses: def ? uses(def.owner) : {},
       // Each ability's effective count on either piece (Engine.quirkN), and each piece's own and positional tie claim,
@@ -1980,13 +2265,13 @@
       // A test that builds opts by hand leaves them out, and decide counts the quirks lists.
       attN: a.counts, defN: d.counts, attTie: a.tie || NO_TIE, defTie: d.tie || NO_TIE,
       // The barbs left on a defending trap (set as the fight starts; on a view, only once its abilities are public).
-      defBarbs: def && def.barbs != null ? (branded(mods(def.owner), hyp.defType || def.type) ? 0 : def.barbs) : undefined,
+      defBarbs: def && def.barbs != null ? (branded(defM, hyp.defType || def.type) ? 0 : def.barbs) : undefined,
       // Underdogs (the Kennel): another piece of the attacker's already stands beside the defender's square. Public
       // positions only, so every view agrees; decide() applies it to the attacker's 1s and 2s.
-      attFlank: !!(def && mods(att.owner).underdogs && flanked(s, att, def, hyp)),
-      attBehind: !!(def && mods(att.owner).backstab && behind(s, att, def, hyp)),
+      attFlank: !!(def && attM.underdogs && flanked(s, att, def, hyp)),
+      attBehind: !!(def && attM.backstab && behind(s, att, def, hyp)),
       attSteam: att.steam || 0,
-      composure: !!(def && mods(def.owner).composure),
+      composure: !!(def && defM.composure),
       namedRank: def && !def.revealed && s.memo && s.memo[att.owner]?.trueName,
       // The fighting ranks (docs/ORDEALS.md D-rank): { type: rank } for each piece, or null where none is bent.
       attRanks: a.ranks || null, defRanks: (d && d.ranks) || null,
@@ -2038,6 +2323,7 @@
   function fall(s, p, killer, ctx) {
     p.alive = false;
     p.killedBy = killer ? killer.type : null; p.killerId = killer ? killer.id : null;
+    if (p.owner && s.memo && s.memo[p.owner] && s.memo[p.owner].train) breakTrain(s, p.owner, p.id);
     // What brought it down (the sanity pass reads it: the Hymn's vessel is no fall to mourn). In no view.
     p.fallCause = (ctx && ctx.cause) || 'fight';
     const scope = scopeOf(s);
@@ -2096,9 +2382,9 @@
       // Where a side's pack walks two squares, any two-square step of that side reads the same way, runners'
       // included, or a runner going exactly two would give itself away against the dogs.
       const pk = s.mods[me].pack, span = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
-      const packStep = !legal.tunnel && !legal.diagonal && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
-      const dist = legal.tunnel || legal.diagonal || packStep ? 1 : span;
-      ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.packStep = !!packStep;
+      const packStep = !legal.tunnel && !legal.burrow && !legal.diagonal && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
+      const dist = legal.tunnel || legal.burrow || legal.diagonal || packStep ? 1 : span;
+      ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.burrow = !!legal.burrow; ev.packStep = !!packStep;
       p.moved = true;
       const steamed = (p.steam || 0) >= STEAM_FULL && s.mods[me].steam && isEngine(s.mods[me], p.type, p.quirks);
       if (p.steam) p.steam = 0;   // moving spends the steam
@@ -2115,12 +2401,25 @@
         ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' });
         p.mask = null;
       }
+      if (legal.pile) {
+        const host = byId(s, legal.pile);
+        if (!pileOnto(s, p, host)) throw new Error('Illegal pile');
+        fire(s, 'moved', { side: me, piece: p, from, to, span, how: 'pile' });
+      } else {
       const q = pieceAt(s, to[0], to[1]);
       if (!q) {
         p.lastFrom = from; p.r = to[0]; p.c = to[1];
-        // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
-        if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
-        fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
+        const pool = poolAt(s, to[0], to[1]);
+        if (pool && pool.owner !== me) {
+          s.pools = s.pools.filter(x => x !== pool);
+          if (!p.revealed) reveal(s, p, 'fight');
+          const kk = fall(s, p, null, { cause: 'tide', attacked: false });
+          fire(s, 'killed', Object.assign({ side: me, result: 'tide', from, to }, kk));
+        } else {
+          // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
+          if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
+          fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.burrow ? 'burrow' : legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
+        }
       } else {
         const named = s.memo[me].trueName;
         const namedFight = named && !q.revealed && q.type !== 'banner';
@@ -2158,16 +2457,21 @@
         if (result === 'withdrew' || result === 'held') { /* both stay where they stood */ }
         else if (result === 'capture' || result === 'attacker') {
           fallen.push(fall(s, q, p, { attacked: true, capture: result === 'capture' }));
-          credit(s, p, q); p.lastFrom = from; p.r = to[0]; p.c = to[1];
+          credit(s, p, q);
+          if (q.under && q.under.length) peelUnder(s, q);
+          else { p.lastFrom = from; p.r = to[0]; p.c = to[1]; }
           if (steamed && result === 'attacker') ev.rollOn = true;
         } else if (result === 'defender') {
           fallen.push(fall(s, p, q, { attacked: false }));
           credit(s, q, p);
         } else {
           fallen.push(fall(s, p, q, { attacked: false }), fall(s, q, p, { attacked: true }));
+          if (q.under && q.under.length) peelUnder(s, q);
         }
         for (const k of fallen) fire(s, 'killed', Object.assign({ side: me, result, from, to, hiddenDefender: !ev.attack.defWasRevealed && q.id }, k));
       }
+      }
+      if (!legal.pile && !ev.attack && p.alive) dragTrain(s, p, from);
       if (s.lastMoved) s.lastMoved[me] = p.id;
 
       ev.eyeSeen = eyesLook(s);
@@ -2330,6 +2634,8 @@
 
   function checkEnd(s, ev) {
     ensureRuleState(s);
+    // The seized move may end the fight (their Volume, or no movers left). It does not pass the turn.
+    if (s.seizeHold) { endChecks(s, ev, ev.side); return; }
     const me = ev.side, them = opponent(me);
     if (endChecks(s, ev, me)) return;
 
@@ -2558,11 +2864,11 @@
    * is unreadable), far, steps, pinned, seen. An opponent piece's abilities show only once a fight has
    * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
-  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldTill', 'steam', 'seen', 'quirks', 'killedBy', 'barbs'];
-  const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom']);
+  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldTill', 'steam', 'seen', 'quirks', 'killedBy', 'barbs', 'pile', 'piled', 'sold'];
+  const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
-    'ordeals', 'ruled', 'ruledWhy', 'volumeMoves'];
+    'ordeals', 'ruled', 'ruledWhy', 'volumeMoves', 'pools', 'burrow', 'seizable', 'sales', 'sanity', 'silver'];
   const copyMods = (m, own) => {
     const out = Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
     if (!own && out.kennel) {
@@ -2596,7 +2902,13 @@
       side,
       cols: s.cols, rows: s.rows, deployRows: s.deployRows, maxTurns: s.maxTurns,
       lakeGrid: s.lakeGrid.slice(),
-      armies: { player: Object.assign({}, s.armies.player), enemy: Object.assign({}, s.armies.enemy) },
+      armies: (() => {
+        const armies = { player: Object.assign({}, s.armies.player), enemy: Object.assign({}, s.armies.enemy) };
+        // The seller knows the piece it sold. On the seller's view that piece is one more of its kind than the
+        // buyer's printed army, so the buyer's other pieces stay solvable. The count is not on the real armies.
+        if (side === 'enemy') for (const p of s.pieces) if (p.alive && p.borrowed && !p.revealed && p.owner === 'player' && p.type) armies.player[p.type] = (armies.player[p.type] || 0) + 1;
+        return armies;
+      })(),
       mods: { player: copyMods(s.mods.player, side === 'player'), enemy: copyMods(s.mods.enemy, side === 'enemy') },
       twists: (s.twists || []).map(t => Object.assign({}, t)),
       // A master's wake is printed in its box, and so is its counter: the trigger, the burst and what it becomes.
@@ -2616,6 +2928,15 @@
       // What the rules keep between events (Vengeance's avengers) and how many turns each side has played: public.
       memo: { player: JSON.parse(JSON.stringify((s.memo && s.memo.player) || {})), enemy: JSON.parse(JSON.stringify((s.memo && s.memo.enemy) || {})) },
       moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
+      pools: (s.pools || []).map(p => ({ r: p.r, c: p.c, owner: p.owner, pieceId: p.pieceId || null, fresh: !!p.fresh })),
+      burrow: (s.burrow || []).map(p => p.slice()),
+      // Sanity and silver are the player's purse. The horrors' view never carries them (test/sanity.test.js).
+      ...(side === 'player' && s.sanity ? { sanity: { n: s.sanity.n, max: s.sanity.max } } : {}),
+      ...(side === 'player' ? { silver: s.silver || 0 } : {}),
+      // Bought horrors still stand in the other army's count until they are revealed. Deduce keeps a hidden
+      // slot for each, off the board, so the other pieces are not told what was bought.
+      sales: s.pieces.filter(p => p.alive && p.borrowed && !p.revealed && p.owner === side).length,
+      seizable: s.mods && s.mods[side] && s.mods[side].seize ? seizeList(s, side) : [],
       // A side's own order of the day (the Grand Army); the other side's only once it has shown (orderOf reads memo).
       orders: s.orders && s.orders[side] ? { [side]: s.orders[side] } : {},
       facts, factWhy,
@@ -2624,17 +2945,19 @@
       ruled: JSON.parse(JSON.stringify((s.ruled && s.ruled[side]) || {})),
       ruledWhy: JSON.parse(JSON.stringify((s.ruledWhy && s.ruledWhy[side]) || {})),
       zones: ((s.zones && s.zones[side]) || []).map(z => Object.assign({ ids: z.ids.slice(), type: z.type, n: z.n, why: z.why }, z.atLeast ? { atLeast: true } : {})),
-      pieces: s.pieces.map(p => {
+      pieces: (() => { const rows = s.pieces.map(p => {
         const killedBy = p.killedBy && killerKnown(p) ? p.killedBy : null;
+        const pile = (p.under && p.under.length) || 0;
         if (p.owner === side) {
           return { id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!p.revealed, type: p.type,
             moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!pinOf(s, p), heldTill: p.heldTill || 0, steam: p.steam || 0, seen: p.seen || null,
-            quirks: (p.quirks || []).slice(), killedBy,
+            quirks: (p.quirks || []).slice(), killedBy, pile, piled: !!p.piled, borrowed: !!p.borrowed,
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.barbs != null ? { barbs: p.barbs } : {}) };
         }
+        const sold = p.borrowed && p.wasOwner === side;
         const masked = !p.revealed && p.mask && p.alive;
-        const known = p.revealed || masked;
+        const known = p.revealed || masked || sold;
         const blind = s.mods[p.owner] && s.mods[p.owner].unreadable && !p.revealed;
         const seen = p.revealed ? (p.seen || 'rule') : masked ? 'start' : null;
         // Abilities are public once a fight has revealed the piece, or from the start on a piece Marked twice or more
@@ -2642,7 +2965,7 @@
         const ways = p.revealed && (seen === 'fight' || (p.quirks && p.quirks.length > 1 && quirkCount(p, 'marked') >= 2));
         return {
           id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
-          type: p.revealed ? p.type : masked ? p.mask : null,
+          type: p.revealed || sold ? p.type : masked ? p.mask : null, pile, piled: !!p.piled, sold: !!sold,
           moved: blind ? false : !!p.moved, movedFar: blind ? false : !!p.movedFar,
           far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!pinOf(s, p), heldTill: p.heldTill || 0, seen,
           // Steam shows only on a piece truly face up whose engine is public: by its type (the side's engines are printed)
@@ -2653,7 +2976,9 @@
           killedBy,
           ...(ways && p.barbs != null ? { barbs: p.barbs } : {}),
         };
-      }),
+      });
+        return rows;
+      })(),
     };
   }
 
@@ -2680,6 +3005,7 @@
     learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
+    mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS,
   };

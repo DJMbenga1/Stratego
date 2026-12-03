@@ -674,6 +674,11 @@
     buySleep: { name: 'Buy its sleep', icon: 'i_bargain_sleep', price: 6, max: 1, turn: 20, text: 'The master cannot wake before turn 20.' },
     sellFace: { name: 'Sell it a face', icon: 'i_bargain_face', price: -10, text: 'The master learns one of your hidden pieces at the start. If it cannot take a face, it takes 10 sanity.' },
     sellHour: { name: 'Sell it an hour', icon: 'i_bargain_hour', price: -8, turn: 10, min: 20, text: 'The master’s fight ends 10 turns earlier, to a minimum of 20. Its limit cannot be extended.' },
+    // The four Terror reserves, kept as choices (the switches stay off). Each is this floor's master fight only.
+    lightSleep: { name: 'Let it sleep light', icon: 'i_bargain_light', price: -8, text: 'This master wakes sooner, and its twists come a turn sooner. The Climber’s fight is 5 turns shorter.' },
+    nameFaces: { name: 'Name two faces', icon: 'i_bargain_faces', price: -14, short: 10, text: 'This master learns two of your pieces at the start, never your Lullaby, a disguised piece or a Lidless one. Each face it cannot take costs 10 sanity.' },
+    harshForm: { name: 'Take the harsh form', icon: 'i_bargain_harsh', price: -8, max: 1, text: 'This master’s ordeal takes its harsh form.' },
+    dreadToll: { name: 'Pay the dread', icon: 'i_bargain_dread', price: -6, text: 'In this master’s fight, seeing a horror that already costs sanity costs 1 more.' },
   };
   const PACTS = {
     hungryShelf: { name: 'The Hungry Shelf', icon: 'i_pact_shelf', upkeep: 4, silver: 15, text: 'Earn 15 more silver for every won fight. The inn closes to you.' },
@@ -688,6 +693,10 @@
     buySleep: n => `Buy its sleep x${n}: the master’s earliest wake remains turn 20.`,
     sellFace: n => `Sell it a face x${n}: the master takes up to ${n} faces, or 10 sanity for each it cannot take.`,
     sellHour: n => `Sell it an hour x${n}: shorten the limit by up to ${10 * n} turns, to a minimum of 20.`,
+    lightSleep: n => `Let it sleep light x${n}: its wake and its twists come ${n} steps sooner, and the Climber’s fight is ${5 * n} turns shorter.`,
+    nameFaces: n => `Name two faces x${n}: the master learns up to ${2 * n} of your pieces, or takes 10 sanity for each it cannot.`,
+    harshForm: n => `Take the harsh form x${n}: the ordeal stays in its harsh form.`,
+    dreadToll: n => `Pay the dread x${n}: in this master’s fight, a sighting that already costs sanity costs ${n} more.`,
     hungryShelf: n => `The Hungry Shelf x${n}: earn ${15 * n} more silver per win, with ${4 * n} sanity upkeep. The inn refuses you.`,
     longTable: n => `The Long Table x${n}: field ${n} more pieces, with ${3 * n} sanity upkeep.`,
     borrowedHours: n => `Borrowed Hours x${n}: add ${10 * n} turns, with ${3 * n} sanity upkeep.`,
@@ -698,7 +707,7 @@
 
   const ADMIT = [8, 8, 8, 8, 12, 12, 12];
   const TRANSFER = 8, EVENSONG = 1, IMMERSE = 6;
-  const SANITY = { committal: 4, treatment: 2, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2,
+  const SANITY = { committal: 4, treatment: 2, seize: 4, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2,
     toll: { warlord: 3, captain: 3, colonel: 2, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1, martyr: 1, mine: 0, banner: 0 },
     tollHalf: 0.5, rout: { quarter: 1, half: 2 }, rollCall: { clean: 6, few: 3 }, stare: 1, listener: 1, wake: [2, 2, 3, 3, 4, 4],
     bossSleep: 10, maxSteady: 6, lucid: 0.75, lucidMin: 24, brokenShown: 2, limitFloor: 12, haunt: 1 };
@@ -1446,6 +1455,7 @@
     { n: 5, id: 'two', name: 'Two Ordeals', line: 'Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force.' },
   ];
   // Reserves (docs/TERRORS.md 14 and section 2). All off. A bot run may name them in opts.reserves.
+  // The four ideas are in the game as Reading Room bargains (lightSleep, nameFaces, harshForm, dreadToll), this floor's master only.
   const TERROR_RESERVES = {
     lightSleepers: { on: false, name: 'Light Sleepers', line: 'Every master wakes sooner, and its twists come a turn sooner. The Climber gives you 5 turns fewer.' },
     knownFaces: { on: false, name: 'Known Faces', line: 'Every elite and master starts the fight knowing two of your pieces, never your Lullaby and never a disguised piece.' },
@@ -1499,23 +1509,23 @@
       names: { warlord: 'Colonel', captain: 'War Eagle', colonel: 'Drum Major', major: 'Orderly Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Field Photographer', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
       doctrine: { name: 'Formation', text: 'Ties won beside a friend. Forward! once a fight. Before each fight, a secret order of the day.' },
       signature: { id: 'steel', name: 'Steel', key: 'E', text: 'Once a fight, for sanity: a losing attack draws back.' },
-      track: { name: 'Veterans', text: 'Kills 2, 5, 8: an ability. Every 3rd kill: a rank, up to 6.' },
+      track: { name: 'Veterans', text: 'Kills 2, 5, 8: an ability. Every 3rd kill: a rank, up to 6. The second time a veteran (3 kills) destroys a kind of horror, that kind starts face up for the rest of the descent.' },
       tags: ['tempo'],   // the doctrine's own tags add no reward affinity (docs/ROGUELIKE.md 6)
-      mods: { formation: true, forward: 1, steel: 1 , orders: true}, run: { fieldPromote: 3, veterans: true },
+      mods: { formation: true, forward: 1, steel: 1 , orders: true, memory: true}, run: { fieldPromote: 3, veterans: true },
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     dig: { name: 'The Antiquarian Society’s Dig', unlock: null, short: 'Diggers who go under walls and turn up finds.', cap: 13,
       text: 'The town’s Antiquarian Society, digging under its own library, with hired navvies and terriers for the burrows.',
       names: { warlord: 'Navvy', captain: 'Foreman', colonel: 'Ganger', major: 'Pitman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Jackdaw', assassin: 'Rat', martyr: 'Exploder', mine: 'Open Shaft' },
       animals: ['runner', 'seer', 'assassin'],
-      doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Twice a fight, a 3 digs out shelving beside it (and is revealed). Before each fight, move two walls.' },
+      doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Twice a fight, a 3 digs out shelving beside it (and is revealed). Before each fight, move two walls. A 3, instead of moving, opens a mouth on shelving or water beside it (it is revealed). The second mouth joins the two: a piece that steps into one comes out the far side of the other. Either side may.' },
       signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Tunnel from one wall or water tile to another. Pick a piece beside the entrance, then a highlighted empty square at the far end. Uses your turn, once per fight.' },
       track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. A relic from 1 win in 3, and from every elite and master.' },
-      mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2}, run: { finds: 0.34, findsSure: true , buried: 2},
+      mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2, burrow: true}, run: { finds: 0.34, findsSure: true , buried: 2},
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
     burglars: { name: 'The Burglars’ Crew', unlock: { floor: 2 }, short: 'Cracksmen who lie about every face.', cap: 11,
       text: 'Cracksmen off the Boston boats, paid to carry the book back out.',
       names: { warlord: 'Fence', captain: 'Cracksman', colonel: 'Bruiser', major: 'Dipper', sapper: 'Housebreaker', runner: 'Linkboy', seer: 'Lookout', assassin: 'Cat-burglar', martyr: 'Stooge', mine: 'Bell-wire' },
-      doctrine: { name: 'Every face a lie', text: 'Three free disguises, which hold when moving. Sleight once a fight. 1s and 3s step two. An attack from behind fights two ranks higher.' },
+      doctrine: { name: 'Every face a lie', text: 'Three free disguises, which hold when moving. Sleight once a fight. 1s and 3s step two. An attack from behind fights two ranks higher. Once a fight, 40 silver buys one hidden horror onto your side for the fight. You do not learn what it is. At 100 silver, twice. Not the Volume.' },
       signature: { id: 'jemmy', name: 'The Jemmy', key: 'G', text: 'Once a fight, free: learn a hidden horror beside you. They never learn which.' },
       track: { name: 'The take', text: 'Silver ×1.5. Traders 25% off, buy what you sell them, and keep one stolen relic under the counter.' },
       tags: ['deceive'],
@@ -1525,16 +1535,16 @@
       text: 'Hearers and Binders who walked out of the Order, and what followed them out.',
       names: { warlord: 'Arm of the Tide', captain: 'Cultist', colonel: 'Thurifer', major: 'Acolyte', sapper: 'Binder', runner: 'Familiar', seer: 'Parrot', assassin: 'Snatcher', martyr: 'Offering', mine: 'Chalk Sign' },
       animals: ['runner', 'seer'],
-      doctrine: { name: 'The tide gives back', text: 'Once a fight, 6 sanity: a fallen piece rises, face down. Every second of yours that falls adds a raising.' },
+      doctrine: { name: 'The tide gives back', text: 'Once a fight, 6 sanity: a fallen piece rises, face down, on your back row. Every second of yours that falls adds a raising. At or above half sanity, a piece of yours that falls leaves flood you can walk. The first horror to enter it falls, and the flood dries. Raising the piece dries its flood. While Lucid, each pool spreads one square at the end of your turn.' },
       signature: { id: 'hymn', name: 'The Hymn', key: 'G', text: 'Once a fight, free: two adjacent pieces become one, a rank above the higher, both revealed. The other falls.' },
       track: { name: 'Rites and Bindings', text: 'Rites: +1 raise per elite, +2 per master. Rest sites: bind two pieces into one, marked by the tide.' },
-      mods: { hymn: true , offerings: true, drowned: true}, run: { raise: 1, raiseCost: 6, rites: true, riteElite: 1, riteMaster: 2, binding: true, tideDue: true },
+      mods: { hymn: true , offerings: true, drowned: true, tidepool: true}, run: { raise: 1, raiseCost: 6, rites: true, riteElite: 1, riteMaster: 2, binding: true, tideDue: true },
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 20, sanity: 44 },
     kennel: { name: 'The Ratcatcher’s Kennel', unlock: { floor: 4 }, short: 'A fast pack of dogs that hunts together.', cap: 20,
       text: 'The town ratcatcher, his trapper and his dogs, who have cleared every cellar in Wrenhaven but this one.',
       names: { warlord: 'Mastiff', captain: 'Ratcatcher', colonel: 'Dog Warden', major: 'Gamekeeper', sapper: 'Trapper', runner: 'Terrier', seer: 'Canary', assassin: 'Poisoner', martyr: 'Mad Dog', mine: 'Gin Trap' },
       animals: ['warlord', 'runner', 'martyr'],
-      doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. 1s and 2s attack a flanked horror a rank higher; three around a horror drag it down. 15 set up; the rest come out as yours fall.' },
+      doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. 1s and 2s attack a flanked horror a rank higher; three around a horror drag it down. 15 set up; the rest come out as yours fall. At 12 dogs, up to three share a square; an attack kills only the top. At 16, five. The Whistle can pile them.' },
       signature: { id: 'whistle', name: 'The Whistle', key: 'G', text: 'Once a fight, instead of moving: every dog steps toward a square. They learn which are dogs.' },
       track: { name: 'Litters', text: 'The horrors count your 1s and 2s at half. After each master, a Terrier per 3 dogs. New 1s and 2s bring an ability.' },
       mods: { pack: ['warlord', 'runner', 'martyr'], underdogs: true, whistle: true , mob: true}, run: { litters: true, follows: 3, runts: true , underfoot: 0.5},
@@ -1542,19 +1552,19 @@
     asylum: { name: 'The Alienist’s Asylum', unlock: { floor: 5 }, short: 'Patients the horrors cannot read.', cap: 12,
       text: 'An alienist from the asylum on the hill, his attendants, and the patients who heard the singing too.',
       names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Warder', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
-      doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack.' },
+      doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' },
       signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act for 3 turns. If it lasts them, it fights for you (4 sanity).' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
-      mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
+      mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
       units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
     works: { name: 'The Machinist’s Works', unlock: { win: true }, short: 'Machines that are rebuilt between fights.', cap: 10,
       text: 'Machinists from the Tide Engine’s own shop, with the walking engine they built to carry the book.',
       names: { warlord: 'Walking Engine', captain: 'Clockwork Man', colonel: 'Steam Man', major: 'Riveter', sapper: 'Fitter', runner: 'Tin Runner', seer: 'Automaton', assassin: 'Clockwork Tick', martyr: 'Shotfirer', mine: 'Live Boiler' },
       machines: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'],
-      doctrine: { name: 'Walking Engines', text: '6s and 7s: immune to 1s and martyrs, move every other turn. Each turn one waits builds steam; at 3, a winning attack moves again.' },
+      doctrine: { name: 'Walking Engines', text: '6s and 7s: immune to 1s and martyrs, move every other turn. Each turn one waits builds steam; at 3, a winning attack moves again. At four engines, couple a line of them into one train. It still moves every other turn. One move of the front takes every car. If one falls, the train splits.' },
       signature: { id: 'overhaul', name: 'Overhaul', key: 'G', text: 'Once a fight, 3 parts: a fallen machine returns, face down.' },
       track: { name: 'Parts and fittings', text: 'Parts per horror destroyed (2 for 5+). Rest sites: fit rank (up to 7), armour, gears, plating or a boiler, or scrap a piece for 2 parts.' },
-      mods: { engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'] , steam: true}, run: { parts: true, heavy: true, workshop: true, overhaulCost: 3 },
+      mods: { engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'] , steam: true, train: true}, run: { parts: true, heavy: true, workshop: true, overhaulCost: 3 },
       units: ['warlord', 'captain', 'captain', 'colonel', 'colonel', 'major', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
   };
   STARTS.library = STARTS.grandarmy;   // old saves
@@ -1803,7 +1813,7 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
+  const FIRED_KIND = { wake: 'other', nameFaces: 'reveal', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
@@ -1915,12 +1925,16 @@
   RULE_ICON.secondCatalogue = LORE.secondCatalogue.icon;
   RULE_NAMES.sellFace = BARGAINS.sellFace.name;
   RULE_ICON.sellFace = BARGAINS.sellFace.icon;
+  RULE_NAMES.nameFaces = BARGAINS.nameFaces.name;
+  RULE_ICON.nameFaces = BARGAINS.nameFaces.icon;
   Object.assign(RULE_NAMES, {
     pinningFire: 'Pinning Fire', breakthrough: 'Breakthrough', chain: 'Chain of Command',
     humanWave: 'Human Wave', professionalArmy: 'Professional Army', armyWithdraw: 'Professional Army', stay: 'Stay',
+    seize: 'Seize', tidepool: 'Flood', buyoff: 'Buy', memory: 'Veterans’ memory', burrow: 'Burrow', couple: 'Couple', train: 'The train',
   });
   Object.assign(RULE_ICON, {
     pinningFire: 'r_pin', breakthrough: 'r_break', chain: 'r_chain', humanWave: 'r_wave', professionalArmy: 'r_army', armyWithdraw: 'r_army', stay: 'r_break',
+    seize: 'i_sanity', tidepool: 'i_rite', buyoff: 'i_silver', memory: 'i_star', burrow: 'act_shaft', couple: 'i_gear', train: 'i_gear',
   });
   const RULE_TIPS = {
     pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
@@ -1930,6 +1944,7 @@
     professionalArmy: 'Professional Army, a Standing Order: field 10 or fewer besides your Lullaby, and three times a fight (three more for each copy) a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. Taking another Standing Order replaces this one.',
     armyWithdraw: 'Professional Army: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
     stay: 'Stay (Z): the piece does not take Breakthrough’s step. The turn passes, unless Chain of Command still has a move from that kill.',
+    nameFaces: 'Name two faces: at the start of this master’s fight it learns two of your pieces for each copy, never your Lullaby, a disguised piece or a Lidless one. You see which. Each face it cannot take costs 10 sanity.',
     wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
     sapperWithdraw: 'Draw back (rank 3): every rank 3 piece of the side that holds this can draw back from one attack that goes wrong each fight, as a rank 2 seer does. Both pieces are still revealed.',
@@ -1985,6 +2000,7 @@
     return {
       secondCatalogue: () => 'The Second Catalogue reads the squares behind the fallen horror.',
       sellFace: e => e.data.short ? 'The master takes sanity for the face it could not find.' : 'The master collects the face it bought.',
+    nameFaces: e => e.data.short ? 'The master takes sanity for a face it could not learn.' : 'The master learns a piece it was named.',
       paleHunger: e => e.data.feed ? 'Pale Hunger feeds. You recover 1 sanity.' : 'Pale Hunger starts face up.',
       lidless: () => 'Lidless passes unseen through the Eye’s sight.',
       lateHour: () => 'The Late Hour puts the turn limit and tide ten turns farther off.',
@@ -2004,9 +2020,20 @@
         : `The Leaf betrays ${whose(e.side, o)} ${nm(g, e.ids[0])}: ${e.side === o ? 'the horrors know' : 'you know'} what it is.`,
       demolish: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} ${nm(g, e.ids[0])} knocks down the shelving on ${g ? Engine.squareName(g, e.data.at[0], e.data.at[1]) : 'its side'}: the way is open.`,
       shaft: (e, o, g) => e.side === o ? `The Shaft: your ${nm(g, e.ids[0])} drops under the floor and comes up on ${g ? Engine.squareName(g, e.data.to[0], e.data.to[1]) : 'the far side'}.` : 'The Shaft: one of their pieces drops under the floor and comes up elsewhere.',
+      burrow: (e, o, g) => {
+        const at = g && e.data && e.data.at ? Engine.squareName(g, e.data.at[0], e.data.at[1]) : 'the wall';
+        return e.data && e.data.kind === 'join'
+          ? (e.side === o ? `Burrow: the second mouth is on ${at}. The two are joined. Either side may step through.` : `Burrow: the mouths are joined. Either side may step through.`)
+          : (e.side === o ? `Burrow: your ${nm(g, e.ids[0])} opens a mouth on ${at}. It waits for the second.` : `Burrow: they open a mouth on ${at}.`);
+      },
       jemmy: (e, o, g) => e.data.kind === 'peek' ? `The Jemmy: your ${nm(g, e.ids[0])} peeks. The horror beside it is ${typeWord('enemy', e.data.type)}.` : e.side === o ? 'The Jemmy: the horrors know a lock was picked, not where.' : 'The Jemmy: somewhere a lock is picked. They know one of yours, and not which.',
       hymn: (e, o, g) => `The Hymn: ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.gone)} is sung into ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.from)}, which rises: ${typeWord(e.side, e.data.to)} for this fight.`,
       whistle: (e, o) => `The Whistle: ${e.data.n} ${e.data.n === 1 ? 'dog comes' : 'dogs come'} to heel.`,
+      seize: (e, o) => e.side === o ? 'You seize one horror and move it yourself.' : 'They seize one of yours and move it.',
+      tidepool: (e, o) => e.data.kind === 'spread' ? (e.side === o ? 'Your flood spreads.' : 'Their flood spreads.') : (e.side === o ? 'Your fallen piece leaves flood.' : 'Their fallen piece leaves flood.'),
+      buyoff: (e, o) => e.side === o ? 'Bought: a hidden horror crosses to your side. You do not know what it is.' : 'They buy one of your hidden pieces. It fights for them, and you still know it.',
+      memory: (e, o) => e.data.kind === 'remember' ? `A veteran marks their ${typeWord(e.side === 'player' ? 'enemy' : 'player', e.data.type)} (${e.data.n}).` : `${e.data.n} horror${e.data.n === 1 ? '' : 's'} of a remembered kind start face up.`,
+      train: (e, o) => e.side === o ? `Your engines couple: a train of ${e.data.n}.` : `Their engines couple: a train of ${e.data.n}.`,
       restraint: (e, o, g) => `The Restraint: ${e.side === o ? 'their' : 'your'} ${nm(g, e.ids[0])} is strapped down for ${e.data.turns} turns.`,
       treatment: (e, o, g) => `Treatment: the ${nm(g, e.ids[0])} was held when it fell. ${e.side === o ? `You recover ${SANITY.treatment} sanity.` : ''}`,
       overhaul: (e, o, g) => `Overhaul: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is rebuilt, face down, on the back row.`,

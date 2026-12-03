@@ -1438,6 +1438,21 @@
         return out;
       } },
     });
+    defineRule({
+      id: 'nameFaces', seen: 'all',
+      on: { fightStart(s, ctx, side, fx) {
+        const pending = fx.pending();
+        const pool = mine(s, side).filter(p => !p.revealed && p.type !== 'banner' && !p.mask && !Engine.abilityHeld(s, p, 'lidless') && !pending.includes(p.id));
+        const count = Engine.copies(s.mods[side], 'nameFaces') * 2, out = [];
+        for (let i = 0; i < count && pool.length; i++) {
+          const p = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
+          fx.reveal(p.id, 'start');
+          out.push({ ids: [p.id], data: {} });
+        }
+        if (out.length < count) out.push({ data: { short: count - out.length } });
+        return out;
+      } },
+    });
     const bookPartners = (s, side) => mine(s, side).filter(p => !p.revealed && !p.mask && !p.moved && !Engine.bound(s, p));
     const hiddenFoe = (s, side) => s.pieces.filter(p => p.owner === opponent(side) && p.alive && !p.revealed && p.r !== Engine.backRow(s, p.owner));
     Engine.defineTrade({
@@ -1744,19 +1759,27 @@
     // square toward it, nearest first, where the way is open (never an attack). Each dog that steps is known, to the
     // other side, to be a dog.
     const whistlePlan = (v, side, r, c) => {
-      const pk = v.mods[side].pack || [], plan = [];
-      const taken = new Set(v.pieces.filter(p => p.alive).map(p => p.r * v.cols + p.c));
-      const dogs = mine(v, side).filter(p => pk.indexOf(p.type) >= 0).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
+      const pk = v.mods[side].pack || [], plan = [], max = v.mods[side].stackMax || 0;
+      const occ = new Map();
+      for (const q of v.pieces) if (q.alive && q.r >= 0) occ.set(q.r * v.cols + q.c, { id: q.id, n: 1 + ((q.under && q.under.length) || q.pile || 0), owner: q.owner, type: q.type });
+      const dogs = mine(v, side).filter(p => p.r >= 0 && pk.indexOf(p.type) >= 0).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
       for (const p of dogs) {
         const d0 = Math.abs(p.r - r) + Math.abs(p.c - c);
         if (!d0) continue;
         const steps = Engine.DIRS.map(([dr, dc]) => [p.r + dr, p.c + dc])
-          .filter(([r2, c2]) => Engine.inBounds(v, r2, c2) && !Engine.isLake(v, r2, c2) && !taken.has(r2 * v.cols + c2) && Math.abs(r2 - r) + Math.abs(c2 - c) < d0)
+          .filter(([r2, c2]) => {
+            if (!Engine.inBounds(v, r2, c2) || Engine.isLake(v, r2, c2) || Math.abs(r2 - r) + Math.abs(c2 - c) >= d0) return false;
+            const o = occ.get(r2 * v.cols + c2);
+            if (!o) return true;
+            return max > 1 && o.owner === side && pk.indexOf(o.type) >= 0 && o.n < max;
+          })
           .sort((a, b) => Math.abs(b[0] - p.r) * Math.abs(r - p.r) + Math.abs(b[1] - p.c) * Math.abs(c - p.c) - (Math.abs(a[0] - p.r) * Math.abs(r - p.r) + Math.abs(a[1] - p.c) * Math.abs(c - p.c)));
         if (!steps.length) continue;
         const [r2, c2] = steps[0];
-        taken.delete(p.r * v.cols + p.c); taken.add(r2 * v.cols + c2);
-        plan.push({ id: p.id, r: r2, c: c2 });
+        const key = r2 * v.cols + c2, o = occ.get(key);
+        occ.delete(p.r * v.cols + p.c);
+        if (o) { o.n++; plan.push({ id: p.id, r: r2, c: c2, pile: o.id }); }
+        else { occ.set(key, { id: p.id, n: 1, owner: side, type: p.type }); plan.push({ id: p.id, r: r2, c: c2 }); }
       }
       return plan;
     };
@@ -1774,7 +1797,8 @@
         const plan = whistlePlan(s, side, t.r, t.c), o = opponent(side), pk = s.mods[side].pack || [];
         const notDog = Engine.TYPES.filter(x => pk.indexOf(x) < 0);
         for (const st of plan) {
-          fx.shift(st.id, st.r, st.c, 'whistle');
+          if (st.pile) fx.pile(st.id, st.pile);
+          else fx.shift(st.id, st.r, st.c, 'whistle');
           if (!s.mods[side].unreadable) fx.learn(o, st.id, notDog, 'whistle');
         }
         fx.spend(side, 'whistle');
@@ -2598,6 +2622,138 @@
       }
       return out.length ? out : undefined;
     };
+    // The Asylum, under half sanity: once a fight, move one horror, even into its own side. Not either Volume.
+    defineAction({
+      id: 'seize', key: 'H', kind: 'free', uses: m => (m.seize ? 1 : 0),
+      canUse: (view, side) => myTurn(view, side) && Engine.mindLow(view) && (view.uses[side].seize || 0) > 0,
+      targets: view => view.seizable || [],
+      apply(s, side, t, fx) {
+        const ev = Engine.playSeized(s, side, t);
+        if (!ev) return false;
+        fx.spend(side, 'seize');
+        return { ids: [t.by], data: { kind: 'seize', at: [t.r, t.c] } };
+      },
+    });
+
+    // The Order, at or above half sanity: a piece of yours that falls on an empty square leaves flood. You walk it.
+    // The first horror to enter it falls, and the flood dries. Raise still stands the piece on the back row.
+    defineRule({
+      id: 'tidepool', mod: 'tidepool', seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          if (!Engine.mindHigh(s)) return;
+          const p = ctx.piece;
+          if (!p || p.owner !== side || p.type === 'banner' || ctx.cause === 'hymn' || ctx.cause === 'tide' || ctx.cause === 'drown') return;
+          if (Engine.pieceAt(s, p.r, p.c) || Engine.isLake(s, p.r, p.c) || Engine.poolAt(s, p.r, p.c)) return;
+          if (!fx.pool) return;
+          fx.pool(p.r, p.c, p.id);
+          return { ids: [p.id], data: { kind: 'tidepool', at: [p.r, p.c] } };
+        },
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side !== side || !Engine.mindLucid(s)) return;
+          const mine = (s.pools || []).filter(p => p.owner === side);
+          if (!mine.length) return;
+          // A pool laid this turn is still fresh: spreading clears that, and only an older pool with a free
+          // square beside it is worth a line in the report.
+          const room = mine.some(p => !p.fresh && Engine.DIRS.some(([dr, dc]) => {
+            const r = p.r + dr, c = p.c + dc;
+            return Engine.inBounds(s, r, c) && !Engine.isLake(s, r, c) && !Engine.pieceAt(s, r, c) && !Engine.poolAt(s, r, c)
+              && !(s.eyes || []).some(([er, ec]) => er === r && ec === c);
+          }));
+          fx.spread();
+          if (!room) return;
+          return { ids: [], data: { kind: 'spread' } };
+        },
+      },
+    });
+
+    // The Burglars: once a fight (twice at 100 silver), buy one hidden horror onto your side. You do not learn it.
+    defineAction({
+      id: 'buyoff', key: 'S', kind: 'free', uses: m => m.buyoff || 0,
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].buyoff || 0) > 0,
+      targets: () => [null],
+      apply(s, side, _t, fx) {
+        const pool = s.pieces.filter(p => p.owner !== side && p.alive && !p.revealed && p.type !== 'banner' && !p.borrowed);
+        if (!pool.length) return false;
+        const p = pool[Math.floor(fx.rand() * pool.length)];
+        fx.borrow(p.id, side);
+        fx.spend(side, 'buyoff');
+        return { ids: [p.id], data: { kind: 'buyoff' } };
+      },
+    });
+
+    // The Grand Army: the second time a veteran (3 kills) destroys a kind of horror, that kind starts face up later.
+    defineRule({
+      id: 'memory', mod: 'memory', seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const types = s.mods[side].knownRanks || [];
+          if (!types.length) return;
+          const ids = [];
+          for (const p of s.pieces) if (p.alive && p.owner !== side && types.indexOf(p.type) >= 0 && fx.reveal(p.id, 'memory')) ids.push(p.id);
+          return ids.length ? { ids, data: { kind: 'memory', n: ids.length } } : undefined;
+        },
+        killed(s, ctx, side, fx) {
+          const k = ctx.killer, v = ctx.piece;
+          if (!k || k.owner !== side || (k.kills || 0) < 3 || !v || v.owner === side || v.type === 'banner') return;
+          const m = Object.assign({}, (s.memo[side] && s.memo[side].memory) || {});
+          m[v.type] = (m[v.type] || 0) + 1;
+          fx.memo(side, 'memory', m);
+          return { ids: [k.id, v.id], data: { kind: 'remember', type: v.type, n: m[v.type] } };
+        },
+      },
+    });
+
+    // The Dig's burrow: during the fight, a 3 beside shelving or water (never an Eye, never a barricade) opens a
+    // mouth there, instead of moving, and is revealed. The second mouth joins the two. A piece that steps into one
+    // comes out the far side of the other. Either side may, so the mouths are public.
+    const mouthSq = (v, r, c) => lakeNotEye(v, r, c) && !Engine.barricades(v).some(([br, bc]) => br === r && bc === c)
+      && !(v.burrow || []).some(([br, bc]) => br === r && bc === c);
+    defineAction({
+      id: 'burrow', key: 'L', kind: 'turn', uses: m => (m.burrow ? 2 : 0),
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].burrow || 0) > 0 && (view.burrow || []).length < 2,
+      targets(view, side) {
+        const out = [];
+        for (const p of mine(view, side).filter(q => q.type === 'sapper').sort((a, b) => (a.id < b.id ? -1 : 1)))
+          for (const [dr, dc] of Engine.DIRS) if (mouthSq(view, p.r + dr, p.c + dc)) out.push({ by: p.id, r: p.r + dr, c: p.c + dc });
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const p = Engine.byId(s, t.by);
+        if (!p || p.type !== 'sapper') return false;
+        s.burrow = s.burrow || [];
+        if (s.burrow.length >= 2 || s.burrow.some(([r, c]) => r === t.r && c === t.c)) return false;
+        fx.reveal(p.id, 'act');
+        s.burrow.push([t.r, t.c]);
+        fx.spend(side, 'burrow');
+        return { ids: [p.id], data: { kind: s.burrow.length === 1 ? 'open' : 'join', at: [t.r, t.c], n: s.burrow.length } };
+      },
+    });
+
+    // The Works: at four engines, couple a line of them. The front's one step takes every car. They still rest.
+    defineAction({
+      id: 'couple', key: 'C', kind: 'deploy', uses: m => (m.train ? 1 : 0),
+      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].train && !!Engine.longestTrain(view, side),
+      targets: (view, side) => (Engine.longestTrain(view, side) ? [null] : []),
+      apply(s, side) {
+        const ids = Engine.longestTrain(s, side);
+        if (!ids) return false;
+        s.memo[side].train = { ids };
+        return true;
+      },
+    });
+    defineRule({
+      id: 'train', mod: 'train', seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const tr = s.memo[side] && s.memo[side].train;
+          if (!tr) return;
+          if (!Engine.trainOk(s, side, tr.ids)) { fx.memo(side, 'train', null); return; }
+          return { ids: tr.ids.slice(), data: { kind: 'couple', n: tr.ids.length } };
+        },
+      },
+    });
+
     defineRule({
       id: 'fear', mod: 'broken', seen: 'all', depth: 1,
       on: { fightStart(s, ctx, side, fx) { return fearShow(s, side, fx, Math.max(1, s.mods[side].broken | 0), fx.pending(), 'start'); } },

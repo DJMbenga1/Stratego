@@ -351,7 +351,8 @@ function marksTrue(s) {
   for (const obs of ['player', 'enemy']) {
     const d = Deduce.ofView(Engine.viewFor(s, obs));
     if (d.relaxed) return `${obs}'s marks relaxed (${d.dropped})`;
-    for (const p of s.pieces) if (p.owner !== obs && p.alive && !p.revealed && !(d.pieces[p.id] && d.pieces[p.id].probs[p.type] > 0)) return `${obs} gives ${p.id} (${p.type}) no weight`;
+    // A bought horror is known to the side that sold it, and unknown to the buyer. The seller's marks are not a lie.
+    for (const p of s.pieces) if (p.owner !== obs && p.alive && !p.revealed && !(p.borrowed && p.wasOwner === obs) && !(d.pieces[p.id] && d.pieces[p.id].probs[p.type] > 0)) return `${obs} gives ${p.id} (${p.type}) no weight`;
   }
   return null;
 }
@@ -368,11 +369,15 @@ function playExpedition(id, seed) {
   for (let k = 0; k < (pm.layWalls || 0); k++) { const ts = Engine.ACTIONS.lay.targets(Engine.viewFor(s, 'player'), 'player'); if (ts.length) Engine.deployAction(s, 'player', 'lay', ts[Math.floor(rng() * ts.length)]); }
   const marks = id === 'order' ? ['drowned', 'barnacled', 'hollow'] : id === 'works' ? ['boiler'] : [];
   for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && marks.length && rng() < 0.3) p.quirks = [marks[Math.floor(rng() * marks.length)]];
+  if (id === 'asylum') s.sanity = { n: 10, max: 48 };
+  else if (id === 'order') s.sanity = { n: 36, max: 44 };
+  if (id === 'burglars') { s.mods.player.buyoff = 1; s.silver = 80; }
+  if (id === 'kennel') s.mods.player.stackMax = 3;
   Engine.startBattle(s);
   const used = {};
   let bad = null, plies = 0;
   const look = ev => (!ev ? 'an action the view offered was refused' : ev.fired.some(e => e.data.tooDeep) ? 'chained too deep' : notesTrue(s) || (plies % 3 === 0 ? marksTrue(s) : null));
-  const SIG = ['demolish', 'shaft', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'sleight', 'raise', 'forward'];
+  const SIG = ['demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'sleight', 'raise', 'forward', 'seize', 'buyoff'];
   while (s.phase === 'battle' && plies++ < 300 && !bad) {
     const side = s.turn;
     if (side === 'player') {
@@ -608,4 +613,173 @@ test('Committal costs the Asylum its sanity when a horror turns', () => {
   }
   assert.equal(q.owner, 'player', 'it turned after its three turns');
   assert.equal(paid, C.SANITY.committal);
+});
+
+/* ---------- Third pass: one power each ---------- */
+test('Under half sanity the Asylum seizes one horror move, and the turn stays theirs', () => {
+  const s = hand([['major', 6, 1], ['banner', 7, 7]], [['major', 2, 2], ['major', 2, 3], ['banner', 0, 0]], { player: { seize: true } });
+  s.sanity = { n: 30, max: 40 };
+  assert.equal(Engine.canAction(s, 'player', 'seize'), false, 'half or more: the gate is shut');
+  s.sanity = { n: 10, max: 40 };
+  Engine.fillUses(s);
+  const t = Engine.ACTIONS.seize.targets(Engine.viewFor(s, 'player'), 'player').find(x => x.by === 'e0' && x.r === 2 && x.c === 3);
+  assert.ok(t, 'a horror may be moved into its own side');
+  assert.ok(!Engine.seizeList(s, 'player').some(x => x.by === 'e2'), 'not their Volume');
+  assert.ok(Engine.useAction(s, 'player', 'seize', t));
+  assert.equal(byId(s, 'e0').alive, false);
+  assert.equal(byId(s, 'e1').alive, false, 'the seized horror struck its own side');
+  assert.equal(s.turn, 'player');
+  assert.equal(s.moves.player, 0);
+  assert.equal(Engine.usesLeft(s, 'player', 'seize'), 0);
+});
+
+test('At or above half sanity the Order leaves flood, and Raise still stands the piece on the back row', () => {
+  const s = hand([['major', 5, 3], ['runner', 6, 3], ['banner', 7, 7]], [['warlord', 4, 3], ['runner', 5, 7], ['banner', 0, 0]], { player: { tidepool: true } });
+  s.sanity = { n: 10, max: 40 };
+  show(s, 'p0'); show(s, 'e0');
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
+  assert.equal(s.pools.length, 0, 'under half, a fall leaves no flood');
+  const s2 = hand([['major', 5, 3], ['runner', 6, 3], ['banner', 7, 7]], [['warlord', 4, 3], ['runner', 5, 7], ['runner', 5, 0], ['banner', 0, 0]], { player: { tidepool: true } });
+  s2.sanity = { n: 22, max: 40 };
+  show(s2, 'p0'); show(s2, 'e0');
+  Engine.applyMove(s2, { pieceId: 'p0', r: 4, c: 3 });
+  assert.equal(byId(s2, 'p0').alive, false);
+  assert.deepEqual(s2.pools.map(p => [p.r, p.c]), [[5, 3]]);
+  const rose = Engine.enterPiece(s2, 'player', 'p0');
+  assert.equal(byId(s2, rose).r, 7, 'Raise stands it on the back row');
+  assert.equal(s2.pools.length, 0, 'raising dries its flood');
+  byId(s2, 'p0').alive = false; byId(s2, 'p0').r = 5; byId(s2, 'p0').c = 3;
+  s2.pools = [{ r: 5, c: 3, owner: 'player', pieceId: 'p0', fresh: false }];
+  s2.turn = 'player';
+  Engine.applyMove(s2, { pieceId: 'p1', r: 5, c: 3 });
+  assert.equal(byId(s2, 'p1').alive, true, 'you walk your own flood');
+  s2.turn = 'player';
+  Engine.applyMove(s2, { pieceId: 'p1', r: 6, c: 3 });
+  s2.turn = 'enemy';
+  Engine.applyMove(s2, { pieceId: 'e1', r: 5, c: 3 });
+  assert.equal(byId(s2, 'e1').alive, false, 'the first horror to enter falls');
+  assert.equal(s2.pools.length, 0);
+  s2.turn = 'enemy';
+  Engine.applyMove(s2, { pieceId: 'e2', r: 5, c: 3 });
+  assert.equal(byId(s2, 'e2').alive, true, 'the square is dry');
+  assert.equal(byId(s2, 'e2').r, 5);
+});
+
+test('While Lucid, flood spreads one square and does not chain the same turn', () => {
+  const s = hand([['major', 5, 3], ['runner', 6, 6], ['banner', 7, 7]], [['warlord', 4, 3], ['banner', 0, 0]], { player: { tidepool: true } });
+  s.sanity = { n: 36, max: 40 };
+  show(s, 'p0'); show(s, 'e0');
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
+  assert.equal(s.pools.length, 1, 'the pool laid this turn does not spread as the turn ends');
+  s.turn = 'player';
+  Engine.applyMove(s, { pieceId: 'p1', r: 6, c: 5 });
+  assert.equal(s.pools.length, 2, 'one square, and the new one waits');
+});
+
+test('Forty silver buys a hidden horror, and the pencil marks do not learn its kind', () => {
+  const s = hand([['major', 6, 1], ['banner', 7, 7]], [['captain', 2, 2], ['seer', 2, 4], ['banner', 0, 0]], { player: { buyoff: 1 } });
+  const armies = JSON.parse(JSON.stringify(s.armies));
+  assert.ok(Engine.useAction(s, 'player', 'buyoff', null));
+  const bought = s.pieces.find(p => p.borrowed);
+  assert.ok(bought);
+  assert.equal(bought.owner, 'player');
+  assert.equal(bought.revealed, false);
+  assert.deepEqual(s.armies, armies, 'the army counts wait until it fights');
+  const d = Deduce.ofView(Engine.viewFor(s, 'player'));
+  assert.equal(d.relaxed, false);
+  for (const p of s.pieces) if (p.owner === 'enemy' && p.alive && !p.revealed) assert.ok(d.pieces[p.id].probs[p.type] > 0);
+  Engine.reveal(s, bought, 'fight');
+  assert.equal(s.armies.player[bought.type], (armies.player[bought.type] || 0) + 1);
+  assert.equal(s.armies.enemy[bought.type], armies.enemy[bought.type] - 1);
+  const only = hand([['major', 6, 1], ['banner', 7, 7]], [['banner', 0, 0]], { player: { buyoff: 1 } });
+  assert.equal(Engine.useAction(only, 'player', 'buyoff', null), null, 'the Volume is not for sale');
+});
+
+test('At twelve dogs, three share a square and an attack kills only the top', () => {
+  const s = hand([['runner', 5, 3], ['runner', 5, 4], ['runner', 6, 4], ['banner', 7, 7]], [['major', 4, 4], ['banner', 0, 0]], { player: { pack: ['runner'], stackMax: 3, whistle: true } });
+  Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 4 });
+  assert.equal(byId(s, 'p0').piled, true);
+  assert.equal(byId(s, 'p0').alive, true, 'a piled dog has not fallen');
+  assert.deepEqual(byId(s, 'p1').under, ['p0']);
+  s.turn = 'player';
+  const fourth = Engine.movesFor(s, byId(s, 'p2')).find(m => m.pile);
+  assert.ok(fourth, 'a third dog can still join');
+  Engine.applyMove(s, fourth);
+  assert.equal(byId(s, 'p1').under.length, 2);
+  s.turn = 'enemy';
+  show(s, 'e0'); show(s, 'p1');
+  Engine.applyMove(s, { pieceId: 'e0', r: 5, c: 4 });
+  assert.equal(byId(s, 'p1').alive, false);
+  assert.equal(byId(s, 'e0').r, 4, 'the attacker does not take the square');
+  assert.equal(byId(s, 'e0').c, 4);
+  const stood = Engine.pieceAt(s, 5, 4);
+  assert.ok(stood && stood.alive && !stood.revealed, 'the dog under stays hidden on the square');
+});
+
+test('The second time a veteran destroys a kind of horror, that kind starts face up next fight', () => {
+  const s = hand([['warlord', 5, 3], ['banner', 7, 7]], [['captain', 4, 3], ['captain', 4, 4], ['seer', 3, 6], ['banner', 0, 0]], { player: { memory: true } });
+  byId(s, 'p0').kills = 2;
+  show(s, 'p0'); show(s, 'e0');
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
+  assert.equal(s.memo.player.memory.captain, 1);
+  s.turn = 'player';
+  show(s, 'e1');
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 4 });
+  assert.equal(s.memo.player.memory.captain, 2);
+  assert.equal(s.memo.player.memory.seer, undefined, 'a captain is not a seer');
+  const s2 = hand([['major', 6, 1], ['banner', 7, 7]], [['captain', 2, 2], ['seer', 2, 4], ['banner', 0, 0]], { player: { memory: true, knownRanks: ['captain'] } });
+  Engine.fire(s2, 'fightStart', { side: 'player' });
+  assert.equal(byId(s2, 'e0').revealed, true);
+  assert.equal(byId(s2, 'e1').revealed, false);
+});
+
+test('A 3 cuts a burrow during the fight, and either side comes out the far side of the other mouth', () => {
+  const s = hand(
+    [['sapper', 3, 2], ['major', 4, 5], ['major', 4, 1], ['banner', 7, 7]],
+    [['warlord', 2, 5], ['banner', 0, 0]],
+    { player: { burrow: true } }, { lakes: [[3, 1], [3, 5], [1, 1]], eyes: [[1, 1]] });
+  const targets = () => Engine.ACTIONS.burrow.targets(view(s, 'player'), 'player');
+  assert.equal(Engine.canAction(s, 'player', 'burrow'), true);
+  assert.equal(targets().some(t => t.r === 1 && t.c === 1), false, 'not an Eye');
+  assert.equal(targets().some(t => t.by !== 'p0'), false, 'only a 3 cuts a mouth');
+  assert.ok(Engine.useAction(s, 'player', 'burrow', { by: 'p0', r: 3, c: 1 }));
+  assert.equal(byId(s, 'p0').revealed, true, 'cutting a mouth shows the 3');
+  s.turn = 'player';
+  assert.equal(Engine.movesFor(s, byId(s, 'p1')).some(m => m.burrow), false, 'one mouth goes nowhere');
+  byId(s, 'p0').r = 3; byId(s, 'p0').c = 4;
+  assert.ok(Engine.useAction(s, 'player', 'burrow', { by: 'p0', r: 3, c: 5 }));
+  byId(s, 'p0').r = 6; byId(s, 'p0').c = 6;
+  s.turn = 'player';
+  const step = Engine.movesFor(s, byId(s, 'p1')).find(m => m.burrow && !m.attack);
+  assert.deepEqual([step.r, step.c], [2, 1], 'south of one mouth, out north of the other');
+  Engine.applyMove(s, { pieceId: 'p1', r: step.r, c: step.c });
+  assert.equal(byId(s, 'p1').movedFar, false, 'the step through is one square');
+  const back = Engine.movesFor(s, byId(s, 'e0')).find(m => m.burrow && m.attack === 'p2');
+  assert.ok(back, 'a horror comes out the far side and may attack');
+  Engine.applyMove(s, { pieceId: 'e0', r: back.r, c: back.c });
+  assert.equal(byId(s, 'p2').alive, false);
+  assert.equal(byId(s, 'e0').r, 4);
+  assert.equal(byId(s, 'e0').c, 1);
+});
+
+test('Four engines couple into a train: the front pulls the cars, and a fallen front does not', () => {
+  const s = hand([['captain', 4, 3], ['captain', 5, 3], ['captain', 6, 3], ['captain', 7, 3], ['major', 7, 6], ['banner', 7, 0]], [['warlord', 2, 3], ['banner', 0, 0]], { player: { train: true, engines: ['captain', 'warlord'], engineFive: true } });
+  s.phase = 'deploy';
+  assert.equal(Engine.deployAction(s, 'player', 'couple', null), true);
+  s.phase = 'battle'; s.turnCount = 1;
+  assert.equal(Engine.movesFor(s, byId(s, 'p1')).length, 0, 'a car has no move of its own');
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 2 });
+  assert.equal(byId(s, 'p1').r, 5, 'a step off the line does not pull');
+  byId(s, 'p0').r = 4; byId(s, 'p0').c = 3; s.turn = 'player';
+  Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
+  assert.deepEqual([byId(s, 'p1').r, byId(s, 'p2').r, byId(s, 'p3').r], [4, 5, 6]);
+  s.turnCount = 2; s.turn = 'player';
+  assert.equal(Engine.movesFor(s, byId(s, 'p0')).length, 0, 'the train still rests on an even turn');
+  s.turnCount = 1; s.turn = 'enemy';
+  show(s, 'e0'); show(s, 'p0');
+  Engine.applyMove(s, { pieceId: 'e0', r: 3, c: 3 });
+  assert.equal(byId(s, 'p0').alive, false);
+  assert.equal(byId(s, 'p1').r, 4, 'the cars stay where they are');
+  assert.ok(s.memo.player.train.ids.indexOf('p0') < 0);
+  assert.ok(s.memo.player.train.ids.length >= 2);
 });
