@@ -844,7 +844,15 @@
     const qs = teachChoices(run, u, minTier);
     return qs.length ? { kind: 'teach', uid: u.uid, choices: qs.map(q => ({ q })) } : null;
   }
-  const roleName = u => C.name(u.admitted ? 'enemy' : 'player', u.type), roleOf = t => C.name('player', t);
+  function specialistTitle(u) {
+    const S = u.specialist && C.SPECIALISTS[u.specialist];
+    if (!S) return null;
+    const abKey = (u.quirks || []).find(q => S.quirks.indexOf(q) >= 0);
+    const abName = abKey ? C.QUIRKS[abKey].name : '';
+    const rank = INFO[u.type] && INFO[u.type].mover ? INFO[u.type].rank : '';
+    return `${S.label} (${rank})${abName ? ` · ${abName}` : ''}`;
+  }
+  const roleName = u => specialistTitle(u) || C.name(u.admitted ? 'enemy' : 'player', u.type), roleOf = t => C.name('player', t);
   const articleCap = w => /^[AEIOU]/.test(w) ? 'An' : 'A';
   const haunt = run => { run.haunts = (run.haunts || 0) + 1; };
   function mutatedRecruit(run, type) {
@@ -1186,7 +1194,7 @@
     if (node.kind === 'reading') return openReading(run);
     if (node.kind === 'shop') return openShop(run);
     if (node.kind === 'camp') { run.screen = 'camp'; run.pending = { used: false }; return; }
-    if (node.kind === 'recruit') { run.screen = 'recruit'; run.pending = { offers: unitOffers(run, 3, ABILITY_CHANCE.recruit) }; return; }
+    if (node.kind === 'recruit') { run.screen = 'recruit'; run.pending = { offers: recruitRoomOffers(run) }; return; }
     if (node.kind === 'event') return openEvent(run);
   }
 
@@ -1231,8 +1239,15 @@
     const s = { mods: { player: mods, enemy: {} }, turnCount: 1, phase: 'battle', pieces: [], armies: { player: Object.assign({ [type]: 1 }, army || {}), enemy: {} } };
     return Engine.rankOf(s, { owner: 'player', r: 0, c: 0, type, quirks: (u && u.quirks) || [] }, type);
   }
+  function isLevy(u) {
+    if (!u) return false;
+    if (u.levy || u.specialist === 'levy') return true;
+    const qs = u.quirks || [];
+    return u.type === 'runner' && qs.length === 1 && qs[0] === 'marked';
+  }
   function unitStrength(u, ords, army) {
     if (!u || u.type === 'banner') return 0;
+    if (isLevy(u)) return 0;
     const fr = ords ? pricedRank(weighedType(u), ords, u, army) : null;
     const base = u.type === 'mine' ? C.TRAP_STRENGTH : fr != null ? rankStrength(fr) : (Engine.STRENGTH[weighedType(u)] || 0);
     const rare = (u.quirks || []).filter(q => C.QUIRKS[q] && C.QUIRKS[q].tier === 3).length;
@@ -2930,6 +2945,26 @@
     for (const [t, x] of Object.entries(C.RECRUIT_WEIGHTS[run.act])) if (C.EARNABLE.some(q => (C.QUIRKS[q].tier || 1) >= minTier && C.QUIRKS[q].fits(t))) w[t] = x;
     return newcomer(run, pickWeighted(run, w), 1, minTier);
   }
+  function pickSpecialist(run, minTier) {
+    let keys = Object.keys(C.SPECIALISTS);
+    if (minTier >= 2) keys = keys.filter(k => C.SPECIALISTS[k].quirks.some(q => (C.QUIRKS[q].tier || 1) >= 2));
+    return keys[Math.floor(rand(run) * keys.length)];
+  }
+  function specialistOffer(run, id) {
+    const minTier = run.act >= 3 ? 2 : 1;
+    id = id || pickSpecialist(run, minTier);
+    const S = C.SPECIALISTS[id];
+    let type = S.type;
+    if (S.types) type = S.types[Math.floor(rand(run) * S.types.length)];
+    const o = { kind: 'unit', type, quirks: S.quirks.slice(), specialist: id, slot: 'specialist' };
+    if (S.strength0) o.levy = true;
+    return o;
+  }
+  function recruitRoomOffers(run) {
+    const offers = unitOffers(run, 3, ABILITY_CHANCE.recruit);
+    offers[Math.floor(rand(run) * offers.length)] = specialistOffer(run);
+    return offers;
+  }
   /* The Drill lane: shape a piece you have. Teach (one of two abilities, tiers 1-2), Promote (with the calling
    * choice), Retrain sideways; for the Works with 3 parts, its refits. Null when nothing can be shaped. */
   // The piece a Drill card names: one of your last lineup C.DRILL_FIELDED times as often as one on the bench.
@@ -3004,7 +3039,10 @@
       const u = addUnit(run, o.type);
       if (!u) return null;
       u.quirks = (o.quirks || []).slice();
-      return `${articleCap(u.name)} ${C.label('player', u.type)}${u.quirks.length ? ` (${u.quirks.map(quirkName).join(', ')})` : ''} joins the expedition.`;
+      if (o.specialist) u.specialist = o.specialist;
+      if (o.levy) u.levy = true;
+      const name = u.specialist ? specialistTitle(u) : `${C.label('player', u.type)}`;
+      return `${articleCap(name)}${u.quirks.length && !u.specialist ? ` (${u.quirks.map(quirkName).join(', ')})` : ''} joins the expedition.`;
     }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
     if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
@@ -3174,7 +3212,7 @@
   function shopOffers(run) {
     const price = o => Object.assign(o, { price: priceOf(run, Math.round(C.UNIT_PRICE[o.type] * abilityPrice(o))) });
     const units = SHOP_SLOTS.map(sl => unitOffers(run, 1, ABILITY_CHANCE.shop, sl.types)[0]).map(price);
-    units.push(price(Object.assign(gifted(run, run.act >= 3 ? 2 : 1), { slot: 'specialist' })));
+    units.push(price(Object.assign(specialistOffer(run), { slot: 'specialist' })));
     const relics = relicOffers(run).map(o => Object.assign(o, { price: priceOf(run, C.RELICS[o.id].price) }));
     const provisions = provisionShelf(run).map(id => ({ kind: 'relic', id, provision: true, price: provisionPrice(run, id) }));
     // The fence (the Burglars): one stolen relic, rare or better, under the counter, at a fifth over its price.
@@ -3552,7 +3590,7 @@
 
   return {
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, hostList, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

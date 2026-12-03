@@ -385,7 +385,14 @@
     }
     // A comparison relic's radius: one square for each copy, never past the board's longest walk (rows + cols - 2).
     const radiusOf = (s, side, k) => Math.max(1, Math.min(s.rows + s.cols - 2, Engine.copies(s.mods[side], k)));
+  // Final Transmission / Signaller: the larger radius wins (docs/STACKING.md 7.6).
+    const transmissionRad = (s, side, p) => Math.max(Engine.copies(s.mods[side], 'transmission') ? radiusOf(s, side, 'transmission') : 0,
+      p && Engine.abilityHeld(s, p, 'signaller') ? Math.min(s.rows + s.cols - 2, Engine.quirkN(s, p, 'signaller')) : 0) || 1;
+    const tripwireRad = (s, side, trap) => Math.max(Engine.copies(s.mods[side], 'tripwire') ? radiusOf(s, side, 'tripwire') : 0,
+      trap && Engine.abilityHeld(s, trap, 'warden') ? Math.min(s.rows + s.cols - 2, Engine.quirkN(s, trap, 'warden')) : 0) || 1;
     Engine.hiddenWithin = hiddenWithin;
+    Engine.transmissionRad = transmissionRad;
+    Engine.tripwireRad = tripwireRad;
     /* Learn, for each piece in `list`, which side of the line `at` it stands on, for the observer `side`. Returns
      * the entry for the report: ids [ref piece's id, then each piece's], the counts, and what the line was. */
     function compare(s, side, list, at, ref, fx, data) {
@@ -399,8 +406,8 @@
         data: Object.assign({ kind: 'compare', at, n: list.length, hi, ref: ref ? ref.type : null, rank: ref ? INFO[ref.type].rank : null }, data || {}) };
     }
 
-    // Final Transmission: when your 2 is destroyed by a horror that has a rank (never a trap), you
-    // learn for each hidden horror beside that horror whether it outranks it. A draw-back is not a death.
+    // Final Transmission / Signaller: when your 2 is destroyed by a ranked mover (Signaller fires for a Signaller
+    // as well, with the larger radius when both are held). A draw-back is not a death.
     defineRule({
       id: 'transmission', seen: 'all',
       on: {
@@ -408,29 +415,94 @@
           const p = ctx.piece, k = ctx.killer;
           if (p.owner !== side || INFO[p.type].rank !== 2 || !INFO[p.type].mover) return;
           if (!k || k.owner === side || !INFO[k.type].mover) return;
+          const viaSig = Engine.abilityHeld(s, p, 'signaller');
+          if (!Engine.copies(s.mods[side], 'transmission') && !viaSig) return;
           const at = lineAbove(INFO[k.type].rank);
           if (at == null) return;
-          const rad = radiusOf(s, side, 'transmission'), list = hiddenWithin(s, k.owner, k.r, k.c, rad, [p.id]);
+          const rad = transmissionRad(s, side, p), list = hiddenWithin(s, k.owner, k.r, k.c, rad, [p.id]);
           if (!list.length) return;
-          return compare(s, side, list, at, k, fx, rad > 1 ? { radius: rad } : null);
+          const rule = viaSig && !Engine.copies(s.mods[side], 'transmission') ? 'signaller' : 'transmission';
+          const entry = compare(s, side, list, at, k, fx, Object.assign({ via: rule }, rad > 1 ? { radius: rad } : null));
+          return rule === 'signaller' ? Object.assign(entry, { rule: 'signaller' }) : entry;
         },
       },
     });
+    defineRule({ id: 'signaller', quirk: 'signaller' });
 
-    // Tripwire: when one of your traps destroys a horror that attacked it, you learn
-    // for each hidden horror beside the square it attacked from whether it is rank 4 or higher.
+    // Tripwire / Warden: when your trap destroys an attacker, with the larger radius (docs/STACKING.md 7.6).
     defineRule({
       id: 'tripwire', seen: 'all',
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece, k = ctx.killer;
           if (p.owner === side || !k || k.owner !== side || k.type !== 'mine' || ctx.attacked || !ctx.from) return;
-          const rad = radiusOf(s, side, 'tripwire'), list = hiddenWithin(s, p.owner, ctx.from[0], ctx.from[1], rad, [p.id]);
+          const viaWarden = Engine.abilityHeld(s, k, 'warden');
+          if (!Engine.copies(s.mods[side], 'tripwire') && !viaWarden) return;
+          const rad = tripwireRad(s, side, k), list = hiddenWithin(s, p.owner, ctx.from[0], ctx.from[1], rad, [p.id]);
           if (!list.length) return;
-          return compare(s, side, list, 4, p, fx, Object.assign({ trap: k.id }, rad > 1 ? { radius: rad } : {}));
+          const rule = viaWarden && !Engine.copies(s.mods[side], 'tripwire') ? 'warden' : 'tripwire';
+          const entry = compare(s, side, list, 4, p, fx, Object.assign({ trap: k.id, via: rule }, rad > 1 ? { radius: rad } : {}));
+          if (rule === 'warden') return Object.assign(entry, { rule: 'warden' });
+          return entry;
         },
       },
     });
+    defineRule({ id: 'warden', quirk: 'warden' });
+
+    // Recruiter: when the holder's piece with Recruiter destroys an enemy, the lowest fallen runner or seer rises.
+    const RISES = Engine.TYPES.filter(t => t === 'runner' || t === 'seer');
+    defineRule({
+      id: 'recruiter', seen: 'all', always: true,
+      on: {
+        killed(s, ctx, side, fx) {
+          const v = ctx.piece, k = ctx.killer;
+          if (!k || k.owner !== side || v.owner === side || ctx.result !== 'attacker' || !Engine.abilityHeld(s, k, 'recruiter')) return;
+          const cap = Engine.quirkN(s, k, 'recruiter');
+          const used = (s.memo[side] && s.memo[side].recruiter && s.memo[side].recruiter[k.id]) || 0;
+          if (used >= cap) return;
+          const dead = s.pieces.filter(q => q.owner === side && !q.alive && RISES.indexOf(q.type) >= 0).sort((a, b) => INFO[a.type].rank - INFO[b.type].rank || (a.id < b.id ? -1 : 1));
+          const q = dead[0];
+          if (!q) { const prev = (s.memo[side] && s.memo[side].recruiter) || {}; fx.memo(side, 'recruiter', Object.assign({}, prev, { [k.id]: used })); return { ids: [k.id], data: { kind: 'refused', why: 'none' } }; }
+          const at = Engine.backSquareNear(s, side, q.r, q.c, []);
+          if (!at) return;
+          fx.memo(side, 'recruiter', Object.assign({}, (s.memo[side] && s.memo[side].recruiter) || {}, { [k.id]: used + 1 }));
+          fx.enter(side, q.id, { revealed: true, at });
+          return { ids: [k.id, q.id], data: { kind: 'recruit', type: q.type, at } };
+        },
+      },
+    });
+
+    // Cartographer: when a 3 of the holder's clears a trap, learn how many traps are left in its row and rows behind.
+    defineRule({
+      id: 'cartographer', seen: 'all', always: true,
+      on: {
+        killed(s, ctx, side, fx) {
+          const trap = ctx.piece, k = ctx.killer;
+          if (trap.type !== 'mine' || !k || k.owner !== side || k.type !== 'sapper' || (ctx.result !== 'attacker' && ctx.result !== 'capture') || !ctx.attacked) return;
+          if (!Engine.abilityHeld(s, k, 'cartographer')) return;
+          const nRows = Math.min(2, Engine.quirkN(s, k, 'cartographer'));
+          const o = opponent(side);
+          const rows = [trap.r];
+          const step = o === 'enemy' ? 1 : -1;
+          for (let i = 1; i < nRows; i++) {
+            const r = trap.r + step * i;
+            if (r >= s.deployRows && r < s.rows - s.deployRows) rows.push(r);
+          }
+          let n = 0;
+          const ids = [];
+          for (const r of rows) for (const q of s.pieces) if (q.owner === o && q.alive && q.r === r) {
+            ids.push(q.id);
+            if (q.type === 'mine') n++;
+          }
+          if (!ids.length) return;
+          fx.zone(side, ids, 'mine', n, 'cartographer');
+          return { ids: [k.id, trap.id], data: { kind: 'cartographer', n, rows: rows.length } };
+        },
+      },
+    });
+    defineRule({ id: 'decoy', quirk: 'decoy' });
+    defineRule({ id: 'mason', quirk: 'mason' });
+    defineRule({ id: 'bodyguard', quirk: 'bodyguard', seen: 'all' });
 
     // Captured Orders: when your piece wins an attack on a horror that has a rank, you learn for
     // each hidden horror beside the square it fell on whether it outranks it. A trap's kill, a draw-back, a tie
@@ -1130,20 +1202,29 @@
       }
       return out;
     };
+    const masonLeft = (s, side, id) => {
+      const m = s.memo && s.memo[side] && s.memo[side].mason;
+      if (!m || m[id] == null) return 0;
+      return m[id];
+    };
+    const fortifyPiece = (view, side, p, out) => {
+      for (const [dr, dc] of Engine.DIRS) {
+        const r = p.r + dr, c = p.c + dc;
+        if (!Engine.inBounds(view, r, c) || !midRow(view, r) || eyeAt(view, r, c)) continue;
+        if (Engine.isLake(view, r, c)) out.push({ by: p.id, r, c, raise: false });
+        else if (!Engine.pieceAt(view, r, c) && barricadeKeeps(view, side, r, c)) out.push({ by: p.id, r, c, raise: true });
+      }
+    };
     defineAction({
       id: 'fortify', key: 'J', kind: 'turn', uses: m => Engine.copies(m, 'fortify'),
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].fortify || 0) > 0,
-      // { by: the 3, r, c, raise: true (a barricade on an empty square) | false (a lake, shelving or barricade cleared) }.
+      canUse: (view, side) => {
+        if (view.turn !== side || view.extra[side] || view.movedThisTurn[side].length) return false;
+        if ((view.uses[side].fortify || 0) > 0) return true;
+        return mine(view, side).some(p => p.type === 'sapper' && Engine.hasQuirk(p, 'mason') && masonLeft(view, side, p.id) > 0);
+      },
       targets(view, side) {
         const out = [];
-        for (const p of mine(view, side).filter(q => q.type === 'sapper').sort((a, b) => (a.id < b.id ? -1 : 1))) {
-          for (const [dr, dc] of Engine.DIRS) {
-            const r = p.r + dr, c = p.c + dc;
-            if (!Engine.inBounds(view, r, c) || !midRow(view, r) || eyeAt(view, r, c)) continue;
-            if (Engine.isLake(view, r, c)) out.push({ by: p.id, r, c, raise: false });
-            else if (!Engine.pieceAt(view, r, c) && barricadeKeeps(view, side, r, c)) out.push({ by: p.id, r, c, raise: true });
-          }
-        }
+        for (const p of mine(view, side).filter(q => q.type === 'sapper' && ((view.uses[side].fortify || 0) > 0 || masonLeft(view, side, q.id) > 0)).sort((a, b) => (a.id < b.id ? -1 : 1))) fortifyPiece(view, side, p, out);
         return out;
       },
       apply(s, side, t, fx) {
@@ -1151,14 +1232,20 @@
         const same = x => x[0] === t.r && x[1] === t.c;
         const was = Engine.barricades(s).some(same);
         const m = (s.memo[side] && s.memo[side].fortify) || { raised: [], cleared: [] };
+        const mason = Engine.abilityHeld(s, p, 'mason');
         fx.reveal(p.id, 'act');
         fx.terrain(t.r, t.c, t.raise ? 1 : 0);
         fx.memo(side, 'fortify', t.raise ? { raised: m.raised.filter(x => !same(x)).concat([at]), cleared: m.cleared.filter(x => !same(x)) }
           : { raised: m.raised.filter(x => !same(x)), cleared: m.cleared.filter(x => !same(x)).concat([at]) });
-        fx.spend(side, 'fortify');
-        return { ids: [p.id], data: { kind: 'fortify', raise: !!t.raise, at, by: p.type, barricade: was } };
+        if (mason && !Engine.copies(s.mods[side], 'fortify')) {
+          const mm = (s.memo[side] && s.memo[side].mason) || {};
+          fx.memo(side, 'mason', Object.assign({}, mm, { [p.id]: Math.max(0, (mm[p.id] || 0) - 1) }));
+        } else fx.spend(side, 'fortify');
+        const rule = mason && !Engine.copies(s.mods[side], 'fortify') ? 'mason' : 'fortify';
+        return { rule, ids: [p.id], data: { kind: rule === 'mason' ? 'mason' : 'fortify', raise: !!t.raise, at, by: p.type, barricade: was } };
       },
     });
+    Engine.barricadeOk = barricadeKeeps;
 
     // Salt Circle: the first piece of the other side's to attack the holder's Volume each fight is destroyed, unless
     // it is a 3, which takes it as usual (with Lit Corners, a 3 is destroyed too). The fight shows the Volume, as

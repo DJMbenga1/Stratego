@@ -1431,14 +1431,17 @@
    * it by hand. masksOwed: how many of them A Borrowed Face (maskDebt) will make the side pay for as the fight
    * starts, one piece shown for each (js/rules.js, maskDebt; the deploy hint reads the same number). */
   // False Colors: a trap's disguise is free of the count, and is not counted by it.
-  const freeFace = (s, p) => abilityHeld(s, p, 'twofaced') || (p.type === 'mine' && !!(s.mods[p.owner] || {}).falseColors);
+  const freeFace = (s, p) => abilityHeld(s, p, 'twofaced') || (p.type === 'mine' && (abilityHeld(s, p, 'decoy') || !!(s.mods[p.owner] || {}).falseColors));
   function masksUsed(s, side) { return s.pieces.filter(p => p.owner === side && p.mask && !freeFace(s, p)).length; }
   /* The side's free disguises: its count (A Borrowed Face, A Second Face, a doctrine), and one more for each copy of
    * Two-faced past the first on its living pieces (docs/STACKING.md 8.3). Private: worked out from the pieces, never
    * written into the mods, which both views copy. */
   function freeMasks(s, side) {
     let n = (s.mods[side] && s.mods[side].masks) || 0;
-    for (const p of s.pieces) if (p.owner === side && p.alive && p.quirks && p.quirks.length > 1 && abilityHeld(s, p, 'twofaced')) n += Math.max(0, quirkN(s, p, 'twofaced') - 1);
+    for (const p of s.pieces) if (p.owner === side && p.alive) {
+      if (p.quirks && p.quirks.length > 1 && abilityHeld(s, p, 'twofaced')) n += Math.max(0, quirkN(s, p, 'twofaced') - 1);
+      if (p.type === 'mine' && abilityHeld(s, p, 'decoy')) n += Math.max(0, quirkN(s, p, 'decoy') - 1);
+    }
     return clampMany(n);
   }
   function masksOwed(s, side) {
@@ -1500,8 +1503,24 @@
       // could still show (the same limit as any disguise).
       for (const p of s.pieces) {
         if (!p.alive || p.mask || !abilityHeld(s, p, 'twofaced') || unmaskable(s, p)) continue;
-        const faces = TYPES.filter(t => t !== p.type && t !== 'banner' && (s.armies[p.owner][t] || 0) > 0 && maskRoom(s, p, t) > 0);
+        const faces = TYPES.filter(t => INFO[t].mover && t !== p.type && t !== 'banner' && (s.armies[p.owner][t] || 0) > 0 && maskRoom(s, p, t) > 0);
         if (faces.length) p.mask = faces[Math.floor(nextRand(s) * faces.length)];
+      }
+      // Decoy: a trap dressed as a mover, free of the disguise count (docs/ROGUELIKE.md 4.5).
+      for (const p of s.pieces) {
+        if (!p.alive || p.mask || p.type !== 'mine' || !abilityHeld(s, p, 'decoy') || unmaskable(s, p)) continue;
+        const faces = TYPES.filter(t => INFO[t].mover && (s.armies[p.owner][t] || 0) > 0 && maskRoom(s, p, t) > 0);
+        if (faces.length) p.mask = faces[Math.floor(nextRand(s) * faces.length)];
+      }
+      if (!s.memo) s.memo = { player: {}, enemy: {} };
+      for (const side of ['player', 'enemy']) {
+        const mason = {}, guard = {};
+        for (const p of s.pieces) if (p.owner === side && p.alive) {
+          if (abilityHeld(s, p, 'mason')) mason[p.id] = quirkN(s, p, 'mason');
+          if (abilityHeld(s, p, 'bodyguard')) guard[p.id] = quirkN(s, p, 'bodyguard');
+        }
+        if (Object.keys(mason).length) s.memo[side].mason = mason;
+        if (Object.keys(guard).length) s.memo[side].bodyguard = guard;
       }
       s.phase = 'battle';
       s.turn = 'player';
@@ -2374,6 +2393,29 @@
     return Object.assign({ piece: p, killer: killer || null, cause: 'fight' }, ctx);
   }
 
+  // Bodyguard: a revealed neighbour steps in for a hidden piece under attack (docs/ROGUELIKE.md 4.5).
+  function bodyguardSwap(s, attacker, target, ev) {
+    if (!target || target.revealed || target.owner === attacker.owner) return null;
+    const side = target.owner;
+    const g = (s.memo[side] && s.memo[side].bodyguard) || {};
+    for (const [dr, dc] of DIRS) {
+      const n = pieceAt(s, target.r + dr, target.c + dc);
+      if (!n || n.owner !== side || !n.alive || !n.revealed || !abilityHeld(s, n, 'bodyguard')) continue;
+      const left = g[n.id] || 0;
+      if (left <= 0) continue;
+      const tr = target.r, tc = target.c, gr = n.r, gc = n.c;
+      n.r = tr; n.c = tc;
+      target.r = gr; target.c = gc;
+      g[n.id] = left - 1;
+      if (!s.memo[side]) s.memo[side] = {};
+      s.memo[side].bodyguard = g;
+      const entry = { rule: 'bodyguard', side, ids: [n.id, target.id], data: { kind: 'bodyguard', guarded: target.id }, seen: 'all' };
+      ev.fired.push(entry);
+      return { guard: n, defender: n };
+    }
+    return null;
+  }
+
   /* Apply a move. Mutates state; returns an event describing what happened. */
   function applyMove(s, move, playerEyeSights = Infinity) {
     if (s.phase !== 'battle') throw new Error('Not in battle');
@@ -2456,22 +2498,29 @@
         }
       } else {
         const named = s.memo[me].trueName;
-        const namedFight = named && !q.revealed && q.type !== 'banner';
-        const fx = explain(p.type, q.type, fightOpts(s, p, q));
+        let defender = q;
+        const body = bodyguardSwap(s, p, q, ev);
+        if (body) defender = body.defender;
+        const namedFight = named && !defender.revealed && defender.type !== 'banner';
+        const fx = explain(p.type, defender.type, fightOpts(s, p, defender));
         if (namedFight) delete s.memo[me].trueName;
         let result = fx.result;
-        ev.attack = { defenderId: q.id, defType: q.type, defWasRevealed: q.revealed, defMask: q.mask, result, by: fx.by };
+        ev.attack = { defenderId: defender.id, defType: defender.type, defWasRevealed: defender.revealed, defMask: defender.mask, result, by: fx.by, bodyguard: body ? body.guard.id : null };
         if (p.mask) ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'fight' });
-        if (q.mask) ev.notes.push({ kind: 'maskBroken', id: q.id, why: 'fight' });
-        reveal(s, p, 'fight'); reveal(s, q, 'fight');
+        if (defender.revealed || defender !== q || !body) {
+          if (q.mask && (!body || defender === q)) ev.notes.push({ kind: 'maskBroken', id: q.id, why: 'fight' });
+          if (defender.mask && defender !== q) ev.notes.push({ kind: 'maskBroken', id: defender.id, why: 'fight' });
+        }
+        reveal(s, p, 'fight');
+        if (defender.revealed || !body) reveal(s, defender, 'fight');
         // An attack that goes wrong: a piece that can withdraw draws back, and both stand revealed. The rules
         // with a rescue (the seer's own, Wary, the shared pool: js/rules.js) are asked in order; the first saves it.
         let rescuedBy = null;   // the rule whose draw-back saved the attacker (the Catalogue's and Planchette's third copy hide it)
-        if (!namedFight && !s.mods[q.owner].composure && (result === 'defender' || result === 'both')) {
+        if (!namedFight && !s.mods[defender.owner].composure && (result === 'defender' || result === 'both')) {
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
             if (!ru.rescue || !holders(s, ru, me).length || (abilityHeld(s, p, 'gills') && ru.id !== 'firstStitch')) continue;
-            const out = ru.rescue(s, { attacker: p, defender: q, result }, me);
+            const out = ru.rescue(s, { attacker: p, defender, result }, me);
             if (!out) continue;
             // A rescue may report under the rule that paid for it (a draw-back given by Wary or the sappers'
             // doctrine is spent by the one withdraw rescue, and fires as Wary or sapperWithdraw).
@@ -2485,24 +2534,24 @@
           if (result === 'withdrew') { ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true; }
         }
         // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
-        fire(s, 'attackResolved', { side: me, attacker: p, defender: q, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, rescuedBy });
+        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, rescuedBy });
         const fallen = [];
         // A draw-back, or a piece the First Stitch held up ('held'): both stay where they stood, and nothing is spent.
         if (result === 'withdrew' || result === 'held') { /* both stay where they stood */ }
         else if (result === 'capture' || result === 'attacker') {
-          fallen.push(fall(s, q, p, { attacked: true, capture: result === 'capture' }));
-          credit(s, p, q);
-          if (q.under && q.under.length) peelUnder(s, q);
+          fallen.push(fall(s, defender, p, { attacked: true, capture: result === 'capture' }));
+          credit(s, p, defender);
+          if (defender.under && defender.under.length) peelUnder(s, defender);
           else { p.lastFrom = from; p.r = to[0]; p.c = to[1]; }
           if (steamed && result === 'attacker') ev.rollOn = true;
         } else if (result === 'defender') {
-          fallen.push(fall(s, p, q, { attacked: false }));
-          credit(s, q, p);
+          fallen.push(fall(s, p, defender, { attacked: false }));
+          credit(s, defender, p);
         } else {
-          fallen.push(fall(s, p, q, { attacked: false }), fall(s, q, p, { attacked: true }));
-          if (q.under && q.under.length) peelUnder(s, q);
+          fallen.push(fall(s, p, defender, { attacked: false }), fall(s, defender, p, { attacked: true }));
+          if (defender.under && defender.under.length) peelUnder(s, defender);
         }
-        for (const k of fallen) fire(s, 'killed', Object.assign({ side: me, result, from, to, hiddenDefender: !ev.attack.defWasRevealed && q.id }, k));
+        for (const k of fallen) fire(s, 'killed', Object.assign({ side: me, result, from, to, hiddenDefender: !ev.attack.defWasRevealed && defender.id }, k));
       }
       }
       if (!legal.pile && !ev.attack && p.alive) dragTrain(s, p, from);
@@ -2996,7 +3045,7 @@
         const seen = p.revealed ? (p.seen || 'rule') : masked ? 'start' : null;
         // Abilities are public once a fight has revealed the piece, or from the start on a piece Marked twice or more
         // (docs/STACKING.md 8.3); hidden otherwise (a disguise shows none). A trap's barbs go with them.
-        const ways = p.revealed && (seen === 'fight' || (p.quirks && p.quirks.length > 1 && quirkCount(p, 'marked') >= 2));
+        const ways = p.revealed && (seen === 'fight' || abilityHeld(s, p, 'bodyguard') || (p.quirks && p.quirks.length > 1 && quirkCount(p, 'marked') >= 2));
         return {
           id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
           type: p.revealed || sold ? p.type : masked ? p.mask : null, pile, piled: !!p.piled, sold: !!sold,

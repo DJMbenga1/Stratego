@@ -39,7 +39,16 @@
   /* What a piece does, in rules and nothing else: how it moves, what it beats, and its one exception. */
   /* What a piece does, in rules and nothing else. `mods` are the rule changes in force for each side,
    * { player, enemy } as a fight carries them (party doctrine and relics); without them, the current party's. */
-  function rules(side, type, mods) {
+  const QUIRK_RULE = {
+    signaller: (n, y) => `Signaller: when it falls to ${y ? 'a horror' : 'a piece of yours'} (not a trap), ${y ? 'you learn' : 'the horrors learn'} which hidden ${y ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer${n > 1 ? `, to ${countWord(n)} squares away` : ''}.`,
+    decoy: (n, y) => `Decoy: starts disguised as one of ${y ? 'your' : 'their'} movers, free of the disguise count${n > 1 ? `, and gives ${countWord(n - 1)} more free disguises` : ''}.`,
+    recruiter: (n, y) => `Recruiter: ${timesCap(n)} a fight, when it destroys ${y ? 'a horror' : 'a piece of yours'}, the lowest fallen runner or seer of ${y ? 'yours' : 'theirs'} stands up again, face up, on ${y ? 'your' : 'its'} back row.`,
+    cartographer: (n, y) => `Cartographer: when it clears a trap, ${y ? 'you learn' : 'the horrors learn'} how many traps are left in that row${n > 1 ? ' and the row behind it' : ''}.`,
+    mason: (n, y) => `Mason: ${timesCap(n)} a fight, instead of moving, it may raise or clear one barricade beside it. It is revealed.`,
+    bodyguard: (n, y) => `Bodyguard: ${timesCap(n)} a fight, while revealed, when ${y ? 'a horror' : 'a piece of yours'} attacks a hidden piece of ${y ? 'yours' : 'theirs'} beside it, it steps in and fights instead.`,
+    warden: (n, y) => `Warden: when it destroys ${y ? 'a horror' : 'a piece of yours'} that attacked it, ${y ? 'you learn' : 'the horrors learn'} which hidden ${y ? 'horrors' : 'pieces of yours'} near where it came from are rank 4 or higher${n > 1 ? `, to ${countWord(n)} squares away` : ''}.`,
+  };
+  function rules(side, type, mods, quirks) {
     const them = side === 'player' ? 'enemy' : 'player';
     const I = Engine.INFO[type], N = t => label(them, t);
     const yours = side === 'player';
@@ -109,6 +118,12 @@
     if (MS.counterintel) out.push(`Counterintelligence: once a fight, once it is revealed, it and an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares may go face down, traded or not, unseen.`);
     if (MS.shellGame) out.push(`Shell Game: when it is revealed without a fight, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece within two squares.`);
     if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${yours ? 'horrors' : 'pieces of yours'} beside its killer outrank the killer.`);
+    const seen = {};
+    for (const q of quirks || []) {
+      if (seen[q] || !QUIRK_RULE[q]) continue;
+      seen[q] = 1;
+      out.push(QUIRK_RULE[q](1, yours));
+    }
     return out;
   }
   function rulesLine(side, type) {
@@ -222,6 +237,23 @@
     drowned:  { name: 'Drowned', tier: 2, only: 'order', tags: ['attrition'], text: 'Starts every fight revealed. Once a fight, as it falls, it rises again on your back row.', fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Drowned x${n}: starts every fight revealed. ${timesCap(n)} a fight, as it falls, it rises again on your back row.` } },
     barnacled:{ name: 'Barnacled', tier: 2, only: 'order', tags: ['elite'], text: 'Wins tied fights. Moves only every other turn.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Barnacled x${n}: wins tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}. Moves only every other turn.` } },
     hollow:   { name: 'Hollow', tier: 2, only: 'order', tags: ['attrition'], text: 'Never attacks. Whatever destroys it falls with it.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Hollow x${n}: never attacks. Whatever destroys it falls with it, ${revengeReach(n)}.` } },
+    signaller: { name: 'Signaller', tier: 2, tags: ['probe', 'intel'], icon: 'r_transmission', text: 'When it is destroyed, Final Transmission fires for it.', fits: t => t === 'runner' || t === 'seer', stack: { kind: 'add', max: 14, line: n => `Signaller x${n}: when it is destroyed, you learn for each hidden horror within ${countWord(n)} square${n === 1 ? '' : 's'} of its killer whether it outranks the killer.` } },
+    decoy:     { name: 'Decoy', tier: 1, tags: ['deceive', 'trap'], icon: 'r_colors', runs: t => t === 'mine', text: 'Starts every fight disguised as one of your movers, free of your disguise count.', fits: t => t === 'mine', stack: { kind: 'add', line: n => `Decoy x${n}: starts every fight disguised as one of your movers, free of your count, and gives you ${n === 2 ? 'one more free disguise' : `${countWord(n - 1)} more free disguises`}.` } },
+    recruiter: { name: 'Recruiter', tier: 2, tags: ['swarm', 'attrition'], icon: 'r_conscript', text: 'Once a fight, when it destroys a horror, your lowest fallen runner or seer stands up again, face up, on your back row.', fits: t => t === 'sapper' || t === 'major', stack: { kind: 'add', line: n => `Recruiter x${n}: ${timesCap(n)} a fight, when it destroys a horror, your lowest fallen runner or seer stands up again, face up, on your back row.` } },
+    cartographer: { name: 'Cartographer', tier: 1, tags: ['intel', 'engineer'], icon: 'r_survey', text: 'When it clears a trap, you learn how many traps are left in that row and the row behind it.', fits: t => t === 'sapper', stack: { kind: 'add', max: 2, line: n => `Cartographer x${n}: when it clears a trap, you learn how many traps are left in that row${n > 1 ? ' and the row behind it' : ''}.` } },
+    mason:     { name: 'Mason', tier: 2, tags: ['fort', 'engineer'], icon: 'r_kit', text: 'Once a fight, instead of moving, it may raise or clear one barricade. It is revealed.', fits: t => t === 'sapper', stack: { kind: 'add', line: n => `Mason x${n}: ${timesCap(n)} a fight, instead of moving, it raises or clears one barricade. It is revealed.` } },
+    bodyguard: { name: 'Bodyguard', tier: 2, tags: ['elite', 'fort'], icon: 'r_elastic', text: 'Once a fight, while revealed, when a horror attacks a hidden piece of yours beside it, it steps in and fights instead.', fits: t => I_(t).mover && I_(t).rank >= 4 && I_(t).rank <= 7, stack: { kind: 'add', line: n => `Bodyguard x${n}: ${timesCap(n)} a fight, while it is revealed, it steps in for a hidden piece of yours beside it that a horror attacks.` } },
+    warden:    { name: 'Warden', tier: 2, tags: ['intel', 'trap'], icon: 'r_tripwire', runs: t => t === 'mine', text: 'When it destroys a horror that attacked it, Tripwire fires for it.', fits: t => t === 'mine', stack: { kind: 'add', max: 14, line: n => `Warden x${n}: when it destroys a horror that attacked it, you learn for each hidden horror within ${countWord(n)} square${n === 1 ? '' : 's'} of where it came from whether it is rank 4 or higher.` } },
+  };
+  /* Named specialists (docs/ROGUELIKE.md 4.5): fixed combinations at recruit rooms and the trader's specialist slot. */
+  const SPECIALISTS = {
+    forlornHope:   { label: 'Forlorn Hope', type: 'martyr', quirks: ['fleet'] },
+    lancer:        { label: 'Lancer', types: ['major', 'colonel'], quirks: ['quick'] },
+    vedette:       { label: 'Vedette', type: 'seer', quirks: ['fleet'] },
+    colourGuard:   { label: 'Colour Guard', type: 'major', quirks: ['rally'] },
+    levy:          { label: 'Levy', type: 'runner', quirks: ['marked'], strength0: true },
+    pioneerCharge: { label: 'Pioneer Charge', type: 'mine', quirks: ['creeping'] },
+    signalPicket:  { label: 'Signal Picket', type: 'runner', quirks: ['signaller'] },
   };
   // The Order's tide-marks (the Binding's mark): each with its price.
   const TIDE_MARKS = ['drowned', 'barnacled', 'hollow'];
@@ -1803,7 +1835,7 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
+  const FIRED_KIND = { wake: 'other', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', signaller: 'fact', warden: 'fact', cartographer: 'fact', recruiter: 'other', bodyguard: 'other', mason: 'other', decoy: 'reveal', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
@@ -1812,7 +1844,7 @@
     lay: 'act_lay', demolish: 'act_demolish', shaft: 'act_shaft',
     sleight: 'act_sleight', jemmy: 'act_jemmy', raise: 'act_raise', hymn: 'act_hymn',
     whistle: 'act_whistle', restraint: 'act_restraint', overhaul: 'act_overhaul',
-    wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', treatment: 'i_sanity', kennel: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press', frost: 'o_frost', pinning: 'o_pinning', lookingGlass: 'o_lookingGlass', turningGlass: 'o_turningGlass', outOfPlace: 'o_outOfPlace', wearyFeet: 'o_wearyFeet', oldHabits: 'o_oldHabits', brand: 'o_brand', firstStitch: 'o_firstStitch', skinForSkin: 'o_skinForSkin', glutton: 'o_glutton', movingDay: 'o_movingDay', wetPowder: 'o_wetPowder', noRetreat: 'o_noRetreat', closeQuarters: 'o_closeQuarters', pretender: 'o_pretender', heavyCoat: 'o_heavyCoat', undertow: 'o_undertow', ebb: 'o_ebb', lesserHand: 'o_lesserHand', candles: 'o_candles', familyLikeness: 'o_familyLikeness', seenIsSpent: 'o_seenIsSpent', rider: 'o_rider', drowningVault: 'o_drowningVault', turncoats: 'o_turncoats', stare: 'i_stare', fear: 'i_fear' };
+    wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', treatment: 'i_sanity', kennel: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press', frost: 'o_frost', pinning: 'o_pinning', lookingGlass: 'o_lookingGlass', turningGlass: 'o_turningGlass', outOfPlace: 'o_outOfPlace', wearyFeet: 'o_wearyFeet', oldHabits: 'o_oldHabits', brand: 'o_brand', firstStitch: 'o_firstStitch', skinForSkin: 'o_skinForSkin', glutton: 'o_glutton', movingDay: 'o_movingDay', wetPowder: 'o_wetPowder', noRetreat: 'o_noRetreat', closeQuarters: 'o_closeQuarters', pretender: 'o_pretender', heavyCoat: 'o_heavyCoat', undertow: 'o_undertow', ebb: 'o_ebb', lesserHand: 'o_lesserHand', candles: 'o_candles', familyLikeness: 'o_familyLikeness', seenIsSpent: 'o_seenIsSpent', rider: 'o_rider', drowningVault: 'o_drowningVault',     turncoats: 'o_turncoats', stare: 'i_stare', fear: 'i_fear', signaller: 'r_transmission', warden: 'r_tripwire', decoy: 'r_colors', recruiter: 'r_conscript', cartographer: 'r_survey', mason: 'r_kit', bodyguard: 'r_elastic' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -1919,6 +1951,7 @@
     pinningFire: 'Pinning Fire', breakthrough: 'Breakthrough', chain: 'Chain of Command',
     humanWave: 'Human Wave', professionalArmy: 'Professional Army', armyWithdraw: 'Professional Army', stay: 'Stay',
     seize: 'Seize', tidepool: 'Flood', buyoff: 'Buy', memory: 'Veterans’ memory', nail: 'Nail', couple: 'Couple', train: 'The train',
+    signaller: 'Signaller', warden: 'Warden', decoy: 'Decoy', recruiter: 'Recruiter', cartographer: 'Cartographer', mason: 'Mason', bodyguard: 'Bodyguard',
   });
   Object.assign(RULE_ICON, {
     pinningFire: 'r_pin', breakthrough: 'r_break', chain: 'r_chain', humanWave: 'r_wave', professionalArmy: 'r_army', armyWithdraw: 'r_army', stay: 'r_break',
@@ -2153,7 +2186,25 @@
       : d.hi === 0 ? (d.n === 2 ? `neither ${them}` : `none of the ${nW} ${them}s`) : `${NUM_W[d.hi]} of the ${nW} ${them}s`;
     return `${N}: ${head} ${beside} ${ref} ${yes(d.hi === 1 || d.hi === 0)}.`;
   }
-  FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = compareText;
+  FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = FIRED.signaller = FIRED.warden = compareText;
+  FIRED.recruiter = (e, o, g) => {
+    const d = e.data || {}, mine = e.side === o;
+    return mine ? `Recruiter: your ${short(e.side, d.type)} rises again on your back row.`
+      : `Recruiter: their ${short(e.side, d.type)} rises again on its back row.`;
+  };
+  FIRED.cartographer = (e, o) => {
+    const d = e.data || {}, mine = e.side === o;
+  return mine ? `Cartographer: ${d.n ?? 0} trap${d.n === 1 ? '' : 's'} left in the row${d.rows > 1 ? 's surveyed' : ''}.`
+      : `Cartographer: they learn how many traps are left in that row.`;
+  };
+  FIRED.bodyguard = (e, o, g) => {
+    const mine = e.side === o;
+    return mine ? `Bodyguard: your ${seenName(g, e.ids[0], o)} steps in.`
+      : `Bodyguard: their ${seenName(g, e.ids[0], o)} steps in.`;
+  };
+  FIRED.mason = FIRED.fortify;
+  FIRED.decoy = (e, o) => e.side === o ? 'Decoy: your trap starts disguised as a mover.'
+    : 'Decoy: a trap of theirs may be dressed as a mover.';
   /* The stacking pass (docs/STACKING.md): the second and third copies' own firings. */
   // The Planchette and the Catalogue: a draw-back (as every draw-back), or at three copies the piece goes face down.
   FIRED.planchette = FIRED.catalogue = (e, o, g) => {
@@ -2489,7 +2540,7 @@
   }
 
   return {
-    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,

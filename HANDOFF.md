@@ -60,7 +60,7 @@ The section 14 gates (Terror 0 about 30–40% of descents won, Floor VI the wall
 
 **Mobility** (`docs/ROGUELIKE.md` pass 7) is built: Pinning Fire, Breakthrough (Stay, Z), Chain of Command, Human Wave and Professional Army. Human Wave and Professional Army are Standing Orders, one at a time. Human Wave adds two places on that expedition’s own field (the Works 12, the Kennel 22, the Grand Army 15), open to ranks 1 through one higher for each copy, never a trap; the old “at most two 6s and 7s” is a cap and is not a rule. Professional Army’s draw-backs apply only when the locked lineup is 10 or fewer besides the Lullaby; at 11 or more the lineup says so and the pool is not set. Pass (B) is offered when a side’s only moves are pinned attacks; two passes in a row end the fight as the turn limit would. The pass 7 gates (Standing Orders within ±8, fights decided in one chained turn, median turns 26–36, timeouts at most 10%, the Climber’s and the Restorer’s win rates) are **unmeasured**. The owner playtests balance himself.
 
-Still to build: pass 8 (seven specialist abilities) and the pass 9 checkpoint. Do not turn on Light Sleepers, Known Faces, Dread or Harsh Ordeals.
+Still to build: pass 9 checkpoint. Pass 8 is built: seven specialist abilities (Signaller, Decoy, Recruiter, Cartographer, Mason, Bodyguard, Warden), named specialists at recruit rooms and the trader, per-ability badges, Levy weighing 0 (`test/specialists.test.js`). Do not turn on Light Sleepers, Known Faces, Dread or Harsh Ordeals.
 
 ## UI pass: less on the screen (1 Dec 2026)
 The owner: tips kept resizing the screen and put too much text on it; the board was still too small; expeditions should be a wheel; less clutter, with learning on separate pages.

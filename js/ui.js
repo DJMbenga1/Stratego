@@ -267,6 +267,16 @@
     return n > 1 && Q.stack && Q.stack.line ? C.lineBody(Q.stack.line(mx ? Math.min(n, mx) : n)) : Q.text;
   }
   const quirkName = o => C.QUIRKS[o.q].name + (o.eff > 1 ? ` x${o.eff}` : '');
+  function quirkIcon(q) { const Q = C.QUIRKS[q]; return Q && Q.icon ? Q.icon : 'i_star'; }
+  const abilityBadges = (quirks, primary) => {
+    const ab = (quirks || []).filter(q => q !== 'marked');
+    if (!ab.length) return quirks && quirks.indexOf('marked') >= 0 ? spr('i_seen', '', '◉') : '';
+    if (ab.length === 1 || primary) {
+      const q = primary && ab.indexOf(primary) >= 0 ? primary : ab[0];
+      return spr(quirkIcon(q), '', '★');
+    }
+    return ab.slice(0, 3).map(q => `<span class="badge-mini">${spr(quirkIcon(q), '', '')}</span>`).join('');
+  };
   const quirkChips = qs => quirkGroups(qs).map(o => `<span class="quirk ${C.QUIRKS[o.q].curse ? 'curse' : ''}">${esc(C.QUIRKS[o.q].name)}${countPlq(o.eff, o.held, 'in')}</span>`).join('');
   const mad = () => !!(run && run.mode === 'run' && run.sanity <= 0);
   const deduceMode = () => mad() ? 'off' : settings.deduce;
@@ -1823,8 +1833,7 @@
   const witnessPin = uid => isWitness(uid) ? '<span class="witness-pin" aria-hidden="true"></span>' : '';
   function lineupChip(u, row, i) {
     const cur = ui.kbd && ui.luCur && ui.luCur.row === row && luCursorUid() === u.uid;
-    const ab = (u.quirks || []).filter(q => q !== 'marked');
-    const badge = ab.length ? `<span class="pc-badge">${spr('i_star', '', '★')}</span>` : u.quirks.indexOf('marked') >= 0 ? `<span class="pc-badge">${spr('i_seen', '', '◉')}</span>` : '';
+    const badge = abilityBadges(u.quirks) ? `<span class="pc-badge">${abilityBadges(u.quirks)}</span>` : '';
     const rk = INFO[u.type].mover ? `<span class="pc-rk">${INFO[u.type].rank}</span>` : '';
     // Under an ordeal that bends ranks, the rank it would fight at, in chalk.
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
@@ -2260,7 +2269,7 @@
         const mark = C.MUTATIONS[p.quirks.find(q => C.MUTATIONS[q])];
         badges += `<span class="badge l mutation-mark" title="${esc(mark.name)}">${spr(mark.icon, '', '')}</span>`;
       }
-      else if (p.quirks.some(q => q !== 'marked')) badges += `<span class="badge l">${spr('i_star', '', '★')}</span>`;
+      else if (p.quirks.some(q => q !== 'marked')) badges += `<span class="badge l">${abilityBadges(p.quirks)}</span>`;
       // Salt Circle: a ring round your Lullaby while the circle stands.
       else if (p.type === 'banner' && g.mods.player.saltCircle && Engine.usesLeft(g, 'player', 'saltCircle') > 0) badges += `<span class="badge l" title="Salt Circle">${spr('r_salt', '', 'o')}</span>`;
       if (p.revealed) badges += `<span class="badge r">${spr('i_seen', '', '◉')}</span>`;
@@ -2782,7 +2791,9 @@
     let art, title, text = '', extra = '', choices = null, head, rarity = null;
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') {
-      art = rankedArt(o.type); title = pl('player', o.type); text = cardRules(o.type);
+      art = rankedArt(o.type);
+      title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${INFO[o.type].rank})` : pl('player', o.type);
+      text = cardRules(o.type);
       const q = (o.quirks || [])[0];
       rarity = q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null;
       head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
