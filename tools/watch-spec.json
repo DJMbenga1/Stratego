@@ -1,0 +1,26 @@
+{
+  "rows": [
+    {
+      "label": "watch draft",
+      "items": [
+        { "name": "7 Captain", "sprite": "dw_watch_warlord" },
+        { "name": "3 Sawyer", "sprite": "dw_watch_sapper" },
+        { "name": "4 Beadle", "sprite": "dw_watch_major" },
+        { "name": "martyr Bollard", "sprite": "dw_watch_martyr" },
+        { "name": "mine Man-trap", "sprite": "dw_watch_mine" },
+        { "name": "boss ref", "sprite": "b_watchman" }
+      ]
+    },
+    {
+      "label": "other factions (7/mine/martyr)",
+      "items": [
+        { "name": "GA 7", "sprite": "pp_grandarmy_warlord" },
+        { "name": "Kennel trap", "sprite": "pp_kennel_mine" },
+        { "name": "Burglar wire", "sprite": "pp_burglars_mine" },
+        { "name": "Dig shaft", "sprite": "pp_dig_mine" },
+        { "name": "Order sign", "sprite": "pp_order_mine" },
+        { "name": "Works boiler", "sprite": "pp_works_mine" }
+      ]
+    }
+  ]
+}

@@ -268,6 +268,20 @@ const PARTIES = {
     martyr: [["man.body", {"cloth": "red", "tan": "black"}], "man.arm.l", "man.arm.r.out", ["man.wear.goggles"], "item.flare"],
     mine: ["odd.oilcan"],
   },
+  /* Wrenhaven Watch (proposal, docs/WATCH.md): slate civic coats, lantern amber, street iron traps.
+   * Not wired in STARTS until the owner approves. Re-port after edits here. */
+  watch: {
+    warlord: [["fig.watchman", {"lampCore": "chalk"}]],
+    captain: [["man.body", {"cloth": "lead", "tan": "black"}], "man.arm.l", "man.arm.r.out", "man.hat.ratcatcher", ["item.lamppole83", {"brass": "iron", "gilt": "brass"}]],
+    colonel: [["enc.bellman276", {"wine": "lead", "brass": "iron", "cloth": "navy", "linen": "chalk", "verd": "brass", "wood": "wood", "gold": "brass"}]],
+    major: ["fig.watcher"],
+    sapper: [["man.body", {"cloth": "lead", "tan": "grey"}], "man.arm.l", "man.arm.r.down", "man.hat.machinist", ["item.snare", {"iron": "steel"}]],
+    runner: [["fig.shutboy109", {"bone": "chalk", "linen": "lead"}], "man.lamp.hand"],
+    seer: [["enc.daw271", {"grey": "lead", "iron": "navy"}]],
+    assassin: [["enc.cat275", {"black": "lead"}]],
+    martyr: [["man.body", {"cloth": "navy", "tan": "iron"}], ["man.bind.torso", {"linen": "iron"}], ["man.bind.legs", {"linen": "iron"}], "man.own.barefeet", "man.hat.crazed", "man.held.pole"],
+    mine: ["feat.trap88"],
+  },
 };
 
 // Loaded as a module (tools/sprite-preview.js), it only lends its tile reader and compositions.
