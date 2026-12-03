@@ -291,7 +291,7 @@
   const deduceMode = () => mad() ? 'off' : settings.deduce;
   // How long the game's motion takes, as a share of full (0: none, the result at once).
   const animK = () => reduced || settings.anim === 'off' ? 0 : settings.anim === 'quick' ? 0.5 : 1;
-  const slideTime = (side, distance) => (135 + Math.min(distance, 7) * 27 + (side === 'enemy' ? 40 : 0)) * animK();
+  const slideTime = (side, distance) => (135 + Math.min(distance, 7) * 22 + (side === 'enemy' ? 40 : 0)) * animK();
 
   function playerBelief() {
     const g = game();
@@ -458,10 +458,13 @@
     const f = run.fight, before = hostNow(), u = run.army.find(x => x.uid === uid);
     if (!u) return;
     const inLine = f.lineup.indexOf(uid) >= 0;
-    let did = null;
+    let did = null, focus = uid;
     if (inLine && ui.luSel) {
       const inU = run.army.find(x => x.uid === ui.luSel);
-      if (Run.benchSwap(run, uid, ui.luSel)) did = `Your ${pl('player', inU.type)} takes the field in place of your ${pl('player', u.type)}.`;
+      if (Run.benchSwap(run, uid, ui.luSel)) {
+        did = `Your ${pl('player', inU.type)} takes the field in place of your ${pl('player', u.type)}.`;
+        focus = inU.uid;
+      }
       ui.luSel = null;
     } else if (inLine) {
       if (Run.benchRemove(run, uid)) did = `Your ${pl('player', u.type)} goes to the bench.`;
@@ -472,22 +475,24 @@
         ui.luSel = ui.luSel === uid ? null : uid;
         if (ui.luSel) { say(`All ${Run.fieldCap(run)} places are filled: choose the piece in the lineup that your ${pl('player', u.type)} replaces.`, 'warn'); SND.play('tick'); }
         else say('Nothing moved.');
-        return;
+        return focus;
       }
       if (Run.benchAdd(run, uid)) did = `Your ${pl('player', u.type)} takes the field.`;
       ui.luSel = null;
     }
-    if (!did) return;
+    if (!did) return focus;
     say(`${did} ${hostChange(before, hostNow())}`);
     ui.hostFresh = { before };
     SND.play('move');
+    return focus;
   }
   function arrangeFight() {
     const why = Run.lockWhy(run);
     if (why) { say(why, 'warn'); return; }
     const f = run.fight, previous = f.game;
     Run.lockLineup(run, true);
-    ui = fresh(); preview = null;
+    const view = ui.armyView;
+    ui = fresh(); ui.armyView = view; preview = null;
     const kept = previous !== f.game && restoreSetup(previous ? setupSquares(previous) : run.lastSetup);
     if (previous && previous !== f.game) {
       const masks = new Map(previous.pieces.filter(p => p.owner === 'player' && p.mask).map(p => [p.unit, p.mask]));
@@ -501,20 +506,32 @@
     run.fight.lineup = run.lineup.slice();
     arrangeFight();
     render();
+    $('[data-act="edit-lineup"]')?.focus({ preventScroll: true });
   }
   // The keyboard's cursor over the lineup's chips: two rows, the lineup and the bench.
-  function lineupRows() { return [lineupUnits().sort(byUnit).map(u => u.uid), benchUnits().sort(byUnit).map(u => u.uid)]; }
-  function moveLuCursor(dr, dc) {
+  function lineupRows() {
+    return [lineupUnits(), benchUnits()].map(units => units.filter(u => !Run.relapses(run, u)).sort(byUnit).map(u => u.uid));
+  }
+  function lineupCursorAt(rows, uid) {
+    const row = rows.findIndex(list => list.includes(uid));
+    return row >= 0 ? { row, i: rows[row].indexOf(uid) } : null;
+  }
+  function focusLineupChip(uid) {
+    $(`.lu-chip[data-id="${CSS.escape(uid || '')}"]:not(:disabled)`)?.focus();
+  }
+  function moveLuCursor(dr, dc, from) {
     const rows = lineupRows();
-    let c = ui.luCur || { row: rows[0].length ? 0 : 1, i: 0 };
-    if (ui.luCur) {
+    const previous = lineupCursorAt(rows, from) || ui.luCur;
+    let c = previous || { row: rows[0].length ? 0 : 1, i: 0 };
+    if (previous) {
       let row = Math.max(0, Math.min(1, c.row + dr));
       if (!rows[row].length) row = c.row;
       c = { row, i: Math.max(0, Math.min(rows[row].length - 1, c.i + dc)) };
     }
     c.i = Math.max(0, Math.min(rows[c.row].length - 1, c.i));
     ui.luCur = c; ui.kbd = true;
-    render();
+    render(false);
+    focusLineupChip(rows[c.row][c.i]);
   }
   function luCursorUid() {
     if (!ui.luCur) return null;
@@ -636,7 +653,7 @@
     }
     const p = Engine.pieceAt(g, r, c);
     if (g.phase === 'deploy') return deployClick(r, c, p);
-    if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') { if (p) ui.inspect = p.id; return render(); }
+    if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') { if (p) ui.inspect = p.id; return renderBattleSelection(); }
     if (ui.prodMode) return prodClick(p);
     if (ui.surveyMode) return surveyClick(p);
     if (ui.dispatchMode) return dispatchClick(p);
@@ -668,7 +685,7 @@
       if (ui.sel) SND.play('tick');
     } else if (p) ui.inspect = p.id;
     else ui.sel = null;
-    render();
+    renderBattleSelection();
   }
 
   // The one-click move a square would make now (your turn, nothing chosen, an empty square only one piece reaches).
@@ -965,7 +982,7 @@
       return t === fightToken && g && g.phase === 'battle' && g.turn === 'enemy';
     };
     const hint = setTimeout(() => {
-      if (live()) { ui.thinking = true; render(); }
+      if (live()) { ui.thinking = true; updateFightStatus(); }
     }, pause + THINK.show);
     function slice() {
       if (!live()) return;
@@ -990,7 +1007,7 @@
   function enemyTurn(t, T) {
     const g = run && run.fight && run.fight.game;
     if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
-    if (ui.scene) { ui.scene.then(() => setTimeout(() => enemyTurn(t, T), 55 * animK())); return; }
+    if (ui.scene) { ui.scene.then(() => enemyTurn(t, T)); return; }
     ui.thinking = false;
     const before = snapshot();
     // A thought made for another position (it never should be) is not played: they think again, with the clock's guard.
@@ -1071,11 +1088,13 @@
     const scene = ev.attack && !ev.action ? playClash(ev) : null;
     if (!scene) return tellEvent(ev, before, note, null);
     ui.busy = true;
+    const fight = game();
     // A scene that fails for any reason still tells the move (as if it had never played), so play never sticks.
     ui.scene = scene.catch(e => { console.error(e); return null; }).then(done => {
       ui.scene = null; ui.busy = after;
-      if (run && run.fight && run.fight.game === game()) tellEvent(ev, before, note, done);
+      if (run?.fight?.game === fight) tellEvent(ev, before, note, done);
     });
+    updateFightStatus();
   }
 
   function tellEvent(ev, before, note, scened) {
@@ -1396,26 +1415,26 @@
       A.style.zIndex = 30; ca.style.zIndex = 30;
       const p2 = `translate(${-ux * 8}px,${-uy * 8 - 8}px)`, p3 = `translate(${dx - ux * s * .5}px,${dy - uy * s * .5 - 4}px)`;
       // Lift and draw back, then lunge: one motion (a dragged piece was already in the air: it only lunges).
-      if (dragged) await sAnim(A, [{ transform: 'none' }, { transform: p3 }], 72, 'cubic-bezier(.5,0,1,.7)');
-      else await sAnim(A, [{ transform: 'none', easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: p2, offset: .5, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: p3 }], 120);
+      if (dragged) await sAnim(A, [{ transform: 'none' }, { transform: p3 }], 68, 'cubic-bezier(.5,0,1,.7)');
+      else await sAnim(A, [{ transform: 'none', easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: p2, offset: .5, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: p3 }], 90);
       if (SCENE.skip) return skipped();
       // Contact: a white frame, held for a beat.
       const ra = cd.getBoundingClientRect(), mx = ra.left + ra.width / 2 - ux * s * .5, my = ra.top + ra.height / 2 - uy * s * .5;
       const sprites = [...A.querySelectorAll('.spr'), ...D.querySelectorAll('.spr')];
       sprites.forEach(e => { e.style.filter = 'brightness(0) invert(1)'; });
       SND.play('select');
-      await sWait(34);
+      await sWait(25);
       sprites.forEach(e => { e.style.filter = ''; });
       if (SCENE.skip) return skipped();
       fxShake(housing, 5);
-      fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], 10, s * .5);
+      fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], 7, s * .5);
       // A hidden piece turns over.
       const turn = async (el, p, type) => {
-        await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 40, 'ease-in');
+        await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 36, 'ease-in');
         if (SCENE.skip) return;
         el.className = el.className.replace(/\b(hidden|deduced|unveiled)\b/g, '');
         el.innerHTML = stand() + pieceSpr(p.owner, type === p.type ? p : { type }) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
-        await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 65, 'ease-out');
+        await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 52, 'ease-out');
       };
       const unseen = ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed;
       if (ev.side === 'player' && unseen) await turn(D, def, ev.attack.defType);
@@ -1428,8 +1447,8 @@
       const top = Math.min(ra.top, ra.top - uy * s);
       vs.style.left = Math.round(Math.min(innerWidth - 110, Math.max(110, mx))) + 'px'; vs.style.top = Math.round(Math.max(40, top - 6)) + 'px';
       fxLayer().append(vs);
-      await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 85, 'ease-out');
-      await sWait(unseen ? 150 : 95);
+      await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 65, 'ease-out');
+      await sWait(unseen ? 110 : 72);
       if (SCENE.skip) { vs.remove(); return skipped(); }
       const yLost = mine ? (res === 'defender' || res === 'both') : (res === 'attacker' || res === 'capture' || res === 'both');
       const tLost = mine ? (res === 'attacker' || res === 'capture' || res === 'both') : (res === 'defender' || res === 'both');
@@ -1448,7 +1467,7 @@
       fxShake(housing, 4);
       if (res === 'attacker' || res === 'capture') {
         await sAnim(A, [{ transform: p3, easing: 'cubic-bezier(.3,.8,.5,1)' }, { transform: `translate(${dx}px,${dy - 6}px)`, offset: .45, easing: 'ease-in' },
-          { transform: `translate(${dx}px,${dy}px) scale(1.1,.88)`, offset: .75, easing: 'ease-out' }, { transform: `translate(${dx}px,${dy}px)` }], 150);
+          { transform: `translate(${dx}px,${dy}px) scale(1.1,.88)`, offset: .75, easing: 'ease-out' }, { transform: `translate(${dx}px,${dy}px)` }], 115);
         if (!SCENE.skip) fxPixels(ra.left + ra.width / 2, ra.top + ra.height * .84, ['#857b6c', '#5c4e3c'], 6, s * .3);
       } else if (res === 'withdrew' || res === 'held') {
         await sAnim(A, [{ transform: p3 }, { transform: 'translate(0,-6px)' }, { transform: 'none' }], 125, 'cubic-bezier(.3,1.4,.6,1)');
@@ -1603,11 +1622,30 @@
       board.querySelector('.coords').insertAdjacentHTML('beforebegin', rims);
     }
   }
-  function render() {
+  // Selecting a piece changes its highlights and the turn caption. The armies, actions and save stay in place.
+  function renderBattleSelection() {
+    if (ui.scene) return;
+    const board = $('.board'), old = mountedFight;
+    if (!board || old?.game !== game()) return render(false);
+    if (ui.slide?.start != null && performance.now() >= ui.slide.start + ui.slide.duration) ui.slide = null;
+    const model = renderBoard();
+    model.panels = old.panels;
+    patchBoard(board, model, old);
+    mountedFight = model;
+    paintBoardCursor();
+    labelTips();
+    updateFightStatus();
+    refreshTip();
+  }
+  function render(persist = true) {
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
     if (ui.slide && (!animK() || (ui.slide.start != null && performance.now() >= ui.slide.start + ui.slide.duration))) ui.slide = null;
     cancelWheelDrag();
     const root = $('#screen');
+    const active = document.activeElement;
+    const armyFocused = active?.closest('.army-view') ? active : null;
+    const oldLineup = root.querySelector('.arena.lu');
+    const lineupScroll = oldLineup ? ['you', 'foe'].map(side => oldLineup.querySelector(`.armycol.${side}`).scrollTop) : [];
     const focusedRoom = document.activeElement?.matches('[data-act="node"]') ? document.activeElement.dataset.id : null;
     let html = '', boardModel = null, fightPanels = null;
     if (page === 'starts') {
@@ -1638,6 +1676,7 @@
     hotCard = null;
     if (boardModel) updateFight(root, html, boardModel, fightPanels);
     else { mountedFight = null; root.innerHTML = html; }
+    if (lineupScroll.length && boardModel && inLineup()) ['you', 'foe'].forEach((side, i) => { $(`.armycol.${side}`).scrollTop = lineupScroll[i]; });
     paintBoardCursor();
     // A new screen arrives with a short rise. Ordinary redraws don't replay the entrance.
     const key = `${page}:${run ? run.screen : ''}:${ui.lastFight ? 'f' : ''}:${tab}`;
@@ -1661,13 +1700,16 @@
     renderNotepad();
     drawPaths();
     assignKeys();
-    saveRun();
+    if (persist) saveRun();
+    if (boardModel) updateFightStatus();
+    else announceFightStatus('');
     refreshTip();
     if (!modal && tab === 'game') {
       if (page === 'run' && run.screen === 'map' && !ui.lastFight && (changed || focusedRoom)) focusMapRoom(focusedRoom);
       if (changed && ui.lastFight && ui.showEnd && ui.kbd) $('.endcard [data-act="continue-fight"]')?.focus({ preventScroll: true });
       if (changed && run?.screen === 'reward' && !ui.lastFight) $('.spoils [data-act="reward"]:not(:disabled)')?.focus({ preventScroll: true });
     }
+    if (!modal && armyFocused && tab === 'army') restoreArmyControl(armyFocused);
     SND.setMenu(page === 'title');
   }
   // What the main tab is called on each screen.
@@ -2096,53 +2138,120 @@
   }
 
   /* ---------- The Army tab: the party, rank by rank, and its relics ---------- */
+  const armyView = () => ui.armyView ||= { filter: 'all', compare: false, units: [], scroll: 0 };
+  function armyAbilities(u, details) {
+    const abilities = quirkGroups(u.quirks);
+    if (!abilities.length && details) return '<p class="muted">No abilities</p>';
+    const lines = abilities.map(o => details ? `<li><b>${esc(quirkName(o))}</b><br>${esc(quirkText(o.q, o.eff))}</li>` : esc(quirkName(o)));
+    return details ? `<ul class="rules">${lines.join('')}</ul>` : lines.join(' · ');
+  }
+  function armyComparison(units, status) {
+    const slot = u => `<section class="army-compare-unit"><h4>${esc(Run.roleName(u))} <span class="muted">${esc(rankOf(u.type))}</span></h4>
+      ${status(u) ? `<p class="muted">${esc(status(u))}</p>` : ''}${armyAbilities(u, true)}</section>`;
+    return `<aside class="box army-compare" aria-labelledby="army-compare-title"><h3 id="army-compare-title">Compare abilities</h3>
+      ${units.length ? `<div class="army-comparison">${units.map(slot).join('')}${units.length === 1 ? '<p class="muted">Select another piece.</p>' : ''}</div>` : '<p class="muted">Select two pieces from the roster.</p>'}</aside>`;
+  }
+  function restoreArmyControl(el) {
+    const { act, id, unit } = el.dataset;
+    const match = unit ? `[data-unit="${CSS.escape(unit)}"]` : act ? `[data-act="${CSS.escape(act)}"]${id == null ? '' : `[data-id="${CSS.escape(id)}"]`}` : '';
+    const target = (match && $(`.army-view ${match}`)) || $('.army-top h2');
+    if (el.isConnected) return;
+    target?.focus({ preventScroll: true });
+  }
   function renderArmy() {
+    const view = armyView(), f = run.fight, g = f?.game;
     const s = C.STARTS[run.startId];
-    const g = run.fight && run.fight.game;
-    const bench = (run.fight && run.fight.bench) || [];
-    const lu = !!(run.fight && run.fight.stage === 'lineup');
+    const lineup = f?.lineup ? new Set(f.lineup) : null;
+    const pieces = new Map((g?.pieces || []).filter(p => p.owner === 'player').map(p => [p.unit, p]));
     const status = u => {
-      if (lu) return run.fight.lineup.indexOf(u.uid) >= 0 ? 'In the lineup' : 'On the bench';
-      if (!g) return '';
-      if (bench.indexOf(u.uid) >= 0) return 'In reserve this fight';
-      const p = g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
-      return p ? (p.alive ? 'On the board' : 'Fallen this fight') : '';
+      if (!lineup) return '';
+      const p = pieces.get(u.uid);
+      if (f.stage === 'lineup' && Run.relapses(run, u)) return 'Relapsed to the horrors';
+      if (f.stage === 'lineup' || g?.phase === 'deploy') return lineup.has(u.uid) ? 'In the lineup' : 'In reserve';
+      if (!lineup.has(u.uid) && !p) return 'In reserve';
+      return p ? (p.alive ? 'On the board' : 'Fallen this fight') : 'Fielded this fight';
     };
     const cap = Run.fieldCap(run);
     // Dismiss (docs/ROGUELIKE.md 4.4): a free choice where the run allows it (a rest site, the trader, a screen that offers pieces).
     const canDismiss = run.army.some(u => !Run.dismissWhy(run, u.uid));
-    const types = run.army.map(u => u.type).filter((t, i, a) => a.indexOf(t) === i).sort(byRank);
-    const groups = types.map(t => {
-      const us = run.army.filter(u => u.type === t).sort((a, b) => b.kills - a.kills);
+    const fielded = u => lineup?.has(u.uid) || (f?.stage !== 'lineup' && pieces.has(u.uid));
+    const fieldCount = lineup ? run.army.filter(fielded).length : 0;
+    const labels = [['all', `All ${run.army.length}`], ['field', `Fielded ${fieldCount}`], ['reserve', `Reserve ${run.army.length - fieldCount}`]];
+    const filtered = !lineup || view.filter === 'all' ? run.army : run.army.filter(u => Boolean(fielded(u)) === (view.filter === 'field'));
+    const sorted = new Map();
+    for (const u of filtered.slice().sort(byUnit)) {
+      if (!sorted.has(u.type)) sorted.set(u.type, []);
+      sorted.get(u.type).push(u);
+    }
+    const groups = Array.from(sorted, ([t, us]) => {
       return `<section class="box army-type"><div class="insp-head"><span class="tile you">${unitSpr('player', t)}</span><div><h3>${esc(nm('player', t))} <span class="rank-tag">${esc(rankOf(t))}</span></h3><span class="muted">${us.length} in your party</span></div></div>
         <ul class="rules">${C.rules('player', t, g ? g.mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-        <div class="army-units">${us.map(u => `<div class="army-unit" data-tip="unit:${u.uid}" tabindex="0"><span class="art">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}</span><span class="who"><b>${esc(Run.roleName(u))}</b>
-          <span class="dim">${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : 'No kills yet'}${status(u) ? ' · ' + status(u) : ''}</span>
-          ${quirkGroups(u.quirks).map(o => `<span class="q-line">${quirkChips(Array(o.held).fill(o.q))} <span class="muted">${esc(quirkText(o.q, o.eff))}</span></span>`).join('')}</span></div>`).join('')}</div></section>`;
+        <div class="army-units">${us.map(u => {
+          const selected = view.units.includes(u.uid), tag = view.compare ? 'button' : 'div';
+          const attrs = view.compare ? `type="button" data-act="army-compare-unit" data-id="${u.uid}" aria-pressed="${selected}"` : 'tabindex="0"';
+          const abilities = armyAbilities(u, false), place = status(u);
+          return `<${tag} class="army-unit" ${attrs} data-unit="${u.uid}" data-tip="unit:${u.uid}"><span class="art">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}</span><span class="who"><b>${esc(Run.roleName(u))}</b>
+            <span class="dim">${esc(place)}${place && u.kills ? ' · ' : ''}${u.kills ? `${u.kills} kill${u.kills > 1 ? 's' : ''}` : ''}</span>
+            ${abilities ? `<span class="q-line">${abilities}</span>` : ''}</span></${tag}>`;
+        }).join('')}</div></section>`;
     }).join('');
     const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicHeld(id)}${relicNotes(id)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
+    const compare = view.units.map(id => run.army.find(u => u.uid === id)).filter(Boolean);
+    const where = (ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map').toLowerCase();
     return `<section class="army-view">
       <div class="box army-top"><div><h2 tabindex="-1">${esc(s.name)}</h2><p class="muted">${run.army.length} piece${run.army.length === 1 ? '' : 's'} and the ${esc(P('banner'))} · up to ${cap} take the field</p>
         ${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}
         ${canDismiss ? '<div class="row"><button type="button" class="btn ghost small" data-act="dismiss-pick">Dismiss a piece</button></div>' : ''}</div>
         <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
         <p><b class="eldt">${esc(s.track.name).toUpperCase()}</b> ${esc(s.track.text)}</p></div>
+      <div class="box army-tools">
+        <button type="button" class="btn ghost small" data-act="tab-back" data-id="">Back to the ${esc(where)}</button>
+        ${!ui.lastFight && (Run.canEditLineup(run) || inLineup()) ? '<button type="button" class="btn ghost small" data-act="army-lineup">Edit lineup</button>' : ''}
+        ${lineup ? `<div class="row army-filters" role="group" aria-label="Filter your pieces">${labels.map(([key, label]) => `<button type="button" class="btn ${view.filter === key ? 'on' : 'ghost'} small" data-act="army-filter" data-id="${key}" aria-pressed="${view.filter === key}">${label}</button>`).join('')}</div>` : ''}
+        <button type="button" class="btn ${view.compare ? 'on' : 'ghost'} small" data-act="army-compare" data-id="" aria-pressed="${view.compare}">Compare pieces</button>
+      </div>
       <h2 class="section">Your pieces, by rank</h2>
-      <div class="army-grid">${groups}</div>
+      <div class="army-browser${view.compare ? ' comparing' : ''}">
+        ${view.compare ? armyComparison(compare, status) : ''}<div class="army-grid">${groups || '<p class="muted">No pieces in this group.</p>'}</div>
+      </div>
       <h2 class="section">Relics</h2>
       <div class="cards">${relics}</div>
-      <div class="center"><button type="button" class="btn ghost" data-act="tab-back">Back to the ${esc((ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map').toLowerCase())}</button></div>
     </section>`;
   }
 
   /* ---------- Fight screen ---------- */
+  function fightStatus(g) {
+    if (inLineup()) return 'Lineup';
+    if (g.phase === 'deploy') return 'Arrange';
+    if (ui.scene) return 'Clash';
+    if (ui.woke) return 'The master wakes';
+    if (g.phase === 'over') return endTitle(g).title;
+    if (g.turn === 'enemy') return ui.thinking ? 'The horrors weigh their move.' : 'The horrors move…';
+    if (ui.busy) return 'Resolving the move…';
+    const selected = ui.sel && byId(ui.sel);
+    return selected ? `Move your ${nm('player', selected.type)}` : 'Your move';
+  }
+  const turnText = status => `${status === 'The horrors weigh their move.' ? '<span class="think" aria-hidden="true"></span>' : ''}${esc(status)}`;
+  function announceFightStatus(status) {
+    const live = $('#fight-status');
+    if (live.textContent !== status) live.textContent = status;
+  }
+  function updateFightStatus() {
+    const line = $('.fight-id .turn .st');
+    if (!line) return;
+    const status = fightStatus(game());
+    line.dataset.ready = String(status === 'Your move' || status.startsWith('Move your '));
+    if (line.textContent !== status) line.innerHTML = turnText(status);
+    announceFightStatus(status);
+  }
   function renderFight() {
     const g = game();
     const f = ui.lastFight || run.fight;
     const isBoss = f.kind === 'boss';
     const lu = inLineup();
-    const status = lu ? 'Lineup' : g.phase === 'deploy' ? 'Arrange' : g.phase === 'over' ? endTitle(g).title : ui.thinking && g.turn === 'enemy' ? 'The horrors weigh their move.' : ui.busy || g.turn === 'enemy' ? 'The horrors move…' : ui.sel ? `Move your ${nm('player', byId(ui.sel).type)}` : 'Your move';
+    const status = fightStatus(g);
+    const ready = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.woke;
     const turn = lu || g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}/${g.maxTurns}`;
     const rep = ui.report && ui.report.items ? ui.report : { items: [] };
     const first = rep.items[0], more = rep.items.length - 1;
@@ -2164,7 +2273,7 @@
      * (left), the buttons and the fight's own rules above theirs (right); on a phone they stack above the board. */
     return {
       info: `<section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st">${ui.thinking && g.turn === 'enemy' ? '<span class="think" aria-hidden="true"></span>' : ''}${esc(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st" data-ready="${ready}">${turnText(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
           <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more}</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>${acts.hint}</div></div>
         </section>`,
       actions: `<section class="fight-acts ${isBoss ? 'boss' : ''}" aria-label="Actions">
@@ -2185,9 +2294,9 @@
    * piece it replaces. No weight or price is shown anywhere: what a piece brings shows in the horrors' column. */
   const isWitness = uid => uid && run?.witnesses?.includes(uid);
   const witnessPin = uid => isWitness(uid) ? '<span class="witness-pin" aria-hidden="true"></span>' : '';
-  function lineupChip(u, row, i) {
-    const cur = ui.kbd && ui.luCur && ui.luCur.row === row && luCursorUid() === u.uid;
-    const badge = abilityBadges(u.quirks) ? `<span class="pc-badge">${abilityBadges(u.quirks)}</span>` : '';
+  function lineupChip(u, row, cursor) {
+    const cur = cursor === u.uid;
+    const badges = abilityBadges(u.quirks), badge = badges ? `<span class="pc-badge">${badges}</span>` : '';
     const rk = INFO[u.type].mover ? `<span class="pc-rk">${INFO[u.type].rank}</span>` : '';
     // Under an ordeal that bends ranks, the rank it would fight at, in chalk.
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
@@ -2208,14 +2317,15 @@
    * (their kinds and counts, never their squares: they are not placed until the lineup is locked). */
   function lineupRoster(side) {
     const you = side === 'player', R = ROSTER[side];
-    const army = you ? lineupUnits().reduce((a, u) => { a[u.type] = (a[u.type] || 0) + 1; return a; }, { banner: 1 }) : hostNow();
+    const field = you ? lineupUnits().sort(byUnit) : [], cursor = you && ui.kbd ? luCursorUid() : null;
+    const army = you ? field.reduce((a, u) => { a[u.type] = (a[u.type] || 0) + 1; return a; }, { banner: 1 }) : hostNow();
     const before = !you && ui.hostFresh ? ui.hostFresh.before : null;
     const rkTag = t => INFO[t].mover ? `<span class="pc-rk">${INFO[t].rank}</span>` : '';
     const ruled = you ? [] : C.doctrineTypes(game().mods.enemy);
     const groups = TYPES.filter(t => army[t]).sort(byRank).map(t => {
       const n = army[t], fresh = before ? Math.max(0, n - (before[t] || 0)) : 0, name = nm(side, t);
       let chips = '';
-      if (you && t !== 'banner') for (const u of lineupUnits().filter(x => x.type === t).sort(byUnit)) chips += lineupChip(u, 0);
+      if (you && t !== 'banner') for (const u of field.filter(x => x.type === t)) chips += lineupChip(u, 0, cursor);
       else for (let i = 0; i < n; i++) chips += `<span class="pc ${R.cls} ${you ? '' : 'hidden'} ${i >= n - fresh ? 'new' : ''}" data-tip="type:${side}:${t}" tabindex="0" role="img" aria-label="${esc(name)}">${unitSpr(side, t)}${rkTag(t)}</span>`;
       const star = ruled.indexOf(t) >= 0 ? '<span class="ruled">✦</span>' : '';
       return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}</div><div class="rg-pcs">${chips}</div></div>`;
@@ -2224,7 +2334,7 @@
     const small = you ? `<span class="${rolled('lineup', run.fight.lineup.length)}">${run.fight.lineup.length}/${Run.fieldCap(run)}</span> fielded` : `${total} pieces`;
     const bench = you ? benchUnits().sort(byUnit) : [];
     // The bench stands first, so a piece sent there stays in sight; tap it to bring it back.
-    const benchUi = bench.length ? `<div class="rg lu-bench"><div class="rg-head"><span class="rg-rk word">Bench</span></div><div class="rg-pcs">${bench.map(u => lineupChip(u, 1)).join('')}</div></div>` : '';
+    const benchUi = bench.length ? `<div class="rg lu-bench"><div class="rg-head"><span class="rg-rk word">Bench · ${bench.length}</span></div><div class="rg-pcs">${bench.map(u => lineupChip(u, 1, cursor)).join('')}</div></div>` : '';
     return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${small}</small></div>${benchUi}${groups}</section>`;
   }
 
@@ -2293,6 +2403,7 @@
 
   function renderBoard() {
     const g = game();
+    const lights = lampSources();
     const pb = deduceMode() === 'off' ? null : playerBelief();
     const eb = settings.enemyView && g.phase !== 'deploy' ? enemyBelief() : null;
     const sel = ui.sel ? byId(ui.sel) : null;
@@ -2443,7 +2554,7 @@
         const tr = trailAt(r, c);
         if (tr) inner += `<span class="trail ${tr}" aria-hidden="true"></span>`;
         if (p && ui.slide && ui.slide.id === p.id) cls.push('sliding');
-        if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id]);
+        if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id], lights);
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${pieceSpr(gh.side, gh)}</span>`;
         const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pieceLabel('player', p) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
         const key = p?.id === ui.slide?.id && ui.slide ? inner.replace(/--slide-delay:[^;"]+/, '') : inner;
@@ -2497,10 +2608,37 @@
     }
     return Math.min(1, (1 - Math.sqrt(nearest) / LAMP_R) * 1.8);
   }
-  function lampDark(r, c) {
-    if (!settings.lamp || r == null) return 0;
-    const src = lampSources();
-    return src.length ? (1 - lampLight(src, c + .5, r + .5)) * LAMP_MAX : 0;
+  // Every light sits at a cell centre, so it shares the same dither phase. The brightest stamp wins at each pixel.
+  const LAMP_PIXELS = 16, LAMP_EDGE = Math.ceil(LAMP_R * LAMP_PIXELS), LAMP_DIAMETER = LAMP_EDGE * 2;
+  const LAMP_ALPHA = Math.round(255 * LAMP_MAX);
+  let lampStamp = null;
+  function stampLamp(img, src) {
+    if (!src.length) return;
+    if (!lampStamp) {
+      lampStamp = new Uint8Array(LAMP_DIAMETER ** 2);
+      const origin = [{ r: 0, c: 0 }];
+      for (let y = -LAMP_EDGE; y < LAMP_EDGE; y++) for (let x = -LAMP_EDGE; x < LAMP_EDGE; x++) {
+        const v = (1 - lampLight(origin, .5 + (x + .5) / LAMP_PIXELS, .5 + (y + .5) / LAMP_PIXELS)) * 3;
+        const lo = Math.floor(v), dither = BAYER4[(y & 3) * 4 + (x & 3)] / 16;
+        lampStamp[(y + LAMP_EDGE) * LAMP_DIAMETER + x + LAMP_EDGE] = Math.round(255 * LAMP_MAX * (lo + (dither < v - lo ? 1 : 0)) / 3);
+      }
+    }
+    const { data, width, height } = img;
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = 6; data[i + 1] = 5; data[i + 2] = 10; data[i + 3] = LAMP_ALPHA;
+    }
+    for (const { r, c } of src) {
+      const left = c * LAMP_PIXELS + LAMP_PIXELS / 2 - LAMP_EDGE;
+      const top = r * LAMP_PIXELS + LAMP_PIXELS / 2 - LAMP_EDGE;
+      const right = Math.min(width, left + LAMP_DIAMETER), bottom = Math.min(height, top + LAMP_DIAMETER);
+      const x0 = Math.max(0, left);
+      for (let y = Math.max(0, top); y < bottom; y++) {
+        let pixel = (y * width + x0) * 4 + 3, stamp = (y - top) * LAMP_DIAMETER + x0 - left;
+        for (let x = x0; x < right; x++, pixel += 4, stamp++) {
+          if (lampStamp[stamp] < data[pixel]) data[pixel] = lampStamp[stamp];
+        }
+      }
+    }
   }
   let lampRaster = null, lampCanvas = null;
   function drawLamp() {
@@ -2510,13 +2648,7 @@
     const key = `${W}x${H}:${src.map(p => `${p.r},${p.c}`).sort().join(';')}`;
     if (lampRaster?.key !== key) {
       const img = ctx.createImageData(W, H);
-      if (src.length) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const v = (1 - lampLight(src, (x + .5) / 16, (y + .5) / 16)) * 3, lo = Math.floor(v);
-        const lvl = Math.min(3, lo + (BAYER4[(y % 4) * 4 + (x % 4)] / 16 < v - lo ? 1 : 0));
-        if (!lvl) continue;
-        const i = (y * W + x) * 4;
-        img.data[i] = 6; img.data[i + 1] = 5; img.data[i + 2] = 10; img.data[i + 3] = Math.round(255 * LAMP_MAX * lvl / 3);
-      }
+      stampLamp(img, src);
       lampRaster = { key, img };
     }
     if (lampCanvas?.node === cv && lampCanvas.key === key) return;
@@ -2619,7 +2751,7 @@
     }
     return `<div class="bmotes" aria-hidden="true">${h}</div>`;
   }
-  function pieceHtml(p, pb, eb, sel, mv, note) {
+  function pieceHtml(p, pb, eb, sel, mv, note, lights) {
     const g = game();
     const extra = settings.frames ? ['idle'] : ['fig', 'idle'];
     if (ui.flips.includes(p.id)) extra.push('flip');
@@ -2637,7 +2769,7 @@
       const elapsed = slide.start == null ? 0 : performance.now() - slide.start;
       st += `;--dr:${slide.dr};--dc:${slide.dc};--slide-time:${slide.duration}ms;--slide-delay:${-elapsed}ms`;
     }
-    const dk = lampDark(p.r, p.c);
+    const dk = lights.length ? (1 - lampLight(lights, p.c + .5, p.r + .5)) * LAMP_MAX : 0;
     if (dk > 0.02) st += `;filter:brightness(${(1 - dk * 0.55).toFixed(2)})`;
     const sl = ` style="${st}"`;
     if ((sel && sel.id === p.id) || (ui.deploySel && ui.deploySel.r === p.r && ui.deploySel.c === p.c) || ui.maskFor === p.id) extra.push('selected');
@@ -4277,6 +4409,8 @@
       if (tipFrom && tipFrom.src === 'hover') hideTip(); else clearTimeout(hoverTimer);
     });
     document.addEventListener('focusin', e => {
+      const armyUnit = e.target.closest('.army-view [data-unit]');
+      if (armyUnit) armyView().control = armyUnit.dataset.unit;
       if (e.target.matches('.board:focus-visible') && boardShown() && !inLineup()) {
         if (!ui.kbd) moveCursor(0, 0);
         else queueCursorTip();
@@ -4445,6 +4579,13 @@
       case 'menu': modal = { kind: 'menu' }; return render();
       case 'roster': case 'tab': SND.play('tick'); return switchTab(id === 'game' ? 'game' : 'army');
       case 'tab-back': return switchTab('game');
+      case 'army-filter': armyView().filter = id; return render(false);
+      case 'army-compare': armyView().compare = !armyView().compare; return render(false);
+      case 'army-compare-unit': {
+        const view = armyView(), ids = view.units.filter(uid => run.army.some(u => u.uid === uid));
+        view.units = ids.includes(id) ? ids.filter(uid => uid !== id) : ids.slice(-1).concat(id);
+        return render(false);
+      }
       case 'relic': modal = { kind: 'relic', id }; return render();
       case 'sanity': modal = { kind: 'sanity' }; return render();
       case 'close': return closeModal();
@@ -4525,13 +4666,31 @@
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
       case 'start': ui.rules = null; ui.scoutMode = false; return beginFight(keyboard);
-      case 'lu': lineupToggle(id); return render();
-      case 'edit-lineup':
-        if (!Run.editLineup(run)) return;
-        ui = fresh(); preview = null; say(lineupOpening(), run.fight.kind === 'boss' ? 'eld' : '');
-        return render();
+      case 'lu': {
+        const uid = lineupToggle(id);
+        if (keyboard) { ui.kbd = true; ui.luCur = lineupCursorAt(lineupRows(), uid); }
+        render();
+        if (keyboard) focusLineupChip(uid);
+        return;
+      }
+      case 'army-lineup': case 'edit-lineup': {
+        if (!inLineup() && !Run.editLineup(run)) return;
+        if (tab === 'army') {
+          armyView().scroll = window.scrollY;
+          tab = 'game';
+          window.scrollTo(0, 0);
+        }
+        const view = ui.armyView;
+        ui = fresh(); ui.armyView = view; preview = null; say(lineupOpening(), run.fight.kind === 'boss' ? 'eld' : '');
+        render();
+        if (keyboard) focusLineupChip(lineupRows()[1][0] || lineupRows()[0][0]);
+        return;
+      }
       case 'lineup-cancel': return cancelLineup();
-      case 'lock': arrangeFight(); return render();
+      case 'lock':
+        arrangeFight(); render();
+        if (keyboard) $('[data-act="start"]')?.focus({ preventScroll: true });
+        return;
       // Battle
       case 'result': ui.showEnd = true; return render();
       case 'board': ui.showEnd = false; return render();
@@ -4643,13 +4802,30 @@
 
   /* ---------- Keyboard and mouse: every action both ways ---------- */
   function switchTab(to) {
-    if (to === 'army') ui.armyFromBoard = document.activeElement?.matches('.board');
+    const view = armyView();
+    if (to === 'army') {
+      view.boardFocus = document.activeElement?.matches('.board');
+      view.gameScroll = window.scrollY;
+      view.rails = ['you', 'foe'].map(side => $(`.armycol.${side}`)?.scrollTop || 0);
+    } else {
+      view.scroll = window.scrollY;
+    }
     tab = to;
     hideTip();
-    render();
-    if (to === 'army') $('.army-top h2')?.focus({ preventScroll: true });
-    else if (ui.armyFromBoard && boardShown()) focusBoard();
-    else $('[data-act="tab"][data-id="army"]')?.focus({ preventScroll: true });
+    render(false);
+    if (to === 'army') {
+      window.scrollTo(0, view.scroll);
+      const control = view.control && $(`.army-view [data-unit="${CSS.escape(view.control)}"]`);
+      (control || $('.army-top h2'))?.focus({ preventScroll: true });
+    } else {
+      window.scrollTo(0, view.gameScroll || 0);
+      if (boardShown()) {
+        ['you', 'foe'].forEach((side, i) => { $(`.armycol.${side}`).scrollTop = view.rails?.[i] || 0; });
+        if (view.boardFocus && !inLineup()) return focusBoard();
+        if (inLineup() && ui.luCur) return focusLineupChip(luCursorUid());
+      }
+      $('[data-act="tab"][data-id="army"]')?.focus({ preventScroll: true });
+    }
   }
   function cancelAll() {
     if (ui.notePad) { ui.notePad = null; return; }
@@ -4783,7 +4959,7 @@
     const p = list[(i + dir + list.length) % list.length];
     ui.sel = p.id; ui.inspect = p.id; ui.cursor = { r: p.r, c: p.c }; ui.kbd = true;
     SND.play('tick');
-    render();
+    renderBattleSelection();
     focusBoard();
   }
   const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1], W: [-1, 0], S: [1, 0], A: [0, -1], D: [0, 1] };
@@ -4808,9 +4984,9 @@
     SND.unlock();
     // The lineup step: the arrows walk the chips (the lineup's row and the bench's), Enter or Space moves one across.
     if (boardShown() && inLineup()) {
-      if (ARROWS[e.key]) { e.preventDefault(); moveLuCursor(...ARROWS[e.key]); return; }
+      if (ARROWS[e.key]) { e.preventDefault(); moveLuCursor(...ARROWS[e.key], t.closest('.lu-chip')?.dataset.id); return; }
       const onBtn = t && t.tagName === 'BUTTON';   // a focused button (a chip reached by Tab) is pressed by the browser
-      if ((e.key === 'Enter' || e.key === ' ') && !onBtn && ui.kbd && luCursorUid()) { e.preventDefault(); lineupToggle(luCursorUid()); render(); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && !onBtn && ui.kbd && luCursorUid()) { e.preventDefault(); return onAct('lu', luCursorUid(), null, true); }
     }
     // The expedition wheel turns on the left and right arrows (or A and D).
     if (modal && modal.kind === 'terror' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -4846,9 +5022,14 @@
   }
 
   function bind() {
+    const live = document.createElement('div');
+    live.id = 'fight-status'; live.className = 'sr'; live.setAttribute('role', 'status');
+    document.body.append(live);
+    let tapDetails = 0;
     // Browsers block audio until a gesture; any tap on the page unlocks SFX and title ambience.
     document.addEventListener('pointerdown', () => SND.unlock(), { passive: true });
     document.addEventListener('click', e => {
+      const tap = ++tapDetails;
       if (pressed) { pressed = false; e.preventDefault(); return; }   // the click that ends a long press
       if (e.target.id === 'modal') return closeModal();   // a click outside a dialog closes it
       if (ui.notePad && !e.target.closest('#notepad')) { ui.notePad = null; return render(); }   // a click outside the pad only closes it
@@ -4861,7 +5042,15 @@
       // On a touch screen there is no pointing: a tap that looks at a piece (rather than moving one) shows its card.
       ui.inspect = null;
       onAct('cell', null, el);
-      if (!canHover && ui.inspect) { const cell = findTip(`cell:${ui.cursor.r}:${ui.cursor.c}`); if (cell) showTip(cell, 'tap'); }
+      if (!canHover && ui.inspect) {
+        const cursor = ui.cursor, inspect = ui.inspect;
+        // Paint the selection first. The detail card then measures the updated board and places itself.
+        requestAnimationFrame(() => setTimeout(() => {
+          if (tap !== tapDetails || ui.cursor !== cursor || ui.inspect !== inspect || ui.scene || !boardShown()) return;
+          const cell = findTip(`cell:${cursor.r}:${cursor.c}`);
+          if (cell) showTip(cell, 'tap');
+        }, 0));
+      }
     });
     document.addEventListener('change', e => {
       const k = e.target.dataset && e.target.dataset.set;
@@ -4884,11 +5073,51 @@
         e.target.closest('.cell')?.classList.remove('sliding');
       }
     });
-    // A clash scene takes the next click or key to skip to its end; nothing else reaches the game meanwhile.
-    for (const type of ['pointerdown', 'click', 'keydown', 'contextmenu']) document.addEventListener(type, e => {
+    // Keep a skip gesture from landing on a different control when the scene redraws during the press.
+    let clashPress = null;
+    document.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      clashPress = null;
       if (!ui.scene) return;
+      const cell = e.target.closest('.board .cell');
+      clashPress = { pointer: e.pointerId, cell, fight: game(), scene: ui.scene };
       e.stopPropagation(); e.preventDefault();
-      if (type !== 'click') skipScene();
+      skipScene();
+    }, true);
+    document.addEventListener('pointercancel', e => {
+      if (clashPress?.pointer === e.pointerId) clashPress = null;
+    }, true);
+    document.addEventListener('click', e => {
+      const press = e.detail && clashPress?.pointer === e.pointerId ? clashPress : null;
+      if (!press && !ui.scene) return;
+      clashPress = null;
+      e.stopPropagation(); e.preventDefault();
+      skipScene();
+      // A press on a friendly piece can select it as the turn returns. Never replay a move or a button action.
+      if (!press?.cell || e.target.closest('.board .cell') !== press.cell) return;
+      press.scene.then(() => {
+        const g = game(), { cell } = press;
+        if (g !== press.fight || !cell.isConnected || !boardShown() || ui.busy || ui.woke || ui.sel || g.phase !== 'battle' || g.turn !== 'player') return;
+        if (ui.prodMode || ui.surveyMode || ui.dispatchMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.fortifyMode) return;
+        const r = +cell.dataset.r, c = +cell.dataset.c;
+        if (Engine.pieceAt(g, r, c)?.owner !== 'player') return;
+        ui.cursor = { r, c }; ui.kbd = false;
+        onCell(r, c);
+      });
+    }, true);
+    const clashKeys = new Set();
+    document.addEventListener('keydown', e => {
+      const key = e.code || e.key;
+      if (!ui.scene && !clashKeys.has(key)) return;
+      clashKeys.add(key);
+      e.stopPropagation(); e.preventDefault();
+      skipScene();
+    }, true);
+    document.addEventListener('keyup', e => clashKeys.delete(e.code || e.key), true);
+    window.addEventListener('blur', () => clashKeys.clear());
+    document.addEventListener('contextmenu', e => {
+      if (!ui.scene) return;
+      e.stopPropagation(); e.preventDefault(); skipScene();
     }, true);
     document.addEventListener('keydown', onKey);
     bindWheelDrag();

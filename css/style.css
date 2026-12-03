@@ -437,6 +437,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .fight-id .name { font: 400 24px/1 var(--title); color: var(--ink); text-shadow: 0 2px 0 var(--void); }
 .fight-info.boss .fight-id .name { color: var(--glow); }
 .fight-id .turn { color: var(--muted); font-size: 15px; text-transform: uppercase; letter-spacing: .1em; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+.fight-id .turn .st[data-ready="true"] { color: var(--amber-l); }
 .fight-id .turn .st .think { display: inline-block; vertical-align: -5px; width: 20px; height: 24px; margin-right: 6px; background: var(--sk-think) 0 0 / 20px 24px no-repeat; image-rendering: pixelated; }
 .fight-id .turn .tc { color: var(--ink); padding-left: 20px; background: var(--ic-turn) 0 50% / 16px 16px no-repeat; white-space: nowrap; }
 /* A master's portrait sits in a violet medallion. */
@@ -1025,21 +1026,37 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .army-top h2 { font-size: 48px; }
 .army-top p { margin: 2px 0; }
 @media (min-width: 900px) { .army-top { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .army-top > div { grid-row: span 2; } }
+.army-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 6px; }
+.army-filters { gap: 4px; flex-wrap: wrap; }
+.army-browser { display: grid; gap: 12px; align-items: start; }
+.army-compare { padding: 6px 10px; }
+.army-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.army-compare-unit { min-width: 0; overflow-wrap: anywhere; }
+.army-compare-unit h4, .army-compare-unit p { margin: 4px 0; }
+.army-compare-unit .rules { padding-left: 16px; }
+@media (min-width: 1000px) {
+  .army-tools { position: sticky; top: 0; z-index: 3; background-color: var(--void); }
+  .army-browser.comparing { grid-template-columns: minmax(0, 1fr) minmax(325px, .7fr); }
+  .army-grid { grid-column: 1; grid-row: 1; }
+  .army-compare { grid-column: 2; grid-row: 1; position: sticky; top: 60px; max-height: calc(100svh - 80px); overflow-y: auto; }
+}
 .army-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
 .army-type .insp-head h3 { display: flex; align-items: baseline; gap: 8px; }
 .rank-tag { font: 400 30px/1 var(--px); color: var(--brass-l); }
 .army-type .rules { font-size: 15px; }
 .army-units { display: grid; gap: 6px; margin-top: 8px; }
 .army-unit {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 2px 4px;
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; padding: 2px 4px;
   border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
 }
+button.army-unit { color: inherit; text-align: left; font: inherit; background: transparent; }
+.army-unit[aria-pressed="true"] { border-image: var(--sk-rail); color: var(--amber-l); }
 .army-unit:hover { background: rgba(200, 156, 72, .06); }
 .army-unit .art { width: 44px; height: 44px; display: grid; place-items: center; }
 .army-unit .art .spr { width: 32px; height: 32px; }
 .army-unit .who { display: grid; gap: 1px; font-size: 15px; }
 .army-unit .who b { font-size: 20px; font-weight: 400; }
-.army-unit .q-line { font-size: 15px; }
+.army-unit .q-line { color: var(--amber-l); font-size: 15px; }
 .btn.small { min-height: 34px; font-size: 15px; padding: 0 8px; }
 /* Roster 20/20 on a screen that offers a piece: a slip with the count and Dismiss. */
 .dismissed-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; max-width: 760px; margin: 0 auto 10px; padding: 4px 10px; }
@@ -1088,6 +1105,7 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .rep-more .hk { font-size: 15px; min-width: 18px; }
 .report:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+#fight-status { position: fixed; inset: 0 auto auto 0; }
 .tooltip .rep-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 6px; }
 .tooltip .rep-list li { display: flex; gap: 6px; align-items: flex-start; }
 .tooltip .rep-list li .dot { flex: none; width: 16px; height: 16px; margin: 0; background: var(--sk-gem-dim) 0 0 / 16px 16px no-repeat; }

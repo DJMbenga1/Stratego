@@ -329,6 +329,118 @@ test('spoils show the resulting relic stack and return focus to a reachable room
   } finally { await browser.close(); }
 });
 
+test('a press through an enemy clash selects a friendly piece once the turn returns', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const Engine = require('../js/engine.js');
+    const run = Run.newRun({ seed: 24, start: 'grandarmy' });
+    const entrance = run.map.rows[0][0];
+    entrance.kind = 'fight';
+    Run.enterNode(run, entrance.id);
+    Run.lockLineup(run);
+    Run.beginFight(run);
+    const g = run.fight.game;
+    const piece = (owner, type) => g.pieces.find(p => p.owner === owner && p.type === type);
+    for (const p of g.pieces) p.alive = false;
+    g.lakeGrid.fill(1);
+    for (const [p, r, c] of [[piece('enemy', 'warlord'), 2, 0], [piece('player', 'runner'), 3, 0],
+      [piece('player', 'seer'), 5, 4], [piece('enemy', 'banner'), 0, 7], [piece('player', 'banner'), 7, 6]]) {
+      Object.assign(p, { r, c, alive: true });
+      g.lakeGrid[r * g.cols + c] = 0;
+    }
+    g.lakeGrid[5 * g.cols + 5] = 0;
+    g.turn = 'enemy';
+    assert.equal(Engine.legalMoves(g, 'enemy').length, 1);
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    await page.addInitScript(saved => {
+      localStorage.setItem('facedown.run', JSON.stringify(saved));
+      localStorage.setItem('facedown.settings', JSON.stringify({ v: 2, anim: 'full', sound: false }));
+    }, run);
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="continue"]').click();
+    const clash = page.locator('[data-clash-scene]').first();
+    await clash.waitFor({ state: 'attached' });
+    assert.equal(await page.locator('.turn .st').textContent(), 'Clash');
+    const source = page.locator('.cell[data-r="5"][data-c="4"]');
+    const box = await source.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await clash.waitFor({ state: 'detached' });
+    await page.mouse.up();
+    await source.locator('.piece.selected').waitFor();
+    assert.equal(await page.locator('.turn .st').getAttribute('data-ready'), 'true');
+    assert.match(await page.locator('#fight-status').textContent(), /Move your/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight.game.moves.player), 0);
+    await page.locator('.cell.can-move[data-r="5"][data-c="5"]').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('facedown.run')).fight?.game.moves.player === 1);
+  } finally { await browser.close(); }
+});
+
+test('a large desktop roster can filter reserves, compare abilities and edit the lineup with stable focus', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const run = Run.newRun({ seed: 24, start: 'grandarmy' });
+    run.act = 3;
+    run.map = Run.generateMap(run);
+    const entrance = run.map.rows[0][0];
+    entrance.kind = 'fight';
+    for (let i = 0; i < 35; i++) Run.addUnit(run, 'runner');
+    Run.enterNode(run, entrance.id);
+    Run.lockLineup(run, true);
+    const savedLineup = new Set(run.fight.lineup);
+    const reserves = run.army.filter(u => !savedLineup.has(u.uid));
+    reserves[0].quirks = ['fleet'];
+    reserves[1].quirks = ['unshaken'];
+    const page = await browser.newPage({ viewport: { width: 1280, height: 680 }, reducedMotion: 'reduce' });
+    await page.addInitScript(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="continue"]').click();
+    await page.keyboard.press('ArrowLeft');
+    const board = page.getByRole('grid', { name: 'Battle board' });
+    const cursor = await board.getAttribute('aria-activedescendant');
+    assert.ok(cursor);
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: `Reserve ${reserves.length}`, exact: true }).click();
+    assert.equal(await page.locator('.army-grid .army-unit').count(), reserves.length);
+    await page.getByRole('button', { name: 'Compare pieces' }).click();
+    for (const unit of reserves.slice(0, 2)) {
+      const row = page.locator(`button[data-unit="${unit.uid}"]`);
+      await row.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await row.getAttribute('aria-pressed'), 'true');
+      assert.ok(await row.evaluate(el => el === document.activeElement));
+    }
+    const compared = page.locator('.army-compare-unit');
+    assert.match(await compared.nth(0).innerText(), /Fleet/);
+    assert.match(await compared.nth(1).innerText(), /Unshaken/);
+    await page.keyboard.press('Escape');
+    assert.ok(await board.evaluate(el => el === document.activeElement));
+    assert.equal(await board.getAttribute('aria-activedescendant'), cursor);
+    await page.keyboard.press('p');
+    assert.equal(await page.locator(':focus').getAttribute('data-unit'), reserves[1].uid);
+    await page.getByRole('button', { name: 'Edit lineup' }).focus();
+    await page.keyboard.press('Enter');
+    const bench = page.locator('.lu-bench [data-act="lu"]:focus');
+    const incoming = await bench.getAttribute('data-id');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowUp');
+    const outgoing = await page.locator('.lu-chip:focus').getAttribute('data-id');
+    assert.ok(savedLineup.has(outgoing));
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.lu-chip:focus').getAttribute('data-id'), incoming);
+    assert.equal(await page.locator(`.lu-bench [data-id="${outgoing}"]`).count(), 1);
+    await page.keyboard.press('r');
+    assert.equal(await page.locator(':focus').getAttribute('data-act'), 'start');
+    const field = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight.lineup);
+    assert.ok(field.includes(incoming));
+    assert.ok(!field.includes(outgoing));
+  } finally { await browser.close(); }
+});
+
 test('trader prices and shortcuts stay clear after a keyboard purchase', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
