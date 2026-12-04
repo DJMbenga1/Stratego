@@ -85,7 +85,7 @@ test('the run fields its trap on a full board, and with Tripwire the bot sets it
     const run = Run.newRun({ seed: 11, start: 'grandarmy' });
     run.act = 3; run.newFloor = false;
     for (const r of relics) Run.giveRelic(run, r);
-    for (const t of ['seer', 'runner', 'martyr', 'captain']) Run.addUnit(run, t);
+    for (const t of ['seer', 'runner', 'martyr', 'captain', 'colonel', 'runner', 'sapper']) Run.addUnit(run, t);
     run.map.rows[0][0].kind = 'fight';
     Run.enterNode(run, run.map.rows[0][0].id);
     return run;
@@ -124,6 +124,7 @@ test('the run fields its trap on a full board, and with Tripwire the bot sets it
   deep.act = 4; deep.newFloor = false;
   Run.giveRelic(deep, 'tripwire');
   for (const t of ['seer', 'runner', 'martyr', 'captain', 'sapper']) Run.addUnit(deep, t);
+  deep.lineup = deep.army.filter(u => u.type !== 'assassin').map(u => u.uid);
   deep.map.rows[0][0].kind = 'fight';
   Run.enterNode(deep, deep.map.rows[0][0].id);
   const kinds = () => deep.fight.lineup.map(uid => deep.army.find(u => u.uid === uid).type);
@@ -226,8 +227,8 @@ test('no roster cap: the smart bot never dismisses; with 30 pieces it takes a go
   const smart = Players.makePlayer('smart').choices;
   const run = Run.newRun({ seed: 8, start: 'grandarmy' });
   run.newFloor = false;
+  const promoted = Run.addUnit(run, 'seer');
   while (run.army.length < 30) Run.addUnit(run, 'runner');
-  const promoted = run.army.find(u => u.type === 'seer');
   run.screen = 'reward';
   run.pending = { options: [{ kind: 'unit', type: 'captain', quirks: ['slayer'] }, { kind: 'promote', uid: promoted.uid }] };
   const log = { dismissals: [] };

@@ -23,7 +23,7 @@ test('maps: every node reachable, boss at the end', () => {
   }
 });
 
-test('enemy armies fit the board and always have a Cyclops and a Volume', () => {
+test('enemy armies fit the board and always have a mover and a Volume', () => {
   const rng = Engine.makeRng(5);
   for (const act of [1, 2, 3, 4, 5, 6]) for (const kind of ['fight', 'elite']) for (let i = 0; i < 30; i++) {
     const cap = Run.capacity(act);
@@ -31,7 +31,7 @@ test('enemy armies fit the board and always have a Cyclops and a Volume', () => 
     const army = C.enemyArmy(act, kind, enc, rng, cap);
     assert.ok(Engine.armySize(army) <= cap);
     assert.equal(army.banner, 1);
-    assert.ok(army.warlord >= 1);
+    assert.ok(Object.keys(army).some(t => Engine.INFO[t].mover && army[t] > 0));
   }
 });
 
@@ -135,21 +135,30 @@ function fightAt(seed, act, extra, kind) {
 }
 const movers = (g, side) => g.pieces.filter(p => p.owner === side && Engine.INFO[p.type].mover).length;
 
-// Pass 3: the horrors answer the strength fielded (C.SCALE_S, C.OVER_S), not the head count (the old C.SCALE).
-test('the horrors keep pace with a growing party, in strength', () => {
-  const big = ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'captain', 'sapper'];
-  const W = army => Object.entries(army).filter(([t]) => Engine.INFO[t].mover).reduce((a, [t, n]) => a + Engine.STRENGTH[t] * n, 0);
-  for (const act of [3, 4, 5, 6]) for (let seed = 1; seed <= 8; seed++) {
-    const run = fightAt(seed, act, big);
-    const g = run.fight.game;
-    const S = run.lineup.reduce((a, uid) => a + Run.unitStrength(run.army.find(u => u.uid === uid)), 0);
-    const H = Math.min(Math.round(S * C.SCALE_S.fight[act - 1]), S + C.OVER_S.fight[act - 1]);
-    const theirs = Object.assign({}, g.armies.enemy);
-    theirs.assassin = Math.max(0, (theirs.assassin || 0) - 1);   // the kept assassin for a fielded 7 sits outside the budget
-    const floor = W(run.fight.host.base);
-    assert.ok(W(theirs) <= Math.max(H, floor), `floor ${act}: ${W(theirs)} within ${H} (minimum ${floor})`);
-    assert.ok(W(theirs) >= Math.min(H, floor) - 5, `floor ${act}: the budget is spent to within one horror`);
-    assert.ok(Engine.armySize(g.armies.enemy) <= Run.capacity(act));
+test('fixed encounters ignore recruitment, rank, abilities, relics and lineup changes', () => {
+  for (const act of [1, 2, 3, 4, 5, 6]) for (const kind of ['fight', 'elite']) {
+    const create = developed => {
+      const run = Run.newRun({ seed: 71, start: 'grandarmy', terror: 4 });
+      run.act = act;
+      if (developed) {
+        Run.addUnit(run, 'warlord');
+        run.army.find(u => u.type === 'major').type = 'colonel';
+        run.army[0].quirks.push('slayer');
+        Run.giveRelic(run, 'human_wave');
+        run.rngState ^= 0x12345678; // earlier choices may have advanced the run stream
+      }
+      Run.setupFight(run, { id: 'test', kind });
+      return run;
+    };
+    const plain = create(false), strong = create(true);
+    const host = Run.hostFor(plain);
+    assert.deepEqual(Run.hostFor(strong), host);
+    assert.ok(Run.benchRemove(strong, strong.fight.lineup[0]));
+    assert.deepEqual(Run.hostFor(strong), host);
+    const resumed = Run.sanitize(JSON.parse(JSON.stringify(strong)));
+    assert.deepEqual(Run.hostFor(resumed), host);
+    assert.ok(Run.lockLineup(resumed));
+    assert.deepEqual(resumed.fight.game.armies.enemy, host);
   }
 });
 
@@ -291,7 +300,7 @@ test('the Order raises its fallen for sanity; the Kennel whelps; the Works refit
   const order = Run.newRun({ seed: 5, start: 'order' });
   order.map.rows[0][0].kind = 'fight'; Run.enterNode(order, order.map.rows[0][0].id); Run.lockLineup(order); Run.beginFight(order);
   const g = order.fight.game;
-  const fallen = g.pieces.find(p => p.owner === 'player' && p.type === 'captain');
+  const fallen = g.pieces.find(p => p.owner === 'player' && p.type === 'major');
   fallen.alive = false;
   const s0 = order.sanity;
   const out = Run.raise(order);
@@ -407,9 +416,7 @@ test('master doctrines: the Sleeper takes the passive part of your expedition’
   assert.ok(C.rules('enemy', 'seer', { player: {}, enemy: { extraWithdraw: 1 } }).some(x => /^Twice a fight/.test(x)));
 });
 
-// Pass 3: a master of Floors I-V grows from its printed army on C.SCALE_S.boss; a stronger lineup meets more of it.
-test('master doctrines: floor I masters bring a host to match the party', () => {
-  const W = army => Object.entries(army).filter(([t]) => Engine.INFO[t].mover).reduce((a, [t, n]) => a + Engine.STRENGTH[t] * n, 0);
+test('master doctrines: floor I masters bring their own hosts', () => {
   for (const id of C.BOSS_POOL[1]) for (const start of ['grandarmy', 'kennel']) {
     const host = extra => {
       const run = Run.newRun({ seed: 11, start });
@@ -422,8 +429,7 @@ test('master doctrines: floor I masters bring a host to match the party', () => 
       return run.fight.game.armies.enemy;
     };
     const plain = host([]), strong = host(['captain', 'captain', 'colonel']);
-    assert.ok(W(plain) >= W(C.BOSSES[id].army({})), `${id} ${start}: never less than its printed army`);
-    assert.ok(W(strong) > W(plain), `${id} ${start}: ${W(strong)} > ${W(plain)}`);
+    assert.deepEqual(strong, plain, id);
   }
 });
 

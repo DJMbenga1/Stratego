@@ -651,7 +651,7 @@ function lineupScore(run, units, host, cfg) {
 function bestLineup(run, cfg) {
   if (!Run.inLineup(run)) return null;
   cfg = cfg || {};
-  const f = run.fight, cap = Run.CAP;
+  const f = run.fight, cap = Run.fieldCap(run);
   const unit = uid => run.army.find(u => u.uid === uid);
   const key = uids => uids.slice().sort().join(',');
   const seen = new Map();

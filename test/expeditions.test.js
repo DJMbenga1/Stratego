@@ -218,6 +218,7 @@ test('Each expedition fields its own number: the Kennel 20 (15 on the board, the
     assert.ok(C.STARTS[id].units.length <= n, id + ' starts within its field');
   }
   const run = fresh(7, 'kennel');
+  while (run.army.length < 17) Run.addUnit(run, 'runner');
   enterFight(run, 'fight');
   assert.equal(run.fight.lineup.length, 17, 'the whole pack takes the field');
   Run.lockLineup(run);
@@ -278,7 +279,7 @@ test('Parts: one a horror, two for an officer of rank 5 or higher', () => {
 test('The Binding: two pieces become one, a rank higher when they shared one, with both abilities and a mark of the tide', () => {
   const run = fresh(2, 'order');
   run.screen = 'camp'; run.pending = {};
-  const rs = run.army.filter(u => u.type === 'seer');
+  const rs = [Run.addUnit(run, 'seer'), Run.addUnit(run, 'seer')];
   rs[0].quirks = ['steady']; rs[1].quirks = ['wary'];
   const n = run.army.length;
   assert.equal(Run.bindWhy(run, rs[0].uid, rs[1].uid), null);
@@ -295,7 +296,7 @@ test('The Binding: two pieces become one, a rank higher when they shared one, wi
 test('The Workshop: the Works fits pieces for parts at a rest site', () => {
   const run = fresh(2, 'works');
   run.screen = 'camp'; run.pending = {}; run.parts = 7;
-  const u = run.army.find(x => x.type === 'major');
+  const u = Run.addUnit(run, 'major');
   assert.equal(Run.fitWhy(run, u.uid, 'plating'), null);
   assert.ok(Run.fit(run, u.uid, 'plating'));
   assert.ok(u.quirks.indexOf('iron') >= 0);
@@ -595,7 +596,7 @@ test('The Works’ Workshop fits a 6 up to a 7 and any piece with a Boiler; scra
   Run.fit(run, six.uid, 'rank');
   assert.equal(six.type, 'warlord');
   assert.ok(Run.fitWhy(run, six.uid, 'boiler'), 'a 7 is an engine already');
-  const four = run.army.find(u => u.type === 'major');
+  const four = Run.addUnit(run, 'major');
   Run.fit(run, four.uid, 'boiler');
   assert.ok(four.quirks.indexOf('boiler') >= 0);
   const n = run.army.length, light = run.army.find(u => u.type === 'runner');
@@ -1014,7 +1015,7 @@ test('Watch: a Drop Grate spends one move, exposes itself and carries its wire',
 test('Watch: the two trap kits survive save reloads and old rosters pick up both', () => {
   const run = fresh(3, 'watch');
   const traps = run.army.filter(u => u.type === 'mine');
-  const expected = ['bellSnare', 'dropGrate', 'bellSnare', 'dropGrate', 'bellSnare', 'dropGrate'];
+  const expected = ['bellSnare', 'dropGrate'];
   assert.deepEqual(traps.map(C.watchTrap), expected);
   for (const trap of traps) trap.quirks = ['barbed'];
   Run.sanitize(run);

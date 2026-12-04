@@ -87,20 +87,12 @@ test('Sealed Ordeals hides the ordeal until the battle begins, and Terror 5 brin
   assert.equal(two.fight.ordeals.every(o => !o.sealed), true);
 });
 
-test('The Host Swells multiplies the budget and raises a Floor VI copy one step', () => {
+test('The Host Swells strengthens a preset and raises a Floor VI copy one step', () => {
   const plain = Run.newRun({ seed: 4, terror: 0 });
   const swelled = Run.newRun({ seed: 4, terror: 4 });
-  const S = 40;
-  for (const [k, act] of [['fight', 3], ['elite', 4], ['boss', 5]]) {
-    const a = Run.budget(plain, k, act, S, 10);
-    const b = Run.budget(swelled, k, act, S, 10);
-    const parts = Run.budgetParts(swelled, k, act, S);
-    const bare = Run.budgetParts(plain, k, act, S);
-    assert.ok(parts.scaled >= Math.round(S * (C.SCALE_S[k][act - 1]) * C.TERROR.scale) - 1);
-    assert.equal(parts.over, S + C.OVER_S[k][act - 1] + C.TERROR.over);
-    assert.ok(b >= a);
-    assert.ok(parts.scaled > bare.scaled || parts.over > bare.over);
-  }
+  const enc = C.ENCOUNTERS.find(e => e.act === 1);
+  const preset = swell => C.enemyArmy(1, 'fight', enc, () => 0, Run.capacity(1), swell);
+  assert.equal(preset(true).major, (preset(false).major || 0) + 1);
   const fielded = { warlord: 1, captain: 1, runner: 2, sapper: 1, mine: 1, banner: 1 };
   const before = Run.copyArmy('sleeper', fielded, 0, plain);
   const after = Run.copyArmy('sleeper', fielded, 0, swelled);

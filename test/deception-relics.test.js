@@ -333,6 +333,7 @@ test('the three relics: cards, rules lines, doctrine lines, FIRED within 100 cha
 
 test('in a run: each relic gives its rule, Rules in force counts the once-a-fight two, and the trade is tallied for the end card', () => {
   const run = Run.newRun({ seed: 41, start: 'burglars' });
+  Run.addUnit(run, 'mine');
   for (const id of ['covered_pit', 'elastic_defense', 'shell_game']) Run.giveRelic(run, id);
   const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
   Run.enterNode(run, id); Run.lockLineup(run);

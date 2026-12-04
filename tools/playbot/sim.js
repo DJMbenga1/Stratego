@@ -165,13 +165,14 @@ function playFight(run, player, rng) {
 }
 
 /* Fielding telemetry (pass 3): pieces fielded, places of the cap left empty, traps fielded and owned, the roster's
- * size, the strength fielded and the strength of the horror movers met (S and met; H the budget and what bound it:
- * the scale, OVER_S, the floor's minimum host, or a Floor VI copy), and the lineup's style (players.styleOf). Read
+ * size, the strength fielded and the strength of the horror movers met, preset or mirrored composition, and the
+ * lineup's style (players.styleOf). Read
  * after the lineup is locked and the disguises are set. */
 function fielding(t, run) {
   const f = run.fight, uids = run.lineup || f.lineup || [];
   const units = uids.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
-  t.fielded = units.length; t.empty = Math.max(0, C.CAP - units.length);
+  t.capacity = Run.fieldCap(run);
+  t.fielded = units.length; t.empty = Math.max(0, t.capacity - units.length);
   t.traps = units.filter(u => u.type === 'mine').length;
   t.rosterTraps = run.army.filter(u => u.type === 'mine').length;
   t.roster = run.army.length;
@@ -428,9 +429,12 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
     5: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'], 6: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'mine', 'captain'] }[floor];
   for (const t of extra) Run.addUnit(run, t);
-  run.map.rows[0][0].kind = nodeKind || 'fight';
-  if (nodeKind === 'boss') { run.pos = run.map.rows[2][0].id; Run.enterNode(run, run.map.rows[3][0].id); }
-  else Run.enterNode(run, run.map.rows[0][0].id);
+  Run.setupFight(run, { id: run.map.rows[0][0].id, kind: nodeKind || 'fight' });
+  // Controlled additions happen after the board, encounter and placement seed have been dealt.
+  for (const type of cfg?.extra || []) {
+    const unit = Run.addUnit(run, type);
+    if (!Run.benchAdd(run, unit.uid)) run.fight.bench.push(unit.uid);
+  }
   return playFight(run, player, rng);
 }
 

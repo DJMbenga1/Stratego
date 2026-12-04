@@ -527,7 +527,7 @@
       mods: { chain: 1 } },
     human_wave:     { name: 'Human Wave', icon: 'r_wave', rarity: 'rare', price: 110, tags: ['swarm'], order: true,
       stack: { kind: 'custom', max: 6, line: n => `Human Wave x${n}: two places beyond your usual line, open to your ${n + 1 >= 7 ? '1s through 7s' : n + 1 === 3 ? '1s, 2s and 3s' : n + 1 <= 2 ? '1s and 2s' : '1s through ' + (n + 1) + 's'}.` },
-      text: 'Two places beyond your usual line. Every piece in those places is a 1 or a 2, never a trap. The horrors still answer the strength of every piece you field.',
+      text: 'Two places beyond your usual line. Every piece in those places is a 1 or a 2, never a trap.',
       works: 'Conscription; Last Dispatch; Pinning Fire.', against: 'A roster with no 1s or 2s: the extra places stay empty.',
       howto: 'Human Wave (a Standing Order): two places past your usual line, and only a 1 or a 2 may stand in them, never a trap. Another Standing Order replaces this one. The horrors answer every piece you field.',
       links: { with: ['conscription', 'pinning_fire', 'last_dispatch'], against: [] },
@@ -841,14 +841,7 @@
     const ramp = floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
     return Math.max(0, (DREAD[type] || 0) - 6 + ramp);
   }
-  /* ---------- The army: the cap of 13 and the horrors' answer (docs/ROGUELIKE.md 4, pass 3) ----------
-   * You field up to CAP pieces of any kind, plus the Volume, on every floor; the roster has no limit (no caps: the
-   * owner's decision of 1 December 2026).
-   * The horrors answer the strength you field: every fielded piece has a hidden weight (Engine.STRENGTH for a mover,
-   * TRAP_STRENGTH for a trap, the Volume nothing, STRENGTH_RARE more for each tier-3 ability), and the host's movers
-   * may weigh round(S x SCALE_S[kind][floor]), never more than S + OVER_S[kind][floor], and at Terror 4 a tenth more
-   * with 2 added to the cap (C.TERROR). DEPTH_S is retired. Less EMPTY_S for each of the CAP places left empty, and
-   * never less than the floor's own minimum host. None of these numbers is ever shown. */
+  /* Field limits and strength values. The scale tables only restore hosts from pre-preset saves. */
   const CAP = 13;
   const TRAP_STRENGTH = 1;
   const STRENGTH_RARE = 1;
@@ -1158,40 +1151,40 @@
   }
 
   const ENCOUNTERS = [
-    { act: 1, name: 'The Lower Stacks', text: 'Slow, even footsteps, the tread of one who has never had cause to hurry.', bias: { captain: 2 } },
-    { act: 1, name: 'The Long Tables', text: 'Candles burn on the long tables, and something pale beats at the ceiling.', bias: { runner: 3 } },
-    { act: 1, name: 'The Card Catalogue', text: 'A drawer for every family in the town. Something is listening at yours.', bias: { seer: 2 } },
-    { act: 1, name: 'The East Wing', text: 'The wing is longer than it was this morning. Your name is spoken, in an ordinary voice.', bias: { assassin: 2 } },
-    { act: 2, name: 'The Glue Pots', text: 'A glue pot ticks as it cools. Grey dust sifts down from wings.', bias: { runner: 3 } },
-    { act: 2, name: 'The Drying Hides', text: 'Hides hang to dry, some with the hair on. The shadows in the corners thicken.', bias: { sapper: 3 } },
-    { act: 2, name: 'The Paper Press', text: 'The press is warm, and inked. Something with stitched eyes holds its breath.', bias: { seer: 3 } },
-    { act: 2, name: 'The Finishing Room', text: 'Gold leaf stirs in its book, though there is no draught.', bias: { assassin: 2, captain: 1 } },
-    { act: 3, name: 'The Flooded Aisle', text: 'A heavy body drags through water. "Come down to the water," it says.', bias: { martyr: 4 } },
-    { act: 3, name: 'The Hymn Board', text: 'Pages are turned all together, as at the giving out of a psalm.', bias: { martyr: 2, assassin: 2 } },
-    { act: 3, name: 'The Vestry', text: 'Snuffed wax, and wings at the candle-box.', bias: { runner: 2, seer: 1 } },
-    { act: 4, name: 'The Ossuary', text: 'A loose bone rolls down the salt and clicks against a wall. Something clicks its tongue in answer.', bias: { seer: 3 } },
-    { act: 4, name: 'The Brine Seep', text: 'Brine ticks in the dark, one drop at a time, on stone.', bias: { martyr: 3 } },
-    { act: 4, name: 'The Narrow Gallery', text: 'Claws on salt, and then on nothing.', bias: { sapper: 3 } },
-    { act: 5, name: 'The Bellows', text: 'Something very heavy sets its foot down, and the grating answers.', bias: { warlord: 1, captain: 1 } },
-    { act: 5, name: 'The Gauge Room', text: 'ELEVEN YEARS, ELEVEN YEARS, ELEVEN, scratched in the paint.', bias: { seer: 2, assassin: 2 } },
-    { act: 5, name: 'The Grating', text: 'Warm air rises through the iron. The corners are full of breath.', bias: { sapper: 3, runner: 1 } },
-    { act: 6, name: 'The Ribbed Passage', text: 'A floorboard gives under a step that is not yours, in a room that is not here.', bias: { captain: 2, sapper: 2 } },
-    { act: 6, name: 'The Mirror Pool', text: 'Black water, flat as slate. Your reflection is there before you, looking up.', bias: { martyr: 2, assassin: 2 } },
-    { act: 6, name: 'The Warm Silt', text: 'Somewhere close, a clock you once owned strikes the half.', bias: { warlord: 1, seer: 2 } },
+    { act: 1, name: 'The Lower Stacks', text: 'Slow, even footsteps, the tread of one who has never had cause to hurry.', core: 'captain sapper runner assassin mine' },
+    { act: 1, name: 'The Long Tables', text: 'Candles burn on the long tables, and something pale beats at the ceiling.', core: 'major sapper runner runner assassin' },
+    { act: 1, name: 'The Card Catalogue', text: 'A drawer for every family in the town. Something is listening at yours.', core: 'major sapper runner seer mine' },
+    { act: 1, name: 'The East Wing', text: 'The wing is longer than it was this morning. Your name is spoken, in an ordinary voice.', core: 'colonel sapper runner assassin assassin' },
+    { act: 2, name: 'The Glue Pots', text: 'A glue pot ticks as it cools. Grey dust sifts down from wings.', core: 'major sapper runner runner assassin' },
+    { act: 2, name: 'The Drying Hides', text: 'Hides hang to dry, some with the hair on. The shadows in the corners thicken.', core: 'colonel sapper sapper runner mine' },
+    { act: 2, name: 'The Paper Press', text: 'The press is warm, and inked. Something with stitched eyes holds its breath.', core: 'major sapper runner seer seer' },
+    { act: 2, name: 'The Finishing Room', text: 'Gold leaf stirs in its book, though there is no draught.', core: 'captain sapper runner assassin assassin' },
+    { act: 3, name: 'The Flooded Aisle', text: 'A heavy body drags through water. "Come down to the water," it says.', core: 'colonel sapper runner martyr martyr' },
+    { act: 3, name: 'The Hymn Board', text: 'Pages are turned all together, as at the giving out of a psalm.', core: 'major sapper assassin assassin martyr' },
+    { act: 3, name: 'The Vestry', text: 'Snuffed wax, and wings at the candle-box.', core: 'colonel sapper runner runner seer' },
+    { act: 4, name: 'The Ossuary', text: 'A loose bone rolls down the salt and clicks against a wall. Something clicks its tongue in answer.', core: 'captain sapper runner seer seer' },
+    { act: 4, name: 'The Brine Seep', text: 'Brine ticks in the dark, one drop at a time, on stone.', core: 'colonel sapper runner martyr martyr' },
+    { act: 4, name: 'The Narrow Gallery', text: 'Claws on salt, and then on nothing.', core: 'major sapper sapper runner mine' },
+    { act: 5, name: 'The Bellows', text: 'Something very heavy sets its foot down, and the grating answers.', core: 'warlord captain sapper runner mine' },
+    { act: 5, name: 'The Gauge Room', text: 'ELEVEN YEARS, ELEVEN YEARS, ELEVEN, scratched in the paint.', core: 'captain sapper seer assassin assassin' },
+    { act: 5, name: 'The Grating', text: 'Warm air rises through the iron. The corners are full of breath.', core: 'colonel sapper sapper runner runner' },
+    { act: 6, name: 'The Ribbed Passage', text: 'A floorboard gives under a step that is not yours, in a room that is not here.', core: 'captain captain sapper sapper runner' },
+    { act: 6, name: 'The Mirror Pool', text: 'Black water, flat as slate. Your reflection is there before you, looking up.', core: 'colonel sapper assassin assassin martyr' },
+    { act: 6, name: 'The Warm Silt', text: 'Somewhere close, a clock you once owned strikes the half.', core: 'warlord sapper runner seer seer' },
   ];
   const ELITES = [
-    { act: 1, name: 'The Curator’s Desk', text: 'A tall figure turns the leaf of a book it is not holding, and raises its head to you.', bias: { captain: 3 } },
-    { act: 1, name: 'The Locked Case', text: 'Behind the glass, a lead casket crusted with barnacle. Something very large stands guard.', bias: { warlord: 1, captain: 1 } },
-    { act: 2, name: 'The Binder’s Bench', text: 'Work left half done, on leather finer in the grain than any calf.', bias: { sapper: 3, captain: 1 } },
-    { act: 2, name: 'The Order Book', text: 'One volume a year, since 1801, for delivery at a high tide.', bias: { assassin: 2, seer: 2 } },
-    { act: 3, name: 'The Choir Stalls', text: '"Sing with us," says a voice you know, through a throat full of water.', bias: { martyr: 5 } },
-    { act: 3, name: 'The Pulpit', text: 'A tide table is cut into the back of a pew. It takes no account of the moon.', bias: { captain: 2, assassin: 2 } },
-    { act: 4, name: 'The Roll of Members', text: 'THE CONGREGATION OF THE QUIET TIDE. The roll runs down the wall and across the floor.', bias: { seer: 3, martyr: 2 } },
-    { act: 4, name: 'The Deep Gallery', text: 'The air moves against your face, cold, as from a door opened below.', bias: { sapper: 3, warlord: 1 } },
-    { act: 5, name: 'The Furnace With No Fire', text: 'The salt of the fourth floor, the furnace of the fifth: an athanor that was never lit.', bias: { warlord: 1, captain: 2 } },
-    { act: 5, name: 'The Great Valve', text: 'A wheel-valve the size of a cartwheel, stencilled DO NOT CLOSE.', bias: { sapper: 3, assassin: 2 } },
-    { act: 6, name: 'The Lips of the Sleeper', text: 'The passage breathes out, slowly, and smells of a sickroom.', bias: { warlord: 1, captain: 2, martyr: 2 } },
-    { act: 6, name: 'Obadiah’s Wall', text: 'A man has grown into the wall here, and his lips are moving.', bias: { seer: 2, assassin: 2, captain: 1 } },
+    { act: 1, name: 'The Curator’s Desk', text: 'A tall figure turns the leaf of a book it is not holding, and raises its head to you.', core: 'captain colonel sapper runner assassin' },
+    { act: 1, name: 'The Locked Case', text: 'Behind the glass, a lead casket crusted with barnacle. Something very large stands guard.', core: 'warlord major sapper runner mine' },
+    { act: 2, name: 'The Binder’s Bench', text: 'Work left half done, on leather finer in the grain than any calf.', core: 'captain sapper sapper runner mine' },
+    { act: 2, name: 'The Order Book', text: 'One volume a year, since 1801, for delivery at a high tide.', core: 'colonel sapper seer assassin assassin' },
+    { act: 3, name: 'The Choir Stalls', text: '"Sing with us," says a voice you know, through a throat full of water.', core: 'captain sapper runner martyr martyr' },
+    { act: 3, name: 'The Pulpit', text: 'A tide table is cut into the back of a pew. It takes no account of the moon.', core: 'captain colonel sapper assassin assassin' },
+    { act: 4, name: 'The Roll of Members', text: 'THE CONGREGATION OF THE QUIET TIDE. The roll runs down the wall and across the floor.', core: 'captain sapper seer seer martyr' },
+    { act: 4, name: 'The Deep Gallery', text: 'The air moves against your face, cold, as from a door opened below.', core: 'warlord sapper sapper runner mine' },
+    { act: 5, name: 'The Furnace With No Fire', text: 'The salt of the fourth floor, the furnace of the fifth: an athanor that was never lit.', core: 'warlord captain captain sapper runner' },
+    { act: 5, name: 'The Great Valve', text: 'A wheel-valve the size of a cartwheel, stencilled DO NOT CLOSE.', core: 'captain sapper sapper assassin mine' },
+    { act: 6, name: 'The Lips of the Sleeper', text: 'The passage breathes out, slowly, and smells of a sickroom.', core: 'warlord captain sapper martyr martyr' },
+    { act: 6, name: 'Obadiah’s Wall', text: 'A man has grown into the wall here, and his lips are moving.', core: 'captain colonel sapper seer assassin' },
   ];
 
   /* The masters of the floors. Each brings an ordeal from its deck (below; the asleep twists it once had are retired:
@@ -1205,11 +1198,11 @@
     curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator', doctrine: { formation: true },
       wake: { when: { kind: 'fallen', type: 'mine', n: 1 }, burst: 'shuffle', twists: [{ kind: 'shuffle', every: 4 }] },
       text: 'It keeps every shelf in order, and its Volume is walled in with Counterfeits. Bring an Antiquarian, who knows a forgery.',
-      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
+      army: () => ({ captain: 1, major: 1, sapper: 1, runner: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
     restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer', doctrine: { captainTies: true },
       wake: { when: { kind: 'fallen', type: 'warlord', n: 1 }, burst: 'mend', twists: [{ kind: 'mend', every: 3 }] },
       text: 'A brass thing that mends what breaks, and sews its own up first.',
-      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }) },
+      army: () => ({ warlord: 1, captain: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 1, banner: 1 }) },
     vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil', doctrine: { assassinKillsCaptain: true },
       wake: { when: { kind: 'fallen', type: 'martyr', half: true }, burst: 'call2', twists: [{ kind: 'vigil', every: 3 }] },
       text: 'It calls its singers, and its cold comes up through the water.',
@@ -1238,11 +1231,11 @@
     watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true, doctrine: { anyWithdraw: 2 },
       wake: { when: { kind: 'turn', n: 20 }, burst: 'lamp', twists: [{ kind: 'lamp', every: 3 }] },
       text: 'It keeps the stacks at night with a lamp on a pole, and it remembers where everything was.',
-      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 2, banner: 1 }) },
+      army: () => ({ warlord: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }) },
     lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true, doctrine: { extraWithdraw: 1 },
       wake: { when: { kind: 'moversLost', n: 4 }, burst: 'mend', twists: [{ kind: 'shuffle', every: 4 }, { kind: 'mend', every: 6 }] },
       text: 'It has taken a room over the bindery and will not be put out. Its Volume is walled in with Counterfeits, and it moves your things about.',
-      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
+      army: () => ({ captain: 1, colonel: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
     follower: { act: 3, name: 'The Follower', sprite: 'b_follower', alt: true, doctrine: { sapperWithdraw: true },
       wake: { when: { kind: 'moversLost', n: 4 }, burst: 'follow', twists: [{ kind: 'follow', every: 2 }] },
       text: 'It walks where you have walked, a step behind, and sees you in a glass.',
@@ -1553,7 +1546,7 @@
     { n: 1, id: 'crowded', name: 'Crowded Halls', line: 'Every floor holds one more elite fight.' },
     { n: 2, id: 'lean', name: 'Lean Nights', line: 'You go down with 6 less sanity, a night’s rest restores 5 less, and the inn restores 7.' },
     { n: 3, id: 'sealed', name: 'Sealed Ordeals', line: 'A master’s ordeal is hidden, its deck shown, until the battle begins.' },
-    { n: 4, id: 'swell', name: 'The Host Swells', line: 'The horrors answer your lineup with a tenth more strength, masters included. A Floor VI master raises one copied piece a rank.' },
+    { n: 4, id: 'swell', name: 'The Host Swells', line: 'The horrors bring stronger hosts, masters included. A Floor VI master raises one copied piece a rank.' },
     { n: 5, id: 'two', name: 'Two Ordeals', line: 'Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force.' },
   ];
   // Reserves (docs/TERRORS.md 14 and section 2). All off. A bot run may name them in opts.reserves.
@@ -1571,34 +1564,42 @@
   // One release: old callers still read DEPTHS. The lines are the Terrors'.
   const DEPTHS = TERRORS.map(t => t.line);
 
-  // Where each horror is found: the Curators in the stacks, the Drowned in the chapel, and so on.
-  const MOVER_WEIGHTS = {
-    1: { warlord: 0, captain: 0.96, colonel: 0.96, major: 1.28, sapper: 1.2, runner: 2.6, seer: 2, assassin: 2, martyr: 0.6 },
-    2: { warlord: 0, captain: 0.96, colonel: 0.96, major: 1.28, sapper: 2.4, runner: 2.4, seer: 2.2, assassin: 1.6, martyr: 0.8 },
-    3: { warlord: 0, captain: 1.08, colonel: 1.08, major: 1.44, sapper: 1.6, runner: 1.6, seer: 1.6, assassin: 2, martyr: 3.2 },
-    4: { warlord: 0.2, captain: 1.2, colonel: 1.2, major: 1.6, sapper: 2.4, runner: 1.4, seer: 2.6, assassin: 1.6, martyr: 2 },
-    5: { warlord: 0.4, captain: 1.44, colonel: 1.44, major: 1.92, sapper: 2.6, runner: 2, seer: 1.6, assassin: 1.6, martyr: 1.4 },
-    6: { warlord: 0.5, captain: 1.68, colonel: 1.68, major: 2.24, sapper: 2.4, runner: 1.8, seer: 2, assassin: 2, martyr: 2 },
-  };
+  // Each room names its core. The floor contributes one authored detachment, chosen from its own seed.
+  // Each detachment lists its front pieces first so a crowded deployment keeps the room's core.
+  const DETACHMENTS = [
+    ['', 'seer', 'runner mine'],
+    ['sapper seer', 'major runner mine', 'colonel runner assassin mine'],
+    ['sapper runner martyr mine', 'major seer assassin martyr mine', 'captain sapper runner martyr mine mine'],
+    ['major sapper runner seer assassin mine', 'colonel sapper runner seer martyr mine mine',
+      'warlord major sapper runner seer assassin mine mine'],
+    ['captain major sapper runner seer assassin mine', 'warlord colonel sapper runner seer martyr mine mine',
+      'captain major sapper runner runner seer assassin mine mine'],
+    ['colonel sapper runner seer assassin martyr mine mine', 'warlord major sapper runner seer assassin martyr mine mine',
+      'captain colonel sapper runner runner seer assassin martyr mine mine'],
+  ];
 
-  /* Build an enemy army for an encounter. Always one Cyclops and one Volume. */
-  function enemyArmy(act, kind, enc, rng, capacity) {
-    const A = ACTS[act - 1];
-    const army = { warlord: 1, banner: 1, mine: A.mines + (kind === 'elite' ? 1 : 0) };
-    let movers = (A.movers[kind] || A.movers.fight) - 1;
-    const w = Object.assign({}, MOVER_WEIGHTS[act]);
-    for (const [t, b] of Object.entries(enc.bias || {})) w[t] = (w[t] || 0) + b;
-    const total = () => Object.values(w).reduce((a, b) => a + b, 0);
-    while (movers-- > 0) {
-      let roll = rng() * total();
-      for (const t in w) { roll -= w[t]; if (roll <= 0) { army[t] = (army[t] || 0) + 1; break; } }
-    }
-    if (!army.runner) army.runner = 1;
-    while (Engine.armySize(army) > capacity) {
-      const t = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'major', 'colonel', 'captain'].find(x => army[x] > 1) || 'mine';
-      army[t]--;
-    }
+  function enemyArmy(act, kind, enc, rng, capacity, swell = false) {
+    const pool = DETACHMENTS[act - 1];
+    const detachment = pool[Math.floor(rng() * pool.length)];
+    const core = enc.core.split(' ');
+    const elite = kind === 'elite' ? ['sapper', 'mine'] : [];
+    const pieces = core.concat(elite, detachment ? detachment.split(' ') : []).slice(0, capacity - 1);
+    const army = { banner: 1 };
+    for (const type of pieces) army[type] = (army[type] || 0) + 1;
+    if (swell) swellArmy(army, capacity, core);
     return army;
+  }
+
+  function swellArmy(army, capacity, keep = []) {
+    if (Engine.armySize(army) < capacity) army.major = (army.major || 0) + 1;
+    else {
+      const from = ['runner', 'martyr', 'seer', 'assassin', 'sapper', 'major', 'colonel', 'captain']
+        .find(type => (army[type] || 0) > keep.filter(t => t === type).length);
+      if (!from) return;
+      if (--army[from] === 0) delete army[from];
+      const to = PROMOTE[from] || 'sapper';
+      army[to] = (army[to] || 0) + 1;
+    }
   }
 
   /* ---------- Starting parties ---------- */
@@ -1614,7 +1615,7 @@
       track: { name: 'Veterans', text: 'Kills 2, 5, 8: an ability. Every 3rd kill: a rank, up to 6. The second time a veteran (3 kills) destroys a kind of horror, that kind starts face up for the rest of the descent.' },
       tags: ['tempo'],   // the doctrine's own tags add no reward affinity (docs/ROGUELIKE.md 6)
       mods: { formation: true, forward: 1, steel: 1 , orders: true, memory: true}, run: { fieldPromote: 3, veterans: true },
-      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
+      units: ['warlord', 'major', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     dig: { name: 'The Antiquarian Society’s Dig', unlock: null, short: 'Diggers who go under walls and turn up finds.', cap: 13,
       text: 'The town’s Antiquarian Society, digging under its own library, with hired navvies and terriers for the burrows.',
       names: { warlord: 'Navvy', captain: 'Foreman', colonel: 'Ganger', major: 'Pitman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Jackdaw', assassin: 'Rat', martyr: 'Exploder', mine: 'Open Shaft' },
@@ -1623,7 +1624,7 @@
       signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Tunnel from one wall or water tile to another. Pick a piece beside the entrance, then a highlighted empty square at the far end. Uses your turn, once per fight.' },
       track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. A relic from 1 win in 3, and from every elite and master.' },
       mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2, burrow: true}, run: { finds: 0.34, findsSure: true , buried: 2},
-      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'sapper', 'runner', 'runner', 'seer', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
+      units: ['warlord', 'major', 'sapper', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
     burglars: { name: 'The Burglars’ Crew', unlock: { floor: 2 }, short: 'Cracksmen who lie about every face.', cap: 11,
       text: 'Cracksmen off the Boston boats, paid to carry the book back out.',
       names: { warlord: 'Fence', captain: 'Cracksman', colonel: 'Bruiser', major: 'Dipper', sapper: 'Housebreaker', runner: 'Linkboy', seer: 'Lookout', assassin: 'Cat-burglar', martyr: 'Stooge', mine: 'Bell-wire' },
@@ -1632,7 +1633,7 @@
       track: { name: 'The take', text: 'Silver ×1.5. Traders 25% off, buy what you sell them, and keep one stolen relic under the counter.' },
       tags: ['deceive'],
       mods: { masks: 1, masksHold: true, sleight: 1, lightFeet: true, jemmy: true , backstab: true}, run: { silverMult: 1.5, discount: 0.25 , fence: true},
-      units: ['warlord', 'captain', 'colonel', 'colonel', 'major', 'sapper', 'runner', 'seer', 'assassin', 'assassin', 'mine'], relics: ['pallid_mask', 'many_faces'], silver: 70, sanity: 36 },
+      units: ['warlord', 'sapper', 'runner', 'assassin', 'assassin'], relics: ['pallid_mask', 'many_faces'], silver: 70, sanity: 36 },
     order: { name: 'The Order of the Quiet Tide', unlock: { floor: 3 }, short: 'Cultists who raise their fallen for sanity.', cap: 13,
       text: 'Hearers and Binders who walked out of the Order, and what followed them out.',
       names: { warlord: 'Arm of the Tide', captain: 'Cultist', colonel: 'Thurifer', major: 'Acolyte', sapper: 'Binder', runner: 'Familiar', seer: 'Parrot', assassin: 'Snatcher', martyr: 'Offering', mine: 'Chalk Sign' },
@@ -1641,16 +1642,16 @@
       signature: { id: 'hymn', name: 'The Hymn', key: 'G', text: 'Once a fight, free: two adjacent pieces become one, a rank above the higher, both revealed. The other falls.' },
       track: { name: 'Rites and Bindings', text: 'Rites: +1 raise per elite, +2 per master. Rest sites: bind two pieces into one, marked by the tide.' },
       mods: { hymn: true , offerings: true, drowned: true, tidepool: true}, run: { raise: 1, raiseCost: 6, rites: true, riteElite: 1, riteMaster: 2, binding: true, tideDue: true },
-      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'runner', 'seer', 'seer', 'assassin', 'martyr', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 20, sanity: 44 },
+      units: ['warlord', 'major', 'sapper', 'runner', 'assassin', 'martyr', 'martyr'], relics: ['pallid_mask'], silver: 20, sanity: 44 },
     kennel: { name: 'The Ratcatcher’s Kennel', unlock: { floor: 4 }, short: 'A fast pack of dogs that hunts together.', cap: 20,
       text: 'The town ratcatcher, his trapper and his dogs, who have cleared every cellar in Wrenhaven but this one.',
       names: { warlord: 'Mastiff', captain: 'Ratcatcher', colonel: 'Dog Warden', major: 'Gamekeeper', sapper: 'Trapper', runner: 'Terrier', seer: 'Canary', assassin: 'Poisoner', martyr: 'Mad Dog', mine: 'Gin Trap' },
       animals: ['warlord', 'runner', 'martyr'],
       doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. 1s and 2s attack a flanked horror a rank higher; three around a horror drag it down. 15 set up; the rest come out as yours fall. At 12 dogs, up to three share a square; an attack kills only the top. At 16, five. The Whistle can pile them.' },
       signature: { id: 'whistle', name: 'The Whistle', key: 'G', text: 'Once a fight, instead of moving: every dog steps toward a square. They learn which are dogs.' },
-      track: { name: 'Litters', text: 'The horrors count your 1s and 2s at half. After each master, a Terrier per 3 dogs. New 1s and 2s bring an ability.' },
+      track: { name: 'Litters', text: 'After each master, a Terrier per 3 dogs. New 1s and 2s bring an ability.' },
       mods: { pack: ['warlord', 'runner', 'martyr'], underdogs: true, whistle: true , mob: true}, run: { litters: true, follows: 3, runts: true , underfoot: 0.5},
-      units: ['warlord', 'major', 'major', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'runner', 'runner', 'runner', 'seer', 'assassin', 'assassin', 'martyr', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
+      units: ['warlord', 'major', 'sapper', 'runner', 'runner', 'runner', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     asylum: { name: 'The Alienist’s Asylum', unlock: { floor: 5 }, short: 'Patients the horrors cannot read.', cap: 12,
       text: 'An alienist from the asylum on the hill, his attendants, and the patients who heard the singing too.',
       names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Warder', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
@@ -1658,7 +1659,7 @@
       signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act for 3 turns. If it lasts them, it fights for you (4 sanity).' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
       mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
-      units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'seer', 'assassin', 'martyr', 'mine', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
+      units: ['warlord', 'major', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
     works: { name: 'The Machinist’s Works', unlock: { win: true }, short: 'Machines that are rebuilt between fights.', cap: 10,
       text: 'Machinists from the Tide Engine’s own shop, with the walking engine they built to carry the book.',
       names: { warlord: 'Walking Engine', captain: 'Clockwork Man', colonel: 'Steam Man', major: 'Riveter', sapper: 'Fitter', runner: 'Tin Runner', seer: 'Automaton', assassin: 'Clockwork Tick', martyr: 'Shotfirer', mine: 'Live Boiler' },
@@ -1667,7 +1668,7 @@
       signature: { id: 'overhaul', name: 'Overhaul', key: 'G', text: 'Once a fight, 3 parts: a fallen machine returns, face down.' },
       track: { name: 'Parts and fittings', text: 'Parts per horror destroyed (2 for 5+). Rest sites: fit rank (up to 7), armour, gears, plating or a boiler, or scrap a piece for 2 parts.' },
       mods: { engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'] , steam: true, train: true}, run: { parts: true, heavy: true, workshop: true, overhaulCost: 3 },
-      units: ['warlord', 'captain', 'captain', 'colonel', 'colonel', 'major', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
+      units: ['warlord', 'captain', 'sapper', 'runner', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     watch: { name: 'The Wrenhaven Watch', unlock: { floor: 6 }, short: "Wrenhaven's night-watch, adept with traps.", cap: 14,
       text: 'The town watch and their sawyers, who ring the cellars with iron as the column advances.',
       names: { warlord: 'Watch Captain', captain: 'Sergeant', colonel: 'Inspector', major: 'Beadle', sapper: 'Sawyer', runner: 'Urchin', seer: 'Lamplighter', assassin: 'Spring-gun', martyr: 'Bollard', mine: 'Trap' },
@@ -1676,7 +1677,7 @@
       track: { name: 'Salvage', text: 'Start with 2 salvage. Gain 1 per trap the horrors clear in a fight you win. Spend it on portable traps or refits at rest.' },
       mods: { layLine: true, drawWire: true },
       run: { salvage: true, trapworks: true }, trapParts: 2,
-      units: ['mine', 'mine', 'mine', 'mine', 'mine', 'mine', 'warlord', 'captain', 'colonel', 'sapper', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
+      units: ['mine', 'mine', 'warlord', 'sapper', 'runner', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
   };
   STARTS.library = STARTS.grandarmy;   // old saves
 
@@ -2070,7 +2071,7 @@
     pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
     breakthrough: 'Breakthrough: after a piece destroys an enemy by attacking, it may step one square to an empty square, or stay. A piece that steps stays face up. Twice a fight at one copy, and twice that again for each copy. Chain of Command, if you hold it, comes after the step.',
     chain: 'Chain of Command: when a piece destroys an enemy by attacking, another piece that has not moved this turn may move at once. It may attack only a revealed piece, never the Volume. Three links a fight at one copy. One copy allows three moves in a turn; each copy past the first allows one more.',
-    humanWave: 'Human Wave, a Standing Order: two places past your usual line, open to your 1s and 2s (and one rank higher for each copy past the first), never a trap. The two places stay two. The horrors answer the strength of every piece you field. Taking another Standing Order replaces this one.',
+    humanWave: 'Human Wave, a Standing Order: two places past your usual line, open to your 1s and 2s (and one rank higher for each copy past the first), never a trap. The two places stay two. Taking another Standing Order replaces this one.',
     professionalArmy: 'Professional Army, a Standing Order: field 10 or fewer besides your Lullaby, and three times a fight (three more for each copy) a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. Taking another Standing Order replaces this one.',
     armyWithdraw: 'Professional Army: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
     stay: 'Stay (Z): the piece does not take Breakthrough’s step. The turn passes, unless Chain of Command still has a move from that kill.',
@@ -2672,8 +2673,8 @@
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, MOVER_WEIGHTS, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
-    enemyArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
+    ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, ELITE_TEACH, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,

@@ -88,7 +88,7 @@ test('the lineup screen: keys, the coach tip, How to play, and no weight named',
   assert.match(ui, /lineup: \(\) => `Choose who takes the field/, 'the coach explains the lineup once');
   assert.match(ui, /roster: \(\) => `Your roster has no limit/, 'and the roster, which has none');
   assert.match(ui, /<h3>Who takes the field<\/h3>/, 'How to play has the lineup');
-  assert.match(ui, /The horrors answer the strength you field/);
+  assert.match(ui, /The horrors bring a host of their own/);
   for (const name of ['unitStrength', 'hostList', 'shrinkSteps', 'STRENGTH', 'budget(']) assert.ok(ui.indexOf(name) < 0, name);
   // No emoji or unicode icon stands for a button on the lineup screen.
   const block = ui.slice(ui.indexOf('function lineupChip'), ui.indexOf('function lineupRoster'));
@@ -96,7 +96,7 @@ test('the lineup screen: keys, the coach tip, How to play, and no weight named',
 });
 
 test('an editable arrangement keeps its draft through a save and records only the setup that enters battle', () => {
-  const run = lineupRun(11, ['runner']);
+  const run = lineupRun(11, Array(8).fill('runner'));
   assert.ok(Run.lockLineup(run, true));
   assert.equal(run.fight.game.phase, 'deploy');
   assert.ok(Run.canEditLineup(run));
@@ -142,7 +142,7 @@ function fullRun(start, seed) {
 
 test('review: a piece a reward card names cannot be dismissed, and a card whose piece is gone cannot be taken', () => {
   const run = fullRun();
-  const named = run.army.find(u => u.type === 'seer'), other = run.army.find(u => u.type === 'runner');
+  const named = Run.addUnit(run, 'seer'), other = run.army.find(u => u.type === 'runner');
   run.screen = 'reward';
   run.pending = { options: [{ kind: 'unit', type: 'runner', quirks: [] }, { kind: 'promote', uid: named.uid }, { kind: 'relic', id: 'tripwire' }] };
   assert.match(Run.dismissWhy(run, named.uid), /card here names it/);
@@ -241,7 +241,7 @@ test('review: the printed lines say what the code does (depth 1, Floor VI 7s, Tr
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   assert.ok(!/one more mover/.test(C.TERRORS[3].line));
   assert.match(C.TERRORS[3].line, /Floor VI/);
-  for (const t of [ui, readme]) assert.match(t, /three 7s meet two \(the Floor VI masters copy your own lineup instead\)/);
+  for (const t of [ui, readme]) assert.match(t, /Turncoats/);
   for (const t of [C.RELICS.tripwire.howto, readme]) { assert.ok(!/keeps a trap on the board/.test(t)); }
   assert.match(C.RELICS.tripwire.howto, /lineup you lock without one stays/);
   assert.ok(!/rosterFull|eventAddsUnit|ROSTER_CAP|hasRoom/.test(ui), 'no roster limit is drawn anywhere');

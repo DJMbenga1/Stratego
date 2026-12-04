@@ -1,7 +1,5 @@
 'use strict';
-/* The cap of 13 and fielding (docs/ROGUELIKE.md 4, pass 3): the hidden weights, the horrors' build list and its
- * prefix, the kept assassins, the masters, the lineup step, the roster cap, Dismiss, saves, and that no weight ever
- * reaches the view or the interface. */
+/* Deployment, army ownership, saved lineups and mirrored masters. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,8 +10,6 @@ const Run = require('../js/run.js');
 const { INFO } = Engine;
 
 const movers = army => Object.entries(army).filter(([t]) => INFO[t] && INFO[t].mover).reduce((a, [, n]) => a + n, 0);
-const weight = army => Object.entries(army).filter(([t]) => INFO[t] && INFO[t].mover).reduce((a, [t, n]) => a + Engine.STRENGTH[t] * n, 0);
-const lineupStrength = (run, uids) => uids.reduce((a, uid) => a + Run.unitStrength(run.army.find(u => u.uid === uid)), 0);
 function fightRun(opts) {
   opts = opts || {};
   const run = Run.newRun({ seed: opts.seed || 7, start: opts.start || 'grandarmy', depth: opts.depth || 0 });
@@ -40,7 +36,7 @@ test('the cap: 13 pieces of any kind and the Volume, a roster with no limit; the
   for (const [id, s] of Object.entries(C.STARTS)) assert.ok(s.units.length <= (s.cap || C.CAP), id);
 });
 
-test('strength: the table, a trap 1, the Volume 0, a tier-3 ability +1; starting parties weigh 25 to 27', () => {
+test('strength: the table, a trap 1, the Volume 0, a tier-3 ability +1; all eight expeditions have their intended starting size', () => {
   const w = (type, quirks, trackSteps) => Run.unitStrength({ type, quirks: quirks || [], trackSteps });
   assert.equal(w('warlord'), 5); assert.equal(w('captain'), 4); assert.equal(w('colonel'), 3);
   assert.equal(w('major'), 2); assert.equal(w('sapper'), 2); assert.equal(w('runner'), 1); assert.equal(w('seer'), 1);
@@ -49,10 +45,12 @@ test('strength: the table, a trap 1, the Volume 0, a tier-3 ability +1; starting
   assert.equal(w('major', ['slayer']), 2 + C.STRENGTH_RARE);
   assert.equal(w('colonel', [], 1), 2, 'a track-raised 5 weighs as the 4 it was');
   assert.equal(w('captain', [], 2), 2, 'two track steps: as the 4');
-  for (const id of Object.keys(C.STARTS)) {
-    const run = Run.newRun({ seed: 1, start: id });
-    const S = run.army.reduce((a, u) => a + Run.unitStrength(u), 0);
-    assert.ok(S >= 25 && S <= 27, `${id}: ${S}`);
+  const sizes = { grandarmy: 6, dig: 7, burglars: 5, order: 7, kennel: 9, asylum: 6, works: 5, watch: 6 };
+  for (const [start, size] of Object.entries(sizes)) {
+    const run = Run.newRun({ seed: 1, start });
+    assert.equal(run.army.length, size, start);
+    assert.equal(Run.defaultFielded(run).length, size, start);
+    assert.equal(Run.fieldCap(run), C.STARTS[start].cap, start);
   }
 });
 
@@ -85,95 +83,10 @@ test('track promotions keep their old weight; a chosen promotion weighs in full'
 });
 
 /* ---------- The host ---------- */
-test('the host is a prefix of one build: more strength only adds or raises a horror', () => {
-  const extra = ['captain', 'colonel', 'major', 'runner', 'seer', 'martyr', 'mine', 'mine', 'sapper', 'assassin', 'captain'];
-  for (const act of [1, 2, 3, 4, 5]) for (const kind of ['fight', 'elite', 'boss']) for (const seed of [2, 9]) {
-    const run = fightRun({ act, kind, seed, add: extra });
-    const f = run.fight;
-    // Turncoats (the ordeals pass, stage 4) stand on top of the host the lineup buys: the build is read without them
-    // (test/ordeals-board.test.js checks them).
-    f.ordeals = (f.ordeals || []).filter(o => o.id !== 'turncoats');
-    assert.equal(f.stage, 'lineup');
-    assert.equal(f.game, null, 'no board yet');
-    const list = Run.shrinkSteps(f.host).reverse();   // shortest first
-    const idx = army => list.findIndex(a => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(army).sort()));
-    // Grow a lineup one piece at a time, strongest first and then weakest first: the prefix never shrinks.
-    for (const order of [1, -1]) {
-      const all = run.army.slice().sort((a, b) => order * (Run.unitStrength(b) - Run.unitStrength(a)));
-      let last = -1, lastW = -1;
-      for (let n = 1; n <= C.CAP; n++) {
-        const uids = all.slice(0, n).map(u => u.uid);
-        const host = Run.hostFor(run, uids);
-        const core = Object.assign({}, host);
-        // The kept assassins sit outside the prefix: take them off to find it.
-        let i = idx(core);
-        while (i < 0 && core.assassin > 0) { core.assassin--; if (!core.assassin) delete core.assassin; i = idx(core); }
-        assert.ok(i >= 0, `act ${act} ${kind}: the host is a prefix of the build`);
-        assert.ok(i >= last, `act ${act} ${kind} n=${n}: one more piece never removes a step`);
-        assert.ok(weight(core) >= lastW);
-        last = i; lastW = weight(core);
-        assert.ok(Engine.armySize(host) <= Run.capacity(act), 'fits the 16 squares');
-        // Within the budget, unless at the floor's minimum.
-        // A master's ordeal (docs/ORDEALS.md 2.5, the ordeals pass): the lineup is priced at the rank it fights at
-        // under the Looking-Glass, and the host is eased by the ordeal's weight.
-        // (The Pretender crowns the lineup's highest rank, so a unit is priced against the lineup's kinds.)
-        const lineupKinds = uids.reduce((a, uid) => { const t = run.army.find(u => u.uid === uid).type; a[t] = (a[t] || 0) + 1; return a; }, { banner: 1 });
-        const S = uids.reduce((a, uid) => a + Run.unitStrength(run.army.find(u => u.uid === uid), f.ordeals, lineupKinds), 0), d = run.depth >= 1 ? C.DEPTH_S : 0;
-        const H = Math.min(Math.round(S * C.SCALE_S[f.host.kind][act - 1]) + d, S + C.OVER_S[f.host.kind][act - 1] + d) - C.EMPTY_S * (C.CAP - n) - Run.ordealEase(f.ordeals);
-        // (A kept assassin may match a step that adds one: allow for those the lineup's 7s keep.)
-        const kept = uids.filter(uid => run.army.find(u => u.uid === uid).type === 'warlord').length;
-        assert.ok(i === 0 || weight(core) <= H + 1.5 * (kept >= 3 ? 2 : kept ? 1 : 0), `act ${act} ${kind}: ${weight(core)} within ${H}`);
-      }
-    }
-  }
-});
 
-test('a place left empty lowers the host (C.EMPTY_S): nine officers meet less than the same nine and four runners', () => {
-  assert.equal(C.EMPTY_S, 1);
-  const run = fightRun({ act: 2, kind: 'elite', add: ['captain', 'captain', 'colonel', 'colonel', 'runner', 'runner'] });
-  const byWeight = run.army.slice().sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a));
-  const nine = byWeight.filter(u => u.type !== 'runner').slice(0, 9).map(u => u.uid);
-  const runners = run.army.filter(u => u.type === 'runner').slice(0, 4).map(u => u.uid);
-  const small = Run.hostFor(run, nine), full = Run.hostFor(run, nine.concat(runners));
-  assert.ok(weight(full) >= weight(small) + 1, `${weight(full)} vs ${weight(small)}`);
-});
 
-test('a swarm meets fewer horrors than an officer lineup; toggling never re-rolls', () => {
-  const run = fightRun({ act: 2, add: ['captain', 'captain', 'colonel', 'colonel', 'major', 'runner', 'runner', 'seer'] });
-  const cheap = run.army.filter(u => ['runner', 'seer', 'martyr', 'assassin', 'sapper', 'mine'].indexOf(u.type) >= 0).map(u => u.uid);
-  const officers = run.army.slice().sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a)).slice(0, 13).map(u => u.uid);
-  const a = Run.hostFor(run, cheap), b = Run.hostFor(run, officers);
-  assert.ok(weight(b) > weight(a), `${weight(b)} > ${weight(a)}`);
-  assert.deepEqual(Run.hostFor(run, cheap), a, 'the same lineup always meets the same host');
-  const before = run.rngState;
-  Run.hostFor(run, officers); Run.hostFor(run, cheap);
-  assert.equal(run.rngState, before, 'previewing a host draws nothing from the run');
-});
 
-test('a fielded 7 brings a kept assassin, three 7s two, in squares the build left free', () => {
-  const run = fightRun({ act: 4, kind: 'elite', add: ['warlord', 'warlord', 'captain', 'captain', 'colonel'] });
-  const f = run.fight;
-  const sevens = run.army.filter(u => u.type === 'warlord').map(u => u.uid);
-  assert.equal(sevens.length, 3);
-  const others = run.army.filter(u => u.type !== 'warlord').map(u => u.uid);
-  const none = Run.hostFor(run, others.slice(0, 12));
-  const one = Run.hostFor(run, others.slice(0, 12).concat(sevens.slice(0, 1)));
-  const three = Run.hostFor(run, others.slice(0, 10).concat(sevens));
-  assert.ok((one.assassin || 0) >= 1);
-  assert.ok((three.assassin || 0) >= 2);
-  for (const h of [none, one, three]) assert.ok(Engine.armySize(h) <= Run.capacity(4));
-  // The build reserved the squares: the full prefix plus the kept assassins still fits.
-  const full = Run.shrinkSteps(f.host)[0];
-  assert.ok(Engine.armySize(full) + Math.max(0, 2 - (full.assassin || 0)) <= Run.capacity(4));
-  // A kept assassin does not count against the budget: swapping a 6 for a 7 never costs the prefix a step.
-  const six = run.army.find(u => u.type === 'captain').uid;
-  const base = others.filter(uid => uid !== six).slice(0, 12);
-  const with6 = Run.hostFor(run, base.concat([six])), with7 = Run.hostFor(run, base.concat([sevens[0]]));
-  const drop = (h, n) => { const c = Object.assign({}, h); c.assassin = (c.assassin || 0) - n; return c; };
-  assert.ok(weight(drop(with7, Math.max(0, (with7.assassin || 0) - (with6.assassin || 0)))) >= weight(with6));
-});
-
-test('the masters of Floors I-V grow from their printed army; Floor VI copies the locked lineup', () => {
+test('the masters of Floors I-V bring their own army; Floor VI copies the locked lineup', () => {
   for (const id of ['curator', 'restorer', 'vigil', 'mourner', 'climber', 'mothmother']) {
     const b = C.BOSSES[id];
     const run = fightRun({ act: b.act, kind: 'boss', boss: id, add: ['captain', 'colonel', 'major', 'runner'] });
@@ -205,11 +118,11 @@ test('the masters of Floors I-V grow from their printed army; Floor VI copies th
 });
 
 /* ---------- The lineup step ---------- */
-test('the default lineup: all 13 at first with the trap, then the last lineup locked; new pieces wait on the bench', () => {
+test('the default lineup: all six at first with the trap, then the last lineup locked; new pieces wait on the bench', () => {
   const run = Run.newRun({ seed: 4, start: 'grandarmy' });
-  assert.equal(run.army.length, 13);
+  assert.equal(run.army.length, 6);
   let d = Run.defaultFielded(run);
-  assert.equal(d.length, 13);
+  assert.equal(d.length, 6);
   assert.ok(d.some(uid => run.army.find(u => u.uid === uid).type === 'mine'), 'the trap takes the field');
   // Add pieces: they stay on the bench.
   run.lineup = d.slice();
@@ -218,13 +131,13 @@ test('the default lineup: all 13 at first with the trap, then the last lineup lo
   assert.deepEqual(d, run.lineup);
   for (const uid of fresh) assert.ok(d.indexOf(uid) < 0);
   // A smaller lineup locked is offered at its size, and a lineup locked without a trap is kept so.
-  const noTrap = run.army.filter(u => u.type !== 'mine').slice(0, 10).map(u => u.uid);
+  const noTrap = run.army.filter(u => u.type !== 'mine').slice(0, 6).map(u => u.uid);
   run.lineup = noTrap.slice();
   assert.deepEqual(Run.defaultFielded(run), noTrap);
   // A lineup piece leaves: its place is filled, and the first trap goes in when the lineup holds none.
   Run.removeUnit(run, noTrap[0]);
   d = Run.defaultFielded(run);
-  assert.equal(d.length, 10);
+  assert.equal(d.length, 6);
   assert.ok(d.some(uid => run.army.find(u => u.uid === uid).type === 'mine'));
   // The pass 2 case: on Floor III with Tripwire or without, the first fight fields the trap.
   const r3 = fightRun({ act: 3, add: ['seer', 'runner', 'martyr', 'captain'] });
@@ -232,7 +145,7 @@ test('the default lineup: all 13 at first with the trap, then the last lineup lo
 });
 
 test('bench moves: add, remove and swap only in the lineup step; a 14th piece is refused with a reason', () => {
-  const run = fightRun({ act: 2, add: ['captain', 'runner'] });
+  const run = fightRun({ act: 2, add: ['captain', ...Array(8).fill('runner')] });
   const f = run.fight;
   assert.equal(f.lineup.length, 13);
   assert.equal(f.bench.length, 2);
@@ -265,7 +178,7 @@ test('bench moves: add, remove and swap only in the lineup step; a 14th piece is
 test('the horrors are placed before your pieces and never read them', () => {
   // Two lineups that meet the same host: the horrors stand on the same squares.
   const make = swap => {
-    const run = fightRun({ act: 1, seed: 21, add: ['martyr'] });
+    const run = fightRun({ act: 1, seed: 21, add: ['martyr', 'martyr'], lineup: run => run.army.slice(0, -1).map(u => u.uid) });
     const type = uid => run.army.find(u => u.uid === uid).type;
     assert.equal(type(run.fight.bench[0]), 'martyr');
     if (swap) { const r = run.fight.lineup.find(uid => type(uid) === 'martyr'); assert.ok(Run.benchSwap(run, r, run.fight.bench[0])); }
@@ -378,45 +291,11 @@ test('no ability limit (1 Dec 2026): a 6 or a 7 takes a third ability and more; 
 });
 
 /* ---------- No horror limit (1 Dec 2026) ---------- */
-test('no horror limit: a strong lineup meets a host with four 7s and more, and the build raises an assassin like any 1', () => {
-  let most = 0;
-  for (const act of [4, 5, 6]) for (const kind of ['fight', 'elite']) for (const seed of [1, 4, 8]) {
-    const run = fightRun({ act, kind, seed, add: Array(12).fill('warlord') });
-    const sevens = run.army.filter(u => u.type === 'warlord').map(u => u.uid);
-    const host = Run.hostFor(run, sevens.slice(0, C.CAP));
-    assert.ok(Engine.armySize(host) <= Run.capacity(act));
-    most = Math.max(most, host.warlord || 0);
-    // The build raises a 6 into a 7 beside any number of 7s, and an assassin into a 3.
-    const steps = run.fight.host.steps;
-    for (const st of steps) if (st.to === 'warlord') assert.equal(st.from, 'captain');
-  }
-  assert.ok(most >= 4, `a host of 7s answers thirteen 7s: ${most}`);
-  // The kept assassins still answer the 7s fielded: two for three or more, never raised away.
-  for (const act of [3, 6]) {
-    const run = fightRun({ act, kind: 'elite', seed: 4, add: Array(12).fill('warlord') });
-    const h = Run.hostFor(run, run.army.filter(u => u.type === 'warlord').slice(0, C.CAP).map(u => u.uid));
-    assert.equal(h.assassin, 2, `Floor ${act}: ${JSON.stringify(h)}`);
-    assert.ok(h.warlord >= 4);
-  }
-  // A roster with no 7 keeps no assassin back, and a full host raises its assassins as any 1 (no rule spares one).
-  let raised = 0;
-  for (const seed of [1, 2, 5]) {
-    const run = Run.newRun({ seed, start: 'grandarmy' });
-    run.army = run.army.filter(u => u.type !== 'warlord');
-    run.act = 6; run.newFloor = false;
-    for (let i = 0; i < 12; i++) Run.addUnit(run, 'captain');
-    run.map.rows[0][0].kind = 'fight'; Run.enterNode(run, run.map.rows[0][0].id);
-    raised += run.fight.host.steps.filter(st => st.from === 'assassin').length;
-  }
-  assert.ok(raised > 0, 'an assassin is raised');
-  // The encounter's own minimum host may draw any number of 7s too.
-  const big = C.enemyArmy(6, 'fight', { bias: { warlord: 1000 } }, Engine.makeRng(5), Run.capacity(6));
-  assert.ok(big.warlord > 2, `the minimum host draws ${big.warlord} 7s`);
-});
+
 
 /* ---------- Saves ---------- */
 test('saves: the lineup step and its host survive a reload; a version 4 save is carried over; older ones are turned away', () => {
-  const run = fightRun({ act: 3, add: ['captain', 'colonel'] });
+  const run = fightRun({ act: 3, add: ['captain', 'colonel'], lineup: run => run.army.slice(0, -1).map(u => u.uid) });
   assert.ok(Run.benchSwap(run, run.fight.lineup[0], run.fight.bench[0]));
   const shown = Run.hostFor(run);
   const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
@@ -445,7 +324,7 @@ test('saves: the lineup step and its host survive a reload; a version 4 save is 
   assert.ok(Run.canResume(v4));
   Run.sanitize(v4);
   assert.equal(v4.version, Run.VERSION);
-  assert.equal(v4.lineup.length, 13);
+  assert.equal(v4.lineup.length, 6);
   assert.equal(v4.army[0].fights, 1); assert.equal(v4.army[1].fights, 0); assert.equal(v4.army[0].trackSteps, 0);
   // Version 3 and before: not resumed, and the title says why.
   const v3 = Object.assign({}, v4, { version: 3 });

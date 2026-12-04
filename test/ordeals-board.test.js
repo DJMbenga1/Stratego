@@ -51,7 +51,8 @@ test('the Drowning Vault: rows marked three turns ahead, then the sea takes them
   if (g.turn === 'player') Engine.applyMove(g, Engine.legalMoves(g, 'player')[0]);
   g.turnCount = 20;
   if (g.turn === 'player') Engine.applyMove(g, Engine.legalMoves(g, 'player')[0]);
-  const mv = AI.chooseMove(Engine.viewFor(g, 'enemy'), { rng: Engine.makeRng(2) });
+  const mv = Engine.legalMoves(g, 'enemy').find(m => !m.attack && m.r > 0 && m.r < 7);
+  assert.ok(mv, 'a quiet move isolates the flood from combat');
   // Who stands on the back rows as the horrors' move ends: every piece there but a Volume drowns.
   const probe = JSON.parse(JSON.stringify(g));
   Engine.applyMove(probe, mv);
@@ -79,7 +80,7 @@ test('the Drowning Vault: rows marked three turns ahead, then the sea takes them
   assert.deepEqual([...sides].sort(), ['enemy', 'player'], 'both sides drown');
   assert.equal(flood.data.drowned, stood.filter(b => b.type !== 'banner').length);
   // Nothing that needs a killer: no kill was credited, and the falls are counted.
-  for (const p of g.pieces) assert.equal(p.kills || 0, kills[p.id] + (p.id === mv.pieceId && ev.attack && ev.attack.result === 'attacker' ? 1 : 0));
+  for (const p of g.pieces) assert.equal(p.kills || 0, kills[p.id]);
   const falls = side => Object.values(g.falls[side]).reduce((a, b) => a + b, 0) - Object.values(before.falls[side] || {}).reduce((a, b) => a + b, 0);
   assert.ok(falls('player') + falls('enemy') >= flood.data.drowned);
   for (let c = 0; c < 8; c++) for (const r of [0, 7]) assert.ok(Engine.isLake(g, r, c));

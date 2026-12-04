@@ -1,43 +1,50 @@
 'use strict';
-/* The host curve (docs/TERRORS.md 3.2a) and the masters' kept pieces. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const Engine = require('../js/engine.js');
 const C = require('../js/content.js');
 const Run = require('../js/run.js');
 
-test('the host curve never falls by floor', () => {
-  for (const k of ['fight', 'elite', 'boss']) {
-    for (let i = 1; i < C.SCALE_S[k].length; i++) {
-      assert.ok(C.SCALE_S[k][i] >= C.SCALE_S[k][i - 1], `${k} scale ${i}`);
-      assert.ok(C.OVER_S[k][i] >= C.OVER_S[k][i - 1], `${k} over ${i}`);
+test('ordinary templates grow by floor and fit their boards at every Terror', () => {
+  const ranges = [[5, 7], [7, 9], [9, 11], [11, 13], [12, 14], [13, 15]];
+  for (const [kind, rooms] of [['fight', C.ENCOUNTERS], ['elite', C.ELITES]]) {
+    for (const room of rooms) for (const roll of [0, 0.5, 0.99]) {
+      const cap = Run.capacity(room.act);
+      const plain = C.enemyArmy(room.act, kind, room, () => roll, cap);
+      const swell = C.enemyArmy(room.act, kind, room, () => roll, cap, true);
+      const [low, high] = ranges[room.act - 1];
+      if (kind === 'fight') assert.ok(Engine.armySize(plain) - 1 >= low && Engine.armySize(plain) - 1 <= high);
+      assert.ok(Engine.armySize(swell) <= cap);
+      assert.notDeepEqual(swell, plain);
+      assert.equal(swell.banner, 1);
+      assert.ok(Object.keys(swell).every(t => Engine.INFO[t]), room.name);
     }
   }
 });
 
-test('a master keeps the pieces its army names, through the host build', () => {
-  for (const [id, b] of Object.entries(C.BOSSES)) {
-    if (!b.keep) continue;
-    const printed = b.army();
-    for (const t of b.keep) assert.ok(printed[t] > 0, `${id} ${t}`);
+test('masters keep their signature pieces through ordeal relief and Terror', () => {
+  for (const [id, boss] of Object.entries(C.BOSSES)) {
+    if (!boss.keep) continue;
     for (const terror of [0, 4]) {
       const run = Run.newRun({ seed: 5, terror });
-      const host = Run.hostList(run, 'boss', b.act, 77, null, printed, [], id);
-      for (const t of b.keep) assert.equal(host.base[t], printed[t], `${id} ${t} terror ${terror}`);
+      run.act = boss.act;
+      run.bosses[boss.act] = id;
+      Run.setupFight(run, { id: 'test', kind: 'boss' });
+      for (const t of boss.keep) assert.equal(run.fight.host.army[t], boss.army()[t], `${id} ${t} Terror ${terror}`);
+      assert.ok(Engine.armySize(run.fight.host.army) <= Run.capacity(boss.act));
     }
   }
 });
 
-test('a raised master host on floors III to V meets the budget, or the board or the minimum binds', () => {
-  for (const act of [3, 4, 5]) {
-    const run = Run.newRun({ seed: 11, terror: 4, start: 'grandarmy' });
-    run.act = act;
-    run.newFloor = false;
-    run.map = Run.generateMap(run);
-    run.screen = 'map';
-    run.pos = run.map.rows.at(-2)[0].id;
-    Run.enterNode(run, run.map.rows.at(-1)[0].id);
-    Run.lockLineup(run);
-    const b = Run.hostBudget(run);
-    assert.ok(b.bound === 'squares' || b.bound === 'min' || b.bound === 'copy' || b.met >= 0.9 * b.H, `floor ${act} ${b.bound}`);
-  }
+test('a legacy lineup save keeps its current host and freezes it through lineup edits', () => {
+  const run = Run.newRun({ seed: 5 });
+  Run.setupFight(run, { id: 'test', kind: 'fight' });
+  run.version = 13;
+  run.fight.host = { kind: 'fight', act: 1, seed: 7, base: { banner: 1, sapper: 1 }, steps: [{ add: 'runner' }] };
+  Run.sanitize(run);
+  const expected = { banner: 1, sapper: 1, runner: 1, assassin: 1 };
+  assert.equal(run.version, Run.VERSION);
+  assert.deepEqual(Run.hostFor(run), expected);
+  assert.ok(Run.benchRemove(run, run.fight.lineup[0]));
+  assert.deepEqual(Run.hostFor(Run.sanitize(JSON.parse(JSON.stringify(run)))), expected);
 });

@@ -95,12 +95,12 @@ test('telemetry records pieces fielded, places empty, traps, the strength fielde
   for (const k of ['fielded', 'empty', 'traps', 'rosterTraps', 'roster', 'S', 'H', 'met', 'bound', 'style']) assert.ok(k in t, k);
   assert.equal(t.fielded + t.empty, C.CAP);
   assert.equal(t.fielded, t.mine - 1, 'the lineup is the army on the board, less the Volume');
-  assert.ok(t.S > 0 && t.met > 0 && t.H > 0);
-  assert.ok(['scale', 'over', 'min'].indexOf(t.bound) >= 0, t.bound);
+  assert.ok(t.S > 0 && t.met > 0 && t.H === null);
+  assert.equal(t.bound, 'preset');
   assert.ok(['fortress', 'elite', 'swarm', 'liars', 'raiders', 'scouts', 'line'].indexOf(t.style) >= 0, t.style);
   // The naive bot keeps the run's default lineup.
   const n = Sim.playFloorFight(77, 1, 'naive', { start: 'grandarmy' });
-  assert.equal(n.fielded, C.CAP);
+  assert.equal(n.fielded, C.STARTS.grandarmy.units.length);
 });
 
 test('a lineup’s style follows what fills its places', () => {

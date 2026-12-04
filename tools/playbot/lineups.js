@@ -47,7 +47,7 @@ if (require.main === module) {
   for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
   const floor = +args.floor || 2, runs = +args.runs || 40, seed0 = +args.seed || 1;
   const styles = (args.styles || Object.keys(STYLES).join(',')).split(',');
-  // --tune '{"EMPTY_S":2,"SCALE_S":{...}}' tries other numbers for this run only (the run reads them from Content).
+  // --tune may override exported Content settings for a controlled simulation.
   if (args.tune) Object.assign(C, JSON.parse(args.tune));
   const out = {};
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;

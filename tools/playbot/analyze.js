@@ -292,7 +292,7 @@ function campChoices(ok) {
 function fielding(ok, F) {
   const T = F.filter(f => f.fielded != null);
   if (!T.length) return;
-  console.log(`  fielding (${T.length} fights): floor: pieces fielded | places empty | traps fielded (lineups with a trap when the roster owns one) | strength fielded -> horror movers met (budget) | bound by`);
+  console.log(`  fielding (${T.length} fights): floor: pieces fielded | places empty | traps fielded (lineups with a trap when the roster owns one) | strength fielded -> horror movers met | host`);
   for (let fl = 1; fl <= 6; fl++) {
     const x = T.filter(f => f.floor === fl);
     if (!x.length) continue;

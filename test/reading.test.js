@@ -5,10 +5,12 @@ const E = require('../js/engine');
 const R = require('../js/run');
 const AI = require('../js/ai');
 
-function setup(ritebook = [], start = 'grandarmy') {
+function setup(ritebook = [], start = 'grandarmy', recruits = [], opponent = null) {
   const run = R.newRun({ seed: 72, start });
   run.ritebook = ritebook;
+  for (const type of recruits) R.addUnit(run, type);
   R.enterNode(run, R.availableNodes(run)[0]);
+  if (opponent) run.fight.host.army = opponent;
   assert.ok(R.lockLineup(run));
   return run;
 }
@@ -207,7 +209,7 @@ test('mutations have one effective copy, never enter the tutor pool, and can be 
 });
 
 test('Lidless rank stays hidden in setup and combat reports', () => {
-  const run = setup(), g = run.fight.game;
+  const run = setup([], 'grandarmy', ['runner']), g = run.fight.game;
   const [plain, lidless] = g.pieces.filter(p => p.owner === 'player' && p.type === 'runner');
   lidless.quirks.push('lidless', 'drowned');
   g.mods.player.drowned = true;
@@ -235,7 +237,7 @@ test('Lidless rank stays hidden in setup and combat reports', () => {
 });
 
 test('diagonal and water movement leave the mover’s printed rank possible', () => {
-  const run = setup();
+  const run = setup([], 'grandarmy', ['captain']);
   R.beginFight(run);
   const g = run.fight.game, p = g.pieces.find(p => p.owner === 'player' && p.type === 'captain');
   g.pieces = g.pieces.filter(q => q === p || q.type === 'banner' || q.owner === 'enemy');
@@ -253,7 +255,7 @@ test('diagonal and water movement leave the mover’s printed rank possible', ()
 
 test('True Name wins against Grudge and a wrong name cannot draw back', () => {
   for (const [rank, expected] of [[7, 'attacker'], [6, 'defender']]) {
-    const run = setup(['trueName']);
+    const run = setup(['trueName'], 'grandarmy', ['seer'], { warlord: 1, banner: 1 });
     R.beginFight(run);
     const g = run.fight.game;
     const p = g.pieces.find(p => p.owner === 'player' && p.type === 'seer');
@@ -272,7 +274,7 @@ test('True Name wins against Grudge and a wrong name cannot draw back', () => {
 });
 
 test('Exchanged Faces reveals its two targets publicly, excluding Lidless and the player Volume', () => {
-  const run = setup(['exchangedFaces']);
+  const run = setup(['exchangedFaces'], 'grandarmy', ['captain']);
   R.beginFight(run);
   const g = run.fight.game;
   const eligible = g.pieces.find(p => p.owner === 'player' && p.type === 'captain');
@@ -291,7 +293,7 @@ test('Exchanged Faces reveals its two targets publicly, excluding Lidless and th
 });
 
 test('Lidless keeps its rank hidden but its Eye immunity is public', () => {
-  const run = setup();
+  const run = setup([], 'grandarmy', ['captain']);
   const g = run.fight.game;
   const p = g.pieces.find(p => p.owner === 'player' && p.type === 'captain');
   p.quirks.push('lidless', 'marked');
