@@ -192,7 +192,7 @@ test('every fight opens in Arrange and combat starts from the arranged board', a
       assert.equal(before.kind, kind);
       assert.equal(before.game.phase, 'deploy');
       assert.ok(before.game.pieces.length);
-      assert.equal(await page.locator('[data-act="go"], [data-act="lock"]').count(), 0);
+      assert.equal(await page.locator('[data-act="go"], [data-act="lock"], [data-act="edit-lineup"], .hud [role="tablist"]').count(), 0);
 
       if (kind === 'fight') {
         const own = before.game.pieces.filter(p => p.owner === 'player').slice(0, 2);
@@ -208,22 +208,18 @@ test('every fight opens in Arrange and combat starts from the arranged board', a
         await arrange();
         assert.ok((await saved()).fight.lineup.includes(direct));
         assert.deepEqual(square((await saved()).fight.game, own[0].unit), square(moved, own[0].unit));
-        await page.keyboard.press('B');
-        await page.locator('[data-act="lock"]').waitFor();
-        await page.keyboard.press('F');
-        assert.equal((await saved()).fight.stage, 'lineup');
-        const changed = before.lineup.find(uid => !own.some(p => p.unit === uid));
-        await page.locator(`[data-act="lu"][data-id="${changed}"]`).click();
-        await page.keyboard.press('R');
+        const changed = direct;
+        await page.locator(`[data-act="arrange-unit"][data-id="${changed}"]`).click();
         await arrange();
         const edited = (await saved()).fight;
         assert.equal(edited.lineup.includes(changed), false);
         assert.deepEqual(square(edited.game, own[0].unit), square(moved, own[0].unit));
-        await page.keyboard.press('B');
-        await page.locator('[data-act="lu"]').first().click();
-        await page.keyboard.press('Escape');
+        await page.locator('[data-act="lineup-save"]').click();
+        await page.locator(`.lu-bench [data-act="arrange-unit"][data-id="${changed}"]`).click();
+        await page.locator('[data-act="lineup-switch"]').click();
         await arrange();
         assert.deepEqual((await saved()).fight.lineup, edited.lineup);
+        assert.equal((await saved()).fight.stage, undefined);
         await page.reload();
         await page.locator('[data-act="continue"]').click();
         await arrange();
@@ -423,14 +419,14 @@ test('battle HUD lists individual relics and phone ranks without disclosing unfo
       if (touch) {
         const hud = await page.locator('.hud').evaluate(el => {
           const bounds = s => el.querySelector(s).getBoundingClientRect();
-          const tabs = bounds('.tabs'), relics = bounds('.relics'), menu = bounds('.menu');
+          const view = bounds('.battle-view-tools'), relics = bounds('.relics'), menu = bounds('.menu');
           const floor = bounds('.act'), stats = bounds('.stats');
-          return { sharedRow: tabs.top === menu.top,
-            separated: tabs.right <= menu.left && floor.right <= stats.left,
-            relicRow: relics.bottom <= tabs.top,
+          return { separated: view.right <= menu.left && floor.right <= stats.left,
+            relicInStats: el.querySelector('.stats .relics') !== null && relics.bottom <= stats.bottom,
+            besideSilver: el.querySelector('[data-tip="say:silver"]').nextElementSibling === el.querySelector('.relics'),
             statsShareRow: bounds('#sanbar').top === bounds('[data-tip="say:silver"]').top };
         });
-        assert.deepEqual(hud, { sharedRow: true, separated: true, relicRow: true, statsShareRow: true });
+        assert.deepEqual(hud, { separated: true, relicInStats: true, besideSilver: true, statsShareRow: true });
 
         assert.equal(await rank.locator('.foe-rank-count').innerText(), String(runners.length));
         await rank.tap();
@@ -664,9 +660,9 @@ test('a large desktop roster can filter reserves, compare abilities and edit the
     assert.equal(await board.getAttribute('aria-activedescendant'), cursor);
     await page.keyboard.press('p');
     assert.equal(await page.locator(':focus').getAttribute('data-unit'), reserves[1].uid);
-    await page.getByRole('button', { name: 'Edit lineup' }).focus();
-    await page.keyboard.press('Enter');
-    const bench = page.locator('.lu-bench [data-act="lu"]:focus');
+    await page.keyboard.press('Escape');
+    const bench = page.locator('.lu-bench [data-act="arrange-unit"]').first();
+    await bench.focus();
     const incoming = await bench.getAttribute('data-id');
     await page.keyboard.press('Enter');
     await page.keyboard.press('ArrowUp');
@@ -675,8 +671,8 @@ test('a large desktop roster can filter reserves, compare abilities and edit the
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('.lu-chip:focus').getAttribute('data-id'), incoming);
     assert.equal(await page.locator(`.lu-bench [data-id="${outgoing}"]`).count(), 1);
-    await page.keyboard.press('r');
-    assert.equal(await page.locator(':focus').getAttribute('data-act'), 'start');
+    assert.equal(await page.locator('.fight-id .st').textContent(), 'Arrange');
+    assert.equal(await page.locator('[data-act="start"]').count(), 1);
     const field = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight.lineup);
     assert.ok(field.includes(incoming));
     assert.ok(!field.includes(outgoing));

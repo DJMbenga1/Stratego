@@ -80,7 +80,8 @@ test('no ability blocks a promotion (1 Dec 2026): an Ironclad 6 becomes a 7 and 
 });
 test('the lineup screen: keys, the coach tip, How to play, and no weight named', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.match(ui, /start: 'F', lock: 'R', 'edit-lineup': 'B'/, 'Start fight, Arrange and Lineup have their keys');
+  assert.match(ui, /start: 'F', lock: 'R'/, 'Start fight and recovery Arrange have their keys');
+  assert.doesNotMatch(ui, /data-act="(?:army-lineup|edit-lineup)"|fightAction\('edit-lineup'/, 'no separate lineup editor controls');
   assert.doesNotMatch(ui, /data-act="go"/, 'combat starts from Arrange');
   assert.match(ui, /'dismiss-yes': 'Y'/);
   assert.match(ui, /'dismiss-pick': 'D'/);

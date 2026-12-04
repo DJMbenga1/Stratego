@@ -191,8 +191,11 @@ hr.rule {   /* only the separator: .rule also marks a rule's report line (ui.js)
 body.infight .sanbar .notch, body.infight .sanbar .crack { height: 16px; margin-top: -8px; background-size: auto 16px; }
 @keyframes hit { 0%, 100% { transform: none; } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 /* Relics stand in small niches. */
-.hud > .relics { grid-column: 1 / -1; display: flex; gap: 6px; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 6px 8px; scrollbar-width: thin; }
-.hud > .relics .relic-btn { flex: 0 0 auto; }
+.hud .stats .relics { display: flex; gap: 5px; flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 2px 6px 7px 1px; scrollbar-width: thin; }
+.hud .stats .relics .relic-btn { flex: 0 0 auto; }
+.battle-view-tools { display: flex; justify-content: end; }
+.arrange-presets { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.arrange-presets .btn { min-height: 28px; padding-inline: 4px; font-size: 14px; }
 .arrange-roster-hint { margin: 4px 0 8px; color: var(--muted); font-size: 15px; line-height: 1.15; }
 .hud-tab-tools { display: flex; align-items: center; gap: 6px; }
 .hud .hud-relics { min-height: 32px; font-size: 16px; padding: 0 4px; gap: 6px; }
@@ -241,18 +244,16 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
     grid-template-columns: clamp(70px, 22vw, 140px) minmax(0, 1fr) auto;
     gap: 2px 6px; padding: 0 4px;
   }
-  .hud > .relics { order: 5; }
-  body.infight .hud.tabbed:has(> .relics) { grid-template-areas: "floor stats stats" "relics relics relics" "views views menu"; }
-  body.infight .hud > .relics { grid-area: relics; order: 0; padding: 0 5px 5px; }
-  body.infight .hud > .relics .relic-btn { width: 36px; height: 36px; }
-  body.infight .hud > .relics .relic-btn .spr { width: 28px; height: 28px; }
+  body.infight .hud .stats .relics { padding: 0 5px 5px 0; }
+  body.infight .hud .stats .relics .relic-btn { width: 36px; height: 36px; }
+  body.infight .hud .stats .relics .relic-btn .spr { width: 28px; height: 28px; }
+  .hud .battle-view-tools { grid-column: 1 / -1; order: 4; justify-content: start; }
   body.infight .hud .act { grid-area: floor; padding: 0; font-size: 18px; }
   body.infight .hud .act small { margin-top: 2px; font-size: 12px; }
   body.infight .hud .terror-tag { display: block; margin: 2px 0; font-size: 12px; }
   body.infight .hud .stats { grid-area: stats; order: 0; justify-content: flex-end; gap: 0 6px; }
-  body.infight .hud > :is(.hud-tab-tools, .tabs) { grid-area: views; order: 0; }
-  body.infight .hud .hud-tab-tools { gap: 2px; align-items: center; flex-wrap: wrap; }
-  body.infight .hud .hud-tab-tools .tabs { min-width: 100px; }
+  body.infight .hud > :is(.battle-view-tools, .tabs) { grid-area: views; order: 0; }
+  body.infight .hud .battle-view-tools .btn { min-height: 44px; padding-inline: 4px; font-size: 15px; }
   body.infight .hud .tabs { margin-bottom: 0; align-self: center; order: 0; }
   body.infight .hud .menu { grid-area: menu; justify-self: end; gap: 2px; }
   body.infight .hud :is(.menu .btn, .tab, .hud-relics) {
