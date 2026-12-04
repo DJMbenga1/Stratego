@@ -766,10 +766,10 @@ const RELIC_NEEDS = {
   grimoire: ['sapper'], telescope: ['seer'], silver_dagger: ['assassin'], dynamite: ['mine'], elder_sign: ['mine'],
   false_colors: ['mine'], covered_pit: ['mine'],
   deep_recon: ['sapper'], scout_report: ['runner'], last_dispatch: ['runner'],
-  engineers_kit: ['sapper'], walking_wards: ['mine'],
+  engineers_kit: ['sapper'], engineers_union: ['sapper'], walking_wards: ['mine'], iron_foundry: ['mine'],
 };
 // How many of RELIC_NEEDS' kinds a rule wants to fire as often as its tags promise, and what each one short costs.
-const RELIC_MIN = { covered_pit: 2 };
+const RELIC_MIN = { covered_pit: 2, iron_foundry: 3 };
 const RELIC_SHORT = 1.5;
 // How much of a link (a relic id, 'u:' a kind, 'q:' an ability, 'p:' an expedition) the run holds: a count.
 function linkHeld(run, link) {

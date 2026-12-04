@@ -162,3 +162,57 @@ test('with cfg.hunt, late in a fight the search also looks at the moves that go 
   const d = (r, c) => Math.abs(target.r - r) + Math.abs(target.c - c);
   assert.ok(d(step.m.r, step.m.c) < d(me.r, me.c));
 });
+
+test('composition relics read the actual deployment, stack through Twin Glass, and survive reload', () => {
+  const run = Run.newRun({ seed: 114, start: 'grandarmy' });
+  for (const id of ['engineers_union', 'iron_foundry']) assert.ok(!Run.relicPool(run, 'rare').includes(id));
+  run.act = 4;
+  for (const id of ['engineers_union', 'iron_foundry']) assert.ok(Run.relicPool(run, 'rare').includes(id));
+  for (const type of ['sapper', 'sapper', 'mine', 'mine', 'mine']) Run.addUnit(run, type);
+  for (const id of ['engineers_union', 'engineers_union', 'iron_foundry', 'engineers_kit', 'surveyors_pegs', 'twin_glass', 'copying_press']) Run.giveRelic(run, id);
+  Run.setupFight(run, { id: 'payoff', kind: 'fight' });
+  const host = Run.hostFor(run);
+  const start = Run.armyProgress(run);
+  assert.equal(start.starting, 6);
+  assert.equal(start.owned, 11);
+  const preview = Run.previewGame(run);
+  assert.equal(preview.mods.player.abilityMult, 4);
+  assert.equal(preview.mods.player.unionFortify, 12);
+  assert.equal(preview.mods.player.fortify, 14);
+  assert.equal(preview.mods.player.forwardTraps, 4);
+  assert.equal(preview.mods.player.foundryTraps, 2);
+  const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  const remove = saved.army.filter(u => u.type === 'sapper' || u.type === 'mine').slice(0, 3);
+  for (const u of remove) assert.ok(Run.benchRemove(saved, u.uid));
+  assert.deepEqual(Run.hostFor(saved), host);
+  const changed = Run.previewGame(saved);
+  assert.ok(changed.mods.player.unionFortify < preview.mods.player.unionFortify);
+  assert.ok(changed.mods.player.forwardTraps < preview.mods.player.forwardTraps);
+  assert.ok(Run.lockLineup(run));
+  const game = run.fight.game;
+  const trap = game.pieces.find(p => p.owner === 'player' && p.type === 'mine');
+  const from = { r: trap.r, c: trap.c };
+  const destinations = Array.from({ length: game.rows * game.cols }, (_, i) => ({ r: Math.floor(i / game.cols), c: i % game.cols }));
+  const to = destinations.find(sq => Engine.middleDeploy(game, sq.r, sq.c) && Engine.canSwapInZone(game, 'player', from, sq));
+  assert.ok(to && Engine.swapInZone(game, 'player', from, to));
+  Run.beginFight(run);
+  assert.equal(trap.revealed, true);
+  assert.equal(game.uses.player.fortify, 14);
+  const view = Engine.viewFor(game, 'enemy');
+  assert.equal(Engine.byId(view, trap.id).type, 'mine');
+});
+
+test('waiting Kennel pieces never supply opening composition bonuses', () => {
+  const run = Run.newRun({ seed: 16, start: 'kennel' });
+  run.act = 4;
+  while (run.army.length < Run.boardRoom(run.act)) Run.addUnit(run, 'runner');
+  Run.giveRelic(run, 'engineers_union');
+  Run.giveRelic(run, 'iron_foundry');
+  Run.setupFight(run, { id: 'waiting', kind: 'fight' });
+  const opening = Run.previewGame(run).mods.player;
+  for (const t of ['sapper', 'mine', 'mine']) assert.ok(Run.benchAdd(run, Run.addUnit(run, t).uid));
+  const expanded = Run.previewGame(run).mods.player;
+  assert.equal(expanded.kennel.length, 3);
+  assert.equal(expanded.unionFortify, opening.unionFortify);
+  assert.equal(expanded.foundryTraps, opening.foundryTraps);
+});

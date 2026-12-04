@@ -672,6 +672,13 @@ test('a large desktop roster can filter reserves, compare abilities and edit the
     const field = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight.lineup);
     assert.ok(field.includes(incoming));
     assert.ok(!field.includes(outgoing));
+    await page.locator('[data-act="tab"][data-id="army"]').click();
+    assert.match(await page.locator('.army-top').innerText(), /41 owned · began with 6/);
+    await page.locator('[data-act="menu"]').click();
+    await page.locator('[data-act="abandon"]').click();
+    await page.locator('[data-act="abandon-yes"]').click();
+    await page.getByRole('heading', { name: 'Lost in the fog' }).waitFor();
+    assert.match(await page.locator('#screen').innerText(), /41 owned · began with 6/);
   } finally { await browser.close(); }
 });
 

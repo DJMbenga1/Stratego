@@ -120,6 +120,7 @@
     layLine: false,         // movers lay portable traps behind them and vault friendly traps to strike beyond (the Watch)
     // docs/EXPEDITIONS.md, the second pass: one feature of its own kind for each expedition
     orders: false,          // an order of the day is chosen at placement, secret until it shows (the Grand Army; s.orders)
+    engineersUnion: 0, ironFoundry: 0,
     forwardTraps: 0,        // extra placement squares for fielded traps in the middle rows
     layWalls: 0,            // shelving squares in the middle rows that may be moved at placement (the Dig)
     backstab: false,        // an attack from behind (from the defender's own side, in its column) fights two ranks higher (the Burglars)

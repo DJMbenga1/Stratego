@@ -112,7 +112,7 @@
     if (type === 'sapper' && MS.survey) out.push(`Deep Reconnaissance: once a fight, instead of moving, it may survey: ${yours ? 'you learn' : 'the horrors learn'} how many traps stand in each of ${yours ? 'their' : 'your'} two rows. It is revealed itself.`);
     if (type === 'runner' && MS.scoutReport) out.push(`Scout Report: for each one fielded, ${yours ? 'you pick a hidden horror in their' : 'they pick a hidden piece in your'} front row at placement, and learn as the fight starts whether it is rank 4 or higher.`);
     if (type === 'runner' && MS.lastDispatch) out.push(`Last Dispatch: when it falls, on ${yours ? 'your' : 'their'} next turn ${yours ? 'you' : 'they'} may reveal a hidden ${yours ? 'horror' : 'piece of yours'} within two squares of where it fell${yours ? `, for ${SANITY.dispatch} sanity` : ''} (not its killer, not ${yours ? 'their' : 'your'} back row).`);
-    if (type === 'sapper' && MS.fortify) out.push(`Engineer’s Kit: once a fight, instead of moving, it may raise a barricade on an empty square beside it, or clear shelving, water or a barricade beside it (never an Eye, never in either side’s rows). It is revealed itself.`);
+    if (type === 'sapper' && MS.fortify) out.push(`${MS.unionFortify ? 'Fortify' : 'Engineer’s Kit'}: ${times(Engine.copies(MS, 'fortify'))} a fight, instead of moving, it may raise a barricade on an empty square beside it, or clear shelving, water or a barricade beside it (never an Eye, never in either side’s rows). It is revealed itself.`);
     if (type === 'sapper' && MO.saltCircle) out.push(`Salt Circle: it alone takes ${yours ? 'their' : 'your'} ${yours ? 'Volume' : 'Lullaby'} on the circle’s first attack${MO.wardsHold ? ', and not even it, with Lit Corners' : ''}.`);
     if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
     if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${yours ? 'your' : 'its'} back row.`);
@@ -307,6 +307,19 @@
 
   /* ---------- Relics ---------- */
   const RELICS = {
+    engineers_union: { name: 'The Engineers’ Union', icon: 'r_engineers_union', rarity: 'rare', floorMin: 3, price: 120,
+      tags: ['engineer', 'fort'], mods: { engineersUnion: 1 },
+      text: 'Each sapper that starts on the board adds one Fortify use per fight. A sapper can spend it to change terrain beside it instead of moving.',
+      stack: { kind: 'add', line: n => `The Engineers’ Union x${n}: each sapper that starts on the board adds ${n} Fortify uses per fight.` },
+      works: 'Sapper formations and Engineer’s Kit share the Fortify pool.', against: 'Small lineups with few sappers.',
+      links: { with: ['u:sapper', 'engineers_kit', 'q:mason'], against: [] } },
+    iron_foundry: { name: 'The Iron Foundry', icon: 'r_iron_foundry', rarity: 'rare', floorMin: 3, price: 120,
+      tags: ['trap', 'fort'], mods: { ironFoundry: 1 },
+      text: 'For every three traps you set out, you may place one in the middle deployment rows. Forward traps start revealed.',
+      stack: { kind: 'add', line: n => `The Iron Foundry x${n}: for every three traps you set out, you may place ${n} in the middle deployment rows. Forward traps start revealed.` },
+      works: 'Trap-heavy lineups, Surveyor’s Pegs and Tripwire.', against: 'A small trap network cannot supply enough traps.',
+      links: { with: ['u:mine', 'surveyors_pegs', 'tripwire'], against: [] } },
+
     surveyors_pegs: { name: 'Surveyor’s Pegs', icon: 'r_surveyors_pegs', rarity: 'uncommon', price: 95, tags: ['fort', 'trap'],
       text: 'During setup, place one of your fielded traps on an empty square in the middle rows. It starts face up.',
       mods: { forwardTraps: 1 },
@@ -1866,6 +1879,11 @@
     // Salt Circle: once it has held, the Lullaby is shown for the rest of the fight.
     if (id === 'salt_circle') return g.phase !== 'deploy' && g.uses && g.uses.player && g.uses.player.saltCircle === 0 ? ' (The circle has held: your Lullaby is shown.)' : '';
     if (id === 'professional_army' && !Engine.copies(pm, 'armyWithdraw')) return ' (Field 10 or fewer for its draw-backs.)';
+    if (id === 'engineers_union' && pm.unionFortify != null) {
+      const left = g.phase !== 'deploy' && g.uses?.player?.fortify;
+      return ` (This lineup adds ${pm.unionFortify} Fortify uses${left !== false && left != null ? `. ${left} total left` : ''}.)`;
+    }
+    if (id === 'iron_foundry' && pm.foundryTraps != null) return ` (This lineup adds ${pm.foundryTraps} forward placements.)`;
     if (id === 'scout_report') {
       const room = Engine.scoutRoom ? Engine.scoutRoom(g, 'player') : 0, n = Engine.scoutPicks ? Engine.scoutPicks(g, 'player').length : 0;
       return g.phase === 'deploy' ? ` (${n} of ${room} picked.)` : '';
@@ -2326,7 +2344,7 @@
       : d.hi === 0 ? (d.n === 2 ? `neither ${them}` : `none of the ${nW} ${them}s`) : `${NUM_W[d.hi]} of the ${nW} ${them}s`;
     return `${N}: ${head} ${beside} ${ref} ${yes(d.hi === 1 || d.hi === 0)}.`;
   }
-  FIRED.forwardTraps = e => `Surveyor’s Pegs: ${e.ids.length} forward ${e.ids.length === 1 ? 'trap starts' : 'traps start'} face up.`;
+  FIRED.forwardTraps = (e, o, g) => `${g?.mods[e.side]?.foundryTraps ? 'Forward deployment' : 'Surveyor’s Pegs'}: ${e.ids.length} forward ${e.ids.length === 1 ? 'trap starts' : 'traps start'} face up.`;
   FIRED.groundreader = e => `Groundreader: ${e.data.n} of ${e.data.total} adjacent hidden horrors ${e.data.n === 1 ? 'is a trap' : 'are traps'}.`;
   FIRED.duelPurse = e => `Duelist’s Purse: +${e.data.amount} silver.`;
   FIRED.scavenger = e => `Scavenger: +${e.data.amount} silver.`;
@@ -2428,7 +2446,7 @@
   FIRED.fortify = (e, o, g) => {
     const d = e.data || {}, by = short(e.side, d.by || 'sapper'), sq = g && d.at ? Engine.squareName(g, d.at[0], d.at[1]) : 'a square';
     const what = d.raise ? `raises a barricade on ${sq}` : d.barricade ? `clears the barricade on ${sq}` : `clears a way through ${sq}`;
-    return `Engineer’s Kit: ${e.side === o ? 'your' : 'their'} ${by} ${what}.`;
+    return `${g?.mods[e.side]?.unionFortify ? 'Fortify' : 'Engineer’s Kit'}: ${e.side === o ? 'your' : 'their'} ${by} ${what}.`;
   };
   // Salt Circle: e.ids [the attacker, the Volume]; e.data { att, drew }.
   FIRED.saltCircle = (e, o) => {

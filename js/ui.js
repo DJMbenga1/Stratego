@@ -2287,6 +2287,10 @@
     if (el.isConnected) return;
     target?.focus({ preventScroll: true });
   }
+  function armyProgressLine(progress) {
+    const start = progress.starting == null ? '' : ` · began with ${progress.starting}`;
+    return `${progress.owned} owned${start} · ${progress.fielded}/${progress.capacity} fielded · ${progress.specialists} specialists · ${progress.abilities} abilities · ${progress.relics} relics`;
+  }
   function renderArmy() {
     const view = armyView(), f = run.fight, g = f?.game;
     const s = C.STARTS[run.startId];
@@ -2300,7 +2304,6 @@
       if (!lineup.has(u.uid) && !p) return 'In reserve';
       return p ? (p.alive ? 'On the board' : 'Fallen this fight') : 'Fielded this fight';
     };
-    const cap = Run.fieldCap(run);
     // Dismiss (docs/ROGUELIKE.md 4.4): a free choice where the run allows it (a rest site, the trader, a screen that offers pieces).
     const canDismiss = run.army.some(u => !Run.dismissWhy(run, u.uid));
     const fielded = u => lineup?.has(u.uid) || (f?.stage !== 'lineup' && pieces.has(u.uid));
@@ -2329,7 +2332,7 @@
     const compare = view.units.map(id => run.army.find(u => u.uid === id)).filter(Boolean);
     const where = (ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map').toLowerCase();
     return `<section class="army-view">
-      <div class="box army-top"><div><h2 tabindex="-1">${esc(s.name)}</h2><p class="muted">${run.army.length} piece${run.army.length === 1 ? '' : 's'} and the ${esc(P('banner'))} · up to ${cap} take the field</p>
+      <div class="box army-top"><div><h2 tabindex="-1">${esc(s.name)}</h2><p class="muted">${esc(armyProgressLine(Run.armyProgress(run)))}</p>
         ${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}
         ${canDismiss ? '<div class="row"><button type="button" class="btn ghost small" data-act="dismiss-pick">Dismiss a piece</button></div>' : ''}</div>
         <p><b class="amb">${esc(s.doctrine.name).toUpperCase()}</b> ${esc(s.doctrine.text)}</p>
@@ -3813,6 +3816,7 @@
           <span>Horrors seen</span><b>${s.horrors}</b>
           <span>Horrors destroyed</span><b>${s.kills}</b>
         </div>
+        <p>${esc(armyProgressLine(Run.armyProgress(run)))}</p>
         ${firedOver()}
         ${o.terrorLine ? `<p class="amb">${esc(o.terrorLine)}</p>` : ''}
         ${unlocks.length ? `<p class="amb">Unlocked: ${unlocks.map(esc).join(', ')}.</p>` : ''}
@@ -4493,7 +4497,7 @@
     return tipHead('', boss ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]), esc(boss ? boss.name : info.name), boss ? 'The master of the floor' : 'A room') + `<p>${esc(NODE_TEXT[kind] || '')}</p>`;
   }
   // The rule an action button stands for: the relic of yours that gives it, else your party's doctrine.
-  const ACT_RULES = { forward: ['forward', 'forcedMarch'], sleight: ['sleight'], raise: ['raise'], prod: ['prod'], survey: ['survey'], fortify: ['fortify'],
+  const ACT_RULES = { forward: ['forward', 'forcedMarch'], sleight: ['sleight'], raise: ['raise'], prod: ['prod'], survey: ['survey'], fortify: ['fortify', 'engineersUnion'],
     dispatch: ['lastDispatch'], scoutmode: ['scoutReport'], eyes: ['turnedEye'], trade: ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'], 'trade-go': ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'] };
   const RULE_OF = { forward: 'forward', sleight: 'sleight', raise: 'raise', prod: 'prod', survey: 'survey', fortify: 'fortify', dispatch: 'lastDispatch', scoutmode: 'scoutReport', eyes: 'turnedEye', steel: 'steel' };
   function actTip(el, act, id) {
@@ -4521,8 +4525,8 @@
       const icon = relics[0] ? spr(relics[0].icon, '', '◆') : spr(C.RULE_ICON[rid] || 'i_star', '', '★');
       const sub = relics[0] ? relics[0].name : sig ? `${P.name}: its signature` : party ? `${P.name}: ${P.doctrine.name}` : act === 'steel' ? 'Nerve' : '';
       // A stacked relic's line says what its count does; the rule's own one-copy explanation would disagree with it.
-      const text = (relics[0] && relics[0].stacked ? relics[0].text : '') || ruleText || (sig ? sig.text : relics[0] ? relics[0].text : party ? P.doctrine.text : '');
-      if (text) return tipHead('', icon, esc(C.RULE_NAMES[rid] || label), sub) + `<p>${esc(text)}</p>` + why;
+      const text = (relics[0] && (relics[0].stacked || relics[0].mods.engineersUnion) ? relics[0].text : '') || ruleText || (sig ? sig.text : relics[0] ? relics[0].text : party ? P.doctrine.text : '');
+      if (text) return tipHead('', icon, esc(act === 'fortify' && relics[0]?.mods.engineersUnion ? label : C.RULE_NAMES[rid] || label), sub) + `<p>${esc(text)}</p>` + why;
     }
     const fixed = { shuffle: 'Deal your pieces a new setup within your rows.', start: 'Begin the fight with your pieces where they stand.', maskmode: 'Choose a piece of yours, then the rank it pretends to be. The horrors see the false rank until the piece fights or moves in a way that rank cannot.',
       rulesin: 'Every rule in this fight: yours (your party, your relics, your nerve) and theirs (their doctrine, the master, the floor).', result: 'The fight’s result and what the horrors believed.', 'continue-fight': 'Back to the descent.', 'edit-lineup': 'Choose which pieces take the field.', lock: 'Place this lineup on the board.' };
@@ -4850,7 +4854,7 @@
       case 'sanity': modal = { kind: 'sanity' }; return render();
       case 'close': return closeModal();
       case 'abandon': modal.confirm = true; return render();
-      case 'abandon-yes': stopEnemyWorker(); fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; ui = fresh(); return render();
+      case 'abandon-yes': stopEnemyWorker(); fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; tab = 'game'; ui = fresh(); return render();
       case 'cut-pick': modal = { kind: 'cut' }; return render();
       case 'cut': {
         const [uid, mutation] = id.split(':');

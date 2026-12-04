@@ -1882,6 +1882,18 @@
       '...ackjka.......', '...acjjja.......', '...adaada.......', '...aa..aa.......',
       '......dc........', '......dc........', '.....aaa........', '................',
     ],
+    r_engineers_union: [
+      '................', '....aaaaaaaa....', '...addddddca....', '..adeeeeeedca...',
+      '..adeghhgedca...', '..adehihgedca...', '..adehighedca...', '..adeghhgedca...',
+      '..adehighedca...', '...adehhgdca....', '...adeeeedca....', '....adddcca.....',
+      '....adcaca......', '...aca..aca.....', '...aa....aa.....', '................',
+    ],
+    r_iron_foundry: [
+      '................', '......ka........', '.....akja.......', '.......jaa......',
+      '..aaaaaaggaaa...', '..ahihihihhga...', '...aghhhhhga....', '....aggggga.....',
+      '.....ahhga......', '.....ahhga......', '....aggggga.....', '...aagggggaa....',
+      '..ahhhhhhhgga...', '..aggggggggga...', '..aaaaaaaaaaa...', '................',
+    ],
     r_surveyors_pegs: [
       '................', '................', '...........aa...', '....aaa..aadffa.',
       '..aaceea.affdda.', '..aeecca..akeda.', '..acccca.kkjjda.', '...ekkkkkjjcda..',

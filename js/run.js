@@ -333,6 +333,7 @@
       stats: { fights: 0, wins: 0, losses: 0, ambushes: 0, kills: 0, fallen: 0, horrors: 0, nodes: 0 },
     };
     for (const t of start.units) addUnit(run, t);
+    run.startingArmySize = run.army.length;
     run.map = generateMap(run);
     // Dealt once for the descent: which master keeps each floor.
     run.bosses = {};
@@ -1674,6 +1675,17 @@
     if (!units.some(u => INFO[u.type].mover)) return 'Field at least one piece that moves.';
     return null;
   }
+  function armyProgress(run) {
+    return {
+      starting: run.startingArmySize,
+      owned: run.army.length,
+      fielded: run.fight?.lineup?.length ?? defaultFielded(run).length,
+      capacity: fieldCap(run),
+      specialists: run.army.filter(u => u.specialist).length,
+      abilities: run.army.reduce((sum, u) => sum + u.quirks.filter(q => !C.QUIRKS[q]?.curse && !C.WATCH_TRAPS.includes(q)).length, 0),
+      relics: run.relics.length,
+    };
+  }
   /* The fight's game for a lineup and the host it meets, with no piece on it yet. */
   function fightGame(run, units, enemyArmy) {
     units = units.slice().sort((a, b) => Number(b.quirks.includes('manyJointed')) - Number(a.quirks.includes('manyJointed')));
@@ -1727,6 +1739,19 @@
     if (units.length > room) {
       pmods.kennel = units.slice(room).map(u => ({ type: u.type, unit: u.uid, quirks: (u.quirks || []).slice(), admitted: u.admitted }));
       units = units.slice(0, room);
+    }
+    // Lock composition bonuses to pieces that actually start on the board. The relic stack
+    // already includes the Twin Glass, and the existing action and placement rules enforce their own limits.
+    if (pmods.engineersUnion) {
+      const sappers = units.filter(u => u.type === 'sapper').length;
+      pmods.unionFortify = Math.min(Engine.MANY, pmods.engineersUnion * sappers);
+      pmods.fortify = Math.min(Engine.MANY, Engine.copies(pmods, 'fortify') + pmods.unionFortify);
+    }
+    if (pmods.ironFoundry) {
+      const traps = units.filter(u => u.type === 'mine').length;
+      const base = Math.min(traps, Engine.copies(pmods, 'forwardTraps'));
+      pmods.foundryTraps = Math.min(traps - base, pmods.ironFoundry * Math.floor(traps / 3));
+      pmods.forwardTraps = base + pmods.foundryTraps;
     }
     // Turned Eye (roguelike pass 6): switched on by default, off against a master that feels grief (the Mourner and
     // the Mare learn a piece from each sight's sanity); the placement step's switch (E) changes it.
@@ -3816,7 +3841,7 @@
 
   return {
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, victorySpoils, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
