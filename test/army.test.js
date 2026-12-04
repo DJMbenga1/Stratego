@@ -118,18 +118,23 @@ test('the masters of Floors I-V bring their own army; Floor VI copies the locked
 });
 
 /* ---------- The lineup step ---------- */
-test('the default lineup: all six at first with the trap, then the last lineup locked; new pieces wait on the bench', () => {
+test('the default lineup: all six at first with the trap, then the last lineup locked; recruits fill open slots before the bench', () => {
   const run = Run.newRun({ seed: 4, start: 'grandarmy' });
   assert.equal(run.army.length, 6);
   let d = Run.defaultFielded(run);
   assert.equal(d.length, 6);
   assert.ok(d.some(uid => run.army.find(u => u.uid === uid).type === 'mine'), 'the trap takes the field');
-  // Add pieces: they stay on the bench.
+  // New pieces join the saved lineup until its field capacity is reached.
+  const original = d.slice();
   run.lineup = d.slice();
   const fresh = ['captain', 'colonel', 'mine'].map(t => Run.addUnit(run, t).uid);
   d = Run.defaultFielded(run);
-  assert.deepEqual(d, run.lineup);
-  for (const uid of fresh) assert.ok(d.indexOf(uid) < 0);
+  assert.deepEqual(d, original.concat(fresh));
+  while (run.lineup.length < Run.fieldCap(run)) Run.addUnit(run, 'runner');
+  const full = run.lineup.slice();
+  const reserve = Run.addUnit(run, 'runner');
+  assert.deepEqual(Run.defaultFielded(run), full);
+  assert.ok(!run.lineup.includes(reserve.uid));
   // A smaller lineup locked is offered at its size, and a lineup locked without a trap is kept so.
   const noTrap = run.army.filter(u => u.type !== 'mine').slice(0, 6).map(u => u.uid);
   run.lineup = noTrap.slice();

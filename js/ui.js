@@ -356,7 +356,7 @@
     front.querySelectorAll('[data-act]').forEach(el => el.removeAttribute('data-act'));
 
     render();
-    const aim = (relic && $(`.hud .relic-btn[data-id="${CSS.escape(relic)}"]`)) || $('.hud [data-act="battle-relics"]') || $('.hud .tabs [data-id="army"]') || $('.hud');
+    const aim = (relic && $(`.hud .relic-btn[data-id="${CSS.escape(relic)}"]`)) || $('.hud .tabs [data-id="army"]') || $('.hud');
     if (!aim) return;
     const t = aim.getBoundingClientRect(), dx = t.left + t.width / 2 - x, dy = t.top + t.height / 2 - y;
     const fly = document.createElement('div');
@@ -501,6 +501,42 @@
       }
     }
     say(kept && !previous ? 'Your pieces stand as they did last fight.' : 'Start with this lineup, or select two of your pieces to swap them.', f.kind === 'boss' ? 'eld' : '');
+  }
+  // Change fielding directly on the arranged board, using the same validated lineup transaction.
+  function arrangeUnit(uid, keyboard) {
+    if (ui.lastFight || !Run.canEditLineup(run)) return;
+    const f = run.fight, unit = run.army.find(u => u.uid === uid);
+    if (!unit || Run.relapses(run, unit)) return;
+    const was = f.lineup.slice(), bench = f.bench.slice(), fielded = was.includes(uid);
+    const incoming = ui.luSel;
+    if (!Run.editLineup(run)) return;
+    const rollback = () => { f.lineup = was; f.bench = bench; delete f.stage; };
+    if (!fielded && Run.benchAddWhy(run, uid)) {
+      rollback();
+      ui.luSel = incoming === uid ? null : uid;
+      ui.deploySel = null;
+      say(ui.luSel ? 'Choose a fielded piece to replace with this reserve.' : 'Reserve selection cleared.');
+      render();
+      if (keyboard) focusArrangeUnit(uid);
+      return;
+    }
+    const changed = fielded
+      ? (incoming ? Run.benchSwap(run, uid, incoming) : Run.benchRemove(run, uid))
+      : Run.benchAdd(run, uid);
+    const why = changed ? Run.lockWhy(run) : 'This piece cannot leave the field.';
+    if (why) {
+      rollback(); ui.luSel = null;
+      say(why, 'warn'); render();
+      if (keyboard) focusArrangeUnit(uid);
+      return;
+    }
+    arrangeFight();
+    say(fielded ? (incoming ? 'The reserve takes the field.' : 'The piece goes to the bench.') : 'The reserve takes the field.');
+    SND.play('move'); render();
+    if (keyboard) focusArrangeUnit(incoming && fielded ? incoming : uid);
+  }
+  function focusArrangeUnit(uid) {
+    $(`[data-act="arrange-unit"][data-id="${CSS.escape(uid)}"]`)?.focus({ preventScroll: true });
   }
   function cancelLineup() {
     run.fight.lineup = run.lineup.slice();
@@ -1856,10 +1892,7 @@
       return item ? `<button type="button" class="relic-btn pact-seal" data-act="pact" data-id="${id}" aria-label="${esc(item.name)}. ${n * item.upkeep} sanity upkeep.">${spr(item.icon, '', '')}${countPlq(n, n)}<span class="pact-due">${n * item.upkeep}</span></button>` : '';
     }).join('');
     const counts = C.relicCounts(run.relics);
-    const battle = tab === 'game' && (ui.lastFight || run.screen === 'fight');
-    const relicTotal = Object.values(counts).reduce((sum, n) => sum + n, 0);
-    const relicControl = battle && relicTotal ? `<button type="button" class="btn ghost hud-relics" data-act="battle-relics" aria-haspopup="dialog">Relics <span class="hud-relic-count">${relicTotal}</span></button>` : '';
-    const relics = battle ? '' :
+    const relics =
       Object.entries(counts).map(([id, held]) => {
         const r = C.RELICS[id], eff = C.effCount(run.relics, id);
         return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(r.name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</button>`;
@@ -1876,10 +1909,10 @@
         ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
         ${salvage != null ? `<span class="stat" title="Salvage" aria-label="Salvage ${salvage}">${spr(C.RULE_ICON.layLine, '', '')}<span class="num">${salvage}</span></span>` : ''}
         ${run.rites ? `<span class="stat" data-tip="say:rites" tabindex="0">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
-        ${relics || pactSeals ? `<span class="relics">${relics}${pactSeals}</span>` : ''}
       </div>
-      ${relicControl ? `<div class="hud-tab-tools">${tabsHtml()}${relicControl}</div>` : tabsHtml()}
+      ${tabsHtml()}
       <div class="menu"><button type="button" class="btn ghost" data-act="howto">Rules</button><button type="button" class="btn ghost" data-act="menu">Menu</button></div>
+      ${relics || pactSeals ? `<div class="relics" role="group" aria-label="Held relics and pacts">${relics}${pactSeals}</div>` : ''}
     </header>`;
   }
 
@@ -2449,7 +2482,7 @@
           <span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>
         </section>`,
       actions: fightActionPanel(acts, g),
-      you: lu ? lineupRoster('player') : renderRoster('player'),
+      you: lu || (!ui.lastFight && Run.canEditLineup(run)) ? lineupRoster('player') : renderRoster('player'),
       foe: lu ? lineupRoster('enemy') : renderRoster('enemy'),
       motes: animK() ? (mountedFight?.game === g && mountedFight.panels.motes || boardMotes()) : '',
       wake: renderWake(),
@@ -2470,7 +2503,7 @@
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
     const relapsed = Run.relapses(run, u);
     const where = relapsed ? 'relapsed to the horrors' : row === 0 ? 'in the lineup: send to the bench' : 'on the bench: take the field';
-    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="lu" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}${isWitness(u.uid) ? ', witness pledged' : ''}`)}" ${relapsed ? 'disabled' : ''}>${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${rk}${fa}${badge}${witnessPin(u.uid)}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
+    return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="${inLineup() ? 'lu' : 'arrange-unit'}" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}${isWitness(u.uid) ? ', witness pledged' : ''}`)}" ${relapsed ? 'disabled' : ''}>${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${rk}${fa}${badge}${witnessPin(u.uid)}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
   }
   function lineupActions() {
     const why = Run.lockWhy(run);
@@ -2508,7 +2541,8 @@
     // The bench stands first, so a piece sent there stays in sight; tap it to bring it back.
     const benchUi = bench.length ? `<div class="rg lu-bench"><div class="rg-head"><span class="rg-rk word">Bench · ${bench.length}</span></div><div class="rg-pcs">${bench.map(u => lineupChip(u, 1, cursor)).join('')}</div></div>` : '';
     const roster = you ? groups : compactEnemyRoster(groups, types.map(t => enemyRankButton(t, army[t], army[t])));
-    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${small}</small></div>${benchUi}${roster}</section>`;
+    const guide = you && !inLineup() ? `<p class="arrange-roster-hint">${ui.luSel ? 'Select a fielded piece to replace.' : 'Select a piece to field or bench it. Arrange positions on the board.'}</p>` : '';
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${small}</small></div>${guide}${benchUi}${roster}</section>`;
   }
 
   /* The Rules in force card (docs/ROGUELIKE.md 3.9): both sides' rules for this fight, in its own window (the
@@ -3056,7 +3090,7 @@
         }
       }
       const actions = [fightAction('start', 'Start fight', { core: true, primary: true })];
-      if (Run.canEditLineup(run)) actions.push(fightAction('edit-lineup', 'Lineup', { core: true }));
+      if (Run.canEditLineup(run)) actions.push(fightAction('edit-lineup', 'Manage lineup', { core: true }));
       actions.push(fightAction('shuffle', 'Shuffle', { core: true }));
       if (masks || g.mods.player.falseColors) actions.push(fightAction('maskmode', 'Disguise', {
         icon: 'i_mask', active: ui.maskMode, pressed: !!ui.maskMode, meter: g.mods.player.maskDebt ? `${used} used · ${masks} free` : `${used}/${masks}`, prompt: disguisePrompt,
@@ -3887,21 +3921,12 @@
   function expeditionDialog() {
     return modal?.kind === 'expedition-details' || modal?.kind === 'terror';
   }
-  const fightInspector = () => ['rif', 'foe-rank', 'battle-relics'].includes(modal?.kind);
+  const fightInspector = () => ['rif', 'foe-rank'].includes(modal?.kind) || (modal?.kind === 'relic' && !!modal.returnFocus);
   function openFightInspector(kind, trigger, id) {
     const active = document.activeElement;
     modal = { kind, id, returnFocus: active?.matches('.board') ? active : trigger };
     hideTip();
     render(false);
-  }
-  function battleRelicList() {
-    const entries = Object.entries(C.relicCounts(run.relics)).map(([id, held]) => {
-      const r = C.RELICS[id], eff = C.effCount(run.relics, id);
-      return `<li class="relic-index-item"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div>
-        <h3>${esc(r.name)}</h3><p class="muted">${esc(C.relicKind(r))}</p><p>${esc(r.text)}</p>${relicHeld(id)}
-      </div></li>`;
-    });
-    return `<h2 id="fight-inspector-heading">Relics</h2>${entries.length ? `<ul class="relic-index">${entries.join('')}</ul>` : '<p>No relics held.</p>'}`;
   }
   function closeModal() {
     const inspect = fightInspector();
@@ -3910,7 +3935,7 @@
     const previous = modal?.returnFocus;
     modal = null;
     render();
-    const focus = previous?.isConnected ? previous : from && $(`[data-act="${from}"]${from === 'foe-rank' ? `[data-id="${CSS.escape(id)}"]` : ''}`);
+    const focus = previous?.isConnected ? previous : from && $(`[data-act="${from}"]${['foe-rank', 'relic'].includes(from) ? `[data-id="${CSS.escape(id)}"]` : ''}`);
     if (focus?.getClientRects().length) focus.focus({ preventScroll: true });
     else if (inspect) focusBoard();
   }
@@ -3993,13 +4018,11 @@
     } else if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
       const held = run && Array.isArray(run.relics) ? C.relicCount(run.relics, modal.id) : 0, eff = held ? C.effCount(run.relics, modal.id) : 0;
-      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicHeld(modal.id)}${relicNotes(modal.id)}`;
+      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicHeld(modal.id)}${relicNotes(modal.id)}`;
     } else if (modal.kind === 'rif') {
       body = rulesBox();
     } else if (modal.kind === 'foe-rank') {
       body = enemyRankDetails(modal.id);
-    } else if (modal.kind === 'battle-relics') {
-      body = battleRelicList();
     } else if (modal.kind === 'menu') {
       const inRun = page === 'run' && run;
       body = `<h2>Settings</h2>
@@ -4101,8 +4124,8 @@
           <li>They never cheat. No rule lets them see more than you could in their seat, and whatever a rule shows them is shown to you as well.</li></ul>
         <h3>Who takes the field</h3>
         <ul><li>Each expedition fields its own number of pieces of any kind, plus your ${P('banner')}, on every floor: ${Object.entries(C.STARTS).filter(([k]) => k !== 'library').map(([k, x]) => `${esc(x.name.replace(/^The /, 'the '))} ${x.cap || C.CAP}`).join(', ')}. The board has room for ${Run.boardRoom(1)}; a larger field (the Kennel's) keeps the rest in the kennel, and each time one of yours falls the next comes out, shown, on your rows. Your roster has no limit; the rest wait on the bench.</li>
-          <li>Every fight opens at <b>Arrange</b>. Choose <b>Lineup</b> (B) to change who takes the field. Tap a piece (or press Enter on it) to move it between the lineup and the bench. The horrors bring a host of their own. The Floor VI masters copy your lineup; the Turncoats ordeal can draw pieces from your bench.</li>
-          <li>Press <b>Arrange</b> (R) to place a changed lineup. The horrors set up without seeing your pieces. The lineup you take into battle stays for the next fight, and new pieces wait on the bench.</li>
+          <li>Every fight opens at <b>Arrange</b>. Select a piece in your army or bench to change who takes the field directly beside the board. When full, select a reserve and then a fielded piece to swap them. <b>Manage lineup</b> (B) is available for editing an entire lineup or saving presets. The horrors bring a host of their own. The Floor VI masters copy your lineup; the Turncoats ordeal can draw pieces from your bench.</li>
+          <li>In the optional lineup editor, press <b>Arrange</b> (R) to apply changes. The horrors set up without seeing your pieces. The lineup you take into battle stays for the next fight, and new pieces automatically take eligible open field slots before waiting on the bench.</li>
           <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, A Borrowed Face, Conscription: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (Forced March and rites add to them), each expedition’s signature (the Grand Army’s Steel, the others’ G action), the Dig’s Pick and shovel (twice), Deep Reconnaissance’s survey, Engineer’s Kit’s barricade, Salt Circle’s first attack, and the trades Counterintelligence, Covered Pit and Elastic Defense (the Trade button shows what is left); each further copy of one of those relics adds a use. Shell Game has no count: every reveal without a fight readies it. Last Dispatch and Turned Eye have none either: each sight has its sanity price, and Scout Report picks one horror for each runner you field. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
         <h3>The descent</h3>
         <ul><li>Six floors, each ending at its master. A master brings an <b>ordeal</b> (below), and its horrors fight by a rule of their own (its doctrine, marked ✦ in their army column). Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
@@ -4762,7 +4785,6 @@
       }
       case 'rulesin': return openFightInspector('rif', el);
       case 'foe-rank': if (INFO[id]) return openFightInspector(act, el, id); return;
-      case 'battle-relics': return openFightInspector(act, el);
       case 'fight-actions':
         hideTip();
         ui.fightActionsOpen = !ui.fightActionsOpen;
@@ -4850,7 +4872,9 @@
         view.units = ids.includes(id) ? ids.filter(uid => uid !== id) : ids.slice(-1).concat(id);
         return render(false);
       }
-      case 'relic': modal = { kind: 'relic', id }; return render();
+      case 'relic':
+        if (tab === 'game' && (run.screen === 'fight' || ui.lastFight)) return openFightInspector(act, el, id);
+        modal = { kind: 'relic', id }; return render();
       case 'sanity': modal = { kind: 'sanity' }; return render();
       case 'close': return closeModal();
       case 'abandon': modal.confirm = true; return render();
@@ -4930,6 +4954,7 @@
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
       case 'start': ui.rules = null; ui.scoutMode = false; return beginFight(keyboard);
+      case 'arrange-unit': return arrangeUnit(id, keyboard);
       case 'lu': {
         const uid = lineupToggle(id);
         if (keyboard) { ui.kbd = true; ui.luCur = lineupCursorAt(lineupRows(), uid); }

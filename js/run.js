@@ -583,8 +583,8 @@
     if (g) g.silver = run.silver;
     return run.silver;
   }
-  /* A new piece joins the roster (and waits on the bench: the lineup changes only by your choosing). The roster has
-   * no limit (no caps: the owner's decision of 1 December 2026); only the field is capped (C.CAP). */
+  /* A new piece joins the roster and takes an open, eligible field slot; otherwise it waits on the bench.
+   * Existing field choices are never displaced. Only the field is capped, not the owned roster. */
   function addUnit(run, type) {
     const u = { uid: 'u' + run.nextUid++, type, name: C.unitName(type, rngOf(run)), kills: 0, quirks: [], joinedAct: run.act, fights: 0, trackSteps: 0 };
     if (run.startId === 'watch' && type === 'mine') {
@@ -592,6 +592,14 @@
       u.quirks.push(C.WATCH_TRAPS[n % C.WATCH_TRAPS.length]);
     }
     run.army.push(u);
+    if (run.mode === 'run' && run.screen !== 'fight' && Array.isArray(run.lineup)) {
+      const current = unitsOf(run, run.lineup), cap = fieldCap(run), wave = waveOf(run);
+      if (current.length < cap && (!wave || waveOk(u, wave) || current.filter(v => !waveOk(v, wave)).length < cap - wave.places)) {
+        const vacant = run.lineup.findIndex(uid => !run.army.some(v => v.uid === uid));
+        if (vacant >= 0) run.lineup[vacant] = u.uid;
+        else run.lineup.push(u.uid);
+      }
+    }
     return u;
   }
   function removeUnit(run, uid) { run.army = run.army.filter(u => u.uid !== uid); }
@@ -1398,7 +1406,7 @@
   /* The lineup offered at a fight: the last one you locked (run.lineup, the pieces still on the roster), at its size.
    * A place is filled only when one has fallen free (the first fight, or a lineup piece dismissed or lost), strongest
    * first by FIELD_ORDER; and when it fills one and the army owns a trap but the lineup holds none, the first trap
-   * goes in. New pieces wait on the bench. A lineup you locked
+   * goes in. New recruits are appended when an eligible place is open. A lineup you locked
    * without a trap is kept as you left it. */
   function defaultFielded(run) {
     const cap = fieldCap(run);
