@@ -65,3 +65,5 @@ Four smart-bot Grand Army descents at Terror 0 ended in defeat, two on Floor I a
 ## Verification
 
 The focused regression checks cover all six ordinary and elite floors, deployment fit, seeded composition independent of player changes, save migration and reloads, master signature pieces, mirror masters, Turncoats, relapse behavior, and reinforcement and resurrection costs. Tests that previously expected more enemy strength, a kept assassin or fewer enemies after leaving a slot empty now assert that the same room keeps the same composition. Rule tests that need a developed army supply the required pieces explicitly.
+
+The existing suite ran 830 cases. The first run passed 797, flagged 17 pre-overhaul assertions or fixtures, and skipped 16 browser cases. The 17 corrected cases passed together. All 16 browser cases passed separately against a local HTTP server with Playwright and system Chromium, using fallback fonts. The standalone HTML build also passed.

@@ -914,9 +914,8 @@ function shapeWorth(run, o) {
  *  - A piece, or a shaping of one (Teach, a promotion and its calling, Retrain, a refit), by a short rollout: the
  *    choice is made on a copy of the run, a probe fight of the floor is set up on the copy (an ordinary fight and
  *    the floor's master), and the best lineup the bot would field against the host it meets there is scored
- *    (bestLineup), against the same probes without the choice. So a stronger piece pays for the stronger horrors
- *    it brings, as the lineup step shows a player, and a piece that would sit on the bench adds only its worth as a
- *    reserve (cfg.rwBench of its fielding worth, while the roster has room).
+ *    (bestLineup), against the same probes without the choice. A piece that would sit on the bench adds its worth
+ *    as a reserve (cfg.rwBench of its fielding worth).
  *  - A relic or a provision by the tag scorer (relicWorth) times cfg.rwRelic.
  *  - Silver at cfg.rwSilver a coin for Take silver, and cfg.rwSpend a coin at the trader (silver kept to the end is
  *    worth nothing, so a coin in the hand is worth less than one passed up).
@@ -930,7 +929,7 @@ function probeWorth(run, cfg) {
   let tot = 0, n = 0;
   kinds.forEach((kind, i) => {
     const r = clone(run);
-    r.rngState = (Math.imul((run.act || 1) * 31 + (run.terror || 0), 7919) + 104729 * (i + 1)) >>> 0;
+    r.rngState0 = r.rngState = (Math.imul((run.act || 1) * 31 + (run.terror || 0), 7919) + 104729 * (i + 1)) >>> 0;
     r.pending = null; r.fight = null; r.mode = 'run';
     Run.setupFight(r, { kind, id: 'probe' });
     const b = bestLineup(r, cfg);

@@ -116,8 +116,8 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     assert.ok(await modal.isVisible());
     assert.ok(await page.locator('#screen').evaluate(el => el.inert));
     assert.equal(await modal.locator('.expedition-roster li').count(), C.STARTS.watch.units.length);
-    assert.equal(await modal.locator('.expedition-roster [aria-label="Bell Snare"]').count(), 3);
-    assert.equal(await modal.locator('.expedition-roster [aria-label="Drop Grate"]').count(), 3);
+    assert.equal(await modal.locator('.expedition-roster [aria-label="Bell Snare"]').count(), 1);
+    assert.equal(await modal.locator('.expedition-roster [aria-label="Drop Grate"]').count(), 1);
     assert.match(await modal.textContent(), /Draw the Wire/);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator(':focus').getAttribute('data-act'), 'expedition-details');
@@ -241,15 +241,16 @@ test('every fight opens in Arrange and combat starts from the arranged board', a
   } finally { await browser.close(); }
 });
 
-function fightRun(relics) {
+function fightRun(relics, ready = () => true) {
   for (let seed = 2; seed < 60; seed++) {
     const run = Run.newRun({ seed, start: 'grandarmy' });
     run.act = 3; run.newFloor = false;
+    if (relics.includes('deep_recon')) Run.addUnit(run, 'sapper');
     for (const id of relics) Run.giveRelic(run, id);
     run.map.rows[0][0].kind = 'fight';
     Run.enterNode(run, run.map.rows[0][0].id);
     Run.lockLineup(run);
-    if ((run.fight.game.eyes || []).length) return run;
+    if ((run.fight.game.eyes || []).length && ready(run.fight.game)) return run;
   }
   throw new Error('no Floor III fight with an Eye');
 }
@@ -302,7 +303,10 @@ test('a relic-heavy boss fight keeps ready actions close and the rest in an acce
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
   try {
     const run = Run.newRun({ seed: 11, start: 'grandarmy' });
+    Run.addUnit(run, 'sapper');
     run.act = 3;
+    run.bosses[3] = 'follower';
+    run.ordeals[3] = { id: 'lookingGlass', second: null, boss: 'follower' };
     run.map = Run.generateMap(run);
     const room = run.map.rows[0][0];
     room.kind = 'boss';
@@ -372,7 +376,7 @@ test('battle inspectors group relics and phone ranks without disclosing unfound 
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
   try {
     const Engine = require('../js/engine.js');
-    const run = fightRun(['salt_circle', 'salt_circle', 'twin_glass', 'deep_recon', 'engineers_kit']);
+    const run = fightRun(['salt_circle', 'salt_circle', 'twin_glass', 'deep_recon', 'engineers_kit'], g => g.armies.enemy.runner > 1);
     Run.beginFight(run);
     const g = run.fight.game;
     const runner = g.pieces.find(p => p.owner === 'enemy' && p.type === 'runner');
@@ -564,9 +568,11 @@ test('a press through an enemy clash selects a friendly piece once the turn retu
   try {
     const Engine = require('../js/engine.js');
     const run = Run.newRun({ seed: 24, start: 'grandarmy' });
+    Run.addUnit(run, 'seer');
     const entrance = run.map.rows[0][0];
     entrance.kind = 'fight';
     Run.enterNode(run, entrance.id);
+    run.fight.host.army = { warlord: 1, banner: 1 };
     Run.lockLineup(run);
     Run.beginFight(run);
     const g = run.fight.game;

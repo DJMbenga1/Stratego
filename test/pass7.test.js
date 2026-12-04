@@ -193,6 +193,7 @@ test('Human Wave adds two places for the low ranks, and Professional Army draws 
   Run.beginFight(small);
   assert.equal(small.fight.game.mods.player.armyWithdraw, 3);
   const wide = Run.newRun({ seed: 6, start: 'grandarmy' });
+  while (wide.army.length <= 10) Run.addUnit(wide, 'runner');
   Run.giveRelic(wide, 'professional_army');
   wide.act = 1; wide.newFloor = false; wide.map.rows[0][0].kind = 'fight';
   Run.enterNode(wide, wide.map.rows[0][0].id);

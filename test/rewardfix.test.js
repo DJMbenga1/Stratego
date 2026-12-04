@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const C = require('../js/content.js');
+const Engine = require('../js/engine.js');
 const Run = require('../js/run.js');
 
 const fresh = (seed, start, act) => { const r = Run.newRun({ seed, start: start || 'grandarmy' }); r.act = act || 1; r.newFloor = false; return r; };
@@ -31,7 +32,7 @@ test('no caps (1 Dec 2026): a promotion is never refused for an ability; it keep
   assert.ok(Run.promote(ga, rn.uid, false, 'sapper'));
   assert.deepEqual(rn.quirks, ['sense']);
   // The line of rank too: a Fleet 5 becomes a 6, a Giant-killer 4 a 5, by a track as well.
-  const five = ga.army.find(x => x.type === 'colonel'); five.quirks = ['fleet'];
+  const five = Run.addUnit(ga, 'colonel'); five.quirks = ['fleet'];
   assert.equal(Run.promoteWhy(five), null);
   const r5 = Run.promote(ga, five.uid, true);
   assert.equal(five.type, 'captain'); assert.deepEqual(five.quirks, ['fleet']); assert.deepEqual(r5.changed, []);
@@ -75,7 +76,7 @@ test('no caps (1 Dec 2026): a promotion is never refused for an ability; it keep
 });
 test('kinds: a calling keeps its kind, the line of rank does not, and the printed lines say so', () => {
   const dig = fresh(1, 'dig', 2);
-  const jackdaw = dig.army.find(x => x.type === 'seer');
+  const jackdaw = Run.addUnit(dig, 'seer');
   assert.deepEqual(Run.callingsOf(jackdaw, dig), ['sapper'], 'the line of rank goes up whatever its kind');
   const terrier = dig.army.find(x => x.type === 'runner');
   assert.equal(Run.promoteWhy(terrier, dig), 'An animal stays one: no calling of its kind is above it.');
@@ -89,7 +90,7 @@ test('kinds: a calling keeps its kind, the line of rank does not, and the printe
 test('Study after a camp Retrain offers abilities that fit the new role', () => {
   const ga = fresh(1, 'grandarmy', 2);
   ga.screen = 'camp'; ga.pending = {}; ga.sanity = 50;
-  const seer = ga.army.find(x => x.type === 'seer'); seer.quirks = [];
+  const seer = Run.addUnit(ga, 'seer'); seer.quirks = [];
   ga.pending.study = { [seer.uid]: ['quick', 'fleet'] };
   ga.pending.studyType = { [seer.uid]: 'seer' };
   assert.ok(Run.campRetrain(ga, seer.uid));
@@ -101,7 +102,7 @@ test('Study after a camp Retrain offers abilities that fit the new role', () => 
   assert.ok(Run.campStudy(ga, seer.uid, qs[0]));
   // A roll kept from before p.studyType (an older save) is rolled again once the role moved.
   const r = fresh(2, 'grandarmy', 2); r.screen = 'camp'; r.pending = {}; r.sanity = 50;
-  const s2 = r.army.find(x => x.type === 'seer'); s2.quirks = [];
+  const s2 = Run.addUnit(r, 'seer'); s2.quirks = [];
   r.pending.study = { [s2.uid]: ['quick', 'fleet'] };
   assert.ok(Run.campRetrain(r, s2.uid));
   assert.ok(Run.studyChoices(r, s2.uid).length > 0);
@@ -110,7 +111,7 @@ test('Study after a camp Retrain offers abilities that fit the new role', () => 
 test('the trader: Training a piece rolls its tutor choices again; the tutor teaches one lesson a piece a visit', () => {
   const ga = fresh(3, 'grandarmy', 2);
   ga.silver = 500; ga.screen = 'shop'; ga.pending = { units: [], relics: [], sold: [] };
-  const col = ga.army.find(x => x.type === 'colonel');
+  const col = Run.addUnit(ga, 'colonel');
   const qs = Run.studyChoices(ga, col.uid);
   assert.equal(qs.length, 2);
   assert.ok(Run.buy(ga, 'teach', col.uid, qs[0]));
@@ -160,11 +161,13 @@ test('the Floor VI master turns up no find for the Dig: the descent ends with no
 
 test('the Drill’s Retrain card leans toward the last lineup, as Teach and promotion do', () => {
   let fielded = 0, total = 0, even = 0, lean = 0;
-  for (let seed = 1; seed <= 400; seed++) {
+  for (let seed = 1; seed <= 1600; seed++) {
     const r = fresh(seed, 'grandarmy', 2);
+    Run.addUnit(r, 'seer');
     const re = r.army.filter(u => !Run.retrainWhy(r, u));
     if (re.length < 2) continue;
     r.lineup = [re[0].uid];
+    r.rngState = Engine.hashOf(seed, 'drill selection');
     const o = Run.drillOffer(r);
     if (!o || o.kind !== 'retrain') continue;
     total++; if (o.uid === re[0].uid) fielded++;

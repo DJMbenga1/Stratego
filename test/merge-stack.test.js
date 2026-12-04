@@ -129,7 +129,7 @@ test('the Binding keeps every copy of both pieces’ abilities, and a held tide-
 test('the Workshop: a second Boiler adds nothing and is refused; armour is fitted again as a copy', () => {
   const run = Run.newRun({ seed: 3, start: 'works' });
   run.act = 1; run.newFloor = false; run.screen = 'camp'; run.pending = {}; run.parts = 40;
-  const u = run.army.find(x => x.type === 'major');
+  const u = Run.addUnit(run, 'major');
   assert.equal(Run.fitWhy(run, u.uid, 'boiler'), null);
   Run.fit(run, u.uid, 'boiler');
   assert.ok(Run.fitWhy(run, u.uid, 'boiler'));

@@ -104,7 +104,7 @@ test('a probe prices the best lineup on a copy, never reads the run’s dice, an
   try { assert.equal(Players.probeWorth(run, {}), v); } finally { Run.unitStrength = keep.s; Run.hostBudget = keep.b; }
 });
 
-test('a rollout prices a piece or a shaping by the lineup it makes; a stronger piece pays for the horrors it brings', () => {
+test('a rollout prices a piece or a shaping by the lineup it makes; a stronger piece keeps its gain against a fixed host', () => {
   const run = fresh(8, 'grandarmy', 2);
   const base = Players.probeWorth(run, {});
   const fielded = run.army.find(u => u.type === 'major');
@@ -114,7 +114,7 @@ test('a rollout prices a piece or a shaping by the lineup it makes; a stronger p
   assert.ok(t1 > 0 && t2 > t1, `${t1} ${t2}`);
   // A piece's price is its lineup gain plus a reserve's worth; it is never the piece's worth alone.
   const cap = Players.rolloutGain(run, { kind: 'unit', type: 'captain', quirks: [] }, {}, base);
-  assert.ok(cap < Players.FIELD_WORTH.captain, 'the stronger host is paid for');
+  assert.ok(cap >= Players.FIELD_WORTH.captain, 'the recruit can fill a vacant place without strengthening the host');
   // A choice that cannot be made is worth nothing to take.
   assert.equal(Players.rolloutGain(run, { kind: 'teach', uid: 'nobody', q: 'steady' }, {}, base), -Infinity);
   // The copy is made, not the run.
@@ -149,10 +149,12 @@ test('the bot weighs every card and choice on one scale, logs the prices, and ta
 test('the bot takes a legendary when one is dealt, and passes a weaker Standing Order', () => {
   withStubs({ s_leg: { rarity: 'legendary', tags: ['tempo', 'elite'] }, o_a: { rarity: 'rare', tags: ['elite'], order: true }, o_b: { rarity: 'common', tags: ['probe'], order: true } }, () => {
     const run = fresh(11, 'dig', 3);
+    while (run.army.length < Run.fieldCap(run)) Run.addUnit(run, 'major');
     run.screen = 'reward';
     run.pending = { boss: true, options: [{ kind: 'relic', id: 'telescope', lane: 'relic' }, { kind: 'unit', type: 'runner', quirks: [], lane: 'recruit' }, { kind: 'relic', id: 's_leg', lane: 'relic' }] };
     assert.equal(bot().choices.reward(run, () => 0.5, {}), 2);
     const ord = fresh(12, 'dig', 3);
+    Run.addUnit(ord, 'seer');
     ord.relics = ord.relics.concat(['o_a']);
     ord.screen = 'reward';
     ord.pending = { options: [{ kind: 'relic', id: 'o_b', lane: 'relic' }, { kind: 'relic', id: 'telescope', lane: 'relic' }] };

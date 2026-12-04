@@ -183,7 +183,7 @@ test('Teach: two different abilities of tiers 1-2 that fit, one taken for good; 
     for (const q of qs) { assert.ok(tier(q) <= 2); assert.ok(C.QUIRKS[q].fits(u.type)); }
   }
   const run = fresh(2, 'grandarmy', 2);
-  const six = run.army.find(x => x.type === 'captain');
+  const six = Run.addUnit(run, 'captain');
   six.quirks = ['steady', 'wary'];
   assert.equal(Run.teachWhy(run, six), null, 'no limit: a 6 with two may learn a third');
   six.quirks = ['steady'];
@@ -222,9 +222,9 @@ test('callings: a 1 rises to either 2, a runner to a 3, within its kind; a track
   const kennel = fresh(1, 'kennel', 2);
   assert.deepEqual(Run.callingsOf(kennel.army.find(x => x.type === 'martyr'), kennel), ['runner']);
   const works = fresh(1, 'works', 2);
-  assert.deepEqual(Run.callingsOf(works.army.find(x => x.type === 'martyr'), works), []);
+  assert.deepEqual(Run.callingsOf(Run.addUnit(works, 'martyr'), works), []);
   // The Drill card's promotion asks which calling, one button each.
-  const r = fresh(9, 'grandarmy', 2), a = r.army.find(x => x.type === 'martyr');
+  const r = fresh(9, 'grandarmy', 2), a = Run.addUnit(r, 'martyr');
   r.screen = 'reward'; r.pending = { options: [{ kind: 'promote', uid: a.uid, choices: [{ to: 'runner' }, { to: 'seer' }], lane: 'drill' }] };
   assert.match(Run.chooseReward(r, 0, 0), /now a/);
   assert.equal(a.type, 'runner');
@@ -232,13 +232,13 @@ test('callings: a 1 rises to either 2, a runner to a 3, within its kind; a track
 
 test('Retrain: sideways within a rank, keeping its abilities (none holds it back); animals and machines stay their kind', () => {
   const run = fresh(5, 'grandarmy', 2);
-  const seer = run.army.find(x => x.type === 'seer');
+  const seer = Run.addUnit(run, 'seer');
   seer.quirks = ['wary'];
   assert.equal(Run.retrainWhy(run, seer), null);
   assert.ok(Run.retrain(run, seer.uid));
   assert.equal(seer.type, 'runner');
   assert.deepEqual(seer.quirks, ['wary']);
-  const s2 = run.army.find(x => x.type === 'seer') || Run.addUnit(run, 'seer');
+  const s2 = Run.addUnit(run, 'seer');
   s2.quirks = ['fleet'];
   assert.equal(Run.retrainWhy(run, s2), null, 'a Fleet seer may become a runner');
   assert.match(Run.retrainWhy(run, run.army.find(x => x.type === 'major')), /Only a 2 or a 1/);
@@ -258,7 +258,7 @@ test('camp: Study teaches one of two stable choices and ends the night; Retrain 
   assert.equal(qs.length, 2);
   assert.deepEqual(Run.studyChoices(run, maj.uid), qs, 'asking again shows the same two');
   // Retrain first: the night stays.
-  const sanity = run.sanity, seer = run.army.find(x => x.type === 'seer');
+  const sanity = run.sanity, seer = Run.addUnit(run, 'seer');
   assert.match(Run.campRetrain(run, seer.uid), /retrains/);
   assert.equal(run.sanity, sanity - C.SANITY.retrain);
   assert.equal(run.screen, 'camp');
@@ -269,10 +269,10 @@ test('camp: Study teaches one of two stable choices and ends the night; Retrain 
   assert.equal(run.screen, 'map');
   // Retrain wants the sanity.
   const r2 = fresh(6, 'grandarmy', 2); r2.screen = 'camp'; r2.pending = {}; r2.sanity = C.SANITY.retrain - 1;
-  assert.match(Run.campRetrainWhy(r2, r2.army.find(x => x.type === 'seer').uid), /sanity/);
+  assert.match(Run.campRetrainWhy(r2, Run.addUnit(r2, 'seer').uid), /sanity/);
   // Train takes a calling.
   const r3 = fresh(6, 'grandarmy', 2); r3.screen = 'camp'; r3.pending = {};
-  const one = r3.army.find(x => x.type === 'martyr');
+  const one = Run.addUnit(r3, 'martyr');
   assert.match(Run.campTrain(r3, one.uid, 'seer'), /now a/);
   assert.equal(one.type, 'seer');
 });

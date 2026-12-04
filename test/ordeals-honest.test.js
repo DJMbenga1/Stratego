@@ -45,6 +45,7 @@ function ordealFight(id, party, layout, seed) {
   for (const t of ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin']) Run.addUnit(run, t);
   run.pos = run.map.rows[2][0].id; Run.enterNode(run, run.map.rows[3][0].id);
   run.fight.board = layout;
+  if (party.crowded) run.fight.lineup = ['runner', 'captain', 'major', 'mine'].map(type => run.army.find(u => u.type === type).uid);
   Run.lockLineup(run);
   const g = run.fight.game;
   // Old Habits: half your pieces stand where their ranks stood "last fight" (s.oldSetup, in no view).
@@ -56,6 +57,13 @@ function ordealFight(id, party, layout, seed) {
     if (faces.length && rng() < 0.4) Engine.setMask(g, p.id, faces[Math.floor(rng() * faces.length)]);
   }
   Run.beginFight(run);
+  if (party.crowded) {
+    // Box in the unfrozen runner. The other ranks have raw moves, so the first turn must give way.
+    const positions = { runner: [7, 7], mine: [6, 7], banner: [7, 6], captain: [6, 0], major: [6, 2] };
+    for (const p of g.pieces.filter(p => p.owner === 'player')) [p.r, p.c] = positions[p.type];
+    g.memo.player.frost = { now: [6, 4], next: [4, 2] };
+    assert.ok(Engine.gatesLapse(g, 'player'));
+  }
   return { run, g, rng };
 }
 
@@ -107,7 +115,7 @@ function play(id, party, layout, seed, plies) {
   for (let i = 0; i < plies && g.phase === 'battle'; i++) {
     const side = g.turn;
     // A free action the side's view offers, now and then (Forward!, Sleight, a trade, Shell Game, Steel...).
-    if (rng() < 0.3) {
+    if ((!party.crowded || i > 0) && rng() < 0.3) {
       const v = Engine.viewFor(g, side);
       const ids = Object.keys(Engine.ACTIONS).filter(k => Engine.ACTIONS[k].kind === 'free' && Engine.canAction(g, side, k));
       if (ids.length) {
@@ -163,9 +171,6 @@ for (const id of Object.keys(ORDS)) {
 }
 
 test('ordeal honesty: the give-way in a real fight (the Pinning, a crowded back row) writes only true facts and never ends a fight stuck', () => {
-  // Seeds searched for fights where the gates give way at least once: every give-way is checked by play().
-  let lapses = 0;
-  for (let seed = 1; seed <= 12 && lapses < 1; seed++) for (const layout of C.ACTS[5].boards) lapses += play('pinning', PARTIES[seed % 4], layout, 500 + seed, 120).lapses;
-  if (process.env.ORDEAL_TELL) console.log('pinning give-ways', lapses);
-  assert.ok(lapses >= 1, 'a give-way was played through');
+  const r = play('pinning', { start: 'grandarmy', crowded: true }, C.ACTS[5].boards[0], 501, 20);
+  assert.ok(r.lapses >= 1, 'a give-way was played through');
 });

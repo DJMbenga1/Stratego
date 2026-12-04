@@ -490,7 +490,7 @@ test('the bot keeps the better find, buys from the shelf, and a descent with fin
   const run = fresh(81, 'dig', 3);
   run.screen = 'find'; run.pending = { find: ['soft_shoes', 'captured_orders'], then: { options: [] } };
   const i = bot.choices.find(run, () => 0.5);
-  assert.equal(i, relicWorth('captured_orders', run) >= relicWorth('soft_shoes', run) ? 1 : 0);
+  assert.equal(i, relicWorth('captured_orders', run) > relicWorth('soft_shoes', run) ? 1 : 0);
   // The shelf: with silver to spare it buys a provision worth having.
   const sh = fresh(82, 'grandarmy', 3);
   Run.openShop(sh);

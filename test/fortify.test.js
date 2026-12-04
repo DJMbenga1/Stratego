@@ -547,7 +547,7 @@ test('the bot uses them: it fortifies by the horrors’ own rule, runs its traps
   for (const id of ['engineers_kit', 'salt_circle', 'walking_wards']) assert.ok(Players.relicWorth(id) > 0, id);
   let fortify = 0, trapMoves = 0;
   for (let i = 0; i < 2; i++) {
-    const r = Sim.playFloorFight(950 + i, 3, 'smart', { samples: 1, depth: 2, width: 3, relics: ['engineers_kit', 'salt_circle', 'walking_wards'] });
+    const r = Sim.playFloorFight(950 + i, 3, 'smart', { samples: 1, depth: 2, width: 3, extra: ['mine', 'mine'], relics: ['engineers_kit', 'salt_circle', 'walking_wards'] });
     assert.equal(r.illegal, 0);
     assert.ok(r.weighs.includes('fortify'));
     fortify += (r.actions && r.actions.fortify) || 0;

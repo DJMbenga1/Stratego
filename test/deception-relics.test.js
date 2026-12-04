@@ -521,7 +521,7 @@ test('the bot plays the three: its worth and needs, and forced-hold fights with 
   assert.deepEqual(Players.RELIC_NEEDS.covered_pit, ['mine']);
   let shell = 0;
   for (let i = 0; i < 3; i++) {
-    const r = Sim.playFloorFight(820 + i, 3, 'smart', { samples: 1, depth: 2, width: 3, start: 'burglars', boss: 'vigil', relics: ['covered_pit', 'elastic_defense', 'shell_game'] });
+    const r = Sim.playFloorFight(820 + i, 3, 'smart', { search: 0, start: 'burglars', boss: 'vigil', extra: ['mine'], relics: ['covered_pit', 'elastic_defense', 'shell_game'] });
     assert.equal(r.illegal, 0);
     for (const k of ['coveredPit|player', 'elasticDefense|player', 'trade|player']) assert.ok(r.held.includes(k), k);
     shell += (r.fired && r.fired['shellGame|player']) || 0;

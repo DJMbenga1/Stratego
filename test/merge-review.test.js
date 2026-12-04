@@ -151,7 +151,9 @@ test('an action button’s hover card shows one card a stacked relic, with its c
     await page.click('[data-act="start"]');
     await page.waitForTimeout(250);
     for (const [act, name, line] of [['trade', 'Counterintelligence x2', 'Twice a fight'], ['survey', 'Deep Reconnaissance x2', 'Twice a fight']]) {
-      await page.hover(`[data-act="${act}"]`);
+      const button = page.locator(`[data-act="${act}"]`);
+      if (!(await button.isVisible())) await page.locator('[data-act="fight-actions"]').click();
+      await button.hover();
       // The card comes after the hover delay; wait for this button's (a card shown before may still be up).
       await page.waitForFunction(nm => { const e = document.getElementById('tooltip'); return e && !e.hidden && e.textContent.indexOf(nm) >= 0; }, name, { timeout: 3000 });
       const html = await page.$eval('#tooltip', e => e.innerHTML);
