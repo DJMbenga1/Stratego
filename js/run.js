@@ -80,6 +80,9 @@
       p.quirks = quirks(p.quirks);
       if (g.phase === 'deploy' && p.owner === 'player' && kits.has(p.unit) && !C.watchTrap(p)) p.quirks.push(kits.get(p.unit));
     }
+    if (Array.isArray(g?.reserveRoster)) g.reserveRoster = g.reserveRoster
+      .filter(p => p && INFO[p.type]?.mover && run.army.some(u => u.uid === p.unit))
+      .map(p => ({ ...p, quirks: quirks(p.quirks) }));
     if (g?.memo?.player?.wire && run.startId === 'watch') {
       const { a, b } = g.memo.player.wire;
       for (const id of [a, b]) {
@@ -662,7 +665,7 @@
   }
   // Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
   // belong to one expedition (party), or wait for VARIETY's Nerve (nerve). Holding it never keeps it back.
-  const relicOpen = (run, R) => (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE);
+  const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE);
   // Copies of a relic held for the offer fade: those in run.relics, and one for a doctrine that gives it already.
   const heldCopies = (run, id) => relicCount(run, id) + doctrineGives(run, C.RELICS[id]);
   // Whether another copy of a relic would change nothing: its effective count is at its stack.max (docs/STACKING.md 4.4).
@@ -813,6 +816,11 @@
     return changed;
   }
   function becomes(run, u, to) {
+    if (INFO[to].rank > INFO[u.type].rank) {
+      if (run.stats) run.stats.promotions = (run.stats.promotions || 0) + 1;
+      const discount = effects(run).run.quartermaster || 0;
+      if (discount) run.recruitDiscount = Math.min(Engine.MANY, (run.recruitDiscount || 0) + 5 * discount);
+    }
     const from = u.type, changed = keepAbilities(run, u, to);
     u.type = to;
     u.name = C.unitName(to);   // a piece is called by its role
@@ -1644,6 +1652,16 @@
     const f = run.fight;
     f.bench = run.army.filter(u => f.lineup.indexOf(u.uid) < 0).map(u => u.uid);
   }
+  function setReserveLead(run, uid) {
+    if (!inLineup(run)) return false;
+    const unit = run.army.find(u => u.uid === uid);
+    if (uid && (!unit || !run.fight.bench.includes(uid) || !INFO[unit.type]?.mover || relapses(run, unit))) return false;
+    run.reserveLead = uid || null;
+    const roster = run.fight.game?.reserveRoster;
+    if (roster) roster.sort((a, b) => Number(b.unit === run.reserveLead) - Number(a.unit === run.reserveLead)
+      || run.army.findIndex(u => u.uid === a.unit) - run.army.findIndex(u => u.uid === b.unit));
+    return true;
+  }
   /* Why a bench piece cannot join the lineup now, or null. */
   function benchAddWhy(run, uid) {
     if (!inLineup(run)) return 'The lineup is locked.';
@@ -1725,6 +1743,7 @@
       specialists: run.army.filter(u => u.specialist).length,
       abilities: run.army.reduce((sum, u) => sum + u.quirks.filter(q => !C.QUIRKS[q]?.curse && !C.WATCH_TRAPS.includes(q)).length, 0),
       relics: run.relics.length,
+      promotions: run.stats?.promotions,
     };
   }
   /* The fight's game for a lineup and the host it meets, with no piece on it yet. */
@@ -1780,6 +1799,23 @@
     units = initial;
     // Lock composition bonuses to pieces that actually start on the board. The relic stack
     // already includes the Twin Glass, and the existing action and placement rules enforce their own limits.
+    if (run.army.some(u => u.quirks.includes('standardBearer'))) pmods.hasStandardBearer = true;
+    if (run.army.some(u => u.quirks.includes('wakeStep') || u.quirks.includes('livingMine'))) pmods.specialistStep = true;
+    if (pmods.steam && run.army.some(u => u.quirks.includes('flywheel'))) pmods.hasFlywheel = true;
+    if (pmods.peoplesArmy) {
+      const infantry = units.filter(u => INFO[u.type].mover && INFO[u.type].rank <= 2).length;
+      pmods.peoplesSteps = Math.min(Engine.MANY, pmods.peoplesArmy * Math.floor(infantry / 3));
+    }
+    if (pmods.officersCommission) {
+      const officers = units.filter(u => INFO[u.type].rank === 6).length;
+      pmods.commissionOrders = Math.min(Engine.MANY, pmods.officersCommission * officers);
+      pmods.forward = Math.min(Engine.MANY, Engine.copies(pmods, 'forward') + pmods.commissionOrders);
+    }
+    if (pmods.blackCompany) {
+      const assassins = units.filter(u => u.type === 'assassin').length;
+      pmods.companyMasks = Math.min(Engine.MANY, pmods.blackCompany * assassins);
+      pmods.masks = Math.min(Engine.MANY, Engine.copies(pmods, 'masks') + pmods.companyMasks);
+    }
     if (pmods.engineersUnion) {
       const sappers = units.filter(u => u.type === 'sapper').length;
       pmods.unionFortify = Math.min(Engine.MANY, pmods.engineersUnion * sappers);
@@ -1832,6 +1868,12 @@
     // Turncoats (docs/ORDEALS.md 3.20): which of yours the host holds (lockLineup names their pieces); in no view.
     if ((f.ordeals || []).some(o => o && o.id === 'turncoats')) {
       g.turned = { list: turncoatsNow(run, fielded, f.ordeals).map(u => ({ uid: u.uid, type: u.type })), ids: {} };
+    }
+    if (pmods.reserveBattalion || pmods.secondLine || pmods.emergencyCommission || pmods.finalMuster) {
+      const unavailable = new Set(fielded.concat((g.turned?.list || []).map(u => u.uid)));
+      g.reserveRoster = run.army.filter(u => !unavailable.has(u.uid) && INFO[u.type].mover)
+        .sort((a, b) => Number(b.uid === run.reserveLead) - Number(a.uid === run.reserveLead))
+        .map(u => ({ unit: u.uid, type: u.type, quirks: u.quirks.slice() }));
     }
     return g;
   }
@@ -2236,6 +2278,28 @@
         reward('duelPurse', duel);
         reward('scavenger', scavenged);
         if (duel || scavenged) silver(run, duel + scavenged);
+        const targetRank = INFO[ev.attack.defType].rank;
+        if (fx.officersWager && targetRank > INFO[ev.type].rank && catalogThreshold(run, 'wager', 1, 3)) {
+          const unit = run.army.find(u => u.uid === attacker.unit);
+          if (unit) for (let n = 0; n < fx.officersWager; n++) {
+            const q = rollAbility(run, unit.type, unit.quirks, 1, 3, null, true);
+            if (!q) break;
+            unit.quirks.push(q);
+            ev.fired.push({ rule: 'officersWager', side: 'player', ids: [attacker.id], data: { q }, seen: 'owner' });
+          }
+        }
+        if (fx.salvagersPact && ev.attack.defType === 'mine') {
+          oweCatalog(run, 'engineer', fx.salvagersPact * catalogThreshold(run, 'salvager', 1, 6));
+        }
+        if (ev.type === 'assassin' && targetRank > 1) {
+          if (fx.executionersContract) oweCatalog(run, 'assassin', fx.executionersContract * catalogThreshold(run, 'assassin', 1, 5));
+          if (fx.gildedBlade) {
+            run.bladeKills = (run.bladeKills || 0) + 1;
+            const bounty = Math.min(Engine.MANY, run.bladeKills * 3 * fx.gildedBlade);
+            silver(run, bounty);
+            reward('gildedBlade', bounty);
+          }
+        }
       }
     }
     tally(run, ev.fired);
@@ -2407,6 +2471,18 @@
     pm.clearedAisle = true;
     g.deployChoices.player = g.deployChoices.player.filter(choice => choice.id !== 'scout');
     return { side: 'player', action: 'rite', fired: [{ rule: 'clearedAisle', side: 'player', ids: [], data: {}, seen: 'all' }], reveals: [], notes: [] };
+  }
+
+  function catalogThreshold(run, key, added, threshold) {
+    const tally = run.catalogTally ||= {};
+    const count = (tally[key] || 0) + added;
+    tally[key] = count % threshold;
+    return Math.floor(count / threshold);
+  }
+  function oweCatalog(run, key, amount) {
+    if (!amount) return;
+    const owed = run.catalogOwed ||= {};
+    owed[key] = Math.min(Engine.MANY, (owed[key] || 0) + amount);
   }
 
   function useAction(run, id, target) {
@@ -2868,12 +2944,20 @@
           }
         }
       }
+      if (fx.run.namelessArmy && g.pieces.filter(p => p.owner === 'player' && p.alive && INFO[p.type].mover && !p.revealed && !p.everRevealed).length >= 3) {
+        const deception = [...new Set(run.relics)].filter(id => id !== 'nameless_army' && C.RELICS[id]?.tags?.includes('deceive') && !C.RELICS[id].evolution);
+        for (let i = 0; i < fx.run.namelessArmy && deception.length; i++) giveRelic(run, deception[Math.floor(rand(run) * deception.length)]);
+      }
       if (f.kind === 'boss' && run.haunts) run.haunts--;
       if (run.startId === 'asylum') summary.admissions = g.pieces.filter(p =>
         p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => ({ id: p.id, type: p.type }));
       const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
       const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
-      silver(run, total); summary.silver = total;
+      const flawless = !Object.values(g.falls.player).some(Boolean) ? 12 * (fx.run.perfectExpedition || 0) : 0;
+      const hunt = g.reason === 'movers' ? 18 * (fx.run.grandHunt || 0) : 0;
+      const credit = run.victoryCredit || 0;
+      summary.silver = total + flawless + hunt + credit + (g.memo.player?.catalogBattle?.silver || 0);
+      silver(run, summary.silver);
       // A master's fall gives back C.SANITY.bossWin, or bossSleep when it is destroyed before its wake fired (docs/SANITY.md
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
       let heal = f.kind === 'boss' ? (f.wake && !g.awake ? C.SANITY.bossSleep : C.SANITY.bossWin) : 0;
@@ -3198,6 +3282,10 @@
         card = unitOffers(run, 1, 0, pool)[0];
       }
       const ability = (min, max) => rollAbility(run, card.type, card.quirks, min, max, null, true);
+      if (i === 0 && theme?.abilities && !card.quirks.some(q => theme.abilities.includes(q))) {
+        const fit = theme.abilities.filter(q => C.QUIRKS[q].fits(card.type));
+        if (fit.length) card.quirks.push(fit[Math.floor(rand(run) * fit.length)]);
+      }
       const common = () => ability(1, 1);
       const add = q => { if (q) card.quirks.push(q); };
       if (rarity === 'common') {
@@ -3276,6 +3364,10 @@
       const id = relicDraw(run, 'master3', { rarity: legendary ? 'legendary' : 'rare', keepShare: legendary, affinity: true });
       const other = relicDraw(run, 'master1', { not: id ? [id] : [], affinity: true });
       for (const relic of [id, other]) if (relic) cards.push({ kind: 'relic', id: relic, lane: 'relic' });
+      if (run.act >= 3 && relicCount(run, 'silver_dagger') && !run.relics.some(r => C.RELICS[r]?.evolution === 'silver_dagger') &&
+          Engine.hashOf(run.rngState0, 'Dynamite evolution', run.act, run.pos) % 3 === 0) {
+        for (const id of ['red_fuse', 'black_powder']) cards.push({ kind: 'relic', id, lane: 'relic' });
+      }
     } else if (kind === 'elite' || rand(run) < C.ORDINARY_SPOILS_CHANCE) {
       const id = relicDraw(run, kind === 'elite' ? 'elite' : 'lane', { affinity: true });
       if (id) cards.push({ kind: 'relic', id, lane: 'relic' });
@@ -3371,8 +3463,44 @@
     }
     if (pend.draft && pend.spoils?.length) {
       run.pending = { options: pend.spoils, boss: pend.boss, elite: pend.elite, victorySpoils: true };
-    } else afterReward(run);
+    } else if (!nextCatalogReward(run, pend)) afterReward(run);
     return text;
+  }
+  function nextCatalogReward(run, pend) {
+    const owed = run.catalogOwed;
+    if (!owed) return false;
+    const kind = ['assassin', 'specialist', 'engineer', 'relic', 'market'].find(key => owed[key] > 0);
+    if (!kind) return false;
+    owed[kind]--;
+    let options, title;
+    if (kind === 'assassin') {
+      options = recruitDraft(run, 'room', 'smugglers');
+      if (!options.some(o => o.type === 'assassin')) options[0] = { ...newcomer(run, 'assassin', ABILITY_CHANCE.reward), kind: 'unit', lane: 'recruit' };
+      title = 'The Executioner’s Contract';
+    } else if (kind === 'specialist') {
+      options = Array.from({ length: 3 }, () => ({ ...specialistOffer(run), lane: 'recruit' }));
+      title = 'The Mercenary’s Charter';
+    } else {
+      options = [];
+      const engineering = kind === 'engineer';
+      title = engineering ? 'The Salvager’s Pact' : kind === 'market' ? 'The Black Market' : 'The Benefactor';
+      for (let i = 0; i < 2; i++) {
+        const not = options.map(o => o.id);
+        let id;
+        if (engineering) {
+          const pool = Object.keys(C.RELICS).filter(id => {
+            const r = C.RELICS[id];
+            return r.tags?.includes('engineer') && ['common', 'uncommon', 'rare'].includes(r.rarity) &&
+              relicOpen(run, r) && relicWeight(run, id) > 0 && !not.includes(id);
+          });
+          id = pool[Math.floor(rand(run) * pool.length)];
+        } else id = relicDraw(run, 'lane', { not, ...(kind === 'market' ? { rarity: 'rare' } : {}) });
+        if (id) options.push({ kind: 'relic', id, lane: 'relic' });
+      }
+    }
+    run.pending = { options, boss: pend.boss, elite: pend.elite, catalogTitle: title,
+      draft: kind === 'assassin' || kind === 'specialist' };
+    return true;
   }
   function afterReward(run) {
     const wasBoss = run.pending && run.pending.boss;
@@ -3534,6 +3662,8 @@
     return stock;
   }
   function openShop(run) {
+    const credit = effects(run).run.lettersOfCredit || 0;
+    if (credit) run.victoryCredit = Math.min(Engine.MANY, (run.victoryCredit || 0) + 2 * credit);
     const seen = (run.raresOffered || []).slice();
     const offers = shopOffers(run);
     run.pending = pickShopStock(run, offers, rngOf(run));
@@ -3612,16 +3742,28 @@
     if (!p.study[uid] || (p.studyType[uid] && p.studyType[uid] !== u.type)) { p.study[uid] = teachChoices(run, u); p.studyType[uid] = u.type; }
     return p.study[uid].filter(q => !gainWhy(u.type, u.quirks, q, abilityMultOf(run)));
   }
+  const recruitPrice = (run, o) => Math.max(1, o.price - (run.recruitDiscount || 0));
+  function traderSpend(run, price) {
+    const copies = effects(run).run.benefactor || 0;
+    if (copies) oweCatalog(run, 'relic', copies * catalogThreshold(run, 'benefactor', price, 100));
+    silver(run, -price);
+  }
   function buy(run, what, arg, choice) {
     const p = run.pending;
     let price, text;
     if (what === 'unit' || what === 'relic' || what === 'provision') {
       const o = (what === 'unit' ? p.units : what === 'relic' ? p.relics : p.provisions || [])[arg];
       if (!o || p.sold.indexOf(what + arg) >= 0 || offerWhy(run, o)) return null;
-      price = o.price;
+      price = what === 'unit' ? recruitPrice(run, o) : o.price;
       if (run.silver < price) return null;
       const heal = what === 'relic' && !p.sold.some(id => id.startsWith('relic')) ? effects(run).run.relicPurchaseHeal || 0 : 0;
-      silver(run, -price); p.sold.push(what + arg);
+      traderSpend(run, price);
+      p.sold.push(what + arg);
+      if (what === 'unit') {
+        run.recruitDiscount = 0;
+        const charter = effects(run).run.mercenaryCharter || 0;
+        if (charter) oweCatalog(run, 'specialist', charter * catalogThreshold(run, 'mercenary', 1, 3));
+      }
       const offer = takeOffer(run, o);
       if (!heal) return offer;
       const before = run.sanity;
@@ -3642,12 +3784,13 @@
       u.quirks.splice(i, 1);
       text = u.quirks.indexOf('marked') < 0 ? `Your ${C.label('player', u.type)} is no longer watched.` : `One Mark is lifted from your ${C.label('player', u.type)}; the house still watches it.`;
     }
-    silver(run, -price);
+    traderSpend(run, price);
     return text;
   }
   /* The fence (the Burglars): at the trader, a relic you hold sells for half its price. */
   function sellPrice(id) { const R = C.RELICS[id]; const pr = R && R.price; return Math.max(5, Math.round((Array.isArray(pr) ? pr[0] : pr || 20) / 2)); }
   function sellWhy(run, id) {
+    if (C.RELICS[id]?.evolution) return 'An evolution stays with the descent.';
     if (!effects(run).run.fence) return 'Only the Burglars fence relics.';
     if (run.screen !== 'shop') return 'Only at the trader.';
     if (run.relics.indexOf(id) < 0) return 'Not held.';
@@ -3657,7 +3800,9 @@
   function sell(run, id) {
     if (sellWhy(run, id)) return null;
     const i = run.relics.indexOf(id);
+    const market = effects(run).run.blackMarket || 0;
     run.relics.splice(i, 1);
+    if (market) oweCatalog(run, 'market', market * catalogThreshold(run, 'market', 1, 3));
     const n = sellPrice(id);
     silver(run, n);
     return `The trader takes ${C.RELICS[id] ? C.RELICS[id].name : 'it'} for ${n} silver.`;
@@ -3717,7 +3862,12 @@
    * any piece that moves: a rank, armour (Steady), gears (Light-footed) or plating (Ironclad). */
   const FITTINGS = { rank: { cost: 4, name: 'Rank', text: 'a rank higher, up to 7' }, armour: { cost: 3, name: 'Armour', q: 'steady', text: 'wins tied fights' },
     gears: { cost: 3, name: 'Gears', q: 'quick', text: 'moves two squares' }, plating: { cost: 6, name: 'Plating', q: 'iron', text: 'Ironclad: only a higher rank destroys it' },
-    boiler: { cost: 5, name: 'Boiler', q: 'boiler', text: 'an engine: no 1 or martyr takes it, it rests and builds steam' } };
+    boiler: { cost: 5, name: 'Boiler', q: 'boiler', text: 'an engine: no 1 or martyr takes it, it rests and builds steam' },
+    condenser: { cost: 4, name: 'Condenser', q: 'condenser', text: C.QUIRKS.condenser.text },
+    transmission: { cost: 4, name: 'Transmission', q: 'steamTransmission', text: C.QUIRKS.steamTransmission.text },
+    flywheel: { cost: 5, name: 'Flywheel', q: 'flywheel', text: C.QUIRKS.flywheel.text },
+    boilerAttachment: { cost: 5, name: 'Boiler Attachment', q: 'boilerAttachment', text: C.QUIRKS.boilerAttachment.text },
+  };
   function fitWhy(run, uid, what) {
     const F = FITTINGS[what];
     if (!F) return 'No such fitting.';
@@ -3729,7 +3879,9 @@
     if ((run.parts || 0) < F.cost) return `Needs ${F.cost} parts`;
     // The Works' rank fitting goes up to 7: a 6 becomes its Walking Engine.
     if (what === 'rank') return C.PROMOTE[u.type] ? null : 'It can rise no higher this way.';
-    if (what === 'boiler') return Engine.isEngine(C.STARTS[run.startId].mods, u.type, u.quirks) ? 'It is an engine already.' : null;
+    const engine = Engine.isEngine(C.STARTS[run.startId].mods, u.type, u.quirks);
+    if (what === 'boiler') return engine ? 'It is an engine already.' : null;
+    if (['condenser', 'transmission', 'flywheel', 'boilerAttachment'].includes(what) && !engine) return 'Fit a Boiler first.';
     return gainWhy(u.type, u.quirks, F.q, abilityMultOf(run));
   }
   function fit(run, uid, what) {
@@ -3913,6 +4065,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo,
-    fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, TRAP_FITTINGS, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, TRAP_FITTINGS, trapFitWhy, trapFit, VETERAN_AT,
   };
 });

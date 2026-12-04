@@ -767,9 +767,12 @@ const RELIC_NEEDS = {
   false_colors: ['mine'], covered_pit: ['mine'],
   deep_recon: ['sapper'], scout_report: ['runner'], last_dispatch: ['runner'],
   engineers_kit: ['sapper'], engineers_union: ['sapper'], walking_wards: ['mine'], iron_foundry: ['mine'],
+  peoples_army: ['runner', 'seer', 'assassin', 'martyr'], officers_commission: ['captain'],
+  black_company: ['assassin'], fourth_regiment: ['major'], the_opening: ['sapper'],
+  executioners_contract: ['assassin'], gilded_blade: ['assassin'], anatomical_studies: ['assassin'],
 };
 // How many of RELIC_NEEDS' kinds a rule wants to fire as often as its tags promise, and what each one short costs.
-const RELIC_MIN = { covered_pit: 2, iron_foundry: 3 };
+const RELIC_MIN = { covered_pit: 2, iron_foundry: 3, peoples_army: 3, fourth_regiment: 3 };
 const RELIC_SHORT = 1.5;
 // How much of a link (a relic id, 'u:' a kind, 'q:' an ability, 'p:' an expedition) the run holds: a count.
 function linkHeld(run, link) {
@@ -1069,8 +1072,9 @@ const smartChoices = {
     for (let pass = 0; pass < 6; pass++) {
       const items = [], base = probeWorth(run, cfg);
       p.units.forEach((o, i) => {
-        if (p.sold.indexOf('unit' + i) >= 0 || run.silver < o.price) return;
-        items.push({ kind: 'unit', i, v: rolloutGain(run, o, cfg, base), cost: o.price });
+        const cost = Run.recruitPrice(run, o);
+        if (p.sold.indexOf('unit' + i) >= 0 || run.silver < cost) return;
+        items.push({ kind: 'unit', i, v: rolloutGain(run, o, cfg, base), cost });
       });
       p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run) * rw(cfg, 'rwRelic'), cost: o.price }); });
       (p.provisions || []).forEach((o, i) => {
@@ -1259,6 +1263,23 @@ function makePlayer(kind, cfg) {
       const turnKey = (g.moves && g.moves.player) || 0;
       if (!this.traded || this.traded.on !== turnKey || this.traded.g !== g) this.traded = { on: turnKey, g, srcs: [] };
       const traded = this.traded.srcs;
+      // One free catalog step per turn. Advance only into an open square that is clear of adjacent horrors.
+      if (acts && cfg.catalog !== false && !traded.includes('catalogStep') &&
+          (g.mods.player.peoplesSteps || g.mods.player.specialistStep || g.mods.player.hasFlywheel || g.mods.player.ruthlessPursuit)) {
+        const view = Engine.viewFor(g, 'player');
+        for (const id of ['ruthlessPursuit', 'specialistStep', 'flywheel', 'peoplesArmy']) {
+          if (!Engine.actionHeld(view, 'player', id) || !Engine.ACTIONS[id].canUse(view, 'player')) continue;
+          const target = Engine.ACTIONS[id].targets(view, 'player').find(t => {
+            const p = Engine.byId(view, t.by);
+            return t.r < p.r && view.pieces.every(q => q.owner === 'player' || !q.alive ||
+              Math.abs(q.r - t.r) + Math.abs(q.c - t.c) > 1);
+          });
+          if (target) { traded.push('catalogStep'); return { action: { id, target } }; }
+        }
+      }
+      if (acts && cfg.catalog !== false && g.mods.player.redCatalogue && Engine.canAction(g, 'player', 'redCatalogue')) {
+        return { action: { id: 'redCatalogue', target: null } };
+      }
       if (canTrade && (!ruleOnly || ruleOnly.length)) {
         const a = AI.chooseTrade(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, only: ruleOnly || undefined, traded });
         if (a) { traded.push(a.target.src); return { action: a }; }

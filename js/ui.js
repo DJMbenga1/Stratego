@@ -874,8 +874,12 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize'];
+  const SIGS = ['peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize'];
   const SIG_HINT = {
+    specialistStep: ['Choose a specialist who has banked a step.', 'Choose a lit square for a free step.'],
+    flywheel: ['Choose an engine with steam.', 'Choose a lit square for a free step.'],
+    ruthlessPursuit: ['Choose a mover beside the horror that retreated.', 'Choose a lit square for a free step.'],
+    peoplesArmy: ['Choose a friendly mover.', 'Choose a lit empty square for a free step.'],
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
     burrow: ['Burrow: choose the 3.', 'Burrow: choose the shelving, the water, or the stone around the board beside it. Your 3 is revealed, and the turn passes. The second mouth joins the two. Either side may step through.'],
     shaft: ['Choose a piece next to a wall or water.', 'Choose a highlighted square to surface. This ends your turn.'],
@@ -2337,7 +2341,8 @@
   }
   function armyProgressLine(progress) {
     const start = progress.starting == null ? '' : ` · began with ${progress.starting}`;
-    return `${progress.owned} owned${start} · ${progress.fielded}/${progress.capacity} fielded · ${progress.specialists} specialists · ${progress.abilities} abilities · ${progress.relics} relics`;
+    const promotions = progress.promotions ? ` · ${progress.promotions} promotions` : '';
+    return `${progress.owned} owned${start} · ${progress.fielded}/${progress.capacity} fielded · ${progress.specialists} specialists · ${progress.abilities} abilities · ${progress.relics} relics${promotions}`;
   }
   function renderArmy() {
     const view = armyView(), f = run.fight, g = f?.game;
@@ -2553,8 +2558,13 @@
     const total = Object.values(army).reduce((a, b) => a + b, 0);
     const small = you ? `<span class="${rolled('lineup', run.fight.lineup.length)}">${run.fight.lineup.length}/${Run.fieldCap(run)}</span> fielded` : `${total} pieces`;
     const bench = you ? benchUnits().sort(byUnit) : [];
+    const reserve = you && run.relics.some(id => ['reserve_battalion', 'second_line', 'emergency_commission', 'final_muster'].includes(id))
+      ? bench.filter(u => INFO[u.type].mover && !Run.relapses(run, u)) : [];
+    const priority = reserve.length ? `<label class="small">First reserve
+      <select data-reserve-lead><option value="">Roster order</option>${reserve.map(u =>
+        `<option value="${esc(u.uid)}" ${u.uid === run.reserveLead ? 'selected' : ''}>${esc(Run.roleName(u))}</option>`).join('')}</select></label>` : '';
     // The bench stands first, so a piece sent there stays in sight; tap it to bring it back.
-    const benchUi = bench.length ? `<div class="rg lu-bench"><div class="rg-head"><span class="rg-rk word">Bench · ${bench.length}</span></div><div class="rg-pcs">${bench.map(u => lineupChip(u, 1, cursor)).join('')}</div></div>` : '';
+    const benchUi = bench.length ? `<div class="rg lu-bench"><div class="rg-head"><span class="rg-rk word">Bench · ${bench.length}</span>${priority}</div><div class="rg-pcs">${bench.map(u => lineupChip(u, 1, cursor)).join('')}</div></div>` : '';
     const reinforcements = waiting?.size ? `<div class="rg"><div class="rg-head"><span class="rg-rk word">Reinforcements · ${waiting.size}</span></div><div class="rg-pcs">${field.filter(u => waiting.has(u.uid)).map(u => lineupChip(u, 2, cursor)).join('')}</div></div>` : '';
     const roster = you ? groups + reinforcements : compactEnemyRoster(groups, types.map(t => enemyRankButton(t, army[t], army[t])));
     const guide = you && !inLineup() ? `<p class="arrange-roster-hint">${ui.luSel ? 'Select a fielded piece or its square to replace it.' : 'Select a piece to field or bench it. Move pieces on the board to arrange.'}</p>` : '';
@@ -3243,6 +3253,11 @@
             icon: C.RULE_ICON.steel, key, preferred: true, active: on, pressed: on, disabled: !(can || (on && myTurn)),
             uses: spent ? 0 : null, cost: cost && !on && !spent ? `${cost} sanity` : '', why: why || 'Steel yourself: this turn’s attack, if it would lose, draws back.',
           }));
+        } else if (A.id === 'redCatalogue') {
+          const left = g.memo.player?.redCatalogue?.owed || 0;
+          acts.push(fightAction('action', C.RULE_NAMES[A.id], {
+            id: A.id, icon: C.RULE_ICON[A.id], key, uses: left, disabled: !myTurn || !Engine.canAction(g, 'player', A.id),
+          }));
         } else if (SIGS.indexOf(A.id) >= 0) {
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
           const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
@@ -3679,7 +3694,7 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+    const head = p.catalogTitle ? [esc(p.catalogTitle), p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
       p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
       ${p.draft ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
@@ -3781,7 +3796,7 @@
       .filter(([k]) => k !== 'cleanse' || run.army.some(u => u.quirks.indexOf('marked') >= 0))
       .filter(([k]) => k !== 'promote' || run.army.some(u => Run.canPromote(u, run)))
       .filter(([k]) => k !== 'teach' || run.army.some(u => !Run.studyWhy(run, u)));
-    const offers = (kind, list) => (list || []).map((o, i) => offerCard(o, `buy-${kind}`, i, o.price, p.sold.includes(kind + i))).join('');
+    const offers = (kind, list) => (list || []).map((o, i) => offerCard(o, `buy-${kind}`, i, kind === 'unit' ? Run.recruitPrice(run, o) : o.price, p.sold.includes(kind + i))).join('');
     const serviceCards = services.map(([key, service]) => {
       const price = Run.servicePrice(run, key);
       const desc = key === 'rest' ? `Recover ${Run.innRestore(run)} sanity and lift all Haunts. Each night costs half as much again.` : service.text;
@@ -4537,7 +4552,7 @@
     return tipHead('', boss ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]), esc(boss ? boss.name : info.name), boss ? 'The master of the floor' : 'A room') + `<p>${esc(NODE_TEXT[kind] || '')}</p>`;
   }
   // The rule an action button stands for: the relic of yours that gives it, else your party's doctrine.
-  const ACT_RULES = { forward: ['forward', 'forcedMarch'], sleight: ['sleight'], raise: ['raise'], prod: ['prod'], survey: ['survey'], fortify: ['fortify', 'engineersUnion'],
+  const ACT_RULES = { forward: ['forward', 'forcedMarch', 'officersCommission'], sleight: ['sleight'], raise: ['raise'], prod: ['prod'], survey: ['survey'], fortify: ['fortify', 'engineersUnion'],
     dispatch: ['lastDispatch'], scoutmode: ['scoutReport'], eyes: ['turnedEye'], trade: ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'], 'trade-go': ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame'] };
   const RULE_OF = { forward: 'forward', sleight: 'sleight', raise: 'raise', prod: 'prod', survey: 'survey', fortify: 'fortify', dispatch: 'lastDispatch', scoutmode: 'scoutReport', eyes: 'turnedEye', steel: 'steel' };
   function actTip(el, act, id) {
@@ -5373,6 +5388,13 @@
       }
     });
     document.addEventListener('change', e => {
+      if (e.target.matches('[data-reserve-lead]')) {
+        if (Run.setReserveLead(run, e.target.value)) {
+          preview = null;
+          saveRun();
+        }
+        return;
+      }
       const k = e.target.dataset && e.target.dataset.set;
       if (!k) return;
       settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;

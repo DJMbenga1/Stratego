@@ -695,7 +695,7 @@
           const dead = s.pieces.filter(q => q.owner === side && !q.alive && q.type !== 'banner');
           // The lowest first; among the lowest, the piece that has just fallen, then the first by id.
           // A piece Drowned is about to raise is left to it (its rising is its own; this one goes to another).
-          const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0 && !(q === p && drownedRises(s, side, q, ctx.cause))).sort((a, b) => INFO[a.type].rank - INFO[b.type].rank ||
+          const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0 && !(q === p && (drownedRises(s, side, q, ctx.cause) || hollowReturns(s, side, q, ctx.cause)))).sort((a, b) => INFO[a.type].rank - INFO[b.type].rank ||
             (a === p ? -1 : b === p ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
           const out = [], taken = [];
           for (const q of pool) {
@@ -1368,6 +1368,318 @@
     });
 
     defineRule({
+      id: 'funeralBell',
+      on: {
+        entered(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (s.phase !== 'battle' || ctx.side !== side || s.turn !== side || s.extra[side]) return;
+          const old = s.memo[side]?.funeralBell || {};
+          const spent = old.turn === s.turnCount ? old.spent : 0;
+          if (spent >= Engine.copies(s.mods[side], 'funeralBell')) return;
+          const friends = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
+            .filter(q => q?.owner === side && INFO[q.type].mover).map(q => q.id);
+          if (!friends.length || !friends.some(id => Engine.movesFor(s, Engine.byId(s, id))
+              .some(m => !Engine.pieceAt(s, m.r, m.c)))) return;
+          fx.arm(side, { lock: { among: friends }, src: 'funeralBell', noAttack: true, oneStep: true, standDown: true });
+          fx.memo(side, 'funeralBell', { turn: s.turnCount, spent: spent + 1 });
+          return { ids: [p.id], data: { kind: 'funeralBell' } };
+        },
+      },
+    });
+    defineRule({
+      id: 'redCatalogue', each: 'piece',
+      on: {
+        revealed(s, ctx, side, fx) {
+          if (s.phase !== 'battle' || ctx.cause !== 'fight' || ctx.piece.owner === side || !INFO[ctx.piece.type].mover) return;
+          const old = s.memo[side]?.redCatalogue || {}, seen = old.seen || [];
+          if (seen.includes(ctx.piece.id)) return;
+          const grant = (seen.length + 1) % 4 === 0 ? Engine.copies(s.mods[side], 'redCatalogue') : 0;
+          fx.memo(side, 'redCatalogue', { seen: seen.concat(ctx.piece.id), owed: (old.owed || 0) + grant });
+        },
+      },
+    });
+    defineAction({
+      id: 'redCatalogue', key: 'X', kind: 'free', held: m => !!m.redCatalogue,
+      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !v.movedThisTurn[side].length && !!v.memo[side]?.redCatalogue?.owed &&
+        mine(v, side).filter(p => Engine.movesFor(v, p).length).length >= 2,
+      targets: () => [null],
+      apply(s, side, target, fx) {
+        const old = s.memo[side].redCatalogue;
+        fx.arm(side, { primed: true, lock: 'different', src: 'redCatalogue' });
+        fx.memo(side, 'redCatalogue', { ...old, owed: old.owed - 1 });
+        return { data: { kind: 'redCatalogue' } };
+      },
+    });
+    defineRule({
+      id: 'ruthlessPursuit',
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          if (ctx.side === side || ctx.result !== 'withdrew') return;
+          const p = ctx.attacker;
+          fx.memo(side, 'ruthlessPursuit', { at: [p.r, p.c], left: Engine.copies(s.mods[side], 'ruthlessPursuit') });
+        },
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side === side && s.memo[side]?.ruthlessPursuit) fx.memo(side, 'ruthlessPursuit', null);
+        },
+      },
+    });
+    defineAction({
+      id: 'ruthlessPursuit', key: 'V', kind: 'free', held: m => !!m.ruthlessPursuit,
+      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !!v.memo[side]?.ruthlessPursuit?.left,
+      targets(v, side) {
+        const at = v.memo[side]?.ruthlessPursuit?.at;
+        if (!at) return [];
+        return mine(v, side).filter(p => INFO[p.type].mover && distanceTo(p, at) === 1).flatMap(p =>
+          Engine.movesFor(v, p).filter(m => Math.abs(p.r - m.r) + Math.abs(p.c - m.c) === 1 &&
+            distanceTo(m, at) <= 2 && !Engine.isLake(v, m.r, m.c) && !Engine.pieceAt(v, m.r, m.c))
+            .map(m => ({ by: p.id, r: m.r, c: m.c })));
+      },
+      apply(s, side, t, fx) {
+        const old = s.memo[side].ruthlessPursuit;
+        fx.shift(t.by, t.r, t.c, 'ruthlessPursuit');
+        fx.memo(side, 'ruthlessPursuit', { ...old, left: old.left - 1 });
+        return { ids: [t.by], data: { kind: 'ruthlessPursuit' } };
+      },
+    });
+    function distanceTo(p, at) { return Math.abs(p.r - at[0]) + Math.abs(p.c - at[1]); }
+    const nearbyMovers = (s, p, side) => Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
+      .filter(q => q?.owner === side && INFO[q.type].mover);
+    defineRule({
+      id: 'specialistStep', always: true, each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          if (!s.mods[side].specialistStep || s.phase !== 'battle') return;
+          const { piece, killer } = ctx;
+          if (ctx.cause === 'hymn' || piece.type === 'banner') return;
+          const old = s.memo[side]?.specialistStep || {}, pending = { ...old };
+          if (piece.owner === side) for (const q of nearbyMovers(s, piece, side)) {
+            const count = Engine.quirkN(s, q, 'wakeStep');
+            if (count) pending[q.id] = (old[q.id] || 0) + count;
+          }
+          if (piece.owner !== side && killer?.owner === side && killer.alive && killer.type === 'mine') {
+            const count = Engine.quirkN(s, killer, 'livingMine');
+            if (count) pending[killer.id] = (old[killer.id] || 0) + count;
+          }
+          if (Object.keys(pending).some(id => pending[id] !== old[id])) fx.memo(side, 'specialistStep', pending);
+        },
+      },
+    });
+    defineAction({
+      id: 'specialistStep', key: 'X', kind: 'free', held: m => !!m.specialistStep,
+      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !!v.mods[side].specialistStep,
+      targets(v, side) {
+        const pending = v.memo[side]?.specialistStep || {};
+        return mine(v, side).filter(p => pending[p.id] > 0 && !Engine.bound(v, p) &&
+          (Engine.abilityHeld(v, p, 'wakeStep') || Engine.abilityHeld(v, p, 'livingMine'))).flatMap(p =>
+          Engine.DIRS.map(([dr, dc]) => ({ by: p.id, r: p.r + dr, c: p.c + dc }))
+            .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
+              (p.type === 'mine' || Engine.movesFor(v, p).some(m => m.r === t.r && m.c === t.c))));
+      },
+      apply(s, side, t, fx) {
+        const pending = s.memo[side].specialistStep;
+        fx.shift(t.by, t.r, t.c, 'specialistStep');
+        fx.memo(side, 'specialistStep', { ...pending, [t.by]: pending[t.by] - 1 });
+        return { ids: [t.by], data: { kind: 'specialistStep' } };
+      },
+    });
+    const assassination = (p, ctx) => p?.type === 'assassin' && ctx.attackResult === 'attacker' && INFO[ctx.defeated]?.rank > 1;
+    defineRule({
+      id: 'redFuse',
+      uses: m => Engine.copies(m, 'redFuse') * Engine.copies(m, 'assassinKillsCaptain'),
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !assassination(p, ctx) || ctx.extra || !p.alive || s.extra[side] || !s.uses[side].redFuse) return;
+          fx.arm(side, { lock: { only: p.id }, src: 'redFuse', standDown: true });
+          fx.spend(side, 'redFuse');
+          return { ids: [p.id], data: { kind: 'redFuse' } };
+        },
+      },
+    });
+    defineRule({
+      id: 'blackPowder',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !assassination(p, ctx) || !p.alive) return;
+          const n = Engine.copies(s.mods[side], 'blackPowder') * Engine.copies(s.mods[side], 'assassinKillsCaptain');
+          if (!n) return;
+          const next = { ...s.memo[side]?.assassinOrders }, friends = nearbyMovers(s, p, side).filter(q => q.type === 'assassin');
+          if (!friends.length) return;
+          for (const q of friends) next[q.id] = (next[q.id] || 0) + n;
+          fx.memo(side, 'assassinOrders', next);
+          return { ids: [p.id], data: { kind: 'blackPowder' } };
+        },
+      },
+    });
+    defineRule({
+      id: 'marshalOrder', quirk: 'marshalOrder',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (p !== ctx.mover || ctx.side !== side || ctx.attackResult !== 'attacker' || ctx.extra || !p.alive ||
+              s.extra[side] || (p.marshalOrders || 0) >= Engine.quirkN(s, p, 'marshalOrder')) return;
+          const friends = nearbyMovers(s, p, side).map(q => q.id);
+          if (!friends.length) return;
+          fx.arm(side, { src: 'marshalOrder', lock: { among: friends }, standDown: true });
+          fx.count(p.id, 'marshalOrders');
+          return { ids: [p.id], data: { kind: 'marshalOrder' } };
+        },
+      },
+    });
+    defineRule({
+      id: 'colonelsFace', always: true, each: 'piece',
+      on: {
+        revealed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (p.owner !== side || ctx.previousFace !== 'warlord' || !Engine.abilityHeld(s, p, 'colonelsFace')) return;
+          const count = Engine.quirkN(s, p, 'colonelsFace'), next = { ...s.memo[side]?.assassinOrders };
+          for (const q of nearbyMovers(s, p, side)) if (q.type === 'assassin') next[q.id] = (next[q.id] || 0) + count;
+          if (Object.keys(next).length) fx.memo(side, 'assassinOrders', next);
+        },
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker, old = s.memo[side]?.assassinOrders;
+          if (p.owner === side && p.type === 'assassin' && old?.[p.id]) fx.memo(side, 'assassinOrders', { ...old, [p.id]: 0 });
+        },
+      },
+    });
+    const catalogBattle = (s, side) => s.memo[side]?.catalogBattle || {};
+    const catalogMods = ['lastWill', 'martyrsTestament', 'huntingLedger', 'familiarFace',
+      'investigatorsReward', 'bloodOnBayonet', 'neverRelent', 'rollingAdvance', 'generalsWhistle', 'theOpening'];
+    const nearestMover = (s, side, p) => {
+      const distance = q => Math.abs(q.r - p.r) + Math.abs(q.c - p.c);
+      return s.pieces.filter(q => q.alive && !q.piled && q.owner === side && INFO[q.type].mover)
+        .sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id))[0];
+    };
+    defineRule({
+      id: 'catalogBattle', always: true, each: 'piece',
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          if (ctx.side !== side) return;
+          const m = s.mods[side];
+          if (!catalogMods.some(id => m[id])) return;
+          const before = catalogBattle(s, side);
+          const { attacker: a, defender: d } = ctx;
+          const didWin = ctx.result === 'attacker';
+          const sameTurn = before.attackTurn === s.turnCount;
+          const after = {
+            ...before, attackTurn: s.turnCount, attacks: (before.attacks || 0) + Number(didWin),
+            wonThisTurn: { ...(sameTurn ? before.wonThisTurn : {}), [a.id]: (sameTurn ? before.wonThisTurn?.[a.id] || 0 : 0) + Number(didWin) },
+          };
+          if (m.lastWill && before.will?.[a.id]) after.will = { ...before.will, [a.id]: 0 };
+          if (m.huntingLedger && ctx.defWasRevealed) after.hunted = { ...before.hunted, [d.id]: true };
+          if (m.familiarFace && ctx.defWasRevealed && INFO[d.type].rank === before.familiar) after.familiar = null;
+          if (m.familiarFace && didWin && INFO[d.type].mover) after.familiar = INFO[d.type].rank;
+          if (m.investigatorsReward && didWin && ctx.defWasRevealed) {
+            after.silver = (before.silver || 0) + 4 * Engine.copies(m, 'investigatorsReward');
+          }
+          if (m.bloodOnBayonet) after.bayonet = didWin ? { id: a.id, turn: s.turnCount } : null;
+          if (m.generalsWhistle && didWin && after.attacks % 3 === 0) {
+            const spent = Engine.copies(m, 'forward') - (s.uses[side].forward || 0);
+            if (spent > 0) fx.gain(side, 'forward', Math.min(spent, Engine.copies(m, 'generalsWhistle')));
+          }
+          fx.memo(side, 'catalogBattle', after);
+        },
+        killed(s, ctx, side, fx) {
+          const m = s.mods[side], old = catalogBattle(s, side);
+          const p = ctx.piece, killer = ctx.killer;
+          if (s.phase !== 'battle' || !p || !INFO[p.type].mover || ctx.cause === 'hymn') return;
+          if (m.lastWill && p.owner === side) {
+            const q = nearestMover(s, side, p);
+            if (q) {
+              fx.memo(side, 'catalogBattle', { ...old, will: { ...old.will, [q.id]: (old.will?.[q.id] || 0) + Engine.copies(m, 'lastWill') } });
+              return { ids: [q.id], data: { kind: 'lastWill' } };
+            }
+          }
+          if (!m.martyrsTestament || !killer?.alive || killer.owner !== side || p.owner === side ||
+              INFO[killer.type].rank >= INFO[p.type].rank) return;
+          const used = old.raisedTurn === s.turnCount && old.raisedActingSide === s.turn ? old.raised || 0 : 0;
+          if (used >= Engine.copies(m, 'martyrsTestament')) return;
+          const dead = s.pieces.find(q => !q.alive && q.owner === side && INFO[q.type].rank === 1);
+          const at = dead && Engine.backSquareNear(s, side, dead.r, dead.c);
+          if (!at) return;
+          fx.enter(side, dead.id, { at, revealed: true });
+          fx.memo(side, 'catalogBattle', { ...old, raisedTurn: s.turnCount, raisedActingSide: s.turn, raised: used + 1 });
+          return { ids: [dead.id], data: { kind: 'martyrsTestament' } };
+        },
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover, m = s.mods[side], old = catalogBattle(s, side);
+          if (ctx.side !== side || ctx.attackResult !== 'attacker' || !p?.alive) return;
+          const entries = [];
+          const wins = old.wonThisTurn?.[p.id] || 0;
+          if (wins && wins % 2 === 0 && wins / 2 <= Engine.copies(m, 'neverRelent')) {
+            fx.hide(p.id);
+            entries.push({ ids: [p.id], data: { kind: 'neverRelent' } });
+          }
+          const rolls = old.rollTurn === s.turnCount ? old.rolls || 0 : 0;
+          if (m.rollingAdvance && ctx.from && rolls < Engine.copies(m, 'rollingAdvance')) {
+            const [r, c] = ctx.from, dr = Math.sign(p.r - r), dc = Math.sign(p.c - c);
+            const q = Engine.pieceAt(s, r - dr, c - dc);
+            if (q?.owner === side && INFO[q.type].mover && !Engine.pieceAt(s, r, c) &&
+                Engine.movesFor(s, q).some(move => move.r === r && move.c === c)) {
+              fx.shift(q.id, r, c, 'rollingAdvance');
+              fx.memo(side, 'catalogBattle', { ...old, rollTurn: s.turnCount, rolls: rolls + 1 });
+              entries.push({ ids: [q.id], data: { kind: 'rollingAdvance' } });
+            }
+          }
+          return entries;
+        },
+      },
+    });
+    defineRule({
+      id: 'theOpening', uses: m => m.theOpening,
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !ctx.clearedTrap || ctx.extra || !p.alive || s.extra[side] || !s.uses[side].theOpening) return;
+          const friends = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
+            .filter(q => q?.owner === side && INFO[q.type].mover);
+          if (!friends.length) return;
+          fx.arm(side, { lock: { among: friends.map(q => q.id) }, src: 'theOpening', standDown: true });
+          fx.spend(side, 'theOpening');
+          return { ids: [p.id], data: { kind: 'theOpening' } };
+        },
+      },
+    });
+    // Fight growth belongs to the soldier and is shown alongside its revealed abilities.
+    const markGrowth = (p, fx, update) => {
+      fx.combatMark(p.id, update(p.combatMark || {}));
+    };
+    defineRule({
+      id: 'combatGrowth', always: true,
+      on: {
+        moved(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (p?.owner === side && Engine.abilityHeld(s, p, 'patientHunter')) {
+            markGrowth(p, fx, () => ({ lastMove: s.turnCount }));
+          }
+        },
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker;
+          if (p.owner === side && ['blooded', 'battleRhythm', 'brotherhood', 'patientHunter'].some(q => Engine.abilityHeld(s, p, q))) {
+            const win = ctx.result === 'attacker' ? 1 : 0;
+            markGrowth(p, fx, m => ({
+              wins: (m.wins || 0) + win, streak: win ? (m.streak || 0) + 1 : 0,
+              lastMove: s.turnCount, friends: 0,
+            }));
+          }
+          const d = ctx.defender;
+          if (d.owner === side && Engine.abilityHeld(s, d, 'brotherhood')) {
+            markGrowth(d, fx, () => ({ friends: 0 }));
+          }
+        },
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (p?.owner !== side || p.type === 'banner') return;
+          for (const [dr, dc] of Engine.DIRS) {
+            const ally = Engine.pieceAt(s, p.r + dr, p.c + dc);
+            if (ally?.owner !== side || !Engine.abilityHeld(s, ally, 'brotherhood')) continue;
+            markGrowth(ally, fx, mark => ({ friends: (mark.friends || 0) + 1 }));
+          }
+        },
+      },
+    });
+    defineRule({
       id: 'lockstep', quirk: 'lockstep', seen: 'all',
       on: {
         afterMove(s, ctx, side, fx) {
@@ -1406,6 +1718,39 @@
     // (its relic adds one Forward! a fight through mods.forward) lets the same piece make both moves when the first
     // is not an attack (freeAfterStep: the engine lifts the lock after such a step), so one piece that can move is
     // enough to call it. The use that only Forced March gave is the bonus one (the last of two or more).
+    defineRule({
+      id: 'fourthRegiment',
+      rank(s, p, type, rank, at) {
+        if (INFO[type].rank !== 4) return rank;
+        let support = 0;
+        for (const [dr, dc] of Engine.DIRS) {
+          const ally = Engine.pieceAt(s, at[0] + dr, at[1] + dc);
+          if (ally && ally.id !== p.id && ally.owner === p.owner && ally.revealed && ally.seen === 'fight' && INFO[ally.type]?.rank === 4) support++;
+        }
+        return support >= 2 ? rank + Engine.copies(s.mods[p.owner], 'fourthRegiment') : rank;
+      },
+    });
+    defineAction({
+      id: 'peoplesArmy', mod: 'peoplesSteps', key: 'G', kind: 'free', uses: m => m.peoplesSteps || 0,
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !!view.uses[side].peoplesArmy,
+      targets(view, side) {
+        const out = [];
+        for (const p of mine(view, side)) {
+          if (!INFO[p.type].mover) continue;
+          for (const m of Engine.movesFor(view, p)) {
+            if (Math.abs(p.r - m.r) + Math.abs(p.c - m.c) !== 1 ||
+                Engine.isLake(view, m.r, m.c) || Engine.pieceAt(view, m.r, m.c)) continue;
+            out.push({ by: p.id, r: m.r, c: m.c });
+          }
+        }
+        return out;
+      },
+      apply(s, side, t, fx) {
+        fx.shift(t.by, t.r, t.c, 'peoplesArmy');
+        fx.spend(side, 'peoplesArmy');
+        return { ids: [t.by], data: { kind: 'peoplesArmy' } };
+      },
+    });
     defineAction({
       id: 'forward', key: 'Q', kind: 'free', uses: m => m.forward || 0,
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].forward || 0) > 0 &&
@@ -2124,14 +2469,46 @@
         turnEnd(s, ctx, side, fx) {
           if (ctx.side !== side || s.phase !== 'battle') return;
           const moved = (s.movedThisTurn && s.movedThisTurn[side]) || [];
-          for (const p of s.pieces) {
-            if (p.owner !== side || !p.alive || moved.indexOf(p.id) >= 0 || !Engine.isEngine(s.mods[side], p.type, p.quirks)) continue;
-            if ((p.steam || 0) < Engine.STEAM_FULL) fx.steam(p.id, (p.steam || 0) + 1);
+          const engines = s.pieces.filter(p => p.owner === side && p.alive && Engine.isEngine(s.mods[side], p.type, p.quirks));
+          const steam = new Map(engines.map(p => [p.id, p.steam || 0]));
+          const excess = new Map();
+          for (const p of engines) {
+            if (moved.includes(p.id)) continue;
+            const generated = steam.get(p.id) + 1 + Engine.quirkN(s, p, 'condenser');
+            steam.set(p.id, Math.min(Engine.STEAM_FULL, generated));
+            excess.set(p.id, Math.min(generated - steam.get(p.id), Engine.quirkN(s, p, 'steamTransmission')));
           }
+          for (const p of engines) {
+            let left = excess.get(p.id) || 0;
+            for (const q of engines) {
+              if (!left || Math.abs(p.r - q.r) + Math.abs(p.c - q.c) !== 1) continue;
+              const grant = Math.min(left, Engine.STEAM_FULL - steam.get(q.id));
+              steam.set(q.id, steam.get(q.id) + grant);
+              left -= grant;
+            }
+          }
+          for (const p of engines) if (steam.get(p.id) !== (p.steam || 0)) fx.steam(p.id, steam.get(p.id));
         },
       },
     });
 
+    const flywheelCost = (s, p) => Math.max(1, Engine.STEAM_FULL + 1 - Engine.quirkN(s, p, 'flywheel'));
+    defineAction({
+      id: 'flywheel', key: 'X', kind: 'free', held: m => !!m.hasFlywheel,
+      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !!v.mods[side].hasFlywheel,
+      targets(v, side) {
+        return mine(v, side).filter(p => Engine.abilityHeld(v, p, 'flywheel') &&
+          (p.steam || 0) >= flywheelCost(v, p)).flatMap(p => Engine.movesFor(v, p)
+          .filter(m => Math.abs(p.r - m.r) + Math.abs(p.c - m.c) === 1 && !Engine.isLake(v, m.r, m.c) && !Engine.pieceAt(v, m.r, m.c))
+          .map(m => ({ by: p.id, r: m.r, c: m.c })));
+      },
+      apply(s, side, t, fx) {
+        const p = Engine.byId(s, t.by);
+        fx.steam(p.id, p.steam - flywheelCost(s, p));
+        fx.shift(p.id, t.r, t.c, 'flywheel');
+        return { ids: [p.id], data: { kind: 'flywheel' } };
+      },
+    });
     // The Mob (the Kennel): at the end of its side's turn, a piece of the other side's (never the Volume) with three or
     // more of the holder's 1s and 2s beside it is dragged down.
     const lowDog = q => q && q.alive && INFO[q.type] && INFO[q.type].mover && INFO[q.type].rank <= 2;
@@ -2189,6 +2566,53 @@
 
     // Drowned (a tide-mark): it starts every fight revealed, and once a fight for each copy, as it falls, it rises
     // again, face down, on its side's back row (mods.drowned: the Order; the memo keeps which have risen, public).
+    function callReserve(s, side, fx, sources, column) {
+      if (side !== 'player' || !s.reserveRoster?.length) return;
+      if (!Engine.backSquareNear(s, side, 0, column)) return;
+      const used = s.memo[side]?.reservePayoff || {};
+      for (const [id, fits] of sources) {
+        if ((used[id] || 0) >= Engine.copies(s.mods[side], id)) continue;
+        const recruit = s.reserveRoster.find(u => fits(INFO[u.type].rank) && !s.pieces.some(p => p.unit === u.unit));
+        if (!recruit) continue;
+        fx.enter(side, recruit, { reserveSource: id, column });
+        return;
+      }
+    }
+    defineRule({
+      id: 'reservePayoff', always: true, seen: 'all', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (s.phase !== 'battle' || p?.owner !== side || !INFO[p.type]?.mover ||
+              ctx.cause === 'hymn' || drownedRises(s, side, p, ctx.cause) ||
+              hollowReturns(s, side, p, ctx.cause)) return;
+          const sources = [
+            ['emergencyCommission', rank => INFO[p.type].rank >= 4 && rank >= 4],
+            ['secondLine', rank => rank <= 2],
+            ['reserveBattalion', () => true],
+          ];
+          return callReserve(s, side, fx, sources, p.c);
+        },
+        turnEnd(s, ctx, side, fx) {
+          if (s.phase !== 'battle' || ctx.side !== side || Engine.moverCount(s, side) > 3) return;
+          return callReserve(s, side, fx, [['finalMuster', () => true]], (s.cols - 1) / 2);
+        },
+      },
+    });
+    const hollowReturns = (s, side, p, cause) => p && p.owner === side && !p.alive &&
+      s.phase === 'battle' && cause !== 'hymn' && Engine.abilityHeld(s, p, 'hollowReturn') &&
+      ((s.memo[side]?.hollowReturn || {})[p.id] || 0) < Engine.quirkN(s, p, 'hollowReturn') &&
+      !!Engine.backSquareNear(s, side, p.r, p.c);
+    defineRule({
+      id: 'hollowReturn', always: true, seen: 'all', depth: 1, each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!hollowReturns(s, side, p, ctx.cause) || drownedRises(s, side, p, ctx.cause)) return;
+          fx.enter(side, p.id, { reserveSource: 'hollowReturn', column: p.c });
+        },
+      },
+    });
     defineRule({
       id: 'drowned', seen: 'all', depth: 1, each: 'piece',
       on: {
