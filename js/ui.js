@@ -928,8 +928,13 @@
     if (g.phase === 'battle' && g.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, note);
     if (g.phase === 'battle' && g.turn === 'enemy' && !ui.woke) {
-      const t = ++fightToken;
-      horrorsThink(t, ev.attack ? 0 : (ui.slide?.duration || 0) + 35);
+      const t = ++fightToken, slide = ui.slide;
+      if (slide?.painted) {
+        slide.painted.then(() => {
+          if (t !== fightToken || run?.fight?.game !== g || g.phase !== 'battle' || g.turn !== 'enemy') return;
+          horrorsThink(t, Math.max(0, slide.start + slide.duration + 35 - performance.now()));
+        });
+      } else horrorsThink(t, ev.attack ? 0 : (slide?.duration || 0) + 35);
     }
   }
 
@@ -1166,13 +1171,71 @@
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
     if (g.phase === 'over') finishFight();
-    render();
-    if (!scened) impact(ev);
-    if (ui.slide) {
-      ui.slide.start = performance.now();
-      landDust(ui.slide);
+    const sprite = startLongSlide(g, ev);
+    if (sprite) {
+      const slide = ui.slide;
+      saveRun();
+      updateFightStatus();
+      slide.painted = afterSlidePaint().then(() => {
+        if (ui.slide !== slide || game() !== g) return;
+        // Continue the same motion when the complete board model replaces the provisional sprite.
+        const movement = sprite.getAnimations().find(a => a.animationName === 'slide');
+        if (movement?.currentTime != null) slide.start = performance.now() - movement.currentTime;
+        render(false);
+        ui.fresh = false;
+        landDust(slide);
+      });
+    } else {
+      render();
+      if (!scened) impact(ev);
+      if (ui.slide) {
+        ui.slide.start = performance.now();
+        landDust(ui.slide);
+      }
     }
-    ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.fresh = false; ui.arrive = null;
+    ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.arrive = null;
+    if (!sprite) ui.fresh = false;
+  }
+
+  // A long, quiet move can use the piece that is already on screen. Let it start before repainting the rails,
+  // lantern and details, or preparing the horrors' search. Special moves use the complete redraw as usual.
+  function startLongSlide(g, ev) {
+    const slide = ui.slide, mounted = mountedFight;
+    if (!slide || ev.side !== 'player' || ev.attack || g.phase !== 'battle' || g.turn !== 'enemy'
+        || ui.woke || modal || tab !== 'game' || document.hidden || mounted?.game !== g
+        || Math.abs(slide.dr) + Math.abs(slide.dc) < 3 || ui.flips.length || ui.ghosts.length) return null;
+
+    const from = mounted.nodes[ev.from[0] * g.cols + ev.from[1]];
+    const to = mounted.nodes[slide.r * g.cols + slide.c];
+    const piece = from?.querySelector('.piece.you');
+    if (!piece?.isConnected || !to?.isConnected || to.querySelector('.piece')) return null;
+
+    piece.classList.remove('selected', 'carried', 'arrive', 'flip');
+    piece.classList.add('slide');
+    piece.style.setProperty('--dr', slide.dr);
+    piece.style.setProperty('--dc', slide.dc);
+    piece.style.setProperty('--slide-time', `${slide.duration}ms`);
+    piece.style.setProperty('--slide-delay', '0ms');
+    from.classList.remove('sliding');
+    to.classList.add('sliding');
+    to.append(piece);
+    slide.start = performance.now();
+    slide.sprite = piece;
+    return piece;
+  }
+
+  function afterSlidePaint() {
+    return new Promise(resolve => {
+      let frame;
+      // The timer also completes the redraw if the tab goes into the background.
+      const fallback = setTimeout(() => { cancelAnimationFrame(frame); resolve(); }, 120);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          clearTimeout(fallback);
+          setTimeout(resolve, 0);
+        });
+      });
+    });
   }
 
   function finishFight() {
@@ -1609,7 +1672,7 @@
         if (prev.classes !== classes) cell.className = classes;
         if (scened || prev.style !== style) cell.style.cssText = style;
         if (prev.label !== label) cell.setAttribute('aria-label', label);
-        if (scened || prev.key !== key) cell.innerHTML = inner;
+        if (scened || (prev.key !== key && !keepsSlideSprite(cell, inner))) cell.innerHTML = inner;
         if (scened) cell.removeAttribute('data-clash-scene');
       });
     }
@@ -1621,6 +1684,17 @@
       board.querySelectorAll('.rim').forEach(el => el.remove());
       board.querySelector('.coords').insertAdjacentHTML('beforebegin', rims);
     }
+  }
+  function keepsSlideSprite(cell, html) {
+    const sprite = ui.slide?.sprite;
+    if (sprite?.parentNode !== cell || cell.childNodes.length !== 1) return false;
+    const fragment = document.createElement('template');
+    fragment.innerHTML = html;
+    const next = fragment.content.firstElementChild;
+    if (fragment.content.childNodes.length !== 1 || !next?.classList.contains('slide')) return false;
+    // Keep the running animation if the full redraw wants the same figure and no other content on this square.
+    next.style.setProperty('--slide-delay', sprite.style.getPropertyValue('--slide-delay'));
+    return next.className === sprite.className && next.style.cssText === sprite.style.cssText && next.innerHTML === sprite.innerHTML;
   }
   // Selecting a piece changes its highlights and the turn caption. The armies, actions and save stay in place.
   function renderBattleSelection() {

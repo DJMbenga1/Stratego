@@ -472,6 +472,69 @@ test('spoils show the resulting relic stack and return focus to a reachable room
   } finally { await browser.close(); }
 });
 
+test('a long quiet move starts with the existing sprite and saves the move before the full redraw', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const Engine = require('../js/engine.js');
+    const run = Run.newRun({ seed: 24, start: 'grandarmy' });
+    const entrance = run.map.rows[0][0];
+    entrance.kind = 'fight';
+    Run.enterNode(run, entrance.id);
+    Run.lockLineup(run);
+    Run.beginFight(run);
+    const g = run.fight.game, runner = g.pieces.find(p => p.owner === 'player' && p.type === 'runner');
+    Object.assign(runner, { r: 6, c: 0 });
+    for (const p of g.pieces.filter(p => p !== runner && p.c === 0)) {
+      const back = p.owner === 'enemy' ? [0, 1, 2] : [7, 6, 5];
+      outer: for (const r of back) for (let c = 1; c < g.cols; c++) {
+        if (Engine.pieceAt(g, r, c) || Engine.isLake(g, r, c)) continue;
+        Object.assign(p, { r, c });
+        break outer;
+      }
+    }
+    for (let r = 0; r < g.rows; r++) g.lakeGrid[r * g.cols] = 0;
+    assert.ok(Engine.movesFor(g, runner).some(m => m.r === 0 && m.c === 0 && !m.attack));
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.addInitScript(saved => {
+        localStorage.setItem('facedown.run', JSON.stringify(saved));
+        localStorage.setItem('facedown.settings', JSON.stringify({ v: 2, anim: 'full', sound: false }));
+      }, run);
+      await page.goto(GAME_URL);
+      await page.locator('[data-act="continue"]').click();
+      const immediate = await page.evaluate(id => {
+        const from = document.querySelector('#square-6-0'), to = document.querySelector('#square-0-0');
+        from.click();
+        const sprite = from.querySelector('.piece.you');
+        to.click();
+        const arrived = to.querySelector('.piece.you');
+        window.startedSlide = arrived;
+        const saved = JSON.parse(localStorage.getItem('facedown.run')).fight.game;
+        const piece = saved.pieces.find(p => p.id === id);
+        return { reused: sprite === arrived, sliding: arrived?.classList.contains('slide'), r: piece.r, c: piece.c, moves: saved.moves.player };
+      }, runner.id);
+      const motion = reducedMotion === 'no-preference';
+      assert.deepEqual(immediate, { reused: motion, sliding: motion, r: 0, c: 0, moves: 1 });
+      if (motion) {
+        await page.waitForFunction(() => document.querySelector('#square-0-0').getAttribute('aria-label').includes('your '));
+        assert.ok(await page.locator('#square-0-0 .piece.you').evaluate(piece => piece === window.startedSlide));
+      }
+      await page.waitForFunction(() => {
+        const g = JSON.parse(localStorage.getItem('facedown.run')).fight?.game;
+        return g?.turn === 'player' && g.moves.enemy >= 1;
+      });
+      assert.equal(await page.locator('#square-0-0 .piece.you').count(), 1);
+      assert.match(await page.locator('#square-0-0').getAttribute('aria-label'), /your /);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('a press through an enemy clash selects a friendly piece once the turn returns', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
