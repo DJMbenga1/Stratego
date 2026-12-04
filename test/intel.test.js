@@ -273,7 +273,7 @@ test('the relic pool keeps a relic back for its floor or its expedition', () => 
   C.RELICS.__test_late = { name: 'Late', icon: 'r_page', rarity: 'uncommon', price: 1, text: 'x', floorMin: 3 };
   C.RELICS.__test_dig = { name: 'Dig only', icon: 'r_page', rarity: 'uncommon', price: 1, text: 'x', party: 'dig' };
   try {
-    const pool = () => { const seen = new Set(); for (let i = 0; i < 400; i++) { const r = Run.newRun({ seed: i, start: run.startId }); r.act = run.act; for (const o of Run.rewardOptions(r, 'elite')) if (o.kind === 'relic') seen.add(o.id); } return seen; };
+    const pool = () => { const seen = new Set(); for (let i = 0; i < 400; i++) { const r = Run.newRun({ seed: i, start: run.startId }); r.act = run.act; for (const o of Run.victorySpoils(r, 'elite')) if (o.kind === 'relic') seen.add(o.id); } return seen; };
     run.act = 1;
     let seen = pool();
     assert.ok(!seen.has('__test_late') && !seen.has('__test_dig'));

@@ -351,7 +351,7 @@ test('the nine relics are in the reward and trader pools (Forced March for the G
   const seen = new Set();
   for (let k = 0; k < 300; k++) {
     const r = Run.newRun({ seed: 100 + k, start: 'grandarmy' });
-    for (const o of Run.rewardOptions(r, 'elite')) if (o.kind === 'relic') seen.add(o.id);
+    for (const o of Run.victorySpoils(r, 'elite')) if (o.kind === 'relic') seen.add(o.id);
     Run.openShop(r);
     for (const o of r.pending.relics) seen.add(o.id);
   }

@@ -225,13 +225,13 @@ test('a routed fight costs the floor its steady ceiling: +6 after a steady floor
   let run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
   endWith(run, 8);
   assert.equal(run.floorRouted, true);
-  run.pending = { boss: true }; const max = run.maxSanity;
+  run.screen = 'reward'; run.pending = { boss: true, options: [] }; const max = run.maxSanity;
   Run.chooseReward(run, null);
   assert.equal(run.maxSanity, max + C.SANITY.maxPerFloor);
   assert.equal(run.floorRouted, false);
   run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
   endWith(run, 2);
-  run.pending = { boss: true }; const max2 = run.maxSanity;
+  run.screen = 'reward'; run.pending = { boss: true, options: [] }; const max2 = run.maxSanity;
   Run.chooseReward(run, null);
   assert.equal(run.maxSanity, max2 + C.SANITY.maxSteady);
 });

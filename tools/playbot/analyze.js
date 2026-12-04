@@ -252,7 +252,7 @@ function pickRates(ok) {
  * screen by lane too (Recruit, Relic, Drill, silver). The plan's check: each between 10% and 70% (OBVIOUS above,
  * IGNORED below, offered 10 times or more). Also the trader's tutor and Training. */
 function kindRates(ok) {
-  const O = ok.flatMap(r => r.offers || []).filter(o => /^reward/.test(o.screen));
+  const O = ok.flatMap(r => r.offers || []).filter(o => /^(reward|draft)/.test(o.screen));
   if (!O.length) return;
   const flag = (t, n) => n >= 10 ? (t / n > 0.7 ? ' OBVIOUS' : t / n < 0.1 ? ' IGNORED' : '') : '';
   const line = (rows, n) => Object.entries(rows).sort((a, b) => b[1].off - a[1].off).map(([k, e]) => `${k} ${e.took}/${e.off} (${pct(e.took, e.off)})${flag(e.took, e.off)}`).join(', ');
@@ -261,10 +261,18 @@ function kindRates(ok) {
     for (const o of X) {
       const seen = new Set();
       o.cards.forEach((c, i) => { const k = keyOf(c); const e = rows[k] = rows[k] || { off: 0, took: 0 }; if (!seen.has(k)) { e.off++; seen.add(k); } if (o.pick.indexOf(i) >= 0) e.took++; });
-      const e = rows.silver = rows.silver || { off: 0, took: 0 }; e.off++; if (!o.pick.length) e.took++;
+      const skip = o.screen.startsWith('draft') ? 'pass' : 'silver';
+      const e = rows[skip] = rows[skip] || { off: 0, took: 0 }; e.off++; if (!o.pick.length) e.took++;
     }
     return { rows, n: X.length };
   };
+  const drafts = ['draft', 'draft-elite', 'draft-master'];
+  const draft = by(drafts, c => c.kind === 'unit' ? 'recruit' : 'train');
+  if (draft.n) {
+    console.log(`  recruitment drafts (${draft.n}): ${line(draft.rows)}`);
+    const tier = by(drafts, c => c.kind === 'unit' ? c.rarity || 'common' : 'train');
+    console.log(`   draft cards by rarity: ${line(tier.rows)}`);
+  }
   const all = by(['reward', 'reward-elite', 'reward-master'], c => c.kind);
   console.log(`  reward cards by kind (${all.n} screens; offered on a screen / taken): ${line(all.rows)}`);
   const lane = by(['reward'], c => c.lane || c.kind);

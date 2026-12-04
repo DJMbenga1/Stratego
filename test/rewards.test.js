@@ -31,37 +31,65 @@ function winFight(run, kind) {
 }
 
 /* ---------- The screens ---------- */
-test('an ordinary fight offers three lanes, one card each: Recruit, Relic, Drill', () => {
-  const kinds = {};
-  for (let seed = 1; seed <= 200; seed++) {
-    const run = fresh(seed, ['grandarmy', 'dig', 'kennel', 'order'][seed % 4], 1 + seed % 6);
-    const opts = Run.rewardOptions(run, 'fight');
-    assert.deepEqual(opts.map(o => o.lane), ['recruit', 'relic', 'drill']);
-    assert.equal(opts[0].kind, 'unit');
-    assert.equal(opts[1].kind, 'relic');
-    assert.ok(['teach', 'promote', 'retrain'].indexOf(opts[2].kind) >= 0, opts[2].kind);
-    kinds[opts[2].kind] = (kinds[opts[2].kind] || 0) + 1;
-    for (const o of opts) assert.equal(o.price, undefined, 'a reward card prints no price');
-    if (opts[2].kind === 'teach') for (const c of opts[2].choices) assert.ok(tier(c.q) <= 2, 'Teach gives tiers 1 and 2');
+test('each victory draft offers three distinct recruits and one training alternative', () => {
+  const parties = Object.keys(C.STARTS).filter(id => id !== 'library');
+  for (let seed = 1; seed <= 200; seed++) for (const kind of ['fight', 'elite', 'boss']) {
+    const run = fresh(seed, parties[seed % parties.length], 1 + seed % 6);
+    const opts = Run.rewardOptions(run, kind);
+    assert.deepEqual(opts.map(o => o.lane), ['recruit', 'recruit', 'recruit', 'drill']);
+    assert.equal(new Set(opts.slice(0, 3).map(o => o.type)).size, 3);
+    assert.ok(opts.slice(0, 3).every(o => o.quirks.every(q => C.QUIRKS[q].fits(o.type))));
+    if (kind === 'boss') assert.ok(['rare', 'legendary'].includes(opts[1].rarity));
+    if (kind === 'elite') assert.notEqual(opts[1].rarity, 'common');
   }
-  assert.ok(kinds.teach > 30 && kinds.promote > 30 && kinds.retrain > 5, JSON.stringify(kinds));
 });
 
-test('the Works with 3 parts: the Drill lane is its refits, one card with a choice for each', () => {
-  const run = fresh(4, 'works', 2); run.parts = 5;
-  const opts = Run.rewardOptions(run, 'fight');
-  const d = opts.find(o => o.lane === 'drill');
-  assert.equal(d.kind, 'refit');
-  assert.ok(d.choices.length >= 2);
-  run.screen = 'reward'; run.pending = { options: opts };
-  const k = d.choices.findIndex(c => c.what === 'armour');
-  const u = run.army.find(x => x.uid === d.choices[k].uid);
-  assert.ok(Run.chooseReward(run, opts.indexOf(d), k));
-  assert.ok(u.quirks.indexOf('steady') >= 0);
-  assert.equal(run.parts, 2);
-  // An elite's refits stand beside its three cards, as before.
-  run.parts = 3;
-  assert.ok(Run.rewardOptions(run, 'elite').filter(o => o.kind === 'refit' && !o.choices).length >= 1);
+test('later drafts lean into abilities and specialist rarity across printed ranks', () => {
+  const quality = act => {
+    const ranks = new Set();
+    let gifted = 0;
+    for (let seed = 1; seed <= 160; seed++) for (const card of Run.rewardOptions(fresh(seed * 13, 'grandarmy', act), 'fight').slice(0, 3)) {
+      if (card.quirks.length >= 2) gifted++;
+      if (['rare', 'legendary'].includes(card.rarity)) ranks.add(INFO[card.type].rank);
+    }
+    return { gifted, ranks };
+  };
+  const early = quality(1), late = quality(6);
+  assert.ok(late.gifted > early.gifted * 2);
+  assert.ok(late.ranks.has(2));
+  assert.ok(late.ranks.size > 3);
+});
+
+test('winning opens a draft then separate spoils, with both choices preserved through reload', () => {
+  const run = fresh(4, 'works', 1); run.parts = 5;
+  winFight(run, 'elite');
+  const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  const before = saved.army.length;
+  const options = saved.pending.options, spoils = saved.pending.spoils;
+  assert.ok(saved.pending.draft && spoils.some(o => o.kind === 'relic'));
+  assert.ok(spoils.some(o => o.kind === 'refit'));
+  assert.equal(Run.chooseReward(saved, 50), null);
+  assert.equal(saved.pending.options, options);
+  assert.ok(Run.chooseReward(saved, 0));
+  assert.equal(saved.army.length, before + 1);
+  assert.equal(saved.pending.options, spoils);
+  assert.ok(!saved.pending.draft);
+  assert.ok(Run.chooseReward(saved, spoils.findIndex(o => o.kind === 'relic')));
+  assert.equal(saved.screen, 'map');
+  assert.equal(Run.chooseReward(saved, 0), null);
+});
+
+test('training takes the place of recruitment and master advancement waits for spoils', () => {
+  const run = fresh(4, 'grandarmy', 1);
+  winFight(run, 'boss');
+  const n = run.army.length;
+  const drill = run.pending.options.findIndex(o => o.lane === 'drill');
+  assert.ok(Run.chooseReward(run, drill, 0));
+  assert.equal(run.army.length, n);
+  assert.equal(run.act, 1);
+  assert.ok(run.pending.victorySpoils);
+  assert.ok(Run.chooseReward(run, null));
+  assert.equal(run.act, 2);
 });
 
 test('Take silver pays 10, 15 or 20 by floor and leaves the screen', () => {
@@ -76,21 +104,15 @@ test('Take silver pays 10, 15 or 20 by floor and leaves the screen', () => {
   }
 });
 
-test('an elite: two relics uncommon or better and a piece with an uncommon ability; a Teach card in a relic’s place about 30%', () => {
-  let teach = 0;
+test('ordinary spoils appear some of the time and all elites offer enhanced relic spoils', () => {
+  let ordinary = 0;
   for (let seed = 1; seed <= 400; seed++) {
     const run = fresh(seed, 'grandarmy', 1 + seed % 5);
-    const opts = Run.rewardOptions(run, 'elite');
-    assert.equal(opts.length, 3);
-    const unit = opts.find(o => o.kind === 'unit');
-    assert.ok(unit && unit.quirks.length && tier(unit.quirks[0]) >= 2, 'a piece with an ability of tier 2 or rarer');
-    const relics = opts.filter(o => o.kind === 'relic');
-    for (const r of relics) assert.notEqual(rarity(r.id), 'common', `${r.id} on an elite`);
-    if (relics.length === 2) assert.notEqual(relics[0].id, relics[1].id);
-    const t = opts.find(o => o.kind === 'teach');
-    if (t) { teach++; assert.equal(relics.length, 1); for (const c of t.choices) assert.equal(tier(c.q), 2, 'an elite teaches tier 2'); }
+    ordinary += Run.victorySpoils(run, 'fight').length;
+    const [relic] = Run.victorySpoils(run, 'elite');
+    assert.notEqual(rarity(relic.id), 'common');
   }
-  assert.ok(teach > 80 && teach < 160, `Teach on ${teach} of 400 elites`);
+  assert.ok(ordinary > 110 && ordinary < 210, `ordinary spoils: ${ordinary}`);
 });
 
 test('a master of Floors I-V: an uncommon or rare relic, a piece with a rare ability, a rare or legendary relic', () => {
@@ -102,13 +124,12 @@ test('a master of Floors I-V: an uncommon or rare relic, a piece with a rare abi
         const run = fresh(seed * 7 + act, 'grandarmy', act);
         // (Pass 4's draw stage: a legendary already offered, so Floor III's legendary pity stays out of the odds.)
         run.legendsOffered = ['__seen'];
-        const opts = Run.rewardOptions(run, 'boss');
-        assert.equal(opts.length, 3);
-        assert.ok(['uncommon', 'rare'].indexOf(rarity(opts[0].id)) >= 0, `card 1: ${opts[0].id}`);
-        assert.ok(opts[1].kind === 'unit' && tier(opts[1].quirks[0]) === 3, 'card 2: a rare ability');
-        assert.ok(['rare', 'legendary'].indexOf(rarity(opts[2].id)) >= 0, `card 3: ${opts[2].id}`);
+        const opts = Run.victorySpoils(run, 'boss');
+        assert.equal(opts.length, 2);
+        assert.ok(['uncommon', 'rare'].indexOf(rarity(opts[1].id)) >= 0, `other card: ${opts[1].id}`);
+        assert.ok(['rare', 'legendary'].indexOf(rarity(opts[0].id)) >= 0, `card 3: ${opts[0].id}`);
         assert.ok(opts.filter(o => o.kind === 'relic' && rarity(o.id) === 'legendary').length <= 1, 'one legendary on a screen at most');
-        if (rarity(opts[2].id) === 'legendary') legs[act]++;
+        if (rarity(opts[0].id) === 'legendary') legs[act]++;
       }
     }
     assert.equal(legs[1], 0, 'none on Floor I');
@@ -132,7 +153,7 @@ test('relicDraw falls back through empty tiers: down first, then up, then nothin
     take(r => r.rarity !== 'start' && r.rarity !== 'provision');
     assert.equal(Run.relicDraw(run, 'lane'), null, 'nothing left');
     const opts = Run.rewardOptions(run, 'fight');
-    assert.equal(opts.filter(o => o.kind === 'unit').length, 2, 'the Relic lane offers a second piece instead');
+    assert.equal(opts.filter(o => o.kind === 'unit').length, 3, 'the draft is independent of relic availability');
   } finally { Object.assign(C.RELICS, gone); }
   // Every relic held: still offered (each a fifth less often a copy).
   const full = fresh(3, 'grandarmy', 2);
@@ -365,7 +386,7 @@ test('the interface: keys, coach tips, How to play lines and art for every new c
   assert.match(ui, /'study-back': 'B'/);
   for (const act of ['stair', 'study-pick', 'retrain-pick', 'study-who', 'study', 'retrain']) assert.match(ui, new RegExp(`NUMBERED = \\[[^\\]]*'${act}'`), `${act} is numbered`);
   for (const id of ['lanes', 'teach', 'calling', 'stair', 'camp']) assert.match(ui, new RegExp(`\\n    ${id}: \\(\\) =>`), `the coach explains ${id}`);
-  assert.match(ui, /After a won fight<\/b> take one of three cards/);
+  assert.match(ui, /After a won fight<\/b> choose one of three recruits/);
   assert.doesNotMatch(ui, /<b>The stair<\/b> after each master/, 'pass 5.5: no stair in How to play');
   assert.match(ui, /<b>Retrain<\/b>/);
   assert.match(ui, /Take \$\{Run\.takeSilver\(run\)\} silver/);

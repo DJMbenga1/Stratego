@@ -91,6 +91,7 @@
     const clean = pend => {
       if (!pend || typeof pend !== 'object') return;
       if (Array.isArray(pend.options)) pend.options = pend.options.map(offer).filter(live);
+      if (Array.isArray(pend.spoils)) pend.spoils = pend.spoils.map(offer).filter(live);
       if (Array.isArray(pend.offers)) pend.offers = pend.offers.map(offer);
       if (pend.teach) { offer(pend.teach); if (!live(pend.teach)) pend.teach = null; }
       if (pend.study && typeof pend.study === 'object') for (const k of Object.keys(pend.study)) pend.study[k] = quirks(pend.study[k]);
@@ -605,7 +606,7 @@
     if (run.fight || run.screen === 'fight' || run.screen === 'over') return 'Not during a fight.';
     if (DISMISS_SCREENS.indexOf(run.screen) < 0) return DISMISS_WHERE;
     // A reward card that names a piece (a promotion, a refit) keeps that piece until the screen is left.
-    const cards = run.pending ? (run.pending.options || []).concat(run.screen === 'stair' && run.pending.teach && run.pending.taken.indexOf('teach') < 0 ? [run.pending.teach] : []) : [];
+    const cards = run.pending ? (run.pending.options || []).concat(run.pending.spoils || []).concat(run.screen === 'stair' && run.pending.teach && run.pending.taken.indexOf('teach') < 0 ? [run.pending.teach] : []) : [];
     if ((run.screen === 'reward' || run.screen === 'stair') && cards.some(o => namedBy(o).indexOf(uid) >= 0)) return 'A card here names it: take or leave the card first.';
     if (INFO[u.type].mover && run.army.filter(x => INFO[x.type].mover).length <= 1) return 'Your last piece that moves stays.';
     return null;
@@ -724,13 +725,15 @@
   /* maxTier keeps only commoner ones (Teach: tiers 1 and 2); `not` lists abilities already on offer beside it. Each
    * copy the piece already holds lowers an ability's weight by STACK_FADE (another piece's copies never do); one that
    * would add nothing is never rolled. */
-  function rollAbility(run, type, have, minTier, maxTier, not) {
+  function rollAbility(run, type, have, minTier, maxTier, not, preferRelated = false) {
     const w = {}, mult = abilityMultOf(run);
+    const tags = preferRelated ? new Set(have.flatMap(q => C.QUIRKS[q]?.tags || [])) : null;
     for (const q of C.EARNABLE) {
       const Q = C.QUIRKS[q];
       if ((not || []).indexOf(q) >= 0 || !Q.fits(type) || (Q.tier || 1) < (minTier || 1) || (maxTier && (Q.tier || 1) > maxTier)) continue;
       if (addsNothing(have, q, type, mult)) continue;
-      w[q] = TIER_WEIGHT[Q.tier || 1] * Math.pow(C.STACK_FADE, copiesIn(have, q));
+      const related = tags && Q.tags?.some(tag => tags.has(tag));
+      w[q] = TIER_WEIGHT[Q.tier || 1] * Math.pow(C.STACK_FADE, copiesIn(have, q)) * (related ? 1.5 : 1);
     }
     return Object.keys(w).length ? pickWeighted(run, w) : null;
   }
@@ -2843,7 +2846,7 @@
     // The Floor VI master gives no screen: the descent is won (docs/ROGUELIKE.md 6).
     if (won && f.kind === 'boss' && run.act >= C.ACTS.length) return endRun(run, true, 'victory', summary);
     if (won) {
-      run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), boss: f.kind === 'boss', elite: f.kind === 'elite' };
+      run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), spoils: victorySpoils(run, f.kind), draft: true, boss: f.kind === 'boss', elite: f.kind === 'elite' };
       if (found.length) { run.pending = { find: found, then: run.pending }; run.screen = 'find'; }
     }
     else {
@@ -2864,7 +2867,7 @@
 
   /* ---------- Rewards, recruits, shop, camp ---------- */
   // Chance that a new piece comes with an ability, by where it comes from.
-  const ABILITY_CHANCE = { reward: 0.35, recruit: 0.6, shop: 0.45, stair: 0.3 };
+  const ABILITY_CHANCE = { reward: 0.35, shop: 0.45, stair: 0.3 };
   function unitOffers(run, n, chance, weights) {
     const out = [];
     const w = Object.assign({}, weights || C.RECRUIT_WEIGHTS[run.act]);
@@ -3017,34 +3020,88 @@
     const b = a ? relicDraw(run, 'find', { not: [a] }) : null;
     return [a, b].filter(Boolean);
   }
-  const takeSilver = run => C.TAKE_SILVER[Math.max(1, Math.min(C.TAKE_SILVER.length, run.act || 1)) - 1];
-  // A piece offered with an ability for certain, of minTier or rarer (only kinds that can carry one that rare).
-  function gifted(run, minTier) {
-    const w = {};
-    for (const [t, x] of Object.entries(C.RECRUIT_WEIGHTS[run.act])) if (C.EARNABLE.some(q => (C.QUIRKS[q].tier || 1) >= minTier && C.QUIRKS[q].fits(t))) w[t] = x;
-    return newcomer(run, pickWeighted(run, w), 1, minTier);
-  }
+  const takeSilver = run => {
+    if (run.pending?.draft) return 0;
+    const amount = C.TAKE_SILVER[Math.max(1, Math.min(C.TAKE_SILVER.length, run.act || 1)) - 1];
+    return run.pending?.victorySpoils ? Math.floor(amount / 2) : amount;
+  };
   function pickSpecialist(run, minTier) {
     let keys = Object.keys(C.SPECIALISTS);
     if (minTier >= 2) keys = keys.filter(k => C.SPECIALISTS[k].quirks.some(q => (C.QUIRKS[q].tier || 1) >= 2));
     return keys[Math.floor(rand(run) * keys.length)];
   }
-  function specialistOffer(run, id) {
+  function specialistOffer(run, id, role) {
     const minTier = run.act >= 3 ? 2 : 1;
     id = id || pickSpecialist(run, minTier);
     const S = C.SPECIALISTS[id];
-    let type = S.type;
-    if (S.types) type = S.types[Math.floor(rand(run) * S.types.length)];
+    const type = role || S.type || S.types[Math.floor(rand(run) * S.types.length)];
     const o = { kind: 'unit', type, quirks: S.quirks.slice(), specialist: id, slot: 'specialist' };
     if (run.startId === 'watch' && type === 'mine') o.quirks.push('dropGrate');
     if (S.strength0) o.levy = true;
     return o;
   }
-  function recruitRoomOffers(run) {
-    const offers = unitOffers(run, 3, ABILITY_CHANCE.recruit);
-    offers[Math.floor(rand(run) * offers.length)] = specialistOffer(run);
-    return offers;
+  // The first draft seat supplies tactical utility. The remaining seats can offer other roles or specialists.
+  // Quality shifts with depth and source. Rank still comes from the existing expedition recruit weights.
+  function recruitDraft(run, source) {
+    const depth = Math.max(0, run.act - 1);
+    const bonus = { fight: 0, elite: 2, boss: 4, room: 1 }[source];
+    const quality = depth + bonus, used = new Set();
+    return Array.from({ length: 3 }, (_, i) => {
+      const weights = {
+        common: Math.max(8, 77 - quality * 9),
+        uncommon: 20 + quality * 3,
+        rare: 2 + quality * 5,
+        legendary: 1 + quality,
+      };
+      const featured = i === 1 && (source === 'elite' || source === 'boss');
+      if (featured) {
+        weights.common = 0;
+        if (source === 'boss') weights.uncommon = 0;
+      }
+      const rarity = pickWeighted(run, weights);
+      const specialists = Object.keys(C.SPECIALISTS).filter(id => {
+        const spec = C.SPECIALISTS[id];
+        return !spec.strength0 && (spec.types || [spec.type]).some(type =>
+          !used.has(type) && (i !== 0 || ['runner', 'seer', 'sapper', 'assassin'].includes(type)));
+      });
+      let card;
+      if ((rarity === 'legendary' || (source === 'room' && i === 2)) && specialists.length) {
+        const id = specialists[Math.floor(rand(run) * specialists.length)];
+        const spec = C.SPECIALISTS[id];
+        const types = (spec.types || [spec.type]).filter(type => !used.has(type) &&
+          (i !== 0 || ['runner', 'seer', 'sapper', 'assassin'].includes(type)));
+        card = specialistOffer(run, id, types[Math.floor(rand(run) * types.length)]);
+      } else {
+        const pool = Object.fromEntries(Object.entries(C.RECRUIT_WEIGHTS[run.act]).filter(([type]) =>
+          !used.has(type) &&
+          (i !== 0 ? (i !== 1 || INFO[type].mover) : ['runner', 'seer', 'sapper', 'assassin'].includes(type)) &&
+          (!featured || C.EARNABLE.some(q => (C.QUIRKS[q].tier || 1) >= (rarity === 'uncommon' ? 2 : 3) && C.QUIRKS[q].fits(type)))));
+        card = unitOffers(run, 1, 0, pool)[0];
+      }
+      const ability = (min, max) => rollAbility(run, card.type, card.quirks, min, max, null, true);
+      const common = () => ability(1, 1);
+      const add = q => { if (q) card.quirks.push(q); };
+      if (rarity === 'common') {
+        if (!card.quirks.length && rand(run) < 0.32) add(common());
+      } else if (rarity === 'uncommon') {
+        const q = ability(2, 2);
+        if (q) add(q);
+        else { add(common()); add(common()); }
+      } else {
+        add(ability(3, 3));
+        if (quality >= 4 || !card.quirks.length) add(ability(1, 2));
+        if (quality >= 5) add(common());
+      }
+      used.add(card.type);
+      const tiers = card.quirks.map(q => C.QUIRKS[q].tier || 0).filter(Boolean);
+      card.rarity = rarity === 'legendary' && card.specialist ? 'legendary' :
+        tiers.includes(3) || tiers.length >= 3 ? 'rare' :
+        tiers.includes(2) || tiers.length >= 2 ? 'uncommon' : 'common';
+      card.lane = 'recruit';
+      return card;
+    });
   }
+  function recruitRoomOffers(run) { return recruitDraft(run, 'room'); }
   /* The Drill lane: shape a piece you have. Teach (one of two abilities, tiers 1-2), Promote (with the calling
    * choice), Retrain sideways; for the Works with 3 parts, its refits. Null when nothing can be shaped. */
   // The piece a Drill card names: one of your last lineup C.DRILL_FIELDED times as often as one on the bench.
@@ -3054,8 +3111,6 @@
     return list[+pickWeighted(run, w)];
   }
   function drillOffer(run) {
-    const refits = refitOffers(run);
-    if (refits.length) return { kind: 'refit', choices: refits.map(o => ({ what: o.what, uid: o.uid })) };
     const w = {};
     const up = run.army.filter(u => promoteTargets(u, run).length);
     const re = run.army.filter(u => !retrainWhy(run, u));
@@ -3069,36 +3124,27 @@
     const u = drillPiece(run, re);
     return { kind: 'retrain', uid: u.uid, to: C.RETRAIN[u.type] };
   }
-  /* The cards of a won fight's screen. An ordinary fight: three lanes, one card each (Recruit: a piece; Relic: a
-   * modifier; Drill: shape what you have). An elite: two relics (uncommon or better) and a piece with an ability of
-   * tier 2 or rarer, a Teach card of tier 2 in place of one relic 30% of the time. A master of Floors I-V: a relic
-   * (uncommon or rare), a piece with a rare ability, and a rare or legendary relic. The Works' refits stand beside an
-   * elite's or a master's cards. Every screen can be declined for silver (Take silver). */
   function rewardOptions(run, kind) {
-    const relic = (source, o) => { const id = relicDraw(run, source, o); return id ? { kind: 'relic', id, lane: 'relic' } : null; };
-    const refits = () => refitOffers(run).map(o => Object.assign(o, { lane: 'drill' }));
-    if (kind === 'elite') {
-      const a = relic('elite', { affinity: true });
-      const teachCard = rand(run) < C.ELITE_TEACH ? teachOffer(run, 2) : null;
-      const b = teachCard ? Object.assign(teachCard, { lane: 'drill' }) : relic('elite', { not: a ? [a.id] : [] });
-      return [a, b, Object.assign(gifted(run, 2), { lane: 'recruit' })].filter(Boolean).concat(refits());
-    }
-    if (kind === 'boss') {
-      const a = relic('master1', { affinity: true });
-      // A legendary as often as the floor says; and if none has been offered by the end of Floor II, Floor III's
-      // master deals one (legendary pity). The legendary card keeps its legendary as often as the rarity's share says
-      // (relicDraw's keepShare: a held one fades, another halves while you hold one; docs/STACKING.md 4.2).
-      drawState(run);
-      let leg = rand(run) < C.MASTER_LEGENDARY[Math.max(0, Math.min(C.MASTER_LEGENDARY.length, run.act) - 1)];
-      if (run.act === C.LEGEND_PITY_FLOOR && !run.legendsOffered.length) leg = true;
-      const b = relic('master3', { rarity: leg ? 'legendary' : 'rare', keepShare: leg, not: a ? [a.id] : [] });
-      return [a, Object.assign(gifted(run, 3), { lane: 'recruit' }), b].filter(Boolean).concat(refits());
-    }
-    const recruit = Object.assign(unitOffers(run, 1)[0], { lane: 'recruit' });
-    // With no relic left to offer, the Relic lane offers a second piece.
-    const rel = relic('lane', { affinity: true }) || Object.assign(unitOffers(run, 1)[0], { lane: 'recruit' });
+    const draft = recruitDraft(run, kind);
     const drill = drillOffer(run);
-    return [recruit, rel].concat(drill ? [Object.assign(drill, { lane: 'drill' })] : []);
+    if (drill) draft.push(Object.assign(drill, { lane: 'drill' }));
+    return draft;
+  }
+  function victorySpoils(run, kind) {
+    const cards = [];
+    if (kind === 'boss') {
+      drawState(run);
+      const legendary = rand(run) < C.MASTER_LEGENDARY[run.act - 1] ||
+        (run.act === C.LEGEND_PITY_FLOOR && !run.legendsOffered.length);
+      const id = relicDraw(run, 'master3', { rarity: legendary ? 'legendary' : 'rare', keepShare: legendary, affinity: true });
+      const other = relicDraw(run, 'master1', { not: id ? [id] : [], affinity: true });
+      for (const relic of [id, other]) if (relic) cards.push({ kind: 'relic', id: relic, lane: 'relic' });
+    } else if (kind === 'elite' || rand(run) < C.ORDINARY_SPOILS_CHANCE) {
+      const id = relicDraw(run, kind === 'elite' ? 'elite' : 'lane', { affinity: true });
+      if (id) cards.push({ kind: 'relic', id, lane: 'relic' });
+    }
+    cards.push(...refitOffers(run).map(o => Object.assign(o, { lane: 'drill' })));
+    return cards;
   }
   // The one offer a card's choice makes: a card with choices (Teach's abilities, a promotion's callings, the
   // Works' refits) is taken by one of them.
@@ -3122,6 +3168,7 @@
       u.quirks = (o.quirks || []).slice();
       if (kit && !C.watchTrap(u)) u.quirks.push(kit);
       if (o.specialist) u.specialist = o.specialist;
+      if (o.rarity) u.recruitRarity = o.rarity;
       if (o.levy) u.levy = true;
       const name = u.specialist || C.watchTrap(u) ? roleName(u) : C.label('player', u.type);
       const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
@@ -3174,11 +3221,20 @@
    * C.TAKE_SILVER by floor). A card that cannot be taken leaves the screen waiting. */
   function chooseReward(run, idx, sub) {
     const pend = run.pending;
-    if (idx != null && offerWhy(run, pend.options[idx], sub)) return null;   // the screen waits
+    if (run.screen !== 'reward' || !Array.isArray(pend?.options)) return null;
     let text;
-    if (idx == null) { const n = takeSilver(run); silver(run, n); text = `You take ${n} silver and move on.`; }
-    else text = takeOffer(run, choiceOf(pend.options[idx], sub));
-    afterReward(run);
+    if (idx == null) {
+      if (pend.draft) text = 'You pass on recruitment and training.';
+      else { const n = takeSilver(run); silver(run, n); text = `You take ${n} silver and move on.`; }
+    } else {
+      const card = pend.options[idx];
+      if (!card || offerWhy(run, card, sub)) return null;
+      text = takeOffer(run, choiceOf(card, sub));
+      if (!text) return null;
+    }
+    if (pend.draft && pend.spoils?.length) {
+      run.pending = { options: pend.spoils, boss: pend.boss, elite: pend.elite, victorySpoils: true };
+    } else afterReward(run);
     return text;
   }
   function afterReward(run) {
@@ -3272,8 +3328,11 @@
     return true;
   }
   function recruitPick(run, idx) {
-    if (idx != null && offerWhy(run, run.pending.offers[idx])) return null;
-    const text = idx == null ? 'You go on alone.' : takeOffer(run, run.pending.offers[idx]);
+    const offers = run.pending?.offers;
+    if (run.screen !== 'recruit' || !Array.isArray(offers)) return null;
+    if (idx != null && (!offers[idx] || offerWhy(run, offers[idx]))) return null;
+    const text = idx == null ? 'You go on alone.' : takeOffer(run, offers[idx]);
+    if (!text) return null;
     run.pending = null; run.screen = 'map';
     return text;
   }
@@ -3707,14 +3766,14 @@
 
   return {
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, victorySpoils, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
     bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
-    takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer, gifted,
+    takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo,
     fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, TRAP_FITTINGS, trapFitWhy, trapFit, VETERAN_AT,

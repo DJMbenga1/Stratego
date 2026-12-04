@@ -116,8 +116,8 @@
     listener: () => `Each of their ${C.plural('enemy', 'seer')} still standing makes every fall of yours cost ${C.SANITY.listener} more: hunt them first.`,
     sleepkill: () => `A master destroyed before it wakes gives back ${C.SANITY.bossSleep} sanity, not ${C.SANITY.bossWin}, and its waking costs you some.`,
     inn: () => `The inn costs half as much again for every night you have bought this descent (${[0, 1, 2, 3, 4].map(n => C.innPrice(n)).join(', ')}). Silver buys sanity back, but dearer each time.`,
-    lanes: () => `A won fight offers three cards, one from each lane: Recruit (a new piece), Relic (a new rule) or Drill (shape a piece you have: teach it, promote it or retrain it). Take one, or take silver instead (X): ${C.TAKE_SILVER[0]} on the first floors, up to ${C.TAKE_SILVER[C.TAKE_SILVER.length - 1]} on the last. Elites and masters offer rarer relics and pieces with rarer abilities.`,
-    teach: () => 'Teach: the named piece learns the ability you choose, for good. Teaching gives only common and uncommon abilities; a rare one comes from a master’s gift. A piece may hold any number of abilities.',
+    lanes: () => 'A victory pays silver and offers three recruits. Choose one, train a soldier already with you, or pass. Any relic spoils come in a separate choice.',
+    teach: () => 'Teach: the named piece learns the ability you choose, for good. Teaching gives common and uncommon abilities. Recruits can arrive with rare abilities. A piece may hold any number of abilities.',
     calling: () => `A promotion you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. Retraining moves a 2 or a 1 sideways (a ${C.name('player', 'runner')} to a ${C.name('player', 'seer')}, one 1 to the other) and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. The piece keeps every ability; one its new role cannot use becomes another of the same rarity, and the screen says so.`,
     stair: () => 'After a master, more of the town comes down the stair. Take the pieces you want (they wait on the bench), or spend one pick on the lesson: teach a piece an ability instead of adding one. Go down (X) when you are done.',
     camp: () => `A rest site gives one night: rest, train a piece (promote it), or study (teach it one of two abilities). Retraining one piece sideways costs ${C.SANITY.retrain} sanity and leaves the night free; so does dismissing.`,
@@ -3526,7 +3526,7 @@
       title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${INFO[o.type].rank})` : pieceLabel('player', o);
       text = cardRules(o.type);
       const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
-      rarity = q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null;
+      rarity = o.rarity || (q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
       head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
       if (o.quirks && o.quirks.length) extra = quirkLines(o.quirks);
     }
@@ -3613,11 +3613,14 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
-    return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p></section><div class="spoils">
+    const head = p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+      p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
+    return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
+      ${p.draft ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
+      ${p.victorySpoils && ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section><div class="spoils">
       ${dismissedNote()}<div class="cards">${cards}</div>
       ${admissionCards()}
-      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver</button>${dismissBtn()}</div></div>`;
+      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${p.draft ? 'Pass' : `${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver`}</button>${dismissBtn()}</div></div>`;
   }
   /* The stair after a master (docs/ROGUELIKE.md 6): take 2 of 4 who came down after you (3 of 5 from Floor V), or
    * spend one pick on the lesson. */
@@ -4089,7 +4092,7 @@
         <ul><li>Six floors, each ending at its master. A master brings an <b>ordeal</b> (below), and its horrors fight by a rule of their own (its doctrine, marked ✦ in their army column). Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Most masters wake.</b> Its box says what wakes it (<b>Wakes</b> on a turn, or after so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and it gains twists for the rest of the fight. A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when: get into place first, or force it early.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits and the trader bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
-          <li><b>After a won fight</b> take one of three cards, one from each lane: <b>Recruit</b> (a piece), <b>Relic</b> (a rule) or <b>Drill</b> (teach a piece an ability, promote it, retrain it, or for the Works a refit; a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench), or <b>take silver</b> instead (${C.TAKE_SILVER[0]}, ${C.TAKE_SILVER[2]} or ${C.TAKE_SILVER[4]}, deeper floors paying more). Elites offer two relics, uncommon or better, and a piece with an uncommon ability, sometimes a lesson instead of a relic; masters a relic, a piece with a rare ability and a rare or legendary relic. The last master gives no spoils: the descent is won.</li>
+          <li><b>After a won fight</b> choose one of three recruits, train a piece you already have, or pass. Victories pay silver. Relic spoils, when offered, are a separate choice. Elite and master drafts include stronger candidates, and recruit abilities become rarer as you descend. When training is offered, a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench. The last master ends the descent.</li>
           <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
           <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare or a legendary you have been offered comes back only after every other of its rarity has been; at most one legendary comes to a screen, and while you hold one the others come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out).</li>
           <li><b>The trader</b> offers three or four choices from hires, curios, provisions and services. A specialist always brings an ability. The Witch Bottle can appear from Floor III, and each one bought raises the price of the next by half.</li>
@@ -4281,7 +4284,8 @@
   }
   function unitTip(u) {
     const g = run.fight && run.fight.game, p = g && g.pieces.find(x => x.owner === 'player' && x.unit === u.uid);
-    return typeTip(u.admitted ? 'enemy' : 'player', u.type, `${quirkLines(u.quirks)}${fallsLine(u.type, u.quirks, u.admitted)}<p class="tip-kills">${kills(u, p)}</p>`, u);
+    const origin = RARITY_WORD[u.recruitRarity];
+    return typeTip(u.admitted ? 'enemy' : 'player', u.type, `${origin ? `<p class="tip-sub">${origin} recruit</p>` : ''}${quirkLines(u.quirks)}${fallsLine(u.type, u.quirks, u.admitted)}<p class="tip-kills">${kills(u, p)}</p>`, u);
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>', o);

@@ -216,7 +216,7 @@ test('no roster cap (1 Dec 2026): a roster of 30 takes a piece from every source
   assert.ok(Run.eventChoose(run, 0));
   assert.equal(run.army.length, 35);
   // An old save's stair brings what you take, whatever the roster holds (pass 5.5: no stair after a master).
-  run.pending = { boss: true }; run.screen = 'reward';
+  run.pending = { boss: true, options: [] }; run.screen = 'reward';
   Run.chooseReward(run, null);
   assert.equal(run.screen, 'map');
   Run.openStair(run);

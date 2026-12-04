@@ -280,7 +280,7 @@ function card(o) {
   if (o.kind === 'unit') {
     c.id = o.type; c.rank = INFO[o.type] && INFO[o.type].rank; c.quirks = (o.quirks || []).slice();
     const tier = c.quirks.reduce((a, q) => Math.max(a, (C.QUIRKS[q] && C.QUIRKS[q].tier) || 1), 0);
-    c.rarity = tier >= 3 ? 'rare' : tier === 2 ? 'uncommon' : tier === 1 ? 'common' : 'plain';
+    c.rarity = o.rarity || (tier >= 3 ? 'rare' : tier === 2 ? 'uncommon' : tier === 1 ? 'common' : 'plain');
   }
   if (o.kind === 'promote') { c.id = 'promote'; if (o.choices) c.to = o.choices.map(x => x.to); }
   if (o.kind === 'teach') { c.id = 'teach'; c.quirks = (o.choices || []).map(x => x.q); }
@@ -343,10 +343,10 @@ function playDescent(seed, kind, cfg) {
       // A pick is an index, or { i, sub } for one choice on a card (pass 4); null takes the silver.
       const pick = player.choices.reward(run, rng, out);
       const i = pick == null ? null : typeof pick === 'object' ? pick.i : pick, sub = pick && typeof pick === 'object' ? pick.sub : null;
-      const screen = run.pending.boss ? 'reward-master' : run.pending.options.filter(o => o.kind === 'relic').length >= 2 ? 'reward-elite' : 'reward';
+      const screen = run.pending.draft ? (run.pending.boss ? 'draft-master' : run.pending.elite ? 'draft-elite' : 'draft') : run.pending.boss ? 'reward-master' : run.pending.elite ? 'reward-elite' : 'reward';
       out.offers.push(Object.assign({ screen, floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub }, out.worth ? { worth: out.worth } : {}));
       delete out.worth;
-      out.rewards.push(i == null ? 'silver' : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
+      out.rewards.push(i == null ? (run.pending.draft ? 'pass' : 'silver') : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
       if (Run.chooseReward(run, i, sub) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (the card's piece gone): move on
     } else if (run.screen === 'find') {
       // The Dig's find (pass 4): keep one of two relics, or leave both.

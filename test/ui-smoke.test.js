@@ -785,3 +785,42 @@ test('every expedition’s fight renders and starts with stacked relics and both
     }
   } finally { await browser.close(); }
 });
+
+test('a master draft recruits one soldier and retains separate spoils through a browser reload', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const run = Run.newRun({ seed: 3 });
+    Run.setupFight(run, { id: 'test-master', kind: 'boss' });
+    Run.lockLineup(run);
+    Run.beginFight(run);
+    Object.assign(run.fight.game, { phase: 'over', winner: 'player', reason: 'banner' });
+    Run.endFight(run);
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    await page.goto(GAME_URL);
+    await page.evaluate(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
+    await page.reload();
+    await page.locator('[data-act="continue"]').click();
+    const draft = page.getByRole('heading', { name: 'Veteran recruitment' });
+    if (!(await draft.isVisible())) await page.locator('[data-act="continue-fight"]').click();
+    await draft.waitFor();
+    const recruits = page.getByRole('button', { name: /^Recruit / });
+    assert.equal(await recruits.count(), 3);
+    await recruits.first().click();
+    const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
+    const recruited = await readSave();
+    assert.equal(recruited.army.length, run.army.length + 1);
+    assert.ok(recruited.pending.victorySpoils);
+    await page.reload();
+    await page.locator('[data-act="continue"]').click();
+    const relic = page.locator('.spoils [data-relic] [data-act="reward"]').first();
+    if (!(await relic.isVisible())) await page.locator('[data-act="continue-fight"]').click();
+    await relic.click();
+    const finished = await readSave();
+    assert.equal(finished.act, 2);
+    assert.equal(finished.army.length, recruited.army.length);
+    assert.equal(finished.relics.length, recruited.relics.length + 1);
+    await page.close();
+  } finally { await browser.close(); }
+});

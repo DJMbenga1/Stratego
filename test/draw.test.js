@@ -144,7 +144,7 @@ test('legendaries: each once before any comes again (they rotate, as rares do), 
       assert.notEqual(rarity(Run.relicDraw(r, 'trader', { rarity: 'legendary' }) || 'pallid_mask'), 'legendary', 'never at the trader');
       assert.notEqual(rarity(Run.relicDraw(r, 'find') || 'pallid_mask'), 'legendary', 'never in a find');
       assert.notEqual(rarity(Run.relicDraw(r, 'event', { rarity: 'legendary' }) || 'pallid_mask'), 'legendary', 'never from an event');
-      const opts = Run.rewardOptions(fresh(s + 7, 'grandarmy', 2), 'elite');
+      const opts = Run.victorySpoils(fresh(s + 7, 'grandarmy', 2), 'elite');
       assert.ok(opts.filter(o => o.kind === 'relic' && rarity(o.id) === 'legendary').length <= 1, 'one a screen');
     }
   });
@@ -154,16 +154,16 @@ test('legendary pity: none offered by the end of Floor II, so Floor III’s mast
   withStubs(stubs(2, 'legendary'), () => {
     for (let s = 1; s <= 40; s++) {
       const run = fresh(s, 'grandarmy', 3);
-      const opts = Run.rewardOptions(run, 'boss');
-      assert.equal(rarity(opts[2].id), 'legendary', 'Floor III’s master: a legendary');
+      const opts = Run.victorySpoils(run, 'boss');
+      assert.equal(rarity(opts[0].id), 'legendary', 'Floor III’s master: a legendary');
     }
-    const c = count(400, s => { const r = fresh(s, 'grandarmy', 3); r.legendsOffered = ['__legendary_0']; return rarity(Run.rewardOptions(r, 'boss')[2].id); });
+    const c = count(400, s => { const r = fresh(s, 'grandarmy', 3); r.legendsOffered = ['__legendary_0']; return rarity(Run.victorySpoils(r, 'boss')[0].id); });
     near((c.legendary || 0) / 400, C.MASTER_LEGENDARY[2], 0.07, 'Floor III after an offer');
   });
   // With no legendary in the game, the pity falls back to a rare.
   withoutRelics((id, r) => r.rarity === 'legendary', () => {
     const run = fresh(5, 'grandarmy', 3);
-    assert.equal(rarity(Run.rewardOptions(run, 'boss')[2].id), 'rare');
+    assert.equal(rarity(Run.victorySpoils(run, 'boss')[0].id), 'rare');
   });
 });
 
@@ -172,7 +172,7 @@ test('once a legendary is taken, the other legendaries halve, and the one held f
     const L = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary').length;
     // The legendary rarity's share with one held: the held one at 0.8, every other at 0.5.
     const share = (0.8 + (L - 1) * C.LEGEND_TAKEN) / L;
-    const rate = held => { const c = count(1200, s => { const r = fresh(s * 3, 'grandarmy', 5); r.legendsOffered = ['__x']; if (held) r.relics.push('__legendary_2'); return rarity(Run.rewardOptions(r, 'boss')[2].id); }); return (c.legendary || 0) / 1200; };
+    const rate = held => { const c = count(1200, s => { const r = fresh(s * 3, 'grandarmy', 5); r.legendsOffered = ['__x']; if (held) r.relics.push('__legendary_2'); return rarity(Run.victorySpoils(r, 'boss')[0].id); }); return (c.legendary || 0) / 1200; };
     near(rate(false), 0.45, 0.05, 'Floor V master');
     near(rate(true), 0.45 * share, 0.05, 'Floor V master, one held');
     // The odds table's legendary weight falls by the same share (the elite of Floor II: 10 of 100).
@@ -371,7 +371,7 @@ test('provisions are never dealt by a draw: the trader’s shelf alone sells the
   for (let s = 1; s <= 200; s++) {
     const run = fresh(s, ['grandarmy', 'dig', 'burglars'][s % 3], 1 + s % 6);
     assert.ok(!Run.relicPool(run).some(id => PROV.indexOf(id) >= 0));
-    for (const o of Run.rewardOptions(run, ['fight', 'elite', 'boss'][s % 3])) if (o.kind === 'relic') assert.ok(PROV.indexOf(o.id) < 0, o.id);
+    for (const o of Run.victorySpoils(run, ['fight', 'elite', 'boss'][s % 3])) if (o.kind === 'relic') assert.ok(PROV.indexOf(o.id) < 0, o.id);
   }
 });
 

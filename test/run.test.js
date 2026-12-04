@@ -442,10 +442,10 @@ test('army building: new pieces can bring abilities that fit them; the trader ha
       for (const q of o.quirks) assert.ok(C.QUIRKS[q].fits(o.type), `${q} on ${o.type}`);
     }
     // elites and masters always offer a piece with an ability, uncommon or rare
-    const e = Run.rewardOptions(run, 'elite').find(o => o.kind === 'unit');
-    assert.ok(e && e.quirks.length && C.QUIRKS[e.quirks[0]].tier >= 2);
-    const b = Run.rewardOptions(run, 'boss').find(o => o.kind === 'unit');
-    assert.ok(b && b.quirks.length && C.QUIRKS[b.quirks[0]].tier === 3);
+    const e = Run.rewardOptions(run, 'elite').find(o => o.kind === 'unit' && ['uncommon', 'rare', 'legendary'].includes(o.rarity));
+    assert.ok(e && e.quirks.length);
+    const b = Run.rewardOptions(run, 'boss').find(o => o.kind === 'unit' && ['rare', 'legendary'].includes(o.rarity));
+    assert.ok(b && b.quirks.length);
     // the trader: a light piece, a middle one, a heavy one, a trap and (pass 4) a specialist; an ability costs more
     const { units } = Run.shopOffers(run);
     run.screen = 'shop'; run.pending = { units, sold: [] };
