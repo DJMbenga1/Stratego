@@ -1112,9 +1112,10 @@ test('telemetry: a played fight and descent record firings, held rules, reveals,
   let r = null;
   for (let seed = 2; seed < 12 && !(r && r.offers.length); seed++) r = Sim.playDescent(seed, 'naive', { start: 'asylum' });
   assert.equal(r.party, 'asylum');
-  assert.ok(r.offers.length > 0);
+  assert.ok(r.offers.some(o => o.screen.startsWith('draft')));
   for (const o of r.offers) {
-    assert.ok(['reward', 'reward-elite', 'reward-master', 'stair', 'recruit', 'shop'].includes(o.screen), o.screen);   // elites and the stair since pass 4
+    assert.ok(['draft', 'draft-elite', 'draft-master', 'reward', 'reward-elite', 'reward-master', 'stair', 'recruit', 'shop'].includes(o.screen), o.screen);
+    if (o.screen.startsWith('draft')) assert.equal(o.cards.filter(c => c.kind === 'unit' && c.rarity).length, 3);
     assert.ok(o.cards.length > 0 && o.cards.every(c => c.kind));
     for (const i of o.pick) assert.ok(i >= 0 && i < o.cards.length);
   }

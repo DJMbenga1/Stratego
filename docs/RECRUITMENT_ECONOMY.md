@@ -23,3 +23,5 @@ The standard bot recruited in 119 of 124 drafts and trained in five. Those recru
 ## Verification
 
 The focused rule tests cover draft diversity and rarity across all expeditions, compatible abilities, the training alternative, separate spoils, save reloads, legacy payouts, and delayed master advancement. Browser checks exercise recruitment, saving and resuming the spoils stage, and completing the master reward.
+
+The full suite run passed 814 tests, flagged two fixtures for the new reward flow, and skipped 17 browser tests in its default environment. Both corrected fixtures passed on rerun. The master reward reload and relic spoils browser checks also passed separately, and the standalone build succeeded.
