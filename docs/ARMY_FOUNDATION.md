@@ -58,6 +58,10 @@ A second playbot comparison held the room, board and placement seed fixed and le
 
 The expanded lineups averaged 12.6 fielded pieces against 6.4 in the opening group. They paid a mean casualty toll of 2.34 sanity against 3.14 and finished with about 1.6 more sanity on average. These short tests do not establish long-run attrition or human difficulty. The first-master gap is the main result to check in human play.
 
+A one-seed Terror IV sweep of all six ordinary floors kept enemy counts identical across both Grand Army lineups. The expanded lineup turned losses into wins on Floors IV and V. Both lineups lost on III and VI, and the expanded lineup reached zero sanity on both those floors. These cases are worth checking in a continuous descent, where the player has accumulated relics and abilities as well as pieces.
+
+Four smart-bot Grand Army descents at Terror 0 ended in defeat, two on Floor I and two on Floor II. The deeper two runs fielded nine and eleven pieces by their final fights, up from six at set-out. This confirms recruits reach the board under existing progression, while the sample leaves later-floor balance open.
+
 ## Verification
 
 The focused regression checks cover all six ordinary and elite floors, deployment fit, seeded composition independent of player changes, save migration and reloads, master signature pieces, mirror masters, Turncoats, relapse behavior, and reinforcement and resurrection costs. Tests that previously expected more enemy strength, a kept assassin or fewer enemies after leaving a slot empty now assert that the same room keeps the same composition. Rule tests that need a developed army supply the required pieces explicitly.
