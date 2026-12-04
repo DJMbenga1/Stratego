@@ -54,7 +54,7 @@ async function checkFactionActions(page, actions) {
   }
 }
 
-test('the expedition wheel keeps locked choices, details and navigation usable on desktop and touch', async t => {
+test('the expedition wheel keeps all expeditions open, details and navigation usable on desktop and touch', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
@@ -108,9 +108,8 @@ test('the expedition wheel keeps locked choices, details and navigation usable o
     await name.focus();
     await page.keyboard.press('ArrowLeft');
     assert.equal(await name.textContent(), C.STARTS.watch.name);
-    assert.match(await page.locator('.wheel-lock').textContent(), /unlock/);
-    await page.keyboard.press('Enter');
-    assert.equal(await setOut.count(), 0);
+    assert.equal(await page.locator('.wheel-lock').count(), 0);
+    assert.ok(await setOut.isEnabled(), 'Watch is open even on a fresh save');
     await page.keyboard.press('I');
     const modal = page.getByRole('dialog', { name: C.STARTS.watch.name });
     assert.ok(await modal.isVisible());

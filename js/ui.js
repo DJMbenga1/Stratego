@@ -1973,7 +1973,10 @@
     const tag = open > 0 ? `<span class="terror-open">Terror ${open} open</span>` : '';
     return `<div class="seals">${seals}${tag}</div>`;
   }
+  // Temporary playtesting switch: retain the normal unlock requirements and earned progress.
+  const ALL_EXPEDITIONS_OPEN = true;
   function partyOpen(id) {
+    if (ALL_EXPEDITIONS_OPEN && C.STARTS[id]) return true;
     const u = C.STARTS[id] && C.STARTS[id].unlock;
     if (!u) return true;
     if (u.floor) return (meta.bestAct || 1) >= u.floor;
