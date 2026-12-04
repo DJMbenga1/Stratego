@@ -210,8 +210,8 @@ function winFight(run, kind, before) {
   return Run.endFight(run);
 }
 
-test('Each expedition fields its own number: the Kennel 20 (15 on the board, the rest in the kennel), the Works 10', () => {
-  const caps = { grandarmy: 13, dig: 13, burglars: 11, order: 13, kennel: 20, asylum: 12, works: 10, watch: 14 };
+test('Each expedition fields its own number: the Kennel 20 (13 on the board, the rest in the kennel), the Works 10', () => {
+  const caps = { grandarmy: 13, dig: 13, burglars: 11, order: 13, kennel: 20, asylum: 12, works: 10, watch: 13 };
   for (const [id, n] of Object.entries(caps)) {
     const run = fresh(5, id);
     assert.equal(Run.fieldCap(run), n, id);
@@ -223,8 +223,8 @@ test('Each expedition fields its own number: the Kennel 20 (15 on the board, the
   assert.equal(run.fight.lineup.length, 17, 'the whole pack takes the field');
   Run.lockLineup(run);
   const g = run.fight.game;
-  assert.equal(g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').length, 15);
-  assert.equal(g.mods.player.kennel.length, 2, 'two wait in the kennel');
+  assert.equal(g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').length, 13);
+  assert.equal(g.mods.player.kennel.length, 4, 'four wait in the kennel');
   assert.ok(g.mods.player.kennel.every(k => run.army.some(u => u.uid === k.unit)));
 });
 

@@ -17,6 +17,8 @@ const { INFO } = Engine;
 function vaultFight(seed, turn, opts) {
   opts = opts || {};
   const run = K.fightRun(seed, { floor: 6, kind: 'boss', boss: 'mare', ordeal: 'drowningVault', start: opts.start, relics: opts.relics });
+  // Leave room for the fixture to exercise floating and backing away without a full front row.
+  for (const uid of run.fight.lineup.slice(9)) Run.benchRemove(run, uid);
   const g = K.begin(run);
   // The player moves once (any legal move); then the clock is set where the test wants it.
   if (g.turn === 'player') Engine.applyMove(g, Engine.legalMoves(g, 'player')[0]);
@@ -40,10 +42,11 @@ test('the Drowning Vault: its line, plaque and state are made from its params; i
 
 test('the Drowning Vault: rows marked three turns ahead, then the sea takes them at the end of the horrors\' move, both sides alike', () => {
   const { g } = vaultFight(5, 16);
-  assert.deepEqual(Engine.vaultOf(g), { warned: [], flooded: [], next: 20, rows: [0, 7] });
+  const back = g.rows - 1;
+  assert.deepEqual(Engine.vaultOf(g), { warned: [], flooded: [], next: 20, rows: [0, back] });
   const ev16 = Engine.applyMove(g, AI.chooseMove(Engine.viewFor(g, 'enemy'), { rng: Engine.makeRng(1) }));
   assert.ok(ev16.fired.some(e => e.rule === 'drowningVault' && e.data.kind === 'rising'), 'told as the rows are marked');
-  assert.deepEqual(Engine.vaultOf(g).warned, [0, 7]);
+  assert.deepEqual(Engine.vaultOf(g).warned, [0, back]);
   // Both views see the marks and the clock (public).
   for (const side of ['player', 'enemy']) assert.deepEqual(Engine.vaultOf(Engine.viewFor(g, side)), Engine.vaultOf(g));
   assert.match(C.ordealState({ id: 'drowningVault' }, g), /^The sea comes in at the end of turn 20 \(in 3 turns\): the rippled rows drown\.$/);
@@ -51,25 +54,25 @@ test('the Drowning Vault: rows marked three turns ahead, then the sea takes them
   if (g.turn === 'player') Engine.applyMove(g, Engine.legalMoves(g, 'player')[0]);
   g.turnCount = 20;
   if (g.turn === 'player') Engine.applyMove(g, Engine.legalMoves(g, 'player')[0]);
-  const mv = Engine.legalMoves(g, 'enemy').find(m => !m.attack && m.r > 0 && m.r < 7);
+  const mv = Engine.legalMoves(g, 'enemy').find(m => !m.attack && m.r > 0 && m.r < back);
   assert.ok(mv, 'a quiet move isolates the flood from combat');
   // Who stands on the back rows as the horrors' move ends: every piece there but a Volume drowns.
   const probe = JSON.parse(JSON.stringify(g));
   Engine.applyMove(probe, mv);
-  assert.ok(probe.lakeGrid.slice(0, 8).every(x => x === 1) && probe.lakeGrid.slice(56).every(x => x === 1), 'rows 0 and 7 are water');
+  assert.ok(probe.lakeGrid.slice(0, g.cols).every(x => x === 1) && probe.lakeGrid.slice(back * g.cols).every(x => x === 1), 'both back rows are water');
   const before = JSON.parse(JSON.stringify(g));
   const kills = Object.fromEntries(g.pieces.map(p => [p.id, p.kills || 0]));
   const ev = Engine.applyMove(g, mv);
   const flood = ev.fired.find(e => e.rule === 'drowningVault' && e.data.kind === 'flood');
   assert.ok(flood, 'the sea comes in on turn 20');
-  const stood = before.pieces.filter(p => p.alive && (p.r === 0 || p.r === 7) && !(p.id === mv.pieceId));
+  const stood = before.pieces.filter(p => p.alive && (p.r === 0 || p.r === back) && !(p.id === mv.pieceId));
   const sides = new Set();
   for (const b of stood) {
     const p = Engine.byId(g, b.id);
     if (b.type === 'banner') {
       // The Volume floats a row toward the middle, shown, and is not marked as moved.
       assert.ok(p.alive && p.revealed, 'the Volume floats, shown');
-      assert.equal(p.r, b.r === 0 ? 1 : 6, 'a row forward');
+      assert.equal(p.r, b.r === 0 ? 1 : back - 1, 'a row forward');
       assert.equal(!!p.moved, !!b.moved, 'not marked as moved');
     } else {
       assert.ok(!p.alive, `${p.id} (${p.type}) drowns`);
@@ -83,39 +86,40 @@ test('the Drowning Vault: rows marked three turns ahead, then the sea takes them
   for (const p of g.pieces) assert.equal(p.kills || 0, kills[p.id]);
   const falls = side => Object.values(g.falls[side]).reduce((a, b) => a + b, 0) - Object.values(before.falls[side] || {}).reduce((a, b) => a + b, 0);
   assert.ok(falls('player') + falls('enemy') >= flood.data.drowned);
-  for (let c = 0; c < 8; c++) for (const r of [0, 7]) assert.ok(Engine.isLake(g, r, c));
+  for (let c = 0; c < g.cols; c++) for (const r of [0, back]) assert.ok(Engine.isLake(g, r, c));
   // The log says it to both sides.
   for (const o of ['player', 'enemy']) assert.match(C.firedText(Engine.firedFor(ev, o).find(e => e.rule === 'drowningVault'), o, g), /^The sea comes in\./);
-  assert.deepEqual(Engine.vaultOf(g), { warned: [], flooded: [0, 7], next: 40, rows: [1, 6] });
+  assert.deepEqual(Engine.vaultOf(g), { warned: [], flooded: [0, back], next: 40, rows: [1, back - 1] });
 });
 
 test('the Drowning Vault: at turn 40 the rows before them go too; the Volume floats again, and risings use the nearest dry row', () => {
   const { g } = vaultFight(8, 20);
+  const back = g.rows - 1, inner = back - 2;
   // Turn 20 first.
   Engine.applyMove(g, AI.chooseMove(Engine.viewFor(g, 'enemy'), { rng: Engine.makeRng(3) }));
-  assert.deepEqual(Engine.vaultOf(g).flooded, [0, 7]);
+  assert.deepEqual(Engine.vaultOf(g).flooded, [0, back]);
   if (g.phase !== 'battle') return;
   if (g.turn === 'player') Engine.applyMove(g, Engine.legalMoves(g, 'player')[0]);
   g.turnCount = 40;
   if (g.phase === 'battle' && g.turn === 'player') Engine.applyMove(g, Engine.legalMoves(g, 'player')[0]);
   if (g.phase !== 'battle') return;
   Engine.applyMove(g, AI.chooseMove(Engine.viewFor(g, 'enemy'), { rng: Engine.makeRng(4) }));
-  assert.deepEqual(Engine.vaultOf(g).flooded, [0, 7, 1, 6]);
+  assert.deepEqual(Engine.vaultOf(g).flooded, [0, back, 1, back - 1]);
   assert.equal(Engine.vaultOf(g).next, null);
   assert.equal(C.ordealState({ id: 'drowningVault' }, g), 'The sea has taken all it will.');
-  for (const p of g.pieces.filter(q => q.alive)) assert.ok(p.r >= 2 && p.r <= 5, `${p.id} stands on dry ground`);
-  for (const b of g.pieces.filter(q => q.type === 'banner')) { assert.ok(b.alive && b.revealed); assert.ok(b.r === 2 || b.r === 5, 'two rows forward by now'); }
+  for (const p of g.pieces.filter(q => q.alive)) assert.ok(p.r >= 2 && p.r <= inner, `${p.id} stands on dry ground`);
+  for (const b of g.pieces.filter(q => q.type === 'banner')) { assert.ok(b.alive && b.revealed); assert.ok(b.r === 2 || b.r === inner, 'two rows forward by now'); }
   // A fallen piece that stands up again (a mend, a raise) stands on the nearest dry row of its side.
   for (const side of ['enemy', 'player']) {
     const dead = g.pieces.find(p => p.owner === side && !p.alive && p.type !== 'banner');
     if (!dead) continue;
     const id = Engine.enterPiece(g, side, dead.id);
     if (!id) continue;
-    assert.equal(dead.r, side === 'enemy' ? 2 : 5, `${side} rises on the nearest dry row`);
+    assert.equal(dead.r, side === 'enemy' ? 2 : inner, `${side} rises on the nearest dry row`);
     assert.ok(!Engine.isLake(g, dead.r, dead.c));
   }
   // The Eyes of Floor VI never flood away: they stand in the middle rows.
-  for (const [r] of g.eyes || []) assert.ok(r >= 2 && r <= 5);
+  for (const [r] of g.eyes || []) assert.ok(r >= 2 && r <= inner);
 });
 
 test('the Drowning Vault: a Volume with its row ahead full floats to the nearest empty square; Vengeance does not answer the sea', () => {
@@ -141,7 +145,7 @@ test('the Drowning Vault: a Volume with its row ahead full floats to the nearest
 });
 
 test('the Drowning Vault: the horrors keep their pieces off a row the sea takes soon (a term of their own, from public facts)', () => {
-  const { run, g } = vaultFight(13, 18);
+  const { run, g } = vaultFight(5, 18);
   const P = Run.aiProfile(run);
   assert.ok(P, 'the horrors play with a profile');
   g.turn = 'enemy';

@@ -297,8 +297,9 @@ test('Lidless keeps its rank hidden but its Eye immunity is public', () => {
   const g = run.fight.game;
   const p = g.pieces.find(p => p.owner === 'player' && p.type === 'captain');
   p.quirks.push('lidless', 'marked');
-  g.eyes = [[5, p.c]];
-  p.r = 6;
+  const front = E.frontRow(g, 'player');
+  if (p.r !== front) assert.ok(E.swapInZone(g, 'player', { r: p.r, c: p.c }, { r: front, c: p.c }));
+  g.eyes = [[front - 1, p.c]];
   R.beginFight(run);
   assert.equal(p.revealed, false);
   assert.equal(E.reveal(g, p, 'twist'), false);

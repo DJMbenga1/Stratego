@@ -957,17 +957,17 @@
 
   /* ---------- The six floors ---------- */
   const ACTS = [
-    { n: 1, name: 'The Marrow Collection', boards: ['f1a', 'f1b', 'f1c'], movers: { fight: 6, elite: 7 }, mines: 2,
+    { n: 1, name: 'The Marrow Collection', boards: ['d1a', 'd1b', 'd1c'], movers: { fight: 6, elite: 7 }, mines: 2,
       intro: 'The old service stair lets you down into the lower stacks of the town library. Tall shelving runs off in aisles under a low ceiling, and the air smells of old paper and dust. Not a spine on the shelves is lettered.' },
-    { n: 2, name: 'The Bindery', boards: ['f2a', 'f2b', 'f2c'], movers: { fight: 7, elite: 8 }, mines: 2,
+    { n: 2, name: 'The Bindery', boards: ['d2a', 'd2b', 'd2c'], movers: { fight: 7, elite: 8 }, mines: 2,
       intro: 'The workshop under the stacks, where the library bound its own books until the bindery was closed, thirty years since. The smell of hot glue meets you on the bottom step, and the glue-pots on the bench are warm to the hand.' },
-    { n: 3, name: 'The Drowned Chapel', boards: ['f3a', 'f3b', 'f3c'], movers: { fight: 8, elite: 10 }, mines: 3,
+    { n: 3, name: 'The Drowned Chapel', boards: ['d3a', 'd3b', 'd3c'], movers: { fight: 8, elite: 10 }, mines: 3,
       intro: 'A chapel of which no deed or parish record makes mention. Seawater stands shin-deep in the aisles, though the bay is a mile off, and somewhere in the nave the singing has not left off. An eye is set in the font’s stone, and open.' },
-    { n: 4, name: 'The Salt Catacombs', boards: ['f4a', 'f4b', 'f4c'], movers: { fight: 9, elite: 11 }, mines: 3,
+    { n: 4, name: 'The Salt Catacombs', boards: ['d4a', 'd4b', 'd4c'], movers: { fight: 9, elite: 11 }, mines: 3,
       intro: 'Passages cut through the rock salt and lined on both hands with niches. In every niche is a skull, and every skull has been set with its face to the floor, as one listens at a door. The walls watch the narrow ways.' },
-    { n: 5, name: 'The Tide Engine', boards: ['f5a', 'f5b', 'f5c'], movers: { fight: 10, elite: 11 }, mines: 3,
+    { n: 5, name: 'The Tide Engine', boards: ['d5a', 'd5b', 'd5c'], movers: { fight: 10, elite: 11 }, mines: 3,
       intro: 'Iron bellows, each the size of a house, rise and fall in the dark, with no furnace under them and no engine to drive them. A brass gauge is graduated in years. The needle stands a hair short of the red.' },
-    { n: 6, name: 'The Sleeper’s Vault', boards: ['f6a', 'f6b', 'f6c'], movers: { fight: 11, elite: 12 }, mines: 3,
+    { n: 6, name: 'The Sleeper’s Vault', boards: ['d6a', 'd6b', 'd6c'], movers: { fight: 11, elite: 12 }, mines: 3,
       intro: 'The foot of the last stair. The air is blood-warm, and it moves in and out of the passage slowly, as it would at the lips of a sleeper. It is only a sleeper, and Wrenhaven is what it dreams.' },
   ];
 
@@ -1233,15 +1233,15 @@
     vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil', doctrine: { assassinKillsCaptain: true },
       wake: { when: { kind: 'fallen', type: 'martyr', half: true }, burst: 'call2', twists: [{ kind: 'vigil', every: 3 }] },
       text: 'It calls its singers, and its cold comes up through the water.',
-      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }), keep: ['martyr'] },
+      army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }), keep: ['martyr'] },
     mourner: { act: 4, name: 'The Mourner', sprite: 'b_mourner', doctrine: { tiesWin: true },
       wake: { when: { kind: 'moversLost', n: 3, side: 'player' }, burst: 'call', twists: [{ kind: 'vigil', every: 4 }] },
       text: 'She cannot see or hear. She feels grief: every time you lose sanity, she learns what one of your hidden pieces is.',
-      army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
     climber: { act: 5, name: 'The Climber', sprite: 'b_climber', doctrine: { engineFive: true },
       text: 'It is going up, to the town, a floor at a time. Take its Volume within 40 turns, or it reaches the stair and you lose.',
-      army: () => ({ warlord: 2, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
-      keep: ['warlord'], twists: [{ kind: 'timer' }], maxTurns: 40 },
+      army: () => ({ warlord: 2, captain: 1, colonel: 1, sapper: 2, runner: 1, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
+      keep: ['warlord', 'colonel'], twists: [{ kind: 'timer' }], maxTurns: 40 },
     sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper', doctrine: 'party',
       wake: { when: { kind: 'turn', n: 15 }, burst: 'call2', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'vigil', every: 3 }] },
       text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and two more.',
@@ -1266,14 +1266,14 @@
     follower: { act: 3, name: 'The Follower', sprite: 'b_follower', alt: true, doctrine: { sapperWithdraw: true },
       wake: { when: { kind: 'moversLost', n: 4 }, burst: 'follow', twists: [{ kind: 'follow', every: 2 }] },
       text: 'It walks where you have walked, a step behind, and sees you in a glass.',
-      army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }) },
+      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }) },
     unpicker: { act: 4, name: 'The Unpicker', sprite: 'b_unpicker', alt: true, doctrine: { warlordTies: true },
       wake: { when: { kind: 'moversLost', n: 3 }, burst: 'shuffle', twists: [{ kind: 'vigil', every: 4 }, { kind: 'mend', every: 4 }] },
       text: 'It unpicks what was sewn and sews it again.',
-      army: () => ({ warlord: 1, captain: 2, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }) },
+      army: () => ({ warlord: 1, captain: 2, colonel: 1, sapper: 2, runner: 1, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }) },
     mothmother: { act: 5, name: 'The Moth-Mother', sprite: 'b_mothmother', alt: true, doctrine: { pack: ['runner'] },
       text: 'Her moths come to every light. Her host is mostly Lamp-Moths.',
-      army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }), keep: ['runner'] },
+      army: () => ({ warlord: 1, colonel: 1, sapper: 1, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }), keep: ['runner'] },
     mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true, doctrine: { captainTies: true, warlordTies: true },
       wake: { when: { kind: 'fallen', type: 'captain', n: 1 }, burst: 'lamp', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'lamp', every: 5 }] },
       text: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more, and it feels every loss of your sanity and learns one of your pieces by it.',
@@ -1591,26 +1591,30 @@
   // One release: old callers still read DEPTHS. The lines are the Terrors'.
   const DEPTHS = TERRORS.map(t => t.line);
 
-  // Each room names its core. The floor contributes one authored detachment, chosen from its own seed.
-  // Each detachment lists its front pieces first so a crowded deployment keeps the room's core.
+  // Each room names its core. Its floor contributes one seeded detachment, with
+  // separate elite escorts where a more specialized host would fill the rows.
   const DETACHMENTS = [
     ['', 'seer', 'runner mine'],
     ['sapper seer', 'major runner mine', 'colonel runner assassin mine'],
-    ['sapper runner martyr mine', 'major seer assassin martyr mine', 'captain sapper runner martyr mine mine'],
-    ['major sapper runner seer assassin mine', 'colonel sapper runner seer martyr mine mine',
-      'warlord major sapper runner seer assassin mine mine'],
-    ['captain major sapper runner seer assassin mine', 'warlord colonel sapper runner seer martyr mine mine',
-      'captain major sapper runner runner seer assassin mine mine'],
-    ['colonel sapper runner seer assassin martyr mine mine', 'warlord major sapper runner seer assassin martyr mine mine',
-      'captain colonel sapper runner runner seer assassin martyr mine mine'],
+    ['sapper runner martyr', 'major seer assassin mine', 'captain sapper runner martyr mine'],
+    ['major runner assassin mine', 'colonel sapper seer martyr mine', 'warlord major sapper runner assassin mine'],
+    ['captain major sapper seer mine', 'warlord colonel runner seer martyr mine', 'captain major sapper runner runner assassin mine'],
+    ['colonel sapper runner seer assassin mine', 'warlord major runner seer assassin martyr mine', 'captain colonel sapper runner seer assassin mine mine'],
+  ];
+  const ELITE_DETACHMENTS = [
+    ['sapper mine', 'seer sapper mine', 'runner sapper mine mine'],
+    ['sapper seer mine', 'major sapper runner mine mine', 'colonel sapper runner assassin mine mine'],
+    ['sapper runner martyr mine mine', 'major seer sapper assassin martyr mine', 'captain sapper runner martyr mine mine mine'],
+    ['major sapper runner seer assassin mine', 'colonel sapper seer martyr mine mine', 'warlord major sapper runner assassin mine mine'],
+    ['captain major sapper runner seer assassin mine', 'warlord colonel sapper seer martyr mine mine', 'captain major sapper runner runner assassin mine mine'],
+    ['colonel sapper runner seer assassin martyr mine mine', 'warlord major sapper seer assassin martyr mine mine', 'captain colonel sapper runner runner seer assassin mine'],
   ];
 
   function enemyArmy(act, kind, enc, rng, capacity, swell = false) {
-    const pool = DETACHMENTS[act - 1];
-    const detachment = pool[Math.floor(rng() * pool.length)];
+    const pool = (kind === 'elite' ? ELITE_DETACHMENTS : DETACHMENTS)[act - 1];
     const core = enc.core.split(' ');
-    const elite = kind === 'elite' ? ['sapper', 'mine'] : [];
-    const pieces = core.concat(elite, detachment ? detachment.split(' ') : []).slice(0, capacity - 1);
+    const detachment = pool[Math.floor(rng() * pool.length)];
+    const pieces = core.concat(detachment ? detachment.split(' ') : []);
     const army = { banner: 1 };
     for (const type of pieces) army[type] = (army[type] || 0) + 1;
     if (swell) swellArmy(army, capacity, core);
@@ -1691,12 +1695,12 @@
       text: 'Machinists from the Tide Engine’s own shop, with the walking engine they built to carry the book.',
       names: { warlord: 'Walking Engine', captain: 'Clockwork Man', colonel: 'Steam Man', major: 'Riveter', sapper: 'Fitter', runner: 'Tin Runner', seer: 'Automaton', assassin: 'Clockwork Tick', martyr: 'Shotfirer', mine: 'Live Boiler' },
       machines: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'],
-      doctrine: { name: 'Walking Engines', text: '6s and 7s: immune to 1s and martyrs, move every other turn. Each turn one waits builds steam; at 3, a winning attack moves again. At four engines, couple a line of them into one train. It still moves every other turn. One move of the front takes every car. If one falls, the train splits.' },
+      doctrine: { name: 'Walking Engines', text: '6s and 7s: immune to 1s and martyrs, move every other turn. Each turn one waits builds steam; at 3, a winning attack moves again. At four engines, couple a line of them into one train. It still moves every other turn. On the 7×7 battlefield, a quiet step of the front takes every car and can lead them around a corner. If one falls, the train splits.' },
       signature: { id: 'overhaul', name: 'Overhaul', key: 'G', text: 'Once a fight, 3 parts: a fallen machine returns, face down.' },
       track: { name: 'Parts and fittings', text: 'Parts per horror destroyed (2 for 5+). Rest sites: fit rank (up to 7), armour, gears, plating or a boiler, or scrap a piece for 2 parts.' },
       mods: { engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'] , steam: true, train: true}, run: { parts: true, heavy: true, workshop: true, overhaulCost: 3 },
       units: ['warlord', 'captain', 'sapper', 'runner', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
-    watch: { name: 'The Wrenhaven Watch', unlock: { floor: 6 }, short: "Wrenhaven's night-watch, adept with traps.", cap: 14,
+    watch: { name: 'The Wrenhaven Watch', unlock: { floor: 6 }, short: "Wrenhaven's night-watch, adept with traps.", cap: 13,
       text: 'The town watch and their sawyers, who ring the cellars with iron as the column advances.',
       names: { warlord: 'Watch Captain', captain: 'Sergeant', colonel: 'Inspector', major: 'Beadle', sapper: 'Sawyer', runner: 'Urchin', seer: 'Lamplighter', assassin: 'Spring-gun', martyr: 'Bollard', mine: 'Trap' },
       doctrine: { name: 'The line advances', text: 'Bell Snares mark nearby horrors when they kill. Drop Grates can move once a fight. Spend 1 salvage to lay a Bell Snare behind a step, or vault either trap to strike beyond.' },
@@ -2214,7 +2218,7 @@
       committal: (e, o, g) => e.side === o ? `Committal: the ${nm(g, e.ids[0])} is yours for the rest of the fight. (−${SANITY.committal} sanity)` : `Committal: your ${nm(g, e.ids[0])} turns against you.`,
       offerings: (e, o) => `Offerings: the tide takes ${e.side === o ? 'yours' : 'theirs'}, and gives back one more raising.`,
       drowned: (e, o, g) => e.data.kind === 'rose' ? `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rises again on the back row.` : `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is plain to see.`,
-      kennel: (e, o, g) => `The kennel: ${e.data.n === 1 ? `a ${nm(g, e.ids[0])} comes` : `${e.data.n} more come`} out to take the fallen one’s place.`,
+      kennel: (e, o, g) => `${e.side === 'player' && g?.mods?.player?.pack ? 'The kennel' : 'Reinforcements'}: ${e.data.n === 1 ? `a ${nm(g, e.ids[0])} comes` : `${e.data.n} more come`} out to take the fallen one’s place.`,
       caseFiles: (e, o, g) => { const p = pc(g, e.ids[0]); return e.side === o ? `Case files: you know the ${nm(g, e.ids[0])}${p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : ''}.` : `Case files: they know your ${nm(g, e.ids[0])}.`; },
       forward: (e, o) => e.data && e.data.march ? `Forward!: two ${e.side === o ? 'moves of yours' : 'moves of theirs'} this turn; one piece may make both if the first is not an attack.`
         : `Forward!: ${e.side === o ? 'two of your pieces move' : 'two of theirs move'} this turn.`,

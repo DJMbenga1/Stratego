@@ -6,7 +6,7 @@ const C = require('../js/content.js');
 const Run = require('../js/run.js');
 
 test('ordinary templates grow by floor and fit their boards at every Terror', () => {
-  const ranges = [[5, 7], [7, 9], [9, 11], [11, 13], [12, 14], [13, 15]];
+  const ranges = [[5, 7], [7, 9], [8, 10], [9, 11], [10, 12], [11, 13]];
   for (const [kind, rooms] of [['fight', C.ENCOUNTERS], ['elite', C.ELITES]]) {
     for (const room of rooms) for (const roll of [0, 0.5, 0.99]) {
       const cap = Run.capacity(room.act);

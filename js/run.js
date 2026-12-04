@@ -468,14 +468,16 @@
   const habitKey = t => (INFO[t] && INFO[t].mover ? 'r' + INFO[t].rank : t);
   function recordSetup(run, g) {
     if (!run || run.mode !== 'run' || !g) return;
-    const now = g.pieces.filter(p => p.owner === 'player' && p.alive).map(p => ({ r: p.r, c: p.c, k: habitKey(p.type) }));
+    const now = g.pieces.filter(p => p.owner === 'player' && p.alive).map(p => ({ r: p.r, c: p.c, k: habitKey(p.type), cols: g.cols, rows: g.rows }));
     run.lastSetups = [now].concat(Array.isArray(run.lastSetups) ? run.lastSetups : []).slice(0, 3);
   }
-  function oldSetupFor(run, ords) {
+  function oldSetupFor(run, ords, board) {
     const o = (ords || []).find(x => x && x.id === 'oldHabits');
     if (!o || !Array.isArray(run.lastSetups)) return [];
     const k = (o.params && o.params.fights) || 1;
-    return [].concat(...run.lastSetups.slice(0, k).filter(Array.isArray));
+    return run.lastSetups.slice(0, k).filter(Array.isArray).flat()
+      .filter(x => x && (x.cols || 8) === board.cols && (x.rows || 8) === board.rows
+        && Engine.inBounds(board, x.r, x.c));
   }
   function ordealsFor(run, act, opts) {
     let d = run && run.ordeals && run.ordeals[act];
@@ -1308,11 +1310,14 @@
     const id = run ? ids[Math.floor(rand(run) * ids.length)] : ids[0];
     return Object.assign({ id }, Engine.BOARDS[id]);
   }
-  // The deploy squares of a floor's boards (16 on every floor): the horrors keep all of them, you field up to C.CAP.
-  function capacity(act) {
-    const b = boardOf(act);
-    return b.cols * b.deployRows - b.lakes.filter(([r]) => r < b.deployRows).length;
+  function capacity(board, side = 'enemy') {
+    if (typeof board === 'number') board = boardOf(board);
+    return board.cols * board.deployRows - board.lakes.filter(([r]) => side === 'enemy'
+      ? r < board.deployRows : r >= board.rows - board.deployRows).length;
   }
+  const encounterBoard = run => Engine.BOARDS[run.fight?.board] || boardOf(run.act);
+  const frontFiles = board => Array.from({ length: board.cols }, (_, c) => c)
+    .filter(c => !board.lakes.some(([r, col]) => r === board.rows - board.deployRows && col === c));
 
   /* ---------- Strength weights for telemetry and old saves ---------- */
   const UNPROMOTE = {};
@@ -1373,14 +1378,22 @@
     return !!(w && I && I.mover && u.type !== 'mine' && I.rank >= 1 && I.rank <= w.rank);
   }
   // Each expedition fields its own number (docs/EXPEDITIONS.md: the Kennel up to 20, the Works 10); C.CAP otherwise.
-  const fieldCap = run => {
+  const fieldCap = (run, board = run && Engine.BOARDS[run.fight?.board]) => {
     const base = run && run.mode === 'run'
-      ? ((C.STARTS[run.startId] && C.STARTS[run.startId].cap) || C.CAP) + pactCount(run, 'longTable') : C.CAP;
+      ? (run.startId === 'watch' && board?.cols === 8 ? 14 : C.STARTS[run.startId]?.cap || C.CAP)
+        + pactCount(run, 'longTable') : C.CAP;
     const w = waveOf(run);
     return base + (w ? w.places : 0);
   };
-  // The pieces that set up on the board (its deploy squares, less the Volume's); a larger field waits in the kennel.
-  const boardRoom = act => capacity(act || 1) - 1;
+  // The Volume takes one square. Any committed pieces beyond this room reinforce after losses.
+  const boardRoom = (act, board = boardOf(act || 1)) => capacity(board, 'player') - 1;
+  function deploymentUnits(run, units) {
+    const room = boardRoom(run.act, encounterBoard(run));
+    const wave = waveOf(run);
+    const priority = u => u.quirks.includes('manyJointed') ? 0 : u.transferred ? 1 : waveOk(u, wave) ? 3 : 2;
+    const ordered = units.slice().sort((a, b) => priority(a) - priority(b));
+    return { initial: ordered.slice(0, room), waiting: ordered.slice(room) };
+  }
   // The strength a master's ordeals take off its host (docs/ORDEALS.md 2.5: ease, hidden).
   const ordealEase = ords => (ords || []).reduce((a, o) => a + ((C.ORDEALS[o.id] && C.ORDEALS[o.id].ease) || 0), 0);
   const unitsOf = (run, uids) => uids.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
@@ -1408,23 +1421,37 @@
    * first by FIELD_ORDER; and when it fills one and the army owns a trap but the lineup holds none, the first trap
    * goes in. New recruits are appended when an eligible place is open. A lineup you locked
    * without a trap is kept as you left it. */
-  function defaultFielded(run) {
-    const cap = fieldCap(run);
+  function defaultFielded(run, cap = fieldCap(run)) {
     const locked = Array.isArray(run.lineup) ? run.lineup : null;
-    const kept = locked ? locked.filter(uid => run.army.some(u => u.uid === uid && !relapses(run, u))).slice(0, cap) : [];
+    const kept = eligibleLineup(run, locked || [], cap);
     const size = Math.min(cap, locked ? Math.max(locked.length, 1) : cap);
     const out = kept.slice();
     if (out.length < size) {
       const bench = run.army.filter(u => out.indexOf(u.uid) < 0 && !relapses(run, u)).sort(byField);
       const hasTrap = out.some(uid => run.army.find(u => u.uid === uid).type === 'mine');
       const trap = bench.find(u => u.type === 'mine');
-      if (!hasTrap && trap) { out.push(trap.uid); bench.splice(bench.indexOf(trap), 1); }
-      const w = waveOf(run), base = w ? fieldCap(run) - w.places : size;
+      if (!hasTrap && trap && eligibleLineup(run, out.concat(trap.uid), cap).includes(trap.uid)) { out.push(trap.uid); bench.splice(bench.indexOf(trap), 1); }
+      const w = waveOf(run), base = w ? cap - w.places : size;
       while (out.length < size && bench.length) {
-        const i = w && out.length >= base ? bench.findIndex(u => waveOk(u, w)) : 0;
+        const heavy = w && unitsOf(run, out).filter(u => !waveOk(u, w)).length;
+        const i = w && heavy >= base ? bench.findIndex(u => waveOk(u, w)) : 0;
         if (i < 0) break;
         out.push(bench.splice(i, 1)[0].uid);
       }
+    }
+    return out;
+  }
+  function eligibleLineup(run, uids, cap) {
+    const wave = waveOf(run), out = [];
+    let heavy = 0;
+    for (const u of unitsOf(run, [...new Set(uids)])) {
+      if (out.length === cap) break;
+      if (relapses(run, u)) continue;
+      if (wave && !waveOk(u, wave)) {
+        if (heavy >= cap - wave.places) continue;
+        heavy++;
+      }
+      out.push(u.uid);
     }
     return out;
   }
@@ -1469,13 +1496,16 @@
   }
   // The weakest first, where a turncoat needs a place in a full host (the assassins, the answer to your 7s, late).
   const WEAK_ORDER = ['runner', 'martyr', 'seer', 'sapper', 'assassin', 'major', 'colonel', 'captain', 'warlord'];
-  function withTurncoats(run, army, uids, ords, act) {
+  function withTurncoats(run, army, uids, ords) {
     const tc = turncoatsNow(run, uids, ords);
     if (!tc.length || !army) return army;
-    const a = Object.assign({}, army), added = {}, cap = capacity(act);
+    const a = Object.assign({}, army), added = {}, cap = capacity(encounterBoard(run));
+    const keep = C.BOSSES[run.fight.boss]?.keep || [];
     for (const u of tc) {
       if (Engine.armySize(a) >= cap) {
-        const ts = Object.keys(a).filter(t => INFO[t] && INFO[t].mover && (a[t] || 0) - (added[t] || 0) > 0)
+        const counters = ['runner', 'sapper', 'assassin'];
+        const ts = Object.keys(a).filter(t => INFO[t]?.mover && !keep.includes(t)
+          && a[t] - (added[t] || 0) > (counters.includes(t) ? 1 : 0))
           .sort((x, y) => typeStrength(x) - typeStrength(y) || WEAK_ORDER.indexOf(x) - WEAK_ORDER.indexOf(y));
         if (!ts.length) continue;
         a[ts[0]]--; if (!a[ts[0]]) delete a[ts[0]];
@@ -1490,7 +1520,7 @@
     if (!f || !f.host) return null;
     const army = hostBefore(run, uids);
     if (!army) return null;
-    const host = withTurncoats(run, army, uids || f.lineup || [], f.ordeals, f.host.act || run.act);
+    const host = withTurncoats(run, army, uids || f.lineup || [], f.ordeals);
     for (const type of f.relapsed || []) host[type] = (host[type] || 0) + 1;
     return host;
   }
@@ -1510,7 +1540,7 @@
     const H = budget(run, host.kind, host.act, S, units.length) - ordealEase(f.ordeals);
     const army = shrinkSteps(host).find(a => armyStrength(a) <= H) || Object.assign({}, host.base);
     const need = keptFor(units.filter(u => u.type === 'warlord').length);
-    const room = capacity(host.act) - Engine.armySize(army);
+    const room = capacity(encounterBoard(run)) - Engine.armySize(army);
     const add = Math.min(room, Math.max(0, need - (army.assassin || 0)));
     if (add > 0) army.assassin = (army.assassin || 0) + add;
     f.host = { seed: host.seed, kind: host.kind, act: host.act, army };
@@ -1523,14 +1553,14 @@
     return { S: fieldWeight(run, units), H: null, met: armyStrength(hostFor(run, uids)),
       bound: f.host.copy ? 'copy' : 'preset' };
   }
-  /* The Floor VI masters (the Sleeper, the Mare) dream your locked lineup back at you, piece for piece, and add their
-   * one or two. Every 7 and every assassin you field is copied; a board too full gives up runners first. */
+  /* The Floor VI masters copy the committed lineup. On the new boards the excess
+   * reinforces, so the signature escorts and the copied roster both survive. */
   const LIGHT = ['martyr', 'runner', 'seer', 'assassin'];
   function copyArmy(bossId, fielded, ease, run) {
-    const a = C.BOSSES[bossId].army(Object.assign({}, fielded)), cap = capacity(6);
+    const a = C.BOSSES[bossId].army(Object.assign({}, fielded)), board = encounterBoard(run);
     // An ordeal's ease takes the copy's "one more" or "two more" first, one a point, then nothing (docs/ORDEALS.md 2.5).
     for (let e = ease || 0, i = 0; e > 0 && i < 2; i++) for (const t of ['major', 'captain']) if (e > 0 && (a[t] || 0) > (fielded[t] || 0)) { a[t]--; if (!a[t]) delete a[t]; e--; }
-    while (Engine.armySize(a) > cap) {
+    while (board.cols === 8 && Engine.armySize(a) > capacity(board)) {
       const t = ['runner', 'martyr', 'seer', 'sapper', 'major', 'colonel', 'captain'].find(x => (a[x] || 0) > 0) || ['mine', 'assassin', 'warlord'].find(x => (a[x] || 0) > (x === 'mine' ? 1 : 0));
       if (!t) break;
       a[t]--; if (!a[t]) delete a[t];
@@ -1548,7 +1578,7 @@
    * setupFight deals the board and the encounter. lockLineup resolves any adaptive host rules, places the horrors on
    * a board with none of your pieces, then lays yours out. The UI does this on entry and can reopen an editable setup. */
   function setupFight(run, node) {
-    const act = run.act, board = boardOf(act, run), cap = capacity(act);
+    const act = run.act, board = boardOf(act, run), cap = capacity(board);
     let enc, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns, host, wake = null, ordeals = [];
     const k = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'fight';
     const encounterSeed = Engine.hashOf(run.rngState0 ?? run.rngState, 'encounter', act, node.id, k);
@@ -1572,33 +1602,34 @@
         C.enemyArmy(act, k, enc, Engine.makeRng(hostSeed), cap, swell);
       if (bossId) {
         const keep = C.BOSSES[bossId].keep || [];
-        while (Engine.armySize(army) > cap) {
-          const type = WEAK_ORDER.concat('mine').find(t => army[t] && !keep.includes(t));
-          if (--army[type] === 0) delete army[type];
-        }
         // Ordeal relief weakens escorts while preserving the master's signature and trap counters.
         for (let ease = ordealEase(ordeals); ease > 0; ease--) {
           const from = ['captain', 'colonel', 'major'].find(type => army[type] && !keep.includes(type));
           if (!from) break;
           if (--army[from] === 0) delete army[from];
-          const to = { captain: 'colonel', colonel: 'major', major: 'runner' }[from];
+          const demotions = { captain: 'colonel', colonel: 'major', major: keep.includes('runner') ? 'sapper' : 'runner' };
+          let to = demotions[from];
+          while (keep.includes(to) && demotions[to]) to = demotions[to];
           army[to] = (army[to] || 0) + 1;
         }
         if (swell) C.swellArmy(army, cap, keep.flatMap(type => Array(army[type] || 0).fill(type)));
       }
       host = { seed: hostSeed, kind: k, act, army };
     }
-    const lineup = defaultFielded(run);
+    const capLine = fieldCap(run, board);
+    const previous = defaultFielded(run, capLine);
     const available = run.army.filter(u => !relapses(run, u));
-    const jointed = available.filter(u => u.quirks.includes('manyJointed')).map(u => u.uid);
-    const front = Math.min(fieldCap(run), Engine.BOARDS[board.id].cols);
-    const required = jointed.slice(0, front).concat(available.filter(u => u.transferred && !u.quirks.includes('manyJointed')).map(u => u.uid)).slice(0, fieldCap(run));
-    for (const uid of required) {
-      if (lineup.includes(uid)) continue;
-      const i = lineup.findLastIndex(id => !required.includes(id));
-      if (lineup.length < fieldCap(run)) lineup.push(uid);
-      else if (i >= 0) lineup[i] = uid;
-    }
+    const byPreference = [...unitsOf(run, previous), ...available.filter(u => !previous.includes(u.uid))];
+    const front = Math.min(capLine, frontFiles(board).length);
+    const jointed = byPreference.filter(u => u.quirks.includes('manyJointed')).slice(0, front);
+    const transfers = byPreference.filter(u => u.transferred && !u.quirks.includes('manyJointed'));
+    const priorRegulars = unitsOf(run, previous).filter(u => !u.quirks.includes('manyJointed'));
+    const regulars = byPreference.filter(u => !u.quirks.includes('manyJointed'));
+    const chosen = eligibleLineup(run, jointed.concat(transfers, priorRegulars, regulars).map(u => u.uid), capLine)
+      .slice(0, Math.max(previous.length, jointed.length + transfers.length));
+    // Preserve the saved field order, including the Kennel's queue.
+    const selected = new Set(chosen);
+    const lineup = previous.filter(uid => selected.has(uid)).concat(chosen.filter(uid => !previous.includes(uid)));
     run.fight = {
       stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
@@ -1654,7 +1685,7 @@
     const alternate = run.alternateLineup;
     if (!Array.isArray(alternate)) return 'Save an alternate lineup first.';
     const owned = new Set(run.army.map(u => u.uid));
-    f.lineup = [...new Set(alternate)].filter(uid => owned.has(uid));
+    f.lineup = eligibleLineup(run, alternate.filter(uid => owned.has(uid)), fieldCap(run));
     const why = lockWhy(run);
     if (why) { f.lineup = current; return why; }
     run.alternateLineup = current.slice();
@@ -1670,16 +1701,18 @@
   function lockWhy(run) {
     if (!inLineup(run)) return 'The lineup is locked.';
     const units = unitsOf(run, run.fight.lineup);
-    const jointed = units.filter(u => u.quirks.includes('manyJointed')).length;
+    const cap = fieldCap(run);
+    const jointed = units.filter(u => u.quirks.includes('manyJointed'));
     const total = run.army.filter(u => u.quirks.includes('manyJointed') && !relapses(run, u)).length;
-    const front = Math.min(fieldCap(run), Engine.BOARDS[run.fight.board].cols);
-    if (jointed !== Math.min(front, total)) return 'Many-jointed pieces must fill the front row before they can wait on the bench.';
+    const front = Math.min(cap, frontFiles(encounterBoard(run)).length);
+    if (jointed.length !== Math.min(front, total)) return 'Many-jointed pieces must fill the front row before they can wait on the bench.';
     if (units.some(u => relapses(run, u))) return 'An admitted horror has relapsed to the host.';
-    const other = run.army.filter(u => u.transferred && !u.quirks.includes('manyJointed') && !relapses(run, u));
-    if (units.filter(u => u.transferred && !u.quirks.includes('manyJointed')).length < Math.min(fieldCap(run) - jointed, other.length)) return 'Field the patients who took Transference.';
-    if (units.length > fieldCap(run)) return `${units.length} of ${fieldCap(run)}: take one out first`;
+    if (units.length > cap) return `${units.length} of ${cap}: take one out first`;
     const w = waveOf(run);
-    if (w && units.filter(u => !waveOk(u, w)).length > fieldCap(run) - w.places) return `Human Wave: the extra places take ranks 1 to ${w.rank}, never a trap`;
+    if (w && units.filter(u => !waveOk(u, w)).length > cap - w.places) return `Human Wave: the extra places take ranks 1 to ${w.rank}, never a trap`;
+    const other = run.army.filter(u => u.transferred && !u.quirks.includes('manyJointed') && !relapses(run, u));
+    const possible = eligibleLineup(run, jointed.concat(other).map(u => u.uid), cap).length - jointed.length;
+    if (units.filter(u => u.transferred && !u.quirks.includes('manyJointed')).length < possible) return 'Field the patients who took Transference.';
     if (!units.some(u => INFO[u.type].mover)) return 'Field at least one piece that moves.';
     return null;
   }
@@ -1742,12 +1775,9 @@
       if (f.kind === 'boss' && bargainCount(run, 'nameFaces')) pmods.nameFaces = bargainCount(run, 'nameFaces');
       if (run.ritebook && run.ritebook.length) pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite');
     }
-    // A field past the board's room (the Kennel's): the rest wait in the kennel, in lineup order.
-    const room = boardRoom(run.act);
-    if (units.length > room) {
-      pmods.kennel = units.slice(room).map(u => ({ type: u.type, unit: u.uid, quirks: (u.quirks || []).slice(), admitted: u.admitted }));
-      units = units.slice(0, room);
-    }
+    const { initial, waiting } = deploymentUnits(run, units);
+    if (waiting.length) pmods.kennel = waiting.map(u => ({ type: u.type, unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted }));
+    units = initial;
     // Lock composition bonuses to pieces that actually start on the board. The relic stack
     // already includes the Twin Glass, and the existing action and placement rules enforce their own limits.
     if (pmods.engineersUnion) {
@@ -1766,21 +1796,35 @@
     // The Hand Mirror held twice turns them as well (docs/STACKING.md 7.7).
     if (Engine.turnsEyes(pmods)) pmods.eyesTurned = !f.grief;
     const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
+    if (pmods.train && board.cols === 7) pmods.trainBends = true;
     const enemy = Object.assign({}, enemyArmy), emods = f.boss ? C.bossDoctrine(f.boss, run.startId) : {};
-    const excess = Engine.armySize(enemy) - capacity(run.act);
-    if (excess > 0) {
-      emods.kennel = (f.relapsed || []).slice(-excess).map(type => {
-        enemy[type]--;
-        return { type };
-      });
+    const cap = capacity(board), waitingEnemy = [];
+    const sendBack = type => {
+      if (--enemy[type] === 0) delete enemy[type];
+      waitingEnemy.push({ type });
+    };
+    for (const type of (f.relapsed || []).slice().reverse()) {
+      if (Engine.armySize(enemy) <= cap) break;
+      sendBack(type);
     }
+    waitingEnemy.reverse();
+    if (f.host.copy && board.cols === 7) {
+      const order = ['runner', 'martyr', 'seer', 'major', 'colonel', 'captain', 'warlord', 'mine', 'sapper', 'assassin'];
+      // Keep each role represented, plus the mirror's two traps and the captain
+      // that wakes the Mare. The reserve enters in the same deterministic order.
+      while (Engine.armySize(enemy) > cap) {
+        const type = order.find(t => (enemy[t] || 0) > (t === 'mine' ? 2 : 1));
+        sendBack(type);
+      }
+    }
+    if (waitingEnemy.length) emods.kennel = waitingEnemy;
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy }, maxTurns: f.maxTurns,
       mods: { player: pmods, enemy: emods }, twists: f.twists, wake: f.wake || null, seed: f.seed,
       // The master's ordeals (docs/ORDEALS.md): the game runs them whether or not the screen may show them yet.
       ordeals: (f.ordeals || []).filter(o => o && C.ORDEALS[o.id]).map(o => ({ id: o.id, params: o.params || null, side: o.side || 'player' })),
       // Old Habits' remembered squares: in the game, in no view (the horrors are never given your old layout).
-      oldSetup: f.kind === 'boss' ? oldSetupFor(run, f.ordeals) : [],
+      oldSetup: f.kind === 'boss' ? oldSetupFor(run, f.ordeals, board) : [],
       tide: f.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
       sanity: run.mode === 'run' ? { n: run.sanity, max: run.maxSanity } : null,
       silver: run.silver || 0,
@@ -1832,7 +1876,7 @@
     // in a view. The bot's --horrors legacy keeps the old layout.
     const view = Engine.viewFor(g, 'enemy');
     const setup = AI.chooseHorrorSetup(view, 'enemy', setupRng, { wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(view, 'enemy') : null,
-      classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: run.aiMemo, opp: view.armies.player, oppMods: view.mods.player,
+      classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: setupMemo(run), opp: view.armies.player, oppMods: view.mods.player,
       temper: tp ? tp.temper : null });
     Engine.placeArmy(g, 'enemy', setup.layout);
     markTurncoats(run, g);
@@ -1844,8 +1888,8 @@
       volume: setup.plan ? { floor: run.act || 1, board: f.board, tpl: setup.tpl, r: setup.plan.vol.r, c: setup.plan.vol.c } : null,
     };
     if (!deferSetupMemory) commitSetupMemory(run);
-    const placed = units.slice().sort((a, b) => Number(b.quirks.includes('manyJointed')) - Number(a.quirks.includes('manyJointed'))).slice(0, boardRoom(run.act));
-    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), placed, Engine.frontRow(g, 'player')));
+    const placed = deploymentUnits(run, units).initial;
+    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), placed, g));
     // The Grand Army's order of the day: the last one given, until it is changed at placement (O).
     if (g.mods.player.orders) Engine.deployAction(g, 'player', 'orders', Engine.ORDERS.indexOf(run.lastOrder) >= 0 ? run.lastOrder : 'hold');
     if (f.game) carryDeployment(f.game, g);
@@ -1983,7 +2027,8 @@
     if (m.lull.length > MEMO_LULL) m.lull.splice(0, m.lull.length - MEMO_LULL);
   }
 
-  function withUnits(layout, units, front) {
+  function withUnits(layout, units, g) {
+    const front = Engine.frontRow(g, 'player');
     const left = units.slice();
     const placed = layout.map(it => {
       if (it.type === 'banner') return Object.assign({}, it, { unit: 'tome', quirks: [] });
@@ -1994,7 +2039,7 @@
     for (const p of placed.filter(x => front != null && x.r !== front && x.quirks.includes('manyJointed'))) {
       const swap = placed.find(x => x.r === front && !x.quirks.includes('manyJointed'));
       if (!swap) {
-        const c = Array.from({ length: 8 }, (_, col) => col).find(col => !placed.some(x => x.r === front && x.c === col));
+        const c = Array.from({ length: g.cols }, (_, col) => col).find(col => Engine.inZone(g, 'player', front, col) && !placed.some(x => x.r === front && x.c === col));
         if (c != null) { p.r = front; p.c = c; }
       } else {
         [p.r, swap.r] = [swap.r, p.r];
@@ -2014,7 +2059,7 @@
     const f = run.fight;
     f.shuffles = (f.shuffles || 0) + 1;
     const rng = f.seed > 0 ? Engine.makeRng(Engine.hashOf(f.seed, 'shuffle', f.shuffles)) : rngOf(run);
-    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, rng), units, Engine.frontRow(g, 'player')));
+    Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, rng), units, g));
     for (const m of masks) { const p = g.pieces.find(x => x.owner === 'player' && x.unit === m.unit); if (p) p.mask = m.mask; }
   }
 
@@ -2347,7 +2392,7 @@
     const view = Engine.viewFor(g, 'enemy');
     const setup = AI.chooseHorrorSetup(view, 'enemy', rng, {
       classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act, skill: f.skill,
-      opp: view.armies.player, oppMods: view.mods.player, temper: plan && plan.temper, memo: run.aiMemo,
+      opp: view.armies.player, oppMods: view.mods.player, temper: plan && plan.temper, memo: setupMemo(run),
       wall: f.wall, spreadTraps: !!pm.survey, avoid: Engine.turnsEyes(pm) ? AI.eyeAvoid(view, 'enemy') : null,
       clearFront: true,
     });
@@ -2710,8 +2755,17 @@
   }
 
   /* The Lullaby squares the horrors remember this descent (docs/AI.md 3.8, memory): only what their own views showed. */
+  function sameGeometry(run, record) {
+    const source = Engine.BOARDS[record.board] || Engine.BOARDS.f1a;
+    const board = encounterBoard(run);
+    return source.cols === board.cols && source.rows === board.rows && Engine.inBounds(board, record.r, record.c);
+  }
+  function setupMemo(run) {
+    return run.aiMemo && { vols: run.aiMemo.vols.filter(record => sameGeometry(run, record)) };
+  }
   function aiMemoLull(run) {
-    return run && run.mode === 'run' && run.aiMemo && Array.isArray(run.aiMemo.lull) ? run.aiMemo.lull : null;
+    return run?.mode === 'run' && Array.isArray(run.aiMemo?.lull)
+      ? run.aiMemo.lull.filter(record => sameGeometry(run, record)) : null;
   }
   const HIST_MAX = 120;
   function rememberPosition(g) {

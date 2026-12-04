@@ -760,6 +760,8 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   display: grid; place-items: center; z-index: 3;
 }
 .piece .badge .spr { position: static; width: 16px; height: 16px; transform: none; }
+.piece .badge:has(.badge-mini) { display: flex; width: max-content; gap: 1px; }
+.piece .badge .badge-mini .spr { width: 16px; height: 16px; }
 .piece .badge.l { left: -6px; }
 .piece .badge.r { right: -6px; }
 @container (min-width: 600px) { .piece .badge { width: 32px; height: 32px; } .piece .badge .spr { width: 32px; height: 32px; } }
@@ -819,7 +821,12 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   .marks span { min-width: 8px; }
   .marks span.off { color: #2c2534; text-shadow: none; }
   .piece.hidden .spr.veil { opacity: .3; top: 46%; }
-  .board.c7 .piece .badge, .board.c8 .piece .badge { display: none; }
+  .piece .badge { top: -4px; width: 14px; height: 14px; }
+  .piece .badge .spr { width: 14px; height: 14px; }
+  .piece .badge .badge-mini .spr { width: 10px; height: 10px; }
+  .piece .badge.l { left: -4px; }
+  .piece .badge.r { right: -4px; }
+  .piece .badge.txt { font-size: 12px; }
 }
 
 .endcard {

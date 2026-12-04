@@ -493,7 +493,8 @@
     Run.lockLineup(run, true);
     const view = ui.armyView;
     ui = fresh(); ui.armyView = view; preview = null;
-    const positions = previous ? setupSquares(previous) : run.lastSetup;
+    const positions = previous ? setupSquares(previous)
+      : (run.lastSetupCols || 8) === f.game.cols ? run.lastSetup : null;
     if (replacement && positions?.[replacement.out]) positions[replacement.in] = positions[replacement.out];
     const kept = previous !== f.game && restoreSetup(positions);
     if (previous && previous !== f.game) {
@@ -589,6 +590,7 @@
     const g = game();
     if (!g || run.mode !== 'run') return;
     run.lastSetup = setupSquares(g);
+    run.lastSetupCols = g.cols;
   }
   const setupSquares = g => Object.fromEntries(g.pieces.filter(p => p.owner === 'player' && p.unit).map(p => [p.unit, [p.r, p.c]]));
   function restoreSetup(last) {
@@ -2514,7 +2516,7 @@
     // Under an ordeal that bends ranks, the rank it would fight at, in chalk.
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
     const relapsed = Run.relapses(run, u);
-    const where = relapsed ? 'relapsed to the horrors' : row === 0 ? 'in the lineup: send to the bench' : 'on the bench: take the field';
+    const where = relapsed ? 'relapsed to the horrors' : row === 2 ? 'committed reinforcement: send to the bench' : row === 0 ? 'starting on the board: send to the bench' : 'on the bench: take the field';
     return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="${inLineup() ? 'lu' : 'arrange-unit'}" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}${isWitness(u.uid) ? ', witness pledged' : ''}`)}" ${relapsed ? 'disabled' : ''}>${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${rk}${fa}${badge}${witnessPin(u.uid)}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
   }
   function lineupActions() {
@@ -2534,7 +2536,8 @@
   function lineupRoster(side) {
     const you = side === 'player', R = ROSTER[side];
     const field = you ? lineupUnits().sort(byUnit) : [], cursor = you && ui.kbd ? luCursorUid() : null;
-    const army = you ? field.reduce((a, u) => { a[u.type] = (a[u.type] || 0) + 1; return a; }, { banner: 1 }) : hostNow();
+    const waiting = you ? new Set((game().mods.player.kennel || []).map(u => u.unit)) : null;
+    const army = you ? field.filter(u => !waiting.has(u.uid)).reduce((a, u) => { a[u.type] = (a[u.type] || 0) + 1; return a; }, { banner: 1 }) : hostNow();
     const before = !you && ui.hostFresh ? ui.hostFresh.before : null;
     const rkTag = t => INFO[t].mover ? `<span class="pc-rk">${INFO[t].rank}</span>` : '';
     const ruled = you ? [] : C.doctrineTypes(game().mods.enemy);
@@ -2542,7 +2545,7 @@
     const groups = types.map(t => {
       const n = army[t], fresh = before ? Math.max(0, n - (before[t] || 0)) : 0, name = nm(side, t);
       let chips = '';
-      if (you && t !== 'banner') for (const u of field.filter(x => x.type === t)) chips += lineupChip(u, 0, cursor);
+      if (you && t !== 'banner') for (const u of field.filter(x => x.type === t && !waiting.has(x.uid))) chips += lineupChip(u, 0, cursor);
       else for (let i = 0; i < n; i++) chips += `<span class="pc ${R.cls} ${you ? '' : 'hidden'} ${i >= n - fresh ? 'new' : ''}" data-tip="type:${side}:${t}" tabindex="0" role="img" aria-label="${esc(name)}">${unitSpr(side, t)}${rkTag(t)}</span>`;
       const star = ruled.indexOf(t) >= 0 ? '<span class="ruled">✦</span>' : '';
       return `<div class="rg"><div class="rg-head" data-tip="type:${side}:${t}"><span class="rg-rk${INFO[t].mover ? '' : ' word'}">${rankOf(t)}</span><span class="rg-nm">${esc(name)}</span>${star}</div><div class="rg-pcs">${chips}</div></div>`;
@@ -2552,7 +2555,8 @@
     const bench = you ? benchUnits().sort(byUnit) : [];
     // The bench stands first, so a piece sent there stays in sight; tap it to bring it back.
     const benchUi = bench.length ? `<div class="rg lu-bench"><div class="rg-head"><span class="rg-rk word">Bench · ${bench.length}</span></div><div class="rg-pcs">${bench.map(u => lineupChip(u, 1, cursor)).join('')}</div></div>` : '';
-    const roster = you ? groups : compactEnemyRoster(groups, types.map(t => enemyRankButton(t, army[t], army[t])));
+    const reinforcements = waiting?.size ? `<div class="rg"><div class="rg-head"><span class="rg-rk word">Reinforcements · ${waiting.size}</span></div><div class="rg-pcs">${field.filter(u => waiting.has(u.uid)).map(u => lineupChip(u, 2, cursor)).join('')}</div></div>` : '';
+    const roster = you ? groups + reinforcements : compactEnemyRoster(groups, types.map(t => enemyRankButton(t, army[t], army[t])));
     const guide = you && !inLineup() ? `<p class="arrange-roster-hint">${ui.luSel ? 'Select a fielded piece or its square to replace it.' : 'Select a piece to field or bench it. Move pieces on the board to arrange.'}</p>` : '';
     const presets = you && !inLineup() && (bench.length || run.alternateLineup) ? `<div class="arrange-presets" role="group" aria-label="Lineup presets"><button type="button" class="btn ghost small" data-act="lineup-save" title="Save the current fielded pieces as your alternate lineup">Save alternate</button>${run.alternateLineup ? '<button type="button" class="btn ghost small" data-act="lineup-switch" title="Swap the active and alternate lineups">Switch lineup</button>' : ''}</div>` : '';
     return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${small}</small></div>${guide}${presets}${benchUi}${roster}</section>`;
@@ -3540,8 +3544,9 @@
       const L = C.routLines(run.fight.field), n = run.fight.falls || 0, ticks = (n > L.q ? 1 : 0) + (n > L.h ? 1 : 0);
       rout = ` · <span class="rout" title="Past ${L.q} fallen, each fall costs ${C.SANITY.rout.quarter} more sanity; past ${L.h}, ${C.SANITY.rout.half} more">${n} fallen${'<span class="rout-tick"></span>'.repeat(ticks)}</span>`;
     }
+    const waiting = Math.max(0, (g.mods[side].kennel?.length || 0) - (g.memo[side].kennel?.out || 0));
     const roster = you ? groups : compactEnemyRoster(groups, ranks);
-    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}${rout}</small></div>${roster}</section>`;
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}${!over && waiting ? ' · ' + waiting + ' reinforcing' : ''}${rout}</small></div>${roster}</section>`;
   }
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
   // A piece's sprite with what is done to it (the slate of Teach, the coats of Retrain) in the corner.
@@ -4135,7 +4140,7 @@
           <li>Deeper floors, elites and masters play sharper. Each floor's card says how its horrors play, and Fight rules (T) says it for each fight.</li>
           <li>They never cheat. No rule lets them see more than you could in their seat, and whatever a rule shows them is shown to you as well.</li></ul>
         <h3>Who takes the field</h3>
-        <ul><li>Each expedition fields its own number of pieces of any kind, plus your ${P('banner')}, on every floor: ${Object.entries(C.STARTS).filter(([k]) => k !== 'library').map(([k, x]) => `${esc(x.name.replace(/^The /, 'the '))} ${x.cap || C.CAP}`).join(', ')}. The board has room for ${Run.boardRoom(1)}; a larger field (the Kennel's) keeps the rest in the kennel, and each time one of yours falls the next comes out, shown, on your rows. Your roster has no limit; the rest wait on the bench.</li>
+        <ul><li>Each expedition fields its own number of pieces of any kind, plus your ${P('banner')}, on every floor: ${Object.entries(C.STARTS).filter(([k]) => k !== 'library').map(([k, x]) => `${esc(x.name.replace(/^The /, 'the '))} ${x.cap || C.CAP}`).join(', ')}. The board has room for ${Run.boardRoom(1)}; The Kennel and extra places from Human Wave or the Long Table can commit reinforcements. Each time one of yours falls the next enters, shown, on your rows. Your roster has no limit; the rest wait on the bench.</li>
           <li>Every fight opens at <b>Arrange</b>. Select a piece in your army or bench to change who takes the field directly beside the board. When full, select a reserve and then a fielded piece to swap them. Save or switch an alternate lineup beside your army, without leaving Arrange. The horrors bring a host of their own. The Floor VI masters copy your lineup; the Turncoats ordeal can draw pieces from your bench.</li>
           <li>Lineup changes apply immediately, and you can swap positions on the board until you press <b>Start fight</b> (F). The horrors set up without seeing your pieces. The lineup you take into battle stays for the next fight, and new pieces automatically take eligible open field slots before waiting on the bench.</li>
           <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, A Borrowed Face, Conscription: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (Forced March and rites add to them), each expedition’s signature (the Grand Army’s Steel, the others’ G action), the Dig’s Pick and shovel (twice), Deep Reconnaissance’s survey, Engineer’s Kit’s barricade, Salt Circle’s first attack, and the trades Counterintelligence, Covered Pit and Elastic Defense (the Trade button shows what is left); each further copy of one of those relics adds a use. Shell Game has no count: every reveal without a fight readies it. Last Dispatch and Turned Eye have none either: each sight has its sanity price, and Scout Report picks one horror for each runner you field. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>

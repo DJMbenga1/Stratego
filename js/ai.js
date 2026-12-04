@@ -505,7 +505,7 @@
   const VOI = { k: 0.5, near: 0.5, moved: 0.3 };
   // The moth: base worth, what hidden pieces add, the kept moth's extra, the bar on a sure Lullaby that frees it, the
   // screen and its reach, the stay before turn 30, and how far a gated probe falls under the best quiet move.
-  const MOTH = { base: 1.6, perHidden: 0.8, reserve: 1.4, reserveBar: 0.6, screen: 1.0, screenNear: 4, stay: 0.6, stayTurns: 30, gateDrop: 1.0 };
+  const MOTH = { base: 1.6, perHidden: 0.8, reserve: 1.4, reserveBar: 0.6, screen: 1.0, screenNear: 4, stay: 0.6, stayTurns: 30, gateDrop: 1.0, compactOpening: 1.5 };
   const GUARD = { flat: 0.8, near: 3, k: 0.5, kMin: 0.15 };
   const HUNT = { dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
   // Sound play (P5; docs/AI.md 3.7-3.8 and "As built"). seven: a quiet step of the 7 beside a hidden piece that may beat
@@ -1401,7 +1401,13 @@
     }
     // The screen exemption: a target that could reach my officer or my Volume within two moves may be struck.
     const officers = view.pieces.filter(p => p.owner === me && p.alive && (p.type === 'banner' || (INFO[p.type].mover && INFO[p.type].rank >= 4)));
-    function screens(q) { return pMover(q) > 0 && officers.some(o => Math.abs(o.r - q.r) + Math.abs(o.c - q.c) <= 2); }
+    const compactOpening = view.cols === 7 && view.rows === 7 && turn <= view.deployRows;
+    function screens(q) {
+      // Across three neutral rows, many unmoved pieces are two steps from an
+      // officer. Treat a silent piece as an urgent screen only at contact.
+      const reach = compactOpening && !q.moved ? 1 : 2;
+      return pMover(q) > 0 && officers.some(o => Math.abs(o.r - q.r) + Math.abs(o.c - q.c) <= reach);
+    }
 
     const scored = moves.map(m => { const x = score(m); return typeof x === 'number' ? { m, s: x } : { m, s: x.s, info: x.info }; });
     if (!P) return scored;
@@ -1413,7 +1419,9 @@
     // clock: behind near the limit the gate is off.
     if (bestQuiet > -Infinity && !press) for (const x of scored) {
       if (!x.info || !x.info.probe) continue;
-      if (x.s < bestQuiet + (P.probeMargin || 0)) { x.s = Math.min(x.s, bestQuiet) - MOTH.gateDrop; x.info.gated = true; }
+      const target = byId.get(x.m.attack);
+      const margin = (P.probeMargin || 0) + (compactOpening && !target.moved ? MOTH.compactOpening : 0);
+      if (x.s < bestQuiet + margin) { x.s = Math.min(x.s, bestQuiet) - MOTH.gateDrop; x.info.gated = true; }
     }
     return scored;
   }

@@ -207,21 +207,21 @@ test('the player\'s default lineup and Shuffle use the library, except the very 
     const { v } = classicLike(run);
     if (v.r === Engine.backRow(run.fight.game, 'player')) firstBack++;
     // Shuffle in that first fight stays classic.
-    for (let n = 0; n < 3; n++) { Run.reshuffle(run); const w = run.fight.game.pieces.find(p => p.owner === 'player' && p.type === 'banner'); assert.equal(w.r, 7, 'Shuffle keeps the classic Volume on the back row'); }
+    for (let n = 0; n < 3; n++) { Run.reshuffle(run); const w = run.fight.game.pieces.find(p => p.owner === 'player' && p.type === 'banner'); assert.equal(w.r, Engine.backRow(run.fight.game, 'player'), 'Shuffle keeps the classic Volume on the back row'); }
     const later = Run.newRun({ seed, start: 'grandarmy', first: true });
     later.stats.fights = 1;
     later.map.rows[0][0].kind = 'fight';
     Run.enterNode(later, later.map.rows[0][0].id);
     Run.lockLineup(later);
-    for (let n = 0; n < 4; n++) { const w = later.fight.game.pieces.find(p => p.owner === 'player' && p.type === 'banner'); if (w.r !== 7) laterOff++; Run.reshuffle(later); }
+    for (let n = 0; n < 4; n++) { const w = later.fight.game.pieces.find(p => p.owner === 'player' && p.type === 'banner'); if (w.r !== Engine.backRow(later.fight.game, 'player')) laterOff++; Run.reshuffle(later); }
   }
   assert.equal(firstBack, 40, 'the first fight keeps the Volume on the back row');
   assert.ok(laterOff > 0, `after it, the library may set your Volume off the back row (${laterOff} of 160)`);
   // A descent that is not the first uses the library from its first fight.
-  const g = gameOn('f1c');
+  const g = gameOn('d1c');
   const run = { mode: 'run', act: 1, firstDescent: false, stats: { fights: 0 } };
   const tpls = new Set();
-  for (let i = 0; i < 200; i++) { const L = Run.playerSetup(run, g, Engine.makeRng(i + 1)); const v = L.find(x => x.type === 'banner'); tpls.add(v.r === 7 ? (v.c === 0 || v.c === 7 ? 'corner' : 'back') : 'front'); }
+  for (let i = 0; i < 200; i++) { const L = Run.playerSetup(run, g, Engine.makeRng(i + 1)); const v = L.find(x => x.type === 'banner'); tpls.add(v.r === g.rows - 1 ? (v.c === 0 || v.c === g.cols - 1 ? 'corner' : 'back') : 'front'); }
   assert.deepEqual([...tpls].sort(), ['back', 'corner', 'front']);
 });
 
@@ -234,12 +234,14 @@ test('the stay: a sentinel or a decoy that has not moved pays for moving while n
     const view = Engine.viewFor(g, 'enemy');
     const P = Run.aiProfile(run);
     const scored = AI.scoreMoves(view, { rng: Engine.makeRng(1), profile: P, plan, noise: false });
+    const phase = AI.situation(view, AI.beliefs(view), P);
     for (const x of scored) {
       const role = plan.roles[x.m.pieceId];
       if (role !== 'sentinel' && role !== 'decoy') continue;
       const p = view.pieces.find(q => q.id === x.m.pieceId);
       const threat = view.pieces.some(q => q.owner === 'player' && q.alive && Math.abs(q.r - p.r) + Math.abs(q.c - p.c) <= AI.STAY.near);
-      if (threat) { near++; assert.ok(!x.info.stay, 'no stay with a piece of yours near'); }
+      if (phase.phase === 'hunting') assert.ok(!x.info.stay, 'hunting releases the sentinel even before contact');
+      else if (threat) { near++; assert.ok(!x.info.stay, 'no stay with a piece of yours near'); }
       else { quiet++; assert.equal(x.info.stay, -(role === 'decoy' ? AI.STAY.decoy : AI.STAY.sentinel)); }
       checked++;
     }

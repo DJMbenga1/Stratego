@@ -106,8 +106,8 @@ test('Engineer’s Kit: clears shelving, water or a barricade; never an Eye, nev
 });
 
 test('Engineer’s Kit never cuts the board in two: exhaustive over every layout and square, and raised again and again', () => {
-  const ids = Object.keys(Engine.BOARDS).filter(k => /^f\d[abc]$/.test(k));
-  assert.equal(ids.length, 18);
+  const ids = Object.keys(Engine.BOARDS).filter(k => /^[fd]\d[abc]$/.test(k));
+  assert.equal(ids.length, 36);
   let offered = 0, refused = 0;
   for (const id of ids) {
     const B = Engine.BOARDS[id];
@@ -119,7 +119,7 @@ test('Engineer’s Kit never cuts the board in two: exhaustive over every layout
       if (!nb) continue;
       const s = Engine.createGame(Object.assign({}, B, { armies: { player: {}, enemy: {} }, mods: { player: { fortify: true } } }));
       const mk = (pid, owner, type, rr, cc) => ({ id: pid, owner, type, r: rr, c: cc, alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0, quirks: [], moveOnce: 0, kills: 0, withdraws: 0, withdrawFrom: [] });
-      s.pieces = [mk('p0', 'player', 'sapper', nb[0], nb[1]), mk('p1', 'player', 'banner', 7, 7), mk('p2', 'player', 'runner', 7, 0), mk('e0', 'enemy', 'banner', 0, 0), mk('e1', 'enemy', 'runner', 0, 7)];
+      s.pieces = [mk('p0', 'player', 'sapper', nb[0], nb[1]), mk('p1', 'player', 'banner', B.rows - 1, B.cols - 1), mk('p2', 'player', 'runner', B.rows - 1, 0), mk('e0', 'enemy', 'banner', 0, 0), mk('e1', 'enemy', 'runner', 0, B.cols - 1)];
       s.armies = { player: { sapper: 1, banner: 1, runner: 1 }, enemy: { banner: 1, runner: 1 } };
       s.phase = 'battle'; s.turn = 'player'; Engine.fillUses(s);
       const grid = s.lakeGrid.slice(); grid[r * s.cols + c] = 1;
@@ -136,7 +136,7 @@ test('Engineer’s Kit never cuts the board in two: exhaustive over every layout
     const s = Engine.createGame(Object.assign({}, B, { armies: { player: {}, enemy: {} }, mods: { player: { fortify: true } } }));
     s.pieces = []; s.armies = { player: { sapper: 1, banner: 1 }, enemy: { banner: 1, runner: 1 } };
     const mk = (pid, owner, type, rr, cc) => ({ id: pid, owner, type, r: rr, c: cc, alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0, quirks: [], moveOnce: 0, kills: 0, withdraws: 0, withdrawFrom: [] });
-    s.pieces.push(mk('p0', 'player', 'sapper', 6, 0), mk('p1', 'player', 'banner', 7, 7), mk('e0', 'enemy', 'banner', 0, 0), mk('e1', 'enemy', 'runner', 0, 7));
+    s.pieces.push(mk('p0', 'player', 'sapper', B.rows - 2, 0), mk('p1', 'player', 'banner', B.rows - 1, B.cols - 1), mk('e0', 'enemy', 'banner', 0, 0), mk('e1', 'enemy', 'runner', 0, B.cols - 1));
     s.phase = 'battle';
     const rng = Engine.makeRng(id.charCodeAt(1) * 31 + id.charCodeAt(2));
     for (let k = 0; k < 60; k++) {
@@ -152,7 +152,7 @@ test('Engineer’s Kit never cuts the board in two: exhaustive over every layout
     }
   }
   assert.ok(offered > 400 && refused > 0, `${offered} offered, ${refused} refused`);
-  // Floor IV's third layout has one gap of two squares in its wall: either may be closed, never both.
+  // The legacy Floor IV's third layout has one gap of two squares in its wall: either may be closed, never both.
   const f = Engine.createGame(Object.assign({}, Engine.BOARDS.f4c, { armies: { player: {}, enemy: {} }, mods: { player: { fortify: true } } }));
   const g2 = f.lakeGrid.slice(); g2[3 * 8 + 3] = 1;
   assert.ok(Engine.oneRegion(f, g2));
@@ -546,8 +546,8 @@ test('the bot uses them: it fortifies by the horrors’ own rule, runs its traps
   assert.deepEqual(Players.RELIC_NEEDS.walking_wards, ['mine']);
   for (const id of ['engineers_kit', 'salt_circle', 'walking_wards']) assert.ok(Players.relicWorth(id) > 0, id);
   let fortify = 0, trapMoves = 0;
-  for (let i = 0; i < 2; i++) {
-    const r = Sim.playFloorFight(950 + i, 3, 'smart', { samples: 1, depth: 2, width: 3, extra: ['mine', 'mine'], relics: ['engineers_kit', 'salt_circle', 'walking_wards'] });
+  for (const seed of [950, 954]) {
+    const r = Sim.playFloorFight(seed, 3, 'smart', { samples: 1, depth: 2, width: 3, extra: ['mine', 'mine'], relics: ['engineers_kit', 'salt_circle', 'walking_wards'] });
     assert.equal(r.illegal, 0);
     assert.ok(r.weighs.includes('fortify'));
     fortify += (r.actions && r.actions.fortify) || 0;

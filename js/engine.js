@@ -51,14 +51,13 @@
     },
   };
 
-  // Board shapes used by the run, one for each of Wrenhaven's six floors. 'lakes' are squares
+  // Board shapes used by the run. 'lakes' are squares
   // nothing can enter (shelving, presses, seawater, salt, iron, flesh); 'eyes' are lakes with an Eye in the Wall.
   const BOARDS = {
     small:  { cols: 6, rows: 6, deployRows: 2, maxTurns: 40, lakes: [[2, 1], [3, 1], [2, 4], [3, 4]] },
     medium: { cols: 7, rows: 7, deployRows: 2, maxTurns: 50, lakes: [[2, 1], [3, 1], [4, 1], [2, 5], [3, 5], [4, 5]] },
     large:  { cols: 8, rows: 8, deployRows: 3, maxTurns: 60, lakes: [[3, 2], [4, 2], [3, 5], [4, 5]] },
-    // The descent's boards: 8×8 on every floor, set up two rows deep. Three layouts a floor, one dealt for each fight;
-    // each floor keeps its own ground (shelving, presses, water, galleries, iron, flesh) and its Eyes.
+    // Legacy descent boards. Saved encounters refer to these IDs.
     f1a: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, lakes: [[3, 2], [4, 2], [3, 5], [4, 5]] },
     f1b: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, lakes: [[3, 1], [4, 1], [3, 2], [4, 2], [3, 5], [4, 5], [3, 6], [4, 6]] },
     f1c: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, lakes: [[2, 3], [3, 3], [4, 4], [5, 4], [3, 0], [4, 7]] },
@@ -78,6 +77,43 @@
     f6b: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[2, 3], [3, 3], [4, 4], [5, 4], [3, 0], [4, 7]], eyes: [[3, 3], [4, 4], [3, 0]] },
     f6c: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[3, 2], [4, 2], [3, 5], [4, 5], [2, 0], [5, 7]], eyes: [[3, 2], [4, 5], [2, 0]] },
   };
+
+  // Neutral rows, viewed from the horrors' side. # is terrain and * is terrain with an Eye.
+  // Both sides always have two clear deployment rows. The old IDs still resolve for saves.
+  const DESCENT_TERRAIN = {
+    // Short shelves, a long central stack, and offset ends of shelving.
+    d1a: ['.......', '.#...#.', '.#...#.'],
+    d1b: ['...#...', '..###..', '.......'],
+    d1c: ['.##....', '.......', '....##.'],
+    // Staggered presses, open worktables, and a single offset machine bank.
+    d2a: ['..#....', '....#..', '..#....'],
+    d2b: ['#......', '.......', '..#....'],
+    d2c: ['.......', '.###...', '..#....'],
+    // A broken aisle, flooded crossing, and a pool with a broad flank.
+    d3a: ['..#....', '..*..#.', '.....#.'],
+    d3b: ['....#..', '.#.*.#.', '.......'],
+    d3c: ['.......', '...*##.', '....#..'],
+    // Three galleries, offset niches, and a salt island.
+    d4a: ['.#...#.', '.*...*.', '.#...#.'],
+    d4b: ['.##....', '.*...*.', '....##.'],
+    d4c: ['...*...', '..###..', '...*...'],
+    // Split drive shafts, a winding route between wheels, and an open engine hall.
+    d5a: ['..*....', '..#.#..', '....*..'],
+    d5b: ['.*#....', '.....#.', '...#*..'],
+    d5c: ['*......', '...#...', '......*'],
+    // A crooked spine, three watching niches, and a mouth with two ways around it.
+    d6a: ['...*...', '..*#...', '...#*..'],
+    d6b: ['.*...#.', '...*...', '.#...*.'],
+    d6c: ['..*.*..', '...*...', '..###..'],
+  };
+  for (const [id, rows] of Object.entries(DESCENT_TERRAIN)) {
+    const lakes = [], eyes = [];
+    rows.forEach((row, r) => [...row].forEach((tile, c) => {
+      if (tile !== '.') lakes.push([r + 2, c]);
+      if (tile === '*') eyes.push([r + 2, c]);
+    }));
+    BOARDS[id] = { cols: 7, rows: 7, deployRows: 2, maxTurns: 60, lakes, eyes, tide: /^d[56]/.test(id) ? 35 : 0 };
+  }
 
   /* Rule changes a side can carry (from relics, a doctrine or Nerve). All default off. A relic's key is a count since
    * the stacking pass (docs/STACKING.md 3.2): relicEffects writes how many copies a side holds, after the Twin Glass,
@@ -109,7 +145,7 @@
     sleight: 0,             // times a fight two unmoved hidden pieces trade identities unseen (the Burglars)
     pack: null,             // types that move two squares and win ties attacking beside one another (the Kennel)
     unreadable: false,      // the other side learns nothing from this side's movement (the Asylum)
-    engineFive: false,      // this side's 5 can't be killed by a 1, but moves only on odd turns (the Works)
+    engineFive: false,      // this side's 7 can't be killed by a 1, but moves only on odd turns (the Works)
     // docs/EXPEDITIONS.md: the expeditions' themes
     engines: null,          // types that are engines: no 1 destroys them, no martyr takes them, they move every other turn (the Works)
     holdDown: false,        // an opposing piece with two or more of this side's beside it keeps only its attacks (the Asylum)
@@ -177,6 +213,7 @@
     knownRanks: null,       // horror kinds that start face up, from earlier in the descent
     burrow: false,          // a 3 opens two mouths on shelving or water; either side may step through (the Dig)
     train: false,           // four engines may be coupled into one train at placement (the Works)
+    trainBends: false,      // on compact descent boards the cars can follow the front around a corner
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -595,22 +632,23 @@
     else if (right.length >= 2) keep = right.slice();
     if (!keep) { delete s.memo[side].train; return; }
     const a = byId(s, keep[0]), b = byId(s, keep[keep.length - 1]);
-    if (a && b && (a.r > b.r || (a.r === b.r && a.c > b.c))) keep.reverse();
+    if (!s.mods[side].trainBends && a && b && (a.r > b.r || (a.r === b.r && a.c > b.c))) keep.reverse();
     s.memo[side].train = { ids: keep };
   }
-  /* The cars follow a one-step move of the front along the line. A gap, or a front that fell, leaves them. */
+  /* Cars follow the front's quiet step. Legacy trains must stay on their original axis. */
   function dragTrain(s, p, from) {
     const tr = trainOf(s, p.owner);
     if (!tr || tr.ids[0] !== p.id || !p.alive) return false;
     const mr = p.r - from[0], mc = p.c - from[1];
     if (Math.abs(mr) + Math.abs(mc) !== 1) return false;
-    const second = byId(s, tr.ids[1]);
-    if (!second || second.r !== from[0] - mr || second.c !== from[1] - mc) return false;
+    const bends = s.mods[p.owner].trainBends;
     const plan = [];
     let destR = from[0], destC = from[1];
     for (let i = 1; i < tr.ids.length; i++) {
       const car = byId(s, tr.ids[i]);
-      if (!car || !car.alive || car.r < 0 || car.r !== destR - mr || car.c !== destC - mc) return false;
+      if (!car?.alive || car.r < 0) return false;
+      const dr = destR - car.r, dc = destC - car.c;
+      if (bends ? Math.abs(dr) + Math.abs(dc) !== 1 : dr !== mr || dc !== mc) return false;
       plan.push(car);
       destR = car.r; destC = car.c;
     }

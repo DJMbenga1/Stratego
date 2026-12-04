@@ -185,8 +185,9 @@ test('memory: a square where your Lullaby was seen earlier this descent leans th
   assert.ok(Math.abs(sum - 1) < 1e-9);
   // The run passes only what its own view showed (Run.aiMemoLull reads run.aiMemo.lull).
   const run = K.fightRun(5, { floor: 4 });
-  run.aiMemo = { v: 1, vols: [], lull: [{ board: 'f1a', r: 7, c: 3 }] };
-  assert.deepEqual(Run.aiMemoLull(run), [{ board: 'f1a', r: 7, c: 3 }]);
+  const seenOnSeven = { board: 'd1a', r: 6, c: 3 };
+  run.aiMemo = { v: 1, vols: [], lull: [{ board: 'f1a', r: 7, c: 3 }, seenOnSeven] };
+  assert.deepEqual(Run.aiMemoLull(run), [seenOnSeven], 'a legacy sighting cannot bias the new board');
 });
 
 test('twists: before its own shuffle a master spends no cover and uses known pieces; losses cost less before a mend; a piece a vigil named is struck; a loss that wakes it costs less', () => {

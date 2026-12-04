@@ -11,7 +11,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 | Kennel | 20 | the pack; the runts; litters (the swarm) | The pack, **Underdogs** | **The Whistle** | **Litters**, **the pack follows**, **runts** |
 | Asylum | 12 | sanity; holding horrors down; unreadable | Unreadable, **Held down** | **The Restraint** | **Case files**, **Treatment** |
 | Works | 10 | slow, heavy engines; parts; fittings | **Walking Engines**, heavy hiring | **Overhaul** | **Parts and fittings** |
-| Watch | 14 | traps pushed forward; salvage | **The line advances** | **Draw the Wire** | **Salvage** |
+| Watch | 13 | traps pushed forward; salvage | **The line advances** | **Draw the Wire** | **Salvage** |
 
 ## Grand Army: formation and veterans
 - **Formation** (as before): a piece with one of yours beside it wins tied fights. **Forward!** once a fight.
@@ -60,7 +60,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 - **Parts and fittings**: every horror destroyed leaves a part, an officer of rank 5 or higher two. After a won fight the spoils may offer a refit (as before), and at every rest site **the Workshop** (the night stays yours) fits any piece for parts: **Rank** a rank higher (4 parts), **Armour** Steady (3), **Gears** Light-footed (3), **Plating** Ironclad (6).
 
 ## Field sizes
-The board has 15 places and the Volume's. The Kennel fields up to 20: the first 15 of its lineup set up, the rest wait in the kennel (`mods.kennel`, public) and come out one for each piece of yours that falls, shown, on your rows (one owed while the rows are full comes out at your turn's end). Every starting army still weighs 25 to 27 to the horrors (the Kennel starts with 17 small pieces and no 6 or 5; the Works with 10, two 6s and two 5s; the Burglars with 11). The horrors answer what you field, so a bigger field meets a bigger host.
+Both deployment rows are open, with 13 places plus the Volume. The Kennel can commit up to 20, and Human Wave and the Long Table can also put eligible soldiers into reinforcement positions. One committed soldier enters after each loss, face up on a home square. If the rows are full, the call waits for an opening. Many-jointed soldiers take front-row places first and Transference patients have priority for initial deployment. The owned roster remains unlimited. Seeded enemy hosts have their own compositions, with exceptions for mirrors, Turncoats and relapse.
 
 ## Engine notes
 - The Hymn: the `fuse` effect (`fusePieces`): the vessel falls (counted, no killer), the counts move from the old kind to the new.
@@ -98,6 +98,6 @@ The owner wanted each expedition to change the fight, not a number on the same r
 | Kennel | dogs | At 12 dogs in the roster, up to three share a square. An attack kills only the top; the next stays hidden where it stood, and the attacker does not step in. At 16, five. The Whistle can pile a dog onto another with room. |
 | Grand Army | veterans | A piece with 3 kills is a veteran. The second time veterans destroy a kind of horror, that kind starts the next fight face up. |
 | Dig | the ground | During the fight (L), a 3 opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed. The second mouth joins the two. A piece that steps into one comes out beside the other. Either side may. |
-| Works | engines | At four engines, before the fight (C), couple the longest line of four or more. One step of the front, along the line, pulls every car. A step off the line does not. They still rest on even turns. If the front falls, the train does not follow. |
+| Works | engines | At four engines, before the fight (C), couple the longest line of four or more. On the 7×7 battlefield, one quiet step of the front pulls every car into the preceding engine’s square, including around corners. They still rest on even turns. If the front falls, the train does not follow. |
 
 Engine: `mindLow` / `mindHigh` / `mindLucid` (live sanity; a fight with no sanity does neither), `playSeized` (the turn does not pass; a fight-ending capture still ends it), `s.pools` (one charge, not the Drowning Vault's rows; a horror that falls in one is shown), `borrowPiece` (the army count waits until the piece is revealed; Deduce keeps an off-board slot so the other horrors are not told), `stackMax` and `peelUnder`, `knownRanks` from `run.remembered`, `burrow` (two mouths, public; a step through counts as one square), `longestTrain` / `dragTrain`. The horrors' view never carries sanity or silver.

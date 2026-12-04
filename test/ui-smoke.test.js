@@ -584,7 +584,7 @@ test('a press through an enemy clash selects a friendly piece once the turn retu
     for (const p of g.pieces) p.alive = false;
     g.lakeGrid.fill(1);
     for (const [p, r, c] of [[piece('enemy', 'warlord'), 2, 0], [piece('player', 'runner'), 3, 0],
-      [piece('player', 'seer'), 5, 4], [piece('enemy', 'banner'), 0, 7], [piece('player', 'banner'), 7, 6]]) {
+      [piece('player', 'seer'), 5, 4], [piece('enemy', 'banner'), 0, g.cols - 1], [piece('player', 'banner'), g.rows - 1, g.cols - 2]]) {
       Object.assign(p, { r, c, alive: true });
       g.lakeGrid[r * g.cols + c] = 0;
     }
@@ -832,5 +832,34 @@ test('a master draft recruits one soldier and retains separate spoils through a 
     assert.equal(finished.army.length, recruited.army.length);
     assert.equal(finished.relics.length, recruited.relics.length + 1);
     await page.close();
+  } finally { await browser.close(); }
+});
+
+test('7×7 Arrange distinguishes reinforcements and keeps abilities visible on a phone', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const run = Run.newRun({ seed: 33, start: 'grandarmy' });
+    Run.giveRelic(run, 'human_wave');
+    while (run.army.length < 16) Run.addUnit(run, 'runner');
+    run.army[0].quirks.push('wary', 'wary', 'manyJointed');
+    run.army[1].quirks.push('shade', 'wary');
+    Run.setupFight(run, { id: 'phone-overflow', kind: 'fight' });
+    assert.ok(Run.lockLineup(run, true));
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+      const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+      await page.goto(GAME_URL);
+      await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), run);
+      await page.reload();
+      await page.locator('[data-act="continue"]').click();
+      await page.locator('[data-act="start"]').waitFor();
+      assert.equal(await page.locator('.board.c7 .cell').count(), 49);
+      assert.ok(await page.getByText('Reinforcements · 2', { exact: true }).isVisible());
+      assert.ok(await page.getByText('Bench · 1', { exact: true }).isVisible());
+      assert.ok(await page.locator('.board .mutation-mark').first().isVisible());
+      assert.ok(await page.locator('.board .badge-mini').first().isVisible());
+      await page.close();
+    }
   } finally { await browser.close(); }
 });
