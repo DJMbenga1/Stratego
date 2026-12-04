@@ -201,12 +201,45 @@ test('Dynamite evolutions branch only in master spoils and keep the base effect'
   for (let i = 0; i < 30; i++) {
     run.pos = 'boss-' + i;
     cards = Run.victorySpoils(run, 'boss');
-    if (cards.some(o => o.id === 'red_fuse')) break;
+    if (cards.some(o => o.evolution)) break;
   }
-  assert.ok(cards.some(o => o.id === 'black_powder'));
+  assert.deepEqual(cards[0].choices.map(c => c.id), ['red_fuse', 'black_powder']);
+  run.screen = 'reward';
+  run.pending = { mixedReward: true, options: cards };
+  assert.equal(Run.sanitize(JSON.parse(JSON.stringify(run))).pending.options.length, 1);
   Run.giveRelic(run, 'red_fuse');
   const fx = Content.relicEffects(run.relics, run.startId);
   assert.equal(fx.mods.redFuse, 1);
   assert.equal(fx.mods.assassinKillsCaptain, 1);
-  assert.ok(!Run.victorySpoils(run, 'boss').some(o => o.id === 'black_powder'));
+  assert.ok(!Run.victorySpoils(run, 'boss').some(o => o.evolution));
+});
+
+test('Perfect Reading counts confirmed movers without requiring the hidden Volume or trap', () => {
+  const game = fight([['major', 5, 3], ['banner', 7, 7]],
+    [['colonel', 4, 3], ['runner', 4, 6], ['mine', 1, 5], ['banner', 0, 7]], { perfectReading: 2 });
+  const a = Engine.byId(game, 'p0'), d = Engine.byId(game, 'e0');
+  Engine.reveal(game, d, 'fight');
+  assert.equal(Engine.outcome(a.type, d.type, Engine.fightOpts(game, a, d)), 'defender');
+  Engine.reveal(game, Engine.byId(game, 'e1'), 'fight');
+  assert.equal(Engine.outcome(a.type, d.type, Engine.fightOpts(game, a, d)), 'attacker');
+});
+
+test('The Opening preserves an already earned Lockstep move and its own unused charge', () => {
+  const g = fight([['sapper', 5, 3, ['lockstep']], ['runner', 4, 4], ['banner', 7, 7]],
+    [['mine', 4, 3], ['colonel', 3, 5], ['banner', 0, 7]], { theOpening: 1 });
+  const event = Engine.applyMove(g, { pieceId: 'p0', r: 4, c: 3 });
+  assert.ok(event.fired.some(x => x.rule === 'lockstep'));
+  assert.equal(g.extra.player.src, 'lockstep');
+  assert.equal(g.uses.player.theOpening, 1);
+});
+
+test('hidden specialists and Last Will recipients do not publish their private combat marks', () => {
+  const game = fight([['runner', 5, 3], ['seer', 5, 2, ['wakeStep']], ['banner', 7, 7]],
+    [['captain', 4, 3], ['banner', 0, 7]], { specialistStep: true, lastWill: 1 });
+  const event = Engine.applyMove(game, { pieceId: 'p0', r: 4, c: 3 });
+  const seer = Engine.byId(game, 'p1');
+  assert.equal(seer.combatMark.steps, 1);
+  assert.equal(seer.combatMark.lastWill, 1);
+  assert.equal(Engine.byId(Engine.viewFor(game, 'enemy'), seer.id).combatMark, undefined);
+  assert.ok(!Engine.firedFor(event, 'enemy').some(e => e.data.kind === 'lastWill'));
 });

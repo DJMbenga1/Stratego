@@ -60,36 +60,46 @@ test('later drafts lean into abilities and specialist rarity across printed rank
   assert.ok(late.ranks.size > 3);
 });
 
-test('winning opens a draft then separate spoils, with both choices preserved through reload', () => {
+test('winning opens one mixed choice; a recruit closes it after reload', () => {
   const run = fresh(4, 'works', 1); run.parts = 5;
   winFight(run, 'elite');
   const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
-  const before = saved.army.length;
-  const options = saved.pending.options, spoils = saved.pending.spoils;
-  assert.ok(saved.pending.draft && spoils.some(o => o.kind === 'relic'));
-  assert.ok(spoils.some(o => o.kind === 'refit'));
+  const before = saved.army.length, held = saved.relics.length;
+  const options = saved.pending.options;
+  assert.ok(saved.pending.mixedReward);
+  assert.deepEqual(options, run.pending.options);
+  assert.deepEqual(options.map(o => o.kind), ['unit', 'relic', 'refit']);
   assert.equal(Run.chooseReward(saved, 50), null);
   assert.equal(saved.pending.options, options);
   assert.ok(Run.chooseReward(saved, 0));
   assert.equal(saved.army.length, before + 1);
-  assert.equal(saved.pending.options, spoils);
-  assert.ok(!saved.pending.draft);
-  assert.ok(Run.chooseReward(saved, spoils.findIndex(o => o.kind === 'relic')));
+  assert.equal(saved.relics.length, held);
   assert.equal(saved.screen, 'map');
   assert.equal(Run.chooseReward(saved, 0), null);
 });
 
-test('training takes the place of recruitment and master advancement waits for spoils', () => {
+test('selecting the upgrade advances a non-final master once', () => {
   const run = fresh(4, 'grandarmy', 1);
   winFight(run, 'boss');
-  const n = run.army.length;
+  const n = run.army.length, held = run.relics.length;
   const drill = run.pending.options.findIndex(o => o.lane === 'drill');
   assert.ok(Run.chooseReward(run, drill, 0));
   assert.equal(run.army.length, n);
-  assert.equal(run.act, 1);
-  assert.ok(run.pending.victorySpoils);
-  assert.ok(Run.chooseReward(run, null));
+  assert.equal(run.relics.length, held);
   assert.equal(run.act, 2);
+  assert.equal(Run.chooseReward(run, null), null);
+});
+
+test('mixed rewards always have three cards and a single recruit, relic and upgrade when available', () => {
+  for (const start of Object.keys(C.STARTS).filter(id => id !== 'library')) {
+    for (const kind of ['fight', 'elite', 'boss']) {
+      for (let act = 1; act <= 6; act++) {
+        const run = fresh(10 + act, start, act);
+        const cards = Run.battleRewardOptions(run, kind);
+        assert.deepEqual(cards.map(o => o.lane), ['recruit', 'relic', 'drill']);
+      }
+    }
+  }
 });
 
 test('Take silver pays 10, 15 or 20 by floor and leaves the screen', () => {
@@ -104,7 +114,7 @@ test('Take silver pays 10, 15 or 20 by floor and leaves the screen', () => {
   }
 });
 
-test('ordinary spoils appear some of the time and all elites offer enhanced relic spoils', () => {
+test('ordinary and elite victories each offer one relic, with enhanced elite rarity', () => {
   let ordinary = 0;
   for (let seed = 1; seed <= 400; seed++) {
     const run = fresh(seed, 'grandarmy', 1 + seed % 5);
@@ -112,10 +122,10 @@ test('ordinary spoils appear some of the time and all elites offer enhanced reli
     const [relic] = Run.victorySpoils(run, 'elite');
     assert.notEqual(rarity(relic.id), 'common');
   }
-  assert.ok(ordinary > 110 && ordinary < 210, `ordinary spoils: ${ordinary}`);
+  assert.equal(ordinary, 400);
 });
 
-test('a master of Floors I-V: an uncommon or rare relic, a piece with a rare ability, a rare or legendary relic', () => {
+test('a master of Floors I–V offers one rare or legendary relic', () => {
   withStubs({ __leg_a: { rarity: 'legendary' }, __leg_b: { rarity: 'legendary' } }, () => {
     const legs = {};
     for (let act = 1; act <= 5; act++) {
@@ -125,8 +135,7 @@ test('a master of Floors I-V: an uncommon or rare relic, a piece with a rare abi
         // (Pass 4's draw stage: a legendary already offered, so Floor III's legendary pity stays out of the odds.)
         run.legendsOffered = ['__seen'];
         const opts = Run.victorySpoils(run, 'boss');
-        assert.equal(opts.length, 2);
-        assert.ok(['uncommon', 'rare'].indexOf(rarity(opts[1].id)) >= 0, `other card: ${opts[1].id}`);
+        assert.equal(opts.length, 1);
         assert.ok(['rare', 'legendary'].indexOf(rarity(opts[0].id)) >= 0, `card 3: ${opts[0].id}`);
         assert.ok(opts.filter(o => o.kind === 'relic' && rarity(o.id) === 'legendary').length <= 1, 'one legendary on a screen at most');
         if (rarity(opts[0].id) === 'legendary') legs[act]++;

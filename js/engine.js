@@ -865,7 +865,13 @@
         groups.push(g);
       }
     }
-    for (const g of groups) applyGroup(s, g, depth);
+    // Optional catalog follow-ups wait until established rules have taken their extra moves.
+    let optional;
+    for (const g of groups) {
+      if (g.effects.some(effect => effect[0] === 'arm' && effect[2]?.ifEmpty)) (optional ||= []).push(g);
+      else applyGroup(s, g, depth);
+    }
+    if (optional) for (const g of optional) applyGroup(s, g, depth);
   }
   function makeFx(s, g, groups) {
     const q = (...a) => { g.effects.push(a); };
@@ -897,7 +903,7 @@
       enter: (side, spec, opts) => q('enter', side, spec, opts || {}),
       arm: (side, extra) => q('arm', side, extra),
       // What a rule keeps between events for a side (s.memo[side][key]; null forgets it). Public: both views hold it.
-      memo: (side, key, value) => q('memo', side, key, value),
+      memo: (side, key, value, requiresArm = false) => q('memo', side, key, value, requiresArm),
       terrain: (r, c, lake) => q('terrain', r, c, lake),
       // A piece of `side` goes to an empty square without a fight (the Shaft, the Whistle): one step, as far as the
       // marks are concerned. how names it in the 'moved' event.
@@ -961,7 +967,7 @@
     for (const e of g.effects) if (e[0] === 'arm') { const why = armRefusal(s, e[1], e[2]); if (why) refused = why; }
     for (const e of g.effects) {
       const [k, a, b, c, d, w] = e;
-      if (refused && (k === 'arm' || k === 'spend' || k === 'count')) continue;
+      if (refused && (k === 'arm' || k === 'spend' || k === 'count' || k === 'memo' && d)) continue;
       if (k === 'learn') learn(s, a, b, c, d);
       else if (k === 'zone') learn(s, a, { ids: b, type: c, n: d }, null, w);
       else if (k === 'reveal') { const p = byId(s, a); if (p && p.alive && !p.revealed) { reveal(s, p, b, depth + 1); checkMaskContradictions(s, ev.notes); } }
@@ -1104,6 +1110,7 @@
     p.lastFrom = from; p.r = r; p.c = c;
     p.moved = true; p.steps = (p.steps || 0) + 1; p.far = Math.max(p.far || 0, 1);
     if (p.type === 'mine' && !trapsWalk(m)) p.moveOnce = 0;
+    if (how === 'flywheel') p.steamShift = s.moves[me];
     // A dog that answers the Whistle shows it is a dog: a face of another kind comes off.
     const dogFace = how === 'whistle' && p.mask && !(m.pack && m.pack.indexOf(p.mask) >= 0);
     if (p.mask && ((!m.masksHold && !INFO[p.mask].mover) || dogFace)) { ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' }); p.mask = null; }
@@ -1352,6 +1359,7 @@
   function armRefusal(s, side, extra) {
     if (s.phase !== 'battle') return 'the fight is over';
     if (s.turn !== side) return 'not its turn';
+    if (extra?.ifEmpty && s.extra[side]) return 'another extra move is already armed';
     if (extra && extra.primed) return null;   // Forward!: the guard runs when the first move has been made
     // Three moves a turn, or more with Chain of Command's copies (maxMoves). An extra that counts itself down
     // (extra.counted: a Vengeance chain of two or more, docs/STACKING.md 7.8) is bounded by its own count instead.
@@ -2458,8 +2466,11 @@
         + (counts.blooded || 0) * (mark?.wins || 0)
         + (counts.battleRhythm || 0) * (mark?.streak || 0)
         + (counts.brotherhood || 0) * (mark?.friends || 0);
-      if (mods.perfectReading && s.pieces.every(q => !q.alive || q.owner === p.owner || q.revealed && q.seen !== 'start')) {
-        n += copies(mods, 'perfectReading');
+      if (mods.perfectReading) {
+        const foe = opponent(p.owner);
+        const movers = MOVER_TYPES.reduce((total, t) => total + (s.armies?.[foe]?.[t] || 0), 0);
+        const read = s.pieces.filter(q => q.owner === foe && q.revealed && q.seen !== 'start' && INFO[q.type]?.mover);
+        if (movers && read.length === movers) n += copies(mods, 'perfectReading');
       }
       if (mods.spearhead || mods.shieldWall || mods.killingField || mods.officersGuard) {
         const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
@@ -2486,7 +2497,7 @@
         })) n += copies(mods, 'officersGuard');
       }
       if (offense) {
-        n += ledger.will?.[p.id] || 0;
+        n += mark?.lastWill || 0;
         const [r, c] = hyp.attAt || [p.r, p.c];
         if (mods.hasStandardBearer) for (const [dr, dc] of DIRS) {
           const ally = pieceAt(s, r + dr, c + dc);
@@ -2495,7 +2506,7 @@
             n += quirkN(s, ally, 'standardBearer');
           }
         }
-        if (type === 'assassin') n += s.memo?.[p.owner]?.assassinOrders?.[p.id] || 0;
+        if (type === 'assassin') n += mark?.assassinOrder || 0;
         if (ledger.bayonet?.turn === s.turnCount && ledger.bayonet?.id === p.id && s.turn === p.owner) n += copies(mods, 'bloodOnBayonet');
         if (def?.revealed && !def.mask && def.seen !== 'start') {
           n += counts.executioner || 0;
@@ -3249,7 +3260,7 @@
     }
     const copyExtra = x => (x ? Object.assign({}, x, x.lock && typeof x.lock === 'object' ? { lock: JSON.parse(JSON.stringify(x.lock)) } : {}) : null);
     // Fleet's run again is the holder's own (docs/STACKING.md 8.3): the other side is not shown that it is armed.
-    const extraFor = sd => { const x = s.extra && s.extra[sd]; return sd !== side && x && x.src === 'fleet' ? null : copyExtra(x); };
+    const extraFor = sd => { const x = s.extra && s.extra[sd]; return sd !== side && x && (x.src === 'fleet' || x.ownerOnly) ? null : copyExtra(x); };
     // A dead piece's killer is named only while that killer stands known to this side.
     const killerKnown = p => { const k = p.killerId && byId(s, p.killerId); return !!k && (k.owner === side || k.revealed); };
     return {

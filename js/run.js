@@ -56,7 +56,7 @@
       if (o && Array.isArray(o.choices)) o.choices = o.choices.filter(c => c && (c.q == null || okQuirk(c.q)));
       return o;
     };
-    const live = o => o && (!Array.isArray(o.choices) || o.choices.length) && (o.kind !== 'relic' || okRelic(o.id));
+    const live = o => o && (!Array.isArray(o.choices) || o.choices.length) && (o.kind !== 'relic' || okRelic(o.id) || o.evolution && o.choices?.every(c => okRelic(c.id)));
     if (Array.isArray(run.relics)) {
       // A retired relic (the Service Revolver, the Salt Line: Content.RETIRED_RELICS) is paid back at its price.
       for (const id of run.relics) if (C.RETIRED_RELICS[id] && !C.RELICS[id]) run.silver = (run.silver || 0) + C.RETIRED_RELICS[id].price;
@@ -1653,7 +1653,7 @@
     f.bench = run.army.filter(u => f.lineup.indexOf(u.uid) < 0).map(u => u.uid);
   }
   function setReserveLead(run, uid) {
-    if (!inLineup(run)) return false;
+    if (!inLineup(run) && run.fight?.game?.phase !== 'deploy') return false;
     const unit = run.army.find(u => u.uid === uid);
     if (uid && (!unit || !run.fight.bench.includes(uid) || !INFO[unit.type]?.mover || relapses(run, unit))) return false;
     run.reserveLead = uid || null;
@@ -1871,9 +1871,9 @@
     }
     if (pmods.reserveBattalion || pmods.secondLine || pmods.emergencyCommission || pmods.finalMuster) {
       const unavailable = new Set(fielded.concat((g.turned?.list || []).map(u => u.uid)));
-      g.reserveRoster = run.army.filter(u => !unavailable.has(u.uid) && INFO[u.type].mover)
+      g.reserveRoster = run.army.filter(u => !unavailable.has(u.uid) && INFO[u.type].mover && !relapses(run, u))
         .sort((a, b) => Number(b.uid === run.reserveLead) - Number(a.uid === run.reserveLead))
-        .map(u => ({ unit: u.uid, type: u.type, quirks: u.quirks.slice() }));
+        .map(u => ({ unit: u.uid, type: u.type, quirks: u.quirks.slice(), admitted: u.admitted }));
     }
     return g;
   }
@@ -3038,7 +3038,7 @@
     // The Floor VI master gives no screen: the descent is won (docs/ROGUELIKE.md 6).
     if (won && f.kind === 'boss' && run.act >= C.ACTS.length) return endRun(run, true, 'victory', summary);
     if (won) {
-      run.screen = 'reward'; run.pending = { options: rewardOptions(run, f.kind), spoils: victorySpoils(run, f.kind), draft: true, boss: f.kind === 'boss', elite: f.kind === 'elite' };
+      run.screen = 'reward'; run.pending = { options: battleRewardOptions(run, f.kind), mixedReward: true, boss: f.kind === 'boss', elite: f.kind === 'elite' };
       if (found.length) { run.pending = { find: found, then: run.pending }; run.screen = 'find'; }
     }
     else {
@@ -3214,7 +3214,7 @@
     return [a, b].filter(Boolean);
   }
   const takeSilver = run => {
-    if (run.pending?.draft) return 0;
+    if (run.pending?.draft || run.pending?.mixedReward) return 0;
     const amount = C.TAKE_SILVER[Math.max(1, Math.min(C.TAKE_SILVER.length, run.act || 1)) - 1];
     return run.pending?.victorySpoils ? Math.floor(amount / 2) : amount;
   };
@@ -3356,23 +3356,38 @@
     return draft;
   }
   function victorySpoils(run, kind) {
-    const cards = [];
     if (kind === 'boss') {
       drawState(run);
-      const legendary = rand(run) < C.MASTER_LEGENDARY[run.act - 1] ||
-        (run.act === C.LEGEND_PITY_FLOOR && !run.legendsOffered.length);
-      const id = relicDraw(run, 'master3', { rarity: legendary ? 'legendary' : 'rare', keepShare: legendary, affinity: true });
-      const other = relicDraw(run, 'master1', { not: id ? [id] : [], affinity: true });
-      for (const relic of [id, other]) if (relic) cards.push({ kind: 'relic', id: relic, lane: 'relic' });
-      if (run.act >= 3 && relicCount(run, 'silver_dagger') && !run.relics.some(r => C.RELICS[r]?.evolution === 'silver_dagger') &&
+      const pity = run.act === C.LEGEND_PITY_FLOOR && !run.legendsOffered.length;
+      if (!pity && run.act >= 3 && relicCount(run, 'silver_dagger') && !run.relics.some(id => C.RELICS[id]?.evolution === 'silver_dagger') &&
           Engine.hashOf(run.rngState0, 'Dynamite evolution', run.act, run.pos) % 3 === 0) {
-        for (const id of ['red_fuse', 'black_powder']) cards.push({ kind: 'relic', id, lane: 'relic' });
+        return [{ kind: 'relic', lane: 'relic', evolution: true,
+          choices: ['red_fuse', 'black_powder'].map(id => ({ id })) }];
       }
-    } else if (kind === 'elite' || rand(run) < C.ORDINARY_SPOILS_CHANCE) {
-      const id = relicDraw(run, kind === 'elite' ? 'elite' : 'lane', { affinity: true });
-      if (id) cards.push({ kind: 'relic', id, lane: 'relic' });
+      const legendary = rand(run) < C.MASTER_LEGENDARY[run.act - 1] || pity;
+      const id = relicDraw(run, 'master3', { rarity: legendary ? 'legendary' : 'rare', keepShare: legendary, affinity: true });
+      return id ? [{ kind: 'relic', id, lane: 'relic' }] : [];
     }
-    cards.push(...refitOffers(run).map(o => Object.assign(o, { lane: 'drill' })));
+    const id = relicDraw(run, kind === 'elite' ? 'elite' : 'lane', { affinity: true });
+    return id ? [{ kind: 'relic', id, lane: 'relic' }] : [];
+  }
+  function battleRewardOptions(run, kind) {
+    const options = rewardOptions(run, kind);
+    const recruits = options.filter(o => o.kind === 'unit');
+    // Early drafts cover basic roles. Later ordinary fights can also offer a more specialized recruit.
+    const recruit = kind === 'fight'
+      ? recruits[run.stats.wins <= 2 ? 0 : Math.floor(rand(run) * recruits.length)]
+      : recruits[1];
+    const [relic] = victorySpoils(run, kind);
+    const refits = refitOffers(run);
+    const upgrade = refits.length ? {
+      kind: 'refit', lane: 'drill', choices: refits.map(({ uid, what }) => ({ uid, what })),
+    } : options.find(o => o.lane === 'drill');
+    const cards = [recruit, relic, upgrade].filter(Boolean);
+    for (const candidate of recruits) {
+      if (cards.length === 3) break;
+      if (candidate !== recruit) cards.push(candidate);
+    }
     return cards;
   }
   // The one offer a card's choice makes: a card with choices (Teach's abilities, a promotion's callings, the
@@ -3440,6 +3455,12 @@
     }
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') return null;
+    if (o.kind === 'relic') {
+      const base = C.RELICS[o.id]?.evolution;
+      if (base && (!relicCount(run, base) || run.relics.some(id => C.RELICS[id]?.evolution === base))) {
+        return 'The original relic must be held with no evolution yet.';
+      }
+    }
     if (o.kind === 'promote') return u ? promoteWhy(u, run, o.to != null ? o.to : undefined) : GONE;
     if (o.kind === 'teach') return !u ? GONE : (C.QUIRKS[o.q] && (C.QUIRKS[o.q].tier || 1) > (o.targeted && o.advanced ? 3 : TEACH_MAX)) ? 'Teach gives common and uncommon abilities only' : gainWhy(u.type, u.quirks, o.q, abilityMultOf(run));
     if (o.kind === 'retrain') return retrainWhy(run, u);
@@ -3453,7 +3474,8 @@
     if (run.screen !== 'reward' || !Array.isArray(pend?.options)) return null;
     let text;
     if (idx == null) {
-      if (pend.draft) text = 'You pass on recruitment and training.';
+      if (pend.mixedReward) text = 'You leave the reward.';
+      else if (pend.draft) text = 'You pass on recruitment and training.';
       else { const n = takeSilver(run); silver(run, n); text = `You take ${n} silver and move on.`; }
     } else {
       const card = pend.options[idx];
@@ -4055,7 +4077,7 @@
 
   return {
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

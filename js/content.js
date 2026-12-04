@@ -437,7 +437,7 @@
       links: { with: ['u:runner'], against: [] } },
     officers_guard: { name: 'The Officer’s Guard', icon: 'r_officers_guard', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['fort', 'flank'], mods: { officersGuard: 1 }, text: 'Your ranks 1–3 fight one rank higher when adjacent to a friendly rank 6 or 7 revealed in combat.',
-      stack: { kind: 'add', line: n => `The Officer’s Guard x${n}: ranks 1–3 beside a friendly 6 or 7 revealed in combat gain ${n} combat ranks.` },
+      stack: { kind: 'add', line: n => `The Officer’s Guard x${n}: ranks 1 to 3 beside a friendly 6 or 7 revealed in combat gain ${n} combat ranks.` },
       works: 'Friendly pieces that fight together.', against: 'Enemies that split the formation.',
       links: { with: ['u:captain'], against: [] } },
     funeral_bell: { name: 'The Funeral Bell', icon: 'r_funeral_bell', rarity: 'rare', floorMin: 3, price: 120,
@@ -493,8 +493,8 @@
       links: { with: ['u:seer'], against: [] } },
     perfect_reading: { name: 'The Perfect Reading', icon: 'r_perfect_reading', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['intel'], mods: { perfectReading: 1 },
-      text: 'Your movers fight one rank higher while every surviving enemy piece is positively revealed.',
-      stack: { kind: 'add', line: n => `The Perfect Reading x${n}: your movers fight ${n} ranks higher when all enemy pieces are positively revealed.` },
+      text: 'Your movers fight one rank higher while every surviving enemy mover is positively identified.',
+      stack: { kind: 'add', line: n => `The Perfect Reading x${n}: your movers fight ${n} ranks higher when all enemy movers are positively identified.` },
       works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
       links: { with: ['u:seer'], against: [] } },
     blood_on_bayonet: { name: 'Blood on the Bayonet', icon: 'r_blood_on_bayonet', rarity: 'rare', floorMin: 3, price: 120,
@@ -1176,7 +1176,6 @@
     boss:  [2, 3, 4, 5, 6],
   };
   const SILVER = { win: [14, 22], elite: [26, 36], boss: 40, ambush: 6 };
-  const ORDINARY_SPOILS_CHANCE = 0.4;
   const UNIT_PRICE = { runner: 25, assassin: 30, martyr: 30, mine: 35, seer: 40, sapper: 40, major: 50, colonel: 65, captain: 80, warlord: 120 };
   // The line of rank: a track's promotion (field promotions, the Works' rank refit) and the horrors' own raises
   // follow it, and a chosen promotion of a 2 (the seer) or higher too. Runners and 1s are not on it.
@@ -2366,7 +2365,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Consult the Catalogue', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Gilded Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
+  const RULE_NAMES = { catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'The Opening', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Consult the Catalogue', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Gilded Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   for (const [id, rite] of Object.entries(RITES)) {
     RULE_NAMES[id] = rite.name;
@@ -2464,7 +2463,7 @@
       specialistStep: () => 'A specialist took a free step.',
       marshalOrder: () => 'Marshal’s Order: a friendly mover beside the marshal may move.',
       officersWager: e => `The Officer’s Wager: your soldier learned ${QUIRKS[e.data.q]?.name || 'an ability'}.`,
-      gildedBlade: e => `The Gilded Blade: ${e.data.amount} silver.`,
+      gildedBlade: e => `The Gilded Blade: ${e.data.amount || 0} silver.`,
       flywheel: () => 'Flywheel: the engine spent steam to step.',
       funeralBell: () => 'The Funeral Bell: a mover beside the returning piece may step.',
       redCatalogue: () => 'The Red Catalogue: two different friendly pieces may move this turn.',
@@ -2474,7 +2473,7 @@
         martyrsTestament: 'Martyr’s Testament: a fallen rank 1 stood up.',
         rollingAdvance: 'Rolling Advance: a supporting mover stepped forward.',
         neverRelent: 'Never Relent: the attacker went back into hiding.',
-      })[e.data.kind],
+      })[e.data.kind] || 'An army progression rule took effect.',
       theOpening: () => 'The Opening: a friendly mover beside the sapper may move again.',
       reservePayoff: () => 'A reserve mover entered on its back row.',
       hollowReturn: () => 'Hollow Return: the fallen piece stood up on its back row.',
@@ -3021,7 +3020,7 @@
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, ORDINARY_SPOILS_CHANCE, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

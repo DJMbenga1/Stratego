@@ -3601,6 +3601,15 @@
       head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
       if (o.quirks && o.quirks.length) extra = quirkLines(o.quirks);
     }
+    else if (o.kind === 'relic' && o.evolution) {
+      const base = C.RELICS[C.RELICS[o.choices[0].id].evolution];
+      art = spr(base.icon, '', '◆'); title = `${base.name} evolution`; head = cardHead('relic', 'rare');
+      extra = `<ul class="callings">${o.choices.map(c => {
+        const r = C.RELICS[c.id];
+        return `<li><b>${esc(r.name)}</b> ${esc(r.text)}</li>`;
+      }).join('')}</ul>`;
+      choices = o.choices.map((c, i) => ({ i, label: C.RELICS[c.id].name, why: Run.offerWhy(run, o, i) }));
+    }
     else if (o.kind === 'relic') {
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
@@ -3694,14 +3703,14 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.catalogTitle ? [esc(p.catalogTitle), p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+    const head = p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
       p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
-      ${p.draft ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
+      ${p.draft || p.mixedReward ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
       ${p.victorySpoils && ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section><div class="spoils">
       ${dismissedNote()}<div class="cards">${cards}</div>
       ${admissionCards()}
-      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${p.draft ? 'Pass' : `${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver`}</button>${dismissBtn()}</div></div>`;
+      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${p.draft || p.mixedReward ? 'Pass' : `${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver`}</button>${dismissBtn()}</div></div>`;
   }
   /* The stair after a master (docs/ROGUELIKE.md 6): take 2 of 4 who came down after you (3 of 5 from Floor V), or
    * spend one pick on the lesson. */

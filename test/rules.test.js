@@ -1110,12 +1110,12 @@ test('telemetry: a played fight and descent record firings, held rules, reveals,
   if (f.timeout) assert.ok(f.shares && f.shares.player >= 0 && f.shares.enemy >= 0);
   // A descent that gets past its first fight (searched for: what a seed's descent holds moves with every change).
   let r = null;
-  for (let seed = 2; seed < 12 && !(r && r.offers.length); seed++) r = Sim.playDescent(seed, 'naive', { start: 'asylum' });
+  for (let seed = 2; seed < 12 && !r?.offers.some(o => o.mixedReward); seed++) r = Sim.playDescent(seed, 'naive', { start: 'asylum' });
   assert.equal(r.party, 'asylum');
-  assert.ok(r.offers.some(o => o.screen.startsWith('draft')));
+  assert.ok(r.offers.some(o => o.mixedReward));
   for (const o of r.offers) {
     assert.ok(['draft', 'draft-elite', 'draft-master', 'reward', 'reward-elite', 'reward-master', 'stair', 'recruit', 'shop'].includes(o.screen), o.screen);
-    if (o.screen.startsWith('draft')) assert.equal(o.cards.filter(c => c.kind === 'unit' && c.rarity).length, 3);
+    if (o.mixedReward) assert.deepEqual(o.cards.map(c => c.lane), ['recruit', 'relic', 'drill']);
     assert.ok(o.cards.length > 0 && o.cards.every(c => c.kind));
     for (const i of o.pick) assert.ok(i >= 0 && i < o.cards.length);
   }

@@ -261,7 +261,7 @@ function kindRates(ok) {
     for (const o of X) {
       const seen = new Set();
       o.cards.forEach((c, i) => { const k = keyOf(c); const e = rows[k] = rows[k] || { off: 0, took: 0 }; if (!seen.has(k)) { e.off++; seen.add(k); } if (o.pick.indexOf(i) >= 0) e.took++; });
-      const skip = o.screen.startsWith('draft') ? 'pass' : 'silver';
+      const skip = o.mixedReward || o.screen.startsWith('draft') ? 'pass' : 'silver';
       const e = rows[skip] = rows[skip] || { off: 0, took: 0 }; e.off++; if (!o.pick.length) e.took++;
     }
     return { rows, n: X.length };

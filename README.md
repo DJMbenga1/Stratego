@@ -200,9 +200,9 @@ Fight rewards bring an ability 35% of the time, recruits 60%, the trader 45% (it
 
 ### Spoils and the rest sites
 
-**A victory pays silver and opens a draft.** Recruit one of three soldiers, train a soldier already in the expedition, or pass. Training can teach a common or uncommon ability, promote a soldier or retrain one sideways. Recruits wait on the bench until you field them. Recruit rarity describes abilities and specialist roles. It is independent of printed rank and increases with depth. Elites offer enhanced candidates and masters offer a rare or legendary candidate.
+See the [progression catalog](docs/PROGRESSION_CATALOG.md) for composition relics, exceptional specialists and faction fittings.
 
-Ordinary victories sometimes also offer relic spoils. Elites and masters offer a separate spoils choice, with masters offering a rare or legendary relic alongside a second relic. Take one of the spoils or accept a small silver payment. The Works can spend Parts on its refits. The Floor VI master ends the descent.
+**A victory pays silver and offers three cards.** Choose one recruit, one relic, or an upgrade for a soldier you already have. You can pass. The Works can spend Parts on a refit. Elites and masters offer stronger recruits and relics. A Dynamite evolution can appear in the relic slot after a master. The Floor VI master ends the descent. Recruit rooms still offer a dedicated recruitment draft.
 
 Recruit rooms show their specialties on the map. Training can let you choose which soldier learns an ability. Save and switch an alternate lineup from the lineup editor to bring different reserves into play. See [Army specialization](docs/ARMY_SPECIALIZATION.md). The army and end screens show how your expedition has grown. From Floor III, the Engineers’ Union and Iron Foundry reward lineups that deploy more sappers or traps. See [Power payoff](docs/POWER_PAYOFF.md).
 

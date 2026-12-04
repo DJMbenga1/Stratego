@@ -796,7 +796,7 @@ test('every expedition’s fight renders and starts with stacked relics and both
   } finally { await browser.close(); }
 });
 
-test('a master draft recruits one soldier and retains separate spoils through a browser reload', async t => {
+test('a master presents one three-card choice through a browser reload', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
@@ -812,25 +812,21 @@ test('a master draft recruits one soldier and retains separate spoils through a 
     await page.evaluate(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
     await page.reload();
     await page.locator('[data-act="continue"]').click();
-    const draft = page.getByRole('heading', { name: 'Veteran recruitment' });
-    if (!(await draft.isVisible())) await page.locator('[data-act="continue-fight"]').click();
-    await draft.waitFor();
-    const recruits = page.getByRole('button', { name: /^Recruit / });
-    assert.equal(await recruits.count(), 3);
-    await recruits.first().click();
-    const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
-    const recruited = await readSave();
-    assert.equal(recruited.army.length, run.army.length + 1);
-    assert.ok(recruited.pending.victorySpoils);
+    const reward = page.getByRole('heading', { name: 'Master’s reward' });
+    if (!(await reward.isVisible())) await page.locator('[data-act="continue-fight"]').click();
+    await reward.waitFor();
+    assert.equal(await page.locator('.spoils .cards > article').count(), 3);
+    assert.equal(await page.getByRole('button', { name: /^Recruit / }).count(), 1);
     await page.reload();
     await page.locator('[data-act="continue"]').click();
-    const relic = page.locator('.spoils [data-relic] [data-act="reward"]').first();
-    if (!(await relic.isVisible())) await page.locator('[data-act="continue-fight"]').click();
-    await relic.click();
-    const finished = await readSave();
+    await reward.waitFor();
+    assert.equal(await page.locator('.spoils .cards > article').count(), 3);
+    await page.locator('.spoils [data-relic] [data-act="reward"]').first().click();
+    const finished = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
     assert.equal(finished.act, 2);
-    assert.equal(finished.army.length, recruited.army.length);
-    assert.equal(finished.relics.length, recruited.relics.length + 1);
+    assert.equal(finished.army.length, run.army.length);
+    assert.equal(finished.relics.length, run.relics.length + 1);
+    assert.equal(finished.pending, null);
     await page.close();
   } finally { await browser.close(); }
 });
@@ -842,6 +838,7 @@ test('7×7 Arrange distinguishes reinforcements and keeps abilities visible on a
   try {
     const run = Run.newRun({ seed: 33, start: 'grandarmy' });
     Run.giveRelic(run, 'human_wave');
+    Run.giveRelic(run, 'reserve_battalion');
     while (run.army.length < 16) Run.addUnit(run, 'runner');
     run.army[0].quirks.push('wary', 'wary', 'manyJointed');
     run.army[1].quirks.push('shade', 'wary');
@@ -857,6 +854,10 @@ test('7×7 Arrange distinguishes reinforcements and keeps abilities visible on a
       assert.equal(await page.locator('.board.c7 .cell').count(), 49);
       assert.ok(await page.getByText('Reinforcements · 2', { exact: true }).isVisible());
       assert.ok(await page.getByText('Bench · 1', { exact: true }).isVisible());
+      const lead = run.fight.bench[0];
+      await page.getByLabel('First reserve').selectOption(lead);
+      const savedLead = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).reserveLead);
+      assert.equal(savedLead, lead);
       assert.ok(await page.locator('.board .mutation-mark').first().isVisible());
       assert.ok(await page.locator('.board .badge-mini').first().isVisible());
       await page.close();

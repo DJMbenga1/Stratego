@@ -181,13 +181,13 @@ test('Elastic Defense is offered only to the Burglars (the party that holds Slei
   const R = C.RELICS.elastic_defense;
   assert.equal(R.party, 'burglars'); assert.equal(R.rarity, 'rare');
   let got = 0;
-  for (let s = 1; s <= 300; s++) {
+  for (let s = 1; s <= 1200; s++) {
     const g = Run.newRun({ seed: s, start: 'grandarmy' }); g.act = 4; g.newFloor = false;
     assert.notEqual(Run.relicDraw(g, 'master3', { rarity: 'rare' }), 'elastic_defense');
     const b = Run.newRun({ seed: s, start: 'burglars' }); b.act = 4; b.newFloor = false;
     if (Run.relicDraw(b, 'master3', { rarity: 'rare' }) === 'elastic_defense') got++;
   }
-  assert.ok(got > 5, `the Burglars are offered it (${got} of 300)`);
+  assert.ok(got > 5, `the Burglars are offered it (${got} of 1200)`);
 });
 
 /* ---------- Shell Game ---------- */

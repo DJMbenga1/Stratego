@@ -275,7 +275,11 @@ function record(t, g, ev, known, label) {
 /* One card on an offer screen, as the telemetry logs it. */
 function card(o) {
   const c = { kind: o.kind };
-  if (o.kind === 'relic') { c.id = o.id; c.rarity = (C.RELICS[o.id] && C.RELICS[o.id].rarity) || 'common'; }
+  if (o.kind === 'relic') {
+    c.id = o.evolution ? 'dynamite-evolution' : o.id;
+    c.rarity = o.evolution ? 'rare' : C.RELICS[o.id]?.rarity || 'common';
+    if (o.evolution) c.branches = o.choices.map(choice => choice.id);
+  }
   if (o.slot) c.slot = o.slot;
   if (o.kind === 'unit') {
     c.id = o.type; c.rank = INFO[o.type] && INFO[o.type].rank; c.quirks = (o.quirks || []).slice();
@@ -344,9 +348,10 @@ function playDescent(seed, kind, cfg) {
       const pick = player.choices.reward(run, rng, out);
       const i = pick == null ? null : typeof pick === 'object' ? pick.i : pick, sub = pick && typeof pick === 'object' ? pick.sub : null;
       const screen = run.pending.draft ? (run.pending.boss ? 'draft-master' : run.pending.elite ? 'draft-elite' : 'draft') : run.pending.boss ? 'reward-master' : run.pending.elite ? 'reward-elite' : 'reward';
-      out.offers.push(Object.assign({ screen, floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub }, out.worth ? { worth: out.worth } : {}));
+      out.offers.push(Object.assign({ screen, ...(run.pending.mixedReward ? { mixedReward: true } : {}), floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub }, out.worth ? { worth: out.worth } : {}));
       delete out.worth;
-      out.rewards.push(i == null ? (run.pending.draft ? 'pass' : 'silver') : run.pending.options[i].kind === 'relic' ? run.pending.options[i].id : run.pending.options[i].kind);
+      const selected = i == null ? null : Run.choiceOf(run.pending.options[i], sub);
+      out.rewards.push(selected ? selected.kind === 'relic' ? selected.id : selected.kind : Run.takeSilver(run) ? 'silver' : 'pass');
       if (Run.chooseReward(run, i, sub) == null && run.screen === 'reward') Run.chooseReward(run, null);   // refused (the card's piece gone): move on
     } else if (run.screen === 'find') {
       // The Dig's find (pass 4): keep one of two relics, or leave both.

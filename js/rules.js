@@ -1380,8 +1380,8 @@
             .filter(q => q?.owner === side && INFO[q.type].mover).map(q => q.id);
           if (!friends.length || !friends.some(id => Engine.movesFor(s, Engine.byId(s, id))
               .some(m => !Engine.pieceAt(s, m.r, m.c)))) return;
-          fx.arm(side, { lock: { among: friends }, src: 'funeralBell', noAttack: true, oneStep: true, standDown: true });
-          fx.memo(side, 'funeralBell', { turn: s.turnCount, spent: spent + 1 });
+          fx.arm(side, { lock: { among: friends }, src: 'funeralBell', ifEmpty: true, ownerOnly: true, noAttack: true, oneStep: true, standDown: true });
+          fx.memo(side, 'funeralBell', { turn: s.turnCount, spent: spent + 1 }, true);
           return { ids: [p.id], data: { kind: 'funeralBell' } };
         },
       },
@@ -1451,16 +1451,14 @@
           if (!s.mods[side].specialistStep || s.phase !== 'battle') return;
           const { piece, killer } = ctx;
           if (ctx.cause === 'hymn' || piece.type === 'banner') return;
-          const old = s.memo[side]?.specialistStep || {}, pending = { ...old };
           if (piece.owner === side) for (const q of nearbyMovers(s, piece, side)) {
             const count = Engine.quirkN(s, q, 'wakeStep');
-            if (count) pending[q.id] = (old[q.id] || 0) + count;
+            if (count) fx.combatMark(q.id, { steps: (q.combatMark?.steps || 0) + count });
           }
           if (piece.owner !== side && killer?.owner === side && killer.alive && killer.type === 'mine') {
             const count = Engine.quirkN(s, killer, 'livingMine');
-            if (count) pending[killer.id] = (old[killer.id] || 0) + count;
+            if (count) fx.combatMark(killer.id, { steps: (killer.combatMark?.steps || 0) + count });
           }
-          if (Object.keys(pending).some(id => pending[id] !== old[id])) fx.memo(side, 'specialistStep', pending);
         },
       },
     });
@@ -1468,17 +1466,16 @@
       id: 'specialistStep', key: 'X', kind: 'free', held: m => !!m.specialistStep,
       canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !!v.mods[side].specialistStep,
       targets(v, side) {
-        const pending = v.memo[side]?.specialistStep || {};
-        return mine(v, side).filter(p => pending[p.id] > 0 && !Engine.bound(v, p) &&
+        return mine(v, side).filter(p => p.combatMark?.steps > 0 && !Engine.bound(v, p) &&
           (Engine.abilityHeld(v, p, 'wakeStep') || Engine.abilityHeld(v, p, 'livingMine'))).flatMap(p =>
           Engine.DIRS.map(([dr, dc]) => ({ by: p.id, r: p.r + dr, c: p.c + dc }))
             .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
               (p.type === 'mine' || Engine.movesFor(v, p).some(m => m.r === t.r && m.c === t.c))));
       },
       apply(s, side, t, fx) {
-        const pending = s.memo[side].specialistStep;
+        const p = Engine.byId(s, t.by);
+        fx.combatMark(p.id, { steps: p.combatMark.steps - 1 });
         fx.shift(t.by, t.r, t.c, 'specialistStep');
-        fx.memo(side, 'specialistStep', { ...pending, [t.by]: pending[t.by] - 1 });
         return { ids: [t.by], data: { kind: 'specialistStep' } };
       },
     });
@@ -1490,7 +1487,7 @@
         afterMove(s, ctx, side, fx) {
           const p = ctx.mover;
           if (ctx.side !== side || !assassination(p, ctx) || ctx.extra || !p.alive || s.extra[side] || !s.uses[side].redFuse) return;
-          fx.arm(side, { lock: { only: p.id }, src: 'redFuse', standDown: true });
+          fx.arm(side, { lock: { only: p.id }, src: 'redFuse', ifEmpty: true, standDown: true });
           fx.spend(side, 'redFuse');
           return { ids: [p.id], data: { kind: 'redFuse' } };
         },
@@ -1504,10 +1501,9 @@
           if (ctx.side !== side || !assassination(p, ctx) || !p.alive) return;
           const n = Engine.copies(s.mods[side], 'blackPowder') * Engine.copies(s.mods[side], 'assassinKillsCaptain');
           if (!n) return;
-          const next = { ...s.memo[side]?.assassinOrders }, friends = nearbyMovers(s, p, side).filter(q => q.type === 'assassin');
+          const friends = nearbyMovers(s, p, side).filter(q => q.type === 'assassin');
           if (!friends.length) return;
-          for (const q of friends) next[q.id] = (next[q.id] || 0) + n;
-          fx.memo(side, 'assassinOrders', next);
+          for (const q of friends) fx.combatMark(q.id, { assassinOrder: (q.combatMark?.assassinOrder || 0) + n });
           return { ids: [p.id], data: { kind: 'blackPowder' } };
         },
       },
@@ -1521,7 +1517,7 @@
               s.extra[side] || (p.marshalOrders || 0) >= Engine.quirkN(s, p, 'marshalOrder')) return;
           const friends = nearbyMovers(s, p, side).map(q => q.id);
           if (!friends.length) return;
-          fx.arm(side, { src: 'marshalOrder', lock: { among: friends }, standDown: true });
+          fx.arm(side, { src: 'marshalOrder', ifEmpty: true, ownerOnly: true, lock: { among: friends }, standDown: true });
           fx.count(p.id, 'marshalOrders');
           return { ids: [p.id], data: { kind: 'marshalOrder' } };
         },
@@ -1533,13 +1529,14 @@
         revealed(s, ctx, side, fx) {
           const p = ctx.piece;
           if (p.owner !== side || ctx.previousFace !== 'warlord' || !Engine.abilityHeld(s, p, 'colonelsFace')) return;
-          const count = Engine.quirkN(s, p, 'colonelsFace'), next = { ...s.memo[side]?.assassinOrders };
-          for (const q of nearbyMovers(s, p, side)) if (q.type === 'assassin') next[q.id] = (next[q.id] || 0) + count;
-          if (Object.keys(next).length) fx.memo(side, 'assassinOrders', next);
+          const count = Engine.quirkN(s, p, 'colonelsFace');
+          for (const q of nearbyMovers(s, p, side)) if (q.type === 'assassin') {
+            fx.combatMark(q.id, { assassinOrder: (q.combatMark?.assassinOrder || 0) + count });
+          }
         },
         attackResolved(s, ctx, side, fx) {
-          const p = ctx.attacker, old = s.memo[side]?.assassinOrders;
-          if (p.owner === side && p.type === 'assassin' && old?.[p.id]) fx.memo(side, 'assassinOrders', { ...old, [p.id]: 0 });
+          const p = ctx.attacker;
+          if (p.owner === side && p.type === 'assassin' && p.combatMark?.assassinOrder) fx.combatMark(p.id, { assassinOrder: 0 });
         },
       },
     });
@@ -1566,7 +1563,7 @@
             ...before, attackTurn: s.turnCount, attacks: (before.attacks || 0) + Number(didWin),
             wonThisTurn: { ...(sameTurn ? before.wonThisTurn : {}), [a.id]: (sameTurn ? before.wonThisTurn?.[a.id] || 0 : 0) + Number(didWin) },
           };
-          if (m.lastWill && before.will?.[a.id]) after.will = { ...before.will, [a.id]: 0 };
+          if (m.lastWill && a.combatMark?.lastWill) fx.combatMark(a.id, { lastWill: 0 });
           if (m.huntingLedger && ctx.defWasRevealed) after.hunted = { ...before.hunted, [d.id]: true };
           if (m.familiarFace && ctx.defWasRevealed && INFO[d.type].rank === before.familiar) after.familiar = null;
           if (m.familiarFace && didWin && INFO[d.type].mover) after.familiar = INFO[d.type].rank;
@@ -1575,7 +1572,8 @@
           }
           if (m.bloodOnBayonet) after.bayonet = didWin ? { id: a.id, turn: s.turnCount } : null;
           if (m.generalsWhistle && didWin && after.attacks % 3 === 0) {
-            const spent = Engine.copies(m, 'forward') - (s.uses[side].forward || 0);
+            const capacity = Math.min(Engine.fightBound(s, side), Engine.copies(m, 'forward'));
+            const spent = capacity - (s.uses[side].forward || 0);
             if (spent > 0) fx.gain(side, 'forward', Math.min(spent, Engine.copies(m, 'generalsWhistle')));
           }
           fx.memo(side, 'catalogBattle', after);
@@ -1587,8 +1585,8 @@
           if (m.lastWill && p.owner === side) {
             const q = nearestMover(s, side, p);
             if (q) {
-              fx.memo(side, 'catalogBattle', { ...old, will: { ...old.will, [q.id]: (old.will?.[q.id] || 0) + Engine.copies(m, 'lastWill') } });
-              return { ids: [q.id], data: { kind: 'lastWill' } };
+              fx.combatMark(q.id, { lastWill: (q.combatMark?.lastWill || 0) + Engine.copies(m, 'lastWill') });
+              return { ids: [q.id], data: { kind: 'lastWill' }, seen: 'owner' };
             }
           }
           if (!m.martyrsTestament || !killer?.alive || killer.owner !== side || p.owner === side ||
@@ -1635,7 +1633,7 @@
           const friends = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
             .filter(q => q?.owner === side && INFO[q.type].mover);
           if (!friends.length) return;
-          fx.arm(side, { lock: { among: friends.map(q => q.id) }, src: 'theOpening', standDown: true });
+          fx.arm(side, { lock: { among: friends.map(q => q.id) }, src: 'theOpening', ifEmpty: true, ownerOnly: true, standDown: true });
           fx.spend(side, 'theOpening');
           return { ids: [p.id], data: { kind: 'theOpening' } };
         },
@@ -2473,7 +2471,7 @@
           const steam = new Map(engines.map(p => [p.id, p.steam || 0]));
           const excess = new Map();
           for (const p of engines) {
-            if (moved.includes(p.id)) continue;
+            if (moved.includes(p.id) || p.steamShift === s.moves[side] - 1) continue;
             const generated = steam.get(p.id) + 1 + Engine.quirkN(s, p, 'condenser');
             steam.set(p.id, Math.min(Engine.STEAM_FULL, generated));
             excess.set(p.id, Math.min(generated - steam.get(p.id), Engine.quirkN(s, p, 'steamTransmission')));
