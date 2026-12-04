@@ -376,3 +376,23 @@ test('a roster of 40: the lineup step, every bench move, the host preview, the l
     assert.ok(Date.now() - t0 < 2000, `Floor ${act}: ${Date.now() - t0} ms`);
   }
 });
+
+test('an alternate lineup swaps reserve roles through reload with the same preset opposition', () => {
+  const run = Run.newRun({ seed: 6, start: 'grandarmy' });
+  Run.setupFight(run, { kind: 'fight', id: 'reserve-test' });
+  const original = run.fight.lineup.slice();
+  const host = Run.hostFor(run);
+  const recruit = Run.addUnit(run, 'seer');
+  assert.equal(Run.saveAlternate(run), null);
+  assert.ok(Run.benchSwap(run, original[0], recruit.uid));
+  const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  assert.equal(Run.switchLineup(saved), null);
+  assert.deepEqual(saved.fight.lineup, original);
+  assert.deepEqual(Run.hostFor(saved), host);
+  assert.equal(Run.switchLineup(saved), null);
+  assert.ok(saved.fight.lineup.includes(recruit.uid));
+  saved.alternateLineup = [];
+  const current = saved.fight.lineup;
+  assert.match(Run.switchLineup(saved), /piece that moves/);
+  assert.equal(saved.fight.lineup, current);
+});

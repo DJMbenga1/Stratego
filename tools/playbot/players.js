@@ -948,7 +948,7 @@ function applyOffer(r, o) {
   }
   if (!u) return false;
   if (o.kind === 'promote') return !!Run.promote(r, u.uid, false, o.to);
-  if (o.kind === 'teach') return !!Run.teach(r, u.uid, o.q);
+  if (o.kind === 'teach') return !!Run.teach(r, u.uid, o.q, o.targeted && o.advanced);
   if (o.kind === 'retrain') return !!Run.retrain(r, u.uid);
   if (o.kind === 'refit') {
     if (o.what === 'rank') return !!Run.promote(r, u.uid, true);

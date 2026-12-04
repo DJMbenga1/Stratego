@@ -1367,6 +1367,20 @@
       },
     });
 
+    defineRule({
+      id: 'lockstep', quirk: 'lockstep', seen: 'all',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (p !== ctx.mover || ctx.side !== side || !ctx.clearedTrap || !p.alive || p.type !== 'sapper') return;
+          if (ctx.extra || s.extra[side] || (p.locksteps || 0) >= Engine.quirkN(s, p, 'lockstep')) return;
+          fx.arm(side, { lock: { only: p.id }, src: 'lockstep', standDown: true });
+          fx.count(p.id, 'locksteps');
+          return { ids: [p.id], data: { kind: 'lockstep' } };
+        },
+      },
+    });
+
     /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
      * A master's wake is printed in its box: its trigger (a turn, or so many falls), the burst that comes at once and
      * the twists it has awake. At the end of every turn, either side's, the master's side checks its trigger from

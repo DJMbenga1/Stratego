@@ -425,3 +425,39 @@ test('the bot takes choice cards, the stair and the camp’s new nights', () => 
   assert.equal(cp.screen, 'map');
   assert.ok(['study', 'train'].indexOf(clog.camp[clog.camp.length - 1].act) >= 0, JSON.stringify(clog.camp));
 });
+
+test('specialized recruit rooms show a guaranteed matching candidate after reload', () => {
+  for (const [key, data] of Object.entries(C.RECRUIT_ROOMS)) {
+    const run = fresh(24, 'grandarmy', 1);
+    const node = run.map.rows[0][0];
+    node.kind = 'recruit';
+    for (let i = 0; i < 100 && Run.recruitRoom(run, node) !== key; i++) node.id = 'recruit-' + i;
+    assert.equal(Run.recruitRoom(run, node), key);
+    Run.enterNode(run, node.id);
+    const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
+    assert.equal(saved.pending.room, key);
+    assert.ok(data.roles.includes(saved.pending.offers[0].type));
+    assert.equal(new Set(saved.pending.offers.map(o => o.type)).size, 3);
+  }
+});
+
+test('advanced training targets the chosen soldier exactly once', () => {
+  let run, card;
+  for (let seed = 1; seed <= 50 && !card; seed++) {
+    run = fresh(seed, 'grandarmy', 3);
+    const options = Run.rewardOptions(run, 'boss');
+    card = options.find(o => o.advanced && o.choices.some(c => C.QUIRKS[c.q].tier === 3));
+    run.screen = 'reward';
+    run.pending = { draft: true, options };
+  }
+  assert.ok(card);
+  assert.equal(new Set(card.choices.map(c => c.uid)).size, 2);
+  const i = run.pending.options.indexOf(card);
+  const k = card.choices.findIndex(c => C.QUIRKS[c.q].tier === 3);
+  const choice = card.choices[k];
+  run = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  const unit = run.army.find(u => u.uid === choice.uid);
+  assert.ok(Run.chooseReward(run, i, k));
+  assert.deepEqual(unit.quirks, [choice.q]);
+  assert.equal(Run.chooseReward(run, i, k), null);
+});

@@ -1157,7 +1157,7 @@
     const ruInter = TYPES.filter(t => elig.every(p => ruOf(p).indexOf(t) >= 0));
     const shown = {};
     for (const p of elig) if (p.revealed) shown[p.type] = (shown[p.type] || 0) + 1;
-    if (opts.swap !== false) for (const k of ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns']) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
+    if (opts.swap !== false) for (const k of ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps']) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
     for (const p of [a, b]) { p.revealed = false; p.seen = null; }
     const ids = elig.map(p => p.id);
     for (const p of elig) delete p.lidlessSeen;
@@ -2696,7 +2696,7 @@
       checkMaskContradictions(s, ev.notes);
       // span: the squares the move covered as the other side read it (a tunnel or a pack's step is one); attack: whether
       // it was an attack (Fleet runs again only after a run that did not attack).
-      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, playerEyeSights });
+      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', playerEyeSights });
       s.lastMove = ev;
       s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
       // Forward!: the first of two moves keeps the turn, if another piece can make the second (the arm guard).

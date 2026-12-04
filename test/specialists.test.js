@@ -34,7 +34,8 @@ test('content: pass 8 quirks, SPECIALISTS, icons and stack lines', () => {
     assert.ok(C.QUIRKS[q].stack && C.QUIRKS[q].stack.line, q + ' stack');
     assert.ok(C.QUIRKS[q].icon, q + ' icon');
   }
-  assert.equal(Object.keys(C.SPECIALISTS).length, 7);
+  assert.equal(Object.values(C.SPECIALISTS).filter(s => !s.exceptional).length, 7);
+  assert.ok(Object.values(C.SPECIALISTS).filter(s => s.exceptional).every(s => s.quirks.every(q => C.QUIRKS[q].fits(s.type))));
   assert.ok(C.RULE_ICON.signaller);
   assert.ok(C.FIRED.recruiter);
 });
@@ -147,4 +148,16 @@ test('Warden extends Tripwire radius on trap kill', () => {
   s.turn = 'enemy';
   Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 4 });
   assert.ok(true);
+});
+test('Lockstep gives the trap-clearing sapper one extra move without chaining', () => {
+  const g = hand([['sapper', 4, 2, ['lockstep']], ['banner', 7, 7]],
+    [['mine', 3, 2], ['mine', 2, 2], ['runner', 1, 4], ['banner', 0, 0]]);
+  const first = Engine.applyMove(g, { pieceId: 'p0', r: 3, c: 2 });
+  assert.ok(first.free);
+  assert.equal(g.extra.player.lock.only, 'p0');
+  assert.equal(g.extra.player.src, 'lockstep');
+  assert.equal(g.pieces[0].locksteps, 1);
+  const second = Engine.applyMove(g, { pieceId: 'p0', r: 2, c: 2 });
+  assert.equal(second.extraMove, 'lockstep');
+  assert.equal(g.turn, 'enemy');
 });

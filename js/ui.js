@@ -2236,7 +2236,7 @@
       }
       const info = NODE_INFO[node.kind];
       const icon = node.kind === 'boss' ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]);
-      const label = node.kind === 'boss' ? boss.name : info.name;
+      const label = node.kind === 'boss' ? boss.name : C.RECRUIT_ROOMS[Run.recruitRoom(run, node)]?.name || info.name;
       const status = here ? 'current room' : isOpen ? 'reachable' : node.visited ? 'visited' : 'out of reach';
       nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'}${here ? ' aria-current="location"' : ''} data-tip="node:${node.kind}" aria-label="${esc(label + ', ' + status)}">
         <span class="plate">${icon}</span><span class="lbl">${esc(label)}</span></button>`;
@@ -2290,13 +2290,13 @@
   function renderArmy() {
     const view = armyView(), f = run.fight, g = f?.game;
     const s = C.STARTS[run.startId];
-    const lineup = f?.lineup ? new Set(f.lineup) : null;
+    const lineup = f?.lineup || run.lineup ? new Set(f?.lineup || run.lineup) : null;
     const pieces = new Map((g?.pieces || []).filter(p => p.owner === 'player').map(p => [p.unit, p]));
     const status = u => {
       if (!lineup) return '';
       const p = pieces.get(u.uid);
-      if (f.stage === 'lineup' && Run.relapses(run, u)) return 'Relapsed to the horrors';
-      if (f.stage === 'lineup' || g?.phase === 'deploy') return lineup.has(u.uid) ? 'In the lineup' : 'In reserve';
+      if (f?.stage === 'lineup' && Run.relapses(run, u)) return 'Relapsed to the horrors';
+      if (!f || f.stage === 'lineup' || g?.phase === 'deploy') return lineup.has(u.uid) ? 'In the lineup' : 'In reserve';
       if (!lineup.has(u.uid) && !p) return 'In reserve';
       return p ? (p.alive ? 'On the board' : 'Fallen this fight') : 'Fielded this fight';
     };
@@ -2476,6 +2476,8 @@
     else if (why) hint = why;
     const pa = !why && Run.effCount(run, 'professional_army') && run.fight.lineup.length > 10 ? 'Professional Army: field 10 or fewer' : '';
     const actions = [fightAction('lock', 'Arrange', { core: true, primary: true, disabled: !!why, why })];
+    if (run.fight.bench.length || run.alternateLineup) actions.push(fightAction('lineup-save', 'Save alternate lineup'));
+    if (run.alternateLineup) actions.push(fightAction('lineup-switch', 'Switch lineup'));
     if (run.fight.game) actions.push(fightAction('lineup-cancel', 'Cancel', { core: true }));
     return { hint: (hint || pa) ? `<span class="hint ${hint ? 'warn' : ''}">${esc(hint || pa)}</span>` : '', extra: '', actions };
   }
@@ -3523,7 +3525,7 @@
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
     if (o.kind === 'unit') {
       art = rankedArt(o.type, o);
-      title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${INFO[o.type].rank})` : pieceLabel('player', o);
+      title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${rankOf(o.type)})` : pieceLabel('player', o);
       text = cardRules(o.type);
       const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
       rarity = o.rarity || (q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
@@ -3536,6 +3538,16 @@
       head = rarity ? cardHead('relic', rarity) : cardHead('provision');
       if (!sold) extra = relicOffered(o.id) + relicNotes(o.id);
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
+    }
+    else if (o.kind === 'teach' && o.targeted) {
+      art = spr('i_teach', '', '+'); title = o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade');
+      extra = quirkLines([...new Set(o.choices.map(c => c.q))]);
+      choices = o.choices.map((c, i) => {
+        const soldier = run.army.find(x => x.uid === c.uid);
+        const place = (run.lineup || []).includes(c.uid) ? 'fielded' : 'reserve';
+        return { i, label: soldier ? `${Run.roleName(soldier)} (${place}, ${kills(soldier)}) · ${C.QUIRKS[c.q].name}` : 'Gone',
+          why: Run.offerWhy(run, o, i) };
+      });
     }
     else if (o.kind === 'refit' && o.choices) {
       // The Works' refits on one card: each choice names its own piece.
@@ -3657,7 +3669,7 @@
   }
   function renderRecruit() {
     const cards = run.pending.offers.map((o, i) => offerCard(o, 'recruit', i)).join('');
-    return `<section class="screen-head"><h1>Lantern in the fog</h1><p>One of them can join you.</p></section>
+    return `<section class="screen-head"><h1>${esc(C.RECRUIT_ROOMS[run.pending.room]?.name || 'Lantern in the fog')}</h1><p>One of them can join you.</p></section>
       ${dismissedNote()}<div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="recruit" data-id="">Turn them away</button>${dismissBtn()}</div>`;
   }
@@ -4933,6 +4945,16 @@
         render();
         if (keyboard) focusLineupChip(lineupRows()[1][0] || lineupRows()[0][0]);
         return;
+      }
+      case 'lineup-save': case 'lineup-switch': {
+        const why = act === 'lineup-save' ? Run.saveAlternate(run) : Run.switchLineup(run);
+        if (why) say(why, 'bad');
+        else {
+          preview = null;
+          ui.luSel = null;
+          say(act === 'lineup-save' ? 'Alternate lineup saved.' : 'Lineups switched.');
+        }
+        return render();
       }
       case 'lineup-cancel': return cancelLineup();
       case 'lock':
