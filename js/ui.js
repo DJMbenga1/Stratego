@@ -930,9 +930,10 @@
     if (g.phase === 'battle' && g.turn === 'enemy' && !ui.woke) {
       const t = ++fightToken, slide = ui.slide;
       if (slide?.painted) {
-        slide.painted.then(() => {
+        // Start the search between paints, while the slide continues and before the rest of the fight redraws.
+        afterFightPaint(1).then(() => {
           if (t !== fightToken || run?.fight?.game !== g || g.phase !== 'battle' || g.turn !== 'enemy') return;
-          horrorsThink(t, Math.max(0, slide.start + slide.duration + 35 - performance.now()));
+          horrorsThink(t, 0, slide);
         });
       } else horrorsThink(t, ev.attack ? 0 : (slide?.duration || 0) + 35);
     }
@@ -947,9 +948,39 @@
     enemyWorker.terminate();
     enemyWorker = pendingThought = null;
   }
+  function openEnemyWorker() {
+    if (workerFailed || typeof Worker === 'undefined') return null;
+    if (enemyWorker) return enemyWorker;
+    try {
+      const embedded = !workerUrl && $('#horror-worker-source');
+      if (embedded) workerUrl = URL.createObjectURL(new Blob([JSON.parse(embedded.textContent)], { type: 'text/javascript' }));
+      if (!workerUrl) return null;
+      const worker = enemyWorker = new Worker(workerUrl);
+      // A worker that fails before its first request still leaves the sliced search available.
+      worker.onerror = e => {
+        e.preventDefault();
+        if (enemyWorker !== worker) return;
+        worker.terminate();
+        enemyWorker = null;
+        workerFailed = true;
+      };
+      return worker;
+    } catch {
+      workerFailed = true;
+      return null;
+    }
+  }
+  function warmEnemyWorker(fight) {
+    if (!fight || enemyWorker || workerFailed) return;
+    // Let the board paint before the worker loads its rules. It gets a head start while the player sees the board.
+    afterFightPaint().then(() => {
+      if (page === 'run' && run?.fight === fight && !document.hidden) openEnemyWorker();
+    });
+  }
   function thinkOnWorker(input, finish, fallback) {
-    if (workerFailed || typeof Worker === 'undefined') return false;
     stopEnemyWorker();
+    const worker = openEnemyWorker();
+    if (!worker) return false;
     let request;
     const failed = () => {
       if (pendingThought !== request) return;
@@ -958,20 +989,16 @@
       fallback();
     };
     try {
-      const embedded = !workerUrl && $('#horror-worker-source');
-      if (embedded) workerUrl = URL.createObjectURL(new Blob([JSON.parse(embedded.textContent)], { type: 'text/javascript' }));
-      if (!workerUrl) return false;
-      enemyWorker ||= new Worker(workerUrl);
       pendingThought = request = { timer: setTimeout(failed, THINK.workerTimeout) };
-      enemyWorker.onmessage = e => {
+      worker.onmessage = e => {
         if (pendingThought !== request) return;
         clearTimeout(request.timer);
         pendingThought = null;
         finish(Run.enemyThought(input, e.data));
       };
-      enemyWorker.onerror = e => { e.preventDefault(); failed(); };
-      enemyWorker.onmessageerror = failed;
-      enemyWorker.postMessage(input);
+      worker.onerror = e => { e.preventDefault(); failed(); };
+      worker.onmessageerror = failed;
+      worker.postMessage(input);
       return true;
     } catch {
       stopEnemyWorker();
@@ -979,8 +1006,8 @@
       return false;
     }
   }
-  function horrorsThink(t, pause) {
-    const t0 = Date.now();
+  function horrorsThink(t, pause, slide) {
+    const t0 = performance.now();
     let T = null;
     const live = () => {
       const g = run && run.fight && run.fight.game;
@@ -988,7 +1015,7 @@
     };
     const hint = setTimeout(() => {
       if (live()) { ui.thinking = true; updateFightStatus(); }
-    }, pause + THINK.show);
+    }, (slide?.duration ?? pause) + THINK.show);
     function slice() {
       if (!live()) return;
       try {
@@ -998,10 +1025,12 @@
       if (T.done) finish(T);
       else setTimeout(slice, 0);
     }
-    function finish(thought) {
+    async function finish(thought) {
       clearTimeout(hint);
+      if (slide) await slide.painted;
       if (!live()) return;
-      const wait = pause - (Date.now() - t0);
+      const deadline = slide ? slide.start + slide.duration : t0 + pause;
+      const wait = deadline - performance.now();
       if (wait > 0) setTimeout(() => enemyTurn(t, thought), wait);
       else enemyTurn(t, thought);
     }
@@ -1176,7 +1205,7 @@
       const slide = ui.slide;
       saveRun();
       updateFightStatus();
-      slide.painted = afterSlidePaint().then(() => {
+      slide.painted = afterFightPaint().then(() => {
         if (ui.slide !== slide || game() !== g) return;
         // Continue the same motion when the complete board model replaces the provisional sprite.
         const movement = sprite.getAnimations().find(a => a.animationName === 'slide');
@@ -1210,6 +1239,8 @@
     const piece = from?.querySelector('.piece.you');
     if (!piece?.isConnected || !to?.isConnected || to.querySelector('.piece')) return null;
 
+    // Give the fast path a slightly shorter slide, with the full landing animation.
+    slide.duration = Math.round(slide.duration * .85);
     piece.classList.remove('selected', 'carried', 'arrive', 'flip');
     piece.classList.add('slide');
     piece.style.setProperty('--dr', slide.dr);
@@ -1224,16 +1255,18 @@
     return piece;
   }
 
-  function afterSlidePaint() {
+  function afterFightPaint(frames = 2) {
     return new Promise(resolve => {
       let frame;
       // The timer also completes the redraw if the tab goes into the background.
       const fallback = setTimeout(() => { cancelAnimationFrame(frame); resolve(); }, 120);
+      const afterPaint = () => {
+        clearTimeout(fallback);
+        setTimeout(resolve, 0);
+      };
       frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => {
-          clearTimeout(fallback);
-          setTimeout(resolve, 0);
-        });
+        if (frames === 1) afterPaint();
+        else frame = requestAnimationFrame(afterPaint);
       });
     });
   }
@@ -1641,6 +1674,7 @@
           <div class="fight-rail enemy">${panels.actions}${panels.foe}</div>
         </div></section>
       </div>`;
+      warmEnemyWorker(run.fight);
     } else {
       const section = root.querySelector('.arena');
       if (section.className !== arena) section.className = arena;
@@ -2408,7 +2442,8 @@
     return {
       info: `<section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
           <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st" data-ready="${ready}">${turnText(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
-          <div class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" tabindex="0" aria-label="What just happened">${lead}<div class="rep-body"><span class="rep-line"><span class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<button type="button" class="rep-more" data-act="report-more" aria-label="${more} more: show this move’s whole report">+${more}</button>` : ''}</span><span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span></div></div>
+          <button type="button" class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" data-act="report-more" aria-label="Show full move report" aria-describedby="fight-report-preview">${lead}<span class="rep-line"><span id="fight-report-preview" class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<span class="rep-more" aria-hidden="true">+${more}</span>` : ''}</span></button>
+          <span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>
         </section>`,
       actions: fightActionPanel(acts, g),
       you: lu ? lineupRoster('player') : renderRoster('player'),
@@ -4483,7 +4518,7 @@
   function labelTips() {
     let n = 0;
     document.querySelectorAll('#screen .fight-acts [data-act], #screen .fight-info [data-act]').forEach(b => {
-      if (b.dataset.tip || b.closest('.notepad') || b.classList.contains('rep-more')) return;
+      if (b.dataset.tip || b.closest('.notepad')) return;
       if (b.title) { b.dataset.why = b.title; b.removeAttribute('title'); }
       b.dataset.tip = `act:${b.dataset.act}:${b.dataset.id || ''}`;
     });
@@ -4640,7 +4675,6 @@
   // On a touch screen a tap on a row or card (not on its button) shows its card; a tap elsewhere hides it.
   function tapTip(e) {
     if (canHover) return false;
-    if (e.target.closest('.rep-more')) return false;
     const t = e.target.closest('[data-tip]');
     if (t && !e.target.closest('[data-act]')) { if (tipFrom && tipFrom.el === t) hideTip(); else showTip(t, 'tap'); return true; }
     if (tipFrom && tipFrom.src === 'tap') hideTip();
@@ -4716,7 +4750,7 @@
       case 'report-more': {
         // The move's whole report, beside the board; pressed again (or a click elsewhere), it closes.
         if (tipFrom && tipFrom.key === 'report' && tipFrom.src === 'pin') hideTip();
-        else { const r = $('.report'); if (r) showTip(r, 'pin'); }
+        else showTip(el, 'pin');
         return;
       }
       case 'sig': {
@@ -5253,7 +5287,7 @@
       if (pressed) { pressed = false; e.preventDefault(); return; }   // the click that ends a long press
       if (e.target.id === 'modal') return closeModal();   // a click outside a dialog closes it
       if (ui.notePad && !e.target.closest('#notepad')) { ui.notePad = null; return render(); }   // a click outside the pad only closes it
-      if (tipFrom && tipFrom.src === 'pin' && !e.target.closest('.rep-more')) hideTip();   // the report's list closes
+      if (tipFrom && tipFrom.src === 'pin' && !e.target.closest('.report')) hideTip();   // the report's list closes
       if (tapTip(e)) return;
       const el = e.target.closest('[data-act]');
       if (!el || el.disabled) return;

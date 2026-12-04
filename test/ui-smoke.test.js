@@ -380,9 +380,11 @@ test('battle inspectors group relics and phone ranks without disclosing unfound 
     assert.ok(runners.length > 1);
     for (const p of runners) p.revealed = p === runner;
     const found = Engine.squareName(g, runner.r, runner.c);
+    const reportLine = 'Your courier reached the far side. The horrors saw the move, and the runner is still standing on the farthest square.';
+    run.fight.report = { head: 'This move', items: [{ text: reportLine, cls: 'good' }] };
 
-    for (const touch of [false, true]) {
-      const viewport = touch ? { width: 390, height: 844 } : { width: 1366, height: 768 };
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 360, height: 780 }]) {
+      const touch = viewport.width < 700;
       const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
@@ -398,7 +400,24 @@ test('battle inspectors group relics and phone ranks without disclosing unfound 
       assert.ok(await page.locator('.fight-id .tc').isVisible());
       assert.equal(await page.locator('.foe-full .pc:visible').count() > 0, !touch);
       assert.equal(await rank.isVisible(), touch);
+      const reportButton = page.getByRole('button', { name: 'Show full move report' });
+      if (touch) await reportButton.tap();
+      else await page.keyboard.press('l');
+      assert.equal(await page.locator('#tooltip .rep-list li').innerText(), reportLine);
+      if (touch) await reportButton.tap();
+      else await page.keyboard.press('l');
+      assert.equal(await page.locator('#tooltip').isVisible(), false);
       if (touch) {
+        const hud = await page.locator('.hud').evaluate(el => {
+          const bounds = s => el.querySelector(s).getBoundingClientRect();
+          const tabs = bounds('.tabs'), relics = bounds('.hud-relics'), menu = bounds('.menu');
+          const floor = bounds('.act'), stats = bounds('.stats');
+          return { sharedRow: tabs.top === relics.top && tabs.top === menu.top,
+            separated: tabs.right <= relics.left && relics.right <= menu.left && floor.right <= stats.left,
+            statsShareRow: bounds('#sanbar').top === bounds('[data-tip="say:silver"]').top };
+        });
+        assert.deepEqual(hud, { sharedRow: true, separated: true, statsShareRow: true });
+
         assert.equal(await rank.locator('.foe-rank-count').innerText(), String(runners.length));
         await rank.tap();
         const rankDialog = page.locator('#modal [role="dialog"]');
@@ -496,16 +515,19 @@ test('a long quiet move starts with the existing sprite and saves the move befor
     }
     for (let r = 0; r < g.rows; r++) g.lakeGrid[r * g.cols] = 0;
     assert.ok(Engine.movesFor(g, runner).some(m => m.r === 0 && m.c === 0 && !m.attack));
-    for (const reducedMotion of ['no-preference', 'reduce']) {
+    for (const [reducedMotion, blockWorker] of [['no-preference', false], ['reduce', false], ['no-preference', true]]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
+      if (blockWorker) await page.route('**/horror-worker.js*', route => route.abort());
       await page.addInitScript(saved => {
         localStorage.setItem('facedown.run', JSON.stringify(saved));
         localStorage.setItem('facedown.settings', JSON.stringify({ v: 2, anim: 'full', sound: false }));
       }, run);
       await page.goto(GAME_URL);
+      const blocked = blockWorker && page.waitForEvent('requestfailed', request => request.url().includes('/horror-worker.js'));
       await page.locator('[data-act="continue"]').click();
+      await blocked;
       const immediate = await page.evaluate(id => {
         const from = document.querySelector('#square-6-0'), to = document.querySelector('#square-0-0');
         from.click();

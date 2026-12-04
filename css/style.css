@@ -234,7 +234,26 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   .hud .tabs .tab { flex: 1 1 0; justify-content: center; }
   .hud-tab-tools { grid-column: 1 / -1; order: 4; align-items: flex-end; }
   .hud-tab-tools .tabs { flex: 1 1 0; min-width: 0; }
-  body.infight .hud .stats { gap: 4px 6px; }
+  body.infight .hud.tabbed {
+    grid-template-areas: "floor stats stats" "views views menu";
+    grid-template-columns: clamp(70px, 22vw, 140px) minmax(0, 1fr) auto;
+    gap: 2px 6px; padding: 0 4px;
+  }
+  body.infight .hud .act { grid-area: floor; padding: 0; font-size: 18px; }
+  body.infight .hud .act small { margin-top: 2px; font-size: 12px; }
+  body.infight .hud .terror-tag { display: block; margin: 2px 0; font-size: 12px; }
+  body.infight .hud .stats { grid-area: stats; order: 0; justify-content: flex-end; gap: 0 6px; }
+  body.infight .hud > :is(.hud-tab-tools, .tabs) { grid-area: views; order: 0; }
+  body.infight .hud .hud-tab-tools { gap: 2px; align-items: center; flex-wrap: wrap; }
+  body.infight .hud .hud-tab-tools .tabs { min-width: 100px; }
+  body.infight .hud .tabs { margin-bottom: 0; align-self: center; order: 0; }
+  body.infight .hud .menu { grid-area: menu; justify-self: end; gap: 2px; }
+  body.infight .hud :is(.menu .btn, .tab, .hud-relics) {
+    min-height: 44px; border-inline-width: 5px; padding-inline: 2px; font-size: 15px; letter-spacing: 0;
+  }
+  body.infight .hud .tab { font-size: 14px; }
+  body.infight .hud .hud-relics { gap: 4px; }
+  body.infight .hud .hk { display: none; }
   body.infight .hud .stat, body.infight .hud .num { font-size: 16px; line-height: 16px; }
   body.infight .hud .stat .spr { width: 22px; height: 22px; }
   body.infight .hud .sanbar .track { width: clamp(48px, 14vw, 68px); height: 16px; }
@@ -540,7 +559,15 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 }
 @media (min-width: 1240px) and (min-height: 480px) { body.fit .arena { --rw: 210px; --rwmax: 400px; } }
 @media (max-width: 699px) {
-  .fight-info .report { font-size: 15px; line-height: 1.25; }
+  .fight-info { gap: 2px; padding: 0 4px; }
+  .fight-id { gap: 6px; }
+  .fight-id > div { gap: 2px; }
+  .fight-id .name { font-size: 20px; }
+  .fight-id .turn { gap: 2px 6px; font-size: 14px; letter-spacing: .04em; }
+  .fight-id :is(.tile, .tile.foe) { width: 32px; height: 32px; background-size: 32px 32px; }
+  .fight-id .tile .spr { width: 22px; height: 22px; }
+  .fight-info .report { min-height: 36px; padding: 0 4px; gap: 5px; font-size: 15px; }
+  .fight-info .rep-icon, .fight-info .rep-icon .spr { width: 20px; height: 20px; }
 }
 
 /* The army columns: a case of shelves, one shelf a rank, highest first. */
@@ -637,8 +664,9 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 @media (min-width: 900px) and (max-width: 1239px) { .rg { display: grid; } }
 @media (min-width: 1240px) and (min-height: 620px) { body.fit .armycol .pc { --pc: 44px; } }
 .tile.hidden-kind .spr { filter: grayscale(1) brightness(.6); }
-.report { min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 20px; line-height: 1.25; padding: 2px 8px; border-style: solid; border-width: var(--sk-slot-bw); border-image: var(--sk-slot); }
-.rep-body { display: grid; gap: 2px; min-width: 0; }
+.report { min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 20px; line-height: 1.25; padding: 2px 8px; text-align: left; cursor: pointer; background: none; border-style: solid; border-width: var(--sk-slot-bw); border-image: var(--sk-slot); }
+.report::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 2px 3px auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.report:hover::after { border-color: var(--amber-l); }
 .report .dot { flex: none; width: 16px; height: 16px; background: var(--sk-gem-dim) 0 0 / 16px 16px no-repeat; }
 .report.good .dot { background-image: var(--sk-gem-good); }
 .report.bad .dot { background-image: var(--sk-gem-bad); }
@@ -1178,13 +1206,9 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 .rep-icon { flex: none; display: inline-flex; width: 32px; height: 32px; }
 .rep-icon .spr { width: 32px; height: 32px; }
 .rep-more {
-  flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 2px; cursor: pointer; background: none;
+  flex: none; display: inline-flex; align-items: center; padding: 0 2px; background: none;
   font: 400 15px/12px var(--px); color: #23160a; border-style: solid; border-width: var(--sk-tag-warn-bw); border-image: var(--sk-tag-warn);
 }
-.rep-more:hover { transform: translateY(-2px); }
-.rep-more:active { transform: translateY(2px); }
-.rep-more:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
-.rep-more .hk { font-size: 15px; min-width: 18px; }
 .report:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 #fight-status, #fight-guidance-live { position: fixed; inset: 0 auto auto 0; }
