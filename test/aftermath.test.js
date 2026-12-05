@@ -23,3 +23,17 @@ test('after-battle screen separates resources, preserves navigation, and keeps A
   for(const token of ['af-resources','af-field','af-details','continue-fight','data-act="board"','Choose reward','View descent results']) assert.ok(result.includes(token),token);
   assert.ok(!result.includes('s.beliefs'));assert.ok(!result.includes('s.temper'));assert.ok(css.includes('.af-resource.af-sanity'));assert.ok(css.includes('.af-resource.af-negative'));
 });
+
+test('rendered aftermath distinguishes gain, loss, legacy, quick fight and retreat',()=>{
+  const uiSource=fs.readFileSync(path.join(__dirname,'..','js','ui.js'),'utf8');
+  const start=uiSource.indexOf('function renderEndcard()'), end=uiSource.indexOf('/* What you know about a piece',start);
+  const render=new Function('ui','run','endTitle','spr','unitSpr','esc','INFO','C','Run','abilityWord',uiSource.slice(start,end)+';return renderEndcard();');
+  const C=require('../js/content'), s={won:true,name:'The test hall',turns:7,wounded:[{type:'runner'}],fallen:[],quirks:[],resources:{silver:{before:20,after:55,gained:35,lost:0},sanity:{before:35,after:22,gained:2,lost:15}},fired:[]};
+  const g={turnCount:7}, h={lastFight:{game:g,name:s.name},showEnd:true,summary:s};
+  const args=(r)=>render(h,r,()=>({title:s.won?'Victory':'Defeat',reason:'Test'}),()=>'<i></i>',()=>'<i></i>',String,Engine.INFO,C,Run,String);
+  let html=args({mode:'run',screen:'reward',silver:55,sanity:22,maxSanity:40,relics:[]});
+  assert.ok(html.includes('af-silver'));assert.ok(html.includes('af-sanity af-negative'));assert.ok(html.includes('+35'));assert.ok(html.includes('−13'));assert.ok(html.includes('Now 22 / 40'));assert.ok(html.includes('Choose reward'));assert.ok(html.includes('Fallen soldiers return'));
+  s.won=false;s.secondChance=true;html=args({mode:'run',screen:'map',silver:55,sanity:22,maxSanity:40});assert.ok(html.includes('Return to map'));assert.ok(html.includes('Witch Bottle'));
+  delete s.resources;html=args({mode:'run',screen:'over',silver:55,sanity:22,maxSanity:40});assert.ok(html.includes('earlier balance unavailable'));assert.ok(html.includes('View descent results'));
+  html=args({mode:'quick',screen:'fight'});assert.ok(!html.includes('af-resources'));assert.ok(html.includes('Next fight'));
+});

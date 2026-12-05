@@ -1888,3 +1888,7 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .af-footer { position:sticky; bottom:0; display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:6px; padding-top:9px; background:var(--void,#15141d); border-top:1px solid #514653; margin-top:auto; z-index:2; }
 .af-footer .btn { min-width:0; white-space:normal; font-size:clamp(14px,2.5vw,20px); line-height:1.1; }
 @media (max-width:420px) { .endbox.aftermath { gap:8px; padding:6px; } .af-resource { padding:6px 3px; } .af-head { padding-bottom:6px; } .af-field span { font-size:12px; } .af-ledger-row { grid-template-columns:1fr 1fr; } .af-ledger-row > b { grid-column:1/-1; } }
+
+/* Do not shrink summary sections to fit a short board; scroll the content instead. */
+.aftermath > * { flex-shrink:0; }
+.af-footer { box-shadow:0 -8px 10px #15141db0; }

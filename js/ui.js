@@ -1320,7 +1320,7 @@
     ui.busy = false;
     const f = run.fight;
     // What Fight rules and the enemy-view overlay read once the fight is over, taken while the fight still stands: the
-    // skill, the temperament it played, and the profile and Lullaby memory its end card's beliefs were weighed with.
+    // skill, profile and Lullaby memory for the optional enemy-view overlay.
     const skill = run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK;
     const prof = Run.aiProfile(run, f), memo = Run.aiMemoLull(run);
     const summary = Run.endFight(run);
@@ -3339,7 +3339,7 @@
       const exact = a && Number.isFinite(a.before) && Number.isFinite(a.after);
       const delta = exact ? a.after - a.before : null;
       const value = exact ? signed(delta) : key === 'silver' ? signed(s.silver || 0) : String(current) + '/' + max;
-      const subtitle = exact ? ('Now ' + a.after + (max != null ? ' / ' + max : '')) : key === 'silver' ? 'Victory payout · ' + current + ' held' : 'Current sanity';
+      const subtitle = exact ? ('Now ' + a.after + (max != null ? ' / ' + max : '')) : key === 'silver' ? 'Victory payout · ' + current + ' held' : 'Current sanity · earlier balance unavailable';
       return '<section class="af-resource af-' + key + (exact && delta < 0 ? ' af-negative' : '') + '" aria-label="' + label + '"><div class="af-resource-label">' + spr(icon, '', '') + '<span>' + label + '</span></div><strong class="af-value">' + value + '</strong><span class="af-balance">' + subtitle + '</span>' +
         (exact ? '<span class="af-before">' + a.before + ' → ' + a.after + '</span>' : '') + '</section>';
     };
@@ -3350,7 +3350,7 @@
     }).join('');
     const wounded = s.wounded || [], fallen = s.fallen || [];
     const recovery = descent && (s.won || s.secondChance);
-    const field = descent ? '<section class="af-section"><h3>Expedition</h3><div class="af-field"><div><strong>' + wounded.length + '</strong><span>' + (recovery ? 'Down at battle’s end' : 'Down at defeat') + '</span></div><div><strong>' + fallen.length + '</strong><span>Permanently lost</span></div></div>' +
+    const field = descent ? '<section class="af-section"><h3>Expedition</h3><div class="af-field"><div><strong>' + wounded.length + '</strong><span>' + 'Down at battle’s end' + '</span></div><div><strong>' + fallen.length + '</strong><span>Permanently lost</span></div></div>' +
       (wounded.length ? '<div class="af-units">' + roles(wounded) + '</div>' : '') +
       (fallen.length ? '<div class="af-units af-lost">' + roles(fallen) + '</div>' : '') +
       (recovery ? '<p class="af-note">' + (wounded.length ? 'Fallen soldiers return for the next fight.' : 'No soldiers left down.') + (s.routed ? ' A rout was recorded for this floor.' : '') + '</p>' : '') + '</section>' : '';
