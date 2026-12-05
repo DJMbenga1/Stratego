@@ -124,6 +124,7 @@
     redFuse: 0, blackPowder: 0,
     spearhead: 0, shieldWall: 0, killingField: 0, officersGuard: 0,
     funeralBell: 0, redCatalogue: 0, ruthlessPursuit: 0,
+    counterfeitObituary: 0, lullabyLegs: 0,
     surveyorsChain: 0, emptyCartridge: 0, secondMuster: 0, tidePsalter: 0, brokenSpring: 0, watchChalk: 0, unpostedLetter: 0,
     lastWill: 0, martyrsTestament: 0, huntingLedger: 0, familiarFace: 0, anatomicalStudies: 0,
     investigatorsReward: 0, perfectReading: 0, bloodOnBayonet: 0, neverRelent: 0,

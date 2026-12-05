@@ -41,8 +41,8 @@ const att = (s, id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: []
 const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey', engineers_kit: 'fortify', salt_circle: 'saltCircle' };
 const COUNTED = { breakthrough: ['breakthrough', 2], chain_of_command: ['chain', 3], the_opening: ['theOpening', 1], red_fuse: ['redFuse', 0] };
 const CARD_COUNT = new Set(['breakthrough', 'chain_of_command', 'professional_army', 'reserve_battalion', 'second_line', 'emergency_commission', 'final_muster']);
-// These two passive triggers count successful reports in per-fight memo, not in action uses.
-const MEMO_COUNT = new Set(['surveyors_chain', 'unposted_letter']);
+// These passive triggers record each successful effect in per-fight memo.
+const MEMO_COUNT = new Set(['surveyors_chain', 'unposted_letter', 'counterfeit_obituary', 'lullaby_legs']);
 test('only declared counted relics and once-a-fight actions fill a uses entry', () => {
   for (const [id, R] of Object.entries(C.RELICS)) {
     const s = hand([['major', 5, 3], ['banner', 7, 7], ['sapper', 6, 0], ['seer', 6, 1], ['mine', 7, 3]], [['major', 0, 3], ['banner', 0, 0]], { player: R.mods || {} });
