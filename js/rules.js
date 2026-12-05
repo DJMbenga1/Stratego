@@ -1536,6 +1536,57 @@
         },
       },
     });
+    function safeEmptySquare(s, side, at) {
+      return Engine.inBounds(s, ...at) && !Engine.isLake(s, ...at) && !Engine.pieceAt(s, ...at) &&
+        !Engine.wireCells(s, opponent(side)).some(([r, c]) => r === at[0] && c === at[1]);
+    }
+
+    defineRule({
+      id: 'counterfeitObituary', seen: 'all',
+      on: { killed(s, ctx, side, fx) {
+        const used = s.memo[side]?.counterfeitObituary || 0;
+        if (ctx.result !== 'attacker' || !ctx.attacked || ctx.killer?.owner !== side ||
+            ctx.piece.owner === side || !INFO[ctx.piece.type].mover || !ctx.from ||
+            used >= Engine.copies(s.mods[side], 'counterfeitObituary') || !safeEmptySquare(s, side, ctx.from)) return;
+        fx.enter(side, { type: ctx.piece.type }, { at: ctx.from, revealed: true });
+        fx.memo(side, 'counterfeitObituary', used + 1);
+        return { ids: [ctx.piece.id], data: { at: ctx.from } };
+      } },
+    });
+
+    defineRule({
+      id: 'lullabyLegs', seen: 'all',
+      on: { killed(s, ctx, side, fx) {
+        const used = s.memo[side]?.lullabyLegs || 0;
+        if (ctx.result !== 'attacker' || !ctx.attacked || ctx.piece.owner !== side ||
+            ctx.piece.type !== 'mine' || !ctx.killer?.alive || ctx.killer.owner === side ||
+            used >= Engine.copies(s.mods[side], 'lullabyLegs')) return;
+        const book = s.pieces.find(p => p.owner === side && p.alive && p.type === 'banner');
+        if (!book) return;
+        const away = ([r, c]) => Math.abs(r - ctx.killer.r) + Math.abs(c - ctx.killer.c);
+        const at = Engine.DIRS.map(([dr, dc]) => [book.r + dr, book.c + dc])
+          .find(square => away(square) > away([book.r, book.c]) && safeEmptySquare(s, side, square));
+        if (!at) return;
+        fx.reveal(book.id, 'act');
+        fx.shift(book.id, ...at, 'lullabyLegs');
+        fx.memo(side, 'lullabyLegs', used + 1);
+        return { ids: [book.id], data: { at } };
+      } },
+    });
+
+    defineRule({
+      id: 'seatThief', always: true, seen: 'all',
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.killer;
+        if (ctx.result !== 'defender' || !p?.alive || p.owner !== side || p.under?.length || p.piled || s.memo[side]?.train?.ids.includes(p.id) ||
+            ctx.piece.owner === side || !ctx.from || !Engine.abilityHeld(s, p, 'seatThief') ||
+            (p.seatThefts || 0) >= Engine.quirkN(s, p, 'seatThief') || !safeEmptySquare(s, side, ctx.from)) return;
+        fx.shift(p.id, ...ctx.from, 'seatThief');
+        fx.count(p.id, 'seatThefts');
+        return { ids: [p.id], data: { at: ctx.from } };
+      } },
+    });
+
     defineRule({
       id: 'unpostedLetter', seen: 'owner',
       on: { attackResolved(s, ctx, side, fx) {

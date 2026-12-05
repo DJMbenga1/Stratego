@@ -1193,7 +1193,7 @@
    * rewritten exactly as for a trade, so it cannot tell the two apart.
    * The partner rules (3.6): a trap or the Volume is never traded unless opts.trap or opts.volume (Covered Pit's
    * trap, Elastic Defense's Volume) says so. Returns false (nothing done) for a trade the rules refuse. */
-  const IDENTITY_FIELDS = ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'marshalOrders', 'combatMark', 'everRevealed'];
+  const IDENTITY_FIELDS = ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'seatThefts', 'marshalOrders', 'combatMark', 'everRevealed'];
 
   function trade(s, side, aId, bId, eligible, why, opts) {
     ensureRuleState(s);
@@ -3284,7 +3284,7 @@
    * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
   const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold'];
-  const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed']);
+  const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed', 'seatThefts']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'awakeLoss', 'openingArmy', 'twistLoss', 'wokeTurn', 'falls', 'eyes', 'tide', 'tideDelay', 'tideTurned', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
     'ordeals', 'ruled', 'ruledWhy', 'volumeMoves', 'pools', 'burrow', 'seizable', 'sales', 'sanity', 'silver'];
@@ -3373,7 +3373,7 @@
           return { id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!p.revealed, type: p.type,
             moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!pinOf(s, p), heldLoss: p.heldLoss || 0, steam: p.steam || 0, seen: p.seen || null,
             quirks: (p.quirks || []).slice(), killedBy, pile, piled: !!p.piled, borrowed: !!p.borrowed,
-            mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
+            mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, seatThefts: p.seatThefts || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.combatMark ? { combatMark: { ...p.combatMark } } : {}), ...(p.barbs != null ? { barbs: p.barbs } : {}) };
         }
         const sold = p.borrowed && p.wasOwner === side;

@@ -112,3 +112,36 @@ test('Passive intel relics cannot spend more than their effective per-fight memo
   const b=hand([['warlord',4,3],['banner',6,0],['major',5,1]],[['seer',3,3,{withdraws:1,withdrawFrom:['withdraw']}],['captain',3,4],['banner',0,0]],{unpostedLetter:1},'enemy');
   b.memo.player.unpostedLetter=1; const be=mv(b,'e0',4,3); assert.ok(!be.fired.some(x=>x.rule==='unpostedLetter')); assert.equal(b.memo.player.unpostedLetter,1);
 });
+
+test('The Mourner’s Duplicate Leaf prints a temporary revealed copy on the attacker’s old square once per copy', () => {
+  const s = hand([['warlord',4,3],['banner',6,0]], [['runner',3,3],['seer',2,3],['runner',0,6],['banner',0,0]], {counterfeitObituary:1});
+  assert.ok(mv(s,'p0',3,3).fired.some(e=>e.rule==='counterfeitObituary'));
+  const copy = E.pieceAt(s,4,3);
+  assert.equal(copy.owner,'player');
+  assert.equal(copy.type,'runner');
+  assert.equal(copy.revealed,true);
+  assert.equal(copy.unit,null);
+  mv(s,'e2',0,5);
+  mv(s,'p0',2,3);
+  assert.equal(s.pieces.filter(x=>x.owner==='player'&&!x.unit).length,1);
+});
+
+test('The Binder’s Fourth Clasp automatically runs visibly away from a sapper who clears a trap', () => {
+  const s = hand([['mine',3,3],['banner',5,3],['runner',6,0]], [['sapper',2,3],['banner',0,0]], {lullabyLegs:1},'enemy');
+  assert.ok(mv(s,'e0',3,3).fired.some(e=>e.rule==='lullabyLegs'));
+  const book = p(s,'p1');
+  assert.equal(Math.abs(book.r-3)+Math.abs(book.c-3),3);
+  assert.equal(book.revealed,true);
+  assert.equal(s.memo.player.lullabyLegs,1);
+});
+
+test('Wrenhaven Countermarch takes the dead attacker’s square once and leaves turn ownership intact', () => {
+  const s = hand([['captain',3,3,{quirks:['seatThief']}],['runner',6,0],['banner',6,6]], [['runner',2,3],['runner',1,3],['runner',0,6],['banner',0,0]], {},'enemy');
+  assert.ok(mv(s,'e0',3,3).fired.some(e=>e.rule==='seatThief'));
+  assert.equal(E.pieceAt(s,2,3).id,'p0');
+  assert.equal(s.turn,'player');
+  mv(s,'p1',6,1);
+  mv(s,'e1',2,3);
+  assert.equal(E.pieceAt(s,2,3).id,'p0');
+  assert.equal(p(s,'p0').seatThefts,1);
+});
