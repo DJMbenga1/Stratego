@@ -1,0 +1,50 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const C = require('../js/content.js');
+const E = require('../js/engine.js');
+
+test('narrative coverage preserves event choices, masters and six floors', () => {
+  assert.equal(C.EVENTS.length, 16);
+  assert.equal(Object.keys(C.BOSSES).length, 12);
+  assert.equal(C.ACTS.length, 6);
+  for (const e of C.EVENTS) {
+    assert.ok(e.text && e.options.length >= 2, e.id);
+    assert.ok(e.options.every(o => o.label && o.hint && typeof o.apply === 'function'), e.id);
+  }
+  for (const b of Object.values(C.BOSSES)) assert.ok(b.lore && b.text && typeof b.army === 'function', b.name);
+  for (const a of C.ACTS) assert.ok(a.intro && a.boards.length === 3, a.name);
+});
+
+test('glossary includes current names, aliases, rites and mutations', () => {
+  const words = new Map(C.glossaryEntries());
+  assert.ok(words.get('Forward!').includes('move'));
+  assert.equal(words.get('Mercy Ledger'), C.RELICS.mercy_ledger.text);
+  assert.equal(words.get(C.RELICS.mercy_ledger.name), C.RELICS.mercy_ledger.text);
+  assert.equal(words.get(C.RITES.trueName.name), C.RITES.trueName.text);
+  assert.equal(words.get(C.MUTATIONS.gills.name), C.MUTATIONS.gills.text);
+  assert.ok([...words.values()].every(x => typeof x === 'string' && x.length > 0));
+});
+
+test('moving trap keyword does not claim immobility', () => {
+  C.setParty('watch');
+  assert.ok(!C.unitKeywords('player', 'mine', undefined, ['dropGrate']).some(k => k.name === 'Immobile'));
+  for (const t of E.TYPES) assert.ok(C.unitKeywords('player', t).every(k => !k.text.startsWith('Moves one square:')));
+  C.setParty('grandarmy');
+});
+
+test('glossary markup is escaped, matches whole names and preserves punctuation', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
+  const start = ui.indexOf('  function glossaryText('), end = ui.indexOf('  function inspectKeyword(', start);
+  assert.ok(start >= 0 && end > start);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const render = new Function('C', 'esc', ui.slice(start, end) + '\nreturn glossaryText;')(C, esc);
+  const html = render('Use Forward! and Mercy Ledger. <test>');
+  assert.match(html, /data-ability-name="Forward!"/);
+  assert.match(html, /data-ability-name="Mercy Ledger"/);
+  assert.match(html, /&lt;test&gt;/);
+  assert.equal(render('Forward!', 'Forward!'), 'Forward!');
+  assert.equal(render('Drowned'), 'Drowned');
+});

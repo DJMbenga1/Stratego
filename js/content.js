@@ -143,15 +143,15 @@
   const BLURBS = {
   "warlord": {
     "player": "His men returned from the war. Their names are still called at the Wrenhaven post.",
-    "enemy": "The great eye appears in the earliest drawings of the town's foundations."
+    "enemy": "The quarrymen remember a gentle man who went into the deep cut after a lamp."
   },
   "captain": {
     "player": "The old post's eagle was recovered from a flag no one remembers losing.",
-    "enemy": "Its black coat bears the library's seal, though no curator ever wore it."
+    "enemy": "Obadiah’s coat has passed from curator to curator; it has never been empty."
   },
   "colonel": {
     "player": "Keeps the cadence the veterans marched to before the town had electric lamps.",
-    "enemy": "A thousand pale bodies wear the outline of a person beneath one hat."
+    "enemy": "Ansel Marrow’s bees still wear the beekeeper’s smock. Nobody told them he had gone below."
   },
   "major": {
     "player": "His roll book has a blank beside every man who went below.",
@@ -159,27 +159,27 @@
   },
   "sapper": {
     "player": "The post's engineer has measured the library's foundations twice. The figures disagree.",
-    "enemy": "Its joints turn through angles the Society cannot draw on paper."
+    "enemy": "It was a dog once, and it is still looking for its master."
   },
   "runner": {
     "player": "Carries dispatches between the post and the harbor, even after the streets have emptied.",
-    "enemy": "The moths first appeared in the lamps of houses whose occupants had gone missing."
+    "enemy": "Every lamp carried down the stair has fed it."
   },
   "seer": {
     "player": "His last photograph of the library shows a window where there is only brick.",
-    "enemy": "It listens at the walls for words that have not yet been spoken."
+    "enemy": "It stitched its own eyes shut. The needle is still in its collar."
   },
   "assassin": {
     "player": "At the post they say he can see the wick of a lamp through its flame.",
-    "enemy": "The voice is almost familiar, as if a friend were calling from behind a closed door."
+    "enemy": "The half of a conversation that was never answered."
   },
   "martyr": {
     "player": "The flag he carries has been mended with black thread from the library's curtains.",
-    "enemy": "A townsman in sodden Sunday clothes, still walking toward the chapel."
+    "enemy": "A townsman in sodden Sunday clothes, who went down to the hymn and stayed."
   },
   "mine": {
     "player": "A charge packed in the post's cellar; its maker marked it with a date yet to come.",
-    "enemy": "The shape of a trusted thing, copied from a memory that does not belong to it."
+    "enemy": "Paper-grained, with no shape of its own. It wears the likeness of a thing you would approach."
   },
   "banner": {
     "player": "The town's yearly book for the Below, to be read aloud when the tide turns.",
@@ -315,7 +315,7 @@
   // The ordinary step and rank comparison are taught once in How to play.
   // The full dynamic rules remain authoritative; cards name only the exceptions.
   function unitKeywords(side, type, mods, quirks) {
-    const lines = rules(side, type, mods, []).filter(x =>
+    const lines = rules(side, type, mods, (quirks || []).filter(q => q === 'dropGrate' || q === 'creeping')).filter(x =>
       !/^Moves one square:|^Moves only as the rule below says|^Beats (?:every rank|rank)|^Ties with a |^Wins against a \d|^Loses to a \d/.test(x) || /both sides win ties/.test(x));
     const out = new Map();
     for (const line of lines) {
@@ -629,7 +629,7 @@
       stack: { kind: 'add', line: n => `The Officer’s Guard x${n}: ranks 1 to 3 beside a friendly 6 or 7 revealed in combat gain ${n} combat ranks.` },
       works: 'Friendly pieces that fight together.', against: 'Enemies that split the formation.',
       links: { with: ['u:captain'], against: [] } },
-    funeral_bell: { name: 'The Funeral Bell', icon: 'r_funeral_bell', rarity: 'rare', floorMin: 3, price: 120,
+    funeral_bell: { name: 'The Funeral Bell', lore: "A bell taken from the parish storehouse; it has no clapper.", icon: 'r_funeral_bell', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['attrition'], mods: { funeralBell: 1 }, text: 'When a fallen friendly piece returns during your turn, an adjacent friendly mover may take an extra step. Once per turn.',
       stack: { kind: 'add', line: n => `The Funeral Bell x${n}: up to ${n} extra steps per turn after friendly returns.` },
       works: 'Formations that can use extra moves.', against: 'Blocked routes and scattered pieces.',
@@ -644,7 +644,7 @@
       stack: { kind: 'add', line: n => `Ruthless Pursuit x${n}: gain up to ${n} free steps per retreat for adjacent friendly movers.` },
       works: 'Formations that can use extra moves.', against: 'Blocked routes and scattered pieces.',
       links: { with: ['breakthrough'], against: [] } },
-    last_will: { name: 'The Last Will', icon: 'r_last_will', rarity: 'rare', floorMin: 3, price: 120,
+    last_will: { name: 'The Last Will', lore: "The ink has dried, but the signature is still being written.", icon: 'r_last_will', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['attrition'], mods: { lastWill: 1 },
       text: 'When a friendly mover falls, the nearest surviving friendly mover gains one combat rank on its next attack.',
       stack: { kind: 'add', line: n => `The Last Will x${n}: gain ${n} combat ranks on the nearest mover’s next attack per friendly fall.` },
@@ -680,7 +680,7 @@
       stack: { kind: 'add', line: n => `The Investigator’s Reward x${n}: recover ${4 * n} silver on victory per previously revealed horror defeated by attacking.` },
       works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
       links: { with: ['u:seer'], against: [] } },
-    perfect_reading: { name: 'The Perfect Reading', icon: 'r_perfect_reading', rarity: 'rare', floorMin: 3, price: 120,
+    perfect_reading: { name: 'The Perfect Reading', lore: "A page of the grammar in the hand of one of the six readers.", icon: 'r_perfect_reading', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['intel'], mods: { perfectReading: 1 },
       text: 'Your movers fight one rank higher while every surviving enemy mover is positively identified.',
       stack: { kind: 'add', line: n => `The Perfect Reading x${n}: your movers fight ${n} ranks higher when all enemy movers are positively identified.` },
@@ -825,7 +825,7 @@
       works: 'Seers, Wary pieces and the Bull’s-eye Lantern can all draw back from a losing attack.', against: 'No Retreat prevents the draw-back and the recovery.',
       links: { with: ['u:seer', 'q:wary', 'lantern'], against: [] },
       stack: { kind: 'add', line: n => `Mercy Ledger x${n}: recover ${2 * n} sanity on your first draw-back each fight.` } },
-    gilded_standard: { name: 'The Gilded Standard', icon: 'r_gilded_standard', rarity: 'legendary', price: 190, tags: ['elite', 'attrition'],
+    gilded_standard: { name: 'The Gilded Standard', lore: "The old post’s standard, with a thread of gold not put there by its tailor.", icon: 'r_gilded_standard', rarity: 'legendary', price: 190, tags: ['elite', 'attrition'],
       text: 'Your movers fight one rank higher. The horrors win every tied fight, even against a rule that would give you the tie.',
       mods: { gildedStandard: 1 },
       works: 'The Twin Glass adds another rank. A Veteran can fight above the usual rank seven.', against: 'Overrides the Flanders Medal, Pincer, Steady, Rally and the Grand Army’s formation.',
@@ -838,7 +838,7 @@
       links: { with: ['u:runner'], against: [] },
       stack: { kind: 'add', line: n => `The Field Baton x${n}: a roster piece that captures the Volume earns up to ${n} promotions.` } },
 
-    unburnt_margin: { name: 'The Unburnt Margin', icon: 'r_unburnt_margin', rarity: 'rare', price: 125, floorMin: 3, tags: ['tempo'],
+    unburnt_margin: { name: 'The Unburnt Margin', lore: "The fire took the leaf but left the writing in its margin.", icon: 'r_unburnt_margin', rarity: 'rare', price: 125, floorMin: 3, tags: ['tempo'],
       text: 'There is room for one more reading in each fight. Each rite still costs the sanity printed on its page.',
       mods: { extraRite: 1 }, stack: { kind: 'add', line: n => `The Unburnt Margin x${n}: read ${n} more rites each fight.` },
       howto: 'The Unburnt Margin makes room for one additional rite reading per fight per copy, at its usual price.',
@@ -849,18 +849,18 @@
      * ability, 'u:' a kind of piece and 'p:' an expedition, so a card can say which of them you have. floorMin and
      * party say who may be offered it, order makes it a Standing Order (one held at a time), nerve holds it back
      * until VARIETY's Nerve is built (C.NERVE, true since the Nerve stage). A provision (rarity 'provision') is sold on the trader's shelf only. */
-    pallid_mask:    { name: 'A Borrowed Face', icon: 'r_mask', rarity: 'start', price: 80, tags: ['deceive'],
+    pallid_mask:    { name: 'A Borrowed Face', lore: "A mask found in a drawer marked with a surname that has been scratched out.", icon: 'r_mask', rarity: 'start', price: 80, tags: ['deceive'],
       stack: { kind: 'custom', flags: ['maskDebt'], line: n => `A Borrowed Face x${n}: ${countWord(n)} free disguises a fight; each one more shows one of your other pieces.` },
       text: 'Before each fight, any of your pieces may show the horrors a false rank. One disguise is free; each one more costs a truth: as the fight starts, one of your other pieces is shown to the horrors.', mods: { masks: 1, maskDebt: true },
       works: 'A Second Face; Two-faced pieces; a trap dressed as an officer, to be attacked.', against: 'A piece that moves unlike its false rank shows the lie (the Burglars’ disguises hold); every disguise past the free ones shows one of yours.',
       howto: 'A Borrowed Face (every expedition starts with it): disguise as many pieces as you like before a fight. The free ones cost nothing (one, more with A Second Face or the Burglars); each one more shows the horrors one of your other pieces as the fight starts, chosen at random, never your Volume.',
       links: { with: ['many_faces', 'q:twofaced', 'u:mine'], against: [] } },
-    many_faces:     { name: 'A Second Face', icon: 'r_mask2', rarity: 'uncommon', price: 95, tags: ['deceive'],
+    many_faces:     { name: 'A Second Face', lore: "The plaster is still warm on the inside.", icon: 'r_mask2', rarity: 'uncommon', price: 95, tags: ['deceive'],
       stack: { kind: 'add', line: n => `A Second Face x${n}: ${countWord(n)} more free disguises a fight.` },
       text: 'One more free disguise a fight: a disguise it pays for shows none of your pieces.', mods: { masks: 1 },
       works: 'A Borrowed Face; the Burglars’ crew, whose disguises survive moving; Two-faced pieces.', against: 'The count: you cannot show more of a rank than you field.',
       links: { with: ['pallid_mask', 'p:burglars', 'q:twofaced'], against: [] } },
-    lantern:        { name: 'Bull’s-eye Lantern', icon: 'r_lantern', rarity: 'uncommon', price: 100, tags: ['probe'],
+    lantern:        { name: 'Bull’s-eye Lantern', lore: "Its glass has been blackened by lamps burning on both sides of it.", icon: 'r_lantern', rarity: 'uncommon', price: 100, tags: ['probe'],
       stack: { kind: 'custom', line: n => `Bull’s-eye Lantern x${n}: every losing attack draws back; the first ${countWord(n)} each fight are free, each after costs 2 sanity.` },
       text: 'Every attack of yours that would lose: your piece draws back instead of falling (a trade still trades). Both pieces are still revealed. The first each fight is free; each after it costs 2 sanity.', mods: { lanternBack: 1 },
       works: 'An officer sent to probe; Planchette; Wary pieces and seers, whose own draw-backs are spent first and show nothing.', against: 'A long probe: each draw-back after the first costs sanity, and a mind at zero cannot read its pencil marks.',
@@ -902,31 +902,31 @@
       text: 'Ambushes pay 10 more silver.', run: { ambushSilver: 10 },
       works: 'Pieces that strike from hiding; the Kennel’s pack.', against: 'A careful descent that springs few ambushes.',
       links: { with: ['p:kennel'], against: [] } },
-    witch_bottle:   { name: 'Witch Bottle', icon: 'r_bottle', rarity: 'provision', price: 110, tags: [],
+    witch_bottle:   { name: 'Witch Bottle', lore: "Nails, pins and a lock of hair, corked in glass.", icon: 'r_bottle', rarity: 'provision', price: 110, tags: [],
       stack: { kind: 'custom', line: n => `Witch Bottle x${n}: ${countWord(n)} lost fights do not end the descent. Each breaks a bottle, but under the Twin Glass a bottle cracks before it breaks.` },
-      text: 'Nails, pins and a lock of hair, corked in glass. A lost fight does not end the descent: you fall back to the map, and the bottle breaks. Each bottle the shelf sells after it costs half as much again.', run: { secondChance: 1 },
+      text: 'A lost fight does not end the descent: you fall back to the map, and the bottle breaks. Each bottle the shelf sells after it costs half as much again.', run: { secondChance: 1 },
       works: 'A descent that must risk its masters.', against: 'It breaks, and the next costs more.',
       links: { with: [], against: [] } },
-    grimoire:       { name: 'Annotated Catalogue', icon: 'r_tome', rarity: 'common', price: 70, tags: ['engineer', 'probe'],
+    grimoire:       { name: 'Annotated Catalogue', lore: "The Society’s copy of the catalogue, with a second hand in its margins.", icon: 'r_tome', rarity: 'common', price: 70, tags: ['engineer', 'probe'],
       stack: { kind: 'custom', max: 3, line: n => `Annotated Catalogue x${n}: your 3s draw back from every attack that would lose or trade${n > 2 ? ', and the 3 that draws back goes face down' : ''}.` },
       text: 'Every attack of your rank 3 pieces that would lose draws back instead (a trade still trades). Both pieces are still revealed.', mods: { catalogue: 1 },
       howto: 'Annotated Catalogue: every attack of your 3s that would lose draws back instead; both pieces are still revealed. A trade still trades, and a 3’s own draw-back is kept for one.',
       works: 'Prodding Rod; 3s sent ahead to clear the way.', against: 'An army with few 3s.',
       links: { with: ['prodding_rod', 'u:sapper'], against: [] } },
-    telescope:      { name: 'Planchette', icon: 'r_telescope', rarity: 'common', price: 55, tags: ['probe'],
+    telescope:      { name: 'Planchette', lore: "A wooden planchette from a talking board of 1890.", icon: 'r_telescope', rarity: 'common', price: 55, tags: ['probe'],
       stack: { kind: 'custom', max: 3, line: n => `Planchette x${n}: your seers draw back from every attack that would lose or trade${n > 2 ? ', and the seer that draws back goes face down' : ''}.` },
-      text: 'From a talking board of 1890. Every attack of your seers that would lose draws back instead (a trade still trades). Both pieces are still revealed.', mods: { planchette: 1 },
+      text: 'Every attack of your seers that would lose draws back instead (a trade still trades). Both pieces are still revealed.', mods: { planchette: 1 },
       howto: 'Planchette: every attack of your seers that would lose draws back instead; both pieces are still revealed. A trade still trades, and a seer’s own draw-back is kept for one.',
       works: 'Seers sent to probe the officers; Bull’s-eye Lantern.', against: 'An army with few seers.',
       links: { with: ['lantern', 'u:seer'], against: [] } },
-    psalm:          { name: 'Hand Mirror', icon: 'r_mirror', rarity: 'common', price: 65, tags: ['deceive', 'engineer'], floorMin: 3,
+    psalm:          { name: 'Hand Mirror', lore: "The back is silvered with a little Eye scratched into it.", icon: 'r_mirror', rarity: 'common', price: 65, tags: ['deceive', 'engineer'], floorMin: 3,
       stack: { kind: 'custom', line: n => `Hand Mirror x${n}: Eyes cannot see your pieces or stare, and you may turn them: each Eye shows ${n === 2 ? 'one hidden horror' : `${countWord(n - 1)} hidden horrors`} beside it a fight, for 2 sanity a sight.` },
       text: 'Held up, it shuts the Eye in the Wall: Eyes cannot see your pieces, and they do not stare. A shown Cyclops does not stare either.', mods: { mirror: 1 },
       works: 'The floors with Eyes in the Wall, from Floor III; hidden officers that must cross an Eye’s sight.', against: 'A floor with no Eye, where it does nothing.',
       links: { with: [], against: [] } },
-    torn_page:      { name: 'Leaf of the Forty-first Volume', icon: 'r_page', rarity: 'rare', price: 80, tags: ['intel'],
+    torn_page:      { name: 'Leaf of the Forty-first Volume', lore: "A space ruled with no title in Obadiah’s list.", icon: 'r_page', rarity: 'rare', price: 80, tags: ['intel'],
       stack: { kind: 'custom', line: n => `Leaf x${n}: seeing horrors costs no sanity; ${countWord(n)} of your pieces and ${n === 2 ? 'one horror' : `${countWord(n - 1)} horrors`} start each fight exposed.` },
-      text: 'A space ruled with no title. Seeing horrors costs no sanity. But one of your pieces starts each fight exposed.', mods: { exposeOne: 1 }, run: { noRevealSanity: 1 },
+      text: 'Seeing horrors costs no sanity. But one of your pieces starts each fight exposed.', mods: { exposeOne: 1 }, run: { noRevealSanity: 1 },
       works: 'Long fights against many horrors; the Order’s raisings, with sanity spared for them.', against: 'Smelling Salts, which it makes useless; Marked pieces, which are exposed already.',
       links: { with: ['p:order'], against: ['smelling_salts', 'q:marked'] } },
     smelling_salts: { name: 'Smelling Salts', icon: 'r_salts', rarity: 'provision', price: 50, tags: [],
@@ -951,7 +951,7 @@
       howto: 'Tripwire: when your trap destroys an attacker, you learn which hidden horrors beside the attacker’s square are rank 4 or higher. When a place in your lineup falls free, a trap goes in first; a lineup you lock without one stays as you left it.',
       links: { with: ['transmission', 'dynamite', 'u:mine'], against: [] },
       mods: { tripwire: 1 } },
-    captured_orders: { name: 'Captured Orders', icon: 'r_orders', rarity: 'uncommon', price: 85, tags: ['intel', 'elite'],
+    captured_orders: { name: 'Captured Orders', lore: "The post’s orders for a patrol that is not in the muster roll.", icon: 'r_orders', rarity: 'uncommon', price: 85, tags: ['intel', 'elite'],
       stack: { kind: 'custom', max: 14, line: n => `Captured Orders x${n}: when your attack destroys a horror, you learn which hidden horrors within ${countWord(n)} squares of it outrank it.` },
       text: 'When your piece wins an attack on a horror that has a rank, you learn for each hidden horror beside the square it fell on whether it outranks it.',
       works: 'Attacking into a crowd; Final Transmission; Dynamite.', against: 'Lone horrors: with none hidden beside the fallen one, nothing is learned.',
@@ -965,7 +965,7 @@
       howto: 'Prodding Rod (K): instead of moving, your 3 prods a hidden horror beside it, as often as you like. A trap is revealed; anything else is marked “not a trap”. Each prod costs your turn and reveals your 3.',
       links: { with: ['grimoire', 'p:dig', 'u:sapper', 'q:sense'], against: [] },
       mods: { prod: 1 } },
-    soft_shoes:     { name: 'Soft Shoes', icon: 'r_shoes', rarity: 'common', price: 55, tags: ['deceive', 'tempo'],
+    soft_shoes:     { name: 'Soft Shoes', lore: "Found walled up beside the old service stair.", icon: 'r_shoes', rarity: 'common', price: 55, tags: ['deceive', 'tempo'],
       stack: { kind: 'custom', max: 6, line: n => `Soft Shoes x${n}: your 1s may move up to ${countWord(n + 1)} squares in a straight line. A move of up to ${countWord(n + 1)} squares then marks "a runner or a 1".` },
       text: 'Your 1s may move two squares in a straight line across an empty square. The horrors know it: a piece of yours that moved two squares may be a 1 or a runner.',
       works: 'The 1 that hunts the 7; Dynamite; martyrs sent deep.', against: 'Light-footed 1s, which move two squares already.',
@@ -1095,14 +1095,14 @@
       howto: 'Scout Report (U at placement): pick one hidden horror in their front row for each runner you field. As the fight starts you learn which of them are rank 4 or higher; it never names a piece, and it stays on each card with a badge (≥4 or ≤3).',
       links: { with: ['silver_dagger', 'last_dispatch', 'u:runner'], against: [] },
       mods: { scoutReport: 1 } },
-    last_dispatch:  { name: 'Last Dispatch', icon: 'r_dispatch', rarity: 'rare', price: 110, tags: ['probe', 'attrition'], nerve: true,
+    last_dispatch:  { name: 'Last Dispatch', lore: "A folded dispatch recovered from the coat of a missing courier.", icon: 'r_dispatch', rarity: 'rare', price: 110, tags: ['probe', 'attrition'], nerve: true,
       stack: { kind: 'add', line: n => `Last Dispatch x${n}: when your runner falls, reveal up to ${countWord(n)} hidden horrors within two squares of it, 2 sanity each.` },
       text: 'When one of your runners is destroyed, on your next turn you may pay 2 sanity to reveal a hidden horror of your choice within two squares of where it fell, free of your turn. Never its killer, never one in their back row. Every runner that falls may send one.',
       works: 'Runners spent on purpose; Conscription (a runner that comes back can fall again); Scout Report; Human Wave.', against: 'The Mourner and the Mare (each reveal’s sanity teaches them a piece); Case files, whose sightings already cost sanity.',
       howto: 'Last Dispatch (U): when your runner falls, on your next turn the hidden horrors within two squares of where it fell are lit (never its killer, never their back row); pick one and pay 2 sanity to reveal it, free of your turn. The chance lapses when that turn ends.',
       links: { with: ['conscription', 'scout_report', 'u:runner'], against: [] },
       mods: { lastDispatch: 1 } },
-    turned_eye:     { name: 'Turned Eye', icon: 'r_eye', rarity: 'rare', price: 110, tags: ['intel', 'engineer'], floorMin: 3, nerve: true,
+    turned_eye:     { name: 'Turned Eye', lore: "A little lens made to fit a socket in the masonry.", icon: 'r_eye', rarity: 'rare', price: 110, tags: ['intel', 'engineer'], floorMin: 3, nerve: true,
       stack: { kind: 'add', line: n => `Turned Eye x${n}: each Eye shows ${countWord(n)} hidden horrors beside it before it closes, 2 sanity each.` },
       text: 'The Eyes in the Wall watch the horrors instead of you. From your first move, each Eye reveals the first hidden horror that stands beside it, then closes for the fight. Each sight costs 2 sanity, and a turned Eye never stares at you. Switch it on or off before each fight, as you place your pieces.',
       works: 'Floors with Eyes, from Floor III; Engineer’s Kit, to wall off every lane but one past an Eye; the Hand Mirror, for fights you switch it off.', against: 'The Mourner and the Mare (each sight’s sanity teaches them a piece); Case files’ sanity; Shell Game, which the Eyes stop feeding.',
@@ -1113,28 +1113,28 @@
      * 2 ** min(20, k) and clamped to Engine.MANY (relicEffects). The Glass never counts itself or another Glass; the Press
      * is a relic, so the Glass counts it; the Press never copies a curse (Engine.setUndoubled). Neither doubles the
      * party doctrine. Rules twinGlass and copyingPress in js/rules.js only report them as a fight starts. */
-    twin_glass:     { name: 'The Twin Glass', icon: 'r_twinglass', rarity: 'rare', price: 140, tags: [],
+    twin_glass:     { name: 'The Twin Glass', lore: "A stereoscope from the collection, returning whatever is set before it twice.", icon: 'r_twinglass', rarity: 'rare', price: 140, tags: [],
       stack: { kind: 'mult', line: n => `The Twin Glass x${n}: every other relic you carry counts as ${factorWord(n)}.` },
-      text: 'A stereoscope: two glasses that give back whatever is set before them, twice. Every other relic you carry counts as two.', mods: { twinGlass: 1 },
+      text: 'Every other relic you carry counts as two.', mods: { twinGlass: 1 },
       works: 'Many relics, and many of one: a Lantern held twice counts four times.', against: 'An expedition that carries little.',
       howto: 'The Twin Glass: every relic you carry but the Glass counts twice: twice the free draw-backs, twice the reach, twice the uses. Two Glasses count four times, three eight. It doubles the Copying Press as well, and what a relic asks of you as well as what it gives (the Leaf shows two of your pieces), but never a price paid for each use, and never your expedition’s doctrine.',
       links: { with: ['copying_press'], against: [] } },
-    copying_press:  { name: 'The Copying Press', icon: 'r_press', rarity: 'rare', price: 140, tags: ['elite'],
+    copying_press:  { name: 'The Copying Press', lore: "An iron letter press, its screw wound down on a book of wet tissue.", icon: 'r_press', rarity: 'rare', price: 140, tags: ['elite'],
       stack: { kind: 'mult', line: n => `The Copying Press x${n}: each ability on your pieces counts as ${factorWord(n)}. The Marked curse is not copied.` },
-      text: 'An iron letter press, its screw wound down on a book of wet tissue. Every lesson your pieces have learned is taken off in a second copy: each ability on your pieces counts as two.', mods: { copyingPress: 1 },
+      text: 'Each ability on your pieces counts as two.', mods: { copyingPress: 1 },
       works: 'Pieces with abilities: a Steady 7 is Steady twice, a Wary seer draws back twice.', against: 'Marked pieces: the house’s mark is not copied. An army with few abilities.',
       howto: 'The Copying Press: every ability on your pieces counts twice, as if each had learned it twice. Two Presses count four times, and under a Twin Glass one Press counts as two (four times). The Marked curse is not copied. The horrors know you carry it, but not what a hidden piece has learned.',
       links: { with: ['twin_glass', 'q:wary', 'q:steady'], against: ['q:marked'] } },
     /* Roguelike pass 6, the fortification stage (docs/ROGUELIKE.md 5): Engineer's Kit (the action fortify), Salt Circle
      * (a combat stage, saltCircle) and Walking Wards (a movement rule, walkingWards), in js/rules.js. */
-    engineers_kit:  { name: 'Engineer’s Kit', icon: 'r_kit', rarity: 'uncommon', price: 85, tags: ['engineer', 'fort'],
+    engineers_kit:  { name: 'Engineer’s Kit', lore: "The Society’s tools, marked with the names of men who did not return.", icon: 'r_kit', rarity: 'uncommon', price: 85, tags: ['engineer', 'fort'],
       stack: { kind: 'add', line: n => `Engineer’s Kit x${n}: ${times(n)} a fight, instead of moving, a 3 raises or clears a barricade beside it.` },
       text: 'Once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears a square of shelving, water or barricade beside it. Never an Eye, never in either side’s two rows, and never a barricade that cuts the board in two. The 3 is revealed.',
       works: 'Turned Eye (wall off every lane but one past an Eye); Prodding Rod; the Dig’s tunnels, which pass under a barricade; a second 3.', against: 'An army with no 3 left; a board already wide open, where one square changes little.',
       howto: 'Engineer’s Kit (J): once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears shelving, water or a barricade beside it (the squares it may change are lit). Never an Eye, never in either side’s two rows, and never a barricade that would cut the board in two or leave a side no move. It costs your turn and shows your 3.',
       links: { with: ['turned_eye', 'prodding_rod', 'p:dig', 'u:sapper'], against: [] },
       mods: { fortify: 1 } },
-    salt_circle:    { name: 'Salt Circle', icon: 'r_salt', rarity: 'uncommon', price: 85, tags: ['fort'],
+    salt_circle:    { name: 'Salt Circle', lore: "Salt swept from the niches of the old keepers.", icon: 'r_salt', rarity: 'uncommon', price: 85, tags: ['fort'],
       stack: { kind: 'add', line: n => `Salt Circle x${n}: the first ${countWord(n)} horrors to attack your Lullaby are destroyed, unless one is a 3.` },
       text: 'Once a fight, the first horror to attack your Lullaby is destroyed, unless it is a 3, which takes it as usual (with Lit Corners, a 3 is destroyed too). The attack shows your Lullaby, and it stays shown.',
       works: 'Lit Corners (no horror takes it on the first attack); False Colors (a trap dressed as your Lullaby is a second one to fear).', against: 'Elastic Defense (once the circle has shown your Lullaby, it cannot move); hosts rich in 3s, which the horrors send for it.',
@@ -1432,17 +1432,17 @@
   /* ---------- The six floors ---------- */
   const ACTS = [
     { n: 1, name: 'The Marrow Collection', boards: ['d1a', 'd1b', 'd1c'], movers: { fight: 6, elite: 7 }, mines: 2,
-      intro: 'The old service stair lets you down into the lower stacks of the town library. Tall shelving runs off in aisles under a low ceiling, and the air smells of old paper and dust. Not a spine on the shelves is lettered.' },
+      intro: "Marrow’s library was built in 1801. The accession books of the new expeditions lie on its old reading tables; the lower shelves still bear no titles." },
     { n: 2, name: 'The Bindery', boards: ['d2a', 'd2b', 'd2c'], movers: { fight: 7, elite: 8 }, mines: 2,
-      intro: 'The workshop under the stacks, where the library bound its own books until the bindery was closed, thirty years since. The smell of hot glue meets you on the bottom step, and the glue-pots on the bench are warm to the hand.' },
+      intro: "The bindery has been closed for thirty years. Someone has set out fresh glue and leather on the benches, and laid this year’s order beside them." },
     { n: 3, name: 'The Drowned Chapel', boards: ['d3a', 'd3b', 'd3c'], movers: { fight: 8, elite: 10 }, mines: 3,
-      intro: 'A chapel of which no deed or parish record makes mention. Seawater stands shin-deep in the aisles, though the bay is a mile off, and somewhere in the nave the singing has not left off. An eye is set in the font’s stone, and open.' },
+      intro: "No parish deed records this chapel. The hymn boards still bear the Congregation’s numbers; the seawater in the aisles is a mile from the bay." },
     { n: 4, name: 'The Salt Catacombs', boards: ['d4a', 'd4b', 'd4c'], movers: { fight: 9, elite: 11 }, mines: 3,
-      intro: 'Passages cut through the rock salt and lined on both hands with niches. In every niche is a skull, and every skull has been set with its face to the floor, as one listens at a door. The walls watch the narrow ways.' },
+      intro: "The names of the old keepers are cut in the salt. Their dead have been set with their faces toward the floor, as if listening at a door." },
     { n: 5, name: 'The Tide Engine', boards: ['d5a', 'd5b', 'd5c'], movers: { fight: 10, elite: 11 }, mines: 3,
-      intro: 'Iron bellows, each the size of a house, rise and fall in the dark, with no furnace under them and no engine to drive them. A brass gauge is graduated in years. The needle stands a hair short of the red.' },
+      intro: "The machinists have left chalk measurements on the iron bellows. None agrees with the next. The great brass gauge is marked in years, not pounds." },
     { n: 6, name: 'The Sleeper’s Vault', boards: ['d6a', 'd6b', 'd6c'], movers: { fight: 11, elite: 12 }, mines: 3,
-      intro: 'The foot of the last stair. The air is blood-warm, and it moves in and out of the passage slowly, as it would at the lips of a sleeper. It is only a sleeper, and Wrenhaven is what it dreams.' },
+      intro: "At the foot of the last stair you hear Wrenhaven, faintly, from under your feet. A warm breath passes through the passage and returns." },
   ];
 
   // What is different about each floor, in game terms.
@@ -1652,26 +1652,26 @@
   }
 
   const ENCOUNTERS = [
-    { act: 1, name: 'The Lower Stacks', text: 'Slow, even footsteps, the tread of one who has never had cause to hurry.', core: 'captain sapper runner assassin mine' },
-    { act: 1, name: 'The Long Tables', text: 'Candles burn on the long tables, and something pale beats at the ceiling.', core: 'major sapper runner runner assassin' },
+    { act: 1, name: 'The Lower Stacks', text: 'A surveyor’s chalk marks end at the first shelf. Slow footsteps continue along the aisle.', core: 'captain sapper runner assassin mine' },
+    { act: 1, name: 'The Long Tables', text: 'A specimen case lies open on the reading table. Something pale beats at the ceiling above it.', core: 'major sapper runner runner assassin' },
     { act: 1, name: 'The Card Catalogue', text: 'A drawer for every family in the town. Something is listening at yours.', core: 'major sapper runner seer mine' },
     { act: 1, name: 'The East Wing', text: 'The wing is longer than it was this morning. Your name is spoken, in an ordinary voice.', core: 'colonel sapper runner assassin assassin' },
-    { act: 2, name: 'The Glue Pots', text: 'A glue pot ticks as it cools. Grey dust sifts down from wings.', core: 'major sapper runner runner assassin' },
+    { act: 2, name: 'The Glue Pots', text: 'Someone has pencilled Prudence Marrow’s initials on a glue pot. Grey dust sifts down from wings.', core: 'major sapper runner runner assassin' },
     { act: 2, name: 'The Drying Hides', text: 'Hides hang to dry, some with the hair on. The shadows in the corners thicken.', core: 'colonel sapper sapper runner mine' },
     { act: 2, name: 'The Paper Press', text: 'The press is warm, and inked. Something with stitched eyes holds its breath.', core: 'major sapper runner seer seer' },
-    { act: 2, name: 'The Finishing Room', text: 'Gold leaf stirs in its book, though there is no draught.', core: 'captain sapper runner assassin assassin' },
+    { act: 2, name: 'The Finishing Room', text: 'An unfinished spine bears the seal of the town library. Gold leaf stirs although there is no draught.', core: 'captain sapper runner assassin assassin' },
     { act: 3, name: 'The Flooded Aisle', text: 'A heavy body drags through water. "Come down to the water," it says.', core: 'colonel sapper runner martyr martyr' },
-    { act: 3, name: 'The Hymn Board', text: 'Pages are turned all together, as at the giving out of a psalm.', core: 'major sapper assassin assassin martyr' },
-    { act: 3, name: 'The Vestry', text: 'Snuffed wax, and wings at the candle-box.', core: 'colonel sapper runner runner seer' },
+    { act: 3, name: 'The Hymn Board', text: 'A hymn board bears a number but no hymn title. Pages are turned together, as at the giving out of a psalm.', core: 'major sapper assassin assassin martyr' },
+    { act: 3, name: 'The Vestry', text: 'The vestry cupboard holds the Congregation’s old hymn cards, and something beats its wings at the candle-box.', core: 'colonel sapper runner runner seer' },
     { act: 4, name: 'The Ossuary', text: 'A loose bone rolls down the salt and clicks against a wall. Something clicks its tongue in answer.', core: 'captain sapper runner seer seer' },
-    { act: 4, name: 'The Brine Seep', text: 'Brine ticks in the dark, one drop at a time, on stone.', core: 'colonel sapper runner martyr martyr' },
-    { act: 4, name: 'The Narrow Gallery', text: 'Claws on salt, and then on nothing.', core: 'major sapper sapper runner mine' },
-    { act: 5, name: 'The Bellows', text: 'Something very heavy sets its foot down, and the grating answers.', core: 'warlord captain sapper runner mine' },
+    { act: 4, name: 'The Brine Seep', text: 'Somebody has taken a rubbing of the names cut in the salt. Brine drips onto the paper.', core: 'colonel sapper runner martyr martyr' },
+    { act: 4, name: 'The Narrow Gallery', text: 'The Antiquarian Society’s pegs have been driven into the salt. Claws scrape past them, then cease.', core: 'major sapper sapper runner mine' },
+    { act: 5, name: 'The Bellows', text: 'A machinist has left his measurements on the iron. Something very heavy sets its foot down, and the grating answers.', core: 'warlord captain sapper runner mine' },
     { act: 5, name: 'The Gauge Room', text: 'ELEVEN YEARS, ELEVEN YEARS, ELEVEN, scratched in the paint.', core: 'captain sapper seer assassin assassin' },
-    { act: 5, name: 'The Grating', text: 'Warm air rises through the iron. The corners are full of breath.', core: 'colonel sapper sapper runner runner' },
-    { act: 6, name: 'The Ribbed Passage', text: 'A floorboard gives under a step that is not yours, in a room that is not here.', core: 'captain captain sapper sapper runner' },
+    { act: 5, name: 'The Grating', text: 'A little brass plate bears the year 1801. Warm air rises through the iron.', core: 'colonel sapper sapper runner runner' },
+    { act: 6, name: 'The Ribbed Passage', text: 'A floorboard creaks overhead, though nothing separates you from the stone.', core: 'captain captain sapper sapper runner' },
     { act: 6, name: 'The Mirror Pool', text: 'Black water, flat as slate. Your reflection is there before you, looking up.', core: 'colonel sapper assassin assassin martyr' },
-    { act: 6, name: 'The Warm Silt', text: 'Somewhere close, a clock you once owned strikes the half.', core: 'warlord sapper runner seer seer' },
+    { act: 6, name: 'The Warm Silt', text: 'Somewhere close, a clock you once owned strikes the half. The town is very near.', core: 'warlord sapper runner seer seer' },
   ];
   const ELITES = [
     { act: 1, name: 'The Curator’s Desk', text: 'A tall figure turns the leaf of a book it is not holding, and raises its head to you.', core: 'captain colonel sapper runner assassin' },
@@ -1758,6 +1758,21 @@
         return a;
       }, grief: true },
   });
+  const MASTER_LORE = {
+  "curator": "Obadiah Marrow was the first curator. All who held his office after him have gone into that black coat. The accession book is still open.",
+  "watchman": "The old people remember a watchman who cried the hour in their dreams. He makes his rounds here now.",
+  "restorer": "A brass figure from the bindery’s benches. Its manual has a second hand in it, which says that the visitor is what makes things broken.",
+  "lodger": "Someone lay down in the house and never got up. The room above the bindery is still theirs.",
+  "vigil": "The Congregation once kept the thing below by listening. Some of its singers never returned to the town; the hymn has not ended.",
+  "follower": "The thing that walked behind the town’s sleepers has found its way into the chapel. It knows the sound of every step you have taken.",
+  "mourner": "A widow’s book of condolences, dated 1871, was found in the salt. On the last page she has written that her husband is only further down.",
+  "unpicker": "The figure has ragged edges, like cloth teased from a seam. Where its shadow falls, the stone begins to come apart.",
+  "climber": "A surveyor’s notebook records two words: ‘Told it up.’ Whatever was meant by them is coming toward Wrenhaven.",
+  "mothmother": "Every lamp carried down the stairs has fed her brood. The new expeditions bring more lamps than the old house has ever seen.",
+  "sleeper": "The town goes on above, or seems to. Here at the foot of the stair, the streets and houses are as near as the next breath.",
+  "mare": "The old remedy for the mare was iron beneath the pillow. There is no pillow here, and no waking to turn toward."
+};
+  for (const [id, lore] of Object.entries(MASTER_LORE)) BOSSES[id].lore = lore;
   // Each master's temperament (docs/AI.md 3.9, C.TEMPERS): fixed, so a master always plays in its own manner. The
   // Sleeper and the Mare take 'mirror': they dream your expedition's own way of fighting back at you (TEMPER_MIRROR).
   const BOSS_TEMPER = { curator: 'patient', watchman: 'searching', restorer: 'cunning', lodger: 'cunning', vigil: 'cunning', follower: 'hungry',
@@ -2220,89 +2235,89 @@
    * Each option: { label, hint, when?(run, R), apply(run, R) -> result text }. R is the Run API. */
   const EVENTS = [
     { id: 'watchLocker', title: 'The Watch Locker', icon: 'act_drawWire', when: run => run.startId === 'watch',
-      text: 'A locker stamped with the town seal stands open. Inside, three coils of wire hang from a nail. Something keeps tugging at the free ends.',
+      text: "The initials of the watchman who signed out this locker are still on its slate. Three coils of wire hang inside. He never signed them back in, and something is pulling at the loose ends.",
       options: [
         { label: 'Cut the coils free', hint: 'Spend 4 sanity. Gain 3 salvage.', when: run => run.sanity >= 4,
           apply: (run, R) => { R.sanity(run, -4); run.trapParts = (run.trapParts || 0) + 3; return 'You cut through the wire, one strand at a time. The tugging stops.'; } },
         { label: 'Bolt the locker', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'You slide the bolt home. For a while, you can hear yourself think.'; } },
       ] },
     { id: 'watchGate', title: 'The Last Gate', icon: 'act_drawWire', when: run => run.startId === 'watch',
-      text: 'A Beadle holds a gate shut with both hands. The hinge has come away from the stone.',
+      text: "A Beadle has wedged himself against a gate. ‘The men from Boston went through,’ he says. ‘I was told to let nobody else pass.’ The hinge is coming out of the stone.",
       options: [
         { label: 'Brace the gate', hint: 'Spend 2 salvage. A Steady Beadle (4) joins.', when: run => (run.trapParts || 0) >= 2,
           apply: (run, R) => { run.trapParts -= 2; R.addUnit(run, 'major').quirks.push('steady'); return 'You run the wire through the hinge. The Beadle tests it once, then falls in beside you.'; } },
         { label: 'Relieve the Beadle', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You take a turn at the gate while the Beadle rests. By the time you leave, the other side has gone quiet.'; } },
       ] },
     { id: 'lockedWard', title: 'The Locked Ward', icon: 'i_ward', when: run => run.startId === 'asylum',
-      text: 'Two patients wait behind the grille. Your key turns by itself. In the next ward there are two more shadows than beds.',
+      text: "Two patients stand behind the grille in the clothes they wore at the asylum. One asks whether Dr. Fenwick has sent for them. The key turns before you touch it.",
       options: [
         { label: 'Let them out', hint: 'Spend 8 sanity. A Runaway and a Crazed join, each with a mutation.', when: run => run.sanity >= 8,
           apply: (run, R) => { R.sanity(run, -8); R.mutatedRecruit(run, 'runner'); R.mutatedRecruit(run, 'assassin'); return 'The door opens on its own. Neither patient looks back.'; } },
         { label: 'Keep the keys', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You pocket the key. It stops turning.'; } },
       ] },
     { id: 'nightPorter', title: 'The Night Porter’s File', icon: 'i_ward_file', when: run => run.startId === 'asylum',
-      text: 'The porter crossed out the time of admission. Under the black ink, tomorrow’s date is still wet.',
+      text: "The patient was admitted in Wrenhaven, discharged below. Tomorrow’s date is written in the margin of the case file, in ink not yet dry.",
       options: [
         { label: 'Read it', hint: 'Spend 5 sanity. Open one extra case file next fight.', when: run => run.sanity >= 5,
           apply: (run, R) => { R.sanity(run, -5); run.extraCaseFiles = (run.extraCaseFiles || 0) + 1; return 'One face makes perfect sense to you now.'; } },
         { label: 'Burn it', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'The ink blisters before the paper catches.'; } },
       ] },
     { id: 'springTide', title: 'The Spring Tide', icon: 'i_immersion', when: run => run.startId === 'order',
-      text: 'Two scraps float up through the stone. The water puts a word in your mouth, and waits for you to say it.',
+      text: "Water comes up through the flags without wetting the stone. Two leaves of Obadiah’s grammar float in it. A word comes to mind that you have never read.",
       options: Object.keys(RITES).map(id => ({
         show: (run, R) => R.springRites(run).includes(id),
         label: RITES[id].name, hint: 'Spend 10 sanity. Add this rite to the Tide-Book.', when: r => r.sanity >= 10 && !r.ritebook.includes(id),
         apply: (r, api) => { api.sanity(r, -10); r.ritebook.push(id); return 'The scrap goes blank. The words stay.'; },
       })).concat({ label: 'Wait for the ebb', hint: 'Recover 5 sanity.', apply: (r, api) => { api.sanity(r, 5); return 'The water draws back without taking your name.'; } }) },
     { id: 'unquietGrave', title: 'The Unquiet Grave', icon: 'i_unquiet', when: run => run.startId === 'order',
-      text: 'Knuckles knock against a salt lid. Whoever lies under it keeps time with the hymn.',
+      text: "Someone has left a hymn card on a salt coffin. The fourth verse is legible. From beneath the lid comes the tapping of a finger, keeping time.",
       options: [
         { label: 'Raise the Offering', hint: 'Spend 8 sanity. A Drowned Offering joins.', when: run => run.sanity >= 8,
           apply: (run, R) => { R.sanity(run, -8); R.addUnit(run, 'martyr').quirks.push('drowned'); return 'The lid slides aside. The Offering steps over it without breaking the hymn.'; } },
         { label: 'Leave it to the tide', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'The knocking keeps time as you walk away.'; } },
       ] },
     { id: 'catalogue', title: 'The Card Catalogue',
-      text: 'Some hundreds of small drawers, each ticketed with the surname of a family in the town. Yours is among them, in the same hand as the rest.',
+      text: "The drawers are marked with the surnames of Wrenhaven. The brass handle on your family’s drawer is bright from use. Nobody in your party will admit to having opened it.",
       options: [
         { label: 'Open your family’s drawer', hint: 'Lose 3 sanity and be Haunted. Gain a relic.', apply: (run, R) => { R.sanity(run, -3); R.haunt(run); const id = R.giveRandomRelic(run, 'common'); return `Inside, on a card in your own hand, a note of something you have not yet done. Behind the cards: ${R.relicName(id)}.`; } },
-        { label: 'Leave it shut', hint: 'Nothing happens', apply: () => 'You leave it. You hear the drawer slide open behind you, and shut again.' },
+        { label: 'Leave it shut', hint: 'No cost or reward', apply: () => 'You leave it. You hear the drawer slide open behind you, and shut again.' },
       ] },
     { id: 'font', title: 'A Face in the Font',
-      text: 'A stone font, brim-full of seawater that lies without a tremor. The face in it follows yours a little late, and it is offering you another.',
+      text: "At the font the water is still, though the tide is coming in. Your reflection has a stranger’s face in its hands. It holds it up for your inspection, as a shopkeeper might.",
       options: [
         { label: 'Drop 35 silver in the water', hint: 'Gain A Second Face', when: run => run.silver >= 35,
           apply: (run, R) => { R.silver(run, -35); R.giveRelic(run, 'many_faces'); return 'The coins go down without a sound. The face you lift out is warm, as if someone had just taken it off.'; } },
-        { label: 'Turn away', hint: 'Nothing happens', apply: () => 'When you look back, the face in the water is still looking at where you were.' },
+        { label: 'Turn away', hint: 'No cost or reward', apply: () => 'When you look back, the face in the water is still looking at where you were.' },
       ] },
     { id: 'orderbook', title: 'The Order Book',
-      text: 'An order book from the bindery. In every year since 1801 it has made up one volume to the account of "the Below", for delivery at a high tide. One of your Antiquarians wants to read it.',
+      text: "In the bindery’s order book, one volume has been entered against the account of the Below every year since 1801. Beside this year’s entry someone has written ‘PAID’. One of your party has asked to examine it.",
       options: [
         // Another copy of the Catalogue, held or not (docs/STACKING.md 4.2); the Cultist's calling is its own choice.
         { label: 'Read it', hint: 'Lose 4 sanity and be Haunted. Gain the Annotated Catalogue.',
           when: run => run.army.some(u => u.type === 'sapper'),
           apply: (run, R) => { R.sanity(run, -4); R.haunt(run); R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } },
         // A 3 becomes a 6, keeping every ability the 6 can run (R.becomes, as a promotion).
-        { label: 'Let them take up its calling', hint: 'Lose 8 sanity, an Antiquarian takes up the Cultist’s calling',
+        { label: 'Let them take up its calling', hint: 'Lose 8 sanity, a rank 3 becomes a rank 6',
           when: run => run.army.some(u => u.type === 'sapper'),
           apply: (run, R) => { R.sanity(run, -8); const u = run.army.find(x => x.type === 'sapper'); const r = R.becomes(run, u, 'captain'); return `Your ${name('player', 'sapper')} reads until the tide turns, and ties a cord at the wrist: now a ${label('player', u.type)}.${R.changedText(r)}`; } },
         { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It burns slowly, page by page, as if it had time. You sleep well, after.'; } },
       ] },
     { id: 'congregant', title: 'A Woman on the Stair',
-      text: 'A woman in Sunday black sits on the stair, humming. "We listen, that it need not speak," she says. "We go down singing, that the town may stay."',
+      text: "A woman in Sunday black sits on the stair. ‘They tell me gentlemen are buying things from the house now,’ she says. ‘We used to come down so that the town might stay.’ She resumes her hymn.",
       options: [
-        { label: 'Take her with you', hint: 'A Congregant joins you', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
+        { label: 'Take her with you', hint: 'A rank 1 martyr joins', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
         { label: 'Send her up to the town', hint: 'Recover 3 sanity', apply: (run, R) => { R.sanity(run, 3); return 'She goes up without a word. The humming goes up with her, a long way.'; } },
       ] },
     { id: 'niche', title: 'The Empty Niche',
-      text: 'A niche cut in the salt, and no skull in it. It has been made to your measure, and you are surprised how much you wish to lie down.',
+      text: "Somebody has left two coins at the foot of an empty burial niche. Your shoulders would fit exactly between its sides. For the first time since coming down, you feel as though you could sleep.",
       options: [
         // Any piece may be marked again, each Mark it carries making it a fifth less likely; none past its third (docs/STACKING.md 4.3).
         { label: 'Lie down a while', hint: 'Recover 12 sanity, but one piece becomes Marked', apply: (run, R) => { R.sanity(run, 12); const u = R.weightedUnit(run, x => { const n = x.quirks.filter(q => q === 'marked').length; return n >= stackMax(QUIRKS.marked) ? 0 : Math.pow(STACK_FADE, n); }); if (u) { u.quirks.push('marked'); return `You wake rested. Your ${label('player', u.type)} has been measured too, and the house remembers.`; } return 'You wake rested.'; } },
         { label: 'Take the coins left in it', hint: 'Gain 45 silver, lose 6 sanity', apply: (run, R) => { R.silver(run, 45); R.sanity(run, -6); return 'Obols, for the ferry. Whoever left them meant to come back.'; } },
-        { label: 'Walk on', hint: 'Nothing happens', apply: () => 'You do not look back at it. That is a kind of courage.' },
+        { label: 'Walk on', hint: 'No cost or reward', apply: () => 'You do not look back at it. That is a kind of courage.' },
       ] },
     { id: 'rival', title: 'The Other Party’s Camp',
-      text: 'Another party came down before you. Their lamps are still lit, their bedrolls laid out, their tea cold in the cups. They are not here.',
+      text: "A little camp has been made in an alcove. A letter on the table promises the expedition’s patron a specimen by Thursday. The tea is cold; the lamps are burning; nobody is there to deliver it.",
       options: [
         { label: 'Take their supplies', hint: 'Gain 25 silver', apply: (run, R) => { R.silver(run, 25); return 'Tinned beef, lamp oil, and a little money in a tobacco tin.'; } },
         { label: 'Search the bedrolls', hint: 'Even odds: gain a relic, or lose 4 sanity and be Haunted.', apply: (run, R) => {
@@ -2310,27 +2325,27 @@
           R.sanity(run, -4); R.haunt(run); return 'One of the bedrolls is not empty after all.'; } },
       ] },
     { id: 'kennel', title: 'The Kennel Door',
-      text: 'A low door, scratched pale at the bottom by claws. There is a gap under it, and something on the other side is listening. One of your Terriers will not leave it alone.',
+      text: "There is a scratching behind a low door, then silence. A brass tag in the dust bears the ratcatcher’s address in Wrenhaven. One of your runners refuses to leave the door.",
       when: run => run.army.some(u => u.type === 'runner'),
       options: [
-        { label: 'Open it', hint: 'Lose 5 sanity; the Terrier learns something', when: run => run.army.some(u => u.type === 'runner'), apply: (run, R) => { R.sanity(run, -5); const u = run.army.find(x => x.type === 'runner'); const q = R.giveQuirk(run, u); return q ? `You find your ${label('player', u.type)} at dawn, standing over something that was all corners. It has learned: ${R.quirkName(q)}.` : `You find your ${label('player', u.type)} at dawn, shaking but whole.`; } },
-        { label: 'Leave it shut', hint: 'The Terrier slips under the door and is gone', when: run => run.army.some(u => u.type === 'runner'), apply: (run, R) => { const u = run.army.find(x => x.type === 'runner'); R.removeUnit(run, u.uid); return `Your ${label('player', u.type)} is under the door before you can catch the collar. It does not come back.`; } },
+        { label: 'Open it', hint: 'Lose 5 sanity; a runner learns an ability', when: run => run.army.some(u => u.type === 'runner'), apply: (run, R) => { R.sanity(run, -5); const u = run.army.find(x => x.type === 'runner'); const q = R.giveQuirk(run, u); return q ? `You find your ${label('player', u.type)} at dawn, standing over something that was all corners. It has learned: ${R.quirkName(q)}.` : `You find your ${label('player', u.type)} at dawn, shaking but whole.`; } },
+        { label: 'Leave it shut', hint: 'Lose one runner', when: run => run.army.some(u => u.type === 'runner'), apply: (run, R) => { const u = run.army.find(x => x.type === 'runner'); R.removeUnit(run, u.uid); return `Your ${label('player', u.type)} is under the door before you can catch the collar. It does not come back.`; } },
       ] },
     { id: 'hearer', title: 'The Order’s Hearer',
-      text: 'A young man in a plain coat, a Hearer by the look of him, holds out a leaf sewn into nothing. "The Order has no use for it," he says. "It is from the forty-first."',
+      text: "A young Hearer has a leaf folded inside his coat. ‘The elders will pay you to bring things up,’ he says, ‘but this they would rather have forgotten. It is from the forty-first.’",
       options: [
         { label: 'Take the leaf', hint: 'Gain the Leaf of the Forty-first Volume',
           apply: (run, R) => { R.giveRelic(run, 'torn_page'); return 'You understand the horrors a little better now. They understand you, too.'; } },
         { label: 'Decline', hint: 'Recover 2 sanity', apply: (run, R) => { R.sanity(run, 2); return 'He seems disappointed, in a patient way, as if he will ask again on a lower floor.'; } },
       ] },
     { id: 'defector', title: 'A Binder in the Dark',
-      text: 'A man in a plum-black robe, a Binder by the cord at his wrist, wants to come down with you. He wants paying first. "The Order pays in years," he says. "I would rather silver."',
+      text: "A Binder in a plum-black robe waits at a turn in the stair. ‘The Order pays in years,’ he says. ‘The new gentlemen pay in silver. I would rather have silver.’",
       options: [
-        { label: 'Pay 40 silver', hint: 'A Cultist joins you', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
-        { label: 'Walk past', hint: 'Nothing happens', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
+        { label: 'Pay 40 silver', hint: 'A rank 6 joins', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
+        { label: 'Walk past', hint: 'No cost or reward', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
       ] },
     { id: 'mirrorpool', title: 'The Mirror Pool',
-      text: 'Black water, lying flat as slate. When you lean over it your reflection is there before you, looking up. In its hand is a small mirror.',
+      text: "A coat has been left beside a pool of black water. A calling card in its pocket bears the name of a Wrenhaven dealer. In the water your reflection offers you a little looking-glass.",
       options: [
         { label: 'Reach in and take it', hint: 'Lose 4 sanity, gain the Hand Mirror',
           apply: (run, R) => { R.sanity(run, -4); R.giveRelic(run, 'psalm'); return 'The water is warm. Your reflection lets go of the mirror a moment after you take it.'; } },
@@ -2370,6 +2385,32 @@
       return g.phase === 'deploy' ? ` (${n} of ${room} picked.)` : '';
     }
     return '';
+  }
+  const TERMS = {
+  "Forward!": "Make an extra move using an available Forward! charge, under its movement restrictions.",
+  "Fortify": "Spend a use instead of moving to place a legal adjacent barricade or clear adjacent terrain.",
+  "Haunted": "Lose sanity on entering rooms until sleep or a fallen master lifts a Haunt.",
+  "Shaken": "Below a quarter of maximum sanity, one piece starts each fight revealed.",
+  "Broken": "At zero sanity, pieces start revealed and further falls reveal more; Steel and pencil marks are unavailable.",
+  "Lullaby": "Your objective. If the horrors capture it, you lose.",
+  "Volume": "The horrors’ objective. Capture it to win.",
+  "Draw back": "An attack that would lose is withdrawn if a draw-back rule is available. Both combatants are revealed.",
+  "Disguise": "Show the enemy a false identity, subject to the disguise rules.",
+  "Reinforcements": "Committed pieces that enter during a fight through a rule, unlike ordinary reserves.",
+  "Ordeal": "A master’s special fight rule; see its exact conditions in Rules in force."
+};
+  function glossaryEntries() {
+    const byName = new Map(Object.entries(TERMS));
+    for (const book of [QUIRKS, RELICS, RITES, MUTATIONS, LORE, PACTS, BARGAINS])
+      for (const item of Object.values(book)) if (item.name && item.text && !byName.has(item.name)) byName.set(item.name, item.text);
+    const aliases = { 'Field Baton': 'field_baton', 'Mercy Ledger': 'mercy_ledger', 'Surveyor’s Pegs': 'surveyors_pegs',
+      'Spare Wick': 'spare_wick', 'Duelist’s Purse': 'duelists_purse', 'Counterseal': 'counterseal',
+      'The Red Catalogue': 'red_catalogue', 'The Hunting Ledger': 'hunting_ledger', 'Anatomical Studies': 'anatomical_studies',
+      'The Investigator’s Reward': 'investigators_reward', 'The General’s Whistle': 'generals_whistle',
+      'Letters of Credit': 'letters_of_credit', 'Officer’s Commission': 'officers_commission',
+      'The Iron Foundry': 'iron_foundry', 'The Engineers’ Union': 'engineers_union' };
+    for (const [name, id] of Object.entries(aliases)) byName.set(name, RELICS[id].text);
+    return [...byName].sort((a, b) => b[0].length - a[0].length);
   }
   // A stack line without its leading "Name xN: ", as a sentence (the entry's name already says it).
   const lineBody = l => { const t = l.replace(/^[^:]*x\d+: /, ''); return t[0].toUpperCase() + t.slice(1); };
@@ -3206,7 +3247,7 @@
   }
 
   return {
-    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,

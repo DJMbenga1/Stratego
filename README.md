@@ -4,7 +4,7 @@
 
 A Stratego-style roguelike. Both sides set their pieces face down; you know what the horrors brought, never where each one stands. Attack to find out what a piece is, keep them guessing about yours, and win fight after fight down six floors. Lose one fight and the descent is over.
 
-The setting, the floors and the horrors are those of [Wrenhaven](https://github.com/DJMbenga1/Wrenhaven), the author's other game, and so is the art (ported from Wrenhaven's 32×32 "Plate" tileset). The original pitch is in [`docs/DESIGN.md`](docs/DESIGN.md).
+The setting, the floors and the horrors are those of [Wrenhaven](https://github.com/DJMbenga1/Wrenhaven), the author's other game, and so is the art (ported from Wrenhaven's 32×32 "Plate" tileset). The original pitch is in [`docs/DESIGN.md`](docs/DESIGN.md). See [`docs/WRENHAVEN_LORE.md`](docs/WRENHAVEN_LORE.md) for shared continuity and [`docs/POLISH_AUDIT.md`](docs/POLISH_AUDIT.md) for the polish and build audit.
 
 ## Play
 

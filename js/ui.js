@@ -1205,7 +1205,8 @@
     else if (ev.attack) {
       // A draw-back is told by the clash itself; the line carries the rule's icon (the Lantern, say).
       const { text, cls } = describeClash(ev), by = clashByLines(ev), w = fired.find(e => e.data && e.data.kind === 'withdraw');
-      items.push(line([text, ...by].join(' ') + note, 'reveal', cls, w ? { icon: C.ruleIcon(w.rule, w.side, run.relics), rule: w.rule } : null));
+      items.push(line(text + note, 'reveal', cls, w ? { icon: C.ruleIcon(w.rule, w.side, run.relics), rule: w.rule } : null));
+      for (const why of by) items.push(line(why, 'other', 'rule'));
     } else if (ev.pass) {
       items.push(line(ev.side === 'player' ? 'You pass.' : 'The horrors pass.', 'other'));
     } else {
@@ -1361,7 +1362,7 @@
     const from = sq(ev.from), to = sq(ev.to);
     if (ev.side === 'player') {
       const spec = trapSpec('player', ev.type === 'mine' ? byId(ev.pieceId) : null);
-      return `You moved your ${spec?.name || pl('player', ev.type)} ${from} → ${to}.`;
+      return `Your ${spec?.name || pl('player', ev.type)} advances ${from} → ${to}.`;
     }
     if (ev.wasRevealed) return `The ${pl('enemy', ev.type)} moved ${from} → ${to}.`;
     const help = deduceMode() !== 'off';
@@ -1372,7 +1373,7 @@
       return `A hidden horror flew ${from} → ${to}.` + (help ? ` Only a ${E('runner')}${also.length ? ' or ' + also.map(E).join(' or ') : ''} can do that.` : '');
     }
     if (ev.firstMove) return `A hidden horror stirs for the first time, ${from} → ${to}.` + (help ? ` It can’t be a ${E('mine')} or the ${E('banner')}.` : '');
-    return `A hidden horror moved ${from} → ${to}.`;
+    return `Something unseen shifts ${from} → ${to}.`;
   }
   function describeClash(ev) {
     const A = ev.type, D = ev.attack.defType, r = ev.attack.result, at = sq(ev.to);
@@ -1386,8 +1387,8 @@
       if (r === 'held') return { text: `${lead} ${(ev.attack.by || []).indexOf('firstStitch') >= 0 && INFO[D].mover ? 'It is stitched, and stands; your ' + nm('player', A) + ' stands its ground.' : 'Your ' + nm('player', A) + ' is stitched, and stands its ground.'} Both are revealed.`, cls: 'eld' };
       if (r === 'attacker' && D === 'mine') return { text: `Your ${pl('player', A)} knows a forgery: the ${E('mine')} on ${at} is unmade.`, cls: 'good' };
       if (D === 'mine') return { text: `Your ${pl('player', A)} reached for a ${E('mine')} on ${at}${martyr ? ', and took it down with her' : '. Its bite was the end of it'}.`, cls: martyr ? 'warn' : 'bad' };
-      if (r === 'attacker') return { text: `${lead} It’s destroyed.`, cls: 'good' };
-      if (r === 'defender') return { text: `${lead} Your ${nm('player', A)} was destroyed.`, cls: 'bad' };
+      if (r === 'attacker') return { text: `${lead} The horror falls.`, cls: 'good' };
+      if (r === 'defender') return { text: `${lead} Your ${nm('player', A)} falls.`, cls: 'bad' };
       return { text: `${lead} ${martyr ? (INFO[A].martyr ? `Your ${P('martyr')} takes it down with her, singing.` : 'It drags your piece down into the water with it.') : 'Both destroyed.'}`, cls: 'warn' };
     }
     const who = ev.wasRevealed ? `The ${pl('enemy', A)}` : 'A hidden horror';
@@ -1801,6 +1802,7 @@
   }
   function render(persist = true) {
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
+    hideAbility();
     if (ui.slide && (!animK() || (ui.slide.start != null && performance.now() >= ui.slide.start + ui.slide.duration))) ui.slide = null;
     cancelWheelDrag();
     const root = $('#screen');
@@ -2312,13 +2314,15 @@
       </section>
       <aside class="side">
         <section class="box">
-          <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><div><h3>${esc(boss.name)}</h3><span class="muted">The master of the floor</span></div></div>
-          <ul class="rules">${(() => { const ords = Run.masterPlan(run, run.act).ordeals; return Run.masterRules(run, run.act).map(x => {
+          <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><div><h3>${esc(boss.name)}</h3></div></div>
+          <p class="unit-lore master-lore">${esc(boss.lore || '')}</p>
+          <details class="floor-history"><summary>About this floor</summary><p class="unit-lore floor-lore">${esc(A.intro)}</p></details>
+          <details class="master-rules" open><summary>Master &amp; floor rules</summary><ul class="rules">${(() => { const ords = Run.masterPlan(run, run.act).ordeals; return Run.masterRules(run, run.act).map(x => {
             // The ordeal is the headline (docs/ORDEALS.md 2.3), on its plaque, from the floor's first room.
             const o = /^Ordeal: /.test(x) && ords.find(k => !k.sealed && x.indexOf(C.ORDEALS[k.id].name + '.') === 8);
             return o ? `<li class="ordeal" data-tip="ordeal:${o.id}" tabindex="0"><span class="rep-icon">${spr(C.ORDEALS[o.id].icon, '', '◆')}</span><span><b>${esc(C.ORDEALS[o.id].name)}.</b> ${esc(C.ordealLine(o))}</span></li>`
               : /^Ordeal: sealed/.test(x) ? `<li class="ordeal"><span class="rep-icon">${spr('o_sealed', '', '◆')}</span><span>${esc(x.replace(/^Ordeal: /, 'Ordeal ').replace(/^Ordeal sealed/, 'Its ordeal is sealed'))}</span></li>` : `<li>${esc(x)}</li>`;
-          }).join(''); })()}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}${Run.terrorsHeld(run).map(t => `<li class="floor-rule">${esc(t.name)}. ${esc(t.line)}</li>`).join('')}<li class="floor-ai">${esc(C.aiFloorSay(run.act))}</li></ul>
+          }).join(''); })()}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}${Run.terrorsHeld(run).map(t => `<li class="floor-rule">${esc(t.name)}. ${esc(t.line)}</li>`).join('')}<li class="floor-ai"><details><summary>Enemy tactics</summary>${esc(C.aiFloorSay(run.act))}</details></li></ul></details>
         </section>
         ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}
         ${r ? `<p class="${r.won ? 'good' : 'bad'} party-line">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke.' : ''}</p>` : ''}
@@ -2329,7 +2333,7 @@
   const armyView = () => ui.armyView ||= { filter: 'all', compare: false, units: [], scroll: 0 };
   function armyAbilities(u, details) {
     const learned = quirkChips(u.quirks);
-    return details ? loreLine(u.admitted ? 'enemy' : 'player', u.type, u) + rulesList(u.admitted ? 'enemy' : 'player', u.type) + learned : learned;
+    return details ? loreLine(u.admitted ? 'enemy' : 'player', u.type, u) + rulesList(u.admitted ? 'enemy' : 'player', u.type, u.quirks) + learned : learned;
   }
   function armyComparison(units, status) {
     const slot = u => `<section class="army-compare-unit"><h4>${esc(Run.roleName(u))} <span class="muted">${esc(rankOf(u.type))}</span></h4>
@@ -2385,7 +2389,7 @@
             ${abilities ? `<span class="q-line">${abilities}</span>` : ''}</span></${tag}>`;
         }).join('')}</div></section>`;
     }).join('');
-    const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3>${relicLore(r)}<p>${esc(r.text)}</p>${relicHeld(id)}${relicNotes(id)}</article>`; }).join('')
+    const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3>${relicLore(r)}${relicEffect(id)}${relicHeld(id)}${relicNotes(id)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     const compare = view.units.map(id => run.army.find(u => u.uid === id)).filter(Boolean);
     const where = (ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map').toLowerCase();
@@ -2584,7 +2588,7 @@
     if (!g || !f) return '';
     const isBoss = f.kind === 'boss';
     const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
-    const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`;
+    const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${glossaryText(x.text, x.name)}</span></li>`;
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
     // How sharp the horrors play here (docs/AI.md 4): one line, rules-first, naming no number.
     // An ended fight (ui.lastFight) says what was played, as finishFight kept it, never drawn again.
@@ -2637,7 +2641,7 @@
   function mindBox(g, f) {
     const list = mindLines(g, f);
     if (!list.length) return '';
-    return `<section class="rif-mind" aria-label="Your mind"><h3>Your mind</h3><ul>${list.map(x => `<li class="rif-nerve"><span class="rep-icon">${x.art || spr(x.icon, '', '◆')}</span><span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`).join('')}</ul></section>`;
+    return `<section class="rif-mind" aria-label="Your mind"><h3>Your mind</h3><ul>${list.map(x => `<li class="rif-nerve"><span class="rep-icon">${x.art || spr(x.icon, '', '◆')}</span><span><b>${esc(x.name)}.</b> ${glossaryText(x.text, x.name)}</span></li>`).join('')}</ul></section>`;
   }
 
   function renderBoard() {
@@ -3443,6 +3447,8 @@
     for (const t of ruleKnown('enemy', p)) facts.push('The horrors know: ' + t);
     // Live charges are shown separately from the named draw-back rule.
     if (p.withdraws > 0) facts.push(`Draw-backs remaining: ${p.withdraws}.`);
+    const m = g.mods.player;
+    if (m.lanternBack) facts.push(g.memo?.player?.lanternBack ? 'Lantern: next draw-back costs sanity.' : 'Lantern: first draw-back free.');
     if (p.moveOnce && p.type === 'mine' && !Engine.trapsWalk(g.mods.player)) facts.push(`Trap moves remaining: ${p.moveOnce}.`);
     return facts;
   }
@@ -3474,6 +3480,23 @@
   // Keywords carry a single explanation, on demand; counts are the effective stack.
   function abilityWord(name, description, cls = '', suffix = '') {
     return `<span class="ability-key quirk ${cls}" role="button" tabindex="0" data-ability="${esc(description)}" data-ability-name="${esc(name)}" aria-label="${esc(name + ': ' + description)}">${esc(name)}${suffix}</span>`;
+  }
+  function glossaryText(text, exclude = '') {
+    const value = String(text || ''), entries = C.glossaryEntries().filter(([name]) => name !== exclude && name.length > 3 && !['Drowned', 'Hollow', 'Standard Bearer'].includes(name));
+    const words = new Map(entries);
+    const escapeRE = v => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!entries.length) return esc(value);
+    const matcher = new RegExp('(^|[^A-Za-z0-9])(' + entries.map(([name]) => escapeRE(name)).join('|') + ')(?=$|[^A-Za-z0-9])', 'g');
+    let out = '', at = 0;
+    for (const m of value.matchAll(matcher)) {
+      const start = m.index + m[1].length;
+      out += esc(value.slice(at, start)) + '<span class="ability-key glossary-word" role="button" tabindex="0" data-ability-name="' + esc(m[2]) + '" data-ability="' + esc(words.get(m[2])) + '" aria-label="' + esc(m[2] + ': ' + words.get(m[2])) + '">' + esc(m[2]) + '</span>';
+      at = start + m[2].length;
+    }
+    return out + esc(value.slice(at));
+  }
+  function inspectKeyword(name, description) {
+    return `<span class="ability-key keyword-inspect" role="button" tabindex="0" data-ability-name="${esc(name)}" data-ability="${esc(description)}" aria-label="${esc('Explain ' + name + ': ' + description)}">?</span>`;
   }
   function quirkWord(o) {
     const Q = C.QUIRKS[o.q];
@@ -3614,7 +3637,7 @@
       art = rankedArt(o.type, o);
       title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${rankOf(o.type)})` : pieceLabel('player', o);
       text = '';
-      extra = loreLine('player', o.type, o) + rulesList('player', o.type);
+      extra = loreLine('player', o.type, o) + rulesList('player', o.type, o.quirks);
       const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
       rarity = o.rarity || (q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
       head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
@@ -3691,7 +3714,7 @@
     const payment = price != null && !sold ? offerPrice(price) : '';
     const buttonName = text => esc(`${text} ${title}${price != null && !sold ? ` for ${price} silver` : ''}`);
     const btns = choices && !sold
-      ? `<div class="choices">${choices.map(c => `<button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.ability ? `data-ability="${esc(c.ability)}" data-ability-name="${esc(c.label)}"` : ''} ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${esc(c.label)}${payment}</button>`).join('')}</div>`
+      ? `<div class="choices">${choices.map(c => `<div class="keyword-choice"><button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.ability ? `data-ability="${esc(c.ability)}" data-ability-name="${esc(c.label)}"` : ''} ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${esc(c.label)}${payment}</button>${c.ability ? inspectKeyword(c.label, c.ability) : ''}</div>`).join('')}</div>`
       : `<button type="button" class="btn offer-action" data-act="${action}" data-id="${idx}" aria-label="${buttonName(label)}" ${sold || why ? 'disabled' : ''}>${label}${payment}</button>`;
     // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
     const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : 'plain';
@@ -3700,7 +3723,7 @@
     return `<article class="box card paper offer catalogue-card ${look} ${sold ? 'sold' : ''}"${relic}>
       ${sold ? '' : sparkles(rarity)}${head}
       <div class="offer-title"><span class="art">${art}</span><h3>${esc(title)}</h3></div>
-      ${text ? `<p class="offer-effect">${esc(text)}</p>` : ''}${extra}
+      ${text ? `<p class="offer-effect">${glossaryText(text, title)}</p>` : ''}${extra}
       <div class="offer-actions">${why ? `<p class="full-line">${esc(why.replace(/\.$/, ''))}.</p>` : ''}${btns}</div>
     </article>`;
   }
@@ -3809,7 +3832,7 @@
       return `<article class="box card paper offer reading-card" data-reading-shelf="${i}">
         <div class="card-head rb-ash"><span>${esc(card.kind)}</span></div>
         ${portrait}
-        <h3>${esc(item.name + held)}</h3><p>${esc(item.text)}</p>${card.quirks ? quirkLines(card.quirks) : ''}
+        <h3>${esc(item.name + held)}</h3><p>${glossaryText(item.text, item.name)}</p>${card.quirks ? quirkLines(card.quirks) : ''}
         <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.witnessChoices(run, i).length ? 'Buy or pledge' : Run.readingPriceLine(run, i)}</button></div>
       </article>`;
     }).join('');
@@ -3884,7 +3907,7 @@
     const opts = Run.eventOptions(run);
     return `<section class="event"><div class="screen-head">${e.icon ? nightArt(['lockedWard', 'nightPorter'].includes(e.id) ? 'ward' : 'tide', 'event-emblem') + spr(e.icon, 'event-icon', '') : ''}<h1>${esc(e.title)}</h1></div>
       <div class="box paper"><p class="story">${esc(e.text)}</p>
-      ${out != null ? `<p class="story eldt">${esc(out)}</p><div class="center"><button type="button" class="btn" data-act="event-done">Continue</button></div>`
+      ${out != null ? `<p class="story eldt">${glossaryText(out)}</p><div class="center"><button type="button" class="btn" data-act="event-done">Continue</button></div>`
         : `<div style="display:grid;gap:10px">${opts.map((o, i) => `<button type="button" class="btn ${i ? 'ghost' : ''} opt" data-act="event" data-id="${i}" ${o.ok ? '' : 'disabled'}><span>${esc(o.label)}</span><small>${esc(o.hint || '')}</small></button>`).join('')}</div>`}
       </div></section>`;
   }
@@ -4078,7 +4101,7 @@
     } else if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
       const held = run && Array.isArray(run.relics) ? C.relicCount(run.relics, modal.id) : 0, eff = held ? C.effCount(run.relics, modal.id) : 0;
-      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div>${relicLore(r)}<p>${esc(r.text)}</p>${relicHeld(modal.id)}${relicNotes(modal.id)}`;
+      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div>${relicLore(r)}${relicEffect(modal.id)}${relicHeld(modal.id)}${relicNotes(modal.id)}`;
     } else if (modal.kind === 'rif') {
       body = rulesBox();
     } else if (modal.kind === 'foe-rank') {
@@ -4352,12 +4375,18 @@
     return `Held ${held}.` + (eff > held ? (n > 1 ? ` ${Cap} count ${it} as ${eff}.` : ` ${Cap} doubles ${it}: counts as ${eff}.`) : '');
   }
   /* A held relic's card (the bar, the army tab): held and counted, and what that count does (its stack line). */
+  function relicEffect(id) {
+    const r = C.RELICS[id];
+    const eff = run?.relics ? C.effCount(run.relics, id) : 0;
+    if (eff > 1 && r.stack?.line) return `<details class="base-effect"><summary>Base effect</summary><p>${glossaryText(r.text, r.name)}</p></details>`;
+    return `<p>${glossaryText(r.text, r.name)}</p>`;
+  }
   function relicHeld(id) {
     const R = C.RELICS[id];
     if (!R || !run || run.mode !== 'run' || !Array.isArray(run.relics)) return '';
     const held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id);
     if (!held || eff <= 1 || !(R.stack && R.stack.line)) return '';
-    return `<p class="rnote"><b class="amb">${esc(heldWords(id, held, eff))}</b> ${esc(C.lineBody(R.stack.line(eff)))}</p>`;
+    return `<p class="rnote"><b class="amb">${esc(heldWords(id, held, eff))}</b> ${glossaryText(C.lineBody(R.stack.line(eff)), R.name)}</p>`;
   }
   /* Report the actual stack after the pick, including the Twin Glass and the first copy it counts twice. */
   function relicOffered(id) {
@@ -4367,7 +4396,7 @@
     const after = C.effCount(run.relics.concat(id), id);
     if (!held && after <= 1) return '';
     const counts = after !== held + 1 || before !== held ? ` · Effective copies ${before} → ${after}` : '';
-    return `<p class="rnote offer-stack"><b>Copies ${held} → ${held + 1}${counts}</b><br>${esc(C.lineBody(R.stack.line(after)))}</p>`;
+    return `<p class="rnote offer-stack"><b>Copies ${held} → ${held + 1}${counts}</b><br>${glossaryText(C.lineBody(R.stack.line(after)), R.name)}</p>`;
   }
   function relicNotes(id) {
     if (!C.RELICS[id] || !run || run.mode !== 'run') return '';
@@ -4388,7 +4417,7 @@
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>', o);
-    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `<p>${esc(r.text)}</p>` + relicOffered(o.id) + relicNotes(o.id); }
+    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `<p>${glossaryText(r.text, r.name)}</p>` + relicOffered(o.id) + relicNotes(o.id); }
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
     if (!u) return '';
@@ -4506,7 +4535,7 @@
     const rep = ui.report;
     if (!rep || !rep.items || !rep.items.length) return '';
     return `<div class="tip-sub">${esc(rep.head || 'This move')}</div><ul class="rep-list">${rep.items.map(it =>
-      `<li class="${it.cls || ''}">${it.icon ? `<span class="rep-icon">${spr(it.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span>${esc(it.text)}</span></li>`).join('')}</ul>`;
+      `<li class="${it.cls || ''}">${it.icon ? `<span class="rep-icon">${spr(it.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span>${glossaryText(it.text)}</span></li>`).join('')}</ul>`;
   }
   function tipHtml(el) {
     if (!el || !el.isConnected) return '';
@@ -4525,7 +4554,7 @@
     if (kind === 'act') return actTip(el, a, b);
     if (kind === 'note') return el.dataset.why ? `<p>${esc(el.dataset.why)}</p>` : '';
     // A relic in the bar: pointing at it says what it does (owner, 2 Dec 2026: on hover, not a click).
-    if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `<p>${esc(r.text)}</p>${relicHeld(a)}${relicNotes(a)}` : ''; }
+    if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `${relicEffect(a)}${relicHeld(a)}${relicNotes(a)}` : ''; }
     return '';
   }
   /* A master's ordeal, pointed at (docs/ORDEALS.md 2.3): its plaque, its line, how it works and, in a fight, where it
@@ -4789,12 +4818,14 @@
     });
     document.addEventListener('focusout', e => { if (e.target.closest('[data-ability]')) hideAbility(); if (!e.relatedTarget && tipFrom && tipFrom.src === 'focus') hideTip(); });
     document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && abilityFrom) { hideAbility(); e.preventDefault(); e.stopImmediatePropagation(); return; }
       const key = e.target.closest?.('.ability-key');
       if (key && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopImmediatePropagation(); if (abilityFrom === key) hideAbility(); else showAbility(key); }
     }, true);
     document.addEventListener('scroll', () => {
+      if (abilityFrom && abilityFrom.closest('#tooltip')) { placeTip($('#ability-tooltip'), abilityFrom); return; }
       hideAbility();
-      if (!tipFrom || (abilityFrom && abilityFrom.closest('#tooltip'))) return;
+      if (!tipFrom) return;
       if (tipFrom.src === 'cursor') queueCursorTip();
       else hideTip();
     }, { capture: true, passive: true });

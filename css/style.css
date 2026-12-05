@@ -1824,3 +1824,14 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 #tooltip:has(.ability-key) { pointer-events: auto; overflow-y: auto; }
 #ability-tooltip { z-index: 85; pointer-events: none; max-width: min(320px, calc(100vw - 20px)); color: #261e28; }
 #ability-tooltip b { color: #7d2534; }
+
+/* Shared glossary links stay inline; compact floor and master introductions. */
+.glossary-word { border-bottom: 1px dotted currentColor; cursor: help; }
+.master-rules > summary, .floor-ai summary { cursor: pointer; }
+.floor-lore, .master-lore { font-size: 15px; line-height: 1.3; }
+
+.keyword-choice { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.keyword-choice > button { flex: 1; min-width: 0; }
+.keyword-inspect { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid currentColor; cursor: help; }
+.base-effect, .floor-history { margin: 4px 0; font-size: 15px; }
+.base-effect summary, .floor-history summary { cursor: pointer; }
