@@ -104,3 +104,10 @@ test('New relic sprites are registered in the native palette and distinct',()=>{
   for(const id of ids){const rec=C.RELICS[id],s=root.FD.SpriteData[rec.icon];assert.ok(s,id);assert.equal(s.w,16);assert.equal(s.h,16);assert.equal(s.rows.length,16);assert.ok(s.rows.every(r=>r.length===16&&[...r].every(k=>k==='.'||s.pal[k])));assert.ok(s.rows.some(r=>/[^.]/.test(r)));silhouettes.add(s.rows.join(''));}
   assert.equal(silhouettes.size,8);
 });
+
+test('Passive intel relics cannot spend more than their effective per-fight memo allowance',()=>{
+  const a=hand([['sapper',4,3],['banner',6,0],['major',5,1]],[['mine',3,3],['warlord',3,4],['banner',0,0]],{surveyorsChain:1});
+  a.memo.player.surveyorsChain=1; const ae=mv(a,'p0',3,3); assert.ok(!ae.fired.some(x=>x.rule==='surveyorsChain')); assert.equal(a.memo.player.surveyorsChain,1);
+  const b=hand([['warlord',4,3],['banner',6,0],['major',5,1]],[['seer',3,3,{withdraws:1,withdrawFrom:['withdraw']}],['captain',3,4],['banner',0,0]],{unpostedLetter:1},'enemy');
+  b.memo.player.unpostedLetter=1; const be=mv(b,'e0',4,3); assert.ok(!be.fired.some(x=>x.rule==='unpostedLetter')); assert.equal(b.memo.player.unpostedLetter,1);
+});

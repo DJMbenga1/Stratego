@@ -11,18 +11,17 @@ permissions:
   id-token: write
 
 # Let a deployment in progress finish; a newer push waits its turn (GitHub's advice for Pages).
-# If a deploy fails on GitHub's side, start a new run (Actions > this workflow > Run workflow)
-# rather than re-running the failed one: a re-run uploads the site twice and the deploy refuses it.
+# Build and deploy separately: retry a failed deployment without rebuilding the game.
+# Each build attempt publishes a uniquely named artifact, passed explicitly to deployment.
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      artifact_name: ${{ steps.artifact_name.outputs.name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,6 +38,21 @@ jobs:
           # files it cached from the last deploy (Pages lets them be cached for ten minutes).
           sed -i -E 's#(src|href)="((js|css)/[^"?]+)"#\1="\2?v='"${GITHUB_SHA::7}"'"#g' _site/index.html
           grep -c "?v=${GITHUB_SHA::7}" _site/index.html
+      - id: artifact_name
+        run: echo "name=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
+        with:
+          name: ${{ steps.artifact_name.outputs.name }}
+          path: _site/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact_name }}
