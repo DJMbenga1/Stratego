@@ -174,12 +174,12 @@ test('Fight rules over the end card and an older placed fight: the temperament i
   // The ui keeps what was played, and the profile and memory the end card's beliefs were weighed with.
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   const fin = ui.slice(ui.indexOf('function finishFight'), ui.indexOf('function finishFight') + 1200);
-  for (const k of ['skill', 'temper', 'mirror', 'prof', 'memo', 'seed']) assert.ok(new RegExp(`ui\\.lastFight = \\{[^}]*\\b${k}\\b`).test(fin), `ui.lastFight keeps ${k}`);
+  for (const k of ['skill', 'prof', 'memo', 'seed']) assert.ok(new RegExp(`ui\\.lastFight = \\{[^}]*\\b${k}\\b`).test(fin), `ui.lastFight keeps ${k}`);
   const eb = ui.slice(ui.indexOf('const enemyBelief'), ui.indexOf('const enemyBelief') + 600);
   assert.ok(/L\.prof/.test(eb) && /L\.memo/.test(eb), 'the overlay over the end card weighs as the end card did');
 });
 
-test('over the end card in the browser: Fight rules names the temperament played, opened before the horrors\' last move (1400x1000 and 390x844)', async t => {
+test('over the end card in the browser: Fight rules keeps the temperament hidden, opened before the horrors\' last move (1400x1000 and 390x844)', async t => {
   let chromium = null, browser = null;
   try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
@@ -207,11 +207,12 @@ test('over the end card in the browser: Fight rules names the temperament played
       await page.reload();
       await page.click('[data-act="continue"]');
       await page.keyboard.press('t');
-      await page.waitForSelector('.rif-temper', { timeout: 5000 });
+      await page.waitForSelector('#fight-rules-heading', { timeout: 5000 });
       // The horrors' move ends the fight with Fight rules still open.
-      await page.waitForFunction(() => /How they played/.test(document.body.textContent), null, { timeout: 15000 });
+      await page.waitForSelector('.endbox.aftermath', { timeout: 15000, state: 'attached' });
       await page.waitForTimeout(300);
-      assert.equal((await page.textContent('.rif-temper')).trim(), C.temperSay(played, mirror), 'Fight rules over the end card');
+      assert.equal(await page.locator('.rif-temper').count(), 0);
+      assert.ok(!(await page.locator('.endbox').textContent()).includes('How they played'));
       assert.deepEqual(errs, []);
       await page.close();
     }

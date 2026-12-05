@@ -576,14 +576,25 @@
   function terrorsHeld(run) { return (C.TERRORS || []).filter(t => hasTerror(run, t.n)); }
 
   /* ---------- API for events and the UI ---------- */
+  // Track actual, clamped changes during this fight (including Arrange), without changing any resource rules.
+  function trackFightResource(run, key, change) {
+    const a = run.fight?.resources?.[key];
+    if (!a || run.mode !== 'run' || !Number.isFinite(change)) return;
+    if (change > 0) a.gained += change;
+    else a.lost -= change;
+  }
   function sanity(run, d) {
+    const before = run.sanity;
     run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d));
+    trackFightResource(run, 'sanity', run.sanity - before);
     const g = run.fight && run.fight.game;
     if (g) g.sanity = { n: run.sanity, max: run.maxSanity };
     return run.sanity;
   }
   function silver(run, d) {
+    const before = run.silver;
     run.silver = Math.max(0, run.silver + d);
+    trackFightResource(run, 'silver', run.silver - before);
     const g = run.fight && run.fight.game;
     if (g) g.silver = run.silver;
     return run.silver;
@@ -1644,6 +1655,7 @@
       board: board.id, maxTurns, twists, wake, wall, ordeals, soldHour, seed: (rand(run) * 4294967295) >>> 0,
       host, lineup, game: null, relapsed: run.army.filter(u => relapses(run, u)).map(u => u.type), bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
+      resources: { silver: { before: run.silver, gained: 0, lost: 0 }, sanity: { before: run.sanity, gained: 0, lost: 0 } },
     };
     run.screen = 'fight';
   }
@@ -3045,6 +3057,17 @@
       summary.witness = { fulfilled, forfeited: run.witnesses.length - fulfilled, refund: run.sanity - before };
       summary.sanity += summary.witness.refund;
       run.witnesses = [];
+    }
+    if (f.resources) {
+      summary.resources = {};
+      for (const key of ['silver', 'sanity']) {
+        const a = f.resources[key];
+        if (a && [a.before, a.gained, a.lost, run[key]].every(Number.isFinite)) {
+          // Reconcile actual balances if another mechanic wrote directly rather than using the helpers.
+          const after = run[key], residual = after - a.before - a.gained + a.lost;
+          summary.resources[key] = { before: a.before, after, gained: a.gained + Math.max(0, residual), lost: a.lost + Math.max(0, -residual) };
+        }
+      }
     }
     run.result = summary;
     run.fight = null;

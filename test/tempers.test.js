@@ -336,24 +336,16 @@ test('a fight with a temperament: the phase lines are said once each, the plan n
   assert.deepEqual(s2.aiMemo.tempers, ['patient', 'searching']);
 });
 
-test('24 and 25: How to play has the horrors\' section and their four tips; the five temperament glyphs are drawn in skin.js and shown in the skin preview', () => {
+test('AI temperament labels and tactics are private to the backend', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.ok(ui.includes('<h3>How the horrors play</h3>'));
-  for (const id of ['volume_moves', 'temper', 'think', 'hunting']) {
-    assert.ok(new RegExp(`\\n    ${id}: \\(\\) =>`).test(ui), `the tip ${id} in TIPS`);
-    assert.ok(ui.includes(`['${id}', '`), `the tip ${id} on the Tips page`);
+  for (const phrase of ['How the horrors play', 'How they played', 'How they play here', 'Enemy tactics', 'rif-temper', 'temperGlyph(', 'C.aiFloorSay(', 'C.temperSay(', 'ev.phaseLine']) {
+    assert.ok(!ui.includes(phrase), phrase + ' is not presented to players');
   }
   const skin = fs.readFileSync(path.join(__dirname, '..', 'js', 'skin.js'), 'utf8');
-  const preview = fs.readFileSync(path.join(__dirname, '..', 'tools', 'skin-preview.html'), 'utf8');
-  for (const t of ['hungry', 'patient', 'cunning', 'searching', 'mirror']) {
-    assert.ok(skin.includes(`I['temper-${t}'] =`), `--sk-temper-${t} drawn`);
-    assert.ok(ui.includes('--sk-temper-'), 'the UI uses the glyphs');
-  }
-  assert.ok(preview.includes('Object.entries(K.I)'), 'the preview shows every image of skin.js');
-  assert.ok(skin.includes("I['think'] ="), 'the hourglass (P7) is still there');
+  assert.ok(skin.includes("I['think'] ="), 'the thinking indicator is still drawn');
 });
 
-test('the temperaments in the browser: Fight rules names the temperament with its glyph, How to play\'s Tips page has the horrors\' tips (1400x1000 and 390x844)', async t => {
+test('fight rules do not expose AI temperament on desktop or mobile', async t => {
   let chromium = null, browser = null;
   try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
@@ -373,10 +365,9 @@ test('the temperaments in the browser: Fight rules names the temperament with it
       await page.reload();
       await page.click('[data-act="continue"]');
       await page.keyboard.press('t');
-      await page.waitForSelector('.rif-temper', { timeout: 5000 });
-      assert.equal((await page.textContent('.rif-temper')).trim(), C.temperSay(tp.temper, tp.mirror));
-      const bg = await page.$eval('.rif-temper .temper-glyph', el => getComputedStyle(el).backgroundImage);
-      assert.ok(/^url\(/.test(bg), `the glyph is drawn: ${bg.slice(0, 30)}`);
+      await page.waitForSelector('#fight-rules-heading', { timeout: 5000 });
+      assert.equal(await page.locator('.rif-temper').count(), 0);
+      assert.ok(!(await page.locator('.rules-in-force').textContent()).includes(C.temperSay(tp.temper, tp.mirror)));
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(wide <= 1, `horizontal overflow ${wide}`);
       assert.deepEqual(errs, []);
