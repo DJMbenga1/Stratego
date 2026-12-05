@@ -1813,3 +1813,14 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 @media (prefers-reduced-motion: reduce) {
   .night-art, .haunt-plaque .spr { animation: none; }
 }
+
+/* Compact lore and ability glossary: the explanation is a separate on-demand card. */
+.unit-lore { font-style: italic; color: var(--p-muted, #8f8178); font-size: .92em; margin: 4px 0 7px; }
+.army-type .unit-lore, .army-compare-unit .unit-lore { color: var(--muted, #b8a9b6); }
+.q-list { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.ability-key { cursor: help; white-space: normal; }
+.ability-key.intrinsic { border-image: var(--sk-tag-good); color: #f4ffe8; }
+.ability-key:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
+#tooltip:has(.ability-key) { pointer-events: auto; overflow-y: auto; }
+#ability-tooltip { z-index: 85; pointer-events: none; max-width: min(320px, calc(100vw - 20px)); color: #261e28; }
+#ability-tooltip b { color: #7d2534; }

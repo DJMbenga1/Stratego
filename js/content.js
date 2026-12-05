@@ -139,28 +139,217 @@
   }
   function articleOf(word) { return /^[AEIOU]/.test(word) ? 'an' : 'a'; }
 
+  // Short lore only: rules are independently described by the mechanical glossary.
   const BLURBS = {
-    warlord: { player: 'Rank 7. Came back from Flanders with steady hands, and has not slept a night through since. Beats every horror, but a Whisperer that reaches him first talks him into agreeing.',
-               enemy: 'Rank 7. Twice a man’s bulk, with one great eye. Beats everything, but a Burglar who strikes first puts out the eye.' },
-    captain: { player: 'Rank 6. Once of the Order, a Binder by the cord at his wrist. Knows the rites, and what they cost.',
-               enemy: 'Rank 6. Taller than a man, in a curator’s black coat, with a face as shut as a book. Beats anything below 6.' },
-    colonel: { player: 'Rank 5. An officer: beats anything below 5.', enemy: 'Rank 5. Many small bodies under one veiled hat: no blow does anything to it, and only smoke and cold will quiet it. Beats anything below 5.' },
-    major:   { player: 'Rank 4. An officer: beats anything below 4.', enemy: 'Rank 4. It cannot see, but it hears a tired man breathing from far off, and comes and sits by him, and the nearer it sits the heavier he grows. Beats anything below 4.' },
-    sapper:  { player: 'Rank 3. Thirty years among parish registers. Knows a forgery: the only piece that survives laying hands on a Counterfeit.',
-               enemy: 'Rank 3. All corners, and more of them than a body has room for. It goes round by the angles, so your Chalk Signs cannot stop it.' },
-    runner:  { player: 'Rank 2. A ratcatcher’s terrier. Runs any distance in a straight line and can bite at the end of the run.',
-               enemy: 'Rank 2. A pale moth the bigness of a dog. Flies any distance in a straight line, and can strike at the end of the flight.' },
-    seer:    { player: 'Rank 2. Once a fight, if her attack goes wrong, she draws back instead of falling.',
-               enemy: 'Rank 2. Once a fight, if its attack goes wrong, it draws back instead of falling.' },
-    assassin:{ player: 'Rank 1. Has been in darker houses than this. Weakest, but if he strikes the Cyclops first he puts out its one eye.',
-               enemy: 'Rank 1. A thin shape at the edge of sight. It does the body no harm, but if it reaches your Veteran first it talks him into agreeing.' },
-    martyr:  { player: 'Rank 1. Of the Congregation of the Quiet Tide. She goes down singing, and takes with her whatever kills her.',
-               enemy: 'Rank 1. A townsman in sodden Sunday clothes. Whatever kills it, it drags down into the water with it.' },
-    mine:    { player: 'Never moves. A chalk sign on the flags: any horror that steps on it is held for good, except a Hound of the Angles, which goes round.',
-               enemy: 'Never moves. It wears the shape of something you would walk up to, and its bite is the end of you. Only an Antiquarian knows it for a forgery.' },
-    banner:  { player: 'Never moves. This year’s volume for the Below, to be read aloud at the tide. If the horrors take it, you lose the fight.',
-               enemy: 'Never moves. One of the forty-one volumes, torn in six, one piece to a floor. Take it to win the fight.' },
-  };
+  "warlord": {
+    "player": "His men returned from the war. Their names are still called at the Wrenhaven post.",
+    "enemy": "The great eye appears in the earliest drawings of the town's foundations."
+  },
+  "captain": {
+    "player": "The old post's eagle was recovered from a flag no one remembers losing.",
+    "enemy": "Its black coat bears the library's seal, though no curator ever wore it."
+  },
+  "colonel": {
+    "player": "Keeps the cadence the veterans marched to before the town had electric lamps.",
+    "enemy": "A thousand pale bodies wear the outline of a person beneath one hat."
+  },
+  "major": {
+    "player": "His roll book has a blank beside every man who went below.",
+    "enemy": "It sits beside the sleepless; the weight of its company is felt before it is seen."
+  },
+  "sapper": {
+    "player": "The post's engineer has measured the library's foundations twice. The figures disagree.",
+    "enemy": "Its joints turn through angles the Society cannot draw on paper."
+  },
+  "runner": {
+    "player": "Carries dispatches between the post and the harbor, even after the streets have emptied.",
+    "enemy": "The moths first appeared in the lamps of houses whose occupants had gone missing."
+  },
+  "seer": {
+    "player": "His last photograph of the library shows a window where there is only brick.",
+    "enemy": "It listens at the walls for words that have not yet been spoken."
+  },
+  "assassin": {
+    "player": "At the post they say he can see the wick of a lamp through its flame.",
+    "enemy": "The voice is almost familiar, as if a friend were calling from behind a closed door."
+  },
+  "martyr": {
+    "player": "The flag he carries has been mended with black thread from the library's curtains.",
+    "enemy": "A townsman in sodden Sunday clothes, still walking toward the chapel."
+  },
+  "mine": {
+    "player": "A charge packed in the post's cellar; its maker marked it with a date yet to come.",
+    "enemy": "The shape of a trusted thing, copied from a memory that does not belong to it."
+  },
+  "banner": {
+    "player": "The town's yearly book for the Below, to be read aloud when the tide turns.",
+    "enemy": "One of the forty-one volumes, torn in six; its missing pages are scattered through the depths."
+  }
+};
+  const CALLING_LORE = {
+  "grandarmy": {
+    "warlord": "His men returned from the war. Their names are still called at the Wrenhaven post.",
+    "captain": "The old post's eagle was recovered from a flag no one remembers losing.",
+    "colonel": "Keeps the cadence the veterans marched to before the town had electric lamps.",
+    "major": "His roll book has a blank beside every man who went below.",
+    "sapper": "The post's engineer has measured the library's foundations twice. The figures disagree.",
+    "runner": "Carries dispatches between the post and the harbor, even after the streets have emptied.",
+    "seer": "His last photograph of the library shows a window where there is only brick.",
+    "assassin": "At the post they say he can see the wick of a lamp through its flame.",
+    "martyr": "The flag he carries has been mended with black thread from the library's curtains.",
+    "mine": "A charge packed in the post's cellar; its maker marked it with a date yet to come."
+  },
+  "dig": {
+    "warlord": "The Society hired him to find the old foundations. He found a stair instead.",
+    "captain": "His shift bell is the only clock the diggers trust below.",
+    "colonel": "Counts the men out of the shafts; lately the count has been wrong.",
+    "major": "The dust on his coat comes from stone older than Wrenhaven's first church.",
+    "sapper": "Thirty years among parish registers taught him which dates had been altered.",
+    "runner": "The Society's dogs will enter any burrow but the one beneath the reading room.",
+    "seer": "It brings the diggers scraps of paper from passages no man has entered.",
+    "assassin": "The rats know where the town's newest stone meets its oldest.",
+    "martyr": "Knows which of the library's walls were built to bear weight and which to keep something in.",
+    "mine": "The shaft descends farther than the length of rope paid out above it."
+  },
+  "burglars": {
+    "warlord": "The Boston boats brought him to Wrenhaven; the names in his ledger keep changing.",
+    "captain": "He has opened every lock on the harbor warehouses except the one that opens itself.",
+    "colonel": "The harbor's debt collectors no longer trouble him after dusk.",
+    "major": "He took a reader's watch and found a second hand moving beneath the glass.",
+    "sapper": "The library's outer doors were easy work. He will not discuss the inner ones.",
+    "runner": "The boy knows the shortest way through the fog, even when the streets change.",
+    "seer": "She watches the alley behind the library; some nights the door watches back.",
+    "assassin": "He has walked the roofs of Wrenhaven without disturbing a single sleeping gull.",
+    "martyr": "The crew pays him to answer a knock that none of the others will acknowledge.",
+    "mine": "A length of stolen church wire, wound around a bell with no clapper."
+  },
+  "order": {
+    "warlord": "The Order calls him an arm of the sea. His sleeve is always wet.",
+    "captain": "A cord at the wrist marks the binder who has heard the Quiet Tide.",
+    "colonel": "Carries incense from the chapel where the tide comes in without the sea.",
+    "major": "Still mouths the morning prayers from the chapel's submerged choir.",
+    "sapper": "Has learned the shape of the seals carved into the drowned chapel's steps.",
+    "runner": "The familiar came to the chapel door on a night when the tide stood still.",
+    "seer": "Repeats prayers in the voices of the congregation's missing members.",
+    "assassin": "The Order sent him to collect a debt from the depths, not from the living.",
+    "martyr": "Her name has already been entered among the offerings in the chapel register.",
+    "mine": "The sign was copied from the inside of a drowned man's wedding ring."
+  },
+  "kennel": {
+    "warlord": "The old ratcatcher swears his mastiff once pulled him from a well that had no bottom.",
+    "captain": "Knows every cellar beneath Wrenhaven except the one that swallowed his first dog.",
+    "colonel": "Keeps a whistle that none of the town's living dogs can hear.",
+    "major": "The marshes left him with a dislike of tracks that end in dry ground.",
+    "sapper": "Sets his traps by the harbor wall, where the rats have begun to walk in pairs.",
+    "runner": "The little dog will not sleep facing the library, though it strains to go inside.",
+    "seer": "Its song stopped for three days when the library's foundation was opened.",
+    "assassin": "The town's ratcatcher keeps his poisons in jars marked with parish names.",
+    "martyr": "It came home from the marsh with a collar that belonged to a dog buried years ago.",
+    "mine": "The spring was salvaged from a cellar whose door had been bricked up for decades."
+  },
+  "asylum": {
+    "warlord": "He carries the keys to the hill asylum, including one to a ward that was never built.",
+    "captain": "The doctor's casebooks describe the same dream in the hands of forty-one patients.",
+    "colonel": "His nightly rounds end at a door that the architect's plans do not show.",
+    "major": "She keeps the names of missing patients stitched inside her apron.",
+    "sapper": "The dispensary has a bottle labeled with the date the library was founded.",
+    "runner": "Left the hill asylum one night and followed a song down to the harbor.",
+    "seer": "Walks the corridors asleep and wakes with dust from the library on her feet.",
+    "assassin": "The patient speaks of a room beneath the town as though it were a familiar home.",
+    "martyr": "She was the first to notice that the patients all stopped breathing at the same hour.",
+    "mine": "The ward door has been locked from the outside since the night of the singing."
+  },
+  "works": {
+    "warlord": "The Tide Engine's shop built it to carry what no man could bear.",
+    "captain": "Its brass nameplate was stamped before its maker was born.",
+    "colonel": "The Works' boiler men hear a second heartbeat in its furnace.",
+    "major": "His hammer rings in a different pitch when he approaches the Vault.",
+    "sapper": "He can read the maker's marks on machines that predate the town.",
+    "runner": "It was sent to fetch a missing wrench and returned with a human tooth.",
+    "seer": "Repeats the last motions of a machinist who vanished beneath the shop.",
+    "assassin": "The little machine winds itself whenever the tide turns.",
+    "martyr": "He refuses to light a charge until every man in the Works has been counted.",
+    "mine": "The pressure gauge has no zero; the needle moves even when the fire is out."
+  },
+  "watch": {
+    "warlord": "His patrol book records the same midnight bell every night since the library opened.",
+    "captain": "Has never missed the changing of the watch, not even the night the bells fell silent.",
+    "colonel": "The inspector keeps a map of doors that the town refuses to acknowledge.",
+    "major": "He carries the church keys and knows which graves are empty.",
+    "sapper": "Cuts the watch's ironwork to a pattern found in the oldest cellar.",
+    "runner": "The boy lights his way with stolen matches and knows the streets beneath the streets.",
+    "seer": "She tends the lamps that burn outside the houses of the missing.",
+    "assassin": "The watch recovered it from a shuttered house; its trigger was set from within.",
+    "martyr": "The old iron post was uprooted from the quay after the tide began to sing.",
+    "mine": "Forged in the watch yard to bar the passages the town no longer speaks of."
+  }
+};
+  const SPECIALIST_LORE = {
+  "undertaker": "The parish burial register lists more names in his hand than graves in the churchyard.",
+  "falseColonel": "No veteran of the Wrenhaven post recognizes his face, but all remember his voice.",
+  "fieldMarshal": "His orders arrive sealed in the wax of a regiment that never came home.",
+  "livingMine": "The sign was painted on a thing that still dreams.",
+  "hollowMan": "His coat is full of sea air; the tailor remembers measuring a man.",
+  "executioner": "The town struck his profession from the records, but kept the key to his room.",
+  "locksmith": "He has found a keyway in the stone beneath the library.",
+  "lanternKeeper": "Her lamp was the only one still burning on the night the tide stood still.",
+  "gateWarden": "The watch's oldest gate has no hinges. He knows why.",
+  "standardBearer": "Carries a banner stitched with the names of those who did not return.",
+  "forlornHope": "The post remembers their name only in the roll of the missing.",
+  "lancer": "The shaft of the lance is carved from a pier that sank before the town was founded.",
+  "vedette": "Keeps watch where the harbor fog begins to speak.",
+  "colourGuard": "The cloth beneath the library's dust bears the colors of the old post.",
+  "levy": "A name taken from the town's emergency muster, written in a stranger's hand.",
+  "pioneerCharge": "A salvaged charge marked with the Society's final survey number.",
+  "signalPicket": "The signal book contains one flag that no vessel has ever flown."
+};
+  function unitLore(side, type, piece, expedition = party) {
+    if (side === 'enemy' || piece?.admitted) return BLURBS[type]?.enemy || '';
+    if (piece?.specialist && SPECIALIST_LORE[piece.specialist]) return SPECIALIST_LORE[piece.specialist];
+    if (type === 'mine' && expedition === 'watch') {
+      if (piece?.quirks?.includes('dropGrate')) return 'An iron grate from the watch yard, its teeth cut to an old cellar pattern.';
+      if (piece?.quirks?.includes('bellSnare')) return 'A snare wound with bell wire from the patrol that never returned.';
+    }
+    return CALLING_LORE[expedition]?.[type] || BLURBS[type]?.player || '';
+  }
+  // The ordinary step and rank comparison are taught once in How to play.
+  // The full dynamic rules remain authoritative; cards name only the exceptions.
+  function unitKeywords(side, type, mods, quirks) {
+    const lines = rules(side, type, mods, []).filter(x =>
+      !/^Moves one square:|^Moves only as the rule below says|^Beats (?:every rank|rank)|^Ties with a |^Wins against a \d|^Loses to a \d/.test(x) || /both sides win ties/.test(x));
+    const out = new Map();
+    for (const line of lines) {
+      let key;
+      if (/^Never moves/.test(line)) key = 'Immobile';
+      else if (/^If the horrors take it|^Take it and you win/.test(line)) key = 'Objective';
+      else if (/^Destroys any piece/.test(line)) key = 'Trap';
+      else if (/^Moves any distance/.test(line)) key = 'Runner';
+      else if (/^Moves one or two/.test(line)) key = 'Long stride';
+      else if (/^But .*attacks it first/.test(line)) key = 'Vulnerable';
+      else if (/^Attacking first, it destroys|^It cannot hurt/.test(line)) key = 'Assassin';
+      else if (/^Clears |^Your traps hold/.test(line)) key = 'Disarm';
+      else if (/^Whatever destroys/.test(line)) key = 'Martyr';
+      else if (/^A machine:|^An engine:|^No 1 can destroy/.test(line)) key = 'Engine';
+      else if (/^Can tunnel/.test(line)) key = 'Tunneling';
+      else if (/^Wins tied fights when another|^Loses tied fights to .*with another/.test(line)) key = 'Formation';
+      else if (/^Wins tied fights when it attacks beside/.test(line)) key = 'Pack tactics';
+      else if (/^Loses a tied fight .*Pincer/.test(line)) key = 'Pincer';
+      else if (/^The opposing Gilded Standard|^Loses ties, even|^Wins ties against/.test(line)) key = 'Gilded Standard';
+      else if (/^With the Planchette|^With the Annotated Catalogue|^Every attack of its|^Once a fight, if its attack|^Twice a fight, if its attack|^\d+ times a fight, if its attack|^Once a fight, shared by|^Twice a fight, shared by/.test(line)) key = 'Draw back';
+      else if (/^Ties with a /.test(line)) key = 'Ties';
+      else if (line.includes(':')) key = line.slice(0, line.indexOf(':'));
+      else key = 'Special rule';
+      if (!out.has(key)) out.set(key, []);
+      out.get(key).push(line);
+    }
+    // A special tie rule can be hidden inside the standard rank paragraph.
+    const MS = mods?.[side] || (side === 'player' ? STARTS[party]?.mods : {}) || {};
+    const MO = mods?.[side === 'player' ? 'enemy' : 'player'] || {};
+    const wins = m => m.tiesWin || (type === 'warlord' && m.warlordTies) || (type === 'captain' && m.captainTies);
+    if (Engine.INFO[type].mover && (wins(MS) || wins(MO)) && !MS.gildedStandard && !MO.gildedStandard)
+      out.set('Ties', [wins(MS) && wins(MO) ? 'Both sides win ties; equal ranks both fall.' : wins(MS) ? 'Wins tied fights against equal ranks.' : 'Loses tied fights against equal ranks.']);
+    return [...out].map(([name, descriptions]) => ({name, text: descriptions.join(' ')}));
+  }
 
   const FIRST = ['Ada', 'Silas', 'Harriet', 'Ezra', 'Mabel', 'Jonas', 'Wilhelmina', 'Amos', 'Clara', 'Thaddeus', 'Ruth',
     'Obed', 'Agnes', 'Cyrus', 'Lavinia', 'Elias', 'Hester', 'Rufus', 'Ida', 'Barnaby', 'Prudence', 'Horace', 'Winifred', 'Ambrose'];
@@ -445,7 +634,7 @@
       stack: { kind: 'add', line: n => `The Funeral Bell x${n}: up to ${n} extra steps per turn after friendly returns.` },
       works: 'Formations that can use extra moves.', against: 'Blocked routes and scattered pieces.',
       links: { with: ['breakthrough'], against: [] } },
-    red_catalogue: { name: 'The Red Catalogue', icon: 'r_red_catalogue', rarity: 'rare', floorMin: 3, price: 120,
+    red_catalogue: { name: 'The Red Catalogue of the Curator', lore: 'An accession book with one entry for every resident of Wrenhaven.', icon: 'r_red_catalogue', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['intel'], mods: { redCatalogue: 1 }, text: 'Every fourth horror revealed in combat banks an extra movement for a subsequent turn.',
       stack: { kind: 'add', line: n => `The Red Catalogue x${n}: bank ${n} extra moves every four horrors revealed in combat.` },
       works: 'Formations that can use extra moves.', against: 'Blocked routes and scattered pieces.',
@@ -467,7 +656,7 @@
       stack: { kind: 'add', line: n => `Martyr’s Testament x${n}: raise a fallen rank 1 after a qualifying win, up to ${n} times per turn.` },
       works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
       links: { with: ['u:martyr'], against: [] } },
-    hunting_ledger: { name: 'The Hunting Ledger', icon: 'r_hunting_ledger', rarity: 'rare', floorMin: 3, price: 120,
+    hunting_ledger: { name: 'The Hunting Ledger of the Ratcatcher', lore: 'Its last page lists a creature with no place in the town’s natural history.', icon: 'r_hunting_ledger', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['intel'], mods: { huntingLedger: 1 },
       text: 'The first friendly attack on a horror revealed in combat gains one combat rank.',
       stack: { kind: 'add', line: n => `The Hunting Ledger x${n}: gain ${n} ranks for the first friendly attack on a horror revealed in combat.` },
@@ -479,13 +668,13 @@
       stack: { kind: 'add', line: n => `A Familiar Face x${n}: gain ${n} ranks on the next attack against a revealed horror of the rank you last destroyed.` },
       works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
       links: { with: ['u:seer'], against: [] } },
-    anatomical_studies: { name: 'Anatomical Studies', icon: 'r_anatomical_studies', rarity: 'rare', floorMin: 3, price: 120,
+    anatomical_studies: { name: 'Dr. Fenwick’s Anatomical Studies', lore: 'The asylum’s plates show organs the surgeon could not name.', icon: 'r_anatomical_studies', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['intel'], mods: { anatomicalStudies: 1 },
       text: 'Assassins attack revealed horrors at one higher combat rank, in addition to their usual assassination rule.',
       stack: { kind: 'add', line: n => `Anatomical Studies x${n}: assassins gain ${n} attacking combat ranks against revealed horrors.` },
       works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
       links: { with: ['u:assassin'], against: [] } },
-    investigators_reward: { name: 'The Investigator’s Reward', icon: 'r_investigators_reward', rarity: 'rare', floorMin: 3, price: 120,
+    investigators_reward: { name: 'Inspector Hale’s Reward', lore: 'An unclaimed envelope from the watch’s oldest unsolved disappearance.', icon: 'r_investigators_reward', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['intel'], mods: { investigatorsReward: 1 },
       text: 'Defeating a horror that was already revealed before the attack grants 4 silver on victory.',
       stack: { kind: 'add', line: n => `The Investigator’s Reward x${n}: recover ${4 * n} silver on victory per previously revealed horror defeated by attacking.` },
@@ -515,7 +704,7 @@
       stack: { kind: 'add', line: n => `Rolling Advance x${n}: advance following movers after winning attacks, up to ${n} times per turn.` },
       works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
       links: { with: ['breakthrough'], against: [] } },
-    generals_whistle: { name: 'The General’s Whistle', icon: 'r_generals_whistle', rarity: 'rare', floorMin: 3, price: 120,
+    generals_whistle: { name: 'The General’s Whistle of Ashby', lore: 'The old post keeps its marching orders beside an empty display hook.', icon: 'r_generals_whistle', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['tempo'], mods: { generalsWhistle: 1 },
       text: 'Every third friendly attack win refreshes one spent Forward! use.',
       stack: { kind: 'add', line: n => `The General’s Whistle x${n}: every third attack win refreshes up to ${n} spent Forward! uses.` },
@@ -551,7 +740,7 @@
       stack: { kind: 'add', line: n => `The Final Muster x${n}: up to ${n} reserve arrivals per fight when your turn ends with three or fewer movers.` },
       works: 'A roster with spare movers on the bench.', against: 'An empty bench or a blocked back row.',
       links: { with: ['u:seer'], against: [] } },
-    letters_of_credit: { name: 'Letters of Credit', icon: 'r_letters_of_credit', rarity: 'rare', floorMin: 3, price: 120,
+    letters_of_credit: { name: 'Letters of Credit from the Harbor Bank', lore: 'Issued to a ship that has not been seen since the town’s first winter.', icon: 'r_letters_of_credit', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['tempo'], run: { lettersOfCredit: 1 },
       text: 'Every trader visit while held adds 2 silver to all future victories.',
       stack: { kind: 'add', line: n => `Letters of Credit x${n}: every trader visit adds ${2 * n} silver to future victories.` },
@@ -575,7 +764,7 @@
       stack: { kind: 'add', line: n => `The People’s Army x${n}: gain ${n} free adjacent steps per three deployed rank 1 or 2 pieces.` },
       works: 'Low-ranked formations and mobile infantry.', against: 'Lineups heavy on officers.',
       links: { with: ['u:runner', 'u:assassin'], against: [] } },
-    officers_commission: { name: 'Officer’s Commission', icon: 'r_officers_commission', rarity: 'rare', floorMin: 3, price: 120,
+    officers_commission: { name: 'Officer’s Commission of Colonel Whitlock', lore: 'A signature remains legible beneath forty years of sea stains.', icon: 'r_officers_commission', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['elite', 'tempo'], mods: { officersCommission: 1 },
       text: 'Each rank 6 piece that starts on the board adds one use of Forward! per fight.',
       stack: { kind: 'add', line: n => `Officer’s Commission x${n}: gain ${n} uses of Forward! per deployed rank 6.` },
@@ -593,44 +782,44 @@
       stack: { kind: 'add', line: n => `The Fourth Regiment x${n}: a rank 4 beside two friendly 4s revealed by combat fights ${n} ranks higher.` },
       works: 'Rank 4 formations and Rallying.', against: 'Enemies that split up a formation.',
       links: { with: ['u:major'], against: [] } },
-    engineers_union: { name: 'The Engineers’ Union', icon: 'r_engineers_union', rarity: 'rare', floorMin: 3, price: 120,
+    engineers_union: { name: 'The Engineers’ Union of Wrenhaven', lore: 'A brass membership token from the men who refused to dig the final shaft.', icon: 'r_engineers_union', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['engineer', 'fort'], mods: { engineersUnion: 1 },
       text: 'Each sapper that starts on the board adds one Fortify use per fight. A sapper can spend it to change terrain beside it instead of moving.',
       stack: { kind: 'add', line: n => `The Engineers’ Union x${n}: each sapper that starts on the board adds ${n} Fortify uses per fight.` },
       works: 'Sapper formations and Engineer’s Kit share the Fortify pool.', against: 'Small lineups with few sappers.',
       links: { with: ['u:sapper', 'engineers_kit', 'q:mason'], against: [] } },
-    iron_foundry: { name: 'The Iron Foundry', icon: 'r_iron_foundry', rarity: 'rare', floorMin: 3, price: 120,
+    iron_foundry: { name: 'The Iron Foundry of the Tide Engine', lore: 'A casting die from the Works, engraved with the shape of an unknown key.', icon: 'r_iron_foundry', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['trap', 'fort'], mods: { ironFoundry: 1 },
       text: 'For every three traps you set out, you may place one in the middle deployment rows. Forward traps start revealed.',
       stack: { kind: 'add', line: n => `The Iron Foundry x${n}: for every three traps you set out, you may place ${n} in the middle deployment rows. Forward traps start revealed.` },
       works: 'Trap-heavy lineups, Surveyor’s Pegs and Tripwire.', against: 'A small trap network cannot supply enough traps.',
       links: { with: ['u:mine', 'surveyors_pegs', 'tripwire'], against: [] } },
 
-    surveyors_pegs: { name: 'Surveyor’s Pegs', icon: 'r_surveyors_pegs', rarity: 'uncommon', price: 95, tags: ['fort', 'trap'],
+    surveyors_pegs: { name: 'Whitlock’s Surveyor’s Pegs', lore: 'Driven into the library’s foundations during the Society’s first survey.', icon: 'r_surveyors_pegs', rarity: 'uncommon', price: 95, tags: ['fort', 'trap'],
       text: 'During setup, place one of your fielded traps on an empty square in the middle rows. It starts face up.',
       mods: { forwardTraps: 1 },
       works: 'The Watch’s traps can guard the middle rows from the first turn.', against: 'Revealed traps can be avoided or cleared by sappers.',
       links: { with: ['p:watch', 'u:mine'], against: [] },
       stack: { kind: 'add', line: n => `Surveyor’s Pegs x${n}: place up to ${n} fielded traps in the middle rows. They start face up.` } },
-    spare_wick: { name: 'The Spare Wick', icon: 'r_spare_wick', rarity: 'common', price: 60, tags: ['attrition'],
+    spare_wick: { name: 'The Spare Wick of the Lamplighter', lore: 'Cut from the last lamp to burn on the harbor wall.', icon: 'r_spare_wick', rarity: 'common', price: 60, tags: ['attrition'],
       text: 'Recover 2 sanity after the first Unknown room you resolve on each floor.',
       run: { eventWick: 2 },
       works: 'Take an Unknown room when you have sanity to recover.', against: 'Floors where you skip Unknown rooms.',
       links: { with: [], against: [] },
       stack: { kind: 'add', line: n => `The Spare Wick x${n}: recover ${2 * n} sanity after the first Unknown room you resolve on each floor.` } },
-    duelists_purse: { name: 'Duelist’s Purse', icon: 'r_duelists_purse', rarity: 'uncommon', price: 90, tags: ['flank', 'attrition'],
+    duelists_purse: { name: 'Crane’s Duelist’s Purse', lore: 'The coins bear the faces of men who never returned from their duels.', icon: 'r_duelists_purse', rarity: 'uncommon', price: 90, tags: ['flank', 'attrition'],
       text: 'Earn 4 silver whenever one of your pieces attacks and defeats a higher printed rank without falling.',
       run: { duelPurse: 4 },
       works: 'Burglars and Giant-killers can bring down much higher ranks on attack.', against: 'Trades and defending victories pay no bounty.',
       links: { with: ['u:assassin', 'q:slayer', 'silver_dagger'], against: [] },
       stack: { kind: 'add', line: n => `Duelist’s Purse x${n}: earn ${4 * n} silver whenever one of your pieces attacks and defeats a higher printed rank without falling.` } },
-    counterseal: { name: 'The Counterseal', icon: 'r_counterseal', rarity: 'rare', price: 120, floorMin: 2, tags: ['attrition'],
+    counterseal: { name: 'The Counterseal of St. Wren’s Parish', lore: 'The church register records its impression a century before the seal was made.', icon: 'r_counterseal', rarity: 'rare', price: 120, floorMin: 2, tags: ['attrition'],
       text: 'At each trader, recover 3 sanity after buying your first relic.',
       run: { relicPurchaseHeal: 3 },
       works: 'Spend silver earned from Duelist’s Purse on a relic when you need sanity.', against: 'A visit where you buy only provisions.',
       links: { with: ['duelists_purse'], against: [] },
       stack: { kind: 'add', line: n => `The Counterseal x${n}: recover ${3 * n} sanity after your first relic purchase at each trader.` } },
-    mercy_ledger: { name: 'Mercy Ledger', icon: 'r_mercy_ledger', rarity: 'rare', price: 125, floorMin: 2, tags: ['probe', 'attrition'],
+    mercy_ledger: { name: 'Sister Hester’s Mercy Ledger', lore: 'The names of the pardoned appear in a different hand each morning.', icon: 'r_mercy_ledger', rarity: 'rare', price: 125, floorMin: 2, tags: ['probe', 'attrition'],
       text: 'Recover 2 sanity the first time one of your pieces draws back from an attack each fight.',
       run: { retreatHeal: 2 },
       works: 'Seers, Wary pieces and the Bull’s-eye Lantern can all draw back from a losing attack.', against: 'No Retreat prevents the draw-back and the recovery.',
@@ -642,7 +831,7 @@
       works: 'The Twin Glass adds another rank. A Veteran can fight above the usual rank seven.', against: 'Overrides the Flanders Medal, Pincer, Steady, Rally and the Grand Army’s formation.',
       links: { with: ['twin_glass', 'u:warlord'], against: ['iron_resolve', 'pincer', 'q:steady', 'q:rally', 'p:grandarmy'] },
       stack: { kind: 'add', line: n => `The Gilded Standard x${n}: your movers fight ${n} ranks higher. The horrors win every tie and override your tie-winning rules.` } },
-    field_baton: { name: 'The Field Baton', icon: 'r_field_baton', rarity: 'legendary', price: 185, tags: ['elite', 'tempo'],
+    field_baton: { name: 'The Field Baton of Colonel Vane', lore: 'Recovered from the Grand Army post’s locked display case; it is warm to the touch.', icon: 'r_field_baton', rarity: 'legendary', price: 185, tags: ['elite', 'tempo'],
       text: 'When one of your roster pieces captures the Volume, it earns a promotion.',
       run: { capturePromote: 1 },
       works: 'A Terrier can reach the Volume from far away when a lane opens.', against: 'Summoned pieces and pieces at the top of their rank line cannot be promoted.',
@@ -1963,7 +2152,7 @@
       text: 'The town ratcatcher, his trapper and his dogs, who have cleared every cellar in Wrenhaven but this one.',
       names: { warlord: 'Mastiff', captain: 'Ratcatcher', colonel: 'Dog Warden', major: 'Gamekeeper', sapper: 'Trapper', runner: 'Terrier', seer: 'Canary', assassin: 'Poisoner', martyr: 'Mad Dog', mine: 'Gin Trap' },
       animals: ['warlord', 'runner', 'martyr'],
-      doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. 1s and 2s attack a flanked horror a rank higher; three around a horror drag it down. 15 set up; the rest come out as yours fall. At 12 dogs, up to three share a square; an attack kills only the top. At 16, five. The Whistle can pile them.' },
+      doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. 1s and 2s attack a flanked horror a rank higher; three around a horror drag it down. 13 set up; the rest come out as yours fall. At 12 dogs, up to three share a square; an attack kills only the top. At 16, five. The Whistle can pile them.' },
       signature: { id: 'whistle', name: 'The Whistle', key: 'G', text: 'Once a fight, instead of moving: every dog steps toward a square. They learn which are dogs.' },
       track: { name: 'Litters', text: 'After each master, a Terrier per 3 dogs. New 1s and 2s bring an ability.' },
       mods: { pack: ['warlord', 'runner', 'martyr'], underdogs: true, whistle: true , mob: true}, run: { litters: true, follows: 3, runts: true , underfoot: 0.5},
@@ -3017,7 +3206,7 @@
   }
 
   return {
-    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,

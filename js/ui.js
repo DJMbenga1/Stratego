@@ -286,7 +286,7 @@
     }
     return ab.slice(0, 3).map(q => `<span class="badge-mini">${spr(quirkIcon(q), '', '')}</span>`).join('');
   };
-  const quirkChips = qs => quirkGroups(qs).map(o => `<span class="quirk ${C.QUIRKS[o.q].curse ? 'curse' : ''}">${esc(C.QUIRKS[o.q].name)}${countPlq(o.eff, o.held, 'in')}</span>`).join('');
+  const quirkChips = qs => quirkGroups(qs).map(quirkWord).join('');
   const mad = () => !!(run && run.mode === 'run' && run.sanity <= 0);
   const deduceMode = () => mad() ? 'off' : settings.deduce;
   // How long the game's motion takes, as a share of full (0: none, the result at once).
@@ -2328,10 +2328,8 @@
   /* ---------- The Army tab: the party, rank by rank, and its relics ---------- */
   const armyView = () => ui.armyView ||= { filter: 'all', compare: false, units: [], scroll: 0 };
   function armyAbilities(u, details) {
-    const abilities = quirkGroups(u.quirks);
-    if (!abilities.length && details) return '<p class="muted">No abilities</p>';
-    const lines = abilities.map(o => details ? `<li><b>${esc(quirkName(o))}</b><br>${esc(quirkText(o.q, o.eff))}</li>` : esc(quirkName(o)));
-    return details ? `<ul class="rules">${lines.join('')}</ul>` : lines.join(' · ');
+    const learned = quirkChips(u.quirks);
+    return details ? loreLine(u.admitted ? 'enemy' : 'player', u.type, u) + rulesList(u.admitted ? 'enemy' : 'player', u.type) + learned : learned;
   }
   function armyComparison(units, status) {
     const slot = u => `<section class="army-compare-unit"><h4>${esc(Run.roleName(u))} <span class="muted">${esc(rankOf(u.type))}</span></h4>
@@ -2377,7 +2375,7 @@
     }
     const groups = Array.from(sorted, ([t, us]) => {
       return `<section class="box army-type"><div class="insp-head"><span class="tile you">${unitSpr('player', t)}</span><div><h3>${esc(nm('player', t))} <span class="rank-tag">${esc(rankOf(t))}</span></h3><span class="muted">${us.length} in your party</span></div></div>
-        <ul class="rules">${C.rules('player', t, g ? g.mods : undefined).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        ${loreLine('player', t)}${rulesList('player', t)}
         <div class="army-units">${us.map(u => {
           const selected = view.units.includes(u.uid), tag = view.compare ? 'button' : 'div';
           const attrs = view.compare ? `type="button" data-act="army-compare-unit" data-id="${u.uid}" aria-pressed="${selected}"` : 'tabindex="0"';
@@ -2387,7 +2385,7 @@
             ${abilities ? `<span class="q-line">${abilities}</span>` : ''}</span></${tag}>`;
         }).join('')}</div></section>`;
     }).join('');
-    const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3><p>${esc(r.text)}</p>${relicHeld(id)}${relicNotes(id)}</article>`; }).join('')
+    const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3>${relicLore(r)}<p>${esc(r.text)}</p>${relicHeld(id)}${relicNotes(id)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     const compare = view.units.map(id => run.army.find(u => u.uid === id)).filter(Boolean);
     const where = (ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map').toLowerCase();
@@ -3377,7 +3375,7 @@
     const roles = list => list.map(u => u.type).filter((t, i, a) => a.indexOf(t) === i).map(t => { const n = list.filter(u => u.type === t).length; return role(t) + (n > 1 ? ` ×${n}` : ''); }).join(', ');
     const fallen = s.fallen.length ? `<p><b class="bad">Lost for good:</b> ${roles(s.fallen)}</p>` : '';
     const wounded = s.won && s.wounded && s.wounded.length ? `<p><b class="amb">Fell, and will be back for the next fight:</b> ${roles(s.wounded)}</p>` : '';
-    const quirks = (s.quirks.length ? `<p><b class="amb">Veterans:</b> ${s.quirks.map(q => `${cap1(role(q.type))} learned <span class="quirk">${esc(C.QUIRKS[q.quirk].name)}</span> <span class="muted">${esc(C.QUIRKS[q.quirk].text)}</span>`).join(', ')}</p>` : '')
+    const quirks = (s.quirks.length ? `<p><b class="amb">Veterans:</b> ${s.quirks.map(q => `${cap1(role(q.type))} learned ${abilityWord(C.QUIRKS[q.quirk].name, C.QUIRKS[q.quirk].text)}`).join(', ')}</p>` : '')
       + (s.promoted ? `<p><b class="good">Field promotion:</b> ${s.promoted.map(x => `${cap1(role(x.from))} is now a ${esc(pl('player', x.to))}`).join(', ')}${esc(Run.changedText({ changed: [].concat(...s.promoted.map(x => x.changed || [])) }))}</p>` : '')
       + (s.find ? `<p><b class="good">A find:</b> ${esc(s.find)}</p>` : '')
       + (s.dug && s.dug.length ? `<p><b class="good">Dug from the walls:</b> ${esc(s.dug.join(', '))}</p>` : '')
@@ -3443,10 +3441,9 @@
     }
     // What the horrors know of it by a rule, and why (s.factWhy, s.zones).
     for (const t of ruleKnown('enemy', p)) facts.push('The horrors know: ' + t);
-    const g0 = game();
-    for (const t of drawBackFacts(g0, p)) facts.push(t);
-    if (p.moveOnce) facts.push(p.type === 'mine' && game() && game().mods.player.walkingWards ? 'It moves as a runner does, as often as you like, and never attacks (Walking Wards).'
-      : p.type === 'mine' && game() && game().mods.player.wardsMove ? 'It can step one square at a time, as often as you like (Chalk in the Pocket).' : 'It can step one square, once, this fight.');
+    // Live charges are shown separately from the named draw-back rule.
+    if (p.withdraws > 0) facts.push(`Draw-backs remaining: ${p.withdraws}.`);
+    if (p.moveOnce && p.type === 'mine' && !Engine.trapsWalk(g.mods.player)) facts.push(`Trap moves remaining: ${p.moveOnce}.`);
     return facts;
   }
   /* What `obs` knows of piece p by a rule (Engine.learn and trade): each fact with its reason (s.factWhy) and each
@@ -3474,9 +3471,22 @@
     const total = (u ? u.kills : 0) + (p ? p.kills || 0 : 0);
     return `${total ? `${total} kill${total > 1 ? 's' : ''}` : 'No kills yet'}${p && p.kills ? ` (${p.kills} this fight)` : ''}`;
   };
-  // A piece's abilities, one line an ability: copies grouped ("Steady x2"), the line its count reads (docs/STACKING.md 10).
-  const quirkLines = qs => qs && qs.length ? `<p class="q-list">${quirkGroups(qs).map(o => { const Q = C.QUIRKS[o.q]; return `<span class="quirk ${Q.curse ? 'curse' : 'tier' + (Q.tier || 1)}" title="${esc((Q.curse ? 'A curse' : C.TIER_NAME[Q.tier || 1] + ' ability') + (o.eff > 1 ? `. Learned ${o.held === 1 ? 'once' : o.held + ' times'}${o.eff > o.held ? `; the Copying Press counts it as ${o.eff}` : ''}.` : ''))}">${esc(Q.name)}${countPlq(o.eff, o.held, 'in')}</span> <span class="muted">${esc(quirkText(o.q, o.eff))}${o.eff > o.held ? ` (Learned ${o.held === 1 ? 'once' : o.held + ' times'}; the Copying Press counts it as ${o.eff}.)` : ''}</span>`; }).join('<br>')}</p>` : '';
-  const rulesList = (side, t, quirks) => `<ul class="rules">${C.rules(side, t, game() ? game().mods : undefined, quirks).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  // Keywords carry a single explanation, on demand; counts are the effective stack.
+  function abilityWord(name, description, cls = '', suffix = '') {
+    return `<span class="ability-key quirk ${cls}" role="button" tabindex="0" data-ability="${esc(description)}" data-ability-name="${esc(name)}" aria-label="${esc(name + ': ' + description)}">${esc(name)}${suffix}</span>`;
+  }
+  function quirkWord(o) {
+    const Q = C.QUIRKS[o.q];
+    const detail = quirkText(o.q, o.eff) + (o.eff > o.held ? ` (Learned ${o.held} · Copying Press: ${o.eff} effective.)` : '');
+    return abilityWord(Q.name, detail, Q.curse ? 'curse' : 'tier' + (Q.tier || 1), countPlq(o.eff, o.held, 'in'));
+  }
+  const quirkLines = qs => qs?.length ? `<div class="q-list">${quirkGroups(qs).map(quirkWord).join('')}</div>` : '';
+  const loreLine = (side, t, p) => { const lore = C.unitLore(side, t, p); return lore ? `<p class="unit-lore">${esc(lore)}</p>` : ''; };
+  const rulesList = (side, t, quirks) => {
+    const keys = C.unitKeywords(side, t, game() ? game().mods : undefined, quirks);
+    return keys.length ? `<div class="q-list intrinsic-keys">${keys.map(k => abilityWord(k.name, k.text, 'intrinsic')).join('')}</div>` : '';
+  };
+  const relicLore = r => r?.lore ? `<p class="unit-lore">${esc(r.lore)}</p>` : '';
   const candsHtml = b => `<div class="cands">${b.cands.map(t => `<span class="cand">${unitSpr('enemy', t)}${esc(pl('enemy', t))} <b>${C.MARKS.enemy[t]}</b></span>`).join('')}</div>`;
 
   // The Eye in the Wall, as this fight has it: watching you (or shut by the Hand Mirror), or turned on the horrors
@@ -3525,7 +3535,7 @@
     return `<h2 id="fight-inspector-heading">${esc(pl('enemy', t))}</h2>
       <p>${INFO[t].mover ? `Rank ${INFO[t].rank} · ` : ''}${count} ${lineup ? 'expected' : 'standing'}${fallen ? ` · ${fallen} fallen` : ''}</p>
       ${lineup ? '' : `${named ? `<ul class="foe-found-list" aria-label="Found horrors">${named}</ul>` : ''}${unknown ? `<p>${unknown} unfound</p>` : ''}`}
-      ${rulesList('enemy', t)}${typeRuled(t)}`;
+      ${loreLine('enemy', t)}${rulesList('enemy', t)}${typeRuled(t)}`;
   }
   function renderRoster(side) {
     const g = game(), you = side === 'player', over = g.phase === 'over', R = ROSTER[side];
@@ -3592,7 +3602,6 @@
   const sparkles = rarity => rarity === 'rare' || rarity === 'legendary'
     ? SPARKS.slice(0, rarity === 'legendary' ? 6 : 3).map(([x, y], i) => `<span class="spark" aria-hidden="true" style="left:${x}%;top:${y}%;animation-delay:${-i * 0.37 - (x % 5) * 0.11}s"></span>`).join('') : '';
   // A role's rules on a card, without the "Rank 6." the art's corner and the title already show.
-  const cardRules = t => C.rulesLine('player', t).replace(/^Rank \d+\. /, '');
   // A piece's art with its rank in the corner, as on the board.
   const rankedArt = (type, p) => `${p ? pieceSpr('player', p) : unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank">${INFO[type].rank}</span>` : ''}`;
   /* One card. A card with choices (Teach's two abilities, a promotion's callings, the Works' refits) has a button
@@ -3604,11 +3613,12 @@
     if (o.kind === 'unit') {
       art = rankedArt(o.type, o);
       title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${rankOf(o.type)})` : pieceLabel('player', o);
-      text = cardRules(o.type);
+      text = '';
+      extra = loreLine('player', o.type, o) + rulesList('player', o.type);
       const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
       rarity = o.rarity || (q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
       head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
-      if (o.quirks && o.quirks.length) extra = quirkLines(o.quirks);
+      if (o.quirks && o.quirks.length) extra += quirkLines(o.quirks);
     }
     else if (o.kind === 'relic' && o.evolution) {
       const base = C.RELICS[C.RELICS[o.choices[0].id].evolution];
@@ -3623,17 +3633,17 @@
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
       head = rarity ? cardHead('relic', rarity) : cardHead('provision');
-      if (!sold) extra = relicOffered(o.id) + relicNotes(o.id);
+      extra = relicLore(r);
+      if (!sold) extra += relicOffered(o.id) + relicNotes(o.id);
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
     }
     else if (o.kind === 'teach' && o.targeted) {
       art = spr('i_teach', '', '+'); title = o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade');
-      extra = quirkLines([...new Set(o.choices.map(c => c.q))]);
       choices = o.choices.map((c, i) => {
         const soldier = run.army.find(x => x.uid === c.uid);
         const place = (run.lineup || []).includes(c.uid) ? 'fielded' : 'reserve';
         return { i, label: soldier ? `${Run.roleName(soldier)} (${place}, ${kills(soldier)}) · ${C.QUIRKS[c.q].name}` : 'Gone',
-          why: Run.offerWhy(run, o, i) };
+          why: Run.offerWhy(run, o, i), ability: C.QUIRKS[c.q].text };
       });
     }
     else if (o.kind === 'refit' && o.choices) {
@@ -3653,26 +3663,26 @@
       const to = o.what === 'rank' ? C.PROMOTE[u.type] : u.type;
       art = rankedArt(to); title = o.what === 'rank' ? `${pl('player', u.type)} to ${pl('player', to)}` : `${o.what === 'armour' ? 'Armour' : 'Gears'}: ${pl('player', u.type)}`;
       head = cardHead('upgrade', null, '3 parts');
-      text = o.what === 'rank' ? cardRules(to) : o.what === 'armour' ? 'Wins tied fights.' : 'Moves two squares at a time.';
+      if (o.what === 'rank') extra = loreLine('player', to) + rulesList('player', to);
+      else extra = abilityWord(o.what === 'armour' ? 'Armour' : 'Gears', o.what === 'armour' ? 'Wins tied fights.' : 'Moves two squares at a time.');
     }
     else if (o.kind === 'teach') {
       // Teach: the card names the piece; each button is one ability it may learn.
       art = badgeArt(u.type, 'i_teach'); title = `Teach: ${pl('player', u.type)}`; head = cardHead('upgrade');
       const qs = (o.choices || [{ q: o.q }]).map(c => c.q);
-      extra = quirkLines(qs);
-      choices = qs.map((q, i) => ({ i, label: C.QUIRKS[q].name, why: Run.offerWhy(run, o, i) }));
+      choices = qs.map((q, i) => ({ i, label: C.QUIRKS[q].name, why: Run.offerWhy(run, o, i), ability: C.QUIRKS[q].text }));
     }
     else if (o.kind === 'retrain') {
       const to = C.RETRAIN[u.type];
-      art = badgeArt(to, 'i_retrain'); title = `${pl('player', u.type)} to ${pl('player', to)}`; head = cardHead('upgrade', null, 'Retrain'); text = cardRules(to);
+      art = badgeArt(to, 'i_retrain'); title = `${pl('player', u.type)} to ${pl('player', to)}`; head = cardHead('upgrade', null, 'Retrain'); extra = loreLine('player', to) + rulesList('player', to);
     }
     else {
       // A promotion: the next rank, or a calling; where two roles are above it, a button for each.
       const tos = o.choices ? o.choices.map(c => c.to) : [o.to || Run.promoteTargets(u, run)[0] || C.PROMOTE[u.type]].filter(Boolean);
       art = rankedArt(tos[0] || u.type); head = cardHead('upgrade', null, 'Promotion');
       title = tos.length > 1 ? `Promote: ${pl('player', u.type)}` : `${pl('player', u.type)} to ${pl('player', tos[0])}`;
-      text = tos.length > 1 ? '' : (tos[0] ? cardRules(tos[0]) : '');
-      if (tos.length > 1) { extra = `<ul class="callings">${tos.map(t => `<li><b>${esc(pl('player', t))}</b> ${esc(cardRules(t))}</li>`).join('')}</ul>`; choices = tos.map((t, i) => ({ i, label: pl('player', t), why: Run.offerWhy(run, o, i) })); }
+      if (tos.length === 1) extra = loreLine('player', tos[0]) + rulesList('player', tos[0]);
+      if (tos.length > 1) { extra = `<ul class="callings">${tos.map(t => `<li><b>${esc(pl('player', t))}</b> ${rulesList('player', t)}</li>`).join('')}</ul>`; choices = tos.map((t, i) => ({ i, label: pl('player', t), why: Run.offerWhy(run, o, i) })); }
     }
     const afford = price == null || run.silver >= price;
     const why = !sold && (Run.offerWhy(run, o) || (!afford && `Need ${price - run.silver} more silver`));
@@ -3681,7 +3691,7 @@
     const payment = price != null && !sold ? offerPrice(price) : '';
     const buttonName = text => esc(`${text} ${title}${price != null && !sold ? ` for ${price} silver` : ''}`);
     const btns = choices && !sold
-      ? `<div class="choices">${choices.map(c => `<button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${esc(c.label)}${payment}</button>`).join('')}</div>`
+      ? `<div class="choices">${choices.map(c => `<button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.ability ? `data-ability="${esc(c.ability)}" data-ability-name="${esc(c.label)}"` : ''} ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${esc(c.label)}${payment}</button>`).join('')}</div>`
       : `<button type="button" class="btn offer-action" data-act="${action}" data-id="${idx}" aria-label="${buttonName(label)}" ${sold || why ? 'disabled' : ''}>${label}${payment}</button>`;
     // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
     const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : 'plain';
@@ -4068,7 +4078,7 @@
     } else if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
       const held = run && Array.isArray(run.relics) ? C.relicCount(run.relics, modal.id) : 0, eff = held ? C.effCount(run.relics, modal.id) : 0;
-      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div><p>${esc(r.text)}</p>${relicHeld(modal.id)}${relicNotes(modal.id)}`;
+      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div>${relicLore(r)}<p>${esc(r.text)}</p>${relicHeld(modal.id)}${relicNotes(modal.id)}`;
     } else if (modal.kind === 'rif') {
       body = rulesBox();
     } else if (modal.kind === 'foe-rank') {
@@ -4222,7 +4232,7 @@
       if (u) {
         const qs = Run.studyChoices(run, u.uid);
         body = `<h2>Teach your ${esc(pl('player', u.type))}</h2>${cost}<div class="dismiss-who"><span class="tile you">${unitSpr('player', u.type)}</span><span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u) || 'No kills yet')}</span></span></div>
-          <p>It learns the one you choose, for good:</p><div class="roster">${qs.map(q => `<button type="button" class="unit-chip" data-act="study" data-id="${q}">${spr('i_teach', '', '?')}<span><span class="quirk tier${C.QUIRKS[q].tier || 1}">${esc(C.QUIRKS[q].name)}</span> <span class="muted">${esc(C.TIER_NAME[C.QUIRKS[q].tier || 1])}</span><br>${esc(C.QUIRKS[q].text)}</span></button>`).join('')}</div>
+          <p>It learns the one you choose, for good:</p><div class="roster">${qs.map(q => `<button type="button" class="unit-chip" data-act="study" data-id="${q}" data-ability="${esc(C.QUIRKS[q].text)}" data-ability-name="${esc(C.QUIRKS[q].name)}">${spr('i_teach', '', '?')}<span><span class="quirk tier${C.QUIRKS[q].tier || 1}">${esc(C.QUIRKS[q].name)}</span> <span class="muted">${esc(C.TIER_NAME[C.QUIRKS[q].tier || 1])}</span></span></button>`).join('')}</div>
           <div class="row"><button type="button" class="btn ghost" data-act="study-back">Someone else</button></div>`;
       } else {
         const list = run.army.slice().sort(byUnit);
@@ -4329,9 +4339,9 @@
   }
   const sideWord = (side, t, p) => (side === 'player' ? 'Yours' : 'A horror') + (INFO[t].mover ? ` · rank ${INFO[t].rank}` : ` · ${kindWord(t, side, p)}`);
   // A master's doctrine line, on the card of a horror kind it changes.
-  const typeRuled = t => { const g = game(); return g && C.doctrineTypes(g.mods.enemy).indexOf(t) >= 0 ? `<p class="thumb foe-rule"><b>✦ Theirs:</b> ${C.doctrineLines(g.mods.enemy).map(esc).join(' ')}</p>` : ''; };
+  const typeRuled = t => { const g = game(); return g && C.doctrineTypes(g.mods.enemy).includes(t) ? abilityWord('Master’s doctrine', C.doctrineLines(g.mods.enemy).join(' '), 'intrinsic') : ''; };
   function typeTip(side, t, extra, p) {
-    return tipHead(side === 'player' ? 'you' : 'foe', p ? pieceSpr(side, p) : unitSpr(side, t), esc(p ? pieceLabel(side, p) : pl(side, t)), sideWord(side, t, p)) + rulesList(side, t, p?.quirks) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
+    return tipHead(side === 'player' ? 'you' : 'foe', p ? pieceSpr(side, p) : unitSpr(side, t), esc(p ? pieceLabel(side, p) : pl(side, t)), sideWord(side, t, p)) + loreLine(side, t, p) + rulesList(side, t, p?.quirks) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
   }
   /* The one line a relic card adds to its rule: a Standing Order replaces the one you hold. What a relic works with
    * or against is left for the player to find out (owner, 1 Dec 2026); the data stays for the bot (relicWorth). */
@@ -4378,7 +4388,7 @@
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>', o);
-    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>` + relicOffered(o.id) + relicNotes(o.id); }
+    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `<p>${esc(r.text)}</p>` + relicOffered(o.id) + relicNotes(o.id); }
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
     if (!u) return '';
@@ -4415,7 +4425,7 @@
         if (b) belief = `<div class="tip-sub">What the horrors think it is</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0.005).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(nm('player', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
       }
       return tipHead('you', pieceSpr('player', p), 'Your ' + esc(pieceLabel('player', p)), `On ${where} · ${INFO[p.type].mover ? 'rank ' + INFO[p.type].rank : kindWord(p.type, 'player', p)}`)
-        + rulesList('player', p.type, p.quirks) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type, p.quirks, p.admitted) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
+        + loreLine('player', p.type, u || p) + rulesList('player', p.type, p.quirks) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type, p.quirks, p.admitted) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
     }
     if (p.revealed || g.phase === 'over') return typeTip('enemy', p.type, `<ul class="facts"><li>${p.revealed ? 'Revealed' : 'Never revealed during the fight'}, on ${where}.</li></ul>${attackTip(p, null)}`);
     const mode = deduceMode(), b = playerBelief().pieces[p.id];
@@ -4489,7 +4499,7 @@
       notes = `<div class="tip-sub">Most likely squares</div>${odds.length ? `<ul class="tip-odds">${odds.slice(0, 8).map(([p, v]) => `<li>${sq([p.r, p.c])} <b>${pct(v)}</b></li>`).join('')}</ul>` : '<p>No square left for it.</p>'}`;
     } else if (mad() && settings.deduce !== 'off') notes = '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
     else notes = '';
-    return tipHead('foe hidden-kind', unitSpr('enemy', t), esc(pl('enemy', t)), 'A horror not found yet · ' + kindWord(t, 'enemy')) + rulesList('enemy', t) + typeRuled(t) + facts + notes;
+    return tipHead('foe hidden-kind', unitSpr('enemy', t), esc(pl('enemy', t)), 'A horror not found yet · ' + kindWord(t, 'enemy')) + loreLine('enemy', t) + rulesList('enemy', t) + typeRuled(t) + facts + notes;
   }
   /* The move's whole report, for the details-card slot: every sentence whole, the most important first. */
   function reportTip() {
@@ -4515,7 +4525,7 @@
     if (kind === 'act') return actTip(el, a, b);
     if (kind === 'note') return el.dataset.why ? `<p>${esc(el.dataset.why)}</p>` : '';
     // A relic in the bar: pointing at it says what it does (owner, 2 Dec 2026: on hover, not a click).
-    if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${esc(r.text)}</p>${relicHeld(a)}${relicNotes(a)}` : ''; }
+    if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `<p>${esc(r.text)}</p>${relicHeld(a)}${relicNotes(a)}` : ''; }
     return '';
   }
   /* A master's ordeal, pointed at (docs/ORDEALS.md 2.3): its plaque, its line, how it works and, in a fight, where it
@@ -4703,6 +4713,7 @@
     html ??= tipHtml(el);
     if (!html) return hideTip();
     const t = tipEl();
+    hideAbility();
     t.innerHTML = html; t.hidden = false;
     t.classList.toggle('side-foe', !!el.querySelector && (!!el.querySelector('.piece.foe') || el.matches('.pc.foe, .armycol.foe [data-tip]')));
     placeTip(t, el);
@@ -4710,6 +4721,7 @@
   }
   function hideTip() {
     clearTimeout(hoverTimer);
+    clearTimeout(tipLeave); hideAbility();
     tipFrom = null;
     markZone(null);
     const t = $('#tooltip');
@@ -4728,16 +4740,31 @@
     if (!el || (modal && !el.closest('#modal'))) return hideTip();
     showTip(el, tipFrom.src);
   }
+  let abilityFrom = null, tipLeave = 0;
+  function hideAbility() { const box = $('#ability-tooltip'); if (box) box.hidden = true; abilityFrom = null; }
+  function showAbility(el) {
+    if (!el?.dataset.ability) return;
+    let box = $('#ability-tooltip');
+    if (!box) { box = document.createElement('div'); box.id = 'ability-tooltip'; box.className = 'tooltip box paper'; box.setAttribute('role', 'tooltip'); document.body.append(box); }
+    box.innerHTML = `<b>${esc(el.dataset.abilityName || '')}</b><p>${esc(el.dataset.ability)}</p>`;
+    box.hidden = false; placeTip(box, el); abilityFrom = el;
+  }
   function bindTips() {
     document.addEventListener('mouseover', e => {
       if (!canHover) return;
+      clearTimeout(tipLeave);
+      const ability = e.target.closest('[data-ability]');
+      if (ability) { clearTimeout(hoverTimer); showAbility(ability); return; }
+      hideAbility();
+      if (e.target.closest('#tooltip')) { clearTimeout(hoverTimer); return; }
       const t = e.target.closest('[data-tip], .cell');
-      if (t === hoverEl) return;
+      if (t === hoverEl && tipFrom?.el === t) return;
       hoverEl = t;
       clearTimeout(hoverTimer);
-      if (!t) { if (tipFrom && tipFrom.src === 'hover') hideTip(); return; }
+      if (!t) { if (tipFrom && tipFrom.src === 'hover') tipLeave = setTimeout(hideTip, 350); return; }
       const open = tipFrom && tipFrom.src === 'hover';
-      hoverTimer = setTimeout(() => showTip(t, 'hover'), open ? 40 : 260);
+      // Give the pointer time to cross from a board square to its interactive detail card.
+      hoverTimer = setTimeout(() => showTip(t, 'hover'), open && $('#tooltip')?.querySelector('.ability-key') ? 350 : open ? 40 : 260);
     });
     document.addEventListener('mouseout', e => {
       if (e.relatedTarget) return;
@@ -4745,6 +4772,9 @@
       if (tipFrom && tipFrom.src === 'hover') hideTip(); else clearTimeout(hoverTimer);
     });
     document.addEventListener('focusin', e => {
+      const ability = e.target.closest('[data-ability]');
+      if (ability) { showAbility(ability); return; }
+      hideAbility();
       const armyUnit = e.target.closest('.army-view [data-unit]');
       if (armyUnit) armyView().control = armyUnit.dataset.unit;
       if (e.target.matches('.board:focus-visible') && boardShown() && !inLineup()) {
@@ -4757,9 +4787,14 @@
       if (t && e.target.matches(':focus-visible')) showTip(t, 'focus');
       else if (tipFrom && (tipFrom.src === 'focus' || tipFrom.src === 'cursor')) hideTip();   // Tab moved on from the board or a row
     });
-    document.addEventListener('focusout', e => { if (!e.relatedTarget && tipFrom && tipFrom.src === 'focus') hideTip(); });
+    document.addEventListener('focusout', e => { if (e.target.closest('[data-ability]')) hideAbility(); if (!e.relatedTarget && tipFrom && tipFrom.src === 'focus') hideTip(); });
+    document.addEventListener('keydown', e => {
+      const key = e.target.closest?.('.ability-key');
+      if (key && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopImmediatePropagation(); if (abilityFrom === key) hideAbility(); else showAbility(key); }
+    }, true);
     document.addEventListener('scroll', () => {
-      if (!tipFrom) return;
+      hideAbility();
+      if (!tipFrom || (abilityFrom && abilityFrom.closest('#tooltip'))) return;
       if (tipFrom.src === 'cursor') queueCursorTip();
       else hideTip();
     }, { capture: true, passive: true });
@@ -5387,6 +5422,9 @@
       if (e.target.id === 'modal') return closeModal();   // a click outside a dialog closes it
       if (ui.notePad && !e.target.closest('#notepad')) { ui.notePad = null; return render(); }   // a click outside the pad only closes it
       if (tipFrom && tipFrom.src === 'pin' && !e.target.closest('.report')) hideTip();   // the report's list closes
+      const keyword = e.target.closest('.ability-key');
+      if (keyword) { e.preventDefault(); if (!canHover && abilityFrom === keyword) hideAbility(); else showAbility(keyword); return; }
+      hideAbility();
       if (tapTip(e)) return;
       const el = e.target.closest('[data-act]');
       if (!el || el.disabled) return;

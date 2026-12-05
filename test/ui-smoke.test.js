@@ -654,6 +654,12 @@ test('a large desktop roster can filter reserves, compare abilities and edit the
     const compared = page.locator('.army-compare-unit');
     assert.match(await compared.nth(0).innerText(), /Fleet/);
     assert.match(await compared.nth(1).innerText(), /Unshaken/);
+    const fleet = compared.nth(0).locator('[data-ability-name="Fleet"]');
+    assert.equal(await fleet.count(), 1);
+    assert.ok(await compared.nth(0).locator('.unit-lore').isVisible());
+    await fleet.hover();
+    assert.equal(await page.locator('#ability-tooltip').innerText(), 'Fleet\n' + C.QUIRKS.fleet.text);
+    assert.equal(await compared.count(), 2, 'inspecting an ability does not change the selection');
     await page.keyboard.press('Escape');
     assert.ok(await board.evaluate(el => el === document.activeElement));
     assert.equal(await board.getAttribute('aria-activedescendant'), cursor);
@@ -862,4 +868,22 @@ test('7×7 Arrange distinguishes reinforcements and keeps abilities visible on a
       await page.close();
     }
   } finally { await browser.close(); }
+});
+
+// Unit keywords keep the ordinary rules and learned descriptions off the face of recruit cards.
+test('unit lore and ability keywords are available without repeated rule paragraphs', () => {
+  const Engine = require('../js/engine.js');
+  for (const id of Object.keys(C.STARTS)) {
+    C.setParty(id);
+    for (const type of Object.keys(Engine.INFO)) {
+      assert.ok(C.unitLore('player', type), id + ':' + type);
+      assert.ok(C.unitLore('enemy', type), type);
+      const keys = C.unitKeywords('player', type);
+      assert.equal(new Set(keys.map(k => k.name)).size, keys.length);
+      assert.ok(keys.every(k => k.text && !k.text.startsWith('Moves one square:')));
+    }
+  }
+  C.setParty('grandarmy');
+  assert.ok(C.unitKeywords('player', 'runner').some(k => k.name === 'Runner'));
+  assert.ok(C.unitKeywords('player', 'sapper').some(k => k.name === 'Disarm'));
 });
