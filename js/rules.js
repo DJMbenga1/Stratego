@@ -1367,6 +1367,191 @@
       },
     });
 
+
+    // Relics: actual game events only. No reserve/return conflation, no hidden-rank guess as a fact.
+    const relicDist = (p, q) => Math.abs(p.r - q.r) + Math.abs(p.c - q.c);
+    const relicHidden = (s, side, at, radius) => s.pieces.filter(p => p.alive && p.owner !== side &&
+      !p.revealed && !p.mask && !p.piled && INFO[p.type]?.mover && relicDist(p, at) >= 1 && relicDist(p, at) <= radius)
+      .sort((a, b) => relicDist(a, at) - relicDist(b, at) || a.r - b.r || a.c - b.c);
+    const rankFact = (s, side, fx, candidates, at, ref) => {
+      for (const p of candidates) {
+        const high = INFO[p.type].rank >= at;
+        const out = high ? below(at) : kindsFrom(at);
+        if (!out.length || out.every(t => (s.facts[side]?.[p.id] || []).includes(t))) continue;
+        fx.learn(side, p.id, out, { cmp: { at, high, ...(ref ? { ref } : {}) } });
+        return { ids: [p.id], data: { high, at, square: [p.r, p.c] }, seen: 'owner' };
+      }
+      return null;
+    };
+    defineRule({
+      id: 'surveyorsChain', seen: 'owner',
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.piece, used = s.memo[side]?.surveyorsChain || 0;
+        if (s.phase !== 'battle' || ctx.side !== side || p?.owner === side || p?.type !== 'mine' ||
+            ctx.result !== 'attacker' || !ctx.killer?.alive || used >= Engine.copies(s.mods[side], 'surveyorsChain')) return;
+        const report = rankFact(s, side, fx, relicHidden(s, side, p, 1), 4);
+        if (!report) return;
+        fx.memo(side, 'surveyorsChain', used + 1);
+        return report;
+      } },
+    });
+    const lowRelicMover = p => p?.alive && INFO[p.type]?.mover && INFO[p.type].rank <= 2;
+    defineRule({
+      id: 'emptyCartridge', each: 'piece', seen: 'owner',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, old = s.memo[side]?.emptyCartridge || {};
+          if (s.phase !== 'battle' || p?.owner !== side || !INFO[p.type]?.mover || INFO[p.type].rank > 2 ||
+              ctx.cause === 'hymn' || (old.used || 0) >= Engine.copies(s.mods[side], 'emptyCartridge')) return;
+          const ready = s.moves[side] + (s.turn === side ? 1 : 0);
+          fx.memo(side, 'emptyCartridge', { ...old, used: (old.used || 0) + 1, charges: [...(old.charges || []), { dead: p.id, ready }] });
+          return { ids: [p.id], data: { kind: 'bank' } };
+        },
+        turnEnd(s, ctx, side, fx) {
+          const old = s.memo[side]?.emptyCartridge;
+          if (ctx.side === side && old) fx.memo(side, 'emptyCartridge', { ...old, charges: old.charges.filter(c => c.ready >= s.moves[side]) });
+        },
+      },
+    });
+    defineAction({
+      id: 'emptyCartridge', key: 'V', kind: 'free', held: m => !!m.emptyCartridge,
+      canUse(v, side) {
+        const old = v.memo[side]?.emptyCartridge;
+        const steps = old?.stepTurn === v.moves[side] ? old.steps : 0;
+        return myTurn(v, side) && !v.extra[side] && v.movedThisTurn[side].length === steps &&
+          steps < Engine.maxMoves(v, side) - 1 && (old?.charges || []).some(c => c.ready === v.moves[side]);
+      },
+      targets(v, side) {
+        const charges = (v.memo[side]?.emptyCartridge?.charges || []).filter(c => c.ready === v.moves[side]);
+        return mine(v, side).filter(p => lowRelicMover(p) && charges.some(c => c.dead !== p.id))
+          .flatMap(p => Engine.movesFor(v, p).filter(m => relicDist(p, m) === 1 && !m.attack && !m.burrow && !m.tunnel && !m.vault && !m.pile && !m.layTrap && !Engine.pieceAt(v, m.r, m.c) && !Engine.isLake(v, m.r, m.c) && (!Engine.poolAt(v, m.r, m.c) || Engine.poolAt(v, m.r, m.c).owner === side))
+          .map(m => ({ by: p.id, r: m.r, c: m.c })));
+      },
+      apply(s, side, t, fx) {
+        const old = s.memo[side].emptyCartridge, p = Engine.byId(s, t.by);
+        const i = old.charges.findIndex(c => c.ready === s.moves[side] && c.dead !== p.id);
+        if (i < 0) return false;
+        fx.memo(side, 'emptyCartridge', { ...old, stepTurn: s.moves[side], steps: (old.stepTurn === s.moves[side] ? old.steps : 0) + 1, charges: old.charges.filter((_, j) => j !== i) });
+        // Count this step against the engine's extra-move budget, while leaving the normal move available.
+        s.movedThisTurn[side].push(p.id);
+        fx.shift(p.id, t.r, t.c, 'emptyCartridge');
+        return { ids: [p.id], data: { kind: 'step' } };
+      },
+    });
+    defineRule({
+      id: 'secondMuster', seen: 'owner',
+      rises(s, p) { if (p.combatMark) p.combatMark.secondMuster = 0; },
+      on: {
+        reserveEntered(s, ctx, side, fx) {
+          if (ctx.side !== side || s.phase !== 'battle' || s.memo[side]?.secondMuster?.used) return;
+          const p = ctx.piece;
+          const choices = s.pieces.filter(q => q.alive && q.owner === side && q.id !== p.id &&
+            INFO[q.type]?.mover && relicDist(p, q) === 1).map(q => q.id);
+          fx.memo(side, 'secondMuster', { used: true, choices, expiresAfter: s.moves[side] + (s.turn === side && ctx.source !== 'finalMuster' ? 1 : 0) });
+          if (choices.length) return { ids: [p.id], data: { kind: 'ready' } };
+        },
+        attackResolved(s, ctx, side, fx) {
+          if (ctx.side === side && ctx.attacker.combatMark?.secondMuster)
+            fx.combatMark(ctx.attacker.id, { secondMuster: 0 });
+        },
+        turnEnd(s, ctx, side, fx) {
+          const old = s.memo[side]?.secondMuster;
+          if (ctx.side === side && old?.choices?.length && s.moves[side] > old.expiresAfter) fx.memo(side, 'secondMuster', { ...old, choices: [] });
+        },
+      },
+    });
+    defineAction({
+      id: 'secondMuster', key: 'V', kind: 'free', held: m => !!m.secondMuster,
+      canUse: (v, side) => myTurn(v, side) && !!v.memo[side]?.secondMuster?.choices?.length,
+      targets(v, side) { return mine(v, side).filter(p => INFO[p.type]?.mover && v.memo[side]?.secondMuster?.choices?.includes(p.id)).map(p => p.id); },
+      apply(s, side, id, fx) {
+        fx.combatMark(id, { secondMuster: Engine.copies(s.mods[side], 'secondMuster') });
+        fx.memo(side, 'secondMuster', { used: true, choices: [] });
+        return { ids: [id], data: { kind: 'chosen', rank: Engine.copies(s.mods[side], 'secondMuster') } };
+      },
+    });
+    defineRule({
+      id: 'tidePsalter', seen: 'owner',
+      rises(s, p) {
+        if (INFO[p.type]?.mover) p.combatMark = { ...p.combatMark, psalterReturned: p.fallCause !== 'hymn' };
+      },
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker;
+        if (ctx.side !== side || ctx.result !== 'attacker' || !p.combatMark?.psalterReturned ||
+            p.combatMark.psalterPaid || s.turned?.ids?.[ctx.defender.id]) return;
+        fx.combatMark(p.id, { psalterPaid: true });
+        return { ids: [p.id], data: { amount: 5 * Engine.copies(s.mods[side], 'tidePsalter') } };
+      } },
+    });
+    defineAction({
+      id: 'brokenSpring', key: 'V', kind: 'free', held: m => !!m.brokenSpring,
+      canUse: (v, side) => myTurn(v, side) && v.extra[side]?.armed && v.extra[side].src === 'steam',
+      targets(v, side) {
+        const p = Engine.byId(v, v.extra[side]?.lock?.only);
+        if (!p?.alive || p.owner !== side) return [];
+        return mine(v, side).filter(q => q.id !== p.id && Engine.isEngine(v.mods[side], q.type, q.quirks) &&
+          (q.steam || 0) < Engine.STEAM_FULL && relicDist(p, q) <= 1 + Engine.copies(v.mods[side], 'brokenSpring')).map(q => q.id);
+      },
+      apply(s, side, id, fx) {
+        const q = Engine.byId(s, id);
+        fx.steam(id, Math.min(Engine.STEAM_FULL, (q.steam || 0) + 1));
+        s.extra[side] = null;
+        s.passTurn = side;
+        return { ids: [id], data: { kind: 'transfer' } };
+      },
+    });
+    function takeChalk(s, p, side, fx) {
+      const marks = s.memo[side]?.watchChalk || [];
+      if (!p?.alive || p.piled || p.owner !== side || !INFO[p.type]?.mover || !marks.some(m => m.r === p.r && m.c === p.c)) return;
+      fx.memo(side, 'watchChalk', marks.filter(m => m.r !== p.r || m.c !== p.c));
+      fx.combatMark(p.id, { watchChalk: (p.combatMark?.watchChalk || 0) + Engine.copies(s.mods[side], 'watchChalk') });
+      return { ids: [p.id], data: { kind: 'claimed', rank: Engine.copies(s.mods[side], 'watchChalk') }, seen: 'owner' };
+    }
+    defineRule({
+      id: 'watchChalk', seen: 'owner', each: 'piece',
+      rises(s, p) { if (p.combatMark) p.combatMark.watchChalk = 0; },
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (s.phase !== 'battle' || p?.owner !== side || p.type !== 'mine' ||
+              ctx.side === side || ctx.result !== 'attacker' || !ctx.killer?.alive) return;
+          const old = s.memo[side]?.watchChalk || [];
+          fx.memo(side, 'watchChalk', [...old.filter(m => m.r !== p.r || m.c !== p.c), { r: p.r, c: p.c, expiresAfter: s.moves[side] + (s.turn === side ? 1 : 0) }]);
+          return { ids: [p.id], data: { kind: 'mark' } };
+        },
+        moved(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (p && ctx.from && (p.r !== ctx.from[0] || p.c !== ctx.from[1])) return takeChalk(s, p, side, fx);
+        },
+        entered(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
+        reserveEntered(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
+        attackResolved(s, ctx, side, fx) {
+          if (ctx.side === side && ctx.attacker.combatMark?.watchChalk) fx.combatMark(ctx.attacker.id, { watchChalk: 0 });
+        },
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side === side && s.memo[side]?.watchChalk?.length) {
+            const keep = s.memo[side].watchChalk.filter(m => m.expiresAfter != null && m.expiresAfter >= s.moves[side]);
+            fx.memo(side, 'watchChalk', keep.length ? keep : null);
+          }
+        },
+      },
+    });
+    defineRule({
+      id: 'unpostedLetter', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker, used = s.memo[side]?.unpostedLetter || 0;
+        if (ctx.side === side || ctx.result !== 'withdrew' || !p.revealed || p.mask ||
+            used >= Engine.copies(s.mods[side], 'unpostedLetter')) return;
+        const at = INFO[p.type].rank + 1;
+        if (at > 7) return;
+        const report = rankFact(s, side, fx, relicHidden(s, side, p, 2).filter(q => q.id !== p.id), at, p.type);
+        if (!report) return;
+        fx.memo(side, 'unpostedLetter', used + 1);
+        return report;
+      } },
+    });
+
     defineRule({
       id: 'funeralBell',
       on: {

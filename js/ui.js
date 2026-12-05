@@ -874,8 +874,11 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize'];
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize'];
   const SIG_HINT = {
+    emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
+    secondMuster: ['Choose a soldier beside the arriving reserve.'],
+    brokenSpring: ['Choose a nearby engine to receive one steam instead of the bonus move.'],
     specialistStep: ['Choose a specialist who has banked a step.', 'Choose a lit square for a free step.'],
     flywheel: ['Choose an engine with steam.', 'Choose a lit square for a free step.'],
     ruthlessPursuit: ['Choose a mover beside the horror that retreated.', 'Choose a lit square for a free step.'],
@@ -2785,7 +2788,8 @@
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         const wired = wire.has(r + ',' + c);
-        let inner = '';
+        const chalked = g.phase === 'battle' && (g.memo.player?.watchChalk || []).some(m => m.r === r && m.c === c);
+        let inner = chalked ? '<span class="watch-chalk-mark" title="Watchman’s Chalk: this square is marked." aria-hidden="true">×</span>' : '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
         if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${(g.burrow || []).length < 2 ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
@@ -2803,7 +2807,7 @@
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${pieceSpr(gh.side, gh)}</span>`;
         const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pieceLabel('player', p) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
         const key = p?.id === ui.slide?.id && ui.slide ? inner.replace(/--slide-delay:[^;"]+/, '') : inner;
-        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (wired ? ', live tripwire' : ''), inner, key });
+        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (wired ? ', live tripwire' : '') + (chalked ? ', marked by Watchman’s Chalk' : ''), inner, key });
       }
     }
     // Coordinates are engraved in the stone round the board.
@@ -3041,6 +3045,8 @@
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
       // An ordeal's marks (docs/ORDEALS.md D-art): the chalk "fights as" numeral, and the Frost's rime.
+      const extraRank = (p.combatMark?.secondMuster || 0) + (p.combatMark?.watchChalk || 0);
+      if (extraRank) badges += `<span class="relic-rank-mark" title="Bonus combat rank on next attack">+${extraRank}</span>`;
       const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type) + ordMarks(g, p);
       const strapped = p.admitted || p.committed;
       return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${pieceSpr(strapped ? 'enemy' : 'player', p)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
@@ -3182,6 +3188,7 @@
       for (const A of Object.values(Engine.ACTIONS)) {
         // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
         if (A.id === 'rite' || A.kind === 'deploy' || ((A.id === 'standDown' || A.id === 'stay') ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
+        if (['emptyCartridge', 'secondMuster', 'brokenSpring'].includes(A.id) && ui.sigMode !== A.id && !(myTurn && Engine.canAction(g, 'player', A.id))) continue;
         const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
         keys.push(key);
         if (A.id === 'forward') {
@@ -3662,7 +3669,7 @@
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
     }
     else if (o.kind === 'teach' && o.targeted) {
-      art = spr('i_teach', '', '+'); title = o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade');
+      art = spr('i_teach', '', '+'); title = o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
       choices = o.choices.map((c, i) => {
         const soldier = run.army.find(x => x.uid === c.uid);
         const place = (run.lineup || []).includes(c.uid) ? 'fielded' : 'reserve';
@@ -3746,7 +3753,7 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+    const head = p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
       p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
       ${p.draft || p.mixedReward ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}

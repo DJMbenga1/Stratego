@@ -384,3 +384,55 @@ test('the temperaments in the browser: Fight rules names the temperament with it
     }
   } finally { await browser.close(); }
 });
+
+
+test('rare Unknown rooms are gated independently and cannot repeat or enter the ordinary fallback', () => {
+  const run = Run.newRun({ seed: 31, start: 'kennel' });
+  run.act = 4;
+  run.pos = 'test-room';
+  const ids = C.EVENTS.filter(e => e.rare).map(e => e.id);
+  assert.equal(ids.length, 2);
+  assert.ok(run.army.filter(u => u.type === 'runner' || u.type === 'seer').length >= 2);
+  let hits = 0;
+  for (let seed = 1; seed <= 3000; seed++) {
+    run.rngState0 = seed;
+    const before = run.rngState;
+    const pool = Run.eventPool(run);
+    assert.ok(pool.length);
+    assert.equal(run.rngState, before);
+    assert.deepEqual(Run.eventPool(run), pool);
+    if (pool.some(e => e.rare)) { hits++; assert.ok(pool.every(e => e.rare)); }
+  }
+  assert.ok(hits >= 30 && hits <= 180, 'rare gate count: ' + hits);
+  run.act = 2;
+  assert.ok(Run.eventPool(run).every(e => !e.rare));
+  run.act = 4;
+  run.seenEvents = C.EVENTS.map(e => e.id);
+  for (let seed = 1; seed <= 100; seed++) {
+    run.rngState0 = seed;
+    assert.ok(Run.eventPool(run).every(e => !e.rare));
+  }
+});
+
+test('rare offers show their prices, charge once and award the advertised existing relic', () => {
+  for (const [event, relic, silver, sanity] of [
+    ['unclaimedDispatch', 'red_catalogue', 35, 8],
+    ['commissionLedger', 'officers_wager', 50, 6],
+  ]) {
+    const run = Run.newRun({ seed: 5, start: 'kennel' });
+    run.act = 4; run.screen = 'event'; run.pending = { id: event, outcome: null };
+    run.silver = 100; run.sanity = 20;
+    assert.ok(Run.eventOptions(run)[0].ok);
+    assert.ok(Run.eventChoose(run, 0));
+    assert.equal(run.silver, 100 - silver);
+    assert.equal(run.sanity, 20 - sanity);
+    assert.ok(run.relics.includes(relic));
+    assert.equal(Run.eventChoose(run, 0), null);
+    const other = Run.newRun({ seed: 5, start: 'kennel' });
+    other.act = 4; other.pending = { id: event, outcome: null }; other.silver = 0; other.sanity = 3;
+    assert.equal(Run.eventOptions(other)[0].ok, false);
+    assert.equal(Run.eventChoose(other, 0), null);
+    assert.ok(Run.eventChoose(other, 1));
+    assert.equal(other.sanity, 7);
+  }
+});
