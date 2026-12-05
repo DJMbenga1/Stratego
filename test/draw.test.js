@@ -474,7 +474,8 @@ test('the interface: the find screen, the shelf, the lines on every relic card, 
   // What a relic works with or against is the player's to find out (owner, 1 Dec 2026): no card prints it; a card
   // still says when taking it replaces a Standing Order.
   const card = ui.slice(ui.indexOf('function offerCard'), ui.indexOf('function offerOf'));
-  assert.match(card, /extra = relicOffered\(o\.id\) \+ relicNotes\(o\.id\)/);   // the doublers stage: a held relic's offer says what another copy makes
+  assert.match(card, /extra \+= relicOffered\(o\.id\) \+ relicNotes\(o\.id\)/);
+  assert.match(card, /extra = relicLore\(r\)/);   // the doublers stage: a held relic's offer says what another copy makes
   assert.doesNotMatch(ui, /Works with:|Works against:/);
   assert.doesNotMatch(card, /STRENGTH|unitStrength|weigh/);
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');
