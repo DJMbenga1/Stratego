@@ -1896,3 +1896,10 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 /* Contextual markers for active relic effects, not build hints. */
 .watch-chalk-mark { position:absolute; inset:auto 3px 2px auto; color:#f0d9a0; font-size:16px; line-height:1; pointer-events:none; z-index:3; }
 .relic-rank-mark { color:#f0d9a0; font-size:10px; font-weight:bold; }
+
+/* Compact map rules: full descriptions are available through ability inspection. */
+.map-rule-heading { color:var(--muted); font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin:9px 0 4px; }
+.master-rules .map-rule-chips { display:flex; flex-wrap:wrap; align-items:center; gap:5px; list-style:none; margin:0; padding:0; }
+.master-rules .map-rule-chip { display:inline-flex; align-items:center; gap:3px; margin:0; padding:0; min-width:0; max-width:100%; }
+.map-rule-chip .ability-key { white-space:normal; text-align:left; line-height:1.2; }
+.map-rule-chip .rep-icon .spr { width:20px; height:20px; }
