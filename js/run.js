@@ -2038,8 +2038,7 @@
       const last = (run.aiMemo && Array.isArray(run.aiMemo.tempers)) ? run.aiMemo.tempers : [];
       const unread = run.mode === 'run' && !!effects(run).mods.unreadable;
       const ids = Object.keys(C.TEMPERS).filter(t => skill >= (C.TEMPERS[t].minSkill || 0));
-      const preferred = run.mode === 'run' ? C.encounterTemper(f.name) : null;
-      const ws = ids.map(t => C.TEMPERS[t].w[act - 1] * (last.indexOf(t) >= 0 ? C.TEMPER_MEMO : 1) * (unread && t === 'searching' ? AI.ANSWERS.unreadable.searching : 1) * (t === preferred ? 1.5 : 1));
+      const ws = ids.map(t => C.TEMPERS[t].w[act - 1] * (last.indexOf(t) >= 0 ? C.TEMPER_MEMO : 1) * (unread && t === 'searching' ? AI.ANSWERS.unreadable.searching : 1));
       const rng = Engine.makeRng(Engine.hashOf(f.seed > 0 ? f.seed : 1, 'temper'));
       let total = 0;
       for (const w of ws) total += w;
@@ -2260,6 +2259,11 @@
     houseDrains(run, ev, ev, s0);
     grieve(run, ev);
     if (run.mode === 'run' && ev.side === 'player' && ev.attack) {
+      for (const entry of ev.fired.filter(e => e.rule === 'tidePsalter' && e.side === 'player')) {
+        const before = run.sanity;
+        sanity(run, entry.data.amount);
+        entry.data.amount = run.sanity - before;
+      }
       const f = run.fight, fx = effects(run).run;
       const reward = (rule, amount) => {
         if (amount > 0) ev.fired.push({ rule, side: 'player', ids: [ev.pieceId], data: { amount }, seen: 'owner' });
@@ -2293,6 +2297,14 @@
           oweCatalog(run, 'engineer', fx.salvagersPact * catalogThreshold(run, 'salvager', 1, 6));
         }
         if (ev.type === 'assassin' && targetRank > 1) {
+          if (fx.clerksCarbon && ev.attack.defWasRevealed) {
+            const old = run.clerksCarbon?.floor === run.act ? run.clerksCarbon.used : 0;
+            if (old < fx.clerksCarbon) {
+              run.clerksCarbon = { floor: run.act, used: old + 1 };
+              oweCatalog(run, 'clerk', 1);
+              reward('clerksCarbon', 1);
+            }
+          }
           if (fx.executionersContract) oweCatalog(run, 'assassin', fx.executionersContract * catalogThreshold(run, 'assassin', 1, 5));
           if (fx.gildedBlade) {
             run.bladeKills = (run.bladeKills || 0) + 1;
@@ -3421,7 +3433,13 @@
     }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
     if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
-    if (o.kind === 'teach') return teach(run, o.uid, o.q, o.targeted && o.advanced);
+    if (o.kind === 'teach') {
+      const cost = o.clerkCost || 0;
+      if (run.silver < cost) return null;
+      const text = teach(run, o.uid, o.q, o.targeted && o.advanced);
+      if (text && cost) silver(run, -cost);
+      return text;
+    }
     if (o.kind === 'retrain') { const p = retrain(run, o.uid); return p ? `Your ${C.label('player', p.from)} retrains as a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'refit') {
       if (refitWhy(run, o)) return null;
@@ -3463,6 +3481,7 @@
       }
     }
     if (o.kind === 'promote') return u ? promoteWhy(u, run, o.to != null ? o.to : undefined) : GONE;
+    if (o.kind === 'teach' && o.clerkCost && run.silver < o.clerkCost) return 'Needs ' + o.clerkCost + ' silver';
     if (o.kind === 'teach') return !u ? GONE : (C.QUIRKS[o.q] && (C.QUIRKS[o.q].tier || 1) > (o.targeted && o.advanced ? 3 : TEACH_MAX)) ? 'Teach gives common and uncommon abilities only' : gainWhy(u.type, u.quirks, o.q, abilityMultOf(run));
     if (o.kind === 'retrain') return retrainWhy(run, u);
     if (o.kind === 'refit') return refitWhy(run, o);
@@ -3492,11 +3511,20 @@
   function nextCatalogReward(run, pend) {
     const owed = run.catalogOwed;
     if (!owed) return false;
-    const kind = ['assassin', 'specialist', 'engineer', 'relic', 'market'].find(key => owed[key] > 0);
+    const kind = ['assassin', 'specialist', 'engineer', 'relic', 'market', 'clerk'].find(key => owed[key] > 0);
     if (!kind) return false;
     owed[kind]--;
     let options, title;
-    if (kind === 'assassin') {
+    if (kind === 'clerk') {
+      title = 'The Clerk’s Carbon';
+      const candidates = run.army.filter(u => !teachWhy(run, u));
+      const first = candidates.length ? drillPiece(run, candidates) : null;
+      const rest = candidates.filter(u => u !== first);
+      const second = rest.length ? drillPiece(run, rest) : null;
+      const choices = [first, second].filter(Boolean).flatMap(u => teachChoices(run, u).map(q => ({ uid: u.uid, q })));
+      if (!choices.length) return nextCatalogReward(run, pend);
+      options = [{ kind: 'teach', lane: 'drill', targeted: true, clerkCost: Math.ceil(C.TEACH_PRICE / 2), choices }];
+    } else if (kind === 'assassin') {
       options = recruitDraft(run, 'room', 'smugglers');
       if (!options.some(o => o.type === 'assassin')) options[0] = { ...newcomer(run, 'assassin', ABILITY_CHANCE.reward), kind: 'unit', lane: 'recruit' };
       title = 'The Executioner’s Contract';
@@ -3522,7 +3550,7 @@
       }
     }
     run.pending = { options, boss: pend.boss, elite: pend.elite, catalogTitle: title,
-      draft: kind === 'assassin' || kind === 'specialist' };
+      draft: kind === 'assassin' || kind === 'specialist' || kind === 'clerk', clerkTraining: kind === 'clerk' };
     return true;
   }
   function afterReward(run) {
@@ -4023,7 +4051,6 @@
   }
 
   /* ---------- Events ---------- */
-  // A separate deterministic gate preserves the ordinary event draw's RNG use.
   // At most one rare room per descent, and no rare room in the ordinary repeat pool.
   function eventPool(run) {
     const eligible = e => !e.when || e.when(run, R);

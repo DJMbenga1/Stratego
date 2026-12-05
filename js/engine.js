@@ -124,6 +124,7 @@
     redFuse: 0, blackPowder: 0,
     spearhead: 0, shieldWall: 0, killingField: 0, officersGuard: 0,
     funeralBell: 0, redCatalogue: 0, ruthlessPursuit: 0,
+    surveyorsChain: 0, emptyCartridge: 0, secondMuster: 0, tidePsalter: 0, brokenSpring: 0, watchChalk: 0, unpostedLetter: 0,
     lastWill: 0, martyrsTestament: 0, huntingLedger: 0, familiarFace: 0, anatomicalStudies: 0,
     investigatorsReward: 0, perfectReading: 0, bloodOnBayonet: 0, neverRelent: 0,
     rollingAdvance: 0, generalsWhistle: 0, theOpening: 0,
@@ -729,7 +730,7 @@
   // Rules that mark a piece for one fight (flag: { name, of(s, p) -> bool }, from public facts: The First Stitch's
   // unstruck officers); steadyOf gathers them on the piece's half and decide's stages read o.attFlags / o.defFlags.
   const FLAG_RULES = [];
-  const EVENTS = ['entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd'];
+  const EVENTS = ['reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
     if (RULES[rule.id]) throw new Error('Rule defined twice: ' + rule.id);
@@ -989,6 +990,7 @@
             used[key] = (used[key] || 0) + 1;
             ev.fired.push({ rule, side: a, ids: [id], data: { kind: c.reserveSource }, seen: 'all' });
             if (hollow && depth === 0) fire(s, 'entered', { side: a, piece: byId(s, id) }, depth + 1);
+            if (!hollow && depth === 0) fire(s, 'reserveEntered', { side: a, piece: byId(s, id) }, depth + 1);
           }
         } else {
           const id = enterPiece(s, a, b, c);
@@ -2509,7 +2511,7 @@
         })) n += copies(mods, 'officersGuard');
       }
       if (offense) {
-        n += mark?.lastWill || 0;
+        n += (mark?.lastWill || 0) + (mods.secondMuster ? mark?.secondMuster || 0 : 0) + (mods.watchChalk ? mark?.watchChalk || 0 : 0);
         const [r, c] = hyp.attAt || [p.r, p.c];
         if (mods.hasStandardBearer) for (const [dr, dc] of DIRS) {
           const ally = pieceAt(s, r + dr, c + dc);
@@ -3325,7 +3327,7 @@
       extra: { player: extraFor('player'), enemy: extraFor('enemy') },
       movedThisTurn: { player: ((s.movedThisTurn && s.movedThisTurn.player) || []).slice(), enemy: ((s.movedThisTurn && s.movedThisTurn.enemy) || []).slice() },
       // What the rules keep between events (Vengeance's avengers) and how many turns each side has played: public.
-      memo: { player: JSON.parse(JSON.stringify((s.memo && s.memo.player) || {})), enemy: JSON.parse(JSON.stringify((s.memo && s.memo.enemy) || {})) },
+      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) delete m.secondMuster; return [sd, m]; })),
       moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
       pools: (s.pools || []).map(p => ({ r: p.r, c: p.c, owner: p.owner, pieceId: p.pieceId || null, fresh: !!p.fresh })),
       burrow: (s.burrow || []).map(p => p.slice()),

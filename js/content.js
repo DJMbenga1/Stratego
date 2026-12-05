@@ -569,6 +569,38 @@
 
   /* ---------- Relics ---------- */
   const RELICS = {
+    surveyors_chain: { name: "Surveyor’s Chain", lore: "A chain whose links have been measured against the town’s oldest walls.", icon: 'r_surveyors_chain', rarity: 'uncommon', price: 85,
+      tags: ["intel","engineer"], mods: { surveyorsChain: 1 }, text: "Once per fight, clearing an enemy trap tells whether an adjacent hidden horror is rank 4 or higher. If none is beside it, the use is kept.",
+      stack: { kind: 'add', line: n => "Surveyor’s Chain (effective copies: " + n + "): One additional comparison per copy per fight." },
+      works: '', against: '', links: { with: [], against: [] } },
+    empty_cartridge_box: { name: "The Empty Cartridge Box", lore: "There is room for one more cartridge. There always has been.", icon: 'r_empty_cartridge_box', rarity: 'common', price: 55,
+      tags: ["tempo","swarm"], mods: { emptyCartridge: 1 }, text: "The first friendly rank 1 or 2 that falls each fight banks a free adjacent non-attacking step for a different friendly rank 1 or 2 on your next turn.",
+      stack: { kind: 'add', line: n => "The Empty Cartridge Box (effective copies: " + n + "): One additional qualifying fall per copy per fight." },
+      works: '', against: '', links: { with: [], against: [] } },
+    second_muster: { name: "The Second Muster", lore: "The first roll call counted the living. This one does not.", icon: 'r_second_muster', rarity: 'uncommon', price: 85,
+      tags: ["swarm","attrition"], mods: { secondMuster: 1 }, text: "When your first fresh reserve arrives each fight, choose an adjacent friendly mover. It gains one combat rank on its next attack.",
+      stack: { kind: 'add', line: n => "The Second Muster (effective copies: " + n + "): One additional combat rank per copy." },
+      works: '', against: '', links: { with: [], against: [] } },
+    clerks_carbon: { name: "The Clerk’s Carbon", lore: "A duplicate of a requisition that nobody remembers writing.", icon: 'r_clerks_carbon', rarity: 'rare', floorMin: 3, price: 120,
+      tags: ["intel","flank"], run: { clerksCarbon: 1 }, text: "Once per floor, a successful assassination of an already revealed higher-rank horror unlocks a bonus targeted training offer after victory for 23 silver (half the tutor’s usual fee, rounded up).",
+      stack: { kind: 'add', line: n => "The Clerk’s Carbon (effective copies: " + n + "): One additional qualifying assassination per copy per floor." },
+      works: '', against: '', links: { with: [], against: [] } },
+    tide_stained_psalter: { name: "Tide-stained Psalter", lore: "The prayers are written in the hands of those who have drowned.", icon: 'r_tide_stained_psalter', rarity: 'rare', floorMin: 3, price: 120,
+      tags: ["attrition"], mods: { tidePsalter: 1 }, text: "The first time each resurrected friendly mover wins an attack each fight, recover 5 sanity. Fresh reserves do not count.",
+      stack: { kind: 'add', line: n => "Tide-stained Psalter (effective copies: " + n + "): Recover 5 additional sanity per copy per qualifying soldier." },
+      works: '', against: '', links: { with: [], against: [] } },
+    broken_spring: { name: "The Broken Spring", lore: "It failed at the stroke of midnight and has been ticking ever since.", icon: 'r_broken_spring', rarity: 'uncommon', price: 85,
+      tags: ["engineer","tempo"], mods: { brokenSpring: 1 }, text: "Instead of using an earned full-steam bonus move, you may transfer one steam to another friendly engine within two squares.",
+      stack: { kind: 'add', line: n => "The Broken Spring (effective copies: " + n + "): Increase transfer range by one square per additional copy." },
+      works: '', against: '', links: { with: [], against: [] } },
+    watchmans_chalk: { name: "The Watchman’s Chalk", lore: "A white mark on a door was once enough to keep the night outside.", icon: 'r_watchmans_chalk', rarity: 'common', price: 55,
+      tags: ["fort","flank"], mods: { watchChalk: 1 }, text: "When an enemy clears your trap, mark its square until the end of your next turn. The first friendly mover entering that square gains one combat rank on its next attack.",
+      stack: { kind: 'add', line: n => "The Watchman’s Chalk (effective copies: " + n + "): One additional combat rank per copy." },
+      works: '', against: '', links: { with: [], against: [] } },
+    unposted_letter: { name: "The Unposted Letter", lore: "It is addressed to the man who will eventually read it.", icon: 'r_unposted_letter', rarity: 'uncommon', price: 85,
+      tags: ["intel"], mods: { unpostedLetter: 1 }, text: "Once per fight, when an enemy draws back from combat, learn whether another hidden horror within two squares outranks it. If no useful comparison is available, keep the use.",
+      stack: { kind: 'add', line: n => "The Unposted Letter (effective copies: " + n + "): One additional comparison per copy per fight." },
+      works: '', against: '', links: { with: [], against: [] } },
     red_fuse: { name: 'The Red Fuse', icon: 'r_red_fuse', rarity: 'rare', price: 0, evolution: 'silver_dagger',
       tags: ['tempo', 'flank'], mods: { redFuse: 1 },
       text: 'Dynamite evolution. After an assassination, the assassin may move once more, up to one time per effective Dynamite copy each fight.',
@@ -1705,27 +1737,6 @@
     { act: 6, name: 'Obadiah’s Wall', text: 'A man has grown into the wall here, and his lips are moving.', core: 'captain colonel sapper seer assassin' },
   ];
 
-  // A room's composition and its usual tactical temperament should tell the same story.
-  // These are biases, not fixed layouts; floor/skill gates and recent-temper memory still apply.
-  const ENCOUNTER_TEMPER = {
-    'The Lower Stacks': 'patient', 'The Long Tables': 'hungry',
-    'The Card Catalogue': 'patient', 'The East Wing': 'hungry',
-    'The Glue Pots': 'hungry', 'The Drying Hides': 'patient',
-    'The Paper Press': 'searching', 'The Finishing Room': 'hungry',
-    'The Flooded Aisle': 'hungry', 'The Hymn Board': 'cunning', 'The Vestry': 'searching',
-    'The Ossuary': 'searching', 'The Brine Seep': 'hungry', 'The Narrow Gallery': 'patient',
-    'The Bellows': 'hungry', 'The Gauge Room': 'cunning', 'The Grating': 'searching',
-    'The Ribbed Passage': 'hungry', 'The Mirror Pool': 'cunning', 'The Warm Silt': 'searching',
-    'The Curator’s Desk': 'patient', 'The Locked Case': 'patient',
-    'The Binder’s Bench': 'patient', 'The Order Book': 'cunning',
-    'The Choir Stalls': 'hungry', 'The Pulpit': 'cunning',
-    'The Roll of Members': 'searching', 'The Deep Gallery': 'patient',
-    'The Furnace With No Fire': 'hungry', 'The Great Valve': 'patient',
-    'The Lips of the Sleeper': 'hungry', 'Obadiah’s Wall': 'searching',
-  };
-  for (const enc of ENCOUNTERS.concat(ELITES)) enc.temper = ENCOUNTER_TEMPER[enc.name];
-  function encounterTemper(name) { return ENCOUNTER_TEMPER[name] || null; }
-
   /* The masters of the floors. Each brings an ordeal from its deck (below; the asleep twists it once had are retired:
    * docs/ORDEALS.md 1.4), fights by a doctrine, and most wake (docs/VARIETY.md item 2):
    * wake = { when, burst, twists[, doctrine] }. when: { kind: 'turn', n } (on that turn), { kind: 'moversLost', n,
@@ -2556,7 +2567,7 @@
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
-  const RULE_ICON = { flywheel: 'i_gear', redCatalogue: 'r_red_catalogue', ruthlessPursuit: 'r_ruthless_pursuit', peoplesArmy: 'r_peoples_army', lockstep: 'q_scavenger',
+  const RULE_ICON = { surveyorsChain: 'r_surveyors_chain', emptyCartridge: 'r_empty_cartridge_box', secondMuster: 'r_second_muster', clerksCarbon: 'r_clerks_carbon', tidePsalter: 'r_tide_stained_psalter', brokenSpring: 'r_broken_spring', watchChalk: 'r_watchmans_chalk', unpostedLetter: 'r_unposted_letter',  flywheel: 'i_gear', redCatalogue: 'r_red_catalogue', ruthlessPursuit: 'r_ruthless_pursuit', peoplesArmy: 'r_peoples_army', lockstep: 'q_scavenger',
     gildedStandard: 'r_gilded_standard',
     forwardTraps: 'r_surveyors_pegs', groundreader: 'q_groundreader', duelPurse: 'r_duelists_purse', retreatHeal: 'r_mercy_ledger', scavenger: 'q_scavenger',
     forward: 'act_forward', steel: 'act_steel', orders: 'act_orders',
@@ -2654,7 +2665,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'The Opening', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Consult the Catalogue', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Gilded Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
+  const RULE_NAMES = { surveyorsChain: "Surveyor’s Chain", emptyCartridge: "The Empty Cartridge Box", secondMuster: "The Second Muster", clerksCarbon: "The Clerk’s Carbon", tidePsalter: "Tide-stained Psalter", brokenSpring: "The Broken Spring", watchChalk: "The Watchman’s Chalk", unpostedLetter: "The Unposted Letter",  catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'The Opening', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Consult the Catalogue', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Gilded Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   for (const [id, rite] of Object.entries(RITES)) {
     RULE_NAMES[id] = rite.name;
@@ -2747,6 +2758,14 @@
     const nm = (g, id) => { const p = pc(g, id); return p ? short(p.owner, p.type) : 'piece'; };
     const whose = (side, observer) => (side === observer ? 'your' : 'their');
     return {
+      surveyorsChain: e => 'Surveyor’s Chain: ' + (e.data.high ? 'rank 4 or higher.' : 'below rank 4.'),
+      emptyCartridge: e => e.data.kind === 'bank' ? 'The Empty Cartridge Box: a free step is banked for the next turn.' : 'The Empty Cartridge Box: a soldier took a free step.',
+      secondMuster: e => e.data.kind === 'ready' ? 'The Second Muster: a reserve has arrived; choose a neighbouring soldier.' : 'The Second Muster: a soldier gains combat rank for its next attack.',
+      clerksCarbon: () => 'The Clerk’s Carbon: discounted training is owed after victory.',
+      tidePsalter: e => 'Tide-stained Psalter: restored ' + (e.data.amount || 0) + ' sanity.',
+      brokenSpring: () => 'The Broken Spring: one steam transferred instead of a bonus move.',
+      watchChalk: e => e.data.kind === 'mark' ? 'The Watchman’s Chalk: the cleared trap square is marked.' : 'The Watchman’s Chalk: a soldier gains combat rank for its next attack.',
+      unpostedLetter: e => 'The Unposted Letter: ' + (e.data.high ? 'the hidden horror outranks the withdrawn one.' : 'the hidden horror does not outrank the withdrawn one.'),
       redFuse: () => 'The Red Fuse: the assassin may move again.',
       blackPowder: () => 'The Black Powder: nearby assassins gain combat rank for their next attack.',
       specialistStep: () => 'A specialist took a free step.',
@@ -3310,7 +3329,7 @@
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
-    enemyArmy, swellArmy, encounterTemper, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
+    enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,

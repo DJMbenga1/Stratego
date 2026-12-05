@@ -138,3 +138,7 @@ The branch adds focused tests to the existing npm-test-listed test/tempers.test.
 2. Compare 8 expeditions × opening/early/mid/late lineup × normal/elite/master; run paired seeds on main and this branch. Record wins, turns, trigger activation and sanity, not just host strength.
 3. Implement the proposed encounter detachments and new relics one at a time only after the comparison. Use individual commits with tests. Check named specialists, quests and unusual events for interaction with the roster changes.
 4. Human test the opening through floor III with Grand Army, Dig and Burglars, then the other expeditions. Ask players what build they were pursuing without prompting them with a build name. If they cannot describe it, fix visibility and payoff before adding more content.
+
+
+## Owner-approved implementation scope
+Only the eight relics and the two rare rooms are implemented in this branch. Encounter temperament reweighting and new synergy hints were removed. No other audit proposals are approved. Clerk training costs 23 silver (45/2 rounded up); rare offers use the separate 3% eligible-room gate. All new relics use unique sprites and explicit effects; no combination recipes are added.

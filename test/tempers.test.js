@@ -386,23 +386,6 @@ test('the temperaments in the browser: Fight rules names the temperament with it
 });
 
 
-test('named encounters have valid tactical preferences without changing their core hosts', () => {
-  const names = new Set();
-  for (const enc of C.ENCOUNTERS.concat(C.ELITES)) {
-    assert.ok(!names.has(enc.name), enc.name);
-    names.add(enc.name);
-    assert.ok(C.TEMPERS[C.encounterTemper(enc.name)], enc.name);
-    for (const x of [0, 0.4, 0.99]) {
-      const host = C.enemyArmy(enc.act, C.ELITES.includes(enc) ? 'elite' : 'fight', enc, () => x, 16);
-      assert.equal(host.banner, 1);
-      const core = {};
-      for (const role of enc.core.split(' ')) core[role] = (core[role] || 0) + 1;
-      for (const [role, n] of Object.entries(core)) assert.ok(host[role] >= n, enc.name + ': ' + role);
-    }
-  }
-  assert.equal(C.encounterTemper('unrecognized room'), null);
-});
-
 test('rare Unknown rooms are gated independently and cannot repeat or enter the ordinary fallback', () => {
   const run = Run.newRun({ seed: 31, start: 'kennel' });
   run.act = 4;
