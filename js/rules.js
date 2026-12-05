@@ -1420,7 +1420,7 @@
       targets(v, side) {
         const charges = (v.memo[side]?.emptyCartridge?.charges || []).filter(c => c.ready === v.moves[side]);
         return mine(v, side).filter(p => lowRelicMover(p) && charges.some(c => c.dead !== p.id))
-          .flatMap(p => Engine.movesFor(v, p).filter(m => relicDist(p, m) === 1 && !Engine.pieceAt(v, m.r, m.c) && !Engine.isLake(v, m.r, m.c))
+          .flatMap(p => Engine.movesFor(v, p).filter(m => relicDist(p, m) === 1 && !m.burrow && !m.tunnel && !Engine.pieceAt(v, m.r, m.c) && !Engine.isLake(v, m.r, m.c) && (!Engine.poolAt(v, m.r, m.c) || Engine.poolAt(v, m.r, m.c).owner === side))
           .map(m => ({ by: p.id, r: m.r, c: m.c })));
       },
       apply(s, side, t, fx) {
@@ -1461,7 +1461,7 @@
       apply(s, side, id, fx) {
         fx.combatMark(id, { secondMuster: Engine.copies(s.mods[side], 'secondMuster') });
         fx.memo(side, 'secondMuster', { used: true, choices: [] });
-        return { ids: [id], data: { kind: 'chosen' } };
+        return { ids: [id], data: { kind: 'chosen', rank: Engine.copies(s.mods[side], 'secondMuster') } };
       },
     });
     defineRule({
@@ -1499,7 +1499,7 @@
       if (!p?.alive || p.owner !== side || !INFO[p.type]?.mover || !marks.some(m => m.r === p.r && m.c === p.c)) return;
       fx.memo(side, 'watchChalk', marks.filter(m => m.r !== p.r || m.c !== p.c));
       fx.combatMark(p.id, { watchChalk: (p.combatMark?.watchChalk || 0) + Engine.copies(s.mods[side], 'watchChalk') });
-      return { ids: [p.id], data: { kind: 'claimed' }, seen: 'owner' };
+      return { ids: [p.id], data: { kind: 'claimed', rank: Engine.copies(s.mods[side], 'watchChalk') }, seen: 'owner' };
     }
     defineRule({
       id: 'watchChalk', seen: 'owner', each: 'piece',
