@@ -88,10 +88,6 @@
     haunted: () => 'Each Haunt drains sanity as soon as you enter a room. A night’s rest clears them all.',
     tideBook: () => 'The Tide-Book keeps its pages. Raise a piece that can live through the fight and Evensong pays one sanity back.',
     // The horrors (docs/AI.md 4): on How to play's Tips page only; nothing is shown in play.
-    volume_moves: () => `The horrors hide their ${E('banner')} in a new place each fight: the back row, a corner, behind water, or among traps. Some of their pieces stand still on purpose.`,
-    temper: () => 'Every host has a temperament, named in Fight rules (T) with its mark. Hungry hosts come down one lane; patient ones wait on their own half; searching ones probe with cheap pieces; cunning ones leave bait. A master always has its own, and the deepest masters take yours.',
-    think: () => 'From the Floor II master and the Floor IV fights on, the horrors look ahead, using only what they have seen of your pieces. Hide what matters; show what misleads.',
-    hunting: () => `When the report says "The horrors begin to hunt.", they think they have narrowed down your ${P('banner')}, or they are behind with the turns running out. Guard it, or let them strike a decoy. "The horrors hold what they have." means they are ahead near the limit and will draw home.`,
     map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
     lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces, and your ${P('banner')}.${Run.waveOf(run) ? ` Human Wave: two of those places take ranks 1 to ${Run.waveOf(run).rank}, never a trap.` : ''} The horrors’ column shows the host you will face. Mirror masters and Turncoats can change with your lineup. Change your lineup beside the board, then press Start fight (F).`,
     roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
@@ -135,7 +131,6 @@
   // The Tips page, by subject. Each entry is [TIPS id, title].
   const TIP_GROUPS = [
     ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'The turn limit'], ['deploy', 'Setting up']]],
-    ['The horrors', [['volume_moves', 'Their Volume moves'], ['temper', 'Temperaments'], ['think', 'They look ahead'], ['hunting', 'The hunt']]],
     ['Masters', [['master', 'Masters'], ['ordeal', 'Ordeals'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
     ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['inn', 'The inn'], ['terrorOpen', 'Terrors'], ['terrorRun', 'Rules in force']]],
@@ -1218,8 +1213,6 @@
       if (n.kind !== 'maskBroken' || n.why === 'fight' || !p || p.owner !== 'player') continue;
       items.push(line(n.why === 'move' ? `Your ${nm('player', p.type)} moved in a way its disguise couldn’t, and the disguise is gone.` : 'The horrors have seen the real thing: your disguise is exposed.', 'reveal', 'bad'));
     }
-    // The horrors turn to hunting or holding (docs/AI.md 3.9): said once a fight.
-    if (ev.side === 'enemy' && ev.phaseLine) items.push(line(ev.phaseLine, 'other', 'eld'));
     if (ev.ambush) items.push(line(`Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`, 'other', 'good'));
     if (ev.deathSilver) items.push(line(`+${ev.deathSilver} silver for the fallen.`, 'other'));
     if (ev.dug) items.push(line('A find in the wall: yours if you win.', 'other', 'good'));
@@ -1328,11 +1321,11 @@
     const f = run.fight;
     // What Fight rules and the enemy-view overlay read once the fight is over, taken while the fight still stands: the
     // skill, the temperament it played, and the profile and Lullaby memory its end card's beliefs were weighed with.
-    const skill = run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK, tp = Run.aiTemper(run, f);
+    const skill = run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK;
     const prof = Run.aiProfile(run, f), memo = Run.aiMemoLull(run);
     const summary = Run.endFight(run);
     ui.woke = null;
-    ui.lastFight = { game: g, name: f.name, kind: f.kind, boss: f.boss, seed: f.seed, skill, temper: tp ? tp.temper : null, mirror: !!(tp && tp.mirror),
+    ui.lastFight = { game: g, name: f.name, kind: f.kind, boss: f.boss, seed: f.seed, skill,
       prof, memo: memo ? memo.slice() : null };
     ui.summary = summary;
     ui.showEnd = true;
@@ -2322,7 +2315,7 @@
             const o = /^Ordeal: /.test(x) && ords.find(k => !k.sealed && x.indexOf(C.ORDEALS[k.id].name + '.') === 8);
             return o ? `<li class="ordeal" data-tip="ordeal:${o.id}" tabindex="0"><span class="rep-icon">${spr(C.ORDEALS[o.id].icon, '', '◆')}</span><span><b>${esc(C.ORDEALS[o.id].name)}.</b> ${esc(C.ordealLine(o))}</span></li>`
               : /^Ordeal: sealed/.test(x) ? `<li class="ordeal"><span class="rep-icon">${spr('o_sealed', '', '◆')}</span><span>${esc(x.replace(/^Ordeal: /, 'Ordeal ').replace(/^Ordeal sealed/, 'Its ordeal is sealed'))}</span></li>` : `<li>${esc(x)}</li>`;
-          }).join(''); })()}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}${Run.terrorsHeld(run).map(t => `<li class="floor-rule">${esc(t.name)}. ${esc(t.line)}</li>`).join('')}<li class="floor-ai"><details><summary>Enemy tactics</summary>${esc(C.aiFloorSay(run.act))}</details></li></ul></details>
+          }).join(''); })()}${(C.FLOOR_RULES[run.act] || []).map(x => `<li class="floor-rule">${esc(x)}</li>`).join('')}${Run.terrorsHeld(run).map(t => `<li class="floor-rule">${esc(t.name)}. ${esc(t.line)}</li>`).join('')}</ul></details>
         </section>
         ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}
         ${r ? `<p class="${r.won ? 'good' : 'bad'} party-line">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke.' : ''}</p>` : ''}
@@ -2590,17 +2583,9 @@
     const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
     const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${glossaryText(x.text, x.name)}</span></li>`;
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
-    // How sharp the horrors play here (docs/AI.md 4): one line, rules-first, naming no number.
-    // An ended fight (ui.lastFight) says what was played, as finishFight kept it, never drawn again.
-    const L = ui.lastFight;
-    const skill = L ? L.skill : run.mode === 'run' ? Run.aiSkill(run, f) : C.AI_QUICK;
-    // Their temperament this fight (docs/AI.md 3.9): its glyph, its name and one clause.
-    const tp = L ? (L.temper ? { temper: L.temper, mirror: L.mirror } : null) : Run.aiTemper(run, f);
-    const how = `<p class="rif-ai"><b>How they play here.</b> ${esc(C.aiSay(skill, f.kind))}</p>`
-      + (tp ? `<p class="rif-ai rif-temper">${temperGlyph(tp.temper, tp.mirror)}<span>${esc(C.temperSay(tp.temper, tp.mirror))}</span></p>` : '');
     const held = run.mode === 'run' ? Run.terrorsHeld(run) : [];
     const terror = held.length ? `<section class="rif-terror"><h3>Terror ${run.terror}</h3><ul>${held.map(t => `<li><b>${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul></section>` : '';
-    return `<h2 id="fight-rules-heading">Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${terror}${how}${mindBox(g, f)}`;
+    return `<h2 id="fight-rules-heading">Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${terror}${mindBox(g, f)}`;
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
   const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
@@ -3344,73 +3329,57 @@
     render();
   }
 
+  // The aftermath is an account of the player's expedition, not an explanation of the opponent's AI.
   function renderEndcard() {
     if (!ui.lastFight || !ui.showEnd) return '';
-    const s = ui.summary, g = ui.lastFight.game;
-    const t = endTitle(g);
-    const fooled = s.beliefs.filter(b => b.fooled);
-    const beliefRows = s.beliefs.filter(b => b.type !== 'banner').map(b => {
-      const thought = b.believed ? `${nm('player', b.believed)}${b.prob < 0.995 ? ` (${pct(b.prob)})` : ''}` : 'no idea';
-      return `<div class="b">${unitSpr('player', b.type)}<span>Your ${esc(pl('player', b.type))}${b.alive ? '' : ' (fell)'}: it thought <b class="${b.fooled ? 'eldt' : ''}">${esc(thought)}</b>${b.masked ? ' · disguised' : ''}</span></div>`;
+    const s = ui.summary, g = ui.lastFight.game, t = endTitle(g), descent = run.mode === 'run';
+    const signed = n => n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0';
+    const resource = (key, label, icon, current, max) => {
+      const a = s.resources?.[key];
+      const exact = a && Number.isFinite(a.before) && Number.isFinite(a.after);
+      const delta = exact ? a.after - a.before : null;
+      const value = exact ? signed(delta) : key === 'silver' ? signed(s.silver || 0) : String(current) + '/' + max;
+      const subtitle = exact ? ('Now ' + a.after + (max != null ? ' / ' + max : '')) : key === 'silver' ? 'Victory payout · ' + current + ' held' : 'Current sanity';
+      return '<section class="af-resource af-' + key + (exact && delta < 0 ? ' af-negative' : '') + '" aria-label="' + label + '"><div class="af-resource-label">' + spr(icon, '', '') + '<span>' + label + '</span></div><strong class="af-value">' + value + '</strong><span class="af-balance">' + subtitle + '</span>' +
+        (exact ? '<span class="af-before">' + a.before + ' → ' + a.after + '</span>' : '') + '</section>';
+    };
+    const typeName = type => INFO[type] ? C.name('player', type) : 'Soldier';
+    const roles = list => [...new Set(list.map(u => u.type))].map(type => {
+      const count = list.filter(u => u.type === type).length;
+      return '<span class="af-unit">' + unitSpr('player', type) + '<span>' + esc(typeName(type)) + (count > 1 ? ' ×' + count : '') + '</span></span>';
     }).join('');
-    const lines = [];
-    if (run.mode === 'run') {
-      if (s.silver) lines.push(`<span class="good">+${s.silver} silver</span>`);
-    }
-    // Sanity, one line (docs/SANITY.md 14): what this fight cost your mind and what it gave back.
-    const san = [];
-    if (run.mode === 'run') {
-      const neg = (n, w) => { if (n > 0) san.push(`<span class="eldt">${w} −${n}</span>`); };
-      const pos = (n, w) => { if (n > 0) san.push(`<span class="good">${w} +${n}</span>`); };
-      pos(s.evensong, 'Evensong');
-      if (s.witness) {
-        if (s.witness.refund) pos(s.witness.refund, 'witness stake');
-        else if (s.witness.fulfilled) san.push('<span class="good">Witness fulfilled</span>');
-        if (s.witness.forfeited) san.push(`<span class="eldt">Witness ${s.witness.forfeited === 1 ? 'stake' : 'stakes'} lost</span>`);
-      }
-      neg(s.toll, 'fallen'); neg(s.due, `the tide’s due${s.duePaid ? ` (${s.duePaid} paid by Offerings)` : ''}`); neg(s.stared, 'stare'); neg(s.sanityLost, 'seen and spent');
-      neg(s.steelPaid, 'Steel'); neg(s.sightPaid, 'sights'); neg(s.wakePaid, 'the wake'); pos(s.rollCall, 'roll call'); pos(s.master, 'the master');
-    }
-    if (s.ambushes) lines.push(`<span class="amb">${s.ambushes} ambush${s.ambushes > 1 ? 'es' : ''}</span>`);
-    // Pieces by role and rank, never by name.
-    const role = (t, fallback) => t && INFO[t] ? `your ${esc(pl('player', t))}` : fallback || 'a piece';
-    const cap1 = w => w.charAt(0).toUpperCase() + w.slice(1);
-    // "your Courier (2) ×3" rather than the same words three times.
-    const roles = list => list.map(u => u.type).filter((t, i, a) => a.indexOf(t) === i).map(t => { const n = list.filter(u => u.type === t).length; return role(t) + (n > 1 ? ` ×${n}` : ''); }).join(', ');
-    const fallen = s.fallen.length ? `<p><b class="bad">Lost for good:</b> ${roles(s.fallen)}</p>` : '';
-    const wounded = s.won && s.wounded && s.wounded.length ? `<p><b class="amb">Fell, and will be back for the next fight:</b> ${roles(s.wounded)}</p>` : '';
-    const quirks = (s.quirks.length ? `<p><b class="amb">Veterans:</b> ${s.quirks.map(q => `${cap1(role(q.type))} learned ${abilityWord(C.QUIRKS[q.quirk].name, C.QUIRKS[q.quirk].text)}`).join(', ')}</p>` : '')
-      + (s.promoted ? `<p><b class="good">Field promotion:</b> ${s.promoted.map(x => `${cap1(role(x.from))} is now a ${esc(pl('player', x.to))}`).join(', ')}${esc(Run.changedText({ changed: [].concat(...s.promoted.map(x => x.changed || [])) }))}</p>` : '')
-      + (s.find ? `<p><b class="good">A find:</b> ${esc(s.find)}</p>` : '')
-      + (s.dug && s.dug.length ? `<p><b class="good">Dug from the walls:</b> ${esc(s.dug.join(', '))}</p>` : '')
-      + (s.rite ? `<p><b class="eldt">${s.rite > 1 ? s.rite + ' rites' : 'A rite'} learned:</b> ${s.rite > 1 ? s.rite + ' more raisings' : 'one more raising'} every fight.</p>` : '')
-      + (s.salvage || s.salvageSpent ? `<p><b class="amb">Salvage:</b> ${[s.salvage ? '+' + s.salvage + ' recovered' : '', s.salvageSpent ? '−' + s.salvageSpent + ' laid' : ''].filter(Boolean).join(' · ')}.</p>` : '')
-      + (s.parts ? `<p><b class="amb">Parts:</b> +${s.parts} from the horrors destroyed.</p>` : '')
-      + (s.fired && s.fired.length ? `<p class="fired-tally"><b class="rulet">Rules that fired:</b> ${s.fired.map(f => `${esc(C.RULE_NAMES[f.rule] || f.rule)} ×${f.n}${f.side === 'player' ? '' : ' (theirs)'}`).join(' · ')}</p>` : '');
-    const extra = s.secondChance ? `<p class="amb">The Witch Bottle ${s.bottleCracked ? 'cracks' : 'breaks'} in your pocket. You fall back to the map; the descent goes on.</p>`
-      : !s.won && run.mode === 'run' ? '<p class="bad">A lost fight ends the descent.</p>' : '';
-    return `<div class="endcard"><div class="box endbox ${s.won ? 'win' : 'loss'}" role="dialog" aria-label="${t.title}">
-      <h2>${t.title}</h2><p>${esc(t.reason)}</p>${lines.length ? `<p class="row">${lines.join(' · ')}</p>` : ''}${san.length ? `<p class="row san-line">${spr('i_sanity', '', '')}Sanity: ${san.join(' · ')}</p>` : ''}
-      ${fallen}${wounded}${quirks}${extra}
-      ${endHow(s)}
-      <h3>What the horrors believed${fooled.length ? ` · <span class="eldt">fooled ${fooled.length}×</span>` : ''}</h3>
-      <div class="belief-list">${beliefRows}</div>
-      <div class="row"><button type="button" class="btn" data-act="continue-fight">${run.mode === 'quick' ? 'Next fight' : 'Continue'}</button><button type="button" class="btn ghost" data-act="board">See the board</button></div>
-    </div></div>`;
-  }
-
-  /* The end card's "How they played." line (docs/AI.md 4): their temperament with its glyph, their layout and the rules
-   * of yours they answered. The fight is over, so nothing is given away. */
-  function temperGlyph(t, mirror) {
-    return `<span class="temper-glyph" style="background-image:var(--sk-temper-${mirror ? 'mirror' : esc(t)})" aria-hidden="true"></span>`;
-  }
-  function endHow(s) {
-    const T = s.temper && C.TEMPERS[s.temper];
-    const L = s.layout && C.HORROR_LAYOUTS[s.layout];
-    if (!T && !L) return '';
-    const temper = T ? (s.mirror ? `${C.MIRROR.line} ${T.name.toLowerCase()}. ${T.line}` : `${T.name}. ${T.line}`) : '';
-    const ans = (s.answered || []).map(id => C.ANSWER_LINES[id]).filter(Boolean);
-    return `<p class="end-layout">${T ? temperGlyph(s.temper, s.mirror) : ''}<span><b>How they played.</b> ${esc([temper, L ? L.line : ''].concat(ans).filter(Boolean).join(' '))}</span></p>`;
+    const wounded = s.wounded || [], fallen = s.fallen || [];
+    const recovery = descent && (s.won || s.secondChance);
+    const field = descent ? '<section class="af-section"><h3>Expedition</h3><div class="af-field"><div><strong>' + wounded.length + '</strong><span>' + (recovery ? 'Down at battle’s end' : 'Down at defeat') + '</span></div><div><strong>' + fallen.length + '</strong><span>Permanently lost</span></div></div>' +
+      (wounded.length ? '<div class="af-units">' + roles(wounded) + '</div>' : '') +
+      (fallen.length ? '<div class="af-units af-lost">' + roles(fallen) + '</div>' : '') +
+      (recovery ? '<p class="af-note">' + (wounded.length ? 'Fallen soldiers return for the next fight.' : 'No soldiers left down.') + (s.routed ? ' A rout was recorded for this floor.' : '') + '</p>' : '') + '</section>' : '';
+    const gains = [];
+    for (const q of s.quirks || []) if (C.QUIRKS[q.quirk]) gains.push(unitSpr('player', q.type) + '<span><b>' + esc(typeName(q.type)) + '</b> learned ' + abilityWord(C.QUIRKS[q.quirk].name, C.QUIRKS[q.quirk].text) + '</span>');
+    for (const x of s.promoted || []) gains.push(unitSpr('player', x.to) + '<span><b>Promotion:</b> ' + esc(typeName(x.from)) + ' → ' + esc(typeName(x.to)) + esc(Run.changedText({changed: x.changed || []})) + '</span>');
+    if (s.find) gains.push(spr('i_silver', '', '') + '<span>' + esc(s.find) + '</span>');
+    for (const item of s.dug || []) gains.push(spr('i_silver', '', '') + '<span>Unearthed: ' + esc(item) + '</span>');
+    if (s.rite) gains.push(spr('n_reading', '', '') + '<span>+' + s.rite + ' permanent raising' + (s.rite === 1 ? '' : 's') + ' per fight</span>');
+    if (s.salvage || s.salvageSpent) gains.push(spr('i_gear', '', '') + '<span>Salvage: ' + [s.salvage ? '+' + s.salvage + ' recovered' : '', s.salvageSpent ? '−' + s.salvageSpent + ' laid' : ''].filter(Boolean).join(' · ') + '</span>');
+    if (s.parts) gains.push(spr('i_gear', '', '') + '<span>+' + s.parts + ' machine parts</span>');
+    if (s.witness) gains.push(spr('i_sanity', '', '') + '<span>Witnesses: ' + s.witness.fulfilled + ' fulfilled, ' + s.witness.forfeited + ' forfeited' + (s.witness.refund ? ' · +' + s.witness.refund + ' sanity returned' : '') + '</span>');
+    const progress = gains.length ? '<section class="af-section"><h3>Changes &amp; finds</h3><ul class="af-gains">' + gains.map(x => '<li>' + x + '</li>').join('') + '</ul></section>' : '';
+    const ledger = descent && s.resources ? ['silver', 'sanity'].map(key => {
+      const a = s.resources[key];
+      if (!a || !Number.isFinite(a.before) || !Number.isFinite(a.after)) return '';
+      return '<div class="af-ledger-row af-' + key + '"><b>' + (key === 'silver' ? 'Silver' : 'Sanity') + '</b><span>Gained +' + a.gained + '</span><span>Spent / lost −' + a.lost + '</span><strong>Net ' + signed(a.after - a.before) + '</strong></div>';
+    }).join('') : '';
+    const fired = (s.fired || []).filter(x => x.side === 'player');
+    const details = ledger || fired.length || s.ambushes ? '<details class="af-details"><summary>Battle details</summary>' + ledger +
+      (s.ambushes ? '<p>' + s.ambushes + ' successful ambush' + (s.ambushes === 1 ? '' : 'es') + '</p>' : '') +
+      (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics), '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
+    const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>' : '';
+    const next = !descent ? 'Next fight' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
+    return '<div class="endcard"><div class="box endbox aftermath ' + (s.won ? 'win' : 'loss') + '" role="dialog" aria-label="' + esc(t.title) + '">' +
+      '<header class="af-head"><span class="af-kicker">AFTER THE BATTLE</span><h2>' + t.title + '</h2><span class="af-encounter">' + esc(s.name || ui.lastFight.name || '') + ' · ' + (s.turns || g.turnCount || 0) + ' turns</span><p>' + esc(t.reason) + '</p></header>' +
+      (descent ? '<div class="af-resources">' + resource('silver', 'Silver', 'i_silver', run.silver) + resource('sanity', 'Sanity', 'i_sanity', run.sanity, run.maxSanity) + '</div>' : '') +
+      notice + field + progress + details +
+      '<footer class="af-footer"><button type="button" class="btn" data-act="continue-fight">' + next + '</button><button type="button" class="btn ghost" data-act="board">Review board</button></footer></div></div>';
   }
 
   /* What you know about a piece, for its details card: a hidden horror shows only what you have learned of it. */
@@ -4192,20 +4161,8 @@
           <li><b>Pass (B).</b> Pinning Fire holds a piece between two of the other side’s. When a side can only attack the pieces that pin it, it may pass. Two passes in a row end the fight.</li></ul>
         <h3>Bluffing</h3>
         <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
-        <h3>How the horrors play</h3>
-        <ul><li>They never see your hidden pieces. They keep pencil marks as you do and learn as you do: by attacking, and by what your moves give away.</li>
-          <li>They guess your ${P('banner')} stands at the back among still pieces, as most do. One in the front row behind water is a fair bluff.</li>
-          <li>Their ${E('banner')} does not keep one place. They draw its layout from a small library: the back row, a back corner, the front row behind water, a nest of ${C.plural('enemy', 'mine')}, or a decoy nest with the ${E('banner')} left open elsewhere. They avoid the place they used in the fight before. Some pieces stand still on purpose so that a still piece points nowhere, and they move once you come near. The end card says how they set up. Your own default lineup and Shuffle draw from the same library, except in your very first fight.</li>
-          <li>Their ${C.plural('enemy', 'runner')} scout with care: they strike where a fight teaches something, and the last one stays home until it has somewhere to run.</li>
-          <li>They guard their ${E('banner')} and take a piece they know they can beat. Their ${C.name('enemy', 'warlord')} keeps away from anything that may be your ${P('assassin')}, until your ${C.plural('player', 'assassin')} have fallen.</li>
-          <li>They count the turns. Near the limit, behind on the strength left, they press their attacks; ahead, they hold what they have and draw home. Even shares are enough for them, since a drawn fight is yours lost.</li>
-          <li>Deeper down they bluff: a cheap piece walks up as if it were strong, and they guard a decoy as they guard their ${E('banner')}. They remember where your ${P('banner')} stood in the earlier fights of a descent, but only where they saw it. At the end of a fight they send the piece that can take it.</li>
-          <li>A master knows its own ordeal and the twists it wakes into: it uses pieces you know before its pieces swap, spends them freely before a mend, strikes what its twist has just shown, and counts what would wake it.</li>
-          <li>From the Floor II master and the Floor IV fights on they look ahead before they move: they play a few moves forward in the positions their marks allow, again and again, and keep the move that does best across them. Each such position is a guess of theirs, never your real army. While a long thought runs, a still hourglass and "The horrors weigh their move." stand in place of the turn's status; the keys still work.</li>
-          <li>Each host has a <b>temperament</b>, named in Fight rules (T) with its mark: <b>hungry</b> hosts come down one lane in strength, an officer at its head; <b>patient</b> ones keep to their own half and punish whatever crosses to it, until the turns run short; <b>searching</b> ones probe with cheap pieces and send their officers only at what they have learned; <b>cunning</b> ones leave a middling piece out as bait with something strong behind it. A master always plays its own, and the Sleeper and the Mare play your expedition’s manner back at you. The report says once when they begin to hunt your ${P('banner')}, or settle to hold what they have.</li>
-          <li>From the Floor I master and the Floor III fights on they answer the rules of yours that they can see: they strike a shown piece before Shell Game or Counterintelligence hides it, send a cheap piece rather than an officer at a face that may be False Colors, guard closer against the Lantern and Steel, read less into still pieces against Elastic Defense, and count a piece cheaper that Conscription or Overhaul would bring back. The end card says what they answered.</li>
-          <li>Deeper floors, elites and masters play sharper. Each floor's card says how its horrors play, and Fight rules (T) says it for each fight.</li>
-          <li>They never cheat. No rule lets them see more than you could in their seat, and whatever a rule shows them is shown to you as well.</li></ul>
+        <h3>Hidden information</h3>
+        <p>The horrors do not know your hidden ranks. Both sides learn from moves, clashes and the effects of their rules.</p>
         <h3>Who takes the field</h3>
         <ul><li>Each expedition fields its own number of pieces of any kind, plus your ${P('banner')}, on every floor: ${Object.entries(C.STARTS).filter(([k]) => k !== 'library').map(([k, x]) => `${esc(x.name.replace(/^The /, 'the '))} ${x.cap || C.CAP}`).join(', ')}. The board has room for ${Run.boardRoom(1)}; The Kennel and extra places from Human Wave or the Long Table can commit reinforcements. Each time one of yours falls the next enters, shown, on your rows. Your roster has no limit; the rest wait on the bench.</li>
           <li>Every fight opens at <b>Arrange</b>. Select a piece in your army or bench to change who takes the field directly beside the board. When full, select a reserve and then a fielded piece to swap them. Save or switch an alternate lineup beside your army, without leaving Arrange. The horrors bring a host of their own. The Floor VI masters copy your lineup; the Turncoats ordeal can draw pieces from your bench.</li>

@@ -207,11 +207,12 @@ test('over the end card in the browser: Fight rules names the temperament played
       await page.reload();
       await page.click('[data-act="continue"]');
       await page.keyboard.press('t');
-      await page.waitForSelector('.rif-temper', { timeout: 5000 });
+      await page.waitForSelector('#fight-rules-heading', { timeout: 5000 });
       // The horrors' move ends the fight with Fight rules still open.
-      await page.waitForFunction(() => /How they played/.test(document.body.textContent), null, { timeout: 15000 });
+      await page.waitForSelector('.endbox.aftermath', { timeout: 15000, state: 'attached' });
       await page.waitForTimeout(300);
-      assert.equal((await page.textContent('.rif-temper')).trim(), C.temperSay(played, mirror), 'Fight rules over the end card');
+      assert.equal(await page.locator('.rif-temper').count(), 0);
+      assert.ok(!(await page.locator('.endbox').textContent()).includes('How they played'));
       assert.deepEqual(errs, []);
       await page.close();
     }
