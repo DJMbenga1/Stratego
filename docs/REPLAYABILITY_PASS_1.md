@@ -12,7 +12,7 @@ Baseline: ece9e6e12fb805cd1c1c0a6bd3305d48cff85747 (4 December 2026). This is a 
 
 ## 1. Synergy matrix: actual mechanics to validate
 
-Legend: enabler -> payoff -> growth; listed interactions are candidates, not proof that engine hooks compose correctly. The first branch adds held-relic/quirk/doctrine links to selected catalog entries without changing role-affinity weights.
+Legend: enabler -> payoff -> growth; listed interactions are candidates, not proof that engine hooks compose correctly. Owner feedback: keep build discovery organic. The added player-facing synergy references were reverted; preserve pre-existing catalog links and do not add build recommendations to the UI. This matrix is for internal design and testing.
 
 | Build | Early enabler | Mid/late payoff | Growth, tradeoff, validation |
 | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ These are original proposed mechanics, not aliases for an existing relic. Implem
 | The Empty Cartridge Box | First friendly rank-1/2 to fall in each fight leaves an unspent charge; on your next turn a different rank-1/2 may spend it to move one extra empty square. | No attack, no same-turn loop, no permanent loss assumption; copies add eligible falls, obey action limit. |
 | The Second Muster | First reserve that arrives each fight gives the adjacent friendly mover of your choice one rank on its next attack. | No arrival means no effect; actual reserve entry only, not any resurrection. Copies add rank, not arrivals. |
 | The Clerk's Carbon | Once per floor, a successful assassination against an already identified enemy produces a discounted targeted drill choice after victory. | No reward from ambiguous comparisons; ordinary fight rewards unchanged. Copies grant extra qualifying activations, not infinite rerolls. |
-| Tide-stained Psalter | First time a returned friendly mover later wins an attack each fight, recover 2 sanity. | Revival not a free heal by itself, no proc on surrender or enemy return; copies add recovery. |
+| Tide-stained Psalter | The first attack win by each resurrected friendly mover per fight recovers 5 sanity. | Revival not a free heal by itself; no proc on surrender or enemy return; each distinct friendly piece can trigger once per fight regardless of repeated returns. Copies add 5 sanity per activation; recovery respects the sanity maximum. Provisional, pending playtesting. |
 | The Broken Spring | After a machine spends full steam and wins, it may transfer one steam to a nearby machine instead of taking its bonus step. | Choice, not additional free turn; works only on legal recipients. Copies expand eligible recipient range, not steam creation. |
 | The Watchman's Chalk | When a friendly trap is cleared, its square is marked until your next turn; the first friendly mover entering it gets one rank on its next attack. | Trap must actually be cleared; no rank for merely deploying or moving traps. Copies add rank, with expiry. |
 | The Unposted Letter | First time per fight an enemy withdraws from a friendly attack, learn a truthful comparison for one other nearby hidden enemy instead of taking a movement bonus. | No objective revelation; choice costs movement benefit if available. Copies add comparisons within radius. |
