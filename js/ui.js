@@ -1741,7 +1741,7 @@
   }
 
   function patchBoard(board, model, old) {
-    const { cells, rims, lamp, files, ranks, game: g } = model;
+    const { cells, rims, lamp, files, ranks, wireOverlay, game: g } = model;
     board.className = `board c${g.cols}${settings.frames ? '' : ' figs'}`;
     if (!old) {
       board.style.cssText = `--cols:${g.cols};--rows:${g.rows}`;
@@ -1763,6 +1763,10 @@
     if (old?.lamp !== lamp) {
       board.querySelector('canvas.lamp')?.remove();
       if (lamp) board.insertAdjacentHTML('afterbegin', lamp);
+    }
+    if (old?.wireOverlay !== wireOverlay) {
+      board.querySelector('.watch-wire-overlay')?.remove();
+      if (wireOverlay) board.insertAdjacentHTML('beforeend', wireOverlay);
     }
     if (old?.rims !== rims) {
       board.querySelectorAll('.rim').forEach(el => el.remove());
@@ -2645,14 +2649,16 @@
     const eb = settings.enemyView && g.phase !== 'deploy' ? enemyBelief() : null;
     const sel = ui.sel ? byId(ui.sel) : null;
     const moves = sel ? Engine.movesFor(g, sel) : [];
-    const wire = new Map();
+    const wire = new Set();
+    const links = [];
     for (const side of ['player', 'enemy']) {
-      const cells = Engine.wireCells(g, side);
-      if (!cells.length) continue;
-      const { a, b } = g.memo[side].wire;
-      const alongRow = byId(a).r === byId(b).r;
-      for (const [r, c] of cells) wire.set(r + ',' + c, alongRow ? 'horizontal' : 'vertical');
+      const anchors = Engine.wireAnchors(g, side);
+      if (!anchors) continue;
+      const [a, b] = anchors;
+      for (const [r, c] of Engine.wireCells(g, side)) wire.add(r + ',' + c);
+      links.push(`<line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-shadow"/><line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-thread"/>`);
     }
+    const wireOverlay = links.length ? `<svg class="watch-wire-overlay" viewBox="0 0 ${g.cols} ${g.rows}" preserveAspectRatio="none" aria-hidden="true">${links.join('')}</svg>` : '';
     const lm = g.lastMove;
     const ds = ui.deploySel;
     // Prodding Rod: the chosen prodder ringed, the pieces it may prod (or the pieces that may prod) lit.
@@ -2776,8 +2782,8 @@
         if (sigL) { const sp = Engine.pieceAt(g, r, c); if (sp && sigL.lit[sp.id]) cls.push(sigL.lit[sp.id]); if (sigL.sq[r + ',' + c]) cls.push(sigL.sq[r + ',' + c], 'fortify'); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
-        const wireDir = wire.get(r + ',' + c);
-        let inner = wireDir ? `<span class="watch-wire ${wireDir}" title="Tripwire"></span>` : '';
+        const wired = wire.has(r + ',' + c);
+        let inner = '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
         if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${(g.burrow || []).length < 2 ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
@@ -2795,7 +2801,7 @@
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${pieceSpr(gh.side, gh)}</span>`;
         const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pieceLabel('player', p) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
         const key = p?.id === ui.slide?.id && ui.slide ? inner.replace(/--slide-delay:[^;"]+/, '') : inner;
-        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words, inner, key });
+        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (wired ? ', live tripwire' : ''), inner, key });
       }
     }
     // Coordinates are engraved in the stone round the board.
@@ -2820,7 +2826,7 @@
         rims += `<button type="button" class="${cls.join(' ')}" data-act="rim" data-r="${r}" data-c="${c}" style="--i:${side === 'n' || side === 's' ? c : r}" aria-label="${esc(Engine.mouthName(g, r, c))}"${open ? ` title="${esc(said)}"` : ''}>${open ? `<span class="mouth wall">${spr('x_mouth_wall', '', '')}</span>` : ''}</button>`;
       }
     }
-    return { game: g, cells, lamp, rims, files, ranks };
+    return { game: g, cells, lamp, rims, files, ranks, wireOverlay };
   }
 
   // A figure stands on a base with its shadow under it (skin.js: base-you, base-foe, base-hid, pshadow).

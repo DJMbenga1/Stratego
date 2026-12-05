@@ -877,6 +877,34 @@ test('Watch: tripwire spans between anchors and moves with them', () => {
   assert.deepEqual(Engine.wireCells(s, 'player').sort((a, b) => a[1] - b[1]), [[6, 2], [6, 3]]);
 });
 
+test('Watch: a moving grate stretches a diagonal wire across terrain and kills on its open squares', () => {
+  const s = hand([['mine', 6, 1], ['mine', 6, 5], ['major', 7, 3], ['banner', 7, 7]],
+    [['runner', 2, 4], ['sapper', 4, 1], ['banner', 0, 7]],
+    { player: { layLine: true, drawWire: true } }, { lakes: [[5, 3]] });
+  const grate = byId(s, 'p0'); grate.quirks = ['dropGrate'];
+  s.phase = 'deploy'; Engine.startBattle(s);
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', { by: 'p0', at: 'p1' }), 'wire attaches');
+  Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 1 });
+  assert.deepEqual(s.memo.player.wire, { a: 'p0', b: 'p1' });
+  assert.deepEqual(Engine.wireCells(s, 'player'), [[5, 2], [6, 3], [6, 4]]);
+  assert.deepEqual(Engine.wireCells(view(s, 'enemy'), 'player'), Engine.wireCells(s, 'player'));
+  const restored = JSON.parse(JSON.stringify(s));
+  assert.deepEqual(Engine.wireCells(restored, 'player'), Engine.wireCells(s, 'player'));
+  const foe = byId(s, 'e0');
+  const move = Engine.movesFor(s, foe).find(m => m.r === 7 && m.c === 4);
+  assert.ok(move, 'runner can cross the wire');
+  assert.equal(AI.scoreMoves(view(s, 'enemy')).find(x => x.m.r === 7 && x.m.c === 4 && x.m.pieceId === foe.id).info.why, 'wire');
+  const ev = Engine.applyMove(s, move);
+  assert.ok(!foe.alive, 'crossing horror dies');
+  assert.deepEqual(ev.fired.find(x => x.data.kind === 'wireKill').data.at, [6, 4]);
+  assert.ok(s.memo.player.wire, 'killing a crossing horror does not consume the wire');
+  s.turn = 'enemy';
+  Engine.applyMove(s, { pieceId: 'e1', r: 5, c: 1 });
+  assert.ok(!grate.alive, 'sapper destroys anchor');
+  assert.equal(s.memo.player.wire, undefined);
+  assert.deepEqual(Engine.wireCells(s, 'player'), []);
+});
+
 test('Watch: tripwire breaks when an anchor trap is cleared', () => {
   const s = hand([['mine', 6, 2], ['mine', 6, 4], ['major', 7, 3], ['banner', 7, 7]], [['sapper', 5, 2], ['banner', 0, 7]],
     { player: { layLine: true, drawWire: true }, enemy: {} });
@@ -915,7 +943,8 @@ test('Watch: anchor pairs are selectable in either order, with no wire through t
   assert.equal(s.uses.player.drawWire, 0);
   assert.equal(s.turn, 'player');
   byId(s, 'p0').r--;
-  assert.deepEqual(Engine.wireCells(s, 'player'), []);
+  assert.deepEqual(Engine.wireCells(s, 'player'), [[5, 2], [4, 2]]);
+  assert.ok(s.memo.player.wire, 'moving off-axis never severs the attachment');
   byId(s, 'p0').r++;
   assert.deepEqual(Engine.wireCells(s, 'player'), [[5, 2]]);
 });

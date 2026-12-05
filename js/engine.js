@@ -1248,6 +1248,18 @@
       if (shown[t] - still > 0 && hiddenIds.length) s.zones[obs].push({ ids: hiddenIds.slice(), type: t, n: shown[t] - still, why: why || 'trade', atLeast: true });
     }
     if (!elig.every(p => p.movedFar)) for (const p of elig) if (p.movedFar || (p.far || 0) > 1) { p.movedFar = false; p.far = Math.min(p.far || 0, 1); }
+    // A visible wire follows its trap identity through a trade, not its old board slot.
+    const w = s.memo[side]?.wire;
+    if (w) {
+      if (opts.swap !== false) for (const k of ['a', 'b']) {
+        if (w[k] === aId) w[k] = bId;
+        else if (w[k] === bId) w[k] = aId;
+      }
+      for (const id of [w.a, w.b]) {
+        const anchor = byId(s, id);
+        if (anchor?.alive && anchor.type === 'mine' && !anchor.revealed) reveal(s, anchor, 'act');
+      }
+    }
     // A fallen piece's killer is named while it stands known: one of these is no longer what it was.
     for (const q of s.pieces) if (!q.alive && q.killerId && ids.indexOf(q.killerId) >= 0) q.killerId = null;
     return true;
@@ -2587,25 +2599,47 @@
     killer.kills = (killer.kills || 0) + 1;
     if (s.turned && s.turned.ids && s.turned.ids[victim.id] && killer.owner !== victim.owner) killer.turnKills = (killer.turnKills || 0) + 1;
   }
-  // A wire spans two aligned traps on open ground. Pieces standing on the line cover their squares.
-  function wireBetween(s, a, b) {
-    if (!a || !b || !a.alive || !b.alive || a.piled || b.piled || a.r < 0 || b.r < 0 ||
-        a.type !== 'mine' || b.type !== 'mine' || a.owner !== b.owner || (a.r !== b.r && a.c !== b.c)) return [];
+  // Initial attachment requires aligned traps and open ground. Once attached the
+  // live endpoints remain linked as they move, even diagonally or across terrain.
+  function validWireAnchors(s, a, b) {
+    return !!(a && b && a !== b && a.alive && b.alive && !a.piled && !b.piled &&
+      inBounds(s, a.r, a.c) && inBounds(s, b.r, b.c) &&
+      a.type === 'mine' && b.type === 'mine' && a.owner === b.owner);
+  }
+  // Cells whose interiors the centre-to-centre segment crosses. Exact corner
+  // crossings advance both axes. Integer comparisons give a reversible trace.
+  function wireTrace(a, b) {
     const dr = Math.sign(b.r - a.r), dc = Math.sign(b.c - a.c);
-    const span = Math.abs(b.r - a.r) + Math.abs(b.c - a.c);
+    const nr = Math.abs(b.r - a.r), nc = Math.abs(b.c - a.c);
+    let r = a.r, c = a.c, ir = 0, ic = 0;
     const cells = [];
-    for (let n = 1; n < span; n++) {
-      const r = a.r + n * dr, c = a.c + n * dc;
-      if (isLake(s, r, c)) return [];
-      if (!pieceAt(s, r, c)) cells.push([r, c]);
+    while (ir < nr || ic < nc) {
+      const row = (2 * ir + 1) * nc, col = (2 * ic + 1) * nr;
+      const stepR = ir < nr && (ic === nc || row <= col);
+      const stepC = ic < nc && (ir === nr || col <= row);
+      if (stepR) { r += dr; ir++; }
+      if (stepC) { c += dc; ic++; }
+      if (r !== b.r || c !== b.c) cells.push([r, c]);
     }
     return cells;
   }
-  function wireCells(s, side) {
+  function wireBetween(s, a, b) {
+    if (!validWireAnchors(s, a, b) || (a.r !== b.r && a.c !== b.c)) return [];
+    const cells = wireTrace(a, b);
+    if (cells.some(([r, c]) => isLake(s, r, c))) return [];
+    return cells.filter(([r, c]) => !pieceAt(s, r, c));
+  }
+  function wireAnchors(s, side) {
     const w = s.memo?.[side]?.wire;
-    if (!w || !s.mods[side]?.layLine) return [];
+    if (!w || !s.mods[side]?.layLine) return null;
     const a = byId(s, w.a), b = byId(s, w.b);
-    return a?.owner === side ? wireBetween(s, a, b) : [];
+    return validWireAnchors(s, a, b) && a.owner === side ? [a, b] : null;
+  }
+  function wireCells(s, side) {
+    const anchors = wireAnchors(s, side);
+    if (!anchors) return [];
+    // Obstacles and pieces cover their squares, but never sever the connection.
+    return wireTrace(...anchors).filter(([r, c]) => !isLake(s, r, c) && !pieceAt(s, r, c));
   }
   function wireHit(p, move, cells, landingOnly = false) {
     if (!cells.length) return null;
@@ -3373,6 +3407,6 @@
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
-    makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireCells, wireHit,
+    makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
   };
 });
