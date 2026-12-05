@@ -63,20 +63,14 @@ test('wake: every master but the Climber and the Moth-Mother has a wake the engi
   assert.throws(() => Engine.createGame({ cols: 8, rows: 8, deployRows: 2, armies: { player: {}, enemy: {} }, wake: { when: { kind: 'turn', n: 2 }, burst: 'nothing' } }));
 });
 
-test('wake: a turn trigger fires once, at the end of the player\'s move on that turn', () => {
+test('wake: a legacy turn trigger waits for army losses', () => {
   const s = hand([['runner', 7, 0], ['banner', 7, 7]], [['runner', 0, 0], ['banner', 0, 7]],
     { wake: { when: { kind: 'turn', n: 3 }, burst: 'lamp', twists: [{ kind: 'lamp', every: 2 }] } });
-  const seen = [];
-  const left = [];
-  for (let i = 0; i < 12 && s.phase === 'battle'; i++) {
-    left.push(Engine.wakeLeft(s));
-    const ev = s.turn === 'player' ? move(s, 'p0', 7 - (i % 4 < 2 ? 1 : 0), 0) : idle(s, 'e0');
-    if (ev.woke) seen.push({ turn: ev.woke.turn, side: ev.side, fired: ev.fired.filter(e => e.rule === 'wake').length });
+  for (let i = 0; i < 6; i++) {
+    assert.ok(!move(s, 'p0', i % 2 ? 7 : 6, 0).woke);
+    assert.ok(!idle(s, 'e0').woke);
   }
-  assert.equal(seen.length, 1, 'woke exactly once');
-  assert.deepEqual(seen[0], { turn: 3, side: 'player', fired: 1 });
-  assert.equal(s.wokeTurn, 3);
-  assert.deepEqual(left.slice(0, 5), [2, 2, 1, 1, 0], 'the counter runs down by turns');
+  assert.equal(Engine.wakeLeft(s), 1);
 });
 
 test('wake: falls trigger it at the right count, either side\'s move, and a mend does not take a fall back', () => {
@@ -108,40 +102,29 @@ test('wake: falls trigger it at the right count, either side\'s move, and a mend
   assert.ok(e.woke, 'its own fall woke it');
 });
 
-test('wake: half its Drowned is counted as the fight begins; your falls can wake the Mourner', () => {
-  const s = hand([['captain', 7, 2], ['banner', 7, 7]], [['martyr', 0, 0], ['martyr', 0, 1], ['martyr', 0, 2], ['major', 0, 4], ['banner', 0, 7]],
-    { wake: { when: { kind: 'fallen', type: 'martyr', half: true }, burst: 'call2', twists: [{ kind: 'vigil', every: 3 }] } });
-  assert.equal(s.wake.need, 2, 'half of three, rounded up');
-  assert.equal(Engine.wakeLeft(s), 2);
-  const m = hand([['runner', 5, 0], ['runner', 5, 4], ['runner', 7, 0], ['banner', 7, 7]], [['captain', 4, 0], ['captain', 4, 4], ['major', 0, 3], ['banner', 0, 7]],
-    { wake: { when: { kind: 'moversLost', n: 2, side: 'player' }, burst: 'call', twists: [{ kind: 'vigil', every: 4 }] } });
-  assert.equal(Engine.wakeLeft(m), 2);
-  move(m, 'p0', 4, 0);   // the runner attacks a 6 and falls
-  assert.equal(Engine.wakeLeft(m), 1);
-  idle(m, 'e2');
-  const ev = move(m, 'p1', 4, 4);
-  assert.ok(ev.woke, 'your second fall woke her');
-  assert.ok(ev.called, 'and she knows one of your pieces');
-  assert.equal(Engine.byId(m, ev.called).owner, 'player');
+test('wake: the Mourner counts only horror losses, regardless of the printed rank', () => {
+  const s = hand([['runner', 5, 0], ['captain', 6, 4], ['banner', 7, 7]],
+    [['captain', 4, 0], ['runner', 5, 4], ['banner', 0, 7]], { wake: C.BOSSES.mourner.wake });
+  assert.equal(Engine.wakeLeft(s), 1);
+  assert.ok(!move(s, 'p0', 4, 0).woke);
+  assert.equal(Engine.wakeLeft(s), 1);
+  idle(s, 'e0');
+  assert.ok(move(s, 'p1', 5, 4).woke);
 });
 
-test('wake: awake twists count from the turn it woke, and a doctrine it gains is added', () => {
-  const s = hand([['runner', 7, 0], ['runner', 7, 2], ['banner', 7, 7]], [['runner', 0, 0], ['seer', 0, 2], ['banner', 0, 7]],
-    { twists: [{ kind: 'vigil', every: 100 }], wake: { when: { kind: 'turn', n: 2 }, burst: 'shuffle', twists: [{ kind: 'follow', every: 2 }], doctrine: { tiesWin: true } } });
-  const log = [];
-  for (let i = 0; i < 10 && s.phase === 'battle'; i++) {
-    const ev = s.turn === 'player' ? move(s, 'p0', i % 4 < 2 ? 6 : 7, 0) : idle(s, 'e0');
-    log.push({ side: ev.side, turn: ev.turnCount, woke: !!ev.woke, followed: !!ev.followed });
-  }
-  assert.ok(s.awake);
-  assert.deepEqual(s.twists, [{ kind: 'follow', every: 2 }], 'the awake twists replace the asleep ones');
+test('wake: recurring twists count further losses and awake doctrine is added', () => {
+  const s = hand([['warlord', 6, 0], ['runner', 7, 2], ['banner', 7, 7]],
+    [['runner', 5, 0], ['runner', 4, 0], ['runner', 3, 0], ['runner', 0, 0], ['banner', 0, 7]],
+    { wake: { when: { kind: 'armyHalf' }, burst: 'shuffle', twists: [{ kind: 'follow', every: 1 }], doctrine: { tiesWin: true } } });
+  assert.ok(!move(s, 'p0', 5, 0).woke);
+  idle(s, 'e3');
+  const wake = move(s, 'p0', 4, 0);
+  assert.ok(wake.woke && !wake.followed);
   assert.equal(s.mods.enemy.tiesWin, true);
-  const w = log.findIndex(x => x.woke);
-  assert.equal(log[w].turn, 2);
-  assert.ok(!log.slice(w, w + 3).some(x => x.followed), 'no twist on the turn it woke');
-  const firstFollow = log.findIndex(x => x.followed);
-  assert.equal(log[firstFollow].side, 'enemy');
-  assert.equal(log[firstFollow].turn, 3, 'two of its turns after it woke (its turns 2 and 3)');
+  assert.ok(!idle(s, 'e3').followed);
+  const next = move(s, 'p0', 3, 0);
+  assert.ok(!next.woke);
+  assert.equal(s.twistLoss.follow, 1);
 });
 
 test('wake: a mend burst never lands in a full zone', () => {
@@ -153,6 +136,7 @@ test('wake: a mend burst never lands in a full zone', () => {
     { wake: { when: { kind: 'turn', n: 1 }, burst: 'mend', twists: [{ kind: 'mend', every: 2 }] } });
   s.pieces.push({ id: 'e99', owner: 'enemy', type: 'runner', r: 4, c: 4, alive: false, revealed: true, seen: 'fight', quirks: [], kills: 0 });
   assert.equal(Engine.mendOne(s, 'enemy'), null, 'mendOne refuses a full zone');
+  s.openingArmy.enemy = 30; // The surviving horrors fill every deployment square.
   const ev = move(s, 'p1', 6, 3);
   assert.ok(ev.woke, 'it still wakes');
   assert.ok(!ev.mended, 'but nothing is mended');
@@ -166,7 +150,8 @@ test('wake: a shuffle burst clears the pencil marks, and the marks never lie acr
   Engine.learn(s, 'player', 'e1', ['mine', 'banner']);
   Engine.byId(s, 'e2').moved = true;
   s.zones.player.push({ ids: ['e3', 'e4'], type: 'mine', n: 1, why: 'test' });
-  const ev = move(s, 'p0', 6, 2);   // the 6 takes the runner: the first of its runners falls
+  s.openingArmy.enemy = 9; // Four of the nine opening horrors are already gone.
+  const ev = move(s, 'p0', 6, 2);
   assert.ok(ev.woke && ev.shuffled, 'it woke and shuffled');
   const v = Engine.viewFor(s, 'player');
   for (const p of v.pieces.filter(q => q.owner === 'enemy' && q.alive && !q.revealed)) {
@@ -207,7 +192,7 @@ test('wake: the box prints two lines and a counter, and they match the twists th
       // Asleep: the twists the fight runs now, each in its own words.
       for (const t of g.twists) assert.ok(asleep[0].includes(C.twistSentence(t, g.maxTurns)), `${id} depth ${depth}: asleep line misses ${t.kind}`);
       // Awake: every twist it will run, at the depth's pace, and the burst.
-      for (const t of g.wake.twists) assert.ok(awake[0].includes(`every ${t.every}`.replace(/(\d+)$/, n => n + (n === '2' ? 'nd' : n === '3' ? 'rd' : 'th'))), `${id}: awake line misses every ${t.every}`);
+      for (const t of g.wake.twists) assert.ok(awake[0].includes(`every ${t.every}`), `${id}: awake line misses every ${t.every}`);
       assert.ok(awake[0].includes(C.WAKE_BURST[g.wake.burst]), id + ': the burst');
       if (depth === 3) for (const t of g.wake.twists) assert.equal(t.every, b.wake.twists.find(x => x.kind === t.kind).every, id + ': Terror 3 seals the ordeal and does not bring the twists sooner');
       // The map's box says the same before the fight (without the live count).
@@ -285,38 +270,13 @@ test('wake: a game with no wake (a save from before masters woke) shows no wake,
   assert.ok(C.wakeOf(null, b));
 });
 
-test('wake: a movers trigger is worded as falls, which is how it counts (a mended piece that falls again counts again)', () => {
-  const w = { when: { kind: 'moversLost', n: 3 }, side: 'enemy', burst: 'shuffle', twists: [] };
-  assert.equal(C.wakeWhen(w, null), 'after three falls of its movers');
-  assert.equal(C.wakeWhen(Object.assign({}, w, { when: { kind: 'moversLost', n: 3, side: 'player' } }), null), 'after three falls of your movers');
-  assert.equal(C.wakeWhen(w, 1), 'when one more of its movers falls');
-  // The engine: one mover falls, is mended, and falls again: two falls.
-  const s = hand([['captain', 4, 3], ['banner', 7, 0], ['major', 7, 7]], [['runner', 3, 3], ['runner', 0, 5], ['banner', 0, 0], ['major', 0, 7]],
-    { wake: { when: { kind: 'moversLost', n: 3 }, burst: 'shuffle', twists: [] } });
-  const need = Engine.wakeLeft(s);
-  move(s, 'p0', 3, 3);
-  assert.equal(Engine.wakeLeft(s), need - 1);
-  assert.equal(Engine.mendOne(s, 'enemy'), 'e0');
-  // Set the mended runner beside the 6 and take it again.
-  const e0 = Engine.byId(s, 'e0');
-  e0.r = 3; e0.c = 4;
-  idle(s, 'e3');
-  const ev = move(s, 'p0', 3, 4);
-  assert.equal(ev.attack.result, 'attacker');
-  assert.equal(Engine.wakeLeft(s), need - 2, 'a second fall of the same piece counts, as the words say');
-  // Every master's printed movers trigger reads as falls.
-  for (const id of Object.keys(C.BOSSES)) {
-    const b = C.BOSSES[id];
-    if (b.wake && b.wake.when.kind === 'moversLost') assert.match(C.wakeLines(C.wakeOf(null, b), 60)[1], /^Awake, after \w+ falls of (its|your) movers:/, id);
-  }
+test('wake: the box names the remaining army losses', () => {
+  const w = { when: { kind: 'armyHalf' }, side: 'enemy', need: 2, burst: 'shuffle', twists: [] };
+  assert.equal(C.wakeWhen(w, null), 'when half its starting horrors are gone');
+  assert.equal(C.wakeWhen(w, 1), 'when one more of its horrors falls');
 });
 
-test('wake: the coach and How to play say who sets each master off', () => {
-  assert.match(C.wakeHow(C.BOSSES.watchman.wake), /turn 20 whatever you do/);
-  assert.match(C.wakeHow(C.BOSSES.sleeper.wake), /turn 15 whatever you do/);
-  assert.match(C.wakeHow(C.BOSSES.mourner.wake), /your losses/);
-  assert.match(C.wakeHow(C.BOSSES.lodger.wake), /you choose when/);
-  assert.match(C.wakeHow(C.BOSSES.curator.wake), /you choose when/);
-  assert.match(C.RULE_TIPS.wake, /A turn wakes it whatever you do; falls of its own pieces, when you choose/);
-  assert.ok(!/^.*You choose when to set it off/.test(C.RULE_TIPS.wake));
+test('wake: the coach and How to play explain the common half-army threshold', () => {
+  for (const b of Object.values(C.BOSSES).filter(b => b.wake)) assert.match(C.wakeHow(b.wake), /half its starting horrors/);
+  assert.match(C.RULE_TIPS.wake, /half of its starting horrors/);
 });

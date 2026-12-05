@@ -124,7 +124,7 @@ function playFight(run, player, rng) {
   t.myDead = g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.type);
   t.enemyDead = g.pieces.filter(p => p.owner === 'enemy' && !p.alive).length;
   t.turns = g.turnCount;
-  t.timeout = g.reason === 'turns';
+  t.timeout = g.phase === 'battle';
   // Masters that wake (docs/VARIETY.md item 2): whether it woke, and on which turn.
   if (g.wake) { t.hasWake = true; t.woke = !!g.awake; t.turnWoke = g.awake ? g.wokeTurn || null : null; }
   // The ordeals (docs/ORDEALS.md 4.8): which, how often the gates gave way, your turns with a rank frozen, and what the
@@ -143,6 +143,8 @@ function playFight(run, player, rng) {
       flooded: ((g.memo && g.memo.player && g.memo.player.vault && g.memo.player.vault.flooded) || []).length, turned: (g.turned && g.turned.list && g.turned.list.length) || 0 };
   }
   TEL.end(t, g);
+  // Keep the tool's execution bound out of combat rules and distinguish it from an in-game loss.
+  if (g.phase === 'battle') g.reason = 'simulationCap';
   const sum = Run.endFight(run);
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;

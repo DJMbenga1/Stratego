@@ -77,8 +77,10 @@ test('Pinning Fire: opposite sides pin, a short side is spared, and two passes e
   assert.ok(Engine.legalMoves(both, 'player').some(m => m.pass));
   Engine.applyMove(both, { pass: true });
   assert.equal(both.phase, 'battle');
-  both.turn = 'enemy';
-  Engine.applyMove(both, { pass: true });
+  assert.equal(both.turn, 'enemy');
+  const end = Engine.applyMove(both, { pass: true });
+  assert.equal(end.pass, true);
+  assert.deepEqual(end.shares, { player: 1, enemy: 1 });
   assert.equal(both.phase, 'over');
   assert.equal(both.reason, 'turns');
   const diag = hand(

@@ -47,15 +47,17 @@ test('a master\'s shuffle: the plan\'s roles and bait hold only on the type they
     }
   }
   assert.ok(changed >= 6, `the shuffle changed the type under ${changed} roles`);
-  // Through the run: a shuffle twist each horror move; after it no hidden piece of theirs keeps a role or the bait.
+  // Through the run: a shuffle after one horror loss; after it no hidden piece of theirs keeps a role or the bait.
   for (const seed of [1, 2, 3]) {
     const run = K.fightRun(seed, { floor: 2, kind: 'boss', boss: 'lodger' });
     K.begin(run);
     const g = run.fight.game;
     g.twists = [{ kind: 'shuffle', every: 1 }];
+    g.openingArmy.enemy++;
     for (let i = 0; i < 12 && g.phase === 'battle'; i++) {
-      if (g.turn === 'player') { Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(seed * 31 + i) })); continue; }
-      const ev = Run.enemyMove(run);
+      const ev = g.turn === 'player'
+        ? Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(seed * 31 + i) }))
+        : Run.enemyMove(run);
       if (!ev || !ev.shuffled) continue;
       dropped++;
       const pl = g.aiPlan;
@@ -186,7 +188,7 @@ test('over the end card in the browser: Fight rules keeps the temperament hidden
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
   try {
     for (const vp of [{ width: 1400, height: 1000 }, { width: 390, height: 844 }]) {
-      // A Floor III fight on its last turn, the horrors to move: their move ends it on the turn limit.
+      // The horrors' next move takes the undefended Lullaby.
       const run = K.fightRun(3, { floor: 3 });
       K.begin(run);
       const g = run.fight.game;
@@ -196,7 +198,9 @@ test('over the end card in the browser: Fight rules keeps the temperament hidden
       }
       if (g.turn !== 'enemy') Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(99) }));
       assert.equal(g.turn, 'enemy');
-      g.maxTurns = g.turnCount;
+      const lullaby = g.pieces.find(p => p.owner === 'player' && p.type === 'banner');
+      const capture = Engine.legalMoves(g, 'enemy').find(m => !m.attack);
+      lullaby.r = capture.r; lullaby.c = capture.c; lullaby.revealed = true;
       const played = g.aiPlan.temper, mirror = !!g.aiPlan.mirror;
       const page = await browser.newPage({ viewport: vp });
       const errs = [];

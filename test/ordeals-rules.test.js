@@ -211,9 +211,10 @@ test('The Heavy Coat: one rank lower for each ability by its count (curses aside
   assert.equal(Engine.rankOf(v, v.pieces.find(x => x.id === a.id), 'captain'), 6, 'hidden: read as plain');
 });
 
-test('The Ebb: at the end of every 8th turn your movers that have not fought sink one rank; one fight keeps a piece safe', () => {
+test('The Ebb: at the end of every 8 losses your movers that have not fought sink one rank; one fight keeps a piece safe', () => {
   const s = pos([{ type: 'colonel', r: 2, c: 0 }, { type: 'colonel', r: 4, c: 3 }, { type: 'banner', r: 5, c: 5 }],
     [{ type: 'sapper', r: 1, c: 0 }, { type: 'runner', r: 0, c: 3 }, { type: 'banner', r: 0, c: 5 }], { ords: { ebb: { n: 8 } }, turn: 8 });
+  s.openingArmy.player += 8;
   const f = at(s, 2, 0), idle = at(s, 4, 3);
   move(s, f, 1, 0);
   assert.equal(s.memo.player.fought[f.id], 1);
@@ -221,7 +222,7 @@ test('The Ebb: at the end of every 8th turn your movers that have not fought sin
   assert.ok(ev.fired.some(x => x.rule === 'ebb' && x.ids.includes(idle.id) && !x.ids.includes(f.id)));
   assert.equal(Engine.rankOf(s, idle), 4);
   assert.equal(Engine.rankOf(s, f), 5);
-  assert.match(C.ordealLine({ id: 'ebb', params: { n: 7 } }), /^Every 7th turn/);
+  assert.match(C.ordealLine({ id: 'ebb', params: { n: 7 } }), /^After every 7 losses/);
 });
 
 test('the host is priced at the rank your pieces fight at (the Brand, the Pretender, the Heavy Coat)', () => {
@@ -292,9 +293,10 @@ test('The Undertow: a moved piece beside a horror compels an attack by any piece
   assert.ok(out.length && !out.includes('mine'), 'the trap beside a horror is known to be no mover, which is true');
 });
 
-test('The Rider: every 3rd turn the horrors choose a moved piece of yours, from their view; it must make the first move; if it cannot, it is shown', () => {
+test('The Rider: every 3 losses the horrors choose a moved piece of yours, from their view; it must make the first move; if it cannot, it is shown', () => {
   const s = pos([{ type: 'colonel', r: 3, c: 0 }, { type: 'major', r: 3, c: 3 }, { type: 'banner', r: 5, c: 5 }],
     [{ type: 'sapper', r: 0, c: 0 }, { type: 'runner', r: 0, c: 3 }, { type: 'banner', r: 0, c: 5 }], { ords: { rider: { n: 3 } }, turn: 2, side: 'enemy' });
+  s.openingArmy.player += 3;
   at(s, 3, 0).moved = true;
   const ev = move(s, at(s, 0, 3), 0, 2);
   const R = s.memo.player.rider;
@@ -317,9 +319,10 @@ test('The Rider: every 3rd turn the horrors choose a moved piece of yours, from 
   assert.ok(e2.lapsed.includes('rider') && trap.revealed, 'the ridden piece is shown for both');
 });
 
-test('Moving Day: every 4th turn, before your move, the horrors swap two of your pieces side by side; not a move: no marks change', () => {
+test('Moving Day: every 4 losses, before your move, the horrors swap two of your pieces side by side; not a move: no marks change', () => {
   const s = pos([{ type: 'mine', r: 4, c: 0 }, { type: 'banner', r: 5, c: 0 }, { type: 'colonel', r: 3, c: 3 }],
     [{ type: 'sapper', r: 0, c: 0 }, { type: 'runner', r: 0, c: 3 }, { type: 'banner', r: 0, c: 5 }], { ords: { movingDay: { n: 4 } }, turn: 3, side: 'enemy' });
+  s.openingArmy.player += 4;
   const a = at(s, 4, 0), b = at(s, 5, 0);
   const ev = move(s, at(s, 0, 3), 0, 2);
   assert.ok(ev.fired.some(x => x.rule === 'movingDay' && x.data.kind === 'swap'));
@@ -329,9 +332,10 @@ test('Moving Day: every 4th turn, before your move, the horrors swap two of your
   assert.deepEqual(AI.pickSwap(Engine.viewFor(s, 'enemy'), 'player').slice().sort(), [a.id, b.id].sort());
 });
 
-test('Seen Is Spent: every 6th turn your highest face-up piece of rank 5 or more falls, with no killer; a hidden or masked one is safe', () => {
+test('Seen Is Spent: every 6 losses your highest face-up piece of rank 5 or more falls, with no killer; a hidden or masked one is safe', () => {
   const s = pos([{ type: 'captain', r: 3, c: 0, shown: true }, { type: 'captain', r: 2, c: 3, shown: true }, { type: 'warlord', r: 4, c: 2 }, { type: 'banner', r: 5, c: 5 }],
     [{ type: 'sapper', r: 0, c: 0 }, { type: 'runner', r: 0, c: 3 }, { type: 'banner', r: 0, c: 5 }], { ords: { seenIsSpent: { n: 6, min: 5 } }, turn: 6, side: 'enemy' });
+  s.openingArmy.enemy += 6;
   assert.equal(Engine.spentNext(s, 'player').id, at(s, 2, 3).id, 'among equals, the one farthest forward');
   const q = at(s, 2, 3);
   const ev = move(s, at(s, 0, 3), 0, 2);

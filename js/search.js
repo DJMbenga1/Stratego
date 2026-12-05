@@ -50,13 +50,14 @@
     const me = view.side, opp = Engine.opponent(me), om = view.mods[opp];
     const w = clone({
       presetId: null, cols: view.cols, rows: view.rows, deployRows: view.deployRows, maxTurns: view.maxTurns,
-      lakeGrid: view.lakeGrid, armies: view.armies, mods: view.mods, twists: view.twists, eyes: view.eyes, tide: view.tide,
+      lakeGrid: view.lakeGrid, armies: view.armies, mods: view.mods, twists: view.twists, eyes: view.eyes, tide: view.tide, tideDelay: view.tideDelay,
+      openingArmy: view.openingArmy, awakeLoss: view.awakeLoss, twistLoss: view.twistLoss,
       wake: view.wake || null, awake: !!view.awake, awakeAtRoot: !!view.awake, awakeAt: view.awakeAt || 0, wokeTurn: view.wokeTurn || 0,
       falls: view.falls || { player: {}, enemy: {} }, strength: view.strength || { player: 0, enemy: 0 },
       lastMoved: { player: null, enemy: null }, facts: { [me]: view.facts || {}, [opp]: {} },
       rngState: ((rng() * 4294967295) >>> 0) || 1, phase: view.phase, turn: view.turn, turnCount: view.turnCount,
       moves: view.moves ? { player: view.moves.player, enemy: view.moves.enemy } : { player: 0, enemy: 0 },
-      tideTurned: !!(view.tide && view.turnCount >= view.tide), winner: null, reason: null, lastMove: null, history: [],
+      tideTurned: !!view.tideTurned, winner: null, reason: null, lastMove: null, history: [],
       uses: view.uses, extra: view.extra, movedThisTurn: view.movedThisTurn, memo: view.memo || { player: {}, enemy: {} },
       orders: view.orders || {}, burrow: view.burrow || [],
       factWhy: { [me]: view.factWhy || {}, [opp]: {} }, zones: { [me]: view.zones || [], [opp]: [] }, deployChoices: { player: [], enemy: [] },
@@ -162,8 +163,7 @@
       if (mass >= SEARCH.volMass) return true;
     }
     if (when.indexOf('endgame') >= 0) {
-      const T = (view.maxTurns || 60) - (view.turnCount || 0);
-      if (T < SEARCH.endT || AI.moversLeft(view, me) + AI.moversLeft(view, opp) <= SEARCH.endMovers) return true;
+      if (AI.moversLeft(view, me) + AI.moversLeft(view, opp) <= SEARCH.endMovers) return true;
     }
     return false;
   }

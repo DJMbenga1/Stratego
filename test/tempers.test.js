@@ -145,7 +145,7 @@ test('the temperament\'s setup changes only its own squares: hungry puts an offi
   if (pl.bait != null) assert.equal(g.pieces.find(p => p.id === pl.bait).owner, 'enemy');
 });
 
-test('hungry pushes its lane and its officers down it; patient keeps to its half until the turns run short and punishes what crosses', () => {
+test('hungry pushes its lane and its officers down it; patient keeps to its half until an army is depleted and punishes what crosses', () => {
   const pos = turn => K.position(
     [{ type: 'major', r: 4, c: 0, moved: true }, { type: 'runner', r: 5, c: 1 }, { type: 'banner', r: 5, c: 5 }, { type: 'mine', r: 5, c: 4 }, { type: 'sapper', r: 2, c: 5, moved: true }],
     [{ type: 'colonel', r: 1, c: 2 }, { type: 'major', r: 3, c: 3 }, { type: 'banner', r: 0, c: 5 }, { type: 'mine', r: 0, c: 4 }, { type: 'runner', r: 0, c: 0 }, { type: 'captain', r: 1, c: 5 }],
@@ -162,6 +162,7 @@ test('hungry pushes its lane and its officers down it; patient keeps to its half
   const far = scoreOf(pat, s, [3, 3], [4, 3]) - scoreOf(none, s, [3, 3], [4, 3]);
   assert.ok(Math.abs(far + AI.TEMPER.patient.far) < 1e-9, `crossing out: ${far.toFixed(3)}`);
   const late = pos(40);
+  late.openingArmy = { enemy: Engine.openingCount(late, 'enemy') * 3 };
   const farLate = scoreOf(scoresOf(late, 2, plan({ temper: 'patient' })), late, [3, 3], [4, 3]) - scoreOf(scoresOf(late, 2, plan()), late, [3, 3], [4, 3]);
   assert.ok(Math.abs(farLate) < 1e-9, `late: ${farLate.toFixed(3)}`);
   // A piece of yours that has crossed to their half (the 3 at row 2) is struck for more by a patient host.

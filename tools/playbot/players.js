@@ -65,7 +65,7 @@ function evaluate(s, cfg) {
   // values; 0 by default, see HANDOFF.md, variety pass bot stage) times the share of the turn limit still to play.
   // The root's state is kept on the sampled world (awakeAtRoot), so a master already awake costs nothing more.
   const wp = cfg.wakePrice || 0;
-  if (wp && s.wake && s.awake && !s.awakeAtRoot && s.phase === 'battle') v -= wp * Math.max(0, 1 - (s.turnCount || 0) / (s.maxTurns || 60));
+  if (wp && s.wake && s.awake && !s.awakeAtRoot && s.phase === 'battle') v -= wp;
   const lb = pm && pm.lanternBack && s.memo && s.memo.player && s.memo.player.lanternBack;
   // The Lantern held n times: the first n draw-backs a fight are free (docs/STACKING.md 8.1).
   const lbFree = lb ? Math.max(1, Engine.copies(pm, 'lanternBack')) : 1;
@@ -102,8 +102,8 @@ function evaluate(s, cfg) {
   // goes for the book in time. Each sampled world puts the book where the player's notes allow, so on average the
   // pull is toward the likeliest squares. Off by default: in 48 fixed fights each on Floors II and III it did not
   // cut the stalls (HANDOFF.md, pass 3 bot stage).
-  const lim = s.maxTurns || 60, from = (cfg.huntFrom != null ? cfg.huntFrom : 0.35) * lim;
-  const clock = Math.max(0, Math.min(1, ((s.turnCount || 0) - from) / Math.max(1, lim - from)));
+  const from = cfg.huntFrom ?? 0.35;
+  const clock = Math.max(0, Math.min(1, (attrition(s) - from) / Math.max(0.01, 1 - from)));
   if (cfg.hunt && clock > 0 && eb) {
     let dmin = Infinity;
     for (const p of s.pieces) if (p.alive && p.owner === 'player' && INFO[p.type].mover) dmin = Math.min(dmin, Math.abs(p.r - eb.r) + Math.abs(p.c - eb.c));
@@ -177,14 +177,14 @@ function worldFromView(view, pick, rng) {
   const em = view.mods.enemy;
   const w = clone({
     presetId: null, cols: view.cols, rows: view.rows, deployRows: view.deployRows, maxTurns: view.maxTurns,
-    lakeGrid: view.lakeGrid, armies: view.armies, mods: view.mods, twists: view.twists, eyes: view.eyes, tide: view.tide,
+    lakeGrid: view.lakeGrid, armies: view.armies, mods: view.mods, twists: view.twists, eyes: view.eyes, tide: view.tide, tideDelay: view.tideDelay, openingArmy: view.openingArmy, awakeLoss: view.awakeLoss, twistLoss: view.twistLoss,
     // A waking master is public (its box): the bot's sampled worlds wake it as the real fight would, so the look-ahead
     // weighs setting it off (a kill that wakes it) against the burst and the awake twists it brings.
     wake: view.wake || null, awake: !!view.awake, awakeAtRoot: !!view.awake, awakeAt: view.awakeAt || 0, wokeTurn: view.wokeTurn || 0, falls: view.falls || { player: {}, enemy: {} },
     lastMoved: { player: null, enemy: null }, facts: { player: view.facts, enemy: {} },
     rngState: ((rng() * 4294967295) >>> 0) || 1, phase: view.phase, turn: view.turn, turnCount: view.turnCount,
     // Both counted from public facts: the horrors move once a round, and the tide turns at a known turn.
-    moves: view.moves ? { player: view.moves.player, enemy: view.moves.enemy } : { player: Math.max(0, view.turnCount - 1), enemy: Math.max(0, view.turnCount - 1) }, tideTurned: !!(view.tide && view.turnCount >= view.tide), winner: null, reason: null, lastMove: null, history: [],
+    moves: view.moves ? { player: view.moves.player, enemy: view.moves.enemy } : { player: Math.max(0, view.turnCount - 1), enemy: Math.max(0, view.turnCount - 1) }, tideTurned: !!view.tideTurned, winner: null, reason: null, lastMove: null, history: [],
     // The rules' counters and the extra-move state are public; zones and fact reasons are the player's own.
     uses: view.uses, extra: view.extra, movedThisTurn: view.movedThisTurn, memo: view.memo || { player: {}, enemy: {} },
     factWhy: { player: view.factWhy, enemy: {} }, zones: { player: view.zones, enemy: [] }, deployChoices: { player: [], enemy: [] },
@@ -422,7 +422,7 @@ function tradeCall(g, cfg, core, belief) {
   let best = null, bv = -Infinity;
   for (const p of pairs) {
     // A counted use kept for later is worth less as the turn limit nears: the margin falls to nothing at the limit.
-    const left = Math.max(0, 1 - (view.turnCount || 0) / (view.maxTurns || 60));
+    const left = 1 - attrition(view);
     const margin = LAPSING[p.src] ? 0 : (cfg.tradeMargin != null ? cfg.tradeMargin : 0.05) * left;
     for (const swap of [true, false]) {
       const t = Engine.tradePick(view, 'player', p.a, p.b, swap);
@@ -468,9 +468,11 @@ function prodApproach(view, belief, scored) {
 /* The hunt (pass 3; cfg.hunt, off by default): from cfg.huntFrom of the turn limit on, the moves that go for the
  * Volume are looked at too: an attack on the hidden horror most likely to be it, and the step that brings a mover
  * (a 3 first) nearer it. The look-ahead of a few plies never sees the book. */
+function attrition(s) {
+  return Math.max(...['player', 'enemy'].map(side => Engine.armyLoss(s, side) / Math.max(1, Engine.openingCount(s, side))));
+}
 function huntApproach(view, belief, scored, cfg) {
-  const lim = view.maxTurns || 60;
-  if (!cfg.hunt || (view.turnCount || 0) < (cfg.huntFrom != null ? cfg.huntFrom : 0.35) * lim) return [];
+  if (!cfg.hunt || attrition(view) < (cfg.huntFrom ?? 0.35)) return [];
   let target = null, tp = 0;
   for (const q of view.pieces) {
     if (q.owner !== 'enemy' || !q.alive || q.revealed && q.type !== 'banner') continue;
@@ -1242,9 +1244,9 @@ function makePlayer(kind, cfg) {
       const g = run.fight.game;
       const acts = cfg.actions !== false;
       cfg.startId = run.startId;
-      if (acts && run.mode === 'run' && run.fight.kind === 'boss') {
-        const id = g.turnCount >= 8 && g.maxTurns - g.turnCount < 18 ? 'lateHour' :
-          g.turnCount <= 3 && Engine.moverCount(g, 'enemy') > Engine.moverCount(g, 'player') ? 'quietMind' : null;
+      if (acts && run.mode === 'run') {
+        const id = g.tide && !g.tideTurned && ['player', 'enemy'].some(side => Engine.halfArmy(g, side) - Engine.armyLoss(g, side) <= 2) ? 'lateHour' :
+          run.fight.kind === 'boss' && g.turnCount <= 3 && Engine.moverCount(g, 'enemy') > Engine.moverCount(g, 'player') ? 'quietMind' : null;
         const target = id && Run.riteTargets(run, id)[0];
         if (target) return { action: { id: 'rite', target } };
       }

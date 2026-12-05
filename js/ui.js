@@ -120,7 +120,7 @@
     rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others.`,
     provisions: () => `The trader offers three or four choices from recruits, curios, provisions and services. Specialists come with an ability. The Witch Bottle can appear from Floor III.`,
     find: () => 'The Dig turned something up. Keep one of the two relics, or leave both; the reward screen comes next as usual.',
-    dawn: () => 'Dawn is near. If neither book has fallen at the turn limit, the side with the larger share of its strength still standing wins, measured against what it brought (higher ranks weigh more). Equal shares are a draw, and a draw ends the descent.',
+    dawn: () => 'Battles have no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw, and a draw ends the descent.',
   };
   // Each rule's one explanation, the first time it fires (Content.RULE_TIPS).
   for (const id of Object.keys(C.RULE_TIPS)) TIPS['rule_' + id] = () => C.RULE_TIPS[id];
@@ -130,7 +130,7 @@
   TIPS.maskDebt = () => 'A Borrowed Face has no limit: disguise as many pieces as you like. The free ones cost nothing; each one more shows the horrors one of your other pieces, at random, as the fight starts (never your Volume).';
   // The Tips page, by subject. Each entry is [TIPS id, title].
   const TIP_GROUPS = [
-    ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'The turn limit'], ['deploy', 'Setting up']]],
+    ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'Ending the fight'], ['deploy', 'Setting up']]],
     ['Masters', [['master', 'Masters'], ['ordeal', 'Ordeals'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
     ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['inn', 'The inn'], ['terrorOpen', 'Terrors'], ['terrorRun', 'Rules in force']]],
@@ -884,7 +884,7 @@
     jemmy: ['The Jemmy: choose a piece of yours beside a hidden horror.', 'The Jemmy: choose the lit horror to peek at.'],
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
-    restraint: ['The Restraint: choose a lit horror to strap down for three turns.'],
+    restraint: ['The Restraint: choose a lit horror to strap down until the other side loses another piece.'],
     drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be shown.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
   };
@@ -1139,14 +1139,16 @@
     if (ev.eyeSeen && ev.eyeSeen.length) add(`The Eye in the Wall sees your ${ev.eyeSeen.map(name).join(' and ')}.`);
     const boss = (run && run.fight && run.fight.boss) || (ui.lastFight && ui.lastFight.boss);
     const know = Array.isArray(ev.called) && ev.called.length > 1 ? 'them' : 'it';
-    if (ev.called) add(boss === 'sleeper' ? `The Sleeper dreams your ${name(ev.called)} true: the horrors know ${know} now.`
+    if (ev.called) add(ev.climbed ? 'The Climber exposes your Lullaby.'
+      : boss === 'sleeper' ? `The Sleeper dreams your ${name(ev.called)} true: the horrors know ${know} now.`
       : boss === 'unpicker' ? `The Unpicker pulls a thread, and your ${name(ev.called)} ${know === 'it' ? 'comes' : 'come'} undone before the horrors.`
       : boss === 'mourner' ? `The Mourner turns her face to you, and knows your ${name(ev.called)} now.`
       : `The Vigil calls its singers, and the hymn finds your ${name(ev.called)}: the horrors know ${know} now.`);
     const lamp = boss === 'mothmother' ? 'The moths go round with their lamp' : boss === 'mare' ? 'The Mare opens its eyes in the dark' : 'The Watchman’s lamp goes round';
     if (ev.lamped && ev.lamped.length) add(`${lamp}, and it finds your ${ev.lamped.map(name).join(' and ')}.`);
     else if (ev.lamped) add(`${lamp}, and finds nothing of yours still hidden.`, 'other');
-    if (ev.followed) add(`The Follower comes on a step behind, and the horrors know your ${name(ev.followed)} now.`);
+    if (ev.pursued) add(`The master’s pursuit exposes your ${name(ev.pursued)}.`);
+    if (ev.followed && ev.followed !== ev.pursued) add(`The Follower comes on a step behind, and the horrors know your ${name(ev.followed)} now.`);
     if (ev.moths) add(`Moths come to the light, and they settle on your ${name(ev.moths)}.`);
     if (ev.litCorner) { const q = byId(ev.litCorner); add(`A candle at the corner of your chalk shows it: ${q ? articleFor(nm('enemy', q.type)) + ' ' + pl('enemy', q.type) : 'a horror'}.`); }
     if (ev.tide) add('The tide turns. Both books lie open now, the horrors’ and yours, and every piece on the board knows where they are.');
@@ -1406,7 +1408,7 @@
     else if (r === 'climb') reason = 'The Climber reached the stair, and went on up toward the town.';
     else if (r === 'movers') reason = w === 'player' ? 'Nothing that can move is left on their side.' : w === 'enemy' ? 'None of your pieces can move.' : 'Neither side has anything left that can move.';
     else if (r === 'stuck') reason = w === 'player' ? 'The horrors have nowhere left to go.' : 'You have no legal move left.';
-    else if (r === 'turns') reason = `Dawn breaks after ${g.maxTurns} turns. ` + (w === 'player' ? 'More of your strength is still standing than of theirs.' : w === 'enemy' ? 'More of their strength is still standing than of yours.' : 'Both sides have the same share of their strength left.');
+    else if (r === 'turns') reason = `Both sides passed. ` + (w === 'player' ? 'More of your strength is still standing than of theirs.' : w === 'enemy' ? 'More of their strength is still standing than of yours.' : 'Both sides have the same share of their strength left.');
     return { title, reason };
   }
 
@@ -2535,7 +2537,7 @@
     const lu = inLineup();
     const status = fightStatus(g);
     const ready = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.woke;
-    const turn = lu || g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}/${g.maxTurns}`;
+    const turn = lu || g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}`;
     const rep = ui.report && ui.report.items ? ui.report : { items: [] };
     const first = rep.items[0], more = rep.items.length - 1;
     const lead = first && first.icon ? `<span class="rep-icon">${spr(first.icon, '', '◆')}</span>` : '<span class="dot"></span>';
@@ -2824,7 +2826,7 @@
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
         if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${(g.burrow || []).length < 2 ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
-        if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at the end of turn ${vault.next}">${spr('mk_ripple', '', '')}</span>`;
+        if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at ${vault.next} losses">${spr('mk_ripple', '', '')}</span>`;
         // Candles for the Dead: a candle stub where a horror fell (public).
         if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
         // Old Habits: in deployment, the pale mark of what stood on a square last fight (your own setup, your own view).
@@ -3366,7 +3368,7 @@
     const now = wk ? C.wakeLines(wk, g.maxTurns)[0].replace(/^Awake since turn \d+: /, '') : '';
     return `<div class="wakecard"><div class="box wakebox ${w.lines.length ? 'has-what' : ''}" role="dialog" aria-label="${esc(b.name)} wakes">
       <div class="wake-head"><span class="tile foe">${spr(b.sprite, '', '')}</span><h2>${esc(b.name)} wakes</h2><span class="wake-ic">${spr('i_wake', '', '')}</span></div>
-      <p class="wake-burst">At once, ${esc(C.WAKE_BURST[w.burst] || '')}.</p>
+      <p class="wake-burst">${w.burst ? `At once, ${esc(C.WAKE_BURST[w.burst])}.` : 'The opening burst was suppressed.'}</p>
       ${w.lines.length ? `<ul class="wake-what">${w.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <p class="wake-now"><b>From now on:</b> ${esc(now)}</p>
       <div class="row"><button type="button" class="btn eld" data-act="wake-ok">Go on</button></div>
@@ -4164,7 +4166,7 @@
       else body = `${head}<div class="rules-page">
         <p class="lead">A game of hidden ranks, like Stratego. Both sides set their pieces face down. You know what the horrors brought, never where each one stands.</p>
         <h3>Win a fight</h3>
-        <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. At the turn limit (60) the side with the larger share of its strength still standing wins: each side is measured against what it brought, its higher ranks weighing more, so hiding a crowd of small pieces does not win. Equal shares are a draw. <b>A lost or drawn fight ends the descent.</b></p>
+        <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. There is no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw. <b>A lost or drawn fight ends the descent.</b></p>
         <h3>Your turn</h3>
         <ul><li>Move one piece one square: up, down, left or right. Never diagonally.</li>
           <li>${C.plural('player', 'runner')} (and their ${C.plural('enemy', 'runner')}) run any distance in a straight line.</li>
@@ -4192,7 +4194,7 @@
         <ul>
           <li><b>The Reading Room.</b> Spend sanity on rites, mutations and Changed recruits. Read a rite with V at its printed price. Lucid adds a shelf and makes the first reading cost one less. The Unburnt Margin adds a reading per copy.</li>
           <li><b>The Witness Page.</b> Stake ${C.WITNESS_PAGE.stake} sanity on a Reading Room rite. To recover it, your witness must attack at least once in the next fight and still be standing when you win it.</li>
-          <li><b>Lore, bargains and pacts.</b> Lore cuts your sanity limit. A bargain changes this floor’s master fight. Four of them are paid to you: Let it sleep light (the master wakes sooner, and the Climber’s fight is 5 turns shorter a copy), Name two faces (it learns two of your pieces a copy), Take the harsh form (its ordeal’s harsh form), and Pay the dread (a sighting that already costs sanity costs 1 more a copy, in that fight). Pacts collect when you sign and at every stair. Break a pact or miss a payment and your strongest piece is Marked.</li>
+          <li><b>Lore, bargains and pacts.</b> Lore cuts your sanity limit. A bargain changes this floor’s master fight. Four of them are paid to you: Let it sleep light (the master’s recurring twists or ordeal trigger after fewer losses), Name two faces (it learns two of your pieces a copy), Take the harsh form (its ordeal’s harsh form), and Pay the dread (a sighting that already costs sanity costs 1 more a copy, in that fight). Pacts collect when you sign and at every stair. Break a pact or miss a payment and your strongest piece is Marked.</li>
           <li><b>Haunted.</b> A rout you survive or an event may leave a Haunt. Each one costs one sanity on room entry. Rest or the inn lifts them all. Defeat a master to lift one.</li>
           <li><b>The Asylum.</b> Lucid Composure denies the horrors’ draw-backs. Admission keeps a living horror turned by Committal, but below half sanity it fights for the host. Transference restores sanity by passing a mutation to a patient.</li>
           <li><b>The Order.</b> Keep rites in the Tide-Book and read two different ones per fight at their printed price. Evensong pays one sanity per raised piece still standing after a win. At rest sites, Immersion grants a tide-mark for sanity.</li>

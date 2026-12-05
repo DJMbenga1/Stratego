@@ -24,7 +24,7 @@ node tools/playbot/analyze.js smart=smart.json                                  
 
 ## How a fight works
 
-- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby, or every piece that can move, and you lose. At the turn limit (60) the side with the larger share of its strength still standing wins (each side is measured against what it brought, higher ranks weighing more, so a crowd of small pieces hiding at the back does not win); equal shares are a draw. **A lost or drawn fight ends the descent.**
+- **Win** by taking the horrors' Volume or destroying every horror that can move. Lose your Lullaby or every piece that can move and you lose. Battles have no turn limit. If both sides pass in succession, the larger share of opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw. **A lost or drawn fight ends the descent.**
 - **Move** one piece one square a turn, up, down, left or right. Scouts (rank 2 runners) go any distance in a straight line. Traps and books never move.
 - **Attack** by moving onto an enemy piece. Both turn face up; the higher rank wins, equal ranks both fall.
 - **Seven ranks**, Stratego's ten folded down: 7 down to 1, plus traps and the book.
@@ -88,25 +88,25 @@ Six floors, each on a 7×7 board set up two rows deep, with three layouts per fl
 | III | | **The Follower** | its 3s draw back once | The Looking-Glass, No Retreat |
 | IV The Salt Catacombs | galleries, two Eyes | **The Mourner** | it wins every tie; learns one of your pieces whenever you lose sanity | Close Quarters, The Pretender |
 | IV | | **The Unpicker** | its 7 wins ties | The Looking-Glass, The Heavy Coat, The Undertow |
-| V The Tide Engine | iron, two Eyes, the tide | **The Climber** | no 1 destroys its 7, which moves every other turn; take its Volume within 40 turns or lose | The Ebb, Turncoats |
+| V The Tide Engine | iron, two Eyes, the tide | **The Climber** | no 1 destroys its 7, which moves every other turn; your Lullaby is revealed once half your starting army is gone | The Ebb, Turncoats |
 | V | | **The Moth-Mother** | its Moths win ties attacking beside another Moth | The Lesser Hand, Candles for the Dead |
 | VI The Sleeper's Vault | flesh, three Eyes, the tide | **The Sleeper** | fights by your expedition's own rule; copies your party plus two | The Turning Glass, Family Likeness, Seen Is Spent |
 | VI | | **The Mare** | its 6s and 7s win ties; copies your party plus one, and feels your sanity | The Pinning, The Rider, The Drowning Vault |
 
-**Most masters wake.** Their box says what wakes it (**Wakes** ..., with a live counter beside the turn), and when the trigger is met, after either side's move, the fight stops on its banner: something happens at once and it gains twists for the rest of the fight, counted from that turn. (What the masters did asleep, the old asleep twists, is retired: the ordeal is their one rule before they wake.) A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when to set them off: get into place first, or force it early while your army is whole. A movers trigger counts falls as they happen: a mended or raised piece that falls again counts again. The Climber and the Moth-Mother, already the hardest, do not wake yet.
+**Most masters wake** when half their starting horrors are gone, rounded up. Traps count and the Volume is excluded. Reserves and restored horrors offset losses. The master's box shows how many more losses will wake it. The opening burst happens after the move that crosses the threshold. Subsequent twists count further reductions to the horror army.
 
 | Master | Wakes | At once | Awake |
 | --- | --- | --- | --- |
-| The Tall Curator | when the first of its Counterfeits falls | its hidden pieces swap | they swap every 4th turn |
-| The Watchman | on turn 20 | the lamp goes round | the lamp every 3rd turn |
-| The Restorer | when the first of its Cyclopes falls | a fallen horror returns | it mends every 3rd turn |
-| The Lodger | after 4 falls of its movers | a fallen horror returns | it shuffles every 4th turn and mends every 6th |
-| The Vigil | when half its Drowned have fallen | two of your pieces are revealed | the hymn every 3rd turn |
-| The Follower | after 4 falls of its movers | your last mover is revealed | it follows every 2nd turn |
-| The Mourner | after 3 falls of **your** movers | one of your pieces is revealed | one every 4th turn |
-| The Unpicker | after 3 falls of its movers | its hidden pieces swap | one of yours revealed and one of its own returns, every 4th turn |
-| The Sleeper | on turn 15 | two of your pieces are dreamed true | it shifts and dreams one true every 3rd turn |
-| The Mare | when the first of its Tall Curators falls | its eyes open: a 3×3 of yours is revealed | it shifts every 3rd turn and looks every 5th |
+| The Tall Curator | half its starting horrors are gone | its hidden pieces swap | they swap after every 4 further losses |
+| The Watchman | half its starting horrors are gone | the lamp goes round | the lamp after every 3 further losses |
+| The Restorer | half its starting horrors are gone | a fallen horror returns | it mends after every 3 further losses |
+| The Lodger | half its starting horrors are gone | a fallen horror returns | it shuffles after every 4 further losses and mends after every 6 further losses |
+| The Vigil | half its starting horrors are gone | two of your pieces are revealed | the hymn after every 3 further losses |
+| The Follower | half its starting horrors are gone | your last mover is revealed | it follows after every 2 further losses |
+| The Mourner | half its starting horrors are gone | one of your pieces is revealed | one after every 4 further losses |
+| The Unpicker | half its starting horrors are gone | its hidden pieces swap | one of yours revealed and one of its own returns, after every 4 further losses |
+| The Sleeper | half its starting horrors are gone | two of your pieces are dreamed true | it shifts and dreams one true after every 3 further losses |
+| The Mare | half its starting horrors are gone | its eyes open: a 3×3 of yours is revealed | it shifts after every 3 further losses and looks after every 5 further losses |
 
 A master's awake twists keep the turns printed above. Let it sleep light, a Reading Room bargain, brings this floor's master a step sooner. The Terror of that name stays off.
 
@@ -118,8 +118,8 @@ A master's awake twists keep the turns printed above. Let it sleep light, a Read
 | --- | --- | --- |
 | **The Frost** | the Vigil (III) | Each turn one rank of yours is frozen and cannot move or attack (never your last); the next is shown a turn ahead. The ranks come from a bag of those you still have, so each is frozen once before any twice. A frozen piece defends as ever and may still trade. A hidden piece that moves while a rank is frozen tells the horrors it is not of that rank (on its card); against the Asylum, nothing. If it leaves you no move it gives way for that move, and the horrors learn which of your pieces could not move. Rime on your frozen pieces (your view only), a crystal on the next rank. |
 | **The Looking-Glass** | the Follower (III) or the Unpicker (IV) | Your ranks fight upside down: 7 as 1, 6 as 2, 5 as 3, 3 as 5, 2 as 6, 1 as 7; the 4s unchanged. Each keeps its work: 3s clear traps, runners fly, a 1 strikes a horror that fights at 7, a martyr drags its killer down; a 7 fighting as 1 has no strike. Your lineup is priced at the ranks it fights at. A chalk numeral beside each rank plaque. |
-| **The Turning Glass** | the Sleeper (VI) | On turns 6 to 10, 16 to 20, 26 to 30 and so on, the Looking-Glass; between, as printed. The log says when it turns. |
-| **The Pinning** | the Mare (VI) | The Frost with two ranks a turn (one when two are left). |
+| **The Turning Glass** | the Sleeper (VI) | Your ranks alternate between printed and reversed after every two losses. The log says when it turns. |
+| **The Pinning** | the Mare (VI) | The Frost with two frozen ranks (one when two ranks remain). |
 | **Out of Place** | the Tall Curator (I) | Your pieces fight one rank lower where the fight is fought on its two back rows (the defender's square). |
 | **Weary Feet** | the Tall Curator (I) | A piece that moved on your last turn rests this one (an iron hourglass), unless nothing else can move. A piece that stands up again (Drowned, a raise) comes in unrested. |
 | **Old Habits** | the Watchman (I) | A piece set where its rank (or a trap, or the Lullaby) stood as your last fight began starts face up; a pale numeral marks those squares in deployment, and the auto-place avoids them. |
@@ -127,7 +127,7 @@ A master's awake twists keep the turns printed above. Let it sleep light, a Read
 | **The First Stitch** | the Restorer (II) | Each of its 5s, 6s and 7s survives the first fight that would destroy it: nothing falls (or only yours, where both would). A struck horror wears a cut thread. |
 | **Skin for Skin** | the Restorer (II) | A mover of yours that destroys one of its movers takes the rank that mover fought at, and can no longer be traded. |
 | **The Glutton** | the Lodger (II) | Each of its movers that destroys a piece of yours fights a rank higher for the rest of the fight. |
-| **Moving Day** | the Lodger (II) | Every 4th turn, before your move, the horrors swap two of your pieces that stand side by side (chosen from what they can see; not a move). |
+| **Moving Day** | the Lodger (II) | After every two losses in your army, before your move, the horrors swap two of your pieces that stand side by side (chosen from what they can see; not a move). |
 | **Wet Powder** | the Vigil (III) | Your traps stop only its 4s and lower; a 5 or more clears one, as a 3 does. |
 | **No Retreat** | the Follower (III) | Your pieces move forward and sideways only. |
 | **Close Quarters** | the Mourner (IV) | Two pieces one rank apart that fight both fall, both sides; a strike and Ironclad on the higher still hold. It is not a tie, so nothing that wins ties (the Mourner's own doctrine, Steady, Rallying, Hold the line) changes it. |
@@ -140,7 +140,7 @@ A master's awake twists keep the turns printed above. Let it sleep light, a Read
 | **Family Likeness** | the Sleeper (VI) | When a piece of yours is shown, every hidden piece of its rank is shown with it. |
 | **Seen Is Spent** | the Sleeper (VI) | Every 6th turn your highest face-up piece of rank 5 or more falls. |
 | **The Rider** | the Mare (VI) | Every 3rd turn the horrors choose one of your moved pieces (a ring round it); it must make your first move. |
-| **The Drowning Vault** | the Mare (VI) | At turns 20 and 40 the sea takes both back rows, then the rows before them: every piece there drowns, yours and theirs, with no killer, and each Volume floats a row forward, shown (not a move). Ripples mark the rows three turns ahead; the drowned rows are seawater. A piece that stands up again uses the nearest dry row. |
+| **The Drowning Vault** | the Mare (VI) | When your army is reduced by one-third and two-thirds the sea takes both back rows, then the rows before them: every piece there drowns, yours and theirs, with no killer, and each Volume floats a row forward, shown (not a move). Ripples mark the rows three turns ahead; the drowned rows are seawater. A piece that stands up again uses the nearest dry row. |
 | **Turncoats** | the Climber (V) | Your three strongest benched pieces (abilities aside) fight for the horrors, without their abilities, on top of the host your lineup buys (a full host gives up its weakest movers for them). The box says from the floor's first room what would turn now, and the lineup changes it. A shown turncoat is drawn as your own piece with the horrors' violet cockade; destroying one earns no kill. |
 
 The horrors read the ordeal from their own view only: their threat model leaves out a piece of a rank frozen on your next turn (or resting, or held back by a gate), their odds go through the fighting ranks (a hidden piece's abilities stay hidden, so under the Heavy Coat they read it as plain), the Rider and Moving Day choose from what they can see and their own pencil marks, and their look-ahead draws the Frost afresh in every world. Ranks an ordeal bends show as a chalk numeral beside the rank plaque, on your pieces and on a horror once it is shown. The horrors also keep their own pieces off a row the sea takes soon (their own term, from public facts). At Terror 3 the ordeal is sealed until the battle begins (the deck is named, not which one). At Terror 5 every master brings a second ordeal from its deck or its floor, sealed as well while Sealed Ordeals is in force, and never two that may not stand together.
@@ -162,7 +162,7 @@ Rest sites (15), the inn, a fallen master, the roll call and some events give it
 - **Broken** (at zero): two of your pieces start the fight face up instead of one, each further loss of sanity in a fight (a toll, a stare, a sight) shows one more of your hidden pieces to both sides (never the Volume), and your pencil marks and Steel are gone. Any sanity regained lifts it. Sanity never ends a descent.
 - The Mourner and the Mare learn one of your pieces each time you lose sanity, Steel's price and a move's toll included (all the sanity of one move is one loss).
 
-**The Eye in the Wall** reveals any piece of yours that stands beside it. **The tide** turns at turn 35 of ordinary fights on floors V and VI: both books are revealed.
+**The Eye in the Wall** reveals any piece of yours that stands beside it. **The tide** turns once either side loses half its opening field in ordinary fights on floors V and VI: both books are revealed.
 
 **Terrors.** Come back up from the Vault with an expedition and that expedition may set out at Terror 1. Win at a Terror to open the next, up to 5. Each keeps the rules before it, and each expedition keeps its own. A wax seal on the expedition card marks each one won. Nothing open sets out at once; otherwise you choose on a card before you go down, and the choice is remembered.
 
@@ -247,7 +247,7 @@ Prodding Rod, Soft Shoes and Pincer are tools: Prodding Rod is the first action 
 Mobility and composition (`docs/ROGUELIKE.md`, pass 7). Human Wave and Professional Army are Standing Orders: you hold one, and taking the other replaces it.
 | Relic | Rarity | Rule |
 | --- | --- | --- |
-| Pinning Fire | common | A horror with your pieces on two opposite sides of it may only attack those two. A side whose only moves are those attacks may **Pass** (B). Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer cannot be pinned. |
+| Pinning Fire | common | A horror with your pieces on two opposite sides of it may only attack those two. A side whose only moves are those attacks may **Pass** (B). Two passes in a row end the fight, scored by the share of opening strength still standing. A side with two movers or fewer cannot be pinned. |
 | Breakthrough | uncommon | Twice a fight, a piece that destroys a horror by attacking may step one square onto an empty square, or **Stay** (Z). A piece that steps stays face up. |
 | Chain of Command | uncommon | Three times a fight, a kill lets another of your pieces that has not moved go at once. That move may attack only a revealed horror, never the Volume. Three moves in one turn at one copy. |
 | Human Wave | rare, a Standing Order | Two places past your usual line. Only a 1 or a 2 may stand in them, never a trap. The horrors answer every piece you field. |
@@ -319,7 +319,7 @@ Fortification and engineering (`docs/ROGUELIKE.md`, pass 6). The ground, the Lul
 | `js/audio.js` | Synthesized sound effects |
 | `js/ui.js`, `css/style.css` | Screens, HUD, input, animation |
 | `tools/sprite-sheet.html` | Every sprite at 1×, 2× and 3× |
-| `tools/playbot/` | Playtest bots: a look-ahead player that samples boards from the deduction odds (it chooses who takes the field from the horrors' army each lineup meets, weighs Prodding Rod's prods, Forward! and Steel in its search, weighs every trade (Counterintelligence, Covered Pit, Elastic Defense, Shell Game) in its search as a trade and as a feint, played out on its sampled boards where the horrors' notes are rewritten as in the real fight, takes every Covered Pit and Shell Game chance and keeps a once-a-fight trade for a turn it gains by, dresses every trap under False Colors (one as the Lullaby, one sent forward as a 1), picks Scout Report's horrors nearest the middle, surveys while their rows' traps are in doubt, switches Turned Eye on, and sends Last Dispatch's word while it keeps a fifth of its sanity and never to a master that feels grief (it steels only an attack its notes give under half to win, and keeps a reserve of sanity), plays out a waking master's wake in its look-ahead, goes for the likeliest Volume as the turn limit nears, prices every reward on one scale, relics by a tag scorer that reads each card's Works with and Works against lines and pieces, lessons, promotions and retrainings by short rollouts of the lineup they would field against the horrors it meets, and plays to each relic's strengths), a naive player, a batch runner on all cores, a summariser (with fielding and styles), and `lineups.js`, which plays each army style of `docs/ROGUELIKE.md` 4.6 as a fixed lineup |
+| `tools/playbot/` | Playtest bots: a look-ahead player that samples boards from the deduction odds (it chooses who takes the field from the horrors' army each lineup meets, weighs Prodding Rod's prods, Forward! and Steel in its search, weighs every trade (Counterintelligence, Covered Pit, Elastic Defense, Shell Game) in its search as a trade and as a feint, played out on its sampled boards where the horrors' notes are rewritten as in the real fight, takes every Covered Pit and Shell Game chance and keeps a once-a-fight trade for a turn it gains by, dresses every trap under False Colors (one as the Lullaby, one sent forward as a 1), picks Scout Report's horrors nearest the middle, surveys while their rows' traps are in doubt, switches Turned Eye on, and sends Last Dispatch's word while it keeps a fifth of its sanity and never to a master that feels grief (it steels only an attack its notes give under half to win, and keeps a reserve of sanity), plays out a waking master's wake in its look-ahead, prices every reward on one scale, relics by a tag scorer that reads each card's Works with and Works against lines and pieces, lessons, promotions and retrainings by short rollouts of the lineup they would field against the horrors it meets, and plays to each relic's strengths), a naive player, a batch runner on all cores, a summariser (with fielding and styles), and `lineups.js`, which plays each army style of `docs/ROGUELIKE.md` 4.6 as a fixed lineup |
 | `tools/playbot/ref-ai.js`, `tools/playbot/telemetry.js` | The bots' frozen yardstick (the horrors' scorer before the AI pass, so improving the horrors never moves the bot) and the horrors' telemetry (`=== horrors ===` in analyze.js; `batch.js --horrors legacy` plays them on the old scorer for an A/B, `--skill N` forces their skill, `--search X` scales their look-ahead, 0 for none) |
 | `tools/browser-check.js` | Chromium check: the horrors' think time unthrottled and at 4x CPU throttle (their look-ahead at skills 7 and 9 as the game slices it: think time, the longest slice, guard trips), a move played on the board while they think (keys move nothing, the hourglass shows, one horror move; a reload mid-think plays the same move), screenshots of the fight, Fight rules and How to play at desktop and phone width, console errors |
 | `tools/ai-bench.html` | Open it in any browser (from GitHub Pages on a phone too) and press B: the horrors' look-ahead timed on six positions at skills 3, 5, 7 and 9 |

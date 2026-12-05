@@ -31,17 +31,17 @@ const show = (s, id) => { const p = byId(s, id); p.revealed = true; p.seen = 'fi
 const enemyMove = (s, id, r, c) => Engine.applyMove(s, { pieceId: id, r, c });
 
 /* ---------- Engine: holds, held down, engines, underdogs ---------- */
-test('A held piece neither moves nor attacks for its side’s next turns; the hold lapses if nothing else could move', () => {
+test('A held piece neither moves nor attacks until its army loses a piece; the hold lapses if nothing else could move', () => {
   const s = hand([['major', 5, 3], ['banner', 7, 7]], [['major', 4, 3], ['runner', 1, 0], ['banner', 0, 7]]);
-  byId(s, 'e0').heldTill = 1;
+  byId(s, 'e0').heldLoss = 1;
   assert.equal(Engine.movesFor(s, byId(s, 'e0')).length, 0, 'held');
   assert.ok(Engine.movesFor(s, byId(s, 'e1')).length > 0, 'the runner is free');
-  byId(s, 'e1').heldTill = 1;
+  byId(s, 'e1').heldLoss = 1;
   assert.ok(Engine.legalMoves(s, 'enemy').length > 0, 'all held: the holds lapse');
-  delete byId(s, 'e1').heldTill;
-  s.moves.enemy = 1;
-  assert.ok(Engine.movesFor(s, byId(s, 'e0')).length > 0, 'free again after its turn');
-  assert.equal(view(s, 'player').pieces.find(p => p.id === 'e0').heldTill, 1, 'public');
+  delete byId(s, 'e1').heldLoss;
+  s.openingArmy = { enemy: Engine.openingCount(s, 'enemy') + 1 };
+  assert.ok(Engine.movesFor(s, byId(s, 'e0')).length > 0, 'free again after a loss');
+  assert.equal(view(s, 'player').pieces.find(p => p.id === 'e0').heldLoss, 1, 'public');
 });
 
 test('Held down: a horror beside two of the Asylum’s pieces keeps only its attacks', () => {
@@ -144,7 +144,7 @@ test('The Whistle: every dog steps toward the square; the horrors learn they are
   assert.equal(s.turn, 'enemy');
 });
 
-test('The Restraint: a revealed horror is strapped down for three of its turns', () => {
+test('The Restraint: a revealed horror is strapped down until its army loses a piece', () => {
   const s = hand([['major', 5, 3], ['runner', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { restraint: true } });
   assert.deepEqual(Engine.ACTIONS.restraint.targets(view(s, 'player'), 'player'), []);
   show(s, 'e0');
@@ -154,6 +154,8 @@ test('The Restraint: a revealed horror is strapped down for three of its turns',
     Engine.applyMove(s, { pieceId: 'p1', r: i % 2 ? 7 : 6, c: 0 });
     enemyMove(s, 'e1', i % 2 ? 0 : 1, 0);
   }
+  assert.ok(Engine.heldNow(s, byId(s, 'e0')));
+  s.openingArmy = { enemy: Engine.openingCount(s, 'enemy') + 1 };
   assert.ok(Engine.movesFor(s, byId(s, 'e0')).length > 0);
 });
 
@@ -491,11 +493,12 @@ test('The Mob: three Kennel 1s and 2s around a horror drag it down at the end of
   assert.equal(byId(s, 'p0').kills, 1);
 });
 
-test('Committal: a horror strapped its full three turns turns to your side', () => {
+test('Committal: a strapped horror turns to your side after a loss in its army', () => {
   const s = hand([['major', 5, 3], ['runner', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['major', 1, 5], ['banner', 0, 7]], { player: { restraint: true, committal: true } });
   show(s, 'e0');
   Engine.useAction(s, 'player', 'restraint', 'e0');
-  for (let i = 0; i < 3; i++) { Engine.applyMove(s, { pieceId: 'p1', r: i % 2 ? 7 : 6, c: 0 }); Engine.applyMove(s, { pieceId: 'e1', r: i % 2 ? 0 : 1, c: 0 }); }
+  s.openingArmy = { enemy: Engine.openingCount(s, 'enemy') + 1 };
+  Engine.applyMove(s, { pieceId: 'p1', r: 6, c: 0 });
   const q = byId(s, 'e0');
   assert.equal(q.owner, 'player');
   assert.equal(s.armies.player.captain, 1); assert.equal(s.armies.enemy.captain, 0);
@@ -611,13 +614,10 @@ test('Committal costs the Asylum its sanity when a horror turns', () => {
   const g = run.fight.game, q = g.pieces.find(p => p.owner === 'enemy' && p.type !== 'banner' && p.type !== 'mine');
   q.revealed = true; q.seen = 'fight';
   assert.ok(Run.useAction(run, 'restraint', q.id));
-  let guard = 0, paid = 0;
-  while (q.owner === 'enemy' && g.phase === 'battle' && guard++ < 20) {
-    if (g.turn === 'player') Run.playerMove(run, Engine.legalMoves(g, 'player').find(x => !x.attack));
-    else { const ev = Run.enemyMove(run, Engine.makeRng(guard)); if (ev.fired.some(e => e.rule === 'committal')) paid = ev.sanityLoss; }
-  }
-  assert.equal(q.owner, 'player', 'it turned after its three turns');
-  assert.equal(paid, C.SANITY.committal);
+  g.openingArmy.enemy++;
+  const ev = Run.playerMove(run, Engine.legalMoves(g, 'player').find(x => !x.attack));
+  assert.equal(q.owner, 'player', 'it turned after a loss');
+  assert.equal(ev.sanityLoss, C.SANITY.committal);
 });
 
 /* ---------- Third pass: one power each ---------- */

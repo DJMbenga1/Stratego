@@ -144,15 +144,16 @@ test('with cfg.hunt, late in a fight the search also looks at the moves that go 
   Run.lockLineup(run); Run.beginFight(run);
   const g = run.fight.game;
   const AI = require('../js/ai.js');
-  const at = turn => {
-    g.turnCount = turn;
+  const opening = g.openingArmy.enemy;
+  const at = fraction => {
+    g.openingArmy.enemy = Math.ceil(opening / (1 - fraction));
     const view = Engine.viewFor(g, 'player'), belief = Players.playerBelief(g);
     const scored = AI.scoreMoves(view, { rng: Engine.makeRng(1), noise: false });
     return { view, belief, list: Players.huntApproach(view, belief, scored, { hunt: 8 }) };
   };
-  assert.deepEqual(at(5).list, [], 'not early');
-  { const x = at(40); assert.deepEqual(Players.huntApproach(x.view, x.belief, AI.scoreMoves(x.view, { rng: Engine.makeRng(1), noise: false }), {}), [], 'off by default'); }
-  const { view, belief, list } = at(40);
+  assert.deepEqual(at(0).list, [], 'not early');
+  { const x = at(0.4); assert.deepEqual(Players.huntApproach(x.view, x.belief, AI.scoreMoves(x.view, { rng: Engine.makeRng(1), noise: false }), {}), [], 'off by default'); }
+  const { view, belief, list } = at(0.4);
   assert.ok(list.length >= 1, 'a hunting move late on');
   // Its step brings a piece nearer the hidden horror most likely to be the Volume (read from the player's belief).
   let target = null, tp = 0;

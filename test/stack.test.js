@@ -205,7 +205,7 @@ test('saturation: uses, draw-backs and moves a turn are stored within fightBound
   const bound = Engine.fightBound(s, 'player');
   const alive = s.pieces.filter(p => p.owner === 'player' && p.alive).length;
   assert.ok(Engine.maxMoves(s, 'player') <= 3 + alive);
-  assert.ok(bound <= s.maxTurns * (3 + alive));
+  assert.equal(bound, Engine.MANY);
   assert.equal(Engine.maxMoves(s, 'enemy'), 3, 'no Chain of Command: three, as ever');
   assert.ok(s.uses.player.counterintel <= bound && s.uses.player.counterintel > 1);
   assert.ok(s.uses.player.coveredPit <= bound);

@@ -1438,6 +1438,7 @@
         return { ids: [p.id], data: { kind: 'step' } };
       },
     });
+    const lossesSoFar = (s, side) => Object.values(s.falls?.[side] || {}).reduce((total, count) => total + count, 0);
     defineRule({
       id: 'secondMuster', seen: 'owner',
       rises(s, p) { if (p.combatMark) p.combatMark.secondMuster = 0; },
@@ -1447,16 +1448,18 @@
           const p = ctx.piece;
           const choices = s.pieces.filter(q => q.alive && q.owner === side && q.id !== p.id &&
             INFO[q.type]?.mover && relicDist(p, q) === 1).map(q => q.id);
-          fx.memo(side, 'secondMuster', { used: true, choices, expiresAfter: s.moves[side] + (s.turn === side && ctx.source !== 'finalMuster' ? 1 : 0) });
+          fx.memo(side, 'secondMuster', { used: true, choices, losses: lossesSoFar(s, side) });
           if (choices.length) return { ids: [p.id], data: { kind: 'ready' } };
         },
         attackResolved(s, ctx, side, fx) {
           if (ctx.side === side && ctx.attacker.combatMark?.secondMuster)
             fx.combatMark(ctx.attacker.id, { secondMuster: 0 });
         },
-        turnEnd(s, ctx, side, fx) {
+        killed(s, ctx, side, fx) {
           const old = s.memo[side]?.secondMuster;
-          if (ctx.side === side && old?.choices?.length && s.moves[side] > old.expiresAfter) fx.memo(side, 'secondMuster', { ...old, choices: [] });
+          if (ctx.piece?.owner === side && old?.choices?.length && lossesSoFar(s, side) > (old.losses ?? 0)) {
+            fx.memo(side, 'secondMuster', { used: true, choices: [] });
+          }
         },
       },
     });
@@ -1513,10 +1516,12 @@
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
-          if (s.phase !== 'battle' || p?.owner !== side || p.type !== 'mine' ||
-              ctx.side === side || ctx.result !== 'attacker' || !ctx.killer?.alive) return;
-          const old = s.memo[side]?.watchChalk || [];
-          fx.memo(side, 'watchChalk', [...old.filter(m => m.r !== p.r || m.c !== p.c), { r: p.r, c: p.c, expiresAfter: s.moves[side] + (s.turn === side ? 1 : 0) }]);
+          if (s.phase !== 'battle' || p?.owner !== side) return;
+          if (p.type !== 'mine' || ctx.side === side || ctx.result !== 'attacker' || !ctx.killer?.alive) {
+            if (s.memo[side]?.watchChalk?.length) fx.memo(side, 'watchChalk', null);
+            return;
+          }
+          fx.memo(side, 'watchChalk', [{ r: p.r, c: p.c }]);
           return { ids: [p.id], data: { kind: 'mark' } };
         },
         moved(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
@@ -1528,12 +1533,6 @@
         reserveEntered(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
         attackResolved(s, ctx, side, fx) {
           if (ctx.side === side && ctx.attacker.combatMark?.watchChalk) fx.combatMark(ctx.attacker.id, { watchChalk: 0 });
-        },
-        turnEnd(s, ctx, side, fx) {
-          if (ctx.side === side && s.memo[side]?.watchChalk?.length) {
-            const keep = s.memo[side].watchChalk.filter(m => m.expiresAfter != null && m.expiresAfter >= s.moves[side]);
-            fx.memo(side, 'watchChalk', keep.length ? keep : null);
-          }
         },
       },
     });
@@ -1834,7 +1833,7 @@
         moved(s, ctx, side, fx) {
           const p = ctx.piece;
           if (p?.owner === side && Engine.abilityHeld(s, p, 'patientHunter')) {
-            markGrowth(p, fx, () => ({ lastMove: s.turnCount }));
+            markGrowth(p, fx, () => ({ huntLoss: Engine.armyLoss(s, opponent(p.owner)) }));
           }
         },
         attackResolved(s, ctx, side, fx) {
@@ -1843,7 +1842,7 @@
             const win = ctx.result === 'attacker' ? 1 : 0;
             markGrowth(p, fx, m => ({
               wins: (m.wins || 0) + win, streak: win ? (m.streak || 0) + 1 : 0,
-              lastMove: s.turnCount, friends: 0,
+              huntLoss: Engine.armyLoss(s, opponent(p.owner)), friends: 0,
             }));
           }
           const d = ctx.defender;
@@ -1884,11 +1883,11 @@
     defineRule({
       id: 'wake', always: true, seen: 'all', depth: 1,
       on: {
-        turnEnd(s, ctx, side, fx) {
+        armyReduced(s, ctx, side, fx) {
           const w = s.wake;
           if (!w || s.awake || w.side !== side || s.phase !== 'battle' || Engine.wakeLeft(s) !== 0) return;
           fx.wake(side);
-          return { ids: [], data: { kind: 'woke', burst: w.burst, when: Object.assign({}, w.when), turn: s.turnCount } };
+          return { ids: [], data: { kind: 'woke', burst: w.quiet ? null : w.burst, when: Object.assign({}, w.when), turn: s.turnCount } };
         },
       },
     });
@@ -2131,7 +2130,7 @@
       targets(view, side, only) {
         const m = view.memo[side];
         const out = [];
-        if (!m.lateHour && !view.mods[side].soldHour) out.push({ id: 'lateHour' });
+        if (view.tide && !view.tideTurned && !m.lateHour && !view.mods[side].soldHour) out.push({ id: 'lateHour' });
         if (!m.quietMind) out.push({ id: 'quietMind' });
         if (!m.trueName) for (const rank of [1, 2, 3, 4, 5, 6, 7, 'mine']) out.push({ id: 'trueName', rank });
         if (mine(view, side).some(p => !p.revealed && p.type !== 'banner' && !Engine.abilityHeld(view, p, 'lidless'))) {
@@ -2144,8 +2143,6 @@
         const data = {}, ids = [];
         switch (t.id) {
           case 'lateHour':
-            s.maxTurns += 10;
-            if (s.tide && s.turnCount < s.tide) s.tide += 10;
             fx.memo(side, 'lateHour', true);
             break;
           case 'quietMind':
@@ -2468,17 +2465,16 @@
 
     // The Restraint (the Asylum): free of the turn, a revealed piece of the other side's that moves is strapped down:
     // it cannot move or attack for its next three turns.
-    const RESTRAINT_TURNS = 3;
-    Engine.RESTRAINT_TURNS = RESTRAINT_TURNS;
+    const RESTRAINT_LOSSES = 1;
     defineAction({
       id: 'restraint', key: 'G', kind: 'free', uses: m => (m.restraint ? 1 : 0),
       canUse: (view, side) => myTurn(view, side) && (view.uses[side].restraint || 0) > 0,
       targets: (view, side) => view.pieces.filter(q => q.owner === opponent(side) && q.alive && q.revealed && q.type && INFO[q.type].mover).map(q => q.id).sort(),
       apply(s, side, id, fx) {
-        fx.hold(id, RESTRAINT_TURNS);
-        if (s.mods[side].committal) fx.memo(side, 'committal', { id, till: ((s.moves && s.moves[opponent(side)]) || 0) + RESTRAINT_TURNS });
+        fx.hold(id, RESTRAINT_LOSSES);
+        if (s.mods[side].committal) fx.memo(side, 'committal', { id, loss: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES });
         fx.spend(side, 'restraint');
-        return { ids: [id], data: { kind: 'restraint', turns: RESTRAINT_TURNS } };
+        return { ids: [id], data: { kind: 'restraint', losses: RESTRAINT_LOSSES } };
       },
     });
 
@@ -2490,7 +2486,7 @@
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
           if (!p || p.owner === side) return;
-          const held = p.heldTill && ((s.moves && s.moves[p.owner]) || 0) < p.heldTill;
+          const held = Engine.heldNow(s, p);
           let n = 0;
           for (const [dr, dc] of Engine.DIRS) {
             const q = Engine.inBounds(s, p.r + dr, p.c + dc) && Engine.pieceAt(s, p.r + dr, p.c + dc);
@@ -2718,12 +2714,12 @@
     defineRule({
       id: 'committal', seen: 'all',
       on: {
-        turnEnd(s, ctx, side, fx) {
+        armyReduced(s, ctx, side, fx) {
           const o = opponent(side), m = s.memo[side] && s.memo[side].committal;
-          if (ctx.side !== o || !m || s.phase !== 'battle') return;
+          if (!m || s.phase !== 'battle') return;
           const q = Engine.byId(s, m.id);
           if (!q || !q.alive || q.owner !== o) { fx.memo(side, 'committal', null); return; }
-          if (((s.moves && s.moves[o]) || 0) < m.till) return;
+          if (Engine.armyLoss(s, o) < (m.loss ?? 1)) return;
           fx.convert(q.id, side);
           fx.memo(side, 'committal', null);
           return { ids: [q.id], data: { kind: 'committal', type: q.type } };
@@ -2822,6 +2818,13 @@
      * An ordeal is held by the side whose pieces it bends (s.mods[side]['ord_' + id], its params or true; createGame
      * sets it from s.ordeals). None touches a relic or an ability, so none has copies to count (docs/STACKING.md). */
     const ordParams = (s, side, id) => { const v = s.mods && s.mods[side] && s.mods[side]['ord_' + id]; return v && typeof v === 'object' ? v : {}; };
+    function lossPulse(s, side, id, step, fx, army = side) {
+      const n = Math.floor(Engine.armyLoss(s, army) / step);
+      const key = id + 'Loss';
+      if (n <= (s.memo[side]?.[key] || 0)) return false;
+      fx.memo(side, key, n);
+      return true;
+    }
     const RANK_KINDS = r => Engine.TYPES.filter(t => INFO[t].mover && INFO[t].rank === r);
     /* The Frost (the Vigil) and the Pinning (the Mare): each turn some ranks of the holder's are frozen and cannot move
      * or attack, never its last; the next are shown a turn ahead. memo.frost = { now, next } (public); the bag the draws
@@ -2829,7 +2832,7 @@
      * frozen a turn, at most (living ranks - 1) are. */
     const frostMemo = (s, side) => (s.memo && s.memo[side] && s.memo[side].frost) || null;
     // The ranks frozen for a side's turn: this turn's while it is that side's turn, else the next (the one it plays next).
-    Engine.frozenRanks = (s, side) => { const f = frostMemo(s, side); return f ? ((s.turn === side ? f.now : f.next) || []) : []; };
+    Engine.frozenRanks = (s, side) => { const f = frostMemo(s, side); return f ? (f.now || []) : []; };
     function freezeRule(id, defRanks) {
       const many = (s, side) => Math.max(0, Math.min(ordParams(s, side, id).ranks || defRanks, Engine.liveRanks(s, side).length - 1));
       const drawSet = (s, side, k, not) => {
@@ -2855,6 +2858,7 @@
           // living mover, made up from the bag if one has gone; and the next are drawn.
           turnEnd(s, ctx, side, fx) {
             if (ctx.side === side || s.phase !== 'battle') return;
+            if (!lossPulse(s, side, id, 1, fx)) return;
             const f = frostMemo(s, side) || { now: [], next: [] }, live = Engine.liveRanks(s, side), k = many(s, side);
             let now = (f.next || []).filter(r => live.indexOf(r) >= 0).slice(0, k);
             if (now.length < k) now = now.concat(drawSet(s, side, k - now.length, now)).sort((a, b) => b - a);
@@ -2872,21 +2876,19 @@
      * 2n, 3n+1 to 4n and so on (n = 5; 4 at depth 3), and as printed between; the log says when it turns. */
     const flip = r => Engine.TOP_RANK + 1 - r;
     defineRule({ id: 'lookingGlass', mod: 'ord_lookingGlass', seen: 'all', rank: (s, p, t, r) => flip(r) });
-    const glassTurned = (s, side, turn) => {
-      const n = Math.max(1, ordParams(s, side, 'turningGlass').n || 5);
-      return Math.floor(((turn || s.turnCount || 1) - 1) / n) % 2 === 1;
-    };
+    const glassTurned = (s, side) => Math.floor(Engine.armyLoss(s, side) /
+      (ordParams(s, side, 'turningGlass').n || 2)) % 2 === 1;
     Engine.glassTurned = glassTurned;
     defineRule({
       id: 'turningGlass', mod: 'ord_turningGlass', seen: 'all',
-      rank: (s, p, t, r) => (glassTurned(s, p.owner) ? flip(r) : r),
+      rank: (s, p, t, r) => glassTurned(s, p.owner) ? flip(r) : r,
       on: {
-        // The glass turns before the first move of a round (the player's): told as the round before it ends.
-        turnEnd(s, ctx, side) {
-          if (ctx.side !== 'enemy' || s.phase !== 'battle') return;
-          const now = glassTurned(s, side, s.turnCount), then = glassTurned(s, side, s.turnCount + 1);
-          if (now === then) return;
-          return { ids: [], data: { kind: then ? 'turned' : 'righted', turn: s.turnCount + 1 } };
+        turnEnd(s, ctx, side, fx) {
+          if (s.phase !== 'battle') return;
+          const now = glassTurned(s, side);
+          if (now === !!s.memo[side]?.glassWasTurned) return;
+          fx.memo(side, 'glassWasTurned', now);
+          return { ids: [], data: { kind: now ? 'turned' : 'righted' } };
         },
       },
     });
@@ -2987,8 +2989,7 @@
         },
         turnEnd(s, ctx, side, fx) {
           if (ctx.side === side || s.phase !== 'battle') return;
-          const n = ordParams(s, side, 'ebb').n || 8;
-          if (s.turnCount % n !== 0) return;
+          if (!lossPulse(s, side, 'ebb', ordParams(s, side, 'ebb').n || 2, fx)) return;
           const f = memoOf(s, side, 'fought') || {}, e = Object.assign({}, memoOf(s, side, 'ebb')), ids = [];
           for (const q of s.pieces) if (q.owner === side && q.alive && INFO[q.type] && INFO[q.type].mover && !f[q.id]) { e[q.id] = (e[q.id] || 0) + 1; ids.push(q.id); }
           if (!ids.length) return;
@@ -3164,8 +3165,8 @@
       on: {
         turnEnd(s, ctx, side, fx) {
           if (ctx.side === side || s.phase !== 'battle') return;
-          const next = s.turnCount + 1, n = ordParams(s, side, 'rider').n || 3;
-          if (next % n !== 0) return;
+          const next = s.turnCount + (ctx.side === 'enemy' ? 1 : 0);
+          if (!lossPulse(s, side, 'rider', ordParams(s, side, 'rider').n || 2, fx)) return;
           const v = Engine.viewFor(s, others(side)), cands = puppets(v, side).map(q => q.id);
           if (!cands.length) return;
           let id = Engine.CHOOSERS.pickPuppet ? Engine.CHOOSERS.pickPuppet(v, side) : null;
@@ -3191,8 +3192,8 @@
       on: {
         turnEnd(s, ctx, side, fx) {
           if (ctx.side === side || s.phase !== 'battle') return;
-          const next = s.turnCount + 1, n = ordParams(s, side, 'movingDay').n || 4;
-          if (next % n !== 0) return;
+          const next = s.turnCount + (ctx.side === 'enemy' ? 1 : 0);
+          if (!lossPulse(s, side, 'movingDay', ordParams(s, side, 'movingDay').n || 2, fx)) return;
           const v = Engine.viewFor(s, others(side)), pairs = swapPairs(v, side);
           if (!pairs.length) return;
           let pr = Engine.CHOOSERS.pickSwap ? Engine.CHOOSERS.pickSwap(v, side) : null;
@@ -3222,7 +3223,7 @@
       on: {
         turnEnd(s, ctx, side, fx) {
           if (ctx.side === side || s.phase !== 'battle') return;
-          if (s.turnCount % (ordParams(s, side, 'seenIsSpent').n || 6) !== 0) return;
+          if (!lossPulse(s, side, 'seenIsSpent', ordParams(s, side, 'seenIsSpent').n || 3, fx, opponent(side))) return;
           const q = spentNext(s, side);
           if (!q) return;
           fx.slay(q.id, null, 'spent');
@@ -3292,6 +3293,11 @@
     // floats a row forward, shown (Engine's floodRows). The rows are marked `warn` turns ahead (from turns 17 and 37).
     // memo.vault = { warned, flooded } (rows; public) and the water itself (lakeGrid) are in every view, and both sides
     // drown alike. Its turns are fixed, so depth 3 does not bring it sooner.
+    const vaultLosses = (s, side) => {
+      const at = ordParams(s, side, 'drowningVault').at || [1 / 3, 2 / 3];
+      const initial = Engine.openingCount(s, side);
+      return at.map((value, i) => Math.max(1, Math.ceil((value < 1 ? value : (i + 1) / 3) * initial)));
+    };
     const vaultRows = (s, i) => [i, s.rows - 1 - i].filter((r, k, l) => l.indexOf(r) === k);
     const vaultHolder = s => ['player', 'enemy'].find(sd => s.mods && s.mods[sd] && s.mods[sd].ord_drowningVault) || null;
     // The sea as both sides see it: { warned: rows marked now, flooded: rows taken, next: the turn it next comes in, rows
@@ -3299,7 +3305,7 @@
     Engine.vaultOf = s => {
       const side = vaultHolder(s);
       if (!side) return null;
-      const P = ordParams(s, side, 'drowningVault'), at = P.at || [20, 40], m = memoOf(s, side, 'vault') || {};
+      const at = vaultLosses(s, side), m = memoOf(s, side, 'vault') || {};
       const flooded = (m.flooded || []).slice(), i = at.findIndex((t, k) => vaultRows(s, k).some(r => flooded.indexOf(r) < 0));
       return { warned: (m.warned || []).filter(r => flooded.indexOf(r) < 0), flooded, next: i >= 0 ? at[i] : null, rows: i >= 0 ? vaultRows(s, i) : [] };
     };
@@ -3308,19 +3314,19 @@
       on: {
         turnEnd(s, ctx, side, fx) {
           if (ctx.side === side || s.phase !== 'battle') return;
-          const P = ordParams(s, side, 'drowningVault'), at = P.at || [20, 40], warn = P.warn != null ? P.warn : 3;
+          const at = vaultLosses(s, side), loss = Engine.armyLoss(s, side);
           const m = memoOf(s, side, 'vault') || {}, warned = (m.warned || []).slice(), flooded = (m.flooded || []).slice();
           for (let i = 0; i < at.length; i++) {
             const rows = vaultRows(s, i);
             if (rows.every(r => flooded.indexOf(r) >= 0)) continue;
-            if (s.turnCount >= at[i]) {
+            if (loss >= at[i]) {
               const here = s.pieces.filter(q => q.alive && rows.indexOf(q.r) >= 0);
               const drowned = here.filter(q => q.type !== 'banner').map(q => q.id), floated = here.filter(q => q.type === 'banner').map(q => q.id);
               fx.memo(side, 'vault', { warned: warned.filter(r => rows.indexOf(r) < 0), flooded: flooded.concat(rows) });
               fx.flood(rows);
               return { ids: drowned.concat(floated), data: { kind: 'flood', rows: rows.slice(), drowned: drowned.length, floated: floated.length, turn: s.turnCount } };
             }
-            if (s.turnCount >= at[i] - warn - 1 && rows.some(r => warned.indexOf(r) < 0)) {
+            if (loss >= at[i] - 1 && rows.some(r => warned.indexOf(r) < 0)) {
               fx.memo(side, 'vault', { warned: warned.concat(rows.filter(r => warned.indexOf(r) < 0)), flooded });
               return { ids: [], data: { kind: 'rising', rows: rows.slice(), at: at[i] } };
             }

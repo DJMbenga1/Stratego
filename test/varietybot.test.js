@@ -43,8 +43,8 @@ test('the bot steels only an attack its notes give under steelMaxWin (0.5) to wi
   assert.equal(Players.steelCall(runT, t, cfg, coreT), null);
 });
 
-test('a look-ahead world that wakes the master is charged cfg.wakePrice for the turns still to play; one awake at the root is not', () => {
-  const wake = { when: { kind: 'turn', n: 2 }, burst: 'shuffle', twists: [{ kind: 'shuffle', every: 4 }] };
+test('a look-ahead world that wakes the master is charged cfg.wakePrice for its wake burst; one awake at the root is not', () => {
+  const wake = { when: { kind: 'armyHalf' }, burst: 'shuffle', twists: [{ kind: 'shuffle', every: 4 }] };
   const s = hand([['captain', 6, 3], ['banner', 7, 0], ['major', 7, 6], ['colonel', 7, 7]], [['mine', 0, 3], ['banner', 0, 0], ['major', 0, 5], ['mine', 0, 7]], { wake });
   const w = Players.sampleWorld(s, Players.playerBelief(s), Engine.makeRng(2));
   assert.equal(w.awakeAtRoot, false, 'the root was asleep');
@@ -52,10 +52,11 @@ test('a look-ahead world that wakes the master is charged cfg.wakePrice for the 
   const woke = JSON.parse(JSON.stringify(w)); woke.awake = true; woke.turnCount = 15;
   assert.equal(Players.evaluate(woke, {}), base, 'no price by default');
   const charged = base - Players.evaluate(woke, { wakePrice: 4 });
-  assert.ok(Math.abs(charged - 4 * (1 - 15 / 60)) < 1e-9, 'the price times the share of the limit to play: ' + charged);
+  assert.ok(Math.abs(charged - 4) < 1e-9, 'the wake price: ' + charged);
   woke.awakeAtRoot = true;
   assert.equal(Players.evaluate(woke, { wakePrice: 4 }), base, 'already awake at the root: nothing more');
-  // Through the play-out: a move that wakes it (the turn comes round) is charged in every world.
+  // A world already at the attrition threshold wakes on the next move.
+  w.openingArmy.enemy = 6;
   const moveOn = { pieceId: 'p0', r: 5, c: 3 };
   const worlds = [{ w, seed: 1 }, { w, seed: 2 }];
   const plain = Players.playOut(worlds, moveOn, {}, 3), priced = Players.playOut(worlds, moveOn, { wakePrice: 4 }, 3);

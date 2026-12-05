@@ -52,59 +52,22 @@ function clockPos(turn, behind, coin, extra) {
   return s;
 }
 
-test('12: the clock: behind at turn 55 a good attack is taken; ahead a coin flip is declined; behind, a coin flip is struck far more often late than early', () => {
-  const rate = (s, skill) => { const tgt = at(s, 2, 2).id; let n = 0; for (let k = 0; k < 100; k++) if (AI.chooseMove(Engine.viewFor(s, 'enemy'), { rng: Engine.makeRng(k + 1), profile: P(skill) }).attack === tgt) n++; return n; };
-  const good = clockPos(55, true, false), v = Engine.viewFor(good, 'enemy');
-  const sit = AI.situation(v, AI.beliefs(v), P(2));
-  assert.ok(sit.behind && sit.T < AI.CLOCK.press && sit.phase === 'hunting', 'behind near the limit');
-  assert.ok(rate(good, 2) >= 90, 'the good attack is taken');
-  for (const turn of [10, 55]) assert.ok(rate(clockPos(turn, false, true), 2) <= 3, `ahead at turn ${turn}: the coin flip declined`);
-  const early = rate(clockPos(10, true, true), 2), late = rate(clockPos(55, true, true), 2);
-  assert.ok(late >= 1.5 * Math.max(early, 4), `behind: ${late} late against ${early} early`);
-  // A drawn fight is the player's loss: even shares are the horrors' lead.
-  const even = K.position([{ type: 'major', r: 4, c: 1 }, { type: 'banner', r: 5, c: 0 }], [{ type: 'major', r: 1, c: 1 }, { type: 'banner', r: 0, c: 0 }], { turn: 50 });
-  const ve = Engine.viewFor(even, 'enemy');
-  assert.ok(AI.situation(ve, AI.beliefs(ve), P(2)).ahead);
-});
-
-test('12b: the clock over real positions: when behind, the horrors attack at least as often at turn 50 as at turn 10, and their best attack gains on their best quiet move', () => {
-  let early = 0, late = 0, n = 0, gain = 0;
-  const margin = v => { const sc = AI.scoreMoves(v, { profile: P(2), noise: false }); return Math.max(...sc.filter(x => x.m.attack).map(x => x.s)) - Math.max(-50, ...sc.filter(x => !x.m.attack).map(x => x.s)); };
-  for (const { view } of K.recordedViews(400, 2)) {
-    if (view.maxTurns !== 60) continue;
-    if (Engine.shareOfView(view, 'enemy') >= Engine.shareOfView(view, 'player') - 1e-9) continue;
-    if (!Engine.legalMoves(view, 'enemy').some(m => m.attack)) continue;
-    n++;
-    const v10 = Object.assign({}, view, { turnCount: 10 }), v50 = Object.assign({}, view, { turnCount: 50 });
-    gain += margin(v50) - margin(v10);
-    for (let k = 0; k < 6; k++) {
-      if (AI.chooseMove(v10, { rng: Engine.makeRng(k + 1), profile: P(2) }).attack) early++;
-      if (AI.chooseMove(v50, { rng: Engine.makeRng(k + 1), profile: P(2) }).attack) late++;
-    }
-  }
-  assert.ok(n >= 15, `${n} positions behind with an attack`);
-  assert.ok(late >= early, `${late} attacks at turn 50 against ${early} at turn 10, over ${n} positions`);
-  assert.ok(gain / n >= 0.5, `the best attack gains ${(gain / n).toFixed(2)} on the best quiet move`);
-});
-
-test('12c: Holding: ahead with the limit near, a loss costs more and the pieces draw home; a master with a timer is always ahead and guards twice as hard', () => {
-  // Five still pieces of yours: no Hunting, so ahead at turn 45 is Holding.
-  const make = turn => K.position([{ type: 'major', r: 2, c: 2, moved: true }, { type: 'captain', r: 4, c: 4, moved: true }, { type: 'mine', r: 5, c: 0 }, { type: 'mine', r: 5, c: 1 },
-    { type: 'banner', r: 5, c: 5 }, { type: 'runner', r: 5, c: 2 }, { type: 'seer', r: 5, c: 3 }, { type: 'sapper', r: 4, c: 0 }],
-  [{ type: 'colonel', r: 1, c: 2, shown: true }, { type: 'banner', r: 0, c: 5 }, { type: 'mine', r: 0, c: 4 }, { type: 'runner', r: 0, c: 0 }, { type: 'major', r: 3, c: 5, shown: true }, { type: 'captain', r: 1, c: 0 }], { turn });
-  const s = make(45), v = Engine.viewFor(s, 'enemy');
-  const sit = AI.situation(v, AI.weighBeliefs(v, AI.beliefs(v), P(2)), P(2));
-  assert.equal(sit.phase, 'holding');
-  const atk = (x, list) => list.find(y => y.m.pieceId === at(x, 1, 2).id && y.m.attack === at(x, 2, 2).id).s;
-  assert.ok(atk(s, scores(s, 2)) < atk(make(30), scores(make(30), 2)) - 0.5, 'the coin flip costs more while holding');
-  const home = scoreOf(scores(s, 2), [3, 5], [2, 5], s) - scoreOf(scores(s, 1), [3, 5], [2, 5], s);
-  const away = scoreOf(scores(s, 2), [3, 5], [4, 5], s) - scoreOf(scores(s, 1), [3, 5], [4, 5], s);
-  assert.ok(home > away, 'a step home is worth more than one away');
-  // The Climber's timer: always ahead.
-  s.twists = [{ kind: 'timer' }];
-  const vt = Engine.viewFor(make(10), 'enemy');
-  vt.twists = [{ kind: 'timer' }];
-  assert.ok(AI.situation(vt, AI.beliefs(vt), P(2)).timer && AI.situation(vt, AI.beliefs(vt), P(2)).ahead);
+test('AI pressure responds to army losses and ignores the old deadline', () => {
+  const situation = s => {
+    const v = Engine.viewFor(s, 'enemy');
+    return AI.situation(v, AI.beliefs(v), P(2));
+  };
+  const early = clockPos(10, true, true);
+  const late = clockPos(55, true, true);
+  assert.equal(situation(early).phase, situation(late).phase);
+  assert.deepEqual(scores(early, 2).map(x => x.s), scores(late, 2).map(x => x.s));
+  const remaining = Engine.openingCount(late, 'enemy') - Engine.armyLoss(late, 'enemy');
+  late.openingArmy = { enemy: remaining * 5 };
+  const depleted = situation(late);
+  assert.ok(depleted.behind && depleted.T < AI.CLOCK.press);
+  assert.equal(depleted.phase, 'hunting');
+  late.twists = [{ kind: 'timer' }];
+  assert.ok(situation(late).behind, 'a legacy Climber twist gives no automatic lead');
 });
 
 test('13: the endgame: with four movers each, the hunter (a 3, for the Lullaby may be a trap) closes on the likeliest candidate; without the layer far less often', () => {
@@ -196,14 +159,14 @@ test('twists: before its own shuffle a master spends no cover and uses known pie
   const atk = (s, skill) => scores(s, skill).find(x => x.m.pieceId === at(s, 1, 2).id && x.m.attack === at(s, 2, 2).id).s;
   const s = base(), plain = atk(s, 2);
   // A shuffle every 3 of their moves, two made: it fires at this move's end.
-  s.twists = [{ kind: 'shuffle', every: 3 }]; s.moves.enemy = 2;
+  s.twists = [{ kind: 'shuffle', every: 3 }]; s.openingArmy = { enemy: Engine.openingCount(s, 'enemy') + 2 };
   assert.deepEqual(AI.twistsDue(Engine.viewFor(s, 'enemy')), [{ kind: 'shuffle', k: 1 }]);
   assert.ok(atk(s, 2) > plain + 0.2, 'the hidden 5 spends no cover before the shuffle');
   assert.ok(Math.abs(atk(s, 1) - atk(base(), 1)) < 1e-9, 'not below skill 2');
   const known = scoreOf(scores(s, 2), [1, 4], [2, 4], s) - scoreOf(scores(base(), 2), [1, 4], [2, 4], base());
   assert.ok(Math.abs(known - AI.TWIST.known) < 1e-6, 'its known 6 is the one to use');
   // A mend due within two moves: the coin flip's loss is cheaper.
-  const m = base(); m.twists = [{ kind: 'mend', every: 5 }]; m.moves.enemy = 3;
+  const m = base(); m.twists = [{ kind: 'mend', every: 5 }]; m.openingArmy = { enemy: Engine.openingCount(m, 'enemy') + 3 };
   assert.ok(atk(m, 2) > atk(base(), 2), 'a mend near makes a loss cheaper');
   // A piece of yours the vigil named (seen by a twist) is struck.
   const n = base(); const q = at(n, 2, 2); q.revealed = true; q.seen = 'twist';
@@ -211,6 +174,7 @@ test('twists: before its own shuffle a master spends no cover and uses known pie
   assert.ok(Math.abs(atk(n, 2) - atk(o, 2) - AI.TWIST.named) < 1e-6);
   // A wake by the fall of their 5: one more and it wakes, so the 5's loss is cheaper.
   const w = base(); w.wake = { side: 'enemy', when: { kind: 'fallen', type: 'colonel', n: 1 }, burst: 'shuffle', twists: [] };
+  w.openingArmy = { enemy: Engine.openingCount(w, 'enemy') + 2 };
   const vw = Engine.viewFor(w, 'enemy');
   assert.equal(Engine.wakeLeft(vw), 1);
   assert.ok(atk(w, 2) > atk(base(), 2), 'a loss that wakes the master is cheaper');
@@ -230,7 +194,7 @@ test('signatures from the public view: the Works\' engines strike nothing on the
     [{ type: 'colonel', r: 1, c: 5, shown: true }, { type: 'banner', r: 0, c: 5 }, { type: 'runner', r: 0, c: 0 }, { type: 'major', r: 1, c: 1 }]);
   const guardStep = s => scoreOf(scores(s, 0), [1, 1], [1, 2], s);
   const free = guardStep(g);
-  at(g, 1, 5).heldTill = 5;
+  at(g, 1, 5).heldLoss = 5;
   assert.ok(Math.abs(free - guardStep(g) - AI.GUARD.flat) < 1e-9, 'strapped down, the 5 beside the Volume guards nothing');
   // The Jemmy spent: their hidden pieces off the back row keep less cover.
   const j = K.position([{ type: 'major', r: 2, c: 2, moved: true }, { type: 'runner', r: 4, c: 4, moved: true }, { type: 'banner', r: 5, c: 5 }],

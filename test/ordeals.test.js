@@ -58,11 +58,11 @@ test('ordeals: 26 in the pool, a deck of two or three for every master as the de
 });
 
 test('ordeals: each line is made from the params that run it', () => {
-  assert.match(C.ordealLine({ id: 'frost', params: { ranks: 1 } }), /^Each turn one rank of yours is frozen/);
-  assert.match(C.ordealLine({ id: 'frost', params: { ranks: 2 } }), /^Each turn two ranks of yours are frozen/);
-  assert.match(C.ordealLine({ id: 'pinning', params: { ranks: 2 } }), /^Each turn two ranks of yours are pinned and cannot move \(never your last\); the next two are shown a turn ahead\.$/);
-  assert.equal(C.ordealLine({ id: 'turningGlass', params: { n: 5 } }), 'On turns 6 to 10, 16 to 20, 26 to 30 and so on, your ranks fight upside down (7 as 1, 1 as 7); between, as printed.');
-  assert.match(C.ordealLine({ id: 'turningGlass', params: { n: 4 } }), /^On turns 5 to 8, 13 to 16, 21 to 24 and so on/);
+  assert.match(C.ordealLine({ id: 'frost', params: { ranks: 1 } }), /One of your ranks is frozen/);
+  assert.match(C.ordealLine({ id: 'frost', params: { ranks: 2 } }), /two of your ranks are frozen/);
+  assert.match(C.ordealLine({ id: 'pinning', params: { ranks: 2 } }), /two of your ranks are pinned/);
+  assert.equal(C.ordealLine({ id: 'turningGlass', params: { n: 5 } }), 'After each 5 losses in your army, the glass flips between printed and reversed ranks.');
+  assert.match(C.ordealLine({ id: 'turningGlass', params: { n: 4 } }), /^After each 4 losses/);
   assert.match(C.ordealLine({ id: 'lookingGlass' }), /7 as 1, 6 as 2, 5 as 3, 3 as 5, 2 as 6, 1 as 7\. Each keeps its work\./);
   // A gate adds its give-way line; a rank bend does not.
   assert.deepEqual(C.ordealLines([{ id: 'frost', params: { ranks: 1 } }]).slice(1), [C.GIVE_WAY]);
@@ -115,7 +115,7 @@ test('a master with an ordeal: its asleep twists go, its doctrine and wake stay;
   assert.deepEqual(p.wake.asleep, []);
   assert.equal(p.ordeals[0].id, 'frost');
   const lines = Run.masterRules(run, 3);
-  assert.match(lines[0], /^Ordeal: The Frost\. Each turn one rank/);
+  assert.match(lines[0], /^Ordeal: The Frost\./);
   assert.equal(lines[1], C.GIVE_WAY);
   assert.ok(!lines.some(l => /^Asleep:/.test(l)), 'no Asleep line');
   assert.ok(lines.some(l => /^Wakes when half its/.test(l)), 'one line for the wake');
@@ -125,12 +125,12 @@ test('a master with an ordeal: its asleep twists go, its doctrine and wake stay;
   const w = Run.masterPlan(run, 1);
   assert.deepEqual(w.ordeals, []);
   assert.deepEqual(w.twists, []);
-  for (const id of Object.keys(C.BOSSES)) assert.deepEqual((C.BOSSES[id].twists || []).map(t => t.kind).filter(k => k !== 'timer'), [], id + ' keeps no asleep twist');
-  assert.deepEqual(C.BOSSES.climber.twists, [{ kind: 'timer' }]);
+  for (const id of Object.keys(C.BOSSES)) assert.deepEqual((C.BOSSES[id].twists || []).map(t => t.kind).filter(k => k !== 'climb'), [], id + ' keeps no asleep twist');
+  assert.deepEqual(C.BOSSES.climber.twists, [{ kind: 'climb' }]);
   // Light Sleepers, a reserve, brings the Turning Glass a turn sooner. Shipped Terror 3 seals it instead.
   const d3 = Run.newRun({ seed: 2, bot: true, reserves: ['lightSleepers'] });
   d3.bosses[6] = 'sleeper'; d3.ordeals[6] = { id: 'turningGlass', second: null, boss: 'sleeper' };
-  assert.deepEqual(Run.ordealsFor(d3, 6)[0].params, { n: 4 });
+  assert.deepEqual(Run.ordealsFor(d3, 6)[0].params, { n: 1 });
   const sealed = Run.newRun({ seed: 2, terror: 3 });
   sealed.bosses[6] = 'sleeper'; sealed.ordeals[6] = { id: 'turningGlass', second: 'familyLikeness', boss: 'sleeper' };
   assert.equal(Run.ordealsFor(sealed, 6)[0].sealed, true);
@@ -195,10 +195,11 @@ test('the Frost: a bag of the living ranks, each frozen once a round of draws; a
       const frozen = g.pieces.find(p => p.owner === 'player' && p.alive && INFO[p.type].mover && INFO[p.type].rank === f.now[0] && Engine.rawMoves(g, p).length);
       if (frozen) assert.deepEqual(Engine.movesFor(g, frozen), []);
     }
+    if (side === 'enemy') g.openingArmy.player++; // One additional loss since the previous rotation.
     const ms = Engine.legalMoves(g, side).filter(m => !m.attack);
     Engine.applyMove(g, ms[Math.floor(rng() * ms.length)]);
   }
-  // Seven living ranks: the first seven turns freeze each once.
+  // Seven living ranks: the first seven rotations freeze each once.
   assert.deepEqual(nows.slice(0, 7).slice().sort(), [1, 2, 3, 4, 5, 6, 7]);
   assert.equal(new Set(nows.slice(7, 14)).size, nows.slice(7, 14).length);
   // The bag is in no view.
@@ -368,25 +369,20 @@ test('the Looking-Glass: every pair of kinds, attacking and defending, fights at
   assert.ok(Engine.movesFor(u, mm).some(m => Math.abs(m.r - mm.r) > 1 || Math.abs(m.c - mm.c) > 1) || Engine.stepReach(u.mods.player, 'runner') === 99);
 });
 
-test('the Turning Glass: as printed on turns 1 to 5, upside down on 6 to 10, back on 11; the log says when it turns', () => {
-  const s = ordPos('turningGlass', { n: 5 }, [{ type: 'warlord', r: 3, c: 2 }, { type: 'banner', r: 5, c: 0 }], [{ type: 'colonel', r: 2, c: 2 }, { type: 'banner', r: 0, c: 0 }]);
-  const w = s.pieces.find(p => p.type === 'warlord'), c = s.pieces.find(p => p.type === 'colonel');
-  const at = t => { s.turnCount = t; return Engine.outcome('warlord', 'colonel', Engine.fightOpts(s, w, c)); };
-  assert.equal(at(1), 'attacker'); assert.equal(at(5), 'attacker');
-  assert.equal(at(6), 'defender', 'a 7 fighting as 1'); assert.equal(at(10), 'defender');
-  assert.equal(at(11), 'attacker'); assert.equal(at(16), 'defender');
+test('the Turning Glass changes fighting rank after each loss threshold', () => {
+  const s = ordPos('turningGlass', { n: 2 }, [{ type: 'warlord', r: 3, c: 2 }, { type: 'banner', r: 5, c: 0 }], [{ type: 'colonel', r: 2, c: 2 }, { type: 'banner', r: 0, c: 0 }]);
+  const w = s.pieces.find(p => p.type === 'warlord');
+  assert.equal(Engine.rankOf(s, w, 'warlord'), 7);
+  s.turnCount = 100;
+  assert.equal(Engine.rankOf(s, w, 'warlord'), 7);
+  s.openingArmy.player += 2;
   assert.equal(Engine.rankOf(s, w, 'warlord'), 1);
-  s.turnCount = 5; s.turn = 'enemy';
   const ev = { fired: [] };
   Engine.withEvent(s, ev, () => Engine.fire(s, 'turnEnd', { side: 'enemy' }));
   const e = ev.fired.find(x => x.rule === 'turningGlass');
-  assert.ok(e && e.data.kind === 'turned');
   assert.match(C.firedText(e, 'player'), /^The glass turns: your ranks fight upside down/);
-  // The bar's state counts down to the turn.
-  s.turnCount = 3; s.phase = 'battle';
-  assert.equal(C.ordealState({ id: 'turningGlass', params: { n: 5 } }, s), 'The glass turns on turn 6 (in 3 turns).');
-  s.turnCount = 7;
-  assert.equal(C.ordealState({ id: 'turningGlass', params: { n: 5 } }, s), 'Turned: your ranks fight upside down until turn 10.');
+  s.openingArmy.player += 2;
+  assert.equal(Engine.rankOf(s, w, 'warlord'), 7);
 });
 
 /* ---------- The horrors read the hooks from their own view ---------- */
@@ -398,7 +394,7 @@ test('the AI: its threat model holds a kind your next turn freezes; it reads fig
   const maj = s.pieces.find(p => p.owner === 'enemy' && p.type === 'major');
   const t0 = AI.threatOn(view(), AI.beliefs(view()), 'major', maj.r, maj.c, null, false);
   assert.ok(t0 > 0);
-  s.memo.player.frost = { now: [], next: [7, 6] };
+  s.memo.player.frost = { now: [7, 6], next: [] };
   const t1 = AI.threatOn(view(), AI.beliefs(view()), 'major', maj.r, maj.c, null, false);
   assert.equal(t1, 0, 'only a 6 or a 7 beats its 4, and both are pinned on your next turn');
   // The AI's own fight table (its halves) agrees with the engine under the Looking-Glass, for every pair.
@@ -478,7 +474,7 @@ test('Fight rules and the box: the ordeal heads the horrors\' rules with its pla
   const R = C.rulesInForce({ g, startId: run.startId, relics: run.relics, boss: C.BOSSES.vigil, act: 3 });
   assert.equal(R.theirs[0].name, 'Ordeal: The Frost');
   assert.equal(R.theirs[0].icon, 'o_frost');
-  assert.match(R.theirs[0].text, /\(Frozen: your .+\. Next: your .+\.\)$/);
+  assert.match(R.theirs[0].text, /Frozen: your /);
   assert.equal(R.theirs[1].text, C.GIVE_WAY);
   assert.ok(!R.theirs.slice(2).some(x => /^Ordeal:/.test(x.text)), 'told once');
   assert.match(C.ordealState({ id: 'frost' }, g), /^Frozen: your /);

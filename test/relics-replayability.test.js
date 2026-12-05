@@ -89,8 +89,9 @@ test('Psalter: a fresh reserve is not a resurrection, and healing is capped',()=
 test('Chalk: first subsequent attack spends bonus; mark expires when unclaimed',()=>{
   const s=hand([['mine',4,3],['warlord',5,3],['banner',6,0]],[['sapper',3,3],['banner',0,0],['major',4,4]],{watchChalk:2},'enemy');
   mv(s,'e0',4,3);mv(s,'p1',4,3);assert.equal(E.fightOpts(s,'p1','e2').attGrowth,2);s.turn='player';mv(s,'p1',4,4);assert.equal(p(s,'p1').combatMark.watchChalk,0);
-  const a=hand([['mine',4,3],['warlord',5,3],['banner',6,0]],[['sapper',3,3],['banner',0,0],['major',4,4]],{watchChalk:1},'enemy');
-  mv(a,'e0',4,3);mv(a,'p1',5,2);assert.ok(!a.memo.player.watchChalk?.length);
+  const a=hand([['mine',4,3],['warlord',5,3],['banner',6,0],['runner',3,5]],[['sapper',3,3],['banner',0,0],['major',3,4]],{watchChalk:1},'enemy');
+  mv(a,'e0',4,3);mv(a,'p1',5,2);assert.ok(a.memo.player.watchChalk?.length);
+  mv(a,'e2',3,5);assert.ok(!a.memo.player.watchChalk?.length);
 });
 test('Clerk: unaffordable training cannot charge; passing does not award silver',()=>{
   const r=setup(['clerks_carbon']);r.screen='reward';r.pending={options:[],mixedReward:true};r.catalogOwed={clerk:1};R.chooseReward(r,null);

@@ -226,7 +226,7 @@ test('AI takes a free banner and avoids a known mine', () => {
   }
 });
 
-test('AI vs AI fights always finish', () => {
+test('AI vs AI keeps producing legal moves without a turn limit', () => {
   for (const preset of Object.keys(Engine.PRESETS)) {
     for (let g = 0; g < 30; g++) {
       const rng = Engine.makeRng(1000 + g);
@@ -235,12 +235,12 @@ test('AI vs AI fights always finish', () => {
       Engine.placeArmy(s, 'player', AI.chooseSetup(s, 'player', rng));
       Engine.startBattle(s);
       let plies = 0;
-      while (!s.winner) {
+      while (!s.winner && plies++ < 180) {
         const m = AI.chooseMove(Engine.viewFor(s, s.turn), { rng });
+        assert.ok(Engine.legalMoves(s, s.turn).some(x => x.pass === m.pass && x.pieceId === m.pieceId && x.r === m.r && x.c === m.c));
         Engine.applyMove(s, m);
-        assert.ok(++plies <= s.maxTurns * 2 + 2, 'too many plies');
       }
-      assert.ok(['player', 'enemy', 'draw'].includes(s.winner));
+      if (s.winner) assert.ok(['player', 'enemy', 'draw'].includes(s.winner));
     }
   }
 });
@@ -390,6 +390,7 @@ test('master twists: the lamp sweeps the most hidden 3x3, the Follower learns th
   const t = setup([['captain', 4, 0], ['runner', 5, 3], ['banner', 5, 5]], [['sapper', 0, 0], ['banner', 0, 5], ['runner', 1, 3]]);
   t.twists = [{ kind: 'follow', every: 1 }];
   Engine.applyMove(t, { pieceId: 'p1', r: 4, c: 3 });
+  t.openingArmy = { enemy: 3 }; // One net horror loss before the enemy moves.
   const ev = Engine.applyMove(t, { pieceId: 'e2', r: 2, c: 3 });
   assert.equal(ev.followed, 'p1');
   assert.equal(Engine.byId(t, 'p1').revealed, true);
@@ -397,10 +398,9 @@ test('master twists: the lamp sweeps the most hidden 3x3, the Follower learns th
 
 test('the tide turns on the deep floors and both books are found out', () => {
   const s = setup([['captain', 6, 0], ['banner', 7, 7]], [['sapper', 0, 0], ['banner', 0, 7]], 'skirmish');
-  s.tide = 3; s.turnCount = 2;
-  Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 0 });
-  const ev = Engine.applyMove(s, { pieceId: 'e0', r: 1, c: 0 });
-  assert.equal(s.turnCount, 3);
+  s.tide = true;
+  s.openingArmy = { player: 2 };
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 0 });
   assert.deepEqual(ev.tide.sort(), ['e1', 'p1']);
   assert.ok(Engine.byId(s, 'e1').revealed && Engine.byId(s, 'p1').revealed);
   assert.ok(Engine.BOARDS.f5a.tide && Engine.BOARDS.f6c.tide);

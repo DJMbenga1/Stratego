@@ -70,12 +70,12 @@
     f4a: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, lakes: [[3, 2], [4, 2], [3, 4], [4, 4], [3, 6], [4, 6]], eyes: [[3, 2], [4, 6]] },
     f4b: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, lakes: [[2, 1], [3, 1], [4, 3], [5, 3], [2, 5], [3, 5], [4, 7], [5, 7]], eyes: [[3, 1], [4, 7]] },
     f4c: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, lakes: [[3, 0], [3, 1], [3, 2], [3, 5], [3, 6], [3, 7], [4, 1], [4, 6]], eyes: [[3, 1], [4, 6]] },
-    f5a: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[3, 2], [4, 2], [3, 5], [4, 5]], eyes: [[3, 2], [4, 5]] },
-    f5b: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[2, 1], [3, 1], [4, 4], [5, 4], [2, 6], [3, 6]], eyes: [[3, 1], [4, 4]] },
-    f5c: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[3, 0], [3, 1], [4, 3], [4, 4], [3, 6], [3, 7]], eyes: [[4, 3], [3, 6]] },
-    f6a: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[3, 1], [4, 1], [3, 4], [4, 3], [3, 6], [4, 6]], eyes: [[3, 1], [3, 4], [4, 6]] },
-    f6b: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[2, 3], [3, 3], [4, 4], [5, 4], [3, 0], [4, 7]], eyes: [[3, 3], [4, 4], [3, 0]] },
-    f6c: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: 35, lakes: [[3, 2], [4, 2], [3, 5], [4, 5], [2, 0], [5, 7]], eyes: [[3, 2], [4, 5], [2, 0]] },
+    f5a: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: true, lakes: [[3, 2], [4, 2], [3, 5], [4, 5]], eyes: [[3, 2], [4, 5]] },
+    f5b: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: true, lakes: [[2, 1], [3, 1], [4, 4], [5, 4], [2, 6], [3, 6]], eyes: [[3, 1], [4, 4]] },
+    f5c: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: true, lakes: [[3, 0], [3, 1], [4, 3], [4, 4], [3, 6], [3, 7]], eyes: [[4, 3], [3, 6]] },
+    f6a: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: true, lakes: [[3, 1], [4, 1], [3, 4], [4, 3], [3, 6], [4, 6]], eyes: [[3, 1], [3, 4], [4, 6]] },
+    f6b: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: true, lakes: [[2, 3], [3, 3], [4, 4], [5, 4], [3, 0], [4, 7]], eyes: [[3, 3], [4, 4], [3, 0]] },
+    f6c: { cols: 8, rows: 8, deployRows: 2, maxTurns: 60, tide: true, lakes: [[3, 2], [4, 2], [3, 5], [4, 5], [2, 0], [5, 7]], eyes: [[3, 2], [4, 5], [2, 0]] },
   };
 
   // Neutral rows, viewed from the horrors' side. # is terrain and * is terrain with an Eye.
@@ -112,7 +112,7 @@
       if (tile !== '.') lakes.push([r + 2, c]);
       if (tile === '*') eyes.push([r + 2, c]);
     }));
-    BOARDS[id] = { cols: 7, rows: 7, deployRows: 2, maxTurns: 60, lakes, eyes, tide: /^d[56]/.test(id) ? 35 : 0 };
+    BOARDS[id] = { cols: 7, rows: 7, deployRows: 2, maxTurns: 60, lakes, eyes, tide: /^d[56]/.test(id) };
   }
 
   /* Rule changes a side can carry (from relics, a doctrine or Nerve). All default off. A relic's key is a count since
@@ -271,16 +271,8 @@
     return MAX_MOVES_A_TURN + Math.min(extra, alive);
   }
   // What one side can spend in a fight at most: one use a move (uses, draw-backs, steps and charges are stored up to it).
-  // The ceiling counts every piece of the side still on the record, fallen ones included, so a death does not shrink it
-  // under a number already stored. The turn itself still stops at maxMoves, which counts only the living.
-  function fightBound(s, side) {
-    const turns = (s && s.maxTurns) || 60;
-    const extra = Math.max(0, copies(s && s.mods && s.mods[side], 'chain') - 1);
-    if (!extra) return turns * MAX_MOVES_A_TURN;
-    let n = 0;
-    for (const p of (s && s.pieces) || []) if (p.owner === side) n++;
-    return turns * (MAX_MOVES_A_TURN + Math.min(extra, n));
-  }
+  // With no turn limit, uses share the engine's numeric storage bound.
+  function fightBound() { return MANY; }
   // The longest counted chain of extra moves in one turn: every square to stand on and every piece of the other side to attack.
   function chainBound(s, side) {
     let foes = 0;
@@ -296,8 +288,7 @@
    * the Pocket and Walking Wards have no count of steps). */
   const staticSteps = m => (trapsWalk(m) ? Infinity : 0);
 
-  /* The weight of each kind in the turn limit's score (docs/ROGUELIKE.md, the owner's decision of 1 December 2026):
-   * at the limit each side is scored on the share of its fielded movers' strength still standing. Hidden: no screen
+  /* The weight of each kind when both sides pass: each side is scored on the share of its fielded movers' strength still standing. Hidden: no screen
    * prints these numbers; the rules text says only "the share of its strength still standing". */
   const STRENGTH = { warlord: 5, captain: 4, colonel: 3, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1.5, martyr: 1.5 };
 
@@ -307,7 +298,7 @@
   function armySize(army) { return Object.values(army).reduce((a, b) => a + b, 0); }
 
   /* cfg: a preset id, or { cols, rows, deployRows, maxTurns, lakes, eyes, armies: {player, enemy}, mods, twists, seed }
-   * twists (boss rules): { kind: 'shuffle'|'mend'|'vigil', every: n } and { kind: 'timer' } (time running out loses). */
+   * twists (boss rules): { kind: 'shuffle'|'mend'|'vigil', every: n } and { kind: 'climb' } (reveal the Lullaby at half losses). */
   function createGame(cfg) {
     if (typeof cfg === 'string' || !cfg) {
       const p = PRESETS[cfg] || PRESETS.skirmish;
@@ -341,7 +332,8 @@
       ruledWhy: { player: {}, enemy: {} },    // ruledWhy[observer][pieceId] = [{ rule, out, data }]: why, for the cards
       falls: { player: {}, enemy: {} },   // falls[side][type]: how many of that side's pieces of a type have fallen (public)
       eyes: (cfg.eyes || []).map(([r, c]) => [r, c]),
-      tide: cfg.tide || 0,         // on this turn the tide turns and both books are found out (deep floors)
+      tideDelay: cfg.tideDelay || 0,
+      tide: cfg.tide || 0,         // whether army losses can expose both books (deep floors)
       lastMoved: { player: null, enemy: null },
       facts: { player: {}, enemy: {} },   // facts[observer][pieceId] = types ruled out (written only by learn, forget, trade)
       factWhy: { player: {}, enemy: {} }, // factWhy[observer][pieceId] = [{ rule, out }]: why each fact holds (for the cards)
@@ -371,14 +363,13 @@
   }
 
   /* A wake as the game keeps it: plain JSON, copied so the master's record is never changed. */
-  const WAKE_WHEN = ['turn', 'moversLost', 'fallen'];
+  const WAKE_WHEN = ['armyHalf'];
   const WAKE_BURSTS = ['shuffle', 'mend', 'call', 'call2', 'lamp', 'follow'];
   function makeWake(w, asleep) {
-    if (!w.when || WAKE_WHEN.indexOf(w.when.kind) < 0) throw new Error('A wake needs a trigger: ' + JSON.stringify(w.when));
+    if (!['armyHalf', 'turn', 'fallen', 'moversLost'].includes(w.when?.kind)) throw new Error('Unknown wake trigger');
     if (WAKE_BURSTS.indexOf(w.burst) < 0) throw new Error('No such burst: ' + w.burst);
-    return JSON.parse(JSON.stringify({ side: w.side || 'enemy', when: w.when, burst: w.burst, twists: w.twists || [],
-      doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: w.need || null, notBefore: w.notBefore || undefined,
-      lightHalf: w.lightHalf || undefined }));
+    return JSON.parse(JSON.stringify({ side: w.side || 'enemy', when: { kind: 'armyHalf' }, burst: w.burst, twists: w.twists || [],
+      quiet: !!w.quiet, doctrine: w.doctrine || null, asleep: w.asleep || asleep || [], need: null }));
   }
 
   function nextRand(s) {
@@ -730,7 +721,7 @@
   // Rules that mark a piece for one fight (flag: { name, of(s, p) -> bool }, from public facts: The First Stitch's
   // unstruck officers); steadyOf gathers them on the piece's half and decide's stages read o.attFlags / o.defFlags.
   const FLAG_RULES = [];
-  const EVENTS = ['reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd'];
+  const EVENTS = ['armyReduced', 'reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
     if (RULES[rule.id]) throw new Error('Rule defined twice: ' + rule.id);
@@ -1021,7 +1012,7 @@
           if (s.phase === 'battle') endChecks(s, null, kl ? kl.owner : opponent(p.owner));
         }
       }
-      else if (k === 'hold') { const p = byId(s, a); if (p && p.alive) p.heldTill = Math.max(p.heldTill || 0, ((s.moves && s.moves[p.owner]) || 0) + b); }
+      else if (k === 'hold') { const p = byId(s, a); if (p && p.alive) p.heldLoss = Math.max(p.heldLoss || 0, armyLoss(s, p.owner) + b); }
       else if (k === 'pool') addPool(s, g.side, a, b, c);
       else if (k === 'spread') spreadPools(s, g.side);
       else if (k === 'borrow') borrowPiece(s, a, b);
@@ -1082,7 +1073,7 @@
     s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
     if (s.strength) { s.strength[from] -= STRENGTH[p.type] || 0; s.strength[side] += STRENGTH[p.type] || 0; }
     forget(s, [p.id]);
-    p.owner = side; p.committed = true; p.heldTill = 0; p.unit = null; p.quirks = []; p.mask = null; p.withdraws = 0; p.withdrawFrom = [];
+    p.owner = side; p.committed = true; p.heldLoss = 0; p.unit = null; p.quirks = []; p.mask = null; p.withdraws = 0; p.withdrawFrom = [];
     p.revealed = true; p.seen = p.seen || 'rule';
     if (s.lastMoved && s.lastMoved[from] === p.id) s.lastMoved[from] = null;
     endChecks(s, null, side);
@@ -1202,6 +1193,8 @@
    * rewritten exactly as for a trade, so it cannot tell the two apart.
    * The partner rules (3.6): a trap or the Volume is never traded unless opts.trap or opts.volume (Covered Pit's
    * trap, Elastic Defense's Volume) says so. Returns false (nothing done) for a trade the rules refuse. */
+  const IDENTITY_FIELDS = ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'marshalOrders', 'combatMark', 'everRevealed'];
+
   function trade(s, side, aId, bId, eligible, why, opts) {
     ensureRuleState(s);
     opts = opts || {};
@@ -1234,7 +1227,7 @@
     const ruInter = TYPES.filter(t => elig.every(p => ruOf(p).indexOf(t) >= 0));
     const shown = {};
     for (const p of elig) if (p.revealed) shown[p.type] = (shown[p.type] || 0) + 1;
-    if (opts.swap !== false) for (const k of ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'marshalOrders', 'combatMark', 'everRevealed']) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
+    if (opts.swap !== false) for (const k of IDENTITY_FIELDS) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
     for (const p of [a, b]) { p.revealed = false; p.seen = null; }
     const ids = elig.map(p => p.id);
     for (const p of elig) delete p.lidlessSeen;
@@ -1305,7 +1298,7 @@
         unit: spec.unit || null, ...(spec.admitted ? { admitted: spec.admitted } : {}), quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0, withdrawFrom: [] };
       s.pieces.push(p);
       s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
-      // A piece that enters mid-fight counts in the turn limit's score from its entry.
+      // A piece that enters mid-fight counts in the stalemate score from its entry.
       if (s.strength) s.strength[side] += STRENGTH[p.type] || 0;
     }
     Object.assign(p, { alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0, lastFrom: null, r: sq.r, c: sq.c, killedBy: null, killerId: null });
@@ -1421,6 +1414,7 @@
       g.entries = outs.map(e => entryOf(g.rule, side, e));
       applyGroup(s, g, 0);
       if (ev.fired.some(e => e.data.refused)) return null;
+      if (!endChecks(s, ev, side)) resolveArmyLoss(s, ev);
       // Stay (Breakthrough) clears the step and, when no chain follows, passes the turn.
       if (s.passTurn) {
         const sd = s.passTurn;
@@ -1653,13 +1647,9 @@
         if (p.type === 'mine' && abilityHeld(s, p, 'barbed')) p.barbs = Math.min(fightBound(s, p.owner), quirkN(s, p, 'barbed'));
         else if (p.barbs != null) delete p.barbs;
       }
+      s.openingArmy = { player: fieldCount(s, 'player'), enemy: fieldCount(s, 'enemy') };
       fillUses(s);
       for (const side of ['player', 'enemy']) s.strength[side] = strengthOf(s, side);
-      // A wake on half of a kind ("half its Drowned") counts how many of that kind stood as the fight began.
-      if (s.wake && s.wake.when.kind === 'fallen' && s.wake.when.half && (!s.wake.need || s.wake.lightHalf)) {
-        const n = s.pieces.filter(p => p.owner === s.wake.side && p.type === s.wake.when.type).length;
-        s.wake.need = Math.max(1, Math.ceil(n / 2) - (s.wake.lightHalf || 0));
-      }
       const from = ev.fired.length;
       for (const side of ['player', 'enemy']) {
         const traps = s.pieces.filter(p => p.alive && p.owner === side && forwardTrap(s, p));
@@ -1780,9 +1770,8 @@
   /* The Grand Army's order of the day: its own (s.orders, on its own view too), or one the other side has seen
    * (memo.orders.shown). */
   const orderOf = (s, side) => (s.orders && s.orders[side]) || (s.memo && s.memo[side] && s.memo[side].orders && s.memo[side].orders.shown) || null;
-  /* A hold (the Restraint): p.heldTill is public; the piece neither moves nor attacks while its side has
-   * played fewer turns than that. */
-  const heldNow = (s, p) => !!(p.heldTill && ((s.moves && s.moves[p.owner]) || 0) < p.heldTill);
+  /* The Restraint prevents movement and attacks until its army reaches the public loss threshold. */
+  const heldNow = (s, p) => !!(p.heldLoss && armyLoss(s, p.owner) - Number(!p.alive) < p.heldLoss);
   /* Held down (the Asylum): two or more pieces of the other side beside it, when that side holds it down. */
   function heldDown(s, p) {
     const o = p.owner === 'player' ? 'enemy' : 'player', om = s.mods && s.mods[o];
@@ -1978,7 +1967,7 @@
     s.pinNoted = mark;
     ev.fired.push({ rule: 'pinningFire', side: opponent(side), ids, data: { kind: 'pin', n: ids.length }, seen: 'all' });
   }
-  function scoreByTurns(s, ev) {
+  function scoreStalemate(s, ev) {
     const a = strengthShare(s, 'player'), b = strengthShare(s, 'enemy');
     if (ev) ev.shares = { player: a, enemy: b };
     return finish(s, a > b + 1e-9 ? 'player' : b > a + 1e-9 ? 'enemy' : 'draw', 'turns');
@@ -2529,7 +2518,7 @@
           if (def.seen === 'fight' && !ledger.hunted?.[def.id]) n += copies(mods, 'huntingLedger');
           if (ledger.familiar != null && INFO[hyp.defType || def.type]?.rank === ledger.familiar) n += copies(mods, 'familiarFace');
         }
-        if (counts.patientHunter) n += counts.patientHunter * Math.floor(Math.max(0, (s.turnCount || 0) - (mark?.lastMove || 0)) / 2);
+        if (counts.patientHunter) n += counts.patientHunter * Math.floor(Math.max(0, armyLoss(s, opponent(p.owner)) - (mark?.huntLoss || 0)) / 2);
       } else if (counts.lastStand) {
         const falls = Object.values(s.falls?.[p.owner] || {}).reduce((sum, x) => sum + x, 0);
         n += counts.lastStand * Math.floor(falls / 3);
@@ -2720,15 +2709,15 @@
   function applyMove(s, move, playerEyeSights = Infinity) {
     if (s.phase !== 'battle') throw new Error('Not in battle');
     ensureRuleState(s);
-    // A pinned side may pass. Two passes in a row end the fight, scored as at the turn limit.
+    // A pinned side may pass. Two passes in a row end the fight, scored by surviving strength.
     if (move && move.pass) {
       if (!legalMoves(s, s.turn).some(m => m.pass)) throw new Error('Illegal move');
       const ev = { side: s.turn, pass: true, fired: [], reveals: [], notes: [], turnCount: s.turnCount };
       return withEvent(s, ev, () => {
         notePins(s, ev, s.turn);
         s.passStreak = (s.passStreak || 0) + 1;
-        if (s.passStreak >= 2) return scoreByTurns(s, ev);
-        checkEnd(s, ev);
+        if (s.passStreak >= 2) scoreStalemate(s, ev);
+        else checkEnd(s, ev);
         return ev;
       });
     }
@@ -2897,6 +2886,8 @@
         ev.fired.push({ rule: 'steam', side: me, ids: [p.id], data: { kind: 'roll' }, seen: 'all' });
       // End checks run after every move, free or not.
       if (endChecks(s, ev, me)) return ev;
+      resolveArmyLoss(s, ev);
+      if (endChecks(s, ev, me)) return ev;
       if (s.extra[me] && s.extra[me].armed) {
         // The stuck check ignores an extra-move lock: with no move under it, the extra move lapses and the turn
         // passes as usual.
@@ -2998,7 +2989,7 @@
     return useAction(s, p.owner, 'prod', { by: p.id, at: targetId });
   }
 
-  /* Each side's movers' strength now, and its share of what it fielded (the turn limit's score). */
+  /* Each side's movers' strength now, and its share of what it fielded (the stalemate score). */
   function strengthOf(s, side) {
     let n = 0;
     for (const p of s.pieces) if (p.owner === side && p.alive && INFO[p.type] && INFO[p.type].mover) n += STRENGTH[p.type] || 0;
@@ -3044,68 +3035,86 @@
     s.moves[me]++;
     fire(s, 'turnEnd', { side: me });
     if (s.phase !== 'battle') return;
-    if (me === 'enemy') {
-      // An awake master's twists count from the turn it woke, so the burst is never doubled on that turn.
-      const since = s.moves.enemy - (s.awake ? s.awakeAt || 0 : 0);
-      for (const t of s.twists) {
-        if (!t.every || since <= 0 || since % t.every !== 0) continue;
-        if (t.kind === 'shuffle') ev.shuffled = shuffleHidden(s, 'enemy');
-        if (t.kind === 'mend') ev.mended = mendOne(s, 'enemy');
-        if (t.kind === 'vigil') ev.called = callOne(s, 'player', 'twist');
-        if (t.kind === 'lamp') ev.lamped = lampSweep(s, 'player');
-        if (t.kind === 'follow') ev.followed = followOne(s, 'player');
-      }
-      if (ev.called || ev.mended || ev.followed || (ev.lamped && ev.lamped.length)) checkMaskContradictions(s, ev.notes);
-    }
+    resolveArmyLoss(s, ev);
+    if (endChecks(s, ev, me)) return;
     s.turn = them;
     s.extra[me] = null;
     s.movedThisTurn = { player: [], enemy: [] };
     if (me === 'enemy') s.turnCount++;
-    // The tide turns on the deep floors: both books are found out, and the fight goes to them.
-    if (me === 'enemy' && s.tide && s.turnCount === s.tide && !s.tideTurned) {
-      s.tideTurned = true;
-      ev.tide = [];
-      for (const p of s.pieces) if (p.type === 'banner' && p.alive && !p.revealed) { reveal(s, p, 'tide'); ev.tide.push(p.id); }
-      checkMaskContradictions(s, ev.notes);
-    }
-    if (s.turnCount > s.maxTurns && s.twists.some(t => t.kind === 'timer')) {
-      s.turnCount = s.maxTurns;
-      return finish(s, 'enemy', 'climb');
-    }
-    if (s.turnCount > s.maxTurns) {
-      // Time limit (the owner's decision, 1 December 2026): each side is scored on the share of the strength it
-      // fielded that still stands (Engine.STRENGTH; pieces that entered mid-fight count from their entry). The
-      // higher share wins; equal shares are a draw. A swarm that hides cannot win on its count.
-      s.turnCount = s.maxTurns;
-      return scoreByTurns(s, ev);
-    }
     if (!hasRealMove(s, them)) return finish(s, me, 'stuck');
   }
 
-  /* ---------- Masters that wake (docs/VARIETY.md item 2) ----------
-   * How much is left before the master wakes: turns to its turn, or falls still to come. null with no wake, 0 once
-   * it is met (or awake). Read from public counts only (the turn, s.falls), so both views give the same number. */
-  function wakeNeed(s) {
-    const w = s.wake;
-    if (!w) return 0;
-    if (w.when.kind === 'fallen') return w.need || (w.when.half ? null : w.when.n || 1);
-    return w.when.n || 1;
+  // The Volume is always one slot. Hidden ranks are irrelevant to this public headcount.
+  function fieldCount(s, side) {
+    let count = -1;
+    for (const piece of s.pieces) if (piece.owner === side && piece.alive) count++;
+    return Math.max(0, count);
   }
-  function wakeDone(s) {
-    const w = s.wake;
-    if (!w) return 0;
-    const falls = (s.falls && s.falls[w.when.side || w.side]) || {};
-    if (w.when.kind === 'turn') return s.turnCount;
-    if (w.when.kind === 'moversLost') { let n = 0; for (const t in falls) if (INFO[t] && INFO[t].mover) n += falls[t]; return n; }
-    return falls[w.when.type] || 0;
+  function openingCount(s, side) {
+    if (s.openingArmy?.[side] != null) return s.openingArmy[side];
+    const deployed = s.pieces.filter(p => p.id.startsWith(side === 'player' ? 'p' : 'e') && /^[pe]\d+$/.test(p.id)).length;
+    return Math.max(0, (deployed || armySize(s.armies?.[side] || {})) - 1);
   }
+  function armyLoss(s, side) {
+    return Math.max(0, openingCount(s, side) - fieldCount(s, side));
+  }
+  function halfArmy(s, side) { return Math.max(1, Math.ceil(openingCount(s, side) / 2)); }
+  function wakeNeed(s) { return s.wake ? halfArmy(s, s.wake.side) : 0; }
   function wakeLeft(s) {
     if (!s.wake) return null;
-    if (s.awake) return 0;
-    const need = wakeNeed(s);
-    if (need == null) return null;   // half of a kind, before the fight has begun
-    return Math.max(0, need - wakeDone(s), (s.wake.notBefore || 0) - s.turnCount);
+    return s.awake ? 0 : Math.max(0, wakeNeed(s) - armyLoss(s, s.wake.side));
   }
+  function resolveArmyLoss(s, ev) {
+    if (s.phase !== 'battle') return;
+    const tideAt = side => halfArmy(s, side) + (s.tideDelay || 0) + (s.memo?.player?.lateHour ? 2 : 0);
+    const tideDue = () => s.tide && !s.tideTurned && ['player', 'enemy'].some(side => armyLoss(s, side) >= tideAt(side));
+    const turnTide = tideDue();
+    const committal = s.memo?.player?.committal || s.memo?.enemy?.committal;
+    if (committal || (s.wake && !s.awake && wakeLeft(s) === 0)) fire(s, 'armyReduced', { side: s.turn });
+    if (committal && s.wake && !s.awake && wakeLeft(s) === 0) fire(s, 'armyReduced', { side: s.turn });
+    for (const piece of s.pieces) {
+      if (piece.alive && piece.heldLoss && !heldNow(s, piece)) delete piece.heldLoss;
+    }
+    if (s.phase !== 'battle' || (!s.tide && !s.twists?.length)) return;
+    const side = s.wake?.side || 'enemy';
+    const loss = armyLoss(s, side);
+    const baseline = s.awakeLoss ?? (s.awake ? halfArmy(s, side) : 0);
+    const progress = s.twistLoss ||= {};
+    for (const t of s.twists || []) {
+      if (t.kind === 'pursuit' || t.kind === 'climb' || t.kind === 'timer') {
+        if (progress[t.kind] || armyLoss(s, 'player') < halfArmy(s, 'player')) continue;
+        progress[t.kind] = 1;
+        if (t.kind === 'pursuit') {
+          ev.pursued = followOne(s, 'player');
+          if (ev.pursued) ev.followed = ev.pursued;
+        }
+        else {
+          const book = s.pieces.find(p => p.owner === 'player' && p.type === 'banner' && p.alive && !p.revealed);
+          if (book && reveal(s, book, 'climb')) {
+            ev.called = book.id;
+            ev.climbed = true;
+          }
+        }
+        continue;
+      }
+      if (!t.every) continue;
+      const step = Math.floor((loss - baseline) / t.every);
+      if (step <= (progress[t.kind] || 0)) continue;
+      progress[t.kind] = step;
+      if (t.kind === 'shuffle') ev.shuffled = shuffleHidden(s, side) || ev.shuffled;
+      if (t.kind === 'mend') ev.mended = mendOne(s, side) || ev.mended;
+      if (t.kind === 'vigil') ev.called = callOne(s, opponent(side), 'twist') || ev.called;
+      if (t.kind === 'lamp') ev.lamped = lampSweep(s, opponent(side)) || ev.lamped;
+      if (t.kind === 'follow') ev.followed = followOne(s, opponent(side)) || ev.followed;
+    }
+    if (turnTide || tideDue()) {
+      s.tideTurned = true;
+      ev.tide = [];
+      for (const p of s.pieces) if (p.alive && p.type === 'banner' && !p.revealed) { reveal(s, p, 'tide'); ev.tide.push(p.id); }
+    }
+    if (ev.called || ev.mended || ev.shuffled || ev.lamped || ev.followed || ev.tide) checkMaskContradictions(s, ev.notes);
+  }
+
   /* The master wakes (the wake rule's fx.wake): its twists become the awake ones, counted from now; its doctrine
    * gains the awake part; and the burst happens at once, through the twists' own paths. ev.woke says what woke and
    * what the burst did; the burst also sets the twist's own ev field (shuffled, mended, called, lamped, followed),
@@ -3114,10 +3123,12 @@
     const w = s.wake;
     if (!w || s.awake || s.phase !== 'battle') return null;
     const foe = opponent(side);
+    s.awakeLoss = armyLoss(s, side);
+    s.twistLoss = s.twistLoss?.pursuit ? { pursuit: s.twistLoss.pursuit } : {};
     s.awake = true;
     s.awakeAt = (s.moves && s.moves[side]) || 0;
     s.wokeTurn = s.turnCount;
-    s.twists = w.twists.map(t => Object.assign({}, t));
+    s.twists = [...s.twists.filter(t => t.kind === 'pursuit'), ...w.twists].map(t => ({ ...t }));
     if (w.doctrine) {
       Object.assign(s.mods[side], w.doctrine);
       // A counted rule the awake doctrine brings starts with its full count; one already held keeps what is left.
@@ -3127,7 +3138,8 @@
       }
     }
     let ids = [];
-    if (w.burst === 'shuffle') { ev.shuffled = shuffleHidden(s, side); }
+    if (w.quiet) { /* The bargain suppresses the burst, but not the wake. */ }
+    else if (w.burst === 'shuffle') { ev.shuffled = shuffleHidden(s, side); }
     else if (w.burst === 'mend') { ev.mended = mendOne(s, side); if (ev.mended) ids = [ev.mended]; }
     else if (w.burst === 'call') { ev.called = callOne(s, foe, 'twist'); if (ev.called) ids = [ev.called]; }
     else if (w.burst === 'call2') {
@@ -3136,7 +3148,7 @@
     } else if (w.burst === 'lamp') { ev.lamped = lampSweep(s, foe); ids = ev.lamped.slice(); }
     else if (w.burst === 'follow') { ev.followed = followOne(s, foe); if (ev.followed) ids = [ev.followed]; }
     if (ev.called || ev.mended || ev.followed || (ev.lamped && ev.lamped.length)) checkMaskContradictions(s, ev.notes || (ev.notes = []));
-    ev.woke = { side, burst: w.burst, ids, turn: s.turnCount };
+    ev.woke = { side, burst: w.quiet ? null : w.burst, ids, turn: s.turnCount };
     return ev.woke;
   }
 
@@ -3245,15 +3257,20 @@
 
   /* Boss twist: hidden pieces trade identities; everything learned about them is void. */
   function shuffleHidden(s, side) {
-    const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed);
+    const hidden = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && !p.mask);
     if (hidden.length < 2) return false;
-    const types = hidden.map(p => ({ type: p.type, withdraws: p.withdraws || 0, withdrawFrom: p.withdrawFrom }));
+    const fields = [...IDENTITY_FIELDS, 'steam'];
+    const types = hidden.map(p => Object.fromEntries(fields.map(key => [key, p[key]])));
     for (let i = types.length - 1; i > 0; i--) {
       const j = Math.floor(nextRand(s) * (i + 1));
       [types[i], types[j]] = [types[j], types[i]];
     }
     hidden.forEach((p, i) => {
-      p.type = types[i].type; p.withdraws = types[i].withdraws; p.withdrawFrom = types[i].withdrawFrom; p.moved = false; p.movedFar = false; p.far = 0; p.steps = 0; p.lastFrom = null;
+      for (const key of fields) {
+        if (types[i][key] === undefined) delete p[key];
+        else p[key] = types[i][key];
+      }
+      p.moved = false; p.movedFar = false; p.far = 0; p.steps = 0; p.lastFrom = null;
     });
     forget(s, hidden.map(p => p.id));
     return true;
@@ -3266,9 +3283,9 @@
    * is unreadable), far, steps, pinned, seen. An opponent piece's abilities show only once a fight has
    * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
-  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldTill', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold'];
+  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed']);
-  const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'wokeTurn', 'falls', 'eyes', 'tide', 'strength',
+  const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'awakeLoss', 'openingArmy', 'twistLoss', 'wokeTurn', 'falls', 'eyes', 'tide', 'tideDelay', 'tideTurned', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
     'ordeals', 'ruled', 'ruledWhy', 'volumeMoves', 'pools', 'burrow', 'seizable', 'sales', 'sanity', 'silver'];
   const copyMods = (m, own) => {
@@ -3316,11 +3333,13 @@
       // A master's wake is printed in its box, and so is its counter: the trigger, the burst and what it becomes.
       wake: s.wake ? JSON.parse(JSON.stringify(s.wake)) : null,
       awake: !!s.awake, awakeAt: s.awakeAt || 0, wokeTurn: s.wokeTurn || 0,
+      openingArmy: s.openingArmy ? { ...s.openingArmy } : null,
+      awakeLoss: s.awakeLoss, twistLoss: { ...s.twistLoss },
       falls: { player: Object.assign({}, s.falls && s.falls.player), enemy: Object.assign({}, s.falls && s.falls.enemy) },
-      // Each side's fielded strength (the turn limit's yardstick): it follows from the public armies and risings.
+      // Each side's fielded strength (the stalemate yardstick): it follows from the public armies and risings.
       strength: { player: (s.strength && s.strength.player) || 0, enemy: (s.strength && s.strength.enemy) || 0 },
       eyes: (s.eyes || []).map(e => e.slice()),
-      tide: s.tide || 0,
+      tide: s.tide || 0, tideDelay: s.tideDelay || 0, tideTurned: !!s.tideTurned,
       phase: s.phase, turn: s.turn, turnCount: s.turnCount,
       uses,
       ...(s.volumeMoves && side === 'player' ? { volumeMoves: { player: s.volumeMoves.player || 0 } } : {}),
@@ -3352,7 +3371,7 @@
         const pile = (p.under && p.under.length) || 0;
         if (p.owner === side) {
           return { id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!p.revealed, type: p.type,
-            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!pinOf(s, p), heldTill: p.heldTill || 0, steam: p.steam || 0, seen: p.seen || null,
+            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!pinOf(s, p), heldLoss: p.heldLoss || 0, steam: p.steam || 0, seen: p.seen || null,
             quirks: (p.quirks || []).slice(), killedBy, pile, piled: !!p.piled, borrowed: !!p.borrowed,
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.combatMark ? { combatMark: { ...p.combatMark } } : {}), ...(p.barbs != null ? { barbs: p.barbs } : {}) };
@@ -3369,7 +3388,7 @@
           id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
           type: p.revealed || sold ? p.type : masked ? p.mask : null, pile, piled: !!p.piled, sold: !!sold,
           moved: blind ? false : !!p.moved, movedFar: blind ? false : !!p.movedFar,
-          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!pinOf(s, p), heldTill: p.heldTill || 0, seen,
+          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!pinOf(s, p), heldLoss: p.heldLoss || 0, seen,
           // Steam shows only on a piece truly face up whose engine is public: by its type (the side's engines are printed)
           // or by a Boiler its fight has shown. A hidden or disguised piece's steam would tell it is an engine.
           steam: p.revealed && (ways || isEngine(s.mods[p.owner], p.type, null)) ? p.steam || 0 : 0,
@@ -3410,6 +3429,6 @@
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
-    makeRng, squareName, nextRand, shuffleHidden, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
+    makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
   };
 });

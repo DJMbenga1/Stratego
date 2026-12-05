@@ -435,8 +435,8 @@
       text: 'Gain one defensive combat rank for every three friendly pieces that fall.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Last Stand x${n}: adds one defensive combat rank per three friendly falls per copy.` } },
     patientHunter: { name: 'Patient Hunter', tier: 2, tags: ['flank'],
-      text: 'Gain one combat rank on the next attack per two rounds spent without moving. Moving or attacking resets the wait.',
-      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Patient Hunter x${n}: adds one attacking combat rank per two rounds waited per copy.` } },
+      text: 'Gain one combat rank on the next attack per two pieces the enemy loses while it stays still. Moving or attacking resets the wait.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Patient Hunter x${n}: adds one attacking combat rank per two enemy losses while waiting per copy.` } },
     battleRhythm: { name: 'Battle Rhythm', tier: 3, tags: ['tempo'],
       text: 'Gain one combat rank per consecutive successful attack. Losing, tying, or withdrawing resets the streak.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Battle Rhythm x${n}: adds one combat rank per consecutive successful attack per copy.` } },
@@ -578,8 +578,8 @@
       stack: { kind: 'add', line: n => `The Empty Cartridge Box x${n}: the first ${n} friendly rank 1 or 2 falls bank one free step each for a different rank 1 or 2 on your next turn, within the move cap.` },
       works: "Low-rank movers and armies that can exploit an extra step.", against: "Armies with few spare rank 1 or 2 movers.", links: { with: ["u:runner","u:assassin","conscription"], against: [] } },
     second_muster: { name: "The Second Muster", lore: "The first roll call counted the living. This one does not.", icon: 'r_second_muster', rarity: 'uncommon', price: 85,
-      tags: ["swarm","attrition"], mods: { secondMuster: 1 }, text: "When your first fresh reserve arrives each fight, choose an adjacent friendly mover. It gains one combat rank on its next attack.",
-      stack: { kind: 'add', line: n => `The Second Muster x${n}: on the first fresh reserve arrival, choose an adjacent friendly mover; it gains ${n} combat ranks on its next attack.` },
+      tags: ["swarm","attrition"], mods: { secondMuster: 1 }, text: "When your first fresh reserve arrives each fight, choose an adjacent friendly mover before another friendly piece falls. It gains one combat rank on its next attack.",
+      stack: { kind: 'add', line: n => `The Second Muster x${n}: on the first fresh reserve arrival, choose an adjacent friendly mover before another friendly piece falls. It gains ${n} combat ranks on its next attack.` },
       works: "Fresh reserve recruits and adjacent friendly movers.", against: "Armies without a way to bring fresh reserves into battle.", links: { with: ["reserve_battalion","second_line","final_muster"], against: [] } },
     clerks_carbon: { name: "The Clerk’s Carbon", lore: "A duplicate of a requisition that nobody remembers writing.", icon: 'r_clerks_carbon', rarity: 'rare', floorMin: 3, price: 120,
       tags: ["intel","flank"], run: { clerksCarbon: 1 }, text: "Once per floor, a successful assassination of an already revealed higher-rank horror unlocks a bonus targeted training offer after victory for 23 silver (half the tutor’s usual fee, rounded up).",
@@ -594,8 +594,8 @@
       stack: { kind: 'add', line: n => `The Broken Spring x${n}: transfer one steam instead of a full-steam bonus move to an engine within ${1+n} squares.` },
       works: "Multiple steam engines and abilities that build steam.", against: "A lone engine or no available full-steam bonus move.", links: { with: ["p:works","q:flywheel"], against: [] } },
     watchmans_chalk: { name: "The Watchman’s Chalk", lore: "A white mark on a door was once enough to keep the night outside.", icon: 'r_watchmans_chalk', rarity: 'common', price: 55,
-      tags: ["fort","flank"], mods: { watchChalk: 1 }, text: "When an enemy clears your trap, mark its square until the end of your next turn. The first friendly mover entering that square gains one combat rank on its next attack.",
-      stack: { kind: 'add', line: n => `The Watchman’s Chalk x${n}: a cleared friendly trap square marks the first friendly mover entering it before your next turn ends; gain ${n} combat ranks on its next attack.` },
+      tags: ["fort","flank"], mods: { watchChalk: 1 }, text: "When an enemy clears your trap, mark its square until another friendly piece falls. The first friendly mover entering that square gains one combat rank on its next attack.",
+      stack: { kind: 'add', line: n => `The Watchman’s Chalk x${n}: a cleared friendly trap square marks the first friendly mover entering it before another friendly piece falls. It gains ${n} combat ranks on its next attack.` },
       works: "Friendly traps and movers close enough to reclaim their squares.", against: "Armies with few traps or no nearby follow-up movers.", links: { with: ["u:mine","covered_pit","u:major"], against: [] } },
     unposted_letter: { name: "The Unposted Letter", lore: "It is addressed to the man who will eventually read it.", icon: 'r_unposted_letter', rarity: 'uncommon', price: 85,
       tags: ["intel"], mods: { unpostedLetter: 1 }, text: "Once per fight, when an enemy draws back from combat, learn whether another hidden horror within two squares outranks it. If no useful comparison is available, keep the use.",
@@ -1306,7 +1306,7 @@
     stack: { kind: 'add', line: n => `The Witness Page x${n}: each pledge has its own stake and witness.` },
   };
   const RITES = {
-    lateHour: { name: 'The Late Hour', buy: 2, read: 3, kind: 'free', icon: 'i_rite_hour', text: "The turn limit and the tide’s turn come 10 turns later." },
+    lateHour: { name: 'The Late Hour', buy: 2, read: 3, kind: 'free', icon: 'i_rite_hour', text: "The tide waits for two additional losses before revealing either book." },
     misplacedBook: { name: 'The Misplaced Book', buy: 3, read: 4, kind: 'free', icon: 'i_rite_book', text: 'Trade your unmoved hidden Volume with another unmoved hidden piece. One Volume relocation a fight.' },
     clearedAisle: { name: 'The Cleared Aisle', buy: 3, read: 3, kind: 'deploy', icon: 'i_rite_aisle', text: 'Read at placement. The horrors set up again with no traps in their front row.' },
     quietMind: { name: 'The Quiet Mind', buy: 4, read: 6, kind: 'free', icon: 'i_rite_quiet', text: 'Your falls pay no toll this fight. The rout and Listeners still charge their surcharges.' },
@@ -1324,11 +1324,11 @@
   };
   const BARGAINS = {
     tradeOrdeal: { name: 'Trade the ordeal', icon: 'i_bargain_trade', price: 8, text: 'Redeal the master’s ordeal from its own deck.' },
-    buySleep: { name: 'Buy its sleep', icon: 'i_bargain_sleep', price: 6, max: 1, turn: 20, text: 'The master cannot wake before turn 20.' },
+    buySleep: { name: 'Buy its sleep', icon: 'i_bargain_sleep', price: 6, max: 1, turn: 20, text: 'Suppress the master’s opening burst when it wakes.' },
     sellFace: { name: 'Sell it a face', icon: 'i_bargain_face', price: -10, text: 'The master learns one of your hidden pieces at the start. If it cannot take a face, it takes 10 sanity.' },
-    sellHour: { name: 'Sell it an hour', icon: 'i_bargain_hour', price: -8, turn: 10, min: 20, text: 'The master’s fight ends 10 turns earlier, to a minimum of 20. Its limit cannot be extended.' },
+    sellHour: { name: 'Sell it an hour', icon: 'i_bargain_hour', price: -8, turn: 10, min: 20, text: 'At half your starting field, the master reveals your last moved piece.' },
     // The four Terror reserves, kept as choices (the switches stay off). Each is this floor's master fight only.
-    lightSleep: { name: 'Let it sleep light', icon: 'i_bargain_light', price: -8, text: 'This master wakes sooner, and its twists come a turn sooner. The Climber’s fight is 5 turns shorter.' },
+    lightSleep: { name: 'Let it sleep light', icon: 'i_bargain_light', price: -8, text: 'This master’s recurring twists need one fewer loss, and its ordeal may trigger sooner.' },
     nameFaces: { name: 'Name two faces', icon: 'i_bargain_faces', price: -14, short: 10, text: 'This master learns two of your pieces at the start, never your Lullaby, a disguised piece or a Lidless one. Each face it cannot take costs 10 sanity.' },
     harshForm: { name: 'Take the harsh form', icon: 'i_bargain_harsh', price: -8, max: 1, text: 'This master’s ordeal takes its harsh form.' },
     dreadToll: { name: 'Pay the dread', icon: 'i_bargain_dread', price: -6, text: 'In this master’s fight, seeing a horror that already costs sanity costs 1 more.' },
@@ -1336,23 +1336,23 @@
   const PACTS = {
     hungryShelf: { name: 'The Hungry Shelf', icon: 'i_pact_shelf', upkeep: 4, silver: 15, text: 'Earn 15 more silver for every won fight. The inn closes to you.' },
     longTable: { name: 'The Long Table', icon: 'i_pact_table', upkeep: 3, text: 'Field one more piece.' },
-    borrowedHours: { name: 'Borrowed Hours', icon: 'i_pact_hours', upkeep: 3, turns: 10, text: 'Fight 10 turns longer unless you sold the master an hour.' },
+    borrowedHours: { name: 'Borrowed Hours', icon: 'i_pact_hours', upkeep: 3, text: 'On deep floors, the tide waits for one additional loss.' },
   };
   const STACK_LINES = {
     secondCatalogue: n => `The Second Catalogue x${n}: read ${n} squares behind a hidden horror your attack destroys.`,
     grammarGrief: n => `The Grammar of Grief x${n}: the masters’ threshold remains 3 sanity.`,
     rollNames: n => `The Roll of Names x${n}: recover ${2 * n} more sanity on a roll call.`,
     tradeOrdeal: n => `Trade the ordeal x${n}: redeal ${n} times, excluding past ordeals.`,
-    buySleep: n => `Buy its sleep x${n}: the master’s earliest wake remains turn 20.`,
+    buySleep: n => `Buy its sleep x${n}: suppress the master’s opening burst.`,
     sellFace: n => `Sell it a face x${n}: the master takes up to ${n} faces, or 10 sanity for each it cannot take.`,
-    sellHour: n => `Sell it an hour x${n}: shorten the limit by up to ${10 * n} turns, to a minimum of 20.`,
-    lightSleep: n => `Let it sleep light x${n}: its wake and its twists come ${n} steps sooner, and the Climber’s fight is ${5 * n} turns shorter.`,
+    sellHour: n => `Sell it an hour x${n}: the master reveals your last moved piece at half strength.`,
+    lightSleep: n => `Let it sleep light x${n}: its recurring twists and ordeal may need fewer losses.`,
     nameFaces: n => `Name two faces x${n}: the master learns up to ${2 * n} of your pieces, or takes 10 sanity for each it cannot.`,
     harshForm: n => `Take the harsh form x${n}: the ordeal stays in its harsh form.`,
     dreadToll: n => `Pay the dread x${n}: in this master’s fight, a sighting that already costs sanity costs ${n} more.`,
     hungryShelf: n => `The Hungry Shelf x${n}: earn ${15 * n} more silver per win, with ${4 * n} sanity upkeep. The inn refuses you.`,
     longTable: n => `The Long Table x${n}: field ${n} more pieces, with ${3 * n} sanity upkeep.`,
-    borrowedHours: n => `Borrowed Hours x${n}: add ${10 * n} turns, with ${3 * n} sanity upkeep.`,
+    borrowedHours: n => `Borrowed Hours x${n}: delay the deep-floor tide by ${n} losses, with ${3 * n} sanity upkeep.`,
   };
   for (const [id, item] of Object.entries({ ...LORE, ...BARGAINS, ...PACTS })) {
     item.stack = { kind: item.max ? 'custom' : 'add', max: item.max, line: STACK_LINES[id] };
@@ -1502,8 +1502,8 @@
     2: ['Presses stand in the middle, set differently from floor I.', 'Hounds of the Angles (3) are common: they clear your traps.'],
     3: ['Flooded aisles, and an Eye in the Wall: any piece of yours standing beside it is revealed to the horrors.', 'Seeing a horror now costs more sanity.', STARE_LINE()],
     4: ['Narrow galleries cut through the salt, watched by two Eyes in the Wall.', STARE_LINE()],
-    5: ['Iron machinery and two Eyes.', 'In ordinary fights the tide turns at turn 35: both books are revealed.', 'Seeing almost any horror now costs sanity.', STARE_LINE()],
-    6: ['Three Eyes in the Wall.', 'In ordinary fights the tide turns at turn 35: both books are revealed.', STARE_LINE()],
+    5: ['Iron machinery and two Eyes.', 'In ordinary fights both books are revealed when either army loses half its starting field.', 'Seeing almost any horror now costs sanity.', STARE_LINE()],
+    6: ['Three Eyes in the Wall.', 'In ordinary fights both books are revealed when either army loses half its starting field.', STARE_LINE()],
   };
   const ORD = n => n + (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
   /* A master's doctrine: the rule changes its horrors fight by (engine mods, on the horror side).
@@ -1590,12 +1590,13 @@
    * wake (a master that wakes, docs/VARIETY.md item 2): { when, burst, twists, doctrine, asleep, need, left, awake,
    * turn } (wakeOf); its box then has two lines, Asleep and Awake, the Awake one with the live counter in it. */
   function twistSentence(t, maxTurns) {
-    if (t.kind === 'mend') return `Every ${ORD(t.every)} turn, one destroyed horror comes back, face down, in its rows.`;
-    if (t.kind === 'vigil') return `Every ${ORD(t.every)} turn, one of your hidden pieces is revealed to the horrors.`;
-    if (t.kind === 'shuffle') return `Every ${ORD(t.every)} turn, its hidden pieces swap places, and what you had worked out about them is gone.`;
-    if (t.kind === 'lamp') return `Every ${ORD(t.every)} turn, a lamp reveals the 3×3 of your side that hides the most pieces.`;
-    if (t.kind === 'follow') return `Every ${ORD(t.every)} turn, the piece you moved last is revealed to the horrors.`;
-    if (t.kind === 'timer') return `Take its Volume by turn ${maxTurns}, or you lose.`;
+    if (t.kind === 'mend') return `After every ${t.every} further losses in its army, one destroyed horror comes back, face down, in its rows.`;
+    if (t.kind === 'vigil') return `After every ${t.every} further losses in its army, one of your hidden pieces is revealed to the horrors.`;
+    if (t.kind === 'shuffle') return `After every ${t.every} further losses in its army, its hidden pieces swap places, and what you had worked out about them is gone.`;
+    if (t.kind === 'lamp') return `After every ${t.every} further losses in its army, a lamp reveals the 3×3 of your side that hides the most pieces.`;
+    if (t.kind === 'follow') return `After every ${t.every} further losses in its army, the piece you moved last is revealed to the horrors.`;
+    if (t.kind === 'timer' || t.kind === 'climb') return 'When half your starting field is gone, your Lullaby is revealed.';
+    if (t.kind === 'pursuit') return 'When half your starting field is gone, your last moved piece is revealed.';
     return null;
   }
   // relics (optional): yours, so a master that feels grief can say which of them feed it (roguelike pass 6).
@@ -1629,35 +1630,19 @@
   /* What wakes a master, with its live counter in the words: "after four falls of its movers", then "when two more
    * of its movers fall". left: what is still to come (null before the fight, when the count is not yet known). */
   function wakeWhen(w, left) {
-    const wh = w.when, side = wh.side || w.side || 'enemy', its = side === 'player' ? 'your' : 'its';
-    const need = wh.kind === 'fallen' ? (w.need || (wh.half ? null : wh.n || 1)) : wh.n || 1;
-    const fresh = left == null || need == null || left >= need;
-    if (wh.kind === 'turn') return fresh || left > 1 ? `on turn ${wh.n}${left != null && left < need ? ` (${left} turn${left > 1 ? 's' : ''} to go)` : ''}` : left === 1 ? `on turn ${wh.n} (next turn)` : `on turn ${wh.n}`;
-    const what = wh.kind === 'moversLost' ? `${its} movers` : `${its} ${plural(side, wh.type)}`;
-    const more = left === 1 ? `when one more of ${what} falls` : `when ${numWord(left)} more of ${what} fall`;
-    // Falls, as they happen: a piece mended or raised that falls again counts again (the counter says "falls").
-    if (wh.kind === 'moversLost') return fresh ? `after ${numWord(need)} falls of ${what}` : more;
-    if (wh.half) return fresh ? `when half ${what}${need ? ` (${numWord(need)})` : ''} have fallen` : more;
-    if (need === 1) return `when the first of ${what} falls`;
-    return fresh ? `when ${numWord(need)} of ${what} have fallen` : more;
+    if (left == null || left >= w.need) return 'when half its starting horrors are gone';
+    return `when ${numWord(left)} more of its horrors ${left === 1 ? 'falls' : 'fall'}`;
   }
-  /* Who decides when a master wakes, for the coach (ui.js TIPS.rule_wake): a turn comes whatever you do; your own
-   * losses wake the Mourner, and the horrors can force them; its own falls are yours to choose. */
   function wakeHow(w) {
-    if (!w || !w.when) return '';
-    const side = w.when.side || w.side || 'enemy';
-    if (w.when.kind === 'turn') return `This one wakes on turn ${w.when.n} whatever you do: be ready for it.`;
-    if (side === 'player') return 'This one wakes on your losses, and the horrors can force them: keep your movers out of reach.';
-    return 'This one wakes when you take its pieces: you choose when.';
+    return w ? 'It wakes when half its starting horrors are gone. The Volume does not count.' : '';
   }
-  /* The counter as a short label for the fight bar, beside the turn: "3 turns to wake", "2 falls to wake", "Awake". */
   function wakeCounter(w) {
     if (!w) return '';
     if (w.awake) return 'Awake';
     if (w.left == null) return 'Asleep';
-    const unit = w.when.kind === 'turn' ? 'turn' : 'fall';
-    return w.left > 0 ? `${w.left} ${unit}${w.left > 1 ? 's' : ''} to wake` : 'Waking';
+    return w.left > 0 ? `${w.left} more ${w.left === 1 ? 'loss' : 'losses'} to wake` : 'Waking';
   }
+
   const lower1 = t => t.charAt(0).toLowerCase() + t.slice(1);
   /* The box's two lines: Asleep (the twists it has now) and Awake (its trigger with the counter, the burst and the
    * twists it will have). Once awake, one line: what it does now. */
@@ -1670,10 +1655,10 @@
     }
     const asleep = (w.asleep || []).map(t => twistSentence(t, maxTurns)).filter(Boolean);
     // A twist that repeats the burst is told with it ("…, and again every 3rd turn"); the rest follow it.
-    const again = (w.twists || []).filter(t => BURST_TWIST[w.burst] === t.kind);
+    const again = (w.twists || []).filter(t => !w.quiet && BURST_TWIST[w.burst] === t.kind);
     const rest = (w.twists || []).filter(t => again.indexOf(t) < 0).map(plain).filter(Boolean);
-    const awake = `${ordeal && !asleep.length ? 'Wakes' : 'Awake,'} ${wakeWhen(w, w.left)}: at once, ${WAKE_BURST[w.burst]}`
-      + again.map(t => `, and again every ${ORD(t.every)} turn`).join('')
+    const awake = `${ordeal && !asleep.length ? 'Wakes' : 'Awake,'} ${wakeWhen(w, w.left)}: ${w.quiet ? 'its opening burst is suppressed' : `at once, ${WAKE_BURST[w.burst]}`}`
+      + again.map(t => `, and again after every ${t.every} further losses`).join('')
       + (rest.length ? `; then ${rest.join('; and ')}` : '') + '.'
       + (doc.length ? ` Its horrors also: ${doc.map(lower1).join(' ')}` : '');
     if (ordeal && !asleep.length) return [awake];
@@ -1686,14 +1671,8 @@
     // says, so the box prints the twists it really has. The record is read only for the map, before a fight.
     if (g) {
       if (!g.wake) return null;
-      if (!g.awake && g.wake.notBefore > g.turnCount) {
-        const when = g.wake.when.kind === 'turn'
-          ? { kind: 'turn', n: Math.max(g.wake.when.n, g.wake.notBefore) }
-          : g.wake.when;
-        return Object.assign({}, g.wake, { when, left: null, awake: false, turn: 0 });
-      }
-      const left = g.phase === 'deploy' && g.wake.when.half && !g.wake.need ? null : Engine.wakeLeft(g);
-      return Object.assign({}, g.wake, { left, awake: !!g.awake, turn: g.wokeTurn || 0 });
+      const left = g.phase === 'deploy' ? null : Engine.wakeLeft(g);
+      return Object.assign({}, g.wake, { when: { kind: 'armyHalf' }, need: Engine.wakeNeed(g), left, awake: !!g.awake, turn: g.wokeTurn || 0 });
     }
     const w = (plan && plan.wake) || (boss && boss.wake);
     if (!w) return null;
@@ -1746,27 +1725,27 @@
    * already the hardest, have none yet. A master gets a wake or (later) a keeper, never both. */
   const BOSSES = {
     curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator', doctrine: { formation: true },
-      wake: { when: { kind: 'fallen', type: 'mine', n: 1 }, burst: 'shuffle', twists: [{ kind: 'shuffle', every: 4 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'shuffle', twists: [{ kind: 'shuffle', every: 4 }] },
       text: 'It keeps every shelf in order, and its Volume is walled in with Counterfeits. Bring an Antiquarian, who knows a forgery.',
       army: () => ({ captain: 1, major: 1, sapper: 1, runner: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
     restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer', doctrine: { captainTies: true },
-      wake: { when: { kind: 'fallen', type: 'warlord', n: 1 }, burst: 'mend', twists: [{ kind: 'mend', every: 3 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'mend', twists: [{ kind: 'mend', every: 3 }] },
       text: 'A brass thing that mends what breaks, and sews its own up first.',
       army: () => ({ warlord: 1, captain: 1, major: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 1, banner: 1 }) },
     vigil: { act: 3, name: 'The Vigil', sprite: 'b_vigil', doctrine: { assassinKillsCaptain: true },
-      wake: { when: { kind: 'fallen', type: 'martyr', half: true }, burst: 'call2', twists: [{ kind: 'vigil', every: 3 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'call2', twists: [{ kind: 'vigil', every: 3 }] },
       text: 'It calls its singers, and its cold comes up through the water.',
       army: () => ({ warlord: 1, captain: 1, sapper: 1, runner: 1, seer: 1, assassin: 2, martyr: 4, mine: 2, banner: 1 }), keep: ['martyr'] },
     mourner: { act: 4, name: 'The Mourner', sprite: 'b_mourner', doctrine: { tiesWin: true },
-      wake: { when: { kind: 'moversLost', n: 3, side: 'player' }, burst: 'call', twists: [{ kind: 'vigil', every: 4 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'call', twists: [{ kind: 'vigil', every: 4 }] },
       text: 'She cannot see or hear. She feels grief: every time you lose sanity, she learns what one of your hidden pieces is.',
       army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 2, runner: 1, seer: 2, assassin: 1, martyr: 1, mine: 2, banner: 1 }), grief: true },
     climber: { act: 5, name: 'The Climber', sprite: 'b_climber', doctrine: { engineFive: true },
-      text: 'It is going up, to the town, a floor at a time. Take its Volume within 40 turns, or it reaches the stair and you lose.',
+      text: 'It is going up, to the town, a floor at a time. When half your expedition falls, it opens the Lullaby to the horrors.',
       army: () => ({ warlord: 2, captain: 1, colonel: 1, sapper: 2, runner: 1, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }),
-      keep: ['warlord', 'colonel'], twists: [{ kind: 'timer' }], maxTurns: 40 },
+      keep: ['warlord', 'colonel'], twists: [{ kind: 'climb' }] },
     sleeper: { act: 6, name: 'The Sleeper', sprite: 'b_sleeper', doctrine: 'party',
-      wake: { when: { kind: 'turn', n: 15 }, burst: 'call2', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'vigil', every: 3 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'call2', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'vigil', every: 3 }] },
       text: 'Wrenhaven is what it dreams. It dreams your party back at you, piece for piece and two more.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
@@ -1779,26 +1758,26 @@
   // Each floor has two masters; a descent meets one of them, dealt when it sets out.
   Object.assign(BOSSES, {
     watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true, doctrine: { anyWithdraw: 2 },
-      wake: { when: { kind: 'turn', n: 20 }, burst: 'lamp', twists: [{ kind: 'lamp', every: 3 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'lamp', twists: [{ kind: 'lamp', every: 3 }] },
       text: 'It keeps the stacks at night with a lamp on a pole, and it remembers where everything was.',
       army: () => ({ warlord: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }) },
     lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true, doctrine: { extraWithdraw: 1 },
-      wake: { when: { kind: 'moversLost', n: 4 }, burst: 'mend', twists: [{ kind: 'shuffle', every: 4 }, { kind: 'mend', every: 6 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'mend', twists: [{ kind: 'shuffle', every: 4 }, { kind: 'mend', every: 6 }] },
       text: 'It has taken a room over the bindery and will not be put out. Its Volume is walled in with Counterfeits, and it moves your things about.',
       army: () => ({ captain: 1, colonel: 1, sapper: 2, runner: 1, seer: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
     follower: { act: 3, name: 'The Follower', sprite: 'b_follower', alt: true, doctrine: { sapperWithdraw: true },
-      wake: { when: { kind: 'moversLost', n: 4 }, burst: 'follow', twists: [{ kind: 'follow', every: 2 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'follow', twists: [{ kind: 'follow', every: 2 }] },
       text: 'It walks where you have walked, a step behind, and sees you in a glass.',
       army: () => ({ warlord: 1, captain: 1, colonel: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }) },
     unpicker: { act: 4, name: 'The Unpicker', sprite: 'b_unpicker', alt: true, doctrine: { warlordTies: true },
-      wake: { when: { kind: 'moversLost', n: 3 }, burst: 'shuffle', twists: [{ kind: 'vigil', every: 4 }, { kind: 'mend', every: 4 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'shuffle', twists: [{ kind: 'vigil', every: 4 }, { kind: 'mend', every: 4 }] },
       text: 'It unpicks what was sewn and sews it again.',
       army: () => ({ warlord: 1, captain: 2, colonel: 1, sapper: 2, runner: 1, seer: 1, assassin: 2, martyr: 1, mine: 2, banner: 1 }) },
     mothmother: { act: 5, name: 'The Moth-Mother', sprite: 'b_mothmother', alt: true, doctrine: { pack: ['runner'] },
       text: 'Her moths come to every light. Her host is mostly Lamp-Moths.',
       army: () => ({ warlord: 1, colonel: 1, sapper: 1, runner: 5, seer: 1, assassin: 1, martyr: 1, mine: 2, banner: 1 }), keep: ['runner'] },
     mare: { act: 6, name: 'The Mare', sprite: 'b_mare', alt: true, doctrine: { captainTies: true, warlordTies: true },
-      wake: { when: { kind: 'fallen', type: 'captain', n: 1 }, burst: 'lamp', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'lamp', every: 5 }] },
+      wake: { when: { kind: 'armyHalf' }, burst: 'lamp', twists: [{ kind: 'shuffle', every: 3 }, { kind: 'lamp', every: 5 }] },
       text: 'It sits on the Sleeper’s chest and rides its dream. It dreams your party back at you, piece for piece and one more, and it feels every loss of your sanity and learns one of your pieces by it.',
       army: (fielded) => {
         const a = Object.assign({}, fielded);
@@ -1830,28 +1809,27 @@
   /* ---------- The masters' ordeals (docs/ORDEALS.md) ----------
    * Each master holds a deck of two or three ordeals (BOSSES[id].deck); one of its deck is dealt with the descent
    * (Run.dealOrdeals, on a stream of its own), and it is the master's one rule before it wakes: the asleep twists are
-   * retired (docs/ORDEALS.md 1.4; the Climber keeps its 40-turn clock, a condition and not a twist). Every
+   * retired (docs/ORDEALS.md 1.4; the Climber exposes the Lullaby after half the player’s army is gone). Every
    * ordeal's line is made from the params that run it (VARIETY principle 3). built: its rule is in js/rules.js.
    * side: whose pieces it bends (the player's, for all of them). weight: 1 light, 2 medium, 3 heavy. ease: strength
    * points taken off the master's host (never shown; docs/ORDEALS.md 2.5: the design's first guesses, the weight).
    * pricesAs: the lineup is priced at fighting rank against the host (Run.unitStrength). sooner(params): the form a
-   * turn sooner (depth 3). harsh: the harsh form's params (a Terrors hook, not yet switched on). */
+   * loss sooner. harsh: the harsh form's params (a Terrors hook, not yet switched on). */
   const rankWords = r => `your ${list1(Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank === r).map(t => plural('player', t)))} (${r})`;
   const ranksWords = rs => (rs && rs.length ? list1(rs.map(rankWords)) : '');
   const GIVE_WAY = 'If this leaves you no move, it gives way for that move, and the horrors learn which of your pieces could not move.';
   function freezeLine(verb, k) {
-    return k === 1 ? `Each turn one rank of yours is ${verb} and cannot move (never your last); the next rank to be ${verb} is shown a turn ahead.`
-      : `Each turn ${numWord(k)} ranks of yours are ${verb} and cannot move (never your last); the next ${numWord(k)} are shown a turn ahead.`;
+    return `${k === 1 ? 'One of your ranks is' : `Up to ${numWord(k)} of your ranks are`} ${verb} and cannot move. The selection changes after losses in your army.`;
   }
   function freezeState(verb, Verb) {
     return g => {
-      const f = g && g.memo && g.memo.player && g.memo.player.frost;
-      if (!g || g.phase === 'deploy' || !f) return `The first ranks are drawn as the battle begins.`;
+      const f = g?.memo?.player?.frost;
+      if (!g || g.phase === 'deploy' || !f) return 'The first ranks are drawn as the battle begins.';
       const now = f.now || [], next = f.next || [];
-      return (now.length ? `${Verb}: ${ranksWords(now)}.` : `Nothing is ${verb}: your last rank moves.`) + (next.length ? ` Next: ${ranksWords(next)}.` : '');
+      return (now.length ? `${Verb}: ${ranksWords(now)}.` : `Nothing is ${verb}.`) +
+        (next.length ? ` After a loss: ${ranksWords(next)}.` : '');
     };
   }
-  const glassTurns = n => `${n + 1} to ${2 * n}, ${3 * n + 1} to ${4 * n}, ${5 * n + 1} to ${6 * n}`;
   // The words the stage 2 and 3 ordeals' lines are made of (each from the params that run it).
   const nth = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
   const rankLower = k => (k === 1 ? 'one rank lower' : `${numWord(k)} ranks lower`);
@@ -1868,12 +1846,11 @@
     return `${cap1(rankWords(r))} are misfiled: they fight as 1s, and lose their abilities and their rank’s work.`;
   }
   const memoP = (g, k) => g && g.memo && g.memo.player && g.memo.player[k];
-  // "Moving day in 3 turns." for an ordeal that acts before your move every nth round (end: at the end of every nth).
-  function everyState(g, id, def, what, end) {
-    const v = g && g.mods && g.mods.player['ord_' + id], n = (v && v.n) || def, t = (g && g.turnCount) || 1;
-    const at = end ? Math.ceil(t / n) * n : (t % n === 0 && !(g && g.phase === 'battle') ? t : (Math.floor(t / n) + 1) * n);
-    const k = at - t;
-    return k <= 0 ? `${what} ${end ? 'at the end of this turn' : 'this turn'}.` : `${what} in ${k} turn${k > 1 ? 's' : ''} (turn ${at}).`;
+  function everyState(g, id, def, what, enemy = false) {
+    const n = g?.mods?.player?.['ord_' + id]?.n || def;
+    const progress = g?.memo?.player?.[id + 'Loss'] || 0;
+    const left = Math.max(0, (progress + 1) * n - (g ? Engine.armyLoss(g, enemy ? 'enemy' : 'player') : 0));
+    return `${what} after ${left} more ${left === 1 ? 'loss' : 'losses'} in ${enemy ? 'the host' : 'your army'}.`;
   }
   const ORDEALS = {
     outOfPlace: {
@@ -1922,9 +1899,9 @@
       howto: 'A meal is any fight a horror mover wins and stands from, a strike included; traps, ties and draw-backs feed nothing. A fed horror is shown, and its chalk numeral says what it fights at now. A horror fed up to 7 can be struck by your 1.',
     },
     movingDay: {
-      name: 'Moving Day', built: true, icon: 'o_movingDay', weight: 2, side: 'player', params: { n: 4 }, harsh: { n: 3 }, sooner: p => ({ n: Math.max(2, ((p && p.n) || 4) - 1) }),
-      line: p => `Every ${nth((p && p.n) || 4)} turn, before your move, the horrors swap two pieces of yours that stand side by side.`,
-      state: g => everyState(g, 'movingDay', 4, 'Moving day'),
+      name: 'Moving Day', built: true, icon: 'o_movingDay', weight: 2, side: 'player', params: { n: 2 }, harsh: { n: 1 }, sooner: p => ({ n: Math.max(1, ((p && p.n) || 2) - 1) }),
+      line: p => `After every ${(p && p.n) || 2} losses in your army, before your move, the horrors swap two pieces of yours that stand side by side.`,
+      state: g => everyState(g, 'movingDay', 2, 'Moving day'),
       howto: 'The horrors choose the two from what they can see: where your pieces stand, which have moved, and what their marks think. Any two of yours that stand side by side may be swapped, traps and the Lullaby too. It is not a move: neither is marked as moved, and both keep what is known of them. A hand-cart marks the two until your move ends.',
     },
     wetPowder: {
@@ -1967,9 +1944,9 @@
       howto: 'A piece that has never moved does not compel. Your free actions (Steel, a trade, Forward!) stay open before the move. If you have no attack at all, it gives way, and the horrors learn that your hidden pieces beside theirs could not attack.',
     },
     ebb: {
-      name: 'The Ebb', built: true, icon: 'o_ebb', weight: 2, groups: ['rankBend'], side: 'player', params: { n: 8 }, harsh: { n: 6 }, sooner: p => ({ n: Math.max(2, ((p && p.n) || 8) - 1) }),
-      line: p => `Every ${nth((p && p.n) || 8)} turn, each mover of yours that has not yet fought sinks one rank, never below 1.`,
-      state: g => everyState(g, 'ebb', 8, 'Ebb', true),
+      name: 'The Ebb', built: true, icon: 'o_ebb', weight: 2, groups: ['rankBend'], side: 'player', params: { n: 2 }, harsh: { n: 1 }, sooner: p => ({ n: Math.max(1, ((p && p.n) || 2) - 1) }),
+      line: p => `After every ${(p && p.n) || 2} losses in your army, each mover of yours that has not yet fought sinks one rank, never below 1.`,
+      state: g => everyState(g, 'ebb', 2, 'Ebb'),
       howto: 'A piece has fought once it attacked, was attacked, drew back, or met a trap; one fight keeps it safe all fight. An Eye’s sight is not a fight. A sunk piece wears a tide line and its chalk numeral.',
     },
     lesserHand: {
@@ -1994,26 +1971,22 @@
       howto: 'However it is shown (a fight, an Eye, a dream), its whole rank turns face up with it. Both 2s share a rank, and both 1s. Traps and the Lullaby never. The others’ abilities stay hidden; a piece raised later comes back face down.',
     },
     seenIsSpent: {
-      name: 'Seen Is Spent', built: true, icon: 'o_seenIsSpent', weight: 3, side: 'player', showdown: true, params: { n: 6, min: 5 }, harsh: { n: 4, min: 4 }, sooner: p => Object.assign({}, p, { n: Math.max(2, ((p && p.n) || 6) - 1) }),
-      line: p => `Every ${nth((p && p.n) || 6)} turn, your highest-ranked face-up piece of rank ${(p && p.min) || 5} or more falls (among equals, the one farthest forward).`,
-      state: g => {
-        const v = g && g.mods && g.mods.player.ord_seenIsSpent, n = (v && v.n) || 6, t = (g && g.turnCount) || 1, k = n - 1 - ((t - 1) % n);
-        const q = g && g.phase === 'battle' && Engine.spentNext ? Engine.spentNext(g, 'player') : null;
-        return `Spent ${k ? `in ${k} turn${k > 1 ? 's' : ''}` : 'at the end of this turn'}${q ? `: your ${short('player', q.type)} (${INFO_RANK(q.type)})` : ': nothing of yours face up'}.`;
-      },
+      name: 'Seen Is Spent', built: true, icon: 'o_seenIsSpent', weight: 3, side: 'player', showdown: true, params: { n: 3, min: 5 }, harsh: { n: 2, min: 4 }, sooner: p => Object.assign({}, p, { n: Math.max(1, ((p && p.n) || 3) - 1) }),
+      line: p => `After every ${(p && p.n) || 3} losses in the host, your highest-ranked face-up piece of rank ${(p && p.min) || 5} or more falls (among equals, the one farthest forward).`,
+      state: g => everyState(g, 'seenIsSpent', 3, 'Seen is Spent strikes', true),
       howto: 'Only a piece face up can be spent: a disguised piece is safe, and so is one a trade has hidden again. It falls with no killer, so nothing that needs one fires.',
     },
     rider: {
-      name: 'The Rider', built: true, icon: 'o_rider', weight: 3, groups: ['gate'], side: 'player', showdown: true, params: { n: 3 }, harsh: { n: 2 }, sooner: p => ({ n: Math.max(2, ((p && p.n) || 3) - 1) }),
-      line: p => `Every ${nth((p && p.n) || 3)} turn the horrors choose which of your moved pieces must move; you choose where.`,
-      state: g => g && g.phase === 'battle' && Engine.riderNow && Engine.riderNow(g, 'player') ? 'Ridden: the ringed piece must move first.' : everyState(g, 'rider', 3, 'The rider chooses'),
+      name: 'The Rider', built: true, icon: 'o_rider', weight: 3, groups: ['gate'], side: 'player', showdown: true, params: { n: 2 }, harsh: { n: 1 }, sooner: p => ({ n: Math.max(1, ((p && p.n) || 2) - 1) }),
+      line: p => `After every ${(p && p.n) || 2} losses in your army the horrors choose which of your moved pieces must move; you choose where.`,
+      state: g => g && g.phase === 'battle' && Engine.riderNow && Engine.riderNow(g, 'player') ? 'Ridden: the ringed piece must move first.' : everyState(g, 'rider', 2, 'The rider chooses'),
       howto: 'It chooses from what the horrors can see: one of your pieces that has moved and has a free square or a horror beside it. The ringed piece makes your turn’s first move; if its only moves are attacks, it attacks. If it cannot move at all, the turn is free and the piece is shown.',
     },
     frost: {
       name: 'The Frost', built: true, icon: 'o_frost', weight: 2, ease: 2, groups: ['gate'], side: 'player',
       params: { ranks: 1 }, harsh: { ranks: 2 },
       line: p => freezeLine('frozen', (p && p.ranks) || 1), state: freezeState('frozen', 'Frozen'),
-      howto: 'A frozen piece cannot move or attack that turn; it defends as ever, keeps its abilities, and may still trade. Both 2s share a rank, and both 1s. The ranks come out of a bag of those you still have, so every rank is frozen once before any is frozen twice. A hidden piece of yours that moves while a rank is frozen tells the horrors it is not of that rank, and its card says so.',
+      howto: 'A frozen piece cannot move or attack while its rank is frozen; it defends as ever, keeps its abilities, and may still trade. Both 2s share a rank, and both 1s. The ranks come out of a bag of those you still have, so every rank is frozen once before any is frozen twice. A hidden piece of yours that moves while a rank is frozen tells the horrors it is not of that rank, and its card says so.',
     },
     lookingGlass: {
       name: 'The Looking-Glass', built: true, icon: 'o_lookingGlass', weight: 3, ease: 3, groups: ['rankBend'], side: 'player', pricesAs: true,
@@ -2035,33 +2008,29 @@
     },
     turningGlass: {
       name: 'The Turning Glass', built: true, icon: 'o_turningGlass', weight: 3, ease: 3, groups: ['rankBend'], side: 'player', showdown: true,
-      params: { n: 5 }, harsh: { n: 3 }, sooner: p => ({ n: Math.max(2, ((p && p.n) || 5) - 1) }),
-      line: p => `On turns ${glassTurns((p && p.n) || 5)} and so on, your ranks fight upside down (7 as 1, 1 as 7); between, as printed.`,
-      state: g => {
-        const n = Math.max(1, (g && g.mods && g.mods.player.ord_turningGlass && g.mods.player.ord_turningGlass.n) || 5), t = (g && g.turnCount) || 1;
-        const turned = Math.floor((t - 1) / n) % 2 === 1, at = (Math.floor((t - 1) / n) + 1) * n + 1, k = at - t;
-        return turned ? `Turned: your ranks fight upside down until turn ${at - 1}.` : `The glass turns on turn ${at}${g && g.phase === 'battle' ? ` (in ${k} turn${k > 1 ? 's' : ''})` : ''}.`;
-      },
+      params: { n: 2 }, harsh: { n: 1 }, sooner: p => ({ n: Math.max(1, ((p && p.n) || 2) - 1) }),
+      line: p => `After each ${p?.n || 2} losses in your army, the glass flips between printed and reversed ranks.`,
+      state: g => g && Engine.glassTurned(g, 'player') ? 'Turned: your ranks fight upside down.' : 'Your ranks fight as printed.',
       howto: 'While the glass is turned it is the Looking-Glass: 7 as 1, 6 as 2, 5 as 3, 3 as 5, 2 as 6, 1 as 7, your 4s unchanged, and each rank keeps its work. The log says when it turns, before your move.',
     },
     pinning: {
       name: 'The Pinning', built: true, icon: 'o_pinning', weight: 3, ease: 3, groups: ['gate'], side: 'player', showdown: true,
       params: { ranks: 2 }, harsh: { ranks: 3 },
       line: p => freezeLine('pinned', (p && p.ranks) || 2), state: freezeState('pinned', 'Pinned'),
-      howto: 'The Frost with more ranks a turn, drawn from the same kind of bag; it never pins every rank you have (with two left, one is pinned; with one, none). A pinned piece defends as ever and may still trade. A hidden piece of yours that moves while a rank is pinned tells the horrors it is not of that rank.',
+      howto: 'The Frost with more ranks frozen at once, drawn from the same kind of bag; it never pins every rank you have (with two left, one is pinned; with one, none). A pinned piece defends as ever and may still trade. A hidden piece of yours that moves while a rank is pinned tells the horrors it is not of that rank.',
     },
     drowningVault: {
-      name: 'The Drowning Vault', built: true, icon: 'o_drowningVault', weight: 3, side: 'player', showdown: true, params: { at: [20, 40], warn: 3 }, harsh: { at: [15, 30], warn: 3 },
-      line: p => { const at = (p && p.at) || [20, 40]; return `At turns ${at.slice(0, -1).join(', ')} and ${at[at.length - 1]} the sea takes both back rows: what stands there drowns, and each Volume floats a row forward, shown.`; },
+      name: 'The Drowning Vault', built: true, icon: 'o_drowningVault', weight: 3, side: 'player', showdown: true, params: { at: [1 / 3, 2 / 3] }, harsh: { at: [1 / 4, 1 / 2] },
+      line: p => p?.at?.[0] === 1 / 4 ? 'The sea floods both edges when your army loses a quarter and then half of its starting field.' :
+        'The sea floods both edges when your army loses one third and then two thirds of its starting field.',
       state: g => {
-        const V = g && Engine.vaultOf ? Engine.vaultOf(g) : null;
-        if (!V) return '';
-        if (V.next == null) return 'The sea has taken all it will.';
-        const t = (g && g.turnCount) || 1, k = V.next - t, live = g.phase === 'battle';
-        if (V.warned.length) return `The sea comes in at the end of turn ${V.next}${live && k > 0 ? ` (in ${k} turn${k > 1 ? 's' : ''})` : live ? ' (this turn)' : ''}: the rippled rows drown.`;
-        return `The sea comes in on turn ${V.next}${live ? ` (in ${k} turn${k > 1 ? 's' : ''})` : ''}.`;
+        const v = g && Engine.vaultOf(g);
+        if (!v) return '';
+        if (v.next == null) return 'The sea has taken all it will.';
+        const left = Math.max(0, v.next - Engine.armyLoss(g, 'player'));
+        return `The sea advances after ${left} more ${left === 1 ? 'loss' : 'losses'} in your army.`;
       },
-      howto: 'The first time it takes the two back rows, the second the rows before them, so the board narrows from both ends. Ripples mark the rows from three turns before; the sea comes in at the end of the horrors’ move. Every piece standing there drowns, yours and theirs, traps too: it is shown and falls with no killer, so nothing that needs a killer fires. Each Volume floats to the nearest empty square of the next row toward the middle and is shown; it is not marked as moved. A piece that stands up again (a mend, a raise) uses the nearest dry row.',
+      howto: 'The first time it takes the two back rows, the second the rows before them, so the board narrows from both ends. Ripples mark the rows one loss before the sea comes in. Every piece standing there drowns, yours and theirs, traps too: it is shown and falls with no killer, so nothing that needs a killer fires. Each Volume floats to the nearest empty square of the next row toward the middle and is shown; it is not marked as moved. A piece that stands up again (a mend, a raise) uses the nearest dry row.',
     },
   };
   for (const id of Object.keys(ORDEALS)) Object.assign(ORDEALS[id], { id, groups: ORDEALS[id].groups || [], side: ORDEALS[id].side || 'player', ease: ORDEALS[id].ease != null ? ORDEALS[id].ease : ORDEALS[id].weight });
@@ -2117,7 +2086,7 @@
   // Reserves (docs/TERRORS.md 14 and section 2). All off. A bot run may name them in opts.reserves.
   // The four ideas are in the game as Reading Room bargains (lightSleep, nameFaces, harshForm, dreadToll), this floor's master only.
   const TERROR_RESERVES = {
-    lightSleepers: { on: false, name: 'Light Sleepers', line: 'Every master wakes sooner, and its twists come a turn sooner. The Climber gives you 5 turns fewer.' },
+    lightSleepers: { on: false, name: 'Light Sleepers', line: 'Masters’ recurring twists and some ordeals trigger after fewer losses.' },
     knownFaces: { on: false, name: 'Known Faces', line: 'Every elite and master starts the fight knowing two of your pieces, never your Lullaby and never a disguised piece.' },
     dread: { on: false, name: 'Dread', line: 'Seeing a horror that already costs sanity costs 1 more.' },
     harsh: { on: false, name: 'Harsh Ordeals', line: 'Every master’s ordeal takes its harsh form.' },
@@ -2225,7 +2194,7 @@
       text: 'The alienist from the hill asylum descends with his attendants and patients, hoping the discoveries below will explain the singing they all heard.',
       names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Warder', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
       doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' },
-      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act for 3 turns. If it lasts them, it fights for you (4 sanity).' },
+      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, it fights for you (4 sanity).' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
       mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
       units: ['warlord', 'major', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
@@ -2694,7 +2663,7 @@
   const RULE_TIPS = {
     peoplesArmy: 'Step a friendly mover one square into an empty space without ending the turn.',
     gildedStandard: 'The Gilded Standard adds one fighting rank per copy to each of your movers. Compare the adjusted ranks. Any tie goes to the horrors, even if your faction or an ability normally wins it.',
-    pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored as at the turn limit. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
+    pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored by each side’s share of opening strength still standing. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
     breakthrough: 'Breakthrough: after a piece destroys an enemy by attacking, it may step one square to an empty square, or stay. A piece that steps stays face up. Twice a fight at one copy, and twice that again for each copy. Chain of Command, if you hold it, comes after the step.',
     chain: 'Chain of Command: when a piece destroys an enemy by attacking, another piece that has not moved this turn may move at once. It may attack only a revealed piece, never the Volume. Three links a fight at one copy. One copy allows three moves in a turn; each copy past the first allows one more.',
     humanWave: 'Human Wave, a Standing Order: two places past your usual line, open to your 1s and 2s (and one rank higher for each copy past the first), never a trap. The two places stay two. Taking another Standing Order replaces this one.',
@@ -2702,7 +2671,7 @@
     armyWithdraw: 'Professional Army: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
     stay: 'Stay (Z): the piece does not take Breakthrough’s step. The turn passes, unless Chain of Command still has a move from that kill.',
     nameFaces: 'Name two faces: at the start of this master’s fight it learns two of your pieces for each copy, never your Lullaby, a disguised piece or a Lidless one. You see which. Each face it cannot take costs 10 sanity.',
-    wake: 'A master that wakes: its box says what it does asleep, and what wakes it (a turn, or so many falls) with a counter. When it wakes, something happens at once and its twists change for the rest of the fight. A turn wakes it whatever you do; falls of its own pieces, when you choose to take them (get into place first, or force it early); falls of yours, when the horrors take them.',
+    wake: 'A waking master stirs once half of its starting horrors are gone, rounded up. Traps count and the Volume is excluded. The counter shows how many more losses it takes. The wake changes its twists for the rest of the fight.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
     sapperWithdraw: 'Draw back (rank 3): every rank 3 piece of the side that holds this can draw back from one attack that goes wrong each fight, as a rank 2 seer does. Both pieces are still revealed.',
     wary: 'Wary: a piece with this ability draws back from one attack that goes wrong each fight, instead of being lost. Both pieces are still revealed.',
@@ -2792,7 +2761,7 @@
     nameFaces: e => e.data.short ? 'The master takes sanity for a face it could not learn.' : 'The master learns a piece it was named.',
       paleHunger: e => e.data.feed ? 'Pale Hunger feeds. You recover 1 sanity.' : 'Pale Hunger starts face up.',
       lidless: () => 'Lidless passes unseen through the Eye’s sight.',
-      lateHour: () => 'The Late Hour puts the turn limit and tide ten turns farther off.',
+      lateHour: () => 'The Late Hour makes the tide wait for two more losses.',
       misplacedBook: () => 'The Misplaced Book trades the Volume unseen.',
       clearedAisle: () => 'The Cleared Aisle keeps traps off the horrors’ front row.',
       quietMind: () => 'The Quiet Mind lifts the toll of falls.',
@@ -2823,7 +2792,7 @@
       buyoff: (e, o) => e.side === o ? 'Bought: a hidden horror crosses to your side. You do not know what it is.' : 'They buy one of your hidden pieces. It fights for them, and you still know it.',
       memory: (e, o) => e.data.kind === 'remember' ? `A veteran marks their ${typeWord(e.side === 'player' ? 'enemy' : 'player', e.data.type)} (${e.data.n}).` : `${e.data.n} horror${e.data.n === 1 ? '' : 's'} of a remembered kind start face up.`,
       train: (e, o) => e.side === o ? `Your engines couple: a train of ${e.data.n}.` : `Their engines couple: a train of ${e.data.n}.`,
-      restraint: (e, o, g) => `The Restraint: ${e.side === o ? 'their' : 'your'} ${nm(g, e.ids[0])} is strapped down for ${e.data.turns} turns.`,
+      restraint: (e, o, g) => `The Restraint: ${e.side === o ? 'their' : 'your'} ${nm(g, e.ids[0])} is strapped down until its army loses another piece.`,
       treatment: (e, o, g) => `Treatment: the ${nm(g, e.ids[0])} was held when it fell. ${e.side === o ? `You recover ${SANITY.treatment} sanity.` : ''}`,
       overhaul: (e, o, g) => `Overhaul: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is rebuilt, face down, on the back row.`,
       drawWire: (e, o, g) => e.data.kind === 'wireKill'
@@ -2879,7 +2848,7 @@
   // The Drowning Vault: the rows marked (kind 'rising'), then the sea (kind 'flood': e.ids the drowned, then the floated).
   FIRED.drowningVault = (e, o, g) => {
     const d = e.data || {};
-    if (d.kind === 'rising') return `The sea is rising: the rippled rows drown at the end of turn ${d.at}.`;
+    if (d.kind === 'rising') return `The sea is rising: the rippled rows drown at ${d.at} losses.`;
     const own = side => e.ids.filter(id => { const p = g && Engine.byId(g, id); return p && p.owner === side && p.type !== 'banner'; }).length;
     const mine = own(o), theirs = own(Engine.opponent(o));
     const drown = d.drowned ? ` ${mine ? `${mine} of yours` : ''}${mine && theirs ? ' and ' : ''}${theirs ? `${theirs} of theirs` : ''} drown${mine + theirs === 1 ? 's' : ''}.` : ' Nothing stood there.';

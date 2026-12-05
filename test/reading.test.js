@@ -121,9 +121,10 @@ test('a retreat forfeits a witness stake and old saves begin with no pledges', (
 test('Late Hour uses one copy and one reading and gives Lucid its discount', () => {
   const run = setup(['lateHour', 'lateHour', 'quietMind']);
   R.beginFight(run);
-  const g = run.fight.game, turns = g.maxTurns, sanity = run.sanity;
+  const g = run.fight.game, sanity = run.sanity;
+  g.tide = true;
   assert.ok(R.useAction(run, 'rite', { id: 'lateHour' }));
-  assert.equal(g.maxTurns, turns + 10);
+  assert.equal(g.memo.player.lateHour, true);
   assert.equal(run.sanity, sanity - 2);
   assert.deepEqual(run.ritebook, ['lateHour', 'quietMind']);
   assert.equal(R.useAction(run, 'rite', { id: 'quietMind' }), null);
@@ -134,6 +135,7 @@ test('Late Hour uses one copy and one reading and gives Lucid its discount', () 
 test('reading a rite leaves the last point of sanity', () => {
   const run = setup(['lateHour']);
   R.beginFight(run);
+  run.fight.game.tide = true;
   run.sanity = C.RITES.lateHour.read;
   assert.equal(R.useAction(run, 'rite', { id: 'lateHour' }), null);
   assert.deepEqual(run.ritebook, ['lateHour']);
@@ -340,24 +342,17 @@ test('Broken shops offer only sales and a sold shelf cannot profit twice', () =>
   assert.equal(R.askReading(run), false);
 });
 
-test('sold hours lock the shortened clock against pacts and rites', () => {
+test('selling an hour adds a single pursuit to the master', () => {
   const run = R.newRun({ seed: 2 });
-  run.pacts.push('borrowedHours');
-  run.ritebook.push('lateHour');
-  for (let i = 0; i < 4; i++) {
-    shelf(run, 'bargain', 'sellHour');
-    assert.ok(R.buyReading(run, 0));
-  }
+  shelf(run, 'bargain', 'sellHour');
+  assert.ok(R.buyReading(run, 0));
   shelf(run, 'bargain', 'sellHour');
   assert.equal(R.buyReading(run, 0), null);
   R.setupFight(run, { kind: 'boss', id: '1-boss' });
-  assert.equal(run.fight.maxTurns, 20);
   R.beginFight(run);
-  assert.equal(run.fight.game.maxTurns, 20);
-  assert.deepEqual(R.riteTargets(run, 'lateHour'), []);
+  assert.equal(run.fight.game.twists.filter(t => t.kind === 'pursuit').length, 1);
 });
-
-test('Buy its sleep survives setup and holds an already met wake until turn twenty', () => {
+test('Buy its sleep suppresses the opening burst without changing when the master wakes', () => {
   const run = R.newRun({ seed: 3 });
   run.bosses[1] = 'curator';
   shelf(run, 'bargain', 'buySleep');
@@ -365,11 +360,8 @@ test('Buy its sleep survives setup and holds an already met wake until turn twen
   R.setupFight(run, { kind: 'boss', id: '1-boss' });
   R.beginFight(run);
   const g = run.fight.game;
-  g.falls.enemy.mine = 1;
-  g.turnCount = 19;
-  assert.ok(E.wakeLeft(g) > 0);
-  g.turnCount = 20;
-  assert.equal(E.wakeLeft(g), 0);
+  assert.equal(g.wake.quiet, true);
+  assert.equal(E.wakeLeft(g), E.halfArmy(g, 'enemy'));
 });
 
 test('Trade the ordeal redeals from its own deck only, and never deals a former ordeal back', () => {
@@ -511,6 +503,7 @@ test('Transference and Immersion each leave the night open and can be used once'
 test('the Tide-Book keeps two different readings, and each Unburnt Margin adds one reading', () => {
   const order = setup(['lateHour', 'quietMind', 'trueName'], 'order');
   R.beginFight(order);
+  order.fight.game.tide = true;
   assert.ok(R.useAction(order, 'rite', { id: 'lateHour' }));
   assert.equal(R.useAction(order, 'rite', { id: 'lateHour' }), null);
   assert.ok(R.useAction(order, 'rite', { id: 'quietMind' }));
@@ -587,17 +580,17 @@ test('the four reserve ideas are bargains with this floor’s master, and the Te
   const plain = R.newRun({ seed: 4 });
   plain.bosses[1] = 'watchman';
   R.setupFight(plain, { kind: 'boss', id: '1-boss' });
-  assert.equal(plain.fight.wake.when.n, 20);
-  assert.equal(plain.fight.maxTurns, 60);
+  assert.equal(plain.fight.wake.when.kind, 'armyHalf');
 
   const light = R.newRun({ seed: 4 });
   light.bosses[1] = 'watchman';
   buyBargain(light, 'lightSleep');
-  buyBargain(light, 'lightSleep');
+  shelf(light, 'bargain', 'lightSleep');
+  assert.equal(R.buyReading(light, 0), null);
   R.setupFight(light, { kind: 'boss', id: '1-boss' });
-  assert.equal(light.fight.wake.when.n, 10);
+  assert.equal(light.fight.wake.when.kind, 'armyHalf');
   assert.equal(light.fight.wake.twists[0].every, 2);
-  assert.match(R.masterRules(light, 1).join('\n'), /Let it sleep light x2/);
+  assert.match(R.masterRules(light, 1).join('\n'), /Let it sleep light/);
 
   const vigil = R.newRun({ seed: 4 });
   vigil.act = 3; vigil.bosses[3] = 'vigil';
@@ -605,14 +598,14 @@ test('the four reserve ideas are bargains with this floor’s master, and the Te
   R.setupFight(vigil, { kind: 'boss', id: '3-boss' });
   assert.ok(R.lockLineup(vigil));
   R.beginFight(vigil);
-  const martyrs = vigil.fight.game.pieces.filter(p => p.owner === 'enemy' && p.type === 'martyr').length;
-  assert.equal(vigil.fight.game.wake.need, Math.max(1, Math.ceil(martyrs / 2) - 1));
+  assert.equal(E.wakeLeft(vigil.fight.game), E.halfArmy(vigil.fight.game, 'enemy'));
 
   const climb = R.newRun({ seed: 4 });
   climb.act = 5; climb.bosses[5] = 'climber';
+  climb.ordeals[5] = { id: 'ebb', second: null, boss: 'climber' };
   buyBargain(climb, 'lightSleep');
   R.setupFight(climb, { kind: 'boss', id: '5-boss' });
-  assert.equal(climb.fight.maxTurns, 35);
+  assert.ok(climb.fight.twists.some(t => t.kind === 'climb'));
 
   const moth = R.newRun({ seed: 4 });
   moth.act = 5; moth.bosses[5] = 'mothmother';

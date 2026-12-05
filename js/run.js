@@ -184,7 +184,33 @@
       delete run.reserves;
     }
     sanitizeMemo(run);
-    if (run.fight && typeof run.fight === 'object' && run.fight.game) sanitizePlan(run.fight.game);
+    const fight = run.fight;
+    const game = fight?.game;
+    for (const state of [fight, game]) {
+      if (!state) continue;
+      if (state.wake) {
+        state.wake.when = { kind: 'armyHalf' };
+        if (state.wake.notBefore) state.wake.quiet = true;
+        delete state.wake.notBefore;
+      }
+      if (fight.soldHour && !state.twists?.some(t => t.kind === 'pursuit') && !state.twistLoss?.pursuit) {
+        (state.twists ||= []).push({ kind: 'pursuit' });
+      }
+    }
+    if (game) {
+      sanitizePlan(game);
+      if (game.tide && game.tideDelay == null) game.tideDelay = pactCount(run, 'borrowedHours');
+      if (game.phase === 'battle' && !game.openingArmy) {
+        game.openingArmy = { player: Engine.openingCount(game, 'player'), enemy: Engine.openingCount(game, 'enemy') };
+        for (const side of ['player', 'enemy']) {
+          const pending = game.memo?.[side]?.committal;
+          if (pending && pending.loss == null) pending.loss = Engine.armyLoss(game, Engine.opponent(side)) + 1;
+        }
+        for (const piece of game.pieces) {
+          if (piece.heldTill > (game.moves?.[piece.owner] || 0)) piece.heldLoss = Engine.armyLoss(game, piece.owner) + 1;
+        }
+      }
+    }
     return run;
   }
   /* The horrors' memory (docs/AI.md 6): kept only in its own shape, else dropped (made again on first use). */
@@ -517,7 +543,7 @@
     const f = run && run.fight;
     return ((f && f.ordeals) || []).filter(o => !o.sealed);
   }
-  /* A floor's master as this descent meets it: its twists, its turn limit and its wake. Depth 3 brings every twist,
+  /* A floor's master as this descent meets it: its twists, ordeals and wake. Depth 3 brings every twist,
    * asleep and awake, a turn sooner, and the Climber's limit 5 turns sooner. */
   const bargainsAt = (run, act = run.act) => run.bargains?.[act] || [];
   const pactCount = (run, id) => Engine.copies(C.relicCounts(run.pacts || []), id);
@@ -527,14 +553,6 @@
   function lightSteps(run, act) {
     return (hasReserve(run, 'lightSleepers') ? 1 : 0) + bargainCount(run, 'lightSleep', act);
   }
-  function easeWake(wake, steps) {
-    if (!wake || !steps || !wake.when) return;
-    const when = wake.when;
-    if (when.kind === 'turn') when.n = Math.max(1, when.n - 5 * steps);
-    else if (when.half) wake.lightHalf = steps;
-    else if (when.n) when.n = Math.max(1, when.n - steps);
-  }
-  const bargainLimit = (limit, count) => count ? Math.max(C.BARGAINS.sellHour.min, limit - count * C.BARGAINS.sellHour.turn) : limit;
   function bargainLines(run, act) {
     const counts = C.relicCounts(bargainsAt(run, act));
     return Object.entries(counts).filter(([id]) => C.BARGAINS[id]).map(([id, n]) => {
@@ -546,18 +564,15 @@
     const id = bossOf(run, act), b = C.BOSSES[id];
     const steps = lightSteps(run, act);
     const sooner = list => (list || []).map(t => t.every && steps ? Object.assign({}, t, { every: Math.max(2, t.every - steps) }) : Object.assign({}, t));
-    // An ordeal takes the place of the asleep twists (docs/ORDEALS.md 1.4); the Climber's timer is a condition, and stays.
     const ordeals = ordealsFor(run, act);
-    const twists = sooner(b.twists).filter(t => !ordeals.length || t.kind === 'timer');
-    let maxTurns = b.maxTurns || 0;
-    if (steps && maxTurns) maxTurns = Math.max(1, maxTurns - 5 * steps);
-    const wake = b.wake ? Object.assign(JSON.parse(JSON.stringify(b.wake)), { twists: sooner(b.wake.twists), asleep: twists.map(t => Object.assign({}, t)) }) : null;
-    easeWake(wake, steps);
-    if (wake && bargainCount(run, 'buySleep', act)) wake.notBefore = C.BARGAINS.buySleep.turn;
-    const sold = bargainCount(run, 'sellHour', act);
-    if (sold) maxTurns = bargainLimit(maxTurns || boardOf(+act).maxTurns, sold);
-    return { id, boss: b, twists, maxTurns, wake, ordeals };
+    const twists = sooner(b.twists);
+    if (bargainCount(run, 'sellHour', act)) twists.push({ kind: 'pursuit' });
+    const wake = b.wake ? {
+      ...b.wake, twists: sooner(b.wake.twists), asleep: twists.slice(), quiet: !!bargainCount(run, 'buySleep', act),
+    } : null;
+    return { id, boss: b, twists, wake, ordeals };
   }
+
   function masterRules(run, act) {
     const m = masterPlan(run, act);
     const out = C.twistRules(m.boss, m.twists, m.maxTurns, C.bossDoctrine(m.id, run.startId), C.wakeOf(null, m.boss, m), run.relics, m.ordeals);
@@ -1088,13 +1103,6 @@
     const act = run.act, b = C.BOSSES[bossOf(run, act)];
     if (!b) return false;
     const now = lightSteps(run, act);
-    if (b.maxTurns && Math.max(1, b.maxTurns - 5 * now) > 1) return true;
-    const when = b.wake && b.wake.when;
-    if (when && when.kind === 'turn' && Math.max(1, when.n - 5 * now) > 1) return true;
-    if (when && when.half) {
-      const n = (b.army({})[when.type] || 0);
-      if (Math.max(1, Math.ceil(n / 2) - now) > 1) return true;
-    } else if (when && when.n > 1 && Math.max(1, when.n - now) > 1) return true;
     const everyOpen = list => (list || []).some(t => t.every && t.every - now > 2);
     if (everyOpen(b.twists) || everyOpen(b.wake && b.wake.twists)) return true;
     const deal = run.ordeals && run.ordeals[act];
@@ -1112,7 +1120,7 @@
       case 'tradeOrdeal': return bargainChoices(run).length > 0;
       case 'buySleep': return !!C.BOSSES[bossOf(run, run.act)].wake && !bargainCount(run, id);
       case 'sellFace': return bargainCount(run, id) < run.army.filter(u => !u.quirks.includes('lidless')).length;
-      case 'sellHour': return (masterPlan(run, run.act).maxTurns || boardOf(run.act).maxTurns) > C.BARGAINS.sellHour.min;
+      case 'sellHour': return !bargainCount(run, id);
       case 'lightSleep': return lightOpen(run);
       case 'nameFaces': return bargainCount(run, 'sellFace') + 2 * bargainCount(run, 'nameFaces') + 2 <= run.army.filter(u => !u.quirks.includes('lidless')).length;
       case 'harshForm': return !bargainCount(run, id);
@@ -1612,7 +1620,6 @@
       enc = pool[Math.floor(Engine.makeRng(encounterSeed)() * pool.length)];
     }
     const soldHour = k === 'boss' && bargainCount(run, 'sellHour') > 0;
-    if (!soldHour) maxTurns += pactCount(run, 'borrowedHours') * C.PACTS.borrowedHours.turns;
     const hostSeed = Engine.hashOf(encounterSeed, 'host');
     if (bossId && act === 6) host = { copy: bossId, kind: k, act, seed: hostSeed };
     else {
@@ -1873,7 +1880,7 @@
       ordeals: (f.ordeals || []).filter(o => o && C.ORDEALS[o.id]).map(o => ({ id: o.id, params: o.params || null, side: o.side || 'player' })),
       // Old Habits' remembered squares: in the game, in no view (the horrors are never given your old layout).
       oldSetup: f.kind === 'boss' ? oldSetupFor(run, f.ordeals, board) : [],
-      tide: f.kind === 'boss' ? 0 : board.tide,   // the masters keep their own time
+      tide: f.kind === 'boss' ? 0 : board.tide, tideDelay: pactCount(run, 'borrowedHours'),   // ordinary deep-floor fights only
       sanity: run.mode === 'run' ? { n: run.sanity, max: run.maxSanity } : null,
       silver: run.silver || 0,
     }));

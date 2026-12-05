@@ -769,34 +769,31 @@
     for (const p of view.pieces) if (p.owner === side && !p.alive && p.type === t) n--;
     return n;
   }
-  // The masters' twists by the public counters: how many of the horrors' own moves until each fires (1: at the end of
-  // this move), as Engine.checkEnd counts them.
+  // How many more horrors must fall before each twist fires.
   function twistsDue(view) {
     const out = [];
     if (view.side !== 'enemy') return out;
-    const since = ((view.moves && view.moves.enemy) || 0) - (view.awake ? view.awakeAt || 0 : 0);
-    for (const t of view.twists || []) if (t.every > 0) out.push({ kind: t.kind, k: t.every - (((since % t.every) + t.every) % t.every) });
+    const since = Engine.armyLoss(view, 'enemy') - (view.awake ? view.awakeLoss ?? Engine.halfArmy(view, 'enemy') : 0);
+    for (const t of view.twists || []) if (t.every > 0) out.push({ kind: t.kind, k: Math.max(1, ((view.twistLoss?.[t.kind] || 0) + 1) * t.every - since) });
     return out;
   }
   function situation(view, belief, P) {
     const me = view.side, opp = Engine.opponent(me);
     const L = new Set((P && P.layers) || []);
-    const turn = view.turnCount || 0, T = (view.maxTurns || 60) - turn;
+    const turn = view.turnCount || 0;
+    const remaining = sd => 1 - Engine.armyLoss(view, sd) / Math.max(1, Engine.openingCount(view, sd));
+    const T = 60 * Math.min(remaining(me), remaining(opp));
     const sMe = Engine.shareOfView(view, me), sOpp = Engine.shareOfView(view, opp);
-    // A drawn fight is the player's loss, so even shares are the horrors' lead. A master that wins by its timer (the
-    // Climber, a public twist) is always ahead.
-    const timer = me === 'enemy' && (view.twists || []).some(t => t.kind === 'timer');
-    const ahead = timer || (me === 'enemy' ? sMe >= sOpp - 1e-9 : sMe > sOpp + 1e-9);
+    const ahead = me === 'enemy' ? sMe >= sOpp - 1e-9 : sMe > sOpp + 1e-9;
     // Hunting: they have narrowed the Lullaby down to a few pieces (at most huntN likelier than huntP, holding huntMass of
     // its chance between them).
     let cands = 0, mass = 0;
     for (const q of view.pieces) if (q.owner === opp && q.alive) { const b = Deduce.distOf(belief, q).banner || 0; if (b > CLOCK.huntP) { cands++; mass += b; } }
     const mMe = moversLeft(view, me), mOpp = moversLeft(view, opp);
-    const endgame = L.has('endgame') && (mMe <= ENDGAME.movers || mOpp <= ENDGAME.movers || turn >= ENDGAME.turn);
+    const endgame = L.has('endgame') && (mMe <= ENDGAME.movers || mOpp <= ENDGAME.movers);
     let phase = ((view.moves && view.moves[me]) || 0) < 6 ? 'opening' : 'middle';
     if (L.has('clock')) {
       if ((cands >= 1 && cands <= CLOCK.huntN && mass >= CLOCK.huntMass) || (!ahead && T < CLOCK.press)) phase = 'hunting';
-      else if (ahead && T < CLOCK.hold) phase = 'holding';
     }
     // The 1s: gone once the falls show every one of them (the army's count, public); unknown while one may be hidden.
     const ones = leftOf(view, opp, 'assassin');
@@ -807,7 +804,7 @@
       const left = Engine.wakeLeft(view);
       if (left === 1) wake = view.wake.when;
     }
-    return { T, turn, sMe, sOpp, lead: sMe - sOpp, ahead, behind: !ahead, timer, cands, movers: { me: mMe, opp: mOpp }, endgame, phase,
+    return { T, turn, sMe, sOpp, lead: sMe - sOpp, ahead, behind: !ahead, cands, movers: { me: mMe, opp: mOpp }, endgame, phase,
       oneGone: ones <= 0, oneHidden, wake, due: L.has('twists') ? twistsDue(view) : [] };
   }
   /* A position as the horrors remember it (endgame's repetition, g.aiPlan.hist): every living piece and its square. */
@@ -1008,7 +1005,7 @@
     const pullFrom = ans && ans.from ? ans.from : 0;
     // The sea (the Drowning Vault): the rows it takes soon.
     const vault = P && Engine.vaultOf ? Engine.vaultOf(view) : null;
-    const seaRows = vault && vault.next != null && vault.next - turn <= SEA.ahead ? vault.rows : null;
+    const seaRows = vault && vault.next != null && vault.next - Engine.armyLoss(view, 'player') <= SEA.ahead ? vault.rows : null;
     function positional(r, c, p, goneId) {
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
@@ -1117,7 +1114,7 @@
     }
     const exp0 = on('guard') ? exposure(-1, -1, null, null) : 0;
     // A piece strapped down (the Restraint: heldTill, public) neither moves nor strikes, so it guards nothing.
-    const heldNow = o => !!(o.heldTill && ((view.moves && view.moves[o.owner]) || 0) < o.heldTill);
+    const heldNow = o => Engine.heldNow(view, o);
     const guarded = (from, to, mover) => adjV.some(([r, c]) => {
       const i = r * view.cols + c, o = i === to ? mover : i === from ? null : grid[i];
       return o && o.owner === me && INFO[o.type] && INFO[o.type].mover && !(P && heldNow(o));
@@ -1141,7 +1138,7 @@
       const from = p.r * view.cols + p.c, to = m.r * view.cols + m.c;
       let v = 0;
       if (on('guardFlat') && threatNear && !guarded(from, to, p)) v -= GUARD.flat;
-      const tk = S && S.timer ? CLOCK.timerGuard : 1;
+      const tk = 1;
       if (on('guard')) v -= (exposure(from, to, p, m.attack || null) - exp0) * VOLUME_WORTH * GUARD.k * Kv * tk * guardK;
       for (const f of feints) v -= (exposure(from, to, p, m.attack || null, f.adj) - f.e0) * VOLUME_WORTH * GUARD.k * Kv * BLUFF.feint;
       return v;
@@ -1264,7 +1261,7 @@
     // twists: before the master's own shuffle, its known pieces are the ones to use (the hidden are about to change).
     const knownUse = p => (preShuffle && on('twists') && p.revealed ? TWIST.known : 0);
     // The loss price of a piece: Holding raises it; a mend near (twists) lowers it; a loss that wakes the master lowers it.
-    const wakeByLoss = t => !!(wake && ((wake.kind === 'fallen' && wake.type === t) || (wake.kind === 'moversLost' && (wake.side || 'enemy') === me && INFO[t] && INFO[t].mover)));
+    const wakeByLoss = t => !!(wake && ((wake.kind === 'armyHalf' && t !== 'banner') || (wake.kind === 'fallen' && wake.type === t) || (wake.kind === 'moversLost' && (wake.side || 'enemy') === me && INFO[t] && INFO[t].mover)));
     // Behind near the limit the fight is lost as it stands, so a loss costs less the nearer the limit (clock).
     const pressCut = press ? 1 - CLOCK.lossCut * Math.min(1, (pressT - S.T) / pressT) : 1;
     const lossMul = t => (hold ? CLOCK.holdLoss : 1) * pressCut * (mendSoon && on('twists') ? TWIST.mendLoss : 1) * (wakeByLoss(t) ? TWIST.wakeLoss : 1);
@@ -1508,13 +1505,10 @@
         v += sg * threat;
       }
     }
-    // The clock: near the limit the fight is scored by the share of strength standing.
-    const T = (s.maxTurns || 60) - (s.turnCount || 0);
-    if (T <= EVAL.clockT) v += (1 - T / EVAL.clockT) * EVAL.clock * (Engine.strengthShare(s, side) - Engine.strengthShare(s, opp));
     // A master that woke in the look-ahead brings its awake twists for the rest of the fight.
     if (s.wake && s.awake && !s.awakeAtRoot) {
       const ws = s.wake.side || 'enemy';
-      v += (ws === side ? 1 : -1) * EVAL.wake * Math.max(0, 1 - (s.turnCount || 0) / (s.maxTurns || 60));
+      v += (ws === side ? 1 : -1) * EVAL.wake;
     }
     return v;
   }
