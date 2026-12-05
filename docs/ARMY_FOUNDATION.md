@@ -67,3 +67,33 @@ Four smart-bot Grand Army descents at Terror 0 ended in defeat, two on Floor I a
 The focused regression checks cover all six ordinary and elite floors, deployment fit, seeded composition independent of player changes, save migration and reloads, master signature pieces, mirror masters, Turncoats, relapse behavior, and reinforcement and resurrection costs. Tests that previously expected more enemy strength, a kept assassin or fewer enemies after leaving a slot empty now assert that the same room keeps the same composition. Rule tests that need a developed army supply the required pieces explicitly.
 
 The existing suite ran 830 cases. The first run passed 797, flagged 17 pre-overhaul assertions or fixtures, and skipped 16 browser cases. The 17 corrected cases passed together. All 16 browser cases passed separately against a local HTTP server with Playwright and system Chromium, using fallback fonts. The standalone HTML build also passed.
+
+## Recheck on the untimed 7×7 game
+
+Baseline revision `db7b9a2`. Counts exclude the Lullaby or Volume. All eight opening armies match the brief’s starting-size targets. All start with a rank 7, a sapper, a runner, and a rank 1. The remaining roles vary by expedition.
+
+| Expedition | Opening size | Current cap | Additional opening roles | Floor I wins |
+| --- | ---: | ---: | --- | ---: |
+| Grand Army | 6 | 13 | Rank 4 and trap | 1/3 |
+| Antiquarian Society | 7 | 13 | Rank 4, second sapper, trap | 3/3 |
+| Burglars | 5 | 11 | Second assassin | 1/3 |
+| Quiet Tide | 7 | 13 | Rank 4 and two martyrs | 3/3 |
+| Kennel | 9 | 20 | Rank 4, two additional runners, martyr, trap | 3/3 |
+| Asylum | 6 | 12 | Rank 4 and seer | 2/3 |
+| Machinist’s Works | 5 | 10 | Rank 6 | 2/3 |
+| Wrenhaven Watch | 6 | 13 | Bell Snare and Drop Grate | 3/3 |
+
+Floor I sampled ordinary fights with seeds 1–3 per expedition at Terror 0, using the smart bot, default fielding and player look-ahead disabled. It won 18 of 24. All fights reached a natural result, with zero illegal actions and no simulation cutoffs. Median duration was 18 turns. Median first contact was turn 1, with contact on turn 1 in 16 fights and by turn 12 in all 24. The sample tests both the small openings and the bot’s approach to contact. It provides a reason to look more closely at the Burglars and Grand Army before changing either roster.
+
+| Floor | Ordinary horrors, Terror 0 | Ordinary horrors, Terror IV | Original ordinary target |
+| --- | --- | --- | --- |
+| I | 5–7 | 6–8 | 5–7 |
+| II | 7–9 | 8–10 | 7–9 |
+| III | 8–10 | 9–11 | 9–11 |
+| IV | 9–11 | 10–12 | 11–13 |
+| V | 10–12 | 11–13 | 12–14 |
+| VI | 11–13 | 12–13 | 13–15 |
+
+Sizes use 40 seeds per floor and Terror level at a fixed ordinary node ID. Standard host sizes grow on every floor. From Floor III onward the default curve is below the original target. The current board fits 13 ordinary starting horrors plus the Volume. The Watch’s cap is 13 on 7×7 and remains 14 for legacy 8×8 arrangements. The Kennel’s cap includes reserves beyond the 13 starting squares. The host-size curve describes starting opposition, while the player’s field size on later floors depends on actual recruitment.
+
+A separate matrix passed all 576 paired comparisons, covering eight expeditions, six floors and seeds 1–12. At matched ordinary nodes, adding recruits including two rank 7s and giving an existing soldier a rare ability kept the full horror composition identical. Benching a rank 7, reloading, and locking the lineup also preserved it. The regression suite now checks this path for every expedition and floor at Terror IV. Existing battlefield tests cover deployment legality across all masters, room types and Terror levels, including adaptive configurations.

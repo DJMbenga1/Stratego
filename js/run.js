@@ -1046,6 +1046,16 @@
     }
     const map = { act: run.act, rows, trail: [] };
     stockReadingRooms(run, map);
+    const seed = run.rngState0 ?? run.rngState;
+    const visitFloor = 2 + Engine.hashOf(seed, 'quartermaster floor') % 4;
+    if (map.act === visitFloor) {
+      const stops = rows.slice(1, -1).flatMap(row => row.filter(n => n.kind === 'fight' &&
+        rows[n.row - 1].every(parent => !parent.links.includes(n.id) || parent.links.length > 1)));
+      if (stops.length) {
+        const stop = stops[Engine.hashOf(seed, 'quartermaster stop', map.act) % stops.length];
+        stop.kind = 'quartermaster';
+      }
+    }
     return map;
   }
   // Deal rooms on their own stream. Keep each required stop and leave routes around the grille.
@@ -1326,6 +1336,17 @@
     if (node.kind === 'recruit') {
       const room = recruitRoom(run, node);
       run.screen = 'recruit'; run.pending = { room, offers: recruitRoomOffers(run, room) }; return;
+    }
+    if (node.kind === 'quartermaster') {
+      const room = recruitRoom(run, node);
+      const recruit = recruitRoomOffers(run, room)[0];
+      const training = fieldPromotion(run);
+      const relic = relicDraw(run, 'find', { affinity: true });
+      run.screen = 'reward';
+      run.pending = { quartermaster: true, mixedReward: true, room, options: [
+        recruit, training, relic && { kind: 'relic', id: relic, lane: 'relic' },
+      ].filter(Boolean) };
+      return;
     }
     if (node.kind === 'event') return openEvent(run);
   }
@@ -1617,7 +1638,10 @@
       twists = plan.twists; wall = !!b.wall; maxTurns = plan.maxTurns || maxTurns; wake = plan.wake; ordeals = plan.ordeals;
     } else {
       const pool = (node.kind === 'elite' ? C.ELITES : C.ENCOUNTERS).filter(e => e.act === act);
-      enc = pool[Math.floor(Engine.makeRng(encounterSeed)() * pool.length)];
+      const patrol = pool.find(e => e.patrol);
+      const ordinary = pool.filter(e => !e.patrol);
+      enc = patrol && Engine.hashOf(encounterSeed, 'specialist patrol') % 4 === 0
+        ? patrol : ordinary[Math.floor(Engine.makeRng(encounterSeed)() * ordinary.length)];
     }
     const soldHour = k === 'boss' && bargainCount(run, 'sellHour') > 0;
     const hostSeed = Engine.hashOf(encounterSeed, 'host');
@@ -3283,7 +3307,7 @@
   // The first draft seat supplies tactical utility. The remaining seats can offer other roles or specialists.
   // Quality shifts with depth and source. Rank still comes from the existing expedition recruit weights.
   function recruitRoom(run, node) {
-    if (node?.kind !== 'recruit') return null;
+    if (node?.kind !== 'recruit' && node?.kind !== 'quartermaster') return null;
     const keys = Object.keys(C.RECRUIT_ROOMS);
     return keys[Engine.hashOf(run.rngState0 ?? run.rngState, 'recruit room', run.act, node.id) % keys.length];
   }
@@ -3418,6 +3442,17 @@
     const id = relicDraw(run, kind === 'elite' ? 'elite' : 'lane', { affinity: true });
     return id ? [{ kind: 'relic', id, lane: 'relic' }] : [];
   }
+  function fieldPromotion(run) {
+    const trained = run.army.filter(u => INFO[u.type].mover && !teachWhy(run, u));
+    const fielded = new Set(run.lineup || []);
+    const eligible = trained.filter(u => fielded.has(u.uid));
+    const pool = eligible.length ? eligible : trained;
+    const chosen = pool.length ? drillPiece(run, pool) : null;
+    const other = trained.filter(u => u !== chosen);
+    const picks = [chosen, other.length ? drillPiece(run, other) : null].filter(Boolean);
+    const choices = picks.flatMap(u => teachChoices(run, u).map(q => ({ uid: u.uid, q })));
+    return choices.length ? { kind: 'teach', fieldPromotion: true, targeted: true, choices, lane: 'drill' } : null;
+  }
   function battleRewardOptions(run, kind) {
     const options = rewardOptions(run, kind);
     const recruits = options.filter(o => o.kind === 'unit');
@@ -3427,9 +3462,10 @@
       : recruits[1];
     const [relic] = victorySpoils(run, kind);
     const refits = refitOffers(run);
-    const upgrade = refits.length ? {
+    const promotion = kind === 'fight' && run.act <= 2 && run.stats.wins <= 2 ? fieldPromotion(run) : null;
+    const upgrade = promotion || (refits.length ? {
       kind: 'refit', lane: 'drill', choices: refits.map(({ uid, what }) => ({ uid, what })),
-    } : options.find(o => o.lane === 'drill');
+    } : options.find(o => o.lane === 'drill'));
     const cards = [recruit, relic, upgrade].filter(Boolean);
     for (const candidate of recruits) {
       if (cards.length === 3) break;
@@ -3539,7 +3575,7 @@
     }
     if (pend.draft && pend.spoils?.length) {
       run.pending = { options: pend.spoils, boss: pend.boss, elite: pend.elite, victorySpoils: true };
-    } else if (!nextCatalogReward(run, pend)) afterReward(run);
+    } else if (pend.quartermaster || !nextCatalogReward(run, pend)) afterReward(run);
     return text;
   }
   function nextCatalogReward(run, pend) {

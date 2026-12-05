@@ -171,3 +171,23 @@ test('a Works train can turn from a legal 7×7 arrangement into the neutral grou
   assert.deepEqual(engines.map(p => [p.r, p.c]), [[front - 1, start], [front, start], [front, start + 1], [front, start + 2]]);
   assert.equal(g.memo.player.train.ids.length, 4);
 });
+
+test('ordinary 7×7 horror rosters hold across recruitment, bench edits and reload for every expedition', () => {
+  for (const start of expeditions) for (const { n: act } of C.ACTS) {
+    const opening = Run.newRun({ seed: 12, start, terror: 4 });
+    const developed = Run.newRun({ seed: 12, start, terror: 4 });
+    opening.act = developed.act = act;
+    const recruit = Run.addUnit(developed, 'warlord');
+    const veteran = developed.army.find(unit => Engine.INFO[unit.type].mover);
+    veteran.quirks.push('slayer');
+    Run.setupFight(opening, node('fight'));
+    Run.setupFight(developed, node('fight'));
+    const host = Run.hostFor(opening);
+    assert.deepEqual(Run.hostFor(developed), host, start + ' floor ' + act);
+    assert.ok(Run.benchRemove(developed, recruit.uid));
+    const loaded = Run.sanitize(JSON.parse(JSON.stringify(developed)));
+    assert.deepEqual(Run.hostFor(loaded), host);
+    assert.ok(Run.lockLineup(loaded), Run.lockWhy(loaded));
+    assert.deepEqual(loaded.fight.game.armies.enemy, host);
+  }
+});

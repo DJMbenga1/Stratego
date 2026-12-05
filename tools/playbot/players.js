@@ -996,6 +996,7 @@ const smartChoices = {
       let v = 0;
       if (k === 'camp') v = ratio < 0.7 ? 9 : run.army.some(u => Run.canPromote(u, run) || !Run.teachWhy(run, u)) ? 4 : 2;
       if (k === 'recruit') v = m < cap ? 6 : 2;
+      if (k === 'quartermaster') v = m < cap ? 7 : 5;
       if (k === 'shop') v = run.silver >= 40 ? 5 + run.silver / 40 : 1;
       if (k === 'elite') v = ratio > 0.6 && m >= Math.min(cap, 7) ? 6 : -4;
       if (k === 'fight') v = ratio > 0.45 ? 4 : 1;
@@ -1162,6 +1163,7 @@ const naiveChoices = {
       const k = Run.nodeById(run, id).kind;
       if (k === 'camp') return shaken ? 5 : 1;
       if (k === 'recruit') return m < 6 ? 4 : 2;
+      if (k === 'quartermaster') return 4.5;
       if (k === 'shop') return run.silver >= 40 ? 3 : 1;
       if (k === 'elite') return !shaken && m >= 6 ? 2.5 : 0;
       if (k === 'event') return 1.5;

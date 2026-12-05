@@ -532,12 +532,12 @@
   const watchTrap = piece => piece?.type === 'mine' ? WATCH_TRAPS.find(id => piece.quirks?.includes(id)) : undefined;
   /* Named specialists (docs/ROGUELIKE.md 4.5): fixed combinations at recruit rooms and the trader's specialist slot. */
   const RECRUIT_ROOMS = {
-    barracks: { name: 'Abandoned Barracks', roles: ['major', 'colonel', 'captain', 'warlord'] },
-    scouts: { name: 'Forgotten Encampment', roles: ['runner', 'seer', 'assassin'] },
-    workshop: { name: 'Workshop', roles: ['sapper', 'mine'] },
-    hospital: { name: 'Field Hospital', roles: ['seer', 'sapper', 'major'], abilities: ['wary', 'steady', 'iron'] },
-    quarters: { name: 'Officers’ Quarters', roles: ['captain', 'colonel', 'warlord'] },
-    smugglers: { name: 'Smugglers’ Passage', roles: ['assassin', 'martyr', 'seer'] },
+    barracks: { specialty: 'Infantry', name: 'Abandoned Barracks', roles: ['major', 'colonel', 'captain', 'warlord'] },
+    scouts: { specialty: 'Scouts', name: 'Forgotten Encampment', roles: ['runner', 'seer', 'assassin'] },
+    workshop: { specialty: 'Engineers', name: 'Workshop', roles: ['sapper', 'mine'] },
+    hospital: { specialty: 'Medics', name: 'Field Hospital', roles: ['seer', 'sapper', 'major'], abilities: ['wary', 'steady', 'iron'] },
+    quarters: { specialty: 'Officers', name: 'Officers’ Quarters', roles: ['captain', 'colonel', 'warlord'] },
+    smugglers: { specialty: 'Infiltrators', name: 'Smugglers’ Passage', roles: ['assassin', 'martyr', 'seer'] },
   };
   const SPECIALISTS = {
     undertaker: { label: 'Undertaker', type: 'seer', quirks: ['wakeStep'], exceptional: true },
@@ -1691,12 +1691,15 @@
     { act: 3, name: 'The Flooded Aisle', text: 'A heavy body drags through water. "Come down to the water," it says.', core: 'colonel sapper runner martyr martyr' },
     { act: 3, name: 'The Hymn Board', text: 'A hymn board bears a number but no hymn title. Pages are turned together, as at the giving out of a psalm.', core: 'major sapper assassin assassin martyr' },
     { act: 3, name: 'The Vestry', text: 'The vestry cupboard holds the Congregation’s old hymn cards, and something beats its wings at the candle-box.', core: 'colonel sapper runner runner seer' },
+    { act: 4, patrol: true, name: 'The Breach Crew', text: 'Three sawyers test the wall with the backs of their blades. A guard watches the only door.', core: 'captain sapper sapper sapper mine' },
     { act: 4, name: 'The Ossuary', text: 'A loose bone rolls down the salt and clicks against a wall. Something clicks its tongue in answer.', core: 'captain sapper runner seer seer' },
     { act: 4, name: 'The Brine Seep', text: 'Somebody has taken a rubbing of the names cut in the salt. Brine drips onto the paper.', core: 'colonel sapper runner martyr martyr' },
     { act: 4, name: 'The Narrow Gallery', text: 'The Antiquarian Society’s pegs have been driven into the salt. Claws scrape past them, then cease.', core: 'major sapper sapper runner mine' },
+    { act: 5, patrol: true, name: 'The Lantern Patrol', text: 'Scouts sweep the iron walkways while two officers follow in their wake.', core: 'captain colonel runner runner seer' },
     { act: 5, name: 'The Bellows', text: 'A machinist has left his measurements on the iron. Something very heavy sets its foot down, and the grating answers.', core: 'warlord captain sapper runner mine' },
     { act: 5, name: 'The Gauge Room', text: 'ELEVEN YEARS, ELEVEN YEARS, ELEVEN, scratched in the paint.', core: 'captain sapper seer assassin assassin' },
     { act: 5, name: 'The Grating', text: 'A little brass plate bears the year 1801. Warm air rises through the iron.', core: 'colonel sapper sapper runner runner' },
+    { act: 6, patrol: true, name: 'The Silt Ambush', text: 'Two small figures wait apart in the silt. Something heavy draws you toward them.', core: 'warlord assassin assassin mine mine' },
     { act: 6, name: 'The Ribbed Passage', text: 'A floorboard creaks overhead, though nothing separates you from the stone.', core: 'captain captain sapper sapper runner' },
     { act: 6, name: 'The Mirror Pool', text: 'Black water, flat as slate. Your reflection is there before you, looking up.', core: 'colonel sapper assassin assassin martyr' },
     { act: 6, name: 'The Warm Silt', text: 'Somewhere close, a clock you once owned strikes the half. The town is very near.', core: 'warlord sapper runner seer seer' },

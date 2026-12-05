@@ -184,3 +184,74 @@ test('the bot values a rest site by callings and Study', () => {
   assert.doesNotMatch(bot, /army\.some\(Run\.canPromote\)/);
   assert.match(bot, /Run\.canPromote\(u, run\) \|\| !Run\.teachWhy\(run, u\)/);
 });
+
+test('an early victory offers Field Promotion within the three-way reward and grants one ability', () => {
+  const run = fresh(41, 'grandarmy', 2);
+  run.stats.wins = 1;
+  run.lineup = Run.defaultFielded(run);
+  const options = Run.battleRewardOptions(run, 'fight');
+  assert.deepEqual(options.map(card => card.kind), ['unit', 'relic', 'teach']);
+  const card = options[2];
+  assert.equal(card.fieldPromotion, true);
+  const { uid, q } = card.choices[1];
+  const soldier = run.army.find(u => u.uid === uid);
+  const before = soldier.quirks.slice();
+  const rank = soldier.type;
+  run.screen = 'reward';
+  run.pending = { options, mixedReward: true };
+  assert.ok(Run.chooseReward(run, 2, 1));
+  assert.deepEqual(soldier.quirks, [...before, q]);
+  assert.equal(soldier.type, rank);
+  assert.equal(run.screen, 'map');
+});
+
+test('Quartermaster is an optional stop and resolves one saved offer without combat', () => {
+  const run = fresh(41);
+  let visit;
+  for (let act = 2; act <= 5 && !visit; act++) {
+    run.act = act;
+    run.map = Run.generateMap(run);
+    visit = run.map.rows.flat().find(n => n.kind === 'quartermaster');
+  }
+  assert.ok(visit);
+  const parents = run.map.rows[visit.row - 1].filter(n => n.links.includes(visit.id));
+  assert.ok(parents.length && parents.every(n => n.links.length > 1));
+  run.screen = 'map';
+  run.pos = parents[0].id;
+  Run.enterNode(run, visit.id);
+  const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  assert.equal(saved.pending.quartermaster, true);
+  assert.equal(saved.fight, null);
+  assert.deepEqual(saved.pending.options.map(card => card.lane), ['recruit', 'drill', 'relic']);
+  assert.ok(C.RECRUIT_ROOMS[saved.pending.room].roles.includes(saved.pending.options[0].type));
+  const count = saved.army.length;
+  assert.ok(Run.chooseReward(saved, 0));
+  assert.equal(saved.army.length, count + 1);
+  assert.equal(saved.screen, 'map');
+  assert.deepEqual(Run.availableNodes(saved), visit.links);
+  assert.equal(Run.chooseReward(saved, 0), null);
+});
+
+test('all three Specialist Patrols can appear at ordinary nodes with fixed, legal rosters', () => {
+  for (const patrol of C.ENCOUNTERS.filter(e => e.patrol)) {
+    const node = { kind: 'fight', id: 'patrol-test' };
+    let found;
+    for (let seed = 1; seed <= 80 && !found; seed++) {
+      const run = fresh(seed, 'grandarmy', patrol.act);
+      Run.setupFight(run, node);
+      if (run.fight.name === patrol.name) found = run;
+    }
+    assert.ok(found, patrol.name);
+    const host = Run.hostFor(found);
+    for (const type of patrol.core.split(' ')) {
+      assert.ok(host[type] >= patrol.core.split(' ').filter(t => t === type).length);
+    }
+    const larger = fresh(found.rngState0, 'grandarmy', patrol.act);
+    Run.addUnit(larger, 'warlord');
+    Run.setupFight(larger, node);
+    assert.deepEqual(Run.hostFor(larger), host);
+    assert.ok(Run.lockLineup(larger));
+    assert.ok(larger.fight.game.pieces.filter(p => p.owner === 'enemy').every(p =>
+      Engine.inZone(larger.fight.game, 'enemy', p.r, p.c)));
+  }
+});

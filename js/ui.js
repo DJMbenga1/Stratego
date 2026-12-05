@@ -40,6 +40,7 @@
   const NODE_INFO = {
     fight: { name: 'Fight', icon: 'n_fight' }, elite: { name: 'Elite', icon: 'n_elite' }, boss: { name: 'Boss', icon: 'n_boss' },
     shop: { name: 'Trader', icon: 'n_shop' }, camp: { name: 'Rest', icon: 'n_camp' }, event: { name: 'Unknown', icon: 'n_event' },
+    quartermaster: { name: 'Quartermaster’s Visit', icon: 'n_recruit' },
     recruit: { name: 'Recruit', icon: 'n_recruit' }, reading: { name: 'Reading Room', icon: 'n_reading' },
   };
 
@@ -2333,16 +2334,20 @@
       }
       const isOpen = open.has(node.id), here = run.pos === node.id;
       const state = here ? 'here' : isOpen ? 'open' : node.visited ? 'done' : 'far';
-      const cls = ['node', node.kind === 'boss' ? 'boss' : '', state].join(' ');
+      const cls = ['node', ['boss', 'quartermaster'].includes(node.kind) ? node.kind : '', state].join(' ');
       if (node.row === 0 && (!run.pos || trail[0] === node.id)) {
         paths.push([X(node), 0, X(node), Y(0), isOpen ? 'open' : 'done']);
       }
       const info = NODE_INFO[node.kind];
       const icon = node.kind === 'boss' ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]);
-      const label = node.kind === 'boss' ? boss.name : C.RECRUIT_ROOMS[Run.recruitRoom(run, node)]?.name || info.name;
+      const room = C.RECRUIT_ROOMS[Run.recruitRoom(run, node)];
+      const label = node.kind === 'boss' ? boss.name : node.kind === 'quartermaster'
+        ? `Quartermaster · ${room.specialty}` : room?.name || info.name;
+      const labelMarkup = node.kind === 'quartermaster'
+        ? `Quartermaster<br>${esc(room.specialty)}` : esc(label);
       const status = here ? 'current room' : isOpen ? 'reachable' : node.visited ? 'visited' : 'out of reach';
       nodes += `<button type="button" class="${cls}" style="left:${X(node)}%;top:${Y(node.row)}%" ${isOpen ? `data-act="node" data-id="${node.id}"` : 'tabindex="-1" aria-disabled="true"'}${here ? ' aria-current="location"' : ''} data-tip="node:${node.kind}" aria-label="${esc(label + ', ' + status)}">
-        <span class="plate">${icon}</span><span class="lbl">${esc(label)}</span></button>`;
+        <span class="plate">${icon}</span><span class="lbl">${labelMarkup}</span></button>`;
     }
     const A = C.ACTS[run.act - 1];
     const came = run.newFloor && run.act > 1 ? (run.reinforced || []).map(uid => run.army.find(u => u.uid === uid)).filter(Boolean) : [];
@@ -3686,7 +3691,8 @@
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
     }
     else if (o.kind === 'teach' && o.targeted) {
-      art = spr('i_teach', '', '+'); title = o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
+      art = spr('i_teach', '', '+'); title = o.fieldPromotion ? 'Field Promotion' : o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
+      if (o.fieldPromotion) text = 'Teach a soldier one ability at their current rank.';
       choices = o.choices.map((c, i) => {
         const soldier = run.army.find(x => x.uid === c.uid);
         const place = (run.lineup || []).includes(c.uid) ? 'fielded' : 'reserve';
@@ -3771,7 +3777,7 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
       p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
       ${p.draft || p.mixedReward ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
@@ -4620,6 +4626,7 @@
     reading: 'Rites, mutations and bargains, paid in sanity.',
     camp: 'A rest site: one night to rest (recover sanity), train (promote a piece) or study (teach an ability).',
     event: 'Something unknown. You learn what it is when you go in.',
+    quartermaster: 'Choose a recruit from the named specialty, a lesson, or a relic.',
     recruit: 'Someone who could join you: take one new piece into your army, or none.',
   };
   function nodeTip(kind) {

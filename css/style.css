@@ -441,6 +441,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 }
 .node .plate .spr { width: 32px; height: 32px; margin: -2px 0 0 -2px; }
 .node .lbl { font-size: 15px; color: #9c8a64; white-space: nowrap; text-transform: uppercase; letter-spacing: .08em; text-shadow: 0 2px 0 #140f0b; margin-top: 2px; padding: 0 4px; background: #241c15; box-shadow: 0 0 0 2px #241c15; }
+.node.quartermaster .lbl { font-size: 11px; letter-spacing: .03em; text-align: center; }
 .node.boss .lbl { background: none; box-shadow: none; }
 .node.boss .plate { width: 86px; height: 86px; background-image: var(--sk-node-boss); background-size: 86px 86px; }
 .node.boss .plate .spr { width: 64px; height: 64px; }
