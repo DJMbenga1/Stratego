@@ -243,3 +243,42 @@ test('hidden specialists and Last Will recipients do not publish their private c
   assert.equal(Engine.byId(Engine.viewFor(game, 'enemy'), seer.id).combatMark, undefined);
   assert.ok(!Engine.firedFor(event, 'enemy').some(e => e.data.kind === 'lastWill'));
 });
+
+test('The Mercenary’s Charter offers distinct specialists and preserves the choices on reload', () => {
+  for (const act of [1, 3, 6]) for (let seed = 1; seed <= 32; seed++) {
+    const run = Run.newRun({ seed, start: 'grandarmy' });
+    run.act = act;
+    run.screen = 'reward';
+    run.pending = { options: [], mixedReward: true };
+    run.catalogOwed = { specialist: 1 };
+    assert.ok(Run.chooseReward(run, null));
+    const { options } = run.pending;
+    assert.equal(options.length, 3);
+    assert.equal(new Set(options.map(card => card.specialist)).size, 3);
+    const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
+    assert.deepEqual(saved.pending.options, options);
+    assert.ok(Run.chooseReward(saved, 1));
+    assert.equal(saved.army.at(-1).specialist, options[1].specialist);
+    assert.equal(saved.screen, 'map');
+  }
+});
+
+test('The Clerk and Charter settle after the master card, before advancing once', () => {
+  let run = Run.newRun({ seed: 12, start: 'grandarmy' });
+  run.act = 4;
+  run.screen = 'reward';
+  run.pending = { options: [{ kind: 'relic', id: 'letters_of_credit' }], mixedReward: true, boss: true };
+  run.catalogOwed = { clerk: 1, specialist: 1 };
+  const silver = run.silver;
+  assert.ok(Run.chooseReward(run, 0));
+  assert.equal(run.act, 4);
+  assert.equal(run.pending.catalogTitle, 'The Mercenary’s Charter');
+  assert.ok(Run.chooseReward(run, null));
+  assert.ok(run.pending.clerkTraining);
+  run = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  assert.ok(Run.chooseReward(run, null));
+  assert.equal(run.act, 5);
+  assert.equal(run.screen, 'map');
+  assert.equal(run.silver, silver);
+  assert.equal(Run.chooseReward(run, null), null);
+});

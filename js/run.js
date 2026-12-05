@@ -3258,8 +3258,8 @@
     const amount = C.TAKE_SILVER[Math.max(1, Math.min(C.TAKE_SILVER.length, run.act || 1)) - 1];
     return run.pending?.victorySpoils ? Math.floor(amount / 2) : amount;
   };
-  function pickSpecialist(run, minTier) {
-    let keys = Object.keys(C.SPECIALISTS).filter(id => !C.SPECIALISTS[id].exceptional);
+  function pickSpecialist(run, minTier, excluded = []) {
+    let keys = Object.keys(C.SPECIALISTS).filter(id => !C.SPECIALISTS[id].exceptional && !excluded.includes(id));
     if (minTier >= 2) keys = keys.filter(k => C.SPECIALISTS[k].quirks.some(q => (C.QUIRKS[q].tier || 1) >= 2));
     return keys[Math.floor(rand(run) * keys.length)];
   }
@@ -3556,7 +3556,12 @@
       if (!options.some(o => o.type === 'assassin')) options[0] = { ...newcomer(run, 'assassin', ABILITY_CHANCE.reward), kind: 'unit', lane: 'recruit' };
       title = 'The Executioner’s Contract';
     } else if (kind === 'specialist') {
-      options = Array.from({ length: 3 }, () => ({ ...specialistOffer(run), lane: 'recruit' }));
+      options = [];
+      for (let i = 0; i < 3; i++) {
+        const id = pickSpecialist(run, run.act >= 3 ? 2 : 1, options.map(card => card.specialist));
+        if (!id) break;
+        options.push({ ...specialistOffer(run, id), lane: 'recruit' });
+      }
       title = 'The Mercenary’s Charter';
     } else {
       options = [];

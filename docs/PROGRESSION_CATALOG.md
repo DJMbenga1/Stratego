@@ -61,3 +61,9 @@ Sixteen further late-floor battles exercised stacked catalog loadouts across all
 ## Regression checks
 
 The full test command recorded 838 passes and 18 browser skips. Five failures found during that run passed on the final targeted rerun after updates to the stacking bounds, firing text, and reward telemetry. Catalog cases also cover private reserve data and combat marks, save and reload, conditional rank bonuses, shared extra-move limits and the Works fittings. All 18 browser cases skipped by the default run passed separately in Chromium, including 7×7 Arrange on desktop and phone and reward selection across a reload. The standalone HTML build succeeded.
+
+## Follow-up after aftermath and replayability changes
+
+The 7×7 descent harness ran seeds 1–3 at Terrors 0–II across all eight expeditions. In 24 descents, the smart bot won 94 of 118 battles and attempted zero illegal actions. No run cleared the descent. The bot chose 81 recruits, nine relics and four upgrades from the 94 mixed reward screens. This is one bot policy with fixed fielding, so the skew measures that policy’s choices.
+
+The Mercenary’s Charter now draws three distinct specialist identities. Contract choices remain stored across reloads, and the Clerk’s Carbon and the Charter can both settle after a single master card before the next floor opens. A mobile Chromium regression also verifies that both Dynamite branches share one visibly rare relic card and that taking a branch advances the master reward once.

@@ -887,3 +887,37 @@ test('unit lore and ability keywords are available without repeated rule paragra
   assert.ok(C.unitKeywords('player', 'runner').some(k => k.name === 'Runner'));
   assert.ok(C.unitKeywords('player', 'sapper').some(k => k.name === 'Disarm'));
 });
+
+test('a Dynamite evolution occupies a single rare relic card and grants one branch', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const run = Run.newRun({ seed: 12, start: 'grandarmy' });
+    run.act = 4;
+    Run.giveRelic(run, 'silver_dagger');
+    let options;
+    for (let i = 0; i < 30; i++) {
+      run.pos = 'evolution-' + i;
+      options = Run.battleRewardOptions(run, 'boss');
+      if (options.some(o => o.evolution)) break;
+    }
+    assert.ok(options.some(o => o.evolution));
+    run.screen = 'reward';
+    run.pending = { options, mixedReward: true, boss: true };
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    await page.goto(GAME_URL);
+    await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), run);
+    await page.reload();
+    await page.locator('[data-act="continue"]').click();
+    assert.equal(await page.locator('.spoils .cards > article').count(), 3);
+    const evolution = page.locator('.ck-relic.rc-rare[data-relic="silver_dagger"]');
+    assert.equal(await evolution.getByRole('button').count(), 2);
+    await evolution.getByRole('button', { name: /^The Black Powder/ }).click();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
+    assert.equal(saved.act, 5);
+    assert.deepEqual(saved.relics, [...run.relics, 'black_powder']);
+    assert.equal(saved.army.length, run.army.length);
+    await page.close();
+  } finally { await browser.close(); }
+});

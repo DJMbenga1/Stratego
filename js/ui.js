@@ -3668,7 +3668,7 @@
     }
     else if (o.kind === 'relic' && o.evolution) {
       const base = C.RELICS[C.RELICS[o.choices[0].id].evolution];
-      art = spr(base.icon, '', '◆'); title = `${base.name} evolution`; head = cardHead('relic', 'rare');
+      art = spr(base.icon, '', '◆'); title = `${base.name} evolution`; rarity = 'rare'; head = cardHead('relic', rarity);
       extra = `<ul class="callings">${o.choices.map(c => {
         const r = C.RELICS[c.id];
         return `<li><b>${esc(r.name)}</b> ${esc(r.text)}</li>`;
@@ -3742,7 +3742,8 @@
     // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
     const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : 'plain';
     const look = ck === 'plain' && !(rarity && rarity !== 'common') ? '' : `ck-${ck} rc-${rarity || 'common'}`;
-    const relic = ck === 'relic' ? ` data-relic="${esc(o.id)}"` : '';
+    const relicId = o.evolution ? C.RELICS[o.choices[0].id].evolution : o.id;
+    const relic = ck === 'relic' ? ` data-relic="${esc(relicId)}"` : '';
     return `<article class="box card paper offer catalogue-card ${look} ${sold ? 'sold' : ''}"${relic}>
       ${sold ? '' : sparkles(rarity)}${head}
       <div class="offer-title"><span class="art">${art}</span><h3>${esc(title)}</h3></div>
@@ -4428,6 +4429,12 @@
   }
   function offerTip(o) {
     if (o.kind === 'unit') return typeTip('player', o.type, quirkLines(o.quirks) + '<p class="tip-kills">A new piece: no kills yet.</p>', o);
+    if (o.kind === 'relic' && o.evolution) {
+      const branches = o.choices.map(c => C.RELICS[c.id]);
+      const base = C.RELICS[branches[0].evolution];
+      return tipHead('', spr(base.icon, '', '◆'), esc(`${base.name} evolution`), 'Rare relic') +
+        branches.map(r => `<p><b>${esc(r.name)}</b> ${glossaryText(r.text, r.name)}</p>`).join('');
+    }
     if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `<p>${glossaryText(r.text, r.name)}</p>` + relicOffered(o.id) + relicNotes(o.id); }
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
