@@ -990,7 +990,8 @@
             used[key] = (used[key] || 0) + 1;
             ev.fired.push({ rule, side: a, ids: [id], data: { kind: c.reserveSource }, seen: 'all' });
             if (hollow && depth === 0) fire(s, 'entered', { side: a, piece: byId(s, id) }, depth + 1);
-            if (!hollow && depth === 0) fire(s, 'reserveEntered', { side: a, piece: byId(s, id), source: c.reserveSource }, depth + 1);
+            // This leaf notification only records relic marks; also report reserves called by a nested kill.
+            if (!hollow) fire(s, 'reserveEntered', { side: a, piece: byId(s, id), source: c.reserveSource }, Math.min(depth + 1, 1));
           }
         } else {
           const id = enterPiece(s, a, b, c);

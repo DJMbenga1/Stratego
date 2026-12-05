@@ -570,7 +570,7 @@
   /* ---------- Relics ---------- */
   const RELICS = {
     surveyors_chain: { name: "Surveyor’s Chain", lore: "A chain whose links have been measured against the town’s oldest walls.", icon: 'r_surveyors_chain', rarity: 'uncommon', price: 85,
-      tags: ["intel","engineer"], mods: { surveyorsChain: 1 }, text: "Once per fight, clearing an enemy trap tells whether an adjacent hidden horror is rank 4 or higher. If none is beside it, the use is kept.",
+      tags: ["intel","engineer"], mods: { surveyorsChain: 1 }, text: "Once per fight, clearing an enemy trap tells whether an adjacent hidden horror is rank 4 or higher. If no useful comparison is available, the use is kept.",
       stack: { kind: 'add', line: n => `Surveyor’s Chain x${n}: up to ${n} trap-clearing comparisons per fight, rank 4 or higher or below.` },
       works: '', against: '', links: { with: [], against: [] } },
     empty_cartridge_box: { name: "The Empty Cartridge Box", lore: "There is room for one more cartridge. There always has been.", icon: 'r_empty_cartridge_box', rarity: 'common', price: 55,
@@ -2563,7 +2563,7 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = {lockstep: 'other', groundreader: 'fact', forwardTraps: 'reveal',  wake: 'other', nameFaces: 'reveal', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', signaller: 'fact', warden: 'fact', bellSnare: 'fact', cartographer: 'fact', recruiter: 'other', bodyguard: 'other', mason: 'other', decoy: 'reveal', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
+  const FIRED_KIND = { surveyorsChain: 'fact', unpostedLetter: 'fact', lockstep: 'other', groundreader: 'fact', forwardTraps: 'reveal',  wake: 'other', nameFaces: 'reveal', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', signaller: 'fact', warden: 'fact', bellSnare: 'fact', cartographer: 'fact', recruiter: 'other', bodyguard: 'other', mason: 'other', decoy: 'reveal', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
   // Last Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
@@ -2758,14 +2758,14 @@
     const nm = (g, id) => { const p = pc(g, id); return p ? short(p.owner, p.type) : 'piece'; };
     const whose = (side, observer) => (side === observer ? 'your' : 'their');
     return {
-      surveyorsChain: e => 'Surveyor’s Chain: ' + (e.data.high ? 'rank 4 or higher.' : 'below rank 4.'),
+      surveyorsChain: (e, o, g) => 'Surveyor’s Chain: ' + (e.data.square && g ? String.fromCharCode(97 + e.data.square[1]) + (g.rows - e.data.square[0]) + ': ' : '') + (e.data.high ? 'rank 4 or higher.' : 'below rank 4.'),
       emptyCartridge: e => e.data.kind === 'bank' ? 'The Empty Cartridge Box: a free step is banked for the next turn.' : 'The Empty Cartridge Box: a soldier took a free step.',
       secondMuster: e => e.data.kind === 'ready' ? 'The Second Muster: a reserve has arrived; choose a neighbouring soldier.' : 'The Second Muster: a soldier gains '+e.data.rank+' combat rank for its next attack.',
       clerksCarbon: () => 'The Clerk’s Carbon: discounted training unlocked if you win.',
       tidePsalter: e => 'Tide-stained Psalter: restored ' + (e.data.amount || 0) + ' sanity.',
       brokenSpring: () => 'The Broken Spring: one steam transferred instead of a bonus move.',
       watchChalk: e => e.data.kind === 'mark' ? 'The Watchman’s Chalk: the cleared trap square is marked.' : 'The Watchman’s Chalk: a soldier gains '+e.data.rank+' combat rank for its next attack.',
-      unpostedLetter: e => 'The Unposted Letter: ' + (e.data.high ? 'the hidden horror outranks the withdrawn one.' : 'the hidden horror does not outrank the withdrawn one.'),
+      unpostedLetter: (e, o, g) => 'The Unposted Letter: ' + (e.data.square && g ? String.fromCharCode(97 + e.data.square[1]) + (g.rows - e.data.square[0]) + ' ' : 'the hidden horror ') + (e.data.high ? 'outranks the withdrawn horror.' : 'does not outrank the withdrawn horror.'),
       redFuse: () => 'The Red Fuse: the assassin may move again.',
       blackPowder: () => 'The Black Powder: nearby assassins gain combat rank for their next attack.',
       specialistStep: () => 'A specialist took a free step.',

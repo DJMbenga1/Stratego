@@ -1371,14 +1371,17 @@
     // Relics: actual game events only. No reserve/return conflation, no hidden-rank guess as a fact.
     const relicDist = (p, q) => Math.abs(p.r - q.r) + Math.abs(p.c - q.c);
     const relicHidden = (s, side, at, radius) => s.pieces.filter(p => p.alive && p.owner !== side &&
-      !p.revealed && !p.mask && INFO[p.type]?.mover && relicDist(p, at) <= radius)
+      !p.revealed && !p.mask && !p.piled && INFO[p.type]?.mover && relicDist(p, at) >= 1 && relicDist(p, at) <= radius)
       .sort((a, b) => relicDist(a, at) - relicDist(b, at) || a.r - b.r || a.c - b.c);
-    const rankFact = (s, side, fx, p, at) => {
-      const high = INFO[p.type].rank >= at;
-      const out = high ? below(at) : kindsFrom(at);
-      if (!out.length || out.every(t => (s.facts[side]?.[p.id] || []).includes(t))) return null;
-      fx.learn(side, p.id, out, { cmp: { at, high } });
-      return { ids: [p.id], data: { high, at }, seen: 'owner' };
+    const rankFact = (s, side, fx, candidates, at, ref) => {
+      for (const p of candidates) {
+        const high = INFO[p.type].rank >= at;
+        const out = high ? below(at) : kindsFrom(at);
+        if (!out.length || out.every(t => (s.facts[side]?.[p.id] || []).includes(t))) continue;
+        fx.learn(side, p.id, out, { cmp: { at, high, ...(ref ? { ref } : {}) } });
+        return { ids: [p.id], data: { high, at, square: [p.r, p.c] }, seen: 'owner' };
+      }
+      return null;
     };
     defineRule({
       id: 'surveyorsChain', seen: 'owner',
@@ -1386,9 +1389,7 @@
         const p = ctx.piece, used = s.memo[side]?.surveyorsChain || 0;
         if (s.phase !== 'battle' || ctx.side !== side || p?.owner === side || p?.type !== 'mine' ||
             ctx.result !== 'attacker' || !ctx.killer?.alive || used >= Engine.copies(s.mods[side], 'surveyorsChain')) return;
-        const q = relicHidden(s, side, p, 1)[0];
-        if (!q) return;
-        const report = rankFact(s, side, fx, q, 4);
+        const report = rankFact(s, side, fx, relicHidden(s, side, p, 1), 4);
         if (!report) return;
         fx.memo(side, 'surveyorsChain', used + 1);
         return report;
@@ -1414,13 +1415,16 @@
     });
     defineAction({
       id: 'emptyCartridge', key: 'V', kind: 'free', held: m => !!m.emptyCartridge,
-      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !v.movedThisTurn[side].length &&
-        (v.memo[side]?.emptyCartridge?.charges || []).some(c => c.ready === v.moves[side]) &&
-        (v.memo[side]?.emptyCartridge?.stepTurn === v.moves[side] ? v.memo[side].emptyCartridge.steps : 0) < Engine.maxMoves(v, side) - 1,
+      canUse(v, side) {
+        const old = v.memo[side]?.emptyCartridge;
+        const steps = old?.stepTurn === v.moves[side] ? old.steps : 0;
+        return myTurn(v, side) && !v.extra[side] && v.movedThisTurn[side].length === steps &&
+          steps < Engine.maxMoves(v, side) - 1 && (old?.charges || []).some(c => c.ready === v.moves[side]);
+      },
       targets(v, side) {
         const charges = (v.memo[side]?.emptyCartridge?.charges || []).filter(c => c.ready === v.moves[side]);
         return mine(v, side).filter(p => lowRelicMover(p) && charges.some(c => c.dead !== p.id))
-          .flatMap(p => Engine.movesFor(v, p).filter(m => relicDist(p, m) === 1 && !m.burrow && !m.tunnel && !Engine.pieceAt(v, m.r, m.c) && !Engine.isLake(v, m.r, m.c) && (!Engine.poolAt(v, m.r, m.c) || Engine.poolAt(v, m.r, m.c).owner === side))
+          .flatMap(p => Engine.movesFor(v, p).filter(m => relicDist(p, m) === 1 && !m.attack && !m.burrow && !m.tunnel && !m.vault && !m.pile && !m.layTrap && !Engine.pieceAt(v, m.r, m.c) && !Engine.isLake(v, m.r, m.c) && (!Engine.poolAt(v, m.r, m.c) || Engine.poolAt(v, m.r, m.c).owner === side))
           .map(m => ({ by: p.id, r: m.r, c: m.c })));
       },
       apply(s, side, t, fx) {
@@ -1428,6 +1432,8 @@
         const i = old.charges.findIndex(c => c.ready === s.moves[side] && c.dead !== p.id);
         if (i < 0) return false;
         fx.memo(side, 'emptyCartridge', { ...old, stepTurn: s.moves[side], steps: (old.stepTurn === s.moves[side] ? old.steps : 0) + 1, charges: old.charges.filter((_, j) => j !== i) });
+        // Count this step against the engine's extra-move budget, while leaving the normal move available.
+        s.movedThisTurn[side].push(p.id);
         fx.shift(p.id, t.r, t.c, 'emptyCartridge');
         return { ids: [p.id], data: { kind: 'step' } };
       },
@@ -1496,7 +1502,7 @@
     });
     function takeChalk(s, p, side, fx) {
       const marks = s.memo[side]?.watchChalk || [];
-      if (!p?.alive || p.owner !== side || !INFO[p.type]?.mover || !marks.some(m => m.r === p.r && m.c === p.c)) return;
+      if (!p?.alive || p.piled || p.owner !== side || !INFO[p.type]?.mover || !marks.some(m => m.r === p.r && m.c === p.c)) return;
       fx.memo(side, 'watchChalk', marks.filter(m => m.r !== p.r || m.c !== p.c));
       fx.combatMark(p.id, { watchChalk: (p.combatMark?.watchChalk || 0) + Engine.copies(s.mods[side], 'watchChalk') });
       return { ids: [p.id], data: { kind: 'claimed', rank: Engine.copies(s.mods[side], 'watchChalk') }, seen: 'owner' };
@@ -1510,18 +1516,24 @@
           if (s.phase !== 'battle' || p?.owner !== side || p.type !== 'mine' ||
               ctx.side === side || ctx.result !== 'attacker' || !ctx.killer?.alive) return;
           const old = s.memo[side]?.watchChalk || [];
-          fx.memo(side, 'watchChalk', [...old.filter(m => m.r !== p.r || m.c !== p.c), { r: p.r, c: p.c }]);
+          fx.memo(side, 'watchChalk', [...old.filter(m => m.r !== p.r || m.c !== p.c), { r: p.r, c: p.c, expiresAfter: s.moves[side] + (s.turn === side ? 1 : 0) }]);
           return { ids: [p.id], data: { kind: 'mark' } };
         },
         moved(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
-        afterMove(s, ctx, side, fx) { return takeChalk(s, ctx.mover, side, fx); },
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (p && ctx.from && (p.r !== ctx.from[0] || p.c !== ctx.from[1])) return takeChalk(s, p, side, fx);
+        },
         entered(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
         reserveEntered(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
         attackResolved(s, ctx, side, fx) {
           if (ctx.side === side && ctx.attacker.combatMark?.watchChalk) fx.combatMark(ctx.attacker.id, { watchChalk: 0 });
         },
         turnEnd(s, ctx, side, fx) {
-          if (ctx.side === side && s.memo[side]?.watchChalk?.length) fx.memo(side, 'watchChalk', null);
+          if (ctx.side === side && s.memo[side]?.watchChalk?.length) {
+            const keep = s.memo[side].watchChalk.filter(m => m.expiresAfter != null && m.expiresAfter >= s.moves[side]);
+            fx.memo(side, 'watchChalk', keep.length ? keep : null);
+          }
         },
       },
     });
@@ -1533,9 +1545,7 @@
             used >= Engine.copies(s.mods[side], 'unpostedLetter')) return;
         const at = INFO[p.type].rank + 1;
         if (at > 7) return;
-        const q = relicHidden(s, side, p, 2).find(q => q.id !== p.id);
-        if (!q) return;
-        const report = rankFact(s, side, fx, q, at);
+        const report = rankFact(s, side, fx, relicHidden(s, side, p, 2).filter(q => q.id !== p.id), at, p.type);
         if (!report) return;
         fx.memo(side, 'unpostedLetter', used + 1);
         return report;

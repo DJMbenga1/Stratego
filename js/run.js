@@ -2297,7 +2297,7 @@
           oweCatalog(run, 'engineer', fx.salvagersPact * catalogThreshold(run, 'salvager', 1, 6));
         }
         if (ev.type === 'assassin' && targetRank > 1) {
-          if (fx.clerksCarbon && ev.attack.defWasRevealed) {
+          if (fx.clerksCarbon && ev.attack.defWasRevealed && !ev.attack.defMask) {
             const old = run.clerksCarbon?.floor === run.act ? run.clerksCarbon.used : 0;
             if (old + (f.clerkClaims || 0) < fx.clerksCarbon) {
               f.clerkClaims = (f.clerkClaims || 0) + 1;

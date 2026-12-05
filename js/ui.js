@@ -2807,7 +2807,7 @@
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${pieceSpr(gh.side, gh)}</span>`;
         const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pieceLabel('player', p) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
         const key = p?.id === ui.slide?.id && ui.slide ? inner.replace(/--slide-delay:[^;"]+/, '') : inner;
-        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (wired ? ', live tripwire' : ''), inner, key });
+        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (wired ? ', live tripwire' : '') + (chalked ? ', marked by Watchman’s Chalk' : ''), inner, key });
       }
     }
     // Coordinates are engraved in the stone round the board.

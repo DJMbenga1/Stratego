@@ -57,3 +57,50 @@ test('Clerk: identified assassination unlocks training on victory; exact cost an
 test('Rare encounters never repeat and ordinary events stay available',()=>{
   const r=R.newRun({seed:5,start:'kennel'});r.act=4;r.seenEvents=['unclaimedDispatch'];assert.ok(R.eventPool(r).length);assert.ok(R.eventPool(r).every(e=>!e.rare));assert.equal(C.EVENTS.filter(e=>e.rare).length,2);
 });
+
+test('Surveyor: skips a redundant comparison and reads a second eligible neighbour',()=>{
+  const s=hand([['sapper',4,3],['banner',6,0],['major',5,1]],[['mine',3,3],['warlord',2,3],['captain',3,4],['banner',0,0]],{surveyorsChain:1});
+  E.learn(s,'player','e1',E.TYPES.filter(t=>!E.INFO[t].mover||E.INFO[t].rank<4),'old');
+  const ev=mv(s,'p0',3,3);assert.equal(ev.fired.find(x=>x.rule==='surveyorsChain').ids[0],'e2');assert.equal(s.memo.player.surveyorsChain,1);
+});
+test('Surveyor: no eligible adjacent mover does not consume the charge',()=>{
+  const s=hand([['sapper',4,3],['banner',6,0],['major',5,1]],[['mine',3,3],['banner',3,4],['runner',1,0]],{surveyorsChain:1});
+  const ev=mv(s,'p0',3,3);assert.ok(!ev.fired.some(x=>x.rule==='surveyorsChain'));assert.equal(s.memo.player.surveyorsChain,undefined);
+});
+test('Cartridge: saved charges retain their window and count against extra-move cap',()=>{
+  let s=hand([['runner',4,3],['runner',5,1],['seer',5,4],['banner',6,0]],[['warlord',3,3],['banner',0,0],['runner',2,1]],{emptyCartridge:3});
+  mv(s,'p0',3,3);mv(s,'e2',2,2);s=JSON.parse(JSON.stringify(s));s.memo.player.emptyCartridge.charges.push({dead:'p0',ready:s.moves.player},{dead:'p0',ready:s.moves.player});
+  for(let i=0;i<2;i++){const target=E.ACTIONS.emptyCartridge.targets(E.viewFor(s,'player'),'player')[0];assert.ok(E.useAction(s,'player','emptyCartridge',target));}
+  assert.equal(s.movedThisTurn.player.length,2);assert.equal(E.canAction(s,'player','emptyCartridge'),false);
+});
+test('Muster: temporary attack bonus actually changes combat outcome and is consumed',()=>{
+  const s=hand([['major',4,3,{combatMark:{secondMuster:2}}],['banner',6,0],['runner',5,1]],[['colonel',3,3],['banner',0,0],['runner',2,1]],{secondMuster:2});
+  assert.equal(E.fightOpts(s,'p0','e0').attGrowth,2);
+  assert.equal(mv(s,'p0',3,3).attack.result,'attacker');assert.equal(p(s,'p0').combatMark.secondMuster,0);
+});
+test('Psalter: a fresh reserve is not a resurrection, and healing is capped',()=>{
+  const s=hand([['runner',4,3],['banner',6,0],['major',5,1]],[['warlord',3,3],['banner',0,0],['runner',2,1]],{tidePsalter:2,reserveBattalion:1});
+  s.reserveRoster=[{unit:'reserve',type:'runner',quirks:[]}];mv(s,'p0',3,3);
+  const fresh=s.pieces.find(q=>q.unit==='reserve');assert.ok(fresh?.alive);assert.ok(!fresh.combatMark?.psalterReturned);
+  const r=setup(['tide_stained_psalter','tide_stained_psalter']);
+  const g=hand([['runner',4,3,{combatMark:{psalterReturned:true},unit:r.army.find(x=>x.type==='runner').uid}],['banner',6,0],['major',5,5]],[['assassin',3,3,{revealed:true,seen:'start'}],['warlord',2,3,{revealed:true,seen:'start'}],['banner',0,0]],{tidePsalter:2});
+  r.fight.game=g;r.sanity=r.maxSanity-2;g.sanity={n:r.sanity,max:r.maxSanity};const ev=R.playerMove(r,move(g,'p0',3,3));assert.equal(r.sanity,r.maxSanity);assert.equal(ev.fired.find(x=>x.rule==='tidePsalter').data.amount,2);
+});
+test('Chalk: first subsequent attack spends bonus; mark expires when unclaimed',()=>{
+  const s=hand([['mine',4,3],['warlord',5,3],['banner',6,0]],[['sapper',3,3],['banner',0,0],['major',4,4]],{watchChalk:2},'enemy');
+  mv(s,'e0',4,3);mv(s,'p1',4,3);assert.equal(E.fightOpts(s,'p1','e2').attGrowth,2);s.turn='player';mv(s,'p1',4,4);assert.equal(p(s,'p1').combatMark.watchChalk,0);
+  const a=hand([['mine',4,3],['warlord',5,3],['banner',6,0]],[['sapper',3,3],['banner',0,0],['major',4,4]],{watchChalk:1},'enemy');
+  mv(a,'e0',4,3);mv(a,'p1',5,2);assert.ok(!a.memo.player.watchChalk?.length);
+});
+test('Clerk: unaffordable training cannot charge; passing does not award silver',()=>{
+  const r=setup(['clerks_carbon']);r.screen='reward';r.pending={options:[],mixedReward:true};r.catalogOwed={clerk:1};R.chooseReward(r,null);
+  assert.ok(r.pending.clerkTraining);r.silver=22;assert.ok(R.offerWhy(r,r.pending.options[0],0));assert.equal(R.chooseReward(r,0,0),null);assert.equal(r.silver,22);assert.ok(R.chooseReward(r,null));assert.equal(r.silver,22);
+});
+test('New relic sprites are registered in the native palette and distinct',()=>{
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),root={};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','js','art-icons.js'),'utf8'),root);
+  const ids=['surveyors_chain','empty_cartridge_box','second_muster','clerks_carbon','tide_stained_psalter','broken_spring','watchmans_chalk','unposted_letter'];
+  const silhouettes=new Set();
+  for(const id of ids){const rec=C.RELICS[id],s=root.FD.SpriteData[rec.icon];assert.ok(s,id);assert.equal(s.w,16);assert.equal(s.h,16);assert.equal(s.rows.length,16);assert.ok(s.rows.every(r=>r.length===16&&[...r].every(k=>k==='.'||s.pal[k])));assert.ok(s.rows.some(r=>/[^.]/.test(r)));silhouettes.add(s.rows.join(''));}
+  assert.equal(silhouettes.size,8);
+});
