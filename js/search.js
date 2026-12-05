@@ -70,9 +70,13 @@
     });
     for (const p of w.pieces) {
       if (p.owner !== opp) continue;
+      const face = p.type;
       if (p.id in pick) p.type = pick[p.id];
       if (!p.type) p.type = 'runner';   // a dead piece is always known; this is never reached by a living one
-      p.mask = null; p.unit = null; p.kills = 0; p.lastFrom = null;
+      const disguised = p.revealed && face && face !== p.type;
+      p.mask = disguised ? face : null;
+      if (disguised) { p.revealed = false; p.seen = null; }
+      p.unit = null; p.kills = 0; p.lastFrom = null;
       if (!Array.isArray(p.quirks)) p.quirks = [];
       p.withdrawFrom = p.alive && !p.revealed ? Engine.withdrawSources(w, p) : [];
       p.withdraws = p.withdrawFrom.length;
@@ -83,8 +87,8 @@
 
   /* One world from the weighted marks: the Lullaby first, by its weighted chance among the pieces that may be it, then
    * every other hidden piece in an order of the stream's, each from its marks within the army counts left. A world must
-   * keep every zone the side has noted (exactly n of these, at least n of those); after SEARCH.attempts tries one that
-   * keeps the marks alone is taken. null when the marks allow none. */
+   * keep every zone the side has noted (exactly n of these, at least n of those). If sampling fails, use the
+   * one-ply decision. */
   function sampleWorld(view, belief, rng) {
     const opp = Engine.opponent(view.side);
     const hidden = view.pieces.filter(p => p.owner === opp && p.alive && belief.pieces[p.id] && !belief.pieces[p.id].known &&
@@ -97,7 +101,6 @@
       for (const id of z.ids) if ((id in pick ? pick[id] : typeOf.get(id)) === z.type) n++;
       return z.atLeast ? n >= z.n : n === z.n;
     });
-    let last = null;
     for (let attempt = 0; attempt < SEARCH.attempts + 10; attempt++) {
       const rem = Object.assign({}, belief.remaining), pick = {};
       let ok = true;
@@ -125,11 +128,10 @@
         if (!t) { ok = false; break; }
         pick[p.id] = t; rem[t]--;
       }
-      if (!ok) continue;
-      if (attempt < SEARCH.attempts && !keeps(pick)) { last = last || pick; continue; }
+      if (!ok || !keeps(pick)) continue;
       return worldFromView(view, pick, rng);
     }
-    return last ? worldFromView(view, last, rng) : null;
+    return null;
   }
 
   /* ---------- The gates ---------- */
@@ -168,7 +170,9 @@
     return false;
   }
 
-  const keyOf = m => m.pieceId + '@' + m.r + ',' + m.c;
+  const keyOf = m => JSON.stringify([
+    m.pass, m.pieceId, m.r, m.c, m.attack, m.layTrap, m.vault, m.burrow, m.tunnel, m.diagonal, m.pile,
+  ]);
 
   /* ---------- The job ----------
    * job(view, profile, opts): opts.rng (the horrors' own stream for this decision, Run.aiRng), opts.plan (their own
@@ -186,7 +190,7 @@
     const scale = opts.scale == null ? 1 : opts.scale;
     const R = { move: one, why, searched: false, cut: false, worlds: 0, playouts: 0, cands: 0, ms: 0, plies: 0 };
     const J = { done: true, view, step: () => true, best: () => R.move, result: () => R, run: () => R };
-    if (!one || !S || !(S.playouts > 0) || !(scale > 0)) return J;
+    if (!one || why.why === 'capture' || !S || !(S.playouts > 0) || !(scale > 0)) return J;
 
     // The one-ply scores without the jitter, the gate and the candidates.
     const scored = AI.scoreMoves(view, { profile, plan: opts.plan || null, memo: opts.memo || null, noise: false }).sort((a, b) => b.s - a.s);
@@ -239,32 +243,38 @@
       return queue.length > 0;
     }
     function endRound() {
-      if (!S.halving || alive.length <= SEARCH.keep) return;
+      if (!S.halving || alive.length <= SEARCH.keep || alive.some(i => !n[i])) return;
       const mean = i => (n[i] ? sum[i] / n[i] : -Infinity);
       alive = alive.slice().sort((a, b) => mean(b) - mean(a) || a - b).slice(0, Math.max(SEARCH.keep, Math.ceil(alive.length / 2)));
     }
     planRound();
     let cur = null, worked = 0, done = false;
-    const start = () => {
-      while (queue.length) {
-        const u = queue.shift();
-        const W = worldAt(u.k);
-        if (!W) { failed++; continue; }
-        const s = clone(W.w), r = Engine.makeRng(W.seed);
-        try { Engine.applyMove(s, cands[u.i].m); } catch (e) { sum[u.i] += SEARCH.illegal; n[u.i]++; spent++; continue; }
-        return { i: u.i, s, r, ply: 0 };
+    const paired = [];
+    function record(i, value) {
+      spent++;
+      paired.push({ i, value });
+      if (paired.length !== alive.length) return;
+      for (const item of paired) {
+        sum[item.i] += item.value;
+        n[item.i]++;
       }
-      return null;
-    };
-    // One unit of work: a ply of the playout in hand, or its leaf, or the next playout's first move.
+      paired.length = 0;
+    }
+    // Start at most one candidate per unit so an unsampleable position still yields to the time guard.
     function unit() {
       if (!cur) {
-        cur = start();
-        if (!cur) {
+        if (!queue.length) {
           endRound();
-          if (!planRound()) { finish(false); return; }
+          if (!planRound()) finish(false);
           return;
         }
+        const u = queue.shift();
+        const W = worldAt(u.k);
+        if (!W) { failed++; return; }
+        const s = clone(W.w), r = Engine.makeRng(W.seed);
+        try { Engine.applyMove(s, cands[u.i].m); }
+        catch (e) { record(u.i, SEARCH.illegal); return; }
+        cur = { i: u.i, s, r, ply: 0 };
       }
       const s = cur.s;
       if (cur.ply < plies && s.phase === 'battle') {
@@ -273,12 +283,13 @@
         R.plies++;
         if (mv) { try { Engine.applyMove(s, mv); cur.ply++; return; } catch (e) { /* a move the world refuses ends the playout */ } }
       }
-      sum[cur.i] += AI.evaluate(s, me); n[cur.i]++; spent++;
+      record(cur.i, AI.evaluate(s, me));
       cur = null;
     }
     function finish(cut) {
       done = J.done = true;
       R.cut = cut; R.cands = cands.length; R.playouts = spent; R.worlds = worlds.filter(Boolean).length; R.ms = worked;
+      R.compared = spent - paired.length;
       const pool = alive.filter(i => n[i] > 0);
       if (!pool.length || (cut && pool.some(i => n[i] < SEARCH.minCut))) return;   // the one-ply move stands
       const val = i => sum[i] / n[i] + SEARCH.oneply * cands[i].s;

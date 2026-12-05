@@ -101,6 +101,7 @@ test('18d: the guard: a clock that passes guardMs ends the search; with too few 
   const { view } = views()[3];
   const P = forced(7, 24);
   P.search.guardMs = 50;
+  P.search.halving = false;
   // A clock that jumps 40 ms at every look: the guard trips after the first units.
   let t = 0;
   const R = Search.searchMove(view, P, { rng: Engine.makeRng(5), now: () => (t += 40) });
@@ -113,11 +114,13 @@ test('18d: the guard: a clock that passes guardMs ends the search; with too few 
   assert.equal(full.cut, false);
   const P2 = forced(7, 24);
   P2.search.guardMs = full.ms * 0.8;
+  P2.search.halving = false;
   let v = 0;
   const part = Search.searchMove(view, P2, { rng: Engine.makeRng(5), now: () => (v += 1) });
   assert.equal(part.cut, true);
   assert.ok(legal(view, part.move));
   assert.ok(part.playouts < full.playouts);
+  assert.equal(part.compared % part.cands, 0, 'only complete sets of shared worlds count');
 });
 
 test('18e: the search plays through an armed extra move, Forward!, a master waking in the look-ahead, and every master\'s twists without a throw', () => {
@@ -300,4 +303,57 @@ test('ladder (search): budgets never fall as the skill rises, the gates only wid
   }
   assert.equal(C.AI_SKILL[3].search != null, true, 'the search begins at skill 3');
   assert.equal(C.AI_SKILL[2].search, null);
+});
+
+test('a confirmed capture takes priority over optional actions and look-ahead', () => {
+  const g = K.position(
+    [{ type: 'banner', r: 4, c: 3, shown: true }, { type: 'runner', r: 5, c: 0 }],
+    [{ type: 'captain', r: 3, c: 3 }, { type: 'runner', r: 0, c: 2 }, { type: 'banner', r: 0, c: 0 }],
+    { mods: { enemy: { prod: 2 } } });
+  const view = Engine.viewFor(g, 'enemy');
+  const move = Engine.legalMoves(view, 'enemy').find(m => m.attack === Engine.pieceAt(g, 4, 3).id);
+  assert.ok(move);
+  assert.equal(AI.chooseAction(view, { profile: forced(7, 8) }), null);
+  const decision = Search.searchMove(view, forced(7, 8), { rng: Engine.makeRng(1) });
+  assert.deepEqual(decision.move, move);
+  assert.equal(decision.searched, false);
+  assert.equal(decision.why.why, 'capture');
+});
+
+test('a sampled False Colors trap keeps its visible disguise in the horrors’ next view', () => {
+  const g = K.position(
+    [{ type: 'mine', r: 5, c: 2 }, { type: 'banner', r: 5, c: 5 }, { type: 'runner', r: 5, c: 0 }],
+    [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 0 }],
+    { mods: { player: { falseColors: 1 } } });
+  const trap = Engine.pieceAt(g, 5, 2);
+  trap.mask = 'banner';
+  const view = Engine.viewFor(g, 'enemy');
+  const w = Search.worldFromView(view, { [trap.id]: 'mine' }, Engine.makeRng(1));
+  const visible = Engine.byId(Engine.viewFor(w, 'enemy'), trap.id);
+  assert.equal(Engine.byId(w, trap.id).type, 'mine');
+  assert.equal(visible.type, 'banner');
+  assert.equal(visible.seen, 'start');
+});
+
+test('look-ahead falls back when a sampled assignment contradicts a zone', () => {
+  const g = K.position(
+    [{ type: 'runner', r: 5, c: 2 }, { type: 'banner', r: 5, c: 5 }],
+    [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 0 }]);
+  const view = Engine.viewFor(g, 'enemy');
+  const id = Engine.pieceAt(g, 5, 2).id;
+  const marks = AI.beliefs(view);
+  view.zones = [{ ids: [id], type: 'mine', n: 1 }];
+  assert.equal(Search.sampleWorld(view, marks, Engine.makeRng(1)), null);
+});
+
+test('a possible false Lullaby does not get the same priority as a proven capture', () => {
+  const g = K.position(
+    [{ type: 'mine', r: 4, c: 3 }, { type: 'banner', r: 5, c: 5 }, { type: 'runner', r: 5, c: 0 }],
+    [{ type: 'captain', r: 3, c: 3 }, { type: 'banner', r: 0, c: 0 }],
+    { mods: { player: { falseColors: 1 } } });
+  Engine.pieceAt(g, 4, 3).mask = 'banner';
+  const view = Engine.viewFor(g, 'enemy');
+  const why = {};
+  AI.chooseMove(view, { profile: forced(7, 8), why, rng: Engine.makeRng(1) });
+  assert.notEqual(why.why, 'capture');
 });

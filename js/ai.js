@@ -817,11 +817,10 @@
 
   /* Every legal move with the AI's one-ply score (higher is better for view.side).
    * opts.noise === false scores without the random jitter. */
-  function scoreMoves(view, opts) {
+  function scoreMoves(view, opts, moves = Engine.legalMoves(view, view.side)) {
     opts = opts || {};
     const rng = opts.rng || Math.random;
     const me = view.side, opp = Engine.opponent(me);
-    const moves = Engine.legalMoves(view, me);
     if (!moves.length) return [];
 
     // A profile (docs/AI.md 2: the horrors' skill, from Run.aiProfile) turns on the layers; with none, the reference
@@ -1423,13 +1422,33 @@
     return scored;
   }
 
+  function certainCapture(view, moves = Engine.legalMoves(view, view.side)) {
+    const opp = Engine.opponent(view.side);
+    const attacks = moves.filter(move => move.attack);
+    if (!attacks.length) return null;
+    const marks = beliefs(view), wire = Engine.wireCells(view, opp);
+    return attacks.find(move => {
+      const target = Engine.byId(view, move.attack);
+      const confirmed = target.revealed && target.type === 'banner' &&
+        (target.seen !== 'start' || !Deduce.shownMayOf(view.mods[opp]).length);
+      if (!confirmed && marks.relaxed) return false;
+      return Deduce.distOf(marks, target).banner === 1 && !Engine.wireHit(Engine.byId(view, move.pieceId), move, wire);
+    }) || null;
+  }
+
   /* One move from the scores, softly (temperature: the profile's temp, else opts.temperature, else 0.3). opts.why, an
    * object, is filled with what the chosen move was weighed as (the telemetry's ev.ai; docs/AI.md 3.2). */
   function chooseMove(view, opts) {
     opts = opts || {};
+    const moves = Engine.legalMoves(view, view.side);
+    const capture = certainCapture(view, moves);
+    if (capture) {
+      if (opts.why) opts.why.why = 'capture';
+      return capture;
+    }
     const rng = opts.rng || Math.random;
     const temperature = opts.profile ? opts.profile.temp : opts.temperature == null ? 0.3 : opts.temperature;
-    const scored = scoreMoves(view, opts);
+    const scored = scoreMoves(view, opts, moves);
     if (!scored.length) return null;
     const best = Math.max(...scored.map(x => x.s));
     const pick = x => {
@@ -1595,6 +1614,7 @@
    * bot use it, so neither reads anything the view does not hold. */
   function chooseAction(view, opts) {
     opts = opts || {};
+    if (certainCapture(view)) return null;
     // Stand down (docs/STACKING.md 7.8): an extra move a stacked count armed is refused when no move under its lock
     // scores above standing still (opts.standDown false: the caller weighs it itself).
     const stay = opts.standDown === false ? null : chooseStay(view, opts);
