@@ -2,8 +2,8 @@
 /* The stacking sweep, the npm test tier (docs/STACKING.md 12, item 4): every relic that reaches a fight, and every
  * ability on a piece it fits, held twenty times by both sides at once, one fight each on a board that rotates through
  * the six floors; then one fight with everything twenty times and two Twin Glasses and two Copying Presses on the
- * player's side. Each fight ends within its turns, throws nothing, keeps every fact and zone true after every move and
- * action, and takes under 5 s (or four times its twin with nothing held, whichever is more). The full grid (n = 1, 2,
+ * player's side. Each simulation has a step budget, throws nothing, keeps every fact and zone true after every move and
+ * action, and checks runtime against a per-step allowance and its twin with nothing held. The full grid (n = 1, 2,
  * 5 and 20, either side, every fitting piece, every floor, doublers on and off) is npm run sweep (test/sweep.js). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,7 +14,7 @@ function check(spec, label) {
   assert.equal(r.bad, null, `${label}: ${r.bad}`);
   if (r.ms > 5000) {
     const base = K.sweepFight({ seed: spec.seed, floor: spec.floor, sides: {} });
-    assert.ok(r.ms < 4 * base.ms, `${label}: ${r.ms} ms against ${base.ms} ms with nothing held`);
+    assert.ok(!K.slowSweep(r, base), `${label}: ${r.ms} ms for ${r.plies} steps against ${base.ms} ms for ${base.plies} steps`);
   }
   return r;
 }

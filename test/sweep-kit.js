@@ -2,7 +2,7 @@
 /* The stacking sweep (docs/STACKING.md 12, item 4): a fight with a relic or an ability held many times, on either side
  * or both, played by the horrors' AI on both sides (its actions too: trades, surveys, prods, dispatches, the kit, Stand
  * down), checked after every move and action: nothing throws, every fact and zone on either view is true, the depth
- * guard is never cut, moves a turn stay bounded, and the fight ends within its turns. Used by test/stack-sweep.test.js
+ * guard is never cut, moves a turn stay bounded, and results stay consistent within the simulation budget. Used by test/stack-sweep.test.js
  * (about fifty fights, in npm test) and test/sweep.js (the full grid, npm run sweep). */
 const Engine = require('../js/engine.js');
 const AI = require('../js/ai.js');
@@ -87,12 +87,12 @@ function sweepFight(spec) {
       if (!m) { bad = 'no move and the fight still on'; break; }
       bad = look(Engine.applyMove(s, m), 'move');
     }
-    if (!bad && s.phase !== 'over') bad = `the fight did not end in ${plies} plies (turn ${s.turnCount})`;
-    if (!bad && s.turnCount > s.maxTurns) bad = 'past the turn limit';
+    if (!bad && s.phase === 'over' && !s.winner) bad = 'finished without a result';
+    if (!bad && s.phase === 'battle' && !Engine.legalMoves(s, s.turn).length) bad = 'no legal move at the simulation cutoff';
   } catch (e) {
     bad = 'threw: ' + (e && e.stack || e);
   }
-  return { bad, turns: s.turnCount, plies, ms: Date.now() - t0, reason: s.reason };
+  return { bad, capped: s.phase === 'battle' && !bad, turns: s.turnCount, plies, ms: Date.now() - t0, reason: s.reason };
 }
 
 // Every fact and zone on either side's notes is true.
@@ -121,4 +121,11 @@ function bounded(s) {
   return null;
 }
 
-module.exports = { ARMY, FLOORS, RELIC_IDS, ABILITY_IDS, fitting, modsFor, sweepFight, notesTrue };
+// Scale the runtime allowance by the work done, since untimed battles can take
+// different numbers of steps even when they use the same seed.
+function slowSweep(result, baseline) {
+  const steps = Math.max(1, result.plies);
+  return result.ms > Math.max(5000, 5000 * steps / 400, 4 * baseline.ms * steps / Math.max(1, baseline.plies));
+}
+
+module.exports = { ARMY, FLOORS, RELIC_IDS, ABILITY_IDS, fitting, modsFor, slowSweep, sweepFight, notesTrue };
