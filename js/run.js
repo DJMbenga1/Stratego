@@ -2038,7 +2038,8 @@
       const last = (run.aiMemo && Array.isArray(run.aiMemo.tempers)) ? run.aiMemo.tempers : [];
       const unread = run.mode === 'run' && !!effects(run).mods.unreadable;
       const ids = Object.keys(C.TEMPERS).filter(t => skill >= (C.TEMPERS[t].minSkill || 0));
-      const ws = ids.map(t => C.TEMPERS[t].w[act - 1] * (last.indexOf(t) >= 0 ? C.TEMPER_MEMO : 1) * (unread && t === 'searching' ? AI.ANSWERS.unreadable.searching : 1));
+      const preferred = run.mode === 'run' ? C.encounterTemper(f.name) : null;
+      const ws = ids.map(t => C.TEMPERS[t].w[act - 1] * (last.indexOf(t) >= 0 ? C.TEMPER_MEMO : 1) * (unread && t === 'searching' ? AI.ANSWERS.unreadable.searching : 1) * (t === preferred ? 1.5 : 1));
       const rng = Engine.makeRng(Engine.hashOf(f.seed > 0 ? f.seed : 1, 'temper'));
       let total = 0;
       for (const w of ws) total += w;
@@ -4022,9 +4023,21 @@
   }
 
   /* ---------- Events ---------- */
+  // A separate deterministic gate preserves the ordinary event draw's RNG use.
+  // At most one rare room per descent, and no rare room in the ordinary repeat pool.
+  function eventPool(run) {
+    const eligible = e => !e.when || e.when(run, R);
+    const seen = run.seenEvents || [];
+    const rareSeen = C.EVENTS.some(e => e.rare && seen.includes(e.id));
+    const rare = C.EVENTS.filter(e => e.rare && eligible(e));
+    if (!rareSeen && rare.length &&
+        Engine.hashOf(run.rngState0 || run.rngState || 1, 'rare room', run.act, run.pos, seen.length) % 100 < 3) return rare;
+    const ordinary = C.EVENTS.filter(e => !e.rare && eligible(e));
+    const fresh = ordinary.filter(e => !seen.includes(e.id));
+    return fresh.length ? fresh : ordinary;
+  }
   function openEvent(run) {
-    let pool = C.EVENTS.filter(e => run.seenEvents.indexOf(e.id) < 0 && (!e.when || e.when(run, R)));
-    if (!pool.length) pool = C.EVENTS.filter(e => !e.when || e.when(run, R));
+    const pool = eventPool(run);
     const e = pool[Math.floor(rand(run) * pool.length)];
     run.seenEvents.push(e.id);
     run.pending = { id: e.id, outcome: null };
@@ -4086,7 +4099,7 @@
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
-    eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo,
+    eventPool, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo,
     setReserveLead, recruitPrice, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, TRAP_FITTINGS, trapFitWhy, trapFit, VETERAN_AT,
   };
 });
