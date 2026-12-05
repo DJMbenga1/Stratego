@@ -3479,7 +3479,8 @@
   };
   // Keywords carry a single explanation, on demand; counts are the effective stack.
   function abilityWord(name, description, cls = '', suffix = '') {
-    return `<span class="ability-key quirk ${cls}" role="button" tabindex="0" data-ability="${esc(description)}" data-ability-name="${esc(name)}" aria-label="${esc(name + ': ' + description)}">${esc(name)}${suffix}</span>`;
+    const tone = C.keywordTone(name, description);
+    return `<span class="ability-key quirk ${cls} tone-${tone}" role="button" tabindex="0" data-ability="${esc(description)}" data-ability-name="${esc(name)}" data-tone="${tone}" aria-label="${esc(name + ': ' + description)}">${esc(name)}${suffix}</span>`;
   }
   function glossaryText(text, exclude = '') {
     const value = String(text || ''), entries = C.glossaryEntries().filter(([name]) => name !== exclude && name.length > 3 && !['Drowned', 'Hollow', 'Standard Bearer'].includes(name));
@@ -3490,18 +3491,18 @@
     let out = '', at = 0;
     for (const m of value.matchAll(matcher)) {
       const start = m.index + m[1].length;
-      out += esc(value.slice(at, start)) + '<span class="ability-key glossary-word" role="button" tabindex="0" data-ability-name="' + esc(m[2]) + '" data-ability="' + esc(words.get(m[2])) + '" aria-label="' + esc(m[2] + ': ' + words.get(m[2])) + '">' + esc(m[2]) + '</span>';
+      out += esc(value.slice(at, start)) + '<span class="ability-key glossary-word tone-' + C.keywordTone(m[2], words.get(m[2])) + '" role="button" tabindex="0" data-ability-name="' + esc(m[2]) + '" data-ability="' + esc(words.get(m[2])) + '" aria-label="' + esc(m[2] + ': ' + words.get(m[2])) + '">' + esc(m[2]) + '</span>';
       at = start + m[2].length;
     }
     return out + esc(value.slice(at));
   }
   function inspectKeyword(name, description) {
-    return `<span class="ability-key keyword-inspect" role="button" tabindex="0" data-ability-name="${esc(name)}" data-ability="${esc(description)}" aria-label="${esc('Explain ' + name + ': ' + description)}">?</span>`;
+    return `<span class="ability-key keyword-inspect tone-${C.keywordTone(name, description)}" role="button" tabindex="0" data-ability-name="${esc(name)}" data-ability="${esc(description)}" aria-label="${esc('Explain ' + name + ': ' + description)}">?</span>`;
   }
   function quirkWord(o) {
     const Q = C.QUIRKS[o.q];
     const detail = quirkText(o.q, o.eff) + (o.eff > o.held ? ` (Learned ${o.held} · Copying Press: ${o.eff} effective.)` : '');
-    return abilityWord(Q.name, detail, Q.curse ? 'curse' : 'tier' + (Q.tier || 1), countPlq(o.eff, o.held, 'in'));
+    return abilityWord(Q.name, detail, 'tier' + (Q.tier || 1), countPlq(o.eff, o.held, 'in'));
   }
   const quirkLines = qs => qs?.length ? `<div class="q-list">${quirkGroups(qs).map(quirkWord).join('')}</div>` : '';
   const loreLine = (side, t, p) => { const lore = C.unitLore(side, t, p); return lore ? `<p class="unit-lore">${esc(lore)}</p>` : ''; };

@@ -1835,3 +1835,11 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .keyword-inspect { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid currentColor; cursor: help; }
 .base-effect, .floor-history { margin: 4px 0; font-size: 15px; }
 .base-effect summary, .floor-history summary { cursor: pointer; }
+
+/* Ability colors describe effect, not rarity. Muted solid chips remain readable on dark boards and paper. */
+.ability-key.quirk { border: 1px solid; border-image: none; padding: 2px 5px; line-height: 1.15; }
+.ability-key.tone-positive { background: #293b30; color: #c4dec0; border-color: #637e65; }
+.ability-key.tone-negative { background: #48262a; color: #f2b5ac; border-color: #a4615b; }
+.ability-key.tone-mixed { background: #45364f; color: #dfc7eb; border-color: #897299; }
+.ability-key.tone-neutral { background: #383631; color: #e0d7c6; border-color: #777063; }
+.ability-key.glossary-word { padding: 0 2px; border-bottom: 1px dotted currentColor; }

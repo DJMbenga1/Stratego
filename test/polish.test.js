@@ -48,3 +48,27 @@ test('glossary markup is escaped, matches whole names and preserves punctuation'
   assert.equal(render('Forward!', 'Forward!'), 'Forward!');
   assert.equal(render('Drowned'), 'Drowned');
 });
+
+test('keyword colors distinguish curses, trade-offs and ordinary abilities without modifying stacking', () => {
+  assert.equal(C.quirkTone('marked'), 'negative');
+  assert.equal(C.quirkTone('relapsing'), 'negative');
+  assert.equal(C.quirkTone('gills'), 'mixed');
+  assert.equal(C.quirkTone('barnacled'), 'mixed');
+  assert.equal(C.quirkTone('fleet'), 'positive');
+  assert.equal(C.quirkTone('steady'), 'positive');
+  assert.equal(C.keywordTone('Disarm', 'Clears traps safely.'), 'neutral');
+  assert.equal(C.keywordTone('Vulnerable', 'But a rank 1 that attacks it first destroys it.'), 'negative');
+  assert.equal(C.keywordTone('Ties', 'Loses tied fights against equal ranks.'), 'negative');
+  assert.equal(C.keywordTone('Formation', 'Wins tied fights when beside an ally. Loses tied fights to an enemy beside an ally.'), 'mixed');
+  assert.ok(C.QUIRKS.marked.curse);
+  assert.ok(!C.QUIRKS.relapsing.curse);
+});
+
+test('human unit lore describes actual callings, distinct from the horrors', () => {
+  assert.equal(C.unitLore('player', 'seer', null, 'grandarmy'), 'An amateur photographer commissioned to document the expedition.');
+  assert.match(C.unitLore('player', 'captain', null, 'grandarmy'), /eagle/i);
+  for (const id of Object.keys(C.STARTS).filter(id => id !== 'library')) {
+    for (const type of E.TYPES) assert.ok(C.unitLore('player', type, null, id), id + ':' + type);
+  }
+  assert.match(C.unitLore('enemy', 'sapper'), /dog once/);
+});

@@ -141,179 +141,196 @@
 
   // Short lore only: rules are independently described by the mechanical glossary.
   const BLURBS = {
-  "warlord": {
-    "player": "His men returned from the war. Their names are still called at the Wrenhaven post.",
-    "enemy": "The quarrymen remember a gentle man who went into the deep cut after a lamp."
-  },
-  "captain": {
-    "player": "The old post's eagle was recovered from a flag no one remembers losing.",
-    "enemy": "Obadiah’s coat has passed from curator to curator; it has never been empty."
-  },
-  "colonel": {
-    "player": "Keeps the cadence the veterans marched to before the town had electric lamps.",
-    "enemy": "Ansel Marrow’s bees still wear the beekeeper’s smock. Nobody told them he had gone below."
-  },
-  "major": {
-    "player": "His roll book has a blank beside every man who went below.",
-    "enemy": "It sits beside the sleepless; the weight of its company is felt before it is seen."
-  },
-  "sapper": {
-    "player": "The post's engineer has measured the library's foundations twice. The figures disagree.",
-    "enemy": "It was a dog once, and it is still looking for its master."
-  },
-  "runner": {
-    "player": "Carries dispatches between the post and the harbor, even after the streets have emptied.",
-    "enemy": "Every lamp carried down the stair has fed it."
-  },
-  "seer": {
-    "player": "His last photograph of the library shows a window where there is only brick.",
-    "enemy": "It stitched its own eyes shut. The needle is still in its collar."
-  },
-  "assassin": {
-    "player": "At the post they say he can see the wick of a lamp through its flame.",
-    "enemy": "The half of a conversation that was never answered."
-  },
-  "martyr": {
-    "player": "The flag he carries has been mended with black thread from the library's curtains.",
-    "enemy": "A townsman in sodden Sunday clothes, who went down to the hymn and stayed."
-  },
-  "mine": {
-    "player": "A charge packed in the post's cellar; its maker marked it with a date yet to come.",
-    "enemy": "Paper-grained, with no shape of its own. It wears the likeness of a thing you would approach."
-  },
-  "banner": {
-    "player": "The town's yearly book for the Below, to be read aloud when the tide turns.",
-    "enemy": "One of the forty-one volumes, torn in six; its missing pages are scattered through the depths."
-  }
-};
+    "warlord": {
+      "player": "A former infantry officer and senior member of the Wrenhaven Grand Army post.",
+      "enemy": "The quarrymen remember a gentle man who went into the deep cut after a lamp."
+    },
+    "captain": {
+      "player": "A trained eagle kept by the veterans as the mascot of their post.",
+      "enemy": "Obadiah’s coat has passed from curator to curator; it has never been empty."
+    },
+    "colonel": {
+      "player": "A regimental drum major who leads the Grand Army's public parades.",
+      "enemy": "Ansel Marrow’s bees still wear the beekeeper’s smock. Nobody told them he had gone below."
+    },
+    "major": {
+      "player": "Responsible for the post's rolls, provisions and daily orders.",
+      "enemy": "It sits beside the sleepless; the weight of its company is felt before it is seen."
+    },
+    "sapper": {
+      "player": "An army engineer retained by the Antiquarian Society for its excavations.",
+      "enemy": "It was a dog once, and it is still looking for its master."
+    },
+    "runner": {
+      "player": "A young dispatch rider from the neighboring county.",
+      "enemy": "Every lamp carried down the stair has fed it."
+    },
+    "seer": {
+      "player": "An amateur photographer commissioned to document the expedition.",
+      "enemy": "It stitched its own eyes shut. The needle is still in its collar."
+    },
+    "assassin": {
+      "player": "An experienced rifleman recruited from the town's Grand Army post.",
+      "enemy": "The half of a conversation that was never answered."
+    },
+    "martyr": {
+      "player": "Entrusted with the colors of the Wrenhaven regiment.",
+      "enemy": "A townsman in sodden Sunday clothes, who went down to the hymn and stayed."
+    },
+    "mine": {
+      "player": "An explosive charge prepared by the post's engineers.",
+      "enemy": "Paper-grained, with no shape of its own. It wears the likeness of a thing you would approach."
+    },
+    "banner": {
+      "player": "The fourth verse of the Congregation's hymn, carried down with the expedition.",
+      "enemy": "One of the forty-one volumes, torn in six; its missing pages are scattered through the depths."
+    }
+  };
   const CALLING_LORE = {
-  "grandarmy": {
-    "warlord": "His men returned from the war. Their names are still called at the Wrenhaven post.",
-    "captain": "The old post's eagle was recovered from a flag no one remembers losing.",
-    "colonel": "Keeps the cadence the veterans marched to before the town had electric lamps.",
-    "major": "His roll book has a blank beside every man who went below.",
-    "sapper": "The post's engineer has measured the library's foundations twice. The figures disagree.",
-    "runner": "Carries dispatches between the post and the harbor, even after the streets have emptied.",
-    "seer": "His last photograph of the library shows a window where there is only brick.",
-    "assassin": "At the post they say he can see the wick of a lamp through its flame.",
-    "martyr": "The flag he carries has been mended with black thread from the library's curtains.",
-    "mine": "A charge packed in the post's cellar; its maker marked it with a date yet to come."
-  },
-  "dig": {
-    "warlord": "The Society hired him to find the old foundations. He found a stair instead.",
-    "captain": "His shift bell is the only clock the diggers trust below.",
-    "colonel": "Counts the men out of the shafts; lately the count has been wrong.",
-    "major": "The dust on his coat comes from stone older than Wrenhaven's first church.",
-    "sapper": "Thirty years among parish registers taught him which dates had been altered.",
-    "runner": "The Society's dogs will enter any burrow but the one beneath the reading room.",
-    "seer": "It brings the diggers scraps of paper from passages no man has entered.",
-    "assassin": "The rats know where the town's newest stone meets its oldest.",
-    "martyr": "Knows which of the library's walls were built to bear weight and which to keep something in.",
-    "mine": "The shaft descends farther than the length of rope paid out above it."
-  },
-  "burglars": {
-    "warlord": "The Boston boats brought him to Wrenhaven; the names in his ledger keep changing.",
-    "captain": "He has opened every lock on the harbor warehouses except the one that opens itself.",
-    "colonel": "The harbor's debt collectors no longer trouble him after dusk.",
-    "major": "He took a reader's watch and found a second hand moving beneath the glass.",
-    "sapper": "The library's outer doors were easy work. He will not discuss the inner ones.",
-    "runner": "The boy knows the shortest way through the fog, even when the streets change.",
-    "seer": "She watches the alley behind the library; some nights the door watches back.",
-    "assassin": "He has walked the roofs of Wrenhaven without disturbing a single sleeping gull.",
-    "martyr": "The crew pays him to answer a knock that none of the others will acknowledge.",
-    "mine": "A length of stolen church wire, wound around a bell with no clapper."
-  },
-  "order": {
-    "warlord": "The Order calls him an arm of the sea. His sleeve is always wet.",
-    "captain": "A cord at the wrist marks the binder who has heard the Quiet Tide.",
-    "colonel": "Carries incense from the chapel where the tide comes in without the sea.",
-    "major": "Still mouths the morning prayers from the chapel's submerged choir.",
-    "sapper": "Has learned the shape of the seals carved into the drowned chapel's steps.",
-    "runner": "The familiar came to the chapel door on a night when the tide stood still.",
-    "seer": "Repeats prayers in the voices of the congregation's missing members.",
-    "assassin": "The Order sent him to collect a debt from the depths, not from the living.",
-    "martyr": "Her name has already been entered among the offerings in the chapel register.",
-    "mine": "The sign was copied from the inside of a drowned man's wedding ring."
-  },
-  "kennel": {
-    "warlord": "The old ratcatcher swears his mastiff once pulled him from a well that had no bottom.",
-    "captain": "Knows every cellar beneath Wrenhaven except the one that swallowed his first dog.",
-    "colonel": "Keeps a whistle that none of the town's living dogs can hear.",
-    "major": "The marshes left him with a dislike of tracks that end in dry ground.",
-    "sapper": "Sets his traps by the harbor wall, where the rats have begun to walk in pairs.",
-    "runner": "The little dog will not sleep facing the library, though it strains to go inside.",
-    "seer": "Its song stopped for three days when the library's foundation was opened.",
-    "assassin": "The town's ratcatcher keeps his poisons in jars marked with parish names.",
-    "martyr": "It came home from the marsh with a collar that belonged to a dog buried years ago.",
-    "mine": "The spring was salvaged from a cellar whose door had been bricked up for decades."
-  },
-  "asylum": {
-    "warlord": "He carries the keys to the hill asylum, including one to a ward that was never built.",
-    "captain": "The doctor's casebooks describe the same dream in the hands of forty-one patients.",
-    "colonel": "His nightly rounds end at a door that the architect's plans do not show.",
-    "major": "She keeps the names of missing patients stitched inside her apron.",
-    "sapper": "The dispensary has a bottle labeled with the date the library was founded.",
-    "runner": "Left the hill asylum one night and followed a song down to the harbor.",
-    "seer": "Walks the corridors asleep and wakes with dust from the library on her feet.",
-    "assassin": "The patient speaks of a room beneath the town as though it were a familiar home.",
-    "martyr": "She was the first to notice that the patients all stopped breathing at the same hour.",
-    "mine": "The ward door has been locked from the outside since the night of the singing."
-  },
-  "works": {
-    "warlord": "The Tide Engine's shop built it to carry what no man could bear.",
-    "captain": "Its brass nameplate was stamped before its maker was born.",
-    "colonel": "The Works' boiler men hear a second heartbeat in its furnace.",
-    "major": "His hammer rings in a different pitch when he approaches the Vault.",
-    "sapper": "He can read the maker's marks on machines that predate the town.",
-    "runner": "It was sent to fetch a missing wrench and returned with a human tooth.",
-    "seer": "Repeats the last motions of a machinist who vanished beneath the shop.",
-    "assassin": "The little machine winds itself whenever the tide turns.",
-    "martyr": "He refuses to light a charge until every man in the Works has been counted.",
-    "mine": "The pressure gauge has no zero; the needle moves even when the fire is out."
-  },
-  "watch": {
-    "warlord": "His patrol book records the same midnight bell every night since the library opened.",
-    "captain": "Has never missed the changing of the watch, not even the night the bells fell silent.",
-    "colonel": "The inspector keeps a map of doors that the town refuses to acknowledge.",
-    "major": "He carries the church keys and knows which graves are empty.",
-    "sapper": "Cuts the watch's ironwork to a pattern found in the oldest cellar.",
-    "runner": "The boy lights his way with stolen matches and knows the streets beneath the streets.",
-    "seer": "She tends the lamps that burn outside the houses of the missing.",
-    "assassin": "The watch recovered it from a shuttered house; its trigger was set from within.",
-    "martyr": "The old iron post was uprooted from the quay after the tide began to sing.",
-    "mine": "Forged in the watch yard to bar the passages the town no longer speaks of."
-  }
-};
+    "grandarmy": {
+      "warlord": "A former infantry officer and senior member of the Wrenhaven Grand Army post.",
+      "captain": "A trained eagle kept by the veterans as the mascot of their post.",
+      "colonel": "A regimental drum major who leads the Grand Army's public parades.",
+      "major": "Responsible for the post's rolls, provisions and daily orders.",
+      "sapper": "An army engineer retained by the Antiquarian Society for its excavations.",
+      "runner": "A young dispatch rider from the neighboring county.",
+      "seer": "An amateur photographer commissioned to document the expedition.",
+      "assassin": "An experienced rifleman recruited from the town's Grand Army post.",
+      "martyr": "Entrusted with the colors of the Wrenhaven regiment.",
+      "mine": "An explosive charge prepared by the post's engineers."
+    },
+    "dig": {
+      "warlord": "A laborer hired by the Antiquarian Society to break ground beneath the library.",
+      "captain": "Oversees the Society's excavations and keeps a record of the work.",
+      "colonel": "A ganger responsible for a small crew of hired laborers.",
+      "major": "A former quarryman accustomed to working in narrow shafts.",
+      "sapper": "A member of the Society whose studies concern the earliest history of Wrenhaven.",
+      "runner": "A small terrier brought along to explore the narrower passages.",
+      "seer": "A jackdaw kept by one of the diggers and trained to return to his call.",
+      "assassin": "A rat accustomed to the passages and burrows beneath the town.",
+      "martyr": "A blasting specialist formerly employed at a nearby quarry.",
+      "mine": "An excavation left open by the Society's digging crews."
+    },
+    "burglars": {
+      "warlord": "A dealer in stolen goods with connections among the merchants of Boston.",
+      "captain": "A professional safecracker hired for the expedition.",
+      "colonel": "A heavy-handed member of the crew who collects debts along the waterfront.",
+      "major": "An experienced pickpocket who makes a living in crowded streets.",
+      "sapper": "A housebreaker familiar with the locks and fittings of older buildings.",
+      "runner": "A boy employed to carry a light and run errands for the crew.",
+      "seer": "Keeps watch while the others attend to their work.",
+      "assassin": "A burglar accustomed to entering houses by their upper windows.",
+      "martyr": "A hired accomplice who draws attention away from the rest of the crew.",
+      "mine": "A length of wire and a small bell, rigged by the crew."
+    },
+    "order": {
+      "warlord": "A senior servant of the Order entrusted with its affairs in Wrenhaven.",
+      "captain": "An initiate of the Order brought home from Arkham by Obadiah Marrow.",
+      "colonel": "Attends the Order's ceremonies and tends its incense.",
+      "major": "A junior member instructed in the rites by the elders.",
+      "sapper": "A member of the Order's third degree, entrusted with its books and ritual preparations.",
+      "runner": "An animal kept by a member of the Order for use in its observances.",
+      "seer": "A parrot taught to repeat the words used in the Order's ceremonies.",
+      "assassin": "An agent entrusted with procuring materials for the Order's rites.",
+      "martyr": "A devotee who has pledged their life to the service of the Order.",
+      "mine": "A protective sign drawn according to the Order's instructions."
+    },
+    "kennel": {
+      "warlord": "A large mastiff bred and trained by the town's ratcatcher.",
+      "captain": "A tradesman employed by Wrenhaven's householders to clear their premises of vermin.",
+      "colonel": "Looks after the kennel and trains its working dogs.",
+      "major": "A keeper accustomed to tracking animals in the woods and marshes outside town.",
+      "sapper": "Makes and sets traps for the ratcatcher's business.",
+      "runner": "A small working dog bred to pursue rats in confined spaces.",
+      "seer": "A caged bird brought along to test the air in the lower passages.",
+      "assassin": "Prepares the baits and poisons used by the ratcatcher.",
+      "martyr": "A ferocious dog kept apart from the rest of the kennel.",
+      "mine": "A spring-operated iron trap of the sort used by local trappers."
+    },
+    "asylum": {
+      "warlord": "A member of the asylum's staff responsible for the care of its patients.",
+      "captain": "A physician from the hill asylum with a particular interest in disorders of sleep.",
+      "colonel": "A warder accustomed to keeping order in the institution's more difficult wards.",
+      "major": "Responsible for the asylum's nursing staff and domestic arrangements.",
+      "sapper": "Dispenses the medicines prescribed by the asylum's physicians.",
+      "runner": "A patient who has repeatedly attempted to leave the institution.",
+      "seer": "A patient under observation for recurring episodes of sleepwalking.",
+      "assassin": "A distressed patient brought along under the physician's supervision.",
+      "martyr": "A nurse accustomed to tending patients through the night.",
+      "mine": "A heavy ward door fitted with the asylum's usual iron lock."
+    },
+    "works": {
+      "warlord": "The largest of the Works' experimental machines, built to carry heavy loads below the library.",
+      "captain": "A mechanical figure assembled by the Works' clockmakers and fitters.",
+      "colonel": "A steam-powered machine constructed for heavy industrial labor.",
+      "major": "A tradesman employed in fastening the iron plates of the Works' machinery.",
+      "sapper": "A skilled mechanic responsible for assembling and repairing the expedition's engines.",
+      "runner": "A small machine designed to carry messages and light tools.",
+      "seer": "An experimental automaton built in the Works' machine shop.",
+      "assassin": "A miniature clockwork device intended for work in confined passages.",
+      "martyr": "An experienced workman responsible for the safe firing of charges.",
+      "mine": "A pressurized boiler adapted for use by the expedition."
+    },
+    "watch": {
+      "warlord": "The officer responsible for Wrenhaven's night patrols.",
+      "captain": "A senior member of the watch who supervises the men on their rounds.",
+      "colonel": "An inspector familiar with the town's houses, businesses and public buildings.",
+      "major": "A parish officer enlisted to assist the watch in maintaining order.",
+      "sapper": "A tradesman employed by the watch to prepare timber barricades and traps.",
+      "runner": "A local boy paid to carry messages between the watchmen.",
+      "seer": "Responsible for lighting and maintaining the lamps along the watch's usual rounds.",
+      "assassin": "A spring-operated device installed by the watch to guard a passage.",
+      "martyr": "A stout iron post taken from the town's waterfront for use as a barrier.",
+      "mine": "A trap assembled by the watch for its expedition below the library."
+    }
+  };
   const SPECIALIST_LORE = {
-  "undertaker": "The parish burial register lists more names in his hand than graves in the churchyard.",
-  "falseColonel": "No veteran of the Wrenhaven post recognizes his face, but all remember his voice.",
-  "fieldMarshal": "His orders arrive sealed in the wax of a regiment that never came home.",
-  "livingMine": "The sign was painted on a thing that still dreams.",
-  "hollowMan": "His coat is full of sea air; the tailor remembers measuring a man.",
-  "executioner": "The town struck his profession from the records, but kept the key to his room.",
-  "locksmith": "He has found a keyway in the stone beneath the library.",
-  "lanternKeeper": "Her lamp was the only one still burning on the night the tide stood still.",
-  "gateWarden": "The watch's oldest gate has no hinges. He knows why.",
-  "standardBearer": "Carries a banner stitched with the names of those who did not return.",
-  "forlornHope": "The post remembers their name only in the roll of the missing.",
-  "lancer": "The shaft of the lance is carved from a pier that sank before the town was founded.",
-  "vedette": "Keeps watch where the harbor fog begins to speak.",
-  "colourGuard": "The cloth beneath the library's dust bears the colors of the old post.",
-  "levy": "A name taken from the town's emergency muster, written in a stranger's hand.",
-  "pioneerCharge": "A salvaged charge marked with the Society's final survey number.",
-  "signalPicket": "The signal book contains one flag that no vessel has ever flown."
-};
+    "undertaker": "A Wrenhaven undertaker who keeps the parish burial accounts.",
+    "falseColonel": "An impostor passing himself off as an officer of the Grand Army.",
+    "fieldMarshal": "An experienced commander entrusted with organizing the expedition's soldiers.",
+    "livingMine": "A ward given motion through one of the Order's rites.",
+    "hollowMan": "A figure brought back through an experiment with the rites.",
+    "executioner": "A man employed to carry out sentences of death.",
+    "locksmith": "A local locksmith engaged to open the library's older doors.",
+    "lanternKeeper": "A keeper charged with maintaining the expedition's lamps.",
+    "gateWarden": "A watchman assigned to guard entrances to the lower passages.",
+    "standardBearer": "A soldier entrusted with his company's standard.",
+    "forlornHope": "A volunteer for the advance party, charged with leading the first assault.",
+    "lancer": "A cavalryman carrying the weapon of his former regiment.",
+    "vedette": "A mounted sentry accustomed to keeping watch ahead of the main force.",
+    "colourGuard": "A soldier assigned to protect the regimental colors.",
+    "levy": "A townsman called up to reinforce the expedition.",
+    "pioneerCharge": "An explosive charge prepared by the expedition's pioneers.",
+    "signalPicket": "A sentry trained to relay signals to the rest of the company."
+  };
   function unitLore(side, type, piece, expedition = party) {
     if (side === 'enemy' || piece?.admitted) return BLURBS[type]?.enemy || '';
     if (piece?.specialist && SPECIALIST_LORE[piece.specialist]) return SPECIALIST_LORE[piece.specialist];
     if (type === 'mine' && expedition === 'watch') {
-      if (piece?.quirks?.includes('dropGrate')) return 'An iron grate from the watch yard, its teeth cut to an old cellar pattern.';
-      if (piece?.quirks?.includes('bellSnare')) return 'A snare wound with bell wire from the patrol that never returned.';
+      if (piece?.quirks?.includes('dropGrate')) return 'A movable iron grate prepared by the watch to close a passage.';
+      if (piece?.quirks?.includes('bellSnare')) return 'A wire snare fitted with a bell to alert the watch to an intruder.';
     }
     return CALLING_LORE[expedition]?.[type] || BLURBS[type]?.player || '';
   }
   // The ordinary step and rank comparison are taught once in How to play.
   // The full dynamic rules remain authoritative; cards name only the exceptions.
+  // Presentation only: rarity and curse mechanics remain independent of effect color.
+  function quirkTone(id) {
+    if (QUIRKS[id]?.curse || id === 'relapsing') return 'negative';
+    if (MUTATIONS[id] || ['boiler', 'drowned', 'barnacled', 'hollow'].includes(id)) return 'mixed';
+    return QUIRKS[id] ? 'positive' : 'neutral';
+  }
+  function keywordTone(name, description = '') {
+    if (name === 'Vulnerable' || name === 'Held down' || name === 'Pinning Fire') return 'negative';
+    const q = Object.keys(QUIRKS).find(id => QUIRKS[id].name === name);
+    if (q) return quirkTone(q);
+    if (['Haunted', 'Shaken', 'Broken'].includes(name)) return 'negative';
+    if (['Engine', 'Gilded Standard', 'The Gilded Standard'].includes(name)) return 'mixed';
+    // Some intrinsic rules describe the opponent's advantage, not this unit's.
+    const bad = /(?:^|\. )Loses (?:tied fights|ties)|(?:^|\. )It cannot hurt|(?:^|\. )Your traps hold it too|(?:^|\. )The opposing Gilded Standard/.test(description);
+    const good = /(?:^|\. )Wins (?:tied fights|ties)|(?:^|\. )Attacking first, it destroys|(?:^|\. )Clears /.test(description);
+    return bad ? (good ? 'mixed' : 'negative') : 'neutral';
+  }
   function unitKeywords(side, type, mods, quirks) {
     const lines = rules(side, type, mods, (quirks || []).filter(q => q === 'dropGrate' || q === 'creeping')).filter(x =>
       !/^Moves one square:|^Moves only as the rule below says|^Beats (?:every rank|rank)|^Ties with a |^Wins against a \d|^Loses to a \d/.test(x) || /both sides win ties/.test(x));
@@ -3247,7 +3264,7 @@
   }
 
   return {
-    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,

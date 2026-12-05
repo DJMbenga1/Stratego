@@ -44,3 +44,6 @@ Watchman, Lodger, Follower, Unpicker and Mare were dream beings in Wrenhaven. Th
 ## House style
 
 Plain late nineteenth-century prose, specific objects, short sentences. No gratuitous portent, generic epic fantasy, or contemporary internet jargon in flavor. Separate rules from lore, name actual unit roles rather than assuming every faction has Terriers or Antiquarians, and never reveal hidden combat information through prose. New discoveries complicate what players know rather than settle the central mysteries.
+
+### Unit descriptions (owner-approved direction)
+Ordinary people should have recognizable jobs, training, affiliations and reasons to be present. Describe the unit in a single natural sentence; do not manufacture a supernatural contradiction for every person. Animals, machines and traps should have concrete origins or purposes. Reserve overt supernatural writing for horrors, unnatural recruits, mutations and genuinely uncanny relics. The owner's selection blurbs remain unchanged.
