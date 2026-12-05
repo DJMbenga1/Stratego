@@ -1403,7 +1403,7 @@
           if (s.phase !== 'battle' || p?.owner !== side || !INFO[p.type]?.mover || INFO[p.type].rank > 2 ||
               ctx.cause === 'hymn' || (old.used || 0) >= Engine.copies(s.mods[side], 'emptyCartridge')) return;
           const ready = s.moves[side] + (s.turn === side ? 1 : 0);
-          fx.memo(side, 'emptyCartridge', { used: (old.used || 0) + 1, charges: [...(old.charges || []), { dead: p.id, ready }] });
+          fx.memo(side, 'emptyCartridge', { ...old, used: (old.used || 0) + 1, charges: [...(old.charges || []), { dead: p.id, ready }] });
           return { ids: [p.id], data: { kind: 'bank' } };
         },
         turnEnd(s, ctx, side, fx) {
@@ -1415,7 +1415,8 @@
     defineAction({
       id: 'emptyCartridge', key: 'V', kind: 'free', held: m => !!m.emptyCartridge,
       canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !v.movedThisTurn[side].length &&
-        (v.memo[side]?.emptyCartridge?.charges || []).some(c => c.ready === v.moves[side]),
+        (v.memo[side]?.emptyCartridge?.charges || []).some(c => c.ready === v.moves[side]) &&
+        (v.memo[side]?.emptyCartridge?.stepTurn === v.moves[side] ? v.memo[side].emptyCartridge.steps : 0) < Engine.maxMoves(v, side) - 1,
       targets(v, side) {
         const charges = (v.memo[side]?.emptyCartridge?.charges || []).filter(c => c.ready === v.moves[side]);
         return mine(v, side).filter(p => lowRelicMover(p) && charges.some(c => c.dead !== p.id))
@@ -1426,7 +1427,7 @@
         const old = s.memo[side].emptyCartridge, p = Engine.byId(s, t.by);
         const i = old.charges.findIndex(c => c.ready === s.moves[side] && c.dead !== p.id);
         if (i < 0) return false;
-        fx.memo(side, 'emptyCartridge', { ...old, charges: old.charges.filter((_, j) => j !== i) });
+        fx.memo(side, 'emptyCartridge', { ...old, stepTurn: s.moves[side], steps: (old.stepTurn === s.moves[side] ? old.steps : 0) + 1, charges: old.charges.filter((_, j) => j !== i) });
         fx.shift(p.id, t.r, t.c, 'emptyCartridge');
         return { ids: [p.id], data: { kind: 'step' } };
       },
@@ -1440,7 +1441,7 @@
           const p = ctx.piece;
           const choices = s.pieces.filter(q => q.alive && q.owner === side && q.id !== p.id &&
             INFO[q.type]?.mover && relicDist(p, q) === 1).map(q => q.id);
-          fx.memo(side, 'secondMuster', { used: true, choices });
+          fx.memo(side, 'secondMuster', { used: true, choices, expiresAfter: s.moves[side] + (s.turn === side && ctx.source !== 'finalMuster' ? 1 : 0) });
           if (choices.length) return { ids: [p.id], data: { kind: 'ready' } };
         },
         attackResolved(s, ctx, side, fx) {
@@ -1449,7 +1450,7 @@
         },
         turnEnd(s, ctx, side, fx) {
           const old = s.memo[side]?.secondMuster;
-          if (ctx.side === side && old?.choices?.length) fx.memo(side, 'secondMuster', { ...old, choices: [] });
+          if (ctx.side === side && old?.choices?.length && s.moves[side] > old.expiresAfter) fx.memo(side, 'secondMuster', { ...old, choices: [] });
         },
       },
     });
@@ -1466,7 +1467,7 @@
     defineRule({
       id: 'tidePsalter', seen: 'owner',
       rises(s, p) {
-        if (INFO[p.type]?.mover && p.fallCause !== 'hymn') p.combatMark = { ...p.combatMark, psalterReturned: true };
+        if (INFO[p.type]?.mover) p.combatMark = { ...p.combatMark, psalterReturned: p.fallCause !== 'hymn' };
       },
       on: { attackResolved(s, ctx, side, fx) {
         const p = ctx.attacker;

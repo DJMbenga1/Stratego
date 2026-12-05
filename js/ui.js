@@ -2788,7 +2788,8 @@
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         const wired = wire.has(r + ',' + c);
-        let inner = '';
+        const chalked = g.phase === 'battle' && (g.memo.player?.watchChalk || []).some(m => m.r === r && m.c === c);
+        let inner = chalked ? '<span class="watch-chalk-mark" title="Watchman’s Chalk: this square is marked." aria-hidden="true">×</span>' : '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
         if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${(g.burrow || []).length < 2 ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
@@ -3044,6 +3045,8 @@
       if (eb && !p.revealed && !p.mask && eb.pieces[p.id]) belief = `<span class="belief" title="What the horrors think it could be">${eb.pieces[p.id].cands.map(t => C.MARKS.player[t]).join('')}</span>`;
       else if (eb && p.mask) belief = `<span class="belief" title="The horrors believe this is a ${esc(nm('player', p.mask))}">${C.MARKS.player[p.mask]}!</span>`;
       // An ordeal's marks (docs/ORDEALS.md D-art): the chalk "fights as" numeral, and the Frost's rime.
+      const extraRank = (p.combatMark?.secondMuster || 0) + (p.combatMark?.watchChalk || 0);
+      if (extraRank) badges += `<span class="relic-rank-mark" title="Bonus combat rank on next attack">+${extraRank}</span>`;
       const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type) + ordMarks(g, p);
       const strapped = p.admitted || p.committed;
       return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${pieceSpr(strapped ? 'enemy' : 'player', p)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
@@ -3185,6 +3188,7 @@
       for (const A of Object.values(Engine.ACTIONS)) {
         // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
         if (A.id === 'rite' || A.kind === 'deploy' || ((A.id === 'standDown' || A.id === 'stay') ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
+        if (['emptyCartridge', 'secondMuster', 'brokenSpring'].includes(A.id) && ui.sigMode !== A.id && !(myTurn && Engine.canAction(g, 'player', A.id))) continue;
         const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
         keys.push(key);
         if (A.id === 'forward') {
@@ -3276,7 +3280,6 @@
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
           const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
           const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = SIG_HINT[A.id] || [];
-          if (['emptyCartridge', 'secondMuster', 'brokenSpring'].includes(A.id) && !can && !active) continue;
           const prompt = active ? prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '' : '';
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
           const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : '';

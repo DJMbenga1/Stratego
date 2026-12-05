@@ -2299,9 +2299,8 @@
         if (ev.type === 'assassin' && targetRank > 1) {
           if (fx.clerksCarbon && ev.attack.defWasRevealed) {
             const old = run.clerksCarbon?.floor === run.act ? run.clerksCarbon.used : 0;
-            if (old < fx.clerksCarbon) {
-              run.clerksCarbon = { floor: run.act, used: old + 1 };
-              oweCatalog(run, 'clerk', 1);
+            if (old + (f.clerkClaims || 0) < fx.clerksCarbon) {
+              f.clerkClaims = (f.clerkClaims || 0) + 1;
               reward('clerksCarbon', 1);
             }
           }
@@ -2902,6 +2901,11 @@
     rememberLull(run, g, f.board);
     run.stats.fights++;
     if (won) run.stats.wins++; else run.stats.losses++;
+    if (won && f.clerkClaims > 0) {
+      const old = run.clerksCarbon?.floor === run.act ? run.clerksCarbon.used : 0;
+      run.clerksCarbon = { floor: run.act, used: old + f.clerkClaims };
+      oweCatalog(run, 'clerk', f.clerkClaims);
+    }
     // Your rules' firings over the descent, for the score screen.
     for (const x of summary.fired) if (x.side === 'player') { run.stats.fired = run.stats.fired || {}; run.stats.fired[x.rule] = (run.stats.fired[x.rule] || 0) + x.n; }
     const fx = effects(run);
@@ -3522,7 +3526,7 @@
       const rest = candidates.filter(u => u !== first);
       const second = rest.length ? drillPiece(run, rest) : null;
       const choices = [first, second].filter(Boolean).flatMap(u => teachChoices(run, u).map(q => ({ uid: u.uid, q })));
-      if (!choices.length) return nextCatalogReward(run, pend);
+      if (!choices.length) { owed.clerk = 0; return false; }
       options = [{ kind: 'teach', lane: 'drill', targeted: true, clerkCost: Math.ceil(C.TEACH_PRICE / 2), choices }];
     } else if (kind === 'assassin') {
       options = recruitDraft(run, 'room', 'smugglers');

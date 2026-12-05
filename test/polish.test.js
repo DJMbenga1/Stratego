@@ -7,7 +7,7 @@ const C = require('../js/content.js');
 const E = require('../js/engine.js');
 
 test('narrative coverage preserves event choices, masters and six floors', () => {
-  assert.equal(C.EVENTS.length, 16);
+  assert.equal(C.EVENTS.filter(e => !e.rare).length, 16); assert.equal(C.EVENTS.filter(e => e.rare).length, 2);
   assert.equal(Object.keys(C.BOSSES).length, 12);
   assert.equal(C.ACTS.length, 6);
   for (const e of C.EVENTS) {
