@@ -2269,32 +2269,45 @@
       }
     }
   }
-  // Map-only summaries: full generated rules remain available via the existing ability inspector.
+  // Map-only labels: the complete, live rule is retained verbatim in the inspector.
   function mapRuleLabel(x) {
-    const named = x.match(/^([^:.]{1,48}): /);
-    if (/^Ordeal: sealed/.test(x)) return 'Sealed ordeal';
-    if (/^Ordeal: /.test(x)) return x.slice(8).split('. ')[0];
+    if (/^Ordeal: sealed/i.test(x)) return 'Sealed ordeal';
+    if (/^Ordeal: /.test(x)) return x.slice(8).split('. ')[0].replace(/\.$/, '');
     if (/^Would turn now:/.test(x)) return 'Turncoats preview';
-    if (/^(Awake,|Wakes )/.test(x)) return x.split(':')[0].replace(/^Awake,/, 'Wakes');
+    if (/^Awake since turn/.test(x)) return 'Awakened';
+    if (/^(Awake,|Wakes)/.test(x)) return x.split(':')[0].replace(/^Awake,/, 'Wakes');
     if (/^Asleep:/.test(x)) return 'While asleep';
-    if (/^Its waking costs/.test(x)) return 'Wake: −' + (x.match(/costs you (\d+)/)?.[1] || '?') + ' sanity';
-    if (/^Take its Volume by turn/.test(x)) return 'Deadline: turn ' + x.match(/turn (\d+)/)[1];
-    if (/^Every \d+\w* turn/.test(x)) return (/comes back/.test(x) ? 'Resurrection' : /swap places/.test(x) ? 'Shuffle' : 'Reveal') + ' · ' + x.match(/Every (\d+\w*) turn/)[1] + ' turn';
+    if (/^Its waking costs/.test(x)) return 'Sanity cost of waking';
+    if (/^Take its Volume by turn/.test(x)) return 'Turn ' + (x.match(/turn (\d+)/)?.[1] || '') + ' deadline';
+    const periodic = x.match(/^Every (\d+\w*) turn/);
+    if (periodic) {
+      const effect = /comes back/.test(x) ? 'Resurrection' : /swap places/.test(x) ? 'Shuffle' : /lamp/.test(x) ? 'Lamp reveal' : /moved last/.test(x) ? 'Last mover revealed' : 'Reveal';
+      return effect + ' · ' + periodic[1] + ' turn';
+    }
     if (/^Its Volume starts/.test(x)) return 'Guarded Volume';
     if (/^Its host copies/.test(x)) return 'Mirror army';
     if (/^Each time you lose sanity/.test(x)) return 'Grief reveals';
-    if (/^If your piece wins ties too/.test(x)) return 'Tie interaction';
-    if (/win[s]? (every )?tied fight/.test(x) && !named) return /beside/.test(x) ? 'Formation ties' : 'Wins ties';
-    if (/tunnel under/.test(x)) return 'Tunneling';
-    if (/draws? back|draw back/.test(x) && !named) return 'Withdrawal';
+    if (/teaches it one of your pieces/.test(x)) return 'Relics feed grief';
+    if (/^If your piece wins ties too/.test(x)) return 'Mutual ties';
+    if (/^It wins every tied fight/.test(x)) return 'Wins ties';
     if (/^No 1 of yours/.test(x)) return 'Protected highest rank';
+    if (/^Its pieces win tied fights/.test(x)) return 'Formation';
+    if (/win tied fights when they attack beside/.test(x)) return 'Pack tactics';
+    if (/^Its .*win tied fights\./.test(x)) return 'Elite ties';
+    if (/tunnel under/.test(x)) return 'Tunneling';
+    if (/^Its .*destroy your .*when they attack first/.test(x)) return 'Assassin advantage';
+    if (/^Its disguises past/.test(x)) return 'Disguise cost';
     if (/^It starts the fight knowing/.test(x)) return 'Two known faces';
+    const named = x.match(/^([^:.]{1,48}): /);
     if (named) return named[1];
-    const first = x.split('. ')[0];
-    return first.length <= 55 ? first.replace(/\.$/, '') : first.split(/[,;]/)[0].split(' ').slice(0, 7).join(' ') + '…';
+    if (/draws? back|draw back/.test(x)) return 'Withdrawal';
+    // Bargains carry a name followed by a period; use the actual name, including stacked versions.
+    for (const b of Object.values(C.BARGAINS || {})) if (x.startsWith(b.name)) return b.name;
+    // Unknown rules remain readable instead of being cut off in the middle of a thought.
+    return x.replace(/\.$/, '');
   }
   function mapRuleChip(label, detail, icon) {
-    return '<li class="map-rule-chip">' + (icon ? '<span class="rep-icon">' + spr(icon, '', '◆') + '</span>' : '') + abilityWord(label, detail) + '</li>';
+    return '<li class="map-rule-chip">' + (icon ? '<span class="map-rule-icon" aria-hidden="true">' + spr(icon, '', '◆') + '</span>' : '') + abilityWord(label, detail, 'map-rule-key') + '</li>';
   }
   function mapFloorRules(act) {
     const labels = {1:['Shelving · 3 layouts'],2:['Presses','Trap-clearing hounds'],3:['Flooded aisles · 1 Eye','Higher reveal cost','Eye stare'],4:['Salt galleries · 2 Eyes','Eye stare'],5:['Machinery · 2 Eyes','Turn 35: reveal all','Higher reveal cost','Eye stare'],6:['3 Eyes','Turn 35: reveal all','Eye stare']};
@@ -2345,12 +2358,12 @@
           <p class="unit-lore master-lore">${esc(boss.lore || '')}</p>
           <details class="floor-history"><summary>About this floor</summary><p class="unit-lore floor-lore">${esc(A.intro)}</p></details>
           <details class="master-rules" open><summary>Master &amp; floor rules</summary>
-            <div class="map-rule-heading">Master</div><ul class="rules map-rule-chips">${(() => { const ords = Run.masterPlan(run, run.act).ordeals; return Run.masterRules(run, run.act).map(x => {
+            <div class="map-rule-heading">Master</div><ul class="map-rule-chips">${(() => { const ords = Run.masterPlan(run, run.act).ordeals; return Run.masterRules(run, run.act).map(x => {
               const o = /^Ordeal: /.test(x) && ords.find(k => !k.sealed && x.indexOf(C.ORDEALS[k.id].name + '.') === 8);
               return mapRuleChip(mapRuleLabel(x), x, o ? C.ORDEALS[o.id].icon : /^Ordeal: sealed/.test(x) ? 'o_sealed' : null);
             }).join(''); })()}</ul>
-            <div class="map-rule-heading">Floor</div><ul class="rules map-rule-chips">${mapFloorRules(run.act)}</ul>
-            ${Run.terrorsHeld(run).length ? '<div class="map-rule-heading">Terrors</div><ul class="rules map-rule-chips">' + Run.terrorsHeld(run).map(t => mapRuleChip(t.name, t.line)).join('') + '</ul>' : ''}
+            <div class="map-rule-heading">Floor</div><ul class="map-rule-chips">${mapFloorRules(run.act)}</ul>
+            ${Run.terrorsHeld(run).length ? '<div class="map-rule-heading">Terrors</div><ul class="map-rule-chips">' + Run.terrorsHeld(run).map(t => mapRuleChip(t.name, t.line)).join('') + '</ul>' : ''}
           </details>
         </section>
         ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}

@@ -1897,9 +1897,15 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .watch-chalk-mark { position:absolute; inset:auto 3px 2px auto; color:#f0d9a0; font-size:16px; line-height:1; pointer-events:none; z-index:3; }
 .relic-rank-mark { color:#f0d9a0; font-size:10px; font-weight:bold; }
 
-/* Compact map rules: full descriptions are available through ability inspection. */
-.map-rule-heading { color:var(--muted); font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin:9px 0 4px; }
-.master-rules .map-rule-chips { display:flex; flex-wrap:wrap; align-items:center; gap:5px; list-style:none; margin:0; padding:0; }
-.master-rules .map-rule-chip { display:inline-flex; align-items:center; gap:3px; margin:0; padding:0; min-width:0; max-width:100%; }
-.map-rule-chip .ability-key { white-space:normal; text-align:left; line-height:1.2; }
-.map-rule-chip .rep-icon .spr { width:20px; height:20px; }
+/* Map rule index: independent of the prose-list bullets and unit quirk plaques. */
+.master-rules { margin-top: 8px; min-width: 0; }
+.master-rules > summary { color: var(--brass-l); line-height: 1.35; }
+.map-rule-heading { color: var(--muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 10px 0 5px; }
+.master-rules .map-rule-chips { display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px; list-style: none; margin: 0; padding: 0; min-width: 0; }
+.master-rules .map-rule-chip { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 3px 6px; min-width: 0; max-width: 100%; box-sizing: border-box; border: 1px solid #65584d; background: #27242b; }
+.master-rules .map-rule-chip::before { content: none; display: none; }
+.master-rules .map-rule-chip .map-rule-key { display: block; min-width: 0; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: #e4d8c1; font-size: 14px; line-height: 1.3; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.master-rules .map-rule-chip:hover, .master-rules .map-rule-chip:focus-within { border-color: var(--brass-l); background: #39302c; }
+.master-rules .map-rule-key:hover { color: var(--brass-l); }
+.master-rules .map-rule-icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; }
+.master-rules .map-rule-icon .spr { position: static; transform: none; width: 18px; height: 18px; }
