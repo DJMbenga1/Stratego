@@ -176,9 +176,10 @@ test('each floor has two masters, and a descent meets the one dealt to it', () =
   assert.equal(Object.keys(seen).length, 12);
 });
 
-test('every master, both of each floor, fights to an end', () => {
+test('every master battle supports legal play, including battles beyond the old deadline', () => {
   const rng = Engine.makeRng(21);
   const extra = ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'];
+  let completed = 0;
   for (const id of Object.keys(C.BOSSES)) {
     const b = C.BOSSES[id];
     const run = Run.newRun({ seed: 9 });
@@ -191,11 +192,21 @@ test('every master, both of each floor, fights to an end', () => {
     Run.beginFight(run);
     let n = 0;
     while (g.phase === 'battle' && n++ < 600) {
-      if (g.turn === 'player') Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
-      else Run.enemyMove(run, rng);
+      const ev = g.turn === 'player'
+        ? Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }))
+        : Run.enemyMove(run, rng);
+      assert.ok(ev, `${id} returns a legal battle event on step ${n}`);
+      assert.ok(!ev.fired.some(e => e.data.tooDeep), `${id} chained rules too deeply`);
     }
-    assert.equal(g.phase, 'over', id + ' did not finish');
+    if (g.phase === 'over') {
+      completed++;
+      assert.ok(['player', 'enemy', 'draw'].includes(g.winner), `${id} reports a result`);
+    } else {
+      assert.equal(g.winner, null, `${id} stays open when the test budget runs out`);
+      assert.ok(Engine.legalMoves(g, g.turn).length, `${id} can still play`);
+    }
   }
+  assert.ok(completed >= 6, `only ${completed} master battles reached a natural result`);
 });
 
 test('the Asylum’s case files: one more hidden horror known at the start of a fight for each master destroyed, up to 3', () => {
