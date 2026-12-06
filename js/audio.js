@@ -1,5 +1,6 @@
 /* None of Us May Wake: tiny WebAudio synth for sound effects, plus a quiet loop on the title screen.
- * FD.Audio.play(name); FD.Audio.muted = true|false; FD.Audio.setMenu(true|false). Starts on the first user gesture. */
+ * FD.Audio.play(name, opt); FD.Audio.muted = true|false; FD.Audio.setMenu(true|false). Starts on the first user gesture.
+ * No audio files but the title loop: every effect is made here. At most three effects ring at once. */
 (function (root) {
   'use strict';
   const FD = root.FD = root.FD || {};
@@ -65,7 +66,61 @@
     defeat: () => { [330, 294, 262, 196].forEach((f, i) => tone(f, 0.4, { vol: 0.25, delay: i * 0.16, type: 'sawtooth' })); },
     coin: () => { tone(988, 0.06, { vol: 0.2 }); tone(1319, 0.12, { vol: 0.2, delay: 0.05 }); },
     shuffle: () => { for (let i = 0; i < 6; i++) tone(200 + Math.random() * 300, 0.1, { type: 'sawtooth', vol: 0.12, delay: i * 0.06 }); },
+
+    /* Gratification (js/ui.js, "Gratification"): what happened on the board, said in a breath. Quieter than the sounds
+     * above; each under 0.6 s but the master's fall and the fight's end. Played only from events the player saw. */
+    // A lower rank beats a higher one, or a trap decides a clash: a brass stab that rises.
+    upset: () => { tone(330, 0.08, { vol: 0.12 }); tone(494, 0.16, { type: 'triangle', vol: 0.16, delay: 0.07, to: 554 }); },
+    // The fight's first fall: a bright pluck when a horror falls first, a dull knock when one of yours does.
+    'blood-yours': () => { tone(587, 0.06, { vol: 0.1 }); tone(880, 0.2, { type: 'triangle', vol: 0.14, delay: 0.05 }); },
+    'blood-theirs': () => { tone(196, 0.24, { type: 'triangle', vol: 0.18, to: 147 }); noise(0.12, { cut: 450, vol: 0.1 }); },
+    // A supported attack: two voices together, a fifth apart.
+    support: () => { tone(392, 0.16, { type: 'triangle', vol: 0.12 }); tone(587, 0.2, { type: 'triangle', vol: 0.1, delay: 0.04 }); },
+    // A probe's answer: two soft knocks on wood (the same whatever it answers).
+    probe: () => { tone(880, 0.04, { type: 'sine', vol: 0.12 }); tone(660, 0.07, { type: 'sine', vol: 0.1, delay: 0.09 }); },
+    // A tactical swap: two cards slid past each other.
+    swap: () => { noise(0.05, { cut: 1800, vol: 0.1 }); noise(0.06, { cut: 2400, vol: 0.09, delay: 0.08 }); tone(330, 0.05, { type: 'triangle', vol: 0.06, delay: 0.04 }); },
+    // A decline: a soft step down.
+    decline: () => { tone(440, 0.08, { type: 'triangle', vol: 0.1 }); tone(330, 0.14, { type: 'triangle', vol: 0.1, delay: 0.07 }); },
+    // Pressure: the archive's clock strikes once at the warning, twice at the first group, three times at the second,
+    // and a low chord when both books are shown.
+    'pressure-1': () => { tone(196, 0.22, { type: 'triangle', vol: 0.14 }); },
+    'pressure-2': () => { for (let i = 0; i < 2; i++) tone(185, 0.18, { type: 'triangle', vol: 0.14, delay: i * 0.15 }); },
+    'pressure-3': () => { for (let i = 0; i < 3; i++) tone(175, 0.15, { type: 'triangle', vol: 0.15, delay: i * 0.13 }); },
+    'pressure-4': () => { tone(131, 0.5, { type: 'sawtooth', vol: 0.07 }); tone(139, 0.5, { type: 'sawtooth', vol: 0.06 }); tone(196, 0.45, { type: 'triangle', vol: 0.1, delay: 0.04 }); },
+    // The Forbidden Manuscript read: a page turns, and a chime that does not quite agree with itself.
+    manuscript: () => { noise(0.08, { cut: 3000, vol: 0.07 }); tone(659, 0.4, { type: 'sine', vol: 0.09, delay: 0.05 }); tone(698, 0.38, { type: 'sine', vol: 0.07, delay: 0.07 }); },
+    // The Shifting Shelves: wood dragged over stone.
+    shelves: () => { noise(0.3, { cut: 350, vol: 0.16 }); tone(98, 0.3, { type: 'sawtooth', vol: 0.05, to: 82 }); },
+    // A Breach arrival: a short brass call for yours, a low warning for theirs.
+    'breach-yours': () => { tone(392, 0.12, { type: 'sawtooth', vol: 0.07 }); tone(523, 0.22, { type: 'sawtooth', vol: 0.07, delay: 0.1 }); },
+    'breach-theirs': () => { tone(233, 0.32, { type: 'sawtooth', vol: 0.07, to: 220 }); tone(247, 0.32, { type: 'sawtooth', vol: 0.05 }); },
+    // The Breaking near: something cracks.
+    'breaking-near': () => { noise(0.05, { cut: 2600, vol: 0.12 }); noise(0.05, { cut: 2200, vol: 0.1, delay: 0.09 }); tone(147, 0.26, { type: 'triangle', vol: 0.12, to: 110, delay: 0.05 }); },
+    // A combo: a bell that rises with the count (two semitones a step), as high as an ear still finds pleasant.
+    combo: o => {
+      const n = Math.max(2, (o && o.n) || 2), f = Math.min(1568, 523 * Math.pow(2, (n - 2) / 6));
+      tone(f, 0.12, { type: 'triangle', vol: 0.12 }); tone(f * 1.5, 0.2, { type: 'triangle', vol: 0.08, delay: 0.06 });
+    },
+    // A master's fall: a longer fanfare, rising to a held chord.
+    'master-fall': () => {
+      [392, 523, 659, 784].forEach((f, i) => tone(f, 0.16, { type: 'triangle', vol: 0.14, delay: i * 0.09 }));
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.7, { type: 'triangle', vol: 0.09, delay: 0.38 + i * 0.02 }));
+    },
+    // A flawless win: a bright, quick shimmer.
+    flawless: () => { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.18, { type: 'sine', vol: 0.07, delay: i * 0.06 })); },
+    // The fight's end: a heavy book shut.
+    'fight-end': () => { noise(0.09, { cut: 600, vol: 0.22 }); tone(110, 0.22, { type: 'sine', vol: 0.22, to: 65 }); },
   };
+  // How long each sound rings (s), for the voices below; a sound not listed counts as 0.3 s.
+  const LEN = { tick: 0.05, select: 0.07, move: 0.1, reveal: 0.5, win: 0.22, lose: 0.3, trade: 0.35, boom: 0.7, gaze: 0.6, lantern: 0.5,
+    sanity: 0.8, ambush: 0.4, victory: 0.66, defeat: 0.88, coin: 0.17, shuffle: 0.4,
+    upset: 0.23, 'blood-yours': 0.25, 'blood-theirs': 0.24, support: 0.24, probe: 0.16, swap: 0.14, decline: 0.21,
+    'pressure-1': 0.22, 'pressure-2': 0.33, 'pressure-3': 0.41, 'pressure-4': 0.5, manuscript: 0.45, shelves: 0.3,
+    'breach-yours': 0.32, 'breach-theirs': 0.32, 'breaking-near': 0.31, combo: 0.26, 'master-fall': 1.15, flawless: 0.36, 'fight-end': 0.22 };
+  // Never more than three sounds at once: a fourth is dropped, and one already ringing is not started again (merged).
+  const VOICES = 3;
+  let voices = [];
 
   function menuEl() {
     if (menuTrack) return menuTrack;
@@ -95,11 +150,20 @@
   FD.Audio = {
     muted: false,
     menuOn: false,
-    play(name) {
-      if (this.muted || !SOUNDS[name]) return;
-      if (!ensure()) return;
-      try { SOUNDS[name](); } catch (e) { /* ignore */ }
+    // opt: what a sound takes (combo: { n }). Returns whether it played.
+    play(name, opt) {
+      if (this.muted || !SOUNDS[name]) return false;
+      if (!ensure()) return false;
+      const now = ctx.currentTime;
+      voices = voices.filter(v => v.end > now);
+      if (voices.length >= VOICES || voices.some(v => v.name === name)) return false;
+      voices.push({ name, end: now + (LEN[name] || 0.3) });
+      try { SOUNDS[name](opt); } catch (e) { /* ignore */ }
+      return true;
     },
+    // The sounds there are, and how long each rings (s): for tests and tools.
+    names: () => Object.keys(SOUNDS),
+    length: name => LEN[name] || 0.3,
     unlock() { ensure(); tryMenu(this); },
     setMenu(on) {
       this.menuOn = !!on;

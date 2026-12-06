@@ -2096,6 +2096,43 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
   border-style: solid; border-width: var(--sk-plq-count-bw); border-image: var(--sk-plq-count);
   animation: callout calc(1300ms * var(--motion)) steps(10) forwards;
 }
+/* ---------- Gratification (js/ui.js): particles, words beside a square, the combo's steps, the end card's accolades ----------
+ * Purely presentational: over the board, never taking a click, gone with a skip and drawn not at all with animation off
+ * or reduced motion. The particles are one canvas, a canvas pixel to a skin pixel (2 CSS px), under the plates, the
+ * words and the end card. */
+.housing > canvas.fx-parts { position: absolute; left: 0; top: 0; z-index: 8; pointer-events: none; image-rendering: pixelated; }
+.housing > canvas.fx-parts.over { z-index: 10; }   /* a master's fall: its pages fall over the end card as it comes */
+/* A word on a catalogue card (js/skin.js grat-card), beside the square: above it, below, or to a side, wherever it covers
+ * neither the chosen soldier's plates nor another word. It pops in, holds and goes in about a second, in steps. */
+.grat-call {
+  position: absolute; z-index: 9; pointer-events: none; white-space: nowrap;
+  left: calc((var(--c) + .5) * 100% / var(--cols)); top: calc(var(--r) * 100% / var(--rows));
+  transform: translate(-50%, -62%); padding: 0 4px;
+  font: 400 16px/14px var(--px); color: #23160a;
+  border-style: solid; border-width: var(--sk-grat-card-bw); border-image: var(--sk-grat-card);
+  animation: grat-call calc(1000ms * var(--motion)) steps(10) forwards;
+}
+.grat-call.rare { border-width: var(--sk-grat-card-brass-bw); border-image: var(--sk-grat-card-brass); font-size: 18px; line-height: 16px; }
+.grat-call.up.l { left: calc(var(--c) * 100% / var(--cols)); transform: translate(0, -62%); }
+.grat-call.up.r { left: calc((var(--c) + 1) * 100% / var(--cols)); transform: translate(-100%, -62%); }
+.grat-call.down { top: calc((var(--r) + 1) * 100% / var(--rows)); transform: translate(-50%, -38%); }
+.grat-call.down.l { left: calc(var(--c) * 100% / var(--cols)); transform: translate(0, -38%); }
+.grat-call.down.r { left: calc((var(--c) + 1) * 100% / var(--cols)); transform: translate(-100%, -38%); }
+.grat-call.side-r { left: calc((var(--c) + 1) * 100% / var(--cols)); top: calc((var(--r) + .5) * 100% / var(--rows)); transform: translate(-12%, -50%); }
+.grat-call.side-l { left: calc(var(--c) * 100% / var(--cols)); top: calc((var(--r) + .5) * 100% / var(--rows)); transform: translate(-88%, -50%); }
+@keyframes grat-call { 0% { opacity: 0; scale: 1.25; } 10% { opacity: 1; scale: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .grat-call, .housing > canvas.fx-parts { display: none; } }
+/* The combo's count grows a step at 3, and again at 4 and more on an amber plaque (js/skin.js plq-combo); a combo of 3
+ * or more rings its squares amber and brass (hl-combo). */
+.housing .combo-chip.c3 { font-size: 20px; line-height: 18px; padding: 0 8px; }
+.housing .combo-chip.c4 { font-size: 24px; line-height: 20px; padding: 0 8px; color: #2a1404; border-width: var(--sk-plq-combo-bw); border-image: var(--sk-plq-combo); }
+.board .hl.combo { border-width: var(--sk-hl-combo-bw); border-image: var(--sk-hl-combo); animation-duration: calc(1200ms * var(--motion)); }
+/* The end card's accolades: at most four short lines under the reason, two to a row, each with a brass pip. */
+.af-accolades { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; text-align: left; }
+.af-accolades li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; line-height: 1.2; color: #e2c8a4; }
+.af-accolades li::before { content: ''; flex: none; width: 10px; height: 10px; background: var(--sk-grat-pip) 0 0 / 10px 10px no-repeat; image-rendering: pixelated; }
+.af-accolades li:only-child { grid-column: 1 / -1; justify-content: center; }
+@media (max-width: 420px) { .af-accolades { grid-template-columns: minmax(0, 1fr); } }
 /* A move queued while the board was not yours: the route's ring where it goes, a little brighter. */
 .cell .route-dot.end.queued { opacity: 1; z-index: 2; }
 /* After a master's fall the end card waits a moment more (ui.endLate), hidden and not taking a click until it shows. */

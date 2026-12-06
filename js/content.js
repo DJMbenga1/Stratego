@@ -3427,6 +3427,31 @@
   };
   const endReason = (reason, winner) => (END_REASONS[reason] ? END_REASONS[reason](winner) : null);
 
+  /* ---------- Combat rules: gratification (js/ui.js, "Gratification") ----------
+   * The short words that show beside a square for a moment, and the end card's accolades: what happened in the fight
+   * worth remembering, in words only (no rating, no advice, no reward). js/ui.js keeps the fight's record of what the
+   * player saw and hands it here: rec = { won, master, objective ('breach' | 'rout' | null), flawless, rounds,
+   * upsets: [{ mine, theirs }] (ranks as said: '2', 'trap'), best (the longest combo), first: { by: 'yours' | 'theirs',
+   * round } }. At most four lines, the rarest first; none when there is nothing to say. */
+  const GRAT_WORDS = {
+    upset: 'Upset', firstBlood: 'First blood', supported: 'Supported', combo: n => `Combo ${n}`,
+    heldLine: 'Held the line', theyBreak: 'They break', masterFelled: 'Master felled', flawless: 'Flawless',
+  };
+  function accoladeLines(rec) {
+    if (!rec) return [];
+    const out = [], rounds = rec.rounds > 0 ? ` in ${rec.rounds} round${rec.rounds === 1 ? '' : 's'}` : '';
+    if (rec.won && rec.master) out.push(`Master felled${rounds}`);
+    if (rec.won && rec.objective === 'breach') out.push(`Won by the Breach${rounds}`);
+    if (rec.won && rec.objective === 'rout') out.push(`Won by the Breaking${rounds}`);
+    if (rec.won && rec.flawless) out.push('Flawless: none of yours fell');
+    const ups = rec.upsets || [];
+    if (ups.length === 1) out.push(ups[0].mine === 'trap' ? `Your trap held their ${ups[0].theirs}` : `An upset: your ${ups[0].mine} over their ${ups[0].theirs}`);
+    else if (ups.length > 1) out.push(`${ups.length} upsets won`);
+    if (rec.best >= 2) out.push(`Longest combo: ${rec.best}`);
+    if (rec.first && rec.first.by) out.push(`First blood: ${rec.first.by === 'yours' ? 'yours' : 'theirs'}${rec.first.round ? `, round ${rec.first.round}` : ''}`);
+    return out.slice(0, 4);
+  }
+
   /* The line the floor card and the Fight rules print: the say of the highest row reached, and a master's own. */
   function aiSay(skill, kind) {
     const say = AI_SKILL[Math.max(0, Math.min(AI_SKILL.length - 1, skill | 0))].say;
@@ -3448,6 +3473,7 @@
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
     TEMPERS, TEMPER_MEMO, TEMPER_MIRROR, MIRROR, TEMPER_PHASE, ANSWER_LINES, temperSay,
     INTENT_CLUES, INTENT_WHERE, clueLine,   // Combat rules: intention clues
+    GRAT_WORDS, accoladeLines,   // Combat rules: gratification
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, ruledLine, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT, END_REASONS, endReason,
   };
 });

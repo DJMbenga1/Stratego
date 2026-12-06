@@ -17,6 +17,8 @@
 <h2>Frames (4×)</h2><div class="row" id="frames"></div>
 <h2>Images (4×)</h2><div class="row" id="images"></div>
 <h2>Frames stretched at 2× (as used)</h2><div class="row" id="demos"></div>
+<h2>Particles (6×, frame by frame; the fight draws them at 2×)</h2><div class="row" id="parts"></div>
+<h2>Callouts and the combo's steps (as used)</h2><div class="row" id="grat"></div>
 <script src="../js/sprites.js"></script>
 <script src="../js/art-icons.js"></script>
 <script src="../js/skin.js"></script>
@@ -38,12 +40,29 @@
     add('images', name, FD.Sprites.url(name), icon.w, icon.h, 4);
   }
   for (const n of ['i_twist', 'i_gear', 'i_rite', 'i_turn']) add('images', n, FD.Sprites.url(n), 16, 16, 4);
-  const sizes = { panel: [260, 140], 'panel-foe': [200, 140], plank: [200, 80], paper: [260, 120], 'ash-paper': [260, 120], 'paper-old': [200, 80], stone: [240, 240], inset: [160, 40], 'btn-brass': [150, 44], 'btn-brass-hover': [150, 44], 'btn-brass-down': [150, 44], 'btn-iron': [120, 44], 'btn-violet': [120, 44], 'btn-blood': [120, 44], 'btn-on': [120, 44], 'btn-off': [120, 44], key: [28, 22], tab: [90, 40], 'tab-on': [90, 40], 'tok-you': [84, 84], 'tok-foe': [84, 84], 'tok-hidden': [84, 84], 'tok-unveiled': [84, 84], 'chip-you': [32, 32], 'chip-hidden': [32, 32], 'plq-you': [26, 24], 'plq-foe': [26, 24], 'plq-count': [24, 16], 'plq-count-eld': [24, 16], 'brk-sel': [84, 84], 'brk-atk': [84, 84], 'brk-good': [84, 84], 'brk-warn': [84, 84], 'hl-rule': [84, 84], 'hl-rare': [84, 84], 'vol-cand': [84, 84], tube: [180, 24], shelf: [180, 12], slot: [200, 40], thumb: [12, 60] };
+  const sizes = { panel: [260, 140], 'panel-foe': [200, 140], plank: [200, 80], paper: [260, 120], 'ash-paper': [260, 120], 'paper-old': [200, 80], stone: [240, 240], inset: [160, 40], 'btn-brass': [150, 44], 'btn-brass-hover': [150, 44], 'btn-brass-down': [150, 44], 'btn-iron': [120, 44], 'btn-violet': [120, 44], 'btn-blood': [120, 44], 'btn-on': [120, 44], 'btn-off': [120, 44], key: [28, 22], tab: [90, 40], 'tab-on': [90, 40], 'tok-you': [84, 84], 'tok-foe': [84, 84], 'tok-hidden': [84, 84], 'tok-unveiled': [84, 84], 'chip-you': [32, 32], 'chip-hidden': [32, 32], 'plq-you': [26, 24], 'plq-foe': [26, 24], 'plq-count': [24, 16], 'plq-count-eld': [24, 16], 'brk-sel': [84, 84], 'brk-atk': [84, 84], 'brk-good': [84, 84], 'brk-warn': [84, 84], 'hl-rule': [84, 84], 'hl-rare': [84, 84], 'hl-combo': [84, 84], 'grat-card': [96, 28], 'grat-card-brass': [132, 34], 'plq-combo': [64, 24], 'vol-cand': [84, 84], tube: [180, 24], shelf: [180, 12], slot: [200, 40], thumb: [12, 60] };
   for (const [k, [w, h]] of Object.entries(sizes)) {
     if (!K.A[k]) continue;
     const d = document.createElement('figure');
     d.innerHTML = `<div class="demo" style="width:${w}px;height:${h}px;border-width:var(--sk-${k}-bw);border-image:var(--sk-${k})"></div><figcaption>${k}</figcaption>`;
     document.getElementById('demos').append(d);
+  }
+  // Gratification (js/ui.js): each particle sheet cut into its frames, at 6x.
+  const frameSize = { 'pt-scrap': 6, 'pt-ink': 4, 'pt-brass': 7, 'pt-dust': 7, 'pt-mote': 5, 'pt-page': 11 };
+  for (const [k, f] of Object.entries(frameSize)) {
+    const g = K.I[k], n = g.w / f, d = document.createElement('figure');
+    d.innerHTML = `<div class="row" style="gap:6px">${Array.from({ length: n }, (_, i) =>
+      `<div style="width:${f * 6}px;height:${f * 6}px;background:url(${K.urls[k]}) ${-i * f * 6}px 0 / ${g.w * 6}px ${g.h * 6}px no-repeat;image-rendering:pixelated;outline:1px dashed #2a2530"></div>`).join('')}</div><figcaption>${k} ${n} frames of ${f}×${f}</figcaption>`;
+    document.getElementById('parts').append(d);
+  }
+  // The words on their catalogue card, and the combo plaque at its three steps.
+  const say = (text, cls, size) => `<span style="display:inline-block;padding:0 4px;font:400 ${size || 16}px/14px monospace;color:#23160a;border-style:solid;border-width:var(--sk-${cls}-bw);border-image:var(--sk-${cls})">${text}</span>`;
+  const plq = (text, cls, size) => `<span style="display:inline-block;padding:0 6px;font:400 ${size}px/${size - 2}px monospace;color:${cls === 'plq-combo' ? '#2a1404' : '#f0d98c'};border-style:solid;border-width:var(--sk-${cls}-bw);border-image:var(--sk-${cls})">${text}</span>`;
+  for (const [html, cap] of [[say('Upset', 'grat-card'), 'grat-card'], [say('First blood', 'grat-card'), 'grat-card'], [say('Master felled', 'grat-card-brass'), 'grat-card-brass'],
+    [plq('Combo 2', 'plq-count', 16), 'Combo 2 (plq-count)'], [plq('Combo 3', 'plq-count', 20), 'Combo 3 (plq-count, a step up)'], [plq('Combo 5', 'plq-combo', 24), 'Combo 4+ (plq-combo)']]) {
+    const d = document.createElement('figure');
+    d.innerHTML = `${html}<figcaption>${cap}</figcaption>`;
+    document.getElementById('grat').append(d);
   }
 </script>
 </body>

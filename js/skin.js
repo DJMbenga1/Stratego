@@ -481,6 +481,27 @@
   }
   A['hl-rule'] = ring([M.brass]);
   A['hl-rare'] = ring([M.violet, M.brass]);
+  // Gratification (js/ui.js): a combo of three or more of your rules in one turn rings its squares twice, amber
+  // outside and brass within; at four and more the count's plaque turns amber (plq-combo).
+  A['hl-combo'] = ring([M.amber, M.brass]);
+  A['plq-combo'] = plaque(M.amber);
+  /* Gratification: the short words beside a square ("Upset", "First blood"...) on a catalogue card: bone paper, a dark
+   * edge, the card's red rule under its top edge, lit from the top left with a hard shadow. Brass-rimmed for the rare
+   * ones (a master felled, a flawless win). */
+  A['grat-card'] = frame({
+    t: 3, r: 2, b: 3, l: 2, e: 4, shadow: 1, fill: M.paper.l,
+    p: {
+      top: [M.paper.o, M.paper.h, M.blood.l], left: [M.paper.o, M.paper.h],
+      bottom: [M.paper.o, M.paper.d, '#bfb18b'], right: [M.paper.o, M.paper.d],
+    },
+  });
+  A['grat-card-brass'] = frame({
+    t: 4, r: 3, b: 4, l: 3, e: 4, shadow: 1, fill: M.paper.l,
+    p: {
+      top: [M.brass.o, M.brass.h, M.brass.l, M.blood.l], left: [M.brass.o, M.brass.h, M.brass.m],
+      bottom: [M.brass.o, M.brass.o, M.brass.d, '#bfb18b'], right: [M.brass.o, M.brass.d, M.brass.m],
+    },
+  });
 
   // Sanity: a glass tube between brass caps.
   A.tube = frame({
@@ -1243,6 +1264,54 @@
   }
   I['spark-rare'] = sparkSheet(M.violet);
   I['spark-legendary'] = sparkSheet(M.amber);
+
+  /* Gratification: the particles over the board (js/ui.js draws them on one canvas, a canvas pixel to a skin pixel).
+   * Each is a row of frames of f x f; the shapes are lit from the top left by shade() and outlined, so they read on the
+   * stone and on the pieces alike. pt-scrap: a scrap of a catalogue card tumbling (a line of ink on it, its back darker);
+   * pt-ink: three flecks of ink, wet at the top left; pt-brass: a brass spark shrinking to a point; pt-dust: a puff of
+   * dust spreading and thinning; pt-mote: a violet mote twinkling; pt-page: a torn page of the horrors' book, ruled,
+   * tumbling. */
+  function partSheet(f, frames, mats, outline) {
+    const g = grid(f * frames.length, f);
+    frames.forEach((rows, i) => {
+      const h = rows.length, w = rows[0].length, edge = '.'.repeat(w + 2);
+      // A blank pixel all round, so shade() outlines the shape on every side.
+      const padded = [edge, ...rows.map(r => '.' + r + '.'), edge];
+      shade(g, padded, mats, i * f + Math.floor((f - w) / 2) - 1, Math.floor((f - h) / 2) - 1, outline === false ? { outline: false } : undefined);
+    });
+    return g;
+  }
+  // The end card's accolades: a small brass pip before each line.
+  I['grat-pip'] = (() => { const g = grid(5, 5); shade(g, ['.....', '..B..', '.BBB.', '..B..', '.....'], { B: M.brass }, 0, 0); return g; })();
+  const BACK = { o: M.paper.o, d: '#7c6a48', m: '#a08e66', l: '#bfb18b', h: '#cfc19b' };
+  const INK = { o: '#07060b', d: '#0d0a12', m: '#1c1426', l: '#2e2240', h: '#6a5a88' };
+  I['pt-scrap'] = partSheet(6, [
+    ['PPP.', 'PkkP', 'PPPP', '.PP.'],
+    ['.PP', 'PkP', 'PPP', '.P.'],
+    ['PPPP'],
+    ['.BB', 'BBB', 'BB.'],
+  ], { P: M.paper, B: BACK, k: '#5a4a3a' });
+  I['pt-ink'] = partSheet(4, [['KK', 'KK'], ['K'], ['KK', '.K']], { K: INK });
+  I['pt-brass'] = partSheet(7, [
+    ['..B..', '.BBB.', 'BBwBB', '.BBB.', '..B..'],
+    ['.B.', 'BwB', '.B.'],
+    ['B.', '.B'],
+    ['B'],
+  ], { B: M.brass, w: '#fffbe8' });
+  const DUST = { o: '#2a2530', d: '#5c5466', m: '#857b6c', l: '#a39887', h: '#c2b597' };
+  I['pt-dust'] = partSheet(7, [
+    ['.DD.', 'DDDD', '.DD.'],
+    ['.DDD.', 'DDDDD', 'DDDDD', '.DDD.'],
+    ['.D.D.', 'D...D', '.D.D.', 'D...D'],
+    ['D...D', '.....', '..D..'],
+  ], { D: DUST }, false);
+  I['pt-mote'] = partSheet(5, [['V'], ['.V.', 'VhV', '.V.'], ['.V.', 'V.V', '.V.'], ['h']], { V: M.violet, h: M.violet.h });
+  I['pt-page'] = partSheet(11, [
+    ['PPPPPPPP.', 'PkkkkkPPP', 'PPPPPPPPP', 'PkkkkPPPP', 'PPPPPPPPP', 'PkkkkkkPP', 'PPPPPPPPP', 'PkkkPPPP.', 'PPPP.PP..'],
+    ['PPPPP', 'PkkkP', 'PPPPP', 'PkkPP', 'PPPPP', 'PkkkP', 'PPPPP', 'PkPP.', 'PP.P.'],
+    ['PPPPPPPPP'],
+    ['BBBBB', 'BBBBB', 'BBBBB', 'BBBBB', 'BBBBB', 'BBBBB', 'BBBB.', 'BB.B.'],
+  ], { P: M.paper, B: BACK, k: '#7c6a48' });
   // Over a count too large to print (above 999), a one-pixel bar over the digits: "x999 and more". Brass, lit at its left.
   I['count-over'] = (() => {
     const g = grid(12, 1);
@@ -1446,7 +1515,7 @@
   D.i_right = Object.assign({}, D.i_left, { rows: D.i_left.rows.map(r => [...r].reverse().join('')) });
 
   /* ---------- Output ---------- */
-  function toURL(g) {
+  function toCanvas(g) {
     const c = document.createElement('canvas');
     c.width = g.w; c.height = g.h;
     const ctx = c.getContext('2d');
@@ -1455,9 +1524,13 @@
       if (!v) continue;
       ctx.fillStyle = v; ctx.fillRect(x, y, 1, 1);
     }
-    return c.toDataURL('image/png');
+    return c;
   }
+  const toURL = g => toCanvas(g).toDataURL('image/png');
   const urls = {};
+  // An image asset drawn once on a canvas of its own pixels (the particle layer draws its frames from these).
+  const canvases = {};
+  const canvasOf = name => (hasDOM && I[name] ? canvases[name] || (canvases[name] = toCanvas(I[name])) : null);
   function install() {
     if (!hasDOM) return;
     const st = document.documentElement.style;
@@ -1481,5 +1554,5 @@
     }
   }
   install();
-  FD.Skin = { U, M, A, I, urls, grid, shade, frame, toURL, hash };
+  FD.Skin = { U, M, A, I, urls, grid, shade, frame, toURL, toCanvas, canvasOf, hash };
 })(typeof self !== 'undefined' ? self : this);

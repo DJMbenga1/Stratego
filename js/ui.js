@@ -194,6 +194,8 @@
       // Presentation pace: the last event's presentation, the turn's rule count, whether the rest of the presentation
       // is skipped, the horrors your probes felt out, a move queued while the board was not yours, the end card's wait.
       pres: null, paceTurn: null, paceSkip: false, probed: [], queued: null, endLate: 0,
+      // Gratification: the fight's record of what you saw, where a long route just ended, the end card's accolades.
+      grat: null, routeDone: null, accolades: null,
     };
   }
 
@@ -937,7 +939,7 @@
     const g = game(), path = p && routePath(g, p, r, c);
     if (!path) return false;
     const look = routeLook(g, p);
-    ui.route = { id: p.id, path, at: [p.r, p.c], foes: look.foes, attack: !!look.attack, acts: look.acts || [], extra: look.extra, field: look.field, cands: candMap(g) };
+    ui.route = { id: p.id, path, at: [p.r, p.c], foes: look.foes, attack: !!look.attack, acts: look.acts || [], extra: look.extra, field: look.field, cands: candMap(g), len: path.length };
     SND.play('tick');
     return true;
   }
@@ -970,7 +972,10 @@
     const p = byId(rt.id), stop = why => { ui.route = null; return why; };
     if (!p || !p.alive || p.owner !== 'player' || g.phase !== 'battle') return stop('');
     if (p.r !== rt.at[0] || p.c !== rt.at[1]) return stop('');   // moved by any other command, or swapped
-    if (stepped && !rt.path.length) return stop('');               // it has arrived
+    if (stepped && !rt.path.length) {                               // it has arrived
+      if ((rt.len || 0) >= 3) ui.routeDone = { r: p.r, c: p.c };    // Gratification: dust where a long route ends
+      return stop('');
+    }
     const name = nm('player', p.type);
     if (ev.woke) return stop(`Your ${name}’s route stops: the master wakes.`);
     if (g.pieces.some(q => q.revealed && !before.revealed.has(q.id))) return stop(`Your ${name}’s route stops: a piece is revealed.`);
@@ -1505,7 +1510,7 @@
     const g = game(), found = p && pursuitPath(g, p, book);
     if (!found || !found.path.length) return false;
     const look = routeLook(g, p);
-    ui.route = { id: p.id, path: found.path, at: [p.r, p.c], foes: look.foes, attack: !!look.attack, acts: look.acts || [], extra: look.extra, field: look.field, cands: candMap(g), guard: found.guard };
+    ui.route = { id: p.id, path: found.path, at: [p.r, p.c], foes: look.foes, attack: !!look.attack, acts: look.acts || [], extra: look.extra, field: look.field, cands: candMap(g), guard: found.guard, len: found.path.length };
     SND.play('tick');
     return true;
   }
@@ -1683,7 +1688,7 @@
     const g = game();
     // turn: whose turn it was, and which of theirs (a turn's later actions add to its report, its trails stay drawn).
     return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)),
-      turn: g.phase === 'battle' ? `${g.turn}:${(g.moves && g.moves[g.turn]) || 0}:${g.turnCount || 0}` : null,
+      turn: g.phase === 'battle' ? `${g.turn}:${(g.moves && g.moves[g.turn]) || 0}:${g.turnCount || 0}` : null, round: g.turnCount || 0,
       // Interaction: what each hidden horror could be before the event (your view), for the callouts.
       cands: g.phase === 'battle' && deduceMode() !== 'off' ? candMap(g) : null };
   }
@@ -1773,7 +1778,7 @@
    * both ranks), never a hidden kind, and it never writes to the game. While the board is not yours, a click or a key
    * skips the rest of the turn's presentation (skipPresentation): every event is still told, in the same order. */
   const PACE = { quiet: 60, foeQuiet: 80, quietMax: 100, attack: 150, reveal: 230, upset: 360, combo: 420, master: 800, masterScene: 500,
-    light: 900, rareLight: 1500, chip: 1300 };
+    light: 900, rareLight: 1500, chip: 1300, comboLight: 1200 };
   const presK = () => (ui.paceSkip ? 0 : animK());
   const paceRank = t => (INFO[t] && INFO[t].mover ? INFO[t].rank : 0);
   // What the rest of the last event's presentation needs (ms from now).
@@ -1814,14 +1819,17 @@
     const a = ev.attack, won = !!(a && ev.side === 'player' && (a.result === 'attacker' || a.result === 'capture'));
     const rare = fell ? 'master' : won && (a.by || []).indexOf('support') >= 0 && paceRank(ev.type) < paceRank(a.defType) ? 'support'
       : won && g.phase === 'over' && g.winner === 'player' && probed.indexOf(a.defenderId) >= 0 ? 'probe' : null;
-    return { tier, ms: tier === 'quiet' ? slide || PACE.quiet : PACE[tier], slide, k: presK(), acts, mine: T.mine, rare, at: performance.now() };
+    const pres = { tier, ms: tier === 'quiet' ? slide || PACE.quiet : PACE[tier], slide, k: presK(), acts, mine: T.mine, rare, at: performance.now() };
+    pres.grat = gratNote(ev, before, pres);   // Gratification: what the event gives to see and hear, and the fight's record
+    return pres;
   }
 
   /* Highlights: the squares the event's rules acted on light for a moment (a brass ring, js/skin.js hl-rule), a rare
    * moment more strongly (violet and brass, hl-rare; a master's fall rings the whole board), and two or more of your
    * rules in one turn put a small count on the board. Over the board, never taking a click; skipped with the rest. */
   function clearLights() {
-    document.querySelectorAll('.board .hl, .housing .combo-chip').forEach(el => el.remove());
+    document.querySelectorAll('.board .hl, .housing .combo-chip, .housing .grat-call').forEach(el => el.remove());
+    clearParticles();   // Gratification: the particles go with the rest
   }
   function paceLights(ev, pres) {
     const board = $('.board'), g = game();
@@ -1847,13 +1855,16 @@
       board.append(el);
       setTimeout(() => el.remove(), life * pres.k);
     };
-    for (const [key, x] of spots) put('hl' + (x.rare ? ' rare' : ''), key, `--r:${x.r};--c:${x.c}`, x.rare ? PACE.rareLight : PACE.light);
+    // Gratification: a combo of three or more of your rules rings its squares more strongly (hl-combo), a little longer.
+    const mine3 = pres.mine >= 3 && pres.acts.some(e => e.side === 'player');
+    for (const [key, x] of spots) put('hl' + (x.rare ? ' rare' : mine3 ? ' combo' : ''), key, `--r:${x.r};--c:${x.c}`, x.rare ? PACE.rareLight : mine3 ? PACE.comboLight : PACE.light);
     if (pres.rare === 'master') put('hl rare all', 'all', '', PACE.rareLight);
     const housing = $('.housing');
     if (housing && pres.mine >= 2 && pres.acts.some(e => e.side === 'player')) {
       housing.querySelector('.combo-chip')?.remove();
       const chip = document.createElement('span');
-      chip.className = 'combo-chip'; chip.setAttribute('aria-hidden', 'true');
+      // Gratification: the plaque grows a step at 3, and again (amber) at 4 and more.
+      chip.className = 'combo-chip' + (pres.mine >= 4 ? ' c4' : pres.mine >= 3 ? ' c3' : ''); chip.setAttribute('aria-hidden', 'true');
       chip.textContent = `Combo ${pres.mine}`;
       housing.append(chip);
       setTimeout(() => chip.remove(), PACE.chip * pres.k);
@@ -1924,6 +1935,298 @@
     const pres = ui.pres = presOf(ev, before);
     render();
     paceLights(ev, pres);
+    gratTell(ev, pres);
+  }
+
+  /* ---------- Gratification (owner, 6 Dec 2026) ----------
+   * More to feel in every fight, on top of the presentation pace above, purely presentational, quick and skippable:
+   * - particles over the board (one canvas, a canvas pixel to a skin pixel; sprites in js/skin.js pt-*): paper scraps
+   *   and ink where a piece falls, brass sparks for your win over a higher rank, dust at the end of a long route, violet
+   *   motes on a piece a rule shows, torn pages for the horrors' book taken, more for a master's fall; as many and as
+   *   long as the event's tier says (PACE's tiers);
+   * - short sounds (js/audio.js) for an upset, the first blood (yours or theirs), a supported attack, a probe's answer,
+   *   a tactical swap, a decline, each pressure stage, the Manuscript read, the Shelves shifting, a Breach arrival, the
+   *   Breaking near, a combo (rising with its count), a master's fall, a flawless win and the fight's end;
+   * - a word beside the square on a catalogue card (C.GRAT_WORDS: Upset, First blood, Supported, Combo n, Held the
+   *   line, They break, Master felled, Flawless), one a square, never over the chosen soldier's plates, never taking a
+   *   click; none for routine events;
+   * - the combo's count plaque a step larger at 3 and again at 4 and more, its squares ringed more strongly;
+   * - the end card's accolades (C.accoladeLines): at most four lines of what happened worth remembering.
+   * Everything is read from what you saw: the clash (both ranks are shown), the falls (a fallen piece lies face up),
+   * Engine.firedFor(ev, 'player') and the fight's public end; the fight's record (ui.grat) keeps only that. Nothing
+   * here writes to the game. The particles and the words follow the Animations setting (fewer and shorter at Quick,
+   * none at Off or with reduced motion) and go with a skip; the sounds follow the Sound setting. */
+  // A tier's [count, life] factors for the particles.
+  const GRAT_TIER = { quiet: [.5, .8], attack: [.7, .85], reveal: [.85, .9], upset: [1.1, 1], combo: [1.25, 1.05], master: [1.8, 1.3] };
+  const GRAT = { call: 1000, hold: 450 };   // a word's life, the end card's wait after a win's last word (ms, full speed)
+  const rankSaid = t => (INFO[t] && INFO[t].mover ? String(INFO[t].rank) : t === 'mine' ? 'trap' : t === 'banner' ? 'book' : '?');
+  // Who an upset favoured: a lower rank beat (or took down with it) a higher one, or a trap decided the clash.
+  // Draw-backs and stitches are no upset here: nothing falls.
+  function upsetSide(ev) {
+    const a = ev.attack;
+    if (!a || !ev.type) return null;
+    const side = ev.side, them = side === 'player' ? 'enemy' : 'player', r = a.result;
+    if (a.defType === 'mine') return r === 'defender' || r === 'both' ? them : null;
+    const A = paceRank(ev.type), D = paceRank(a.defType);
+    if (!A || !D) return null;
+    if (r === 'attacker') return A < D ? side : null;
+    if (r === 'defender') return D < A ? them : null;
+    if (r === 'both') return A < D ? side : D < A ? them : null;
+    return null;
+  }
+  const upsetWords = ev => ({ mine: rankSaid(ev.side === 'player' ? ev.type : ev.attack.defType), theirs: rankSaid(ev.side === 'player' ? ev.attack.defType : ev.type) });
+  // The fight's record of what you saw (first blood, your upsets, your longest combo, whether one of yours fell), kept
+  // with its game. A fight opened part-way (a reload) reads the start again from the game's own record of its clashes,
+  // all but the clash being told now (ev: its entry holds the same attack); a combo from before is not kept.
+  function gratRec(g, ev) {
+    if (ui.grat && ui.grat.game === g) return ui.grat;
+    const R = ui.grat = { game: g, first: null, upsets: [], best: 0, fell: false };
+    for (const h of g.history || []) {
+      const a = h.attack;
+      if (!a || (ev && a === ev.attack)) continue;
+      const them = h.side === 'player' ? 'enemy' : 'player', at = byId(h.pieceId), told = { side: h.side, type: at && at.type, attack: a };
+      const fell = a.result === 'attacker' ? [them] : a.result === 'defender' ? [h.side] : a.result === 'both' ? [h.side, them] : [];
+      if (!R.first && fell.length) R.first = { by: (fell.length === 1 ? fell[0] === 'enemy' : h.side === 'player') ? 'yours' : 'theirs', round: null };
+      if (fell.indexOf('player') >= 0) R.fell = true;
+      if (upsetSide(told) === 'player') R.upsets.push(upsetWords(told));
+    }
+    return R;
+  }
+  // What one event gives (worked out as it is played, before its scene, so the end card's wait can know it).
+  function gratNote(ev, before, pres) {
+    const g = game();
+    if (!g || !ev || !before || !before.alive || inLineup()) return null;
+    const R = gratRec(g, ev), a = ev.attack, round = before.round || g.turnCount || 0;
+    // The falls: pieces standing before the event and fallen now, where they fell (a clash's on its square). A book
+    // taken ends the fight: it is no first blood, and no fall of a soldier.
+    const falls = g.pieces.filter(p => before.alive.has(p.id) && !p.alive).map(p => ({ id: p.id, side: p.owner, book: p.type === 'banner',
+      at: a && ev.to && (p.id === ev.pieceId || p.id === a.defenderId) ? ev.to : p.r >= 0 ? [p.r, p.c] : null }));
+    const blood = falls.filter(x => !x.book);
+    let first = null;
+    if (!R.first && blood.length) {
+      const theirs = blood.some(x => x.side === 'enemy'), mine = blood.some(x => x.side === 'player');
+      first = (theirs && mine ? ev.side === 'player' : theirs) ? 'yours' : 'theirs';
+      R.first = { by: first, round };
+    }
+    if (blood.some(x => x.side === 'player')) R.fell = true;
+    const upset = upsetSide(ev);
+    if (upset === 'player') R.upsets.push(upsetWords(ev));
+    const combo = pres.mine >= 2 && pres.acts.some(e => e.side === 'player') ? pres.mine : 0;
+    if (combo > R.best) R.best = combo;
+    // Shown by a rule: newly face up, not the two a clash shows.
+    const inClash = a ? [ev.pieceId, a.defenderId] : [];
+    const shown = g.pieces.filter(p => p.alive && p.revealed && p.r >= 0 && !before.revealed.has(p.id) && inClash.indexOf(p.id) < 0).map(p => p.id);
+    const won = g.phase === 'over' && g.winner === 'player';
+    const G = { falls, first, upset, combo, shown, won, fired: Engine.firedFor(ev, 'player'),
+      supported: a && (a.by || []).indexOf('support') >= 0 ? ev.side : null,
+      master: pres.tier === 'master', took: !!(a && a.result === 'capture' && ev.side === 'player'), flawless: won && !R.fell };
+    G.calls = gratCalls(ev, G, g, pres);
+    return G;
+  }
+  // The words for an event: { r, c, text, pri, rare }, the rarest one a square.
+  function gratCalls(ev, G, g, pres) {
+    const W = C.GRAT_WORDS, out = [];
+    const fallAt = (G.falls.find(x => x.at) || {}).at;
+    const at = ev.to || fallAt || [Math.floor(g.rows / 2), Math.floor(g.cols / 2)];
+    const add = (sq, text, pri, rare) => { if (sq && Engine.inBounds(g, sq[0], sq[1])) out.push({ r: sq[0], c: sq[1], text, pri, rare: !!rare }); };
+    if (G.master) add(at, W.masterFelled, 9, true);
+    for (const e of G.fired) {
+      const d = e.data || {};
+      if (e.rule === 'rout' && d.kind === 'routWin' && d.side === 'enemy') add(at, W.theyBreak, 8);
+      if (e.rule === 'breach' && d.kind === 'breach' && d.side === 'player') add([d.r, d.c], W.heldLine, 6);
+    }
+    if (G.flawless) add(at, W.flawless, 7, true);
+    if (G.upset === 'player') add(ev.to, W.upset, 5);
+    if (G.supported === 'player') add(ev.to, W.supported, 4);
+    if (G.combo >= 3) {
+      const mine = pres.acts.find(e => e.side === 'player') || {}, q = mine.ids && mine.ids[0] && byId(mine.ids[0]);
+      add(ev.to || (q && q.alive && q.r >= 0 ? [q.r, q.c] : mine.data && mine.data.at) || at, W.combo(G.combo), 3);
+    }
+    if (G.first === 'yours') add((G.falls.find(x => x.at && !x.book) || {}).at || at, W.firstBlood, 2);
+    const best = new Map();
+    for (const x of out) { const k = x.r + ',' + x.c, was = best.get(k); if (!was || x.pri > was.pri) best.set(k, x); }
+    return [...best.values()];
+  }
+  // A sound of these, asked only with the Sound setting on (js/audio.js keeps three at once).
+  const cheer = (name, opt) => { if (settings.sound && !SND.muted) SND.play(name, opt); };
+  function gratSounds(ev, G) {
+    if (!settings.sound) return;
+    const want = [], add = (name, pri, opt) => want.push({ name, pri, opt });
+    if (G.master) add('master-fall', 10);
+    if (G.upset) add('upset', 9);
+    if (G.first) add(G.first === 'yours' ? 'blood-yours' : 'blood-theirs', 8);
+    if (G.combo >= 2) add('combo', 7, { n: G.combo });
+    for (const e of G.fired) {
+      const d = e.data || {};
+      if (e.rule === 'breach' && d.kind === 'breach') add(d.side === 'player' ? 'breach-yours' : 'breach-theirs', 6);
+      else if (e.rule === 'rout' && d.kind === 'routNear') add('breaking-near', 6);
+      else if (e.rule === 'pressure' && d.kind === 'pressure' && d.stage >= 1 && d.stage <= 4) add('pressure-' + d.stage, 5);
+      else if (d.kind === 'manuscript') add('manuscript', 5);
+      else if (d.kind === 'shelvesShift') add('shelves', 5);
+      else if (e.rule === 'probe' && d.kind === 'probe') add('probe', 3);
+      else if (e.rule === 'swap' && d.kind === 'swap') add('swap', 3);
+      else if (e.rule === 'decline') add('decline', 2);
+    }
+    if (G.supported) add('support', 4);
+    // Three at most for one event, the more telling first, a breath apart and after the clash's own sound.
+    const seen = new Set(), pick = want.sort((x, y) => y.pri - x.pri).filter(w => !seen.has(w.name) && seen.add(w.name)).slice(0, 3);
+    pick.forEach((w, i) => setTimeout(() => cheer(w.name, w.opt), (ev.attack ? 90 : 30) + i * 120));
+  }
+
+  /* The particle layer: one canvas in the board's housing (over the board, under the plates, the words and the end
+   * card), a canvas pixel to a skin pixel (2 CSS px), so each sprite sits on the pixel grid at its own size. A sprite
+   * tumbles through its frames (spin), shrinks or spreads through them over its life (byLife), or keeps one (pick); a
+   * tumbling one blinks out at the end rather than fading. Speeds in skin pixels a millisecond. */
+  const PT = {
+    scrap: { f: 6, n: 4, spin: 90, grav: .00016, drag: .004, sway: .02, life: [520, 760], speed: [.07, .14], up: .05 },
+    ink: { f: 4, n: 3, pick: true, grav: .0006, drag: .002, life: [280, 420], speed: [.09, .18], up: .05 },
+    brass: { f: 7, n: 4, byLife: true, grav: 0, drag: .005, life: [260, 460], speed: [.11, .2], up: 0 },
+    dust: { f: 7, n: 4, byLife: true, grav: -.00002, drag: .006, life: [300, 460], speed: [.012, .035], up: .004, low: true },
+    mote: { f: 5, n: 4, spin: 110, grav: -.00005, drag: .003, sway: .015, life: [560, 820], speed: [.01, .03], up: .015 },
+    page: { f: 11, n: 4, spin: 120, grav: .00012, drag: .0035, sway: .03, life: [760, 1050], speed: [.08, .16], up: .08 },
+  };
+  const FXP = { list: [], raf: 0, last: 0, cv: null, ctx: null };
+  function partCanvas() {
+    const housing = $('.housing');
+    if (!housing) return null;
+    let cv = housing.querySelector(':scope > canvas.fx-parts');
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.className = 'fx-parts'; cv.setAttribute('aria-hidden', 'true'); cv.dataset.live = '0';
+      housing.append(cv);
+    }
+    if (FXP.cv !== cv) { if (FXP.raf) cancelAnimationFrame(FXP.raf); Object.assign(FXP, { cv, ctx: null, list: [], raf: 0 }); }
+    const w = Math.max(1, Math.round(housing.clientWidth / 2)), h = Math.max(1, Math.round(housing.clientHeight / 2));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w * 2 + 'px'; cv.style.height = h * 2 + 'px'; FXP.ctx = null; }
+    return cv;
+  }
+  // n sprites of a kind from the square (r, c): radial, or a fountain (opt.up); opt.life scales their lives, opt.delay
+  // and opt.stagger hold them back, opt.spread scatters where they start.
+  function burst(kind, r, c, n, opt) {
+    opt = opt || {};
+    const P = PT[kind], sheet = FD.Skin && FD.Skin.canvasOf && FD.Skin.canvasOf('pt-' + kind);
+    const cell = $(`.board .cell[data-r="${r}"][data-c="${c}"]`), cv = P && sheet && cell && n > 0 ? partCanvas() : null;
+    if (!cv) return;
+    const cr = cv.getBoundingClientRect(), er = cell.getBoundingClientRect();
+    const x0 = (er.left + er.width / 2 - cr.left) / 2, y0 = (er.top + er.height * (P.low ? .82 : .5) - cr.top) / 2, jit = er.width / 4 * (opt.spread || .6);
+    for (let i = 0; i < n; i++) {
+      const ang = opt.up ? -Math.PI / 2 + (Math.random() - .5) * 2.4 : Math.random() * Math.PI * 2;
+      const sp = P.speed[0] + Math.random() * (P.speed[1] - P.speed[0]);
+      FXP.list.push({ P, sheet, x: x0 + (Math.random() - .5) * jit, y: y0 + (Math.random() - .5) * jit, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - P.up,
+        age: -(opt.delay || 0) - Math.random() * (opt.stagger || 0), life: (P.life[0] + Math.random() * (P.life[1] - P.life[0])) * (opt.life || 1),
+        ph: Math.random() * 7, v: Math.floor(Math.random() * P.n) });
+    }
+    cv.dataset.live = String(FXP.list.length);
+    cv.classList.add('live');
+    if (!FXP.raf) { FXP.last = performance.now(); FXP.raf = requestAnimationFrame(partTick); }
+  }
+  function partTick(now) {
+    const cv = FXP.cv, L = FXP.list;
+    FXP.raf = 0;
+    if (!cv || !cv.isConnected) { L.length = 0; return; }
+    const ctx = FXP.ctx || (FXP.ctx = cv.getContext('2d'));
+    ctx.imageSmoothingEnabled = false;
+    const dt = Math.min(64, Math.max(0, now - FXP.last));
+    FXP.last = now;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (let i = L.length - 1; i >= 0; i--) {
+      const p = L[i], P = p.P;
+      p.age += dt;
+      if (p.age < 0) continue;
+      if (p.age >= p.life) { L.splice(i, 1); continue; }
+      const k = Math.max(0, 1 - P.drag * dt);
+      p.vx *= k; p.vy = p.vy * k + P.grav * dt;
+      p.x += (p.vx + (P.sway ? Math.cos(p.age * .012 + p.ph) * P.sway : 0)) * dt;
+      p.y += p.vy * dt;
+      const t = p.age / p.life;
+      if (!P.byLife && t > .78 && Math.floor(p.age / 45) % 2) continue;   // blinks out
+      const fr = P.pick ? p.v : P.byLife ? Math.min(P.n - 1, Math.floor(t * P.n)) : Math.floor(p.age / P.spin + p.ph) % P.n;
+      ctx.drawImage(p.sheet, fr * P.f, 0, P.f, P.f, Math.round(p.x - P.f / 2), Math.round(p.y - P.f / 2), P.f, P.f);
+    }
+    cv.dataset.live = String(L.length);
+    if (L.length) FXP.raf = requestAnimationFrame(partTick);
+    else { cv.classList.remove('live', 'over'); ctx.clearRect(0, 0, cv.width, cv.height); }
+  }
+  function clearParticles() {
+    if (FXP.raf) cancelAnimationFrame(FXP.raf);
+    FXP.raf = 0; FXP.list.length = 0;
+    const cv = FXP.cv;
+    if (cv) { (FXP.ctx || cv.getContext('2d')).clearRect(0, 0, cv.width, cv.height); cv.dataset.live = '0'; cv.classList.remove('live', 'over'); }
+  }
+  function gratParticles(ev, pres, G) {
+    const g = game(), T = GRAT_TIER[pres.tier] || GRAT_TIER.attack, few = pres.k < 1;
+    const n = base => Math.max(1, Math.round(base * T[0] * (few ? .5 : 1))), life = T[1] * (few ? .75 : 1);
+    for (const x of G.falls) if (x.at) { burst('scrap', x.at[0], x.at[1], n(6), { life, up: true }); burst('ink', x.at[0], x.at[1], n(5), { life }); }
+    if (G.upset === 'player' && ev.to) burst('brass', ev.to[0], ev.to[1], n(10), { life });
+    for (const id of G.shown) { const q = byId(id); if (q && q.r >= 0) burst('mote', q.r, q.c, n(5), { life, up: true, spread: 1 }); }
+    if (G.took && ev.to) burst('page', ev.to[0], ev.to[1], n(6), { life, up: true });
+    if (G.master && g) {
+      // A master's fall: torn pages over the whole board in two waves, and brass at its square; they fall over the end
+      // card as it comes (never taking a click).
+      partCanvas()?.classList.add('over');
+      for (let i = 0, m = n(12); i < m; i++) burst('page', Math.floor(Math.random() * g.rows), Math.floor(Math.random() * g.cols), 1, { life, up: true, delay: (i % 2) * 220, stagger: 120, spread: 1.4 });
+      if (ev.to) burst('brass', ev.to[0], ev.to[1], n(12), { life });
+    }
+    // Dust where a long route ends, as the soldier lands.
+    const rd = ui.routeDone;
+    ui.routeDone = null;
+    if (rd) {
+      const sl = ui.slide, wait = sl ? Math.max(0, (sl.start != null ? sl.start : performance.now()) + sl.duration * .8 - performance.now()) : 0;
+      setTimeout(() => { if (!ui.paceSkip && animK()) burst('dust', rd.r, rd.c, n(8), { life }); }, wait);
+    }
+  }
+
+  /* The words: a catalogue card beside the square, placed where it covers neither the chosen soldier's plates, another
+   * word nor the combo's count (above, below, right, left); where none is free there is no word. One a square: a rarer word replaces
+   * the one there. They fade in about a second (CSS) and never take a click. */
+  const boxesMeet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  function gratCallout(x, life) {
+    const housing = $('.housing'), g = game();
+    if (!housing || !g) return;
+    const key = x.r + ',' + x.c, was = housing.querySelector(`.grat-call[data-at="${key}"]`);
+    if (was) { if (+was.dataset.pri > x.pri) return; was.remove(); }
+    const el = document.createElement('span');
+    el.className = 'grat-call';
+    el.dataset.at = key; el.dataset.pri = String(x.pri);
+    el.setAttribute('aria-hidden', 'true');
+    el.style.setProperty('--r', x.r); el.style.setProperty('--c', x.c);
+    el.textContent = x.text;
+    housing.append(el);
+    const blocks = [...housing.querySelectorAll('.ctx-acts, .callout, .grat-call, .combo-chip')].filter(b => b !== el).map(b => b.getBoundingClientRect());
+    const edge = x.c === 0 ? ' l' : x.c === g.cols - 1 ? ' r' : '';
+    const spots = (x.r === 0 ? ['down', 'up'] : ['up', 'down']).concat(x.c < g.cols - 1 ? ['side-r'] : [], x.c > 0 ? ['side-l'] : []);
+    const spot = spots.find(s => {
+      el.className = `grat-call ${s}${s === 'up' || s === 'down' ? edge : ''}${x.rare ? ' rare' : ''}`;
+      const box = el.getBoundingClientRect();
+      return !blocks.some(b => boxesMeet(box, b));
+    });
+    if (!spot) { el.remove(); return; }
+    setTimeout(() => el.remove(), life);
+  }
+  // A word that a redraw has put under the chosen soldier's plates goes at once.
+  function gratDodge() {
+    const calls = document.querySelectorAll('.housing .grat-call');
+    if (!calls.length) return;
+    const plates = $('.housing .ctx-acts');
+    if (!plates) return;
+    const pb = plates.getBoundingClientRect();
+    calls.forEach(el => { if (boxesMeet(el.getBoundingClientRect(), pb)) el.remove(); });
+  }
+  // As the event is told (after its scene): its sounds, and with the presentation on, its particles and words.
+  function gratTell(ev, pres) {
+    const G = pres && pres.grat;
+    if (!G) return;
+    gratSounds(ev, G);
+    if (!pres.k || pres.skipped || ui.paceSkip || !$('.housing')) { ui.routeDone = null; return; }
+    gratParticles(ev, pres, G);
+    const life = Math.round(GRAT.call * pres.k);
+    for (const x of G.calls) gratCallout(x, life);
+  }
+  // The end card's accolades, from the fight's record.
+  function accoladesOf(g, f) {
+    const R = gratRec(g), won = g.winner === 'player';
+    return C.accoladeLines ? C.accoladeLines({ won, master: won && !!(f && f.boss), objective: won && (g.reason === 'breach' || g.reason === 'rout') ? g.reason : null,
+      flawless: won && !R.fell, rounds: g.turnCount || 0, upsets: R.upsets, best: R.best, first: R.first }) : [];
   }
 
   /* ---------- Presentation audit (docs/COMBAT_LAB.md, "Presentation audit (main game)") ----------
@@ -2054,7 +2357,12 @@
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
     // Presentation pace: a master's fall holds the board a moment (its rare ring) before the end card; a click shows it.
-    if (g.phase === 'over') ui.endLate = pres.tier === 'master' && pres.k && !pres.skipped ? Math.round((scened ? PACE.master - PACE.masterScene : PACE.master) * pres.k) : 0;
+    if (g.phase === 'over') {
+      const masterLate = pres.tier === 'master' && pres.k && !pres.skipped ? (scened ? PACE.master - PACE.masterScene : PACE.master) : 0;
+      // Gratification: a win's last word ("Master felled", "They break", "Flawless") is seen a moment before the card.
+      const wordLate = pres.grat && pres.grat.won && pres.grat.calls.length && pres.k && !pres.skipped ? GRAT.hold : 0;
+      ui.endLate = Math.round(Math.max(masterLate, wordLate) * (pres.k || 0));
+    }
     if (g.phase === 'over') finishFight();
     settleSel();   // Interaction: the kept soldier, chosen again once the board is yours (or parked until it is)
     const sprite = startLongSlide(g, ev);
@@ -2083,6 +2391,7 @@
     if (!sprite) ui.fresh = false;
     showCallouts(before);   // Interaction (Deduction help on): what a hidden horror can be, where it narrowed
     paceLights(ev, pres);   // Presentation pace: the squares its rules acted on, a rare moment, your combo count
+    gratTell(ev, pres);     // Gratification: its sounds, particles and words
   }
 
   // A long, quiet move can use the piece that is already on screen. Let it start before repainting the rails,
@@ -2145,7 +2454,12 @@
       prof, memo: memo ? memo.slice() : null };
     ui.summary = summary;
     ui.showEnd = true;
-    setTimeout(() => SND.play(summary.won ? 'victory' : 'defeat'), 500);
+    // Gratification: the end card's accolades, from the fight's record; the fight's end (a book shut), the fanfare as
+    // before (a master's fall has had its own, longer one), and a flawless win's shimmer.
+    ui.accolades = accoladesOf(g, f);
+    cheer('fight-end');
+    if (!(summary.won && f.boss)) setTimeout(() => SND.play(summary.won ? 'victory' : 'defeat'), 500);
+    if (summary.won && !gratRec(g).fell) setTimeout(() => cheer('flawless'), 950);
     if (run.mode === 'run' && run.screen === 'over') recordRunEnd();
   }
 
@@ -2647,6 +2961,7 @@
     labelTips();
     updateFightStatus();
     refreshTip();
+    gratDodge();   // Gratification: no word stays over the chosen soldier's plates
   }
   function render(persist = true) {
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
@@ -2739,6 +3054,7 @@
     }
     if (!modal && armyFocused && tab === 'army') restoreArmyControl(armyFocused);
     SND.setMenu(page === 'title');
+    if (boardModel) gratDodge();   // Gratification: no word stays over the chosen soldier's plates
   }
   // What the main tab is called on each screen.
   const SCREEN_TAB = { stair: 'Stair', 'pact-stair': 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
@@ -4431,10 +4747,13 @@
       (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics), '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
     const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>' : '';
     const next = !descent ? 'Next fight' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
+    // Gratification: what happened worth remembering (at most four lines, words only), when there is something to say.
+    const acc = ui.accolades || [];
+    const accolades = acc.length ? '<ul class="af-accolades" aria-label="Worth remembering">' + acc.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
     // Presentation pace: after a master's fall the card waits a moment more (ui.endLate ms), so the fall is seen; a click shows it.
     const late = ui.endLate > 0 ? ' late" style="--end-late:' + Math.round(ui.endLate) + 'ms' : '';
     return '<div class="endcard' + late + '"><div class="box endbox aftermath ' + (s.won ? 'win' : 'loss') + '" role="dialog" aria-label="' + esc(t.title) + '">' +
-      '<header class="af-head"><span class="af-kicker">AFTER THE BATTLE</span><h2>' + t.title + '</h2><span class="af-encounter">' + esc(s.name || ui.lastFight.name || '') + ' · ' + (s.turns || g.turnCount || 0) + ' turns</span><p>' + esc(t.reason) + '</p></header>' +
+      '<header class="af-head"><span class="af-kicker">AFTER THE BATTLE</span><h2>' + t.title + '</h2><span class="af-encounter">' + esc(s.name || ui.lastFight.name || '') + ' · ' + (s.turns || g.turnCount || 0) + ' turns</span><p>' + esc(t.reason) + '</p>' + accolades + '</header>' +
       (descent ? '<div class="af-resources">' + resource('silver', 'Silver', 'i_silver', run.silver) + resource('sanity', 'Sanity', 'i_sanity', run.sanity, run.maxSanity) + '</div>' : '') +
       notice + field + progress + details +
       '<footer class="af-footer"><button type="button" class="btn" data-act="continue-fight">' + next + '</button><button type="button" class="btn ghost" data-act="board">Review board</button></footer></div></div>';
@@ -5264,6 +5583,7 @@
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, click one piece and then another, or drag one onto another, to swap them). The piece you choose stays chosen after it moves and through the horrors’ turn. With nothing chosen, an empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. With a piece chosen, an empty square it cannot reach in one move sets a <b>route</b>: <b>Follow route</b> (R) takes one step along it each time you press it, and it stops when anything changes round the piece. The small buttons under a chosen piece are what it can do now. Every action has a button. Arrange opens with this board’s remembered setup; <b>Last setup</b> (Y) and <b>Quick start</b> (Q) bring back this expedition’s last setup on this board, from this descent or an earlier one; <b>Setups</b> (B) keeps arrangements under names of your own, for each expedition and board shape, to choose, rename or delete. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
           <li><b>The horrors’ turn.</b> Their moves and clashes play in a moment, longer when something new or rare happens. A click or a key while they play finishes it at once; nothing is missed, and the line above the board tells all of it. Meanwhile you can point at any piece, and choose one of yours and an empty square: that move, marked with a ring, is made as the board comes back if it still can be. A square a rule acted on lights for a moment. The Animations setting makes it all quicker, or turns it off.</li>
+          <li><b>Effects.</b> The sparks, scraps and short words over the board follow the Animations setting (fewer at Quick, none at Off), and their sounds the Sound setting.</li>
           <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
           <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; F ends the turn, Z declines, O probes, C swaps, R follows a route; Esc cancels. Every button shows its key.</li>
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>

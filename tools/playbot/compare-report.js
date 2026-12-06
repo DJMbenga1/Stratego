@@ -1,7 +1,7 @@
 'use strict';
 /* Summarises tools/playbot/compare.js batches: the combat rules against the classic rules on matched seeds.
  *   node tools/playbot/compare-report.js --descents d.jsonl --fights f.jsonl[,g.jsonl] [--smart s.jsonl]
- *        [--stages f.jsonl,g.jsonl --stage-floors 2,5 --stage-seeds 1,2] [--latest l.jsonl] [--descents-quick q.jsonl]
+ *        [--stages f.jsonl,g.jsonl --stage-floors 2,5 --stage-seeds 1,2] [--latest l.jsonl] [--descents-quick q.jsonl] [--meta m.json]
  *        [--json docs/combat-results/results.json] [--md tables.md]
  * Means by arm, paired deltas (combat less classic) with bootstrap 95% intervals over matched pairs, flags for small
  * samples, by expedition, floor, kind and army stage; the combat rules' firings; the horrors' decision times; descents
@@ -13,7 +13,15 @@ const args = {};
 for (let i = 2; i < process.argv.length; i++) args[process.argv[i].replace(/^--/, '')] = process.argv[++i];
 const read = list => (list ? list.split(',') : []).flatMap(f => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean));
 const errors = [];
-const keep = rows => rows.filter(r => { if (r.error) { errors.push({ key: r.key, error: r.error.split('\n')[0] }); return false; } return true; });
+// Errors are listed, not counted; a job played twice (two pools met in the middle) is counted once: the same seed
+// plays the same game, so its last record stands.
+const keep = rows => {
+  const by = new Map(), errs = [];
+  for (const r of rows) { if (r.error) { errs.push({ key: r.key, error: r.error.split('\n')[0] }); continue; } by.set(r.key, r); }
+  // An error a later replay of the same job got past is listed as retried.
+  for (const e of errs) errors.push(by.has(e.key) ? Object.assign(e, { retried: true }) : e);
+  return Array.from(by.values());
+};
 const fightRows = keep(read(args.fights));
 const smartRows = keep(read(args.smart));
 const descentRows = keep(read(args.descents));
@@ -180,6 +188,8 @@ function ownRules(rows, start) {
 
 /* ---------- Build ---------- */
 const results = { generated: new Date().toISOString(), note: 'Bot numbers measure play, never enjoyment.', errors };
+// --meta file.json: what was measured (the code's state, the samples), kept at the head of results.json.
+if (args.meta) results.meta = JSON.parse(fs.readFileSync(args.meta, 'utf8'));
 const tables = [];
 const fmt = x => (x == null ? '-' : typeof x === 'number' ? String(r2(x)) : String(x));
 function table(title, cmp, metrics) {
