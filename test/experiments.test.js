@@ -217,6 +217,7 @@ test('pressure: quiet rounds warn, then give each side a group holding the other
       for (const side of ['player', 'enemy']) {
         const z = s.zones[side].find(x => x.type === 'banner' && x.why === 'pressure');
         assert.ok(z && z.n === 1 && z.ids.includes(vols.find(p => p.owner !== side).id), side);
+        assert.ok(z.ids.length >= 2 && z.ids.every(id => typeof id === 'string'), 'a group of ids');
       }
     }
   }
@@ -287,4 +288,27 @@ test('probe keeps the Asylum unreadable: an unreadable prober tells the horrors 
   assert.ok(Engine.useAction(s, 'player', 'probe', { by: 'p0', at: 'e0' }));
   assert.ok(s.facts.player.e0 && s.facts.player.e0.length > 0, 'the Asylum still learns');
   assert.ok(!(s.facts.enemy && s.facts.enemy.p0 && s.facts.enemy.p0.length), 'the horrors learn nothing of the prober');
+});
+
+test('pressure reads only what is public: an unreadable side\'s moved pieces may stand in its group; a disguise never does', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 5, 2], ['major', 5, 3], ['banner', 5, 5], ['mine', 5, 4]],
+    [['major', 0, 0], ['runner', 0, 2], ['banner', 0, 5], ['mine', 0, 4]], { pressure: true });
+  s.mods.player.unreadable = true;
+  Engine.byId(s, 'p2').mask = 'captain';   // a face its army holds, so no count breaks it
+  const shuffle = side => {
+    const ps = s.pieces.filter(x => x.owner === side && INFO[x.type].mover && x.alive && x.type !== 'major');
+    for (const p of ps) {
+      const mv = Engine.movesFor(s, p).find(m => !m.attack && (side === 'player' ? m.r >= p.r : m.r <= p.r));
+      if (mv) { Engine.applyMove(s, mv); return; }
+    }
+    Engine.applyMove(s, Engine.legalMoves(s, side).find(m => !m.attack));
+  };
+  for (let round = 0; round < 8 && s.memo.enemy && !(s.memo.enemy.pressure && s.memo.enemy.pressure.stage >= 2); round++) { shuffle('player'); shuffle('enemy'); }
+  const z = s.zones.enemy.find(x => x.type === 'banner' && x.why === 'pressure');
+  assert.ok(z, 'the horrors were given a group');
+  assert.ok(z.ids.every(id => typeof id === 'string'), 'a group of ids');
+  assert.ok(Engine.byId(s, 'p2').mask, 'the disguise held');
+  assert.ok(!z.ids.includes('p2'), 'never the disguised piece');
+  assert.ok(z.ids.includes('p3'), 'the Volume is in it');
+  assert.ok(Engine.byId(s, 'p0').moved && z.ids.includes('p0'), 'a moved piece of an unreadable side may stand in it');
 });

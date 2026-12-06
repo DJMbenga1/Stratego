@@ -261,19 +261,21 @@
     function volumeGroup(s, side, n) {
       const vol = s.pieces.find(p => p.owner === side && p.alive && p.type === 'banner');
       if (!vol || vol.revealed) return null;
-      // Pieces that could be the Volume to anyone watching: hidden, never moved, on the board.
-      const cands = s.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.revealed && !p.moved && p !== vol);
+      // Pieces that could be the Volume to anyone watching: hidden (no face shown), never seen to move, on the board. An
+      // unreadable side's pieces all look unmoved (Engine.viewFor), so there any hidden piece may stand in the group.
+      const blind = !!(s.mods[side] && s.mods[side].unreadable);
+      const cands = s.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.revealed && !p.mask && (blind || !p.moved) && p !== vol);
       for (let i = cands.length - 1; i > 0; i--) { const j = Math.floor(Engine.ruleRand(s) * (i + 1)); [cands[i], cands[j]] = [cands[j], cands[i]]; }
-      return [vol.id].concat(cands.slice(0, Math.max(0, n - 1))).sort();
+      return [vol.id].concat(cands.slice(0, Math.max(0, n - 1)).map(p => p.id)).sort();
     }
     function pressureMark(s) {
       const alive = s.pieces.filter(p => p.alive).length;
       const seen = s.pieces.filter(p => p.revealed).map(p => p.id);
-      // Only pieces that have moved count toward a side's depth, so the measure is public (an unmoved piece's kind is not).
+      // A side's depth: its deepest living piece on the board, by square alone (public: no kind, no movement read).
       const depth = {};
       for (const side of ['player', 'enemy']) {
         let d = 0;
-        for (const p of live(s, side)) if (p.moved) d = Math.max(d, side === 'player' ? s.rows - 1 - p.r : p.r);
+        for (const p of live(s, side)) if (p.r >= 0) d = Math.max(d, side === 'player' ? s.rows - 1 - p.r : p.r);
         depth[side] = d;
       }
       return { alive, seen, depth };
