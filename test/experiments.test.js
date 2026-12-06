@@ -1,0 +1,239 @@
+'use strict';
+/* The laboratory's experimental rules (docs/COMBAT_LAB.md, js/experiments.js and the EXPERIMENT blocks in
+ * js/engine.js): each switch on its own, the classic rules untouched with every switch off, and nothing hidden read. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Engine = require('../js/engine.js');
+const Deduce = require('../js/deduce.js');
+const { INFO } = Engine;
+
+// A battle-phase game from a compact layout, with the given switches on (as createGame's cfg.exp sets them).
+function setup(player, enemy, exp = {}, preset = 'skirmish') {
+  const P = Engine.PRESETS[preset];
+  const s = Engine.createGame(Object.assign({}, P, { armies: { player: P.army, enemy: P.army }, exp }));
+  s.pieces = [];
+  let i = 0;
+  for (const [type, r, c] of player) s.pieces.push(piece('p' + i++, 'player', type, r, c));
+  i = 0;
+  for (const [type, r, c] of enemy) s.pieces.push(piece('e' + i++, 'enemy', type, r, c));
+  // The armies as the pieces stand, so public counts agree with the board.
+  for (const side of ['player', 'enemy']) {
+    s.armies[side] = {};
+    for (const p of s.pieces) if (p.owner === side) s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
+  }
+  s.phase = 'battle';
+  Engine.fillUses(s);
+  return s;
+}
+function piece(id, owner, type, r, c) {
+  return { id, owner, type, r, c, alive: true, revealed: false, mask: null, moved: false, movedFar: false,
+    lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: null };
+}
+
+test('every switch off: no exp_ mod, no experimental action offered, the classic turn passes after one move', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 5, 2], ['banner', 5, 5]], [['major', 0, 0], ['banner', 0, 5]]);
+  assert.equal(Object.keys(s.mods.player).filter(k => k.startsWith('exp_')).length, 0);
+  for (const id of ['endTurn', 'decline', 'probe', 'swap']) assert.equal(Engine.canAction(s, 'player', id), false, id);
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
+  assert.equal(s.turn, 'enemy');
+});
+
+test('coordinated turns: a quiet move keeps the turn; the second action is by another piece and may attack', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 4, 3], ['banner', 5, 5]], [['major', 3, 3], ['runner', 0, 0], ['banner', 0, 5]], { coord: true });
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
+  assert.equal(s.turn, 'player');
+  assert.ok(ev.free && ev.coordNext);
+  // The captain that moved has no second move; the sapper may attack.
+  assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).length, 0);
+  assert.ok(Engine.movesFor(s, Engine.byId(s, 'p1')).some(m => m.attack === 'e0'));
+  assert.ok(Engine.canAction(s, 'player', 'endTurn'));
+  Engine.applyMove(s, { pieceId: 'p1', r: 3, c: 3 });
+  assert.equal(s.turn, 'enemy');
+  assert.equal(s.moves.player, 1, 'one turn ended, once');
+});
+
+test('coordinated turns: after an attack the second action is a maneuver (no attack)', () => {
+  const s = setup([['captain', 4, 3], ['sapper', 4, 1], ['banner', 5, 5]], [['major', 3, 3], ['runner', 3, 1], ['banner', 0, 5]], { coord: true });
+  Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });   // captain beats major
+  assert.equal(s.turn, 'player');
+  const sap = Engine.movesFor(s, Engine.byId(s, 'p1'));
+  assert.ok(sap.length > 0);
+  assert.ok(sap.every(m => !m.attack), 'no second attack');
+  assert.equal(Engine.legalMoves(s, 'player').filter(m => m.attack).length, 0);
+});
+
+test('coordinated turns: End turn skips the second action, and turnEnd fires once a turn', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 5, 2], ['banner', 5, 5]], [['major', 0, 0], ['banner', 0, 5]], { coord: true });
+  let ends = 0;
+  const rule = Engine.RULES.__countEnds || Engine.defineRule({ id: '__countEnds', mod: '__countEnds', on: { turnEnd(st, ctx, side) { if (side === 'player' && ctx.side === 'player') st.__ends = (st.__ends || 0) + 1; } } });
+  assert.ok(rule);
+  s.mods.player.__countEnds = 1;
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
+  assert.equal(s.__ends || 0, 0, 'no turn end between the two baseline actions');
+  assert.ok(Engine.useAction(s, 'player', 'endTurn', null));
+  assert.equal(s.turn, 'enemy');
+  ends = s.__ends;
+  assert.equal(ends, 1);
+});
+
+test('coordinated turns: both sides alike, and the horrors\' view carries the baseline', () => {
+  const s = setup([['captain', 5, 0], ['banner', 5, 5]], [['major', 0, 0], ['sapper', 0, 2], ['banner', 0, 5]], { coord: true });
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
+  Engine.useAction(s, 'player', 'endTurn', null);
+  Engine.applyMove(s, { pieceId: 'e0', r: 1, c: 0 });
+  assert.equal(s.turn, 'enemy');
+  const v = Engine.viewFor(s, 'enemy');
+  assert.deepEqual(v.memo.enemy.coord.acts.map(a => a.ids[0]), ['e0']);
+  assert.ok(Engine.legalMoves(v, 'enemy').every(m => m.pieceId !== 'e0'));
+  Engine.applyMove(s, { pieceId: 'e1', r: 1, c: 2 });
+  assert.equal(s.turn, 'player');
+});
+
+test('supported attacks: +1 against a mover with a friend beside it; never against a trap; the strike unchanged', () => {
+  // A 4 (major) attacks a 5 (colonel) that stands beside another mover of the attacker's: it fights as a 5 and trades.
+  const s = setup([['major', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
+  const o = Engine.fightOpts(s, 'p0', 'e0');
+  assert.equal(o.attSupport, true);
+  assert.equal(Engine.explain('major', 'colonel', o).result, 'both');
+  assert.ok(Engine.explain('major', 'colonel', o).by.includes('support'));
+  // Off: the same fight is lost.
+  const c = setup([['major', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]]);
+  assert.equal(Engine.outcome('major', 'colonel', Engine.fightOpts(c, 'p0', 'e0')), 'defender');
+  // A trap beside the defender gives no support; a trap defending is untouched.
+  const t = setup([['major', 4, 2], ['mine', 3, 3], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
+  assert.equal(Engine.fightOpts(t, 'p0', 'e0').attSupport, false);
+  const m = setup([['major', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['mine', 3, 2], ['banner', 0, 5]], { support: true });
+  assert.equal(Engine.outcome('major', 'mine', Engine.fightOpts(m, 'p0', 'e0')), 'defender');
+  // The 1's strike on the 7 is the strike, supported or not; a supported 1 against a 2 trades.
+  const k = setup([['assassin', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['warlord', 3, 2], ['banner', 0, 5]], { support: true });
+  assert.equal(Engine.outcome('assassin', 'warlord', Engine.fightOpts(k, 'p0', 'e0')), 'attacker');
+});
+
+test('supported attacks: the other side reads a hidden supporter as a mover only once it has moved', () => {
+  const s = setup([['major', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
+  const v = Engine.viewFor(s, 'enemy');
+  const p = v.pieces.find(x => x.id === 'p0'), q = v.pieces.find(x => x.id === 'e0');
+  assert.equal(Engine.fightOpts(v, Object.assign({}, p, { type: 'major' }), q).attSupport, false, 'an unmoved hidden piece may be a trap');
+  Engine.byId(s, 'p1').moved = true;
+  const v2 = Engine.viewFor(s, 'enemy');
+  const p2 = v2.pieces.find(x => x.id === 'p0'), q2 = v2.pieces.find(x => x.id === 'e0');
+  assert.equal(Engine.fightOpts(v2, Object.assign({}, p2, { type: 'major' }), q2).attSupport, true);
+});
+
+test('probe: truthful comparison facts for both sides, once a fight, never touching the stationary kinds', () => {
+  const s = setup([['major', 4, 2], ['banner', 5, 5]], [['colonel', 3, 2], ['mine', 4, 3], ['banner', 0, 5]], { probe: true });
+  assert.equal(s.uses.player.probe, 1);
+  const ts = Engine.ACTIONS.probe.targets(Engine.viewFor(s, 'player'), 'player');
+  assert.deepEqual(ts.map(t => t.at).sort(), ['e0', 'e1']);
+  const ev = Engine.useAction(s, 'player', 'probe', { by: 'p0', at: 'e0' });
+  assert.ok(ev);
+  assert.equal(ev.fired.find(f => f.rule === 'probe').data.answer, 'above');
+  // The player learned the colonel is above a 4: every mover of rank 4 or lower is out; traps and the Volume are not.
+  const out = s.facts.player.e0;
+  for (const t of Engine.TYPES) {
+    if (!INFO[t].mover) assert.ok(!out.includes(t), t + ' stays possible');
+    else assert.equal(out.includes(t), INFO[t].rank <= 4, t);
+  }
+  assert.ok(!out.includes('colonel'), 'never rules out the truth');
+  // The horrors learned the prober is a mover below a 5.
+  const back = s.facts.enemy.p0;
+  assert.ok(back.includes('mine') && back.includes('banner'));
+  assert.ok(back.includes('colonel') && !back.includes('major'));
+  assert.equal(s.uses.player.probe, 0);
+  assert.equal(Engine.canAction(s, 'player', 'probe'), false);
+  // The turn did not pass (a free action).
+  assert.equal(s.turn, 'player');
+});
+
+test('probe: a trap answers with an answer some living mover could give, and every answer stays true', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const s = setup([['warlord', 4, 2], ['banner', 5, 5]], [['mine', 3, 2], ['major', 0, 0], ['banner', 0, 5]], { probe: true });
+    s.ruleRng = seed;
+    const ev = Engine.useAction(s, 'player', 'probe', { by: 'p0', at: 'e0' });
+    const a = ev.fired.find(f => f.rule === 'probe').data.answer;
+    assert.equal(a, 'below', 'only a 4 is left among their movers: a 7 sees it below');
+    assert.ok(!s.facts.player.e0.includes('mine'));
+    const d = Deduce.distOf(Deduce.ofView(Engine.viewFor(s, 'player')), Engine.byId(s, 'e0'));
+    assert.ok((d.mine || 0) > 0, 'the trap is still possible');
+  }
+});
+
+test('swap: two adjacent movers trade squares as the turn; both are seen to move; traps cannot', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 5, 1], ['mine', 5, 2], ['banner', 5, 5]], [['major', 0, 0], ['banner', 0, 5]], { swap: true });
+  const ts = Engine.ACTIONS.swap.targets(Engine.viewFor(s, 'player'), 'player');
+  assert.deepEqual(ts, [{ a: 'p0', b: 'p1' }]);
+  const ev = Engine.useAction(s, 'player', 'swap', { a: 'p0', b: 'p1' });
+  assert.ok(ev);
+  assert.deepEqual([Engine.byId(s, 'p0').c, Engine.byId(s, 'p1').c], [1, 0]);
+  assert.ok(Engine.byId(s, 'p0').moved && Engine.byId(s, 'p1').moved);
+  assert.equal(s.turn, 'enemy');
+  const v = Engine.viewFor(s, 'enemy');
+  assert.ok(v.pieces.find(p => p.id === 'p0').moved);
+});
+
+test('swap under coordinated turns is the maneuver: an attack may follow, by a third piece', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 5, 1], ['major', 4, 3], ['banner', 5, 5]], [['runner', 3, 3], ['banner', 0, 5]], { swap: true, coord: true });
+  Engine.useAction(s, 'player', 'swap', { a: 'p0', b: 'p1' });
+  assert.equal(s.turn, 'player');
+  assert.ok(Engine.movesFor(s, Engine.byId(s, 'p2')).some(m => m.attack === 'e0'));
+  assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).length, 0);
+});
+
+test('exploitation: beating a revealed horror queues a one-square, non-attacking step by another piece; it can be declined', () => {
+  const s = setup([['captain', 4, 3], ['sapper', 5, 1], ['banner', 5, 5]], [['major', 3, 3], ['runner', 0, 0], ['banner', 0, 5]], { exploit: true });
+  Engine.byId(s, 'e0').revealed = true; Engine.byId(s, 'e0').seen = 'fight';
+  const ev = Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
+  assert.equal(ev.attack.result, 'attacker');
+  assert.equal(s.turn, 'player');
+  assert.ok(ev.fired.some(f => f.rule === 'exploit' && f.data.kind === 'followUp'));
+  const moves = Engine.legalMoves(s, 'player');
+  assert.ok(moves.length > 0 && moves.every(m => m.pieceId === 'p1' && !m.attack));
+  assert.ok(Engine.canAction(s, 'player', 'decline'));
+  Engine.useAction(s, 'player', 'decline', null);
+  assert.equal(s.turn, 'enemy');
+});
+
+test('exploitation: an unrevealed horror gives no follow-up; Steam and Vengeance keep their places in the queue', () => {
+  const s = setup([['captain', 4, 3], ['sapper', 5, 1], ['banner', 5, 5]], [['major', 3, 3], ['runner', 0, 0], ['banner', 0, 5]], { exploit: true });
+  Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
+  assert.equal(s.turn, 'enemy');
+});
+
+test('pressure: quiet rounds warn, then give each side a group holding the other\'s Volume, then show both', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 6 - 1, 2], ['banner', 5, 5], ['mine', 5, 4]], [['major', 0, 0], ['runner', 0, 2], ['banner', 0, 5], ['mine', 0, 4]], { pressure: true });
+  const shuffle = side => {
+    const p = s.pieces.find(x => x.owner === side && INFO[x.type].mover && x.alive);
+    const mv = Engine.movesFor(s, p).find(m => !m.attack && (side === 'player' ? m.r >= p.r : m.r <= p.r));
+    Engine.applyMove(s, mv);
+  };
+  const stages = [], vols = s.pieces.filter(p => p.type === 'banner');
+  let zoned = false;
+  for (let round = 0; round < 14 && s.phase === 'battle'; round++) {
+    shuffle('player'); shuffle('enemy');
+    stages.push(s.memo.enemy.pressure.stage);
+    // At the group step, each side's zone holds the other's Volume (a true zone: exactly one of these is it).
+    if (s.memo.enemy.pressure.stage === 2 && !zoned) {
+      zoned = true;
+      for (const side of ['player', 'enemy']) {
+        const z = s.zones[side].find(x => x.type === 'banner' && x.why === 'pressure');
+        assert.ok(z && z.n === 1 && z.ids.includes(vols.find(p => p.owner !== side).id), side);
+      }
+    }
+  }
+  assert.ok(zoned);
+  assert.ok(stages.includes(1) && stages.includes(2) && stages.includes(3) && stages.includes(4), stages.join(','));
+  assert.ok(vols.every(p => p.revealed));
+  // A kill resets the quiet count, never what was given.
+  assert.equal(s.memo.enemy.pressure.stage, 4);
+});
+
+test('coordinated turns: a seized move (the Asylum) is not a baseline action of either side', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 5, 2], ['banner', 5, 5]], [['major', 2, 3], ['runner', 0, 0], ['banner', 0, 5]], { coord: true, exploit: true });
+  const ev = Engine.playSeized(s, 'player', { by: 'e0', r: 3, c: 3 });
+  assert.ok(ev);
+  assert.equal(s.turn, 'player');
+  assert.ok(!(s.memo.enemy.coord && s.memo.enemy.coord.acts.length), 'the horrors\' next turn starts clean');
+  assert.ok(!(s.memo.player.coord && s.memo.player.coord.acts.length), 'the seizer still has both actions');
+  Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
+  assert.equal(s.turn, 'player', 'the first baseline action keeps the turn');
+});

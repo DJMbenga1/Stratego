@@ -10,7 +10,9 @@
 (function (root, factory) {
   const api = factory();
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); }
+  // The laboratory's experimental rules (js/experiments.js) install the same way, after the rules; none is held unless
+  // a lab fight sets its exp_ mod (docs/COMBAT_LAB.md).
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./experiments.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -266,6 +268,8 @@
    * unmoved piece. */
   function maxMoves(s, side) {
     const m = s && s.mods && s.mods[side], extra = Math.max(0, copies(m, 'chain') - 1);
+    // EXPERIMENT (coord): the baseline gives two moves a turn, so the shared cap on extra moves rises by one.
+    if (m && m.exp_coord) return MAX_MOVES_A_TURN + 1 + extra;
     if (!extra) return MAX_MOVES_A_TURN;
     let alive = 0;
     for (const p of s.pieces || []) if (p.owner === side && p.alive) alive++;
@@ -314,6 +318,14 @@
     // mods[side]['ord_' + id] (its params, or true), on the side whose pieces it bends, so both views print it.
     const ordeals = (cfg.ordeals || []).filter(o => o && o.id).map(o => ({ id: o.id, params: o.params ? JSON.parse(JSON.stringify(o.params)) : null, side: o.side || 'player' }));
     for (const o of ordeals) mods[o.side]['ord_' + o.id] = o.params ? JSON.parse(JSON.stringify(o.params)) : true;
+    // EXPERIMENT (docs/COMBAT_LAB.md): a lab fight's switches, as exp_<id> mods. Both sides hold a rule switch alike;
+    // forward deployment and the horrors' intentions are the horrors' own. A value is a count or true.
+    for (const [k, v] of Object.entries(cfg.exp || {})) {
+      if (!v) continue;
+      const val = typeof v === 'number' ? v : 1;
+      if (k !== 'forward' && k !== 'intent') mods.player['exp_' + k] = val;
+      mods.enemy['exp_' + k] = val;
+    }
     return {
       presetId: cfg.presetId || null,
       cols: cfg.cols, rows: cfg.rows, deployRows: cfg.deployRows, maxTurns: cfg.maxTurns || 40,
@@ -1357,6 +1369,10 @@
    * { primed: true, ... } (Forward!): the next move of the turn arms one. Every source shares one cap: at most
    * three moves in one turn. */
   const MAX_MOVES_A_TURN = 3;
+  /* EXPERIMENT (docs/COMBAT_LAB.md): the laboratory's hooks, filled by js/experiments.js. Each is asked only when the
+   * side holds its exp_ mod, so a classic fight never reaches them. */
+  const EXP_HOOKS = {};
+  const expMod = (s, side, id) => !!(s && s.mods && s.mods[side] && s.mods[side]['exp_' + id]);
   function lockAllows(s, side, lock, id) {
     if (!lock) return true;
     if (lock === 'different') return (s.movedThisTurn && s.movedThisTurn[side] || []).indexOf(id) < 0;
@@ -1402,6 +1418,8 @@
     ensureRuleState(s);
     const A = ACTIONS[id];
     if (!A || s.phase !== 'battle' || turnHeld(s, side, A)) return null;
+    // EXPERIMENT (coord): a turn-using action takes one of the two baseline actions, by pieces not yet used.
+    if (EXP_HOOKS.coordAllowsAction && expMod(s, side, 'coord') && !EXP_HOOKS.coordAllowsAction(s, side, A, target)) return null;
     const view = viewFor(s, side);
     if (!A.canUse(view, side)) return null;
     const key = JSON.stringify(target == null ? null : target);
@@ -1424,11 +1442,21 @@
         return ev;
       }
       // A turn-using action (Prod) is the side's move: the turn passes, with every check a move's end runs.
+      // EXPERIMENT (coord): it is one baseline action; after the first, the turn goes on for the second.
+      if (A.kind === 'turn' && EXP_HOOKS.coordRecord && expMod(s, side, 'coord') && s.phase === 'battle' && s.turn === side) {
+        const ids = target && typeof target === 'object' ? ['by', 'a', 'b', 'id'].map(k => target[k]).filter(x => typeof x === 'string') : [];
+        EXP_HOOKS.coordRecord(s, side, ids, (A.coordAs || 'tactical') === 'tactical');
+        ev.coordAct = true;
+        if (!endChecks(s, ev, side) && EXP_HOOKS.coordContinues(s, side)) { ev.free = true; ev.coordNext = true; return ev; }
+      }
       if (A.kind === 'turn') { if (s.phase === 'battle') checkEnd(s, ev); return ev; }
       // An action can empty a side of movers (a raise never does, a later one might): the end checks run. It can
       // also leave the side to move with movers and no legal move (a trade that boxes its only free piece in;
       // Sleight's targets never offer one): the stuck check runs too, as after a move.
-      if (!endChecks(s, ev, side) && s.turn === side && !hasRealMove(Object.assign({}, s, { extra: null }), side)) finish(s, opponent(side), 'stuck');
+      // EXPERIMENT (coord): between a turn's two baseline actions, no move left means the turn passes, not stuck.
+      const coordMid = expMod(s, side, 'coord') && s.memo && s.memo[side] && s.memo[side].coord && s.memo[side].coord.key === ((s.moves && s.moves[side]) || 0) && s.memo[side].coord.acts.length > 0;
+      if (coordMid && !endChecks(s, ev, side) && s.turn === side && !hasRealMove(Object.assign({}, s, { extra: null }), side)) { s.extra[side] = null; checkEnd(s, ev); }
+      else if (!endChecks(s, ev, side) && s.turn === side && !hasRealMove(Object.assign({}, s, { extra: null }), side)) finish(s, opponent(side), 'stuck');
       // Between a turn's two moves, an action that leaves the armed extra move nothing its lock allows (a Raise onto
       // the only open square) lets it lapse, and the turn passes, as after a move (applyMove); the trades and Sleight
       // never offer one that would.
@@ -1464,15 +1492,24 @@
     // Undertow's attack, the Rider's ridden piece: a rule's holdsTurn(s, side)), unless the gates give way.
     if (turnHeld(s, side, A)) return false;
     const view = viewFor(s, side);
-    return !!A.canUse(view, side) && A.targets(view, side).length > 0;
+    if (!A.canUse(view, side)) return false;
+    const ts = A.targets(view, side);
+    // EXPERIMENT (coord): a turn-using action is offered only with a target the turn's baseline still allows.
+    if (A.kind === 'turn' && EXP_HOOKS.coordAllowsAction && expMod(s, side, 'coord')) return ts.some(t => EXP_HOOKS.coordAllowsAction(s, side, A, t));
+    return ts.length > 0;
   }
 
   /* layout: [{type, r, c, unit?, quirks?}] in the side's zone, matching that side's army. */
   function placeArmy(s, side, layout) {
     const counts = {};
     const seen = new Set();
+    // EXPERIMENT (forward): a side with exp_forward may place up to FORWARD_MAX movers (never a runner) on its first
+    // neutral row; the template that chooses them keeps them out of reach of the other side's first move (js/ai.js).
+    let forward = 0;
     for (const it of layout) {
-      if (!inZone(s, side, it.r, it.c)) throw new Error('Square outside ' + side + ' zone: ' + it.r + ',' + it.c);
+      if (!inZone(s, side, it.r, it.c) && forwardSquare(s, side, it)) forward++;
+      else if (!inZone(s, side, it.r, it.c)) throw new Error('Square outside ' + side + ' zone: ' + it.r + ',' + it.c);
+      if (forward > FORWARD_MAX) throw new Error('Too many forward pieces for ' + side);
       counts[it.type] = (counts[it.type] || 0) + 1;
       const k = it.r + ',' + it.c;
       if (seen.has(k)) throw new Error('Two pieces on ' + k);
@@ -1512,6 +1549,11 @@
   }
 
   const middleDeploy = (s, r, c) => inBounds(s, r, c) && !isLake(s, r, c) && r >= s.deployRows && r < s.rows - s.deployRows;
+  // EXPERIMENT (forward): the first neutral row in front of a side's zone, for its movers other than runners.
+  const FORWARD_MAX = 3;
+  const forwardRow = (s, side) => (side === 'enemy' ? s.deployRows : s.rows - s.deployRows - 1);
+  const forwardSquare = (s, side, it) => expMod(s, side, 'forward') && it.r === forwardRow(s, side) && middleDeploy(s, it.r, it.c) &&
+    INFO[it.type] && INFO[it.type].mover && !INFO[it.type].far;
   const forwardTrap = (s, p) => p.type === 'mine' && copies(s.mods[p.owner], 'forwardTraps') > 0 && middleDeploy(s, p.r, p.c);
   function canSwapInZone(s, side, a, b) {
     if (s.phase !== 'deploy' || (a.r === b.r && a.c === b.c)) return false;
@@ -1976,6 +2018,11 @@
 
   function movesFor(s, p) {
     const raw = rawMoves(s, p);
+    // EXPERIMENT (coord): a turn's second baseline action is by another piece, and attacks only if the first did not.
+    if (raw.length && EXP_HOOKS.coordFilter && expMod(s, p.owner, 'coord')) return movesFor0(s, p, EXP_HOOKS.coordFilter(s, p, raw));
+    return movesFor0(s, p, raw);
+  }
+  function movesFor0(s, p, raw) {
     if (!raw.length || !gated(s, p.owner)) return raw;
     const ok = raw.filter(mv => gateOk(s, p, mv));
     if (ok.length) return ok;
@@ -2167,13 +2214,16 @@
 
   function legalMoves(s, side) {
     const out = [];
+    // EXPERIMENT (coord): the baseline filter, per piece, before the gates.
+    const cf = EXP_HOOKS.coordFilter && expMod(s, side, 'coord') ? EXP_HOOKS.coordFilter : null;
+    const rawOf = p => (cf ? cf(s, p, rawMoves(s, p)) : rawMoves(s, p));
     if (!gated(s, side)) {
-      for (const p of s.pieces) if (p.owner === side && p.alive) out.push(...rawMoves(s, p));
+      for (const p of s.pieces) if (p.owner === side && p.alive) out.push(...rawOf(p));
       return withPass(s, side, out);
     }
     // Under a gate: the moves it allows, or every move when it gives way (gatesLapse, read off the same lists).
     const raw = [];
-    for (const p of s.pieces) if (p.owner === side && p.alive) for (const mv of rawMoves(s, p)) { raw.push(mv); if (gateOk(s, p, mv)) out.push(mv); }
+    for (const p of s.pieces) if (p.owner === side && p.alive) for (const mv of rawOf(p)) { raw.push(mv); if (gateOk(s, p, mv)) out.push(mv); }
     const ex = s.extra && s.extra[side];
     return withPass(s, side, out.length || (ex && ex.armed) ? out : raw);
   }
@@ -2258,12 +2308,14 @@
     // Underdogs (the Kennel's flanked 1s and 2s) fight one rank higher; a backstab (the Burglars, from behind) two.
     const under = o.attFlank && am.underdogs && INFO[att].mover && INFO[att].rank <= 2 ? 1 : 0;
     const stab = o.attBehind && am.backstab && INFO[att].mover ? 2 : 0;
+    // EXPERIMENT (support): a supported attack fights one rank higher (against a mover only, never through a strike).
+    const sup = o.attSupport && am.exp_support && INFO[att].mover ? 1 : 0;
     const attGrowth = o.attGrowth || 0, defGrowth = o.defGrowth || 0;
-    const boost = under + stab;
+    const boost = under + stab + sup;
     if ((boost || attGrowth || defGrowth) && INFO[def].mover && !strikeHit) {
       const a = RA + boost + attGrowth, d = RD + defGrowth, was = r;
       r = a > d ? 'attacker' : a < d ? 'defender' : 'both';
-      if (by && r !== was) by.push(attGrowth || defGrowth ? 'combatGrowth' : stab ? 'backstab' : 'underdogs');
+      if (by && r !== was) by.push(attGrowth || defGrowth ? 'combatGrowth' : stab ? 'backstab' : under ? 'underdogs' : 'support');
     }
     const set = (nr, id) => { if (nr !== r) { r = nr; if (by) by.push(id); } };
     // A stage's rule reads, beside the result so far: the ranks the two fight at (ra: the attacker's, raised by
@@ -2541,6 +2593,9 @@
       // Underdogs (the Kennel): another piece of the attacker's already stands beside the defender's square. Public
       // positions only, so every view agrees; decide() applies it to the attacker's 1s and 2s.
       attFlank: !!(def && attM.underdogs && flanked(s, att, def, hyp)),
+      // EXPERIMENT (support): another mover of the attacker's already stands beside the defender. Public positions; a
+      // hidden piece of the other side counts as a mover once it has moved (a trap or the Volume never supports).
+      attSupport: !!(def && attM.exp_support && supported(s, att, def, hyp)),
       attBehind: !!(def && attM.backstab && behind(s, att, def, hyp)),
       attSteam: att.steam || 0,
       composure: !!(def && defM.composure),
@@ -2567,6 +2622,20 @@
       if (!inBounds(s, r, c)) continue;
       const q = pieceAt(s, r, c);
       if (q && q.alive && q.owner === att.owner && q.id !== att.id && q.id !== hyp.gone) return true;
+    }
+    return false;
+  }
+  /* EXPERIMENT (support): a piece of the attacker's side, other than the attacker, orthogonally beside the defender's
+   * square, that is a mover as the side reading this knows it: by its kind when the kind is in view, else by having
+   * moved. */
+  function supported(s, att, def, hyp) {
+    const at = hyp.defAt || [def.r, def.c];
+    for (const [dr, dc] of DIRS) {
+      const r = at[0] + dr, c = at[1] + dc;
+      if (!inBounds(s, r, c)) continue;
+      const q = pieceAt(s, r, c);
+      if (!q || !q.alive || q.owner !== att.owner || q.id === att.id || q.id === hyp.gone) continue;
+      if (q.type ? INFO[q.type] && INFO[q.type].mover : q.moved) return true;
     }
     return false;
   }
@@ -2707,6 +2776,15 @@
   }
 
   /* Apply a move. Mutates state; returns an event describing what happened. */
+  /* EXPERIMENT (the queue, docs/COMBAT_LAB.md 5): arm the next experimental extra move waiting for this side, once no
+   * established one is armed or primed, and report it. Returns the extra armed, or null. */
+  function expArmQueued(s, side, ev) {
+    const q = s.memo && s.memo[side] && s.memo[side].xQueue;
+    if (!q || !EXP_HOOKS.popQueue || s.seizeHold || s.phase !== 'battle' || s.turn !== side) return null;
+    const x = EXP_HOOKS.popQueue(s, side);
+    if (x && ev) ev.fired.push({ rule: x.src, side, ids: x.by ? [x.by] : [], data: { kind: 'followUp' }, seen: 'all' });
+    return x;
+  }
   function applyMove(s, move, playerEyeSights = Infinity) {
     if (s.phase !== 'battle') throw new Error('Not in battle');
     ensureRuleState(s);
@@ -2885,16 +2963,24 @@
       // Full steam (the Works): an engine that wins an attack at full steam rolls on, and moves again at once.
       if (ev.rollOn && !endChecks(s, ev, me) && !(s.extra[me] && s.extra[me].armed) && armExtra(s, me, { lock: { only: p.id }, src: 'steam' }))
         ev.fired.push({ rule: 'steam', side: me, ids: [p.id], data: { kind: 'roll' }, seen: 'all' });
+      // EXPERIMENT (coord): a move that spent no armed extra move is one of the turn's two baseline actions.
+      if (!spent && !s.seizeHold && EXP_HOOKS.coordRecord && expMod(s, me, 'coord')) { EXP_HOOKS.coordRecord(s, me, [p.id], !!ev.attack); ev.coordAct = true; }
       // End checks run after every move, free or not.
       if (endChecks(s, ev, me)) return ev;
       resolveArmyLoss(s, ev);
       if (endChecks(s, ev, me)) return ev;
+      // EXPERIMENT (the queue): an experimental extra move waits until no established one is armed or primed.
+      expArmQueued(s, me, ev);
       if (s.extra[me] && s.extra[me].armed) {
         // The stuck check ignores an extra-move lock: with no move under it, the extra move lapses and the turn
         // passes as usual.
         if (hasRealMove(s, me)) { ev.free = true; return ev; }
         s.extra[me] = null;
+        // EXPERIMENT (the queue): the next queued one, if any, in its place.
+        if (expArmQueued(s, me, ev) && hasRealMove(s, me)) { ev.free = true; return ev; }
       }
+      // EXPERIMENT (coord): after the first baseline action, the turn goes on for the second.
+      if (!s.seizeHold && EXP_HOOKS.coordContinues && expMod(s, me, 'coord') && EXP_HOOKS.coordContinues(s, me)) { ev.free = true; ev.coordNext = true; return ev; }
       checkEnd(s, ev);
       return ev;
     });
@@ -3431,5 +3517,7 @@
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
+    // EXPERIMENT (docs/COMBAT_LAB.md): the laboratory's hook registry and helpers.
+    EXP_HOOKS, expMod, supported, forwardRow, forwardSquare, FORWARD_MAX,
   };
 });
