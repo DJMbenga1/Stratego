@@ -1,10 +1,13 @@
 /* None of Us May Wake: tiny WebAudio synth for sound effects, plus a quiet loop on the title screen.
  * FD.Audio.play(name, opt); FD.Audio.muted = true|false; FD.Audio.setMenu(true|false). Starts on the first user gesture.
- * No audio files but the title loop: every effect is made here. At most three effects ring at once. */
+ * No audio files but the title loop: every effect is made here. At most three effects ring at once; a fight's fanfare
+ * (opt.lead) takes the voice that began first when all three are ringing, so it is never the one dropped. */
 (function (root) {
   'use strict';
   const FD = root.FD = root.FD || {};
   let ctx = null, master = null;
+  let bus = null;   // the voice a sound is being made on now (its own gain into master, so it can be hushed)
+  const out = () => bus || master;
   let menuTrack = null;
   const MENU_SRC = 'audio/the-door-that-should-not-open.mp3';
   const MENU_VOL = 0.28;
@@ -31,7 +34,7 @@
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(opts.vol || 0.5, t0 + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(master);
+    o.connect(g); g.connect(out());
     o.start(t0); o.stop(t0 + dur + 0.05);
   }
 
@@ -45,7 +48,7 @@
     const src = ctx.createBufferSource(); src.buffer = buf;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = opts.cut || 900;
     const g = ctx.createGain(); g.gain.value = opts.vol || 0.6;
-    src.connect(f); f.connect(g); g.connect(master);
+    src.connect(f); f.connect(g); g.connect(out());
     src.start(t0);
   }
 
@@ -119,8 +122,13 @@
     'pressure-1': 0.22, 'pressure-2': 0.33, 'pressure-3': 0.41, 'pressure-4': 0.5, manuscript: 0.45, shelves: 0.3,
     'breach-yours': 0.32, 'breach-theirs': 0.32, 'breaking-near': 0.31, combo: 0.26, 'master-fall': 1.15, flawless: 0.36, 'fight-end': 0.22 };
   // Never more than three sounds at once: a fourth is dropped, and one already ringing is not started again (merged).
+  // A lead sound (a fight's fanfare) is not dropped: the voice that began first, not itself a lead, is hushed for it.
   const VOICES = 3;
   let voices = [];
+  function hush(v) {
+    if (!v.bus) return;
+    try { const t = ctx.currentTime; v.bus.gain.setValueAtTime(v.bus.gain.value, t); v.bus.gain.linearRampToValueAtTime(0, t + 0.03); } catch (e) { /* ignore */ }
+  }
 
   function menuEl() {
     if (menuTrack) return menuTrack;
@@ -150,17 +158,29 @@
   FD.Audio = {
     muted: false,
     menuOn: false,
-    // opt: what a sound takes (combo: { n }). Returns whether it played.
+    // opt: what a sound takes (combo: { n }; lead: a fanfare, never dropped for want of a voice). Returns whether it
+    // played.
     play(name, opt) {
       if (this.muted || !SOUNDS[name]) return false;
       if (!ensure()) return false;
-      const now = ctx.currentTime;
+      const now = ctx.currentTime, lead = !!(opt && opt.lead);
       voices = voices.filter(v => v.end > now);
-      if (voices.length >= VOICES || voices.some(v => v.name === name)) return false;
-      voices.push({ name, end: now + (LEN[name] || 0.3) });
-      try { SOUNDS[name](opt); } catch (e) { /* ignore */ }
+      if (voices.some(v => v.name === name)) return false;
+      if (voices.length >= VOICES) {
+        const i = lead ? voices.findIndex(v => !v.lead) : -1;
+        if (i < 0) return false;
+        hush(voices[i]);
+        voices.splice(i, 1);
+      }
+      const v = { name, lead, end: now + (LEN[name] || 0.3), bus: null };
+      try { v.bus = ctx.createGain(); v.bus.connect(master); } catch (e) { v.bus = null; }
+      voices.push(v);
+      bus = v.bus;
+      try { SOUNDS[name](opt); } catch (e) { /* ignore */ } finally { bus = null; }
       return true;
     },
+    // The sounds ringing now (names, the first begun first): for tests and tools.
+    ringing() { const now = ctx ? ctx.currentTime : 0; return voices.filter(v => v.end > now).map(v => v.name); },
     // The sounds there are, and how long each rings (s): for tests and tools.
     names: () => Object.keys(SOUNDS),
     length: name => LEN[name] || 0.3,

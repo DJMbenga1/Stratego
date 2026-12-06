@@ -174,8 +174,8 @@
   }
   function saveRun() {
     if (!run || run.mode !== 'run') return;
-    if (run.screen === 'over') store.del('facedown.run');
-    else store.set('facedown.run', run);
+    if (run.screen === 'over') { store.del('facedown.run'); store.del('facedown.grat'); }
+    else { store.set('facedown.run', run); gratKeep(); }
   }
 
   /* ---------- State ---------- */
@@ -1689,6 +1689,8 @@
     // turn: whose turn it was, and which of theirs (a turn's later actions add to its report, its trails stay drawn).
     return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)),
       turn: g.phase === 'battle' ? `${g.turn}:${(g.moves && g.moves[g.turn]) || 0}:${g.turnCount || 0}` : null, round: g.turnCount || 0,
+      // Gratification: the clashes and the falls seen so far (the point the fight's record was kept at).
+      hist: (g.history || []).length, blood: bloodSeen(g),
       // Interaction: what each hidden horror could be before the event (your view), for the callouts.
       cands: g.phase === 'battle' && deduceMode() !== 'off' ? candMap(g) : null };
   }
@@ -1975,40 +1977,72 @@
     return null;
   }
   const upsetWords = ev => ({ mine: rankSaid(ev.side === 'player' ? ev.type : ev.attack.defType), theirs: rankSaid(ev.side === 'player' ? ev.attack.defType : ev.type) });
-  // The fight's record of what you saw (first blood, your upsets, your longest combo, whether one of yours fell), kept
-  // with its game. A fight opened part-way (a reload) reads the start again from the game's own record of its clashes,
-  // all but the clash being told now (ev: its entry holds the same attack); a combo from before is not kept.
-  function gratRec(g, ev) {
+  /* The falls you saw, by side: the game's public counts (a fallen piece lies face up; js/engine.js s.falls), less the
+   * book and less the Hymn's vessels (a singing is no fall to mourn, as js/run.js reads it; the run counts the Hymns
+   * you saw in run.fight.fired). Whether one of yours fell is read from these, so a reload cannot change it. */
+  // The fight a game is of: the one under way, or the one just ended (ui.lastFight keeps its seed and its tally).
+  const fightOf = g => (run && run.fight && run.fight.game === g ? run.fight : ui.lastFight && ui.lastFight.game === g ? ui.lastFight : null);
+  function bloodSeen(g) {
+    const f = fightOf(g), sung = (f && f.fired) || {};
+    const n = side => Math.max(0, Object.entries((g && g.falls && g.falls[side]) || {}).reduce((t, [k, v]) => t + (k === 'banner' ? 0 : +v || 0), 0) - (sung['hymn|' + side] || 0));
+    return { player: n('player'), enemy: n('enemy') };
+  }
+  const fellAny = g => bloodSeen(g).player > 0;
+  // The point of a fight the record is kept for: the fight (its seed), its clashes and rounds, and the falls seen.
+  const gratKey = (g, at) => { const f = fightOf(g), b = (at && at.blood) || bloodSeen(g); return [f && f.seed, at ? at.hist : (g.history || []).length, at ? at.round : g.turnCount || 0, b.player, b.enemy].join(':'); };
+  // The record is kept beside the run's save (UI-only storage, never in the run), so a fight opened again at the
+  // same point tells the same end card.
+  function gratKeep() {
+    const g = run && run.fight && run.fight.game, R = ui.grat;
+    if (g && R && R.game === g && g.phase === 'battle') store.set('facedown.grat', { key: gratKey(g), first: R.first, upsets: R.upsets, best: R.best });
+  }
+  /* The fight's record of what you saw (first blood, your upsets, your longest combo), kept with its game. A fight
+   * opened part-way (a reload) takes its kept record back when it was kept at this very point (before: the event now
+   * told had not happened yet). Else it reads the start again from the game's own record of its clashes, all but the
+   * clash being told now (ev: its entry holds the same attack), and says only what that record holds for sure: a fall
+   * outside a clash (a tide, a tripwire, a spent ordeal) cannot be put in order with the clashes, so the first blood is
+   * then not known (no line); an upset whose striker still stands is left out (the rank it struck with is not kept: a
+   * Hymn or a trade may have changed it since); a combo from before is not kept. */
+  function gratRec(g, ev, before) {
     if (ui.grat && ui.grat.game === g) return ui.grat;
-    const R = ui.grat = { game: g, first: null, upsets: [], best: 0, fell: false };
+    const kept = store.get('facedown.grat', null);
+    if (kept && kept.key === gratKey(g, before && before.blood ? before : null)) {
+      return (ui.grat = { game: g, first: kept.first || null, upsets: Array.isArray(kept.upsets) ? kept.upsets : [], best: +kept.best || 0 });
+    }
+    const R = ui.grat = { game: g, first: null, upsets: [], best: 0 };
+    const inClash = { player: 0, enemy: 0 };
     for (const h of g.history || []) {
       const a = h.attack;
       if (!a || (ev && a === ev.attack)) continue;
-      const them = h.side === 'player' ? 'enemy' : 'player', at = byId(h.pieceId), told = { side: h.side, type: at && at.type, attack: a };
+      const them = h.side === 'player' ? 'enemy' : 'player', at = byId(h.pieceId);
       const fell = a.result === 'attacker' ? [them] : a.result === 'defender' ? [h.side] : a.result === 'both' ? [h.side, them] : [];
+      for (const sd of fell) inClash[sd]++;
       if (!R.first && fell.length) R.first = { by: (fell.length === 1 ? fell[0] === 'enemy' : h.side === 'player') ? 'yours' : 'theirs', round: null };
-      if (fell.indexOf('player') >= 0) R.fell = true;
-      if (upsetSide(told) === 'player') R.upsets.push(upsetWords(told));
+      const told = { side: h.side, type: at && at.type, attack: a };
+      if (fell.indexOf(h.side) >= 0 && at && !at.alive && upsetSide(told) === 'player') R.upsets.push(upsetWords(told));
     }
+    const seen = before && before.blood ? before.blood : bloodSeen(g);
+    if (seen.player !== inClash.player || seen.enemy !== inClash.enemy) R.first = { by: null, round: null };
     return R;
   }
   // What one event gives (worked out as it is played, before its scene, so the end card's wait can know it).
   function gratNote(ev, before, pres) {
     const g = game();
     if (!g || !ev || !before || !before.alive || inLineup()) return null;
-    const R = gratRec(g, ev), a = ev.attack, round = before.round || g.turnCount || 0;
+    const R = gratRec(g, ev, before), a = ev.attack, round = before.round || g.turnCount || 0, fired = Engine.firedFor(ev, 'player');
     // The falls: pieces standing before the event and fallen now, where they fell (a clash's on its square). A book
-    // taken ends the fight: it is no first blood, and no fall of a soldier.
-    const falls = g.pieces.filter(p => before.alive.has(p.id) && !p.alive).map(p => ({ id: p.id, side: p.owner, book: p.type === 'banner',
+    // taken ends the fight: it is no first blood, and no fall of a soldier. Nor is the piece the Hymn sings into
+    // another (sung): it leaves the board, and nobody drew its blood.
+    const sung = fired.filter(e => e.rule === 'hymn' && e.ids && e.ids[1]).map(e => e.ids[1]);
+    const falls = g.pieces.filter(p => before.alive.has(p.id) && !p.alive).map(p => ({ id: p.id, side: p.owner, book: p.type === 'banner', sung: sung.indexOf(p.id) >= 0,
       at: a && ev.to && (p.id === ev.pieceId || p.id === a.defenderId) ? ev.to : p.r >= 0 ? [p.r, p.c] : null }));
-    const blood = falls.filter(x => !x.book);
+    const blood = falls.filter(x => !x.book && !x.sung);
     let first = null;
     if (!R.first && blood.length) {
       const theirs = blood.some(x => x.side === 'enemy'), mine = blood.some(x => x.side === 'player');
       first = (theirs && mine ? ev.side === 'player' : theirs) ? 'yours' : 'theirs';
       R.first = { by: first, round };
     }
-    if (blood.some(x => x.side === 'player')) R.fell = true;
     const upset = upsetSide(ev);
     if (upset === 'player') R.upsets.push(upsetWords(ev));
     const combo = pres.mine >= 2 && pres.acts.some(e => e.side === 'player') ? pres.mine : 0;
@@ -2017,9 +2051,9 @@
     const inClash = a ? [ev.pieceId, a.defenderId] : [];
     const shown = g.pieces.filter(p => p.alive && p.revealed && p.r >= 0 && !before.revealed.has(p.id) && inClash.indexOf(p.id) < 0).map(p => p.id);
     const won = g.phase === 'over' && g.winner === 'player';
-    const G = { falls, first, upset, combo, shown, won, fired: Engine.firedFor(ev, 'player'),
+    const G = { falls, first, upset, combo, shown, won, fired,
       supported: a && (a.by || []).indexOf('support') >= 0 ? ev.side : null,
-      master: pres.tier === 'master', took: !!(a && a.result === 'capture' && ev.side === 'player'), flawless: won && !R.fell };
+      master: pres.tier === 'master', took: !!(a && a.result === 'capture' && ev.side === 'player'), flawless: won && !fellAny(g) };
     G.calls = gratCalls(ev, G, g, pres);
     return G;
   }
@@ -2033,7 +2067,12 @@
     for (const e of G.fired) {
       const d = e.data || {};
       if (e.rule === 'rout' && d.kind === 'routWin' && d.side === 'enemy') add(at, W.theyBreak, 8);
-      if (e.rule === 'breach' && d.kind === 'breach' && d.side === 'player') add([d.r, d.c], W.heldLine, 6);
+      // Held the line: your soldier still stood on their back row as your turn came back, and the Breach is won (its
+      // arrival has its call and its report line, and no word: nothing is held yet).
+      if (e.rule === 'breach' && d.kind === 'breachWin' && d.side === 'player') {
+        const q = (e.ids || []).map(byId).find(p => p && p.alive && p.r >= 0);
+        add(q ? [q.r, q.c] : at, W.heldLine, 6);
+      }
     }
     if (G.flawless) add(at, W.flawless, 7, true);
     if (G.upset === 'player') add(ev.to, W.upset, 5);
@@ -2052,8 +2091,8 @@
   function gratSounds(ev, G) {
     if (!settings.sound) return;
     const want = [], add = (name, pri, opt) => want.push({ name, pri, opt });
-    if (G.master) add('master-fall', 10);
-    if (G.upset) add('upset', 9);
+    if (G.master) add('master-fall', 10, { lead: true });
+    if (G.upset === 'player') add('upset', 9);   // your upset only: the brass stab is no sound for your own piece's fall
     if (G.first) add(G.first === 'yours' ? 'blood-yours' : 'blood-theirs', 8);
     if (G.combo >= 2) add('combo', 7, { n: G.combo });
     for (const e of G.fired) {
@@ -2226,7 +2265,7 @@
   function accoladesOf(g, f) {
     const R = gratRec(g), won = g.winner === 'player';
     return C.accoladeLines ? C.accoladeLines({ won, master: won && !!(f && f.boss), objective: won && (g.reason === 'breach' || g.reason === 'rout') ? g.reason : null,
-      flawless: won && !R.fell, rounds: g.turnCount || 0, upsets: R.upsets, best: R.best, first: R.first }) : [];
+      flawless: won && !fellAny(g), rounds: g.turnCount || 0, upsets: R.upsets, best: R.best, first: R.first }) : [];
   }
 
   /* ---------- Presentation audit (docs/COMBAT_LAB.md, "Presentation audit (main game)") ----------
@@ -2451,15 +2490,17 @@
     const summary = Run.endFight(run);
     ui.woke = null;
     ui.lastFight = { game: g, name: f.name, kind: f.kind, boss: f.boss, seed: f.seed, skill,
-      prof, memo: memo ? memo.slice() : null };
+      prof, memo: memo ? memo.slice() : null, fired: Object.assign({}, f.fired) };
     ui.summary = summary;
     ui.showEnd = true;
     // Gratification: the end card's accolades, from the fight's record; the fight's end (a book shut), the fanfare as
-    // before (a master's fall has had its own, longer one), and a flawless win's shimmer.
+    // before (a master's fall has had its own, longer one, as it was told), and a flawless win's shimmer. A fanfare
+    // leads (js/audio.js): it takes a voice when all three are ringing, so a win or a loss is never left without one.
     ui.accolades = accoladesOf(g, f);
     cheer('fight-end');
-    if (!(summary.won && f.boss)) setTimeout(() => SND.play(summary.won ? 'victory' : 'defeat'), 500);
-    if (summary.won && !gratRec(g).fell) setTimeout(() => cheer('flawless'), 950);
+    const fanfare = !!(summary.won && f.boss && ui.pres && ui.pres.grat && ui.pres.grat.master);   // 'master-fall', asked as it is told
+    if (!fanfare) setTimeout(() => SND.play(summary.won ? 'victory' : 'defeat', { lead: true }), 500);
+    if (summary.won && !fellAny(g)) setTimeout(() => cheer('flawless'), 950);
     if (run.mode === 'run' && run.screen === 'over') recordRunEnd();
   }
 
@@ -4747,15 +4788,16 @@
       (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics), '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
     const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>' : '';
     const next = !descent ? 'Next fight' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
-    // Gratification: what happened worth remembering (at most four lines, words only), when there is something to say.
+    // Gratification: what happened worth remembering (at most four lines, words only), when there is something to say,
+    // after the Silver and Sanity it cost and gave (the purse first: on a short card the list never pushes it down).
     const acc = ui.accolades || [];
     const accolades = acc.length ? '<ul class="af-accolades" aria-label="Worth remembering">' + acc.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
     // Presentation pace: after a master's fall the card waits a moment more (ui.endLate ms), so the fall is seen; a click shows it.
     const late = ui.endLate > 0 ? ' late" style="--end-late:' + Math.round(ui.endLate) + 'ms' : '';
     return '<div class="endcard' + late + '"><div class="box endbox aftermath ' + (s.won ? 'win' : 'loss') + '" role="dialog" aria-label="' + esc(t.title) + '">' +
-      '<header class="af-head"><span class="af-kicker">AFTER THE BATTLE</span><h2>' + t.title + '</h2><span class="af-encounter">' + esc(s.name || ui.lastFight.name || '') + ' · ' + (s.turns || g.turnCount || 0) + ' turns</span><p>' + esc(t.reason) + '</p>' + accolades + '</header>' +
+      '<header class="af-head"><span class="af-kicker">AFTER THE BATTLE</span><h2>' + t.title + '</h2><span class="af-encounter">' + esc(s.name || ui.lastFight.name || '') + ' · ' + (s.turns || g.turnCount || 0) + ' turns</span><p>' + esc(t.reason) + '</p></header>' +
       (descent ? '<div class="af-resources">' + resource('silver', 'Silver', 'i_silver', run.silver) + resource('sanity', 'Sanity', 'i_sanity', run.sanity, run.maxSanity) + '</div>' : '') +
-      notice + field + progress + details +
+      accolades + notice + field + progress + details +
       '<footer class="af-footer"><button type="button" class="btn" data-act="continue-fight">' + next + '</button><button type="button" class="btn ghost" data-act="board">Review board</button></footer></div></div>';
   }
 

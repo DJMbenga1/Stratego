@@ -1969,6 +1969,10 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 }
 .cell .brc-mark.hold { background-image: var(--sk-brc-hold); }
 .cell:has(.pnote) .brc-mark { top: calc(50% - 4px); }   /* below your own note on a hidden horror */
+/* Below a badge in the corner (the eye of a soldier they have seen), where the badge is drawn large enough to reach it. */
+@container (min-width: 481px) { .cell:has(.piece .badge.r) .brc-mark { top: calc(50% - 4px); } }
+/* On a small board a hidden horror's pencil marks fill its square: they keep clear of the mark's column. */
+@container (max-width: 480px) { .cell:has(.brc-mark) .piece .marks { right: 20px; } .cell:has(.piece .marks) .brc-mark { right: 1px; } }
 .brk-chip, .obj-chip {
   display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px 0 4px; white-space: nowrap;
   border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
@@ -2120,19 +2124,24 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .grat-call.down.r { left: calc((var(--c) + 1) * 100% / var(--cols)); transform: translate(-100%, -38%); }
 .grat-call.side-r { left: calc((var(--c) + 1) * 100% / var(--cols)); top: calc((var(--r) + .5) * 100% / var(--rows)); transform: translate(-12%, -50%); }
 .grat-call.side-l { left: calc(var(--c) * 100% / var(--cols)); top: calc((var(--r) + .5) * 100% / var(--rows)); transform: translate(-88%, -50%); }
-@keyframes grat-call { 0% { opacity: 0; scale: 1.25; } 10% { opacity: 1; scale: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
+/* The pop never scales the card (its frame stays at 2 CSS px a pixel): it fades in as it rises a skin pixel (2 px). */
+@keyframes grat-call { 0% { opacity: 0; translate: 0 2px; } 10% { opacity: 1; translate: 0 0; } 72% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .grat-call, .housing > canvas.fx-parts { display: none; } }
 /* The combo's count grows a step at 3, and again at 4 and more on an amber plaque (js/skin.js plq-combo); a combo of 3
  * or more rings its squares amber and brass (hl-combo). */
 .housing .combo-chip.c3 { font-size: 20px; line-height: 18px; padding: 0 8px; }
 .housing .combo-chip.c4 { font-size: 24px; line-height: 20px; padding: 0 8px; color: #2a1404; border-width: var(--sk-plq-combo-bw); border-image: var(--sk-plq-combo); }
 .board .hl.combo { border-width: var(--sk-hl-combo-bw); border-image: var(--sk-hl-combo); animation-duration: calc(1200ms * var(--motion)); }
-/* The end card's accolades: at most four short lines under the reason, two to a row, each with a brass pip. */
-.af-accolades { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; text-align: left; }
-.af-accolades li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; line-height: 1.2; color: #e2c8a4; }
+/* The end card's accolades: at most four short lines after the Silver and Sanity panels (the purse first), two to a
+ * row, each with a brass pip. On a short card (a phone, a laptop's 800 px window) only the first two show, the rarest,
+ * so the card keeps its room for the purse and its buttons. */
+.endcard { container: endcard / size; }
+.af-accolades { list-style: none; margin: -4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; text-align: left; }
+.af-accolades li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; line-height: 14px; color: #e2c8a4; }
 .af-accolades li::before { content: ''; flex: none; width: 10px; height: 10px; background: var(--sk-grat-pip) 0 0 / 10px 10px no-repeat; image-rendering: pixelated; }
 .af-accolades li:only-child { grid-column: 1 / -1; justify-content: center; }
-@media (max-width: 420px) { .af-accolades { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 420px) { .af-accolades { grid-template-columns: minmax(0, 1fr); margin: 0; } }
+@container endcard (max-height: 720px) { .af-accolades li:nth-child(n+3) { display: none; } }
 /* A move queued while the board was not yours: the route's ring where it goes, a little brighter. */
 .cell .route-dot.end.queued { opacity: 1; z-index: 2; }
 /* After a master's fall the end card waits a moment more (ui.endLate), hidden and not taking a click until it shows. */
