@@ -3261,9 +3261,11 @@
   // The phase lines (docs/AI.md 3.9), each said once a fight in the report when the horrors turn to it.
   const TEMPER_PHASE = { hunting: 'The horrors begin to hunt.', holding: 'The horrors hold what they have.' };
   /* ---------- Combat rules: intention clues (js/ai.js AI.intentClue; js/run.js sets ev.clue) ----------
-   * When the horrors form a new intention, the report says one line, once: what their movement looks like and on which
-   * side of the board, never what it means or what to do. {where} is the side as you see the board. */
-  const INTENT_WHERE = { left: 'on your left', centre: 'before you', right: 'on your right', wide: 'all across the board' };
+   * When the horrors form a new intention, the report says one line, once: what their movement looks like and, for a
+   * press alone, on which side of the board, never what it means or what to do. {where} is the side as you see the
+   * board; 'wide' names no place (the line is said without it). [AI agent, review 6 Dec 2026: the side is public only
+   * for a press, AI.intentClue] */
+  const INTENT_WHERE = { left: 'on your left', centre: 'before you', right: 'on your right', wide: '' };
   const INTENT_CLUES = {
     press: ['Something gathers {where}.', 'The dark leans in {where}.', 'Shapes crowd together {where}.'],
     probe: ['Something feels its way forward {where}.', 'A thin shape tests the shelves {where}.', 'Something reaches out {where}, and draws back.'],
@@ -3277,7 +3279,8 @@
     let h = 0x811c9dc5;
     const key = String(seed == null ? 0 : seed) + '|' + clue.type + '|' + (clue.side || '');
     for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    return lines[h % lines.length].replace('{where}', INTENT_WHERE[clue.side] || INTENT_WHERE.centre);
+    const where = Object.prototype.hasOwnProperty.call(INTENT_WHERE, clue.side) ? INTENT_WHERE[clue.side] : INTENT_WHERE.centre;
+    return where ? lines[h % lines.length].replace('{where}', where) : lines[h % lines.length].replace(/ ?\{where\}/, '');
   }
   /* ---------- end: intention clues ---------- */
   /* The planner's words (docs/AI.md 3.10; js/ai.js ANSWERS holds the numbers): one clause for each rule of yours the

@@ -2831,41 +2831,37 @@
   }
   /* The clue the player is given when the horrors form a new intention (js/run.js sets it on the event, once an
    * intention; the words are js/content.js INTENT_CLUES): null, or { type, side } with side 'left', 'centre', 'right'
-   * (thirds of the board's columns, as the player sees it) or 'wide' (the squares spread over more than half of it).
-   * Honest but vague, and public: read only from the intention's type and the squares of its pieces and its target, as
-   * every view shows them (where a piece stands is public; its kind, rank and worth are never read). press and probe
-   * point at their target (a piece of yours); hold and bait at their own pieces, so a held Volume's square is never
-   * the clue. prevIntent: the intention before it (none, or one that ended); the same intention again gives null. */
+   * (thirds of the board's columns, as the player sees it) or 'wide' (no side told: the words name no place).
+   * Honest but vague, and public: a function of the intention's type and, for press alone, its target's square. The
+   * side is never read from the intention's own pieces: they were chosen by the horrors' hidden kinds (hold: the two
+   * movers nearest their Volume; bait: a middling piece and the 6 or 7 nearest it; probe: their cheap movers; press:
+   * movers only, never the 7), so their squares would point at those kinds (review, 6 Dec 2026: a hold clue named the
+   * third of the hidden Volume 53% of the time against 36% by chance). press points at its target, a piece of yours
+   * chosen from the horrors' marks of your pieces alone; probe's target is not used, for it is weighed by its
+   * distance from their cheap movers. hold, probe and bait say 'wide'. Two worlds that differ only in the horrors'
+   * hidden kinds, with the same player view, give the same clue (test/ai-endgame.test.js).
+   * prevIntent: the intention before it (none, or one that ended); the same intention again gives null. */
   function intentClue(view, intent, prevIntent) {
     if (!view || !intent || INTENT_TYPES.indexOf(intent.type) < 0 || !Array.isArray(intent.pieces)) return null;
     if (prevIntent && prevIntent === intent) return null;
     if (prevIntent && !prevIntent.failed && !prevIntent.done && prevIntent.type === intent.type && prevIntent.start === intent.start &&
       JSON.stringify(prevIntent.pieces) === JSON.stringify(intent.pieces)) return null;
-    const at = id => { const p = (view.pieces || []).find(x => x.id === id); return p && p.alive && p.r >= 0 ? { r: p.r, c: p.c } : null; };
-    const sq = [];
-    if (intent.type === 'press' || intent.type === 'probe') {
-      const t = intent.target && Number.isInteger(intent.target.c) ? { r: intent.target.r, c: intent.target.c } : null;
-      if (t) sq.push(t);
-      for (const id of intent.pieces) { const s = at(id); if (s) sq.push(s); }
-    } else {
-      for (const id of intent.pieces) { const s = at(id); if (s) sq.push(s); }
-      if (!sq.length && intent.at && Number.isInteger(intent.at.c)) sq.push({ r: intent.at.r, c: intent.at.c });
-    }
-    if (!sq.length || !(view.cols > 0)) return null;
-    let lo = Infinity, hi = -Infinity, sum = 0;
-    for (const s of sq) { lo = Math.min(lo, s.c); hi = Math.max(hi, s.c); sum += s.c; }
     const cols = view.cols;
-    if (hi - lo > cols / 2) return { type: intent.type, side: 'wide' };
-    // press and probe lean on their target's column (counted twice); hold and bait on the mean of their pieces.
-    const lean = (intent.type === 'press' || intent.type === 'probe') && intent.target && Number.isInteger(intent.target.c) ? 1 : 0;
-    const c = (sum + lean * sq[0].c) / (sq.length + lean);
-    const x = (c + 0.5) / cols;
+    if (!(cols > 0)) return null;
+    const t = intent.type === 'press' && intent.target && Number.isInteger(intent.target.c) ? intent.target : null;
+    if (!t) return { type: intent.type, side: 'wide' };
+    const x = (t.c + 0.5) / cols;
     return { type: intent.type, side: x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'centre' };
   }
-  /* A stored intention from a save, kept only as plain fields over the horrors' own pieces (own(id)); else null. */
-  function sanitizeIntent(x, own) {
+  /* A stored intention from a save, kept only as plain fields over pieces of the fight; else null. known(id): the id
+   * names a piece of the fight, of either side (js/run.js passes it). A piece of an intention can change sides while
+   * the intention is stored (it is then ended 'lost', or not used, by intentLive and nextIntent), and an ended one is
+   * still read for "none in the round after one ended" (intentOf), so a save keeps them as they were and the decision
+   * after a reload is the same (review, 6 Dec 2026). Without known, only the horrors' own pieces (own(id)). */
+  function sanitizeIntent(x, own, known) {
     if (!x || typeof x !== 'object' || INTENT_TYPES.indexOf(x.type) < 0 || !Array.isArray(x.pieces)) return null;
-    const pieces = x.pieces.filter(id => typeof id === 'string' && own(id));
+    const has = typeof known === 'function' ? known : own;
+    const pieces = x.pieces.filter(id => typeof id === 'string' && has(id));
     const sq = v => Number.isInteger(v) && v >= 0 && v < 16;
     const t = x.target;
     if (!pieces.length || pieces.length !== x.pieces.length || pieces.length > 4 || !t || typeof t !== 'object' || typeof t.id !== 'string' || !sq(t.r) || !sq(t.c)) return null;

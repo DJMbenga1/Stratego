@@ -679,6 +679,50 @@ test('intentions: chosen by temperament, kept over several turns with progress, 
   assert.equal(AI.sanitizeIntent({ type: 'conquer', pieces: ['e0'], target: { id: 'x', r: 1, c: 1 } }, () => true), null);
 });
 
+test('intentions: a save keeps one whose piece changed sides, ended or still stored, and the decision after a reload is the same', () => {
+  // Review (6 Dec 2026): sanitizeIntent kept only intentions over the horrors' own pieces, so one whose piece had changed
+  // sides (bought, or committed by the Asylum) was dropped by a save: the stored plan said "none in the round after one
+  // ended" (or none while it no longer stands) and the reloaded one drew a fresh intention, and another move.
+  const think = r => { const T = Run.enemyThink(r, { guardMs: Infinity }); while (!T.done) T.step(Infinity); return T; };
+  const decKey = T => (T.action ? 'A:' + JSON.stringify(T.action) : 'M:' + JSON.stringify((T.result || T.job.result()).move));
+  let cases = 0;
+  for (const temper of ['hungry', 'searching', 'patient']) for (const ended of [true, false]) {
+    const run = labFight({ start: 'grandarmy', act: 2, combat: { intent: true }, temper, army: 'moderate' }, 61, 0);
+    const g = run.fight.game, pick = seededPlayer(3);
+    const can = id => { const p = Engine.byId(g, id); return p && p.alive && p.owner === 'enemy' && !p.revealed && !p.borrowed && p.type !== 'banner'; };
+    let I = null;
+    for (let ply = 0; ply < 60 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { if (!playerPly(run, pick)) break; continue; }
+      const J = g.aiPlan && g.aiPlan.intent;
+      if (J && !J.failed && !J.done && J.pieces.some(can)) { I = J; break; }
+      Run.enemyMove(run);
+    }
+    assert.ok(I, `${temper}: an intention in force at their turn`);
+    // One of its pieces changes sides (bought for the fight, face down) while it is stored.
+    assert.ok(Engine.borrowPiece(g, I.pieces.find(can), 'player'));
+    if (ended) g.aiPlan.intent = Object.assign(clone(I), { failed: true, end: g.turnCount || 0, why: 'lost' });
+    const saved = Run.sanitize(clone(run));
+    saved.aiSearchScale = run.aiSearchScale;
+    const g2 = saved.fight.game;
+    assert.deepEqual(g2.aiPlan.intent, g.aiPlan.intent, `${temper}${ended ? ', ended' : ''}: kept as it was`);
+    // None decided by now in either (the round after one ended; one that no longer stands), and the same decision.
+    assert.equal(AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan), null);
+    assert.equal(AI.intentOf(Engine.viewFor(g2, 'enemy'), g2.aiPlan), null);
+    assert.equal(decKey(think(clone(saved))), decKey(think(clone(run))), `${temper}${ended ? ', ended' : ''}: the same decision`);
+    // And the same after it: the stored intention, and no clue in either.
+    const ev1 = Run.enemyMove(run), ev2 = Run.enemyMove(saved);
+    assert.deepEqual(g2.aiPlan.intent, g.aiPlan.intent);
+    assert.equal((ev2 && ev2.clue) || null, (ev1 && ev1.clue) || null);
+    cases++;
+  }
+  assert.equal(cases, 6);
+  // Without the known-piece test, the old rule: only their own pieces (garbage is still dropped).
+  const x = { type: 'probe', pieces: ['e1', 'e2'], target: { id: 'p0', r: 1, c: 1 }, failed: true, end: 4, why: 'lost' };
+  assert.equal(AI.sanitizeIntent(x, id => id === 'e1'), null);
+  assert.deepEqual(AI.sanitizeIntent(x, id => id === 'e1', id => id === 'e1' || id === 'e2').pieces, ['e1', 'e2']);
+  assert.equal(AI.sanitizeIntent(x, () => true, id => id === 'e1'), null, 'a piece the fight does not hold drops it');
+});
+
 test('intentions: dropped when a piece of it is lost, a new one drawn a round later; the bonus reaches the one-ply score', () => {
   const run = labFight({ start: 'grandarmy', act: 2, combat: { intent: true }, temper: 'hungry', army: 'moderate' }, 61, 0);
   const g = run.fight.game, pick = seededPlayer(2);

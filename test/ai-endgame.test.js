@@ -501,6 +501,106 @@ test('the intention clue: said once for each new intention, on the event that fo
   }
 });
 
+/* World B from world A (both at the horrors' turn): the horrors' hidden, unmoved kinds dealt otherwise among their squares,
+ * to[i] taking ids[i]'s kind and abilities; the plan follows the kinds it was made for (their Volume, roles, bait, kinds).
+ * Nothing the player sees changes (checked by the callers). */
+function redeal(run, deal) {
+  const g = run.fight.game;
+  const hid = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed && !p.moved);
+  const ids = hid.map(p => p.id), to = deal(ids, hid);
+  if (!to) return false;
+  const types = hid.map(p => p.type), quirks = hid.map(p => p.quirks), mp = {};
+  ids.forEach((id, i) => { mp[id] = to[i]; });
+  hid.forEach((p, i) => { const q = Engine.byId(g, to[i]); q._t = types[i]; q._q = quirks[i]; });
+  for (const p of hid) { p.type = p._t; p.quirks = p._q; delete p._t; delete p._q; }
+  const P = g.aiPlan, sw = id => (id in mp ? mp[id] : id);
+  if (P) {
+    if (P.volume != null) P.volume = sw(P.volume);
+    const roles = {}; for (const id in P.roles || {}) roles[sw(id)] = P.roles[id]; P.roles = roles;
+    if (P.bait != null) P.bait = sw(P.bait);
+    if (P.kinds) { const k = {}; for (const id in P.kinds) k[sw(id)] = P.kinds[id]; P.kinds = k; }
+  }
+  return true;
+}
+const third = (c, cols) => { const x = (c + 0.5) / cols; return x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'centre'; };
+
+test('the intention clue, the whole way through Run.enemyMove: worlds that differ only in the horrors\' hidden kinds give the same clue', () => {
+  // Review (6 Dec 2026): the side was read from the intention's own pieces, which the horrors choose by their hidden
+  // kinds; with their Volume moved to another third, a patient host's clue moved with it. Two deals of their hidden
+  // kinds the player cannot tell apart (the player's view the same) must give the same ev.clue.
+  const out = { pairs: 0, volPairs: 0, byType: {}, seen: 0 };
+  for (const temper of ['hungry', 'searching', 'patient', 'cunning']) for (let k = 0; k < 10; k++) {
+    const combat = k % 2 ? Kit.ALL : { intent: 1 };
+    const run = labFight({ start: Kit.STARTS[k % Kit.STARTS.length], act: 1 + (k % 5), kind: 'fight', combat, temper }, 5300 + k * 7, 0);
+    const g = run.fight.game, pick = seededPlayer(k);
+    for (let guard = 0; guard < 4 && g.turn !== 'enemy' && g.phase === 'battle'; guard++) playerPly(run, pick);
+    if (g.turn !== 'enemy' || g.phase !== 'battle') continue;
+    const worlds = [];
+    // Any deal (a seeded shuffle), and their Volume swapped with a hidden piece of theirs in another third.
+    const rng = Engine.makeRng(k * 77 + temper.length);
+    worlds.push(['shuffle', ids => { const a = ids.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }]);
+    worlds.push(['volume', (ids, hid) => {
+      const v = hid.findIndex(p => p.type === 'banner');
+      if (v < 0) return null;
+      const far = hid.map((p, i) => i).filter(i => third(hid[i].c, g.cols) !== third(hid[v].c, g.cols));
+      if (!far.length) return null;
+      const want = g.cols - 1 - hid[v].c;
+      far.sort((a, b) => Math.abs(hid[a].c - want) - Math.abs(hid[b].c - want) || a - b);
+      const a = ids.slice(); [a[v], a[far[0]]] = [a[far[0]], a[v]];
+      return a;
+    }]);
+    for (const [how, deal] of worlds) {
+      const A = clone(run), B = clone(run);
+      if (!redeal(B, deal)) continue;
+      const gA = A.fight.game, gB = B.fight.game;
+      // Only deals the player cannot tell apart (an Asylum's seizable squares list the horrors' moves, so a deal that
+      // changes who can move is seen there, and is not a pair).
+      if (JSON.stringify(Engine.viewFor(gB, 'player')) !== JSON.stringify(Engine.viewFor(gA, 'player'))) { out.seen = (out.seen || 0) + 1; continue; }
+      if (how === 'volume') assert.notEqual(third(gB.pieces.find(p => p.owner === 'enemy' && p.type === 'banner').c, gB.cols),
+        third(gA.pieces.find(p => p.owner === 'enemy' && p.type === 'banner').c, gA.cols));
+      const evA = Run.enemyMove(A), evB = Run.enemyMove(B);
+      const cA = (evA && evA.clue) || null, cB = (evB && evB.clue) || null;
+      if (!cA || !cB) continue;
+      assert.deepEqual(cB, cA, `${temper} ${how} k=${k}: the clue reads nothing hidden`);
+      out.pairs++;
+      if (how === 'volume') out.volPairs++;
+      out.byType[cA.type] = (out.byType[cA.type] || 0) + 1;
+    }
+  }
+  assert.ok(out.pairs >= 40 && out.volPairs >= 15, JSON.stringify(out));
+  for (const t of ['press', 'probe', 'hold']) assert.ok(out.byType[t] >= 5, JSON.stringify(out));
+});
+
+test('the intention clue names a side only for a press, the third of its target (a piece of yours); hold, probe and bait name none', () => {
+  // Review (6 Dec 2026): a hold clue named the third of the horrors' hidden Volume more often than chance (53% against
+  // 36%): hold, probe and bait now say 'wide', and their words name no place.
+  const seen = {};
+  for (let k = 0; k < 8; k++) {
+    const temper = ['hungry', 'searching', 'patient', 'cunning'][k % 4];
+    const run = labFight({ start: Kit.STARTS[(k + 1) % Kit.STARTS.length], act: 1 + (k % 5), kind: 'fight', combat: k % 2 ? Kit.ALL : { intent: 1 }, temper }, 940 + k, 0);
+    const g = run.fight.game, pick = seededPlayer(k + 5);
+    for (let ply = 0; ply < 80 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
+      const used = AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan);
+      const ev = Run.enemyMove(run);
+      if (!ev || !ev.clue) continue;
+      seen[ev.clue.type] = (seen[ev.clue.type] || 0) + 1;
+      if (ev.clue.type === 'press') {
+        const t = Engine.byId(g, used.target.id);
+        assert.equal(t.owner, 'player', 'a press targets a piece of yours');
+        assert.equal(ev.clue.side, third(used.target.c, g.cols), 'its target\'s third');
+      } else assert.equal(ev.clue.side, 'wide', ev.clue.type + ': no side');
+    }
+  }
+  assert.ok(seen.press && seen.hold && seen.probe, JSON.stringify(seen));
+  // The words: a side for a press; none for the others ('wide' names no place).
+  assert.ok(/on your left\.$/.test(C.clueLine({ type: 'press', side: 'left' }, 3)));
+  for (const t of ['press', 'probe', 'hold', 'bait']) for (const seed of [1, 2, 3, 4]) {
+    const line = C.clueLine({ type: t, side: 'wide' }, seed);
+    assert.ok(/^[A-Z][^0-9{}]*\.$/.test(line) && !/ (on your|before you|across)/.test(line) && !/ ,|  /.test(line), line);
+  }
+});
+
 /* ---------- Classic unchanged (a light check; test/ai-combat.test.js holds the fixtures) ---------- */
 
 test('classic play reads none of it: no hunt summary, no escort, no objective terms, the endgame by the head-count alone', () => {

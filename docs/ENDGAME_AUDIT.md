@@ -286,3 +286,141 @@ advice).
   (tools/playbot/players.js) is worth a look (the game itself gives no setup warnings, by the owner's rule).
 - A side's knowledge of a Volume can be lost again (a reading of "known" followed by two candidates): a trade or a false
   face rewrites the marks. The tables count knowledge only when it held to the end.
+
+## 11. After the fixes
+
+(Section 10 above already held the other findings, so the before/after record is this section.) Made and measured on
+6 December 2026 by the AI agent, in js/ai.js (and one marked block in js/run.js for the intention clue). Everything
+below is read only under the combat rules (a fight holding any of `Engine.COMBAT_RULES`): classic play is decision for
+decision what it was (test/ai-combat.test.js's recorded fixtures and its comparison with the committed AI pass, and
+test/ai-fast.test.js's reference scores). Tests: test/ai-endgame.test.js.
+
+### What changed (section 9's list, in order)
+
+1. **The hunt starts on knowledge.** From skill 1 (the `hunt` layer) the hunter and its no-repetition term run once a
+   piece of yours is the Volume at 0.9 or more by their (weighted) marks, from pressure's group of two (stage 3), or
+   from turn 40 (`ENDGAME.know`, `stage`, `turn`). The trade rule (+10 × Δlead) stays with the endgame layer (skill 4),
+   which under the combat rules also starts from turn 40, so `ENDGAME.turn` is now read and docs/AI.md 3.8 says so.
+2. **A road through guards.** The walk (`walkCost`, Dijkstra; `walkInt`, its whole-number twin with Dial's buckets)
+   passes a piece of yours at 1 + 2 steps, plus 4 × the chance the walker's kind loses to it by their marks. The hunter
+   is the mover whose walk costs least (plus 3 steps for each whole chance it may fail to beat the candidate); the
+   plain walk ranks them and the risk-weighed walk is made for the best two kinds. The first piece of yours on its walk
+   (`firstOnWalk`) is an attack it is drawn to (0.4 × 3 × the chance it ends on the square). The general Volume pull
+   in `positional` walks the same road for a piece at 0.1 or more (it counted straight-line squares).
+3. **Both actions in a hunt.** Under two actions a turn an escort is named: the free mover likeliest (at least even) to
+   beat or trade that first guard, walking toward it at 0.75 of the hunter's step; with no guard on the walk, a second
+   hunter on its own walk.
+4. **No End turn while hunting** if a move of the hunter's or the escort's still closes on the candidate or the first
+   guard (`chooseEndTurn`, and the playouts' `skipAction`).
+5. **A standstill presses harder.** The step's weight × (1 + 0.1 × pressure's public quiet count), at most × 3.
+6. **The pressure groups are candidates.** With a group in force (stage 2's four, stage 3's two: a zone in their marks;
+   `weighBeliefs` keeps it, test 3), the candidate is the member nearest a free mover of theirs by the walk, unless
+   another is likelier by more than 0.1.
+7. **Tidy.** `ENDGAME.turn` is read (combat rules only); docs/AI.md 3.8 and its "As built" rows agree.
+
+The objectives (the Breach and the Rout) and the intention clue are described in docs/AI.md 3.8 (`OBJ`).
+
+### Method
+
+The same scripts as section 2 (kept in the session's scratchpad, `eg2/`: `measure.js`, `summary.js` over `analyze.js`,
+`chase.js`, `chase-analyze.js`, and for the cost `snaps.js`, `bench-one.js`, `cost-run.sh`, `cost-sum.js`), adapted
+to the tree of the day: the fights are dealt their condition and now their objective (js/run.js `objectiveOf`), the
+measurement records the objective and the horrors' End turns (`ev.action === 'endTurn'`, and those taken while they
+knew your Volume). "Before" is a copy of js/ and tools/playbot/ taken at 20:01 (js/ai.js md5 `4ceeab4d…`, the commit
+`6e46471` plus nothing of mine), "after" the same with the new js/ai.js, js/run.js and js/content.js; **both play the
+same bot** (the triage agent changed tools/playbot/players.js in between, so the after copy was given the before
+copy's bot). Rules only: classic play does not change. Light bot (4 worlds, 6 plies), seeds 101–106 per floor
+(ordinary fights), 201–203 for Floor III's master, 301–303 for a Floor V elite: 42 fights each. The chase lab:
+Floor II's boards, the core rules named (`Run.COMBAT_RULES`: no condition, and no objective, since the cut would break
+a Rout at once), the horrors chasing (skill 2 and 4 one ply, skill 5 with the search), the Volume shown or hidden.
+
+### Whole fights (rules, 42 fights each)
+
+| | Before | After |
+|---|---|---|
+| Player wins | 32 | 26 |
+| Ends: Volume / Breach / Rout | 36 / 5 / 1 | 35 / 6 / 1 |
+| Rounds, median (mean) | 19 (23.8) | 19 (22.3) |
+| Fights in which the horrors knew your Volume at a reading: won by them | 7 of 17 | 12 of 19 |
+| The horrors' wins: rounds from knowing your Volume (to the end) to the end, median (mean), n | 26 (29.4), 7 | 5 (13.8), 12 |
+| ... their flat chase rounds after that, mean | 23.1 | 9.3 |
+| Your wins: rounds from knowing theirs to the end, median (mean), n | 5 (10.1), 18 | 5 (6.5), 11 |
+| The horrors' End turns a fight (while knowing your Volume) | 3.7 (1.9) | 2.0 (0) |
+| Breach fights (8): your wins (by the Breach) / theirs (by the Breach) | 8 (5) / 0 | 6 (4) / 2 (2) |
+| Rout fights (7): your wins / theirs (by the Rout) | 5 / 2 (0) | 5 / 2 (1) |
+
+By floor (player wins before → after, of the fights listed): F1 6 → 6 of 6, F2 6 → 5, F3 6 → 4, F3 master 2 → 2 of
+3, F4 5 → 3, F5 4 → 2, F5 elite 1 → 1 of 3, F6 2 → 3. Floor VI's three fights the horrors knew your Volume in took
+43 (44.7) rounds from knowing to the end before and 16 (19.7) after; Floor V's 36 (one fight) before and 4 (19) over
+four after.
+
+Read:
+- **Knowledge now converts.** The horrors won 12 of the 19 fights in which they knew your Volume (7 of 17), and
+  finished 5 rounds (median) after knowing it rather than 26; the standstills (flat rounds) fell from 23 to 9. They no
+  longer end a turn while knowing it.
+- **Balance moved toward the horrors** (32 → 26 player wins of 42 against the light bot): section 1 point 7's drift
+  toward the player under the rules is about undone. The samples are small; the measurement agent should re-measure
+  with the default bot and the bot of the day.
+- **The Breach**: the bot's runner raids still take most Breach fights at Floors II and III (skills 1 and 2: a runner
+  down an open column beats the light piece standing on the back row, and nothing of theirs stands beside it), but they
+  last longer (Floor VI seed 103: round 6 → 19; Floor II seed 106: 13 → 19) and the horrors now win two by the Breach
+  themselves (Floor IV seeds 102 and 106).
+
+### The chase lab (rules, the horrors chasing)
+
+| Volume | Skill | n | Chaser wins (by the Volume): before → after | Rounds to the end, mean | Rounds a square (Volume wins) | Flat rounds, mean | End turns a chase |
+|---|---|---|---|---|---|---|---|
+| shown | 2, one ply | 20 | 19 (9) → 18 (14) | 10.8 → 8.8 | 1.9 → 1.5 | 4.8 → 2.4 | 1.4 → 0.9 |
+| shown | 4, one ply | 20 | 17 (9) → 18 (9) | 8.3 → 7.4 | 1.5 → 1.3 | 2.5 → 1.9 | 2.0 → 1.3 |
+| shown | 5, search | 8 | 8 (3) → 8 (6) | 7.9 → 7.8 | 1.2 → 1.2 | 1.9 → 1.3 | 1.6 → 1.9 |
+| hidden | 2, one ply | 20 | 15 (8) → 17 (10) | 17.7 → 15.8 | 2.5 → 2.6 | 9.4 → 7.9 | 9.0 → 7.5 |
+| hidden | 4, one ply | 20 | 18 (10) → 17 (8) | 12.4 → 8.4 | 2.7 → 1.7 | 5.8 → 2.6 | 3.3 → 1.1 |
+| hidden | 5, search | 8 | 8 (4) → 8 (4) | 7.9 → 8.5 | 1.5 → 1.3 | 2.3 → 2.5 | 1.9 → 1.4 |
+
+(The chase script counts a pass's `ev.endTurn` and End turn's `ev.action` alike, before and after.) The one-ply
+hunters gain most: skill 2 with the Volume shown takes it in 14 chases of 20 rather than 9, skill 4 with it hidden ends
+in 8.4 rounds rather than 12.4. The search (skill 5) was already near its floor of about 1.2 rounds a square.
+
+### What it costs
+
+The decision cost on the horrors' own saved decisions (`snaps.js`: the naive bot against them, seeds 21–23, every
+horror decision of each floor's ordinary fight, classic and with every rule; 60–145 decisions a floor), each decided
+by the before and the after code in separate processes. On all 1128 of them (classic and rules) the final code,
+with its faster walks (below), decides exactly as the code the fights above were measured with; in the classic rules
+before and after decide alike (test/ai-combat.test.js).
+
+Work done (deterministic: callgrind's instruction count under `node --jitless`, a sample of each floor's rules
+decisions, less the same sample's loading and copying alone): Floor I +4.3%, II +10.7%, III +2.5%, IV +7.8%,
+V +2.2%, VI +6.6%.
+
+CPU time (ms a decision and a turn, the median of three alternating runs of each, every decision decided twice; the
+machine was shared and loaded, and the classic rows, the same code before and after, show its noise: single pairs of
+runs differed by up to a quarter):
+
+| Floor | Classic: ms a decision (= a turn), before / after | Rules: ms a decision, before / after | Rules: ms a turn, before / after |
+|---|---|---|---|
+| I | 1.8 / 1.8 | 2.5 / 2.6 | 5.0 / 5.2 |
+| II | 1.7 / 1.6 | 3.9 / 4.0 | 8.0 / 8.1 |
+| III | 2.0 / 1.6 | 4.9 / 6.3 | 9.9 / 12.7 |
+| IV | 6.9 / 6.5 | 6.6 / 8.0 | 13.5 / 16.4 |
+| V | 27.7 / 27.3 | 22.5 / 24.8 | 45.1 / 49.7 |
+| VI | 72.1 / 72.0 | 74.2 / 85.7 | 151.6 / 175.2 |
+
+(The previous agent's classic figures were 3.3–3.8 ms on Floors I–III, 38 on IV–V and 108 on VI a turn, with every
+rule 11–18, 49–56 and 209; these are lower because the time is the process's CPU time, not the wall clock.) The CPU
+times scatter: on the final code a second set of three alternating runs on Floors II–IV gave per-turn ratios of 1.08,
+0.97 and 1.08 (the table: 1.01, 1.28, 1.21), while in the classic rows, identical code, single pairs of runs ran from
+0.76 to 1.13. The profiler puts the new code paths at about 2–3% of a decision on Floor VI (the walks, `walkInt`, are
+most of it). The instruction counts are the steadiest reading, and they stay within the 15% asked on every floor.
+
+What keeps it there: the walks are kept with the view (`WALKS`: a decision scores the same view two or three times),
+each piece's walk is kept on its marks record for the call, the plain walks use Dial's buckets (`walkInt`, the same
+costs as `walkCost`, test 2), the hunter's risk-weighed walks are made for its best two kinds only and kept with the
+view, and the objectives' terms are asked only while an objective is held.
+
+### Left open
+
+- The Breach at the lowest skills: a weak piece of theirs on its own back row in an open column is now counted as an
+  open square (test: "the Breach: ... guarded"), but the one-ply horrors cannot bring a guard two squares in one turn;
+  the search (skill 3 and up) sees the end.
+- The player's side (section 9's interface and bot lists) is untouched here.

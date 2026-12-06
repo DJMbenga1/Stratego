@@ -252,8 +252,12 @@
     }
     if (pl.told && typeof pl.told === 'object') { const t = {}; for (const k of Object.keys(C.TEMPER_PHASE)) if (pl.told[k]) t[k] = 1; if (Object.keys(t).length) g.aiPlan.told = t; }
     if (Array.isArray(pl.answered)) { const a = pl.answered.filter(x => typeof x === 'string' && C.ANSWER_LINES[x]); if (a.length) g.aiPlan.answered = a; }
-    // Combat rules (intent): the horrors' intention, over their own pieces only.
-    if (pl.intent && AI.sanitizeIntent) { const it = AI.sanitizeIntent(pl.intent, own); if (it) g.aiPlan.intent = it; }
+    // Combat rules (intent): the horrors' intention, over pieces of the fight. [AI agent, save round trip] A piece of it
+    // may have changed sides while it is stored: kept as it was, so the decision after a reload is the same.
+    if (pl.intent && AI.sanitizeIntent) {
+      const known = id => Array.isArray(g.pieces) && g.pieces.some(p => p.id === id);
+      const it = AI.sanitizeIntent(pl.intent, own, known); if (it) g.aiPlan.intent = it;
+    }
     return g;
   }
   /* The migrate chain: each step carries a save up one version, guarded by the version it reads, so a save of
@@ -2893,7 +2897,7 @@
     const intentView = intentOn ? Engine.viewFor(g, 'enemy') : null;
     const intentUsed = intentOn ? AI.intentOf(intentView, g.aiPlan) : null;
     // [AI agent, intention clue] A new intention (not the one stored) gives the player one vague, public clue
-    // (AI.intentClue: its type and the side of the board its squares lean to; words in C.INTENT_CLUES), once.
+    // (AI.intentClue: its type, and a press's target's side alone; words in C.INTENT_CLUES), once.
     const intentPrev = intentOn ? g.aiPlan.intent || null : null;
     const intentNew = !!(intentUsed && intentUsed !== intentPrev && AI.intentClue);
     const intentNext = ev => {
