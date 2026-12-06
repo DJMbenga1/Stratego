@@ -598,7 +598,7 @@
     }
     // Interaction: the expedition's formation on this board, kept between descents (by unit and by kind).
     const all = store.get('facedown.formations', {}) || {}, exp = formationKey();
-    all[exp] = Object.assign({}, all[exp], { [boardKey(g)]: g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0).map(p => ({ u: p.unit || null, t: p.type, r: p.r, c: p.c })) });
+    all[exp] = Object.assign({}, all[exp], { [boardKey(g)]: { run: runMark(), at: g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0).map(p => ({ u: p.unit || null, t: p.type, r: p.r, c: p.c })) } });
     store.set('facedown.formations', all);
   }
   const setupSquares = g => Object.fromEntries(g.pieces.filter(p => p.owner === 'player' && p.unit).map(p => [p.unit, [p.r, p.c]]));
@@ -610,14 +610,17 @@
   const formationKey = () => run.mode === 'run' ? run.startId || 'grandarmy' : 'quick';
   const shapeOf = g => `${g.rows}x${g.cols}x${g.deployRows}`;
   const boardKey = g => (run.fight && run.fight.board) || run.presetId || shapeOf(g);
+  // Which descent a formation was made in (units are matched by unit only within it; between descents, by kind).
+  const runMark = () => run.mode === 'run' ? String(run.rngState0 || '') : '';
   function formationOf(g) {
-    const all = store.get('facedown.formations', {}) || {}, list = all[formationKey()] && all[formationKey()][boardKey(g)];
-    return Array.isArray(list) && list.length ? list : null;
+    const all = store.get('facedown.formations', {}) || {}, form = all[formationKey()] && all[formationKey()][boardKey(g)];
+    return form && Array.isArray(form.at) && form.at.length ? form : null;
   }
   // Where the formation puts each piece now on the board ({ piece id: [r, c] }): by unit, then by kind.
-  function formationPlan(g, list) {
+  function formationPlan(g, form) {
+    const list = form.at, same = !!form.run && form.run === runMark();
     const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0), want = {}, taken = new Set();
-    for (const p of mine) { const e = p.unit && list.find(x => x.u === p.unit); if (e) { want[p.id] = [e.r, e.c]; taken.add(e); } }
+    if (same) for (const p of mine) { const e = p.unit && list.find(x => x.u === p.unit); if (e) { want[p.id] = [e.r, e.c]; taken.add(e); } }
     for (const p of mine) {
       if (want[p.id]) continue;
       const e = list.find(x => !taken.has(x) && x.t === p.type);
@@ -626,13 +629,13 @@
     return want;
   }
   // Whether the board already stands as the formation would put it (a square holding a piece of the same kind will do).
-  function formationShown(g, list) {
-    return Object.entries(formationPlan(g, list)).every(([id, [r, c]]) => { const p = byId(id), q = Engine.pieceAt(g, r, c); return !!q && q.owner === 'player' && q.type === p.type; });
+  function formationShown(g, form) {
+    return Object.entries(formationPlan(g, form)).every(([id, [r, c]]) => { const p = byId(id), q = Engine.pieceAt(g, r, c); return !!q && q.owner === 'player' && q.type === p.type; });
   }
-  function applyFormation(list) {
+  function applyFormation(form) {
     const g = run.fight && run.fight.game;
-    if (!g || g.phase !== 'deploy' || !list) return false;
-    const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0), want = formationPlan(g, list);
+    if (!g || g.phase !== 'deploy' || !form) return false;
+    const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0), want = formationPlan(g, form);
     const masks = new Map(mine.filter(p => p.mask && p.unit).map(p => [p.unit, p.mask]));
     const done = restoreSetup(want, p => p.id);
     for (const p of g.pieces) if (p.owner === 'player' && p.unit && masks.has(p.unit)) Engine.setMask(g, p.id, masks.get(p.unit));
@@ -979,7 +982,9 @@
       const takes = A.kind === 'turn' ? (coord ? 'action' : 'turn') : 'free';
       const say = `${name}${left != null && left !== Infinity ? `, ${left} ${left === 1 ? 'use' : 'uses'} left` : ''}${cost ? `, costs ${cost}` : ''}, ${takes === 'free' ? 'free' : takes === 'action' ? 'takes one of your two actions' : 'takes the turn'}`;
       return `<button type="button" class="ctx-act" data-act="${CTX_ACT(id)}" data-id="${esc(id)}" data-k="${esc(key)}" aria-label="${esc(say)}" title="${esc(say)}">${spr(C.RULE_ICON[id] || 'i_star', '', '')}`
-        + `${left != null && left !== Infinity ? `<span class="ctx-n">${left}</span>` : ''}${cost ? `<span class="ctx-n cost">−${esc(cost.split(' ')[0])}</span>` : ''}<span class="ctx-t ${takes}">${takes === 'free' ? 'free' : takes === 'action' ? 'act' : 'turn'}</span></button>`;
+        + `${left != null && left !== Infinity ? `<span class="ctx-n">${left}</span>` : ''}${cost ? `<span class="ctx-n cost">−${esc(cost.split(' ')[0])}</span>` : ''}`
+        // Free in green; one that takes the turn (or one of its two actions) wears the turn's hourglass.
+        + `${takes === 'free' ? '<span class="ctx-t free">free</span>' : `<span class="ctx-t turn">${spr('i_turn', '', '')}</span>`}</button>`;
     }).join('');
     const edge = p.c === 0 ? ' l' : p.c === g.cols - 1 ? ' r' : '';
     return `<div class="ctx-acts${edge}" role="group" aria-label="${esc(`What your ${nm('player', p.type)} can do`)}" style="--r:${p.r};--c:${p.c}">${buttons}</div>`;
