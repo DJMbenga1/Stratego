@@ -3322,7 +3322,7 @@
     decline: 'Decline (Z): pass up an offered follow-up step.',
     probe: 'Probe (O): once a fight, free. A soldier of yours beside a hidden horror learns whether that horror, if it moves at all, ranks above, level with or below it. A trap or the Volume answers as a mover in its place would, so a probe never tells them apart. The horrors learn the same of your soldier.',
     support: 'Supported attack: when you attack a piece that already has another of your movers beside it, you fight one rank higher. Never against a trap or the Volume.',
-    swap: 'Tactical swap (C): two of your movers side by side trade squares, in plain view, as the turn\u2019s maneuver.',
+    swap: 'Tactical swap (C): two of your movers side by side trade squares, in plain view, as the turn\u2019s maneuver. The pair you swapped on your last turn cannot swap straight back.',
     forwardDeploy: 'Forward ranks: the horrors may set up to three movers in the first row past their own, never where your first move could reach them.',
     pressure: 'Pressure: rounds in which nothing falls, nothing is shown and no ground is gained close in on both books: a warning after 4, then each side learns a group of four that holds the other\u2019s book after 6, a group of two after 9, and both books are shown after 12.',
     manuscript: 'The Forbidden Manuscript: a battlefield condition. A marked square in the middle: the first soldier to end a move on it reads it, is shown, and another soldier of its side moves at once.',

@@ -180,6 +180,24 @@ test('swap under coordinated turns is the maneuver: an attack may follow, by a t
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).length, 0);
 });
 
+test('swap: the pair a side swapped on its last turn may not swap straight back; another pair may, and later that pair again', () => {
+  const s = setup([['captain', 5, 0], ['sapper', 5, 1], ['runner', 5, 3], ['major', 5, 4], ['banner', 5, 6]], [['major', 0, 0], ['runner', 1, 3], ['banner', 0, 6]], { swap: true });
+  const ts = () => Engine.ACTIONS.swap.targets(Engine.viewFor(s, 'player'), 'player');
+  assert.ok(Engine.useAction(s, 'player', 'swap', { a: 'p0', b: 'p1' }));
+  assert.ok(Engine.applyMove(s, { pieceId: 'e1', r: 2, c: 3 }));
+  assert.equal(s.turn, 'player');
+  // Next turn: the same pair is not offered and is refused; the other pair still is.
+  assert.deepEqual(ts(), [{ a: 'p2', b: 'p3' }]);
+  assert.equal(Engine.useAction(s, 'player', 'swap', { a: 'p1', b: 'p0' }), null);
+  assert.equal(s.turn, 'player');
+  // Public: the horrors' view holds the same record.
+  assert.deepEqual(Engine.viewFor(s, 'enemy').memo.player.swapped, s.memo.player.swapped);
+  assert.ok(Engine.useAction(s, 'player', 'swap', { a: 'p2', b: 'p3' }));
+  assert.ok(Engine.applyMove(s, { pieceId: 'e1', r: 1, c: 3 }));
+  // A turn later the first pair may trade again.
+  assert.ok(ts().some(t => t.a === 'p0' && t.b === 'p1'));
+});
+
 test('exploitation: beating a revealed horror queues a one-square, non-attacking step by another piece; it can be declined', () => {
   const s = setup([['captain', 4, 3], ['sapper', 5, 1], ['banner', 5, 5]], [['major', 3, 3], ['runner', 0, 0], ['banner', 0, 5]], { exploit: true });
   Engine.byId(s, 'e0').revealed = true; Engine.byId(s, 'e0').seen = 'fight';

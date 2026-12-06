@@ -280,13 +280,22 @@
       // coordAllowsAction lets useAction take; js/rules.js keeps the turn-using actions' targets the same way).
       const L = coordLimit(v, side), used = L ? L.not : [];
       const ps = v.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.piled && p.type && INFO[p.type].mover && used.indexOf(p.id) < 0);
+      const back = swappedBack(v, side);
       const out = [];
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
         if (!adj(ps[i], ps[j]) || !Engine.swapStep(v, ps[i], ps[j]) || !Engine.swapStep(v, ps[j], ps[i])) continue;
         const [a, b] = [ps[i].id, ps[j].id].sort();
+        // No swapping back: the pair the side swapped on its own last turn may not trade squares again at once
+        // (an undone swap is a free pass, and two sides could stall a fight with it; cf. Stratego's two-squares rule).
+        if (back && back.a === a && back.b === b) continue;
         out.push({ a, b });
       }
       return out;
+    }
+    /* The pair this side swapped on its previous turn, if any (s.memo[side].swapped, public: both sides see a swap). */
+    function swappedBack(v, side) {
+      const m = v.memo && v.memo[side] && v.memo[side].swapped;
+      return m && m.key === turnKey(v, side) - 1 ? m : null;
     }
     defineAction({
       id: 'swap', key: 'C', kind: 'turn', coordAs: 'maneuver', mod: 'swap',
@@ -296,6 +305,8 @@
       apply(s, side, t, fx) {
         const a = Engine.byId(s, t.a), b = Engine.byId(s, t.b);
         if (!a || !b || !adj(a, b) || !Engine.swapStep(s, a, b) || !Engine.swapStep(s, b, a)) return false;
+        const pair = [a.id, b.id].sort(), back = swappedBack(s, side);
+        if (back && back.a === pair[0] && back.b === pair[1]) return false;
         // The faces that come off, read before either piece moves (the gates read the position as the step begins).
         const broken = [[a, b], [b, a]].filter(([p, q]) => Engine.stepFaceBreaks(s, p, { pieceId: p.id, r: q.r, c: q.c, attack: null })).map(([p]) => p.id);
         for (const p of [a, b]) {
@@ -303,6 +314,7 @@
           if (s.movedThisTurn[side].indexOf(p.id) < 0) s.movedThisTurn[side].push(p.id);
         }
         fx.swap(a.id, b.id);
+        if (s.memo && s.memo[side]) s.memo[side].swapped = { key: turnKey(s, side), a: pair[0], b: pair[1] };
         for (const id of broken) fx.unmask(id, 'move');
         return { ids: [a.id, b.id], data: { kind: 'swap' } };
       },
