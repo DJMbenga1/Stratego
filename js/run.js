@@ -1354,6 +1354,8 @@
   /* ---------- Fights ---------- */
   // The floor's board for a fight: one of its layouts, dealt by the run's dice. All of a floor's layouts share a size.
   function boardOf(act, run) {
+    // EXPERIMENT (docs/COMBAT_LAB.md): a Battle Laboratory fight names its board; no descent ever sets run.lab.
+    if (run && run.lab && run.lab.board && Engine.BOARDS[run.lab.board]) return Object.assign({ id: run.lab.board }, Engine.BOARDS[run.lab.board]);
     const A = C.ACTS[act - 1], ids = A.boards || [A.board];
     const id = run ? ids[Math.floor(rand(run) * ids.length)] : ids[0];
     return Object.assign({ id }, Engine.BOARDS[id]);
@@ -1642,6 +1644,9 @@
       const ordinary = pool.filter(e => !e.patrol);
       enc = patrol && Engine.hashOf(encounterSeed, 'specialist patrol') % 4 === 0
         ? patrol : ordinary[Math.floor(Engine.makeRng(encounterSeed)() * ordinary.length)];
+      // EXPERIMENT (docs/COMBAT_LAB.md): a Battle Laboratory fight may name the encounter, of this floor and kind.
+      const named = run.lab && run.lab.encounter && pool.find(e => e.name === run.lab.encounter);
+      if (named) enc = named;
     }
     const soldHour = k === 'boss' && bargainCount(run, 'sellHour') > 0;
     const hostSeed = Engine.hashOf(encounterSeed, 'host');
@@ -1887,7 +1892,8 @@
       sendBack(type);
     }
     waitingEnemy.reverse();
-    if (f.host.copy && board.cols === 7) {
+    // EXPERIMENT (docs/COMBAT_LAB.md): a laboratory board (lab*) trims the same way, whatever its size.
+    if (f.host.copy && (board.cols === 7 || /^lab/.test(board.id))) {
       const order = ['runner', 'martyr', 'seer', 'major', 'colonel', 'captain', 'warlord', 'mine', 'sapper', 'assassin'];
       // Keep each role represented, plus the mirror's two traps and the captain
       // that wakes the Mare. The reserve enters in the same deterministic order.
@@ -1907,6 +1913,8 @@
       tide: f.kind === 'boss' ? 0 : board.tide, tideDelay: pactCount(run, 'borrowedHours'),   // ordinary deep-floor fights only
       sanity: run.mode === 'run' ? { n: run.sanity, max: run.maxSanity } : null,
       silver: run.silver || 0,
+      // EXPERIMENT (docs/COMBAT_LAB.md): a Battle Laboratory fight's rule switches; a descent has none.
+      ...(run.lab && run.lab.exp ? { exp: run.lab.exp } : {}),
     }));
     // Turncoats (docs/ORDEALS.md 3.20): which of yours the host holds (lockLineup names their pieces); in no view.
     if ((f.ordeals || []).some(o => o && o.id === 'turncoats')) {

@@ -171,7 +171,8 @@
       + `<h3>Rules, relics and actions</h3><ul class="tips">${ruleTipList().map(card).join('')}</ul>`;
   }
   function saveRun() {
-    if (!run || run.mode !== 'run') return;
+    // EXPERIMENT (docs/COMBAT_LAB.md): a Battle Laboratory fight is never saved over a descent.
+    if (!run || run.mode !== 'run' || run.lab) return;
     if (run.screen === 'over') store.del('facedown.run');
     else store.set('facedown.run', run);
   }
@@ -1341,7 +1342,8 @@
 
   function recordRunEnd() {
     const o = run.over;
-    if (!o || o.recorded) return;
+    // EXPERIMENT (docs/COMBAT_LAB.md): a Battle Laboratory fight never reaches unlocks, Terrors or records.
+    if (!o || o.recorded || run.lab) return;
     o.recorded = true;
     const before = Object.keys(C.STARTS).filter(id => id !== 'library' && partyOpen(id));
     meta.bestAct = Math.max(meta.bestAct || 1, o.act);
