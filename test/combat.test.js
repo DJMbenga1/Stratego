@@ -1,16 +1,16 @@
 'use strict';
-/* The laboratory's experimental rules (docs/COMBAT_LAB.md, js/experiments.js and the EXPERIMENT blocks in
- * js/engine.js): each switch on its own, the classic rules untouched with every switch off, and nothing hidden read. */
+/* The combat rules (docs/COMBAT.md, js/combat.js and the "Combat rules" blocks in js/engine.js): each rule on its own,
+ * the classic rules untouched in a game made without them, and nothing hidden read. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Engine = require('../js/engine.js');
 const Deduce = require('../js/deduce.js');
 const { INFO } = Engine;
 
-// A battle-phase game from a compact layout, with the given switches on (as createGame's cfg.exp sets them).
+// A battle-phase game from a compact layout, with the given rules on (as createGame's cfg.combat sets them).
 function setup(player, enemy, exp = {}, preset = 'skirmish') {
   const P = Engine.PRESETS[preset];
-  const s = Engine.createGame(Object.assign({}, P, { armies: { player: P.army, enemy: P.army }, exp }));
+  const s = Engine.createGame(Object.assign({}, P, { armies: { player: P.army, enemy: P.army }, combat: exp }));
   s.pieces = [];
   let i = 0;
   for (const [type, r, c] of player) s.pieces.push(piece('p' + i++, 'player', type, r, c));
@@ -30,9 +30,9 @@ function piece(id, owner, type, r, c) {
     lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: null };
 }
 
-test('every switch off: no exp_ mod, no experimental action offered, the classic turn passes after one move', () => {
+test('a game made without the combat rules: no rule mod, no new action offered, the classic turn passes after one move', () => {
   const s = setup([['captain', 5, 0], ['sapper', 5, 2], ['banner', 5, 5]], [['major', 0, 0], ['banner', 0, 5]]);
-  assert.equal(Object.keys(s.mods.player).filter(k => k.startsWith('exp_')).length, 0);
+  assert.equal(Engine.COMBAT_RULES.filter(k => s.mods.player[k] || s.mods.enemy[k]).length, 0);
   for (const id of ['endTurn', 'decline', 'probe', 'swap']) assert.equal(Engine.canAction(s, 'player', id), false, id);
   Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
   assert.equal(s.turn, 'enemy');
@@ -252,10 +252,10 @@ test('supported attacks never reach a trap: a supported 4 does not clear a Wet P
 });
 
 test('saves: a game reloaded from JSON at any point, mid coordinated turn included, plays on identically', () => {
-  const Lab = require('../js/lab.js');
+  const Kit = require('./combat-kit.js');
   const Run = require('../js/run.js');
   for (const exp of [{ coord: true, exploit: true, support: true }, { pressure: true, manuscript: true, shelves: true, probe: true, swap: true }]) {
-    const run = Lab.buildRun({ start: 'kennel', act: 3, exp }, 77);
+    const run = Kit.buildFight({ start: 'kennel', act: 3, combat: exp }, 77);
     run.aiSearchScale = 0;
     Run.lockLineup(run);
     Run.beginFight(run);
@@ -276,7 +276,7 @@ test('saves: a game reloaded from JSON at any point, mid coordinated turn includ
         if (!ev || !ev.pieceId) continue;
         Engine.applyMove(copy, { pieceId: ev.pieceId, r: ev.to[0], c: ev.to[1] });
       }
-      assert.equal(Lab.stateHash(copy), Lab.stateHash(g), `${JSON.stringify(exp)} ply ${ply}`);
+      assert.equal(Kit.stateHash(copy), Kit.stateHash(g), `${JSON.stringify(exp)} ply ${ply}`);
       assert.deepEqual(copy.memo, JSON.parse(JSON.stringify(g.memo)), `memo at ply ${ply}`);
     }
   }

@@ -3135,7 +3135,7 @@
     const c = why.cmp;
     if (c && c.at) {
       const R = c.ref && Engine.INFO[c.ref] && Engine.INFO[c.ref].mover ? Engine.INFO[c.ref].rank : null;
-      // EXPERIMENT (docs/COMBAT_LAB.md, the Probe): c.statics, a comparison that never rules out a piece that never moves.
+      // Combat rules (docs/COMBAT.md, the Probe): c.statics, a comparison that never rules out a piece that never moves.
       const st = c.statics ? ', or a piece that never moves' : '';
       if (R != null && c.at === R + 1) return `${n}: ${c.high ? 'outranks' : 'does not outrank'} the ${short(owner, c.ref)} (${R})${st}.`;
       if (c.high) return `${n}: rank ${c.at} or higher${st}.`;
@@ -3311,28 +3311,26 @@
       // An elite's search also keeps one more world at the least (docs/AI.md 2.2).
       search: row.search ? Object.assign({}, row.search, kind === 'elite' ? { minWorlds: row.search.minWorlds + 1 } : {}) : null });
   }
-  /* EXPERIMENT (docs/COMBAT_LAB.md): the Battle Laboratory's experimental rules and actions. Names, report lines and
-   * icons only: their tips are EXP_TIPS, never RULE_TIPS, so How to play and its Tips page stay as they are. None of
-   * these fires unless a lab fight turns its switch on. */
-  const EXP_TIPS = {
-    coord: 'Coordinated turns: each turn, a maneuver (a move that does not attack) and a tactical action (a move, an attack or an action), by two different soldiers, in either order. End turn (F) skips the rest.',
-    endTurn: 'End turn (F): under coordinated turns, end the turn after its first action.',
-    exploit: 'Exploitation: once a turn, when one of your soldiers beats a horror that was already revealed, another may step one square without attacking. Decline (D) passes it up.',
-    decline: 'Decline (D): pass up an offered follow-up step.',
-    probe: 'Probe (P): once a fight, free. A soldier of yours beside a hidden horror learns whether its rank is above, level with or below its own. A trap or the Volume answers too, never differently from a mover, so a probe never tells them apart. The horrors learn the same of your soldier.',
+  /* Combat rules (docs/COMBAT.md): the rules every fight plays (js/combat.js). Their tips join RULE_TIPS, so the Tips
+   * page explains them with the rest; How to play's Rules page explains the turn itself. */
+  Object.assign(RULE_TIPS, {
+    coord: 'Your turn: two actions, by two different soldiers, in either order. One is a maneuver, a move that does not attack; the other may be a move, an attack or an action that takes the turn. End turn (F) skips what is left.',
+    endTurn: 'End turn (F): end your turn after its first action.',
+    exploit: 'Exploitation: once a turn, when one of your soldiers beats a horror that was already revealed, another may step one square without attacking. Decline (Z) passes it up.',
+    decline: 'Decline (Z): pass up an offered follow-up step.',
+    probe: 'Probe (O): once a fight, free. A soldier of yours beside a hidden horror learns whether that horror, if it moves at all, ranks above, level with or below it. A trap or the Volume answers as a mover in its place would, so a probe never tells them apart. The horrors learn the same of your soldier.',
     support: 'Supported attack: attacking a soldier that already stands beside another of your movers, you fight one rank higher. Never against a trap or the Volume.',
-    swap: 'Tactical swap (M): two of your movers side by side trade squares, in plain view, as the turn\'s action.',
-    forward: 'Forward deployment: the horrors may place up to three movers in the first row past their own, never in reach of your first move.',
-    pressure: 'Pressure: rounds without progress (a piece lost, a piece shown, ground gained) narrow both Volumes: a warning at 4, a group of four at 6, of two at 9, both shown at 12.',
-    manuscript: 'The Forbidden Manuscript: a marked square in the middle. The first soldier to end a move on it reads it: it is shown, and another soldier of its side moves at once.',
-    shelves: 'The Shifting Shelves: two marked passages open and close every four rounds, said a round ahead. A passage with a soldier on it waits.',
-    intent: 'Horror intentions: the horrors keep one plan over several turns (press a lane, probe, hold, bait) and drop it when it fails.',
-  };
-  Object.assign(RULE_NAMES, { coord: 'Coordinated turns', endTurn: 'End turn', exploit: 'Exploitation', decline: 'Decline', probe: 'Probe',
-    support: 'Supported attack', swap: 'Tactical swap', pressure: 'Pressure', manuscript: 'The Forbidden Manuscript', shelves: 'The Shifting Shelves', intent: 'Horror intentions' });
+    swap: 'Tactical swap (C): two of your movers side by side trade squares, in plain view, as the turn\u2019s maneuver.',
+    forwardDeploy: 'Forward ranks: the horrors may set up to three movers in the first row past their own, never where your first move could reach them.',
+    pressure: 'Pressure: rounds with nothing lost, nothing shown and no ground gained close in on both Volumes: a warning at 4, a group of four holding each Volume at 6, of two at 9, both shown at 12.',
+    manuscript: 'The Forbidden Manuscript: a marked square in the middle of some fights. The first soldier to end a move on it reads it: it is shown, and another soldier of its side moves at once.',
+    shelves: 'The Shifting Shelves: in some fights, two marked passages open and close every four rounds, said a round ahead. A passage with a soldier on it waits.',
+  });
+  Object.assign(RULE_NAMES, { coord: 'Two actions a turn', endTurn: 'End turn', exploit: 'Exploitation', decline: 'Decline', probe: 'Probe',
+    support: 'Supported attack', swap: 'Tactical swap', forwardDeploy: 'Forward ranks', pressure: 'Pressure', manuscript: 'The Forbidden Manuscript', shelves: 'The Shifting Shelves', intent: 'Horror intentions' });
   Object.assign(FIRED_KIND, { probe: 'fact', pressure: 'fact', manuscript: 'reveal', exploit: 'other', shelves: 'other', swap: 'other', endTurn: 'other', decline: 'other' });
   Object.assign(RULE_ICON, { coord: 'r_orders', endTurn: 'i_star', exploit: 'r_march', decline: 'i_star', probe: 'r_telescope', support: 'r_pincer',
-    swap: 'r_shell', pressure: 'i_seen', manuscript: 'r_tome', shelves: 'r_kit', intent: 'i_eye' });
+    swap: 'r_shell', forwardDeploy: 'r_march', pressure: 'i_seen', manuscript: 'r_tome', shelves: 'r_kit', intent: 'i_eye' });
   (() => {
     const whose = (side, o) => (side === o ? 'your' : 'their');
     const CMP_WORD = { above: 'above', equal: 'level with', below: 'below' };
@@ -3345,7 +3343,7 @@
         return w ? `Probe: if the hidden horror moves at all, it ranks ${w} your soldier.` : 'Probe: your soldier feels out the hidden horror.';
       },
       swap: (e, o) => `Tactical swap: two of ${whose(e.side, o)} soldiers trade squares.`,
-      exploit: (e, o) => (e.side === o ? 'Exploitation: another soldier may step one square (D declines).' : 'Exploitation: they press on, one square.'),
+      exploit: (e, o) => (e.side === o ? 'Exploitation: another soldier may step one square (Z declines).' : 'Exploitation: they press on, one square.'),
       manuscript: (e, o) => {
         const k = e.data && e.data.kind;
         if (k === 'manuscriptPlaced') return 'The Forbidden Manuscript lies in the middle: the first soldier to stand on it reads it.';
@@ -3380,7 +3378,6 @@
   }
 
   return {
-    EXP_TIPS,
     NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,

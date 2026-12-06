@@ -1,19 +1,23 @@
-/* None of Us May Wake: the combat laboratory's experimental rules (docs/COMBAT_LAB.md).
+/* None of Us May Wake: the combat rules (docs/COMBAT.md).
  *
- * Every rule and action here is held through a side mod named exp_<id>, which nothing sets outside the Battle
- * Laboratory (Lab.expMods; createGame's cfg.exp). With no exp_ mod set, none of this runs and a fight is the classic
- * fight. The mods are set on both sides alike, so both views print them, the horrors' sampled worlds carry them
- * (Search.worldFromView copies view.mods and view.memo), and a save keeps them on the game.
+ * Coordinated turns (End turn), Exploitation (Decline), Probe, supported attacks, the tactical swap, the horrors'
+ * forward deployment and intentions, anti-stall pressure, and the two battlefield conditions (the Forbidden
+ * Manuscript, the Shifting Shelves). Each is held through a side mod of its own id, which Run.fightGame sets for every
+ * fight of a descent (Run.combatOf); a game made without them (Engine.createGame with no cfg.combat, as the engine's own
+ * tests make them) plays the classic rules. The mods are set on both sides alike (forwardDeploy and intent on the
+ * horrors only), so both views print them, the horrors' sampled worlds carry them (Search.worldFromView copies
+ * view.mods and view.memo), and a save keeps them on the game.
  *
- * State lives in s.memo[side] (public: both views hold it):
+ * State lives in s.memo[side] (public: both views hold it, so nothing hidden may go there):
  *   coord:   { key, acts: [{ ids, tactical }] }  the baseline actions taken this turn (key: s.moves[side] when taken)
- *   xQueue:  { key, list: [extra] }               experimental extra moves waiting behind the established ones
+ *   xQueue:  { key, list: [extra] }               extra moves of these rules waiting behind the established ones
  *   exploit: key                                   the turn Exploitation last armed
  *   pressure (enemy memo): { quiet, stage, low, depth, seen }
  *   manuscript (enemy memo): { r, c, by }
  *   shelves (enemy memo): { cells, next, open }
  *
- * The engine's hooks (coordinated turns, the queue, supported attacks) are in js/engine.js, marked EXPERIMENT. */
+ * The engine's hooks (coordinated turns, the queue, supported attacks, forward squares) are in js/engine.js, marked
+ * "Combat rules". */
 (function (root, factory) {
   const install = factory();
   if (typeof module === 'object' && module.exports) module.exports = install;
@@ -25,7 +29,7 @@
     if (Engine.ACTIONS.endTurn) return Engine;   // installed once
     const { INFO, TYPES, defineRule, defineAction, opponent, DIRS } = Engine;
     const MOVERS = TYPES.filter(t => INFO[t].mover);
-    const on = (s, side, id) => !!(s && s.mods && s.mods[side] && s.mods[side]['exp_' + id]);
+    const on = (s, side, id) => !!(s && s.mods && s.mods[side] && s.mods[side][id]);
     const myTurn = (v, side) => v.phase === 'battle' && v.turn === side;
     const turnKey = (s, side) => (s.moves && s.moves[side]) || 0;
     const adj = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
@@ -85,8 +89,8 @@
     }
     const actionIds = t => (t && typeof t === 'object' ? ['by', 'a', 'b', 'id'].map(k => t[k]).filter(x => typeof x === 'string') : typeof t === 'string' ? [t] : []);
 
-    /* ---------- The queue (the arbitration policy, docs/COMBAT_LAB.md 5) ----------
-     * The established extra moves keep their order and their engine. An experimental extra move (Exploitation's
+    /* ---------- The queue (the arbitration policy, docs/COMBAT.md 5) ----------
+     * The established extra moves keep their order and their engine. An extra move of these rules (Exploitation's
      * follow-up) never overwrites or preempts one: it waits in s.memo[side].xQueue and is armed by applyMove once no
      * extra move is armed or primed, in the same turn. One that finds no legal move under its lock is dropped. */
     function queueExtra(s, side, extra) {
@@ -127,8 +131,8 @@
       },
     });
     defineAction({
-      id: 'decline', key: 'D', kind: 'free', held: () => false,
-      // An optional experimental extra move (Exploitation's follow-up) may be declined. The turn then goes on if the
+      id: 'decline', key: 'Z', kind: 'free', held: () => false,
+      // An optional extra move of these rules (Exploitation's follow-up) may be declined. The turn then goes on if the
       // baseline still has an action, and passes otherwise.
       canUse: (v, side) => myTurn(v, side) && !!(v.extra[side] && v.extra[side].armed && v.extra[side].optional),
       targets: () => [null],
@@ -142,9 +146,9 @@
 
     /* ---------- Exploitation (variant C) ----------
      * Once a turn, when a piece of the side wins an attack on a horror that was already revealed (truly, not a face it
-     * wore), another piece of the side may step one square without attacking. It may be declined (D). */
+     * wore), another piece of the side may step one square without attacking. It may be declined (Z). */
     defineRule({
-      id: 'exploit', mod: 'exp_exploit',
+      id: 'exploit', mod: 'exploit',
       on: {
         attackResolved(s, ctx, side, fx) {
           // A seized move (the other side moving this side's piece) is not this side's turn.
@@ -153,7 +157,7 @@
           fx.memo(side, 'exploitReady', { key: turnKey(s, side), by: ctx.attacker.id });
         },
         // Queued, not armed: the engine arms it once the established extra moves are spent, and reports it then
-        // (applyMove's EXPERIMENT block), so a follow-up that never finds a legal move is never reported.
+        // (applyMove's Combat rules block), so a follow-up that never finds a legal move is never reported.
         afterMove(s, ctx, side) {
           const r = s.memo[side] && s.memo[side].exploitReady;
           if (ctx.side !== side || !r) return;
@@ -218,8 +222,8 @@
       return pool[Math.min(pool.length - 1, Math.floor(x * pool.length))];
     }
     defineAction({
-      id: 'probe', key: 'P', kind: 'free', mod: 'exp_probe',
-      uses: m => (m.exp_probe ? (typeof m.exp_probe === 'number' ? m.exp_probe : 1) : 0),
+      id: 'probe', key: 'O', kind: 'free', mod: 'probe',
+      uses: m => (m.probe ? (typeof m.probe === 'number' ? m.probe : 1) : 0),
       canUse: (v, side) => myTurn(v, side) && ((v.uses && v.uses[side] && v.uses[side].probe) || 0) > 0,
       targets: probeTargets,
       apply(s, side, t, fx) {
@@ -264,8 +268,8 @@
       return out;
     }
     defineAction({
-      id: 'swap', key: 'M', kind: 'turn', coordAs: 'maneuver', mod: 'exp_swap',
-      held: m => !!m.exp_swap,
+      id: 'swap', key: 'C', kind: 'turn', coordAs: 'maneuver', mod: 'swap',
+      held: m => !!m.swap,
       canUse: (v, side) => myTurn(v, side) && !(v.extra[side] && v.extra[side].armed) && swapTargets(v, side).length > 0,
       targets: swapTargets,
       apply(s, side, t, fx) {
@@ -310,7 +314,7 @@
       return { alive, seen, depth };
     }
     defineRule({
-      id: 'pressure', mod: 'exp_pressure',
+      id: 'pressure', mod: 'pressure',
       on: {
         turnEnd(s, ctx, side, fx) {
           if (side !== 'enemy' || ctx.side !== 'enemy') return;
@@ -357,7 +361,7 @@
       return best;
     }
     defineRule({
-      id: 'manuscript', mod: 'exp_manuscript',
+      id: 'manuscript', mod: 'manuscript',
       on: {
         fightStart(s, ctx, side, fx) {
           if (side !== 'enemy' || (s.memo.enemy && s.memo.enemy.manuscript)) return;
@@ -414,7 +418,7 @@
       return [a, b].filter(Boolean).map(x => ({ r: x.r, c: x.c, lake: Engine.isLake(s, x.r, x.c) }));
     }
     defineRule({
-      id: 'shelves', mod: 'exp_shelves',
+      id: 'shelves', mod: 'shelves',
       on: {
         fightStart(s, ctx, side, fx) {
           if (side !== 'enemy' || (s.memo.enemy && s.memo.enemy.shelves)) return;
@@ -447,22 +451,12 @@
       },
     });
 
-    /* ---------- The laboratory's boards ----------
-     * Other sizes for the Battle Laboratory only (no floor deals them): 6 by 6, 5 by 8 and 6 by 8 (columns by rows), set up
-     * two rows deep like every floor, with a few shelves turned half a turn about the centre so both sides meet the same
-     * board. Named lab*, so no test or floor that reads the floors' boards (d1a to d6c, f1a to f6c) ever meets them. */
-    Object.assign(Engine.BOARDS, {
-      lab6x6: { cols: 6, rows: 6, deployRows: 2, maxTurns: 60, lakes: [[2, 1], [3, 4]], eyes: [], tide: false },
-      lab5x8: { cols: 5, rows: 8, deployRows: 2, maxTurns: 60, lakes: [[3, 1], [4, 3]], eyes: [], tide: false },
-      lab6x8: { cols: 6, rows: 8, deployRows: 2, maxTurns: 60, lakes: [[3, 1], [4, 4], [2, 3], [5, 2]], eyes: [], tide: false },
-    });
-
-    // The engine's hooks (js/engine.js, EXPERIMENT blocks) call these only for a side holding the switch.
-    Object.assign(Engine.EXP_HOOKS, { coordFilter, coordRecord, coordContinues, coordAllowsAction, popQueue });
+    // The engine's hooks (js/engine.js, Combat rules blocks) call these only for a side holding the switch.
+    Object.assign(Engine.COMBAT_HOOKS, { coordFilter, coordRecord, coordContinues, coordAllowsAction, popQueue });
     Object.assign(Engine, {
-      EXP_RULES: ['coord', 'exploit', 'probe', 'support', 'swap', 'forward', 'pressure', 'manuscript', 'shelves', 'intent'],
-      expOn: on, coordActs, coordLimit, coordFilter, coordRecord, coordContinues, coordAllowsAction, queueExtra, popQueue,
-      PRESSURE, manuscriptSquare, LAB_BOARDS: ['lab6x6', 'lab5x8', 'lab6x8'],
+      COMBAT_RULES: ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent'],
+      coordActs, coordLimit, coordFilter, coordRecord, coordContinues, coordAllowsAction, queueExtra, popQueue,
+      PRESSURE, manuscriptSquare,
     });
     return Engine;
   };

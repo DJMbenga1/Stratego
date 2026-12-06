@@ -252,6 +252,8 @@
     }
     if (pl.told && typeof pl.told === 'object') { const t = {}; for (const k of Object.keys(C.TEMPER_PHASE)) if (pl.told[k]) t[k] = 1; if (Object.keys(t).length) g.aiPlan.told = t; }
     if (Array.isArray(pl.answered)) { const a = pl.answered.filter(x => typeof x === 'string' && C.ANSWER_LINES[x]); if (a.length) g.aiPlan.answered = a; }
+    // Combat rules (intent): the horrors' intention, over their own pieces only.
+    if (pl.intent && AI.sanitizeIntent) { const it = AI.sanitizeIntent(pl.intent, own); if (it) g.aiPlan.intent = it; }
     return g;
   }
   /* The migrate chain: each step carries a save up one version, guarded by the version it reads, so a save of
@@ -370,6 +372,8 @@
     // The masters' ordeals (docs/ORDEALS.md 2.2), on a stream of their own, so the map's and the fights' dice never move.
     run.ordealSeed = Engine.hashOf(seed0, 'ordeals') || 1;
     run.ordeals = dealOrdeals(run);
+    // The combat rules a test or a bot plays instead of the game's (combatOf): {} for the classic rules.
+    if (opts.combat && typeof opts.combat === 'object') run.combat = Object.assign({}, opts.combat);
     // The bot's "one Terror alone", and a reserve switched on for a measurement. A player's save drops both.
     if (opts.bot && Array.isArray(opts.terrorSet)) run.terrorSet = opts.terrorSet.map(n => n | 0);
     if (opts.bot && Array.isArray(opts.reserves)) run.reserves = opts.reserves.filter(id => C.TERROR_RESERVES[id]);
@@ -1354,8 +1358,6 @@
   /* ---------- Fights ---------- */
   // The floor's board for a fight: one of its layouts, dealt by the run's dice. All of a floor's layouts share a size.
   function boardOf(act, run) {
-    // EXPERIMENT (docs/COMBAT_LAB.md): a Battle Laboratory fight names its board; no descent ever sets run.lab.
-    if (run && run.lab && run.lab.board && Engine.BOARDS[run.lab.board]) return Object.assign({ id: run.lab.board }, Engine.BOARDS[run.lab.board]);
     const A = C.ACTS[act - 1], ids = A.boards || [A.board];
     const id = run ? ids[Math.floor(rand(run) * ids.length)] : ids[0];
     return Object.assign({ id }, Engine.BOARDS[id]);
@@ -1627,6 +1629,29 @@
   /* ---------- A fight: lineup and arrangement ----------
    * setupFight deals the board and the encounter. lockLineup resolves any adaptive host rules, places the horrors on
    * a board with none of your pieces, then lays yours out. The UI does this on entry and can reopen an editable setup. */
+  /* ---------- The combat rules (docs/COMBAT.md) ----------
+   * Every fight plays them: two actions a turn, Exploitation, the Probe, supported attacks, the tactical swap, anti-stall
+   * pressure, and on the horrors' side forward ranks and intentions. An ordinary or elite fight may also have one
+   * battlefield condition (the Forbidden Manuscript or the Shifting Shelves), dealt from the encounter's own hash, so no
+   * die of the run's is drawn for it; a master's fight has its ordeals instead. run.combat (tests and the playtest bots
+   * only): an object naming exactly the rules the fights play instead, {} for the classic rules. */
+  const COMBAT_RULES = ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'intent'];
+  const CONDITIONS = ['manuscript', 'shelves'];
+  function conditionOf(kind, seed) {
+    if (kind === 'boss') return null;
+    const k = Engine.hashOf(seed, 'condition') % 3;
+    return k === 0 ? null : CONDITIONS[k - 1];
+  }
+  function combatOf(run, f) {
+    const out = {};
+    if (run && run.combat && typeof run.combat === 'object') {
+      for (const k of Object.keys(run.combat)) if (run.combat[k]) out[k] = typeof run.combat[k] === 'number' ? run.combat[k] : 1;
+      return out;
+    }
+    for (const id of COMBAT_RULES) out[id] = 1;
+    if (f && CONDITIONS.indexOf(f.condition) >= 0) out[f.condition] = 1;
+    return out;
+  }
   function setupFight(run, node) {
     const act = run.act, board = boardOf(act, run), cap = capacity(board);
     let enc, twists = [], wall = false, bossId = null, maxTurns = board.maxTurns, host, wake = null, ordeals = [];
@@ -1644,9 +1669,6 @@
       const ordinary = pool.filter(e => !e.patrol);
       enc = patrol && Engine.hashOf(encounterSeed, 'specialist patrol') % 4 === 0
         ? patrol : ordinary[Math.floor(Engine.makeRng(encounterSeed)() * ordinary.length)];
-      // EXPERIMENT (docs/COMBAT_LAB.md): a Battle Laboratory fight may name the encounter, of this floor and kind.
-      const named = run.lab && run.lab.encounter && pool.find(e => e.name === run.lab.encounter);
-      if (named) enc = named;
     }
     const soldHour = k === 'boss' && bargainCount(run, 'sellHour') > 0;
     const hostSeed = Engine.hashOf(encounterSeed, 'host');
@@ -1689,6 +1711,7 @@
       stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
       board: board.id, maxTurns, twists, wake, wall, ordeals, soldHour, seed: (rand(run) * 4294967295) >>> 0,
+      condition: conditionOf(k, encounterSeed),
       host, lineup, game: null, relapsed: run.army.filter(u => relapses(run, u)).map(u => u.type), bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
       resources: { silver: { before: run.silver, gained: 0, lost: 0 }, sanity: { before: run.sanity, gained: 0, lost: 0 } },
@@ -1892,8 +1915,7 @@
       sendBack(type);
     }
     waitingEnemy.reverse();
-    // EXPERIMENT (docs/COMBAT_LAB.md): a laboratory board (lab*) trims the same way, whatever its size.
-    if (f.host.copy && (board.cols === 7 || /^lab/.test(board.id))) {
+    if (f.host.copy && board.cols === 7) {
       const order = ['runner', 'martyr', 'seer', 'major', 'colonel', 'captain', 'warlord', 'mine', 'sapper', 'assassin'];
       // Keep each role represented, plus the mirror's two traps and the captain
       // that wakes the Mare. The reserve enters in the same deterministic order.
@@ -1913,8 +1935,8 @@
       tide: f.kind === 'boss' ? 0 : board.tide, tideDelay: pactCount(run, 'borrowedHours'),   // ordinary deep-floor fights only
       sanity: run.mode === 'run' ? { n: run.sanity, max: run.maxSanity } : null,
       silver: run.silver || 0,
-      // EXPERIMENT (docs/COMBAT_LAB.md): a Battle Laboratory fight's rule switches; a descent has none.
-      ...(run.lab && run.lab.exp ? { exp: run.lab.exp } : {}),
+      // The combat rules (docs/COMBAT.md, js/combat.js): every fight's, with its battlefield condition if it has one.
+      combat: combatOf(run, f),
     }));
     // Turncoats (docs/ORDEALS.md 3.20): which of yours the host holds (lockLineup names their pieces); in no view.
     if ((f.ordeals || []).some(o => o && o.id === 'turncoats')) {
@@ -2818,7 +2840,8 @@
     const { view, key, was, seed, profile, stamp, plan, memo, scale } = input;
     const rng = opts.rng || Engine.makeRng(seed);
     // A worthwhile action can consume the turn or precede a move. A trade source is used at most once a turn.
-    const a = AI.chooseAction(view, { rng, traded: was, profile });
+    // Combat rules (docs/COMBAT.md): expPlan and expMemo are read only by the combat rules' choosers (js/ai.js).
+    const a = AI.chooseAction(view, { rng, traded: was, profile, expPlan: plan, expMemo: memo });
     if (a) return { done: true, stamp, action: a, key, was, profile, rng, step: () => true };
     const J = Search.job(view, profile, { rng, plan, memo, guardMs: opts.guardMs, now: opts.now, scale });
     const T = { done: J.done, stamp, profile, job: J, step(ms) { const d = J.step(ms); T.done = d; return d; } };
@@ -2846,12 +2869,21 @@
     const g = run.fight && run.fight.game;
     if (!g || !T || !T.done || g.phase !== 'battle' || g.turn !== 'enemy' || aiStamp(g) !== T.stamp) return null;
     const profile = T.profile;
+    // Combat rules (intent): the horrors' intention, kept on their own plan, never in a view: the one
+    // they decided by, measured again once the move is made.
+    const intentOn = !!(profile && g.aiPlan && g.mods.enemy && g.mods.enemy.intent && AI.intentOf);
+    const intentUsed = intentOn ? AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan) : null;
+    const intentNext = ev => {
+      if (!ev || !intentOn || !g.aiPlan) return;
+      const it = AI.nextIntent(Engine.viewFor(g, 'enemy'), g.aiPlan, intentUsed);
+      if (it) g.aiPlan.intent = it; else delete g.aiPlan.intent;
+    };
     if (T.action) {
       const a = T.action;
       const s0 = run.sanity;
       const ev = Engine.useAction(g, 'enemy', a.id, a.target);
       if (ev && a.id === 'trade' && a.target) run.fight.aiTraded = { on: T.key, srcs: T.was.concat([a.target.src]) };
-      if (ev) { actionCosts(run, ev, s0); return ev; }
+      if (ev) { actionCosts(run, ev, s0); intentNext(ev); return ev; }
       // An action the engine refused: the horrors move instead, on the same stream (as before the split).
       return enemyMove(run, T.rng, { noAction: true });
     }
@@ -2860,6 +2892,7 @@
     const move = R.move;
     const estimate = move.attack ? AI.estimate(view, move.pieceId, move.attack) : null;
     const ev = act(run, move, estimate);
+    intentNext(ev);   // Combat rules (intent)
     // The positions they have made (docs/AI.md 3.8, the endgame's repetition): kept on their own plan, never in a view.
     if (ev && profile && g.aiPlan) {
       rememberPosition(g);
@@ -4181,7 +4214,9 @@
   /* ---------- Quick fight (no run) ---------- */
   function quickFight(presetId, seed) {
     const run = { version: 1, mode: 'quick', presetId, rngState: (seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1, relics: [], screen: 'fight' };
-    const g = Engine.createGame(presetId);
+    // The preset's game, as createGame(presetId) makes it, with the combat rules every fight plays.
+    const P = Engine.PRESETS[presetId] || Engine.PRESETS.skirmish;
+    const g = Engine.createGame(Object.assign({}, P, { presetId: P.id, armies: { player: P.army, enemy: P.army }, combat: combatOf(run, null) }));
     const fseed = ((rand(run) * 4294967295) >>> 0) || 1;
     const f = { kind: 'fight', name: Engine.PRESETS[presetId].name, text: '', bench: [], ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [], seed: fseed, skill: C.AI_QUICK };
     const tp = aiTemper(run, f);
@@ -4209,7 +4244,7 @@
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
-    eventPool, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo,
+    eventPool, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf,
     setReserveLead, recruitPrice, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, TRAP_FITTINGS, trapFitWhy, trapFit, VETERAN_AT,
   };
 });

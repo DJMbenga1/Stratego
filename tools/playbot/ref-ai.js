@@ -235,8 +235,8 @@
     view.pieces.forEach((q, i) => idx.set(q.id, i));
     const NP = view.pieces.length + 1, NS = view.rows * view.cols + 1;
     const posHeld = Engine.posRulesHeld(view);
-    // EXPERIMENT (docs/COMBAT_LAB.md): a supported attack (exp_support) is positional like Underdogs: per pair, in the key.
-    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab || view.mods[sd].exp_support));
+    // Combat rules (docs/COMBAT.md): a supported attack (support) is positional like Underdogs: per pair, in the key.
+    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab || view.mods[sd].support));
     const MODD = Engine.MOD_DEFAULTS;
     const packed = (q, t, attacking) => { const m = view.mods[q.owner] || MODD; return attacking && m.pack && m.pack.indexOf(t) >= 0 ? 1 : 0; };
     const sqi = at => (at ? at[0] * view.cols + at[1] + 1 : 0);
