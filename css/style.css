@@ -1950,3 +1950,66 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .howto-mark.manu { height: 28px; background-image: var(--sk-mk-manuscript); background-size: var(--sk-mk-manuscript-size); }
 .howto-mark.warn { background-image: var(--sk-mk-passage-warn); }
 @media (prefers-reduced-motion: reduce) { .field-mark.passage.warn { animation: none; } }
+
+/* ---------- Interaction: routes, contextual actions, target marks and callouts (js/ui.js) ---------- */
+/* A route's squares: small brass dots, a ring where it ends. Under the pieces, never taking a click. */
+.cell .route-dot {
+  position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; z-index: 1; pointer-events: none;
+  background: var(--sk-route-dot) 0 0 / 12px 12px no-repeat; image-rendering: pixelated; opacity: .85;
+}
+.cell .route-dot.end { width: 22px; height: 22px; margin: -11px 0 0 -11px; background-image: var(--sk-route-end); background-size: 22px 22px; }
+/* The chosen soldier's own actions: a row of small iron plates on the lower edge of its square, over the board (it
+ * never moves the board), each with its icon, key, uses or price, and free / act / turn. */
+.ctx-acts {
+  position: absolute; z-index: 9; display: flex; gap: 2px; pointer-events: none;
+  left: calc((var(--c) + .5) * 100% / var(--cols)); top: calc((var(--r) + 1) * 100% / var(--rows));
+  transform: translate(-50%, -50%);
+}
+.ctx-acts.l { left: calc(var(--c) * 100% / var(--cols)); transform: translate(0, -50%); }
+.ctx-acts.r { left: calc((var(--c) + 1) * 100% / var(--cols)); transform: translate(-100%, -50%); }
+.ctx-act {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 2px; min-height: 26px; padding: 0 2px; cursor: pointer;
+  border-style: solid; border-width: var(--sk-btn-iron-bw); border-image: var(--sk-btn-iron); background: none;
+  font: 400 13px/1 var(--px); color: var(--ink); text-shadow: 0 2px 0 var(--void); white-space: nowrap;
+}
+.ctx-act:hover { border-image: var(--sk-btn-iron-hover); }
+.ctx-act:active { border-image: var(--sk-btn-iron-down); }
+.ctx-act:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 1px; }
+.ctx-act .spr { width: 16px; height: 16px; flex: none; }
+.ctx-act .ctx-n { color: var(--brass-l); }
+.ctx-act .ctx-n.cost { color: #ef7b72; }
+.ctx-act .ctx-t { color: var(--muted); text-transform: uppercase; font-size: 11px; }
+.ctx-act .ctx-t.free { color: #8fc26a; }
+.ctx-act .hk { min-width: 16px; margin-left: 1px; font-size: 13px; line-height: 10px; }
+/* Target marks (Deduction help on): the attack bracket in the attack's colour, and a diamond in the square's corner. */
+.cell.can-attack.tm-good::after { border-image: var(--sk-brk-good); }
+.cell.can-attack.tm-warn::after { border-image: var(--sk-brk-warn); }
+.cell.can-attack.tm-bad::after { border-image: var(--sk-brk-atk); }
+.cell .tmark {
+  position: absolute; left: 1px; top: 1px; width: 22px; height: 22px; z-index: 8; pointer-events: none;
+  background: var(--sk-tm-good) 0 0 / 22px 22px no-repeat; image-rendering: pixelated;
+}
+.cell .tmark.good.known { background-image: var(--sk-tm-good-known); }
+.cell .tmark.good.part { background-image: var(--sk-tm-good-part); }
+.cell .tmark.warn { background-image: var(--sk-tm-warn); }
+.cell .tmark.warn.known { background-image: var(--sk-tm-warn-known); }
+.cell .tmark.warn.part { background-image: var(--sk-tm-warn-part); }
+.cell .tmark.bad { background-image: var(--sk-tm-bad); }
+.cell .tmark.bad.known { background-image: var(--sk-tm-bad-known); }
+.cell .tmark.bad.part { background-image: var(--sk-tm-bad-part); }
+/* Callouts (Deduction help on): what a hidden horror can be, where it narrowed, on a bone tag that fades on its own. */
+.callout {
+  position: absolute; z-index: 9; pointer-events: none; white-space: nowrap;
+  left: calc((var(--c) + .5) * 100% / var(--cols)); top: calc(var(--r) * 100% / var(--rows));
+  transform: translate(-50%, -70%); padding: 0 3px;
+  font: 400 15px/12px var(--px); color: #23160a;
+  border-style: solid; border-width: var(--sk-tag-bone-bw); border-image: var(--sk-tag-bone);
+  animation: callout calc(2400ms * var(--motion)) steps(12) forwards;
+}
+.callout.below { top: calc((var(--r) + 1) * 100% / var(--rows)); transform: translate(-50%, -30%); }
+.callout.l { left: calc(var(--c) * 100% / var(--cols)); transform: translate(0, -70%); }
+.callout.r { left: calc((var(--c) + 1) * 100% / var(--cols)); transform: translate(-100%, -70%); }
+.callout.below.l { transform: translate(0, -30%); }
+.callout.below.r { transform: translate(-100%, -30%); }
+@keyframes callout { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .callout { animation: none; } }

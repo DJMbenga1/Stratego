@@ -454,6 +454,10 @@
   A['brk-atk'] = brackets(M.blood);
   A['brk-alt'] = brackets(M.violet);
   A['brk-cur'] = brackets(M.chalk);
+  // Interaction (Deduction help on): the brackets on a horror your chosen piece may attack, by how the attack stands on
+  // your odds: favourable in moss, uncertain in amber, dangerous in the attack's own blood (brk-atk).
+  A['brk-good'] = brackets(M.moss);
+  A['brk-warn'] = brackets(M.amber);
 
   // Sanity: a glass tube between brass caps.
   A.tube = frame({
@@ -1270,6 +1274,26 @@
     I['pip-' + k] = (() => { const g = grid(8, 7); shade(g, ['.GGGG.', 'GGGGGG', 'GGGGGG', 'GGGGGG', '.GGGG.'], { G: m }, 1, 1); return g; })();
   }
   I['acted'] = (() => { const g = grid(10, 8); shade(g, ['.......B', '......BB', 'B....BB.', 'BB..BB..', '.BBBB...', '..BB....'], { B: M.brass }, 1, 1); return g; })();
+
+  /* Interaction. A target's mark (Deduction help on): a diamond in the attack's colour (moss favourable, amber
+   * uncertain, blood dangerous), with a bone dot when the horror is known and half of one when it is partly deduced.
+   * A route's squares: small brass dots, and a brass ring where it ends. */
+  const DIAMOND = ['....B....', '...BBB...', '..BBBBB..', '.BBBBBBB.', 'BBBBBBBBB', '.BBBBBBB.', '..BBBBB..', '...BBB...', '....B....'];
+  for (const [o, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood]]) {
+    for (const k of ['', 'known', 'part']) {
+      const g = grid(11, 11);
+      shade(g, DIAMOND, { B: m }, 1, 1);
+      if (k) for (let y = 4; y <= 6; y++) for (let x = 4; x <= (k === 'known' ? 6 : 5); x++) put(g, x, y, y === 4 ? M.bone.h : M.bone.l);
+      if (k) for (let y = 4; y <= 6; y++) put(g, k === 'known' ? 7 : 6, y, M.bone.o);
+      I['tm-' + o + (k ? '-' + k : '')] = g;
+    }
+  }
+  I['route-dot'] = (() => { const g = grid(6, 6); shade(g, ['.BB.', 'BBBB', 'BBBB', '.BB.'], { B: M.brass }, 1, 1); return g; })();
+  I['route-end'] = (() => {
+    const g = grid(11, 11);
+    shade(g, ['...BBB...', '.BB...BB.', '.B.....B.', 'B.......B', 'B.......B', 'B.......B', '.B.....B.', '.BB...BB.', '...BBB...'], { B: M.brass }, 1, 1);
+    return g;
+  })();
 
   // The horrors' temperaments (docs/AI.md 3.9 and 4): one glyph each, 16x16, shown beside the temperament's line in
   // Fight rules (T) and on the end card, never on the board. Hungry, a maw with its teeth bared; Patient, a stack of

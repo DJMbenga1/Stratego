@@ -1019,7 +1019,7 @@
       const q = byId(id);
       if (!q || !q.alive) continue;
       const el = document.createElement('span');
-      el.className = 'callout' + (q.r === 0 ? ' below' : '');
+      el.className = 'callout' + (q.r === 0 ? ' below' : '') + (q.c === 0 ? ' l' : q.c === g.cols - 1 ? ' r' : '');
       el.dataset.id = id;
       el.style.setProperty('--r', q.r);
       el.style.setProperty('--c', q.c);
