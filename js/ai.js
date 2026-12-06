@@ -2494,9 +2494,9 @@
    * gills (abilities are hidden), on every square of its zone in turn, the board otherwise holding only `side`'s
    * layout; by Engine.rawMoves under the other side's public rules (lines, the pack's and the spans' two steps, tunnels
    * under water). Where those rules let one piece move twice on its first turn (Forced March with a Forward! use, or
-   * the orders that give one), every first step is followed by a second; and since any mover may hold Fleet twice (an
-   * ability, hidden: after a run of two squares or more that does not attack, it runs again as a runner does), the
-   * runner's every such run is followed by a second. Where they move the water at placement (the
+   * the orders that give one), every first step is followed by a second. (Fleet held twice, a hidden ability, runs a
+   * piece again after a run of two squares or more; it is not assumed, since no forward square of a 7x7 board is out of
+   * reach of that second run: the forward ranks are kept from every reach the horrors can know of.) Where they move the water at placement (the
    * Dig's walls), the board is tried with the movable water gone and with water laid beside each forward square; where
    * they set traps forward and vault their own traps, with a trap of theirs beside each forward square. */
   function forwardSafe(s, side, layout) {
@@ -2553,11 +2553,9 @@
           let bad = false;
           const ms = Engine.rawMoves(w, tp);
           if (ms.some(hit)) bad = true;
-          else if (twice || t === 'runner') {
+          else if (twice) {
             for (const m1 of ms) {
               if (m1.attack) continue;
-              // Fleet's second run follows a run of two squares or more (a tunnel or a diagonal step is one).
-              if (!twice && (m1.tunnel || m1.burrow || m1.diagonal || Math.abs(m1.r - r) + Math.abs(m1.c - c) < 2)) continue;
               tp.r = m1.r; tp.c = m1.c;
               bad = Engine.rawMoves(w, tp).some(hit);
               tp.r = r; tp.c = c;

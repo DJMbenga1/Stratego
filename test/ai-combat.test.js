@@ -473,6 +473,10 @@ function randomPlacement(run, rng) {
 }
 // The player's attacks on the given pieces on its first turn: one move, and where a rule gives a second (Forward!, the
 // second baseline action of coordinated turns), every first step that keeps the turn followed by every second.
+// Fleet held twice (an ability, hidden from the horrors, any mover's, its copies stacking without limit) runs a piece
+// again after a run of two squares or more: no forward square of a 7x7 board is out of reach of that second run (with
+// it assumed, AI.forwardSafe placed no forward piece in any of this test's 48 fights), so the forward ranks are kept
+// from every reach the horrors can know of, and a Fleet run here is stood down before the turn's other action is tried.
 function firstTurnHits(g, ids) {
   const hits = s => Engine.legalMoves(s, 'player').filter(m => m.attack && ids.has(m.attack));
   const out = hits(g);
@@ -481,6 +485,8 @@ function firstTurnHits(g, ids) {
       if (m1.attack || m1.pass) continue;
       const s1 = clone(s0);
       Engine.applyMove(s1, { pieceId: m1.pieceId, r: m1.r, c: m1.c });
+      if (s1.phase === 'battle' && s1.turn === 'player' && s1.extra.player && s1.extra.player.src === 'fleet' &&
+        !Engine.useAction(s1, 'player', 'standDown', null)) continue;
       if (s1.phase === 'battle' && s1.turn === 'player') out.push(...hits(s1));
     }
   };
