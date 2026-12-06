@@ -671,6 +671,31 @@
   // The outcome tables of interned halves, per signature of both sides' mods and counters (everything a fight reads
   // that is not the two halves): pure, so they are kept across calls.
   const RESG = new Map();
+  /* The positional flags of a fight as Engine.fightPair sets them (1 Underdogs' flank, 2 backstab, 4 a supported attack,
+   * Combat rules), from the squares alone, never the kinds: test/ai-combat.test.js holds them to the engine's. at(r, c):
+   * the living piece on a square of the board (default Engine.pieceAt). */
+  function fightFlags(view, att, def, hyp, at) {
+    if (!def) return 0;
+    const m = (view.mods && view.mods[att.owner]) || Engine.MOD_DEFAULTS || {};
+    if (!m.underdogs && !m.backstab && !m.support) return 0;
+    at = at || ((r, c) => Engine.pieceAt(view, r, c));
+    const d = hyp.defAt || [def.r, def.c];
+    let f = 0;
+    if (m.underdogs || m.support) for (const [dr, dc] of Engine.DIRS) {
+      const r = d[0] + dr, c = d[1] + dc;
+      if (!Engine.inBounds(view, r, c)) continue;
+      const q = at(r, c);
+      if (!q || !q.alive || q.owner !== att.owner || q.id === att.id || q.id === hyp.gone) continue;
+      if (m.underdogs) f |= 1;
+      // Supported: a mover as the reading side knows it, by its kind when in view, else by having moved.
+      if (m.support && (q.type ? INFO[q.type] && INFO[q.type].mover : q.moved)) f |= 4;
+    }
+    if (m.backstab) {
+      const a = hyp.attAt || [att.r, att.c];
+      if (a[1] === d[1] && Math.sign(a[0] - d[0]) === (Engine.backRow(view, def.owner) < d[0] ? -1 : 1)) f |= 2;
+    }
+    return f;
+  }
   function fightTable(view) {
     const idx = new Map();
     view.pieces.forEach((q, i) => idx.set(q.id, i));
@@ -710,6 +735,15 @@
     // Without Underdogs or backstab a fight's table follows from the two pieces, their squares, the piece taken off and
     // the attacker's pack alone, so the search's playouts look it up once per pair (pairC) rather than per kind.
     const pairC = pairNeeds ? null : new Map();
+    // With them (and supported attacks, Combat rules), the flags read the squares beside and behind alone, never the
+    // kinds, so they are kept per pair of pieces, squares and the piece taken off (flagC); the whole fight is built only
+    // when its kept table is missing, as it always was.
+    const flagC = pairNeeds ? new Map() : null;
+    let grid = null;
+    const atSq = (r, c) => {
+      if (!grid) { grid = new Array(view.rows * view.cols).fill(null); for (const q of view.pieces) if (q.alive && Engine.inBounds(view, q.r, q.c) && !grid[q.r * view.cols + q.c]) grid[q.r * view.cols + q.c] = q; }
+      return grid[r * view.cols + c];
+    };
     function outFast(att, def, a, d, attAt, defAt, gone) {
       let pk = 0;
       if (pairC) {
@@ -725,12 +759,17 @@
       const A = half(att, a, attAt, true, gone), D = half(def, d, defAt, false, gone);
       let flags = 0, o = null;
       if (pairNeeds) {
-        o = Engine.fightPair(view, att, def, A, D, { attType: a, defType: d, attAt, defAt, gone });
-        flags = (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0) + (o.attSupport ? 4 : 0);   // Combat rules (support): bit 4
+        const fk = (((idx.get(att.id) * NP + idx.get(def.id)) * NS + sqi(attAt)) * NS + sqi(defAt)) * NP + (gone ? idx.get(gone) + 1 : 0);
+        const fl = flagC.get(fk);
+        if (fl != null) flags = fl;
+        else { flags = fightFlags(view, att, def, { attAt, defAt, gone }, atSq); flagC.set(fk, flags); }
       }
       const k = (A.uid * 65536 + D.uid) * 8 + flags;
       let tab = G.res.get(k);
-      if (!tab) { tab = { o: o || Engine.fightPair(view, att, def, A, D, {}), r: new Int8Array(NT * NT).fill(-1) }; G.res.set(k, tab); }
+      if (!tab) {
+        if (pairNeeds && !o) o = Engine.fightPair(view, att, def, A, D, { attType: a, defType: d, attAt, defAt, gone });
+        tab = { o: o || Engine.fightPair(view, att, def, A, D, {}), r: new Int8Array(NT * NT).fill(-1) }; G.res.set(k, tab);
+      }
       if (pairC) pairC.set(pk, tab);
       const ti = TI[a] * NT + TI[d];
       let r = tab.r[ti];
@@ -1503,7 +1542,8 @@
     }
     const rng = opts.rng || Math.random;
     const temperature = opts.profile ? opts.profile.temp : opts.temperature == null ? 0.3 : opts.temperature;
-    const scored = scoreMoves(view, opts, moves);
+    // opts.scored: this view's scores already made with these options (the search's playouts, after AI.skipAction).
+    const scored = opts.scored || scoreMoves(view, opts, moves);
     if (!scored.length) return null;
     const best = Math.max(...scored.map(x => x.s));
     const pick = x => {
@@ -1670,6 +1710,8 @@
   function chooseAction(view, opts) {
     opts = opts || {};
     if (certainCapture(view)) return null;
+    // Combat rules (docs/COMBAT.md): Decline, Probe, the swap and End turn read the same one-ply scores, made once here.
+    if (['exploit', 'probe', 'swap', 'coord'].some(id => xon(view, view.side, id))) opts = Object.assign({}, opts, { xBase: {} });
     // Stand down (docs/STACKING.md 7.8): an extra move a stacked count armed is refused when no move under its lock
     // scores above standing still (opts.standDown false: the caller weighs it itself).
     const stay = opts.standDown === false ? null : chooseStay(view, opts);
@@ -2337,7 +2379,16 @@
    * The scores are scoreMoves' own, without the jitter, with the horrors' plan and memory when the caller passed them
    * (opts.plan or opts.expPlan; Run's thinkFromView passes exp*, which nothing but these choosers reads). */
   const xopts = opts => Object.assign({}, opts, { noise: false, plan: opts.plan || opts.expPlan || null, memo: opts.memo || opts.expMemo || null });
-  const nothingBetter = (view, opts) => { const sc = scoreMoves(view, xopts(opts)); return !(sc.length && sc.some(x => x.s > 0)); };
+  /* Those scores for the view: kept on chooseAction's opts.xBase for the decision (the swap's own, with the swaps, serve
+   * the rest: the moves' scores are the same); a chooser asked alone makes its own. */
+  function xScores(view, opts, swaps) {
+    const H = opts.xBase;
+    if (H && H.view === view && (!swaps || H.swaps === swaps)) return H.sc;
+    const sc = scoreMoves(view, swaps ? Object.assign(xopts(opts), { swaps }) : xopts(opts));
+    if (H) { H.view = view; H.sc = sc; H.swaps = swaps || null; }
+    return sc;
+  }
+  const nothingBetter = (view, opts) => { const sc = xScores(view, opts); return !(sc.length && sc.some(x => x.s > 0)); };
   /* Decline (exploit): an optional follow-up is refused when no step it allows scores above holding. */
   function chooseDecline(view, opts) {
     const A = Engine.ACTIONS.decline, me = view.side;
@@ -2388,7 +2439,7 @@
       const pa = { below: 0, equal: 0, above: 0 };
       for (const ty in dq) { if (INFO[ty].mover) pa[cmp3(INFO[ty].rank, mine)] += dq[ty]; else for (const a of pool) pa[a] += dq[ty] / pool.length; }
       if (!base) {
-        const sc = scoreMoves(view, so, legal);
+        const sc = xScores(view, opts);
         if (!sc.length) return null;
         let b0 = sc[0]; for (const x of sc) if (x.s > b0.s) b0 = x;
         base = b0; baseKey = keyM(b0.m);
@@ -2420,7 +2471,7 @@
     let ts = A.targets(view, me);
     if (xon(view, me, 'coord') && Engine.coordAllowsAction) ts = ts.filter(t => Engine.coordAllowsAction(view, me, A, t));
     if (!ts.length) return null;
-    const sc = scoreMoves(view, Object.assign(xopts(opts), { swaps: ts }));
+    const sc = xScores(view, opts, ts);
     let bs = null;
     for (const x of sc.swaps || []) if (!bs || x.s > bs.s + 1e-9) bs = x;
     if (!bs) return null;
@@ -2430,13 +2481,15 @@
     if (E && xon(view, me, 'coord') && E.canUse(view, me)) bar = Math.max(bar, 0);
     return bs.s > bar + XP.swap.margin ? { id: 'swap', target: bs.t } : null;
   }
-  /* The search's playouts (js/search.js): a Decline or an End turn where a side holding the switch would take it. */
+  /* The search's playouts (js/search.js): a Decline or an End turn where a side holding the switch would take it.
+   * opts.keep (an object): the scores made, kept as keep.scored for the move chosen after (chooseMove's opts.scored). */
   function skipAction(view, opts) {
     const me = view.side, D = Engine.ACTIONS.decline, E = Engine.ACTIONS.endTurn;
     const d = !!(D && xon(view, me, 'exploit') && D.canUse(view, me));
     const e = !d && !!(E && xon(view, me, 'coord') && E.canUse(view, me));
     if (!d && !e) return null;
     const sc = scoreMoves(view, Object.assign({}, opts, { noise: false }));
+    if (opts.keep) opts.keep.scored = sc;
     return sc.length && sc.some(x => x.s > 0) ? null : { id: d ? 'decline' : 'endTurn', target: null };
   }
 
@@ -2632,6 +2685,6 @@
 
   return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
-    XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh,
+    XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
     intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0 };
 });

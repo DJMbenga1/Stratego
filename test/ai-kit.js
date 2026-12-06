@@ -9,11 +9,12 @@ const REF = require('./fixtures/ai-ref.js');
 const EXTRA = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
   5: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'], 6: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'mine', 'captain'] };
 
-/* A run standing in a fight's lineup on `floor` (kind 'fight', 'elite' or 'boss'), with the playbot's standard extras. */
+/* A run standing in a fight's lineup on `floor` (kind 'fight', 'elite' or 'boss'), with the playbot's standard extras.
+ * opts.combat: the combat rules the fight plays instead of the game's (Run.combatOf), {} for the classic rules. */
 function fightRun(seed, opts) {
   opts = opts || {};
   const floor = opts.floor || 1, kind = opts.kind || 'fight';
-  const run = Run.newRun({ seed, start: opts.start || 'grandarmy' });
+  const run = Run.newRun(Object.assign({ seed, start: opts.start || 'grandarmy' }, opts.combat ? { combat: opts.combat } : {}));
   run.act = floor; run.newFloor = false;
   for (const id of opts.relics || []) Run.giveRelic(run, id);
   for (const t of EXTRA[floor]) Run.addUnit(run, t);
@@ -53,14 +54,15 @@ function playRef(run, plies, each, seed) {
 }
 
 const STARTS = ['grandarmy', 'dig', 'burglars', 'order', 'kennel', 'asylum', 'works'];
-/* n horror views from seeded fights over every expedition and floor, taken every `every` horror moves. */
-function recordedViews(n, every) {
+/* n horror views from seeded fights over every expedition and floor, taken every `every` horror moves (combat: as
+ * fightRun's opts.combat). */
+function recordedViews(n, every, combat) {
   const out = [];
   every = every || 5;
   for (let k = 0; out.length < n && k < 400; k++) {
     const start = STARTS[k % STARTS.length], floor = 1 + (k % 6), kind = k % 5 === 4 ? 'boss' : k % 5 === 3 ? 'elite' : 'fight';
     let run;
-    try { run = fightRun(1000 + k, { start, floor, kind }); begin(run); } catch (e) { continue; }
+    try { run = fightRun(1000 + k, { start, floor, kind, combat }); begin(run); } catch (e) { continue; }
     let j = 0;
     playRef(run, 60, g => { if (j++ % every === 0 && out.length < n) out.push({ g: JSON.parse(JSON.stringify(g)), view: Engine.viewFor(g, 'enemy') }); }, k + 1);
   }
@@ -71,13 +73,13 @@ function recordedViews(n, every) {
 const STRESS_RELICS = [['pincer', 'iron_resolve'], ['soft_shoes', 'forced_march'], ['false_colors', 'shell_game'], ['last_dispatch', 'turned_eye'],
   ['vengeance', 'conscription'], ['elastic_defense', 'covered_pit'], ['counterintelligence', 'tripwire'], ['salt_circle', 'engineers_kit', 'walking_wards'],
   ['pincer', 'pincer', 'twin_glass', 'lantern'], ['prodding_rod', 'deep_recon', 'scout_report']];
-function stressViews(n) {
+function stressViews(n, combat) {
   const out = [];
   const ids = new Set(Object.keys(C.RELICS || {}));
   for (let k = 0; out.length < n && k < 400; k++) {
     const set = STRESS_RELICS[k % STRESS_RELICS.length].filter(id => ids.has(id));
     let run;
-    try { run = fightRun(5000 + k, { start: STARTS[(k * 3) % STARTS.length], floor: 1 + ((k * 5) % 6), relics: set }); begin(run); } catch (e) { continue; }
+    try { run = fightRun(5000 + k, { start: STARTS[(k * 3) % STARTS.length], floor: 1 + ((k * 5) % 6), relics: set, combat }); begin(run); } catch (e) { continue; }
     let j = 0;
     playRef(run, 80, g => { if (j++ % 7 === 3 && out.length < n) out.push({ g: JSON.parse(JSON.stringify(g)), view: Engine.viewFor(g, 'enemy') }); }, k + 11);
   }

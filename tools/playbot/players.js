@@ -211,6 +211,23 @@ function rngFrom(seed) { return Engine.makeRng(seed >>> 0); }
 
 /* ---------- Smart fight play ---------- */
 function searchMove(g, cfg, rng, tele) { return searchCore(g, cfg, rng, tele).move; }
+/* The combat rules (docs/COMBAT.md, js/combat.js): Decline (Z), Exploitation's optional follow-up refused, or End turn
+ * (F), the rest of the turn skipped once the side has acted, by the horrors' own bar (js/ai.js chooseDecline,
+ * chooseEndTurn) and the bot's Stand down: when no move left scores above standing still on the one-ply scores (no
+ * jitter, so no die is drawn). Not while the fight stands still: once the pressure's public count of rounds without
+ * progress reaches its warning (Engine.PRESSURE.warn), standing still is worth less than the one-ply scores say, and the
+ * bot takes every action (a horror side that only swaps and ends its turn could otherwise hold a fight to the bound).
+ * Neither is ever open under the classic rules (each needs its rule's mod), so a classic fight plays exactly as it did.
+ * Returns { id, target } or null. */
+function skipCall(g) {
+  const view = Engine.viewFor(g, 'player'), D = Engine.ACTIONS.decline, E = Engine.ACTIONS.endTurn;
+  const id = D && D.canUse(view, 'player') ? 'decline' : E && E.canUse(view, 'player') ? 'endTurn' : null;
+  if (!id) return null;
+  const pr = view.memo && view.memo.enemy && view.memo.enemy.pressure;
+  if (pr && Engine.PRESSURE && pr.quiet >= Engine.PRESSURE.warn) return null;
+  const sc = AI.scoreMoves(view, { noise: false });
+  return sc.length && sc.some(x => x.s > 0) ? null : { id, target: null };
+}
 /* The search: the best move by its average over sampled worlds. Returns { move, value, worlds, top } (top: the
  * candidates with their values, best first), so a free action can be weighed on the same worlds. */
 function searchCore(g, cfg, rng, tele) {
@@ -1317,6 +1334,10 @@ function makePlayer(kind, cfg) {
         if (Engine.legalMoves(Engine.viewFor(g, 'player'), 'player').some(x => x.pieceId === m.pieceId && x.r === m.r && x.c === m.c)) return { move: m };
       }
       this.steelThen = null;
+      // The combat rules: Decline or End turn when no move left is worth more than standing still (skipCall;
+      // cfg.skip false: never).
+      const skip = acts && cfg.skip !== false && skipCall(g);
+      if (skip) return { action: skip };
       if (canProd) {
         const a = AI.chooseAction(Engine.viewFor(g, 'player'), { traded, trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, dispatch: false, survey: false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
         if (a) return { action: a };
@@ -1341,4 +1362,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { RELIC_MIN, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { RELIC_MIN, skipCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

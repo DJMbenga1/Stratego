@@ -213,6 +213,10 @@
     // At least the fewest worlds for every candidate (with halving, the first round's).
     const budget = Math.max(Math.round(S.playouts * scale), (S.halving ? SEARCH.batch : S.minWorlds || 2) * cands.length);
     const plies = S.plies || 4, guardMs = opts.guardMs != null ? opts.guardMs : S.guardMs || Infinity;
+    // Combat rules (coord): with two actions a turn, a playout also ends once their reply turn is over (the turn back to
+    // the horrors after a ply of theirs), as a classic playout ends on a reply of theirs: the turn's second decision
+    // looks through their whole reply, not into the horrors' next turn. Off: the count of plies alone, as always.
+    const coordMe = !!(view.mods && view.mods[me] && view.mods[me].coord);
     // The playouts' profile: the same layers at the playouts' own temperature, no jitter.
     const play = Object.assign({}, profile, { temp: S.playTemp != null ? S.playTemp : 0.25, noise: 0, search: null });
     const plan = opts.plan || null;
@@ -277,15 +281,21 @@
         cur = { i: u.i, s, r, ply: 0 };
       }
       const s = cur.s;
-      if (cur.ply < plies && s.phase === 'battle') {
+      if (cur.ply < plies && s.phase === 'battle' && !(coordMe && cur.replied && s.turn === me)) {
         const side = s.turn;
+        if (side !== me) cur.replied = true;   // Combat rules (coord)
         // Combat rules (docs/COMBAT.md): a side holding Coordinated turns or Exploitation ends its turn, or declines a
-        // follow-up, where the horrors would (AI.skipAction); never asked without the switch.
+        // follow-up, where the horrors would (AI.skipAction); never asked without the switch. The scores it made (noise
+        // off, as the playouts' own) serve the move chosen after, on the same view.
+        let v = null, pre = null;
         if (s.mods && s.mods[side] && (s.mods[side].coord || s.mods[side].exploit) && AI.skipAction) {
-          const sk = AI.skipAction(Engine.viewFor(s, side), { profile: play, plan: side === me ? plan : null });
-          if (sk && Engine.useAction(s, side, sk.id, sk.target)) { R.plies++; cur.ply++; return; }
+          const keep = {};
+          v = Engine.viewFor(s, side);
+          const sk = AI.skipAction(v, { profile: play, plan: side === me ? plan : null, keep });
+          if (sk) { v = null; if (Engine.useAction(s, side, sk.id, sk.target)) { R.plies++; cur.ply++; return; } }
+          else pre = keep.scored || null;
         }
-        const mv = AI.chooseMove(Engine.viewFor(s, side), { rng: cur.r, profile: play, noise: false, plan: side === me ? plan : null });
+        const mv = AI.chooseMove(v || Engine.viewFor(s, side), { rng: cur.r, profile: play, noise: false, plan: side === me ? plan : null, scored: pre });
         R.plies++;
         if (mv) { try { Engine.applyMove(s, mv); cur.ply++; return; } catch (e) { /* a move the world refuses ends the playout */ } }
       }

@@ -37,10 +37,11 @@ function playOut(s, seed, check, cap) {
     if (check) check(s, ev);
   }
 }
-/* A boss fight of a run, locked and begun, for master id at the given depth. */
-function bossFight(id, depth, seed) {
+/* A boss fight of a run, locked and begun, for master id at the given depth (combat: the rules it plays instead of the
+ * game's, {} for the classic rules). */
+function bossFight(id, depth, seed, combat) {
   const b = C.BOSSES[id];
-  const run = Run.newRun({ seed: seed || 7, depth: depth || 0 });
+  const run = Run.newRun(Object.assign({ seed: seed || 7, depth: depth || 0 }, combat ? { combat } : {}));
   run.act = b.act; run.newFloor = false; run.bosses[b.act] = id;
   for (const t of ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'].slice(0, b.act + 1)) Run.addUnit(run, t);
   run.pos = run.map.rows[2][0].id;
@@ -159,24 +160,29 @@ test('wake: a shuffle burst clears the pencil marks, and the marks never lie acr
     assert.equal(p.moved, false, p.id + ' reads as unmoved');
   }
   assert.equal(v.zones.length, 0, 'the zone over shuffled pieces is gone');
-  // A whole fight against a shuffling master: every candidate list holds the true kind, after every move.
-  let shuffledAwake = 0, wokeAny = 0;
-  for (let seed = 1; seed <= 8; seed++) {
-    const run = bossFight(['curator', 'lodger', 'unpicker', 'sleeper'][seed % 4], 0, seed);
-    const g = run.fight.game;
-    let woke = false;
-    playOut(g, seed, (st, e) => {
-      if (e.woke) { woke = true; wokeAny++; }
-      if (woke && e.shuffled) shuffledAwake++;
-      const view = Engine.viewFor(st, 'player');
-      const d = Deduce.deduce(view.pieces.filter(p => p.owner === 'enemy'), view.armies.enemy, view.facts, { zones: view.zones, farTypes: Engine.farTypes(view.mods.enemy) });
-      for (const p of st.pieces) if (p.owner === 'enemy' && p.alive && !p.revealed && d.pieces[p.id]) {
-        assert.ok(d.pieces[p.id].cands.includes(p.type), `seed ${seed}: the marks rule out the true ${p.type} of ${p.id}`);
-      }
-    });
-    assert.equal(g.phase, 'over');
+  // A whole fight against a shuffling master: every candidate list holds the true kind, after every move. The classic
+  // rules (combat {}) over seeds 1 to 8, as written; the combat rules (the game's), whose fights are shorter in turns,
+  // over seeds from 1 until the check has covered a waking and a shuffle while awake too (at most 40).
+  for (const [label, combat, minSeeds, maxSeeds] of [['the classic rules', {}, 8, 8], ['the combat rules', null, 8, 40]]) {
+    let shuffledAwake = 0, wokeAny = 0;
+    for (let seed = 1; seed <= maxSeeds && (seed <= minSeeds || !(wokeAny >= 1 && shuffledAwake >= 1)); seed++) {
+      const run = bossFight(['curator', 'lodger', 'unpicker', 'sleeper'][seed % 4], 0, seed, combat);
+      const g = run.fight.game;
+      assert.equal(!!g.mods.player.coord, !combat, label);
+      let woke = false;
+      playOut(g, seed, (st, e) => {
+        if (e.woke) { woke = true; wokeAny++; }
+        if (woke && e.shuffled) shuffledAwake++;
+        const view = Engine.viewFor(st, 'player');
+        const d = Deduce.deduce(view.pieces.filter(p => p.owner === 'enemy'), view.armies.enemy, view.facts, { zones: view.zones, farTypes: Engine.farTypes(view.mods.enemy) });
+        for (const p of st.pieces) if (p.owner === 'enemy' && p.alive && !p.revealed && d.pieces[p.id]) {
+          assert.ok(d.pieces[p.id].cands.includes(p.type), `${label}, seed ${seed}: the marks rule out the true ${p.type} of ${p.id}`);
+        }
+      }, combat ? 400 : 800);
+      assert.equal(g.phase, 'over', label);
+    }
+    assert.ok(wokeAny >= 1 && shuffledAwake >= 1, `${label}: the check covered a waking (${wokeAny}) and a shuffle while awake (${shuffledAwake})`);
   }
-  assert.ok(wokeAny >= 1 && shuffledAwake >= 1, `the check covered a waking (${wokeAny}) and a shuffle while awake (${shuffledAwake})`);
 });
 
 test('wake: the box prints two lines and a counter, and they match the twists that run', () => {

@@ -125,35 +125,46 @@ test('the Bull’s-eye Lantern: every losing attack draws back; the first is fre
 });
 
 test('the Lantern in a run: the run pays its sanity for each draw-back after the first, and says so', () => {
-  // A seed whose layout leaves a 4 of yours a free square beside it (the setups draw on the fight's own seed since
-  // the AI pass, docs/AI.md 3.2, so the layout is searched for rather than pinned).
-  let run, g, me, sq;
-  for (let seed = 52; seed < 90 && !sq; seed++) {
-    run = Run.newRun({ seed, start: 'grandarmy' });
-    Run.giveRelic(run, 'lantern');
-    const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
-    Run.enterNode(run, id); Run.lockLineup(run);
-    Run.beginFight(run);
-    g = run.fight.game;
-    me = g.pieces.find(p => p.owner === 'player' && p.alive && p.type === 'major' && Engine.DIRS.some(([dr, dc]) => Engine.inBounds(g, p.r + dr, p.c + dc) && !Engine.isLake(g, p.r + dr, p.c + dc) && !Engine.pieceAt(g, p.r + dr, p.c + dc)));
-    sq = me && Engine.DIRS.map(([dr, dc]) => [me.r + dr, me.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
+  // The classic rules (combat {}): each attack is its turn. The combat rules (the game's): the draw-back is the turn's
+  // tactical action, the turn goes on to a maneuver by another piece, and End turn ends it; the price is the same.
+  for (const combat of [{}, null]) {
+    // A seed whose layout leaves a 4 of yours a free square beside it (the setups draw on the fight's own seed since
+    // the AI pass, docs/AI.md 3.2, so the layout is searched for rather than pinned).
+    let run, g, me, sq;
+    for (let seed = 52; seed < 90 && !sq; seed++) {
+      run = Run.newRun(Object.assign({ seed, start: 'grandarmy' }, combat ? { combat } : {}));
+      Run.giveRelic(run, 'lantern');
+      const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
+      Run.enterNode(run, id); Run.lockLineup(run);
+      Run.beginFight(run);
+      g = run.fight.game;
+      me = g.pieces.find(p => p.owner === 'player' && p.alive && p.type === 'major' && Engine.DIRS.some(([dr, dc]) => Engine.inBounds(g, p.r + dr, p.c + dc) && !Engine.isLake(g, p.r + dr, p.c + dc) && !Engine.pieceAt(g, p.r + dr, p.c + dc)));
+      sq = me && Engine.DIRS.map(([dr, dc]) => [me.r + dr, me.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
+    }
+    assert.equal(g.mods.player.lanternBack, 1);   // one copy held (stacking)
+    // Set a 4 of yours before a known 6 and let it attack three times.
+    const foe = g.pieces.find(p => p.owner === 'enemy' && p.alive && p.type !== 'banner' && p.type !== 'mine');
+    assert.ok(sq);
+    foe.type = 'captain'; foe.r = sq[0]; foe.c = sq[1];
+    g.armies.enemy.captain = (g.armies.enemy.captain || 0) + 1;
+    const costs = [];
+    for (let k = 0; k < 3; k++) {
+      g.turn = 'player'; g.movedThisTurn = { player: [], enemy: [] }; g.extra = { player: null, enemy: null };
+      const before = run.sanity;
+      const ev = Run.playerMove(run, { pieceId: me.id, r: foe.r, c: foe.c, attack: foe.id });
+      assert.equal(ev.attack.result, 'withdrew');
+      costs.push(ev.lanternSanity || 0);
+      assert.equal(before - run.sanity, ev.sanityLoss);
+      if (!combat) {
+        const legal = Engine.legalMoves(g, 'player');
+        assert.equal(g.turn, 'player', 'the turn goes on to its second action');
+        assert.ok(legal.length && !legal.some(m => m.pieceId === me.id) && !legal.some(m => m.attack), 'a maneuver by another piece');
+        assert.ok(Run.useAction(run, 'endTurn', null));
+        assert.equal(g.turn, 'enemy');
+      }
+    }
+    assert.deepEqual(costs, [0, C.LANTERN_SANITY, C.LANTERN_SANITY]);
   }
-  assert.equal(g.mods.player.lanternBack, 1);   // one copy held (stacking)
-  // Set a 4 of yours before a known 6 and let it attack three times.
-  const foe = g.pieces.find(p => p.owner === 'enemy' && p.alive && p.type !== 'banner' && p.type !== 'mine');
-  assert.ok(sq);
-  foe.type = 'captain'; foe.r = sq[0]; foe.c = sq[1];
-  g.armies.enemy.captain = (g.armies.enemy.captain || 0) + 1;
-  const costs = [];
-  for (let k = 0; k < 3; k++) {
-    g.turn = 'player'; g.movedThisTurn = { player: [], enemy: [] }; g.extra = { player: null, enemy: null };
-    const before = run.sanity;
-    const ev = Run.playerMove(run, { pieceId: me.id, r: foe.r, c: foe.c, attack: foe.id });
-    assert.equal(ev.attack.result, 'withdrew');
-    costs.push(ev.lanternSanity || 0);
-    assert.equal(before - run.sanity, ev.sanityLoss);
-  }
-  assert.deepEqual(costs, [0, C.LANTERN_SANITY, C.LANTERN_SANITY]);
 });
 
 test('the Lantern comes after a piece’s own draw-backs, and the Watchman’s counted pool is its own rule', () => {

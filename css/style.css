@@ -2014,3 +2014,38 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .callout.below.r { transform: translate(-100%, -30%); }
 @keyframes callout { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .callout { animation: none; } }
+/* On a narrow board the contextual plates shrink, so the chosen piece still shows above them. */
+@media (max-width: 640px) {
+  .ctx-act { min-height: 18px; gap: 0; }
+  .ctx-act .spr { width: 12px; height: 12px; }
+  .ctx-act .ctx-t { font-size: 9px; }
+  .ctx-act .ctx-t.turn .spr { width: 10px; height: 10px; }
+}
+
+/* ---------- Presentation pace (js/ui.js): highlights, the combo count, a queued move, a master's fall ----------
+ * Purely presentational: over the board, never taking a click, gone with a skip and drawn not at all with animation off.
+ * A square a rule acted on lights for a moment: a brass ring (js/skin.js hl-rule) that blinks in steps and goes. A rare
+ * moment (a master's fall, a supported attack over a higher rank, a probe that decided the fight) in violet and brass
+ * (hl-rare), longer; a master's fall rings the whole board. */
+.board .hl {
+  position: absolute; z-index: 6; pointer-events: none;
+  left: calc(var(--c) * 100% / var(--cols)); top: calc(var(--r) * 100% / var(--rows));
+  width: calc(100% / var(--cols)); height: calc(100% / var(--rows));
+  border-style: solid; border-width: var(--sk-hl-rule-bw); border-image: var(--sk-hl-rule);
+  animation: hl-blink calc(900ms * var(--motion)) steps(1) forwards;
+}
+.board .hl.rare { border-width: var(--sk-hl-rare-bw); border-image: var(--sk-hl-rare); animation-duration: calc(1500ms * var(--motion)); }
+.board .hl.all { left: 0; top: 0; width: 100%; height: 100%; }
+@keyframes hl-blink { 0% { opacity: 1; } 22% { opacity: .5; } 44% { opacity: 1; } 78% { opacity: .5; } 100% { opacity: 0; } }
+/* Two or more of your rules in one turn: a small count on a brass plaque at the head of the board. */
+.housing .combo-chip {
+  position: absolute; z-index: 9; top: 4px; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  padding: 0 6px; font: 400 16px/14px var(--px); letter-spacing: 0; color: #f0d98c;
+  border-style: solid; border-width: var(--sk-plq-count-bw); border-image: var(--sk-plq-count);
+  animation: callout calc(1300ms * var(--motion)) steps(10) forwards;
+}
+/* A move queued while the board was not yours: the route's ring where it goes, a little brighter. */
+.cell .route-dot.end.queued { opacity: 1; z-index: 2; }
+/* After a master's fall the end card waits a moment more (ui.endLate), hidden and not taking a click until it shows. */
+.endcard.late { animation: endlate calc(150ms * var(--motion)) ease-out var(--end-late, 0ms) both; }
+@keyframes endlate { from { opacity: 0; visibility: hidden; } }

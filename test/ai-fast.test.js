@@ -11,7 +11,11 @@ const Run = require('../js/run.js');
 const REFAI = require('../tools/playbot/ref-ai.js');
 const K = require('./ai-kit.js');
 
-const REC = K.recordedViews(60, 5), STRESS = K.stressViews(100);
+// The classic rules (combat {}): the reference (test/fixtures/ai-ref.js) predates the combat rules, whose terms the fast
+// scorer asks only while a rule is held; the same test under the game's combat rules stands beside test 1.
+const REC = K.recordedViews(60, 5, {}), STRESS = K.stressViews(100, {});
+// Views from fights under the game's own rules (the combat rules held).
+const CREC = K.recordedViews(30, 5).concat(K.stressViews(40));
 
 test('1: the fast scorer gives the reference scores on every move, with no profile (recorded and stress views)', () => {
   assert.ok(REC.length >= 60 && STRESS.length >= 100, `views ${REC.length} + ${STRESS.length}`);
@@ -34,6 +38,24 @@ test('1: the fast scorer gives the reference scores on every move, with no profi
   assert.ok(n > 1500, `${n} moves compared`);
 });
 
+test('1, the combat rules: in fights with the game\'s own rules, the scorer with the rules\' mods taken off the view gives the reference scores (their terms are asked only while a rule is held)', () => {
+  const views = CREC;
+  assert.ok(views.length >= 70);
+  assert.ok(views.every(({ view }) => view.mods.enemy.coord && view.mods.player.coord), 'the views hold the combat rules');
+  let n = 0, differ = 0;
+  for (const { view } of views) {
+    const plain = JSON.parse(JSON.stringify(view));
+    for (const sd of ['player', 'enemy']) for (const k of Engine.COMBAT_RULES) delete plain.mods[sd][k];
+    const a = AI.scoreMoves(plain, { noise: false }), r = K.REF.scoreMoves(plain, { noise: false });
+    assert.equal(a.length, r.length);
+    for (let i = 0; i < a.length; i++) { assert.deepEqual(a[i].m, r[i].m); assert.ok(Math.abs(a[i].s - r[i].s) < 1e-9, `score ${a[i].s} vs ${r[i].s}`); n++; }
+    const live = AI.scoreMoves(view, { noise: false }), ref = K.REF.scoreMoves(view, { noise: false });
+    if (live.length !== ref.length || live.some((x, i) => Math.abs(x.s - ref[i].s) > 1e-9)) differ++;
+  }
+  assert.ok(n > 600, `${n} moves compared`);
+  assert.ok(differ > 0, 'held, the rules change some scores');
+});
+
 test('1b: the fast scorer is faster than the reference', () => {
   const vs = REC.slice(0, 40).map(x => x.view);
   const time = f => { const t0 = process.hrtime.bigint(); for (let k = 0; k < 2; k++) for (const v of vs) f(JSON.parse(JSON.stringify(v))); return Number(process.hrtime.bigint() - t0); };
@@ -43,7 +65,8 @@ test('1b: the fast scorer is faster than the reference', () => {
 });
 
 test('2: the pencil-mark memo never serves one side the other side\'s marks', () => {
-  for (const { g } of REC.slice(0, 30)) {
+  // The classic rules' views and the combat rules'.
+  for (const { g } of REC.slice(0, 30).concat(CREC.slice(0, 15))) {
     const vp = Engine.viewFor(g, 'player'), ve = Engine.viewFor(g, 'enemy');
     assert.ok(AI.beliefKey(vp).startsWith('player|') && AI.beliefKey(ve).startsWith('enemy|'));
     // Interleaved: each side's entry is that side's own marks, whichever was asked first.
@@ -74,7 +97,8 @@ test('Engine.hashOf is stable and mixes every argument', () => {
 });
 
 test('the horrors play on the fight\'s own stream: never the run\'s, the same move after a reload', () => {
-  const run = K.fightRun(42, { floor: 2 });
+  // The classic rules (combat {}): one player move ends the turn. The combat rules' two decisions a turn are below.
+  const run = K.fightRun(42, { floor: 2, combat: {} });
   K.begin(run);
   const g = run.fight.game;
   assert.ok(run.fight.seed > 0 && run.fight.skill === 1);
@@ -86,6 +110,32 @@ test('the horrors play on the fight\'s own stream: never the run\'s, the same mo
   const again = Run.enemyMove(saved);
   assert.deepEqual([again.pieceId, again.to], [ev.pieceId, ev.to], 'a reload replays the same horror move');
   assert.equal(ev.ai.skill, 1);
+});
+
+test('the horrors play on the fight\'s own stream under the combat rules: never the run\'s, the same two decisions after a reload, each on a stream of its own', () => {
+  const run = K.fightRun(42, { floor: 2 });
+  K.begin(run);
+  const g = run.fight.game;
+  assert.ok(g.mods.enemy.coord);
+  // The player's turn: moves until it passes (End turn when the second action has no move left).
+  for (let k = 0; k < 4 && g.phase === 'battle' && g.turn === 'player'; k++) {
+    const m = Engine.legalMoves(Engine.viewFor(g, 'player'), 'player').find(x => x.pieceId && !x.attack);
+    if (m) Run.playerMove(run, m); else Run.useAction(run, 'endTurn', null);
+  }
+  assert.equal(g.turn, 'enemy');
+  const saved = JSON.parse(JSON.stringify(run)), before = run.rngState;
+  const seeds = [], evs = [];
+  for (let k = 0; k < 2 && g.turn === 'enemy' && g.phase === 'battle'; k++) { seeds.push(Run.enemyInput(run).seed); evs.push(Run.enemyMove(run)); }
+  assert.equal(run.rngState, before, 'the run\'s stream is untouched by the horrors\' turn');
+  assert.ok(evs.every(Boolean));
+  const sg = saved.fight.game;
+  for (let k = 0; k < evs.length; k++) {
+    assert.equal(Run.enemyInput(saved).seed, seeds[k]);
+    const again = Run.enemyMove(saved);
+    assert.deepEqual([again.pieceId, again.to, again.action], [evs[k].pieceId, evs[k].to, evs[k].action], 'a reload replays the same decision');
+  }
+  assert.equal(sg.turn, g.turn);
+  if (seeds.length === 2) assert.notEqual(seeds[0], seeds[1], 'the turn\'s two decisions draw apart');
 });
 
 test('the setups draw on the fight\'s seed: the run\'s stream is the same whatever the horrors set up', () => {

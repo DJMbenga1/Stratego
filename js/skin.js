@@ -458,6 +458,29 @@
   // your odds: favourable in moss, uncertain in amber, dangerous in the attack's own blood (brk-atk).
   A['brk-good'] = brackets(M.moss);
   A['brk-warn'] = brackets(M.amber);
+  // Presentation pace (js/ui.js): the square a rule acted on lights for a moment, a brass ring all round with a
+  // brighter stud at each corner; a rare moment (a master's fall, a supported attack over a higher rank, a probe that
+  // decided the fight) rings it twice, violet outside and brass within. No fill: the piece shows through.
+  function ring(bands) {
+    const n = 6, e = 4, W = n * 2 + e, g = grid(W, W), rows = [], mats = {};
+    bands.forEach((m, i) => { mats['abcd'[i]] = m; });
+    for (let y = 0; y < W; y++) {
+      let s = '';
+      for (let x = 0; x < W; x++) {
+        const o = Math.min(x, y, W - 1 - x, W - 1 - y) - 1, b = Math.floor(o / 2);
+        s += o >= 0 && b < bands.length ? 'abcd'[b] : '.';
+      }
+      rows.push(s);
+    }
+    shade(g, rows, mats, 0, 0);
+    // The corner studs catch the light.
+    for (const [x, y] of [[1, 1], [W - 3, 1], [1, W - 3], [W - 3, W - 3]]) {
+      put(g, x, y, bands[0].h); put(g, x + 1, y, bands[0].l); put(g, x, y + 1, bands[0].l); put(g, x + 1, y + 1, bands[0].m);
+    }
+    return { g, slice: [n, n, n, n], fill: false };
+  }
+  A['hl-rule'] = ring([M.brass]);
+  A['hl-rare'] = ring([M.violet, M.brass]);
 
   // Sanity: a glass tube between brass caps.
   A.tube = frame({

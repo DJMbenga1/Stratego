@@ -95,7 +95,9 @@
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Your setup is remembered for the next fight. Press Start fight (F) when ready.`,
     battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
-    attack: () => 'Red rings are attacks; clicking one attacks at once. With Deduction help on (Settings), the letters on a hidden horror are what it could still be, a badge on each ring shows your odds, and pointing at one shows what your attack would do against each.',
+    attack: () => 'Red rings are attacks; clicking one attacks at once. With Deduction help on (Settings), the letters on a hidden horror are what it could still be, a badge on each ring shows your odds, the ring’s colour and a small diamond in its corner say how the attack stands (green, amber, red) and whether you know the horror (a dot) or have narrowed it (half a dot), a short line beside a horror says when what it can be narrows, and pointing at one shows what your attack would do against each.',
+    route: () => 'The piece you choose stays chosen after it moves and through the horrors’ turn. With a piece chosen, an empty square it cannot reach in one move draws a route in brass dots. Follow route (R) takes one step along it, one square, each time you press it; it never attacks and never moves by itself, and it stops when anything changes round the piece. The buttons under a chosen piece are what it can do now.',
+    setups: () => 'Each expedition remembers its setup on each board. Last setup (Y) puts your pieces back where they stood the last time you fought there, by piece and then by kind, new pieces on the free squares; Quick start (Q) does that and starts the fight.',
     reveal: () => 'Now you know that one. Attacking is the only sure way to learn what a horror is.',
     notes: () => 'Keep your own notes: right-click a hidden horror (a long press on a touch screen, or K on the keyboard cursor) to tag a guess in its corner (a rank, T for a trap, B for the book, or ?) or strike pencil letters you have ruled out. Type a rank on the pad to tag it at once. The game never reads your notes. The horrors’ last move stays drawn in violet until you move: brackets where it started and ended, dots on the squares it crossed.',
     moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}.`,
@@ -131,7 +133,7 @@
   TIPS.maskDebt = () => 'A Borrowed Face has no limit: disguise as many pieces as you like. The free ones cost nothing; each one more shows the horrors one of your other pieces, at random, as the fight starts (never your Volume).';
   // The Tips page, by subject. Each entry is [TIPS id, title].
   const TIP_GROUPS = [
-    ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'Ending the fight'], ['deploy', 'Setting up']]],
+    ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['route', 'Routes and your chosen piece'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'Ending the fight'], ['deploy', 'Setting up'], ['setups', 'Remembered setups']]],
     ['Masters', [['master', 'Masters'], ['ordeal', 'Ordeals'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
     ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
     ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['inn', 'The inn'], ['terrorOpen', 'Terrors'], ['terrorRun', 'Rules in force']]],
@@ -189,6 +191,9 @@
       fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false, layTrap: false,
       // Interaction: the soldier last chosen (kept across its move and the horrors' turn), and its route, if any.
       keepSel: null, route: null,
+      // Presentation pace: the last event's presentation, the turn's rule count, whether the rest of the presentation
+      // is skipped, the horrors your probes felt out, a move queued while the board was not yours, the end card's wait.
+      pres: null, paceTurn: null, paceSkip: false, probed: [], queued: null, endLate: 0,
     };
   }
 
@@ -602,11 +607,12 @@
     store.set('facedown.formations', all);
   }
   const setupSquares = g => Object.fromEntries(g.pieces.filter(p => p.owner === 'player' && p.unit).map(p => [p.unit, [p.r, p.c]]));
-  /* Faster placement (Interaction). A formation is remembered for each expedition on each board id (facedown.formations,
-   * and run.formations within a descent), not by the board's width alone. Arrange opens with this board's formation from
-   * this descent, else the last setup on a board of the same shape. Use last formation (Y) puts your pieces back on
-   * this board's remembered squares, by unit, then by kind, with any new piece on the free squares; Quick start (Q)
-   * does that and begins the fight. Clicking one placed piece and then another swaps them (deployClick). */
+  /* Faster placement (Interaction). A setup (a formation, in the code) is remembered for each expedition on each board
+   * id (facedown.formations, and run.formations within a descent), not by the board's width alone. Arrange opens with
+   * this board's setup from this descent, else the last setup on a board of the same shape. Last setup (Y) puts your
+   * pieces back on this board's remembered squares, by unit within a descent, then by kind, with any new piece on the
+   * free squares; Quick start (Q) does that and begins the fight. Clicking one placed piece and then another swaps
+   * them (deployClick, as before). */
   const formationKey = () => run.mode === 'run' ? run.startId || 'grandarmy' : 'quick';
   const shapeOf = g => `${g.rows}x${g.cols}x${g.deployRows}`;
   const boardKey = g => (run.fight && run.fight.board) || run.presetId || shapeOf(g);
@@ -749,7 +755,11 @@
     }
     const p = Engine.pieceAt(g, r, c);
     if (g.phase === 'deploy') return deployClick(r, c, p);
-    if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') { if (p) ui.inspect = p.id; return renderBattleSelection(); }
+    if (ui.lastFight || g.phase === 'over' || ui.busy || g.turn !== 'player') {
+      if (p) ui.inspect = p.id;
+      queueClick(g, r, c, p);   // Presentation pace: a soldier, then a square, for when the board is yours again
+      return renderBattleSelection();
+    }
     if (ui.prodMode) return prodClick(p);
     if (ui.surveyMode) return surveyClick(p);
     if (ui.dispatchMode) return dispatchClick(p);
@@ -840,10 +850,10 @@
     if (!k || !k.alive || k.owner !== 'player' || k.r < 0) { ui.keepSel = null; ui.sel = null; return; }
     if (Engine.movesFor(g, k).length) { ui.sel = k.id; return; }
     ui.sel = null;
-    // The turn's own rules hold it back for now (it took this turn's other action, an extra move is locked): it waits
-    // for your next turn. Anything else that leaves it no move (boxed in, frozen, held) lets it go.
-    const left = turnLeft(g);
-    if (!((left && left.not.indexOf(k.id) >= 0) || (ex && ex.armed))) ui.keepSel = null;
+    // The turn's own rules hold it back for now (mid-turn under two actions a turn: it took the first action, or the
+    // second may not attack; an extra move is armed): it waits for your next turn. Anything else that leaves it no move
+    // at the start of a turn (boxed in, frozen, held) lets it go.
+    if (!(turnLeft(g) || (ex && ex.armed))) ui.keepSel = null;
   }
 
   /* Routes: an empty square your chosen soldier cannot reach now sets a route, the shortest path over empty open
@@ -874,7 +884,7 @@
   }
   // What the route watches: the horrors beside it, whether it may attack, the actions naming it, an extra move, what
   // each hidden horror can be (Deduce on your view), and the battlefield's marked squares.
-  const adjFoes = (g, p) => Engine.DIRS.map(([dr, dc]) => Engine.inBounds(g, p.r + dr, p.c + dc) && Engine.pieceAt(g, p.r + dr, p.c + dc)).filter(q => q && q.owner !== 'player').map(q => q.id);
+  const adjFoes = (g, p) => { const v = Engine.viewFor(g, 'player'); return Engine.DIRS.map(([dr, dc]) => Engine.inBounds(v, p.r + dr, p.c + dc) && Engine.pieceAt(v, p.r + dr, p.c + dc)).filter(q => q && q.owner !== 'player').map(q => q.id); };
   const fieldSig = g => JSON.stringify(Object.entries(fieldMarks(g)).map(([k, m]) => k + ':' + m.cls.replace(' warn', '')).sort());
   function candMap(g) {
     const v = Engine.viewFor(g, 'player'), b = Deduce.ofView(v), out = {};
@@ -883,7 +893,8 @@
   }
   function routeLook(g, p) {
     const mine = g.turn === 'player' && !ui.busy ? Engine.movesFor(g, p) : null;
-    return { foes: adjFoes(g, p), attack: mine && mine.length ? mine.some(m => m.attack) : null, acts: mine && mine.length ? ctxIds(g, p, false) : null,
+    // (Probe and the tactical swap come with a neighbour, a horror's or one of yours: the horror is watched as a horror.)
+    return { foes: adjFoes(g, p), attack: mine && mine.length ? mine.some(m => m.attack) : null, acts: mine && mine.length ? ctxIds(g, p, false).filter(id => PAIR_ACTS.indexOf(id) < 0) : null,
       extra: !!(g.extra && g.extra.player && g.extra.player.armed), field: fieldSig(g) };
   }
   function setRoute(p, r, c) {
@@ -902,6 +913,9 @@
     return moveAt(Engine.movesFor(g, p), r, c, true) || null;
   }
   function routeStep() {
+    // A pick half made (Probe, a sig, a trade...) is put down first, as any other control puts it down.
+    if (anyPick()) Object.assign(ui, { sigMode: null, sigBy: null, prodMode: false, prodBy: null, sleightMode: false, sleightFirst: null, tradeMode: false, tradeA: null, tradeB: null,
+      surveyMode: false, dispatchMode: false, fortifyMode: false, fortifyBy: null, pairMode: null, pairBy: null });
     const rt = ui.route, mv = routeNext();
     if (!rt || !mv) return render(false);
     rt.path = rt.path.slice(1);
@@ -1089,7 +1103,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 250 * animK()); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, presLeft()); }
   }
 
   /* Deep Reconnaissance (Y): the 3 that surveys (chosen for you when only one can), then the turn passes. */
@@ -1102,7 +1116,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 250 * animK()); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, presLeft()); }
   }
   function surveyClick(p) {
     if (p && surveyBys().indexOf(p.id) >= 0) return survey(p.id);
@@ -1129,7 +1143,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 250 * animK()); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, presLeft()); }
   }
   /* Last Dispatch (U): the hidden horrors the fallen runner's word may show are lit; one is picked, for its sanity.
    * Free of the turn. */
@@ -1203,7 +1217,7 @@
     const gm = game();
     if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, '');
-    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const tk = ++fightToken; horrorsThink(tk, 250 * animK()); }
+    if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const tk = ++fightToken; horrorsThink(tk, presLeft()); }
   }
   function sigClick(r, c) {
     const id = ui.sigMode, g = game(), ts = sigTargets(id), p = Engine.pieceAt(g, r, c);
@@ -1339,7 +1353,7 @@
     }
     const before = snapshot();
     const ev = Run.playerMove(run, mv);
-    ui.sel = null; ui.foeMove = null;
+    ui.sel = null; ui.foeMove = null; ui.queued = null;
     if (mv.layTrap) ui.layTrap = false;
     // Kept selection: the soldier that moved stays chosen while it stands and is yours. As the move is told
     // (settleSel), a second move armed for one piece (Vengeance's avenger) picks that piece, one free for the same
@@ -1357,12 +1371,21 @@
           if (t !== fightToken || run?.fight?.game !== g || g.phase !== 'battle' || g.turn !== 'enemy') return;
           horrorsThink(t, 0, slide);
         });
-      } else horrorsThink(t, ev.attack ? 0 : (slide?.duration || 0) + 35);
+      } else horrorsThink(t, presLeft());   // Presentation pace: as soon as your event has played
     }
   }
 
   /* Search on a worker. Keep the sliced job for environments that block workers. */
   const THINK = { slice: 10, show: 400, guard: 1600, workerTimeout: 10000 };
+  /* The sliced job's next slice (the page opened from a file has no worker). A message to itself, not setTimeout(0):
+   * a chain of timers is held to 4 ms each after the fifth, a quarter or more of a 10 ms slice; a message is not, and the
+   * page still paints and takes input between slices (docs/COMBAT_LAB.md, "Presentation audit (main game)"). */
+  const nextSlice = (() => {
+    if (typeof MessageChannel === 'undefined') return f => setTimeout(f, 0);
+    const ch = new MessageChannel(), queue = [];
+    ch.port1.onmessage = () => { const f = queue.shift(); if (f) f(); };
+    return f => { queue.push(f); ch.port2.postMessage(0); };
+  })();
   let enemyWorker = null, pendingThought = null, workerFailed = false;
   function stopEnemyWorker() {
     if (!pendingThought) return;
@@ -1445,20 +1468,24 @@
         if (!T.done) T.step(THINK.slice);
       } catch (e) { console.error(e); return finish(null); }
       if (T.done) finish(T);
-      else setTimeout(slice, 0);
+      else nextSlice(slice);
     }
     async function finish(thought) {
       clearTimeout(hint);
+      paceMark('thought', { ms: performance.now() - t0, worker: !!onWorker, pause });
       if (slide) await slide.painted;
       if (!live()) return;
       const deadline = slide ? slide.start + slide.duration : t0 + pause;
-      const wait = deadline - performance.now();
-      if (wait > 0) setTimeout(() => enemyTurn(t, thought), wait);
-      else enemyTurn(t, thought);
+      // A skip (skipPresentation) plays their action at once, waiting or not.
+      const wait = ui.paceSkip ? 0 : deadline - performance.now();
+      if (wait > 0) {
+        const go = () => { clearTimeout(timer); if (paceWait === go) paceWait = null; enemyTurn(t, thought); };
+        const timer = setTimeout(go, wait);
+        paceWait = go;
+      } else enemyTurn(t, thought);
     }
-    if (workerFailed || !thinkOnWorker(Run.enemyInput(run), finish, () => setTimeout(slice, 0))) {
-      setTimeout(slice, 0);
-    }
+    const onWorker = !workerFailed && thinkOnWorker(Run.enemyInput(run), finish, () => setTimeout(slice, 0));
+    if (!onWorker) setTimeout(slice, 0);
   }
   function enemyTurn(t, T) {
     const g = run && run.fight && run.fight.game;
@@ -1472,7 +1499,8 @@
     const again = g.phase === 'battle' && g.turn === 'enemy';
     ui.busy = again;
     handleEvent(ev, before, '');
-    if (again && !ui.woke) horrorsThink(t, ev.attack ? 0 : (ui.slide?.duration || 0) + 35);
+    // Presentation pace: their next action follows as soon as this one has played (its tier's time, 60-100 ms when quiet).
+    if (again && !ui.woke) horrorsThink(t, presLeft());
   }
 
   function snapshot() {
@@ -1548,24 +1576,210 @@
       relics: run && run.mode === 'run' ? run.relics : [], startId: run && run.startId, bossId: f.boss });
   }
 
+  /* ---------- Presentation pace (owner, 6 Dec 2026; docs/COMBAT_LAB.md, "Presentation audit (main game)") ----------
+   * Each event plays for as long as it matters. The figures are ms at full speed; Quick halves them, Off plays nothing:
+   *   quiet   a move or an action that shows nothing new                  60-100 (theirs from 80; by the distance)
+   *   attack  a clash the ranks on view foretold                          150
+   *   reveal  a horror shown for the first time                           230
+   *   upset   a lower rank wins, a trap bites, a draw-back or a stitch    360
+   *   combo   two or more rules acting in one turn                        420
+   *   master  a master's fall                                             800 (a 500 ms clash, then the end card)
+   * The clash, the slide and the pause before the horrors' next action take their length from it, so their second
+   * action follows the first as soon as it has landed. It reads only the event and what both sides saw (a clash shows
+   * both ranks), never a hidden kind, and it never writes to the game. While the board is not yours, a click or a key
+   * skips the rest of the turn's presentation (skipPresentation): every event is still told, in the same order. */
+  const PACE = { quiet: 60, foeQuiet: 80, quietMax: 100, attack: 150, reveal: 230, upset: 360, combo: 420, master: 800, masterScene: 500,
+    light: 900, rareLight: 1500, chip: 1300 };
+  const presK = () => (ui.paceSkip ? 0 : animK());
+  const paceRank = t => (INFO[t] && INFO[t].mover ? INFO[t].rank : 0);
+  // What the rest of the last event's presentation needs (ms from now).
+  const presLeft = () => { const P = ui.pres; return P && !P.skipped ? Math.max(0, P.at + P.ms * P.k - performance.now()) : 0; };
+  // The rules an event shows acting: its firings you see (not the turn's own commands, not a fight's opening words),
+  // and a supported attack that changed the clash.
+  const PACE_NOT = ['endTurn', 'decline', 'coord'], PACE_WORDS = ['lapse', 'manuscriptPlaced', 'shelvesPlaced', 'breachLine', 'routLine'];
+  function ruleActs(ev) {
+    const out = Engine.firedFor(ev, 'player').filter(e => PACE_NOT.indexOf(e.rule) < 0 && !(e.data && (e.data.tooDeep || PACE_WORDS.indexOf(e.data.kind) >= 0)));
+    if (ev.attack && ev.to && (ev.attack.by || []).indexOf('support') >= 0) out.push({ rule: 'support', side: ev.side, ids: [], data: { at: ev.to } });
+    return out;
+  }
+  // An upset: the lower rank won (a strike, a supported attack, a martyr), a trap bit, a draw-back or a stitch.
+  function upsetOf(ev) {
+    const a = ev.attack;
+    if (!a) return false;
+    const r = a.result, A = paceRank(ev.type), D = paceRank(a.defType);
+    if (r === 'withdrew' || r === 'held') return true;
+    if (a.defType === 'mine') return r !== 'attacker';
+    if (!A || !D) return false;
+    return r === 'attacker' ? A < D : r === 'defender' ? D < A : r === 'both' ? A !== D : false;
+  }
+  function presOf(ev, before) {
+    const g = game(), f = run && run.fight, acts = ruleActs(ev);
+    // The turn's rule count: a turn of two actions (or a move and its follow-up) adds up.
+    const T = ui.paceTurn && ui.paceTurn.turn === before.turn ? ui.paceTurn : { turn: before.turn, all: 0, mine: 0 };
+    T.all += acts.length; T.mine += acts.filter(e => e.side === 'player').length;
+    ui.paceTurn = T;
+    const probed = ui.probed || (ui.probed = []);
+    for (const e of acts) if (e.rule === 'probe' && e.side === 'player' && e.ids && e.ids[1] && probed.indexOf(e.ids[1]) < 0) probed.push(e.ids[1]);
+    const fell = !!(g.phase === 'over' && g.winner === 'player' && f && f.boss);
+    const shown = !!(ev.attack && (ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed))
+      || g.pieces.some(p => p.owner === 'enemy' && p.revealed && !before.revealed.has(p.id));
+    const d = ev.from && ev.to && !ev.action ? Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) : 0;
+    const slide = d ? Math.min(PACE.quietMax, (ev.side === 'enemy' ? PACE.foeQuiet : PACE.quiet) + 10 * (d - 1)) : 0;
+    const tier = fell ? 'master' : acts.length && T.all >= 2 ? 'combo' : upsetOf(ev) ? 'upset' : shown ? 'reveal' : ev.attack ? 'attack' : 'quiet';
+    // The rare moments: a master's fall, your supported attack over a higher rank, a probe of yours that decided the fight.
+    const a = ev.attack, won = !!(a && ev.side === 'player' && (a.result === 'attacker' || a.result === 'capture'));
+    const rare = fell ? 'master' : won && (a.by || []).indexOf('support') >= 0 && paceRank(ev.type) < paceRank(a.defType) ? 'support'
+      : won && g.phase === 'over' && g.winner === 'player' && probed.indexOf(a.defenderId) >= 0 ? 'probe' : null;
+    return { tier, ms: tier === 'quiet' ? slide || PACE.quiet : PACE[tier], slide, k: presK(), acts, mine: T.mine, rare, at: performance.now() };
+  }
+
+  /* Highlights: the squares the event's rules acted on light for a moment (a brass ring, js/skin.js hl-rule), a rare
+   * moment more strongly (violet and brass, hl-rare; a master's fall rings the whole board), and two or more of your
+   * rules in one turn put a small count on the board. Over the board, never taking a click; skipped with the rest. */
+  function clearLights() {
+    document.querySelectorAll('.board .hl, .housing .combo-chip').forEach(el => el.remove());
+  }
+  function paceLights(ev, pres) {
+    const board = $('.board'), g = game();
+    if (!pres.k || pres.skipped || !board || !g) return;
+    const spots = new Map();
+    const add = (r, c, rare) => {
+      if (r == null || c == null || !Engine.inBounds(g, r, c)) return;
+      const key = r + ',' + c, was = spots.get(key);
+      spots.set(key, { r, c, rare: !!(rare || (was && was.rare)) });
+    };
+    for (const e of pres.acts) {
+      for (const id of e.ids || []) { const q = byId(id); if (q && q.alive && q.r >= 0) add(q.r, q.c); }
+      const d = e.data || {};
+      if (Array.isArray(d.at)) add(d.at[0], d.at[1]);
+      for (const x of d.changed || []) add(x.r, x.c);
+    }
+    if (pres.rare && ev.to) add(ev.to[0], ev.to[1], true);
+    const put = (cls, key, style, life) => {
+      board.querySelector(`.hl[data-at="${key}"]`)?.remove();
+      const el = document.createElement('span');
+      el.className = cls; el.dataset.at = key; el.setAttribute('aria-hidden', 'true');
+      if (style) el.style.cssText = style;
+      board.append(el);
+      setTimeout(() => el.remove(), life * pres.k);
+    };
+    for (const [key, x] of spots) put('hl' + (x.rare ? ' rare' : ''), key, `--r:${x.r};--c:${x.c}`, x.rare ? PACE.rareLight : PACE.light);
+    if (pres.rare === 'master') put('hl rare all', 'all', '', PACE.rareLight);
+    const housing = $('.housing');
+    if (housing && pres.mine >= 2 && pres.acts.some(e => e.side === 'player')) {
+      housing.querySelector('.combo-chip')?.remove();
+      const chip = document.createElement('span');
+      chip.className = 'combo-chip'; chip.setAttribute('aria-hidden', 'true');
+      chip.textContent = `Combo ${pres.mine}`;
+      housing.append(chip);
+      setTimeout(() => chip.remove(), PACE.chip * pres.k);
+    }
+  }
+
+  /* Skipping. While the board is not yours (the horrors' turn, a clash), a click or a key skips the rest of the turn's
+   * presentation: the clash ends, slides land, highlights and big words go, and the horrors' remaining actions play at
+   * once. Every event is still told as it would be, with its report line and its callouts; the skip ends when the board
+   * is yours again. */
+  const presenting = () => {
+    if (ui.scene) return true;   // a clash, the last one of a fight among them
+    const g = run && run.fight && run.fight.game;
+    return !!(g && page === 'run' && !ui.lastFight && g.phase === 'battle' && !inLineup() && !ui.woke && (ui.busy || g.turn !== 'player'));
+  };
+  let paceWait = null;   // the horrors' next action, waiting for the last one's presentation to end
+  // Whether a key is a control's own (as onKey finds it); look: only one that opens something to read, never one that acts.
+  const LOOK_ACTS = ['rulesin', 'howto', 'menu', 'report-more'];
+  const commandKey = (e, look) => {
+    const k = e.key && e.key.length === 1 ? e.key.toUpperCase() : e.key, scope = $('#modal') || $('#notepad') || $('#screen');
+    const el = k && scope && scope.querySelector(`[data-key="${CSS.escape(k)}"]`);
+    return !!(el && !el.disabled && (!look || LOOK_ACTS.indexOf(el.dataset.act) >= 0));
+  };
+  function skipPresentation() {
+    // The end card after a master's fall: shown at once.
+    const late = $('.endcard.late');
+    if (late) { late.classList.remove('late'); ui.endLate = 0; }
+    if (!presenting()) return !!late;
+    ui.paceSkip = true;
+    if (ui.pres) ui.pres.skipped = true;
+    skipScene();
+    document.querySelectorAll('.board .piece.slide').forEach(el => el.getAnimations().forEach(a => { try { a.finish(); } catch (e) { /* gone */ } }));
+    clearLights();
+    document.querySelectorAll('#fx > *, body > .bigtext').forEach(el => el.remove());
+    if (paceWait) paceWait();
+    return true;
+  }
+
+  /* A move chosen while the board is not yours: a soldier of yours pressed is chosen for when the turn comes back (the
+   * kept selection); an empty square pressed after it is its queued move, marked with a ring. As the board opens again
+   * it is played only if that soldier may still make that very move, a quiet one, onto a square still empty. An attack
+   * is never queued: a horror pressed during their turn is only looked at, and an attack is decided on the board as it
+   * stands. Pressing the ring again, Escape, or any move of yours drops it. */
+  function queueClick(g, r, c, p) {
+    if (!g || g.phase !== 'battle' || ui.lastFight || ui.woke || anyPick() || inLineup()) return;
+    if (p && p.owner === 'player') {
+      if (p.alive && INFO[p.type].mover) { ui.keepSel = p.id; ui.queued = null; }
+      return;
+    }
+    const k = ui.keepSel && byId(ui.keepSel);
+    if (p || !k || !k.alive || k.owner !== 'player') return;
+    ui.queued = ui.queued && ui.queued.r === r && ui.queued.c === c ? null : { id: k.id, r, c, token: fightToken };
+  }
+  function playQueued(q) {
+    const g = game();
+    if (!q || ui.queued !== q) return;
+    ui.queued = null;
+    const p = byId(q.id);
+    const mv = g && fightReady(g) && !anyPick() && p && p.alive && p.owner === 'player' && !Engine.pieceAt(g, q.r, q.c)
+      ? moveAt(Engine.movesFor(g, p), q.r, q.c, true) : null;
+    if (!mv) return renderBattleSelection();
+    choose(p.id);
+    playerMove(mv);
+  }
+
+  /* ---------- Presentation audit (docs/COMBAT_LAB.md, "Presentation audit (main game)") ----------
+   * A measuring page (tools/pace-audit.js, test/ui-pace.test.js) sets window.__pace = [] before the game loads; the
+   * fight then pushes its timing points there: each event told (side, tier, the length of its presentation), each
+   * think of the horrors (its wall time, on the worker or in slices), each scene's end, and each moment the board
+   * opens for you again. Nothing is kept when the page did not ask. */
+  let paceWasReady = false;
+  function paceMark(name, extra) {
+    const L = window.__pace;
+    if (Array.isArray(L)) L.push(Object.assign({ name, t: performance.now() }, extra));
+  }
+  function paceNoteReady() {
+    const g = run && run.fight && run.fight.game, now = !!(page === 'run' && g && fightReady(g));
+    if (now && !paceWasReady) {
+      paceMark('ready');
+      // The board is yours again: the skip is over, and a move queued meanwhile is played once the last one has landed.
+      ui.paceSkip = false;
+      const q = ui.queued;
+      if (q) setTimeout(() => playQueued(q), presLeft());
+    }
+    paceWasReady = now;
+  }
+
   /* An attack plays as a short scene over the board as it stood (playClash), and the move is told when it ends;
    * anything else is told at once. While a scene plays the board does not redraw, and a click or a key skips it. */
   function handleEvent(ev, before, note) {
     const after = ui.busy;
-    const scene = ev.attack && !ev.action ? playClash(ev) : null;
-    if (!scene) return tellEvent(ev, before, note, null);
+    const pres = ui.pres = presOf(ev, before);
+    const scene = ev.attack && !ev.action ? playClash(ev, pres) : null;
+    paceMark('event', { side: ev.side, attack: !!ev.attack, action: ev.action || null, scene: !!scene, tier: pres.tier, ms: pres.ms * pres.k });
+    paceWasReady = false;   // the next time the board is found open counts from this event
+    if (!scene) return tellEvent(ev, before, note, null, pres);
     ui.busy = true;
-    const fight = game();
+    const fight = game(), t0 = performance.now();
     // A scene that fails for any reason still tells the move (as if it had never played), so play never sticks.
     ui.scene = scene.catch(e => { console.error(e); return null; }).then(done => {
       ui.scene = null; ui.busy = after;
-      if (run?.fight?.game === fight) tellEvent(ev, before, note, done);
+      paceMark('scene', { ms: performance.now() - t0 });
+      if (run?.fight?.game === fight) tellEvent(ev, before, note, done, pres);
     });
     updateFightStatus();
   }
 
-  function tellEvent(ev, before, note, scened) {
+  function tellEvent(ev, before, note, scened, pres) {
     const g = game();
+    pres = pres || { k: 0, slide: 0, acts: [], mine: 0 };
     const shown = scened ? scened.ids : [];   // the pieces the scene already turned over or broke
     ui.flips = g.pieces.filter(p => p.alive && p.revealed && !before.revealed.has(p.id) && shown.indexOf(p.id) < 0).map(p => p.id);
     ui.ghosts = g.pieces.filter(p => !p.alive && before.alive.has(p.id) && shown.indexOf(p.id) < 0).map(p => ({ r: p.r, c: p.c, side: p.owner, type: p.type, quirks: p.quirks }));
@@ -1574,11 +1788,13 @@
     // Keep the slide's start time across redraws, including when a player selects their next piece.
     ui.slide = null;
     const mover = ev.pieceId && !ev.action && ev.from && ev.to ? byId(ev.pieceId) : null;
-    if (animK() && !scened && mover?.alive && mover.r === ev.to[0] && mover.c === ev.to[1]) {
+    if (pres.k && !scened && mover?.alive && mover.r === ev.to[0] && mover.c === ev.to[1]) {
       const dr = ev.from[0] - mover.r, dc = ev.from[1] - mover.c;
-      const duration = slideTime(mover.owner, Math.abs(dr) + Math.abs(dc));
+      // Presentation pace: a slide is a quiet move's length (60-100 ms at full speed), whatever the event's tier.
+      const duration = Math.round((pres.slide || slideTime(mover.owner, Math.abs(dr) + Math.abs(dc))) * pres.k);
       ui.slide = { id: mover.id, r: mover.r, c: mover.c, dr, dc, duration, start: null };
       ui.arrive = null;
+      paceMark('slide', { side: mover.owner, ms: duration });
     }
     // The horrors' last move stays drawn on the board (a trail from where it started) until you move; under two actions
     // a turn, every move of their turn.
@@ -1642,6 +1858,8 @@
     if (ev.treated) floatSanity(ev.treated);
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
+    // Presentation pace: a master's fall holds the board a moment (its rare ring) before the end card; a click shows it.
+    if (g.phase === 'over') ui.endLate = pres.tier === 'master' && pres.k && !pres.skipped ? Math.round((scened ? PACE.master - PACE.masterScene : PACE.master) * pres.k) : 0;
     if (g.phase === 'over') finishFight();
     settleSel();   // Interaction: the kept soldier, chosen again once the board is yours (or parked until it is)
     const sprite = startLongSlide(g, ev);
@@ -1660,7 +1878,7 @@
       });
     } else {
       render();
-      if (!scened) impact(ev);
+      if (!scened && pres.k) impact(ev);
       if (ui.slide) {
         ui.slide.start = performance.now();
         landDust(ui.slide);
@@ -1669,6 +1887,7 @@
     ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.arrive = null;
     if (!sprite) ui.fresh = false;
     showCallouts(before);   // Interaction (Deduction help on): what a hidden horror can be, where it narrowed
+    paceLights(ev, pres);   // Presentation pace: the squares its rules acted on, a rare moment, your combo count
   }
 
   // A long, quiet move can use the piece that is already on screen. Let it start before repainting the rails,
@@ -1697,6 +1916,7 @@
     to.append(piece);
     slide.start = performance.now();
     slide.sprite = piece;
+    landedSprite = null;
     return piece;
   }
 
@@ -1932,8 +2152,15 @@
   }
   const rankWord = t => INFO[t].mover ? String(INFO[t].rank) : t === 'mine' ? 'Trap' : 'Book';
 
-  function playClash(ev) {
-    if (!animK() || fightInspector() || !ev.from || !ev.to || !ev.attack) return null;
+  // The scene's own steps at full speed (lunge, contact, a hidden piece turning, the ranks, the hold, the landing).
+  function sceneLength(ev, dragged) {
+    const unseen = ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed, r = ev.attack.result;
+    return (dragged ? 68 : 90) + 25 + (unseen ? 88 : 0) + 65 + (unseen ? 110 : 72)
+      + (r === 'attacker' || r === 'capture' ? 115 : r === 'withdrew' || r === 'held' ? 125 : r === 'defender' ? 100 : 0);
+  }
+  function playClash(ev, pres) {
+    const k = pres ? pres.k : animK();
+    if (!k || fightInspector() || !ev.from || !ev.to || !ev.attack) return null;
     const board = document.querySelector('.board');
     const cell = (rc) => board && board.querySelector(`.cell[data-r="${rc[0]}"][data-c="${rc[1]}"]`);
     const ca = cell(ev.from), cd = cell(ev.to);
@@ -1941,8 +2168,11 @@
     if (!A || !D) return null;
     const def = byId(ev.attack.defenderId), att = byId(ev.pieceId);
     if (!def || !att) return null;
+    // Presentation pace: the scene plays in its tier's time (a master's fall in 500 ms, then a moment before the end card).
+    const want = pres ? (pres.tier === 'master' ? PACE.masterScene : pres.ms) : 0;
+    const scale = want ? want / sceneLength(ev, A.classList.contains('carried')) : 1;
     return (async () => {
-      SCENE.skip = false; SCENE.k = animK();
+      SCENE.skip = false; SCENE.k = k * scale;
       const done = { ids: [att.id, def.id] };
       const skipped = () => { clashSound(ev); return done; };
       const res = ev.attack.result, s = cd.offsetWidth;
@@ -2051,7 +2281,7 @@
   }
 
   function bigText(t, cls) {
-    if (!animK()) return;
+    if (!presK()) return;
     const el = document.createElement('div');
     el.className = 'bigtext ' + (cls || ''); el.textContent = t;
     document.body.append(el);
@@ -2168,13 +2398,25 @@
       board.querySelector('.coords').insertAdjacentHTML('beforebegin', rims);
     }
   }
+  let landedSprite = null;   // a long slide's sprite that landed before the full redraw came (the animationend handler)
   function keepsSlideSprite(cell, html) {
-    const sprite = ui.slide?.sprite;
+    const sprite = ui.slide?.sprite || landedSprite;
     if (sprite?.parentNode !== cell || cell.childNodes.length !== 1) return false;
     const fragment = document.createElement('template');
     fragment.innerHTML = html;
     const next = fragment.content.firstElementChild;
-    if (fragment.content.childNodes.length !== 1 || !next?.classList.contains('slide')) return false;
+    if (fragment.content.childNodes.length !== 1 || !next) return false;
+    if (!next.classList.contains('slide')) {
+      // Presentation pace: a quiet slide is short enough to land before the full redraw. The landed sprite stays, made
+      // the same as the redraw's (classes, style, figure), so the piece that moved is still the one on its square.
+      // It stays through the redraws after (the turn coming back chooses it again) until its square shows anything else.
+      if (sprite !== landedSprite || !next.classList.contains('piece')) { if (sprite === landedSprite) landedSprite = null; return false; }
+      sprite.closest('.cell')?.classList.remove('sliding');
+      sprite.className = next.className;
+      sprite.style.cssText = next.style.cssText;
+      if (sprite.innerHTML !== next.innerHTML) sprite.innerHTML = next.innerHTML;
+      return true;
+    }
     // Keep the running animation if the full redraw wants the same figure and no other content on this square.
     next.style.setProperty('--slide-delay', sprite.style.getPropertyValue('--slide-delay'));
     return next.className === sprite.className && next.style.cssText === sprite.style.cssText && next.innerHTML === sprite.innerHTML;
@@ -2207,7 +2449,10 @@
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
     if (page === 'run' && run && run.fight && !ui.lastFight) settleSel();   // Interaction: the kept soldier, or nothing lit
     hideAbility();
-    if (ui.slide && (!animK() || (ui.slide.start != null && performance.now() >= ui.slide.start + ui.slide.duration))) ui.slide = null;
+    if (ui.slide && (!animK() || (ui.slide.start != null && performance.now() >= ui.slide.start + ui.slide.duration))) {
+      if (ui.slide.sprite) landedSprite = ui.slide.sprite;   // landed by the clock: kept by the redraw (keepsSlideSprite)
+      ui.slide = null;
+    }
     cancelWheelDrag();
     const root = $('#screen');
     const active = document.activeElement;
@@ -2902,6 +3147,7 @@
     line.dataset.ready = String(fightReady(game()));
     if (line.textContent !== status) line.innerHTML = turnText(status);
     announceFightStatus(status);
+    paceNoteReady();
   }
   function fightAction(act, name, options = {}) {
     const { id, key, icon, uses, cost, meter, disabled, active, pressed, why, core, preferred, primary, prompt } = options;
@@ -3302,6 +3548,8 @@
         // Interaction: a route's squares (small brass dots, a ring where it ends).
         const rd = routeAt[r + ',' + c];
         if (rd) inner += `<span class="route-dot${rd === 'end' ? ' end' : ''}" aria-hidden="true"></span>`;
+        // Presentation pace: a move queued while the board was not yours (a ring where it goes).
+        if (ui.queued && ui.queued.r === r && ui.queued.c === c && !p) inner += '<span class="route-dot end queued" aria-hidden="true"></span>';
         if (p && ui.slide && ui.slide.id === p.id) cls.push('sliding');
         if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id], lights, acted.has(p.id));
         if (tm) inner += `<span class="tmark ${tm.out}${tm.know ? ' ' + tm.know : ''}" aria-hidden="true"></span>`;
@@ -3640,11 +3888,11 @@
       }
       const actions = [fightAction('start', 'Start fight', { core: true, primary: true })];
       actions.push(fightAction('shuffle', 'Shuffle', { core: true }));
-      // Interaction: this board's remembered formation (this expedition's), when the board does not stand so already.
+      // Interaction: this board's remembered setup (this expedition's), when the board does not stand so already.
       const form = formationOf(g);
       if (form && !ui.maskMode && !ui.scoutMode && !ui.layMode && !formationShown(g, form)) {
-        actions.push(fightAction('formation', 'Last formation', { key: 'Y', core: true, why: 'Put your pieces back where they stood the last time you fought on this board; new pieces take the free squares.' }),
-          fightAction('quickstart', 'Quick start', { key: 'Q', core: true, why: 'Take the last formation on this board and start the fight at once.' }));
+        actions.push(fightAction('formation', 'Last setup', { key: 'Y', core: true, why: 'Put your pieces back where they stood the last time you fought on this board; new pieces take the free squares.' }),
+          fightAction('quickstart', 'Quick start', { key: 'Q', core: true, why: 'Take your last setup on this board and start the fight at once.' }));
       }
       if (masks || g.mods.player.falseColors) actions.push(fightAction('maskmode', 'Disguise', {
         icon: 'i_mask', active: ui.maskMode, pressed: !!ui.maskMode, meter: g.mods.player.maskDebt ? `${used} used · ${masks} free` : `${used}/${masks}`, prompt: disguisePrompt,
@@ -3882,7 +4130,7 @@
     if (!ui.woke) return;
     ui.woke = null;
     const g = game();
-    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 150 * animK()); }
+    if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, PACE.quiet * animK()); }
     else ui.busy = false;
     settleSel();   // Interaction: the kept soldier, once the banner is read
     render();
@@ -3934,7 +4182,9 @@
       (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics), '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
     const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>' : '';
     const next = !descent ? 'Next fight' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
-    return '<div class="endcard"><div class="box endbox aftermath ' + (s.won ? 'win' : 'loss') + '" role="dialog" aria-label="' + esc(t.title) + '">' +
+    // Presentation pace: after a master's fall the card waits a moment more (ui.endLate ms), so the fall is seen; a click shows it.
+    const late = ui.endLate > 0 ? ' late" style="--end-late:' + Math.round(ui.endLate) + 'ms' : '';
+    return '<div class="endcard' + late + '"><div class="box endbox aftermath ' + (s.won ? 'win' : 'loss') + '" role="dialog" aria-label="' + esc(t.title) + '">' +
       '<header class="af-head"><span class="af-kicker">AFTER THE BATTLE</span><h2>' + t.title + '</h2><span class="af-encounter">' + esc(s.name || ui.lastFight.name || '') + ' · ' + (s.turns || g.turnCount || 0) + ' turns</span><p>' + esc(t.reason) + '</p></header>' +
       (descent ? '<div class="af-resources">' + resource('silver', 'Silver', 'i_silver', run.silver) + resource('sanity', 'Sanity', 'i_sanity', run.sanity, run.maxSanity) + '</div>' : '') +
       notice + field + progress + details +
@@ -4760,9 +5010,9 @@
           <li>It binds the horrors as it binds you. They read it only from what they can see, and whatever it lets them learn is shown to you as well, on the piece’s card. A rank it bends shows as a chalk numeral beside the rank plaque.</li>
           ${ordealHowto()}</ul>
         <h3>Controls</h3>
-        <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, drag one onto another to swap them). An empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. Every action has a button. Arrange opens with your remembered setup. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
+        <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, click one piece and then another, or drag one onto another, to swap them). The piece you choose stays chosen after it moves and through the horrors’ turn. With nothing chosen, an empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. With a piece chosen, an empty square it cannot reach in one move sets a <b>route</b>: <b>Follow route</b> (R) takes one step along it each time you press it, and it stops when anything changes round the piece. The small buttons under a chosen piece are what it can do now. Every action has a button. Arrange opens with this board’s remembered setup; <b>Last setup</b> (Y) and <b>Quick start</b> (Q) bring back this expedition’s last setup on this board, from this descent or an earlier one. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
           <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
-          <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; F ends the turn, Z declines, O probes, C swaps; Esc cancels. Every button shows its key.</li>
+          <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; F ends the turn, Z declines, O probes, C swaps, R follows a route; Esc cancels. Every button shows its key.</li>
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
       </div>`;
     } else if (modal.kind === 'pick-unit') {
@@ -5431,7 +5681,7 @@
           ui.sel = null;
           if (gm.phase === 'battle' && gm.turn === 'enemy') ui.busy = true;
           handleEvent(ev, before, '');
-          if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 200 * animK()); }
+          if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, presLeft()); }
           return;
         }
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)), null, before.turn); }
@@ -5774,6 +6024,7 @@
 
   function resumeFight() {
     const g = run && run.fight && run.fight.game;
+    // A fight loaded on the horrors' turn: a moment to see the board before they move (not an event's presentation).
     if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 150 * animK()); }
   }
 
@@ -5812,6 +6063,7 @@
     ui.scoutMode = false; ui.surveyMode = false; ui.dispatchMode = false; ui.fortifyMode = false; ui.fortifyBy = null; ui.sigMode = null; ui.sigBy = null; ui.layMode = false; ui.layFrom = null;
     ui.pairMode = null; ui.pairBy = null;
     ui.keepSel = null; ui.route = null;   // Interaction: a cancel lets the kept soldier and its route go
+    ui.queued = null;   // Presentation pace: and a move queued while the board was not yours
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
@@ -6070,6 +6322,7 @@
       if (e.animationName === 'slide') {
         e.target.classList.remove('slide');
         e.target.closest('.cell')?.classList.remove('sliding');
+        if (e.target === ui.slide?.sprite) landedSprite = e.target;
       }
     });
     // Keep a skip gesture from landing on a different control when the scene redraws during the press.
@@ -6077,11 +6330,13 @@
     document.addEventListener('pointerdown', e => {
       if (!e.isPrimary || e.button !== 0) return;
       clashPress = null;
-      if (!ui.scene) return;
+      // Presentation pace: outside a clash, a press while the board is not yours skips the rest of the presentation and
+      // still goes where it was aimed (a piece looked at, a soldier and a square queued, a menu opened).
+      if (!ui.scene) { skipPresentation(); return; }
       const cell = e.target.closest('.board .cell');
       clashPress = { pointer: e.pointerId, cell, fight: game(), scene: ui.scene };
       e.stopPropagation(); e.preventDefault();
-      skipScene();
+      skipPresentation();
     }, true);
     document.addEventListener('pointercancel', e => {
       if (clashPress?.pointer === e.pointerId) clashPress = null;
@@ -6091,11 +6346,16 @@
       if (!press && !ui.scene) return;
       clashPress = null;
       e.stopPropagation(); e.preventDefault();
-      skipScene();
+      skipPresentation();
       // A press on a friendly piece can select it as the turn returns. Never replay a move or a button action.
       if (!press?.cell || e.target.closest('.board .cell') !== press.cell) return;
       press.scene.then(() => {
         const g = game(), { cell } = press;
+        // Presentation pace: the horrors' turn goes on after the clash: the press queues as any press then does.
+        if (g === press.fight && cell.isConnected && boardShown() && !ui.woke && g.phase === 'battle' && !fightReady(g)) {
+          queueClick(g, +cell.dataset.r, +cell.dataset.c, Engine.pieceAt(g, +cell.dataset.r, +cell.dataset.c));
+          return renderBattleSelection();
+        }
         if (g !== press.fight || !cell.isConnected || !boardShown() || ui.busy || ui.woke || g.phase !== 'battle' || g.turn !== 'player') return;
         if (ui.prodMode || ui.surveyMode || ui.dispatchMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.fortifyMode || ui.pairMode) return;
         const r = +cell.dataset.r, c = +cell.dataset.c, q = Engine.pieceAt(g, r, c);
@@ -6108,16 +6368,29 @@
     const clashKeys = new Set();
     document.addEventListener('keydown', e => {
       const key = e.code || e.key;
-      if (!ui.scene && !clashKeys.has(key)) return;
+      // Presentation pace: outside a clash, a key while the board is not yours skips the rest of the presentation and
+      // still does what it does (the cursor, a soldier and a square queued with Enter, Fight rules).
+      // A key that is a control's (Fight rules T, the menu, How to play) only does that: looking is not skipping.
+      if (!ui.scene && !clashKeys.has(key)) { if (!e.repeat && !e.target.closest?.('input, textarea, select') && !commandKey(e)) skipPresentation(); return; }
+      // During a clash a key skips it; one that opens something to read (Fight rules, How to play, the menu, the
+      // report) also opens it, as the clash ends. Any other is held, so nothing acts on the board as it stood.
+      if (!clashKeys.has(key) && !e.repeat && commandKey(e, true)) {
+        e.stopPropagation(); e.preventDefault();
+        const k = e.key.length === 1 ? e.key.toUpperCase() : e.key, scope = $('#modal') || $('#notepad') || $('#screen');
+        const el = scope.querySelector(`[data-key="${CSS.escape(k)}"]`);
+        onAct(el.dataset.act, el.dataset.id, el, true);   // opened now; drawn as the clash ends
+        skipPresentation();
+        return;
+      }
       clashKeys.add(key);
       e.stopPropagation(); e.preventDefault();
-      skipScene();
+      skipPresentation();
     }, true);
     document.addEventListener('keyup', e => clashKeys.delete(e.code || e.key), true);
     window.addEventListener('blur', () => clashKeys.clear());
     document.addEventListener('contextmenu', e => {
       if (!ui.scene) return;
-      e.stopPropagation(); e.preventDefault(); skipScene();
+      e.stopPropagation(); e.preventDefault(); skipPresentation();
     }, true);
     document.addEventListener('keydown', onKey);
     bindWheelDrag();

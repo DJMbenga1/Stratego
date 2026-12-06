@@ -13,10 +13,12 @@ const Run = require('../js/run.js');
 const K = require('./ai-kit.js');
 const { INFO } = Engine;
 
-/* A Floor VI fight against the Mare under the Drowning Vault, in battle, the horrors to move on turn `turn`. */
+/* A Floor VI fight against the Mare under the Drowning Vault, in battle, the horrors to move on turn `turn` (under the
+ * classic rules; under the combat rules the player's turn has its second action left). opts.combat: the fight's rules
+ * (ai-kit's fightRun), {} for the classic rules. */
 function vaultFight(seed, turn, opts) {
   opts = opts || {};
-  const run = K.fightRun(seed, { floor: 6, kind: 'boss', boss: 'mare', ordeal: 'drowningVault', start: opts.start, relics: opts.relics });
+  const run = K.fightRun(seed, { floor: 6, kind: 'boss', boss: 'mare', ordeal: 'drowningVault', start: opts.start, relics: opts.relics, combat: opts.combat });
   // Leave room for the fixture to exercise floating and backing away without a full front row.
   for (const uid of run.fight.lineup.slice(9)) Run.benchRemove(run, uid);
   const g = K.begin(run);
@@ -49,7 +51,8 @@ test('the Drowning Vault: its line, plaque and state are made from its params; i
 });
 
 test('the Drowning Vault: rows marked three turns ahead, then the sea takes them at the end of the horrors\' move, both sides alike', () => {
-  const { g } = vaultFight(5, 16);
+  // The classic rules (combat {}): one move a turn. The combat rules' turn end is checked below.
+  const { g } = vaultFight(5, 16, { combat: {} });
   const back = g.rows - 1;
   setFloodProgress(g, 0, 1);
   assert.deepEqual(Engine.vaultOf(g).rows, [0, back]);
@@ -101,8 +104,42 @@ test('the Drowning Vault: rows marked three turns ahead, then the sea takes them
   assert.deepEqual(Engine.vaultOf(g), { warned: [], flooded: [0, back], next: Math.ceil(g.openingArmy.player * 2 / 3), rows: [1, back - 1] });
 });
 
+test('the Drowning Vault under the combat rules: the sea comes in as the horrors\' turn ends, after its second action, not after its first', () => {
+  for (const seed of [5, 8]) {
+    const { g } = vaultFight(seed, 20);
+    const back = g.rows - 1;
+    assert.ok(g.mods.player.coord && g.mods.enemy.coord);
+    // The player's turn: one move made (vaultFight), and End turn.
+    if (g.turn === 'player') assert.ok(Engine.useAction(g, 'player', 'endTurn', null));
+    assert.equal(g.turn, 'enemy');
+    setFloodProgress(g, 0);
+    const water = () => g.lakeGrid.slice(0, g.cols).every(x => x === 1) && g.lakeGrid.slice(back * g.cols).every(x => x === 1);
+    const mv = Engine.legalMoves(g, 'enemy').find(m => !m.attack && m.r > 0 && m.r < back);
+    assert.ok(mv);
+    const ev1 = Engine.applyMove(g, mv);
+    assert.equal(g.turn, 'enemy', 'the horrors\' turn goes on to its second action');
+    assert.ok(!ev1.fired.some(e => e.rule === 'drowningVault' && e.data.kind === 'flood') && !water(), 'no sea after the first action');
+    const before = JSON.parse(JSON.stringify(g));
+    const ev2 = Engine.useAction(g, 'enemy', 'endTurn', null);
+    assert.ok(ev2);
+    assert.equal(g.turn, 'player');
+    const flood = (ev2.fired || []).find(e => e.rule === 'drowningVault' && e.data.kind === 'flood');
+    assert.ok(flood && water(), 'the sea comes in as the turn ends');
+    // Every piece that stood on the back rows as the turn ended drowned, but a Volume, which floats a row forward.
+    const stood = before.pieces.filter(p => p.alive && (p.r === 0 || p.r === back));
+    for (const b of stood) {
+      const p = Engine.byId(g, b.id);
+      if (b.type === 'banner') assert.ok(p.alive && p.revealed && p.r === (b.r === 0 ? 1 : back - 1));
+      else assert.ok(!p.alive, `${p.id} (${p.type}) drowns`);
+    }
+    assert.equal(flood.data.drowned, stood.filter(b => b.type !== 'banner').length);
+    assert.deepEqual(Engine.vaultOf(g).flooded, [0, back]);
+  }
+});
+
 test('the Drowning Vault: at turn 40 the rows before them go too; the Volume floats again, and risings use the nearest dry row', () => {
-  const { g } = vaultFight(8, 20);
+  // The classic rules (combat {}): one move a turn.
+  const { g } = vaultFight(8, 20, { combat: {} });
   const back = g.rows - 1, inner = back - 2;
   setFloodProgress(g, 0);
   Engine.applyMove(g, AI.chooseMove(Engine.viewFor(g, 'enemy'), { rng: Engine.makeRng(3) }));

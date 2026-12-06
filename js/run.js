@@ -1642,6 +1642,16 @@
     const k = Engine.hashOf(seed, 'condition') % 3;
     return k === 0 ? null : CONDITIONS[k - 1];
   }
+  /* Combat rules (the objectives, js/combat.js): an ordinary or elite fight may also carry one objective, a second way to
+   * win: the Breach (hold their back row through a whole turn of theirs) or the Rout (an army that falls to a third of
+   * its movers breaks). None in about two fights of three, else either evenly; never a master's. Dealt like the
+   * condition, from the encounter's own hash under a label of its own, so no die of the run's is drawn for it. */
+  const OBJECTIVES = ['breach', 'rout'];
+  function objectiveOf(kind, seed) {
+    if (kind === 'boss') return null;
+    const k = Engine.hashOf(seed, 'objective') % 6;
+    return k < 4 ? null : OBJECTIVES[k - 4];
+  }
   function combatOf(run, f) {
     const out = {};
     if (run && run.combat && typeof run.combat === 'object') {
@@ -1650,6 +1660,7 @@
     }
     for (const id of COMBAT_RULES) out[id] = 1;
     if (f && CONDITIONS.indexOf(f.condition) >= 0) out[f.condition] = 1;
+    if (f && OBJECTIVES.indexOf(f.objective) >= 0) out[f.objective] = 1;   // Combat rules (the objectives)
     return out;
   }
   function setupFight(run, node) {
@@ -1712,6 +1723,7 @@
       grief: !!(bossId && C.BOSSES[bossId].grief),
       board: board.id, maxTurns, twists, wake, wall, ordeals, soldHour, seed: (rand(run) * 4294967295) >>> 0,
       condition: conditionOf(k, encounterSeed),
+      objective: objectiveOf(k, encounterSeed),   // Combat rules (the objectives): the Breach, the Rout or none
       host, lineup, game: null, relapsed: run.army.filter(u => relapses(run, u)).map(u => u.type), bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
       resources: { silver: { before: run.silver, gained: 0, lost: 0 }, sanity: { before: run.sanity, gained: 0, lost: 0 } },
@@ -2792,6 +2804,12 @@
     const f = run.fight, g = f.game;
     if (!(f.seed > 0)) f.seed = ((rand(run) * 4294967295) >>> 0) || 1;
     const key = (g.moves && g.moves.enemy) || 0, was = f.aiTraded && f.aiTraded.on === key ? f.aiTraded.srcs.length : 0;
+    // Combat rules (coord): the turn's two decisions draw apart, by the baseline actions and moves made so far this
+    // turn. Only while the horrors hold the rule, so the classic streams are as they were.
+    if (g.mods && g.mods.enemy && g.mods.enemy.coord && Engine.coordActs) {
+      const acts = Engine.coordActs(g, 'enemy').length, moved = ((g.movedThisTurn && g.movedThisTurn.enemy) || []).length;
+      if (acts || moved) return Engine.hashOf(f.seed, g.turnCount || 0, key, 'ai', was, 'coord', acts, moved);
+    }
     return Engine.hashOf(f.seed, g.turnCount || 0, key, 'ai', was);
   }
   const aiRng = run => Engine.makeRng(aiSeed(run));
@@ -4244,7 +4262,7 @@
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
-    eventPool, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf,
+    eventPool, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
     setReserveLead, recruitPrice, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, TRAP_FITTINGS, trapFitWhy, trapFit, VETERAN_AT,
   };
 });

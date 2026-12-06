@@ -246,12 +246,23 @@ test('all three Specialist Patrols can appear at ordinary nodes with fixed, lega
     for (const type of patrol.core.split(' ')) {
       assert.ok(host[type] >= patrol.core.split(' ').filter(t => t === type).length);
     }
-    const larger = fresh(found.rngState0, 'grandarmy', patrol.act);
-    Run.addUnit(larger, 'warlord');
-    Run.setupFight(larger, node);
-    assert.deepEqual(Run.hostFor(larger), host);
-    assert.ok(Run.lockLineup(larger));
-    assert.ok(larger.fight.game.pieces.filter(p => p.owner === 'enemy').every(p =>
-      Engine.inZone(larger.fight.game, 'enemy', p.r, p.c)));
+    // The classic rules (combat {}): every horror in its own rows. The combat rules (the game's): the same roster, and
+    // every horror in its rows but for its forward ranks (forwardDeploy: at most Engine.FORWARD_MAX movers, never a
+    // runner, on the row before them).
+    for (const combat of [{}, null]) {
+      const larger = fresh(found.rngState0, 'grandarmy', patrol.act);
+      if (combat) larger.combat = combat;
+      Run.addUnit(larger, 'warlord');
+      Run.setupFight(larger, node);
+      assert.deepEqual(Run.hostFor(larger), host);
+      assert.ok(Run.lockLineup(larger));
+      const lg = larger.fight.game, out = lg.pieces.filter(p => p.owner === 'enemy' && !Engine.inZone(lg, 'enemy', p.r, p.c));
+      assert.equal(!!lg.mods.enemy.forwardDeploy, !combat);
+      if (combat) assert.equal(out.length, 0);
+      else {
+        assert.ok(out.length <= Engine.FORWARD_MAX);
+        assert.ok(out.every(p => p.r === Engine.forwardRow(lg, 'enemy') && Engine.INFO[p.type].mover && !Engine.INFO[p.type].far), JSON.stringify(out.map(p => [p.type, p.r, p.c])));
+      }
+    }
   }
 });

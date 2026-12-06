@@ -103,7 +103,8 @@ test('11: the Volume guarded: the only piece in front of it does not leave while
 });
 
 test('the probe gate and the moth\'s worth: a moth\'s worth grows with what is hidden and with being the last, and Run.enemyMove reports what it weighed', () => {
-  const run = K.fightRun(11, { floor: 1 });
+  // The classic rules (combat {}): one player move ends the turn. The combat rules' two actions a turn are below.
+  const run = K.fightRun(11, { floor: 1, combat: {} });
   K.begin(run);
   const g = run.fight.game;
   if (g.turn === 'player') Run.playerMove(run, Engine.legalMoves(Engine.viewFor(g, 'player'), 'player').find(x => !x.attack));
@@ -111,4 +112,24 @@ test('the probe gate and the moth\'s worth: a moth\'s worth grows with what is h
   assert.equal(ev.ai.skill, 0);
   assert.ok(['quiet', 'probe', 'hunt', 'kill'].includes(ev.ai.why));
   assert.ok(AI.MOTH.base > 1 && AI.VOLUME_WORTH === 30);
+  // Under the combat rules (two actions a turn): once the player's turn is over, each horror move reports what it weighed.
+  const rc = K.fightRun(11, { floor: 1 });
+  K.begin(rc);
+  const gc = rc.fight.game;
+  assert.ok(gc.mods.player.coord && gc.mods.enemy.coord);
+  for (let k = 0; k < 4 && gc.turn === 'player'; k++) {
+    const m = Engine.legalMoves(Engine.viewFor(gc, 'player'), 'player').find(x => x.pieceId && !x.attack);
+    if (m) Run.playerMove(rc, m); else Run.useAction(rc, 'endTurn', null);
+  }
+  assert.equal(gc.turn, 'enemy');
+  let moves = 0;
+  for (let k = 0; k < 2 && gc.turn === 'enemy' && gc.phase === 'battle'; k++) {
+    const e = Run.enemyMove(rc);
+    assert.ok(e);
+    if (e.action) continue;
+    moves++;
+    assert.equal(e.ai.skill, 0);
+    assert.ok(['quiet', 'probe', 'hunt', 'kill', 'capture'].includes(e.ai.why), e.ai.why);
+  }
+  assert.ok(moves > 0);
 });

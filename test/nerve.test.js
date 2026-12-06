@@ -341,19 +341,32 @@ test('the report tells a won attack, a trade, another rule’s draw-back and a t
 });
 
 test('Rules in force says Steeled while it is armed for this turn, and Spent only once it is gone', () => {
-  const run = fightRun(11);
-  const g = run.fight.game;
-  Run.beginFight(run);
-  if (g.turn !== 'player') Run.enemyMove(run, Engine.makeRng(1));
-  const text = () => C.rulesInForce({ g, startId: run.startId, relics: run.relics, boss: null, act: run.act }).yours.find(x => x.name === 'Steel').text;
-  assert.ok(!/\(Spent\.\)|\(Steeled/.test(text()));
-  Run.useAction(run, 'steel', null);
-  assert.match(text(), /\(Steeled for this turn\.\)$/);
-  assert.ok(!/Spent/.test(text()));
-  // A quiet move ends the turn: now it is spent.
-  const p = g.pieces.find(x => x.owner === 'player' && x.alive && Engine.movesFor(g, x).some(m => !m.attack));
-  const m = Engine.movesFor(g, p).find(x => !x.attack);
-  Run.playerMove(run, { pieceId: p.id, r: m.r, c: m.c });
-  assert.ok(!Engine.steeled(g, 'player'));
-  assert.match(text(), /\(Spent\.\)$/);
+  // The classic rules (combat {}): a quiet move ends the turn. The combat rules (the game's): the turn goes on to its
+  // second action, and Steel stays armed until the turn is over (here, End turn).
+  for (const combat of [{}, null]) {
+    const run = fightRun(11, combat ? { combat } : undefined);
+    const g = run.fight.game;
+    assert.equal(!!g.mods.player.coord, !combat);
+    Run.beginFight(run);
+    if (g.turn !== 'player') Run.enemyMove(run, Engine.makeRng(1));
+    const text = () => C.rulesInForce({ g, startId: run.startId, relics: run.relics, boss: null, act: run.act }).yours.find(x => x.name === 'Steel').text;
+    assert.ok(!/\(Spent\.\)|\(Steeled/.test(text()));
+    Run.useAction(run, 'steel', null);
+    assert.match(text(), /\(Steeled for this turn\.\)$/);
+    assert.ok(!/Spent/.test(text()));
+    const p = g.pieces.find(x => x.owner === 'player' && x.alive && Engine.movesFor(g, x).some(m => !m.attack));
+    const m = Engine.movesFor(g, p).find(x => !x.attack);
+    Run.playerMove(run, { pieceId: p.id, r: m.r, c: m.c });
+    if (!combat) {
+      // Two actions a turn: the quiet move was the first, so the turn and Steel go on; End turn ends both.
+      assert.equal(g.turn, 'player');
+      assert.ok(Engine.steeled(g, 'player'));
+      assert.match(text(), /\(Steeled for this turn\.\)$/);
+      assert.ok(Run.useAction(run, 'endTurn', null));
+      assert.equal(g.turn, 'enemy');
+    }
+    // A quiet move ends the turn (the classic rules), or End turn does (the combat rules): now it is spent.
+    assert.ok(!Engine.steeled(g, 'player'));
+    assert.match(text(), /\(Spent\.\)$/);
+  }
 });

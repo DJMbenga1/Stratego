@@ -20,6 +20,19 @@ function forced(skill, playouts) {
 const legal = (view, m) => Engine.legalMoves(view, view.side).some(x => x.pieceId === m.pieceId && x.r === m.r && x.c === m.c);
 const same = (a, b) => a && b && a.pieceId === b.pieceId && a.r === b.r && a.c === b.c;
 
+/* The player's turn played out with the reference AI (End turn when no move is left), so it is the horrors' to move. Under
+ * the classic rules that is one move, as these tests were written for; under the combat rules (two actions a turn), a
+ * second action, or End turn. */
+function endPlayerTurn(run, rng) {
+  const g = run.fight.game;
+  for (let k = 0; k < 6 && g.phase === 'battle' && g.turn === 'player'; k++) {
+    const m = K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng });
+    if (m) Run.playerMove(run, m); else Run.useAction(run, 'endTurn', null);
+  }
+}
+// Each such test runs under the classic rules (combat {}) and under the game's own (the combat rules).
+const RULESETS = [['the classic rules', {}], ['the combat rules', undefined]];
+
 let VIEWS = null;
 const views = () => (VIEWS = VIEWS || K.recordedViews(18, 7).concat(K.stressViews(8)));
 
@@ -141,42 +154,53 @@ test('18e: the search plays through an armed extra move, Forward!, a master waki
     }
   }
   assert.ok(n >= 40, `${n} horror moves`);
-  // An armed extra move of the horrors (a Vengeance avenger's, say): the search keeps to its lock.
-  const run = K.fightRun(1400, { floor: 4 });
-  K.begin(run);
-  const g = run.fight.game;
-  if (g.turn === 'player') Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(1) }));
-  const mover = g.pieces.find(p => p.owner === 'enemy' && p.alive && Engine.movesFor(g, p).length);
-  g.extra.enemy = { armed: true, src: 'vengeance', lock: { only: mover.id } };
-  const view = Engine.viewFor(g, 'enemy');
-  const R = Search.searchMove(view, forced(7, 8), { rng: Engine.makeRng(2) });
-  assert.equal(R.move.pieceId, mover.id, 'the lock holds');
-  // Forward! held by the player, in the worlds: the engine runs it; nothing throws.
-  const r2 = K.fightRun(1401, { floor: 3, start: 'grandarmy' });
-  K.begin(r2);
-  const g2 = r2.fight.game;
-  if (g2.turn === 'player') Run.playerMove(r2, K.REF.chooseMove(Engine.viewFor(g2, 'player'), { rng: Engine.makeRng(1) }));
-  assert.ok(legal(Engine.viewFor(g2, 'enemy'), Search.searchMove(Engine.viewFor(g2, 'enemy'), forced(5, 8), { rng: Engine.makeRng(3) }).move));
+  // The classic rules (one move a turn, as written) and the combat rules (the player's turn played out first).
+  for (const [label, combat] of RULESETS) {
+    // An armed extra move of the horrors (a Vengeance avenger's, say): the search keeps to its lock.
+    const run = K.fightRun(1400, { floor: 4, combat });
+    K.begin(run);
+    const g = run.fight.game;
+    assert.equal(!!g.mods.enemy.coord, !combat, label);
+    endPlayerTurn(run, Engine.makeRng(1));
+    assert.equal(g.turn, 'enemy', label);
+    const mover = g.pieces.find(p => p.owner === 'enemy' && p.alive && Engine.movesFor(g, p).length);
+    g.extra.enemy = { armed: true, src: 'vengeance', lock: { only: mover.id } };
+    const view = Engine.viewFor(g, 'enemy');
+    const R = Search.searchMove(view, forced(7, 8), { rng: Engine.makeRng(2) });
+    assert.equal(R.move.pieceId, mover.id, 'the lock holds: ' + label);
+    // Forward! held by the player, in the worlds: the engine runs it; nothing throws.
+    const r2 = K.fightRun(1401, { floor: 3, start: 'grandarmy', combat });
+    K.begin(r2);
+    const g2 = r2.fight.game;
+    endPlayerTurn(r2, Engine.makeRng(1));
+    assert.equal(g2.turn, 'enemy', label);
+    assert.ok(legal(Engine.viewFor(g2, 'enemy'), Search.searchMove(Engine.viewFor(g2, 'enemy'), forced(5, 8), { rng: Engine.makeRng(3) }).move), label);
+  }
 });
 
 test('18f: an action comes first: when the horrors choose an action the search is not asked, and an action the engine refuses becomes a move on the same stream', () => {
-  const run = K.fightRun(1500, { floor: 4 });
-  K.begin(run);
-  const g = run.fight.game;
-  if (g.turn === 'player') Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(1) }));
-  run.aiSkillForce = 7; run.aiSearchScale = 0.25;
-  const ca = AI.chooseAction, job = Search.job;
-  try {
-    AI.chooseAction = () => ({ id: 'no-such-action', target: null });
-    Search.job = () => { throw new Error('the search was asked before the action'); };
-    const T = Run.enemyThink(run);
-    assert.equal(T.done, true);
-    assert.equal(T.action.id, 'no-such-action');
-    Search.job = job;
-    // The engine refuses it: the horrors move instead, a legal move.
-    const ev = Run.enemyCommit(run, T);
-    assert.ok(ev && ev.pieceId && !ev.action, 'a move after the refused action');
-  } finally { AI.chooseAction = ca; Search.job = job; }
+  // The classic rules (one move a turn, as written) and the combat rules (the player's turn played out first).
+  for (const [label, combat] of RULESETS) {
+    const run = K.fightRun(1500, { floor: 4, combat });
+    K.begin(run);
+    const g = run.fight.game;
+    assert.equal(!!g.mods.enemy.coord, !combat, label);
+    endPlayerTurn(run, Engine.makeRng(1));
+    assert.equal(g.turn, 'enemy', label);
+    run.aiSkillForce = 7; run.aiSearchScale = 0.25;
+    const ca = AI.chooseAction, job = Search.job;
+    try {
+      AI.chooseAction = () => ({ id: 'no-such-action', target: null });
+      Search.job = () => { throw new Error('the search was asked before the action'); };
+      const T = Run.enemyThink(run);
+      assert.equal(T.done, true);
+      assert.equal(T.action.id, 'no-such-action');
+      Search.job = job;
+      // The engine refuses it: the horrors move instead, a legal move.
+      const ev = Run.enemyCommit(run, T);
+      assert.ok(ev && ev.pieceId && !ev.action, 'a move after the refused action: ' + label);
+    } finally { AI.chooseAction = ca; Search.job = job; }
+  }
 });
 
 test('19: Run.enemyThink stepped in slices gives the same move as Run.enemyMove, a stale thought is never played, and a save made mid-think plays the same move', () => {
@@ -209,7 +233,8 @@ test('19: Run.enemyThink stepped in slices gives the same move as Run.enemyMove,
 });
 
 test('the worker input survives a round trip and its decision uses the same commit path', () => {
-  const run = K.fightRun(1600, { floor: 4 });
+  // The classic rules (combat {}): one player move ends the turn. Both decisions of a two-action turn are below.
+  const run = K.fightRun(1600, { floor: 4, combat: {} });
   K.begin(run);
   run.aiSearchScale = 0;
   const g = run.fight.game;
@@ -224,6 +249,31 @@ test('the worker input survives a round trip and its decision uses the same comm
   const ev = Run.enemyCommit(run, thought);
   assert.deepEqual([ev.pieceId, ev.to, ev.action], [expected.pieceId, expected.to, expected.action]);
   assert.equal(Run.enemyCommit(run, thought), null);
+});
+
+test('the worker input survives a round trip under the combat rules: both decisions of a two-action turn, the same as Run.enemyMove', () => {
+  const run = K.fightRun(1600, { floor: 4 });
+  K.begin(run);
+  run.aiSearchScale = 0.5;
+  const g = run.fight.game;
+  assert.ok(g.mods.enemy.coord);
+  let checked = 0;
+  for (let ply = 0; ply < 24 && g.phase === 'battle'; ply++) {
+    if (g.turn === 'player') {
+      const m = K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(18 + ply) });
+      if (m) Run.playerMove(run, m); else Run.useAction(run, 'endTurn', null);
+      continue;
+    }
+    const input = structuredClone(Run.enemyInput(run));
+    const decision = structuredClone(Run.enemyDecision(input));
+    const expected = Run.enemyMove(structuredClone(run));
+    const thought = Run.enemyThought(input, decision);
+    const ev = Run.enemyCommit(run, thought);
+    assert.deepEqual([ev.pieceId, ev.to, ev.action], [expected.pieceId, expected.to, expected.action]);
+    assert.equal(Run.enemyCommit(run, thought), null);
+    checked++;
+  }
+  assert.ok(checked >= 6, checked + ' decisions');
 });
 
 test('the leaf: AI.evaluate is symmetric between the sides but for a drawn fight, which is near a win for the horrors', () => {

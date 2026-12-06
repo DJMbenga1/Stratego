@@ -276,7 +276,10 @@
      * one square, and a face either wears comes off as it would on that step (Engine.stepFaceBreaks). */
     function swapTargets(v, side) {
       if (!on(v, side, 'swap')) return [];
-      const ps = v.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.piled && p.type && INFO[p.type].mover);
+      // Combat rules (coord): never a piece the turn's first baseline action used (the targets offer only what
+      // coordAllowsAction lets useAction take; js/rules.js keeps the turn-using actions' targets the same way).
+      const L = coordLimit(v, side), used = L ? L.not : [];
+      const ps = v.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.piled && p.type && INFO[p.type].mover && used.indexOf(p.id) < 0);
       const out = [];
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
         if (!adj(ps[i], ps[j]) || !Engine.swapStep(v, ps[i], ps[j]) || !Engine.swapStep(v, ps[j], ps[i])) continue;
@@ -549,12 +552,169 @@
       },
     });
 
+    /* ---------- The objectives: the Breach and the Rout (Engine.defineVictory, js/engine.js) ----------
+     * Two more ways to win, besides taking the Volume. Each is held through a side mod of its own id, on both sides
+     * alike (an ordinary or elite fight may be dealt one: js/run.js objectiveOf). Both read only what both sides see:
+     * squares, owners and the public counts (an army less its fallen pieces, which lie face up), never a hidden kind,
+     * and every word they say is said to both sides. Their state is in s.memo.enemy (public, in both views). */
+    const SIDES = ['player', 'enemy'];
+
+    /* The Breach. A side wins when a piece of its has stood on the other side's back row (that side's last deployment
+     * row) through the other side's whole turn: still there, still alive and still its when the turn comes back to it.
+     * Any piece of the side counts, a mover in practice (a trap that walks or a Volume that moves counts too): a piece's
+     * kind may be hidden, where it stands never is. Shelving, an Eye and the Volume's square stand as they are, and a
+     * trap's square is reached only by beating the trap. A piece that reaches the row and is beaten, leaves it or
+     * changes sides does not count. Said the moment a piece arrives (both sides see the threat) and when it wins.
+     * Never both at once: only the side whose turn comes back is asked. When two passes in a row end the fight as a
+     * turn ends, a piece that stood through that turn wins first (the passes would end the fight at that same moment).
+     * s.memo.enemy.breach: { on: { player: [ids], enemy: [ids] } (the pieces standing there, as last said),
+     *   held: { player: { key, ids } | null, enemy: ... } (a side's pieces on the row as its last turn ended; key: its
+     *   turns finished then) }. */
+    const breachRow = (s, side) => Engine.backRow(s, opponent(side));
+    function breachers(s, side) {
+      const row = breachRow(s, side), out = [];
+      for (const p of s.pieces) if (p.owner === side && p.alive && p.r === row) out.push(p.id);
+      return out.sort();
+    }
+    function breachMemo(s) {
+      const m = s.memo.enemy;
+      if (!m.breach) m.breach = { on: { player: [], enemy: [] }, held: { player: null, enemy: null } };
+      return m.breach;
+    }
+    // The side's pieces recorded as its last turn ended that still stand on the row (only while that record is of the
+    // turn just before: its key is the side's turns finished).
+    function breachStanding(s, side) {
+      const B = breachMemo(s), rec = B.held[side];
+      if (!rec || rec.key !== turnKey(s, side)) return [];
+      const row = breachRow(s, side);
+      return rec.ids.filter(id => { const p = Engine.byId(s, id); return !!p && p.alive && p.owner === side && p.r === row; });
+    }
+    const arrival = (s, sd, id) => { const p = Engine.byId(s, id); return { side: sd, ids: [id], data: { kind: 'breach', side: sd, r: p.r, c: p.c } }; };
+    defineRule({
+      id: 'breach', mod: 'breach',
+      on: {
+        // Said as the fight starts, once (by the horrors' holding when they hold it), with any piece already there.
+        fightStart(s, ctx, side, fx) {
+          if ((side !== 'enemy' && on(s, 'enemy', 'breach')) || s.memo.enemy.breach) return;
+          const standing = { player: breachers(s, 'player'), enemy: breachers(s, 'enemy') };
+          fx.memo('enemy', 'breach', { on: standing, held: { player: null, enemy: null } });
+          const out = [{ ids: [], data: { kind: 'breachLine' } }];
+          for (const sd of SIDES) for (const id of standing[sd]) { const a = arrival(s, sd, id); out.push({ ids: a.ids, data: a.data }); }
+          return out;
+        },
+      },
+    });
+    Engine.defineVictory({
+      id: 'breach', mod: 'breach', order: 5, at: 'turnEnd',
+      check(s, ev, me, when) {
+        const them = opponent(me);
+        if (when === 'ending') {
+          if (!(ev && ev.pass && !ev.endTurn && (s.passStreak || 0) >= 2)) return null;
+        } else if (when !== 'begun') return null;
+        const still = breachStanding(s, them);
+        if (still.length) return { winner: them, reason: 'breach', ids: still, data: { kind: 'breachWin', side: them } };
+        // The turn has passed: what stands on the other side's back row as this side's turn ended.
+        if (when === 'begun') breachMemo(s).held[me] = { key: turnKey(s, me), ids: breachers(s, me) };
+        return null;
+      },
+      // After every move and action: a piece newly on the other side's back row is said, to both sides.
+      announce(s) {
+        const B = breachMemo(s), out = [];
+        for (const sd of SIDES) {
+          const now = breachers(s, sd), was = B.on[sd] || [];
+          const fresh = now.filter(id => was.indexOf(id) < 0);
+          if (fresh.length || now.length !== was.length) B.on[sd] = now;
+          for (const id of fresh) out.push(arrival(s, sd, id));
+        }
+        return out;
+      },
+    });
+
+    /* The Rout. A side whose movers fall to a third of the movers it set up (rounded down, at least 1) breaks, and the
+     * other side wins at once. Its movers are counted on the public counts: its army of each mover kind less its fallen
+     * pieces of that kind (they lie face up), and every piece still waiting in its kennel (public, by number), each
+     * counted until it comes out. A raised, returned or reinforcing piece counts again once it stands on its side. The
+     * set-up count is taken once, as the fight starts (or as a game made mid-fight is first asked), and never moves, so
+     * no raising lifts the line, and a side never breaks before anything of its has fallen. Said as the fight starts
+     * (each side's line), when a side is one fall from its line, and when one breaks. One stroke that breaks both (a
+     * clash both lose): the side whose move or action struck it wins; a rule's doing with no side acting is a draw.
+     * s.memo.enemy.rout: { n: { player, enemy } (set up), t: { player, enemy } (the lines), near: { player, enemy }
+     *   (one fall from it was said, until the count rises past it again), said (the lines were said) }. */
+    const routLine = n => Math.max(1, Math.floor(n / 3));
+    function kennelWaiting(s, side) {
+      const m = s.mods && s.mods[side];
+      if (!m) return 0;
+      const total = Array.isArray(m.kennel) ? m.kennel.length : (m.kennelCount || 0);
+      const out = (s.memo && s.memo[side] && s.memo[side].kennel && s.memo[side].kennel.out) || 0;
+      return Math.max(0, total - out);
+    }
+    // A side's movers by the public counts, the same on the state and on either view.
+    function routCount(s, side) {
+      const A = (s.armies && s.armies[side]) || {};
+      let n = 0;
+      for (const t of MOVERS) n += A[t] || 0;
+      for (const p of s.pieces) if (p.owner === side && !p.alive && p.type && INFO[p.type] && INFO[p.type].mover) n--;
+      return Math.max(0, n) + kennelWaiting(s, side);
+    }
+    function routStart(s) {
+      const n = { player: routCount(s, 'player'), enemy: routCount(s, 'enemy') };
+      return { n, t: { player: routLine(n.player), enemy: routLine(n.enemy) }, near: { player: false, enemy: false }, said: false };
+    }
+    function routMemo(s) {
+      const m = s.memo.enemy;
+      if (!m.rout) m.rout = routStart(s);
+      return m.rout;
+    }
+    const routBroken = (s, R, sd) => { const n = routCount(s, sd); return n <= R.t[sd] && n < R.n[sd]; };
+    defineRule({
+      id: 'rout', mod: 'rout',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          if ((side !== 'enemy' && on(s, 'enemy', 'rout')) || s.memo.enemy.rout) return;
+          const R = routStart(s), out = [{ ids: [], data: { kind: 'routLine', n: Object.assign({}, R.n), t: Object.assign({}, R.t) } }];
+          R.said = true;
+          for (const sd of SIDES) {
+            const n = routCount(s, sd);
+            if (n === R.t[sd] + 1) { R.near[sd] = true; out.push({ ids: [], data: { kind: 'routNear', side: sd, n, t: R.t[sd] } }); }
+          }
+          fx.memo('enemy', 'rout', R);
+          return out;
+        },
+      },
+    });
+    Engine.defineVictory({
+      id: 'rout', mod: 'rout', order: 30, at: 'move',
+      check(s, ev, me) {
+        const R = routMemo(s);
+        const broke = SIDES.filter(sd => routBroken(s, R, sd));
+        if (!broke.length) return null;
+        let winner;
+        if (broke.length === 1) winner = opponent(broke[0]);
+        else { const E = ev || Engine.currentEvent(s), by = E && E.side; winner = by === 'player' || by === 'enemy' ? by : 'draw'; }
+        return { winner, reason: 'rout', ids: [], data: { kind: 'routWin', side: broke.length === 1 ? broke[0] : 'both', winner,
+          left: { player: routCount(s, 'player'), enemy: routCount(s, 'enemy') }, t: Object.assign({}, R.t) } };
+      },
+      announce(s) {
+        const R = routMemo(s), out = [];
+        if (!R.said) { R.said = true; out.push({ side: 'enemy', data: { kind: 'routLine', n: Object.assign({}, R.n), t: Object.assign({}, R.t) } }); }
+        for (const sd of SIDES) {
+          const n = routCount(s, sd);
+          if (n > R.t[sd] + 1) R.near[sd] = false;
+          else if (n === R.t[sd] + 1 && !R.near[sd]) { R.near[sd] = true; out.push({ side: sd, data: { kind: 'routNear', side: sd, n, t: R.t[sd] } }); }
+        }
+        return out;
+      },
+    });
+
     // The engine's hooks (js/engine.js, Combat rules blocks) call these only for a side holding the switch.
     Object.assign(Engine.COMBAT_HOOKS, { coordActs, coordFilter, coordRecord, coordContinues, coordAllowsAction, popQueue });
     Object.assign(Engine, {
-      COMBAT_RULES: ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent'],
+      COMBAT_RULES: ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent', 'breach', 'rout'],
+      // The objectives (the victory conditions a fight may be dealt), and what the screen and the horrors read of them.
+      OBJECTIVES: ['breach', 'rout'],
       coordActs, coordLimit, coordFilter, coordRecord, coordContinues, coordAllowsAction, queueExtra, popQueue,
       PRESSURE, manuscriptSquare,
+      breachRow, breachers, breachStanding, routCount, routLine, kennelWaiting,
     });
     return Engine;
   };

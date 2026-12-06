@@ -209,6 +209,49 @@ test('a forced-hold fight with all nine relics: every rule held, no illegal choi
   }
 });
 
+test('the combat rules: the bot plays two actions a turn, ends a turn (End turn, or Decline) only when no move is worth more than standing still, with nothing illegal and within its bound; the classic rules never see it', () => {
+  const skips = { classic: 0, combat: 0 }, moves = { classic: 0, combat: 0 }, turns = { classic: 0, combat: 0 };
+  for (const [label, combat] of [['classic', {}], ['combat', null]]) {
+    for (const seed of [1, 2, 3]) {
+      const t = Sim.playFloorFight(seed, 1, 'basic', Object.assign({ search: 0 }, combat ? { combat } : {}));
+      assert.equal(t.illegal, 0, label + ': no illegal move or action');
+      assert.equal(t.timeout, false, label + ': the fight ends within the bound');
+      skips[label] += ((t.actions && t.actions.endTurn) || 0) + ((t.actions && t.actions.decline) || 0);
+      moves[label] += t.attacks.length; turns[label] += t.turns;
+    }
+  }
+  assert.equal(skips.classic, 0, 'no End turn or Decline under the classic rules');
+  assert.ok(skips.combat > 0, 'the bot ends some turns early under the combat rules');
+  // Its bar, on the positions of fights under the combat rules: End turn is chosen exactly when no move scores above 0
+  // on the one-ply scores (a Decline, open first, takes its place), unless the pressure's count of quiet rounds has
+  // reached its warning.
+  const REFAI = require('../tools/playbot/ref-ai.js');
+  let asked = 0, ended = 0;
+  for (let seed = 1; seed <= 4 && !ended; seed++) {
+    const run = Run.newRun({ seed, start: 'grandarmy' });
+    run.act = 3; run.newFloor = false;
+    Run.setupFight(run, { id: run.map.rows[0][0].id, kind: 'fight' });
+    Run.lockLineup(run); Run.beginFight(run);
+    run.aiSearchScale = 0;
+    const g = run.fight.game, rng = Engine.makeRng(seed), player = Players.makePlayer('basic', { search: 0 });
+    for (let ply = 0; ply < 400 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'player') { Run.enemyMove(run); continue; }
+      const view = Engine.viewFor(g, 'player');
+      const open = Engine.ACTIONS.endTurn.canUse(view, 'player') && !Engine.ACTIONS.decline.canUse(view, 'player');
+      const a = player.act(run, rng, []);
+      if (open) {
+        asked++;
+        const best = Math.max(-Infinity, ...REFAI.scoreMoves(view, { noise: false }).map(x => x.s));
+        const pr = view.memo.enemy && view.memo.enemy.pressure, still = !!(pr && pr.quiet >= Engine.PRESSURE.warn);
+        assert.equal(!!(a.action && a.action.id === 'endTurn'), !(best > 0) && !still, 'End turn exactly when no move scores above standing still');
+      }
+      if (a.action) { if (a.action.id === 'endTurn') ended++; assert.ok(Run.useAction(run, a.action.id, a.action.target)); }
+      else Run.playerMove(run, a.move);
+    }
+  }
+  assert.ok(asked > 0 && ended > 0, `${asked} second actions weighed, ${ended} ended`);
+});
+
 test('analyze: the player’s Forward! is called DEAD only where the bot weighed it (the smart bot’s search), never for a bot that never tries it', () => {
   const { ruleFires } = require('../tools/playbot/analyze.js');
   const lines = F => { const out = [], log = console.log; console.log = (...a) => out.push(a.join(' ')); try { ruleFires(F); } finally { console.log = log; } return out.join('\n'); };

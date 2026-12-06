@@ -3369,6 +3369,39 @@
     });
   })();
 
+  /* Combat rules (the objectives, js/combat.js): an ordinary or elite fight may carry one, a second way to win. */
+  Object.assign(RULE_TIPS, {
+    breach: 'The Breach: an objective. A side wins when one of its pieces stands on the other side’s back row through that side’s whole turn: still there when its own turn comes back. Each arrival is said to both sides. A piece beaten there, or gone from the row, does not count.',
+    rout: 'The Rout: an objective. An army whose movers fall to a third of those it set up (rounded down, at least 1) breaks, and the other side wins at once. Pieces waiting in a kennel count until they come out; a raised or returning piece counts again. Each side’s line is said at the start, and again when a side is one fall from it.',
+  });
+  Object.assign(RULE_NAMES, { breach: 'The Breach', rout: 'The Rout' });
+  Object.assign(FIRED_KIND, { breach: 'other', rout: 'other' });
+  Object.assign(RULE_ICON, { breach: 'r_break', rout: 'r_army' });
+  (() => {
+    const other = side => (side === 'player' ? 'enemy' : 'player');
+    Object.assign(FIRED, {
+      breach: (e, o) => {
+        const d = e.data || {}, mine = d.side === o;
+        if (d.kind === 'breachLine') return 'The Breach: a piece that stands on the other side’s back row through a whole turn of theirs wins the fight.';
+        if (d.kind === 'breachWin') return mine ? 'The Breach: your soldier held their back row through their turn.' : 'The Breach: their soldier held your back row through your turn.';
+        return mine ? 'The Breach: your soldier stands on their back row. If it still stands there when your turn comes back, you win.' : 'The Breach: one of theirs stands on your back row. Beat it this turn, or they win.';
+      },
+      rout: (e, o) => {
+        const d = e.data || {}, t = d.t || {};
+        if (d.kind === 'routLine') return `The Rout: an army that falls to a third of its movers breaks. Yours breaks at ${t[o]} left, theirs at ${t[other(o)]}.`;
+        if (d.kind === 'routNear') return d.side === o ? `The Rout: one more fall and your army breaks (${d.n} movers left).` : `The Rout: one more fall and their army breaks (${d.n} movers left).`;
+        if (d.side === 'both') return 'The Rout: both armies break at once.' + (d.winner === o ? ' Your stroke broke them: the fight is yours.' : d.winner === other(o) ? ' Their stroke broke them: the fight is theirs.' : '');
+        return d.side === o ? 'The Rout: your army breaks.' : 'The Rout: their army breaks.';
+      },
+    });
+  })();
+  /* A fight's end reason in words, for the reasons the objectives add (the end card): null for any other reason. */
+  const END_REASONS = {
+    breach: w => (w === 'player' ? 'One of your soldiers held their back row through a whole turn of theirs.' : 'One of theirs held your back row through a whole turn of yours.'),
+    rout: w => (w === 'player' ? 'Their army fell to a third of its movers, and broke.' : w === 'enemy' ? 'Your army fell to a third of its movers, and broke.' : 'Both armies broke at once.'),
+  };
+  const endReason = (reason, winner) => (END_REASONS[reason] ? END_REASONS[reason](winner) : null);
+
   /* The line the floor card and the Fight rules print: the say of the highest row reached, and a master's own. */
   function aiSay(skill, kind) {
     const say = AI_SKILL[Math.max(0, Math.min(AI_SKILL.length - 1, skill | 0))].say;
@@ -3389,6 +3422,6 @@
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
     TEMPERS, TEMPER_MEMO, TEMPER_MIRROR, MIRROR, TEMPER_PHASE, ANSWER_LINES, temperSay,
-    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, ruledLine, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT,
+    orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, ruledLine, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT, END_REASONS, endReason,
   };
 });

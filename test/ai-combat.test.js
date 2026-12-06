@@ -255,6 +255,33 @@ test('determinism: the same fight with every rule on plays the same twice, inten
   assert.deepEqual(play(), play());
 });
 
+test('streams: under coordinated turns the turn\'s two decisions draw on streams of their own; the first, and every classic one, as it always was', () => {
+  const classicSeed = run => {
+    const f = run.fight, g = f.game, key = g.moves.enemy || 0, was = f.aiTraded && f.aiTraded.on === key ? f.aiTraded.srcs.length : 0;
+    return Engine.hashOf(f.seed, g.turnCount || 0, key, 'ai', was);
+  };
+  let pairs = 0;
+  for (const [start, seed] of [['grandarmy', 21], ['kennel', 22], ['works', 23]]) {
+    const run = labFight({ start, act: 4, combat: { coord: true }, army: 'moderate' }, seed, 0), g = run.fight.game, pick = seededPlayer(seed);
+    for (let ply = 0; ply < 60 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { if (!playerPly(run, pick)) break; continue; }
+      const first = Engine.coordActs(g, 'enemy').length === 0 && !(g.movedThisTurn.enemy || []).length;
+      const sd = Run.enemyInput(run).seed;
+      if (first) assert.equal(sd, classicSeed(run), 'a turn\'s first decision keeps the classic stream');
+      else { assert.notEqual(sd, classicSeed(run), 'the second decision draws apart'); pairs++; }
+      if (!Run.enemyMove(run)) break;
+    }
+    // Without the rule: the stream as it always was, every decision.
+    const rc = labFight({ start, act: 4, army: 'moderate' }, seed, 0), gc = rc.fight.game, pc = seededPlayer(seed);
+    for (let ply = 0; ply < 30 && gc.phase === 'battle'; ply++) {
+      if (gc.turn !== 'enemy') { if (!playerPly(rc, pc)) break; continue; }
+      assert.equal(Run.enemyInput(rc).seed, classicSeed(rc));
+      if (!Run.enemyMove(rc)) break;
+    }
+  }
+  assert.ok(pairs >= 10, pairs + ' second decisions');
+});
+
 /* ---------- End turn and Decline ---------- */
 
 test('End turn: after the first baseline action, used when no move left scores above standing still', () => {
@@ -422,6 +449,44 @@ test('supported attacks: AI.estimate and the one-ply score read the +1, and a hi
   Engine.byId(s, 'p1').moved = true;
   const vE2 = Engine.viewFor(s, 'enemy');
   assert.equal(Engine.fightOpts(vE2, vE2.pieces.find(p => p.id === 'p0'), vE2.pieces.find(p => p.id === 'e0'), { attType: 'major', defType: 'major' }).attSupport, true);
+});
+
+test('the fight table\'s positional flags (Underdogs, backstab, supported attacks) are the engine\'s, read from either side\'s view on any squares', () => {
+  // AI.fightFlags keeps the flags once per pair of pieces and squares (js/ai.js fightTable); Engine.fightPair is the rule.
+  const eng = o => (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0) + (o.attSupport ? 4 : 0);
+  let n = 0;
+  const bits = new Set();
+  for (const [start, seed] of [['kennel', 5], ['burglars', 6], ['grandarmy', 7], ['asylum', 8]]) {
+    const run = labFight({ start, act: 3, combat: ALL, army: 'moderate' }, seed, 0);
+    const g = run.fight.game, pick = seededPlayer(seed);
+    // Both sides hold the rule of the other expedition too, so every flag is asked from both views.
+    for (const sd of ['player', 'enemy']) Object.assign(g.mods[sd], { underdogs: true, backstab: true });
+    for (let ply = 0; ply < 40 && g.phase === 'battle'; ply++) {
+      if (ply % 4 === 0) for (const side of ['player', 'enemy']) {
+        const v = Engine.viewFor(g, side), on = v.pieces.filter(p => p.alive && p.r >= 0);
+        for (const att of on.filter(p => p.owner === side)) for (const def of on.filter(p => p.owner !== side)) {
+          const hyps = [{}];
+          for (const [dr, dc] of Engine.DIRS) {
+            const r = def.r + dr, c = def.c + dc;
+            if (!Engine.inBounds(v, r, c)) continue;
+            const by = Engine.pieceAt(v, r, c);
+            hyps.push({ attAt: [r, c], defAt: [def.r, def.c] });
+            if (by) hyps.push({ attAt: [r, c], defAt: [def.r, def.c], gone: by.id });
+          }
+          for (const h of hyps) {
+            const o = Engine.fightOpts(v, att, def, Object.assign({ attType: att.type || 'major', defType: def.type || 'major' }, h));
+            const f = AI.fightFlags(v, att, def, h);
+            assert.equal(f, eng(o), `${start} ${side} ${att.id}>${def.id} ${JSON.stringify(h)}`);
+            bits.add(f); n++;
+          }
+        }
+      }
+      if (g.turn !== 'enemy') { if (!playerPly(run, pick)) break; continue; }
+      if (!Run.enemyMove(run)) break;
+    }
+  }
+  assert.ok(n > 5000, n + ' fights compared');
+  assert.ok([1, 2, 4].every(b => [...bits].some(f => f & b)), 'every flag was seen: ' + [...bits].join(','));
 });
 
 test('coordinated turns: the threat model counts a line one piece of theirs may step out of before another strikes down it', () => {

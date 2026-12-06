@@ -60,8 +60,12 @@ function playFight(run, player, rng) {
   t.scoutPicks = Engine.scoutPicks ? Engine.scoutPicks(g, 'player').length : 0;
   if (g.mods.player.turnedEye) t.eyesTurned = !!g.mods.player.eyesTurned;
   TEL.start(t, g);
+  // The bound on decisions (every player move or action and every horror decision is one ply): 400 under the classic
+  // rules; twice that under coordinated turns (the combat rules), where each side's turn is two actions, so the bound
+  // covers as many rounds as before.
+  const cap = 400 * (['player', 'enemy'].some(side => g.mods && g.mods[side] && g.mods[side].coord) ? 2 : 1);
   let plies = 0;
-  while (g.phase === 'battle' && plies++ < 400) {
+  while (g.phase === 'battle' && plies++ < cap) {
     // The lead as the master woke (the first player turn after it), and where in the leads it woke, so that the
     // lead changes after waking can be counted.
     if (g.awake && t.wakeIdx == null) { t.wakeIdx = t.leads.length; t.leadAtWake = +(material(g, 'player') - material(g, 'enemy')).toFixed(1); }
@@ -319,7 +323,8 @@ function terrorOpts(cfg) {
   if (!cfg) return {};
   const terror = cfg.terror != null ? cfg.terror : cfg.runDepth;
   const bot = !!(cfg.terrorSet || cfg.reserves);
-  return { terror, bot, terrorSet: cfg.terrorSet, reserves: cfg.reserves };
+  // cfg.combat: the combat rules the fights play instead of the game's (Run.combatOf), {} for the classic rules.
+  return Object.assign({ terror, bot, terrorSet: cfg.terrorSet, reserves: cfg.reserves }, cfg.combat && typeof cfg.combat === 'object' ? { combat: cfg.combat } : {});
 }
 
 /* A whole descent. */

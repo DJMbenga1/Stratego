@@ -1458,6 +1458,9 @@
       // after the first, the turn goes on for the second.
       if (A.kind === 'turn' && COMBAT_HOOKS.coordRecord && combatOn(s, side, 'coord') && s.phase === 'battle' && s.turn === side) {
         const named = typeof target === 'string' ? [target] : target && typeof target === 'object' ? ['by', 'a', 'b', 'id'].map(k => target[k]).filter(x => typeof x === 'string') : [];
+        // Combat rules (coord): and the side's pieces the action names in its entries (the Whistle's dogs that stepped:
+        // its target is a square), so none of them takes the turn's other action.
+        for (const e of outs) for (const x of (e && e.ids) || []) if (named.indexOf(x) < 0) named.push(x);
         const ids = named.filter(x => { const q = byId(s, x); return q && q.owner === side; });
         COMBAT_HOOKS.coordRecord(s, side, ids, (A.coordAs || 'tactical') === 'tactical');
         ev.coordAct = true;
@@ -2043,10 +2046,12 @@
     s.pinNoted = mark;
     ev.fired.push({ rule: 'pinningFire', side: opponent(side), ids, data: { kind: 'pin', n: ids.length }, seen: 'all' });
   }
-  function scoreStalemate(s, ev) {
+  // Two passes in a row: the side with the greater share of its fielded strength still standing wins (the shares go on
+  // the event). The 'turns' win (the victory conditions, below) reads it.
+  function stalemateWinner(s, ev) {
     const a = strengthShare(s, 'player'), b = strengthShare(s, 'enemy');
     if (ev) ev.shares = { player: a, enemy: b };
-    return finish(s, a > b + 1e-9 ? 'player' : b > a + 1e-9 ? 'enemy' : 'draw', 'turns');
+    return a > b + 1e-9 ? 'player' : b > a + 1e-9 ? 'enemy' : 'draw';
   }
 
   function movesFor(s, p) {
@@ -2872,8 +2877,8 @@
           return ev;
         }
         s.passStreak = (s.passStreak || 0) + 1;
-        if (s.passStreak >= 2) scoreStalemate(s, ev);
-        else checkEnd(s, ev);
+        // The second pass in a row ends the fight (the 'turns' win, asked first as the turn ends: checkEnd).
+        checkEnd(s, ev);
         return ev;
       });
     }
@@ -3105,14 +3110,75 @@
     }
   }
 
-  /* The capture and movers checks (after every move, free ones included, and after an action). True if over. */
+  /* ---------- How a fight is won (Combat rules: the victory conditions, docs/COMBAT.md) ----------
+   * Engine.defineVictory({ id, order, mod?, at, check(s, ev, side, when) -> { winner, reason, ids?, data? } | null,
+   *   announce?(s, ev, side) -> entry | entry[] | null }).
+   * at 'move': asked by endChecks after every move, free ones included, and after every action; side is the side that
+   *   acted (a rule's kill between events names the killer's side), ev the move's or action's event (null for a rule's
+   *   kill or flood between events).
+   * at 'turnEnd': asked by checkEnd, where a turn ends; side is the side whose turn it is that ends. when 'ending': as
+   *   the turn ends, before anything of its end has run (a pass ends one); when 'begun': once the turn has passed to
+   *   the other side (s.turn is the other side's).
+   * In order (then as defined); the first that answers ends the fight: finish(s, winner, reason), with a fired entry
+   * { rule: id, data } first when the answer has data. A win held through a mod is asked only while either side holds
+   * it; announce (the threats a held win tells both sides of) is asked after every endChecks that leaves the fight on.
+   * The classic wins live here with their results, reasons and order as they always were: the Volume taken
+   * ('banner'), no movers ('movers', a draw when neither side has one), the two passes in a row ('turns', scored by
+   * the strength still standing) and no legal move for the side to move ('stuck'). A free action that leaves its own
+   * side with no move at all ends the fight in useAction, as it always has. */
+  const VICTORIES = [];
+  function defineVictory(v) {
+    if (!v || !v.id || VICTORIES.some(x => x.id === v.id) || (v.at !== 'move' && v.at !== 'turnEnd') || typeof v.check !== 'function') throw new Error('Bad or repeated victory: ' + (v && v.id));
+    const rec = Object.assign({ order: 100 }, v, { n: VICTORIES.length });
+    VICTORIES.push(rec);
+    VICTORIES.sort((a, b) => a.order - b.order || a.n - b.n);
+    return rec;
+  }
+  const victoryHeld = (s, v) => !v.mod || !!(s.mods && ((s.mods.player && s.mods.player[v.mod]) || (s.mods.enemy && s.mods.enemy[v.mod])));
+  // The event the engine is reporting into now (a move, an action, the fight's start), or null: for a rule's word.
+  const currentEvent = s => { const sc = scopeOf(s); return sc ? sc.ev : null; };
+  function victoryAt(s, ev, side, at, when) {
+    for (const v of VICTORIES) {
+      if (v.at !== at || !victoryHeld(s, v)) continue;
+      const r = v.check(s, ev, side, when);
+      if (!r) continue;
+      if (r.data) {
+        const E = (ev && ev.fired) ? ev : currentEvent(s);
+        if (E && E.fired) E.fired.push({ rule: v.id, side: r.winner === 'draw' ? side : r.winner, ids: (r.ids || []).slice(), data: Object.assign({}, r.data), seen: 'all' });
+      }
+      finish(s, r.winner, r.reason);
+      return true;
+    }
+    return false;
+  }
+  function victoryWords(s, ev, side) {
+    for (const v of VICTORIES) {
+      if (!v.announce || !victoryHeld(s, v)) continue;
+      const out = v.announce(s, ev, side);
+      const outs = out == null || out === false ? [] : Array.isArray(out) ? out : [out];
+      const E = outs.length ? ((ev && ev.fired) ? ev : currentEvent(s)) : null;
+      if (E && E.fired) for (const e of outs) E.fired.push({ rule: v.id, side: e.side || side, ids: (e.ids || []).slice(), data: Object.assign({}, e.data), seen: 'all' });
+    }
+  }
+  defineVictory({ id: 'banner', order: 10, at: 'move', check: (s, ev, me) => (ev && ev.attack && ev.attack.result === 'capture' ? { winner: me, reason: 'banner' } : null) });
+  defineVictory({ id: 'movers', order: 20, at: 'move', check(s, ev, me) {
+    const them = opponent(me), mine = moverCount(s, me), theirs = moverCount(s, them);
+    if (mine === 0 && theirs === 0) return { winner: 'draw', reason: 'movers' };
+    if (theirs === 0) return { winner: me, reason: 'movers' };
+    if (mine === 0) return { winner: them, reason: 'movers' };
+    return null;
+  } });
+  // A pinned side's pass ends its turn: the second pass in a row ends the fight (applyMove's pass; End turn's pass under
+  // coordinated turns is no pass of the count).
+  defineVictory({ id: 'turns', order: 10, at: 'turnEnd', check: (s, ev, me, when) => (when === 'ending' && ev && ev.pass && !ev.endTurn && (s.passStreak || 0) >= 2 ? { winner: stalemateWinner(s, ev), reason: 'turns' } : null) });
+  defineVictory({ id: 'stuck', order: 40, at: 'turnEnd', check: (s, ev, me, when) => (when === 'begun' && !hasRealMove(s, opponent(me)) ? { winner: me, reason: 'stuck' } : null) });
+
+  /* The capture and movers checks, and every other win asked after a move (after every move, free ones included, and
+   * after an action). True if over. */
   function endChecks(s, ev, me) {
     if (s.phase !== 'battle') return true;
-    if (ev && ev.attack && ev.attack.result === 'capture') { finish(s, me, 'banner'); return true; }
-    const them = opponent(me), mine = moverCount(s, me), theirs = moverCount(s, them);
-    if (mine === 0 && theirs === 0) { finish(s, 'draw', 'movers'); return true; }
-    if (theirs === 0) { finish(s, me, 'movers'); return true; }
-    if (mine === 0) { finish(s, them, 'movers'); return true; }
+    if (victoryAt(s, ev, me, 'move')) return true;
+    victoryWords(s, ev, me);
     return false;
   }
 
@@ -3191,6 +3257,8 @@
 
   function checkEnd(s, ev) {
     ensureRuleState(s);
+    // The wins read as a turn ends, before anything of its end runs (the second pass in a row).
+    if (s.phase === 'battle' && !s.seizeHold && ev && ev.side && victoryAt(s, ev, ev.side, 'turnEnd', 'ending')) return;
     // The seized move may end the fight (their Volume, or no movers left). It does not pass the turn.
     if (s.seizeHold) { endChecks(s, ev, ev.side); return; }
     const me = ev.side, them = opponent(me);
@@ -3207,7 +3275,8 @@
     // Combat rules: a turn's baseline record and queue live only during that turn (both views hold s.memo).
     if (s.memo && s.memo[me]) { delete s.memo[me].coord; delete s.memo[me].xQueue; }
     if (me === 'enemy') s.turnCount++;
-    if (!hasRealMove(s, them)) return finish(s, me, 'stuck');
+    // The wins read once the turn has passed: the side to move has no legal move ('stuck'), and those of the conditions.
+    victoryAt(s, ev, me, 'turnEnd', 'begun');
   }
 
   // The Volume is always one slot. Hidden ranks are irrelevant to this public headcount.
@@ -3602,7 +3671,7 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,

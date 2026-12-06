@@ -44,9 +44,13 @@ test('all eighteen descent boards have clear deployments and at least three inde
   assert.equal(layouts.size, 18);
 });
 
-test('every expedition deploys against every master and room type across all Terror levels', () => {
+// The classic rules (combat: {}): every piece in its own zone. The combat rules: the same, but for the horrors' forward
+// ranks (forwardDeploy), at most Engine.FORWARD_MAX movers on their forward row, never a runner, the 7 or a still piece.
+for (const [label, combat] of [['the classic rules', {}], ['the combat rules', null]])
+test('every expedition deploys against every master and room type across all Terror levels: ' + label, () => {
+  let forward = 0;
   for (const start of expeditions) for (const terror of [0, 1, 2, 3, 4, 5]) {
-    const run = Run.newRun({ seed: 52 + terror, start, terror });
+    const run = Run.newRun(Object.assign({ seed: 52 + terror, start, terror }, combat ? { combat } : {}));
     for (let i = 0; i < 18; i++) Run.addUnit(run, ['runner', 'mine', 'sapper', 'assassin', 'colonel'][i % 5]);
     for (const floor of C.ACTS) {
       run.act = floor.n;
@@ -59,7 +63,14 @@ test('every expedition deploys against every master and room type across all Ter
         assert.equal(g.cols, 7);
         assert.equal(g.rows, 7);
         assert.equal(g.pieces.length, new Set(g.pieces.map(p => p.r * g.cols + p.c)).size);
-        for (const p of g.pieces) assert.ok(Engine.inZone(g, p.owner, p.r, p.c));
+        const out = g.pieces.filter(p => !Engine.inZone(g, p.owner, p.r, p.c));
+        if (combat) assert.equal(out.length, 0);
+        else {
+          assert.ok(out.every(p => p.owner === 'enemy' && p.r === Engine.forwardRow(g, 'enemy') && Engine.INFO[p.type].mover &&
+            !Engine.INFO[p.type].far && p.type !== 'warlord'), JSON.stringify(out.map(p => [p.owner, p.type, p.r, p.c])));
+          assert.ok(out.length <= Engine.FORWARD_MAX);
+          forward += out.length;
+        }
         for (const side of ['player', 'enemy']) {
           assert.ok(Engine.armySize(g.armies[side]) <= 14);
           assert.equal(g.armies[side].banner, 1);
@@ -69,6 +80,7 @@ test('every expedition deploys against every master and room type across all Ter
       }
     }
   }
+  if (!combat) assert.ok(forward > 0, 'the horrors stand forward somewhere');
 });
 
 test('Human Wave and the Long Table commit overflow while mandatory mutations start on the board', () => {

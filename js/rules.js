@@ -22,6 +22,36 @@
     if (Engine.RULES.withdraw) return Engine;   // installed once
     const { INFO, defineRule, defineAction, opponent } = Engine;
 
+    /* ---------- Combat rules (coord): a turn-using action as the turn's tactical action ----------
+     * Under coordinated turns (js/combat.js) a turn is two baseline actions by two different pieces, a maneuver and a
+     * tactical action, in either order. A turn-using action (Prod, Survey, Fortify, Pick and shovel, the Shaft, the
+     * Whistle, Burrow) is the tactical action, so it may open the turn, as in the classic rules, or follow the maneuver,
+     * made by a piece that has not acted this turn. Without coord the classic test stands unchanged: no move made this
+     * turn. Either way an extra move armed or primed comes first (canUse's !view.extra[side], as before).
+     * Forward! and the Red Catalogue are no turn-using actions: each is a free primer whose follow-up arms after the
+     * turn's next move. They stay first-only (their own comments say why). The engine's useAction and canAction still ask
+     * Engine.coordAllowsAction for every target; these tests keep what the targets offer to what that allows. */
+    const coordOn = (v, side) => !!(v && v.mods && v.mods[side] && v.mods[side].coord) && typeof Engine.coordActs === 'function';
+    // The pieces of `side` that have acted this turn: a baseline action's pieces (a swap's two, a whistle's dogs), and any
+    // piece that moved, under an extra move too. A turn-using action is made instead of a move, so a piece that has moved
+    // this turn, by any rule, has had its move.
+    function actedThisTurn(v, side) {
+      const out = ((v.movedThisTurn && v.movedThisTurn[side]) || []).slice();
+      for (const a of Engine.coordActs(v, side)) for (const id of a.ids) if (out.indexOf(id) < 0) out.push(id);
+      return out;
+    }
+    // Whether the turn has room for a turn-using action (its piece is checked by the targets): classic, no move made this
+    // turn; under coord, the tactical action unused (nothing done yet, or only the maneuver).
+    function turnActionOpen(v, side) {
+      if (!coordOn(v, side)) return !v.movedThisTurn[side].length;
+      const acts = Engine.coordActs(v, side);
+      return acts.length === 0 || (acts.length === 1 && !acts[0].tactical);
+    }
+    // Whether piece `id` may make a turn-using action: any in the classic rules (turnActionOpen asked that nothing moved);
+    // under coord, only one that has not acted this turn.
+    const freshPiece = (v, side, id) => !coordOn(v, side) || actedThisTurn(v, side).indexOf(id) < 0;
+    Object.assign(Engine, { turnActionOpen, actedThisTurn });
+
     /* ---------- Withdrawals ----------
      * A piece's own withdrawals (p.withdraws) are the sum of what these rules give it as the fight starts; the
      * first rule with a rescue that can save a losing attacker does, in this order. The withdraw rescue spends
@@ -613,12 +643,14 @@
     const prodders = (view, side) => mine(view, side).filter(p => p.type === 'sapper' || Engine.hasQuirk(p, 'sense'));
     defineAction({
       id: 'prod', key: 'K', kind: 'turn', held: m => !!m.prod,
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && !!view.mods[side].prod,
+      // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); classic: before any move.
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && !!view.mods[side].prod,
       // The first piece met in each straight line within n squares (n the copies held, docs/STACKING.md 8.1), if it is a
       // hidden piece of the other side's: the board's edge, a lake or any piece ends the line. One copy: beside it.
+      // Combat rules (coord): never by a piece that has acted this turn.
       targets(view, side) {
         const out = [], n = Math.max(1, Math.min(7, Engine.copies(view.mods[side], 'prod')));
-        for (const p of prodders(view, side)) for (const [dr, dc] of Engine.DIRS) {
+        for (const p of prodders(view, side).filter(q => freshPiece(view, side, q.id))) for (const [dr, dc] of Engine.DIRS) {
           for (let k = 1; k <= n; k++) {
             const r = p.r + dr * k, c = p.c + dc * k;
             if (!Engine.inBounds(view, r, c) || Engine.isLake(view, r, c)) break;
@@ -1011,8 +1043,9 @@
     // its side of the board. The surveying 3 is revealed (the act shows what it is), and the turn passes.
     defineAction({
       id: 'survey', key: 'Y', kind: 'turn', uses: m => Engine.copies(m, 'survey'),
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].survey || 0) > 0,
-      targets: (view, side) => mine(view, side).filter(p => p.type === 'sapper').map(p => p.id).sort(),
+      // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].survey || 0) > 0,
+      targets: (view, side) => mine(view, side).filter(p => p.type === 'sapper' && freshPiece(view, side, p.id)).map(p => p.id).sort(),
       apply(s, side, id, fx) {
         const p = Engine.byId(s, id), o = opponent(side);
         fx.reveal(p.id, 'act');
@@ -1249,13 +1282,15 @@
     defineAction({
       id: 'fortify', key: 'J', kind: 'turn', uses: m => Engine.copies(m, 'fortify'),
       canUse: (view, side) => {
-        if (view.turn !== side || view.extra[side] || view.movedThisTurn[side].length) return false;
+        // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); classic: before any move.
+        if (view.turn !== side || view.extra[side] || !turnActionOpen(view, side)) return false;
         if ((view.uses[side].fortify || 0) > 0) return true;
         return mine(view, side).some(p => p.type === 'sapper' && Engine.hasQuirk(p, 'mason') && masonLeft(view, side, p.id) > 0);
       },
+      // Combat rules (coord): never by a 3 that has acted this turn.
       targets(view, side) {
         const out = [];
-        for (const p of mine(view, side).filter(q => q.type === 'sapper' && ((view.uses[side].fortify || 0) > 0 || masonLeft(view, side, q.id) > 0)).sort((a, b) => (a.id < b.id ? -1 : 1))) fortifyPiece(view, side, p, out);
+        for (const p of mine(view, side).filter(q => q.type === 'sapper' && freshPiece(view, side, q.id) && ((view.uses[side].fortify || 0) > 0 || masonLeft(view, side, q.id) > 0)).sort((a, b) => (a.id < b.id ? -1 : 1))) fortifyPiece(view, side, p, out);
         return out;
       },
       apply(s, side, t, fx) {
@@ -1633,6 +1668,9 @@
         },
       },
     });
+    // Combat rules (coord): Consult the Catalogue stays first-only, as Forward! does (see there): it takes no baseline
+    // action but primes a follow-up by a different piece that arms after the turn's next move, so it is taken before
+    // the turn's first move.
     defineAction({
       id: 'redCatalogue', key: 'X', kind: 'free', held: m => !!m.redCatalogue,
       canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !v.movedThisTurn[side].length && !!v.memo[side]?.redCatalogue?.owed &&
@@ -1984,6 +2022,12 @@
         return { ids: [t.by], data: { kind: 'peoplesArmy' } };
       },
     });
+    /* Combat rules (coord): Forward! stays first-only (no move made this turn), unlike the turn-using actions. It is no
+     * baseline action: it primes a follow-up that arms after the turn's next move. Taken first, that follow-up falls
+     * after the turn's first action and before its second, and with Forced March the piece that stepped may strike
+     * next (step, then strike: freeAfterStep reads that first move). Taken after the maneuver, the follow-up could only
+     * trail the turn's last action, the tactical one: after an attack Forced March's same piece never follows, and
+     * if that action were a turn-using action or End turn, the primed move would lapse with its use spent. */
     defineAction({
       id: 'forward', key: 'Q', kind: 'free', uses: m => m.forward || 0,
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].forward || 0) > 0 &&
@@ -2067,6 +2111,9 @@
         const held = view.movedThisTurn[side].concat(lockIds(ex));
         if (held.indexOf(t.a) >= 0 || held.indexOf(t.b) >= 0) return false;
       }
+      // Combat rules (coord): between a turn's two baseline actions, the pieces of the first (a Prod's or a Survey's,
+      // which move nothing) are held too: the baseline's "another piece" is kept by piece, as the locks are.
+      if (coordOn(view, side) && Engine.coordActs(view, side).some(a => a.ids.indexOf(t.a) >= 0 || a.ids.indexOf(t.b) >= 0)) return false;
       return t.swap === false || swapKeepsMove(view, side, t.a, t.b);
     };
     defineAction({
@@ -2366,10 +2413,11 @@
     // revealed: the act shows what it is.
     defineAction({
       id: 'demolish', key: 'J', kind: 'turn', uses: m => m.demolish || 0,
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].demolish || 0) > 0,
+      // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].demolish || 0) > 0,
       targets(view, side) {
         const out = [];
-        for (const p of mine(view, side).filter(q => q.type === 'sapper').sort((a, b) => (a.id < b.id ? -1 : 1)))
+        for (const p of mine(view, side).filter(q => q.type === 'sapper' && freshPiece(view, side, q.id)).sort((a, b) => (a.id < b.id ? -1 : 1)))
           for (const [dr, dc] of Engine.DIRS) if (lakeNotEye(view, p.r + dr, p.c + dc)) out.push({ by: p.id, r: p.r + dr, c: p.c + dc });
         return out;
       },
@@ -2387,7 +2435,8 @@
     // an empty square beside another square of shelving or water. To the other side it is a one-square move.
     defineAction({
       id: 'shaft', key: 'G', kind: 'turn', uses: m => (m.shaft ? 1 : 0),
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].shaft || 0) > 0,
+      // Combat rules (coord): the tactical action, by a piece that has not acted this turn (turnActionOpen, freshPiece).
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].shaft || 0) > 0,
       // { by, r, c }
       targets(view, side) {
         const out = [], ends = [];
@@ -2396,7 +2445,7 @@
           const ls = lakesBeside(view, r, c);
           if (ls.length) ends.push({ r, c, ls });
         }
-        for (const p of mine(view, side).filter(q => INFO[q.type].mover && Engine.movesFor(view, q).length >= 0).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+        for (const p of mine(view, side).filter(q => INFO[q.type].mover && Engine.movesFor(view, q).length >= 0 && freshPiece(view, side, q.id)).sort((a, b) => (a.id < b.id ? -1 : 1))) {
           const mine0 = lakesBeside(view, p.r, p.c);
           if (!mine0.length) continue;
           for (const e of ends) if (e.ls.some(x => mine0.indexOf(x) < 0)) out.push({ by: p.id, r: e.r, c: e.c });
@@ -2470,7 +2519,10 @@
       const pk = v.mods[side].pack || [], plan = [], max = v.mods[side].stackMax || 0;
       const occ = new Map();
       for (const q of v.pieces) if (q.alive && q.r >= 0) occ.set(q.r * v.cols + q.c, { id: q.id, n: 1 + ((q.under && q.under.length) || q.pile || 0), owner: q.owner, type: q.type });
-      const dogs = mine(v, side).filter(p => p.r >= 0 && pk.indexOf(p.type) >= 0).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
+      // Combat rules (coord): after the maneuver, a dog that has acted this turn stays where it is (the turn's second
+      // action is by other pieces); it still stands in the others' way.
+      const done = coordOn(v, side) ? actedThisTurn(v, side) : null;
+      const dogs = mine(v, side).filter(p => p.r >= 0 && pk.indexOf(p.type) >= 0 && !(done && done.indexOf(p.id) >= 0)).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
       for (const p of dogs) {
         const d0 = Math.abs(p.r - r) + Math.abs(p.c - c);
         if (!d0) continue;
@@ -2494,7 +2546,9 @@
     Engine.whistlePlan = whistlePlan;
     defineAction({
       id: 'whistle', key: 'G', kind: 'turn', uses: m => (m.whistle ? 1 : 0),
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].whistle || 0) > 0,
+      // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); the dogs that step are its
+      // pieces (whistlePlan leaves out one that has acted; js/engine.js useAction records those that step).
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].whistle || 0) > 0,
       // { r, c }: a square some dog would step toward.
       targets(view, side) {
         const out = [];
@@ -3528,10 +3582,11 @@
     // A piece that steps into one comes out beside the other. Either side may, so the mouths are public.
     defineAction({
       id: 'burrow', key: 'L', kind: 'turn', uses: m => (m.burrow ? 2 : 0),
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].burrow || 0) > 0 && (view.burrow || []).length < 2,
+      // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].burrow || 0) > 0 && (view.burrow || []).length < 2,
       targets(view, side) {
         const out = [];
-        for (const p of mine(view, side).filter(q => q.type === 'sapper').sort((a, b) => (a.id < b.id ? -1 : 1)))
+        for (const p of mine(view, side).filter(q => q.type === 'sapper' && freshPiece(view, side, q.id)).sort((a, b) => (a.id < b.id ? -1 : 1)))
           for (const [dr, dc] of Engine.DIRS) if (Engine.mouthOpen(view, p.r + dr, p.c + dc)) out.push({ by: p.id, r: p.r + dr, c: p.c + dc });
         return out;
       },

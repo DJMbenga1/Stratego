@@ -91,6 +91,14 @@ test('a descent fight plays two actions a turn: one move keeps the turn, F ends 
     assert.equal(g2.moves.player, 1, 'F ended your turn');
     assert.ok(g2.phase === 'battle');
     assert.equal(await page.locator('.cell .acted-mark').count(), 0, 'a new turn: nobody has acted');
+    // Kept selection (test/ui-interaction.test.js): the soldier that moved is chosen again as the turn comes back, if it
+    // still stands and can move, and the turn line names it; with nothing chosen (Escape) it reads as before.
+    const back = g2.pieces.find(p => p.id === moved.id);
+    if (back.alive && Engine.movesFor(g2, back).length) {
+      assert.equal(await cell(page, back.r, back.c).locator('.piece.selected').count(), 1, 'the soldier that moved is chosen again');
+      assert.match(await page.locator('.fight-id .st').textContent(), /^Move your /);
+      await page.keyboard.press('Escape');
+    }
     assert.equal(await page.locator('.fight-id .st').textContent(), 'Your move: two actions');
     // The horrors' last moves of their turn stay drawn.
     assert.ok(await page.locator('.trail.to').count() >= 1 || g2.history.slice(-1)[0].side !== 'enemy');

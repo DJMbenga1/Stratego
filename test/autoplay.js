@@ -47,12 +47,14 @@ function autoplay(seed, opts) {
         if (fake) assert.ok(Engine.setMask(g, p.id, fake));
       }
       Run.beginFight(run);
+      // The bound on plies: 400 under the classic rules, twice that under coordinated turns (two actions a turn).
+      const cap = 400 * (g.mods.player.coord || g.mods.enemy.coord ? 2 : 1);
       let plies = 0;
       while (g.phase === 'battle') {
         if (g.turn === 'player') {
           Run.playerMove(run, AI.chooseMove(Engine.viewFor(g, 'player'), { rng }));
         } else Run.enemyMove(run, rng);
-        assert.ok(++plies < 400, 'fight did not end');
+        assert.ok(++plies < cap, 'fight did not end');
       }
       const sum = Run.endFight(run);
       log.push(`${sum.kind} ${sum.won ? 'won' : 'lost'} ${sum.name}`);
