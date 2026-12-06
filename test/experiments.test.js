@@ -249,3 +249,34 @@ test('supported attacks never reach a trap: a supported 4 does not clear a Wet P
   const s = setup([['major', 4, 2], ['sapper', 3, 1], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
   assert.equal(Engine.outcome('major', 'colonel', Engine.fightOpts(s, 'p0', 'e0')), 'both');
 });
+
+test('saves: a game reloaded from JSON at any point, mid coordinated turn included, plays on identically', () => {
+  const Lab = require('../js/lab.js');
+  const Run = require('../js/run.js');
+  for (const exp of [{ coord: true, exploit: true, support: true }, { pressure: true, manuscript: true, shelves: true, probe: true, swap: true }]) {
+    const run = Lab.buildRun({ start: 'kennel', act: 3, exp }, 77);
+    run.aiSearchScale = 0;
+    Run.lockLineup(run);
+    Run.beginFight(run);
+    const g = run.fight.game, rng = Engine.makeRng(5);
+    for (let ply = 0; ply < 120 && g.phase === 'battle'; ply++) {
+      // Reload: the game from its JSON, played one step both ways.
+      const copy = JSON.parse(JSON.stringify(g));
+      if (g.turn === 'player') {
+        const legal = Engine.legalMoves(Engine.viewFor(g, 'player'), 'player').filter(m => m.pieceId);
+        if (!legal.length) break;
+        const m = legal[Math.floor(rng() * legal.length)];
+        const mv = { pieceId: m.pieceId, r: m.r, c: m.c };
+        Engine.applyMove(copy, mv);
+        Run.playerMove(run, mv);
+      } else {
+        // The horrors' move, replayed on the reloaded copy (an action of theirs: the next step starts from the game).
+        const ev = Run.enemyMove(run);
+        if (!ev || !ev.pieceId) continue;
+        Engine.applyMove(copy, { pieceId: ev.pieceId, r: ev.to[0], c: ev.to[1] });
+      }
+      assert.equal(Lab.stateHash(copy), Lab.stateHash(g), `${JSON.stringify(exp)} ply ${ply}`);
+      assert.deepEqual(copy.memo, JSON.parse(JSON.stringify(g.memo)), `memo at ply ${ply}`);
+    }
+  }
+});
