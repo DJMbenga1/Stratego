@@ -363,8 +363,11 @@ test('Probe: used beside a hidden piece the mover weighs attacking when the answ
 
 test('tactical swap: in whole fights, used only when it beats the best move (and standing still, mid-turn) by the margin', () => {
   let swaps = 0;
-  for (const [start, seed, exp] of [['grandarmy', 3, { swap: true }], ['burglars', 3, { swap: true, coord: true }], ['kennel', 3, { swap: true, coord: true }], ['works', 9, { swap: true }]]) {
-    const run = labFight({ start, act: 3, exp, army: 'moderate' }, seed, 0);
+  // A swap is worth the margin in about one fight in three (since a swap needs each piece able to step onto the other's
+  // square, Engine.swapStep); works 2 and kennel 4 are fights where it is, one in each kind of turn.
+  for (const [start, seed, exp] of [['grandarmy', 3, { swap: true }], ['burglars', 3, { swap: true, coord: true }], ['kennel', 3, { swap: true, coord: true }], ['works', 9, { swap: true }],
+    ['works', 2, { swap: true }], ['kennel', 4, { swap: true, coord: true }]]) {
+    const run = labFight({ start, act: 3, combat: exp, army: 'moderate' }, seed, 0);
     const g = run.fight.game, pick = seededPlayer(seed), profile = Run.aiProfile(run);
     for (let ply = 0; ply < 160 && g.phase === 'battle'; ply++) {
       if (g.turn !== 'enemy') { if (!playerPly(run, pick)) break; continue; }
@@ -422,9 +425,10 @@ test('supported attacks: AI.estimate and the one-ply score read the +1, and a hi
 });
 
 test('coordinated turns: the threat model counts a line one piece of theirs may step out of before another strikes down it', () => {
-  // Your runner (known: it ran far) behind a piece of yours that has moved; their sapper at the line's end.
+  // Your runner (known: it ran far) behind a piece of yours that has moved; their 1 at the line's end (a piece the
+  // runner beats: a sapper there, which a 2 cannot beat, stands in no danger down the line under either rule).
   const mk = exp => {
-    const s = setup([['runner', 5, 2], ['major', 4, 2], ['banner', 5, 5]], [['sapper', 2, 2], ['banner', 0, 5], ['major', 0, 0]], exp);
+    const s = setup([['runner', 5, 2], ['major', 4, 2], ['banner', 5, 5]], [['assassin', 2, 2], ['banner', 0, 5], ['major', 0, 0]], exp);
     s.turn = 'enemy';
     Object.assign(Engine.byId(s, 'p0'), { moved: true, movedFar: true, far: 2, steps: 1 });
     Object.assign(Engine.byId(s, 'p1'), { moved: true, steps: 1 });
