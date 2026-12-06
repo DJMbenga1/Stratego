@@ -235,7 +235,8 @@
     view.pieces.forEach((q, i) => idx.set(q.id, i));
     const NP = view.pieces.length + 1, NS = view.rows * view.cols + 1;
     const posHeld = Engine.posRulesHeld(view);
-    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab));
+    // EXPERIMENT (docs/COMBAT_LAB.md): a supported attack (exp_support) is positional like Underdogs: per pair, in the key.
+    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab || view.mods[sd].exp_support));
     const MODD = Engine.MOD_DEFAULTS;
     const packed = (q, t, attacking) => { const m = view.mods[q.owner] || MODD; return attacking && m.pack && m.pack.indexOf(t) >= 0 ? 1 : 0; };
     const sqi = at => (at ? at[0] * view.cols + at[1] + 1 : 0);
@@ -268,9 +269,9 @@
       let flags = 0, o = null;
       if (pairNeeds) {
         o = Engine.fightPair(view, att, def, A, D, { attType: a, defType: d, attAt, defAt, gone });
-        flags = (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0);
+        flags = (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0) + (o.attSupport ? 4 : 0);
       }
-      const k = (A.uid * 65536 + D.uid) * 4 + flags;
+      const k = (A.uid * 65536 + D.uid) * 8 + flags;
       let tab = G.res.get(k);
       if (!tab) { tab = { o: o || Engine.fightPair(view, att, def, A, D, {}), r: new Int8Array(NT * NT).fill(-1) }; G.res.set(k, tab); }
       const ti = TI[a] * NT + TI[d];
