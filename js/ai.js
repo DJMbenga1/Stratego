@@ -188,7 +188,8 @@
     }
     return out;
   }
-  function chooseHorrorSetup(s, side, rng, opts) {
+  // Combat rules (forward): the layout as it always was; chooseHorrorSetup (below, with the laboratory's block) wraps it.
+  function horrorSetup0(s, side, rng, opts) {
     rng = rng || Math.random;
     opts = opts || {};
     const army = s.armies[side];
@@ -675,7 +676,9 @@
     view.pieces.forEach((q, i) => idx.set(q.id, i));
     const NP = view.pieces.length + 1, NS = view.rows * view.cols + 1;
     const posHeld = Engine.posRulesHeld(view);
-    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab));
+    // Combat rules (support): a supported attack reads the squares beside the defender, as Underdogs does, so its
+    // fights are built per pair too, and the support is part of the kept outcome's key (flags, below).
+    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab || view.mods[sd].support));
     const MODD = Engine.MOD_DEFAULTS;
     const packed = (q, t, attacking) => { const m = view.mods[q.owner] || MODD; return attacking && m.pack && m.pack.indexOf(t) >= 0 ? 1 : 0; };
     const sqi = at => (at ? at[0] * view.cols + at[1] + 1 : 0);
@@ -723,9 +726,9 @@
       let flags = 0, o = null;
       if (pairNeeds) {
         o = Engine.fightPair(view, att, def, A, D, { attType: a, defType: d, attAt, defAt, gone });
-        flags = (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0);
+        flags = (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0) + (o.attSupport ? 4 : 0);   // Combat rules (support): bit 4
       }
-      const k = (A.uid * 65536 + D.uid) * 4 + flags;
+      const k = (A.uid * 65536 + D.uid) * 8 + flags;
       let tab = G.res.get(k);
       if (!tab) { tab = { o: o || Engine.fightPair(view, att, def, A, D, {}), r: new Int8Array(NT * NT).fill(-1) }; G.res.set(k, tab); }
       if (pairC) pairC.set(pk, tab);
@@ -918,6 +921,26 @@
     const restsOpp = (q, ty) => oppRests && Engine.rests(view.mods[opp] || {}, { type: ty, quirks: (q.revealed && q.quirks) || [] });
     // seven: the revealed 7 is priced at its whole worth where it stands in reach.
     const revK = p => (sevenOn && p.type === 'warlord' ? SEVEN.revealed : 0.85);
+    /* Combat rules (coord): under coordinated turns the other side has two baseline actions by two different pieces, a
+     * maneuver and a tactical action. One piece never moves twice (doubleMovers is unchanged), but one piece may step
+     * out of a line so that another strikes down it: a line blocked by a single piece of theirs that may move and has
+     * a free square off the line counts, at that piece's chance of being a mover. Off: never asked. */
+    const coordOpp = !!(oppMods && oppMods.coord);
+    function opener(r1, c1, r2, c2) {
+      if (!coordOpp) return 0;
+      const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
+      let b = null;
+      for (let r = r1 + dr, c = c1 + dc; r !== r2 || c !== c2; r += dr, c += dc) {
+        if (Engine.isLake(view, r, c)) return 0;
+        const o = occ(r, c);
+        if (o) { if (b || o.owner !== opp) return 0; b = o; }
+      }
+      if (!b) return 0;
+      // A free square beside it, off the line, to step to.
+      const offs = dr ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
+      const off = offs.some(([er, ec]) => Engine.inBounds(view, b.r + er, b.c + ec) && !Engine.isLake(view, b.r + er, b.c + ec) && !occ(b.r + er, b.c + ec));
+      return off ? pMover(b) : 0;
+    }
     function threatAt(r, c, p, revealed, ignoreId) {
       const v = val(p.type, me);
       let t = 0;
@@ -925,7 +948,7 @@
       for (const q of oppAlive) {
         if (q.id === ignoreId) continue;
         const d = Math.abs(q.r - r) + Math.abs(q.c - c);
-        let reach = 0, vault = 0;
+        let reach = 0, vault = 0, opened = 1;
         if (d === 1) reach = 1;
         else if (q.r === r || q.c === c) {
           if (clearLine(q.r, q.c, r, c)) reach = d;
@@ -936,6 +959,8 @@
         }
         // A step and then the attack: every mover can, so it counts as one square's reach.
         if (d >= 2 && twoSteps(q, r, c)) reach = 1;
+        // Combat rules (coord): a line another piece of theirs may step out of first.
+        if (coordOpp && !reach && !vault && d >= 2 && (q.r === r || q.c === c)) { opened = opener(q.r, q.c, r, c); if (opened > 0) reach = d; }
         if (!reach && !vault) continue;
         const dq = dist(q);
         let pr = 0;
@@ -945,7 +970,7 @@
           // dogs, Soft Shoes' 1s: Engine.stepReach).
           if (reach > 1 && reachOpp(oppMods, ty) < reach) continue;
           if (restsOpp(q, ty)) continue;
-          const weight = dq[ty] * (reach ? 1 : vault);
+          const weight = dq[ty] * (reach ? 1 : vault) * opened;
           const res = code(q, p, ty, p.type, null, at, ignoreId);
           if (res === 0 || res === 3) pr += weight;
           else if (res === 2) pr += weight * 0.5;
@@ -1195,6 +1220,8 @@
     // endgame: the hunter is the cheapest mover of mine that beats what the likeliest Lullaby candidate may be (a 3 when
     // it may be a trap), and every square it closes on the way counts; positions already made twice are avoided.
     let hunter = null, huntD = null;
+    // Combat rules (shelves): an open passage the Shifting Shelves close within a round is no road (null when off).
+    const shelfBlock = shelvesClosing(view, me);
     if (endOn) {
       let cand = null, cb = 0;
       for (const q of oppAlive) { const b = dist(q).banner || 0; if (b > cb) { cb = b; cand = q; } }
@@ -1222,6 +1249,7 @@
               const nr = r + dr, nc = c + dc;
               if (!Engine.inBounds(view, nr, nc) || Engine.isLake(view, nr, nc)) continue;
               const i = nr * view.cols + nc, o = grid[i];
+              if (shelfBlock && shelfBlock.has(i)) continue;   // Combat rules (shelves)
               if (huntD[i] <= d + 1 || (o && o.owner !== me)) continue;
               huntD[i] = d + 1; qu.push([nr, nc]);
             }
@@ -1281,6 +1309,16 @@
       const after = (m.r - fwdMe === p.r && m.c === p.c) ? false : backs(m.r, m.c);
       return ((after ? 1 : 0) - (backs(p.r, p.c) ? 1 : 0)) * TEMPER.cunning.bait;
     }
+    /* Combat rules (docs/COMBAT.md): the laboratory's rules in the one-ply score, each only while the side holds its
+     * switch (exp_<id>, public) and its public state is in the view's memo; with none held XQ and XA stay null and
+     * nothing below is asked. manuscript: ending a move on the unread Manuscript is worth an extra move, less the
+     * cover a hidden piece gives up and its danger once shown, and a mover near it closes in a little. pressure: once
+     * quiet rounds have begun to narrow the Volumes, a fight or a mover reaching a row no moved piece of the side has
+     * reached is preferred, the more the later the stage. intent (the horrors' own plan, profile only): a move that
+     * advances the intention in force earns a modest bonus (intentBonus). */
+    const XT = expTerms(view, me, P, PL);
+    const XQ = XT && XT.quiet ? (p, m, there) => XT.quiet(p, m, there, { threatAt, hide: p2 => (P ? hideOf(p2) : HIDE_COST[p2.type] || 0) }) : null;
+    const XA = XT && XT.attack ? XT.attack : null;
     const hereC = new Map();
     function hereOf(p) {
       let h = hereC.get(p.id);
@@ -1300,7 +1338,9 @@
 
       if (!m.attack) {
         const there = threatAt(m.r, m.c, p, p.revealed || (far && p.type === 'runner'), null);
-        const q0 = positional(m.r, m.c, p) - H.pos + here - there + back + noise - eyeCost(m.r, m.c, p);
+        let q0 = positional(m.r, m.c, p) - H.pos + here - there + back + noise - eyeCost(m.r, m.c, p);
+        // Combat rules (docs/COMBAT.md): the laboratory's terms (XQ is null with no exp_ mod held).
+        if (XQ) q0 += XQ(p, m, there);
         if (!P) return q0;
         const st = stayCost(p);
         const sound = sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + repeats(p, m) + knownUse(p) + baitStep(p, m);
@@ -1370,6 +1410,8 @@
       }
       const there = threatAt(m.r, m.c, p, true, q.id);
       s += survive * (here - there + positional(m.r, m.c, p, q.id) - H.pos);
+      // Combat rules (docs/COMBAT.md): the laboratory's terms (XA is null with no exp_ mod held).
+      if (XA) s += XA(p, m, q, winTie, survive);
       if (!P) return s + noise;
       const info = { why: hiddenQ ? (pb >= tau ? 'hunt' : 'probe') : 'kill', pB: pb, voi: vi, kind: p.type, win: survive };
       // The lottery gate: an attack that is mostly a chance at the Volume needs the late lane's bar, or the chance is
@@ -1406,6 +1448,19 @@
     }
 
     const scored = moves.map(m => { const x = score(m); return typeof x === 'number' ? { m, s: x } : { m, s: x.s, info: x.info }; });
+    // Combat rules (swap): the tactical swaps chooseSwap asks about (opts.swaps; nothing else passes it), each scored as its
+    // two halves: each piece a quiet step to the other's square, the squares held as they are.
+    if (opts.swaps) {
+      const swapHalf = (p, r, c) => {
+        const m = { pieceId: p.id, r, c, attack: null }, H = hereOf(p), there = threatAt(r, c, p, p.revealed, null);
+        let v = positional(r, c, p) - H.pos + H.threat - there - eyeCost(r, c, p);
+        if (XT && XT.quiet) v += XT.quiet(p, m, there, { threatAt, hide: p2 => (P ? hideOf(p2) : HIDE_COST[p2.type] || 0), swap: true });
+        if (!P) return v;
+        return v + stayCost(p) + sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + baitStep(p, m) + mothCost(p, m);
+      };
+      const swaps = opts.swaps.map(t => { const a = byId.get(t.a), b = byId.get(t.b); return { t, s: a && b ? swapHalf(a, b.r, b.c) + swapHalf(b, a.r, a.c) : -Infinity }; });
+      Object.defineProperty(scored, 'swaps', { value: swaps, enumerable: false });
+    }
     if (!P) return scored;
     // What the horrors made of the position (telemetry and tests; never shown on the fight screen).
     Object.defineProperty(scored, 'sit', { value: S, enumerable: false });
@@ -1621,6 +1676,11 @@
     if (stay) return stay;
     const sd = opts.standDown === false ? null : chooseStandDown(view, opts);
     if (sd) return sd;
+    // Combat rules (docs/COMBAT.md): Decline and Probe, each null at once with no exp_ switch held.
+    const dc = opts.standDown === false ? null : chooseDecline(view, opts);
+    if (dc) return dc;
+    const pb = chooseProbe(view, opts);
+    if (pb) return pb;
     // opts.trade === false: the caller weighs trades itself (the playtest bot's search).
     const tr = opts.trade === false ? null : chooseTrade(view, opts);
     if (tr) return tr;
@@ -1632,6 +1692,11 @@
     if (su) return su;
     const fo = opts.fortify === false ? null : chooseFortify(view, opts);
     if (fo) return fo;
+    // Combat rules (docs/COMBAT.md): after the Prodding Rod (as it always was), a tactical swap, then End turn; both
+    // null at once with no exp_ switch held.
+    return chooseProd(view, opts) || chooseSwap(view, opts) || chooseEndTurn(view, opts);
+  }
+  function chooseProd(view, opts) {
     const me = view.side, A = Engine.ACTIONS.prod;
     if (!A || !A.canUse(view, me)) return null;
     const ts = A.targets(view, me);
@@ -1974,5 +2039,594 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  /* ======================================================================================================================
+   * Combat rules (docs/COMBAT.md): the horrors' use of the laboratory's rules.
+   * Each part is asked only while a side holds the rule's switch (exp_<id>: a public mod the Battle Laboratory sets on
+   * both sides, forward deployment and intentions on the horrors alone). With no exp_ mod held every function here
+   * returns at once, so a descent, and a lab fight with every switch off, play exactly as before. Everything reads the
+   * side's own view (positions, public fields, its own pencil marks and facts, the public memo) or the horrors' own plan
+   * (g.aiPlan, never in a view), and draws no dice but the setup's own stream: the choices are deterministic.
+   * ==================================================================================================================== */
+  const xon = (v, side, id) => !!(v && v.mods && v.mods[side] && v.mods[side][id]);
+  const XP = {
+    manuscript: { read: 1.5, near: 3, step: 0.1 },   // the read is worth an extra move; a mover within `near` closes in
+    pressure: { fight: 0.35, depth: 0.25 },          // each × the urgency (the stage; half a stage more the round before the next)
+    shelves: { ahead: 1 },                           // a passage closing within this many rounds is no road
+    probe: { minGain: 0.35, leak: 0.5, threat: 0.15 },
+    swap: { margin: 0.25 },
+    intent: { step: 0.25, press: 0.5, probeHit: 0.4, strike: 1.0, hold: 0.2, holdR: 2, follow: 2, stall: 3, wait: 2, cheap: 3,
+      dur: { press: 8, probe: 6, hold: 8, bait: 8 } },
+  };
+  const mdist = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
+  const byIdOrder = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+  /* The Shifting Shelves (public: memo.enemy.shelves): the open passages that close as round `next` begins, when that is
+   * this round or the next, as square indices; null when none (or the side holds no switch). */
+  function shelvesClosing(view, me) {
+    if (!xon(view, me, 'shelves')) return null;
+    const S = view.memo && view.memo.enemy && view.memo.enemy.shelves;
+    if (!S || !Array.isArray(S.cells) || !Number.isFinite(S.next)) return null;
+    const k = S.next - ((view.turnCount || 0) + 1);
+    if (!(k >= 0 && k <= XP.shelves.ahead)) return null;
+    const out = new Set();
+    for (const x of S.cells) if (x && !x.gone && !x.lake && !Engine.isLake(view, x.r, x.c)) out.add(x.r * view.cols + x.c);
+    return out.size ? out : null;
+  }
+  /* Steps from (r0, c0) to every square, round water and the squares in `block`, pieces aside. */
+  function routeMap(view, r0, c0, block) {
+    const d = new Array(view.rows * view.cols).fill(Infinity), q = [r0 * view.cols + c0];
+    d[q[0]] = 0;
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], r = Math.floor(i / view.cols), c = i % view.cols;
+      for (const [dr, dc] of Engine.DIRS) {
+        const r2 = r + dr, c2 = c + dc;
+        if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
+        const j = r2 * view.cols + c2;
+        if (d[j] !== Infinity || (block && block.has(j))) continue;
+        d[j] = d[i] + 1; q.push(j);
+      }
+    }
+    return d;
+  }
+
+  /* The laboratory's terms in the one-ply score (scoreMoves' XQ and XA), or null when none applies.
+   * manuscript: a mover ending a move on the unread Manuscript reads it, worth an extra move (read), less the cover a
+   *   hidden reader gives up and the danger it then stands in shown; a mover within `near` steps of it closes in a little.
+   * pressure: once quiet rounds near a stage, a fight, or a mover reaching a row no piece of the side has reached
+   *   (the public progress), is preferred, the more the later the stage.
+   * intent (the horrors' own plan, profile only): the intention in force (intentScorer). */
+  function expTerms(view, me, P, PL) {
+    const em = view.memo && view.memo.enemy;
+    const M = xon(view, me, 'manuscript') && em && em.manuscript && !em.manuscript.by ? em.manuscript : null;
+    const PR = xon(view, me, 'pressure') && em && em.pressure ? em.pressure : null;
+    const IS = P && PL && xon(view, me, 'intent') ? intentScorer(view, me, PL) : null;
+    let pu = 0;
+    if (PR) {
+      const T = Engine.PRESSURE, at = [T.warn, T.wide, T.narrow, T.show], st = PR.stage | 0;
+      if (st < at.length && (st > 0 || PR.quiet >= at[0] - 1)) pu = st + (PR.quiet >= at[st] - 1 ? 0.5 : 0);
+    }
+    if (!M && !(pu > 0) && !IS) return null;
+    const depthOf = r => (me === 'enemy' ? r : view.rows - 1 - r);
+    const mDepth = PR && PR.depth ? PR.depth[me] || 0 : 0;
+    const mRoute = M ? routeMap(view, M.r, M.c, shelvesClosing(view, me)) : null;
+    return {
+      quiet(p, m, there, k) {
+        if (!INFO[p.type] || !INFO[p.type].mover) return 0;
+        let v = 0;
+        if (M && !k.swap) {
+          if (m.r === M.r && m.c === M.c) {
+            v += XP.manuscript.read;
+            if (!p.revealed) v -= k.hide(p) + Math.max(0, k.threatAt(m.r, m.c, p, true, null) - there);
+          } else {
+            const a = mRoute[p.r * view.cols + p.c], b = mRoute[m.r * view.cols + m.c];
+            if (b < a && b <= XP.manuscript.near) v += XP.manuscript.step;
+          }
+        }
+        if (pu > 0 && depthOf(m.r) > mDepth) v += pu * XP.pressure.depth;
+        if (IS) v += IS.quiet(p, m);
+        return v;
+      },
+      attack(p, m, q, winTie, survive) {
+        let v = 0;
+        if (M && INFO[p.type].mover && m.r === M.r && m.c === M.c) v += survive * XP.manuscript.read;
+        if (pu > 0) v += pu * XP.pressure.fight;
+        if (IS) v += IS.attack(p, m, q, winTie);
+        return v;
+      },
+    };
+  }
+
+  /* ---------- Intentions (intent, the horrors only) ----------
+   * g.aiPlan.intent = { type, pieces, target: { id, r, c }, start, duration, progress, still, best, failed, done?, end?,
+   * fell?, at?, why? }: a plan held over several turns, chosen by temperament (hungry: press toward the piece of theirs
+   * likeliest to be the Volume; searching: probe the hidden piece whose marks are most spread with two cheap movers;
+   * patient: hold two movers near their own Volume; cunning: the bait walks out with a 6 or the 7 behind it, which
+   * strikes where the bait falls). A move that advances it earns a modest bonus (XP.intent). It is measured after each
+   * of the horrors' moves (nextIntent): completed, or dropped on failure (a piece of it lost, no progress for `stall`
+   * decisions, the time run out, the bait's fall left unanswered); a new one is drawn a round later. It is built from
+   * the view and the plan alone, with no dice, and is plain JSON (the plan goes to Search.job and the worker). */
+  const INTENT_OF = { hungry: 'press', searching: 'probe', patient: 'hold', cunning: 'bait' };
+  const INTENT_TYPES = ['press', 'probe', 'hold', 'bait'];
+  function intentFresh(view, plan) {
+    const me = view.side, opp = Engine.opponent(me), t0 = view.turnCount || 0;
+    let type = INTENT_OF[plan.temper] || 'probe';
+    const live = view.pieces.filter(p => p.alive && p.r >= 0);
+    const mine = live.filter(p => p.owner === me && INFO[p.type] && INFO[p.type].mover);
+    const theirs = live.filter(q => q.owner === opp);
+    const free = p => !(plan.roles && plan.roles[p.id] && planHolds(plan, p)) && p.id !== plan.bait;
+    const val = makeValuer(view), belief = beliefs(view);
+    const distQ = q => (q.revealed && q.type ? { [q.type]: 1 } : Deduce.distOf(belief, q));
+    const mk = (ps, t) => {
+      const I = { type, pieces: ps.map(p => p.id), target: { id: t.id, r: t.r, c: t.c }, start: t0, duration: XP.intent.dur[type],
+        progress: 0, still: 0, best: null, failed: false };
+      I.best = intentMetric(view, I);
+      return I;
+    };
+    if (type === 'bait') {
+      const b = plan.bait != null ? live.find(p => p.id === plan.bait && p.owner === me) : null;
+      const strikers = b && planHolds(plan, b) ? mine.filter(p => p.type === 'captain' || p.type === 'warlord').sort((x, y) => mdist(x, b) - mdist(y, b) || byIdOrder(x, y)) : [];
+      if (strikers.length) return mk([b, strikers[0]], b);
+      type = 'probe';
+    }
+    if (type === 'hold') {
+      const vol = live.find(p => p.owner === me && p.type === 'banner');
+      if (!vol) return null;
+      const ps = mine.filter(p => free(p) && p.type !== 'warlord').sort((x, y) => mdist(x, vol) - mdist(y, vol) || byIdOrder(x, y)).slice(0, 2);
+      return ps.length ? mk(ps, vol) : null;
+    }
+    if (type === 'press') {
+      let tq = null, tb = -1;
+      for (const q of theirs) { if (q.revealed && !(belief.pieces[q.id] && belief.pieces[q.id].doubted)) continue; const b = distQ(q).banner || 0; if (b > tb + 1e-9) { tb = b; tq = q; } }
+      if (!tq) return null;
+      const ps = mine.filter(p => free(p) && p.type !== 'warlord').sort((x, y) => mdist(x, tq) - mdist(y, tq) || val(x.type, me) - val(y.type, me) || byIdOrder(x, y)).slice(0, 2);
+      return ps.length ? mk(ps, tq) : null;
+    }
+    // probe
+    const cheap = mine.filter(p => free(p) && val(p.type, me) <= XP.intent.cheap);
+    if (!cheap.length) return null;
+    let tq = null, tv = -Infinity;
+    for (const q of theirs) {
+      if (q.revealed) continue;
+      let d = Infinity;
+      for (const p of cheap) d = Math.min(d, mdist(p, q));
+      const v = entropy(distQ(q)) * (q.moved ? 1.3 : 1) - 0.2 * d;
+      if (v > tv + 1e-9) { tv = v; tq = q; }
+    }
+    if (!tq) return null;
+    return mk(cheap.slice().sort((x, y) => mdist(x, tq) - mdist(y, tq) || byIdOrder(x, y)).slice(0, 2), tq);
+  }
+  // Whether a stored intention still stands as it was made (its pieces alive and the side's, its target as it needs).
+  function intentLive(view, I) {
+    if (!I || INTENT_TYPES.indexOf(I.type) < 0 || !Array.isArray(I.pieces) || !I.pieces.length || !I.target) return false;
+    const me = view.side, get = id => view.pieces.find(p => p.id === id);
+    const need = I.type === 'bait' ? I.pieces.slice(1) : I.pieces;
+    if (!need.every(id => { const p = get(id); return p && p.owner === me && p.alive; })) return false;
+    const t = get(I.target.id);
+    if (!t) return false;
+    if (I.type === 'press' || I.type === 'probe') return t.owner !== me && t.alive && !t.revealed;
+    if (I.type === 'hold') return t.owner === me && t.alive;
+    return t.owner === me && (t.alive || t.r >= 0);
+  }
+  // How far it is from done (lower is better; 99 for no road): steps to the target, or the holders outside the ring.
+  function intentMetric(view, I) {
+    const me = view.side, get = id => view.pieces.find(p => p.id === id);
+    const ps = I.pieces.map(get).filter(p => p && p.alive && p.owner === me && p.r >= 0);
+    if (I.type === 'hold') { const v = get(I.target.id); return v ? -ps.filter(p => mdist(p, v) <= XP.intent.holdR).length : 0; }
+    let to = null, who = ps;
+    if (I.type === 'bait') {
+      const b = get(I.target.id), s = get(I.pieces[1]);
+      if (!s || !s.alive) return 99;
+      to = b && b.alive ? b : I.at || (b && b.r >= 0 ? { r: b.r, c: b.c } : null);
+      who = [s];
+    } else to = get(I.target.id);
+    if (!to || !(to.r >= 0)) return 99;
+    const D = routeMap(view, to.r, to.c, shelvesClosing(view, me));
+    let best = 99;
+    for (const p of who) best = Math.min(best, D[p.r * view.cols + p.c]);
+    return best === Infinity ? 99 : best;
+  }
+  /* The intention the horrors decide by now: the stored one while it stands; none in the round after one ended; else a
+   * fresh one. Pure: the decision and the commit (js/run.js) compute the same one from the same view and plan. */
+  function intentOf(view, plan) {
+    if (!plan || typeof plan !== 'object' || !xon(view, view.side, 'intent')) return null;
+    const I = plan.intent;
+    if (I && !I.failed && !I.done) return intentLive(view, I) ? I : null;
+    if (I && (view.turnCount || 0) <= (I.end | 0)) return null;
+    return intentFresh(view, plan);
+  }
+  /* After one of the horrors' moves: the intention used (intentOf before the move), or the stored one, measured on the
+   * view after it. Returns what to store (null for none). */
+  function nextIntent(view, plan, used) {
+    if (!plan || typeof plan !== 'object') return null;
+    const I0 = used || plan.intent;
+    if (!I0 || typeof I0 !== 'object') return null;
+    if (I0.failed || I0.done) return I0;
+    const I = JSON.parse(JSON.stringify(I0));
+    const t = view.turnCount || 0, me = view.side, get = id => view.pieces.find(p => p.id === id);
+    const end = (how, why) => Object.assign(I, how === 'failed' ? { failed: true } : { done: true }, { end: t, why });
+    const need = I.type === 'bait' ? I.pieces.slice(1) : I.pieces;
+    if (need.some(id => { const p = get(id); return !p || !p.alive || p.owner !== me; })) return end('failed', 'lost');
+    const tgt = get(I.target.id);
+    if ((I.type === 'press' || I.type === 'probe') && (!tgt || !tgt.alive || tgt.revealed)) return end('done', 'reached');
+    if (I.type === 'hold' && (!tgt || !tgt.alive)) return end('failed', 'lost');
+    if (I.type === 'bait' && tgt && !tgt.alive) {
+      if (I.fell == null) { I.fell = t; if (tgt.r >= 0) I.at = { r: tgt.r, c: tgt.c }; I.best = null; }
+      const s = get(I.pieces[1]);
+      if (I.at && s && s.r === I.at.r && s.c === I.at.c) return end('done', 'struck');
+      if (t - I.fell >= XP.intent.wait) return end('failed', 'cold');
+    }
+    const mt = intentMetric(view, I);
+    if (I.best == null || mt < I.best - 1e-9) { if (I.best != null) I.progress++; I.best = mt; I.still = 0; }
+    else I.still++;
+    if ((I.type === 'press' || I.type === 'probe') && I.still >= XP.intent.stall) return end('failed', 'stalled');
+    if (t - I.start >= I.duration) return end(I.type === 'hold' || (I.type === 'bait' && I.fell == null) ? 'done' : 'failed', 'time');
+    return I;
+  }
+  /* A stored intention from a save, kept only as plain fields over the horrors' own pieces (own(id)); else null. */
+  function sanitizeIntent(x, own) {
+    if (!x || typeof x !== 'object' || INTENT_TYPES.indexOf(x.type) < 0 || !Array.isArray(x.pieces)) return null;
+    const pieces = x.pieces.filter(id => typeof id === 'string' && own(id));
+    const sq = v => Number.isInteger(v) && v >= 0 && v < 16;
+    const t = x.target;
+    if (!pieces.length || pieces.length !== x.pieces.length || pieces.length > 4 || !t || typeof t !== 'object' || typeof t.id !== 'string' || !sq(t.r) || !sq(t.c)) return null;
+    const int = (v, d) => (Number.isInteger(v) ? v : d);
+    const out = { type: x.type, pieces, target: { id: t.id, r: t.r, c: t.c }, start: Math.max(0, int(x.start, 0)),
+      duration: Math.max(1, Math.min(60, int(x.duration, XP.intent.dur[x.type]))), progress: Math.max(0, int(x.progress, 0)),
+      still: Math.max(0, int(x.still, 0)), best: Number.isFinite(x.best) ? x.best : null, failed: x.failed === true };
+    if (x.done === true) out.done = true;
+    if (Number.isInteger(x.end)) out.end = x.end;
+    if (Number.isInteger(x.fell)) out.fell = x.fell;
+    if (x.at && typeof x.at === 'object' && sq(x.at.r) && sq(x.at.c)) out.at = { r: x.at.r, c: x.at.c };
+    if (typeof x.why === 'string' && x.why.length <= 12) out.why = x.why;
+    return out;
+  }
+  /* The intention's bonus for one move: { quiet(p, m), attack(p, m, q, winTie) }, or null with none in force. */
+  function intentScorer(view, me, plan) {
+    const I = intentOf(view, plan);
+    if (!I) return null;
+    const S = XP.intent, get = id => view.pieces.find(p => p.id === id);
+    const inI = id => I.pieces.indexOf(id) >= 0;
+    const idx = (r, c) => r * view.cols + c;
+    const block = shelvesClosing(view, me);
+    const closer = (D, p, m) => {
+      const a = D[idx(p.r, p.c)], b = D[idx(m.r, m.c)];
+      if (a === Infinity && b === Infinity) return 0;
+      return Math.max(-1, Math.min(2, a - b)) * S.step;
+    };
+    if (I.type === 'press' || I.type === 'probe') {
+      const q = get(I.target.id);
+      const D = routeMap(view, q.r, q.c, block);
+      return {
+        quiet: (p, m) => (inI(p.id) ? closer(D, p, m) : 0),
+        attack: (p, m, q2, winTie) => (inI(p.id) && q2.id === q.id ? (I.type === 'probe' ? S.probeHit : S.press * winTie) : 0),
+      };
+    }
+    if (I.type === 'hold') {
+      const v = get(I.target.id);
+      return {
+        quiet(p, m) { if (!inI(p.id)) return 0; const a = mdist(p, v) <= S.holdR, b = mdist(m, v) <= S.holdR; return a === b ? 0 : b ? S.hold : -S.hold; },
+        attack: () => 0,
+      };
+    }
+    // bait: walk the bait out with its striker in reach; once it has fallen, the striker goes where it fell and strikes.
+    const b = get(I.pieces[0]), s = get(I.pieces[1]), fwd = me === 'enemy' ? 1 : -1;
+    if (b && b.alive) {
+      const D = routeMap(view, b.r, b.c, block);
+      return {
+        quiet(p, m) {
+          if (p.id === b.id) return (m.r - p.r) * fwd > 0 && mdist(s, m) <= S.follow ? S.step : 0;
+          if (p.id !== s.id) return 0;
+          return D[idx(p.r, p.c)] > S.follow ? closer(D, p, m) : mdist(m, b) > S.follow ? -S.step : 0;
+        },
+        attack: () => 0,
+      };
+    }
+    const at = I.at || (b && b.r >= 0 ? { r: b.r, c: b.c } : null);
+    if (!at) return null;
+    const D = routeMap(view, at.r, at.c, block);
+    return {
+      quiet: (p, m) => (p.id === s.id ? closer(D, p, m) : 0),
+      attack: (p, m, q, winTie) => (p.id === s.id && m.r === at.r && m.c === at.c ? S.strike * winTie : 0),
+    };
+  }
+
+  /* ---------- The turn's experimental actions (chooseAction) ----------
+   * The scores are scoreMoves' own, without the jitter, with the horrors' plan and memory when the caller passed them
+   * (opts.plan or opts.expPlan; Run's thinkFromView passes exp*, which nothing but these choosers reads). */
+  const xopts = opts => Object.assign({}, opts, { noise: false, plan: opts.plan || opts.expPlan || null, memo: opts.memo || opts.expMemo || null });
+  const nothingBetter = (view, opts) => { const sc = scoreMoves(view, xopts(opts)); return !(sc.length && sc.some(x => x.s > 0)); };
+  /* Decline (exploit): an optional follow-up is refused when no step it allows scores above holding. */
+  function chooseDecline(view, opts) {
+    const A = Engine.ACTIONS.decline, me = view.side;
+    if (!A || !xon(view, me, 'exploit') || opts.decline === false || !A.canUse(view, me)) return null;
+    return nothingBetter(view, opts) ? { id: 'decline', target: null } : null;
+  }
+  /* End turn (coord): after the turn's first baseline action, when no move left scores above standing still (the
+   * stand-down bar). A tactical swap is weighed before it (chooseSwap). */
+  function chooseEndTurn(view, opts) {
+    const A = Engine.ACTIONS.endTurn, me = view.side;
+    if (!A || !xon(view, me, 'coord') || opts.endTurn === false || !A.canUse(view, me)) return null;
+    return nothingBetter(view, opts) ? { id: 'endTurn', target: null } : null;
+  }
+  /* Probe (probe, free, once a fight): of the hidden pieces of theirs beside a mover of the side that the mover may
+   * attack, or that may beat it where it stands, the one whose answer is worth most: for each answer (by the marks: a
+   * mover answers by its rank, a still piece with one of the answers a living mover of theirs could give), the facts it
+   * would add (the movers it rules out, as the engine's probe adds them), the move the one-ply score would then choose,
+   * and what that gains over the move chosen without it; less what the other side learns of a hidden prober. Used when
+   * the expected gain reaches XP.probe.minGain. The answer itself comes back through the engine (fx.learn). */
+  const CMP3 = ['below', 'equal', 'above'];
+  const cmp3 = (r, mine) => (r > mine ? 'above' : r === mine ? 'equal' : 'below');
+  function chooseProbe(view, opts) {
+    const me = view.side, A = Engine.ACTIONS.probe;
+    if (!A || !xon(view, me, 'probe') || opts.probe === false || !A.canUse(view, me)) return null;
+    const ts = A.targets(view, me);
+    if (!ts.length) return null;
+    const opp = Engine.opponent(me), so = xopts(opts), belief = beliefs(view);
+    const legal = Engine.legalMoves(view, me);
+    const byId = new Map(view.pieces.map(p => [p.id, p]));
+    const movers = TYPES.filter(t => INFO[t].mover);
+    const keyM = m => [m.pieceId, m.r, m.c, m.attack || ''].join('|');
+    let base = null, baseKey = null;
+    let best = null, bv = -Infinity;
+    for (const t of ts) {
+      const p = byId.get(t.by), q = byId.get(t.at);
+      if (!p || !q) continue;
+      const dq = Deduce.distOf(belief, q);
+      const attacking = legal.some(m => m.pieceId === p.id && m.attack === q.id);
+      if (!attacking) {
+        let threat = 0;
+        for (const ty in dq) if (INFO[ty].mover && Engine.outcome(ty, p.type, Engine.fightOpts(view, q, p, { attType: ty, defType: p.type })) === 'attacker') threat += dq[ty];
+        if (threat < XP.probe.threat) continue;
+      }
+      const mine = INFO[p.type].rank;
+      const left = t2 => (view.armies[opp][t2] || 0) - ((view.falls && view.falls[opp] && view.falls[opp][t2]) || 0);
+      const can = CMP3.filter(a => movers.some(t2 => left(t2) > 0 && cmp3(INFO[t2].rank, mine) === a));
+      const pool = can.length ? can : CMP3;
+      const pa = { below: 0, equal: 0, above: 0 };
+      for (const ty in dq) { if (INFO[ty].mover) pa[cmp3(INFO[ty].rank, mine)] += dq[ty]; else for (const a of pool) pa[a] += dq[ty] / pool.length; }
+      if (!base) {
+        const sc = scoreMoves(view, so, legal);
+        if (!sc.length) return null;
+        let b0 = sc[0]; for (const x of sc) if (x.s > b0.s) b0 = x;
+        base = b0; baseKey = keyM(b0.m);
+      }
+      let gain = 0;
+      for (const a of CMP3) {
+        if (!(pa[a] > 1e-6)) continue;
+        const out = movers.filter(t2 => cmp3(INFO[t2].rank, mine) !== a);
+        const had = (view.facts && view.facts[q.id]) || [];
+        const facts = Object.assign({}, view.facts, { [q.id]: had.concat(out.filter(t2 => had.indexOf(t2) < 0)) });
+        const sc = scoreMoves(Object.assign({}, view, { facts }), so, legal);
+        let top = -Infinity, was = -Infinity;
+        for (const x of sc) { if (x.s > top) top = x.s; if (keyM(x.m) === baseKey) was = x.s; }
+        if (top > -Infinity && was > -Infinity) gain += pa[a] * (top - was);
+      }
+      const leak = !p.revealed && !(view.mods[me] && view.mods[me].unreadable) ? XP.probe.leak * (HIDE_COST[p.type] || 0) : 0;
+      const v = gain - leak;
+      if (v > bv + 1e-9) { bv = v; best = t; }
+    }
+    return best && bv >= XP.probe.minGain ? { id: 'probe', target: best } : null;
+  }
+  /* Tactical swap (swap): two movers of the side beside each other trade squares as the turn's action (under
+   * coordinated turns, as its maneuver). Each swap is scored by scoreMoves as its two halves (each piece a quiet step to
+   * the other's square); it is used only when the best beats the best move by XP.swap.margin (and standing still, when
+   * End turn is open). */
+  function chooseSwap(view, opts) {
+    const me = view.side, A = Engine.ACTIONS.swap;
+    if (!A || !xon(view, me, 'swap') || opts.swap === false || !A.canUse(view, me)) return null;
+    let ts = A.targets(view, me);
+    if (xon(view, me, 'coord') && Engine.coordAllowsAction) ts = ts.filter(t => Engine.coordAllowsAction(view, me, A, t));
+    if (!ts.length) return null;
+    const sc = scoreMoves(view, Object.assign(xopts(opts), { swaps: ts }));
+    let bs = null;
+    for (const x of sc.swaps || []) if (!bs || x.s > bs.s + 1e-9) bs = x;
+    if (!bs) return null;
+    let bar = -Infinity;
+    for (const x of sc) if (x.s > bar) bar = x.s;
+    const E = Engine.ACTIONS.endTurn;
+    if (E && xon(view, me, 'coord') && E.canUse(view, me)) bar = Math.max(bar, 0);
+    return bs.s > bar + XP.swap.margin ? { id: 'swap', target: bs.t } : null;
+  }
+  /* The search's playouts (js/search.js): a Decline or an End turn where a side holding the switch would take it. */
+  function skipAction(view, opts) {
+    const me = view.side, D = Engine.ACTIONS.decline, E = Engine.ACTIONS.endTurn;
+    const d = !!(D && xon(view, me, 'exploit') && D.canUse(view, me));
+    const e = !d && !!(E && xon(view, me, 'coord') && E.canUse(view, me));
+    if (!d && !e) return null;
+    const sc = scoreMoves(view, Object.assign({}, opts, { noise: false }));
+    return sc.length && sc.some(x => x.s > 0) ? null : { id: d ? 'decline' : 'endTurn', target: null };
+  }
+
+  /* ---------- Forward deployment (forwardDeploy, the horrors only) ----------
+   * After the layout is drawn, up to Engine.FORWARD_MAX (3) movers step out to the first neutral row, in a named shape
+   * chosen by temperament: spear (hungry: three, officers, at the lane's head), outpost (patient: one sturdy piece at
+   * the centre), pickets (searching, and with no temperament: two cheap pieces wide apart), lure (cunning: two mid
+   * pieces near the centre). A column's piece is the one straight behind the square (a type may trade places with a
+   * piece the shape prefers); never the Volume, a trap, a runner, the 7, a piece with a role (or the bait, or the piece
+   * behind the bait) or one beside the Volume. A square is taken only where no piece of the other side could attack it
+   * on its first move, wherever it stands in its zone (forwardSafe), and only if the Volume is no more exposed than
+   * before (volumeReach). Drawn from the setup's own stream, once, only while the switch is held. */
+  const FORWARD = {
+    spear: { n: 3, prefer: ['captain', 'colonel', 'major'], cols: 'lane' },
+    outpost: { n: 1, prefer: ['colonel', 'major', 'captain'], cols: 'centre' },
+    pickets: { n: 2, prefer: ['sapper', 'seer', 'assassin', 'martyr'], cols: 'wide' },
+    lure: { n: 2, prefer: ['major', 'colonel', 'martyr'], cols: 'centre' },
+  };
+  const FORWARD_BY = { hungry: 'spear', patient: 'outpost', searching: 'pickets', cunning: 'lure' };
+  function chooseHorrorSetup(s, side, rng, opts) {
+    rng = rng || Math.random;
+    const out = horrorSetup0(s, side, rng, opts);
+    if (xon(s, side, 'forwardDeploy') && !(opts && opts.clearFront)) forwardPass(s, side, out, rng, opts || {});
+    return out;
+  }
+  // The Volume's exposure: the fewest steps from outside the side's zone to an empty square beside it (through empty
+  // squares, round water), and how many squares beside it are empty.
+  function volumeReach(s, side, layout) {
+    const vol = layout.find(it => it.type === 'banner');
+    if (!vol) return { d: Infinity, open: 0 };
+    const n = s.rows * s.cols, occ = new Uint8Array(n), d = new Array(n).fill(Infinity), q = [];
+    for (const it of layout) occ[it.r * s.cols + it.c] = 1;
+    for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+      const i = r * s.cols + c;
+      if (Engine.inZone(s, side, r, c) || Engine.isLake(s, r, c) || occ[i]) continue;
+      d[i] = 0; q.push(i);
+    }
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], r = Math.floor(i / s.cols), c = i % s.cols;
+      for (const [dr, dc] of Engine.DIRS) {
+        const r2 = r + dr, c2 = c + dc;
+        if (!Engine.inBounds(s, r2, c2) || Engine.isLake(s, r2, c2)) continue;
+        const j = r2 * s.cols + c2;
+        if (occ[j] || d[j] !== Infinity) continue;
+        d[j] = d[i] + 1; q.push(j);
+      }
+    }
+    let best = Infinity, open = 0;
+    for (const [dr, dc] of Engine.DIRS) {
+      const r = vol.r + dr, c = vol.c + dc;
+      if (!Engine.inBounds(s, r, c) || Engine.isLake(s, r, c) || occ[r * s.cols + c]) continue;
+      open++; best = Math.min(best, d[r * s.cols + c]);
+    }
+    return { d: best, open };
+  }
+  /* Whether no piece of the other side could attack one of `side`'s pieces standing outside its zone on that side's first
+   * move, whatever its placement: a test piece of every moving kind it fields and a runner, each with diagonal steps and
+   * gills (abilities are hidden), on every square of its zone in turn, the board otherwise holding only `side`'s
+   * layout; by Engine.rawMoves under the other side's public rules (lines, the pack's and the spans' two steps, tunnels
+   * under water). Where those rules let one piece move twice on its first turn (Forced March with a Forward! use, or
+   * the orders that give one), every first step is followed by a second. Where they move the water at placement (the
+   * Dig's walls), the board is tried with the movable water gone and with water laid beside each forward square; where
+   * they set traps forward and vault their own traps, with a trap of theirs beside each forward square. */
+  function forwardSafe(s, side, layout) {
+    const fwd = [];
+    layout.forEach((it, i) => { if (!Engine.inZone(s, side, it.r, it.c)) fwd.push(i); });
+    if (!fwd.length) return true;
+    const opp = Engine.opponent(side), om = (s.mods && s.mods[opp]) || {};
+    const kinds = new Set(['runner']);
+    for (const t of Object.keys(s.armies[opp] || {})) if ((s.armies[opp][t] || 0) > 0 && INFO[t] && INFO[t].mover) kinds.add(t);
+    for (const t of om.pack || []) if (INFO[t] && INFO[t].mover) kinds.add(t);
+    const twice = Engine.copies(om, 'forcedMarch') > 0 && ((om.forward || 0) > 0 || !!om.orders);
+    const mk = lakes => {
+      const w = JSON.parse(JSON.stringify({ cols: s.cols, rows: s.rows, deployRows: s.deployRows, maxTurns: s.maxTurns, lakeGrid: lakes, armies: s.armies, mods: s.mods, eyes: s.eyes || [] }));
+      Object.assign(w, { phase: 'battle', turn: opp, turnCount: 1, extra: { player: null, enemy: null }, movedThisTurn: { player: [], enemy: [] },
+        memo: { player: {}, enemy: {} }, uses: { player: {}, enemy: {} }, burrow: [], pools: [], orders: {}, facts: { player: {}, enemy: {} } });
+      w.pieces = layout.map((it, i) => ({ id: 'h' + i, owner: side, type: it.type, r: it.r, c: it.c, alive: true, revealed: false, quirks: [], moved: false, steps: 0, moveOnce: 0 }));
+      return w;
+    };
+    const eye = (r, c) => (s.eyes || []).some(([er, ec]) => er === r && ec === c);
+    const mid = (r, c) => Engine.inBounds(s, r, c) && r >= s.deployRows && r < s.rows - s.deployRows;
+    const taken = new Set(layout.map(it => it.r * s.cols + it.c));
+    const worlds = [mk(s.lakeGrid.slice())];
+    if (om.layWalls) {
+      const g = s.lakeGrid.slice();
+      for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) if (mid(r, c) && !eye(r, c) && Engine.isLake(s, r, c)) g[r * s.cols + c] = 0;
+      worlds.push(mk(g));
+      if (om.tunnel) {
+        const g2 = s.lakeGrid.slice();
+        for (const i of fwd) for (const [dr, dc] of Engine.DIRS) {
+          const r = layout[i].r + dr, c = layout[i].c + dc;
+          if (mid(r, c) && !eye(r, c) && !taken.has(r * s.cols + c)) g2[r * s.cols + c] = 1;
+        }
+        worlds.push(mk(g2));
+      }
+    }
+    if (om.layLine && Engine.copies(om, 'forwardTraps') > 0) {
+      const w = mk(s.lakeGrid.slice());
+      let k = 0;
+      for (const i of fwd) for (const [dr, dc] of Engine.DIRS) {
+        const r = layout[i].r + dr, c = layout[i].c + dc;
+        if (!mid(r, c) || Engine.isLake(s, r, c) || taken.has(r * s.cols + c) || w.pieces.some(p => p.r === r && p.c === c)) continue;
+        w.pieces.push({ id: 'pt' + (k++), owner: opp, type: 'mine', r, c, alive: true, revealed: false, quirks: [], moved: false, steps: 0, moveOnce: 0 });
+      }
+      worlds.push(w);
+    }
+    const fwdIds = new Set(fwd.map(i => 'h' + i));
+    const hit = mv => !!mv.attack && fwdIds.has(mv.attack);
+    for (const w of worlds) {
+      for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+        if (!Engine.inZone(s, opp, r, c) || Engine.isLake(w, r, c) || Engine.pieceAt(w, r, c)) continue;
+        for (const t of kinds) {
+          const tp = { id: 'ptest', owner: opp, type: t, r, c, alive: true, revealed: false, quirks: ['manyJointed', 'gills'], moved: false, steps: 0, moveOnce: 0 };
+          w.pieces.push(tp);
+          let bad = false;
+          const ms = Engine.rawMoves(w, tp);
+          if (ms.some(hit)) bad = true;
+          else if (twice) {
+            for (const m1 of ms) {
+              if (m1.attack) continue;
+              tp.r = m1.r; tp.c = m1.c;
+              bad = Engine.rawMoves(w, tp).some(hit);
+              tp.r = r; tp.c = c;
+              if (bad) break;
+            }
+          }
+          w.pieces.pop();
+          if (bad) return false;
+        }
+      }
+    }
+    return true;
+  }
+  function forwardCols(s, shape, plan, frng) {
+    const centre = (s.cols - 1) / 2;
+    const anchor = shape.cols === 'lane' && plan && plan.lane != null ? plan.lane : centre;
+    const key = c => (shape.cols === 'wide' ? Math.abs(Math.abs(c - centre) - Math.max(0, centre - 1)) : Math.abs(c - anchor));
+    const cols = [];
+    for (let c = 0; c < s.cols; c++) cols.push({ c, k: key(c), t: frng() });
+    return cols.sort((a, b) => a.k - b.k || a.t - b.t).map(x => x.c);
+  }
+  function forwardPass(s, side, setup, rng, opts) {
+    const frng = Engine.makeRng(Engine.hashOf((rng() * 4294967296) >>> 0, 'forward'));
+    const layout = setup.layout, plan = setup.plan;
+    const F = Engine.forwardRow(s, side), front = Engine.frontRow(s, side), fwd = side === 'player' ? -1 : 1;
+    const shapeId = FORWARD_BY[opts.temper] || 'pickets', shape = FORWARD[shapeId];
+    const n = Math.min(shape.n, Engine.FORWARD_MAX || 3);
+    const at = (r, c) => layout.find(it => it.r === r && it.c === c);
+    const vol = layout.find(it => it.type === 'banner');
+    const fixed = [];
+    if (plan) {
+      for (const x of plan.roles || []) fixed.push([x.r, x.c]);
+      if (plan.bait) { fixed.push([plan.bait.r, plan.bait.c]); fixed.push([plan.bait.r - fwd, plan.bait.c]); }
+    }
+    const isFixed = it => fixed.some(([r, c]) => r === it.r && c === it.c);
+    const watched = it => (opts.avoid || []).some(([r, c]) => r === it.r && c === it.c);
+    const officer = t => INFO[t].mover && INFO[t].rank >= 4;
+    const eyeNear = (r, c) => (s.eyes || []).some(([er, ec]) => Math.abs(er - r) + Math.abs(ec - c) <= 1);
+    const placed = [];
+    const eligible = it => !!it && placed.indexOf(it) < 0 && INFO[it.type] && INFO[it.type].mover && !INFO[it.type].far && it.type !== 'warlord' &&
+      Engine.inZone(s, side, it.r, it.c) && !isFixed(it) && !(vol && mdist(it, vol) === 1);
+    const pref = t => { const k = shape.prefer.indexOf(t); return k < 0 ? shape.prefer.length : k; };
+    const before = volumeReach(s, side, layout);
+    for (const c of forwardCols(s, shape, plan, frng)) {
+      if (placed.length >= n) break;
+      if (!Engine.middleDeploy(s, F, c) || at(F, c) || (Engine.poolAt && Engine.poolAt(s, F, c))) continue;
+      if (vol && mdist({ r: F, c }, vol) <= 1) continue;
+      if (opts.avoid && opts.avoid.length && eyeNear(F, c)) continue;
+      const B = at(front, c);
+      let src = null;
+      if (B) { if (eligible(B)) src = B; }
+      else src = layout.filter(eligible).sort((x, y) => pref(x.type) - pref(y.type) || mdist(x, { r: F, c }) - mdist(y, { r: F, c }) || x.r - y.r || x.c - y.c)[0] || null;
+      if (!src) continue;
+      let partner = null;
+      if (pref(src.type) >= shape.prefer.length) {
+        const ps = layout.filter(it => it !== src && eligible(it) && pref(it.type) < shape.prefer.length && !(watched(it) && officer(src.type)));
+        ps.sort((x, y) => pref(x.type) - pref(y.type) || x.r - y.r || x.c - y.c);
+        partner = ps[0] || null;
+      }
+      const was = { r: src.r, c: src.c, type: src.type };
+      if (partner) [src.type, partner.type] = [partner.type, src.type];
+      src.r = F; src.c = c;
+      const after = volumeReach(s, side, layout);
+      if (Engine.forwardSquare(s, side, src) && after.d >= before.d && after.open <= before.open && forwardSafe(s, side, layout)) { placed.push(src); continue; }
+      src.r = was.r; src.c = was.c;
+      if (partner) [src.type, partner.type] = [partner.type, src.type];
+    }
+    if (placed.length) setup.forward = { shape: shapeId, squares: placed.map(it => [it.r, it.c]) };
+    return setup;
+  }
+
+  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
+    // Combat rules (docs/COMBAT.md)
+    XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh,
+    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0 };
 });

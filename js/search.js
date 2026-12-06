@@ -279,6 +279,12 @@
       const s = cur.s;
       if (cur.ply < plies && s.phase === 'battle') {
         const side = s.turn;
+        // Combat rules (docs/COMBAT.md): a side holding Coordinated turns or Exploitation ends its turn, or declines a
+        // follow-up, where the horrors would (AI.skipAction); never asked without the switch.
+        if (s.mods && s.mods[side] && (s.mods[side].coord || s.mods[side].exploit) && AI.skipAction) {
+          const sk = AI.skipAction(Engine.viewFor(s, side), { profile: play, plan: side === me ? plan : null });
+          if (sk && Engine.useAction(s, side, sk.id, sk.target)) { R.plies++; cur.ply++; return; }
+        }
         const mv = AI.chooseMove(Engine.viewFor(s, side), { rng: cur.r, profile: play, noise: false, plan: side === me ? plan : null });
         R.plies++;
         if (mv) { try { Engine.applyMove(s, mv); cur.ply++; return; } catch (e) { /* a move the world refuses ends the playout */ } }
