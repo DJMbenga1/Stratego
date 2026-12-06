@@ -213,7 +213,8 @@
             if (rel !== answer) outP.push(t2);
           }
         }
-        if (!p.revealed) fx.learn(foe, p.id, outP, 'probe');
+        // An unreadable side (the Asylum: they learn nothing from your pieces' doings) gives nothing back.
+        if (!p.revealed && !(s.mods[side] && s.mods[side].unreadable)) fx.learn(foe, p.id, outP, 'probe');
         fx.spend(side, 'probe');
         return { ids: [p.id, q.id], data: { kind: 'probe', answer } };
       },

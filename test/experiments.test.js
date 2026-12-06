@@ -280,3 +280,11 @@ test('saves: a game reloaded from JSON at any point, mid coordinated turn includ
     }
   }
 });
+
+test('probe keeps the Asylum unreadable: an unreadable prober tells the horrors nothing; probing it still tells you', () => {
+  const s = setup([['major', 4, 2], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { probe: true });
+  s.mods.player.unreadable = true;
+  assert.ok(Engine.useAction(s, 'player', 'probe', { by: 'p0', at: 'e0' }));
+  assert.ok(s.facts.player.e0 && s.facts.player.e0.length > 0, 'the Asylum still learns');
+  assert.ok(!(s.facts.enemy && s.facts.enemy.p0 && s.facts.enemy.p0.length), 'the horrors learn nothing of the prober');
+});
