@@ -168,19 +168,54 @@
     /* ---------- Probe ----------
      * Once a fight, free: a mover of the side beside a hidden piece of the other side learns how that piece's rank
      * compares with its own: above, equal or below. Both sides read the answer (the two pieces touched): the other side
-     * learns the same comparison about the prober when its piece is a mover. A trap or the Volume answers too, with
-     * one of the answers a mover of its side could still give, drawn from the rules' dice, so an answer never sets a
-     * stationary piece apart and every answer stays true (the stationary kinds are never ruled out by it). */
+     * learns the same comparison about the prober when its piece is a mover. A trap or the Volume answers too, as a
+     * mover in its place would: a mover's kind is drawn from the prober's own pencil marks for that piece (Deduce on the
+     * prober's view, weighted), so the answer says nothing the prober could not already expect, and every answer stays
+     * true: it rules out only movers, never a stationary kind. One draw of the rules' dice is made whatever the target is,
+     * so the dice never depend on its hidden kind. A piece whose kind its own side does not know (a bought horror) does
+     * not probe. */
     const CMP = ['below', 'equal', 'above'];
     const cmpOf = (r, mine) => (r > mine ? 'above' : r === mine ? 'equal' : 'below');
     function probeTargets(v, side) {
       const out = [];
       for (const p of v.pieces) {
         // A disguised piece does not probe (the comparison would tell its true rank against its face).
-        if (p.owner !== side || !p.alive || p.r < 0 || !p.type || !INFO[p.type].mover || p.mask) continue;
+        if (p.owner !== side || !p.alive || p.r < 0 || !p.type || !INFO[p.type].mover || p.mask || (p.borrowed && !p.revealed)) continue;
         for (const q of v.pieces) if (q.owner !== side && q.alive && q.r >= 0 && !q.revealed && adj(p, q)) out.push({ by: p.id, at: q.id });
       }
       return out;
+    }
+    // The pencil marks (js/deduce.js) are loaded after the rules everywhere (the page, the worker, Node), so they are
+    // looked up when a probe is made, not at install.
+    function deduceLib() {
+      if (typeof require === 'function') { try { return require('./deduce.js'); } catch (e) { /* not Node */ } }
+      const g = typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : null;
+      return (g && g.FD && g.FD.Deduce) || null;
+    }
+    /* The answer a trap or the Volume gives: that of a mover drawn from the prober's own marks for the piece (x in [0,1)).
+     * If the marks leave it no mover (the prober already knows it never moves), any answer tells nothing new: the
+     * answers some mover could give, by the side's own living counts. */
+    function stationaryAnswer(s, side, q, mine, x) {
+      const D = deduceLib();
+      let ws = null;
+      if (D && D.ofView) {
+        try {
+          const b = D.ofView(Engine.viewFor(s, side));
+          const d = b && b.pieces && b.pieces[q.id];
+          if (d && d.probs) ws = MOVERS.map(t2 => [t2, d.probs[t2] || 0]).filter(([, w]) => w > 0);
+        } catch (e) { ws = null; }
+      }
+      if (ws && ws.length) {
+        let total = 0;
+        for (const [, w] of ws) total += w;
+        let roll = x * total;
+        for (const [t2, w] of ws) { roll -= w; if (roll < 0) return cmpOf(INFO[t2].rank, mine); }
+        return cmpOf(INFO[ws[ws.length - 1][0]].rank, mine);
+      }
+      const left = t2 => (s.armies[q.owner][t2] || 0) - ((s.falls && s.falls[q.owner] && s.falls[q.owner][t2]) || 0);
+      const can = CMP.filter(a => MOVERS.some(t2 => left(t2) > 0 && cmpOf(INFO[t2].rank, mine) === a));
+      const pool = can.length ? can : CMP;
+      return pool[Math.min(pool.length - 1, Math.floor(x * pool.length))];
     }
     defineAction({
       id: 'probe', key: 'P', kind: 'free', mod: 'exp_probe',
@@ -189,20 +224,14 @@
       targets: probeTargets,
       apply(s, side, t, fx) {
         const p = Engine.byId(s, t.by), q = Engine.byId(s, t.at);
-        if (!p || !q || !p.alive || !q.alive || !adj(p, q) || q.revealed) return false;
+        if (!p || !q || !p.alive || !q.alive || !adj(p, q) || q.revealed || (p.borrowed && !p.revealed)) return false;
         const mine = INFO[p.type].rank, foe = q.owner;
-        let answer;
-        if (INFO[q.type].mover) answer = cmpOf(INFO[q.type].rank, mine);
-        else {
-          // The answers a living mover of that side could give, by its public counts.
-          const left = t2 => (s.armies[foe][t2] || 0) - ((s.falls && s.falls[foe] && s.falls[foe][t2]) || 0);
-          const can = CMP.filter(a => MOVERS.some(t2 => left(t2) > 0 && cmpOf(INFO[t2].rank, mine) === a));
-          const pool = can.length ? can : CMP;
-          answer = pool[Math.min(pool.length - 1, Math.floor(fx.rand() * pool.length))];
-        }
+        const x = fx.rand();   // always drawn, whatever the target is
+        const answer = INFO[q.type].mover ? cmpOf(INFO[q.type].rank, mine) : stationaryAnswer(s, side, q, mine, x);
         // What the prober's side learns of the target: the movers whose rank disagrees with the answer.
         const outQ = MOVERS.filter(t2 => cmpOf(INFO[t2].rank, mine) !== answer);
-        const cmp = answer === 'above' ? { at: mine + 1, high: true, ref: p.type } : answer === 'below' ? { at: mine, high: false, ref: p.type } : null;
+        // statics: the card says "or a piece that never moves" (a probe never rules a trap or the Volume out).
+        const cmp = answer === 'above' ? { at: mine + 1, high: true, ref: p.type, statics: true } : answer === 'below' ? { at: mine, high: false, ref: p.type, statics: true } : null;
         fx.learn(side, q.id, outQ, cmp ? { rule: 'probe', cmp } : 'probe');
         // What the other side learns of the prober: it is a mover, and, against a mover, the same comparison.
         const outP = TYPES.filter(t2 => !INFO[t2].mover);

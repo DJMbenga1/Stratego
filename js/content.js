@@ -3135,8 +3135,10 @@
     const c = why.cmp;
     if (c && c.at) {
       const R = c.ref && Engine.INFO[c.ref] && Engine.INFO[c.ref].mover ? Engine.INFO[c.ref].rank : null;
-      if (R != null && c.at === R + 1) return `${n}: ${c.high ? 'outranks' : 'does not outrank'} the ${short(owner, c.ref)} (${R}).`;
-      if (c.high) return `${n}: rank ${c.at} or higher.`;
+      // EXPERIMENT (docs/COMBAT_LAB.md, the Probe): c.statics, a comparison that never rules out a piece that never moves.
+      const st = c.statics ? ', or a piece that never moves' : '';
+      if (R != null && c.at === R + 1) return `${n}: ${c.high ? 'outranks' : 'does not outrank'} the ${short(owner, c.ref)} (${R})${st}.`;
+      if (c.high) return `${n}: rank ${c.at} or higher${st}.`;
       return c.at > 1 ? `${n}: rank ${c.at - 1} or lower, or a piece that never moves.` : `${n}: a piece that never moves.`;
     }
     const movers = Engine.TYPES.filter(t => Engine.INFO[t].mover);
@@ -3340,7 +3342,7 @@
       probe: (e, o) => {
         const w = CMP_WORD[e.data && e.data.answer];
         if (e.side !== o) return 'Probe: one of their soldiers felt out one of yours; each learns how its rank compares.';
-        return w ? `Probe: the hidden horror ranks ${w} your soldier.` : 'Probe: your soldier feels out the hidden horror.';
+        return w ? `Probe: if the hidden horror moves at all, it ranks ${w} your soldier.` : 'Probe: your soldier feels out the hidden horror.';
       },
       swap: (e, o) => `Tactical swap: two of ${whose(e.side, o)} soldiers trade squares.`,
       exploit: (e, o) => (e.side === o ? 'Exploitation: another soldier may step one square (D declines).' : 'Exploitation: they press on, one square.'),

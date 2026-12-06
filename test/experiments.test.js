@@ -312,3 +312,31 @@ test('pressure reads only what is public: an unreadable side\'s moved pieces may
   assert.ok(z.ids.includes('p3'), 'the Volume is in it');
   assert.ok(Engine.byId(s, 'p0').moved && z.ids.includes('p0'), 'a moved piece of an unreadable side may stand in it');
 });
+
+test('probe: a trap answers as a mover the prober could expect there, never one it knows is elsewhere; the dice move alike', () => {
+  const answers = {};
+  for (let seed = 1; seed < 120; seed++) {
+    // The horrors' only 6 stands revealed elsewhere; a 6 probes a hidden trap.
+    const s = setup([['captain', 4, 2], ['banner', 5, 5]], [['mine', 3, 2], ['captain', 0, 0], ['major', 1, 1], ['banner', 0, 5]], { probe: true });
+    Engine.byId(s, 'e1').revealed = true; Engine.byId(s, 'e1').seen = 'fight';
+    s.ruleRng = seed * 7919;
+    const ev = Engine.useAction(s, 'player', 'probe', { by: 'p0', at: 'e0' });
+    const a = ev.fired.find(f => f.rule === 'probe').data.answer;
+    answers[a] = (answers[a] || 0) + 1;
+    const d = Deduce.ofView(Engine.viewFor(s, 'player'));
+    assert.ok(d.consistent !== false, 'the marks stay consistent');
+    assert.ok(d.pieces.e0.cands.some(t => INFO[t].mover), `answer ${a} still leaves a mover possible (${d.pieces.e0.cands})`);
+  }
+  assert.ok(!answers.equal, 'never "equal": the only 6 is known to stand elsewhere');
+  // One draw of the rules' dice whatever the target: a mover and a trap leave the stream at the same place.
+  const at = target => {
+    const s = setup([['captain', 4, 2], ['banner', 5, 5]], [['mine', 3, 2], ['major', 3, 1], ['banner', 0, 5]], { probe: true });
+    s.pieces.find(p => p.id === 'p0').r = 4; s.pieces.find(p => p.id === 'p0').c = 2;
+    s.ruleRng = 12345;
+    // The major at (3,1) is beside (4,1): move the prober there for the mover case.
+    if (target === 'e1') { const p = Engine.byId(s, 'p0'); p.c = 1; }
+    assert.ok(Engine.useAction(s, 'player', 'probe', { by: 'p0', at: target }));
+    return s.ruleRng;
+  };
+  assert.equal(at('e0'), at('e1'));
+});
