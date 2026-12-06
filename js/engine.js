@@ -268,12 +268,13 @@
    * unmoved piece. */
   function maxMoves(s, side) {
     const m = s && s.mods && s.mods[side], extra = Math.max(0, copies(m, 'chain') - 1);
-    // EXPERIMENT (coord): the baseline gives two moves a turn, so the shared cap on extra moves rises by one.
-    if (m && m.exp_coord) return MAX_MOVES_A_TURN + 1 + extra;
-    if (!extra) return MAX_MOVES_A_TURN;
+    // EXPERIMENT (coord): the baseline gives two moves a turn, so the shared cap on extra moves rises by one (on top of
+    // the classic cap, Chain's alive-piece bound included).
+    const coord = m && m.exp_coord ? 1 : 0;
+    if (!extra) return MAX_MOVES_A_TURN + coord;
     let alive = 0;
     for (const p of s.pieces || []) if (p.owner === side && p.alive) alive++;
-    return MAX_MOVES_A_TURN + Math.min(extra, alive);
+    return MAX_MOVES_A_TURN + coord + Math.min(extra, alive);
   }
   // What one side can spend in a fight at most: one use a move (uses, draw-backs, steps and charges are stored up to it).
   // With no turn limit, uses share the engine's numeric storage bound.
