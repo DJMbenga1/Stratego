@@ -1910,3 +1910,43 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .master-rules .map-rule-key:hover { color: var(--brass-l); }
 .master-rules .map-rule-icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; }
 .master-rules .map-rule-icon .spr { position: static; transform: none; width: 18px; height: 18px; }
+
+/* ---------- The combat rules on the fight screen (docs/COMBAT.md) ----------
+ * The Forbidden Manuscript's square and the Shifting Shelves' passages carry their pixel marks (js/skin.js): in the
+ * middle of an empty square, in its corner under a piece. A passage about to change is drawn in blood and blinks. The
+ * piece that took the turn's first action wears a brass tick and stands a little dimmer. Pressure's pips sit in a sunk
+ * slot beside the turn. The picks of the Probe and the tactical swap use the board's usual brackets. */
+.field-mark {
+  position: absolute; left: 24%; top: 22%; width: 52%; height: 52%; z-index: 1; pointer-events: none;
+  background: var(--sk-mk-passage) 50% 50% / contain no-repeat; image-rendering: pixelated;
+}
+.field-mark.manu { background-image: var(--sk-mk-manuscript); }
+.field-mark.manu.read { background-image: var(--sk-mk-manuscript-read); }
+.field-mark.passage.warn { background-image: var(--sk-mk-passage-warn); animation: trail-blink calc(var(--tick) * 8) steps(2) infinite; }
+.cell:has(.piece) .field-mark { left: 2%; top: auto; bottom: 2%; width: 34%; height: 34%; }
+.cell .acted-mark {
+  position: absolute; left: 50%; top: 1%; width: 20px; height: 16px; margin-left: -10px; z-index: 4; pointer-events: none;
+  background: var(--sk-acted) 0 0 / 20px 16px no-repeat; image-rendering: pixelated;
+}
+.piece.acted > .spr { filter: saturate(.5) brightness(.8); }
+.press-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px 0 4px; white-space: nowrap;
+  border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
+  color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-size: 15px;
+}
+.press-chip.on { color: #ef7b72; }
+.press-chip .pip { width: 16px; height: 14px; flex: none; background: var(--sk-pip-off) 0 0 / 16px 14px no-repeat; image-rendering: pixelated; }
+.press-chip .pip.on { background-image: var(--sk-pip-on); }
+.rif-combat { margin: 12px 0 0; }
+.rif-combat h3 { margin: 0 0 4px; font-size: 20px; color: var(--p-amb); }
+.rif-combat ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.rif-combat li { display: flex; gap: 6px; align-items: flex-start; font-size: 15px; line-height: 1.3; padding: 0; background: none; }
+.rif-combat li::before { display: none; }
+.rif-combat li .rep-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.rif-combat li .rep-icon .spr { position: static; width: 18px; height: 18px; transform: none; }
+.rif-combat p { margin: 0 0 8px; font-size: 14px; }
+.rif-combat li .howto-mark { flex: none; margin-top: -4px; }
+.howto-mark { display: inline-block; width: 26px; height: 24px; vertical-align: middle; background: var(--sk-mk-passage) 0 0 / var(--sk-mk-passage-size) no-repeat; image-rendering: pixelated; }
+.howto-mark.manu { height: 28px; background-image: var(--sk-mk-manuscript); background-size: var(--sk-mk-manuscript-size); }
+.howto-mark.warn { background-image: var(--sk-mk-passage-warn); }
+@media (prefers-reduced-motion: reduce) { .field-mark.passage.warn { animation: none; } }

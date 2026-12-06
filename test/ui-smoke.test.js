@@ -504,24 +504,31 @@ test('a long quiet move starts with the existing sprite and saves the move befor
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
   try {
     const Engine = require('../js/engine.js');
-    const run = Run.newRun({ seed: 24, start: 'grandarmy' });
-    const entrance = run.map.rows[0][0];
-    entrance.kind = 'fight';
-    Run.enterNode(run, entrance.id);
-    Run.lockLineup(run);
-    Run.beginFight(run);
-    const g = run.fight.game, runner = g.pieces.find(p => p.owner === 'player' && p.type === 'runner');
-    Object.assign(runner, { r: 6, c: 0 });
-    for (const p of g.pieces.filter(p => p !== runner && p.c === 0)) {
-      const back = p.owner === 'enemy' ? [0, 1, 2] : [7, 6, 5];
-      outer: for (const r of back) for (let c = 1; c < g.cols; c++) {
-        if (Engine.pieceAt(g, r, c) || Engine.isLake(g, r, c)) continue;
-        Object.assign(p, { r, c });
-        break outer;
+    // The long move's fight. The classic rules (run.combat {}): one move a turn, so the move hands the turn over and the
+    // fast path runs; the combat rules' leg is below.
+    const longRun = combat => {
+      const run = Run.newRun(Object.assign({ seed: 24, start: 'grandarmy' }, combat ? {} : { combat: {} }));
+      const entrance = run.map.rows[0][0];
+      entrance.kind = 'fight';
+      Run.enterNode(run, entrance.id);
+      Run.lockLineup(run);
+      Run.beginFight(run);
+      const g = run.fight.game, runner = g.pieces.find(p => p.owner === 'player' && p.type === 'runner');
+      Object.assign(runner, { r: 6, c: 0 });
+      for (const p of g.pieces.filter(p => p !== runner && p.c === 0)) {
+        const back = p.owner === 'enemy' ? [0, 1, 2] : [7, 6, 5];
+        outer: for (const r of back) for (let c = 1; c < g.cols; c++) {
+          if (Engine.pieceAt(g, r, c) || Engine.isLake(g, r, c)) continue;
+          Object.assign(p, { r, c });
+          break outer;
+        }
       }
-    }
-    for (let r = 0; r < g.rows; r++) g.lakeGrid[r * g.cols] = 0;
-    assert.ok(Engine.movesFor(g, runner).some(m => m.r === 0 && m.c === 0 && !m.attack));
+      for (let r = 0; r < g.rows; r++) g.lakeGrid[r * g.cols] = 0;
+      assert.ok(Engine.movesFor(g, runner).some(m => m.r === 0 && m.c === 0 && !m.attack));
+      return { run, runner };
+    };
+    const { run, runner } = longRun(false);
+    assert.ok(!run.fight.game.mods.player.coord);
     for (const [reducedMotion, blockWorker] of [['no-preference', false], ['reduce', false], ['no-preference', true]]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion });
       const errors = [];
@@ -558,6 +565,38 @@ test('a long quiet move starts with the existing sprite and saves the move befor
       });
       assert.equal(await page.locator('#square-0-0 .piece.you').count(), 1);
       assert.match(await page.locator('#square-0-0').getAttribute('aria-label'), /your /);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+    // The combat rules (two actions a turn): the long move is saved at once and slides, and the turn stays yours, with
+    // the runner marked as having acted; End turn (F) then hands it over.
+    {
+      const C2 = longRun(true);
+      assert.ok(C2.run.fight.game.mods.player.coord);
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.addInitScript(saved => {
+        localStorage.setItem('facedown.run', JSON.stringify(saved));
+        localStorage.setItem('facedown.settings', JSON.stringify({ v: 2, anim: 'full', sound: false }));
+      }, C2.run);
+      await page.goto(GAME_URL);
+      await page.locator('[data-act="continue"]').click();
+      const kept = await page.evaluate(id => {
+        document.querySelector('#square-6-0').click();
+        document.querySelector('#square-0-0').click();
+        const arrived = document.querySelector('#square-0-0 .piece.you');
+        const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game, piece = g.pieces.find(p => p.id === id);
+        return { sliding: !!arrived?.classList.contains('slide'), r: piece.r, c: piece.c, turn: g.turn, moves: g.moves.player };
+      }, C2.runner.id);
+      assert.deepEqual(kept, { sliding: true, r: 0, c: 0, turn: 'player', moves: 0 });
+      await page.locator('#square-0-0 .acted-mark').waitFor();
+      await page.locator('[data-act="action"][data-id="endTurn"]').waitFor();
+      await page.keyboard.press('F');
+      await page.waitForFunction(() => {
+        const g = JSON.parse(localStorage.getItem('facedown.run')).fight?.game;
+        return g?.turn === 'player' && g.moves.player === 1 && g.moves.enemy >= 1;
+      });
       assert.deepEqual(errors, []);
       await page.close();
     }

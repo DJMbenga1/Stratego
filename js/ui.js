@@ -187,6 +187,8 @@
     return { sel: null, inspect: null, deploySel: null, benchSel: null, maskFor: null, maskMode: false,
       busy: false, thinking: false, flips: [], ghosts: [], clashAt: null, arrive: null,
       fresh: false, report: null, lastFight: null, summary: null, showEnd: true, outcome: null, cursor: null, kbd: false, layTrap: false,
+      // Interaction: the soldier last chosen (kept across its move and the horrors' turn), and its route, if any.
+      keepSel: null, route: null,
     };
   }
 
@@ -489,8 +491,11 @@
     Run.lockLineup(run, true);
     const view = ui.armyView;
     ui = fresh(); ui.armyView = view; preview = null;
+    // Interaction: this board's own formation from this descent first, else the last setup on a board of the same shape.
+    const sameShape = run.lastSetupShape ? run.lastSetupShape === shapeOf(f.game) : (run.lastSetupCols || 8) === f.game.cols;
+    const boardFormation = run.formations && run.formations[f.board];
     const positions = previous ? setupSquares(previous)
-      : (run.lastSetupCols || 8) === f.game.cols ? run.lastSetup : null;
+      : boardFormation ? Object.assign({}, boardFormation) : sameShape && run.lastSetup ? Object.assign({}, run.lastSetup) : null;
     if (replacement && positions?.[replacement.out]) positions[replacement.in] = positions[replacement.out];
     const kept = previous !== f.game && restoreSetup(positions);
     if (previous && previous !== f.game) {
@@ -584,12 +589,56 @@
    * its square if it can; the rest keep the squares the shuffle gave them, or take the first free ones. */
   function rememberSetup() {
     const g = game();
-    if (!g || run.mode !== 'run') return;
-    run.lastSetup = setupSquares(g);
-    run.lastSetupCols = g.cols;
+    if (!g) return;
+    if (run.mode === 'run') {
+      run.lastSetup = setupSquares(g);
+      run.lastSetupCols = g.cols;
+      run.lastSetupShape = shapeOf(g);
+      (run.formations = run.formations || {})[boardKey(g)] = setupSquares(g);
+    }
+    // Interaction: the expedition's formation on this board, kept between descents (by unit and by kind).
+    const all = store.get('facedown.formations', {}) || {}, exp = formationKey();
+    all[exp] = Object.assign({}, all[exp], { [boardKey(g)]: g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0).map(p => ({ u: p.unit || null, t: p.type, r: p.r, c: p.c })) });
+    store.set('facedown.formations', all);
   }
   const setupSquares = g => Object.fromEntries(g.pieces.filter(p => p.owner === 'player' && p.unit).map(p => [p.unit, [p.r, p.c]]));
-  function restoreSetup(last) {
+  /* Faster placement (Interaction). A formation is remembered for each expedition on each board id (facedown.formations,
+   * and run.formations within a descent), not by the board's width alone. Arrange opens with this board's formation from
+   * this descent, else the last setup on a board of the same shape. Use last formation (Y) puts your pieces back on
+   * this board's remembered squares, by unit, then by kind, with any new piece on the free squares; Quick start (Q)
+   * does that and begins the fight. Clicking one placed piece and then another swaps them (deployClick). */
+  const formationKey = () => run.mode === 'run' ? run.startId || 'grandarmy' : 'quick';
+  const shapeOf = g => `${g.rows}x${g.cols}x${g.deployRows}`;
+  const boardKey = g => (run.fight && run.fight.board) || run.presetId || shapeOf(g);
+  function formationOf(g) {
+    const all = store.get('facedown.formations', {}) || {}, list = all[formationKey()] && all[formationKey()][boardKey(g)];
+    return Array.isArray(list) && list.length ? list : null;
+  }
+  // Where the formation puts each piece now on the board ({ piece id: [r, c] }): by unit, then by kind.
+  function formationPlan(g, list) {
+    const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0), want = {}, taken = new Set();
+    for (const p of mine) { const e = p.unit && list.find(x => x.u === p.unit); if (e) { want[p.id] = [e.r, e.c]; taken.add(e); } }
+    for (const p of mine) {
+      if (want[p.id]) continue;
+      const e = list.find(x => !taken.has(x) && x.t === p.type);
+      if (e) { want[p.id] = [e.r, e.c]; taken.add(e); }
+    }
+    return want;
+  }
+  // Whether the board already stands as the formation would put it (a square holding a piece of the same kind will do).
+  function formationShown(g, list) {
+    return Object.entries(formationPlan(g, list)).every(([id, [r, c]]) => { const p = byId(id), q = Engine.pieceAt(g, r, c); return !!q && q.owner === 'player' && q.type === p.type; });
+  }
+  function applyFormation(list) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'deploy' || !list) return false;
+    const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0), want = formationPlan(g, list);
+    const masks = new Map(mine.filter(p => p.mask && p.unit).map(p => [p.unit, p.mask]));
+    const done = restoreSetup(want, p => p.id);
+    for (const p of g.pieces) if (p.owner === 'player' && p.unit && masks.has(p.unit)) Engine.setMask(g, p.id, masks.get(p.unit));
+    return done;
+  }
+  function restoreSetup(last, keyOf = p => p.unit) {
     const g = run.fight && run.fight.game;
     if (!g || !last || g.phase !== 'deploy') return false;
     const mine = g.pieces.filter(p => p.owner === 'player');
@@ -602,7 +651,7 @@
     let kept = 0;
     // The remembered position may predate a mutation. Reserve the compulsory front-row squares first.
     for (const p of jointed) {
-      const sq = last[p.unit];
+      const sq = last[keyOf(p)];
       if (sq && sq[0] === front && ok(...sq) && !taken.has(sq.join())) { take(p, sq); kept++; }
     }
     for (const p of jointed) {
@@ -613,10 +662,10 @@
     }
     for (const p of mine) {
       if (at.has(p)) continue;
-      const sq = last[p.unit];
+      const sq = last[keyOf(p)];
       if (sq && ok(...sq) && !taken.has(sq.join())) { take(p, sq); kept++; }
     }
-    const forward = g.mods.player.forwardTraps ? mine.filter(p => p.type === 'mine' && last[p.unit] && Engine.middleDeploy(g, ...last[p.unit])) : [];
+    const forward = g.mods.player.forwardTraps ? mine.filter(p => p.type === 'mine' && last[keyOf(p)] && Engine.middleDeploy(g, ...last[keyOf(p)])) : [];
     if (!kept && !forward.length) return false;
     const left = free.filter(sq => !taken.has(sq.join()));
     for (const p of mine) {
@@ -626,7 +675,7 @@
     }
     Engine.placeArmy(g, 'player', mine.map(p => ({ type: p.type, r: at.get(p)[0], c: at.get(p)[1], unit: p.unit, quirks: p.quirks.slice(), admitted: p.admitted })));
     for (const trap of forward) {
-      const [r, c] = last[trap.unit], [fromR, fromC] = at.get(trap);
+      const [r, c] = last[keyOf(trap)], [fromR, fromC] = at.get(trap);
       if (Engine.swapInZone(g, 'player', { r: fromR, c: fromC }, { r, c })) kept++;
     }
     return kept > 0;
@@ -686,6 +735,8 @@
     // Engineer's Kit works on squares, shelving and water among them.
     if (ui.fortifyMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return fortifyClick(r, c);
     if (ui.sigMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return sigClick(r, c);
+    // Combat rules: Probe and the tactical swap pick their pieces on the board.
+    if (ui.pairMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return pairClick(r, c);
     if (ui.layMode && g.phase === 'deploy') return layClick(r, c);
     const selected = ui.sel && byId(ui.sel);
     if (Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c) &&
@@ -720,20 +771,24 @@
     }
     // One click: an empty square only one of your pieces can step to moves that piece there (never an attack).
     if (!p && !ui.sel) { const mv = onlyMove(g, r, c); if (mv) return playerMove(mv); }
+    // Interaction: an empty square your chosen soldier cannot reach now sets its route.
+    if (!p && ui.sel && setRoute(byId(ui.sel), r, c)) return render(false);
     if (p && p.owner === 'player') {
       ui.inspect = p.id;
       const can = Engine.movesFor(g, p).length > 0;
       ui.sel = ui.sel === p.id ? null : can ? p.id : null;
+      // Kept selection: a soldier that cannot move now is only looked at; one parked for your next turn stays kept.
+      ui.keepSel = can ? ui.sel : ui.keepSel === p.id ? p.id : null;
       if (ui.sel) SND.play('tick');
     } else if (p) ui.inspect = p.id;
-    else ui.sel = null;
+    else { ui.sel = null; ui.keepSel = null; }
     renderBattleSelection();
   }
 
   // The one-click move a square would make now (your turn, nothing chosen, an empty square only one piece reaches).
   function quickMoveAt(r, c) {
     const g = game();
-    if (!g || ui.lastFight || ui.sel || ui.busy || g.phase !== 'battle' || g.turn !== 'player' || ui.prodMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.woke) return null;
+    if (!g || ui.lastFight || ui.sel || ui.busy || g.phase !== 'battle' || g.turn !== 'player' || ui.prodMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.pairMode || ui.woke) return null;
     if (Engine.pieceAt(g, r, c) || Engine.isLake(g, r, c)) return null;
     return onlyMove(g, r, c);
   }
@@ -756,6 +811,224 @@
       if (lay) return lay;
     }
     return moves.find(m => !m.layTrap && matches(m));
+  }
+
+  /* ---------- Interaction: kept selection, routes, contextual actions, target marks, callouts ----------
+   * Everything here reads your own pieces and Engine.viewFor(g, 'player') (with Deduce on it), never a hidden kind.
+   *
+   * Kept selection: the soldier you chose (ui.keepSel) stays chosen after it moves and through the horrors' turn. It is
+   * parked, with nothing lit, while it may not act now (their turn, a clash, a master's banner, the turn's other
+   * action under two actions a turn, an extra move locked to another piece); an armed extra move's lock picks its own
+   * piece first. It clears when it falls, stops being yours, or can no longer be chosen. */
+  const anyPick = () => !!(ui.prodMode || ui.surveyMode || ui.dispatchMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.fortifyMode || ui.pairMode);
+  function choose(id) { ui.sel = id; ui.keepSel = id; }
+  function settleSel() {
+    const g = game();
+    if (!g || g.phase !== 'battle' || ui.lastFight) { ui.sel = null; if (!g || g.phase === 'over' || ui.lastFight) ui.keepSel = null; return; }
+    // Parked: no move marks are drawn while the board is not yours to move on.
+    if (g.turn !== 'player' || ui.busy || ui.woke || ui.scene) { ui.sel = null; return; }
+    if (anyPick()) { ui.sel = null; return; }
+    const ex = g.extra && g.extra.player;
+    if (ex && ex.armed && ex.lock && ex.lock.only) {
+      const kp = byId(ex.lock.only);
+      if (kp && kp.alive && kp.owner === 'player' && Engine.movesFor(g, kp).length) { ui.sel = kp.id; return; }
+    }
+    const k = ui.keepSel && byId(ui.keepSel);
+    if (!k || !k.alive || k.owner !== 'player' || k.r < 0) { ui.keepSel = null; ui.sel = null; return; }
+    if (Engine.movesFor(g, k).length) { ui.sel = k.id; return; }
+    ui.sel = null;
+    // The turn's own rules hold it back for now (it took this turn's other action, an extra move is locked): it waits
+    // for your next turn. Anything else that leaves it no move (boxed in, frozen, held) lets it go.
+    const left = turnLeft(g);
+    if (!((left && left.not.indexOf(k.id) >= 0) || (ex && ex.armed))) ui.keepSel = null;
+  }
+
+  /* Routes: an empty square your chosen soldier cannot reach now sets a route, the shortest path over empty open
+   * squares (your view: any piece blocks, so a route never passes a hidden kind). Follow route (R) takes one step
+   * along it, one square, only when you press it; it never attacks and never plays your turn by itself. It stops when
+   * anything changes round it (routeWatch). The turn's other business (another soldier's move, End turn) leaves it be. */
+  const ROUTE_KEY = 'R';
+  function routePath(g, p, r, c) {
+    if (!g || !p || g.phase !== 'battle') return null;
+    const v = Engine.viewFor(g, 'player');
+    const open = (rr, cc) => Engine.inBounds(v, rr, cc) && !Engine.isLake(v, rr, cc) && !Engine.pieceAt(v, rr, cc) && !(Engine.poolAt && Engine.poolAt(v, rr, cc));
+    if (!open(r, c) || (p.r === r && p.c === c)) return null;
+    const key = (rr, cc) => rr * v.cols + cc, from = new Map([[key(p.r, p.c), null]]), queue = [[p.r, p.c]];
+    while (queue.length) {
+      const [qr, qc] = queue.shift();
+      if (qr === r && qc === c) break;
+      for (const [dr, dc] of Engine.DIRS) {
+        const nr = qr + dr, nc = qc + dc, k = key(nr, nc);
+        if (from.has(k) || !open(nr, nc)) continue;
+        from.set(k, [qr, qc]);
+        queue.push([nr, nc]);
+      }
+    }
+    if (!from.has(key(r, c))) return null;
+    const path = [];
+    for (let at = [r, c]; at && !(at[0] === p.r && at[1] === p.c); at = from.get(key(at[0], at[1]))) path.unshift(at);
+    return path.length >= 2 ? path : null;
+  }
+  // What the route watches: the horrors beside it, whether it may attack, the actions naming it, an extra move, what
+  // each hidden horror can be (Deduce on your view), and the battlefield's marked squares.
+  const adjFoes = (g, p) => Engine.DIRS.map(([dr, dc]) => Engine.inBounds(g, p.r + dr, p.c + dc) && Engine.pieceAt(g, p.r + dr, p.c + dc)).filter(q => q && q.owner !== 'player').map(q => q.id);
+  const fieldSig = g => JSON.stringify(Object.entries(fieldMarks(g)).map(([k, m]) => k + ':' + m.cls.replace(' warn', '')).sort());
+  function candMap(g) {
+    const v = Engine.viewFor(g, 'player'), b = Deduce.ofView(v), out = {};
+    for (const p of v.pieces) if (p.owner !== 'player' && p.alive && b.pieces[p.id] && !b.pieces[p.id].known) out[p.id] = b.pieces[p.id].cands.slice();
+    return out;
+  }
+  function routeLook(g, p) {
+    const mine = g.turn === 'player' && !ui.busy ? Engine.movesFor(g, p) : null;
+    return { foes: adjFoes(g, p), attack: mine && mine.length ? mine.some(m => m.attack) : null, acts: mine && mine.length ? ctxIds(g, p, false) : null,
+      extra: !!(g.extra && g.extra.player && g.extra.player.armed), field: fieldSig(g) };
+  }
+  function setRoute(p, r, c) {
+    const g = game(), path = p && routePath(g, p, r, c);
+    if (!path) return false;
+    const look = routeLook(g, p);
+    ui.route = { id: p.id, path, at: [p.r, p.c], foes: look.foes, attack: !!look.attack, acts: look.acts || [], extra: look.extra, field: look.field, cands: candMap(g) };
+    SND.play('tick');
+    return true;
+  }
+  // The next step: the route's next square, if it is a quiet move your soldier may make now.
+  function routeNext() {
+    const g = game(), rt = ui.route, p = rt && byId(rt.id);
+    if (!rt || !p || !p.alive || !g || g.phase !== 'battle' || g.turn !== 'player' || ui.busy || ui.woke || ui.lastFight) return null;
+    const [r, c] = rt.path[0];
+    return moveAt(Engine.movesFor(g, p), r, c, true) || null;
+  }
+  function routeStep() {
+    const rt = ui.route, mv = routeNext();
+    if (!rt || !mv) return render(false);
+    rt.path = rt.path.slice(1);
+    rt.at = [mv.r, mv.c];
+    rt.stepping = true;
+    choose(rt.id);
+    playerMove(mv);
+  }
+  /* After every event (yours or theirs), before it is told: whether the route stops, and why (a short line for the
+   * report, or '' when it stops for a reason you made: you moved the piece yourself, it arrived). */
+  function routeWatch(ev, before) {
+    const rt = ui.route, g = game();
+    if (!rt || !g) return null;
+    const stepped = rt.stepping;
+    rt.stepping = false;
+    const p = byId(rt.id), stop = why => { ui.route = null; return why; };
+    if (!p || !p.alive || p.owner !== 'player' || g.phase !== 'battle') return stop('');
+    if (p.r !== rt.at[0] || p.c !== rt.at[1]) return stop('');   // moved by any other command, or swapped
+    if (stepped && !rt.path.length) return stop('');               // it has arrived
+    const name = nm('player', p.type);
+    if (ev.woke) return stop(`Your ${name}’s route stops: the master wakes.`);
+    if (g.pieces.some(q => q.revealed && !before.revealed.has(q.id))) return stop(`Your ${name}’s route stops: a piece is revealed.`);
+    const look = routeLook(g, p);
+    if (look.foes.some(id => rt.foes.indexOf(id) < 0)) return stop(`Your ${name}’s route stops: a horror stands beside it.`);
+    rt.foes = look.foes;
+    if (look.extra && !rt.extra) return stop(`Your ${name}’s route stops: a move is offered.`);
+    rt.extra = look.extra;
+    if (look.attack && !rt.attack) return stop(`Your ${name}’s route stops: it can attack.`);
+    if (look.acts && look.acts.some(id => rt.acts.indexOf(id) < 0)) return stop(`Your ${name}’s route stops: it has a new action.`);
+    if (look.field !== rt.field) return stop(`Your ${name}’s route stops: the field changes.`);
+    const cands = candMap(g);
+    if (Object.keys(cands).some(id => rt.cands[id] && cands[id].length < rt.cands[id].length)) return stop(`Your ${name}’s route stops: something new is known.`);
+    rt.cands = cands;
+    // The way ahead: still open squares, on your view.
+    const v = Engine.viewFor(g, 'player');
+    if (rt.path.some(([r, c]) => Engine.isLake(v, r, c) || Engine.pieceAt(v, r, c) || (Engine.poolAt && Engine.poolAt(v, r, c)))) return stop(`Your ${name}’s route stops: the way is blocked.`);
+    return null;
+  }
+  // The route's squares on the board: 'r,c' -> 'dot' | 'end'.
+  function routeCells() {
+    const rt = ui.route, out = {};
+    if (!rt || ui.lastFight) return out;
+    rt.path.forEach(([r, c], i) => { out[r + ',' + c] = i === rt.path.length - 1 ? 'end' : 'dot'; });
+    return out;
+  }
+
+  /* Contextual actions: under the chosen soldier, the actions it may take now (Engine.ACTIONS, Engine.canAction, a
+   * target that names it, on your view), each with its key, its uses or price, and whether it is free or takes the
+   * turn (one of the turn's two actions). Each is the same button as the action's own, with the soldier chosen. */
+  const CTX_SKIP = ['rite', 'endTurn', 'decline', 'stay', 'standDown', 'forward', 'steel', 'raise', 'redCatalogue', 'buyoff', 'dispatch', 'overhaul'];
+  const namesPiece = (t, id) => t === id || (!!t && typeof t === 'object' && ['by', 'a', 'b', 'id'].some(k => t[k] === id));
+  // strict: what may be done now (Engine.canAction, the two actions' own check); else what it could do this fight, which
+  // the route watches without the turn's coming and going.
+  function ctxIds(g, p, strict = true) {
+    if (!g || !p || g.phase !== 'battle' || p.owner !== 'player') return [];
+    const v = Engine.viewFor(g, 'player'), out = [];
+    for (const A of Object.values(Engine.ACTIONS)) {
+      if (A.kind === 'deploy' || CTX_SKIP.indexOf(A.id) >= 0 || !Engine.actionHeld(g, 'player', A.id)) continue;
+      if (strict && !Engine.canAction(g, 'player', A.id)) continue;
+      if (!strict && !A.canUse(v, 'player')) continue;
+      let ts = A.targets(v, 'player').filter(t => namesPiece(t, p.id));
+      if (strict && A.kind === 'turn' && Engine.coordAllowsAction && g.mods.player.coord) ts = ts.filter(t => Engine.coordAllowsAction(v, 'player', A, t));
+      if (ts.length) out.push(A.id);
+    }
+    return out;
+  }
+  const CTX_ACT = id => PAIR_ACTS.indexOf(id) >= 0 ? 'pair' : SIGS.indexOf(id) >= 0 ? 'sig' : ['prod', 'survey', 'fortify', 'trade', 'sleight'].indexOf(id) >= 0 ? id : null;
+  function ctxPanel() {
+    const g = game(), p = ui.sel && byId(ui.sel);
+    if (!g || !p || g.phase !== 'battle' || g.turn !== 'player' || ui.busy || ui.woke || ui.lastFight || anyPick() || inLineup()) return '';
+    const ids = ctxIds(g, p).filter(CTX_ACT);
+    if (!ids.length) return '';
+    const coord = !!(g.mods.player && g.mods.player.coord);
+    const buttons = ids.map(id => {
+      const A = Engine.ACTIONS[id], key = (ui.actKeys && ui.actKeys[id]) || A.key, name = C.RULE_NAMES[id] || id;
+      const left = A.uses ? Engine.usesLeft(g, 'player', id) : null;
+      const cost = run.mode === 'run' && id === 'seize' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : '';
+      const takes = A.kind === 'turn' ? (coord ? 'action' : 'turn') : 'free';
+      const say = `${name}${left != null && left !== Infinity ? `, ${left} ${left === 1 ? 'use' : 'uses'} left` : ''}${cost ? `, costs ${cost}` : ''}, ${takes === 'free' ? 'free' : takes === 'action' ? 'takes one of your two actions' : 'takes the turn'}`;
+      return `<button type="button" class="ctx-act" data-act="${CTX_ACT(id)}" data-id="${esc(id)}" data-k="${esc(key)}" aria-label="${esc(say)}" title="${esc(say)}">${spr(C.RULE_ICON[id] || 'i_star', '', '')}`
+        + `${left != null && left !== Infinity ? `<span class="ctx-n">${left}</span>` : ''}${cost ? `<span class="ctx-n cost">−${esc(cost.split(' ')[0])}</span>` : ''}<span class="ctx-t ${takes}">${takes === 'free' ? 'free' : takes === 'action' ? 'act' : 'turn'}</span></button>`;
+    }).join('');
+    const edge = p.c === 0 ? ' l' : p.c === g.cols - 1 ? ' r' : '';
+    return `<div class="ctx-acts${edge}" role="group" aria-label="${esc(`What your ${nm('player', p.type)} can do`)}" style="--r:${p.r};--c:${p.c}">${buttons}</div>`;
+  }
+
+  /* Target marks (Deduction help on): on each horror the chosen soldier can attack, the bracket says how the attack
+   * stands on your odds (favourable, uncertain, dangerous: oddsBadge's thresholds) and a pip says what you know of it
+   * (known, or partly deduced: fewer kinds than any hidden horror could be). Your view only: Deduce.ofView, and
+   * Deduce.attackOdds with Engine.fightOpts. */
+  function targetMark(sel, q, pb) {
+    const o = Deduce.attackOdds(sel.type, Deduce.distOf(pb, q), oddsOpts(sel, q));
+    const out = o.win >= 0.6 ? 'good' : o.win >= 0.35 ? 'warn' : 'bad';
+    const b = pb.pieces[q.id], pool = TYPES.filter(t => (pb.remaining[t] || 0) > 0).length;
+    const known = (q.revealed && !(b && b.doubted)) || !!(b && (b.known || b.cands.length === 1));
+    const part = !known && !!b && b.cands.length < pool;
+    return { out, know: known ? 'known' : part ? 'part' : '' };
+  }
+  const MARK_WORD = { good: 'favourable attack', warn: 'uncertain attack', bad: 'dangerous attack', known: 'known', part: 'partly deduced' };
+
+  /* Callouts (Deduction help on): when what a hidden horror can be narrows (the marks before and after a move, never
+   * the move's own kind), a short line beside it, fading on its own; it never takes a click. */
+  const kindWord1 = t => INFO[t].mover ? String(INFO[t].rank) : t === 'mine' ? 'a trap' : t === 'banner' ? 'the book' : t;
+  const orList = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' or ' + xs[xs.length - 1] : xs[0];
+  function calloutText(was, now) {
+    if (now.length === 1) return INFO[now[0]].mover ? `It is a ${INFO[now[0]].rank}` : `It is ${kindWord1(now[0])}`;
+    if (now.length <= 3) return orList(now.slice().sort((a, b) => rankKey(b) - rankKey(a)).map(kindWord1));
+    return 'Not ' + orList(was.filter(t => now.indexOf(t) < 0).sort((a, b) => rankKey(b) - rankKey(a)).map(kindWord1));
+  }
+  function showCallouts(before) {
+    if (!before || !before.cands || deduceMode() === 'off' || ui.lastFight) return;
+    const g = game(), housing = $('.housing');
+    if (!g || !housing || g.phase !== 'battle') return;
+    const now = candMap(g);
+    for (const id of Object.keys(now)) {
+      const was = before.cands[id];
+      if (!was || now[id].length >= was.length) continue;
+      const q = byId(id);
+      if (!q || !q.alive) continue;
+      const el = document.createElement('span');
+      el.className = 'callout' + (q.r === 0 ? ' below' : '');
+      el.dataset.id = id;
+      el.style.setProperty('--r', q.r);
+      el.style.setProperty('--c', q.c);
+      el.setAttribute('aria-hidden', 'true');
+      el.textContent = calloutText(was, now[id]);
+      housing.querySelector(`.callout[data-id="${CSS.escape(id)}"]`)?.remove();
+      housing.append(el);
+      setTimeout(() => el.remove(), 2600);
+    }
   }
 
   /* Vengeance's avengers on the turn it is live for you (none once one has moved or an extra move is pending). */
@@ -953,6 +1226,104 @@
     return { lit, sq };
   }
 
+  /* ---------- Combat rules (docs/COMBAT.md): Probe (O) and the tactical swap (C) ----------
+   * Each picks a pair on the board, read from your own view. Probe: one of your soldiers, then a lit hidden horror
+   * beside it; or the horror first, probed at once when one soldier stands beside it. The swap: two of your soldiers
+   * side by side, either one first. Escape, a right-click or a square outside the pair cancels. */
+  const PAIR_ACTS = ['probe', 'swap'];
+  function pairTargets(id) {
+    const g = game();
+    if (!g || PAIR_ACTS.indexOf(id) < 0 || !Engine.canAction(g, 'player', id)) return [];
+    const A = Engine.ACTIONS[id], v = Engine.viewFor(g, 'player');
+    // Two actions a turn: a swap never uses the piece that has already acted (the engine's own check, on your view).
+    return A.targets(v, 'player').filter(t => !Engine.coordAllowsAction || Engine.coordAllowsAction(v, 'player', A, t));
+  }
+  // Every order a pair may be picked in: [first, second, target].
+  const pairList = id => pairTargets(id).flatMap(t => id === 'probe' ? [[t.by, t.at, t], [t.at, t.by, t]] : [[t.a, t.b, t], [t.b, t.a, t]]);
+  const pairSide = id => (byId(id) || {}).owner === 'player' ? 'can-gaze' : 'can-attack';
+  function pairOpen(id) {
+    const was = ui.pairMode === id;
+    ui.sigMode = null; ui.sigBy = null; ui.prodMode = false; ui.prodBy = null; ui.sleightMode = false; ui.sleightFirst = null; ui.tradeMode = false;
+    ui.surveyMode = false; ui.dispatchMode = false; ui.fortifyMode = false; ui.fortifyBy = null;
+    ui.pairMode = was ? null : id; ui.pairBy = null;
+    if (ui.pairMode) {
+      const mine = [...new Set(pairList(id).map(x => x[0]))].filter(x => (byId(x) || {}).owner === 'player');
+      // The soldier already chosen is the one that acts; a probe with one soldier able to probe starts from it.
+      if (ui.sel && mine.indexOf(ui.sel) >= 0) ui.pairBy = ui.sel;
+      else if (id === 'probe' && mine.length === 1) ui.pairBy = mine[0];
+    }
+    ui.sel = null;
+    if (ui.pairMode) SND.play('select');
+    render();
+  }
+  function pairClick(r, c) {
+    const id = ui.pairMode, p = Engine.pieceAt(game(), r, c), P = pairList(id);
+    const close = () => { ui.pairMode = null; ui.pairBy = null; return render(); };
+    if (!P.length || !p) return close();
+    const hit = ui.pairBy && P.find(x => x[0] === ui.pairBy && x[1] === p.id);
+    if (hit) return pairUse(id, hit[2]);
+    const from = P.filter(x => x[0] === p.id);
+    if (!from.length) return close();
+    // A first pick of a horror with one soldier beside it probes at once (a probe is once a fight: never after another pick).
+    if (id === 'probe' && !ui.pairBy && p.owner !== 'player' && from.length === 1) return pairUse(id, from[0][2]);
+    ui.pairBy = ui.pairBy === p.id ? null : p.id; ui.inspect = p.id;
+    SND.play('tick');
+    return render();
+  }
+  function pairUse(id, t) {
+    ui.pairMode = null; ui.pairBy = null;
+    return sigUse(id, t);
+  }
+  // What the board lights for the pick: the first pieces of the pairs, then the chosen one ringed and its partners lit.
+  function pairLight() {
+    const P = pairList(ui.pairMode), lit = {};
+    if (!P.length) return null;
+    if (!ui.pairBy) for (const x of P) lit[x[0]] = pairSide(x[0]);
+    else { lit[ui.pairBy] = 'cursor'; for (const x of P) if (x[0] === ui.pairBy) lit[x[1]] = pairSide(x[1]); }
+    return lit;
+  }
+  function pairPrompt(id) {
+    if (ui.pairMode !== id) return '';
+    const by = ui.pairBy && byId(ui.pairBy);
+    if (id === 'probe') return !by ? 'Choose the soldier that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that probes it.';
+    return by ? 'Choose the soldier beside it to trade squares with.' : 'Choose one of two soldiers side by side.';
+  }
+  /* Two actions a turn, from your own view (the turn's actions are public): what is left of your turn once its first
+   * action is taken ({ not: ids that acted, attack: whether the second may attack }), or null. An armed extra move
+   * (Forward!'s second, a follow-up) is its own business and says so itself. */
+  function turnLeft(g, v) {
+    if (!g || g.phase !== 'battle' || g.turn !== 'player' || !Engine.coordLimit || !(g.mods.player && g.mods.player.coord)) return null;
+    v = v || Engine.viewFor(g, 'player');
+    const ex = v.extra && v.extra.player;
+    return ex && ex.armed ? null : Engine.coordLimit(v, 'player');
+  }
+  /* The battlefield's marked squares, from your own view (both are public): the Forbidden Manuscript, and the Shifting
+   * Shelves' passages, in blood the round before they change. 'r,c' -> { cls, label, title }. */
+  function fieldMarks(g) {
+    const out = {};
+    if (!g || g.phase === 'deploy' || !(g.mods.enemy && (g.mods.enemy.manuscript || g.mods.enemy.shelves))) return out;
+    const m = (Engine.viewFor(g, 'player').memo || {}).enemy || {}, M = m.manuscript, S = m.shelves;
+    if (S && Array.isArray(S.cells)) {
+      const warn = g.phase === 'battle' && g.turnCount >= S.next - 1;
+      for (const x of S.cells) if (!x.gone) out[x.r + ',' + x.c] = { cls: 'passage' + (warn ? ' warn' : ''),
+        label: `a passage of the Shifting Shelves${warn ? ', changing next round' : ''}`,
+        title: warn ? 'The Shifting Shelves: this passage changes as the next round begins.' : `The Shifting Shelves: this passage changes as round ${S.next} begins.` };
+    }
+    if (M) out[M.r + ',' + M.c] = { cls: 'manu' + (M.by ? ' read' : ''), label: M.by ? 'the Forbidden Manuscript, read' : 'the Forbidden Manuscript',
+      title: M.by ? 'The Forbidden Manuscript: read.' : 'The Forbidden Manuscript: the first soldier to end a move here reads it.' };
+    return out;
+  }
+  // Pressure's public count beside the turn, once a round has gone by with nothing lost, nothing shown and no ground gained.
+  function pressureChip(g) {
+    if (!g || g.phase !== 'battle' || !(g.mods.enemy && g.mods.enemy.pressure)) return '';
+    const P = ((Engine.viewFor(g, 'player').memo || {}).enemy || {}).pressure;
+    if (!P || (!P.quiet && !P.stage)) return '';
+    const st = Math.max(0, Math.min(4, P.stage | 0)), q = P.quiet | 0, T = Engine.PRESSURE || { warn: 4, wide: 6, narrow: 9, show: 12 };
+    const next = st >= 4 ? '' : ` At ${[T.warn, T.wide, T.narrow, T.show][st]}: ${['a warning', 'each side learns a group of four that holds the other’s book', 'the groups narrow to two', 'both books are shown'][st]}.`;
+    const say = `Pressure: ${q} quiet round${q === 1 ? '' : 's'}.${next}`;
+    return `<span class="press-chip${st ? ' on' : ''}" role="img" aria-label="${esc(say)}" title="${esc(say)}">Quiet ${q}${[1, 2, 3, 4].map(n => `<span class="pip${n <= st ? ' on' : ''}"></span>`).join('')}</span>`;
+  }
+
   function playerMove(mv) {
     const g = game();
     const me = byId(mv.pieceId);
@@ -965,14 +1336,11 @@
     const ev = Run.playerMove(run, mv);
     ui.sel = null; ui.foeMove = null;
     if (mv.layTrap) ui.layTrap = false;
-    // A second move armed for one piece (Vengeance's avenger), or free for the same piece (Forced March): it stays
-    // picked, so the next click is its move.
-    const ex = g.phase === 'battle' && g.turn === 'player' && g.extra && g.extra.player;
-    if (ex && ex.armed) {
-      const keep = ex.lock && ex.lock.only ? ex.lock.only : ex.lock == null && ex.src === 'forward' ? mv.pieceId : null;
-      const kp = keep && byId(keep);
-      if (kp && kp.alive && Engine.movesFor(g, kp).length) ui.sel = keep;
-    }
+    // Kept selection: the soldier that moved stays chosen while it stands and is yours. As the move is told
+    // (settleSel), a second move armed for one piece (Vengeance's avenger) picks that piece, one free for the same
+    // piece (Forced March) keeps it lit, and one locked to another piece parks it.
+    if (mv.pieceId) { const mp = byId(mv.pieceId); ui.keepSel = mp && mp.alive && mp.owner === 'player' ? mp.id : null; }
+    // A route is followed only by its own step (R): any other move of its soldier ends it (routeWatch).
     // Forward!'s first move does not end the turn: the turn is still yours.
     if (g.phase === 'battle' && g.turn === 'enemy') ui.busy = true;
     handleEvent(ev, before, note);
@@ -1104,7 +1472,11 @@
 
   function snapshot() {
     const g = game();
-    return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)) };
+    // turn: whose turn it was, and which of theirs (a turn's later actions add to its report, its trails stay drawn).
+    return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)),
+      turn: g.phase === 'battle' ? `${g.turn}:${(g.moves && g.moves[g.turn]) || 0}:${g.turnCount || 0}` : null,
+      // Interaction: what each hidden horror could be before the event (your view), for the callouts.
+      cands: g.phase === 'battle' && deduceMode() !== 'off' ? candMap(g) : null };
   }
 
   /* ---------- The one-line report (docs/ROGUELIKE.md 3.9) ----------
@@ -1114,9 +1486,14 @@
    * beside the board. There is no history: what a firing taught stays on the pieces' cards. The report is saved
    * on run.fight.report, so a reload shows it. */
   const line = (text, kind, cls, extra) => Object.assign({ text, kind: kind || 'other', cls: cls || '' }, extra || {});
-  function setReport(items, head) {
-    items = C.orderReport((items || []).filter(it => it && it.text));
-    ui.report = { items, cls: items.length ? items[0].cls : '', head: head || 'This move' };
+  function setReport(items, head, turn) {
+    items = (items || []).filter(it => it && it.text);
+    // A turn of two actions (or a move and its follow-up) keeps the turn's earlier lines after the newest.
+    const chained = !!(turn && ui.report && ui.report.turn === turn && ui.report.items && ui.report.items.length);
+    if (chained) items = items.concat(ui.report.items);
+    items = C.orderReport(items);
+    ui.report = { items, cls: items.length ? items[0].cls : '', head: head || (chained ? 'This turn' : 'This move') };
+    if (turn) ui.report.turn = turn;
     if (run && run.fight) run.fight.report = ui.report;
     if (tipFrom && tipFrom.key === 'report' && tipFrom.src !== 'hover') hideTip();
   }
@@ -1198,8 +1575,16 @@
       ui.slide = { id: mover.id, r: mover.r, c: mover.c, dr, dc, duration, start: null };
       ui.arrive = null;
     }
-    // The horrors' last move stays drawn on the board (a trail from where it started) until you move.
-    if (ev.side === 'enemy' && ev.from && ev.to && !ev.action) ui.foeMove = { from: ev.from, to: ev.to };
+    // The horrors' last move stays drawn on the board (a trail from where it started) until you move; under two actions
+    // a turn, every move of their turn.
+    // Their tactical swap, made in plain view, is drawn as the two steps it is.
+    const swapped = ev.side === 'enemy' && ev.action === 'swap' ? (Engine.firedFor(ev, 'player').find(e => e.rule === 'swap') || {}).ids || [] : [];
+    const steps = ev.side === 'enemy' && ev.from && ev.to && !ev.action ? [{ from: ev.from, to: ev.to }]
+      : swapped.length === 2 ? (([a, b]) => a && b ? [{ from: [b.r, b.c], to: [a.r, a.c] }, { from: [a.r, a.c], to: [b.r, b.c] }] : [])(swapped.map(byId)) : [];
+    if (steps.length) {
+      const was = ui.foeMove && before.turn && ui.foeMove.turn === before.turn ? ui.foeMove.list : [];
+      ui.foeMove = { turn: before.turn, list: was.concat(steps) };
+    }
     const fired = Engine.firedFor(ev, 'player');
     const items = [];
     if (ev.action) { /* an action (Prod): its firings say it all */ }
@@ -1226,7 +1611,10 @@
     const burst = (ev.shuffled ? [line(`${shuffleWords()}: its hidden horrors have traded places, and your notes on them are void.`, 'fact', 'eld')] : []).concat(twistLines(ev));
     items.push(...burst);
     for (const e of fired) if (!(e.data && e.data.kind === 'withdraw' && !e.data.tooDeep)) items.push(firedLine(e));
-    setReport(items);
+    // Interaction: a route stops on anything new round it, and says why.
+    const routeStop = routeWatch(ev, before);
+    if (routeStop) items.push(line(routeStop, 'other'));
+    setReport(items, null, before.turn);
     ui.fresh = true;
     if (run.mode === 'run') {
       // Soft Shoes: a 1's two-square move, or any two-square move by a side that holds it, read as "a runner or a 1".
@@ -1250,6 +1638,7 @@
     if (ev.ambush && ev.ambush.sanity) setTimeout(() => floatSanity(ev.ambush.sanity), 400);
     if (ui.inspect && ui.inspect !== 'eye' && !(byId(ui.inspect) || {}).alive) ui.inspect = null;
     if (g.phase === 'over') finishFight();
+    settleSel();   // Interaction: the kept soldier, chosen again once the board is yours (or parked until it is)
     const sprite = startLongSlide(g, ev);
     if (sprite) {
       const slide = ui.slide;
@@ -1274,6 +1663,7 @@
     }
     ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.arrive = null;
     if (!sprite) ui.fresh = false;
+    showCallouts(before);   // Interaction (Deduction help on): what a hidden horror can be, where it narrowed
   }
 
   // A long, quiet move can use the piece that is already on screen. Let it start before repainting the rails,
@@ -1707,7 +2097,7 @@
   let screenKey = '', enterTimer = 0, mountedFight = null;
   const FIGHT_PANELS = {
     hud: '.hud', info: '.fight-info', actions: '.fight-acts', you: '.armycol.you', foe: '.armycol.foe',
-    motes: '.bmotes', wake: '.wakecard', end: '.endcard',
+    motes: '.bmotes', wake: '.wakecard', end: '.endcard', ctx: '.ctx-acts',
   };
   function updateFight(root, hud, model, parts) {
     const old = mountedFight?.game === model.game ? mountedFight : null;
@@ -1719,7 +2109,7 @@
         <section class="${arena}" aria-label="Board" style="--cols:${cols};--rows:${rows}"><div class="arena-in">
           <div class="fight-rail player">${panels.info}${panels.you}</div>
           <div class="stage"><div class="housing" style="--cols:${cols};--rows:${rows}">
-            <div class="board" role="grid" aria-label="Battle board" tabindex="0"></div>${panels.motes}${panels.wake}${panels.end}
+            <div class="board" role="grid" aria-label="Battle board" tabindex="0"></div>${panels.motes}${panels.ctx || ''}${panels.wake}${panels.end}
           </div></div>
           <div class="fight-rail enemy">${panels.actions}${panels.foe}</div>
         </div></section>
@@ -1793,6 +2183,15 @@
     const model = renderBoard();
     model.panels = old.panels;
     patchBoard(board, model, old);
+    // Interaction: the chosen soldier's contextual actions follow the selection.
+    const ctx = ctxPanel();
+    if (ctx !== (old.panels.ctx || '')) {
+      model.panels = Object.assign({}, old.panels, { ctx });
+      const panel = $('.ctx-acts');
+      if (panel) panel.outerHTML = ctx;
+      else if (ctx) $('.housing').insertAdjacentHTML('beforeend', ctx);
+      assignKeys();
+    }
     mountedFight = model;
     paintBoardCursor();
     labelTips();
@@ -1801,6 +2200,7 @@
   }
   function render(persist = true) {
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
+    if (page === 'run' && run && run.fight && !ui.lastFight) settleSel();   // Interaction: the kept soldier, or nothing lit
     hideAbility();
     if (ui.slide && (!animK() || (ui.slide.start != null && performance.now() >= ui.slide.start + ui.slide.duration))) ui.slide = null;
     cancelWheelDrag();
@@ -2472,8 +2872,19 @@
     if (g.turn === 'enemy') return ui.thinking ? 'The horrors weigh their move.' : 'The horrors move…';
     if (ui.busy) return 'Resolving the move…';
     const selected = ui.sel && byId(ui.sel);
-    return selected ? `Move your ${nm('player', selected.type)}` : 'Your move';
+    // Two actions a turn: what is left once the first is taken (whether the second may still attack).
+    const coord = !!(g.mods.player && g.mods.player.coord && Engine.coordActs), v = coord ? Engine.viewFor(g, 'player') : null;
+    const left = coord ? turnLeft(g, v) : null;
+    if (left) {
+      const no = left.attack ? '' : ', no attack';
+      return selected ? `Move your ${nm('player', selected.type)}${no}` : `One more action${no}`;
+    }
+    if (selected) return `Move your ${nm('player', selected.type)}`;
+    const ex = v && v.extra && v.extra.player;
+    return coord && !(ex && ex.armed) && !Engine.coordActs(v, 'player').length ? 'Your move: two actions' : 'Your move';
   }
+  // Whether the board waits for you (the turn line in amber).
+  const fightReady = g => !!g && !inLineup() && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.woke && !ui.scene && !ui.lastFight;
   const turnText = status => `${status === 'The horrors weigh their move.' ? '<span class="think" aria-hidden="true"></span>' : ''}${esc(status)}`;
   function announceFightStatus(status) {
     const live = $('#fight-status');
@@ -2483,7 +2894,7 @@
     const line = $('.fight-id .turn .st');
     if (!line) return;
     const status = fightStatus(game());
-    line.dataset.ready = String(status === 'Your move' || status.startsWith('Move your '));
+    line.dataset.ready = String(fightReady(game()));
     if (line.textContent !== status) line.innerHTML = turnText(status);
     announceFightStatus(status);
   }
@@ -2541,7 +2952,7 @@
     const isBoss = f.kind === 'boss';
     const lu = inLineup();
     const status = fightStatus(g);
-    const ready = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.woke;
+    const ready = fightReady(g);
     const turn = lu || g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}`;
     const rep = ui.report && ui.report.items ? ui.report : { items: [] };
     const first = rep.items[0], more = rep.items.length - 1;
@@ -2551,10 +2962,11 @@
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
     const findChip = f.buried && g.phase === 'battle' ? `<span class="find-chip" title="Finds hidden in the walls, and dug out">Finds ${f.buried.length}${f.dug ? ` · ${f.dug} dug` : ''}</span>` : '';
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
+    const pressChip = !lu && !ui.lastFight ? pressureChip(g) : '';   // Combat rules (pressure)
     /* On a wide screen the report stands above your army and the action controls above theirs. */
     return {
       info: `<section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st" data-ready="${ready}">${turnText(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}</span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st" data-ready="${ready}">${turnText(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}${pressChip}</span></div></div>
           <button type="button" class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" data-act="report-more" aria-label="Show full move report" aria-describedby="fight-report-preview">${lead}<span class="rep-line"><span id="fight-report-preview" class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<span class="rep-more" aria-hidden="true">+${more}</span>` : ''}</span></button>
           <span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>
         </section>`,
@@ -2564,6 +2976,7 @@
       motes: animK() ? (mountedFight?.game === g && mountedFight.panels.motes || boardMotes()) : '',
       wake: renderWake(),
       end: renderEndcard(),
+      ctx: ctxPanel(),   // Interaction: the chosen soldier's own actions, under it
     };
   }
 
@@ -2641,7 +3054,27 @@
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
     const held = run.mode === 'run' ? Run.terrorsHeld(run) : [];
     const terror = held.length ? `<section class="rif-terror"><h3>Terror ${run.terror}</h3><ul>${held.map(t => `<li><b>${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul></section>` : '';
-    return `<h2 id="fight-rules-heading">Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${terror}${mindBox(g, f)}`;
+    return `<h2 id="fight-rules-heading">Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${terror}${combatBox(g, f)}${mindBox(g, f)}`;
+  }
+  /* Fight rules' "The turn and the field" (docs/COMBAT.md): the combat rules this fight plays, as both views print them
+   * (the side mods), its battlefield condition first. A fight with none of them plays the classic rules. */
+  const COMBAT_TURN = ['coord', 'endTurn', 'support', 'swap', 'exploit', 'decline', 'probe', 'pressure', 'forwardDeploy'];
+  const COMBAT_HELD = { endTurn: 'coord', decline: 'exploit' };
+  function combatBox(g, f) {
+    const held = id => { const k = COMBAT_HELD[id] || id; return !!(g.mods.player[k] || g.mods.enemy[k]); };
+    const rules = COMBAT_TURN.filter(held), conds = ['manuscript', 'shelves'].filter(id => g.mods.enemy[id]);
+    if (!rules.length && !conds.length) return '';
+    const li = (id, cls) => {
+      const t = C.RULE_TIPS[id] || '', at = t.indexOf(': ');
+      const body = at > 0 ? `<b>${esc(t.slice(0, at))}.</b> ${glossaryText(t.charAt(at + 2).toUpperCase() + t.slice(at + 3))}` : `<b>${esc(C.RULE_NAMES[id] || id)}.</b> ${glossaryText(t)}`;
+      // A condition carries its own mark from the board.
+      const icon = cls === 'rif-cond' ? `<span class="howto-mark${id === 'manuscript' ? ' manu' : ''}" aria-hidden="true"></span>` : `<span class="rep-icon">${spr(C.RULE_ICON[id] || 'i_star', '', '◆')}</span>`;
+      return `<li class="${cls}">${icon}<span>${body}</span></li>`;
+    };
+    const none = f.kind === 'boss' ? 'A master’s fight has its ordeal instead of a battlefield condition.' : 'This fight has no battlefield condition.';
+    return `<section class="rif-combat" aria-label="The turn and the field"><h3>The turn and the field</h3>
+      ${conds.length ? `<ul>${conds.map(id => li(id, 'rif-cond')).join('')}</ul>` : `<p class="muted">${esc(none)}</p>`}
+      ${rules.length ? `<ul>${rules.map(id => li(id, 'rif-rule')).join('')}</ul>` : ''}</section>`;
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
   const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
@@ -2691,7 +3124,12 @@
     const pb = deduceMode() === 'off' ? null : playerBelief();
     const eb = settings.enemyView && g.phase !== 'deploy' ? enemyBelief() : null;
     const sel = ui.sel ? byId(ui.sel) : null;
-    const moves = sel ? Engine.movesFor(g, sel) : [];
+    // Interaction: a kept soldier's moves are lit only while the board is yours to move on (never in the horrors' turn).
+    const moves = sel && g.phase === 'battle' && g.turn === 'player' && !ui.lastFight ? Engine.movesFor(g, sel) : [];
+    // Target marks (Deduction help on): on the horrors the chosen soldier can attack, from your view.
+    const tmarks = {};
+    if (pb && sel && !(sel.borrowed && !sel.revealed)) for (const m of moves) if (m.attack && !tmarks[m.attack]) { const q = byId(m.attack); if (q && q.owner !== 'player') tmarks[m.attack] = targetMark(sel, q, pb); }
+    const routeAt = routeCells();
     const wire = new Set();
     const links = [];
     for (const side of ['player', 'enemy']) {
@@ -2741,6 +3179,11 @@
       else { fortLit[by] = 'cursor'; fortSq = ts.filter(t => t.by === by); }
     }
     const sigL = ui.sigMode && g.phase === 'battle' && !ui.lastFight ? sigLight() : null;
+    // Combat rules: Probe and the swap's picks; the battlefield's marked squares; the piece that took the turn's first
+    // action (all from your own view).
+    const pairL = ui.pairMode && g.phase === 'battle' && g.turn === 'player' && !ui.lastFight ? pairLight() : null;
+    const marks = fieldMarks(g);
+    const left = !ui.lastFight ? turnLeft(g) : null, acted = new Set(left ? left.not : []);
     // The Dig's walls at placement: the walls that may move, then where the chosen one may go.
     const layL = ui.layMode && g.phase === 'deploy' ? (() => { const ts = layTargets(), sq = {};
       if (!ui.layFrom) for (const t of ts) sq[t.from.join(',')] = 'can-gaze';
@@ -2767,15 +3210,19 @@
     // The stare (docs/SANITY.md 6.1): an open Eye with a piece of yours beside it opens its lid (public: both see it).
     const staresAt = (r, c) => !!(g.mods.player.stare && !g.mods.player.mirror && g.phase === 'battle' && turner !== 'player' && !eyeShut(r, c) &&
       Engine.DIRS.some(([dr, dc]) => { const q = Engine.inBounds(g, r + dr, c + dc) && Engine.pieceAt(g, r + dr, c + dc); return !!(q && q.owner === 'player'); }));
-    // The horrors' last move: where it started, the squares it crossed, where it ended.
-    const fm = !ui.lastFight && g.phase === 'battle' ? ui.foeMove : null;
-    const trailAt = (r, c) => {
-      if (!fm) return '';
-      const [fr, fc] = fm.from, [tr, tc] = fm.to;
+    // The horrors' last moves (their turn's, two under two actions a turn): where each started, the squares it crossed,
+    // where it ended.
+    const fm = !ui.lastFight && g.phase === 'battle' && ui.foeMove ? ui.foeMove.list : null;
+    const trailOf = (m, r, c) => {
+      const [fr, fc] = m.from, [tr, tc] = m.to;
       if (r === fr && c === fc) return 'from';
       if (r === tr && c === tc) return 'to';
       if (fr === tr && r === fr && c > Math.min(fc, tc) && c < Math.max(fc, tc)) return 'mid';
       if (fc === tc && c === fc && r > Math.min(fr, tr) && r < Math.max(fr, tr)) return 'mid';
+      return '';
+    };
+    const trailAt = (r, c) => {
+      for (let i = fm ? fm.length - 1 : -1; i >= 0; i--) { const t = trailOf(fm[i], r, c); if (t) return t; }   // the newest move first
       return '';
     };
     const notes = (run && run.fight && run.fight.notes) || {};
@@ -2815,6 +3262,9 @@
         }
         const mv = moveAt(moves, r, c);
         if (mv) cls.push(mv.attack ? 'can-attack' : 'can-move');
+        const tm = mv && mv.attack ? tmarks[mv.attack] : null;
+        if (tm) cls.push('tm-' + tm.out);
+        if (tm && tm.know) cls.push('tk-' + tm.know);
         if (ui.sleightMode) { const sp = Engine.pieceAt(g, r, c); if (sp && Engine.sleightPieces(g, 'player').includes(sp)) cls.push(ui.sleightFirst === sp.id ? 'cursor' : 'can-gaze'); }
         if (prodLit) { const sp = Engine.pieceAt(g, r, c); if (sp && prodLit[sp.id]) cls.push(prodLit[sp.id]); }
         if (tradeLit) { const sp = Engine.pieceAt(g, r, c); if (sp && tradeLit[sp.id]) cls.push(tradeLit[sp.id]); }
@@ -2823,6 +3273,7 @@
         if (fortSq && fortSq.some(t => t.r === r && t.c === c)) cls.push('can-move', 'fortify');
         if (layL && layL[r + ',' + c]) cls.push(layL[r + ',' + c], 'fortify');
         if (sigL) { const sp = Engine.pieceAt(g, r, c); if (sp && sigL.lit[sp.id]) cls.push(sigL.lit[sp.id]); if (sigL.sq[r + ',' + c]) cls.push(sigL.sq[r + ',' + c], 'fortify'); }
+        if (pairL) { const sp = Engine.pieceAt(g, r, c); if (sp && pairL[sp.id]) cls.push(pairL[sp.id]); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
         const wired = wire.has(r + ',' + c);
@@ -2834,18 +3285,28 @@
         if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at ${vault.next} losses">${spr('mk_ripple', '', '')}</span>`;
         // Candles for the Dead: a candle stub where a horror fell (public).
         if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
+        // Combat rules: the Forbidden Manuscript's square, a passage of the Shifting Shelves (public).
+        const fmk = marks[r + ',' + c];
+        if (fmk) inner += `<span class="field-mark ${fmk.cls}" title="${esc(fmk.title)}" aria-hidden="true"></span>`;
         // Old Habits: in deployment, the pale mark of what stood on a square last fight (your own setup, your own view).
         const hab = g.phase === 'deploy' ? habits[r + ',' + c] : null;
         if (hab) inner += `<span class="habit" title="Last fight: ${esc(hab.title)}">${hab.k.charAt(0) === 'r' ? esc(hab.k.slice(1)) : unitSpr('player', hab.k)}</span>`;
         const p = Engine.pieceAt(g, r, c);
         const tr = trailAt(r, c);
         if (tr) inner += `<span class="trail ${tr}" aria-hidden="true"></span>`;
+        // Interaction: a route's squares (small brass dots, a ring where it ends).
+        const rd = routeAt[r + ',' + c];
+        if (rd) inner += `<span class="route-dot${rd === 'end' ? ' end' : ''}" aria-hidden="true"></span>`;
         if (p && ui.slide && ui.slide.id === p.id) cls.push('sliding');
-        if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id], lights);
+        if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id], lights, acted.has(p.id));
+        if (tm) inner += `<span class="tmark ${tm.out}${tm.know ? ' ' + tm.know : ''}" aria-hidden="true"></span>`;
+        if (p && acted.has(p.id)) inner += '<span class="acted-mark" title="It has taken this turn’s first action" aria-hidden="true"></span>';
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${pieceSpr(gh.side, gh)}</span>`;
         const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pieceLabel('player', p) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
         const key = p?.id === ui.slide?.id && ui.slide ? inner.replace(/--slide-delay:[^;"]+/, '') : inner;
-        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (wired ? ', live tripwire' : '') + (chalked ? ', marked by Watchman’s Chalk' : ''), inner, key });
+        const marked = tm ? ', ' + MARK_WORD[tm.out] + (tm.know ? ', ' + MARK_WORD[tm.know] : '') : '';
+        const routed = rd ? (rd === 'end' ? ', where your route ends' : ', on your route') : '';
+        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (p && acted.has(p.id) ? ', it has acted this turn' : '') + (wired ? ', live tripwire' : '') + (chalked ? ', marked by Watchman’s Chalk' : '') + (fmk ? ', ' + fmk.label : '') + marked + routed, inner, key });
       }
     }
     // Coordinates are engraved in the stone round the board.
@@ -3038,9 +3499,10 @@
     }
     return `<div class="bmotes" aria-hidden="true">${h}</div>`;
   }
-  function pieceHtml(p, pb, eb, sel, mv, note, lights) {
+  function pieceHtml(p, pb, eb, sel, mv, note, lights, acted = false) {
     const g = game();
     const extra = settings.frames ? ['idle'] : ['fig', 'idle'];
+    if (acted) extra.push('acted');   // Combat rules: it took the turn's first action
     if (ui.flips.includes(p.id)) extra.push('flip');
     if (ui.arrive === p.id) extra.push('arrive');
     if (ui.dragId === p.id) extra.push('carried');
@@ -3173,6 +3635,12 @@
       }
       const actions = [fightAction('start', 'Start fight', { core: true, primary: true })];
       actions.push(fightAction('shuffle', 'Shuffle', { core: true }));
+      // Interaction: this board's remembered formation (this expedition's), when the board does not stand so already.
+      const form = formationOf(g);
+      if (form && !ui.maskMode && !ui.scoutMode && !ui.layMode && !formationShown(g, form)) {
+        actions.push(fightAction('formation', 'Last formation', { key: 'Y', core: true, why: 'Put your pieces back where they stood the last time you fought on this board; new pieces take the free squares.' }),
+          fightAction('quickstart', 'Quick start', { key: 'Q', core: true, why: 'Take the last formation on this board and start the fight at once.' }));
+      }
       if (masks || g.mods.player.falseColors) actions.push(fightAction('maskmode', 'Disguise', {
         icon: 'i_mask', active: ui.maskMode, pressed: !!ui.maskMode, meter: g.mods.player.maskDebt ? `${used} used · ${masks} free` : `${used}/${masks}`, prompt: disguisePrompt,
       }));
@@ -3220,15 +3688,31 @@
     // One button per action the side holds (Engine.ACTIONS: Forward!, Sleight, Raise), each with its key: the
     // action's own (Q), or the next free one when two actions share it.
     const acts = [], keys = run.ritebook && run.ritebook.length ? ['V'] : [];
+    const actKeys = ui.actKeys = {};
     if (g.phase === 'battle') {
       if (run.ritebook && run.ritebook.some(id => Run.riteTargets(run, id).length) && myTurn) acts.push(riteButton());
       const m = g.mods.player, uses = (g.uses && g.uses.player) || {}, ex = g.extra && g.extra.player;
+      // Combat rules: End turn (F) and Decline (Z) show, as Stand down and Stay do, only while they may be used; they,
+      // Probe (O) and the swap (C) keep their own keys, and any other action that shares one takes a spare letter.
+      const whenUsable = ['standDown', 'stay', 'endTurn', 'decline'];
+      const own = { endTurn: myTurn && Engine.canAction(g, 'player', 'endTurn'), decline: myTurn && Engine.canAction(g, 'player', 'decline'),
+        probe: Engine.actionHeld(g, 'player', 'probe'), swap: Engine.actionHeld(g, 'player', 'swap') };
+      const reserved = Object.keys(own).filter(id => own[id] && Engine.ACTIONS[id]).map(id => Engine.ACTIONS[id].key);
       for (const A of Object.values(Engine.ACTIONS)) {
         // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
-        if (A.id === 'rite' || A.kind === 'deploy' || ((A.id === 'standDown' || A.id === 'stay') ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
+        if (A.id === 'rite' || A.kind === 'deploy' || (whenUsable.includes(A.id) ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
         if (['emptyCartridge', 'secondMuster', 'brokenSpring'].includes(A.id) && ui.sigMode !== A.id && !(myTurn && Engine.canAction(g, 'player', A.id))) continue;
-        const key = keys.indexOf(A.key) < 0 ? A.key : ACTION_KEYS.find(k => keys.indexOf(k) < 0);
+        const free = k => keys.indexOf(k) < 0 && (own[A.id] || reserved.indexOf(k) < 0);
+        const key = free(A.key) ? A.key : ACTION_KEYS.find(free);
         keys.push(key);
+        actKeys[A.id] = key;   // Interaction: the contextual buttons show the same key
+        if (PAIR_ACTS.includes(A.id)) {
+          // Probe (free, once a fight) and the tactical swap (a maneuver) pick their pair on the board.
+          const active = ui.pairMode === A.id, can = myTurn && Engine.canAction(g, 'player', A.id);
+          acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe',
+            active, pressed: active, disabled: !can && !active, uses: A.id === 'probe' ? uses.probe || 0 : null, prompt: pairPrompt(A.id) }));
+          continue;
+        }
         if (A.id === 'forward') {
           const on = !!ex && ex.src === 'forward';
           // Forced March: after a step that was not an attack, the same piece may move again (the lock is lifted).
@@ -3338,7 +3822,7 @@
           // An action with no screen of its own yet: one target or none, used at once.
           const can = myTurn && Engine.canAction(g, 'player', A.id);
           acts.push(fightAction('action', C.RULE_NAMES[A.id] || A.id, {
-            id: A.id, key, core: A.id === 'stay' || A.id === 'standDown', disabled: !can, uses: A.uses ? uses[A.id] || 0 : null,
+            id: A.id, key, core: whenUsable.includes(A.id), disabled: !can, uses: A.uses ? uses[A.id] || 0 : null,
           }));
         }
       }
@@ -3349,6 +3833,9 @@
       if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `Vengeance: your ${nm('player', a.type)} moves again.`; }
       else if (ex && ex.armed && ex.src === 'breakthrough') hint = ex.thenChain ? 'Breakthrough: step one square, or stay (Z). Chain of Command still comes after.' : 'Breakthrough: step one square onto an empty square, or stay (Z).';
       else if (ex && ex.armed && ex.src === 'chain') hint = 'Chain of Command: move a piece that has not moved. It may attack only a revealed horror, never the Volume.';
+      // Combat rules: the follow-ups of Exploitation and the Forbidden Manuscript.
+      else if (ex && ex.armed && ex.src === 'exploit') hint = 'Exploitation: another piece may step one square, without attacking, or decline (Z).';
+      else if (ex && ex.armed && ex.src === 'manuscript') hint = 'The Forbidden Manuscript: another piece moves at once.';
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
       if (Engine.legalMoves(g, 'player').some(m => m.pass)) {
         hint = hint || 'Pinned: the only attacks are on the pieces that hold you. Pass (B) waits.';
@@ -3360,6 +3847,12 @@
           icon: C.RULE_ICON.layLine, active: ui.layTrap, pressed: !!ui.layTrap, meter: `${bag} traps`, why: 'Step and leave a Bell Snare on the square you left.',
         }));
       }
+    }
+    // Interaction: Follow route (R) while a route stands (lit on your turn): one step, one square, each time it is pressed.
+    if (g.phase === 'battle' && ui.route) {
+      const rp = byId(ui.route.id), steps = ui.route.path.length;
+      acts.push(fightAction('route', 'Follow route', { key: ROUTE_KEY, core: true, disabled: !routeNext(), meter: String(steps),
+        why: rp ? `Your ${nm('player', rp.type)} takes one step along its route (${steps} to go). It stops if anything changes round it.` : '' }));
     }
     return { hint: hint ? `<span class="hint">${hint}</span>` : '', actions: acts, extra: '' };
   }
@@ -3386,6 +3879,7 @@
     const g = game();
     if (g && g.phase === 'battle' && g.turn === 'enemy') { ui.busy = true; const t = ++fightToken; horrorsThink(t, 150 * animK()); }
     else ui.busy = false;
+    settleSel();   // Interaction: the kept soldier, once the banner is read
     render();
   }
 
@@ -4173,11 +4667,15 @@
         <p class="lead">A game of hidden ranks, like Stratego. Both sides set their pieces face down. You know what the horrors brought, never where each one stands.</p>
         <h3>Win a fight</h3>
         <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. There is no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw. <b>A lost or drawn fight ends the descent.</b></p>
-        <h3>Your turn</h3>
-        <ul><li>Move one piece one square: up, down, left or right. Never diagonally.</li>
+        <h3>Your turn: two actions</h3>
+        <ul><li>Each turn you take <b>two actions, with two different pieces</b>, in either order: a <b>maneuver</b>, a move that does not attack, and a <b>tactical action</b>, a move, an attack, or an action that takes the turn. After the first, <b>End turn</b> (F) gives up the second. The horrors play the same turn.</li>
+          <li>A move is one square: up, down, left or right. Never diagonally.</li>
           <li>${C.plural('player', 'runner')} (and their ${C.plural('enemy', 'runner')}) run any distance in a straight line.</li>
           <li>Traps and books never move, unless a relic says so (Chalk in the Pocket, Walking Wards: traps only).</li>
-          <li><b>Attack</b> by moving onto a horror. Both pieces are turned face up. The higher rank wins and the loser is destroyed; equal ranks both fall.</li></ul>
+          <li><b>Attack</b> by moving onto a horror. Both pieces are turned face up. The higher rank wins and the loser is destroyed; equal ranks both fall.</li>
+          <li><b>Supported attack.</b> Attack a piece that already has another of your movers beside it and you fight one rank higher. Never against a trap or their ${E('banner')}.</li>
+          <li><b>Tactical swap</b> (C). Two of your movers side by side trade squares, in plain view. It is the turn’s maneuver.</li>
+          <li><b>Exploitation.</b> Once a turn, when a piece of yours beats a horror that was already face up, another of your pieces may step one square without attacking. <b>Decline</b> (Z) passes it up.</li></ul>
         <h3>The ranks</h3>
         <table class="ladder howto-ranks"><thead><tr><th>Rank</th><th>Yours</th><th>Theirs</th><th>What it does</th></tr></thead><tbody>${rankRows}</tbody></table>
         <h3>The three exceptions</h3>
@@ -4186,11 +4684,16 @@
           <li>The <b>${P('martyr')}</b> and the <b>${E('martyr')}</b> take whatever destroys them down too. A <b>${P('seer')}</b> (and a ${E('seer')}) can draw back from one attack a fight that would lose.</li></ul>
         <h3>Finding out what they are</h3>
         <ul><li>The only sure way is to attack. That is the whole game: spend weak pieces to find their strong ones, and hide your own strong ones until they matter.</li>
+          <li><b>Probe</b> (O): once a fight, free, a mover of yours beside a hidden horror learns whether it ranks above, level with or below it, if it moves at all. A trap or their ${E('banner')} answers as a mover would, so a probe never tells them apart. The horrors learn the same of your piece.</li>
           <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}. (Where a side’s traps walk, as yours do with Chalk in the Pocket or Walking Wards, the other side’s marks keep “or a trap” on its pieces that have moved, and under Walking Wards on its runs too.)</li>
           <li><b>Deduction help</b> (Settings, off at first): pencil marks on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
           <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves).</li>
           <li>Some relics <b>count</b> or <b>show</b>: Deep Reconnaissance counts the traps among the hidden horrors of each of their rows (“1 of these 6 is a trap”); Scout Report compares a horror you picked with rank 4 as the fight starts. A few <b>show a horror outright</b>, each at its own price and with no count: Last Dispatch (a runner that falls lets you reveal a horror near it, for ${C.SANITY.dispatch} sanity) and Turned Eye (the Eyes in the Wall watch the horrors, each seeing once, for ${C.SANITY.turnedEye} sanity a sight). None can show their ${E('banner')}: that is found by attacking, or by the tide.</li>
           <li><b>Trades</b> (Sleight; Counterintelligence, Covered Pit, Elastic Defense and Shell Game on I): pieces that may have traded places go face down, and what each side knew of them is kept only where it is still true of all of them, with a note that at least one of them is the rank it had seen. A <b>Feint</b> (V) puts them face down untraded; nobody else can tell. A trap trades only by Covered Pit, and a book only by Elastic Defense, once a fight, while it is hidden. Under False Colors any face shown at the start may be a trap: the marks say so.</li></ul>
+        <h3>Long fights and the field</h3>
+        <ul><li><b>Pressure.</b> Rounds in which nothing falls, nothing is shown and neither side gains ground close in on your ${P('banner')} and their ${E('banner')}: a warning after 4 such rounds, then each side learns a group of four pieces that holds the other’s (after 6), a group of two (after 9), and both are shown (after 12). The count stands beside the turn.</li>
+          <li><b>Forward ranks.</b> The horrors may set up to three movers one row ahead of their own, never where your first move could reach them.</li>
+          <li><b>Battlefield conditions.</b> An ordinary or elite fight may have one. <span class="howto-mark manu" aria-hidden="true"></span> <b>The Forbidden Manuscript</b>: a marked square in the middle; the first piece to end a move on it is shown, and its side moves another piece at once. <span class="howto-mark" aria-hidden="true"></span> <b>The Shifting Shelves</b>: two marked passages open and close every four rounds, marked in red <span class="howto-mark warn" aria-hidden="true"></span> the round before; a passage with a piece on it waits. A master brings its ordeal instead.</li></ul>
         <h3>The ground</h3>
         <ul><li>Shelving, water, brick and flesh stand where nothing can enter, and the Eyes in the Wall among them. With ${spr('r_kit', '', '')} <b>Engineer’s Kit</b> (J) a 3 of yours may raise a <b>barricade</b> ${spr('x_barricade', '', '')} on an empty square beside it, or clear one such square, once a fight: never an Eye, never in either side’s two rows, never so that the board is cut in two or a side is left with no move. A barricade is ground like any other: nothing stands on it, a tunnel passes under.</li></ul>
         <h3>Nerve</h3>
@@ -4254,7 +4757,7 @@
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, drag one onto another to swap them). An empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. Every action has a button. Arrange opens with your remembered setup. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
           <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
-          <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; Esc cancels. Every button shows its key.</li>
+          <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; F ends the turn, Z declines, O probes, C swaps; Esc cancels. Every button shows its key.</li>
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
       </div>`;
     } else if (modal.kind === 'pick-unit') {
@@ -4643,7 +5146,7 @@
     const label = el.querySelector('.action-name')?.textContent || (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*[A-Z]$/, '');
     // Why it can't be used now (a disabled button's reason); an enabled one's old title only restated the rule.
     const why = el.dataset.why && el.disabled ? `<p class="muted">${esc(el.dataset.why)}</p>` : '';
-    const rid = act === 'action' || act === 'sig' ? id : RULE_OF[act];
+    const rid = act === 'action' || act === 'sig' || act === 'pair' ? id : RULE_OF[act];
     const keys = ACT_RULES[act] || (rid ? [rid] : null);
     // Where it comes from: a relic of yours, or your party.
     // One card a relic however many are held (run.relics repeats a stacked relic); held more than once, its card is the
@@ -4871,9 +5374,13 @@
   function onAct(act, id, el, keyboard = false) {
     SND.unlock();
     if (ui.fightActionsOpen && el?.closest('.fight-action-extra') && !['order', 'eyes', 'couple'].includes(act)) ui.fightActionsOpen = false;
+    // Combat rules: a pair being picked (Probe, the swap) is put down by any other control.
+    if (ui.pairMode && !['cell', 'rim', 'pair', 'fight-actions', 'report-more'].includes(act)) { ui.pairMode = null; ui.pairBy = null; }
     const pickedCard = () => el?.closest('.card.offer');
     switch (act) {
       case 'cell': case 'rim': return onCell(+el.dataset.r, +el.dataset.c);
+      case 'pair': return pairOpen(id);
+      case 'route': return routeStep();   // Interaction: one step along the route, only when asked
       case 'continue': {
         const saved = store.get('facedown.run', null);
         if (!Run.canResume(saved)) return;
@@ -4922,7 +5429,7 @@
           if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, 200 * animK()); }
           return;
         }
-        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e))); }
+        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)), null, before.turn); }
         return render();
       }
       case 'rulesin': return openFightInspector('rif', el);
@@ -4945,12 +5452,22 @@
           ui.sigMode = null;
           return ts.length ? sigUse('overhaul', ts[0].id) : render();
         }
+        // Interaction: from the chosen soldier's own button, an action whose target is that soldier is used on it at once.
+        if (el?.closest('.ctx-acts') && ui.sel && ui.sigMode !== id) {
+          const own = sigTargets(id), mine = ui.sel;
+          if (typeof own[0] === 'string' && own.indexOf(mine) >= 0) { ui.sigMode = null; return sigUse(id, mine); }
+        }
         ui.sigMode = ui.sigMode === id ? null : id;
         const ts = ui.sigMode ? sigTargets(id) : [];
         ui.sigBy = ui.sigMode && ui.sel && sigHasBy(ts) && ts.some(t => t.by === ui.sel) ? ui.sel : null;
         ui.sel = null; return render();
       }
-      case 'sleight': ui.sleightMode = !ui.sleightMode; ui.sleightFirst = null; ui.sel = null; ui.prodMode = false; ui.tradeMode = false; ui.fortifyMode = false; return render();
+      case 'sleight': {
+        ui.sleightMode = !ui.sleightMode;
+        // A piece already chosen that may trade places is taken as the first.
+        ui.sleightFirst = ui.sleightMode && ui.sel && Engine.sleightPieces(game(), 'player').some(q => q.id === ui.sel) ? ui.sel : null;
+        ui.sel = null; ui.prodMode = false; ui.tradeMode = false; ui.fortifyMode = false; return render();
+      }
       case 'survey': {
         const bys = surveyBys();
         if (bys.length === 1 && !ui.surveyMode) return survey(bys[0]);
@@ -5091,7 +5608,26 @@
         return render();
       case 'node': ui.outcome = null; return travelTo(id, keyboard);
       // Deploy
-      case 'shuffle': if (run.mode === 'run') Run.reshuffle(run); else { const g = game(); Engine.placeArmy(g, 'player', Run.playerSetup(run, g, Math.random)); } ui.deploySel = null; SND.play('move'); return render();
+      case 'shuffle': {
+        if (run.mode === 'run') Run.reshuffle(run);
+        else {
+          // A quick fight's shuffle draws from its own seed (each its own draw), as a descent's does.
+          const g = game(), f = run.fight;
+          f.shuffles = (f.shuffles || 0) + 1;
+          const rng = f.seed > 0 ? Engine.makeRng(Engine.hashOf(f.seed, 'shuffle', f.shuffles)) : Math.random;
+          Engine.placeArmy(g, 'player', Run.playerSetup(run, g, rng));
+        }
+        ui.deploySel = null; SND.play('move'); return render();
+      }
+      // Interaction: faster placement.
+      case 'formation': case 'quickstart': {
+        const g = game(), form = g && g.phase === 'deploy' ? formationOf(g) : null;
+        const done = !!form && !formationShown(g, form) && applyFormation(form);
+        ui.deploySel = null;
+        if (act === 'quickstart') { ui.rules = null; ui.scoutMode = false; ui.maskMode = false; ui.layMode = false; return beginFight(keyboard); }
+        if (done) { say('Your pieces stand as they did the last time on this board.'); SND.play('move'); }
+        return render();
+      }
       case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; ui.scoutMode = false; return render();
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
@@ -5269,6 +5805,8 @@
     if (tab === 'army') { tab = 'game'; return; }
     ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
     ui.scoutMode = false; ui.surveyMode = false; ui.dispatchMode = false; ui.fortifyMode = false; ui.fortifyBy = null; ui.sigMode = null; ui.sigBy = null; ui.layMode = false; ui.layFrom = null;
+    ui.pairMode = null; ui.pairBy = null;
+    ui.keepSel = null; ui.route = null;   // Interaction: a cancel lets the kept soldier and its route go
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
@@ -5393,7 +5931,7 @@
     if (!list.length) return;
     const i = list.findIndex(p => p.id === ui.sel);
     const p = list[(i + dir + list.length) % list.length];
-    ui.sel = p.id; ui.inspect = p.id; ui.cursor = { r: p.r, c: p.c }; ui.kbd = true;
+    choose(p.id); ui.inspect = p.id; ui.cursor = { r: p.r, c: p.c }; ui.kbd = true;
     SND.play('tick');
     renderBattleSelection();
     focusBoard();
@@ -5553,10 +6091,11 @@
       if (!press?.cell || e.target.closest('.board .cell') !== press.cell) return;
       press.scene.then(() => {
         const g = game(), { cell } = press;
-        if (g !== press.fight || !cell.isConnected || !boardShown() || ui.busy || ui.woke || ui.sel || g.phase !== 'battle' || g.turn !== 'player') return;
-        if (ui.prodMode || ui.surveyMode || ui.dispatchMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.fortifyMode) return;
-        const r = +cell.dataset.r, c = +cell.dataset.c;
-        if (Engine.pieceAt(g, r, c)?.owner !== 'player') return;
+        if (g !== press.fight || !cell.isConnected || !boardShown() || ui.busy || ui.woke || g.phase !== 'battle' || g.turn !== 'player') return;
+        if (ui.prodMode || ui.surveyMode || ui.dispatchMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.fortifyMode || ui.pairMode) return;
+        const r = +cell.dataset.r, c = +cell.dataset.c, q = Engine.pieceAt(g, r, c);
+        // The pressed piece wins over a kept one; pressed on the kept one itself, it stays chosen.
+        if (q?.owner !== 'player' || ui.sel === q.id) return;
         ui.cursor = { r, c }; ui.kbd = false;
         onCell(r, c);
       });
@@ -5609,7 +6148,7 @@
       if (!e.isPrimary || drag || !g || !c || ui.lastFight || ui.woke || modal || ui.notePad || inLineup()) return;
       const p = Engine.pieceAt(g, +c.dataset.r, +c.dataset.c);
       if (!p || p.owner !== 'player') return;
-      const battle = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.prodMode && !ui.tradeMode && !ui.sleightMode && !ui.sigMode && Engine.movesFor(g, p).length;
+      const battle = g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.prodMode && !ui.tradeMode && !ui.sleightMode && !ui.sigMode && !ui.pairMode && Engine.movesFor(g, p).length;
       const setup = g.phase === 'deploy' && !ui.maskMode;
       if (!battle && !setup) return;
       const cr = c.getBoundingClientRect();
@@ -5631,7 +6170,7 @@
         if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 8) return;
         drag.on = true; hideTip();
         if (e.pointerType === 'mouse') drag.board.setPointerCapture(e.pointerId);
-        if (drag.setup) ui.deploySel = { r: drag.r, c: drag.c }; else ui.sel = drag.id;
+        if (drag.setup) ui.deploySel = { r: drag.r, c: drag.c }; else choose(drag.id);
         ui.dragId = drag.id;
         render();
         const src = document.querySelector(`.cell[data-r="${drag.r}"][data-c="${drag.c}"] .piece`);

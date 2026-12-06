@@ -2588,7 +2588,7 @@
   /* What decided a clash beyond rank (Engine.explain's `by`), one rules-first sentence each, as `observer` reads
    * it. ctx = { attSide, result, attType, defType, observer, relics, startId, bossId }. The tie rules belong to the side that won,
    * the exceptions to the attacker, the protections to the defender. */
-  const BY_OWNER = { lesserHand: 'att', brand: 'def', wetPowder: 'def', underdogs: 'att', backstab: 'att', exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def' };
+  const BY_OWNER = { lesserHand: 'att', brand: 'def', wetPowder: 'def', underdogs: 'att', backstab: 'att', support: 'att', exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def' };
   const BY_TIE = ['hold', 'barnacled', 'formation', 'rally', 'pack', 'pincer', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
   function clashBy(by, ctx) {
     ctx = ctx || {};
@@ -2635,6 +2635,8 @@
         assassinKillsCaptain: () => `${named('The 1 strikes first')}: ${w} 1 struck the ${rk(ctx.defType) || 6} down.`,
         underdogs: () => `Underdogs: ${w} small piece, flanked, fought a rank higher.`,
         backstab: () => `Backstab: ${w} piece struck from behind, two ranks higher.`,
+        // Combat rules (docs/COMBAT.md): a supported attack.
+        support: () => `Supported attack: ${w} piece had a friend beside its foe, and fought a rank higher.`,
         hold: () => `Hold the line: ${w} unmoved piece won the tie.`,
         barnacled: () => `Barnacled: ${w} piece won the tie.`,
         hollow: () => `Hollow: the piece that fell took its killer down with it.`,
@@ -3314,17 +3316,17 @@
   /* Combat rules (docs/COMBAT.md): the rules every fight plays (js/combat.js). Their tips join RULE_TIPS, so the Tips
    * page explains them with the rest; How to play's Rules page explains the turn itself. */
   Object.assign(RULE_TIPS, {
-    coord: 'Your turn: two actions, by two different soldiers, in either order. One is a maneuver, a move that does not attack; the other may be a move, an attack or an action that takes the turn. End turn (F) skips what is left.',
+    coord: 'Two actions a turn: each turn two different soldiers act, in either order. One action is a maneuver, a move that does not attack; the other may be a move, an attack or an action that takes the turn. End turn (F) gives up the second.',
     endTurn: 'End turn (F): end your turn after its first action.',
     exploit: 'Exploitation: once a turn, when one of your soldiers beats a horror that was already revealed, another may step one square without attacking. Decline (Z) passes it up.',
     decline: 'Decline (Z): pass up an offered follow-up step.',
     probe: 'Probe (O): once a fight, free. A soldier of yours beside a hidden horror learns whether that horror, if it moves at all, ranks above, level with or below it. A trap or the Volume answers as a mover in its place would, so a probe never tells them apart. The horrors learn the same of your soldier.',
-    support: 'Supported attack: attacking a soldier that already stands beside another of your movers, you fight one rank higher. Never against a trap or the Volume.',
+    support: 'Supported attack: when you attack a piece that already has another of your movers beside it, you fight one rank higher. Never against a trap or the Volume.',
     swap: 'Tactical swap (C): two of your movers side by side trade squares, in plain view, as the turn\u2019s maneuver.',
     forwardDeploy: 'Forward ranks: the horrors may set up to three movers in the first row past their own, never where your first move could reach them.',
-    pressure: 'Pressure: rounds with nothing lost, nothing shown and no ground gained close in on both Volumes: a warning at 4, a group of four holding each Volume at 6, of two at 9, both shown at 12.',
-    manuscript: 'The Forbidden Manuscript: a marked square in the middle of some fights. The first soldier to end a move on it reads it: it is shown, and another soldier of its side moves at once.',
-    shelves: 'The Shifting Shelves: in some fights, two marked passages open and close every four rounds, said a round ahead. A passage with a soldier on it waits.',
+    pressure: 'Pressure: rounds in which nothing falls, nothing is shown and no ground is gained close in on both books: a warning after 4, then each side learns a group of four that holds the other\u2019s book after 6, a group of two after 9, and both books are shown after 12.',
+    manuscript: 'The Forbidden Manuscript: a battlefield condition. A marked square in the middle: the first soldier to end a move on it reads it, is shown, and another soldier of its side moves at once.',
+    shelves: 'The Shifting Shelves: a battlefield condition. Two marked passages open and close every four rounds; they turn red the round before. A passage with a soldier on it waits.',
   });
   Object.assign(RULE_NAMES, { coord: 'Two actions a turn', endTurn: 'End turn', exploit: 'Exploitation', decline: 'Decline', probe: 'Probe',
     support: 'Supported attack', swap: 'Tactical swap', forwardDeploy: 'Forward ranks', pressure: 'Pressure', manuscript: 'The Forbidden Manuscript', shelves: 'The Shifting Shelves', intent: 'Horror intentions' });
@@ -3358,10 +3360,10 @@
       },
       pressure: e => {
         const st = e.data && e.data.stage;
-        if (st === 1) return 'Pressure: four quiet rounds. Two more, and each side learns a group that holds the other’s Volume.';
-        if (st === 2) return 'Pressure: each side learns a group of four that holds the other’s Volume.';
+        if (st === 1) return 'Pressure: four quiet rounds. Two more, and each side learns a group that holds the other’s book.';
+        if (st === 2) return 'Pressure: each side learns a group of four that holds the other’s book.';
         if (st === 3) return 'Pressure: the groups narrow to two.';
-        if (st === 4) return 'Pressure: both Volumes are shown.';
+        if (st === 4) return 'Pressure: both books are shown.';
         return 'Pressure.';
       },
     });

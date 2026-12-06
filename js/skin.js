@@ -1244,6 +1244,33 @@
     return g;
   })();
 
+  /* The combat rules on the board (docs/COMBAT.md). The Forbidden Manuscript: a violet book sealed in red wax, then
+   * lying open once read. A passage of the Shifting Shelves: a brass arch, in blood the round before it changes.
+   * Pressure's pips beside the turn: lit blood, unlit iron. A piece that has taken its action this turn: a brass tick. */
+  I['mk-manuscript'] = (() => {
+    const g = grid(13, 14);
+    shade(g, ['.CCCCCCCCC.', 'CCCCCCCCCCP', 'CCCCCCCCCCP', 'CCCCRRRCCCP', 'CCCRRRRRCCP', 'CCCRRRRRCCP', 'CCCRRRRRCCP', 'CCCCRRRCCCP',
+      'CCCCCCCCCCP', 'CCCCCCCCCCP', '.CCCCCCCCCP', '..PPPPPPPP.'], { C: M.violet, R: M.blood, P: M.bone }, 1, 1);
+    for (const [x, y] of [[5, 5], [6, 5], [5, 6]]) put(g, x, y, M.blood.h);   // the light on the wax
+    for (let y = 2; y < 11; y++) put(g, 2, y, M.violet.l);                     // the spine's edge
+    return g;
+  })();
+  I['mk-manuscript-read'] = (() => {
+    const g = grid(16, 11);
+    shade(g, ['.PPPPP..PPPPP.', 'PPPPPPPPPPPPPP', 'PPPPPPPPPPPPPP', 'PPPPPPPPPPPPPP', 'PPPPPPPPPPPPPP', 'PPPPPPPPPPPPPP', 'PPPPPPPPPPPPPP',
+      'CCCCCCCCCCCCCC'], { P: M.paper, C: M.violet }, 1, 1);
+    for (const [x0, y, n] of [[3, 3, 4], [3, 5, 3], [10, 3, 3], [9, 5, 4]]) for (let k = 0; k < n; k++) put(g, x0 + k, y, '#6b5a44');   // the ink
+    for (let y = 2; y < 8; y++) put(g, 8, y, M.paper.d);   // the fold
+    return g;
+  })();
+  const arch = m => { const g = grid(13, 12); shade(g, ['...BBBBB...', '..BBBBBBB..', '.BBB...BBB.', '.BB.....BB.', 'BB.......BB', 'BB.......BB', 'BB.......BB', 'BB.......BB', 'BB.......BB', 'BBB.....BBB'], { B: m }, 1, 1); return g; };
+  I['mk-passage'] = arch(M.brass);
+  I['mk-passage-warn'] = arch(M.blood);
+  for (const [k, m] of [['on', M.blood], ['off', M.iron]]) {
+    I['pip-' + k] = (() => { const g = grid(8, 7); shade(g, ['.GGGG.', 'GGGGGG', 'GGGGGG', 'GGGGGG', '.GGGG.'], { G: m }, 1, 1); return g; })();
+  }
+  I['acted'] = (() => { const g = grid(10, 8); shade(g, ['.......B', '......BB', 'B....BB.', 'BB..BB..', '.BBBB...', '..BB....'], { B: M.brass }, 1, 1); return g; })();
+
   // The horrors' temperaments (docs/AI.md 3.9 and 4): one glyph each, 16x16, shown beside the temperament's line in
   // Fight rules (T) and on the end card, never on the board. Hungry, a maw with its teeth bared; Patient, a stack of
   // shelved books; Cunning, a hand held palm up; Searching, a brass keyhole with lamplight through it; Mirror, a cracked pane.
