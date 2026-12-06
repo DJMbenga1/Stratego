@@ -228,6 +228,27 @@ function skipCall(g) {
   const sc = AI.scoreMoves(view, { noise: false });
   return sc.length && sc.some(x => x.s > 0) ? null : { id, target: null };
 }
+/* The combat rules' Probe and tactical swap (js/combat.js), chosen by the horrors' own choosers (js/ai.js chooseProbe,
+ * chooseSwap) on the player's view alone: the Probe when the answer's expected gain on the one-ply scores reaches the
+ * horrors' bar, the swap when its two halves beat the best move by their margin. No swap once the pressure's public count
+ * of quiet rounds reaches its warning (as skipCall: a swap is no progress). Neither is open under the classic rules, so
+ * a classic fight plays exactly as it did. Returns { id, target } or null. */
+const LIVE = require('../../js/ai.js');
+function combatCall(g, cfg) {
+  const view = Engine.viewFor(g, 'player');
+  const P = Engine.ACTIONS.probe, S = Engine.ACTIONS.swap;
+  if (cfg.probe !== false && P && LIVE.chooseProbe && P.canUse(view, 'player')) {
+    const a = LIVE.chooseProbe(view, {});
+    if (a) return a;
+  }
+  if (cfg.swap !== false && S && LIVE.chooseSwap && S.canUse(view, 'player')) {
+    const pr = view.memo && view.memo.enemy && view.memo.enemy.pressure;
+    if (pr && Engine.PRESSURE && pr.quiet >= Engine.PRESSURE.warn) return null;
+    const a = LIVE.chooseSwap(view, {});
+    if (a) return a;
+  }
+  return null;
+}
 /* The search: the best move by its average over sampled worlds. Returns { move, value, worlds, top } (top: the
  * candidates with their values, best first), so a free action can be weighed on the same worlds. */
 function searchCore(g, cfg, rng, tele) {
@@ -1334,8 +1355,11 @@ function makePlayer(kind, cfg) {
         if (Engine.legalMoves(Engine.viewFor(g, 'player'), 'player').some(x => x.pieceId === m.pieceId && x.r === m.r && x.c === m.c)) return { move: m };
       }
       this.steelThen = null;
-      // The combat rules: Decline or End turn when no move left is worth more than standing still (skipCall;
-      // cfg.skip false: never).
+      // The combat rules: the Probe (free, once a fight) and the tactical swap, by the horrors' own bars (combatCall;
+      // cfg.probe or cfg.swap false: never); then Decline or End turn when no move left is worth more than standing still
+      // (skipCall; cfg.skip false: never).
+      const xa = acts && combatCall(g, cfg);
+      if (xa) return { action: xa };
       const skip = acts && cfg.skip !== false && skipCall(g);
       if (skip) return { action: skip };
       if (canProd) {
@@ -1362,4 +1386,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { RELIC_MIN, skipCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { RELIC_MIN, skipCall, combatCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

@@ -4,7 +4,7 @@
  * node tools/playbot/batch.js --mode fight --floor 3 --node fight --kind smart --runs 60 --out f3.json
  * node tools/playbot/batch.js ... --horrors legacy   (the horrors on the reference scorer; --skill N forces their skill;
  *   --search X scales their look-ahead's playouts, 0 for none)
- * node tools/playbot/batch.js ... --combat classic   (the classic rules; or --cfg '{"combat":{"coord":1}}' for named rules;
+ * node tools/playbot/batch.js ... --classic (or --combat classic)   (the classic rules; or --cfg '{"combat":{"coord":1}}' for named rules;
  *   by default every fight plays the game's combat rules, Run.combatOf)
  */
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
@@ -13,7 +13,12 @@ const fs = require('fs');
 
 if (isMainThread) {
   const args = {};
-  for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
+  // --classic stands alone (no value); every other flag takes one.
+  for (let i = 2; i < process.argv.length; i++) {
+    const k = process.argv[i].replace(/^--/, '');
+    if (k === 'classic') { args.classic = true; continue; }
+    args[k] = process.argv[++i];
+  }
   const runs = +args.runs || 20, seed0 = +args.seed || 1, threads = Math.min(+args.threads || os.cpus().length, runs);
   const cfg = args.cfg ? JSON.parse(args.cfg) : {};
   // The horrors' flags (docs/AI.md 8): --horrors legacy|new (legacy: the reference scorer, for a matched A/B), --skill N.
@@ -23,7 +28,7 @@ if (isMainThread) {
   if (args.temper) cfg.temper = args.temper;   // --temper hungry|patient|searching|cunning: every fight's temperament, masters' too (P8)
   if (args.terror != null) cfg.terror = +args.terror;   // --terror n: the descent sets out at Terror n
   if (args['terror-only'] != null) cfg.terrorSet = [+args['terror-only']];   // --terror-only n: that rule alone
-  if (args.combat === 'classic') cfg.combat = {};   // --combat classic: the fights play the classic rules
+  if (args.combat === 'classic' || args.classic) cfg.combat = {};   // --combat classic (or --classic): the fights play the classic rules
   const jobs = Array.from({ length: runs }, (_, i) => seed0 + i);
   const results = [];
   let next = 0, done = 0;

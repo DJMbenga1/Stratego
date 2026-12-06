@@ -520,9 +520,34 @@
   const BLUFF = { feint: 0.6, bold: 0.15, boldWorth: 2.5, boldBits: 1.5, boldPrey: 5, sevenHide: 2.5 };
   // memory: a square where their Volume was seen earlier this descent, or one beside it, leans the prior.
   const MEMORY = { same: 0.5, near: 0.25, max: 2 };
-  // endgame: from `movers` movers or fewer on either side, or from turn `turn`: the hunter, trades by the lead, and no
-  // position made a third time.
-  const ENDGAME = { movers: 5, turn: 40, path: 0.4, mine: 0.25, likely: 0.1, lead: 10, repeat: 0.5, seen: 2 };
+  // endgame: from `movers` movers or fewer on either side (and, under the combat rules, from turn `turn`): the hunter,
+  // trades by the lead, and no position made a third time.
+  // Combat rules (the pursuit, docs/ENDGAME_AUDIT.md 9-11; classic play never reads these): the hunter alone (not the
+  // trade rule) also starts from skill 1 (the hunt layer) once a piece of theirs is the Volume at `know` or more by their
+  // marks, from pressure's group of two (stage `stage`), or from turn `turn`. Its walk passes a piece of theirs at
+  // `guard` steps more, and `risk` more times the chance the walker loses to it by their marks; the hunter is the mover
+  // whose walk costs least, plus `miss` steps for each whole chance it may fail to beat the candidate; the first piece of
+  // theirs on that walk is the attack it is drawn to. Under two actions a turn, an escort (the mover likeliest to beat
+  // that guard) or a second hunter earns `escort` of the hunter's step. Each quiet round (pressure's public count) adds
+  // `quietK` to the step's weight, up to `quietMax` times. The general Volume pull walks the same road for a piece of
+  // theirs at `walkMin` or more.
+  const ENDGAME = { movers: 5, turn: 40, path: 0.4, mine: 0.25, likely: 0.1, lead: 10, repeat: 0.5, seen: 2,
+    know: 0.9, stage: 3, guard: 2, risk: 4, miss: 3, escort: 0.75, quietK: 0.1, quietMax: 3, walkMin: 0.1 };
+  /* The objectives (Combat rules: the Breach and the Rout, js/combat.js; read from public squares and counts only):
+   * breach: save: removing a piece of theirs that stands on my back row (it wins as my turn ends), shared among those
+   *   standing; guard: for each square of my back row but my Volume's, the weight of their movers that may arrive there
+   *   next turn (`near` by walking steps 1, 2, 3; a clear line counts as one move for a kind that can run it; a square
+   *   one of mine holds, by the chance the arriver beats it) times what none of my movers beside it could beat (a kill
+   *   of such an arriver takes its weight off); arrive: one of mine on their back row, times the chance none of theirs
+   *   can remove it there next turn (it then wins as their turn ends); step: each row of the last `rows` toward their
+   *   back row.
+   * rout: win (lose): a stroke that breaks them (me); k: below that, a mover's worth in a fight × (1 + k / (gap - 1)),
+   *   gap = movers left less the line. eval: the search's leaf, the same readings on a sampled world. */
+  const OBJ = {
+    breach: { save: 40, guard: 12, near: [0, 1, 0.5, 0.2], arrive: 25, step: 0.15, rows: 3 },
+    rout: { win: 40, lose: 40, k: 0.5 },
+    eval: { stand: 30, arrive: 10, rout: 3 },
+  };
   // twists (masters): known pieces used before their own shuffle, losses cheaper before a mend, a piece just named by
   // a vigil, lamp or follower struck, and a loss that would wake the master (or a kill, for the Mourner) weighed so.
   const TWIST = { known: 0.3, mend: 2, mendLoss: 0.8, named: 0.4, wakeLoss: 0.7, wakeKill: 0.5 };
@@ -819,6 +844,9 @@
     for (const t of view.twists || []) if (t.every > 0) out.push({ kind: t.kind, k: Math.max(1, ((view.twistLoss?.[t.kind] || 0) + 1) * t.every - since) });
     return out;
   }
+  /* Whether a fight plays any of the combat rules (js/combat.js; a public mod on either side). The pursuit's fixes and
+   * the objectives' terms are read only then, so classic play is decision for decision what it was. */
+  const combatHeld = view => !!(view && view.mods && (Engine.COMBAT_RULES || []).some(id => xon(view, 'enemy', id) || xon(view, 'player', id)));
   function situation(view, belief, P) {
     const me = view.side, opp = Engine.opponent(me);
     const L = new Set((P && P.layers) || []);
@@ -832,7 +860,8 @@
     let cands = 0, mass = 0;
     for (const q of view.pieces) if (q.owner === opp && q.alive) { const b = Deduce.distOf(belief, q).banner || 0; if (b > CLOCK.huntP) { cands++; mass += b; } }
     const mMe = moversLeft(view, me), mOpp = moversLeft(view, opp);
-    const endgame = L.has('endgame') && (mMe <= ENDGAME.movers || mOpp <= ENDGAME.movers);
+    // Combat rules: also from turn ENDGAME.turn (docs/AI.md 3.8); classic play keeps the head-count alone.
+    const endgame = L.has('endgame') && (mMe <= ENDGAME.movers || mOpp <= ENDGAME.movers || (turn >= ENDGAME.turn && combatHeld(view)));
     let phase = ((view.moves && view.moves[me]) || 0) < 6 ? 'opening' : 'middle';
     if (L.has('clock')) {
       if ((cands >= 1 && cands <= CLOCK.huntN && mass >= CLOCK.huntMass) || (!ahead && T < CLOCK.press)) phase = 'hunting';
@@ -1069,6 +1098,26 @@
     // The sea (the Drowning Vault): the rows it takes soon.
     const vault = P && Engine.vaultOf ? Engine.vaultOf(view) : null;
     const seaRows = vault && vault.next != null && vault.next - Engine.armyLoss(view, 'player') <= SEA.ahead ? vault.rows : null;
+    // Combat rules (the pursuit, ENDGAME): CR, the fight plays the combat rules (a profile's play only; classic play never
+    // reads what follows from it). The pull toward a piece of theirs at ENDGAME.walkMin or more walks round water and
+    // through their pieces at a cost (walkCost) instead of counting squares in a straight line.
+    const CR = !!P && combatHeld(view);
+    const shelfBlock = shelvesClosing(view, me);
+    // The walks are kept with the view (WALKS: a decision scores the same view two or three times), checked against
+    // where every piece stands and the round.
+    let walkC = null;
+    const walkTo = q => {
+      if (!walkC) {
+        let key = ((view.turnCount || 0) * 2 + (me === 'enemy' ? 1 : 0)) | 0;
+        for (const x of view.pieces) key = (Math.imul(key, 31) + (x.alive ? x.r * view.cols + x.c + 1 : 0)) | 0;
+        const W = WALKS.get(view);
+        if (W && W.key === key) walkC = W.maps;
+        else { walkC = new Map(); WALKS.set(view, { key, maps: walkC }); }
+      }
+      let D = walkC.get(q.id);
+      if (!D) { D = walkInt(view, grid, q.r * view.cols + q.c, opp, shelfBlock, ENDGAME.guard); walkC.set(q.id, D); }
+      return D;
+    };
     function positional(r, c, p, goneId) {
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
@@ -1082,7 +1131,10 @@
         if (d === 0) continue;
         const w = 1 / (d + 0.5);
         const Q = arrOf(q);
-        v += Q.banner * pull * (d < pullFrom ? 1 / (pullFrom + 0.5) : w);
+        if (CR && Q.banner >= ENDGAME.walkMin) {
+          const dw = walkTo(q)[r * view.cols + c], dp = dw < Infinity ? dw : d;
+          v += Q.banner * pull * (dp < pullFrom ? 1 / (pullFrom + 0.5) : 1 / (dp + 0.5));
+        } else v += Q.banner * pull * (d < pullFrom ? 1 / (pullFrom + 0.5) : w);
         if (q.id === goneId) continue;
         let prey = 0, danger = 0, win = 0, lose = 0;
         for (let i = 0; i < Q.n; i++) {
@@ -1228,7 +1280,7 @@
       const role = plan && plan.roles[p.id];
       if (role !== 'sentinel' && role !== 'decoy') return 0;
       if (!planHolds(plan, p)) return 0;
-      if (p.revealed || p.moved || turn >= STAY.until || phaseLift) return 0;
+      if (p.revealed || p.moved || turn >= STAY.until || phaseLift || (CR && huntOn)) return 0;
       if (oppAlive.some(q => Math.abs(q.r - p.r) + Math.abs(q.c - p.c) <= STAY.near && pMover(q) >= 0.5)) return 0;
       return -(role === 'decoy' ? STAY.decoy : STAY.sentinel);
     }
@@ -1259,9 +1311,18 @@
     // endgame: the hunter is the cheapest mover of mine that beats what the likeliest Lullaby candidate may be (a 3 when
     // it may be a trap), and every square it closes on the way counts; positions already made twice are avoided.
     let hunter = null, huntD = null;
-    // Combat rules (shelves): an open passage the Shifting Shelves close within a round is no road (null when off).
-    const shelfBlock = shelvesClosing(view, me);
-    if (endOn) {
+    // Combat rules (the pursuit, ENDGAME; docs/ENDGAME_AUDIT.md 9): under the combat rules the hunt also starts on
+    // knowledge from the hunt layer (skill 1): a piece of theirs at ENDGAME.know or more, pressure's group of two, or
+    // turn ENDGAME.turn; its step weighs more with each quiet round (pressure's public count); its walk passes their
+    // pieces at a cost (walkCost), the hunter is chosen by that cost, the first guard on its walk is an attack it is drawn
+    // to, and under two actions a turn an escort (or a second hunter) walks too. Classic play: exactly as it was.
+    const PRm = CR && view.memo && view.memo.enemy && view.memo.enemy.pressure && (xon(view, 'enemy', 'pressure') || xon(view, 'player', 'pressure')) ? view.memo.enemy.pressure : null;
+    let knowTop = 0;
+    if (CR && on('hunt') && !endOn) for (const q of oppAlive) knowTop = Math.max(knowTop, dist(q).banner || 0);
+    const huntOn = endOn || (CR && on('hunt') && (knowTop >= ENDGAME.know - 1e-9 || !!(PRm && PRm.stage >= ENDGAME.stage) || turn >= ENDGAME.turn));
+    const pathW = PRm ? ENDGAME.path * Math.min(ENDGAME.quietMax, 1 + ENDGAME.quietK * (PRm.quiet || 0)) : ENDGAME.path;
+    let escort = null, escortD = null, firstGuard = null, huntCand = null;
+    if (huntOn && !CR) {
       let cand = null, cb = 0;
       for (const q of oppAlive) { const b = dist(q).banner || 0; if (b > cb) { cb = b; cand = q; } }
       if (cand) {
@@ -1296,21 +1357,286 @@
         }
       }
     }
-    const huntStep = (p, m) => {
-      if (!hunter || p.id !== hunter.id) return 0;
-      const a = huntD[p.r * view.cols + p.c], b = huntD[m.r * view.cols + m.c];
+    else if (huntOn) {
+      // The candidate: the likeliest piece of theirs; with a pressure group in force (a zone of theirs holding the
+      // Volume: four at stage 2, two at stage 3, in their own marks), the group's member nearest a mover of mine by the
+      // walk, unless another member is likelier by more than ENDGAME.likely.
+      const canMove = new Set(moves.map(x => x.pieceId));
+      const myMovers = view.pieces.filter(p => p.owner === me && p.alive && p.r >= 0 && INFO[p.type] && INFO[p.type].mover);
+      let cand = null, cb = 0;
+      for (const q of oppAlive) { const b = dist(q).banner || 0; if (b > cb) { cb = b; cand = q; } }
+      const zone = (view.zones || []).filter(z => z.type === 'banner' && z.n === 1 && !z.atLeast && z.why === 'pressure')
+        .map(z => z.ids.map(id => byId.get(id)).filter(q => q && q.alive && q.owner === opp && q.r >= 0)).filter(a => a.length)
+        .sort((a, b) => a.length - b.length)[0];
+      if (zone && myMovers.length) {
+        let zb = null, zv = Infinity;
+        for (const q of zone) {
+          const pb = dist(q).banner || 0;
+          if (!(pb > 0) || pb < cb - ENDGAME.likely) continue;
+          const D = walkTo(q);
+          let near = Infinity;
+          for (const p of myMovers) if (canMove.has(p.id)) near = Math.min(near, D[p.r * view.cols + p.c]);
+          if (near < zv - 1e-9) { zv = near; zb = q; }
+        }
+        if (zb) cand = zb;
+      }
+      if (cand) {
+        huntCand = cand;
+        const dq = dist(cand), likely = Object.keys(dq).filter(t => dq[t] >= ENDGAME.likely);
+        const ci = cand.r * view.cols + cand.c;
+        const riskC = new Map();
+        // What a walker of p's kind risks passing a piece o of theirs: the chance it loses attacking o (a trade, half).
+        const riskOf = (p, o) => {
+          const k = p.type + '|' + o.id;
+          let x = riskC.get(k);
+          if (x === undefined) { x = 0; const d2 = dist(o); for (const t in d2) { const r = code(p, o, p.type, t); if (r === 1) x += d2[t]; else if (r === 2) x += 0.5 * d2[t]; } riskC.set(k, x); }
+          return x;
+        };
+        const extraOf = p => o => ENDGAME.guard + ENDGAME.risk * riskOf(p, o);
+        const maps = new Map();
+        const mapOf = p => { let D = maps.get(p.type); if (!D) { D = walkCost(view, grid, ci, opp, shelfBlock, extraOf(p)); maps.set(p.type, D); } return D; };
+        const pool = [];
+        let bm = 0;
+        for (const p of myMovers) {
+          if (!canMove.has(p.id)) continue;
+          let mass = 0;
+          for (const t of likely) { const r = code(p, cand, p.type, t); if (r === 0 || r === 3) mass += dq[t]; }
+          if ((dq.mine || 0) >= ENDGAME.mine && p.type === 'sapper') mass += 1;
+          if (mass > 0) { pool.push({ p, mass }); bm = Math.max(bm, mass); }
+        }
+        // Ranked first by the plain walk (kept with the view); the walks that weigh each guard's risk to the walker's
+        // kind are made for the best two kinds only.
+        const base = walkTo(cand);
+        for (const x of pool) x.cost = base[x.p.r * view.cols + x.p.c] + ENDGAME.miss * (bm - x.mass) + 0.001 * val(x.p.type, me);
+        pool.sort((a, b) => a.cost - b.cost || byIdOrder(a.p, b.p));
+        const kinds = [];
+        for (const x of pool) { if (kinds.length >= 2) break; if (x.cost < Infinity && kinds.indexOf(x.p.type) < 0) kinds.push(x.p.type); }
+        for (let i = pool.length - 1; i >= 0; i--) if (kinds.indexOf(pool[i].p.type) < 0) pool.splice(i, 1);
+        for (const x of pool) x.cost = mapOf(x.p)[x.p.r * view.cols + x.p.c] + ENDGAME.miss * (bm - x.mass) + 0.001 * val(x.p.type, me);
+        pool.sort((a, b) => a.cost - b.cost || byIdOrder(a.p, b.p));
+        const top = pool.find(x => x.cost < Infinity);
+        if (top) {
+          hunter = top.p; huntD = mapOf(hunter);
+          firstGuard = firstOnWalk(view, grid, huntD, hunter.r * view.cols + hunter.c, ci, opp, extraOf(hunter));
+          // Two actions a turn: the other action is an escort for the first guard on the hunter's walk (the free mover
+          // likeliest to beat or trade it), else a second hunter on its own walk.
+          if (xon(view, me, 'coord')) {
+            if (firstGuard) {
+              const gd = dist(firstGuard), gi = firstGuard.r * view.cols + firstGuard.c;
+              let eb = null, ep = 0.5 - 1e-9, ec = Infinity, eD = null;
+              for (const p of myMovers) {
+                if (p.id === hunter.id || !canMove.has(p.id)) continue;
+                let w = 0;
+                for (const t in gd) { const r = code(p, firstGuard, p.type, t); if (r === 0 || r === 2 || r === 3) w += gd[t]; }
+                if (w < ep - 1e-9) continue;
+                const D = walkTo(firstGuard), c0 = D[p.r * view.cols + p.c];
+                if (w > ep + 1e-9 || c0 < ec - 1e-9) { eb = p; ep = Math.max(ep, w); ec = c0; eD = D; }
+              }
+              if (eb && ec < Infinity && gi >= 0) { escort = eb; escortD = eD; }
+            }
+            if (!escort) {
+              const second = pool.find(x => x.p.id !== hunter.id && x.cost < Infinity);
+              if (second) { escort = second.p; escortD = mapOf(second.p); }
+            }
+          }
+        }
+      }
+    }
+    const stepOn = (D, p, m, w) => {
+      const a = D[p.r * view.cols + p.c], b = D[m.r * view.cols + m.c];
       if (a === Infinity && b === Infinity) return 0;
-      if (b === Infinity) return -ENDGAME.path;
-      if (a === Infinity) return ENDGAME.path;
-      return (a - b) * ENDGAME.path;
+      if (b === Infinity) return -w;
+      if (a === Infinity) return w;
+      return (a - b) * w;
     };
-    const hist = endOn && plan && plan.hist ? plan.hist : null;
+    const huntStep = (p, m) => {
+      if (hunter && p.id === hunter.id) return CR ? stepOn(huntD, p, m, pathW) : stepOn(huntD, p, m, ENDGAME.path);
+      if (escort && p.id === escort.id) return stepOn(escortD, p, m, pathW * ENDGAME.escort);
+      return 0;
+    };
+    // Combat rules (the pursuit): the hunter's (or the escort's) attack on the first guard of its walk, or on the
+    // candidate, is a step it is drawn to; whether some move of theirs still closes in (End turn waits while one does).
+    const huntAttack = (p, m, survive) => {
+      if (!CR || !hunter || !m.attack) return 0;
+      const isH = p.id === hunter.id, isE = !!escort && p.id === escort.id;
+      if (!isH && !isE) return 0;
+      if (firstGuard && m.attack === firstGuard.id) return survive * pathW * (1 + ENDGAME.guard) * (isH ? 1 : ENDGAME.escort);
+      return 0;
+    };
+    const hist = (endOn || huntOn) && plan && plan.hist ? plan.hist : null;
     const key0 = hist ? positionKey(view) : 0;
     const repeats = (p, m) => {
       if (!hist) return 0;
       const k = (key0 ^ posHash(p.id, p.r, p.c) ^ posHash(p.id, m.r, m.c)) >>> 0;
       return (hist[k] || 0) >= ENDGAME.seen ? -ENDGAME.repeat : 0;
     };
+    /* Combat rules (the objectives, OBJ; js/combat.js): the Breach and the Rout, read from squares, owners and the public
+     * counts alone (Engine.breachRow, Engine.routCount, s.memo.enemy.rout), never a hidden kind. Only with a profile
+     * under the combat rules, and only while a side holds the objective's mod. */
+    // The chance a piece of theirs removes my piece p standing at (r, c) next turn: beats it, trades with it or takes it
+    // (each piece of theirs that can reach it, by a step, a clear line it can run, or two moves where public rules allow).
+    // The square p leaves is open behind it (a line through it is clear once p has moved).
+    function removeP(r, c, p, ignoreId) {
+      let keep = 1;
+      const at = [r, c], left = p.r * view.cols + p.c;
+      const lineOpen = (r1, c1) => {
+        const dr = Math.sign(r - r1), dc = Math.sign(c - c1);
+        for (let rr = r1 + dr, cc = c1 + dc; rr !== r || cc !== c; rr += dr, cc += dc) {
+          if (Engine.isLake(view, rr, cc)) return false;
+          const o = occ(rr, cc);
+          if (o && rr * view.cols + cc !== left) return false;
+        }
+        return true;
+      };
+      for (const q of oppAlive) {
+        if (q.id === ignoreId) continue;
+        const d = Math.abs(q.r - r) + Math.abs(q.c - c);
+        if (d === 0) continue;
+        let reach = 0;
+        if (d === 1) reach = 1;
+        else if ((q.r === r || q.c === c) && lineOpen(q.r, q.c)) reach = d;
+        if (d >= 2 && twoSteps(q, r, c)) reach = 1;
+        if (!reach) continue;
+        const dq = dist(q);
+        let pr = 0;
+        for (const ty in dq) {
+          if (!INFO[ty].mover || (reach > 1 && reachOpp(oppMods, ty) < reach) || restsOpp(q, ty)) continue;
+          const res = code(q, p, ty, p.type, null, at, ignoreId);
+          if (res === 0 || res === 2 || res === 3) pr += dq[ty];
+        }
+        keep *= 1 - Math.min(1, pr);
+      }
+      return 1 - keep;
+    }
+    const remC = new Map();
+    const removeHere = p => { let x = remC.get(p.id); if (x === undefined) { x = removeP(p.r, p.c, p, null); remC.set(p.id, x); } return x; };
+    const brOn = CR && (xon(view, 'enemy', 'breach') || xon(view, 'player', 'breach'));
+    const roOn = CR && (xon(view, 'enemy', 'rout') || xon(view, 'player', 'rout'));
+    let BR = null, RO = null;
+    if (brOn) {
+      const cols = view.cols, myRow = Engine.breachRow(view, me), theirRow = Engine.breachRow(view, opp);
+      // (a) Theirs standing on my back row now: as my turn ends it wins, unless it is removed.
+      const stand = oppAlive.filter(q => q.r === theirRow && q.r >= 0);
+      const standIds = new Set(stand.map(q => q.id));
+      // (b) The open squares of my back row and the weight of their movers that may arrive on each next turn: by walking
+      // steps over squares none of mine holds (theirs step aside), and a clear line for a kind that can run it.
+      const near = OBJ.breach.near, sq = [];
+      const theirMovers = oppAlive.filter(q => q.r !== theirRow && q.r >= 0 && pMover(q) > 0);
+      if (theirMovers.length) for (let c = 0; c < cols; c++) {
+        if (Engine.isLake(view, theirRow, c)) continue;
+        const D = new Array(view.rows * cols).fill(Infinity), qu = [theirRow * cols + c];
+        D[qu[0]] = 0;
+        for (let k = 0; k < qu.length; k++) {
+          const i = qu[k];
+          if (D[i] >= near.length - 1) continue;
+          const r = (i / cols) | 0, cc = i - r * cols;
+          for (const [dr, dc] of Engine.DIRS) {
+            const r2 = r + dr, c2 = cc + dc;
+            if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
+            const j = r2 * cols + c2, o = grid[j];
+            if (D[j] !== Infinity || (o && o.owner === me)) continue;
+            D[j] = D[i] + 1; qu.push(j);
+          }
+        }
+        const list = [];
+        let tot = 0;
+        for (const q of theirMovers) {
+          const d = D[q.r * cols + q.c];
+          let a = d < near.length ? pMover(q) * near[d] : 0;
+          if (q.c === c && clearLine(q.r, q.c, theirRow, c)) a = Math.max(a, pReach(q, Math.abs(q.r - theirRow)));
+          if (a > 0) { list.push({ q, a }); tot += a; }
+        }
+        if (tot > 0) sq.push({ c, i: theirRow * cols + c, list, tot: Math.min(1, tot), sum: tot, cov: [] });
+      }
+      // Who of mine could answer an arrival there: a mover beside the square (not strapped down, not the piece it beat
+      // there), by the chance it beats or trades what arrived. A square one of mine holds is reached only by beating it
+      // (the Volume's own square is the guard layer's), so it counts by the chance the arriver beats the holder.
+      const beatC = new Map();
+      const beat = (g, q) => {
+        const k = g.id + '|' + q.id;
+        let x = beatC.get(k);
+        if (x === undefined) { x = 0; const dq = dist(q); for (const t in dq) { const r = code(g, q, g.type, t); if (r === 0 || r === 2 || r === 3) x += dq[t]; } beatC.set(k, x); }
+        return x;
+      };
+      const winC = new Map();
+      const wins = (q, o, i) => {
+        const k = q.id + '|' + o.id + '|' + i;
+        let x = winC.get(k);
+        if (x === undefined) {
+          x = 0;
+          const dq = dist(q), at = [(i / cols) | 0, i % cols];
+          for (const t in dq) if (INFO[t].mover && code(q, o, t, o.type, null, at, null) === 0) x += dq[t];
+          winC.set(k, x);
+        }
+        return x;
+      };
+      const myMovers = view.pieces.filter(g => g.owner === me && g.alive && g.r >= 0 && INFO[g.type] && INFO[g.type].mover && !heldNow(g));
+      for (const x of sq) for (const g of myMovers) if (Math.abs(g.r - theirRow) + Math.abs(g.c - x.c) === 1) x.cov.push(g);
+      // The weight left unanswered on my back row once p has moved from square index F to T (T < 0: p fell; null p: as
+      // it stands), with the piece of theirs `gone` taken off.
+      const open = (F, T, p, gone) => {
+        let v = 0;
+        const tr = p && T >= 0 ? (T / cols) | 0 : -1, tc = p && T >= 0 ? T - tr * cols : -1;
+        const pCovers = !!p && T >= 0 && INFO[p.type].mover && !heldNow(p);
+        for (const x of sq) {
+          const o = p && x.i === T ? p : p && x.i === F ? null : grid[x.i];
+          if (o && (o.owner !== me || o.type === 'banner')) continue;   // theirs already there (the save's), or my Volume
+          let u = 0;
+          for (const { q, a } of x.list) {
+            if (q.id === gone) continue;
+            const f = o ? wins(q, o, x.i) : 1;
+            if (!(f > 0)) continue;
+            let best = 0;
+            for (const g of x.cov) if ((!p || g.id !== p.id) && g !== o) best = Math.max(best, beat(g, q));
+            if (pCovers && p !== o && Math.abs(tr - theirRow) + Math.abs(tc - x.c) === 1) best = Math.max(best, beat(p, q));
+            u += a * f * (1 - best);
+          }
+          v += Math.min(1, u);
+        }
+        return v;
+      };
+      const open0 = sq.length ? open(-1, -1, null, null) : 0;
+      BR = { myRow, theirRow, stand, standIds, sq, open, open0,
+        // No attack of mine reaches a piece of theirs standing there: the Volume is the only way left (the lottery's gate
+        // is lifted for it).
+        desperate: stand.length > 0 && !moves.some(x => x.attack && standIds.has(x.attack)) };
+    }
+    // The guard and the approach for a move of p to m (quiet; or an attack on ignoreId: the attacker stands there at
+    // `survive`, both fall at `trade`, the attacker falls at `lose`, and a piece of theirs that threatened my back row
+    // and falls takes its threat with it).
+    function breachMove(p, m, survive, ignoreId, trade, lose) {
+      if (!BR) return 0;
+      let v = 0;
+      const F = p.r * view.cols + p.c, T = m.r * view.cols + m.c;
+      if (BR.sq.length) {
+        const near = Math.abs(p.r - BR.theirRow) <= 1 || Math.abs(m.r - BR.theirRow) <= 1;
+        const threat = !!ignoreId && BR.sq.some(x => x.list.some(e => e.q.id === ignoreId));
+        if (!ignoreId) { if (near) v -= OBJ.breach.guard * (BR.open(F, T, p, null) - BR.open0); }
+        else if (near || threat) {
+          let d = survive * (BR.open(F, T, p, ignoreId) - BR.open0);
+          if (trade > 0) d += trade * (BR.open(F, -1, p, ignoreId) - BR.open0);
+          if (lose > 0) d += lose * (BR.open(F, -1, p, null) - BR.open0);
+          v -= OBJ.breach.guard * d;
+        }
+      }
+      if (INFO[p.type] && INFO[p.type].mover) {
+        const R = OBJ.breach.rows, far = r => Math.max(0, R - Math.abs(r - BR.myRow));
+        v += OBJ.breach.step * (far(m.r) - far(p.r)) * survive;
+        if (m.r === BR.myRow) v += OBJ.breach.arrive * (1 - removeP(m.r, m.c, p, ignoreId)) * survive;
+        if (p.r === BR.myRow && m.r !== BR.myRow) v -= OBJ.breach.arrive * (1 - removeP(p.r, p.c, p, null));
+      }
+      return v;
+    }
+    if (roOn) {
+      // A side breaks when its movers by the public counts fall to its line and below what it set up (js/combat.js).
+      const R0 = view.memo && view.memo.enemy && view.memo.enemy.rout;
+      const cnt = { player: Engine.routCount(view, 'player'), enemy: Engine.routCount(view, 'enemy') };
+      const n = R0 && R0.n ? R0.n : cnt, t = R0 && R0.t ? R0.t : { player: Engine.routLine(cnt.player), enemy: Engine.routLine(cnt.enemy) };
+      const breaksAt = (sd, k) => cnt[sd] - k <= t[sd] && cnt[sd] - k < n[sd];
+      RO = { killWins: breaksAt(opp, 1), lossLoses: breaksAt(me, 1), gapMe: cnt[me] - t[me], gapOpp: cnt[opp] - t[opp] };
+      RO.fKill = RO.killWins ? 1 : 1 + OBJ.rout.k / Math.max(1, RO.gapOpp - 1);
+      RO.fLoss = RO.lossLoses ? 1 : 1 + OBJ.rout.k / Math.max(1, RO.gapMe - 1);
+    }
     // bluff: a hidden cheap piece the player still reads broadly steps toward a revealed piece of theirs it might
     // trouble; once beside it the attack is weighed as any other.
     const prey = on('bluff') ? oppAlive.filter(q => q.revealed && q.type && INFO[q.type].mover && val(q.type, opp) <= BLUFF.boldPrey &&
@@ -1386,9 +1712,17 @@
         const info = { why: 'quiet' };
         if (st) info.stay = st;
         if (hunter && p.id === hunter.id) info.hunter = true;
+        if (escort && p.id === escort.id) info.escort = true;   // Combat rules (the pursuit)
         const gq = guardCost(p, m);
         if (gq) info.guard = gq;   // the search's forced guard candidate reads it (js/search.js)
-        return { s: q0 + gq + mothCost(p, m) + st + sound, info };
+        // Combat rules (the objectives): the Breach's guard and approach; near the Rout's line a mover's exposure.
+        let ob = 0;
+        if (BR) ob += breachMove(p, m, 1, null, 0, 0);
+        if (RO && INFO[p.type].mover) {
+          if (RO.fLoss !== 1) ob += (here - there) * (RO.fLoss - 1);
+          if (RO.lossLoses) ob -= OBJ.rout.lose * (removeP(m.r, m.c, p, null) - removeHere(p));
+        }
+        return { s: q0 + gq + mothCost(p, m) + st + sound + ob, info };
       }
 
       const q = byId.get(m.attack);
@@ -1407,16 +1741,42 @@
       for (const ty in dq) {
         const pr = dq[ty];
         const res = code(p, q, p.type, ty);
-        const kv = val(ty, opp) * killK(ty);
+        // Combat rules (the Rout): a mover's worth in a fight grows as its side nears the line (×1 with no Rout held).
+        const kv = val(ty, opp) * killK(ty) * (RO && INFO[ty].mover ? RO.fKill : 1);
         if (res === 3) { capTerm += pr * capW; survive += pr; winTie += pr; }
         else if (res === 0) { ev += pr * kv; survive += pr; winTie += pr; dLead += pr * (STR[ty] || 0) / fOpp; if (INFO[ty].mover) winMover += pr; }
-        else if (res === 1) { if (!safe) { ev -= pr * pv * lossK; dLead -= pr * (STR[p.type] || 0) / fMe; } }   // a withdrawal stays where it was
+        else if (res === 1) { if (!safe) { ev -= pr * pv * lossK * (RO ? RO.fLoss : 1); dLead -= pr * (STR[p.type] || 0) / fMe; } }   // a withdrawal stays where it was
         // Held (the First Stitch): nothing falls and the stitch is cut, so the next blow tells. (With no profile, the
         // frozen reference's reading, which counts it with the trades, is kept: test/ai-fast.test.js.)
         else if (res === 4 && P) { ev += pr * kv * 0.15; }
-        else { winTie += pr; if (!safeTie) { ev += pr * (kv - pv * tradeK); dLead += pr * ((STR[ty] || 0) / fOpp - (STR[p.type] || 0) / fMe); if (INFO[ty].mover) winMover += pr; } }
+        else { winTie += pr; if (!safeTie) { ev += pr * (kv - pv * tradeK * (RO ? RO.fLoss : 1)); dLead += pr * ((STR[ty] || 0) / fOpp - (STR[p.type] || 0) / fMe); if (INFO[ty].mover) winMover += pr; } }
       }
       let s = ev + capTerm;
+      // Combat rules (the objectives): a stroke that breaks them wins, one that breaks me alone loses (both at once: the
+      // striker wins); removing a piece of theirs that stands on my back row; the Breach's guard and approach where the
+      // attacker stands after. Zero with no objective held.
+      let objA = 0;
+      if (RO || (BR && BR.standIds.has(q.id))) {
+        let pWin = 0, pLose = 0, rem = 0;
+        for (const ty in dq) {
+          const pr = dq[ty], res = code(p, q, p.type, ty);
+          if (res === 0 || res === 2 || res === 3) rem += pr;
+          if (RO) {
+            const kills = INFO[ty].mover && (res === 0 || (res === 2 && !safeTie)), dies = (res === 1 && !safe) || (res === 2 && !safeTie);
+            if (kills && RO.killWins) pWin += pr;
+            else if (dies && RO.lossLoses) pLose += pr;
+          }
+        }
+        // Valued as the Volume is: a sure break is a sure win.
+        if (RO) objA += (pWin >= 1 - 1e-9 ? 1000 : OBJ.rout.win * pWin) - OBJ.rout.lose * pLose;
+        if (BR && BR.standIds.has(q.id)) objA += OBJ.breach.save * rem / BR.stand.length;
+      }
+      if (BR) {
+        let tr = 0, lo = 0;
+        for (const ty in dq) { const res = code(p, q, p.type, ty); if (res === 2 && !safeTie) tr += dq[ty]; else if (res === 1 && !safe) lo += dq[ty]; }
+        objA += breachMove(p, m, survive, q.id, tr, lo);
+      }
+      if (RO && RO.lossLoses && INFO[p.type].mover && survive > 0) objA -= OBJ.rout.lose * survive * (removeP(m.r, m.c, p, q.id) - removeHere(p));
       // What the attack would teach: a hidden piece's spread of kinds, and a face the marks doubt (the other side holds
       // False Colors: a face from the start may be a trap) as much as a hidden one. A face the marks trust has none.
       const h = entropy(dq);
@@ -1452,11 +1812,15 @@
       // Combat rules (docs/COMBAT.md): the laboratory's terms (XA is null with no exp_ mod held).
       if (XA) s += XA(p, m, q, winTie, survive);
       if (!P) return s + noise;
+      // Combat rules (the objectives, the pursuit): zero in classic play.
+      if (CR) s += objA + huntAttack(p, m, survive);
       const info = { why: hiddenQ ? (pb >= tau ? 'hunt' : 'probe') : 'kill', pB: pb, voi: vi, kind: p.type, win: survive };
+      if (CR && hunter && p.id === hunter.id) info.hunter = true;
+      if (CR && escort && p.id === escort.id) info.escort = true;
       // The lottery gate: an attack that is mostly a chance at the Volume needs the late lane's bar, or the chance is
       // not counted for it.
       const posPart = capTerm + Math.max(0, ev) + vi;
-      if (capTerm > 0 && pb < 1 - 1e-9 && pb < tau && capTerm > LULL.lottery * posPart) { s -= capTerm; info.lottery = true; }
+      if (capTerm > 0 && pb < 1 - 1e-9 && pb < tau && capTerm > LULL.lottery * posPart && !(BR && BR.desperate)) { s -= capTerm; info.lottery = true; }
       // Hard filters (lifted when they would leave no move: the softmax still picks the least bad).
       const filtered = (winTie === 0 && vi === 0 && !safe) ||
         (q.revealed && !hiddenQ && q.type && code(p, q, p.type, q.type) === 1 && !safe);
@@ -1503,6 +1867,18 @@
     if (!P) return scored;
     // What the horrors made of the position (telemetry and tests; never shown on the fight screen).
     Object.defineProperty(scored, 'sit', { value: S, enumerable: false });
+    // Combat rules (the pursuit): the hunt in force, and whether a move of the hunter's or the escort's still closes on
+    // the candidate or the first guard of the walk (chooseEndTurn and the playouts' End turn wait while one does).
+    if (CR && hunter) {
+      let closes = false;
+      for (const x of scored) {
+        if (x.m.pass) continue;
+        const p = byId.get(x.m.pieceId);
+        if (!p || (p.id !== hunter.id && !(escort && p.id === escort.id))) continue;
+        if (x.m.attack ? (huntCand && x.m.attack === huntCand.id) || (firstGuard && x.m.attack === firstGuard.id) : huntStep(p, x.m) > 1e-9) { closes = true; break; }
+      }
+      Object.defineProperty(scored, 'hunt', { value: { closes, hunter: hunter.id, escort: escort ? escort.id : null, cand: huntCand ? huntCand.id : null, guard: firstGuard ? firstGuard.id : null }, enumerable: false });
+    }
     // The probe gate: a moth's attack on a hidden piece must beat the best quiet move by the skill's margin.
     let bestQuiet = -Infinity;
     for (const x of scored) if (!x.m.attack && x.s > bestQuiet) bestQuiet = x.s;
@@ -1617,6 +1993,41 @@
           if (clear) threat = EVAL.safety / EVAL.safeNear;
         }
         v += sg * threat;
+      }
+    }
+    // Combat rules (the objectives, OBJ.eval): read on the sampled world as the rules read it (squares, owners, public
+    // counts); zero with neither objective held, so classic play is unchanged.
+    const md = s.mods || {}, has = id => !!((md.enemy && md.enemy[id]) || (md.player && md.player[id]));
+    if (has('breach') && Engine.breachRow) {
+      for (const X of ['player', 'enemy']) {
+        const row = Engine.breachRow(s, X), Y = Engine.opponent(X), sg = X === side ? 1 : -1;
+        for (const p of s.pieces) {
+          if (!p.alive || p.owner !== X || p.r !== row) continue;
+          // Whether a mover of Y's could remove it on Y's turn: beside it, or down a clear line it can run.
+          let removable = false;
+          for (const q of s.pieces) {
+            if (removable || !q.alive || q.owner !== Y || !INFO[q.type] || !INFO[q.type].mover) continue;
+            const d = Math.abs(q.r - p.r) + Math.abs(q.c - p.c);
+            let reach = d === 1;
+            if (!reach && (q.r === p.r || q.c === p.c) && Engine.stepReach(md[Y], q.type) >= d) {
+              reach = true;
+              const dr = Math.sign(p.r - q.r), dc = Math.sign(p.c - q.c);
+              for (let r = q.r + dr, c = q.c + dc; r !== p.r || c !== p.c; r += dr, c += dc) if (Engine.isLake(s, r, c) || Engine.pieceAt(s, r, c)) { reach = false; break; }
+            }
+            if (!reach) continue;
+            const res = Engine.outcome(q.type, p.type, Engine.fightOpts(s, q, p));
+            if (res === 'attacker' || res === 'both' || res === 'capture') removable = true;
+          }
+          if (!removable) v += sg * (s.turn === Y ? OBJ.eval.stand : OBJ.eval.arrive);
+          else if (s.turn === X) v += sg * OBJ.eval.arrive * 0.2;
+        }
+      }
+    }
+    if (has('rout') && Engine.routCount) {
+      const R = s.memo && s.memo.enemy && s.memo.enemy.rout;
+      if (R && R.t) {
+        const gap = sd => Math.max(1, Engine.routCount(s, sd) - R.t[sd]);
+        v += OBJ.eval.rout * (1 / gap(opp) - 1 / gap(side));
       }
     }
     // A master that woke in the look-ahead brings its awake twists for the rest of the fight.
@@ -1738,10 +2149,19 @@
     // null at once with no exp_ switch held.
     return chooseProd(view, opts) || chooseSwap(view, opts) || chooseEndTurn(view, opts);
   }
+  /* A turn-using action's targets the turn still allows (js/rules.js): its own canUse and targets (which leave out a piece
+   * that has acted this turn), and under coordinated turns only those the turn's baseline still allows
+   * (Engine.coordAllowsAction, as Engine.canAction and useAction ask), so a second action is never an illegal one.
+   * Classic: canUse and targets alone, as always. */
+  function turnTargets(view, me, A) {
+    if (!A || !A.canUse(view, me)) return [];
+    const ts = A.targets(view, me);
+    return xon(view, me, 'coord') && Engine.coordAllowsAction ? ts.filter(t => Engine.coordAllowsAction(view, me, A, t)) : ts;
+  }
   function chooseProd(view, opts) {
     const me = view.side, A = Engine.ACTIONS.prod;
     if (!A || !A.canUse(view, me)) return null;
-    const ts = A.targets(view, me);
+    const ts = turnTargets(view, me, A);
     if (!ts.length) return null;
     const belief = opts.belief || beliefs(view);
     let best = null, bv = 0;
@@ -1797,7 +2217,7 @@
     opts = opts || {};
     const me = view.side, A = Engine.ACTIONS.survey;
     if (!A || !A.canUse(view, me)) return null;
-    const ts = A.targets(view, me);
+    const ts = turnTargets(view, me, A);
     if (!ts.length) return null;
     const opp = Engine.opponent(me), rows = [Engine.frontRow(view, opp), Engine.backRow(view, opp)];
     const belief = opts.belief || beliefs(view);
@@ -1839,7 +2259,7 @@
     opts = opts || {};
     const me = view.side, opp = Engine.opponent(me), A = Engine.ACTIONS.fortify;
     if (!A || !A.canUse(view, me)) return null;
-    const ts = A.targets(view, me);
+    const ts = turnTargets(view, me, A);
     if (!ts.length) return null;
     const belief = opts.belief || beliefs(view);
     const vol = view.pieces.find(p => p.owner === me && p.alive && p.type === 'banner');
@@ -2131,6 +2551,85 @@
     return d;
   }
 
+  /* Combat rules (the pursuit, ENDGAME): the cost of walking from every square to square index t0, round water and the
+   * squares in `block`. Entering a square costs 1, and 1 + extra(o) where a piece o of `opp` stands on it (it must be
+   * beaten to pass; t0 itself costs 1); the walker's own pieces stand aside in time. Dijkstra over the small board. */
+  function walkCost(view, grid, t0, opp, block, extra) {
+    const cols = view.cols, n = view.rows * cols;
+    const D = new Float64Array(n).fill(Infinity), done = new Uint8Array(n);
+    D[t0] = 0;
+    for (;;) {
+      let i = -1, b = Infinity;
+      for (let k = 0; k < n; k++) if (!done[k] && D[k] < b) { b = D[k]; i = k; }
+      if (i < 0) break;
+      done[i] = 1;
+      const o = grid[i];
+      const w = i === t0 ? 1 : 1 + (o && o.alive && o.owner === opp ? extra(o) : 0);
+      const r = (i / cols) | 0, c = i - r * cols;
+      for (const [dr, dc] of Engine.DIRS) {
+        const r2 = r + dr, c2 = c + dc;
+        if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
+        const j = r2 * cols + c2;
+        if (done[j] || (block && block.has(j))) continue;
+        if (D[i] + w < D[j]) D[j] = D[i] + w;
+      }
+    }
+    return D;
+  }
+  /* walkCost with a whole number `extra` for every piece of theirs (Dial's buckets: the same costs, faster). */
+  const WALKS = new WeakMap();
+  function walkInt(view, grid, t0, opp, block, extra) {
+    const cols = view.cols, n = view.rows * cols, top = 1 + extra;
+    const D = new Float64Array(n).fill(Infinity), done = new Uint8Array(n);
+    const B = [[t0]];
+    D[t0] = 0;
+    for (let d = 0; d < B.length; d++) {
+      const bucket = B[d];
+      if (!bucket) continue;
+      for (let k = 0; k < bucket.length; k++) {
+        const i = bucket[k];
+        if (done[i] || D[i] !== d) continue;
+        done[i] = 1;
+        const o = grid[i];
+        const w = i === t0 ? 1 : (o && o.alive && o.owner === opp ? top : 1);
+        const r = (i / cols) | 0, c = i - r * cols;
+        for (const [dr, dc] of Engine.DIRS) {
+          const r2 = r + dr, c2 = c + dc;
+          if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
+          const j = r2 * cols + c2;
+          if (done[j] || (block && block.has(j)) || D[j] <= d + w) continue;
+          D[j] = d + w;
+          (B[d + w] || (B[d + w] = [])).push(j);
+        }
+      }
+    }
+    return D;
+  }
+  /* The first piece of `opp` on the cheapest walk from square index `from` to t0 (walkCost's map D), or null when the
+   * walk reaches t0 through no piece of theirs (or there is no walk). */
+  function firstOnWalk(view, grid, D, from, t0, opp, extra) {
+    const cols = view.cols;
+    let i = from;
+    for (let steps = 0; steps < view.rows * cols && D[i] > 0 && D[i] < Infinity; steps++) {
+      const r = (i / cols) | 0, c = i - r * cols;
+      let nx = -1, nb = Infinity;
+      for (const [dr, dc] of Engine.DIRS) {
+        const r2 = r + dr, c2 = c + dc;
+        if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
+        const j = r2 * cols + c2;
+        if (!(D[j] < Infinity)) continue;
+        const o = grid[j];
+        const w = j === t0 ? 1 : 1 + (o && o.alive && o.owner === opp ? extra(o) : 0);
+        if (D[j] + w < nb - 1e-9) { nb = D[j] + w; nx = j; }
+      }
+      if (nx < 0 || nx === t0) return null;
+      const o = grid[nx];
+      if (o && o.alive && o.owner === opp) return o;
+      i = nx;
+    }
+    return null;
+  }
+
   /* The laboratory's terms in the one-ply score (scoreMoves' XQ and XA), or null when none applies.
    * manuscript: a mover ending a move on the unread Manuscript reads it, worth an extra move (read), less the cover a
    *   hidden reader gives up and the danger it then stands in shown; a mover within `near` steps of it closes in a little.
@@ -2307,6 +2806,39 @@
     if (t - I.start >= I.duration) return end(I.type === 'hold' || (I.type === 'bait' && I.fell == null) ? 'done' : 'failed', 'time');
     return I;
   }
+  /* The clue the player is given when the horrors form a new intention (js/run.js sets it on the event, once an
+   * intention; the words are js/content.js INTENT_CLUES): null, or { type, side } with side 'left', 'centre', 'right'
+   * (thirds of the board's columns, as the player sees it) or 'wide' (the squares spread over more than half of it).
+   * Honest but vague, and public: read only from the intention's type and the squares of its pieces and its target, as
+   * every view shows them (where a piece stands is public; its kind, rank and worth are never read). press and probe
+   * point at their target (a piece of yours); hold and bait at their own pieces, so a held Volume's square is never
+   * the clue. prevIntent: the intention before it (none, or one that ended); the same intention again gives null. */
+  function intentClue(view, intent, prevIntent) {
+    if (!view || !intent || INTENT_TYPES.indexOf(intent.type) < 0 || !Array.isArray(intent.pieces)) return null;
+    if (prevIntent && prevIntent === intent) return null;
+    if (prevIntent && !prevIntent.failed && !prevIntent.done && prevIntent.type === intent.type && prevIntent.start === intent.start &&
+      JSON.stringify(prevIntent.pieces) === JSON.stringify(intent.pieces)) return null;
+    const at = id => { const p = (view.pieces || []).find(x => x.id === id); return p && p.alive && p.r >= 0 ? { r: p.r, c: p.c } : null; };
+    const sq = [];
+    if (intent.type === 'press' || intent.type === 'probe') {
+      const t = intent.target && Number.isInteger(intent.target.c) ? { r: intent.target.r, c: intent.target.c } : null;
+      if (t) sq.push(t);
+      for (const id of intent.pieces) { const s = at(id); if (s) sq.push(s); }
+    } else {
+      for (const id of intent.pieces) { const s = at(id); if (s) sq.push(s); }
+      if (!sq.length && intent.at && Number.isInteger(intent.at.c)) sq.push({ r: intent.at.r, c: intent.at.c });
+    }
+    if (!sq.length || !(view.cols > 0)) return null;
+    let lo = Infinity, hi = -Infinity, sum = 0;
+    for (const s of sq) { lo = Math.min(lo, s.c); hi = Math.max(hi, s.c); sum += s.c; }
+    const cols = view.cols;
+    if (hi - lo > cols / 2) return { type: intent.type, side: 'wide' };
+    // press and probe lean on their target's column (counted twice); hold and bait on the mean of their pieces.
+    const lean = (intent.type === 'press' || intent.type === 'probe') && intent.target && Number.isInteger(intent.target.c) ? 1 : 0;
+    const c = (sum + lean * sq[0].c) / (sq.length + lean);
+    const x = (c + 0.5) / cols;
+    return { type: intent.type, side: x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'centre' };
+  }
   /* A stored intention from a save, kept only as plain fields over the horrors' own pieces (own(id)); else null. */
   function sanitizeIntent(x, own) {
     if (!x || typeof x !== 'object' || INTENT_TYPES.indexOf(x.type) < 0 || !Array.isArray(x.pieces)) return null;
@@ -2388,7 +2920,8 @@
     if (H) { H.view = view; H.sc = sc; H.swaps = swaps || null; }
     return sc;
   }
-  const nothingBetter = (view, opts) => { const sc = xScores(view, opts); return !(sc.length && sc.some(x => x.s > 0)); };
+  // Combat rules (the pursuit): while hunting, never while a move of the hunter's or escort's still closes in.
+  const nothingBetter = (view, opts) => { const sc = xScores(view, opts); return !(sc.length && (sc.some(x => x.s > 0) || (sc.hunt && sc.hunt.closes))); };
   /* Decline (exploit): an optional follow-up is refused when no step it allows scores above holding. */
   function chooseDecline(view, opts) {
     const A = Engine.ACTIONS.decline, me = view.side;
@@ -2490,7 +3023,7 @@
     if (!d && !e) return null;
     const sc = scoreMoves(view, Object.assign({}, opts, { noise: false }));
     if (opts.keep) opts.keep.scored = sc;
-    return sc.length && sc.some(x => x.s > 0) ? null : { id: d ? 'decline' : 'endTurn', target: null };
+    return sc.length && (sc.some(x => x.s > 0) || (sc.hunt && sc.hunt.closes)) ? null : { id: d ? 'decline' : 'endTurn', target: null };
   }
 
   /* ---------- Forward deployment (forwardDeploy, the horrors only) ----------
@@ -2686,5 +3219,7 @@
   return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
-    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0 };
+    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0,
+    // Combat rules: the pursuit, the objectives, the intention's clue
+    OBJ, walkCost, walkInt, firstOnWalk, combatHeld, intentClue, turnTargets, chooseProd };
 });

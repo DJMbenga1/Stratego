@@ -3260,6 +3260,26 @@
   const MIRROR = { name: 'Mirror', say: 'It dreams your own way of fighting back at you:', line: 'It dreamed your own way of fighting back at you:' };
   // The phase lines (docs/AI.md 3.9), each said once a fight in the report when the horrors turn to it.
   const TEMPER_PHASE = { hunting: 'The horrors begin to hunt.', holding: 'The horrors hold what they have.' };
+  /* ---------- Combat rules: intention clues (js/ai.js AI.intentClue; js/run.js sets ev.clue) ----------
+   * When the horrors form a new intention, the report says one line, once: what their movement looks like and on which
+   * side of the board, never what it means or what to do. {where} is the side as you see the board. */
+  const INTENT_WHERE = { left: 'on your left', centre: 'before you', right: 'on your right', wide: 'all across the board' };
+  const INTENT_CLUES = {
+    press: ['Something gathers {where}.', 'The dark leans in {where}.', 'Shapes crowd together {where}.'],
+    probe: ['Something feels its way forward {where}.', 'A thin shape tests the shelves {where}.', 'Something reaches out {where}, and draws back.'],
+    hold: ['Something settles and waits {where}.', 'The far shelves go still {where}.'],
+    bait: ['Something steps out alone {where}.', 'A lone shape wanders into the open {where}.'],
+  };
+  // One line for a clue ({ type, side }), picked by a hash of the seed (no die of the run's), or null.
+  function clueLine(clue, seed) {
+    const lines = clue && INTENT_CLUES[clue.type];
+    if (!lines || !lines.length) return null;
+    let h = 0x811c9dc5;
+    const key = String(seed == null ? 0 : seed) + '|' + clue.type + '|' + (clue.side || '');
+    for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return lines[h % lines.length].replace('{where}', INTENT_WHERE[clue.side] || INTENT_WHERE.centre);
+  }
+  /* ---------- end: intention clues ---------- */
   /* The planner's words (docs/AI.md 3.10; js/ai.js ANSWERS holds the numbers): one clause for each rule of yours the
    * horrors answer, said on the end card. Each key is a rule's mod in js/engine.js (test/tempers.test.js checks). */
   const ANSWER_LINES = {
@@ -3422,6 +3442,7 @@
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,
     AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
     TEMPERS, TEMPER_MEMO, TEMPER_MIRROR, MIRROR, TEMPER_PHASE, ANSWER_LINES, temperSay,
+    INTENT_CLUES, INTENT_WHERE, clueLine,   // Combat rules: intention clues
     orderReport, firedKind, RULE_ICON, ruleIcon, modSource, clashBy, RULE_TIPS, factLine, zoneLine, factBadge, ruledLine, relicKind, rulesInForce, lineBody, tradeReport, TRADE_HINT, END_REASONS, endReason,
   };
 });

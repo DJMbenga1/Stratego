@@ -1,0 +1,510 @@
+'use strict';
+/* The horrors' endgame and the objectives (js/ai.js, js/search.js; docs/ENDGAME_AUDIT.md 9-11, docs/AI.md 3.8): under the
+ * combat rules the hunt starts on knowledge, walks through guards at a cost and is drawn to the first guard, keeps its
+ * second action and does not end its turn while a move still closes in; the Breach and the Rout are played toward and
+ * against; turn-using actions are offered only where the two-action turn allows them; a new intention gives the player
+ * one vague, public clue. Classic play is decision for decision what it was (test/ai-combat.test.js holds the recorded
+ * fixtures and the committed AI's comparison; here a light check of the new fields). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Engine = require('../js/engine.js');
+const AI = require('../js/ai.js');
+const Search = require('../js/search.js');
+const C = require('../js/content.js');
+const Run = require('../js/run.js');
+const Kit = require('./combat-kit.js');
+const { INFO } = Engine;
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function piece(id, owner, type, r, c) {
+  return { id, owner, type, r, c, alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0,
+    lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: null, withdraws: 0, withdrawFrom: [] };
+}
+/* A begun game (the fight's start fires, so each objective keeps its state) from a compact layout, with the named rules. */
+function setup(player, enemy, combat, opts) {
+  opts = opts || {};
+  const P = Engine.PRESETS[opts.preset || 'skirmish'];
+  const s = Engine.createGame(Object.assign({}, P, { presetId: P.id, armies: { player: P.army, enemy: P.army }, combat: combat || {}, seed: opts.seed || 7 }));
+  s.pieces = [];
+  player.forEach(([type, r, c], i) => s.pieces.push(piece('p' + i, 'player', type, r, c)));
+  enemy.forEach(([type, r, c], i) => s.pieces.push(piece('e' + i, 'enemy', type, r, c)));
+  for (const side of ['player', 'enemy']) {
+    s.armies[side] = {};
+    for (const p of s.pieces) if (p.owner === side) s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
+  }
+  s.notes = Engine.startBattle(s);
+  if (opts.turn) s.turn = opts.turn;
+  return s;
+}
+const show = (s, id) => { const p = Engine.byId(s, id); p.revealed = true; p.seen = 'fight'; return p; };
+// A fallen piece lies face up (every view reads its kind: the public count).
+const kill = (s, id) => { const p = Engine.byId(s, id); p.alive = false; p.revealed = true; p.seen = p.seen || 'fight'; s.falls[p.owner][p.type] = (s.falls[p.owner][p.type] || 0) + 1; return p; };
+const prof = k => C.aiProfileOf(k, 'fight');
+const bestOf = sc => sc.reduce((a, x) => (!a || x.s > a.s ? x : a), null);
+const scoreOf = (sc, f) => { const x = sc.find(f); return x ? x.s : null; };
+// A seeded player: half the time an attack when one is legal, else any legal move (test/ai-combat.test.js's).
+function seededPlayer(seed) {
+  const rng = Engine.makeRng(seed);
+  return g => {
+    const legal = Engine.legalMoves(Engine.viewFor(g, 'player'), 'player').filter(m => m.pieceId);
+    if (!legal.length) return null;
+    const att = legal.filter(m => m.attack);
+    const pool = att.length && rng() < 0.5 ? att : legal;
+    const m = pool[Math.floor(rng() * pool.length)];
+    return { pieceId: m.pieceId, r: m.r, c: m.c };
+  };
+}
+function playerPly(run, pick) {
+  const g = run.fight.game, mv = pick(g);
+  if (mv) return Run.playerMove(run, mv);
+  if (Engine.canAction(g, 'player', 'endTurn')) return Run.useAction(run, 'endTurn', null);
+  return null;
+}
+function labFight(cfg, seed, scale) {
+  const run = Kit.buildFight(cfg, seed);
+  run.aiSearchScale = scale == null ? 0 : scale;
+  assert.ok(Run.lockLineup(run), Run.lockWhy(run));
+  Run.beginFight(run);
+  return run;
+}
+// Eight movers a side on the 8x8 board (more than ENDGAME.movers), the player's Volume at (7,0).
+const BIG_P = [['banner', 7, 0], ['mine', 7, 1], ['mine', 6, 0], ['warlord', 6, 3], ['captain', 6, 4], ['captain', 6, 6], ['sapper', 7, 4],
+  ['runner', 7, 6], ['runner', 5, 7], ['assassin', 7, 7], ['sapper', 6, 7]];
+const BIG_E = [['banner', 0, 7], ['mine', 0, 6], ['warlord', 1, 4], ['captain', 2, 3], ['captain', 1, 1], ['sapper', 1, 2], ['runner', 2, 0],
+  ['runner', 0, 1], ['assassin', 0, 3], ['sapper', 0, 4]];
+
+/* ---------- B. The pursuit ---------- */
+
+test('the hunt starts on knowledge: a shown Volume with more than five movers a side turns the hunter on from skill 1 (combat rules only)', () => {
+  for (const combat of [{ coord: 1, pressure: 1 }, { coord: 1 }, {}]) for (const skill of [0, 1, 2, 3, 4]) {
+    const s = setup(BIG_P, BIG_E, combat, { preset: 'battle', turn: 'enemy' });
+    show(s, 'p0');
+    const v = Engine.viewFor(s, 'enemy');
+    assert.ok(AI.moversLeft(v, 'enemy') > AI.ENDGAME.movers && AI.moversLeft(v, 'player') > AI.ENDGAME.movers);
+    const sc = AI.scoreMoves(v, { profile: prof(skill), noise: false });
+    const hunting = !!sc.hunt || sc.some(x => x.info && x.info.hunter);
+    const want = Object.keys(combat).length > 0 && skill >= 1;
+    assert.equal(hunting, want, `${JSON.stringify(combat)} skill ${skill}`);
+    if (want) {
+      assert.equal(sc.hunt.cand, 'p0', 'the shown Volume is the candidate');
+      // The trade rule stays at skill 4 (the endgame layer, by the head-count): a hunt on knowledge alone is not the endgame.
+      assert.equal(sc.sit.endgame, false);
+    }
+  }
+  // Pressure's group of two (stage 3) turns it on too, and from turn ENDGAME.turn, with nothing known.
+  const s = setup(BIG_P, BIG_E, { coord: 1, pressure: 1 }, { preset: 'battle', turn: 'enemy' });
+  let sc = AI.scoreMoves(Engine.viewFor(s, 'enemy'), { profile: prof(1), noise: false });
+  assert.ok(!sc.hunt, 'nothing known, nothing hunted');
+  s.memo.enemy.pressure.stage = 3;
+  sc = AI.scoreMoves(Engine.viewFor(s, 'enemy'), { profile: prof(1), noise: false });
+  assert.ok(sc.hunt, 'pressure at stage 3');
+  s.memo.enemy.pressure.stage = 0;
+  s.turnCount = AI.ENDGAME.turn;
+  sc = AI.scoreMoves(Engine.viewFor(s, 'enemy'), { profile: prof(1), noise: false });
+  assert.ok(sc.hunt, 'from turn ' + AI.ENDGAME.turn);
+  // Classic: from turn 40 nothing changes (the head-count alone starts the endgame).
+  const c = setup(BIG_P, BIG_E, {}, { preset: 'battle', turn: 'enemy' });
+  c.turnCount = AI.ENDGAME.turn + 5;
+  const sc2 = AI.scoreMoves(Engine.viewFor(c, 'enemy'), { profile: prof(4), noise: false });
+  assert.ok(!sc2.hunt && !sc2.some(x => x.info && x.info.hunter) && !sc2.sit.endgame);
+});
+
+test('the walk passes a guard at a cost (more for one the walker may lose to), and the hunter is drawn to the first guard on it', () => {
+  // The player's Volume shown in the corner, walled by two hidden pieces; the hunter beside both.
+  const P = [['banner', 5, 0], ['sapper', 4, 0], ['runner', 5, 1], ['captain', 3, 5], ['assassin', 5, 5]];
+  const E = [['banner', 0, 5], ['warlord', 4, 1], ['captain', 1, 2], ['runner', 0, 0], ['mine', 0, 4]];
+  for (const combat of [{ coord: 1 }, {}]) {
+    const s = setup(P, E, combat, { turn: 'enemy' });
+    show(s, 'p0');
+    const v = Engine.viewFor(s, 'enemy');
+    const sc = AI.scoreMoves(v, { profile: prof(combat.coord ? 2 : 4), noise: false });
+    if (!combat.coord) {
+      // Classic, at skill 4 with five movers or fewer: the old walk has no road through the guards, so no step counts.
+      assert.ok(sc.sit.endgame);
+      assert.ok(!sc.hunt);
+      continue;
+    }
+    assert.ok(sc.hunt, 'hunting');
+    assert.equal(sc.hunt.cand, 'p0');
+    assert.ok(['p1', 'p2'].indexOf(sc.hunt.guard) >= 0, 'the first guard on the walk is one of the two: ' + sc.hunt.guard);
+    const hunter = sc.hunt.hunter;
+    const att = sc.find(x => x.m.pieceId === hunter && x.m.attack === sc.hunt.guard);
+    assert.ok(att && att.info.hunter, 'the hunter may strike the guard');
+    // The bonus is the walk's: the same attack by the same piece, with the hunt off (the profile without the hunt layer).
+    const noHunt = Object.assign({}, prof(2), { layers: prof(2).layers.filter(l => l !== 'hunt') });
+    const sc0 = AI.scoreMoves(v, { profile: noHunt, noise: false });
+    const att0 = sc0.find(x => x.m.pieceId === hunter && x.m.attack === sc.hunt.guard);
+    assert.ok(att.s > att0.s + 0.5, `drawn to the guard: ${att.s.toFixed(2)} against ${att0.s.toFixed(2)}`);
+  }
+  // walkCost itself: a wall of their pieces is passable at 1 + extra; water is not.
+  const s = setup(P, E, { coord: 1 }, { turn: 'enemy' });
+  const grid = new Array(s.rows * s.cols).fill(null);
+  for (const p of s.pieces) if (p.alive) grid[p.r * s.cols + p.c] = p;
+  const t0 = 5 * s.cols + 0;
+  const D = AI.walkCost(s, grid, t0, 'player', null, () => 2);
+  assert.equal(D[t0], 0);
+  assert.equal(D[4 * s.cols + 1], 1 + (1 + 2), 'from (4,1): through a guard (3) onto the Volume (1)');
+  for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) if (Engine.isLake(s, r, c)) assert.equal(D[r * s.cols + c], Infinity);
+  const g2 = AI.firstOnWalk(s, grid, D, 4 * s.cols + 1, t0, 'player', () => 2);
+  assert.ok(g2 && ['p1', 'p2'].indexOf(g2.id) >= 0);
+});
+
+test('a pressure group is read as the candidates: the weighted marks keep it, and the hunter takes its member nearest by the walk', () => {
+  const P = [['banner', 5, 0], ['mine', 5, 5], ['sapper', 4, 0], ['captain', 3, 5], ['assassin', 5, 4], ['runner', 4, 5]];
+  const E = [['banner', 0, 5], ['warlord', 1, 0], ['captain', 1, 2], ['major', 0, 1], ['mine', 0, 4]];
+  const s = setup(P, E, { coord: 1, pressure: 1 }, { turn: 'enemy' });
+  // Pressure's group of two holding your Volume (stage 3): your Volume and a trap, far apart.
+  s.memo.enemy.pressure.stage = 3;
+  s.zones.enemy.push({ ids: ['p0', 'p1'], type: 'banner', n: 1, why: 'pressure' });
+  const v = Engine.viewFor(s, 'enemy');
+  const b = AI.weighBeliefs(v, AI.beliefs(v), prof(3), null);
+  const pb = id => (b.pieces[id] && b.pieces[id].probs.banner) || 0;
+  assert.ok(Math.abs(pb('p0') + pb('p1') - 1) < 1e-9, 'the weighted marks keep the group');
+  for (const id of ['p2', 'p3', 'p4', 'p5']) assert.equal(pb(id), 0);
+  // The trap in the far corner, with two still pieces beside it, is the likelier by their prior...
+  assert.ok(pb('p1') > pb('p0'));
+  const sc = AI.scoreMoves(v, { profile: prof(3), noise: false });
+  assert.ok(sc.hunt, 'hunting from the group of two');
+  // ...but your Volume's square is the nearer by the walk from their movers (the likeliest by less than ENDGAME.likely).
+  assert.equal(sc.hunt.cand, 'p0', 'the member nearest by the walk');
+});
+
+test('two actions a turn: no End turn while a move of the hunter\'s or escort\'s still closes in; an escort is named for the guard', () => {
+  const P = [['banner', 5, 0], ['sapper', 4, 0], ['runner', 5, 1], ['captain', 3, 5], ['assassin', 5, 5]];
+  const E = [['banner', 0, 5], ['warlord', 2, 2], ['captain', 1, 2], ['major', 0, 1], ['mine', 0, 4]];
+  const s = setup(P, E, { coord: 1 }, { turn: 'enemy' });
+  show(s, 'p0');
+  // The turn's first action: a quiet step far from the hunt.
+  const ev = Engine.applyMove(s, { pieceId: 'e3', r: 0, c: 2 });
+  assert.ok(ev && s.turn === 'enemy', 'the second action is open');
+  const v = Engine.viewFor(s, 'enemy');
+  assert.ok(Engine.ACTIONS.endTurn.canUse(v, 'enemy'));
+  const sc = AI.scoreMoves(v, { profile: prof(2), noise: false });
+  assert.ok(sc.hunt && sc.hunt.closes, 'a move still closes on the Volume');
+  // Every score at or below standing still: End turn only without the hunt's closing move.
+  const flat = sc.map(x => Object.assign({}, x, { s: -1 }));
+  Object.defineProperty(flat, 'hunt', { value: sc.hunt, enumerable: false });
+  assert.equal(AI.chooseEndTurn(v, { xBase: { view: v, sc: flat, swaps: null } }), null);
+  const flat2 = sc.map(x => Object.assign({}, x, { s: -1 }));
+  Object.defineProperty(flat2, 'hunt', { value: Object.assign({}, sc.hunt, { closes: false }), enumerable: false });
+  assert.deepEqual(AI.chooseEndTurn(v, { xBase: { view: v, sc: flat2, swaps: null } }), { id: 'endTurn', target: null });
+  // The playouts' End turn reads the same.
+  assert.equal(AI.skipAction(v, { profile: prof(2) }), null);
+  // An escort: under two actions a turn the other free mover walks too (toward the first guard, or as a second hunter).
+  assert.ok(sc.hunt.escort && sc.hunt.escort !== sc.hunt.hunter, 'an escort is named');
+  assert.ok(sc.some(x => x.info && x.info.escort), 'its moves are scored as the escort\'s');
+});
+
+test('whole fights under every rule: the horrors take End turn while hunting only when nothing of the hunt closes in', () => {
+  let hunted = 0;
+  for (let k = 0; k < 3; k++) {
+    const run = labFight({ start: Kit.STARTS[(k * 3) % Kit.STARTS.length], act: 2 + k, kind: 'fight', combat: Kit.ALL }, 820 + k, 0);
+    const g = run.fight.game, pick = seededPlayer(k + 5);
+    for (let ply = 0; ply < 160 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
+      const v = Engine.viewFor(g, 'enemy');
+      const sc = AI.scoreMoves(v, { profile: Run.aiProfile(run), plan: g.aiPlan, noise: false });
+      const ev = Run.enemyMove(run);
+      if (sc.hunt) hunted++;
+      if (ev && ev.action === 'endTurn') assert.ok(!(sc.hunt && sc.hunt.closes), 'End turn while a hunt move closed in, ply ' + ply);
+    }
+  }
+  assert.ok(hunted > 0, 'some decisions were made hunting');
+});
+
+/* ---------- A. The objectives ---------- */
+
+test('the Breach: a piece of yours on their back row is attacked when an attack exists, even at a loss, and the search sees the end', () => {
+  const P = [['banner', 5, 0], ['warlord', 1, 3], ['captain', 4, 2], ['sapper', 4, 3], ['mine', 5, 1], ['assassin', 4, 5], ['runner', 5, 5]];
+  const E = [['banner', 0, 0], ['mine', 1, 0], ['sapper', 0, 4], ['major', 2, 2], ['runner', 1, 5], ['captain', 2, 0]];
+  const made = combat => {
+    const s = setup(P, E, combat, { turn: 'player' });
+    Engine.byId(s, 'p1').moved = true;
+    Engine.applyMove(s, { pieceId: 'p1', r: 0, c: 3 });
+    if (s.turn === 'player') Engine.useAction(s, 'player', 'endTurn', null);
+    assert.equal(s.turn, 'enemy');
+    return s;
+  };
+  for (const skill of [0, 1, 3]) {
+    const v = Engine.viewFor(made({ breach: 1, coord: 1 }), 'enemy');
+    const mv = AI.chooseMove(v, { profile: prof(skill), rng: Engine.makeRng(1) });
+    assert.equal(mv.attack, 'p1', 'skill ' + skill + ': the 3 strikes the hidden piece on its back row');
+    // Without the Breach the same 3 keeps away from it (a hidden piece that has moved is likely stronger).
+    const v0 = Engine.viewFor(made({ coord: 1 }), 'enemy');
+    assert.notEqual(AI.chooseMove(v0, { profile: prof(skill), rng: Engine.makeRng(1) }).attack, 'p1', 'skill ' + skill + ' without the Breach');
+  }
+  // Left standing, it wins as their turn ends: the engine says so, and the search's playouts reach it.
+  const s = made({ breach: 1, coord: 1 });
+  Engine.applyMove(s, { pieceId: 'e3', r: 3, c: 2 });
+  if (s.turn === 'enemy') Engine.useAction(s, 'enemy', 'endTurn', null);
+  assert.equal(s.phase, 'over');
+  assert.deepEqual([s.winner, s.reason], ['player', 'breach']);
+  const v = Engine.viewFor(made({ breach: 1, coord: 1 }), 'enemy');
+  const R = Search.searchMove(v, prof(5), { rng: Engine.makeRng(4), guardMs: Infinity });
+  assert.equal(R.move.attack, 'p1', 'the search strikes it too');
+});
+
+test('the Breach: a safe arrival on their back row is taken; an arrival they can strike is worth less; their movers near my back row are guarded', () => {
+  const P = [['banner', 5, 0], ['mine', 5, 1], ['captain', 4, 0], ['sapper', 3, 2], ['runner', 4, 2], ['assassin', 5, 2]];
+  const E = [['banner', 0, 0], ['mine', 1, 0], ['colonel', 4, 5], ['major', 1, 2], ['runner', 0, 5], ['captain', 1, 1]];
+  for (const skill of [1, 3]) {
+    const s = setup(P, E, { breach: 1, coord: 1 }, { turn: 'enemy' });
+    const v = Engine.viewFor(s, 'enemy');
+    const sc = AI.scoreMoves(v, { profile: prof(skill), noise: false });
+    assert.deepEqual([bestOf(sc).m.pieceId, bestOf(sc).m.r, bestOf(sc).m.c], ['e2', 5, 5], 'skill ' + skill + ': the safe arrival');
+    const ch = AI.chooseMove(v, { profile: prof(skill), rng: Engine.makeRng(2) });
+    assert.deepEqual([ch.pieceId, ch.r, ch.c, ch.attack], ['e2', 5, 5, null]);
+    // Without the Breach it is one quiet step among others.
+    const sc0 = AI.scoreMoves(Engine.viewFor(setup(P, E, { coord: 1 }, { turn: 'enemy' }), 'enemy'), { profile: prof(skill), noise: false });
+    assert.ok(scoreOf(sc0, x => x.m.pieceId === 'e2' && x.m.r === 5 && x.m.c === 5) < 1);
+  }
+  // An arrival a piece of theirs beside the square can strike is worth less than a safe one.
+  const s2 = setup([['banner', 5, 0], ['mine', 5, 1], ['captain', 4, 0], ['sapper', 3, 2], ['captain', 5, 4], ['assassin', 5, 2]], E, { breach: 1, coord: 1 }, { turn: 'enemy' });
+  show(s2, 'p4');
+  const sc2 = AI.scoreMoves(Engine.viewFor(s2, 'enemy'), { profile: prof(3), noise: false });
+  const safe = AI.scoreMoves(Engine.viewFor(setup(P, E, { breach: 1, coord: 1 }, { turn: 'enemy' }), 'enemy'), { profile: prof(3), noise: false });
+  assert.ok(scoreOf(sc2, x => x.m.pieceId === 'e2' && x.m.r === 5 && x.m.c === 5) < scoreOf(safe, x => x.m.pieceId === 'e2' && x.m.r === 5 && x.m.c === 5) - 10);
+  // The guard: a runner of theirs that may reach my open back row next turn is answered by a mover stepping beside it.
+  const G = setup([['banner', 5, 0], ['mine', 5, 1], ['runner', 3, 3], ['captain', 4, 0], ['sapper', 5, 5]],
+    [['banner', 0, 0], ['mine', 0, 1], ['captain', 1, 2], ['major', 2, 5], ['runner', 1, 0]], { breach: 1, coord: 1 }, { turn: 'enemy' });
+  show(G, 'p2');
+  const vg = Engine.viewFor(G, 'enemy');
+  const scg = AI.scoreMoves(vg, { profile: prof(1), noise: false });
+  const guardStep = scoreOf(scg, x => x.m.pieceId === 'e2' && x.m.r === 1 && x.m.c === 3);
+  const scg0 = AI.scoreMoves(Engine.viewFor(setup([['banner', 5, 0], ['mine', 5, 1], ['runner', 3, 3], ['captain', 4, 0], ['sapper', 5, 5]],
+    [['banner', 0, 0], ['mine', 0, 1], ['captain', 1, 2], ['major', 2, 5], ['runner', 1, 0]], { coord: 1 }, { turn: 'enemy' }), 'enemy'), { profile: prof(1), noise: false });
+  assert.ok(guardStep != null && guardStep > scoreOf(scg0, x => x.m.pieceId === 'e2' && x.m.r === 1 && x.m.c === 3) + 1, 'the captain steps beside the open square the runner could reach');
+  // A square of my back row held by a piece your runner beats is no wall: it is guarded as an open one.
+  const O = (combat) => setup([['banner', 5, 5], ['runner', 4, 0], ['captain', 5, 3], ['sapper', 4, 4], ['mine', 5, 4]],
+    [['assassin', 0, 0], ['banner', 0, 5], ['captain', 0, 2], ['mine', 0, 4], ['major', 1, 4], ['runner', 0, 3]], combat, { turn: 'enemy' });
+  const so = O({ breach: 1, coord: 1 }), so0 = O({ coord: 1 });
+  show(so, 'p1'); show(so0, 'p1');
+  const cover = sc => scoreOf(sc, x => x.m.pieceId === 'e2' && x.m.r === 0 && x.m.c === 1);
+  const sco = AI.scoreMoves(Engine.viewFor(so, 'enemy'), { profile: prof(1), noise: false });
+  assert.ok(cover(sco) > cover(AI.scoreMoves(Engine.viewFor(so0, 'enemy'), { profile: prof(1), noise: false })) + 5, 'the 6 steps beside the 1 your runner can strike down the column');
+  assert.equal(bestOf(sco).m.pieceId, 'e2');
+});
+
+test('the Rout: near their own line the horrors avoid an even trade they do not strike, strike one that breaks both, and value a kill that breaks you', () => {
+  // Nine movers a side set up (the line at 3); kills bring a side to one fall from it (4 left).
+  const P = [['banner', 5, 0], ['captain', 3, 3], ['runner', 5, 5], ['sapper', 5, 4], ['assassin', 5, 3], ['major', 5, 2], ['colonel', 4, 5], ['runner', 4, 4], ['seer', 4, 0], ['martyr', 5, 1]];
+  const E = [['banner', 0, 0], ['captain', 2, 3], ['runner', 0, 5], ['sapper', 0, 4], ['assassin', 0, 3], ['major', 0, 2], ['colonel', 1, 5], ['runner', 1, 4], ['seer', 1, 0], ['martyr', 0, 1]];
+  const pos = (playerNear, enemyNear, combat) => {
+    const s = setup(P, E, combat, { turn: 'enemy' });
+    show(s, 'p1');
+    if (playerNear) for (const id of ['p2', 'p3', 'p4', 'p5', 'p6']) kill(s, id);
+    if (enemyNear) for (const id of ['e2', 'e3', 'e4', 'e5', 'e6']) kill(s, id);
+    const R = s.memo.enemy.rout;
+    if (R) assert.deepEqual([R.n.player, R.t.player, Engine.routCount(s, 'player'), Engine.routCount(s, 'enemy')], [9, 3, playerNear ? 4 : 9, enemyNear ? 4 : 9]);
+    return Engine.viewFor(s, 'enemy');
+  };
+  const strike = x => x.m.pieceId === 'e1' && x.m.attack === 'p1';
+  // Only the horrors one fall from the line: the even trade (6 on 6) breaks only them; striking it, or standing beside the
+  // 6 where it could strike, loses. They step away.
+  let sc = AI.scoreMoves(pos(false, true, { rout: 1, coord: 1 }), { profile: prof(2), noise: false });
+  let b = bestOf(sc);
+  assert.ok(scoreOf(sc, strike) < -20, 'striking the even trade breaks them alone');
+  assert.equal(b.m.pieceId, 'e1', 'the threatened 6 moves');
+  assert.ok(!b.m.attack && Math.abs(b.m.r - 3) + Math.abs(b.m.c - 3) > 1, 'away from your 6');
+  // Both one fall from the line: the striker wins a double break, so they strike it.
+  sc = AI.scoreMoves(pos(true, true, { rout: 1, coord: 1 }), { profile: prof(2), noise: false });
+  assert.ok(strike(bestOf(sc)) && bestOf(sc).s > 20, 'the even trade struck breaks both: the striker wins');
+  // Only you one fall from the line: any kill of a mover of yours breaks you.
+  sc = AI.scoreMoves(pos(true, false, { rout: 1, coord: 1 }), { profile: prof(2), noise: false });
+  assert.ok(strike(bestOf(sc)) && bestOf(sc).s > 20, 'a kill that breaks you is taken');
+  // Without the Rout the trade is only a trade.
+  const sc0 = AI.scoreMoves(pos(true, false, { coord: 1 }), { profile: prof(2), noise: false });
+  assert.ok(Math.abs(scoreOf(sc0, strike)) < 10);
+  // One fall from their line, a 2 in the line of a hidden piece of yours that has moved (it may run) steps out of the
+  // line, not along it: the square it leaves no longer shields it.
+  const s = setup([['banner', 5, 0], ['runner', 5, 3], ['captain', 5, 5], ['sapper', 4, 5], ['major', 5, 1], ['assassin', 4, 0]],
+    [['banner', 0, 0], ['runner', 3, 3], ['captain', 0, 5], ['sapper', 0, 4], ['major', 0, 2], ['seer', 1, 0], ['martyr', 0, 1], ['colonel', 1, 5]], { rout: 1, coord: 1 }, { turn: 'enemy' });
+  Engine.byId(s, 'p1').moved = true;
+  for (const id of ['e2', 'e3', 'e4', 'e7']) kill(s, id);
+  assert.equal(Engine.routCount(s, 'enemy'), s.memo.enemy.rout.t.enemy + 1);
+  sc = AI.scoreMoves(Engine.viewFor(s, 'enemy'), { profile: prof(2), noise: false });
+  const out = scoreOf(sc, x => x.m.pieceId === 'e1' && x.m.r === 3 && x.m.c === 2), along = scoreOf(sc, x => x.m.pieceId === 'e1' && x.m.r === 2 && x.m.c === 3);
+  assert.ok(out > along + 3, `out of the line ${out.toFixed(2)}, along it ${along.toFixed(2)}`);
+});
+
+test('the objectives read only public facts: re-dealt hidden kinds of yours the horrors cannot tell apart leave every objective term the same', () => {
+  // The Breach's guard and the Rout's exposure read squares, owners and counts; the horrors' view of re-dealt hidden
+  // pieces is the same view, so the scores are the same.
+  const P = [['banner', 5, 0], ['runner', 3, 3], ['captain', 4, 0], ['sapper', 5, 5], ['mine', 5, 1], ['assassin', 4, 4]];
+  const P2 = [['banner', 5, 0], ['runner', 3, 3], ['assassin', 4, 0], ['sapper', 5, 5], ['mine', 5, 1], ['captain', 4, 4]];
+  const E = [['banner', 0, 0], ['mine', 0, 1], ['captain', 1, 2], ['major', 2, 5], ['runner', 1, 0]];
+  for (const combat of [{ breach: 1, coord: 1 }, { rout: 1, coord: 1 }]) {
+    const a = AI.scoreMoves(Engine.viewFor(setup(P, E, combat, { turn: 'enemy' }), 'enemy'), { profile: prof(3), noise: false });
+    const b = AI.scoreMoves(Engine.viewFor(setup(P2, E, combat, { turn: 'enemy' }), 'enemy'), { profile: prof(3), noise: false });
+    assert.deepEqual(a.map(x => [x.m, +x.s.toFixed(9)]), b.map(x => [x.m, +x.s.toFixed(9)]), JSON.stringify(combat));
+  }
+});
+
+/* ---------- C. Turn actions after the maneuver; seeded fights stay legal ---------- */
+
+test('seeded fights with each objective and with every rule: every action the horrors choose is one the engine takes', () => {
+  const cases = [];
+  for (const extra of [{ breach: true }, { rout: true }, {}]) for (let k = 0; k < 3; k++) cases.push({ extra, k });
+  let actions = 0, turnActs = 0, ends = new Set();
+  for (const { extra, k } of cases) {
+    const combat = Object.assign({}, Kit.ALL, extra);
+    const run = labFight({ start: Kit.STARTS[(k * 2 + (extra.breach ? 1 : extra.rout ? 3 : 0)) % Kit.STARTS.length], act: 1 + (k * 2) % 6, kind: k === 2 ? 'elite' : 'fight', combat }, 900 + k * 7 + (extra.breach ? 1 : 0) + (extra.rout ? 2 : 0), 0);
+    const g = run.fight.game, pick = seededPlayer(k + 11);
+    // The horrors hold the turn-using actions too (a master may): Prod, Survey and Fortify, as second actions under coord.
+    g.mods.enemy.prod = 1; g.mods.enemy.survey = 1; g.mods.enemy.fortify = 1;
+    g.uses.enemy.survey = 2; g.uses.enemy.fortify = 2;
+    for (let ply = 0; ply < 220 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
+      const T = Run.enemyThink(run, { guardMs: Infinity });
+      while (!T.done) T.step(Infinity);
+      if (T.action) {
+        actions++;
+        if (['prod', 'survey', 'fortify'].indexOf(T.action.id) >= 0) turnActs++;
+        assert.ok(Engine.useAction(clone(g), 'enemy', T.action.id, T.action.target), `${JSON.stringify(extra)} k${k} ply ${ply}: ${JSON.stringify(T.action)}`);
+      }
+      const ev = Run.enemyCommit(run, T);
+      assert.ok(ev, 'the decision was played');
+    }
+    ends.add(g.phase === 'over' ? g.reason : 'on');
+  }
+  assert.ok(actions > 0, 'actions were chosen');
+  assert.ok(turnActs > 0, 'turn-using actions were chosen');
+});
+
+test('turn-using actions after the maneuver: offered only by a piece that has not acted, and only while the turn allows one', () => {
+  // A 3 beside your hidden pieces makes the turn's maneuver: it may not prod after it, though it still stands beside one.
+  const s = setup([['banner', 5, 0], ['captain', 4, 2], ['mine', 4, 3], ['assassin', 5, 5]],
+    [['banner', 0, 5], ['sapper', 3, 2], ['sapper', 1, 3], ['mine', 0, 4], ['runner', 0, 0]], { coord: 1 }, { turn: 'enemy' });
+  s.mods.enemy.prod = 1;
+  assert.deepEqual(AI.turnTargets(Engine.viewFor(s, 'enemy'), 'enemy', Engine.ACTIONS.prod), [{ by: 'e1', at: 'p1' }]);
+  Engine.applyMove(s, { pieceId: 'e1', r: 3, c: 3 });
+  assert.equal(s.turn, 'enemy');
+  let v = Engine.viewFor(s, 'enemy');
+  assert.deepEqual(AI.turnTargets(v, 'enemy', Engine.ACTIONS.prod), [], 'the 3 that moved does not prod (it stands beside your trap)');
+  assert.equal(Engine.canAction(s, 'enemy', 'prod'), false);
+  const a = AI.chooseAction(v, { rng: Engine.makeRng(1), profile: prof(3), minTrap: 0, minRisk: 0, minHidden: 0 });
+  assert.ok(!a || a.id !== 'prod');
+  // A fresh 3 beside your trap after another piece's maneuver: it may prod, and the engine takes it.
+  const s2 = setup([['banner', 5, 0], ['captain', 5, 3], ['mine', 4, 3], ['assassin', 5, 5]],
+    [['banner', 0, 5], ['sapper', 3, 3], ['runner', 1, 3], ['mine', 0, 4], ['major', 0, 0]], { coord: 1 }, { turn: 'enemy' });
+  s2.mods.enemy.prod = 1;
+  Engine.applyMove(s2, { pieceId: 'e2', r: 1, c: 2 });
+  assert.equal(s2.turn, 'enemy');
+  v = Engine.viewFor(s2, 'enemy');
+  const ts2 = AI.turnTargets(v, 'enemy', Engine.ACTIONS.prod);
+  assert.deepEqual(ts2, [{ by: 'e1', at: 'p2' }]);
+  assert.ok(Engine.canAction(s2, 'enemy', 'prod'));
+  const a2 = AI.chooseProd(v, { minTrap: 0, minRisk: 0, minHidden: 0 });
+  if (a2) assert.ok(Engine.useAction(clone(s2), 'enemy', a2.id, a2.target));
+  assert.ok(Engine.useAction(clone(s2), 'enemy', 'prod', ts2[0]));
+  // Classic: no turn-using action after a move (turnActionOpen), whatever the piece.
+  const s3 = setup([['banner', 5, 0], ['captain', 5, 3], ['mine', 4, 3], ['assassin', 5, 5]],
+    [['banner', 0, 5], ['sapper', 3, 3], ['runner', 1, 3], ['mine', 0, 4], ['major', 0, 0]], {}, { turn: 'enemy' });
+  s3.mods.enemy.prod = 1;
+  assert.deepEqual(AI.turnTargets(Engine.viewFor(s3, 'enemy'), 'enemy', Engine.ACTIONS.prod), [{ by: 'e1', at: 'p2' }]);
+});
+
+/* ---------- D. The intention's clue ---------- */
+
+test('the intention clue: public, vague, the same whatever the hidden kinds of the horrors\' pieces', () => {
+  let made = 0;
+  for (let k = 0; k < 8; k++) {
+    const temper = ['hungry', 'searching', 'patient', 'cunning'][k % 4];
+    const run = labFight({ start: Kit.STARTS[k % Kit.STARTS.length], act: 1 + (k % 5), kind: 'fight', combat: Kit.ALL, temper }, 700 + k, 0);
+    const g = run.fight.game, pick = seededPlayer(k);
+    for (let ply = 0; ply < 40 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
+      const v = Engine.viewFor(g, 'enemy');
+      const I = AI.intentOf(v, g.aiPlan);
+      if (I) {
+        const clue = AI.intentClue(v, I, null);
+        assert.ok(clue && clue.type === I.type && ['left', 'centre', 'right', 'wide'].indexOf(clue.side) >= 0);
+        // The same view with the horrors' own hidden kinds dealt otherwise: the same clue.
+        const v2 = clone(v);
+        const hid = v2.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed);
+        const kinds = hid.map(p => p.type).reverse();
+        hid.forEach((p, i) => { p.type = kinds[i]; });
+        assert.deepEqual(AI.intentClue(v2, I, null), clue);
+        // Nothing but the type and squares: kinds stripped entirely give the same.
+        const v3 = clone(v);
+        for (const p of v3.pieces) { p.type = null; }
+        assert.deepEqual(AI.intentClue(v3, I, null), clue);
+        // The same intention again gives none.
+        assert.equal(AI.intentClue(v, I, I), null);
+        assert.ok(typeof C.clueLine(clue, k) === 'string' && C.clueLine(clue, k).length < 60);
+        made++;
+      }
+      Run.enemyMove(run);
+    }
+  }
+  assert.ok(made > 0);
+  // Every type and side has words, none of them advice or a number.
+  for (const t of ['press', 'probe', 'hold', 'bait']) {
+    assert.ok(C.INTENT_CLUES[t].length >= 2 && C.INTENT_CLUES[t].length <= 3, t);
+    for (const side of ['left', 'centre', 'right', 'wide']) for (const seed of [1, 2, 3]) {
+      const line = C.clueLine({ type: t, side }, seed);
+      assert.ok(/^[A-Z][^0-9{}]*\.$/.test(line), line);
+      assert.ok(!/\b(you should|try|attack|guard|beware|careful)\b/i.test(line), line);
+    }
+  }
+  assert.equal(C.clueLine({ type: 'press', side: 'left' }, 5), C.clueLine({ type: 'press', side: 'left' }, 5), 'by a hash, not a die');
+  assert.equal(C.clueLine(null, 1), null);
+});
+
+test('the intention clue: said once for each new intention, on the event that forms it, and never under the classic rules', () => {
+  let clues = 0;
+  for (let k = 0; k < 6; k++) {
+    const temper = ['hungry', 'searching', 'patient', 'cunning'][k % 4];
+    const run = labFight({ start: Kit.STARTS[(k + 3) % Kit.STARTS.length], act: 1 + (k % 5), kind: 'fight', combat: Kit.ALL, temper }, 760 + k, 0);
+    const g = run.fight.game, pick = seededPlayer(k + 2);
+    const said = new Set();
+    for (let ply = 0; ply < 80 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
+      const before = g.aiPlan.intent ? clone(g.aiPlan.intent) : null;
+      const used = AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan);
+      const fresh = !!used && !(before && !before.failed && !before.done && before.start === used.start && JSON.stringify(before.pieces) === JSON.stringify(used.pieces) && before.type === used.type);
+      const ev = Run.enemyMove(run);
+      if (!ev) continue;
+      const after = g.aiPlan.intent;
+      if (ev.clue) {
+        clues++;
+        assert.ok(fresh, 'a clue only when a new intention forms, ply ' + ply);
+        const key = used.type + '@' + used.start + ':' + used.pieces.join(',');
+        assert.ok(!said.has(key), 'once an intention');
+        said.add(key);
+        assert.deepEqual(Object.keys(ev.clue).sort(), ['side', 'type']);
+        assert.equal(ev.clue.type, used.type);
+      } else if (fresh && after && !after.failed) assert.fail('a new intention formed without its clue, ply ' + ply);
+    }
+  }
+  assert.ok(clues > 0, 'clues were given');
+  // Classic: no intention, no clue.
+  for (let k = 0; k < 3; k++) {
+    const run = labFight({ start: Kit.STARTS[k], act: 2 + k, kind: 'fight' }, 780 + k, 0);
+    const g = run.fight.game, pick = seededPlayer(k);
+    for (let ply = 0; ply < 60 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
+      const ev = Run.enemyMove(run);
+      assert.ok(!ev || !('clue' in ev), 'classic: no clue');
+    }
+  }
+});
+
+/* ---------- Classic unchanged (a light check; test/ai-combat.test.js holds the fixtures) ---------- */
+
+test('classic play reads none of it: no hunt summary, no escort, no objective terms, the endgame by the head-count alone', () => {
+  for (let k = 0; k < 4; k++) {
+    const run = labFight({ start: Kit.STARTS[k], act: 2 + k, kind: 'fight' }, 860 + k, 0);
+    const g = run.fight.game, pick = seededPlayer(k);
+    for (let ply = 0; ply < 80 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
+      const v = Engine.viewFor(g, 'enemy');
+      assert.equal(AI.combatHeld(v), false);
+      const sc = AI.scoreMoves(v, { profile: Run.aiProfile(run), plan: g.aiPlan, noise: false });
+      assert.ok(!sc.hunt && !sc.some(x => x.info && x.info.escort));
+      const sit = AI.situation(v, AI.beliefs(v), Run.aiProfile(run));
+      assert.equal(sit.endgame, Run.aiProfile(run).layers.indexOf('endgame') >= 0 && (sit.movers.me <= AI.ENDGAME.movers || sit.movers.opp <= AI.ENDGAME.movers));
+      Run.enemyMove(run);
+    }
+  }
+});

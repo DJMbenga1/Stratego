@@ -41,7 +41,13 @@ function playFight(run, player, rng) {
   const known = new Set();   // horrors the player has identified this fight (revealed, or one candidate left)
   t.masks = player.deploy(run, rng);
   fielding(t, run);
+  // The combat rules' telemetry (docs/combat-results): read only, it draws no die and changes nothing in the fight.
+  const K = t.cmb = cmbStart(run, g);
+  const s0 = cmbBefore(run);
   const start = Run.beginFight(run);
+  cmbSanity(K, run, s0, start);
+  cmbFired(K, g, start, 'enemy');
+  cmbForward(K, g);
   t.eyeSeen += (start.eyeSeen || []).length;
   t.hiddenAtStart = g.pieces.filter(p => p.owner === 'enemy' && !p.revealed).length;
   record(t, g, start, known, 'start');
@@ -65,19 +71,25 @@ function playFight(run, player, rng) {
   // covers as many rounds as before.
   const cap = 400 * (['player', 'enemy'].some(side => g.mods && g.mods[side] && g.mods[side].coord) ? 2 : 1);
   let plies = 0;
+  K.cap = cap;
   while (g.phase === 'battle' && plies++ < cap) {
     // The lead as the master woke (the first player turn after it), and where in the leads it woke, so that the
     // lead changes after waking can be counted.
     if (g.awake && t.wakeIdx == null) { t.wakeIdx = t.leads.length; t.leadAtWake = +(material(g, 'player') - material(g, 'enemy')).toFixed(1); }
+    const sb = cmbBefore(run);
+    cmbTurn(K, g);
     if (g.turn === 'player') {
       TEL.tick(t, g);
       if (g.memo && g.memo.player && g.memo.player.frost && (g.memo.player.frost.now || []).length) t.frozenTurns = (t.frozenTurns || 0) + 1;
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
+      const w0 = now();
       const a = player.act(run, rng, t.decisions);
+      K.botMs += now() - w0;
       if (a.action) {
         const ev = Run.useAction(run, a.action.id, a.action.target);
         if (!ev) t.illegal++;
+        cmbEvent(K, g, ev, 'player', sb, run);
         // A trade (roguelike pass 5) by its source, and how many were real swaps rather than feints.
         if (ev && a.action.id === 'trade' && a.action.target) {
           t.trades = t.trades || {}; const src = a.action.target.src;
@@ -97,6 +109,8 @@ function playFight(run, player, rng) {
         const o = Deduce.attackOdds(me.type, dist, Engine.fightOpts(Engine.viewFor(g, 'player'), me.id, q.id));
         t.attacks.push({ att: me.type, cands: Object.keys(dist).length, known: !!q.revealed, winp: o.win, losep: o.lose, turn: g.turnCount });
       }
+      const followUp = cmbFollowUp(g, 'player');
+      const turnNo = g.turnCount;
       const ev = Run.playerMove(run, mv);
       if (ev.attack) {
         const last = t.attacks[t.attacks.length - 1];
@@ -104,12 +118,22 @@ function playFight(run, player, rng) {
         if (ev.attack.bySteel) t.steelSaved = (t.steelSaved || 0) + 1;   // a losing attack Steel drew back
         if (t.turnsToFirstContact == null) t.turnsToFirstContact = g.turnCount;
       }
+      if (followUp) K.side.player.exploitTaken++;
+      cmbEvent(K, g, ev, 'player', sb, run, turnNo);
       tally(t, ev);
       record(t, g, ev, known);
     } else {
       const pre = TEL.before(t, g);
+      const followUp = cmbFollowUp(g, 'enemy');
+      const turnNo = g.turnCount;
       // The horrors play on their own stream (docs/AI.md 3.2), as in the game; cfg.enemyRng: the bot's stream instead.
+      // Their decision's time: wall clock, and this process's CPU time (one job a process in tools/playbot/compare.js).
+      const w0 = now(), c0 = process.cpuUsage();
       const ev = Run.enemyMove(run, player.cfg && player.cfg.enemyRng ? rng : undefined);
+      const c1 = process.cpuUsage(c0);
+      K.hms.push(+(now() - w0).toFixed(1)); K.hcpu.push(+((c1.user + c1.system) / 1000).toFixed(1));
+      if (followUp && ev && !ev.action) K.side.enemy.exploitTaken++;
+      cmbEvent(K, g, ev, 'enemy', sb, run, turnNo);
       TEL.after(t, g, ev, pre);
       if (ev.attack) {
         t.enemyAttacks++;
@@ -129,6 +153,7 @@ function playFight(run, player, rng) {
   t.enemyDead = g.pieces.filter(p => p.owner === 'enemy' && !p.alive).length;
   t.turns = g.turnCount;
   t.timeout = g.phase === 'battle';
+  cmbEnd(K, g, plies);
   // Masters that wake (docs/VARIETY.md item 2): whether it woke, and on which turn.
   if (g.wake) { t.hasWake = true; t.woke = !!g.awake; t.turnWoke = g.awake ? g.wokeTurn || null : null; }
   // The ordeals (docs/ORDEALS.md 4.8): which, how often the gates gave way, your turns with a rank frozen, and what the
@@ -150,6 +175,7 @@ function playFight(run, player, rng) {
   // Keep the tool's execution bound out of combat rules and distinguish it from an in-game loss.
   if (g.phase === 'battle') g.reason = 'simulationCap';
   const sum = Run.endFight(run);
+  K.rollCall = sum.rollCall || 0; K.sanityAfter = run.sanity;
   t.won = sum.won; t.reason = sum.reason; t.fallen = sum.fallen.map(u => u.type); t.wounded = (sum.wounded || []).map(u => u.type);
   t.fooled = sum.beliefs.filter(x => x.fooled).length; t.sanityLost = sum.sanityLost; t.sanityDelta = sum.sanity;
   t.sanity = { toll: sum.toll || 0, stare: sum.stared || 0, due: sum.due || 0, evensong: sum.evensong || 0 };
@@ -168,6 +194,125 @@ function playFight(run, player, rng) {
   t.minLead = Math.min(0, ...t.leads); t.maxLead = Math.max(0, ...t.leads);
   delete t.leads;
   return t;
+}
+
+/* ---------- The combat rules' telemetry (t.cmb; tools/playbot/compare.js, docs/combat-results) ----------
+ * Per fight: the rules held, plies, each side's quiet moves, attacks, actions, turns and moves a turn, the second
+ * actions of coordinated turns, supported attacks, Exploitation's follow-ups (offered, taken, declined), the pressure's
+ * stages, the Manuscript's reads, the Shelves' shifts, the horrors' forward ranks, the last engagement, the sanity
+ * spent by cause, and the horrors' decision times. Read only: nothing here draws a die or changes the fight. */
+const now = () => require('perf_hooks').performance.now();
+const SIDES = ['player', 'enemy'];
+const cmbBeside = (g, side, id, at) => g.pieces.some(q => q.owner === side && q.alive && q.r >= 0 && q.id !== id && INFO[q.type] && INFO[q.type].mover &&
+  Math.abs(q.r - at[0]) + Math.abs(q.c - at[1]) === 1);
+function cmbSide() {
+  return { decisions: 0, quiet: 0, attacks: 0, attacksWon: 0, beside: 0, besideWon: 0, supported: 0, supportedWon: 0, supportDecided: 0, actions: {}, turns: 0, movesPerTurn: {}, second: 0,
+    exploitOffered: 0, exploitTaken: 0, exploitDeclined: 0, manuscript: 0, revealed: 0, by: {}, intoTraps: 0, trapsHeld: 0, tunnels: 0 };
+}
+function cmbStart(run, g) {
+  const f = run.fight;
+  const rules = (Engine.COMBAT_RULES || []).filter(id => SIDES.some(sd => g.mods && g.mods[sd] && g.mods[sd][id]));
+  return { rules, condition: rules.indexOf(f.condition) >= 0 ? f.condition : null, objective: rules.indexOf(f.objective) >= 0 ? f.objective : null, plies: 0, cap: 0, botMs: 0, hms: [], hcpu: [],
+    side: { player: cmbSide(), enemy: cmbSide() }, cur: null, curMoves: 0, curActs: 0,
+    pressure: { max: 0, stages: {}, volumesShown: 0, faces: 0 }, shelves: { shifts: 0, warns: 0, placed: 0 }, manuscriptPlaced: 0,
+    forward: 0, lastContact: null, firstContact: null, objectives: {},
+    sanityBefore: run.sanity, maxSanity: run.maxSanity, spent: { reveal: 0, toll: 0, stare: 0, actions: {}, other: 0 }, gained: 0 };
+}
+// The horrors' pieces standing outside their zone as the fight begins: forward ranks (forwardDeploy).
+function cmbForward(K, g) {
+  K.forward = g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.r >= 0 && !Engine.inZone(g, 'enemy', p.r, p.c)).length;
+}
+const cmbBefore = run => ({ s: run.sanity, toll: (run.fight && run.fight.tollPaid) || 0, stare: (run.fight && run.fight.stared) || 0 });
+function cmbSanity(K, run, b, ev) {
+  const d = b.s - run.sanity, f = run.fight;
+  if (d < 0) { K.gained += -d; return; }
+  if (!d) return;
+  const toll = Math.max(0, ((f && f.tollPaid) || 0) - b.toll), stare = Math.max(0, ((f && f.stared) || 0) - b.stare);
+  K.spent.toll += toll; K.spent.stare += stare;
+  let rest = d - toll - stare;
+  if (rest <= 0) return;
+  const g = f && f.game;
+  const horrors = ((ev && (ev.allReveals || ev.reveals)) || []).filter(id => { const p = g && g.pieces.find(x => x.id === id); return p && p.owner === 'enemy'; }).length;
+  if (ev && ev.action) K.spent.actions[ev.action] = (K.spent.actions[ev.action] || 0) + rest;
+  else if (horrors) K.spent.reveal += rest;
+  else K.spent.other += rest;
+}
+// Each decision: closes the turn of the side that moved before when the turn has passed.
+function cmbTurn(K, g) {
+  K.plies++;
+  if (K.cur !== g.turn) {
+    if (K.cur) { const S = K.side[K.cur]; S.turns++; S.movesPerTurn[K.curMoves] = (S.movesPerTurn[K.curMoves] || 0) + 1; }
+    K.cur = g.turn; K.curMoves = 0; K.curActs = 0;
+  }
+}
+// Whether the side's next decision is Exploitation's optional follow-up (armed now).
+const cmbFollowUp = (g, side) => !!(g.extra && g.extra[side] && g.extra[side].armed && g.extra[side].src === 'exploit');
+function cmbEvent(K, g, ev, side, b, run, turnNo) {
+  if (!ev) return;
+  const S = K.side[side];
+  S.decisions++;
+  if (ev.action) S.actions[ev.action] = (S.actions[ev.action] || 0) + 1;
+  if (ev.action === 'decline') S.exploitDeclined++;
+  if (ev.coordAct) { if (K.curActs >= 1) S.second++; K.curActs++; }
+  if (ev.from && ev.to) {
+    K.curMoves++;
+    if (ev.attack) {
+      S.attacks++;
+      const by = ev.attack.by || [];
+      const won = ev.attack.result === 'attacker' || ev.attack.result === 'capture';
+      if (won) S.attacksWon++;
+      // Support's own label: the +1 changed the result (and no Underdogs or backstab claimed it first).
+      if (by.indexOf('support') >= 0) S.supportDecided++;
+      // Every rule the clash names as deciding it (Underdogs, a backstab, a formation's or the pack's tie...), and the
+      // attacks into traps (the Watch's, or any side's) with what came of them.
+      for (const k of by) S.by[k] = (S.by[k] || 0) + 1;
+      if (ev.attack.defType === 'mine') { S.intoTraps++; if (!won) S.trapsHeld++; }
+      // The geometry, measured on the true board after the clash (nothing else moved): another mover of the attacker's
+      // beside the defender's square. Under the combat rules (support held) against a mover, that attack fought a rank
+      // higher; under the classic rules it counts the same shape for comparison.
+      const def = ev.attack.defType;
+      if (ev.to && cmbBeside(g, side, ev.pieceId, ev.to)) {
+        S.beside++;
+        if (won) S.besideWon++;
+        if (def && INFO[def] && INFO[def].mover && g.mods[side] && g.mods[side].support) { S.supported++; if (won) S.supportedWon++; }
+      }
+      const at = turnNo != null ? turnNo : g.turnCount;
+      if (K.firstContact == null) K.firstContact = at;
+      K.lastContact = at;
+    } else S.quiet++;
+    if (ev.tunnel) S.tunnels++;
+  }
+  cmbFired(K, g, ev, side);
+  if (b) cmbSanity(K, run, b, ev);
+}
+// An event's firings and reveals (a decision's, or the fight's start).
+function cmbFired(K, g, ev, side) {
+  for (const e of ev.fired || []) {
+    const k = e.data && e.data.kind;
+    if (e.rule === 'exploit' && k === 'followUp') K.side[e.side || side].exploitOffered++;
+    if (e.rule === 'pressure' && k === 'pressure') {
+      const st = e.data.stage || 0;
+      K.pressure.stages[st] = (K.pressure.stages[st] || 0) + 1;
+      K.pressure.max = Math.max(K.pressure.max, st);
+      if (st === 4) K.pressure.volumesShown += (e.ids || []).length;
+      if (e.data.faces) K.pressure.faces += e.data.faces;
+    }
+    if (e.rule === 'manuscript' && k === 'manuscript') { const p = g.pieces.find(x => x.id === (e.ids || [])[0]); K.side[p ? p.owner : side].manuscript++; }
+    if (e.rule === 'manuscript' && k === 'manuscriptPlaced') K.manuscriptPlaced++;
+    if (e.rule === 'shelves' && k === 'shelvesShift') K.shelves.shifts++;
+    if (e.rule === 'shelves' && k === 'shelvesWarn') K.shelves.warns++;
+    if (e.rule === 'shelves' && k === 'shelvesPlaced') K.shelves.placed++;
+    if ((e.rule === 'breach' || e.rule === 'rout') && k) K.objectives[e.rule + ':' + k] = (K.objectives[e.rule + ':' + k] || 0) + 1;
+  }
+  for (const id of ev.allReveals || ev.reveals || []) { const p = g.pieces.find(x => x.id === id); if (p) K.side[p.owner].revealed++; }
+}
+function cmbEnd(K, g, plies) {
+  if (K.cur) { const S = K.side[K.cur]; S.turns++; S.movesPerTurn[K.curMoves] = (S.movesPerTurn[K.curMoves] || 0) + 1; K.cur = null; }
+  K.rounds = g.turnCount;
+  K.afterLastContact = K.lastContact == null ? null : g.turnCount - K.lastContact;
+  K.botMs = Math.round(K.botMs);
+  K.pressureQuiet = (g.memo && g.memo.enemy && g.memo.enemy.pressure && g.memo.enemy.pressure.quiet) || 0;
+  delete K.curMoves; delete K.curActs; delete K.cur;
 }
 
 /* Fielding telemetry (pass 3): pieces fielded, places of the cap left empty, traps fielded and owned, the roster's
@@ -275,6 +420,7 @@ function record(t, g, ev, known, label) {
     } else continue;
     known.add(p.id);
     t.identified[cause] = (t.identified[cause] || 0) + 1;
+    if (!p.revealed) t.deduced = (t.deduced || 0) + 1;   // named by the pencil marks, not shown
   }
 }
 

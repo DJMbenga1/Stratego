@@ -2890,11 +2890,17 @@
     // Combat rules (intent): the horrors' intention, kept on their own plan, never in a view: the one
     // they decided by, measured again once the move is made.
     const intentOn = !!(profile && g.aiPlan && g.mods.enemy && g.mods.enemy.intent && AI.intentOf);
-    const intentUsed = intentOn ? AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan) : null;
+    const intentView = intentOn ? Engine.viewFor(g, 'enemy') : null;
+    const intentUsed = intentOn ? AI.intentOf(intentView, g.aiPlan) : null;
+    // [AI agent, intention clue] A new intention (not the one stored) gives the player one vague, public clue
+    // (AI.intentClue: its type and the side of the board its squares lean to; words in C.INTENT_CLUES), once.
+    const intentPrev = intentOn ? g.aiPlan.intent || null : null;
+    const intentNew = !!(intentUsed && intentUsed !== intentPrev && AI.intentClue);
     const intentNext = ev => {
       if (!ev || !intentOn || !g.aiPlan) return;
       const it = AI.nextIntent(Engine.viewFor(g, 'enemy'), g.aiPlan, intentUsed);
       if (it) g.aiPlan.intent = it; else delete g.aiPlan.intent;
+      if (intentNew && !(it && it.failed)) { const clue = AI.intentClue(intentView, intentUsed, intentPrev); if (clue) ev.clue = clue; }   // [AI agent, intention clue]
     };
     if (T.action) {
       const a = T.action;
