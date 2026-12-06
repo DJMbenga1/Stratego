@@ -2308,8 +2308,9 @@
     // Underdogs (the Kennel's flanked 1s and 2s) fight one rank higher; a backstab (the Burglars, from behind) two.
     const under = o.attFlank && am.underdogs && INFO[att].mover && INFO[att].rank <= 2 ? 1 : 0;
     const stab = o.attBehind && am.backstab && INFO[att].mover ? 2 : 0;
-    // EXPERIMENT (support): a supported attack fights one rank higher (against a mover only, never through a strike).
-    const sup = o.attSupport && am.exp_support && INFO[att].mover ? 1 : 0;
+    // EXPERIMENT (support): a supported attack fights one rank higher (against a mover only, never through a strike):
+    // never in the rank a trap or a later stage reads (Wet Powder's ra), so traps stay as they are.
+    const sup = o.attSupport && am.exp_support && INFO[att].mover && INFO[def].mover && !strikeHit ? 1 : 0;
     const attGrowth = o.attGrowth || 0, defGrowth = o.defGrowth || 0;
     const boost = under + stab + sup;
     if ((boost || attGrowth || defGrowth) && INFO[def].mover && !strikeHit) {

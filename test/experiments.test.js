@@ -237,3 +237,15 @@ test('coordinated turns: a seized move (the Asylum) is not a baseline action of 
   Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
   assert.equal(s.turn, 'player', 'the first baseline action keeps the turn');
 });
+
+test('supported attacks never reach a trap: a supported 4 does not clear a Wet Powder trap (min 5)', () => {
+  for (const exp of [{}, { support: true }]) {
+    const s = setup([['major', 4, 2], ['sapper', 3, 1], ['banner', 5, 5]], [['mine', 3, 2], ['captain', 0, 0], ['banner', 0, 5]], exp);
+    s.mods.enemy.ord_wetPowder = { min: 5 };
+    const o = Engine.fightOpts(s, 'p0', 'e0');
+    assert.equal(Engine.outcome('major', 'mine', o), 'defender', JSON.stringify(exp));
+  }
+  // The same supported 4 against a mover still fights as a 5.
+  const s = setup([['major', 4, 2], ['sapper', 3, 1], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
+  assert.equal(Engine.outcome('major', 'colonel', Engine.fightOpts(s, 'p0', 'e0')), 'both');
+});
