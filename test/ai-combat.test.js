@@ -427,8 +427,8 @@ test('supported attacks: AI.estimate and the one-ply score read the +1, and a hi
 test('coordinated turns: the threat model counts a line one piece of theirs may step out of before another strikes down it', () => {
   // Your runner (known: it ran far) behind a piece of yours that has moved; their 1 at the line's end (a piece the
   // runner beats: a sapper there, which a 2 cannot beat, stands in no danger down the line under either rule).
-  const mk = exp => {
-    const s = setup([['runner', 5, 2], ['major', 4, 2], ['banner', 5, 5]], [['assassin', 2, 2], ['banner', 0, 5], ['major', 0, 0]], exp);
+  const mk = (exp, end = 'assassin') => {
+    const s = setup([['runner', 5, 2], ['major', 4, 2], ['banner', 5, 5]], [[end, 2, 2], ['banner', 0, 5], ['major', 0, 0]], exp);
     s.turn = 'enemy';
     Object.assign(Engine.byId(s, 'p0'), { moved: true, movedFar: true, far: 2, steps: 1 });
     Object.assign(Engine.byId(s, 'p1'), { moved: true, steps: 1 });
@@ -439,6 +439,9 @@ test('coordinated turns: the threat model counts a line one piece of theirs may 
   assert.ok(away(on) > away(off) + 0.1, 'stepping out of the line is worth more when two of theirs may act');
   const other = sc => sc.find(x => x.m.pieceId === 'e2').s;
   assert.equal(other(on), other(off), 'nothing else changes');
+  // A sapper at the line's end: the runner that would strike down it loses, so the opened line threatens nothing.
+  const offS = AI.scoreMoves(mk({}, 'sapper'), { noise: false }), onS = AI.scoreMoves(mk({ coord: true }, 'sapper'), { noise: false });
+  assert.deepEqual(onS.map(x => x.s), offS.map(x => x.s), 'a line to a piece it cannot beat is no threat');
 });
 
 /* ---------- Forward deployment ---------- */

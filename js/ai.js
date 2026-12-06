@@ -2139,7 +2139,8 @@
   /* ---------- Intentions (intent, the horrors only) ----------
    * g.aiPlan.intent = { type, pieces, target: { id, r, c }, start, duration, progress, still, best, failed, done?, end?,
    * fell?, at?, why? }: a plan held over several turns, chosen by temperament (hungry: press toward the piece of theirs
-   * likeliest to be the Volume; searching: probe the hidden piece whose marks are most spread with two cheap movers;
+   * likeliest to be the Volume; searching: probe the hidden piece whose marks are most spread with two cheap movers, or
+   * two free movers below the officers when every cheap one holds a role;
    * patient: hold two movers near their own Volume; cunning: the bait walks out with a 6 or the 7 behind it, which
    * strikes where the bait falls). A move that advances it earns a modest bonus (XP.intent). It is measured after each
    * of the horrors' moves (nextIntent): completed, or dropped on failure (a piece of it lost, no progress for `stall`
@@ -2181,8 +2182,10 @@
       const ps = mine.filter(p => free(p) && p.type !== 'warlord').sort((x, y) => mdist(x, tq) - mdist(y, tq) || val(x.type, me) - val(y.type, me) || byIdOrder(x, y)).slice(0, 2);
       return ps.length ? mk(ps, tq) : null;
     }
-    // probe
-    const cheap = mine.filter(p => free(p) && val(p.type, me) <= XP.intent.cheap);
+    // probe: with cheap free movers; where every cheap one holds a role (the runners are often the plan's sentinels), the
+    // free movers below the officers (a 3 is worth more than `cheap` while the other side fields traps).
+    let cheap = mine.filter(p => free(p) && val(p.type, me) <= XP.intent.cheap);
+    if (!cheap.length) cheap = mine.filter(p => free(p) && INFO[p.type].rank <= 3);
     if (!cheap.length) return null;
     let tq = null, tv = -Infinity;
     for (const q of theirs) {
