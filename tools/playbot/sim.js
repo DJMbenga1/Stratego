@@ -6,7 +6,7 @@ const AI = require('./ref-ai.js');
 const TEL = require('./telemetry.js');
 const C = require('../../js/content.js');
 const Run = require('../../js/run.js');
-const { makePlayer, playerBelief, pieceValue, entropy, styleOf } = require('./players.js');
+const { makePlayer, playerBelief, pieceValue, entropy, styleOf, PLAYOUT } = require('./players.js');
 const { INFO } = Engine;
 
 function material(g, side) {
@@ -43,6 +43,7 @@ function playFight(run, player, rng) {
   fielding(t, run);
   // The combat rules' telemetry (docs/combat-results): read only, it draws no die and changes nothing in the fight.
   const K = t.cmb = cmbStart(run, g);
+  const playoutErrors0 = PLAYOUT.errors;
   const s0 = cmbBefore(run);
   const start = Run.beginFight(run);
   cmbSanity(K, run, s0, start);
@@ -154,6 +155,7 @@ function playFight(run, player, rng) {
   t.turns = g.turnCount;
   t.timeout = g.phase === 'battle';
   cmbEnd(K, g, plies);
+  K.playoutErrors = PLAYOUT.errors - playoutErrors0;
   // Masters that wake (docs/VARIETY.md item 2): whether it woke, and on which turn.
   if (g.wake) { t.hasWake = true; t.woke = !!g.awake; t.turnWoke = g.awake ? g.wokeTurn || null : null; }
   // The ordeals (docs/ORDEALS.md 4.8): which, how often the gates gave way, your turns with a rank frozen, and what the
@@ -454,7 +456,8 @@ function horrorsCfg(run, cfg) {
   if (cfg && cfg.skill != null) run.aiSkillForce = +cfg.skill;
   if (cfg && cfg.temper) run.aiTemperForce = cfg.temper;
   // cfg.search: a multiple of the horrors' search playouts (0: one ply only, for a quick batch; docs/AI.md 3.11).
-  if (cfg && cfg.search != null) run.aiSearchScale = +cfg.search;
+  // Only a number: cfg.search false (or true) is the bot's own switch (makePlayer) and leaves the horrors as the game has them.
+  if (cfg && typeof cfg.search === 'number') run.aiSearchScale = cfg.search;
   // The masters' ordeals (docs/ORDEALS.md 4.8): cfg.noOrdeal, the control (no master brings one); cfg.ordeal, one forced on
   // every floor whose master's deck holds it (the rest as dealt).
   if (cfg && (cfg.noOrdeal || cfg.ordeal) && run.ordeals) for (const act of Object.keys(run.ordeals)) {

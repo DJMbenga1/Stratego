@@ -1,6 +1,7 @@
 'use strict';
 /* Summarises tools/playbot/compare.js batches: the combat rules against the classic rules on matched seeds.
  *   node tools/playbot/compare-report.js --descents d.jsonl --fights f.jsonl[,g.jsonl] [--smart s.jsonl]
+ *        [--stages f.jsonl,g.jsonl --stage-floors 2,5 --stage-seeds 1,2] [--latest l.jsonl] [--descents-quick q.jsonl]
  *        [--json docs/combat-results/results.json] [--md tables.md]
  * Means by arm, paired deltas (combat less classic) with bootstrap 95% intervals over matched pairs, flags for small
  * samples, by expedition, floor, kind and army stage; the combat rules' firings; the horrors' decision times; descents
@@ -16,6 +17,8 @@ const keep = rows => rows.filter(r => { if (r.error) { errors.push({ key: r.key,
 const fightRows = keep(read(args.fights));
 const smartRows = keep(read(args.smart));
 const descentRows = keep(read(args.descents));
+// --latest: the same single fights played on a later state of the code (a check that the findings still hold).
+const latestRows = keep(read(args.latest));
 
 /* ---------- Statistics ---------- */
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -193,11 +196,12 @@ function compact(title, groups, metrics) {
   return out;
 }
 
-for (const [name, rows] of [['fights', fightRows], ['smartFights', smartRows]]) {
+const TITLE = { fights: 'Single fights', smartFights: 'Single fights, smart bot with search', latestFights: 'Single fights on the later code (--latest)' };
+for (const [name, rows] of [['fights', fightRows], ['smartFights', smartRows], ['latestFights', latestRows]]) {
   if (!rows.length) continue;
   const pairs = pairsOf(rows);
   const R = results[name] = { rows: rows.length, pairs: pairs.length };
-  tables.push(`\n### ${name === 'fights' ? 'Single fights' : 'Single fights, smart bot with search'} (${pairs.length} matched pairs)`);
+  tables.push(`\n### ${TITLE[name]} (${pairs.length} matched pairs)`);
   R.overall = compare(pairs, Object.keys(M));
   table('All fights', R.overall, MAIN.concat(['attackShareP', 'besideP', 'besideE', 'spentStare', 'spentActions', 'rollCall', 'horrorMsMean', 'horrorCpuFight']));
   const SHORT = ['win', 'rounds', 'lostP', 'lostE', 'revealsE', 'spent'];
@@ -215,10 +219,23 @@ for (const [name, rows] of [['fights', fightRows], ['smartFights', smartRows]]) 
   for (const s of Object.keys(OWN)) R.own[s] = { classic: ownRules(rows.filter(r => r.job.start === s && r.job.arm === 'classic').map(r => r.rec), s), combat: ownRules(rows.filter(r => r.job.start === s && r.job.arm === 'combat').map(r => r.rec), s) };
 }
 
+/* ---------- Army stages (a factorial on some floors: --stages files, --stage-floors 2,5, --stage-seeds 1,2) ---------- */
+if (args.stages) {
+  const floors = (args['stage-floors'] || '2,5').split(',').map(Number), seeds = (args['stage-seeds'] || '1,2').split(',').map(Number);
+  const rows = keep(read(args.stages)).filter(r => r.job.mode === 'fight' && floors.indexOf(r.job.floor) >= 0 && seeds.indexOf(r.job.seed) >= 0);
+  const pairs = pairsOf(rows);
+  const R = results.stages = { rows: rows.length, pairs: pairs.length, floors, seeds };
+  tables.push(`\n### Army stages on Floors ${floors.join(' and ')} (${pairs.length} matched pairs, seeds ${seeds.join(', ')})`);
+  const SHORT = ['win', 'rounds', 'lostP', 'lostE', 'revealsE', 'spent', 'deduced'];
+  R.byFloorStage = compact('By floor and stage', groupBy(pairs, p => 'Floor ' + p.combat.job.floor + ', ' + p.combat.job.stage), SHORT);
+  R.byStage = compact('By stage', groupBy(pairs, p => p.combat.job.stage), SHORT);
+}
+
 /* ---------- Descents ---------- */
-if (descentRows.length) {
+function descentSection(descentRows, key, title) {
+  if (!descentRows.length) return;
   const pairs = pairsOf(descentRows);
-  const D = results.descents = { rows: descentRows.length, pairs: pairs.length };
+  const D = results[key] = { rows: descentRows.length, pairs: pairs.length };
   const dm = {
     floor: d => d.result.floor, win: d => (d.result.won ? 1 : 0), fights: d => d.fights.length,
     spent: d => d.fights.reduce((a, f) => a + M.spent(f), 0), finalSanity: d => d.final.sanity,
@@ -265,16 +282,19 @@ if (descentRows.length) {
   D.list = pairs.map(p => ({ start: p.combat.job.start, seed: p.combat.job.seed,
     classic: { floor: p.classic.rec.result.floor, won: !!p.classic.rec.result.won, fights: p.classic.rec.fights.length, sanity: p.classic.rec.floorStarts.map(x => x.sanity), finalSanity: p.classic.rec.final.sanity },
     combat: { floor: p.combat.rec.result.floor, won: !!p.combat.rec.result.won, fights: p.combat.rec.fights.length, sanity: p.combat.rec.floorStarts.map(x => x.sanity), finalSanity: p.combat.rec.final.sanity } }));
-  tables.push(`\n### Descents (${pairs.length} matched pairs)\n\n| measure | n | classic | combat | delta | 95% interval | flag |\n|---|---|---|---|---|---|---|`);
+  tables.push(`\n### ${title} (${pairs.length} matched pairs)\n\n| measure | n | classic | combat | delta | 95% interval | flag |\n|---|---|---|---|---|---|---|`);
   for (const [m, x] of Object.entries(D.overall)) tables.push(`| ${m} | ${x.n} | ${fmt(x.classic)} | ${fmt(x.combat)} | ${fmt(x.delta)} | ${x.lo == null ? '-' : fmt(x.lo) + ' to ' + fmt(x.hi)} | ${x.flag} |`);
-  tables.push(`\n#### Descents by expedition (floor reached; wins)\n\n| expedition | n | floor classic / combat (delta, 95%) | won classic / combat | sanity spent in fights classic / combat |\n|---|---|---|---|---|`);
+  tables.push(`\n#### By expedition (floor reached; wins)\n\n| expedition | n | floor classic / combat (delta, 95%) | won classic / combat | sanity spent in fights classic / combat |\n|---|---|---|---|---|`);
   for (const [k, x] of Object.entries(D.byStart).sort()) tables.push(`| ${k} | ${x.floor.n} ${x.floor.flag} | ${fmt(x.floor.classic)} / ${fmt(x.floor.combat)} (${fmt(x.floor.delta)}, ${x.floor.lo == null ? '-' : fmt(x.floor.lo) + '..' + fmt(x.floor.hi)}) | ${fmt(x.win.classic)} / ${fmt(x.win.combat)} | ${fmt(x.spent.classic)} / ${fmt(x.spent.combat)} |`);
-  tables.push(`\n#### Descents' fights, unpaired (bootstrap over descents)\n\n| measure | fights classic / combat | classic | combat | delta | 95% interval |\n|---|---|---|---|---|---|`);
+  tables.push(`\n#### Their fights, unpaired (bootstrap over descents)\n\n| measure | fights classic / combat | classic | combat | delta | 95% interval |\n|---|---|---|---|---|---|`);
   for (const [m, x] of Object.entries(D.fights)) tables.push(`| ${LABEL[m] || m} | ${x.nClassic} / ${x.nCombat} | ${fmt(x.classic)} | ${fmt(x.combat)} | ${fmt(x.delta)} | ${x.lo == null ? '-' : fmt(x.lo) + ' to ' + fmt(x.hi)} |`);
   tables.push(`\n#### Sanity as each floor begins (descents that reached it)\n\n| floor | classic n | classic sanity / limit | combat n | combat sanity / limit |\n|---|---|---|---|---|`);
   for (const fl of [1, 2, 3, 4, 5, 6]) { const a = D.curve.classic[fl], b = D.curve.combat[fl]; tables.push(`| ${fl} | ${a ? a.n : 0} | ${a ? a.sanity + ' / ' + a.max : '-'} | ${b ? b.n : 0} | ${b ? b.sanity + ' / ' + b.max : '-'} |`); }
   table(`First fight of each descent (${firsts.length} pairs that met the same encounter)`, D.firstFight, MAIN);
 }
+descentSection(descentRows, 'descents', 'Descents, smart bot');
+// --descents-quick: descents with the quick bot (no search in its fights), a wider sample.
+descentSection(keep(read(args['descents-quick'])), 'descentsQuick', 'Descents, quick bot');
 
 if (args.json) fs.writeFileSync(args.json, JSON.stringify(results, null, 1));
 const md = tables.join('\n') + '\n';

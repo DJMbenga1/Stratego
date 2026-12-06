@@ -230,6 +230,38 @@
   // The outcome tables of interned halves, per signature of both sides' mods and counters (everything a fight reads
   // that is not the two halves): pure, so they are kept across calls.
   const RESG = new Map();
+  /* Engine.fightPair's three positional flags (attFlank, attBehind, attSupport), read the same way from the same
+   * squares (js/engine.js flanked, behind, supported): 1 flanked, 2 behind, 4 supported. */
+  // pieceAt(s, r, c) (the first living piece on the square, in the view's order) is read from occ, the view's squares.
+  function pairFlags(s, att, def, hyp, occ) {
+    if (!def) return 0;
+    const m = (s.mods && s.mods[att.owner]) || Engine.MOD_DEFAULTS;
+    let f = 0;
+    const at = hyp.defAt || [def.r, def.c];
+    if (m.underdogs) {
+      for (const [dr, dc] of Engine.DIRS) {
+        const r = at[0] + dr, c = at[1] + dc;
+        if (!Engine.inBounds(s, r, c)) continue;
+        const q = occ.get(r * s.cols + c);
+        if (q && q.alive && q.owner === att.owner && q.id !== att.id && q.id !== hyp.gone) { f += 1; break; }
+      }
+    }
+    if (m.backstab) {
+      const a = hyp.attAt || [att.r, att.c], d = at;
+      if (a[1] === d[1]) { const toward = Engine.backRow(s, def.owner) < d[0] ? -1 : 1; if (Math.sign(a[0] - d[0]) === toward) f += 2; }
+    }
+    if (m.support) {
+      // Engine's supported(): a piece of the attacker's beside the defender's square, a mover as this view knows it.
+      for (const [dr, dc] of Engine.DIRS) {
+        const r = at[0] + dr, c = at[1] + dc;
+        if (!Engine.inBounds(s, r, c)) continue;
+        const q = occ.get(r * s.cols + c);
+        if (!q || !q.alive || q.owner !== att.owner || q.id === att.id || q.id === hyp.gone) continue;
+        if (q.type ? Engine.INFO[q.type] && Engine.INFO[q.type].mover : q.moved) { f += 4; break; }
+      }
+    }
+    return f;
+  }
   function fightTable(view) {
     const idx = new Map();
     view.pieces.forEach((q, i) => idx.set(q.id, i));
@@ -244,6 +276,7 @@
     let G = RESG.get(sig);
     if (!G) { if (RESG.size > 64) RESG.clear(); G = { intern: new Map(), res: new Map() }; RESG.set(sig, G); }
     const halves = new Map();
+    let occ = null;
     // A half is interned by everything a fight reads of it: its owner, its fight quirks, what gave each Steady, its
     // tie claim, a trap's barbs and an engine's steam (its counts follow from the quirks and its owner's mods).
     function half(p, type, at, attacking, gone) {
@@ -266,14 +299,18 @@
     }
     function outFast(att, def, a, d, attAt, defAt, gone) {
       const A = half(att, a, attAt, true, gone), D = half(def, d, defAt, false, gone);
-      let flags = 0, o = null;
+      let flags = 0;
+      const hyp = pairNeeds ? { attType: a, defType: d, attAt, defAt, gone } : null;
+      // The three positional flags, as Engine.fightPair reads them (pairFlags); the whole fightPair only when the table
+      // has no entry for them yet (the same entry, computed far less often: the combat rules' support made every
+      // scored attack build one).
       if (pairNeeds) {
-        o = Engine.fightPair(view, att, def, A, D, { attType: a, defType: d, attAt, defAt, gone });
-        flags = (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0) + (o.attSupport ? 4 : 0);
+        if (!occ) { occ = new Map(); for (const q of view.pieces) { if (!q.alive) continue; const k2 = q.r * view.cols + q.c; if (!occ.has(k2)) occ.set(k2, q); } }
+        flags = pairFlags(view, att, def, hyp, occ);
       }
       const k = (A.uid * 65536 + D.uid) * 8 + flags;
       let tab = G.res.get(k);
-      if (!tab) { tab = { o: o || Engine.fightPair(view, att, def, A, D, {}), r: new Int8Array(NT * NT).fill(-1) }; G.res.set(k, tab); }
+      if (!tab) { tab = { o: Engine.fightPair(view, att, def, A, D, pairNeeds ? hyp : {}), r: new Int8Array(NT * NT).fill(-1) }; G.res.set(k, tab); }
       const ti = TI[a] * NT + TI[d];
       let r = tab.r[ti];
       if (r < 0) { r = RIDX[Engine.outcome(a, d, tab.o)]; tab.r[ti] = r; }

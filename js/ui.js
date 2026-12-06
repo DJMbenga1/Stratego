@@ -97,7 +97,7 @@
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
     attack: () => 'Red rings are attacks; clicking one attacks at once. With Deduction help on (Settings), the letters on a hidden horror are what it could still be, a badge on each ring shows your odds, the ring’s colour and a small diamond in its corner say how the attack stands (green, amber, red) and whether you know the horror (a dot) or have narrowed it (half a dot), a short line beside a horror says when what it can be narrows, and pointing at one shows what your attack would do against each.',
     route: () => 'The piece you choose stays chosen after it moves and through the horrors’ turn. With a piece chosen, an empty square it cannot reach in one move draws a route in brass dots. Follow route (R) takes one step along it, one square, each time you press it; it never attacks and never moves by itself, and it stops when anything changes round the piece. The buttons under a chosen piece are what it can do now.',
-    setups: () => 'Each expedition remembers its setup on each board. Last setup (Y) puts your pieces back where they stood the last time you fought there, by piece and then by kind, new pieces on the free squares; Quick start (Q) does that and starts the fight.',
+    setups: () => 'Each expedition remembers its setup on each board. Last setup (Y) puts your pieces back where they stood the last time you fought there, by piece and then by kind, new pieces on the free squares; Quick start (Q) does that and starts the fight. Setups (B) saves the board as it stands under a name of your own, for this expedition and boards of this shape; choose one to set up as it was, or rename or delete it.',
     reveal: () => 'Now you know that one. Attacking is the only sure way to learn what a horror is.',
     notes: () => 'Keep your own notes: right-click a hidden horror (a long press on a touch screen, or K on the keyboard cursor) to tag a guess in its corner (a rank, T for a trap, B for the book, or ?) or strike pencil letters you have ruled out. Type a rank on the pad to tag it at once. The game never reads your notes. The horrors’ last move stays drawn in violet until you move: brackets where it started and ended, dots on the squares it crossed.',
     moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}.`,
@@ -646,6 +646,40 @@
     for (const p of g.pieces) if (p.owner === 'player' && p.unit && masks.has(p.unit)) Engine.setMask(g, p.id, masks.get(p.unit));
     return done;
   }
+  /* Named setups (beside Last setup and Quick start): the arrangement on the board saved under a short name, chosen
+   * among, renamed and deleted, for each expedition and board shape. Kept with the remembered setups: localStorage
+   * facedown.formations[expedition]['@named'][shape], mirrored in run.formations['@named'][shape] within a descent. Each
+   * is a formation (by unit within the descent it was made in, then by kind), put back as Last setup puts one back.
+   * No advice and no rating: only the names the player gave. */
+  const NAMED = '@named', SETUP_NAME_MAX = 24;
+  const setupName = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, SETUP_NAME_MAX);
+  const namedOk = list => (Array.isArray(list) ? list : []).filter(x => x && typeof x.name === 'string' && x.name && Array.isArray(x.at) && x.at.length);
+  function namedSetups(g) {
+    if (!g || !run) return [];
+    const all = store.get('facedown.formations', {}) || {}, exp = all[formationKey()] || {}, sh = shapeOf(g);
+    const kept = exp[NAMED] && Array.isArray(exp[NAMED][sh]) ? exp[NAMED][sh] : null;
+    return namedOk(kept || (run.formations && run.formations[NAMED] && run.formations[NAMED][sh]));
+  }
+  function storeNamed(g, list) {
+    const all = store.get('facedown.formations', {}) || {}, key = formationKey(), sh = shapeOf(g);
+    const exp = all[key] = Object.assign({}, all[key]);
+    exp[NAMED] = Object.assign({}, exp[NAMED], { [sh]: list });
+    store.set('facedown.formations', all);
+    if (run.mode === 'run') { run.formations = run.formations || {}; run.formations[NAMED] = Object.assign({}, run.formations[NAMED], { [sh]: list }); saveRun(); }
+  }
+  const formationNow = g => ({ run: runMark(), at: g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0).map(p => ({ u: p.unit || null, t: p.type, r: p.r, c: p.c })) });
+  function setupsPanel(g) {
+    const list = namedSetups(g);
+    const rows = list.map((x, i) => ui.setupRename === i
+      ? `<li class="setup-row"><input type="text" class="setup-name" data-setup-rename="${i}" maxlength="${SETUP_NAME_MAX}" value="${esc(x.name)}" aria-label="${esc(`New name for ${x.name}`)}"><button type="button" class="btn small" data-act="setup-rename-ok" data-id="${i}">Done</button></li>`
+      : `<li class="setup-row"><button type="button" class="btn small setup-use" data-act="setup-use" data-id="${i}" aria-label="${esc(`Set up as ${x.name}`)}">${esc(x.name)}</button>`
+        + `<button type="button" class="btn ghost small" data-act="setup-rename" data-id="${i}" aria-label="${esc(`Rename ${x.name}`)}">Rename</button>`
+        + `<button type="button" class="btn ghost small" data-act="setup-delete" data-id="${i}" aria-label="${esc(`Delete ${x.name}`)}">Delete</button></li>`).join('');
+    return `<div class="box bench setups-panel" role="group" aria-label="Named setups">`
+      + `<div class="setup-save"><input type="text" class="setup-name" data-setup-new maxlength="${SETUP_NAME_MAX}" placeholder="${esc(`Setup ${list.length + 1}`)}" aria-label="Name for this setup">`
+      + `<button type="button" class="btn small" data-act="setup-save">Save</button></div>`
+      + (rows ? `<ul class="setup-list">${rows}</ul>` : '') + '</div>';
+  }
   function restoreSetup(last, keyOf = p => p.unit) {
     const g = run.fight && run.fight.game;
     if (!g || !last || g.phase !== 'deploy') return false;
@@ -694,7 +728,7 @@
     if (inLineup() || game()?.phase !== 'deploy') return;
     rememberSetup();
     const res = Run.beginFight(run);
-    ui.deploySel = null; ui.benchSel = null; ui.maskFor = null; ui.maskMode = false;
+    ui.deploySel = null; ui.benchSel = null; ui.maskFor = null; ui.maskMode = false; ui.setupsOpen = false; ui.setupRename = null;
     // What happened as the fight began goes into the report: the firings first (a reveal leads), then the rest.
     const items = [line('The fight is on.')];
     const fired = Engine.firedFor({ fired: res.fired }, 'player');
@@ -785,9 +819,12 @@
     if (!p && !ui.sel) { const mv = onlyMove(g, r, c); if (mv) return playerMove(mv); }
     // Interaction: an empty square your chosen soldier cannot reach now sets its route.
     if (!p && ui.sel && setRoute(byId(ui.sel), r, c)) return render(false);
+    // Deduction help on: their book (shown, or the only one your marks leave), pointed at with a soldier chosen, sets a
+    // pursuit route to a square beside it (or to the first horror that guards the way).
+    if (p && p.owner !== 'player' && ui.sel && knownBook(g, p) && setPursuit(byId(ui.sel), p)) { ui.inspect = p.id; return render(false); }
     if (p && p.owner === 'player') {
       ui.inspect = p.id;
-      const can = Engine.movesFor(g, p).length > 0;
+      const can = Engine.movesFor(g, p).length > 0 || ctxReady(g, p);
       ui.sel = ui.sel === p.id ? null : can ? p.id : null;
       // Kept selection: a soldier that cannot move now is only looked at; one parked for your next turn stays kept.
       ui.keepSel = can ? ui.sel : ui.keepSel === p.id ? p.id : null;
@@ -847,7 +884,7 @@
     }
     const k = ui.keepSel && byId(ui.keepSel);
     if (!k || !k.alive || k.owner !== 'player' || k.r < 0) { ui.keepSel = null; ui.sel = null; return; }
-    if (Engine.movesFor(g, k).length) { ui.sel = k.id; return; }
+    if (Engine.movesFor(g, k).length || ctxReady(g, k)) { ui.sel = k.id; return; }
     ui.sel = null;
     // The turn's own rules hold it back for now (mid-turn under two actions a turn: it took the first action, or the
     // second may not attack; an extra move is armed): it waits for your next turn. Anything else that leaves it no move
@@ -950,7 +987,9 @@
     rt.cands = cands;
     // The way ahead: still open squares, on your view.
     const v = Engine.viewFor(g, 'player');
-    if (rt.path.some(([r, c]) => Engine.isLake(v, r, c) || Engine.pieceAt(v, r, c) || (Engine.poolAt && Engine.poolAt(v, r, c)))) return stop(`Your ${name}’s route stops: the way is blocked.`);
+    // (A pursuit's route ends on the horror that guards the way: that square is its end, not a block.)
+    const isGuard = (r, c) => !!rt.guard && rt.guard[0] === r && rt.guard[1] === c;
+    if (rt.path.some(([r, c]) => Engine.isLake(v, r, c) || (!isGuard(r, c) && Engine.pieceAt(v, r, c)) || (Engine.poolAt && Engine.poolAt(v, r, c)))) return stop(`Your ${name}’s route stops: the way is blocked.`);
     return null;
   }
   // The route's squares on the board: 'r,c' -> 'dot' | 'end'.
@@ -982,6 +1021,23 @@
     return out;
   }
   const CTX_ACT = id => PAIR_ACTS.indexOf(id) >= 0 ? 'pair' : SIGS.indexOf(id) >= 0 ? 'sig' : ['prod', 'survey', 'fortify', 'trade', 'sleight'].indexOf(id) >= 0 ? id : null;
+  // Two actions a turn: a pick offers only the targets the turn's baseline still allows (Engine.coordAllowsAction on your
+  // view, as useAction asks: a turn action is made by a soldier that has not acted, first or after the maneuver).
+  function coordTargets(id, ts) {
+    const g = game(), A = Engine.ACTIONS[id];
+    if (!g || !A || !Array.isArray(ts) || g.phase !== 'battle' || !Engine.coordAllowsAction || !(g.mods.player && g.mods.player.coord)) return ts;
+    const v = Engine.viewFor(g, 'player');
+    return ts.filter(t => Engine.coordAllowsAction(v, 'player', A, t));
+  }
+  // Whether your soldier has acted this turn (spent: dimmed, ticked, never chosen again until your next turn).
+  function spentNow(g, p) {
+    if (!g || !p || g.phase !== 'battle' || g.turn !== 'player') return false;
+    const v = Engine.viewFor(g, 'player');
+    if (g.mods.player && g.mods.player.coord && Engine.actedThisTurn) return Engine.actedThisTurn(v, 'player').indexOf(p.id) >= 0;
+    return ((v.movedThisTurn && v.movedThisTurn.player) || []).indexOf(p.id) >= 0;
+  }
+  // A soldier with no move may still be chosen for an action of its own (a 3 boxed in may still prod), unless it is spent.
+  const ctxReady = (g, p) => !!p && !spentNow(g, p) && ctxIds(g, p).some(CTX_ACT);
   function ctxPanel() {
     const g = game(), p = ui.sel && byId(ui.sel);
     if (!g || !p || g.phase !== 'battle' || g.turn !== 'player' || ui.busy || ui.woke || ui.lastFight || anyPick() || inLineup()) return '';
@@ -1060,7 +1116,7 @@
 
   /* Trade (I; Counterintelligence, roguelike pass 5): pick the piece to trade (a revealed piece of yours), then its
    * partner (where each source allows: C.TRADE_HINT); then Trade or Feint (buttons under the bar, I and V). Anything else cancels. Free of the turn. */
-  const tradeTargets = () => Engine.ACTIONS.trade.targets(Engine.viewFor(game(), 'player'), 'player');
+  const tradeTargets = () => coordTargets('trade', Engine.ACTIONS.trade.targets(Engine.viewFor(game(), 'player'), 'player'));
   function tradeClick(p) {
     const ts = tradeTargets();
     if (p && p.owner === 'player' && ts.some(t => t.a === p.id)) { ui.tradeA = p.id; ui.tradeB = null; ui.inspect = p.id; SND.play('tick'); return render(); }
@@ -1086,7 +1142,7 @@
 
   /* Prodding Rod (K): pick the prodder (your 3, or a piece with Forgery-sense; chosen for you when only one can
    * prod), then the hidden horror beside it. Anything else cancels. The prod is your turn. */
-  const prodTargets = () => Engine.ACTIONS.prod.targets(Engine.viewFor(game(), 'player'), 'player');
+  const prodTargets = () => coordTargets('prod', Engine.ACTIONS.prod.targets(Engine.viewFor(game(), 'player'), 'player'));
   function prodBy() {
     const ts = prodTargets(), bys = [...new Set(ts.map(t => t.by))];
     return ui.prodBy && bys.indexOf(ui.prodBy) >= 0 ? ui.prodBy : bys.length === 1 ? bys[0] : null;
@@ -1107,7 +1163,7 @@
   }
 
   /* Deep Reconnaissance (Y): the 3 that surveys (chosen for you when only one can), then the turn passes. */
-  const surveyBys = () => { const g = game(); return Engine.canAction(g, 'player', 'survey') ? Engine.ACTIONS.survey.targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  const surveyBys = () => { const g = game(); return Engine.canAction(g, 'player', 'survey') ? coordTargets('survey', Engine.ACTIONS.survey.targets(Engine.viewFor(g, 'player'), 'player')) : []; };
   function survey(id) {
     ui.surveyMode = false; ui.sel = null;
     const before = snapshot();
@@ -1125,7 +1181,7 @@
   }
   /* Engineer's Kit (J): the 3 that works (chosen for you when only one can), then a lit square beside it: an empty one
    * takes a barricade, shelving, water or a barricade is cleared. The turn passes. Anything else cancels. */
-  const fortifyTargets = () => { const g = game(); return Engine.canAction(g, 'player', 'fortify') ? Engine.ACTIONS.fortify.targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  const fortifyTargets = () => { const g = game(); return Engine.canAction(g, 'player', 'fortify') ? coordTargets('fortify', Engine.ACTIONS.fortify.targets(Engine.viewFor(g, 'player'), 'player')) : []; };
   function fortifyBy() {
     const bys = [...new Set(fortifyTargets().map(t => t.by))];
     return ui.fortifyBy && bys.indexOf(ui.fortifyBy) >= 0 ? ui.fortifyBy : bys.length === 1 ? bys[0] : null;
@@ -1147,7 +1203,7 @@
   }
   /* Last Dispatch (U): the hidden horrors the fallen runner's word may show are lit; one is picked, for its sanity.
    * Free of the turn. */
-  const dispatchTargets = () => { const g = game(); return Engine.canAction(g, 'player', 'dispatch') ? Engine.ACTIONS.dispatch.targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  const dispatchTargets = () => { const g = game(); return Engine.canAction(g, 'player', 'dispatch') ? coordTargets('dispatch', Engine.ACTIONS.dispatch.targets(Engine.viewFor(g, 'player'), 'player')) : []; };
   function dispatchClick(p) {
     const t = p && dispatchTargets().find(x => x.at === p.id);
     ui.dispatchMode = false;
@@ -1181,7 +1237,11 @@
     drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be shown.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
   };
-  const sigTargets = id => { const g = game(); return g && Engine.canAction(g, 'player', id) ? Engine.ACTIONS[id].targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  // What a turn action costs, said as the turn stands: under two actions a turn it is one of them; classic, the turn.
+  const coordOn = g => !!(g && g.mods && g.mods.player && g.mods.player.coord);
+  const turnCost = g => (coordOn(g) ? 'and takes one of your turn’s two actions' : 'and ends the turn');
+  const turnWords = (g, t) => !coordOn(g) ? String(t || '') : String(t || '').replace(', and the turn passes.', '; this is one of your turn’s two actions.').replace('This ends your turn.', 'This is one of your turn’s two actions.');
+  const sigTargets = id => { const g = game(); return g && Engine.canAction(g, 'player', id) ? coordTargets(id, Engine.ACTIONS[id].targets(Engine.viewFor(g, 'player'), 'player')) : []; };
   const sigHasBy = ts => ts.length > 0 && ts[0] && typeof ts[0] === 'object' && 'by' in ts[0];
   function sigBy(ts) {
     const bys = [...new Set(ts.map(t => t.by))];
@@ -1338,9 +1398,134 @@
     const P = ((Engine.viewFor(g, 'player').memo || {}).enemy || {}).pressure;
     if (!P || (!P.quiet && !P.stage)) return '';
     const st = Math.max(0, Math.min(4, P.stage | 0)), q = P.quiet | 0, T = Engine.PRESSURE || { warn: 4, wide: 6, narrow: 9, show: 12 };
-    const next = st >= 4 ? '' : ` At ${[T.warn, T.wide, T.narrow, T.show][st]}: ${['a warning', 'each side learns a group of four that holds the other’s book', 'the groups narrow to two', 'both books are shown'][st]}.`;
-    const say = `Pressure: ${q} quiet round${q === 1 ? '' : 's'}.${next}`;
+    const at = st >= 4 ? 0 : [T.warn, T.wide, T.narrow, T.show][st];
+    const next = st >= 4 ? '' : ` At ${at}: ${['a warning', 'every disguise falls, and each side learns a group of four that holds the other’s book', 'every disguise falls, and the groups narrow to two', 'both books are shown'][st]}.`;
+    // Deduction help on: how many quiet rounds are left before the next stage.
+    const left = st < 4 && deduceMode() !== 'off' ? Math.max(1, at - q) : 0;
+    const say = `Pressure: ${q} quiet round${q === 1 ? '' : 's'}.${next}${left ? ` ${left} more quiet round${left === 1 ? '' : 's'} to the next stage.` : ''}`;
     return `<span class="press-chip${st ? ' on' : ''}" role="img" aria-label="${esc(say)}" title="${esc(say)}">Quiet ${q}${[1, 2, 3, 4].map(n => `<span class="pip${n <= st ? ' on' : ''}"></span>`).join('')}</span>`;
+  }
+  /* ---------- Combat rules: the objectives on the fight screen (js/combat.js, the Breach and the Breaking) ----------
+   * Read from your own view only: the back rows' squares, the Breach's public word of who stands there, and the
+   * Breaking's public counts and lines. Quiet marks and one small count; no advice. */
+  const OBJECTIVE_IDS = ['breach', 'rout'];
+  const fightHolds = (g, id) => !!(g && g.mods && ((g.mods.enemy && g.mods.enemy[id]) || (g.mods.player && g.mods.player[id])));
+  // 'r,c' -> { edge: 'goal' (their back row, yours to reach) | 'guard' (your back row), threat (a horror stands on your back
+  // row), hold (a soldier of yours stands on theirs) }.
+  function breachMarks(g) {
+    const out = {};
+    if (!g || !fightHolds(g, 'breach') || !Engine.breachRow || (g.phase !== 'battle' && g.phase !== 'deploy')) return out;
+    const goal = Engine.breachRow(g, 'player'), guard = Engine.breachRow(g, 'enemy');
+    const at = (r, c) => (out[r + ',' + c] = out[r + ',' + c] || {});
+    for (let c = 0; c < g.cols; c++) {
+      if (!Engine.isLake(g, goal, c)) at(goal, c).edge = 'goal';
+      if (!Engine.isLake(g, guard, c)) at(guard, c).edge = 'guard';
+    }
+    const B = g.phase === 'battle' ? ((Engine.viewFor(g, 'player').memo || {}).enemy || {}).breach : null;
+    if (B && B.on) {
+      for (const id of B.on.enemy || []) { const p = byId(id); if (p && p.alive && p.owner === 'enemy' && p.r === guard) at(p.r, p.c).threat = true; }
+      for (const id of B.on.player || []) { const p = byId(id); if (p && p.alive && p.owner === 'player' && p.r === goal) at(p.r, p.c).hold = true; }
+    }
+    return out;
+  }
+  // The Breaking's count beside the pressure slot: each side's movers by the public counts, and the line it breaks at;
+  // a side one fall from its line in amber.
+  function breakChip(g) {
+    if (!g || g.phase !== 'battle' || !fightHolds(g, 'rout') || !Engine.routCount) return '';
+    const v = Engine.viewFor(g, 'player'), R = ((v.memo || {}).enemy || {}).rout;
+    if (!R || !R.t) return '';
+    const n = { player: Engine.routCount(v, 'player'), enemy: Engine.routCount(v, 'enemy') }, near = R.near || {};
+    const part = (sd, word) => `<span class="brk-side${near[sd] ? ' near' : ''}">${word} ${n[sd]}/${R.t[sd]}</span>`;
+    const say = `${C.RULE_NAMES.rout || 'The Breaking'}: you have ${n.player} movers and break at ${R.t.player}${near.player ? ' (one fall away)' : ''}; they have ${n.enemy} and break at ${R.t.enemy}${near.enemy ? ' (one fall away)' : ''}.`;
+    return `<span class="brk-chip${near.player || near.enemy ? ' near' : ''}" role="img" aria-label="${esc(say)}" title="${esc(say)}">${spr(C.RULE_ICON.rout || 'r_army', '', '')}${part('player', 'You')}<span class="sep" aria-hidden="true">·</span>${part('enemy', 'Them')}</span>`;
+  }
+  const breachWords = bm => (bm.edge === 'goal' ? ', their back row' : bm.edge === 'guard' ? ', your back row' : '')
+    + (bm.threat ? ', a horror stands on your back row' : '') + (bm.hold ? ', your soldier stands on their back row' : '');
+
+  /* ---------- Deduction help (marks or odds, off by default): the hunt for their book (docs/ENDGAME_AUDIT.md 9) ----------
+   * From your own view and your own pencil marks only (Deduce on Engine.viewFor(g, 'player')), drawn as board marks. */
+  // The hidden horrors that may still be their book by your marks, narrowed to the smallest pressure group you were
+  // given: outlined when three or fewer (or all of a pressure group); none once the book is shown.
+  function bookCands(g, pb) {
+    if (!g || !pb || g.phase !== 'battle' || ui.lastFight) return null;
+    const v = Engine.viewFor(g, 'player');
+    if (v.pieces.some(p => p.owner !== 'player' && p.alive && p.revealed && p.type === 'banner')) return null;
+    let ids = v.pieces.filter(p => p.owner !== 'player' && p.alive && p.r >= 0 && !p.revealed && pb.pieces[p.id] && pb.pieces[p.id].cands.indexOf('banner') >= 0).map(p => p.id);
+    const zs = (Array.isArray(v.zones) ? v.zones : []).filter(z => z.why === 'pressure' && z.type === 'banner' && z.n === 1 && !z.atLeast).sort((a, b) => a.ids.length - b.ids.length);
+    const group = zs.length ? zs[0].ids : null;
+    if (group) ids = ids.filter(id => group.indexOf(id) >= 0);
+    return ids.length && (ids.length <= 3 || (group && ids.length <= group.length)) ? ids : null;
+  }
+  // Whether a horror is their book as far as you know: shown, or the only one your marks leave.
+  function knownBook(g, q) {
+    if (!g || !q || q.owner === 'player' || deduceMode() === 'off') return false;
+    const v = Engine.viewFor(g, 'player'), vq = v.pieces.find(x => x.id === q.id);
+    if (vq && vq.revealed) return vq.type === 'banner';
+    const pb = playerBelief();
+    const left = v.pieces.filter(p => p.owner !== 'player' && p.alive && p.r >= 0 && !p.revealed && pb.pieces[p.id] && pb.pieces[p.id].cands.indexOf('banner') >= 0);
+    return left.length === 1 && left[0].id === q.id;
+  }
+  // A pursuit route: the shortest way for your soldier to a square beside their book, round the shelving over empty
+  // squares; where horrors shut every such way, the way through them, cut at the first horror in it (the guard), so the
+  // route ends on it. Your view only: any piece of yours blocks, a hidden horror is only a piece in the way.
+  function pursuitPath(g, p, book) {
+    if (!g || !p || !book || g.phase !== 'battle') return null;
+    const v = Engine.viewFor(g, 'player');
+    const ground = (r, c) => Engine.inBounds(v, r, c) && !Engine.isLake(v, r, c) && !(Engine.poolAt && Engine.poolAt(v, r, c));
+    const beside = (r, c) => Math.abs(r - book.r) + Math.abs(c - book.c) === 1;
+    const key = (r, c) => r * v.cols + c;
+    const walk = throughFoes => {
+      const from = new Map([[key(p.r, p.c), null]]), queue = [[p.r, p.c]];
+      while (queue.length) {
+        const [qr, qc] = queue.shift();
+        if (!(qr === p.r && qc === p.c) && beside(qr, qc)) {
+          const path = [];
+          for (let at = [qr, qc]; at && !(at[0] === p.r && at[1] === p.c); at = from.get(key(at[0], at[1]))) path.unshift(at);
+          return path;
+        }
+        for (const [dr, dc] of Engine.DIRS) {
+          const nr = qr + dr, nc = qc + dc, k = key(nr, nc);
+          if (from.has(k) || !ground(nr, nc) || (nr === book.r && nc === book.c)) continue;
+          const q = Engine.pieceAt(v, nr, nc);
+          if (q && (q.owner === 'player' || !throughFoes)) continue;
+          from.set(k, [qr, qc]);
+          queue.push([nr, nc]);
+        }
+      }
+      return null;
+    };
+    const clear = walk(false);
+    if (clear) return { path: clear, guard: null };
+    const way = walk(true);
+    if (!way) return null;
+    const cut = way.findIndex(([r, c]) => !!Engine.pieceAt(v, r, c));
+    return cut < 0 ? { path: way, guard: null } : { path: way.slice(0, cut + 1), guard: way[cut] };
+  }
+  function setPursuit(p, book) {
+    const g = game(), found = p && pursuitPath(g, p, book);
+    if (!found || !found.path.length) return false;
+    const look = routeLook(g, p);
+    ui.route = { id: p.id, path: found.path, at: [p.r, p.c], foes: look.foes, attack: !!look.attack, acts: look.acts || [], extra: look.extra, field: look.field, cands: candMap(g), guard: found.guard };
+    SND.play('tick');
+    return true;
+  }
+  // Before the fight (the lineup and Arrange): its battlefield condition and its objective, each a small plaque that
+  // explains itself when pointed at.
+  function fieldChips(f, g) {
+    if (!f || f.kind === 'boss') return '';
+    // Only what this fight plays (under the classic rules a dealt condition or objective is not played).
+    return [f.condition, f.objective].filter(id => id && C.RULE_NAMES[id] && fightHolds(g, id)).map(id => {
+      const obj = OBJECTIVE_IDS.indexOf(id) >= 0;
+      return `<span class="obj-chip${obj ? ' obj' : ''}" data-tip="rule:${esc(id)}" tabindex="0" role="note" aria-label="${esc(`${obj ? 'Objective' : 'Battlefield condition'}: ${C.RULE_NAMES[id]}`)}">${spr(C.RULE_ICON[id] || 'i_star', '', '')}<span>${esc(C.RULE_NAMES[id])}</span></span>`;
+    }).join('');
+  }
+  // A combat rule pointed at (an objective or a condition): its plaque, its name and its rule.
+  function ruleTip(id) {
+    const t = C.RULE_TIPS[id];
+    if (!t) return '';
+    const at = t.indexOf(': '), rest = at > 0 ? t.slice(at + 2) : t, obj = OBJECTIVE_IDS.indexOf(id) >= 0;
+    const body = rest.replace(/^(an objective|a battlefield condition)\.\s*/i, '');
+    return tipHead('', spr(C.RULE_ICON[id] || 'i_star', '', '◆'), esc(C.RULE_NAMES[id] || id), obj ? 'An objective' : 'A battlefield condition') + `<p>${esc(body)}</p>`;
   }
 
   function playerMove(mv) {
@@ -1524,6 +1709,14 @@
   const say = (text, cls) => setReport([line(text, 'other', cls)]);
   /* A rule firing as a report line, in the rule's colour with its icon (a relic of yours that carries it, or the
    * rule's own). text: a fuller sentence the screen already has, in place of Content.FIRED's. */
+  /* The horrors' intention clue (js/ai.js AI.intentClue sets ev.clue on the event that forms a new intention; the words
+   * are C.clueLine's): only theirs, only while they play intentions (never the classic rules), picked by a hash of the
+   * fight's seed and the turn, so a skip or a reload says the same. Nothing without ev.clue or C.clueLine. */
+  function clueText(ev, g) {
+    if (!ev || !ev.clue || ev.side !== 'enemy' || typeof C.clueLine !== 'function') return null;
+    if (!g || !g.mods || !(g.mods.enemy && g.mods.enemy.intent)) return null;
+    try { return C.clueLine(ev.clue, `${(run && run.fight && run.fight.seed) || 0}:${g.turnCount}`) || null; } catch (e) { return null; }
+  }
   function firedLine(e, text) {
     if (!e) return text ? line(text, 'other', 'rule') : null;
     return line(text || C.firedText(e, 'player', game()), C.firedKind(e), 'rule', { icon: C.ruleIcon(e.rule, e.side, run && run.relics), rule: e.rule });
@@ -1830,6 +2023,10 @@
     const burst = (ev.shuffled ? [line(`${shuffleWords()}: its hidden horrors have traded places, and your notes on them are void.`, 'fact', 'eld')] : []).concat(twistLines(ev));
     items.push(...burst);
     for (const e of fired) if (!(e.data && e.data.kind === 'withdraw' && !e.data.tooDeep)) items.push(firedLine(e));
+    // Combat rules (intent): the horrors' new intention gives one vague, public clue, said once in the turn's report
+    // (never a banner or a mark); none under the classic rules. A skip tells it all the same.
+    const clue = clueText(ev, g);
+    if (clue) items.push(line(clue, 'other', 'eld', { icon: C.RULE_ICON.intent || null, rule: 'intent' }));
     // Interaction: a route stops on anything new round it, and says why.
     const routeStop = routeWatch(ev, before);
     if (routeStop) items.push(line(routeStop, 'other'));
@@ -2022,6 +2219,8 @@
     else if (r === 'climb') reason = 'The Climber reached the stair, and went on up toward the town.';
     else if (r === 'movers') reason = w === 'player' ? 'Nothing that can move is left on their side.' : w === 'enemy' ? 'None of your pieces can move.' : 'Neither side has anything left that can move.';
     else if (r === 'stuck') reason = w === 'player' ? 'The horrors have nowhere left to go.' : 'You have no legal move left.';
+    // Combat rules (the objectives): the Breach and the Breaking say their own end (C.endReason).
+    else if ((r === 'breach' || r === 'rout') && C.endReason && C.endReason(r, w)) reason = C.endReason(r, w);
     else if (r === 'turns') reason = `Both sides passed. ` + (w === 'player' ? 'More of your strength is still standing than of theirs.' : w === 'enemy' ? 'More of their strength is still standing than of yours.' : 'Both sides have the same share of their strength left.');
     return { title, reason };
   }
@@ -3217,11 +3416,12 @@
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
     const findChip = f.buried && g.phase === 'battle' ? `<span class="find-chip" title="Finds hidden in the walls, and dug out">Finds ${f.buried.length}${f.dug ? ` · ${f.dug} dug` : ''}</span>` : '';
     const wakeChip = wake ? `<span class="wake-chip ${wake.awake ? 'on' : ''}" aria-label="${esc(C.wakeCounter(wake))}"><span class="ic" aria-hidden="true"></span>${esc(C.wakeCounter(wake))}</span>` : '';
-    const pressChip = !lu && !ui.lastFight ? pressureChip(g) : '';   // Combat rules (pressure)
+    const pressChip = !lu && !ui.lastFight ? pressureChip(g) + breakChip(g) : '';   // Combat rules (pressure; the Breaking's count)
+    const fieldChip = lu || g.phase === 'deploy' ? fieldChips(f, g) : '';   // Combat rules: the fight's condition and objective
     /* On a wide screen the report stands above your army and the action controls above theirs. */
     return {
       info: `<section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st" data-ready="${ready}">${turnText(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}${pressChip}</span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st" data-ready="${ready}">${turnText(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}${fieldChip}${pressChip}</span></div></div>
           <button type="button" class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" data-act="report-more" aria-label="Show full move report" aria-describedby="fight-report-preview">${lead}<span class="rep-line"><span id="fight-report-preview" class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<span class="rep-more" aria-hidden="true">+${more}</span>` : ''}</span></button>
           <span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>
         </section>`,
@@ -3318,17 +3518,20 @@
   function combatBox(g, f) {
     const held = id => { const k = COMBAT_HELD[id] || id; return !!(g.mods.player[k] || g.mods.enemy[k]); };
     const rules = COMBAT_TURN.filter(held), conds = ['manuscript', 'shelves'].filter(id => g.mods.enemy[id]);
-    if (!rules.length && !conds.length) return '';
+    // Combat rules (the objectives): the Breach or the Breaking, listed with the battlefield conditions when the fight holds one.
+    const objs = OBJECTIVE_IDS.filter(id => g.mods.enemy[id] || g.mods.player[id]);
+    if (!rules.length && !conds.length && !objs.length) return '';
     const li = (id, cls) => {
       const t = C.RULE_TIPS[id] || '', at = t.indexOf(': ');
       const body = at > 0 ? `<b>${esc(t.slice(0, at))}.</b> ${glossaryText(t.charAt(at + 2).toUpperCase() + t.slice(at + 3))}` : `<b>${esc(C.RULE_NAMES[id] || id)}.</b> ${glossaryText(t)}`;
-      // A condition carries its own mark from the board.
+      // A condition carries its own mark from the board; an objective its rule's plaque.
       const icon = cls === 'rif-cond' ? `<span class="howto-mark${id === 'manuscript' ? ' manu' : ''}" aria-hidden="true"></span>` : `<span class="rep-icon">${spr(C.RULE_ICON[id] || 'i_star', '', '◆')}</span>`;
       return `<li class="${cls}">${icon}<span>${body}</span></li>`;
     };
     const none = f.kind === 'boss' ? 'A master’s fight has its ordeal instead of a battlefield condition.' : 'This fight has no battlefield condition.';
     return `<section class="rif-combat" aria-label="The turn and the field"><h3>The turn and the field</h3>
       ${conds.length ? `<ul>${conds.map(id => li(id, 'rif-cond')).join('')}</ul>` : `<p class="muted">${esc(none)}</p>`}
+      ${objs.length ? `<ul class="rif-objs">${objs.map(id => li(id, 'rif-obj')).join('')}</ul>` : ''}
       ${rules.length ? `<ul>${rules.map(id => li(id, 'rif-rule')).join('')}</ul>` : ''}</section>`;
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
@@ -3438,6 +3641,10 @@
     // action (all from your own view).
     const pairL = ui.pairMode && g.phase === 'battle' && g.turn === 'player' && !ui.lastFight ? pairLight() : null;
     const marks = fieldMarks(g);
+    // Combat rules (the objectives): the Breach's back rows, and who stands on them (your view).
+    const bmarks = breachMarks(g);
+    // Deduction help on: the horrors that may still be their book, outlined when three or fewer (or a pressure group).
+    const vols = pb ? bookCands(g, pb) : null, volSet = new Set(vols || []);
     const left = !ui.lastFight ? turnLeft(g) : null, acted = new Set(left ? left.not : []);
     // The Dig's walls at placement: the walls that may move, then where the chosen one may go.
     const layL = ui.layMode && g.phase === 'deploy' ? (() => { const ts = layTargets(), sq = {};
@@ -3542,6 +3749,8 @@
         if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
         // Combat rules: the Forbidden Manuscript's square, a passage of the Shifting Shelves (public).
         const fmk = marks[r + ',' + c];
+        const bm = bmarks[r + ',' + c];
+        if (bm && bm.edge) inner += `<span class="brc-edge ${bm.edge}" aria-hidden="true"></span>`;
         if (fmk) inner += `<span class="field-mark ${fmk.cls}" title="${esc(fmk.title)}" aria-hidden="true"></span>`;
         // Old Habits: in deployment, the pale mark of what stood on a square last fight (your own setup, your own view).
         const hab = g.phase === 'deploy' ? habits[r + ',' + c] : null;
@@ -3558,12 +3767,15 @@
         if (p) inner += pieceHtml(p, pb, eb, sel, mv, notes[p.id], lights, acted.has(p.id));
         if (tm) inner += `<span class="tmark ${tm.out}${tm.know ? ' ' + tm.know : ''}" aria-hidden="true"></span>`;
         if (p && acted.has(p.id)) inner += '<span class="acted-mark" title="It has taken this turn’s first action" aria-hidden="true"></span>';
+        if (bm && bm.threat) inner += '<span class="brc-mark threat" aria-hidden="true"></span>';
+        if (bm && bm.hold) inner += '<span class="brc-mark hold" aria-hidden="true"></span>';
+        if (p && volSet.has(p.id)) inner += `<span class="vol-cand${volSet.size === 1 ? ' one' : ''}" aria-hidden="true"></span>`;
         for (const gh of ui.ghosts) if (gh.r === r && gh.c === c) inner += `<span class="wraith">${pieceSpr(gh.side, gh)}</span>`;
         const words = p ? ', ' + (p.borrowed && !p.revealed ? 'a bought piece' : p.owner === 'player' ? 'your ' + pieceLabel('player', p) : p.revealed || g.phase === 'over' ? pl('enemy', p.type) : 'a hidden horror') + ((p.under && p.under.length) ? `, ${p.under.length + 1} on the square` : '') : lake && isEye(r, c) ? ', the Eye in the Wall' : lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c) ? ', a mouth of the burrow' : lake && isBar(r, c) ? ', a barricade' : Engine.poolAt(g, r, c) ? ', flood' : '';
         const key = p?.id === ui.slide?.id && ui.slide ? inner.replace(/--slide-delay:[^;"]+/, '') : inner;
         const marked = tm ? ', ' + MARK_WORD[tm.out] + (tm.know ? ', ' + MARK_WORD[tm.know] : '') : '';
         const routed = rd ? (rd === 'end' ? ', where your route ends' : ', on your route') : '';
-        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (p && acted.has(p.id) ? ', it has acted this turn' : '') + (wired ? ', live tripwire' : '') + (chalked ? ', marked by Watchman’s Chalk' : '') + (fmk ? ', ' + fmk.label : '') + marked + routed, inner, key });
+        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (p && acted.has(p.id) ? ', it has acted this turn' : '') + (wired ? ', live tripwire' : '') + (chalked ? ', marked by Watchman’s Chalk' : '') + (fmk ? ', ' + fmk.label : '') + (bm ? breachWords(bm) : '') + (p && volSet.has(p.id) ? (volSet.size === 1 ? ', the only horror that may be their book' : ', a horror that may be their book') : '') + marked + routed, inner, key });
       }
     }
     // Coordinates are engraved in the stone round the board.
@@ -3835,8 +4047,22 @@
 
   // A hidden horror a rule has compared ("≥4": rank 4 or higher), from your facts' reasons (C.factBadge).
   function factBadge(p) {
-    const g = game(), t = C.factBadge(((g.factWhy && g.factWhy.player) || {})[p.id]);
-    return t ? `<span class="fbadge" title="${esc(ruleKnown('player', p).join(' '))}">${esc(t)}</span>` : '';
+    const g = game(), whys = ((g.factWhy && g.factWhy.player) || {})[p.id], t = C.factBadge(whys);
+    if (!t) return '';
+    // A comparison that never rules out a piece that never moves (the Probe's: cmp.statics) leaves a lower bound open to
+    // a trap or their book: "≥5?" (rank 5 or higher, or a piece that never moves), while nothing else rules them out.
+    const still = t.charAt(0) !== '≤' && staticsOpen(g, p, whys);
+    return `<span class="fbadge${still ? ' still' : ''}" title="${esc(ruleKnown('player', p).join(' '))}">${esc(t)}${still ? '<span class="or-still" aria-hidden="true">?</span>' : ''}</span>`;
+  }
+  // Whether a hidden horror may still be a piece that never moves, by its comparisons (every one that gives it a lower
+  // bound says "or a piece that never moves"), its facts and whether it was seen to move, on your view.
+  function staticsOpen(g, p, whys) {
+    const highs = (whys || []).filter(w => w && w.cmp && w.cmp.at && w.cmp.high);
+    if (!highs.length || !highs.every(w => w.cmp.statics)) return false;
+    const out = (g.facts && g.facts.player && g.facts.player[p.id]) || [];
+    if (out.indexOf('mine') >= 0 && out.indexOf('banner') >= 0) return false;
+    const vq = Engine.viewFor(g, 'player').pieces.find(x => x.id === p.id);
+    return !(vq && vq.moved);
   }
   function oddsBadge(sel, q, pb, mv) {
     const mode = deduceMode();
@@ -3861,7 +4087,11 @@
     if (ts.some(x => at(x.from))) { ui.layFrom = [r, c]; SND.play('tick'); return render(); }
     ui.layMode = false; ui.layFrom = null; return render();
   }
-  const ACTION_KEYS = ['V', 'X', 'Z'];   // for a second action that shares a key with the first
+  // Spare letters, for an action that shares a key with another, or whose own key the screen holds (SCREEN_KEYS).
+  const ACTION_KEYS = ['V', 'X', 'Z', 'I', 'U', 'J', 'Y', 'E', 'G', 'Q', 'O', 'C'];
+  // Keys the fight screen holds for itself: How to play (H), the whole move (L), the menu (M), the army (P), Fight rules
+  // (T), the next piece (N), a note on the horror under the cursor (K), and the board's walk (W, A, S, D).
+  const SCREEN_KEYS = ['H', 'L', 'M', 'P', 'T', 'N', 'K', 'W', 'A', 'S', 'D'];
   function renderActions() {
     const g = game();
     if (ui.lastFight) {
@@ -3898,6 +4128,13 @@
         actions.push(fightAction('formation', 'Last setup', { key: 'Y', core: true, why: 'Put your pieces back where they stood the last time you fought on this board; new pieces take the free squares.' }),
           fightAction('quickstart', 'Quick start', { key: 'Q', core: true, why: 'Take your last setup on this board and start the fight at once.' }));
       }
+      // Named setups (B): save this arrangement under a name, or choose, rename or delete one saved for this board's shape.
+      if (!ui.maskMode && !ui.scoutMode && !ui.layMode) {
+        const n = namedSetups(g).length;
+        actions.push(fightAction('setups', 'Setups', { key: 'B', core: true, active: !!ui.setupsOpen, pressed: !!ui.setupsOpen, meter: n ? String(n) : '',
+          why: 'Save this arrangement under a name, or choose one you saved for a board of this shape.' }));
+        if (ui.setupsOpen) maskUi = setupsPanel(g);
+      }
       if (masks || g.mods.player.falseColors) actions.push(fightAction('maskmode', 'Disguise', {
         icon: 'i_mask', active: ui.maskMode, pressed: !!ui.maskMode, meter: g.mods.player.maskDebt ? `${used} used · ${masks} free` : `${used}/${masks}`, prompt: disguisePrompt,
       }));
@@ -3916,15 +4153,16 @@
         const on = !!g.mods.player.eyesTurned, eyes = (g.eyes || []).length;
         actions.push(fightAction('eyes', on ? 'Eyes on the horrors' : 'Eyes on you', { icon: 'r_eye', key: 'E', pressed: on, disabled: !eyes, why: eyes ? '' : 'No Eye on this board.' }));
       }
-      // The Grand Army's order of the day (O, cycles), the Dig's walls (W): choices made at placement.
+      // The Grand Army's order of the day (O, cycles), the Dig's walls (J): choices made at placement.
       if (g.mods.player.orders) {
         const o = (g.orders && g.orders.player) || 'hold';
         actions.push(fightAction('order', ORDER_NAME[o], { icon: C.RULE_ICON.orders, key: 'O', why: ORDER_TEXT[o] }));
       }
       if (g.mods.player.layWalls) {
         const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
+        // J: W walks the board's cursor (WASD), so it never reached this button.
         actions.push(fightAction('laymode', 'Walls', {
-          icon: C.RULE_ICON.lay, key: 'W', active: ui.layMode, pressed: !!ui.layMode, uses: left, disabled: left <= 0,
+          icon: C.RULE_ICON.lay, key: 'J', active: ui.layMode, pressed: !!ui.layMode, uses: left, disabled: left <= 0,
           prompt: ui.layMode ? (ui.layFrom ? 'Choose a lit square for the wall.' : 'Choose a wall in the middle rows to move.') : '',
         }));
       }
@@ -3952,14 +4190,21 @@
       // Combat rules: End turn (F) and Decline (Z) show, as Stand down and Stay do, only while they may be used; they,
       // Probe (O) and the swap (C) keep their own keys, and any other action that shares one takes a spare letter.
       const whenUsable = ['standDown', 'stay', 'endTurn', 'decline'];
+      // Stay and Decline share Z: each answers an armed extra move (Breakthrough's step, Exploitation's follow-up), and a
+      // side has one armed at a time, so they are never offered together (test/ui-objectives.test.js).
       const own = { endTurn: myTurn && Engine.canAction(g, 'player', 'endTurn'), decline: myTurn && Engine.canAction(g, 'player', 'decline'),
-        probe: Engine.actionHeld(g, 'player', 'probe'), swap: Engine.actionHeld(g, 'player', 'swap') };
+        stay: myTurn && Engine.canAction(g, 'player', 'stay'), probe: Engine.actionHeld(g, 'player', 'probe'), swap: Engine.actionHeld(g, 'player', 'swap') };
       const reserved = Object.keys(own).filter(id => own[id] && Engine.ACTIONS[id]).map(id => Engine.ACTIONS[id].key);
+      // Keys the fight screen holds for itself, and the ones drawn after this list (Follow route R, Pass B): an action
+      // whose own key is one of them takes a spare letter, shown on its button and its plate.
+      const late = [];
+      if (ui.route) late.push(ROUTE_KEY);
+      if (g.turn === 'player' && Engine.legalMoves(g, 'player').some(m => m.pass)) late.push('B');
       for (const A of Object.values(Engine.ACTIONS)) {
         // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
         if (A.id === 'rite' || A.kind === 'deploy' || (whenUsable.includes(A.id) ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
         if (['emptyCartridge', 'secondMuster', 'brokenSpring'].includes(A.id) && ui.sigMode !== A.id && !(myTurn && Engine.canAction(g, 'player', A.id))) continue;
-        const free = k => keys.indexOf(k) < 0 && (own[A.id] || reserved.indexOf(k) < 0);
+        const free = k => !!k && keys.indexOf(k) < 0 && SCREEN_KEYS.indexOf(k) < 0 && late.indexOf(k) < 0 && (own[A.id] || reserved.indexOf(k) < 0);
         const key = free(A.key) ? A.key : ACTION_KEYS.find(free);
         keys.push(key);
         actKeys[A.id] = key;   // Interaction: the contextual buttons show the same key
@@ -4015,19 +4260,19 @@
         } else if (A.id === 'prod') {
           const can = myTurn && Engine.canAction(g, 'player', 'prod');
           acts.push(fightAction('prod', 'Prod', { icon: 'r_rod', key, active: ui.prodMode, pressed: !!ui.prodMode, disabled: !can,
-            prompt: ui.prodMode ? (prodBy() ? 'Choose a hidden horror beside your piece. This reveals your piece and ends the turn.' : 'Choose a 3 or a piece with Forgery-sense.') : '',
+            prompt: ui.prodMode ? (prodBy() ? `Choose a hidden horror beside your piece. This reveals your piece ${turnCost(g)}.` : 'Choose a 3 or a piece with Forgery-sense.') : '',
           }));
         } else if (A.id === 'survey') {
           // Deep Reconnaissance (Y): once a fight, the turn and a 3's face.
           const can = myTurn && Engine.canAction(g, 'player', 'survey');
           acts.push(fightAction('survey', 'Survey', { icon: 'r_survey', key, active: ui.surveyMode, pressed: !!ui.surveyMode, uses: uses.survey || 0, disabled: !can,
-            prompt: ui.surveyMode ? 'Choose a highlighted 3. It is revealed, and the turn ends.' : '',
+            prompt: ui.surveyMode ? `Choose a highlighted 3. The survey reveals it ${turnCost(g)}.` : '',
           }));
         } else if (A.id === 'fortify') {
           // Engineer's Kit (J): once a fight, the turn and a 3's face.
           const can = myTurn && Engine.canAction(g, 'player', 'fortify');
           acts.push(fightAction('fortify', 'Fortify', { icon: 'r_kit', key, active: ui.fortifyMode, pressed: !!ui.fortifyMode, uses: uses.fortify || 0, disabled: !can,
-            prompt: ui.fortifyMode ? (fortifyBy() ? 'Choose a lit square to raise a barricade or clear an obstacle. This ends the turn.' : 'Choose the 3 that will fortify.') : '',
+            prompt: ui.fortifyMode ? (fortifyBy() ? `Choose a lit square to raise a barricade or clear an obstacle. The work reveals your 3 ${turnCost(g)}.` : 'Choose the 3 that will fortify.') : '',
           }));
         } else if (A.id === 'dispatch') {
           // Last Dispatch (U): live on the turn after a runner fell, for its sanity.
@@ -4059,7 +4304,7 @@
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
           const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
           const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = SIG_HINT[A.id] || [];
-          const prompt = active ? prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '' : '';
+          const prompt = active ? turnWords(g, prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '') : '';
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
           const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : '';
           acts.push(fightAction('sig', C.RULE_NAMES[A.id], {
@@ -4927,7 +5172,7 @@
         <h3>Win a fight</h3>
         <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. There is no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw. <b>A lost or drawn fight ends the descent.</b></p>
         <h3>Your turn: two actions</h3>
-        <ul><li>Each turn you take <b>two actions, with two different pieces</b>, in either order: a <b>maneuver</b>, a move that does not attack, and a <b>tactical action</b>, a move, an attack, or an action that takes the turn. After the first, <b>End turn</b> (F) gives up the second. The horrors play the same turn.</li>
+        <ul><li>Each turn you take <b>two actions, with two different pieces</b>, in either order: a <b>maneuver</b>, a move that does not attack, and a <b>tactical action</b>, a move, an attack, or a turn action (a prod, a survey and the like) by a piece that has not acted. After the first, <b>End turn</b> (F) gives up the second. The horrors play the same turn.</li>
           <li>A move is one square: up, down, left or right. Never diagonally.</li>
           <li>${C.plural('player', 'runner')} (and their ${C.plural('enemy', 'runner')}) run any distance in a straight line.</li>
           <li>Traps and books never move, unless a relic says so (Chalk in the Pocket, Walking Wards: traps only).</li>
@@ -4946,13 +5191,16 @@
           <li><b>Probe</b> (O): once a fight, free, a mover of yours beside a hidden horror learns whether it ranks above, level with or below it, if it moves at all. A trap or their ${E('banner')} answers as a mover would, so a probe never tells them apart. The horrors learn the same of your piece.</li>
           <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}. (Where a side’s traps walk, as yours do with Chalk in the Pocket or Walking Wards, the other side’s marks keep “or a trap” on its pieces that have moved, and under Walking Wards on its runs too.)</li>
           <li><b>Deduction help</b> (Settings, off at first): pencil marks on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
-          <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves).</li>
+          <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves; ≥5?: rank 5 or higher, or a piece that never moves, as a probe answers).</li>
           <li>Some relics <b>count</b> or <b>show</b>: Deep Reconnaissance counts the traps among the hidden horrors of each of their rows (“1 of these 6 is a trap”); Scout Report compares a horror you picked with rank 4 as the fight starts. A few <b>show a horror outright</b>, each at its own price and with no count: Last Dispatch (a runner that falls lets you reveal a horror near it, for ${C.SANITY.dispatch} sanity) and Turned Eye (the Eyes in the Wall watch the horrors, each seeing once, for ${C.SANITY.turnedEye} sanity a sight). None can show their ${E('banner')}: that is found by attacking, or by the tide.</li>
           <li><b>Trades</b> (Sleight; Counterintelligence, Covered Pit, Elastic Defense and Shell Game on I): pieces that may have traded places go face down, and what each side knew of them is kept only where it is still true of all of them, with a note that at least one of them is the rank it had seen. A <b>Feint</b> (V) puts them face down untraded; nobody else can tell. A trap trades only by Covered Pit, and a book only by Elastic Defense, once a fight, while it is hidden. Under False Colors any face shown at the start may be a trap: the marks say so.</li></ul>
         <h3>Long fights and the field</h3>
-        <ul><li><b>Pressure.</b> Rounds in which nothing falls, nothing is shown and neither side gains ground close in on your ${P('banner')} and their ${E('banner')}: a warning after 4 such rounds, then each side learns a group of four pieces that holds the other’s (after 6), a group of two (after 9), and both are shown (after 12). The count stands beside the turn.</li>
+        <ul><li><b>Pressure.</b> Rounds in which nothing falls, nothing is shown and neither side gains ground close in on your ${P('banner')} and their ${E('banner')}: a warning after 4 such rounds, then each side learns a group of four pieces that holds the other’s (after 6), a group of two (after 9), and both are shown (after 12). Each time a group is given, every disguise on both sides falls first. The count stands beside the turn.</li>
           <li><b>Forward ranks.</b> The horrors may set up to three movers one row ahead of their own, never where your first move could reach them.</li>
           <li><b>Battlefield conditions.</b> An ordinary or elite fight may have one. <span class="howto-mark manu" aria-hidden="true"></span> <b>The Forbidden Manuscript</b>: a marked square in the middle; the first piece to end a move on it is shown, and its side moves another piece at once. <span class="howto-mark" aria-hidden="true"></span> <b>The Shifting Shelves</b>: two marked passages open and close every four rounds, marked in red <span class="howto-mark warn" aria-hidden="true"></span> the round before; a passage with a piece on it waits. A master brings its ordeal instead.</li></ul>
+        <h3>Objectives</h3>
+        <p>Some ordinary and elite fights carry a second way to win, besides taking the book: one objective, named on the fight’s plaque before it starts and in Fight rules (T). It holds for both sides alike.</p>
+        <ul>${OBJECTIVE_IDS.map(id => { const t = C.RULE_TIPS[id] || '', at = t.indexOf(': '); return `<li>${spr(C.RULE_ICON[id] || 'i_star', '', '')} <b>${esc(C.RULE_NAMES[id] || id)}</b>: ${esc(at > 0 ? t.slice(at + 2).replace(/^an objective\.\s*/i, '') : t)}${id === 'breach' ? ' Both back rows carry a mark at their edge.' : ' The count of both sides stands beside the turn.'}</li>`; }).join('')}</ul>
         <h3>The ground</h3>
         <ul><li>Shelving, water, brick and flesh stand where nothing can enter, and the Eyes in the Wall among them. With ${spr('r_kit', '', '')} <b>Engineer’s Kit</b> (J) a 3 of yours may raise a <b>barricade</b> ${spr('x_barricade', '', '')} on an empty square beside it, or clear one such square, once a fight: never an Eye, never in either side’s two rows, never so that the board is cut in two or a side is left with no move. A barricade is ground like any other: nothing stands on it, a tunnel passes under.</li></ul>
         <h3>Nerve</h3>
@@ -5014,7 +5262,7 @@
           <li>It binds the horrors as it binds you. They read it only from what they can see, and whatever it lets them learn is shown to you as well, on the piece’s card. A rank it bends shows as a chalk numeral beside the rank plaque.</li>
           ${ordealHowto()}</ul>
         <h3>Controls</h3>
-        <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, click one piece and then another, or drag one onto another, to swap them). The piece you choose stays chosen after it moves and through the horrors’ turn. With nothing chosen, an empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. With a piece chosen, an empty square it cannot reach in one move sets a <b>route</b>: <b>Follow route</b> (R) takes one step along it each time you press it, and it stops when anything changes round the piece. The small buttons under a chosen piece are what it can do now. Every action has a button. Arrange opens with this board’s remembered setup; <b>Last setup</b> (Y) and <b>Quick start</b> (Q) bring back this expedition’s last setup on this board, from this descent or an earlier one. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
+        <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, click one piece and then another, or drag one onto another, to swap them). The piece you choose stays chosen after it moves and through the horrors’ turn. With nothing chosen, an empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. With a piece chosen, an empty square it cannot reach in one move sets a <b>route</b>: <b>Follow route</b> (R) takes one step along it each time you press it, and it stops when anything changes round the piece. The small buttons under a chosen piece are what it can do now. Every action has a button. Arrange opens with this board’s remembered setup; <b>Last setup</b> (Y) and <b>Quick start</b> (Q) bring back this expedition’s last setup on this board, from this descent or an earlier one; <b>Setups</b> (B) keeps arrangements under names of your own, for each expedition and board shape, to choose, rename or delete. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
           <li><b>The horrors’ turn.</b> Their moves and clashes play in a moment, longer when something new or rare happens. A click or a key while they play finishes it at once; nothing is missed, and the line above the board tells all of it. Meanwhile you can point at any piece, and choose one of yours and an empty square: that move, marked with a ring, is made as the board comes back if it still can be. A square a rule acted on lights for a moment. The Animations setting makes it all quicker, or turns it off.</li>
           <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
           <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; F ends the turn, Z declines, O probes, C swaps, R follows a route; Esc cancels. Every button shows its key.</li>
@@ -5340,6 +5588,7 @@
     if (kind === 'say') return sayTip(a);
     if (kind === 'ordeal') return ordealTip(a);
     if (kind === 'node') return nodeTip(a);
+    if (kind === 'rule') return ruleTip(a);   // Combat rules: an objective or a battlefield condition
     if (kind === 'act') return actTip(el, a, b);
     if (kind === 'note') return el.dataset.why ? `<p>${esc(el.dataset.why)}</p>` : '';
     // A relic in the bar: pointing at it says what it does (owner, 2 Dec 2026: on hover, not a click).
@@ -5583,7 +5832,8 @@
       if (!t) { if (tipFrom && tipFrom.src === 'hover') tipLeave = setTimeout(hideTip, 350); return; }
       const open = tipFrom && tipFrom.src === 'hover';
       // Give the pointer time to cross from a board square to its interactive detail card.
-      hoverTimer = setTimeout(() => showTip(t, 'hover'), open && $('#tooltip')?.querySelector('.ability-key') ? 350 : open ? 40 : 260);
+      // (A full redraw in between replaces the element: the card goes to the one now standing for it.)
+      hoverTimer = setTimeout(() => showTip(t.isConnected ? t : findTip(tipKey(t)) || t, 'hover'), open && $('#tooltip')?.querySelector('.ability-key') ? 350 : open ? 40 : 260);
     });
     document.addEventListener('mouseout', e => {
       if (e.relatedTarget) return;
@@ -5888,6 +6138,49 @@
         if (done) { say('Your pieces stand as they did the last time on this board.'); SND.play('move'); }
         return render();
       }
+      // Named setups: open the list (B), save the board under a name, choose one, rename it, delete it.
+      case 'setups':
+        ui.setupsOpen = !ui.setupsOpen; ui.setupRename = null; ui.maskMode = false; ui.maskFor = null; ui.scoutMode = false; ui.layMode = false; ui.deploySel = null;
+        render();
+        if (ui.setupsOpen && keyboard) $('[data-setup-new]')?.focus({ preventScroll: true });
+        return;
+      case 'setup-save': {
+        const g = game();
+        if (!g || g.phase !== 'deploy') return render();
+        const list = namedSetups(g).slice(), name = setupName($('[data-setup-new]')?.value) || `Setup ${list.length + 1}`;
+        const entry = Object.assign({ name }, formationNow(g)), at = list.findIndex(x => x.name === name);
+        if (at >= 0) list[at] = entry; else list.push(entry);
+        storeNamed(g, list);
+        say(`Setup saved: ${name}.`); SND.play('select');
+        return render();
+      }
+      case 'setup-use': {
+        const g = game(), x = g && g.phase === 'deploy' ? namedSetups(g)[+id] : null;
+        if (!x) return render();
+        const done = !formationShown(g, x) && applyFormation(x);
+        ui.deploySel = null;
+        say(done ? `Your pieces stand as in ${x.name}.` : `Your pieces already stand as in ${x.name}.`);
+        if (done) SND.play('move');
+        return render();
+      }
+      case 'setup-rename':
+        ui.setupRename = +id;
+        render();
+        $(`[data-setup-rename="${+id}"]`)?.focus({ preventScroll: true });
+        return;
+      case 'setup-rename-ok': {
+        const g = game(), list = namedSetups(g).slice(), i = +id, x = list[i];
+        const name = setupName($(`[data-setup-rename="${i}"]`)?.value);
+        if (x && name && !list.some((y, j) => j !== i && y.name === name)) { list[i] = Object.assign({}, x, { name }); storeNamed(g, list); }
+        ui.setupRename = null;
+        return render();
+      }
+      case 'setup-delete': {
+        const g = game(), list = namedSetups(g).slice();
+        if (list[+id]) { const gone = list.splice(+id, 1)[0]; storeNamed(g, list); say(`Setup deleted: ${gone.name}.`); }
+        ui.setupRename = null;
+        return render();
+      }
       case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; ui.scoutMode = false; return render();
       case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
       case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
@@ -6078,7 +6371,7 @@
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→' };
@@ -6112,7 +6405,8 @@
       // A trader's stock keeps its shortcuts after a sale or a change in your silver.
       if (!key && NUMBERED.indexOf(act) >= 0 && (!el.disabled || el.closest('.shop-stock')) && !((act === 'reward' || act === 'recruit' || act === 'find') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : (n++, spare.shift() || null);
       if (!key || el.disabled && el.closest('.shop-stock')) continue;
-      const same = `${act}:${el.dataset.id || ''}`;
+      // A chosen soldier's plate (data-act="prod" data-id="prod") is the same control as the action's own button.
+      const same = `${act}:${el.dataset.id && el.dataset.id !== act ? el.dataset.id : ''}`;
       if (used.has(key) && used.get(key) !== same) continue;
       used.set(key, same);
       if (el.dataset.key !== key) el.dataset.key = key;
@@ -6223,6 +6517,11 @@
       const next = at < 0 ? (e.shiftKey ? controls.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + controls.length) % controls.length;
       controls[next]?.focus();
       return;
+    }
+    // A setup's name: Enter saves it (or the new name of one being renamed).
+    if (typing && e.key === 'Enter' && t.matches('[data-setup-new], [data-setup-rename]')) {
+      e.preventDefault();
+      return t.matches('[data-setup-new]') ? onAct('setup-save', '', t, true) : onAct('setup-rename-ok', t.dataset.setupRename, t, true);
     }
     if (typing) return;
     SND.unlock();

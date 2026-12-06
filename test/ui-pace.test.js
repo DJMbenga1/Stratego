@@ -399,13 +399,15 @@ test('while the horrors play you can look at pieces, and a move queued then is p
       await slow(true);
       await page.keyboard.press('F');
       await page.waitForFunction(() => document.querySelector('.fight-id .st')?.dataset.ready === 'false');
-      // Looking during their turn: a piece's card shows on hover.
-      await cell(page, 5, 3).hover();
+      // Looking during their turn: a piece's card shows on hover. (The walker's own square: after the first round it
+      // stands where its queued move took it, and an empty square has no card to show.)
+      const w = (await saved(page)).game.pieces.find(p => p.id === P.walker.id);
+      await cell(page, w.r, w.c).hover();
       await page.locator('#tooltip:not([hidden])').waitFor({ timeout: 10000 });
       // A soldier of yours, then an empty square: queued, and marked.
       const before = await saved(page);
       assert.equal(before.game.turn, 'enemy', 'still their turn');
-      await cell(page, 5, 3).click();
+      await cell(page, w.r, w.c).click();
       await cell(page, ...to).click();
       assert.equal((await saved(page)).game.turn, 'enemy', 'queued during their turn');
       return before;

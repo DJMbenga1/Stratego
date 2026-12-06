@@ -1,0 +1,645 @@
+'use strict';
+/* The objectives and the late interaction work on the fight screen, in the browser (docs/COMBAT.md; js/ui.js):
+ * - the Breach: both back rows marked at their edge, a horror on yours and a soldier of yours on theirs marked, the
+ *   objective named on its plaque before the fight and in Fight rules, none under the classic rules, and the end card
+ *   saying why when it wins;
+ * - the Breaking: its count beside the pressure slot, a side one fall from its line in amber, and the end card and the
+ *   report when a stroke breaks an army;
+ * - the horrors' intention clue: one line in the turn's report, once, kept by a skip, none under the classic rules;
+ * - named setups at Arrange: save, choose, rename, delete, and they survive a reload;
+ * - a turn action (Prod) offered as the turn's second action, never to a soldier that has acted, its pick lighting
+ *   only what the turn allows;
+ * - Deduction help: the book's candidates outlined, a pursuit route (to the guard in its way), the pressure plaque's
+ *   rounds to the next stage; nothing of it with the setting off;
+ * - keys: no two controls on the screen at once share one, an action whose own key the screen holds takes another, and
+ *   Stay and Decline (both Z) are never offered together.
+ * Run it from the file and over http (STRATEGO_TEST_URL) for the worker. Skipped where Playwright or its Chromium is
+ * not installed. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const { pathToFileURL } = require('node:url');
+const Engine = require('../js/engine.js');
+const Run = require('../js/run.js');
+const C = require('../js/content.js');
+
+let chromium = null;
+try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
+const GAME_URL = process.env.STRATEGO_TEST_URL || pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+
+async function launch(t) {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) t.skip('Playwright or Chromium not installed');
+  return browser;
+}
+// Seeds whose first fight (the Grand Army, Floor I) is dealt: 53 the Breach, 31 the Breaking, 2 neither; none of them
+// a battlefield condition (checked where it matters).
+const SEED = { breach: 53, rout: 31, none: 2 };
+function descent(seed, { relics = [], units = [], combat = null } = {}) {
+  const run = Run.newRun(Object.assign({ seed, start: 'grandarmy' }, combat ? { combat } : {}));
+  for (const id of relics) run.relics.push(id);
+  for (const u of units) Run.addUnit(run, u);
+  const node = run.map.rows[0][0];
+  node.kind = 'fight';
+  Run.enterNode(run, node.id);
+  Run.lockLineup(run);
+  return run;
+}
+/* A begun fight with only the pieces named, where they are named (the rest off the board), whose turn it is, and the
+ * ground open (or, with walls, every other square shelving but these and the pieces' own). */
+function board(run, place, { turn = 'player', walls = null } = {}) {
+  Run.beginFight(run);
+  const g = run.fight.game;
+  // The rest have fallen, face up (as fallen pieces lie), so both sides' counts of what stands agree.
+  for (const p of g.pieces) Object.assign(p, { alive: false, revealed: true });
+  g.lakeGrid.fill(walls ? 1 : 0);
+  for (const [r, c] of walls || []) g.lakeGrid[r * g.cols + c] = 0;
+  for (const [, , , r, c] of place) g.lakeGrid[r * g.cols + c] = 0;
+  const used = new Set(), out = {};
+  for (const [name, owner, ok, r, c, extra] of place) {
+    const p = g.pieces.find(q => q.owner === owner && !used.has(q.id) && ok(q));
+    assert.ok(p, 'a piece for the board: ' + name);
+    used.add(p.id);
+    out[name] = Object.assign(p, { r, c, alive: true, revealed: false }, extra || {});
+  }
+  g.turn = turn;
+  return out;
+}
+const mover = t => q => Engine.INFO[q.type].mover && (!t || t(q));
+const weak = mover(q => Engine.INFO[q.type].rank < 7 && q.type !== 'martyr' && q.type !== 'seer');
+async function open(browser, run, { anim = 'off', deduce = null, before = null, formations = null } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: anim === 'off' ? 'reduce' : 'no-preference' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(([saved, anim, deduce, formations]) => {
+    // Seeded once per page: a reload goes on from what the page itself saved, as a player's would. (A write made at the
+    // very start of the reloaded document can also clobber the writes the page made just before, in Chromium.)
+    if (sessionStorage.getItem('__seeded')) return;
+    sessionStorage.setItem('__seeded', '1');
+    localStorage.setItem('facedown.run', JSON.stringify(saved));
+    localStorage.setItem('facedown.settings', JSON.stringify(Object.assign({ v: 2, anim, sound: false }, deduce ? { deduce } : {})));
+    if (formations && !localStorage.getItem('facedown.formations')) localStorage.setItem('facedown.formations', JSON.stringify(formations));
+  }, [run, anim, deduce, formations]);
+  await page.goto(GAME_URL);
+  if (before) await before(page);
+  await page.locator('[data-act="continue"]').click();
+  return { page, errors };
+}
+const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight);
+const cell = (page, r, c) => page.locator(`.cell[data-r="${r}"][data-c="${c}"]`);
+// A button's own words, without the key drawn on it.
+const words = loc => loc.evaluate(e => [...e.childNodes].filter(n => !(n.classList && n.classList.contains('hk'))).map(n => n.textContent).join('').trim());
+const ready = page => page.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 30000 });
+const lakesIn = (g, r) => Array.from({ length: g.cols }, (_, c) => g.lakeGrid[r * g.cols + c]).filter(Boolean).length;
+
+test('the Breach: both back rows marked at their edge, a horror on yours and a soldier on theirs marked; named before the fight, in Fight rules, never under the classic rules', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    // Arrange: the fight's objective on its plaque (pointed at, it explains itself), and both back rows already marked.
+    const run = descent(SEED.breach);
+    assert.equal(run.fight.objective, 'breach');
+    const g0 = run.fight.game;
+    let { page, errors } = await open(browser, run);
+    await page.locator('[data-act="start"]').waitFor();
+    const chip = page.locator('.fight-id .obj-chip.obj');
+    assert.equal(await chip.count(), 1);
+    assert.equal((await chip.textContent()).trim(), 'The Breach');
+    await chip.hover();
+    await page.locator('#tooltip:not([hidden])').waitFor();
+    assert.match(await page.locator('#tooltip').textContent(), /An objective/);
+    assert.match(await page.locator('#tooltip').textContent(), /back row through that side’s whole turn/);
+    assert.equal(await page.locator('.cell .brc-edge.goal').count(), g0.cols - lakesIn(g0, Engine.breachRow(g0, 'player')));
+    assert.equal(await page.locator('.cell .brc-edge.guard').count(), g0.cols - lakesIn(g0, Engine.breachRow(g0, 'enemy')));
+    assert.deepEqual(errors, []);
+    await page.close();
+
+    // In battle: a soldier of yours on their back row, a horror on yours.
+    const fight = descent(SEED.breach);
+    const P = board(fight, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['raider', 'player', mover(), 0, 2],
+      ['home', 'player', mover(), 5, 3],
+      ['intruder', 'enemy', mover(), 6, 4],
+      ['far', 'enemy', mover(), 2, 5],
+    ]);
+    const g = fight.fight.game;
+    g.memo.enemy.breach = { on: { player: [P.raider.id], enemy: [P.intruder.id] }, held: { player: null, enemy: null } };
+    ({ page, errors } = await open(browser, fight));
+    await ready(page);
+    assert.equal(await page.locator('.cell .brc-edge.goal').count(), g.cols);
+    assert.equal(await page.locator('.cell .brc-edge.guard').count(), g.cols);
+    assert.equal(await cell(page, 0, 0).locator('.brc-edge.goal').count(), 1, 'their back row is the top row as you see it');
+    assert.equal(await cell(page, 6, 0).locator('.brc-edge.guard').count(), 1, 'your back row is the bottom row');
+    assert.equal(await cell(page, 0, 2).locator('.brc-mark.hold').count(), 1, 'your soldier on their back row');
+    assert.equal(await cell(page, 6, 4).locator('.brc-mark.threat').count(), 1, 'a horror on your back row');
+    assert.equal(await page.locator('.cell .brc-mark').count(), 2);
+    assert.match(await cell(page, 6, 4).getAttribute('aria-label'), /a horror stands on your back row/);
+    assert.match(await cell(page, 0, 2).getAttribute('aria-label'), /your soldier stands on their back row/);
+    assert.equal((await page.locator('.cell .brc-edge, .cell .brc-mark').allTextContents()).join('').trim(), '', 'no words on the board');
+    assert.equal(await page.locator('.obj-chip').count(), 0, 'the plaque is for before the fight');
+    // Fight rules (T): the objective with the battlefield conditions.
+    await page.keyboard.press('T');
+    const rules = page.locator('#modal .rif-combat');
+    await rules.waitFor();
+    assert.match(await rules.locator('.rif-objs').textContent(), /The Breach\. An objective\. A side wins when one of its pieces stands/);
+    assert.deepEqual(errors, []);
+    await page.close();
+
+    // The classic rules: the objective dealt is not played; no plaque, no marks, nothing in Fight rules.
+    const classic = descent(SEED.breach, { combat: {} });
+    assert.ok(!classic.fight.game.mods.enemy.breach);
+    ({ page, errors } = await open(browser, classic));
+    await page.locator('[data-act="start"]').waitFor();
+    assert.equal(await page.locator('.obj-chip').count(), 0);
+    assert.equal(await page.locator('.cell .brc-edge').count(), 0);
+    await page.keyboard.press('F');
+    await ready(page);
+    assert.equal(await page.locator('.cell .brc-edge, .cell .brc-mark, .brk-chip').count(), 0);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('the Breach won: a soldier that holds their back row through their turn wins, the report says each step and the end card says why', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    // Shelving everywhere but the raider's way onto their back row, the horrors' one soldier's pocket and the books.
+    const run = descent(SEED.breach);
+    board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['raider', 'player', mover(q => q.type !== 'runner'), 1, 2],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['pacer', 'enemy', mover(), 3, 6],
+    ], { walls: [[0, 2], [4, 6]] });
+    const { page, errors } = await open(browser, run);
+    await ready(page);
+    await cell(page, 1, 2).click();
+    await cell(page, 0, 2).click();
+    // The arrival is said to both sides; the turn passes (nothing else of yours can act), they play theirs, and then win.
+    await page.locator('.endcard').waitFor({ timeout: 30000 });
+    const lines = (await page.locator('.fight-info .sr').textContent()) || '';
+    assert.match(lines, /The Breach: your soldier held their back row through their turn\./);
+    assert.equal((await page.locator('.endcard h2').textContent()).trim(), 'Victory');
+    assert.equal((await page.locator('.endcard .af-head p').textContent()).trim(), C.endReason('breach', 'player'));
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('the Breaking: each side\'s movers and line beside the pressure slot, one fall from it in amber; the stroke that breaks them ends the fight and says why', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = descent(SEED.rout);
+    assert.equal(run.fight.objective, 'rout');
+    const P = board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['striker', 'player', q => q.type === 'warlord', 5, 4],
+      ['p2', 'player', mover(q => q.type !== 'warlord'), 6, 5],
+      ['p3', 'player', mover(q => q.type !== 'warlord'), 6, 6],
+      ['weak', 'enemy', weak, 4, 4, { revealed: true }],
+      ['other', 'enemy', mover(), 1, 1],
+    ]);
+    const g = run.fight.game, v = Engine.viewFor(g, 'player');
+    const n = { player: Engine.routCount(v, 'player'), enemy: Engine.routCount(v, 'enemy') };
+    assert.deepEqual(n, { player: 3, enemy: 2 });
+    g.memo.enemy.rout = { n: { player: 9, enemy: 9 }, t: { player: 1, enemy: 1 }, near: { player: false, enemy: true }, said: true };
+    const { page, errors } = await open(browser, run);
+    await ready(page);
+    const chip = page.locator('.fight-id .brk-chip');
+    assert.equal(await chip.count(), 1);
+    assert.match((await chip.textContent()).replace(/\s+/g, ' ').trim(), /^You 3\/1 ?· ?Them 2\/1$/);
+    assert.equal(await chip.locator('.brk-side.near').count(), 1);
+    assert.match(await chip.locator('.brk-side.near').textContent(), /Them 2\/1/);
+    assert.match(await chip.getAttribute('aria-label'), /The Breaking: you have 3 movers and break at 1; they have 2 and break at 1 \(one fall away\)\./);
+    assert.doesNotMatch(await chip.getAttribute('aria-label'), /rout/i);
+    // The stroke: their weak soldier falls, their army breaks.
+    await cell(page, 5, 4).click();
+    await cell(page, 4, 4).click();
+    await page.locator('.endcard').waitFor({ timeout: 30000 });
+    assert.equal((await page.locator('.endcard h2').textContent()).trim(), 'Victory');
+    assert.equal((await page.locator('.endcard .af-head p').textContent()).trim(), C.endReason('rout', 'player'));
+    assert.match(await page.locator('.fight-info .sr').textContent(), /The Breaking: their army breaks\./);
+    assert.doesNotMatch(await page.locator('.fight-info .sr').textContent(), /\brout\b/i);
+    assert.ok(P.weak);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('the horrors\' intention clue: one line in the turn\'s report, once, kept by a skip; none under the classic rules', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  // The words a "press" clue on your left may take (C.INTENT_CLUES), and how often the report says any of them.
+  const words = C.INTENT_CLUES.press.map(l => l.replace('{where}', C.INTENT_WHERE.left));
+  const said = items => (items || []).filter(it => words.indexOf(it.text) >= 0).length;
+  // The horrors' first event of the page carries a clue ({ type, side }, as js/ai.js sets it); later ones none.
+  const stub = page => page.evaluate(() => {
+    const R = window.FD.Run, commit = R.enemyCommit, move = R.enemyMove;
+    const tag = ev => { if (ev && !window.__clued) { ev.clue = { type: 'press', side: 'left' }; window.__clued = true; } return ev; };
+    R.enemyCommit = (...a) => tag(commit(...a));
+    R.enemyMove = (...a) => tag(move(...a));
+  });
+  const place = [
+    ['book', 'player', q => q.type === 'banner', 6, 0],
+    ['soldier', 'player', mover(q => q.type !== 'runner'), 5, 3],
+    ['mate', 'player', mover(q => q.type !== 'runner'), 6, 6],
+    ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+    ['h1', 'enemy', mover(q => q.type !== 'runner'), 2, 2],
+    ['h2', 'enemy', mover(q => q.type !== 'runner'), 2, 4],
+  ];
+  try {
+    // Full animation, skipped: a key the moment their turn begins, and again until the board is yours.
+    const run = descent(SEED.none);
+    assert.ok(run.fight.game.mods.enemy.intent);
+    board(run, place, { turn: 'enemy' });
+    const { page, errors } = await open(browser, run, { anim: 'full', before: stub });
+    for (let i = 0; i < 400; i++) {
+      if (await page.evaluate(() => document.querySelector('.fight-id .st')?.dataset.ready === 'true')) break;
+      await page.keyboard.press('Shift');
+    }
+    await ready(page);
+    let f = await saved(page);
+    assert.ok(await page.evaluate(() => !!window.__clued), 'their turn carried the clue');
+    assert.equal(said(f.report.items), 1, 'one line, once');
+    assert.equal(f.report.items.find(it => words.indexOf(it.text) >= 0).cls, 'eld');
+    assert.match(await page.locator('.fight-info .sr').textContent(), new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')));
+    // Their next turn forms no new intention: no clue.
+    const m = f.game.pieces.find(p => p.owner === 'player' && p.alive && p.r === 6 && p.c === 6);
+    await cell(page, m.r, m.c).click();
+    await page.locator('.cell.can-move').first().click();
+    if (await page.locator('[data-act="action"][data-id="endTurn"]').count()) await page.keyboard.press('F');
+    await page.waitForFunction(() => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return g.phase !== 'battle' || (g.turn === 'player' && g.moves.enemy >= 2); }, null, { timeout: 30000 });
+    await ready(page);
+    f = await saved(page);
+    assert.equal(said(f.report.items), 0, 'never again for the same intention');
+    assert.deepEqual(errors, []);
+    await page.close();
+
+    // The classic rules: no intentions, so no clue line, whatever the event carries.
+    const classic = descent(SEED.none, { combat: {} });
+    assert.ok(!classic.fight.game.mods.enemy.intent);
+    board(classic, place, { turn: 'enemy' });
+    const second = await open(browser, classic, { before: stub });
+    await second.page.waitForFunction(() => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return g.turn === 'player' && g.moves.enemy >= 1; }, null, { timeout: 30000 });
+    await ready(second.page);
+    assert.ok(await second.page.evaluate(() => !!window.__clued));
+    assert.equal(said((await saved(second.page)).report.items), 0);
+    assert.deepEqual(second.errors, []);
+  } finally { await browser.close(); }
+});
+
+test('named setups at Arrange: save the board under a name, choose it again, rename it, delete it; it survives a reload', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = descent(SEED.none);
+    const shape = `${run.fight.game.rows}x${run.fight.game.cols}x${run.fight.game.deployRows}`;
+    const squares = g => Object.fromEntries(g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0).map(p => [p.unit, [p.r, p.c]]));
+    const { page, errors } = await open(browser, run);
+    await page.locator('[data-act="start"]').waitFor();
+    const setups = page.locator('[data-act="setups"]');
+    assert.equal(await setups.getAttribute('data-key'), 'B');
+    await page.keyboard.press('B');
+    await page.locator('.setups-panel').waitFor();
+    assert.equal(await page.locator('.setups-panel [data-act="setup-use"]').count(), 0, 'none saved yet');
+    await page.locator('[data-setup-new]').fill('Wall left');
+    await page.locator('[data-act="setup-save"]').click();
+    assert.equal(await words(page.locator('[data-act="setup-use"]')), 'Wall left');
+    const kept = squares((await saved(page)).game);
+    // Shuffle (R), then choose it: every piece back on its square.
+    await page.locator('[data-act="shuffle"]').click();
+    let shuffled = squares((await saved(page)).game);
+    for (let i = 0; i < 4 && JSON.stringify(shuffled) === JSON.stringify(kept); i++) { await page.locator('[data-act="shuffle"]').click(); shuffled = squares((await saved(page)).game); }
+    assert.notDeepEqual(shuffled, kept, 'the shuffle moved them');
+    if (!(await page.locator('.setups-panel').count())) await page.locator('[data-act="setups"]').click();
+    await page.locator('[data-act="setup-use"]').first().click();
+    assert.deepEqual(squares((await saved(page)).game), kept, 'chosen again, the board stands as it was saved');
+    // Its number key chooses it too.
+    await page.locator('[data-act="shuffle"]').click();
+    if (!(await page.locator('.setups-panel').count())) await page.locator('[data-act="setups"]').click();
+    assert.equal(await page.locator('[data-act="setup-use"]').first().getAttribute('data-key'), '1');
+    await page.locator('.board').focus();
+    await page.keyboard.press('1');
+    assert.deepEqual(squares((await saved(page)).game), kept);
+    // Rename: Enter keeps the new name.
+    if (!(await page.locator('.setups-panel').count())) await page.locator('[data-act="setups"]').click();
+    await page.locator('[data-act="setup-rename"]').first().click();
+    await page.locator('[data-setup-rename="0"]').fill('Wall');
+    await page.locator('[data-setup-rename="0"]').press('Enter');
+    assert.equal(await words(page.locator('[data-act="setup-use"]').first()), 'Wall');
+    const store = () => page.evaluate(s => ((JSON.parse(localStorage.getItem('facedown.formations') || '{}').grandarmy || {})['@named'] || {})[s] || [], shape);
+    assert.deepEqual((await store()).map(x => x.name), ['Wall']);
+    // A reload: still there.
+    await page.reload();
+    await page.locator('[data-act="continue"]').click();
+    await page.locator('[data-act="start"]').waitFor();
+    assert.equal(await page.locator('[data-act="setups"] .action-meter').textContent(), '1');
+    await page.locator('[data-act="setups"]').click();
+    assert.equal(await words(page.locator('[data-act="setup-use"]').first()), 'Wall');
+    // Delete: gone, from the screen and the store.
+    await page.locator('[data-act="setup-delete"]').first().click();
+    assert.equal(await page.locator('[data-act="setup-use"]').count(), 0);
+    assert.deepEqual(await store(), []);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a turn action is offered as the turn\'s second action, never to a soldier that has acted, and its pick lights only what the turn allows', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  const place = [
+    ['book', 'player', q => q.type === 'banner', 6, 0],
+    ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+    ['sapA', 'player', q => q.type === 'sapper', 4, 1],
+    ['sapB', 'player', q => q.type === 'sapper', 4, 4],
+    ['walker', 'player', mover(q => q.type !== 'sapper' && q.type !== 'runner'), 6, 6],
+    ['hA', 'enemy', mover(), 3, 1],
+    ['hA2', 'enemy', mover(), 3, 2],
+    ['hB', 'enemy', mover(), 3, 4],
+  ];
+  try {
+    // The first action another soldier's maneuver: Prod is still offered, by the button and on a fresh 3's plate.
+    const run = descent(SEED.none, { relics: ['prodding_rod'], units: ['sapper'] });
+    const P = board(run, place);
+    let { page, errors } = await open(browser, run);
+    await ready(page);
+    const prod = page.locator('.fight-acts [data-act="prod"]');
+    assert.equal(await prod.isDisabled(), false, 'Prod may open the turn');
+    await cell(page, 6, 6).click();
+    await cell(page, 5, 6).click();
+    assert.match(await page.locator('.fight-id .st').textContent(), /^One more action/);
+    assert.equal(await prod.isDisabled(), false, 'Prod may be the second action');
+    await cell(page, 4, 4).click();
+    const plate = page.locator('.ctx-acts [data-act="prod"]');
+    assert.equal(await plate.count(), 1, 'the fresh 3 offers it under itself');
+    assert.match(await plate.getAttribute('aria-label'), /takes one of your two actions/);
+    assert.equal(await plate.locator('.ctx-t.turn').count(), 1);
+    await plate.click();
+    assert.match(await page.locator('.action-prompt').first().textContent(), /takes one of your turn’s two actions/);
+    assert.ok(await cell(page, 3, 4).evaluate(el => el.classList.contains('can-attack')), 'its horror is lit');
+    await cell(page, 3, 4).click();
+    await page.waitForFunction(id => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return ((g.facts.player || {})[id] || []).indexOf('mine') >= 0 || g.pieces.find(p => p.id === id).revealed; }, P.hB.id);
+    const g1 = (await saved(page)).game;
+    assert.ok(g1.turn === 'enemy' || g1.moves.player === 1, 'both actions taken: the turn passed');
+    assert.deepEqual(errors, []);
+    await page.close();
+
+    // A 3 that made the maneuver is spent: never chosen again this turn, no plate, and the prod's pick passes it by.
+    const second = descent(SEED.none, { relics: ['prodding_rod'], units: ['sapper'] });
+    board(second, place);
+    ({ page, errors } = await open(browser, second));
+    await ready(page);
+    await cell(page, 4, 1).click();
+    await cell(page, 4, 0).click();
+    assert.match(await page.locator('.fight-id .st').textContent(), /^One more action/);
+    assert.equal(await cell(page, 4, 0).locator('.acted-mark').count(), 1);
+    await cell(page, 4, 0).click();
+    assert.equal(await page.locator('.piece.selected').count(), 0, 'spent');
+    assert.equal(await page.locator('.ctx-acts').count(), 0);
+    await page.keyboard.press(await page.locator('.fight-acts [data-act="prod"]').getAttribute('data-key'));
+    assert.equal(await page.locator('.fight-acts [data-act="prod"]').getAttribute('aria-pressed'), 'true', 'its key opens it');
+    // The one 3 that may prod is taken at once (ringed), and only its horror is lit, never the spent one's.
+    const at = sel => page.locator(sel).evaluateAll(els => els.map(el => [+el.dataset.r, +el.dataset.c]));
+    assert.deepEqual(await at('.cell.can-attack'), [[3, 4]], 'only the fresh 3 may prod');
+    assert.deepEqual(await at('.cell.cursor'), [[4, 4]]);
+    await page.keyboard.press('Escape');
+    await cell(page, 4, 4).click();
+    assert.equal(await page.locator('.ctx-acts [data-act="prod"]').count(), 1);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('Deduction help: their book\'s last candidates outlined, a pursuit route to it (or to the guard in its way), the pressure plaque\'s rounds; nothing of it with the setting off', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const place = (moved) => [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['hunter', 'player', mover(q => q.type !== 'runner'), 6, 6],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 3],
+      ['e1', 'enemy', mover(), 0, 0, moved ? { moved: true } : null],
+      ['e2', 'enemy', mover(), 0, 6, moved ? { moved: true } : null],
+      ['e3', 'enemy', mover(), 2, 2, { moved: true }],
+    ];
+    // Three may still be the book: each outlined, faintly. The pressure plaque says how many quiet rounds are left.
+    const three = descent(SEED.none);
+    board(three, place(false));
+    three.fight.game.memo.enemy.pressure = { quiet: 5, stage: 1, low: 99, seen: [], depth: { player: 0, enemy: 0 } };
+    let { page, errors } = await open(browser, three, { deduce: 'marks' });
+    await ready(page);
+    assert.equal(await page.locator('.cell .vol-cand').count(), 3);
+    assert.equal(await page.locator('.cell .vol-cand.one').count(), 0);
+    for (const [r, c] of [[0, 3], [0, 0], [0, 6]]) assert.equal(await cell(page, r, c).locator('.vol-cand').count(), 1);
+    // On hover (the plaque's card), and to a screen reader.
+    assert.match(await page.locator('.press-chip').getAttribute('aria-label'), /1 more quiet round to the next stage\./);
+    await page.locator('.press-chip').hover();
+    await page.locator('#tooltip:not([hidden])').waitFor();
+    assert.match(await page.locator('#tooltip').textContent(), /1 more quiet round to the next stage\./);
+    await page.close();
+    // The same with the setting off: no outline, no count of rounds.
+    ({ page, errors } = await open(browser, three));
+    await ready(page);
+    assert.equal(await page.locator('.cell .vol-cand').count(), 0);
+    assert.doesNotMatch(await page.locator('.press-chip').getAttribute('aria-label'), /to the next stage/);
+    assert.deepEqual(errors, []);
+    await page.close();
+
+    // One left: outlined in full; pointed at with a soldier chosen, a route to a square beside it.
+    const one = descent(SEED.none);
+    board(one, place(true));
+    ({ page, errors } = await open(browser, one, { deduce: 'marks' }));
+    await ready(page);
+    assert.equal(await page.locator('.cell .vol-cand.one').count(), 1);
+    assert.equal(await cell(page, 0, 3).locator('.vol-cand.one').count(), 1);
+    await cell(page, 6, 6).click();
+    await cell(page, 0, 3).click();
+    assert.ok(await page.locator('.cell .route-dot').count() >= 2);
+    const end = await page.locator('.cell:has(.route-dot.end)').evaluate(el => [+el.dataset.r, +el.dataset.c]);
+    assert.equal(Math.abs(end[0] - 0) + Math.abs(end[1] - 3), 1, 'the route ends beside the book');
+    assert.equal((await saved(page)).game.moves.player, 0, 'setting a route plays nothing');
+    assert.equal(await page.locator('[data-act="route"]').count(), 1);
+    assert.deepEqual(errors, []);
+    await page.close();
+    // The setting off: the book is only looked at.
+    ({ page, errors } = await open(browser, one));
+    await ready(page);
+    await cell(page, 6, 6).click();
+    await cell(page, 0, 3).click();
+    assert.equal(await page.locator('.cell .route-dot').count(), 0);
+    assert.equal(await page.locator('.cell .vol-cand').count(), 0);
+    await page.close();
+
+    // A horror shuts the only way: the route ends on it.
+    const guarded = descent(SEED.none);
+    board(guarded, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['hunter', 'player', mover(q => q.type !== 'runner'), 6, 3],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 3],
+      ['guard', 'enemy', mover(), 2, 3, { moved: true }],
+    ], { walls: [[5, 3], [4, 3], [3, 3], [1, 3]] });
+    ({ page, errors } = await open(browser, guarded, { deduce: 'marks' }));
+    await ready(page);
+    await cell(page, 6, 3).click();
+    await cell(page, 0, 3).click();
+    assert.equal(await cell(page, 2, 3).locator('.route-dot.end').count(), 1, 'the route ends on the guard');
+    assert.equal(await page.locator('.cell .route-dot').count(), 4);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('each objective is said as the fight begins, in the report, through the fired lines', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    for (const [id, words] of [['breach', /The Breach: a piece that stands on the other side’s back row through a whole turn of theirs wins the fight\./],
+      ['rout', /The Breaking: an army that falls to a third of its movers breaks\. Yours breaks at \d+ left, theirs at \d+\./]]) {
+      const run = descent(SEED[id]);
+      const { page, errors } = await open(browser, run);
+      await page.locator('[data-act="start"]').waitFor();
+      await page.keyboard.press('F');
+      await ready(page);
+      const items = (await saved(page)).report.items.map(it => it.text);
+      assert.ok(items.some(x => words.test(x)), `${id}: ${items.join(' | ')}`);
+      assert.ok(items.every(x => !/\bRout\b/.test(x)), 'the Breaking is never called a rout');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
+test('a comparison badge keeps a probe\'s "or a piece that never moves" (≥5?); one without it, or on a piece seen to move, does not', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = descent(SEED.none);
+    const P = board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['me', 'player', mover(), 5, 3],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['probed', 'enemy', mover(), 2, 1],
+      ['wired', 'enemy', mover(), 2, 3],
+      ['walked', 'enemy', mover(), 2, 5, { moved: true }],
+    ]);
+    const g = run.fight.game, below = k => Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank < k);
+    Engine.learn(g, 'player', P.probed.id, below(5), { rule: 'probe', cmp: { at: 5, high: true, ref: 'major', statics: true } });
+    Engine.learn(g, 'player', P.wired.id, below(4), { rule: 'tripwire', cmp: { at: 4, high: true } });
+    Engine.learn(g, 'player', P.walked.id, below(5), { rule: 'probe', cmp: { at: 5, high: true, ref: 'major', statics: true } });
+    const { page, errors } = await open(browser, run);
+    await ready(page);
+    const badge = (r, c) => cell(page, r, c).locator('.fbadge');
+    assert.equal((await badge(2, 1).textContent()).trim(), '≥5?');
+    assert.equal(await badge(2, 1).locator('.or-still').count(), 1);
+    assert.equal((await badge(2, 3).textContent()).trim(), '≥4', 'a comparison that says nothing of pieces that never move');
+    assert.equal((await badge(2, 5).textContent()).trim(), '≥5', 'seen to move: no trap, no book');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('How to play: an Objectives paragraph on the Rules page with both objectives, and the Tips page lists them; no "rout" for the Breaking', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="howto"]').click();
+    const rules = await page.locator('#modal .rules-page').textContent();
+    assert.match(rules, /Objectives/);
+    assert.match(rules, /Some ordinary and elite fights carry a second way to win/);
+    assert.match(rules, /The Breach: A side wins when one of its pieces stands/);
+    assert.match(rules, /The Breaking: An army whose movers fall to a third/);
+    assert.match(rules, /every disguise on both sides falls first/);
+    await page.locator('[data-act="howto-sec"][data-id="tips"]').click();
+    const tips = await page.locator('#modal .rules-page').textContent();
+    assert.match(tips, /The Breach\. The Breach: an objective\./);
+    assert.match(tips, /The Breaking\. The Breaking: an objective\./);
+    assert.doesNotMatch(tips, /The Rout/);
+    assert.match(tips, /Prodding Rod\. Prodding Rod: instead of moving.*one of the turn’s actions/);
+    assert.doesNotMatch(tips + rules, /costs your turn/);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('Stay and Decline share Z and are never offered together: a side has one armed extra move, and each answers its own kind', () => {
+  const run = descent(SEED.none);
+  Run.beginFight(run);
+  const g = run.fight.game;
+  g.turn = 'player';
+  const p = g.pieces.find(q => q.owner === 'player' && q.alive && Engine.INFO[q.type].mover && Engine.movesFor(g, q).some(m => !m.attack));
+  assert.equal(Engine.ACTIONS.stay.key, Engine.ACTIONS.decline.key);
+  // Breakthrough's step (stay: true).
+  g.extra.player = { armed: true, stay: true, src: 'breakthrough', lock: { only: p.id }, noAttack: true, oneStep: true };
+  assert.ok(Engine.canAction(g, 'player', 'stay'));
+  assert.ok(!Engine.canAction(g, 'player', 'decline'));
+  // Exploitation's follow-up (optional: true).
+  g.extra.player = { armed: true, optional: true, src: 'exploit', lock: { not: [] }, noAttack: true, oneStep: true };
+  assert.ok(!Engine.canAction(g, 'player', 'stay'));
+  assert.ok(Engine.canAction(g, 'player', 'decline'));
+});
+
+test('keys: no two controls on the screen share one, at Arrange or in battle; an action whose own key the screen holds takes another; Stay or Decline holds Z alone', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  // Every key on the screen once; every action shows the key it was given; none of the board's own (WASD, N, K).
+  const check = async (page, where) => {
+    const all = await page.locator('#screen [data-key]').evaluateAll(els => els.filter(el => el.offsetParent !== null || el.closest('#fight-action-extra'))
+      .map(el => ({ key: el.dataset.key, k: el.dataset.k || null, act: el.dataset.act, id: el.dataset.id || '', ctx: !!el.closest('.ctx-acts') })));
+    const byKey = {};
+    for (const x of all) { const same = `${x.act}:${x.id && x.id !== x.act ? x.id : ''}`; (byKey[x.key] = byKey[x.key] || new Set()).add(same); }
+    for (const [k, set] of Object.entries(byKey)) assert.equal(set.size, 1, `${where}: key ${k} is held by ${[...set].join(', ')}`);
+    const lost = await page.locator('#screen [data-k]').evaluateAll(els => els.map(el => [el.dataset.act + ':' + (el.dataset.id || ''), el.dataset.k, el.dataset.key || null]).filter(([, k, key]) => k !== key));
+    assert.deepEqual(lost, [], `${where}: every action keeps the key it shows`);
+    for (const x of all) assert.ok(['W', 'A', 'S', 'D', 'N', 'K'].indexOf(x.key) < 0, `${where}: ${x.act} on ${x.key}, a key of the board`);
+    return all;
+  };
+  try {
+    // Prodding Rod (its own key K, the note key) and Deep Reconnaissance (Y, as Last setup at Arrange).
+    const run = descent(SEED.none, { relics: ['prodding_rod', 'deep_recon'] });
+    const g = run.fight.game, board0 = run.fight.board;
+    // A remembered setup for this board, two pieces swapped: Last setup (Y) and Quick start (Q) are offered.
+    const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0);
+    const a = mine.find(p => p.type === 'sapper'), b = mine.find(p => p.type === 'warlord');
+    const at = mine.map(p => ({ u: p.unit, t: p.type, r: p === a ? b.r : p === b ? a.r : p.r, c: p === a ? b.c : p === b ? a.c : p.c }));
+    const formations = { grandarmy: { [board0]: { run: String(run.rngState0 || ''), at } } };
+    const { page, errors } = await open(browser, run, { formations });
+    await page.locator('[data-act="start"]').waitFor();
+    const arrange = await check(page, 'Arrange');
+    const keyOf = (list, act) => (list.find(x => x.act === act) || {}).key;
+    assert.equal(keyOf(arrange, 'formation'), 'Y');
+    assert.equal(keyOf(arrange, 'quickstart'), 'Q');
+    assert.equal(keyOf(arrange, 'setups'), 'B');
+    assert.equal(keyOf(arrange, 'start'), 'F');
+    assert.equal(arrange.filter(x => x.act === 'survey' || x.act === 'prod').length, 0, 'no battle action at Arrange');
+    await page.keyboard.press('F');
+    await ready(page);
+    const battle = await check(page, 'battle');
+    assert.equal(battle.filter(x => x.act === 'formation' || x.act === 'quickstart' || x.act === 'setups').length, 0, 'no setup control in battle');
+    assert.equal(keyOf(battle, 'survey'), 'Y');
+    assert.equal(keyOf(battle, 'report-more'), 'L');
+    const prodKey = keyOf(battle, 'prod');
+    assert.ok(prodKey && prodKey !== 'K', `the Prodding Rod takes a key of its own (${prodKey})`);
+    assert.deepEqual(errors, []);
+    await page.close();
+
+    // Breakthrough's step armed: Stay holds Z, and no Decline is offered; Exploitation's: Decline holds Z, and no Stay.
+    for (const [extra, shown, hidden] of [[{ stay: true, src: 'breakthrough' }, 'stay', 'decline'], [{ optional: true, src: 'exploit' }, 'decline', 'stay']]) {
+      const r2 = descent(SEED.none);
+      Run.beginFight(r2);
+      const g2 = r2.fight.game;
+      g2.turn = 'player';
+      const p = g2.pieces.find(q => q.owner === 'player' && q.alive && Engine.INFO[q.type].mover && Engine.movesFor(g2, q).some(m => !m.attack));
+      g2.extra.player = Object.assign({ armed: true, lock: extra.stay ? { only: p.id } : { not: [] }, noAttack: true, oneStep: true }, extra);
+      const opened = await open(browser, r2);
+      await ready(opened.page);
+      const list = await check(opened.page, shown);
+      assert.equal(list.filter(x => x.id === shown).map(x => x.key).join(), 'Z');
+      assert.equal(list.filter(x => x.id === hidden).length, 0);
+      assert.deepEqual(opened.errors, []);
+      await opened.page.close();
+    }
+  } finally { await browser.close(); }
+});

@@ -1318,6 +1318,51 @@
     return g;
   })();
 
+  /* The objectives (js/combat.js, the Breach). Each back row carries a thin rule along its outer edge, tiled across the
+   * square: their back row (yours to reach) a brass rule with a lit notch every four pixels, your own back row (yours
+   * to guard) an iron rule studded with blood. Both tile seamlessly (no side outline). A horror standing on your back
+   * row wears a small blood swallowtail; a soldier of yours on theirs, a brass pennant on its pole. */
+  function rule8(m, stud) {
+    const g = grid(8, 4);
+    for (let x = 0; x < 8; x++) {
+      put(g, x, 0, m.o); put(g, x, 3, m.o);
+      put(g, x, 1, x % 4 === 1 ? (stud ? stud.h : m.h) : m.l);
+      put(g, x, 2, x % 4 === 1 ? (stud ? stud.m : m.l) : x % 4 === 2 ? m.d : m.m);
+    }
+    return g;
+  }
+  I['brc-goal'] = rule8(M.brass, null);
+  I['brc-guard'] = rule8(M.iron, M.blood);
+  I['brc-threat'] = (() => {
+    const g = grid(9, 11);
+    shade(g, ['PRRRRRR', 'PRRRRR.', 'PRRRR..', 'PRRRRR.', 'PRRRRRR', 'P......', 'P......', 'P......', 'P......'], { R: M.blood, P: M.iron }, 1, 1);
+    put(g, 2, 1, M.blood.h); put(g, 3, 1, M.blood.h);   // the light on the cloth
+    return g;
+  })();
+  I['brc-hold'] = (() => {
+    const g = grid(9, 11);
+    shade(g, ['PBB....', 'PBBBB..', 'PBBBBBB', 'PBBBB..', 'PBB....', 'P......', 'P......', 'P......', 'P......'], { B: M.brass, P: M.iron }, 1, 1);
+    return g;
+  })();
+  /* Deduction help (js/ui.js bookCands): the horrors that may still be their book, outlined in violet, dashed along the
+   * sides with solid corners; one frame, drawn fainter for several and full for the last one left. */
+  A['vol-cand'] = (() => {
+    const W = 12, g = grid(W, W), on = i => i < 4 || i > 7 || i % 4 < 2;
+    // The outlines first (outside the line and inside it), then the line: lit on the top and left, darker below and right.
+    for (let i = 0; i < W; i++) {
+      if (!on(i)) continue;
+      for (const [x, y] of [[i, 0], [0, i], [i, W - 1], [W - 1, i]]) put(g, x, y, M.violet.o);
+      if (i >= 2 && i <= W - 3) for (const [x, y] of [[i, 2], [2, i], [i, W - 3], [W - 3, i]]) put(g, x, y, M.violet.o);
+    }
+    for (let i = 1; i < W - 1; i++) {
+      if (!on(i)) continue;
+      put(g, i, 1, M.violet.l); put(g, 1, i, M.violet.l);
+      put(g, i, W - 2, M.violet.m); put(g, W - 2, i, M.violet.m);
+    }
+    for (const [x, y] of [[1, 1], [2, 1], [1, 2]]) put(g, x, y, M.violet.h);   // the top left corner catches the light
+    return { g, slice: [4, 4, 4, 4], fill: false };
+  })();
+
   // The horrors' temperaments (docs/AI.md 3.9 and 4): one glyph each, 16x16, shown beside the temperament's line in
   // Fight rules (T) and on the end card, never on the board. Hungry, a maw with its teeth bared; Patient, a stack of
   // shelved books; Cunning, a hand held palm up; Searching, a brass keyhole with lamplight through it; Mirror, a cracked pane.

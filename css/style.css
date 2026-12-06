@@ -1951,6 +1951,58 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .howto-mark.warn { background-image: var(--sk-mk-passage-warn); }
 @media (prefers-reduced-motion: reduce) { .field-mark.passage.warn { animation: none; } }
 
+/* ---------- The objectives (js/combat.js; js/ui.js breachMarks, breakChip, fieldChips) ----------
+ * The Breach: a thin pixel rule along each back row's outer edge (js/skin.js: brass on theirs, yours to reach; iron
+ * studded with blood on yours, to guard), a blood swallowtail on a horror standing on your back row and a brass pennant
+ * on a soldier of yours standing on theirs, in the square's top right corner. The Breaking: each side's movers and
+ * its line in a sunk slot beside the pressure pips, a side one fall from its line in amber. Before the fight, the
+ * fight's condition and objective on small plaques beside the turn, explained when pointed at. No words on the board. */
+.cell .brc-edge {
+  position: absolute; left: 0; right: 0; height: 8px; z-index: 1; pointer-events: none;
+  background: var(--sk-brc-goal) 0 0 / 16px 8px repeat-x; image-rendering: pixelated;
+}
+.cell .brc-edge.goal { top: 0; }
+.cell .brc-edge.guard { bottom: 0; background-image: var(--sk-brc-guard); }
+.cell .brc-mark {
+  position: absolute; right: 3px; top: 10px; width: 18px; height: 22px; z-index: 8; pointer-events: none;
+  background: var(--sk-brc-threat) 0 0 / 18px 22px no-repeat; image-rendering: pixelated;
+}
+.cell .brc-mark.hold { background-image: var(--sk-brc-hold); }
+.cell:has(.pnote) .brc-mark { top: calc(50% - 4px); }   /* below your own note on a hidden horror */
+.brk-chip, .obj-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px 0 4px; white-space: nowrap;
+  border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
+  color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-size: 15px;
+}
+.brk-chip .spr, .obj-chip .spr { width: 16px; height: 16px; flex: none; }
+.brk-chip .brk-side { color: var(--ink); }
+.brk-chip .brk-side.near { color: var(--amber-l); }
+.brk-chip .sep { color: var(--muted); }
+.obj-chip { cursor: help; text-transform: none; letter-spacing: 0; }
+.obj-chip.obj { color: var(--brass-l); }
+.obj-chip:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 1px; }
+.rif-combat .rif-objs li .rep-icon { margin-top: 1px; }
+/* Deduction help: the horrors that may still be their book, in a dashed violet frame; full for the last one left. */
+.cell .vol-cand {
+  position: absolute; inset: 3px; z-index: 1; pointer-events: none; opacity: .6;   /* behind the figure and its marks */
+  border-style: solid; border-width: var(--sk-vol-cand-bw); border-image: var(--sk-vol-cand);
+}
+.cell .vol-cand.one { opacity: 1; }
+/* A probe's lower bound that a trap or their book may still answer ("≥5?"). */
+.fbadge .or-still { margin-left: 1px; }
+/* Named setups (the Setups button at Arrange): the name to save under, then each saved setup with Rename and Delete. */
+.setups-panel { display: grid; gap: 6px; }
+.setups-panel .setup-save, .setups-panel .setup-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.setups-panel .setup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.setups-panel .setup-list li { padding: 0; background: none; }
+.setups-panel .setup-list li::before { display: none; }
+.setups-panel .setup-name {
+  min-width: 0; width: 12em; max-width: 100%; padding: 2px 6px; font: 400 15px/1.2 var(--px); color: var(--ink); background: #0b0910;
+  border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);
+}
+.setups-panel .setup-name:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 1px; }
+.setups-panel .setup-use { min-width: 6em; justify-content: flex-start; }
+
 /* ---------- Interaction: routes, contextual actions, target marks and callouts (js/ui.js) ---------- */
 /* A route's squares: small brass dots, a ring where it ends. Under the pieces, never taking a click. */
 .cell .route-dot {

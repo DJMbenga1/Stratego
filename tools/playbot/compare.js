@@ -59,8 +59,8 @@ function playJob(j) {
   const t0 = Date.now(), c0 = process.cpuUsage();
   let rec;
   if (j.mode === 'descent') {
-    const cfg = Object.assign({ start: j.start }, j.arm === 'classic' ? { combat: {} } : {});
-    if (j.bot === 'quick') throw new Error('descents play the smart bot');
+    // The quick bot: the smart bot's choices without the search in its fights (cfg.search false; the horrors keep theirs).
+    const cfg = Object.assign({ start: j.start }, j.arm === 'classic' ? { combat: {} } : {}, botCfg);
     rec = playDescent(j.seed, 'smart', cfg);
   } else {
     // A single fight: the expedition's party at the army stage, on the floor, against the kind of encounter.

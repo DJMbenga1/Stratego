@@ -21,7 +21,8 @@ async function launch(t) {
   if (!browser) t.skip('Playwright or Chromium not installed');
   return browser;
 }
-// A descent fight at its lineup step (the Grand Army, Floor I), its battlefield condition as asked.
+// A descent fight at its lineup step (the Grand Army, Floor I), its battlefield condition as asked, and no objective
+// (the Breach or the Breaking could end these fights early: test/ui-objectives.test.js plays those).
 function descentFight(condition, from = 1) {
   for (let seed = from; seed < from + 200; seed++) {
     const run = Run.newRun({ seed, start: 'grandarmy' });
@@ -29,7 +30,7 @@ function descentFight(condition, from = 1) {
     node.kind = 'fight';
     Run.enterNode(run, node.id);
     Run.lockLineup(run);
-    if ((run.fight.condition || null) === condition) return run;
+    if ((run.fight.condition || null) === condition && !run.fight.objective) return run;
   }
   throw new Error('no fight with condition ' + condition);
 }

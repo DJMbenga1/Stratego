@@ -1025,10 +1025,10 @@
       links: { with: ['transmission', 'silver_dagger'], against: [] },
       mods: { capturedOrders: 1 } },
     prodding_rod:   { name: 'Prodding Rod', icon: 'r_rod', rarity: 'common', price: 60, tags: ['engineer', 'probe', 'trap'],
-      stack: { kind: 'custom', max: 7, line: n => `Prodding Rod x${n}: instead of moving, your 3 prods the first hidden horror up to ${countWord(n)} squares away in a straight line. A trap is revealed; anything else is marked "not a trap". Each prod costs your turn and reveals your 3.` },
-      text: 'Instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. Each prod costs your turn and shows the horrors your prodding piece.',
-      works: 'Masters walled in traps; Annotated Catalogue; the Dig’s tunnels.', against: 'A hurried fight: each prod costs your turn and shows the horrors your 3.',
-      howto: 'Prodding Rod (K): instead of moving, your 3 prods a hidden horror beside it, as often as you like. A trap is revealed; anything else is marked “not a trap”. Each prod costs your turn and reveals your 3.',
+      stack: { kind: 'custom', max: 7, line: n => `Prodding Rod x${n}: instead of moving, your 3 prods the first hidden horror up to ${countWord(n)} squares away in a straight line. A trap is revealed; anything else is marked "not a trap". Each prod is one of your turn’s actions and reveals your 3.` },
+      text: 'Instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. Each prod is one of your turn’s actions and shows the horrors your prodding piece.',
+      works: 'Masters walled in traps; Annotated Catalogue; the Dig’s tunnels.', against: 'A hurried fight: each prod is one of your turn’s actions and shows the horrors your 3.',
+      howto: 'Prodding Rod: instead of moving, your 3 prods a hidden horror beside it, as often as you like. A trap is revealed; anything else is marked “not a trap”. Each prod is one of your turn’s actions (the first or the second, by a piece that has not acted) and reveals your 3.',
       links: { with: ['grimoire', 'p:dig', 'u:sapper', 'q:sense'], against: [] },
       mods: { prod: 1 } },
     soft_shoes:     { name: 'Soft Shoes', lore: "Found walled up beside the old service stair.", icon: 'r_shoes', rarity: 'common', price: 55, tags: ['deceive', 'tempo'],
@@ -1151,7 +1151,7 @@
       stack: { kind: 'add', line: n => `Deep Reconnaissance x${n}: ${times(n)} a fight, instead of moving, a 3 counts the traps in each of their two rows.` },
       text: 'Once a fight, instead of moving, your 3 surveys: you learn how many traps stand among the hidden horrors in their front row, and how many in their back row. The surveying 3 is revealed.',
       works: 'Prodding Rod (count the traps, then prod the likeliest); the Dig’s tunnels; runners sent down a row the survey found clear.', against: 'An army with no 3 left; a late survey, once the horrors’ rows have emptied.',
-      howto: 'Deep Reconnaissance (Y): once a fight, instead of moving, your 3 counts the traps among the hidden horrors in each of their two rows (“1 of these 6 is a trap”). It costs your turn and shows your 3. The horrors know you hold it, and set fewer traps beside their book.',
+      howto: 'Deep Reconnaissance (Y): once a fight, instead of moving, your 3 counts the traps among the hidden horrors in each of their two rows (“1 of these 6 is a trap”). It is one of your turn’s actions (the first or the second, by a 3 that has not acted) and shows your 3. The horrors know you hold it, and set fewer traps beside their book.',
       links: { with: ['prodding_rod', 'p:dig', 'u:sapper'], against: [] },
       mods: { survey: 1 } },
     scout_report:   { name: 'Scout Report', icon: 'r_report', rarity: 'common', price: 60, tags: ['intel', 'probe'],
@@ -1197,7 +1197,7 @@
       stack: { kind: 'add', line: n => `Engineer’s Kit x${n}: ${times(n)} a fight, instead of moving, a 3 raises or clears a barricade beside it.` },
       text: 'Once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears a square of shelving, water or barricade beside it. Never an Eye, never in either side’s two rows, and never a barricade that cuts the board in two. The 3 is revealed.',
       works: 'Turned Eye (wall off every lane but one past an Eye); Prodding Rod; the Dig’s tunnels, which pass under a barricade; a second 3.', against: 'An army with no 3 left; a board already wide open, where one square changes little.',
-      howto: 'Engineer’s Kit (J): once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears shelving, water or a barricade beside it (the squares it may change are lit). Never an Eye, never in either side’s two rows, and never a barricade that would cut the board in two or leave a side no move. It costs your turn and shows your 3.',
+      howto: 'Engineer’s Kit (J): once a fight, instead of moving, your 3 raises a barricade on an empty square beside it, or clears shelving, water or a barricade beside it (the squares it may change are lit). Never an Eye, never in either side’s two rows, and never a barricade that would cut the board in two or leave a side no move. It is one of your turn’s actions (the first or the second, by a 3 that has not acted) and shows your 3.',
       links: { with: ['turned_eye', 'prodding_rod', 'p:dig', 'u:sapper'], against: [] },
       mods: { fortify: 1 } },
     salt_circle:    { name: 'Salt Circle', lore: "Salt swept from the niches of the old keepers.", icon: 'r_salt', rarity: 'uncommon', price: 85, tags: ['fort'],
@@ -2718,7 +2718,7 @@
     fear: 'Fear: at zero sanity (Broken) two of your pieces start the fight face up, and each further loss of sanity in a fight shows one more, never the Volume. Any sanity regained lifts it.',
     transmission: 'Final Transmission: a 2 that falls to a ranked piece sends word of the pieces round its killer: each hidden one beside it outranks the killer, or does not. It never names a piece, it is always true, and it stays on each piece’s card, with a badge on the board (≥5: rank 5 or higher). Every time a 2 falls so.',
     tripwire: 'Tripwire: a trap that destroys an attacker tells which hidden pieces beside the attacker’s square are rank 4 or higher. A 3 clears a trap without setting the wire off. What it told stays on each piece’s card, with a badge on the board. Every time a trap kills so.',
-    prod: 'Prodding Rod (K): instead of moving, a 3 (or a piece with Forgery-sense) prods a hidden piece beside it. A trap is turned face up; anything else is marked “not a trap” on its card. The prodder is revealed, and the turn passes. As often as you like: each prod is a turn and a face shown.',
+    prod: 'Prodding Rod: instead of moving, a 3 (or a piece with Forgery-sense) prods a hidden piece beside it. A trap is turned face up; anything else is marked “not a trap” on its card. The prodder is revealed, and the prod is one of the turn’s actions (the first or the second, by a piece that has not acted). As often as you like: each prod is an action and a face shown.',
     softShoes: 'Soft Shoes: the holder’s 1s may move two squares in a straight line across an empty square. Both sides know it, so a two-square move marks “a runner or a 1” in the pencil marks; a longer run still marks a runner.',
     pincer: 'Pincer: an attacker wins a tied fight when another of its side’s pieces stands on the square just beyond the defender, in the line of the attack. Hammer and anvil: slip a cheap piece behind a horror, then strike from the other side.',
     forcedMarch: 'Forced March: one more Forward! a fight, and a Forward! whose first move is not an attack may give its second move to the same piece: step up, then strike, with no reply between. Both sides see it.',
@@ -2729,11 +2729,11 @@
     coveredPit: 'Covered Pit (I): once a fight, when a trap destroys an attacker, on its side’s next turn it may trade places, unseen, with an unmoved hidden piece beside it, or feint. The other side keeps only that a trap is still among the pieces round that square, and what it knew of all of them.',
     elasticDefense: 'Elastic Defense (I, the Burglars): once a fight, while the Volume is hidden, it may trade places, unseen, with an unmoved hidden piece within two squares, or feint. The other side’s notes on every unmoved piece loosen to what is true of all of them, so the move tells nothing of where the Volume stood.',
     shellGame: 'Shell Game (I): whenever a piece is revealed without a fight (as the fight starts, by an Eye, a master or a rule), on its side’s next turn it may trade places, unseen, with an unmoved hidden piece within two squares, or feint. The other side keeps only that the revealed rank is among the pieces near it.',
-    survey: 'Deep Reconnaissance (Y): once a fight, instead of moving, a 3 surveys the other side’s two rows: for each row, how many of the hidden pieces standing there are traps (“1 of these 6 is a trap”). It never names a piece; the count stays on each card. The 3 is revealed and the turn passes.',
+    survey: 'Deep Reconnaissance (Y): once a fight, instead of moving, a 3 surveys the other side’s two rows: for each row, how many of the hidden pieces standing there are traps (“1 of these 6 is a trap”). It never names a piece; the count stays on each card. The 3 is revealed, and the survey is one of the turn’s actions (the first or the second, by a 3 that has not acted).',
     scoutReport: 'Scout Report: at placement (U), one hidden piece in the other side’s front row is picked for each runner fielded; as the fight starts, each is told to be rank 4 or higher, or not. It never names a piece, and it stays on the card with a badge (≥4, ≤3).',
     lastDispatch: 'Last Dispatch (U): when a runner falls, on its side’s next turn one hidden piece within two squares of where it fell may be revealed (never its killer, never one in the back row, where the book stands), free of the turn. In a descent each costs you 2 sanity; the chance lapses when that turn ends.',
     turnedEye: 'Turned Eye: switched on at placement (E), the Eyes in the Wall watch the horrors instead of you. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and closes for the fight. The horrors know, and keep their hidden pieces off an open Eye.',
-    fortify: 'Engineer’s Kit (J): once a fight, instead of moving, a 3 raises a barricade on an empty square beside it (nothing can enter it but a tunnel, which passes under), or clears a square of shelving, water or barricade. Never an Eye, never in either side’s rows, and never one that cuts the board in two. The 3 is revealed and the turn passes.',
+    fortify: 'Engineer’s Kit (J): once a fight, instead of moving, a 3 raises a barricade on an empty square beside it (nothing can enter it but a tunnel, which passes under), or clears a square of shelving, water or barricade. Never an Eye, never in either side’s rows, and never one that cuts the board in two. The 3 is revealed, and the work is one of the turn’s actions (the first or the second, by a 3 that has not acted).',
     saltCircle: 'Salt Circle: once a fight, the first piece to attack the holder’s Volume is destroyed, unless it is a 3 (with Lit Corners, a 3 too). The attack shows the Volume, and it stays shown. Both sides know while the circle stands, and the odds on screen count it.',
     walkingWards: 'Walking Wards: the holder’s traps move as runners do, one square or any distance in a clear straight line, never attacking. To the other side a trap’s run looks like any move, so its pencil marks keep “or a trap” on every piece that has moved, and a long run no longer proves a runner.',
     layLine: 'The line advances (the Watch): with portable traps in the bag (from Salvage), a mover may step one square and leave a trap on the square it left. Your movers may vault a friendly trap to strike the piece beyond; the fight is by rank. Take the Volume and you win.',
@@ -2745,7 +2745,7 @@
     copyingPress: 'The Copying Press: every ability on its holder’s pieces counts twice (two Presses four times; under a Twin Glass, four times), as if each had learned it twice. The Marked curse is not copied. It says so as each fight starts.',
     standDown: 'Stand down (X): an extra move that a stacked relic or ability gives (Vengeance held twice from its second extra move, Fleet’s run again) may be refused. The piece holds, and the turn passes.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
-    burrow: 'Burrow (L): instead of moving, a 3 opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed. The second mouth joins the two. A piece that steps into one comes out beside the other. Past a shelf, the way it was walking; from the stone, onto the board. Either side may. An Eye or a barricade cannot be a mouth. One mouth goes nowhere.',
+    burrow: 'Burrow: instead of moving, a 3 opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed; the digging is one of the turn’s actions. The second mouth joins the two. A piece that steps into one comes out beside the other. Past a shelf, the way it was walking; from the stone, onto the board. Either side may. An Eye or a barricade cannot be a mouth. One mouth goes nowhere.',
   };
   const FIRED = (() => {
     const pc = (g, id) => (g && id ? Engine.byId(g, id) : null);
@@ -3336,7 +3336,7 @@
   /* Combat rules (docs/COMBAT.md): the rules every fight plays (js/combat.js). Their tips join RULE_TIPS, so the Tips
    * page explains them with the rest; How to play's Rules page explains the turn itself. */
   Object.assign(RULE_TIPS, {
-    coord: 'Two actions a turn: each turn two different soldiers act, in either order. One action is a maneuver, a move that does not attack; the other may be a move, an attack or an action that takes the turn. End turn (F) gives up the second.',
+    coord: 'Two actions a turn: each turn two different soldiers act, in either order. One action is a maneuver, a move that does not attack; the other may be a move, an attack or a turn action (a prod, a survey and the like), by a soldier that has not acted. End turn (F) gives up the second.',
     endTurn: 'End turn (F): end your turn after its first action.',
     exploit: 'Exploitation: once a turn, when one of your soldiers beats a horror that was already revealed, another may step one square without attacking. Decline (Z) passes it up.',
     decline: 'Decline (Z): pass up an offered follow-up step.',
@@ -3344,7 +3344,7 @@
     support: 'Supported attack: when you attack a piece that already has another of your movers beside it, you fight one rank higher. Never against a trap or the Volume.',
     swap: 'Tactical swap (C): two of your movers side by side trade squares, in plain view, as the turn\u2019s maneuver. The pair you swapped on your last turn cannot swap straight back.',
     forwardDeploy: 'Forward ranks: the horrors may set up to three movers in the first row past their own, never where your first move could reach them.',
-    pressure: 'Pressure: rounds in which nothing falls, nothing is shown and no ground is gained close in on both books: a warning after 4, then each side learns a group of four that holds the other\u2019s book after 6, a group of two after 9, and both books are shown after 12.',
+    pressure: 'Pressure: rounds in which nothing falls, nothing is shown and no ground is gained close in on both books: a warning after 4, then each side learns a group of four that holds the other\u2019s book after 6, a group of two after 9, and both books are shown after 12. Each time a group is given, every disguise on both sides falls first.',
     manuscript: 'The Forbidden Manuscript: a battlefield condition. A marked square in the middle: the first soldier to end a move on it reads it, is shown, and another soldier of its side moves at once.',
     shelves: 'The Shifting Shelves: a battlefield condition. Two marked passages open and close every four rounds; they turn red the round before. A passage with a soldier on it waits.',
   });
@@ -3380,9 +3380,10 @@
       },
       pressure: e => {
         const st = e.data && e.data.stage;
-        if (st === 1) return 'Pressure: four quiet rounds. Two more, and each side learns a group that holds the other’s book.';
-        if (st === 2) return 'Pressure: each side learns a group of four that holds the other’s book.';
-        if (st === 3) return 'Pressure: the groups narrow to two.';
+        const faces = e.data && e.data.faces ? ' Every disguise falls.' : '';
+        if (st === 1) return 'Pressure: four quiet rounds. Two more, and every disguise on both sides falls before each side learns a group that holds the other’s book.';
+        if (st === 2) return 'Pressure: each side learns a group of four that holds the other’s book.' + faces;
+        if (st === 3) return 'Pressure: the groups narrow to two.' + faces;
         if (st === 4) return 'Pressure: both books are shown.';
         return 'Pressure.';
       },
@@ -3392,9 +3393,10 @@
   /* Combat rules (the objectives, js/combat.js): an ordinary or elite fight may carry one, a second way to win. */
   Object.assign(RULE_TIPS, {
     breach: 'The Breach: an objective. A side wins when one of its pieces stands on the other side’s back row through that side’s whole turn: still there when its own turn comes back. Each arrival is said to both sides. A piece beaten there, or gone from the row, does not count.',
-    rout: 'The Rout: an objective. An army whose movers fall to a third of those it set up (rounded down, at least 1) breaks, and the other side wins at once. Pieces waiting in a kennel count until they come out; a raised or returning piece counts again. Each side’s line is said at the start, and again when a side is one fall from it.',
+    // The Breaking (id 'rout'): never called a rout on the screen, which is the sanity owed after heavy losses (routLines).
+    rout: 'The Breaking: an objective. An army whose movers fall to a third of those it set up (rounded down, at least 1) breaks, and the other side wins at once. Pieces waiting in a kennel count until they come out; a raised or returning piece counts again. Each side’s line is said at the start, and again when a side is one fall from it.',
   });
-  Object.assign(RULE_NAMES, { breach: 'The Breach', rout: 'The Rout' });
+  Object.assign(RULE_NAMES, { breach: 'The Breach', rout: 'The Breaking' });
   Object.assign(FIRED_KIND, { breach: 'other', rout: 'other' });
   Object.assign(RULE_ICON, { breach: 'r_break', rout: 'r_army' });
   (() => {
@@ -3408,10 +3410,10 @@
       },
       rout: (e, o) => {
         const d = e.data || {}, t = d.t || {};
-        if (d.kind === 'routLine') return `The Rout: an army that falls to a third of its movers breaks. Yours breaks at ${t[o]} left, theirs at ${t[other(o)]}.`;
-        if (d.kind === 'routNear') return d.side === o ? `The Rout: one more fall and your army breaks (${d.n} movers left).` : `The Rout: one more fall and their army breaks (${d.n} movers left).`;
-        if (d.side === 'both') return 'The Rout: both armies break at once.' + (d.winner === o ? ' Your stroke broke them: the fight is yours.' : d.winner === other(o) ? ' Their stroke broke them: the fight is theirs.' : '');
-        return d.side === o ? 'The Rout: your army breaks.' : 'The Rout: their army breaks.';
+        if (d.kind === 'routLine') return `The Breaking: an army that falls to a third of its movers breaks. Yours breaks at ${t[o]} left, theirs at ${t[other(o)]}.`;
+        if (d.kind === 'routNear') return d.side === o ? `The Breaking: one more fall and your army breaks (${d.n} movers left).` : `The Breaking: one more fall and their army breaks (${d.n} movers left).`;
+        if (d.side === 'both') return 'The Breaking: both armies break at once.' + (d.winner === o ? ' Your stroke broke them: the fight is yours.' : d.winner === other(o) ? ' Their stroke broke them: the fight is theirs.' : '');
+        return d.side === o ? 'The Breaking: your army breaks.' : 'The Breaking: their army breaks.';
       },
     });
   })();

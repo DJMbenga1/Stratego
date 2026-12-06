@@ -147,6 +147,17 @@ test('the walk passes a guard at a cost (more for one the walker may lose to), a
   for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) if (Engine.isLake(s, r, c)) assert.equal(D[r * s.cols + c], Infinity);
   const g2 = AI.firstOnWalk(s, grid, D, 4 * s.cols + 1, t0, 'player', () => 2);
   assert.ok(g2 && ['p1', 'p2'].indexOf(g2.id) >= 0);
+  // walkInt (Dial's buckets, for a whole-number cost) gives walkCost's costs on any board.
+  const rng = Engine.makeRng(5);
+  for (let t = 0; t < 200; t++) {
+    const view = { rows: 7, cols: 7, lakeGrid: new Array(49).fill(0) };
+    for (let i = 0; i < 49; i++) if (rng() < 0.12) view.lakeGrid[i] = 1;
+    const gr = new Array(49).fill(null);
+    for (let i = 0; i < 49; i++) if (!view.lakeGrid[i] && rng() < 0.3) gr[i] = { alive: true, owner: rng() < 0.5 ? 'player' : 'enemy' };
+    let to; do { to = Math.floor(rng() * 49); } while (view.lakeGrid[to]);
+    const block = rng() < 0.3 ? new Set([Math.floor(rng() * 49)]) : null;
+    assert.deepEqual(Array.from(AI.walkInt(view, gr, to, 'player', block, 2)), Array.from(AI.walkCost(view, gr, to, 'player', block, () => 2)));
+  }
 });
 
 test('a pressure group is read as the candidates: the weighted marks keep it, and the hunter takes its member nearest by the walk', () => {

@@ -2578,14 +2578,22 @@
   }
   /* walkCost with a whole number `extra` for every piece of theirs (Dial's buckets: the same costs, faster). */
   const WALKS = new WeakMap();
+  // Scratch kept between calls (the walks themselves are new arrays, kept by their callers).
+  let walkDone = new Uint8Array(0);
+  const walkB = [];
   function walkInt(view, grid, t0, opp, block, extra) {
     const cols = view.cols, n = view.rows * cols, top = 1 + extra;
-    const D = new Float64Array(n).fill(Infinity), done = new Uint8Array(n);
-    const B = [[t0]];
+    const D = new Float64Array(n).fill(Infinity);
+    if (walkDone.length < n) walkDone = new Uint8Array(n);
+    const done = walkDone;
+    done.fill(0, 0, n);
+    const B = walkB;
+    for (let k = 0; k < B.length; k++) if (B[k]) B[k].length = 0;
+    (B[0] || (B[0] = [])).push(t0);
     D[t0] = 0;
     for (let d = 0; d < B.length; d++) {
       const bucket = B[d];
-      if (!bucket) continue;
+      if (!bucket || !bucket.length) continue;
       for (let k = 0; k < bucket.length; k++) {
         const i = bucket[k];
         if (done[i] || D[i] !== d) continue;

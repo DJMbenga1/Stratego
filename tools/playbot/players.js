@@ -17,6 +17,8 @@ const Run = require('../../js/run.js');
 const { INFO, TYPES } = Engine;
 
 const clone = o => JSON.parse(JSON.stringify(o));
+// The search's playouts that met a move the sampled world refused (playOut); dump: a file for the first one.
+const PLAYOUT = { errors: 0, dump: process.env.PLAYBOT_DUMP || null, dumped: false };
 
 /* ---------- Values ---------- */
 function pieceValue(type, owner, s) {
@@ -290,7 +292,16 @@ function playOut(worlds, m, cfg, depth, pre) {
     for (let ply = 0; ply < depth && s.phase === 'battle'; ply++) {
       const mv = AI.chooseMove(Engine.viewFor(s, s.turn), { rng: r, temperature: s.turn === 'player' && s.extra && s.extra.player ? 0 : 0.25 });
       if (!mv) break;
-      Engine.applyMove(s, mv);
+      // A move the side's own view offers that the sampled world refuses (a disagreement between the view's legal
+      // moves and the state's) ends this playout where it stands, counted in PLAYOUT (the fight record's
+      // cmb.playoutErrors), rather than ending the descent. PLAYBOT_DUMP=<file>: the first such world and move, for a
+      // reproduction.
+      const before = PLAYOUT.dump && !PLAYOUT.dumped ? clone(s) : null;
+      try { Engine.applyMove(s, mv); } catch (e) {
+        PLAYOUT.errors++;
+        if (before) { PLAYOUT.dumped = true; require('fs').writeFileSync(PLAYOUT.dump, JSON.stringify({ error: String(e && e.message), move: mv, side: before.turn, state: before })); }
+        break;
+      }
     }
     total += evaluate(s, cfg);
   }
@@ -1386,4 +1397,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { RELIC_MIN, skipCall, combatCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { PLAYOUT, RELIC_MIN, skipCall, combatCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
