@@ -1078,7 +1078,7 @@
       if (!A) {
         const dq = dist(q), ts = [], ps = [], mv = [], vo = [];
         for (const ty in dq) { ts.push(ty); ps.push(dq[ty]); mv.push(INFO[ty].mover ? 1 : 0); vo.push(ty === 'banner' ? 0 : val(ty, opp)); }
-        A = { ts, ps, mv, vo, n: ts.length, banner: dq.banner || 0 };
+        A = { ts, ps, mv, vo, n: ts.length, banner: dq.banner || 0, walk: null };
         qArr.set(q.id, A);
       }
       return A;
@@ -1106,7 +1106,7 @@
     // The walks are kept with the view (WALKS: a decision scores the same view two or three times), checked against
     // where every piece stands and the round.
     let walkC = null;
-    const walkTo = q => {
+    const walksKept = () => {
       if (!walkC) {
         let key = ((view.turnCount || 0) * 2 + (me === 'enemy' ? 1 : 0)) | 0;
         for (const x of view.pieces) key = (Math.imul(key, 31) + (x.alive ? x.r * view.cols + x.c + 1 : 0)) | 0;
@@ -1114,6 +1114,10 @@
         if (W && W.key === key) walkC = W.maps;
         else { walkC = new Map(); WALKS.set(view, { key, maps: walkC }); }
       }
+      return walkC;
+    };
+    const walkTo = q => {
+      walksKept();
       let D = walkC.get(q.id);
       if (!D) { D = walkInt(view, grid, q.r * view.cols + q.c, opp, shelfBlock, ENDGAME.guard); walkC.set(q.id, D); }
       return D;
@@ -1132,7 +1136,7 @@
         const w = 1 / (d + 0.5);
         const Q = arrOf(q);
         if (CR && Q.banner >= ENDGAME.walkMin) {
-          const dw = walkTo(q)[r * view.cols + c], dp = dw < Infinity ? dw : d;
+          const dw = (Q.walk || (Q.walk = walkTo(q)))[r * view.cols + c], dp = dw < Infinity ? dw : d;
           v += Q.banner * pull * (dp < pullFrom ? 1 / (pullFrom + 0.5) : 1 / (dp + 0.5));
         } else v += Q.banner * pull * (d < pullFrom ? 1 / (pullFrom + 0.5) : w);
         if (q.id === goneId) continue;
@@ -1394,7 +1398,18 @@
         };
         const extraOf = p => o => ENDGAME.guard + ENDGAME.risk * riskOf(p, o);
         const maps = new Map();
-        const mapOf = p => { let D = maps.get(p.type); if (!D) { D = walkCost(view, grid, ci, opp, shelfBlock, extraOf(p)); maps.set(p.type, D); } return D; };
+        // Kept with the view too, by the walker's kind, the candidate and the profile (the marks it weighs the risk by).
+        const mapOf = p => {
+          let D = maps.get(p.type);
+          if (!D) {
+            const k = 'h|' + p.type + '|' + cand.id + '|' + (P.skill != null ? P.skill : '') + '|' + (P.layers || []).length + '|' + (opts.memo ? opts.memo.length : '-');
+            const K = walksKept();
+            D = K.get(k);
+            if (!D) { D = walkCost(view, grid, ci, opp, shelfBlock, extraOf(p)); K.set(k, D); }
+            maps.set(p.type, D);
+          }
+          return D;
+        };
         const pool = [];
         let bm = 0;
         for (const p of myMovers) {
