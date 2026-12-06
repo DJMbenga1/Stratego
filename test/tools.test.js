@@ -136,36 +136,49 @@ test('Prodding Rod runs mirrored: the horrors prod through the same action, and 
 });
 
 test('Prodding Rod in a run: a prodded trap costs the sighting’s sanity and is tallied for the end card; the horrors move next', () => {
-  // A seed whose layout leaves a 3 of yours a free square beside it (pass 3: 13 fielded, so which 3 has room depends on
-  // the layout; since the AI pass the setups draw on the fight's own seed, so the layout is searched for).
-  let run, g, p, q, sq;
-  for (let seed = 33; seed < 80 && !(p && q && sq); seed++) {
-    run = Run.newRun({ seed, start: 'grandarmy' });
-    Run.giveRelic(run, 'prodding_rod');
-    run.act = 5;
-    const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
-    Run.enterNode(run, id); Run.lockLineup(run);
-    Run.beginFight(run);
-    g = run.fight.game;
-    const room = x => Engine.DIRS.map(([dr, dc]) => [x.r + dr, x.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
-    p = g.pieces.find(x => x.owner === 'player' && x.alive && x.type === 'sapper' && room(x));
-    q = g.pieces.find(x => x.owner === 'enemy' && x.alive && x.type === 'mine' && !x.revealed);
-    sq = p && room(p);
+  // The classic rules (combat {}): a prod is the turn. The combat rules (the game's): it is the turn's tactical action.
+  for (const combat of [{}, null]) {
+    // A seed whose layout leaves a 3 of yours a free square beside it (pass 3: 13 fielded, so which 3 has room depends on
+    // the layout; since the AI pass the setups draw on the fight's own seed, so the layout is searched for).
+    let run, g, p, q, sq;
+    for (let seed = 33; seed < 80 && !(p && q && sq); seed++) {
+      run = Run.newRun(Object.assign({ seed, start: 'grandarmy' }, combat ? { combat } : {}));
+      Run.giveRelic(run, 'prodding_rod');
+      run.act = 5;
+      const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
+      Run.enterNode(run, id); Run.lockLineup(run);
+      Run.beginFight(run);
+      g = run.fight.game;
+      const room = x => Engine.DIRS.map(([dr, dc]) => [x.r + dr, x.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
+      p = g.pieces.find(x => x.owner === 'player' && x.alive && x.type === 'sapper' && room(x));
+      q = g.pieces.find(x => x.owner === 'enemy' && x.alive && x.type === 'mine' && !x.revealed);
+      sq = p && room(p);
+    }
+    assert.equal(Engine.usesLeft(g, 'player', 'prod'), Infinity);
+    // Set a horror's trap down beside your 3, on a square that is free.
+    assert.ok(p && q && sq, 'the fight has a 3, a trap and room');
+    q.r = sq[0]; q.c = sq[1];
+    const horrors = run.stats.horrors, sanity = run.sanity;
+    const ev = Run.useAction(run, 'prod', { by: p.id, at: q.id });
+    assert.ok(ev);
+    assert.equal(run.stats.horrors, horrors + 1, 'seeing it counts as a sighting');
+    assert.equal(run.sanity, sanity - ev.sanityLoss);
+    assert.equal(C.revealCost('mine', 5) + 1 * (run.depth >= 4 ? 1 : 0), ev.sanityLoss);
+    assert.equal(run.fight.fired['prod|player'], 1);
+    if (!combat) {
+      // Two actions a turn: the prod was the turn's tactical action, so the turn goes on to a maneuver by another piece
+      // (the prodder has acted, and nothing attacks), and End turn ends it.
+      const legal = Engine.legalMoves(g, 'player');
+      assert.equal(g.turn, 'player');
+      assert.ok(legal.length && !legal.some(m => m.pieceId === p.id) && !legal.some(m => m.attack));
+      assert.ok(Run.useAction(run, 'endTurn', null));
+    }
+    assert.equal(g.turn, 'enemy');
+    // The horrors' turn: one move (the classic rules), or up to two actions (the combat rules).
+    let e2 = null;
+    for (let k = 0; k < (combat ? 1 : 3) && g.phase === 'battle' && g.turn === 'enemy'; k++) e2 = Run.enemyMove(run);
+    assert.ok(e2 && g.turn === 'player' || g.phase === 'over');
   }
-  assert.equal(Engine.usesLeft(g, 'player', 'prod'), Infinity);
-  // Set a horror's trap down beside your 3, on a square that is free.
-  assert.ok(p && q && sq, 'the fight has a 3, a trap and room');
-  q.r = sq[0]; q.c = sq[1];
-  const horrors = run.stats.horrors, sanity = run.sanity;
-  const ev = Run.useAction(run, 'prod', { by: p.id, at: q.id });
-  assert.ok(ev);
-  assert.equal(run.stats.horrors, horrors + 1, 'seeing it counts as a sighting');
-  assert.equal(run.sanity, sanity - ev.sanityLoss);
-  assert.equal(C.revealCost('mine', 5) + 1 * (run.depth >= 4 ? 1 : 0), ev.sanityLoss);
-  assert.equal(run.fight.fired['prod|player'], 1);
-  assert.equal(g.turn, 'enemy');
-  const e2 = Run.enemyMove(run);
-  assert.ok(e2 && g.turn === 'player' || g.phase === 'over');
 });
 
 /* ---------- Soft Shoes ---------- */

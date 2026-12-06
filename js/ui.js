@@ -768,14 +768,14 @@
       const ok = Engine.sleightPieces(g, 'player');
       if (!p || !ok.includes(p)) { ui.sleightMode = false; ui.sleightFirst = null; return render(); }
       if (!ui.sleightFirst) { ui.sleightFirst = p.id; return render(); }
-      const [x, y] = [ui.sleightFirst, p.id].sort();
+      const [x, y] = [ui.sleightFirst, p.id].sort(), before = snapshot();
       const ev = x !== y && Run.useAction(run, 'sleight', { a: x, b: y });
       if (ev) {
         const a = byId(ui.sleightFirst), e = Engine.firedFor(ev, 'player').find(f => f.rule === 'sleight');
         setReport([firedLine(e, `Sleight of hand: your ${nm('player', a.type)} and ${nm('player', p.type)} trade places. The horrors saw nothing.`)]); SND.play('shuffle');
       }
       ui.sleightMode = false; ui.sleightFirst = null;
-      return render();
+      return ev ? paceFree(ev, before) : render();
     }
     if (ui.sel) {
       const moves = Engine.movesFor(g, byId(ui.sel));
@@ -1074,12 +1074,13 @@
     const t = ui.tradeA && ui.tradeB ? Engine.tradePick(Engine.viewFor(game(), 'player'), 'player', ui.tradeA, ui.tradeB, swap) : null;
     ui.tradeMode = false;
     if (!t) { ui.tradeA = null; ui.tradeB = null; return render(); }
-    const a = byId(t.a), b = byId(t.b), at = a.type, bt = b.type;
+    const a = byId(t.a), b = byId(t.b), at = a.type, bt = b.type, before = snapshot();
     const ev = Run.useAction(run, 'trade', t);
     ui.tradeA = null; ui.tradeB = null;
     if (ev) {
       const fired = Engine.firedFor(ev, 'player'), e = fired.find(f => f.rule === t.src);
       setReport([firedLine(e, C.tradeReport(t.src, at, bt, swap))].concat(fired.filter(f => f !== e).map(f => firedLine(f)))); SND.play('shuffle');
+      return paceFree(ev, before);
     }
     return render();
   }
@@ -1733,6 +1734,13 @@
     if (!mv) return renderBattleSelection();
     choose(p.id);
     playerMove(mv);
+  }
+  // A free action told without handleEvent (a trade, Sleight of hand, Steel, a free action's button): its rules light
+  // and count toward the turn's combo too.
+  function paceFree(ev, before) {
+    const pres = ui.pres = presOf(ev, before);
+    render();
+    paceLights(ev, pres);
   }
 
   /* ---------- Presentation audit (docs/COMBAT_LAB.md, "Presentation audit (main game)") ----------
@@ -5011,6 +5019,7 @@
           ${ordealHowto()}</ul>
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, click one piece and then another, or drag one onto another, to swap them). The piece you choose stays chosen after it moves and through the horrors’ turn. With nothing chosen, an empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. With a piece chosen, an empty square it cannot reach in one move sets a <b>route</b>: <b>Follow route</b> (R) takes one step along it each time you press it, and it stops when anything changes round the piece. The small buttons under a chosen piece are what it can do now. Every action has a button. Arrange opens with this board’s remembered setup; <b>Last setup</b> (Y) and <b>Quick start</b> (Q) bring back this expedition’s last setup on this board, from this descent or an earlier one. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
+          <li><b>The horrors’ turn.</b> Their moves and clashes play in a moment, longer when something new or rare happens. A click or a key while they play finishes it at once; nothing is missed, and the line above the board tells all of it. Meanwhile you can point at any piece, and choose one of yours and an empty square: that move, marked with a ring, is made as the board comes back if it still can be. A square a rule acted on lights for a moment. The Animations setting makes it all quicker, or turns it off.</li>
           <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
           <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; F ends the turn, Z declines, O probes, C swaps, R follows a route; Esc cancels. Every button shows its key.</li>
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
@@ -5684,7 +5693,7 @@
           if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, presLeft()); }
           return;
         }
-        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)), null, before.turn); }
+        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
         return render();
       }
       case 'rulesin': return openFightInspector('rif', el);
@@ -5755,8 +5764,8 @@
       }
       case 'trade-go': return tradeGo(id === '1');
       case 'steel': {
-        const ev = Run.useAction(run, 'steel', null);
-        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); }
+        const before = snapshot(), ev = Run.useAction(run, 'steel', null);
+        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); return paceFree(ev, before); }
         return render();
       }
       case 'raise': {
@@ -5961,7 +5970,7 @@
         if (!ev) return render();
         setReport([firedLine(Engine.firedFor(ev, 'player').find(e => e.rule === 'buyoff'), 'Bought: a hidden horror crosses to your side. You do not know what it is.')]);
         SND.play('coin');
-        return render();
+        return paceFree(ev, before);
       }
       case 'bind-keep': modal = { kind: 'bind', keep: id }; hideTip(); return render();
       case 'bind': { const t = Run.bind(run, modal && modal.keep, id); modal = null; if (t) { ui.outcome = t; SND.play('gaze'); } return render(); }
