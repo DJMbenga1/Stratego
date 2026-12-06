@@ -41,11 +41,17 @@
      * leaves the tactical action (strictly the wider of the two) for the second. A turn-using action (Prod, Survey,
      * Fortify, Swap) counts as one baseline action: Swap as the maneuver, the rest as the tactical action.
      * Extra moves from relics, doctrines and the rules (Forward!, Vengeance, Breakthrough, Steam...) are not baseline
-     * actions: a move made under an armed extra spends the extra and leaves the baseline as it was. */
+     * actions: a move made under an armed extra spends the extra and leaves the baseline as it was, and refusing or
+     * losing one (Stand down, Stay, Broken Spring, Decline, a lapse) leaves the baseline's actions as they were too
+     * (js/engine.js, useAction). Under an ordeal's gate the second action is a move the gate allows; the gates give way
+     * only when they alone leave the side no move (Engine.gatesLapse), never because the baseline has used a piece, so
+     * what a give-way tells stays true. */
     function coordActs(s, side) {
       const c = s.memo && s.memo[side] && s.memo[side].coord;
       return c && c.key === turnKey(s, side) ? c.acts : [];
     }
+    // Whether the side has acted this turn: a baseline action, or any move (one under an extra move included).
+    const acted = (s, side) => coordActs(s, side).length > 0 || ((s.movedThisTurn && s.movedThisTurn[side]) || []).length > 0;
     // The pieces a second baseline action may not use, and whether it may attack; null when the baseline does not
     // constrain this turn (off, not the side's turn, no action taken, or both taken).
     function coordLimit(s, side) {
@@ -70,14 +76,16 @@
       const acts = coordActs(s, side).concat([{ ids: ids.slice(), tactical: !!tactical }]);
       s.memo[side].coord = { key: turnKey(s, side), acts };
     }
-    // After a baseline action: whether the turn goes on for the second one (taken, and some legal move is left).
+    // After an action, a move or a refused extra move: whether the turn goes on for the baseline (an action of the two is
+    // left, and some legal move for it). An extra move spent before the first baseline action leaves both.
     function coordContinues(s, side) {
       if (!on(s, side, 'coord') || s.phase !== 'battle' || s.turn !== side) return false;
-      return coordActs(s, side).length === 1 && Engine.legalMoves(s, side).some(m => !m.pass);
+      return coordActs(s, side).length < 2 && Engine.legalMoves(s, side).some(m => !m.pass);
     }
-    // Whether a turn-using action may be the baseline action now, and with which pieces.
+    // Whether a turn-using action may be the baseline action now, and with which pieces. An action that refuses the
+    // armed extra move (Stand down) is no baseline action: it is always the side's to take.
     function coordAllowsAction(s, side, A, target) {
-      if (!on(s, side, 'coord') || A.kind !== 'turn') return true;
+      if (!on(s, side, 'coord') || A.kind !== 'turn' || A.refusesExtra) return true;
       const ex = s.extra && s.extra[side];
       if (ex && ex.armed) return false;   // an armed extra move comes first
       const L = coordLimit(s, side);
@@ -87,6 +95,8 @@
       const ids = actionIds(target);
       return !ids.some(id => L.not.indexOf(id) >= 0);
     }
+    // The pieces a turn-using action is made by or on: its target's piece ids (an object's by/a/b/id; Survey's target is
+    // the sapper's id itself).
     const actionIds = t => (t && typeof t === 'object' ? ['by', 'a', 'b', 'id'].map(k => t[k]).filter(x => typeof x === 'string') : typeof t === 'string' ? [t] : []);
 
     /* ---------- The queue (the arbitration policy, docs/COMBAT.md 5) ----------
@@ -119,9 +129,11 @@
     /* ---------- End turn and Decline ---------- */
     defineAction({
       id: 'endTurn', key: 'F', kind: 'free', held: () => false,
-      // Under coordinated turns, once a baseline action is taken: the rest of the turn is skipped (the second baseline
-      // action, an armed extra move and anything queued). Never before the first action: passing is not a move.
-      canUse: (v, side) => myTurn(v, side) && on(v, side, 'coord') && coordActs(v, side).length >= 1,
+      // endsTurn: the engine passes the turn at once (a refused extra move would hand on to the baseline instead).
+      endsTurn: true,
+      // Under coordinated turns, once the side has acted this turn (a baseline action, or any move): the rest of the turn
+      // is skipped (a baseline action left, an armed extra move and anything queued). Never before: passing is not a move.
+      canUse: (v, side) => myTurn(v, side) && on(v, side, 'coord') && acted(v, side),
       targets: () => [null],
       apply(s, side) {
         s.extra[side] = null;
@@ -130,11 +142,14 @@
         return { data: { kind: 'endTurn' } };
       },
     });
+    // Stand down (js/rules.js) refuses an armed extra move: under coordinated turns it is no baseline action, and the
+    // turn goes on to the baseline's actions left (js/engine.js, useAction).
+    if (Engine.ACTIONS.standDown) Engine.ACTIONS.standDown.refusesExtra = true;
     defineAction({
       id: 'decline', key: 'Z', kind: 'free', held: () => false,
       // An optional extra move of these rules (Exploitation's follow-up) may be declined. The turn then goes on if the
       // baseline still has an action, and passes otherwise.
-      canUse: (v, side) => myTurn(v, side) && !!(v.extra[side] && v.extra[side].armed && v.extra[side].optional),
+      canUse: (v, side) => myTurn(v, side) && on(v, side, 'exploit') && !!(v.extra[side] && v.extra[side].armed && v.extra[side].optional),
       targets: () => [null],
       apply(s, side) {
         s.extra[side] = null;
@@ -224,7 +239,7 @@
     defineAction({
       id: 'probe', key: 'O', kind: 'free', mod: 'probe',
       uses: m => (m.probe ? (typeof m.probe === 'number' ? m.probe : 1) : 0),
-      canUse: (v, side) => myTurn(v, side) && ((v.uses && v.uses[side] && v.uses[side].probe) || 0) > 0,
+      canUse: (v, side) => myTurn(v, side) && on(v, side, 'probe') && ((v.uses && v.uses[side] && v.uses[side].probe) || 0) > 0,
       targets: probeTargets,
       apply(s, side, t, fx) {
         const p = Engine.byId(s, t.by), q = Engine.byId(s, t.at);
@@ -255,13 +270,16 @@
 
     /* ---------- Tactical swap ----------
      * Two orthogonally adjacent movers of the side trade squares, in the open, as the turn's action (under
-     * coordinated turns, as the maneuver). Neither attacks. A piece that could not move now (held, resting, frozen,
-     * pinned, a train's car) cannot swap; neither can a trap or the Volume. Both are seen to move one square. */
+     * coordinated turns, as the maneuver). Neither attacks. Each must be able to make that one-square step onto the
+     * other's square were it empty (Engine.swapStep: a piece held, resting, frozen, pinned, held down, kept by No
+     * Retreat or another gate, or in a Works train cannot swap); neither can a trap or the Volume. Both are seen to move
+     * one square, and a face either wears comes off as it would on that step (Engine.stepFaceBreaks). */
     function swapTargets(v, side) {
-      const ps = v.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.piled && p.type && INFO[p.type].mover && Engine.movesFor(v, p).length > 0);
+      if (!on(v, side, 'swap')) return [];
+      const ps = v.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.piled && p.type && INFO[p.type].mover);
       const out = [];
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
-        if (!adj(ps[i], ps[j])) continue;
+        if (!adj(ps[i], ps[j]) || !Engine.swapStep(v, ps[i], ps[j]) || !Engine.swapStep(v, ps[j], ps[i])) continue;
         const [a, b] = [ps[i].id, ps[j].id].sort();
         out.push({ a, b });
       }
@@ -270,16 +288,19 @@
     defineAction({
       id: 'swap', key: 'C', kind: 'turn', coordAs: 'maneuver', mod: 'swap',
       held: m => !!m.swap,
-      canUse: (v, side) => myTurn(v, side) && !(v.extra[side] && v.extra[side].armed) && swapTargets(v, side).length > 0,
+      canUse: (v, side) => myTurn(v, side) && on(v, side, 'swap') && !(v.extra[side] && v.extra[side].armed) && swapTargets(v, side).length > 0,
       targets: swapTargets,
       apply(s, side, t, fx) {
         const a = Engine.byId(s, t.a), b = Engine.byId(s, t.b);
-        if (!a || !b || !adj(a, b)) return false;
+        if (!a || !b || !adj(a, b) || !Engine.swapStep(s, a, b) || !Engine.swapStep(s, b, a)) return false;
+        // The faces that come off, read before either piece moves (the gates read the position as the step begins).
+        const broken = [[a, b], [b, a]].filter(([p, q]) => Engine.stepFaceBreaks(s, p, { pieceId: p.id, r: q.r, c: q.c, attack: null })).map(([p]) => p.id);
         for (const p of [a, b]) {
           p.lastFrom = [p.r, p.c]; p.moved = true; p.steps = (p.steps || 0) + 1; p.far = Math.max(p.far || 0, 1);
           if (s.movedThisTurn[side].indexOf(p.id) < 0) s.movedThisTurn[side].push(p.id);
         }
         fx.swap(a.id, b.id);
+        for (const id of broken) fx.unmask(id, 'move');
         return { ids: [a.id, b.id], data: { kind: 'swap' } };
       },
     });
@@ -287,17 +308,39 @@
     /* ---------- Anti-stall pressure ----------
      * Counted at the end of each full round (the horrors' turn end). Progress is public only: a new low in the pieces
      * standing (a raising does not reset it), a piece shown for the first time, or a side's mover reaching a row it
-     * never reached before toward the other's back row. Rounds without progress: 4, a warning; 6, each side learns a
-     * group of the other's pieces holding its Volume; 9, a group of two; 12, both Volumes are shown. Each step is
-     * given once; progress resets the count, never what was given. */
+     * never reached before toward the other's back row. Rounds without progress (counted from the opening position,
+     * set at the fight's start): 4, a warning; 6, every disguise on both sides falls, then each side learns a group of
+     * the other's pieces holding its Volume; 9, a group of two; 12, both Volumes are shown. Each step is given once;
+     * progress resets the count, never what was given. */
     const PRESSURE = { warn: 4, wide: 6, narrow: 9, show: 12 };
+    /* A group of n of `side`'s pieces holding its Volume, for the other side. Every disguise falls before a group is
+     * drawn (the group step's first effect), so no face, true or false, is in play. The Volume (a hidden piece then) is
+     * drawn with pieces the watcher cannot tell from it by anything it sees or knows, read off the watcher's own view as
+     * it will stand once the faces are off: hidden, on the board, seen to move exactly as the Volume was (an unreadable
+     * side's pieces all look unmoved), and still possibly the Volume by the watcher's pencil marks (js/deduce.js: its
+     * facts, gate marks, counts and the groups it was given before, so a narrower group never falls outside a wider
+     * one). The other members are drawn evenly from those, so the group says nothing of which is the Volume beyond what
+     * the watcher already believed. */
     function volumeGroup(s, side, n) {
       const vol = s.pieces.find(p => p.owner === side && p.alive && p.type === 'banner');
       if (!vol || vol.revealed) return null;
-      // Pieces that could be the Volume to anyone watching: hidden (no face shown), never seen to move, on the board. An
-      // unreadable side's pieces all look unmoved (Engine.viewFor), so there any hidden piece may stand in the group.
-      const blind = !!(s.mods[side] && s.mods[side].unreadable);
-      const cands = s.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.revealed && !p.mask && (blind || !p.moved) && p !== vol);
+      const obs = opponent(side), v = Engine.viewFor(s, obs);
+      for (const p of v.pieces) {
+        const q = p.owner === side && Engine.byId(s, p.id);
+        if (q && q.alive && q.mask && !q.revealed) Object.assign(p, { revealed: false, type: null, seen: null });
+      }
+      const fact = (o, id) => ((o && o[id]) || []).indexOf('banner') >= 0;
+      const zs = (v.zones || []).filter(z => z.type === 'banner' && z.n === 1 && !z.atLeast && z.ids.indexOf(vol.id) >= 0);
+      let marks = null;
+      const D = deduceLib();
+      if (D && D.ofView) { try { marks = D.ofView(v); } catch (e) { marks = null; } }
+      const possible = id => {
+        if (fact(v.facts, id) || fact(v.ruled, id) || zs.some(z => z.ids.indexOf(id) < 0)) return false;
+        const d = marks && marks.pieces && marks.pieces[id];
+        return !d || !d.cands || d.cands.indexOf('banner') >= 0;
+      };
+      const vv = v.pieces.find(p => p.id === vol.id);
+      const cands = v.pieces.filter(p => p.owner === side && p.id !== vol.id && p.alive && p.r >= 0 && !p.piled && !p.revealed && !!p.moved === !!vv.moved && possible(p.id));
       for (let i = cands.length - 1; i > 0; i--) { const j = Math.floor(Engine.ruleRand(s) * (i + 1)); [cands[i], cands[j]] = [cands[j], cands[i]]; }
       return [vol.id].concat(cands.slice(0, Math.max(0, n - 1)).map(p => p.id)).sort();
     }
@@ -313,24 +356,37 @@
       }
       return { alive, seen, depth };
     }
+    const pressureMemo = m => ({ quiet: 0, stage: 0, low: m.alive, seen: m.seen, depth: m.depth });
     defineRule({
       id: 'pressure', mod: 'pressure',
       on: {
+        // The yardstick is the opening position, so the first round counts as quiet only if it truly was.
+        fightStart(s, ctx, side, fx) {
+          if (side !== 'enemy' || (s.memo.enemy && s.memo.enemy.pressure)) return;
+          fx.memo('enemy', 'pressure', pressureMemo(pressureMark(s)));
+        },
         turnEnd(s, ctx, side, fx) {
           if (side !== 'enemy' || ctx.side !== 'enemy') return;
           const m = pressureMark(s);
-          const P = s.memo.enemy.pressure || { quiet: 0, stage: 0, low: m.alive, seen: m.seen, depth: m.depth };
+          // A game that began without the fight's start (one built mid-battle) is measured from this round's end: this
+          // round is the yardstick, not a quiet round.
+          if (!s.memo.enemy.pressure) { fx.memo('enemy', 'pressure', pressureMemo(m)); return; }
+          const P = s.memo.enemy.pressure;
           const newSeen = m.seen.filter(id => P.seen.indexOf(id) < 0);
           const progress = m.alive < P.low || newSeen.length > 0 || ['player', 'enemy'].some(sd => m.depth[sd] > (P.depth[sd] || 0));
           const next = { quiet: progress ? 0 : P.quiet + 1, stage: P.stage, low: Math.min(P.low, m.alive), seen: P.seen.concat(newSeen), depth: { player: Math.max(P.depth.player || 0, m.depth.player), enemy: Math.max(P.depth.enemy || 0, m.depth.enemy) } };
           const out = [];
           const step = (stage, n) => {
             next.stage = stage;
+            // Every disguise on both sides falls first (said at the warning): a group then holds no face, true or false,
+            // that could tell a disguise from a true one, nor a disguised Volume.
+            const faces = s.pieces.filter(p => p.alive && p.mask).map(p => p.id);
+            for (const id of faces) fx.unmask(id, 'pressure');
             for (const sd of ['player', 'enemy']) {
               const group = volumeGroup(s, sd, n);
               if (group) fx.zone(opponent(sd), group, 'banner', 1, 'pressure');
             }
-            out.push({ ids: [], data: { kind: 'pressure', stage, n } });
+            out.push({ ids: [], data: Object.assign({ kind: 'pressure', stage, n }, faces.length ? { faces: faces.length } : {}) });
           };
           if (next.quiet >= PRESSURE.show && next.stage < 4) {
             next.stage = 4;
@@ -347,25 +403,52 @@
     });
 
     /* ---------- The Forbidden Manuscript ----------
-     * A marked square at the board's centre (the open square nearest it). The first side to end a move there with a
-     * mover reads it once: that piece is shown to both sides, and the side moves again at once with another piece
-     * (attacks allowed). Then the Manuscript is spent. */
-    function manuscriptSquare(s) {
-      const cr = (s.rows - 1) / 2, cc = (s.cols - 1) / 2;
-      let best = null, bd = Infinity;
-      for (let r = s.deployRows; r < s.rows - s.deployRows; r++) for (let c = 0; c < s.cols; c++) {
-        if (Engine.isLake(s, r, c)) continue;
-        const d = Math.abs(r - cr) + Math.abs(c - cc) + (c < cc ? 0.01 : 0);
-        if (d < bd) { bd = d; best = { r, c }; }
+     * A marked square in the middle of the board. The first side to end a move there with a mover reads it once: that
+     * piece is shown to both sides, and the side moves again at once with another piece (attacks allowed). Then the
+     * Manuscript is spent. */
+    // Steps from each open square to the nearest open square of `row`, around shelving (pieces move, so they do not block).
+    function stepsFrom(s, row) {
+      const d = new Map(), q = [];
+      for (let c = 0; c < s.cols; c++) if (!Engine.isLake(s, row, c)) { d.set(row * s.cols + c, 0); q.push([row, c]); }
+      for (let i = 0; i < q.length; i++) {
+        const [r, c] = q[i], k = d.get(r * s.cols + c);
+        for (const [dr, dc] of DIRS) {
+          const r2 = r + dr, c2 = c + dc, key = r2 * s.cols + c2;
+          if (!Engine.inBounds(s, r2, c2) || Engine.isLake(s, r2, c2) || d.has(key)) continue;
+          d.set(key, k + 1); q.push([r2, c2]);
+        }
       }
-      return best;
+      return d;
+    }
+    /* The square: an open square of the neutral rows that both sides can walk to, as near the one side's front row as the
+     * other's (in steps around the shelving), off both sides' forward rows where the board allows it (the horrors may set
+     * pieces there), and then the nearest the board's centre. x (the rules' dice, in [0,1)) settles a tie among equally
+     * good squares; without it, the first of them. */
+    function manuscriptSquare(s, x) {
+      const cr = (s.rows - 1) / 2, cc = (s.cols - 1) / 2;
+      const de = stepsFrom(s, s.deployRows - 1), dp = stepsFrom(s, s.rows - s.deployRows);
+      const fwd = [Engine.forwardRow(s, 'enemy'), Engine.forwardRow(s, 'player')];
+      const all = [];
+      for (let r = s.deployRows; r < s.rows - s.deployRows; r++) for (let c = 0; c < s.cols; c++) {
+        const k = r * s.cols + c;
+        if (Engine.isLake(s, r, c) || Engine.pieceAt(s, r, c) || !de.has(k) || !dp.has(k)) continue;
+        all.push({ r, c, key: [fwd.indexOf(r) >= 0 ? 1 : 0, Math.abs(de.get(k) - dp.get(k)), Math.abs(r - cr) + Math.abs(c - cc)] });
+      }
+      if (!all.length) return null;
+      const better = (a, b) => { for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-9) return a[i] < b[i]; return false; };
+      let best = all[0].key;
+      for (const q of all) if (better(q.key, best)) best = q.key;
+      const tied = all.filter(q => !better(best, q.key));
+      const at = tied[x == null ? 0 : Math.min(tied.length - 1, Math.floor(x * tied.length))];
+      return { r: at.r, c: at.c };
     }
     defineRule({
       id: 'manuscript', mod: 'manuscript',
       on: {
         fightStart(s, ctx, side, fx) {
           if (side !== 'enemy' || (s.memo.enemy && s.memo.enemy.manuscript)) return;
-          const at = manuscriptSquare(s);
+          // One draw of the rules' dice, made only where the condition is held, settles a tie between squares.
+          const at = manuscriptSquare(s, Engine.ruleRand(s));
           if (!at) return;
           fx.memo('enemy', 'manuscript', { r: at.r, c: at.c, by: null });
           return { ids: [], data: { kind: 'manuscriptPlaced', r: at.r, c: at.c } };
@@ -387,8 +470,11 @@
      * ones open, said a round before (memo.enemy.shelves.next is the round they change on). A passage with a piece on
      * it, or one whose shelving would cut the board in two, stays as it is that time. */
     const SHELF_EVERY = 4;
-    function connected(s, extraLake) {
-      const open = (r, c) => Engine.inBounds(s, r, c) && !Engine.isLake(s, r, c) && !(extraLake && extraLake.some(x => x.r === r && x.c === c));
+    // Whether every open square of the board is reachable from every other, with some squares set as shelved (lake
+    // true) or open (lake false) in place of what they are now (a list of { r, c, lake }; a bare { r, c } is shelved).
+    function connected(s, change) {
+      const set = (r, c) => change && change.find(x => x.r === r && x.c === c);
+      const open = (r, c) => { if (!Engine.inBounds(s, r, c)) return false; const x = set(r, c); return x ? x.lake === false : !Engine.isLake(s, r, c); };
       let start = null, total = 0;
       for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) if (open(r, c)) { total++; if (!start) start = [r, c]; }
       if (!start) return false;
@@ -410,8 +496,10 @@
         (Engine.isLake(s, r, c) ? shelved : open).push({ r, c });
       }
       const pick = list => list.length ? list[Math.floor(Engine.ruleRand(s) * list.length)] : null;
-      const a = pick(shelved);
-      const okOpen = open.filter(x => (!a || x.c !== a.c) && connected(s, [x]));
+      // A shelved passage must open onto the board (an open square beside it, the board still in one piece), never
+      // into a pocket no piece could walk to; the open one must shelve without cutting the board, the two together too.
+      const a = pick(shelved.filter(x => connected(s, [{ r: x.r, c: x.c, lake: false }])));
+      const okOpen = open.filter(x => (!a || x.c !== a.c) && connected(s, [x]) && (!a || connected(s, [{ r: a.r, c: a.c, lake: false }, { r: x.r, c: x.c, lake: true }])));
       const b = pick(okOpen);
       // Each passage remembers the state the Shelves left it in: one another rule has changed since (Fortify, a flood)
       // is left alone from then on.
@@ -434,13 +522,23 @@
           // turnCount counts the round just ended until checkEnd moves it on: the change lands as round `next` begins.
           if (s.turnCount + 1 === S.next - 1) return { ids: [], data: { kind: 'shelvesWarn', next: S.next } };
           if (s.turnCount + 1 !== S.next) return;
+          // The passages that may change: not gone (another rule changed one since), nothing on it.
+          const ready = [];
+          for (const x of S.cells) {
+            const lake = Engine.isLake(s, x.r, x.c);
+            if (x.gone || lake !== x.lake) continue;
+            const busy = Engine.pieceAt(s, x.r, x.c) || Engine.poolAt(s, x.r, x.c) || (s.burrow || []).some(([br, bc]) => br === x.r && bc === x.c);
+            if (!busy) ready.push({ r: x.r, c: x.c, lake: !lake });
+          }
+          // They change together if the board stays in one piece after (no passage cut off, none opening into a
+          // pocket); otherwise the first that can change alone does, and the other stays as it is this time.
+          let go = connected(s, ready) ? ready : [];
+          if (!go.length && ready.length > 1) { const one = ready.find(x => connected(s, [x])); go = one ? [one] : []; }
           const changed = [], cells = [];
           for (const x of S.cells) {
             const lake = Engine.isLake(s, x.r, x.c);
-            const keep = () => cells.push(Object.assign({}, x));
             if (x.gone || lake !== x.lake) { cells.push(Object.assign({}, x, { gone: true })); continue; }
-            const busy = Engine.pieceAt(s, x.r, x.c) || Engine.poolAt(s, x.r, x.c) || (s.burrow || []).some(([br, bc]) => br === x.r && bc === x.c);
-            if (busy || (!lake && !connected(s, [x]))) { keep(); continue; }
+            if (!go.some(y => y.r === x.r && y.c === x.c)) { cells.push(Object.assign({}, x)); continue; }
             fx.terrain(x.r, x.c, !lake);
             cells.push({ r: x.r, c: x.c, lake: !lake });
             changed.push({ r: x.r, c: x.c, open: lake });
@@ -452,7 +550,7 @@
     });
 
     // The engine's hooks (js/engine.js, Combat rules blocks) call these only for a side holding the switch.
-    Object.assign(Engine.COMBAT_HOOKS, { coordFilter, coordRecord, coordContinues, coordAllowsAction, popQueue });
+    Object.assign(Engine.COMBAT_HOOKS, { coordActs, coordFilter, coordRecord, coordContinues, coordAllowsAction, popQueue });
     Object.assign(Engine, {
       COMBAT_RULES: ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent'],
       coordActs, coordLimit, coordFilter, coordRecord, coordContinues, coordAllowsAction, queueExtra, popQueue,

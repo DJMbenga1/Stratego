@@ -917,6 +917,8 @@
       shift: (id, r, c, how) => q('shift', id, r, c, how),
       // Two pieces of one side change squares (Moving Day): not a move, so neither is marked; each keeps its id and marks.
       swap: (aId, bId) => q('swap', aId, bId),
+      // Combat rules: a face a piece wears comes off, with a maskBroken note (why: 'move', 'pressure'...).
+      unmask: (id, why) => q('unmask', id, why),
       // A piece is carried to an empty square (the Drowning Vault's float): not a move, so it is not marked.
       place: (id, r, c) => q('place', id, r, c),
       // The sea takes whole rows (the Drowning Vault): see floodRows.
@@ -1011,6 +1013,7 @@
       else if (k === 'wake') wakeUp(s, a, ev);
       else if (k === 'shift') shiftPiece(s, a, b, c, d, depth, ev);
       else if (k === 'swap') { const x = byId(s, a), y = byId(s, b); if (x && y && x !== y && x.alive && y.alive) { const r0 = x.r, c0 = x.c; x.r = y.r; x.c = y.c; y.r = r0; y.c = c0; } }
+      else if (k === 'unmask') { const p = byId(s, a); if (p && p.alive && p.mask) { p.mask = null; ev.notes.push({ kind: 'maskBroken', id: p.id, why: b || 'rule' }); } }
       else if (k === 'flood') floodRows(s, a, depth, ev);
       else if (k === 'place') { const x = byId(s, a); if (x && x.alive && inBounds(s, b, c) && !isLake(s, b, c) && !pieceAt(s, b, c)) { x.r = b; x.c = c; } }
       else if (k === 'fuse') fusePieces(s, a, b, c, depth, ev);
@@ -1437,16 +1440,25 @@
       if (ev.fired.some(e => e.data.refused)) return null;
       if (!endChecks(s, ev, side)) resolveArmyLoss(s, ev);
       // Stay (Breakthrough) clears the step and, when no chain follows, passes the turn.
+      // Combat rules (the queue, coord): an extra move refused (Stay, Broken Spring, Decline) hands on to the next queued
+      // extra move, and under coordinated turns to the baseline's actions left; End turn (endsTurn) ends it at once.
       if (s.passTurn) {
         const sd = s.passTurn;
         s.passTurn = null;
-        if (s.phase === 'battle' && s.turn === sd) checkEnd(s, ev);
+        if (s.phase === 'battle' && s.turn === sd && !(!A.endsTurn && refusedGoesOn(s, sd, ev))) checkEnd(s, ev);
+        return ev;
+      }
+      // Combat rules: an action that refuses the armed extra move (Stand down) is no move of the side's: the same hand-on.
+      if (A.refusesExtra && (combatOn(s, side, 'coord') || (s.memo && s.memo[side] && s.memo[side].xQueue))) {
+        if (s.phase === 'battle' && s.turn === side && !refusedGoesOn(s, side, ev)) checkEnd(s, ev);
         return ev;
       }
       // A turn-using action (Prod) is the side's move: the turn passes, with every check a move's end runs.
-      // Combat rules (coord): it is one baseline action; after the first, the turn goes on for the second.
+      // Combat rules (coord): it is one baseline action, by the pieces its target names (Survey's is the sapper's id);
+      // after the first, the turn goes on for the second.
       if (A.kind === 'turn' && COMBAT_HOOKS.coordRecord && combatOn(s, side, 'coord') && s.phase === 'battle' && s.turn === side) {
-        const ids = target && typeof target === 'object' ? ['by', 'a', 'b', 'id'].map(k => target[k]).filter(x => typeof x === 'string') : [];
+        const named = typeof target === 'string' ? [target] : target && typeof target === 'object' ? ['by', 'a', 'b', 'id'].map(k => target[k]).filter(x => typeof x === 'string') : [];
+        const ids = named.filter(x => { const q = byId(s, x); return q && q.owner === side; });
         COMBAT_HOOKS.coordRecord(s, side, ids, (A.coordAs || 'tactical') === 'tactical');
         ev.coordAct = true;
         if (!endChecks(s, ev, side) && COMBAT_HOOKS.coordContinues(s, side)) { ev.free = true; ev.coordNext = true; return ev; }
@@ -1455,20 +1467,39 @@
       // An action can empty a side of movers (a raise never does, a later one might): the end checks run. It can
       // also leave the side to move with movers and no legal move (a trade that boxes its only free piece in;
       // Sleight's targets never offer one): the stuck check runs too, as after a move.
-      // Combat rules (coord): between a turn's two baseline actions, no move left means the turn passes, not stuck.
-      const coordMid = combatOn(s, side, 'coord') && s.memo && s.memo[side] && s.memo[side].coord && s.memo[side].coord.key === ((s.moves && s.moves[side]) || 0) && s.memo[side].coord.acts.length > 0;
-      if (coordMid && !endChecks(s, ev, side) && s.turn === side && !hasRealMove(Object.assign({}, s, { extra: null }), side)) { s.extra[side] = null; checkEnd(s, ev); }
-      else if (!endChecks(s, ev, side) && s.turn === side && !hasRealMove(Object.assign({}, s, { extra: null }), side)) finish(s, opponent(side), 'stuck');
+      // Combat rules (coord): once the side has acted this turn (a baseline action or any move) it is never stuck: with
+      // no move left the turn passes. An armed extra move is kept while it has a move (its lock, not the baseline's).
+      const armed = () => !!(s.extra[side] && s.extra[side].armed);
+      const coordMid = combatOn(s, side, 'coord') && (((COMBAT_HOOKS.coordActs && COMBAT_HOOKS.coordActs(s, side)) || []).length > 0 || ((s.movedThisTurn && s.movedThisTurn[side]) || []).length > 0);
+      if (endChecks(s, ev, side) || s.turn !== side) return ev;
+      if (coordMid) {
+        if (!hasRealMove(s, side)) {
+          if (armed()) { s.extra[side] = null; ev.lapsed = true; if (refusedGoesOn(s, side, ev)) return ev; }
+          checkEnd(s, ev);
+        }
+        return ev;
+      }
+      if (!hasRealMove(Object.assign({}, s, { extra: null }), side)) finish(s, opponent(side), 'stuck');
       // Between a turn's two moves, an action that leaves the armed extra move nothing its lock allows (a Raise onto
       // the only open square) lets it lapse, and the turn passes, as after a move (applyMove); the trades and Sleight
-      // never offer one that would.
-      else if (s.phase === 'battle' && s.turn === side && s.extra[side] && s.extra[side].armed && !hasRealMove(s, side)) {
+      // never offer one that would. Combat rules: the queue and the baseline's actions left first.
+      else if (s.phase === 'battle' && armed() && !hasRealMove(s, side)) {
         s.extra[side] = null;
         ev.lapsed = true;
-        checkEnd(s, ev);
+        if (!refusedGoesOn(s, side, ev)) checkEnd(s, ev);
       }
       return ev;
     });
+  }
+  /* Combat rules (the queue, coord): after an extra move is refused or lost (Stand down, Stay, Broken Spring, Decline, a
+   * lapse), whether the turn goes on: the next extra move queued by these rules, if it has a move, or under coordinated
+   * turns the baseline's actions left (COMBAT_HOOKS.coordContinues). False in a classic fight (nothing queued, no coord),
+   * where the turn passes as it always has. */
+  function refusedGoesOn(s, side, ev) {
+    if (s.phase !== 'battle' || s.turn !== side || s.seizeHold) return false;
+    if (expArmQueued(s, side, ev)) { if (hasRealMove(s, side)) { ev.free = true; return true; } s.extra[side] = null; }
+    if (COMBAT_HOOKS.coordContinues && combatOn(s, side, 'coord') && COMBAT_HOOKS.coordContinues(s, side)) { ev.free = true; ev.coordNext = true; return true; }
+    return false;
   }
   /* A choice made at placement (an action of kind 'deploy': Scout Report's picks, Turned Eye's switch), checked
    * against what the side's own view offers, as useAction does. Nothing is fired: the choices wait in
@@ -2030,6 +2061,35 @@
     if (ok.length) return ok;
     return gatesLapse(s, p.owner) ? raw : ok;
   }
+  /* Combat rules (swap): whether p could make the plain one-square step onto q's square (beside it) if that square
+   * stood empty: everything that keeps p from moving now holds as it does for a move (resting, held, held down, pinned,
+   * in a Works train, the front included), the step is read with q lifted off the board (shelving, water, the other
+   * side's pieces), and the gates are read on the position as it stands (or give way, as for a move). */
+  function swapStep(s, p, q) {
+    if (!p || !q || !p.alive || !q.alive || p.owner !== q.owner || p.r < 0 || q.r < 0 || Math.abs(p.r - q.r) + Math.abs(p.c - q.c) !== 1) return false;
+    const tr = trainOf(s, p.owner);
+    if (tr && (tr.ids.indexOf(p.id) >= 0 || tr.ids.indexOf(q.id) >= 0)) return false;
+    if (s.phase === 'battle') {
+      // Resting or held now: rawMoves' own test, read with q where it stands (lifting q could make it look free).
+      const m = pieceMods(s, p);
+      const other = x => x !== p && x.owner === p.owner && x.alive && INFO[x.type] && (INFO[x.type].mover || x.moveOnce > 0);
+      if (rests(m, p) && s.turnCount % 2 === 0 && s.pieces.some(x => other(x) && !rests(m, x) && !heldNow(s, x) && rawMoves(s, x).length)) return false;
+      if (heldNow(s, p) && s.pieces.some(x => other(x) && !heldNow(s, x) && rawMoves(s, x).length)) return false;
+    }
+    const lifted = Object.assign({}, s, { pieces: s.pieces.map(x => (x === q ? Object.assign({}, x, { r: -1, c: -1 }) : x)) });
+    const mv = rawMoves(lifted, p).find(x => x.r === q.r && x.c === q.c && !x.attack && !x.tunnel && !x.burrow && !x.diagonal && !x.pile && !x.layTrap && !x.vault && !x.drown);
+    if (!mv) return false;
+    return !gated(s, p.owner) || gateOk(s, p, mv) || gatesLapse(s, p.owner);
+  }
+  /* Combat rules (swap): whether a face p wears comes off on this quiet step, as applyMove has it: a face of a kind that
+   * never moves, or one the gates would have held (gateFacts' gateBreaks), unless the side's faces hold (masksHold). */
+  function stepFaceBreaks(s, p, move) {
+    if (!p || !p.mask) return false;
+    const m = (s.mods && s.mods[p.owner]) || MOD_DEFAULTS;
+    if (m.masksHold) return false;
+    if (!INFO[p.mask] || !INFO[p.mask].mover) return true;
+    return gated(s, p.owner) && !gatesLapse(s, p.owner) && !gateOk(s, p, move, p.mask);
+  }
   /* The moves a piece could make with no gate. */
   function rawMoves(s, p) {
     const out = [];
@@ -2227,7 +2287,11 @@
     const raw = [];
     for (const p of s.pieces) if (p.owner === side && p.alive) for (const mv of rawOf(p)) { raw.push(mv); if (gateOk(s, p, mv)) out.push(mv); }
     const ex = s.extra && s.extra[side];
-    return withPass(s, side, out.length || (ex && ex.armed) ? out : raw);
+    if (out.length || (ex && ex.armed)) return withPass(s, side, out);
+    // Combat rules (coord): the gates give way only as movesFor0 has them do (gatesLapse, on the unfiltered moves): when
+    // the gates alone leave the side no move. A second action the baseline and the gates together leave no move for is
+    // simply not there (the turn passes), so legalMoves and applyMove agree, and a give-way's facts stay true.
+    return withPass(s, side, cf ? (gatesLapse(s, side) ? raw : out) : raw);
   }
 
   /* Base combat by type: 'capture' | 'attacker' | 'defender' | 'both'. */
@@ -2797,6 +2861,16 @@
       const ev = { side: s.turn, pass: true, fired: [], reveals: [], notes: [], turnCount: s.turnCount };
       return withEvent(s, ev, () => {
         notePins(s, ev, s.turn);
+        // Combat rules (coord): a pass after the side has acted this turn (a baseline action or any move) ends the turn
+        // as End turn does; it is no turn without a move, so it does not count toward two passes in a row.
+        const me = s.turn;
+        if (combatOn(s, me, 'coord') && (((COMBAT_HOOKS.coordActs && COMBAT_HOOKS.coordActs(s, me)) || []).length > 0 || ((s.movedThisTurn && s.movedThisTurn[me]) || []).length > 0)) {
+          s.extra[me] = null;
+          if (s.memo && s.memo[me]) delete s.memo[me].xQueue;
+          ev.endTurn = true;
+          checkEnd(s, ev);
+          return ev;
+        }
         s.passStreak = (s.passStreak || 0) + 1;
         if (s.passStreak >= 2) scoreStalemate(s, ev);
         else checkEnd(s, ev);
@@ -3130,6 +3204,8 @@
     s.turn = them;
     s.extra[me] = null;
     s.movedThisTurn = { player: [], enemy: [] };
+    // Combat rules: a turn's baseline record and queue live only during that turn (both views hold s.memo).
+    if (s.memo && s.memo[me]) { delete s.memo[me].coord; delete s.memo[me].xQueue; }
     if (me === 'enemy') s.turnCount++;
     if (!hasRealMove(s, them)) return finish(s, me, 'stuck');
   }
@@ -3403,8 +3479,20 @@
       for (const id in u) if (sd === side || (id !== 'rite' && !(RULES[id] && RULES[id].seen === 'owner'))) uses[sd][id] = u[id];
     }
     const copyExtra = x => (x ? Object.assign({}, x, x.lock && typeof x.lock === 'object' ? { lock: JSON.parse(JSON.stringify(x.lock)) } : {}) : null);
+    // An unreadable side (the Asylum) shows the other side no movement: no id of a piece of its that moved or acted this
+    // turn (who moved, an extra move's lock, the baseline record and queue of the combat rules), only how many and of
+    // what kind. Its own view keeps every id (its legal moves read them).
+    const blindTo = sd => sd !== side && !!(s.mods && s.mods[sd] && s.mods[sd].unreadable);
+    const blindLock = x => (x && x.lock && typeof x.lock === 'object' ? Object.assign({}, x, { lock: {} }) : x);
+    const blindMemo = m => {
+      if (m.coord && Array.isArray(m.coord.acts)) m.coord.acts = m.coord.acts.map(a => ({ ids: [], tactical: !!a.tactical }));
+      if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.map(x => { const y = blindLock(Object.assign({}, x)); delete y.by; return y; });
+      if (m.exploitReady) delete m.exploitReady.by;
+      return m;
+    };
     // Fleet's run again is the holder's own (docs/STACKING.md 8.3): the other side is not shown that it is armed.
-    const extraFor = sd => { const x = s.extra && s.extra[sd]; return sd !== side && x && (x.src === 'fleet' || x.ownerOnly) ? null : copyExtra(x); };
+    const extraFor = sd => { const x = s.extra && s.extra[sd]; return sd !== side && x && (x.src === 'fleet' || x.ownerOnly) ? null : blindTo(sd) ? blindLock(copyExtra(x)) : copyExtra(x); };
+    const movedFor = sd => { const l = ((s.movedThisTurn && s.movedThisTurn[sd]) || []); return blindTo(sd) ? l.map(() => '?') : l.slice(); };
     // A dead piece's killer is named only while that killer stands known to this side.
     const killerKnown = p => { const k = p.killerId && byId(s, p.killerId); return !!k && (k.owner === side || k.revealed); };
     return {
@@ -3435,9 +3523,9 @@
       ...(s.volumeMoves && side === 'player' ? { volumeMoves: { player: s.volumeMoves.player || 0 } } : {}),
       // The extra-move state (Forward! and its kind) and who has moved this turn: both sides watched it.
       extra: { player: extraFor('player'), enemy: extraFor('enemy') },
-      movedThisTurn: { player: ((s.movedThisTurn && s.movedThisTurn.player) || []).slice(), enemy: ((s.movedThisTurn && s.movedThisTurn.enemy) || []).slice() },
+      movedThisTurn: { player: movedFor('player'), enemy: movedFor('enemy') },
       // What the rules keep between events (Vengeance's avengers) and how many turns each side has played: public.
-      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) delete m.secondMuster; return [sd, m]; })),
+      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) delete m.secondMuster; return [sd, blindTo(sd) ? blindMemo(m) : m]; })),
       moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
       pools: (s.pools || []).map(p => ({ r: p.r, c: p.c, owner: p.owner, pieceId: p.pieceId || null, fresh: !!p.fresh })),
       burrow: (s.burrow || []).map(p => p.slice()),
@@ -3521,6 +3609,6 @@
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
-    COMBAT_HOOKS, combatOn, supported, forwardRow, forwardSquare, FORWARD_MAX,
+    COMBAT_HOOKS, combatOn, supported, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,
   };
 });
