@@ -294,7 +294,6 @@
   const deduceMode = () => mad() ? 'off' : settings.deduce;
   // How long the game's motion takes, as a share of full (0: none, the result at once).
   const animK = () => reduced || settings.anim === 'off' ? 0 : settings.anim === 'quick' ? 0.5 : 1;
-  const slideTime = (side, distance) => (135 + Math.min(distance, 7) * 22 + (side === 'enemy' ? 40 : 0)) * animK();
 
   function playerBelief() {
     const g = game();
@@ -1378,15 +1377,6 @@
 
   /* Search on a worker. Keep the sliced job for environments that block workers. */
   const THINK = { slice: 10, show: 400, guard: 1600, workerTimeout: 10000 };
-  /* The sliced job's next slice (the page opened from a file has no worker). A message to itself, not setTimeout(0):
-   * a chain of timers is held to 4 ms each after the fifth, a quarter or more of a 10 ms slice; a message is not, and the
-   * page still paints and takes input between slices (docs/COMBAT_LAB.md, "Presentation audit (main game)"). */
-  const nextSlice = (() => {
-    if (typeof MessageChannel === 'undefined') return f => setTimeout(f, 0);
-    const ch = new MessageChannel(), queue = [];
-    ch.port1.onmessage = () => { const f = queue.shift(); if (f) f(); };
-    return f => { queue.push(f); ch.port2.postMessage(0); };
-  })();
   let enemyWorker = null, pendingThought = null, workerFailed = false;
   function stopEnemyWorker() {
     if (!pendingThought) return;
@@ -1469,7 +1459,7 @@
         if (!T.done) T.step(THINK.slice);
       } catch (e) { console.error(e); return finish(null); }
       if (T.done) finish(T);
-      else nextSlice(slice);
+      else setTimeout(slice, 0);
     }
     async function finish(thought) {
       clearTimeout(hint);
@@ -1799,7 +1789,7 @@
     if (pres.k && !scened && mover?.alive && mover.r === ev.to[0] && mover.c === ev.to[1]) {
       const dr = ev.from[0] - mover.r, dc = ev.from[1] - mover.c;
       // Presentation pace: a slide is a quiet move's length (60-100 ms at full speed), whatever the event's tier.
-      const duration = Math.round((pres.slide || slideTime(mover.owner, Math.abs(dr) + Math.abs(dc))) * pres.k);
+      const duration = Math.round((pres.slide || PACE.quietMax) * pres.k);
       ui.slide = { id: mover.id, r: mover.r, c: mover.c, dr, dc, duration, start: null };
       ui.arrive = null;
       paceMark('slide', { side: mover.owner, ms: duration });
@@ -2089,7 +2079,9 @@
    * A click or a key skips to the end. The pieces and
    * the words that outlive the board's redraw fly in a fixed layer over the page (#fx). Returns a promise of
    * { ids } (the pieces it showed), or null where it can't play (reduced motion, no board, a piece not drawn). */
-  const SCENE = { skip: false, k: 1, anims: new Set(), waits: new Set() };
+  // deadline (Presentation pace): when the scene's tier time is up. A step that would run past it is cut to end there,
+  // and the steps after it are drawn at once, so a slow frame rate never stretches a clash beyond its time.
+  const SCENE = { skip: false, k: 1, deadline: Infinity, anims: new Set(), waits: new Set() };
   function skipScene() {
     if (!ui.scene || SCENE.skip) return;
     SCENE.skip = true;
@@ -2097,12 +2089,15 @@
     for (const w of SCENE.waits) w();
     SCENE.waits.clear();
   }
-  const sWait = ms => SCENE.skip ? Promise.resolve() : new Promise(res => {
+  const sceneLeft = () => SCENE.deadline - performance.now();
+  const sWait = ms => SCENE.skip || sceneLeft() <= 0 ? Promise.resolve() : new Promise(res => {
     const done = () => { clearTimeout(t); SCENE.waits.delete(done); res(); };
-    const t = setTimeout(done, ms * SCENE.k); SCENE.waits.add(done);
+    const t = setTimeout(done, Math.min(ms * SCENE.k, sceneLeft())); SCENE.waits.add(done);
   });
   function sAnim(el, kf, ms, ease) {
-    const a = el.animate(kf, { duration: ms * SCENE.k, easing: ease || 'linear', fill: 'forwards' });
+    const left = sceneLeft();
+    const a = el.animate(kf, { duration: Math.max(0, Math.min(ms * SCENE.k, left)), easing: ease || 'linear', fill: 'forwards' });
+    if (left <= 0) a.finish();
     SCENE.anims.add(a);
     return a.finished.catch(() => {}).then(() => SCENE.anims.delete(a));
   }
@@ -2178,9 +2173,10 @@
     if (!def || !att) return null;
     // Presentation pace: the scene plays in its tier's time (a master's fall in 500 ms, then a moment before the end card).
     const want = pres ? (pres.tier === 'master' ? PACE.masterScene : pres.ms) : 0;
-    const scale = want ? want / sceneLength(ev, A.classList.contains('carried')) : 1;
+    const scale = want ? want / sceneLength(ev, A.classList.contains('carried')) : 1, t0 = performance.now();
     return (async () => {
       SCENE.skip = false; SCENE.k = k * scale;
+      SCENE.deadline = want ? t0 + want * k : Infinity;
       const done = { ids: [att.id, def.id] };
       const skipped = () => { clashSound(ev); return done; };
       const res = ev.attack.result, s = cd.offsetWidth;

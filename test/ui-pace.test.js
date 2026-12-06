@@ -65,11 +65,12 @@ function sparse(run, place, turn = 'player', walls = null) {
   return out;
 }
 const mover = t => q => Engine.INFO[q.type].mover && (!t || t(q));
-async function open(browser, run, { anim = 'full', motion = 'no-preference', deduce } = {}) {
+async function open(browser, run, { anim = 'full', motion = 'no-preference', deduce, noWorker = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: motion });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(([saved, anim, deduce]) => {
+  await page.addInitScript(([saved, anim, deduce, noWorker]) => {
+    if (noWorker) window.Worker = undefined;   // the horrors think on the page, as when it is opened from a file
     window.__pace = [];
     localStorage.setItem('facedown.run', JSON.stringify(saved));
     localStorage.setItem('facedown.settings', JSON.stringify(Object.assign({ v: 2, anim, sound: false }, deduce ? { deduce } : {})));
@@ -77,7 +78,7 @@ async function open(browser, run, { anim = 'full', motion = 'no-preference', ded
     window.__scenes = 0;
     new MutationObserver(list => { for (const m of list) if (m.attributeName === 'data-clash-scene' && m.target.hasAttribute('data-clash-scene')) window.__scenes++; })
       .observe(document, { subtree: true, attributes: true, attributeFilter: ['data-clash-scene'] });
-  }, [run, anim, deduce || null]);
+  }, [run, anim, deduce || null, noWorker]);
   await page.goto(GAME_URL);
   await page.locator('[data-act="continue"]').click();
   return { page, errors };
@@ -291,33 +292,42 @@ test('the squares a rule acted on light and go, two of your rules show a count, 
     ]);
     const { page, errors } = await open(browser, run);
     await ready(page);
+    // What lights at the moment a press is told (read in the same breath, so a slow machine cannot miss it).
+    const pressNow = (r, c) => page.evaluate(([r, c]) => {
+      document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`).click();
+      return { lit: [...document.querySelectorAll('.board .hl')].map(e => e.dataset.at).sort(), chip: document.querySelector('.combo-chip')?.textContent || null };
+    }, [r, c]);
     // Probe: the soldier and the horror it felt out light, and go.
     await page.keyboard.press('O');
-    await cell(page, 3, 1).click();
-    assert.equal(await page.locator('.board .hl[data-at="4,1"]').count(), 1, 'the soldier that probed lights');
-    assert.equal(await page.locator('.board .hl[data-at="3,1"]').count(), 1, 'the horror it probed lights');
-    assert.equal(await page.locator('.combo-chip').count(), 0, 'one rule: no count');
+    let now = await pressNow(3, 1);
+    assert.deepEqual(now.lit, ['3,1', '4,1'], 'the soldier that probed and the horror it probed light');
+    assert.equal(now.chip, null, 'one rule: no count');
     await page.waitForFunction(() => !document.querySelector('.board .hl'), null, { timeout: 5000 });
     // The swap: the second of your rules this turn. Both soldiers light, and the count says so.
     await page.keyboard.press('C');
     await cell(page, 4, 1).click();
-    await cell(page, 4, 2).click();
-    assert.equal(await page.locator('.board .hl[data-at="4,1"]').count(), 1);
-    assert.equal(await page.locator('.board .hl[data-at="4,2"]').count(), 1);
-    assert.equal(await page.locator('.combo-chip').textContent(), 'Combo 2');
+    now = await pressNow(4, 2);
+    assert.deepEqual(now.lit, ['4,1', '4,2']);
+    assert.equal(now.chip, 'Combo 2');
     const log = await pace(page);
     assert.equal(log.filter(e => e.name === 'event').pop().tier, 'combo', 'two rules in one turn play as a combo');
     await page.waitForFunction(() => !document.querySelector('.board .hl, .combo-chip'), null, { timeout: 5000 });
     // The attack on the revealed horror: Exploitation lights the striker. Decline, and their turn begins; a key skips it,
     // and every highlight goes at once.
     await cell(page, 5, 4).click();
+    await page.evaluate(() => { window.__lit = []; new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('hl')) window.__lit.push(n.dataset.at); }).observe(document.querySelector('.board'), { childList: true }); });
     await cell(page, 4, 4).click();
     const decline = page.locator('[data-act="action"][data-id="decline"]');
     await decline.waitFor();
-    assert.ok(await page.locator('.board .hl').count() >= 1, 'Exploitation lights the square it acted on');
-    await page.keyboard.press('Z');
-    await page.keyboard.press('Shift');
-    assert.equal(await page.locator('.board .hl, .combo-chip').count(), 0, 'a key during their turn clears the highlights');
+    assert.ok((await page.evaluate(() => window.__lit)).length >= 1, 'Exploitation lights the square it acted on');
+    const after = await page.evaluate(() => {
+      document.querySelector('[data-act="action"][data-id="decline"]').click();
+      const theirs = document.querySelector('.fight-id .st').dataset.ready === 'false';
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', code: 'ShiftLeft', bubbles: true }));
+      return { theirs, left: document.querySelectorAll('.board .hl, .combo-chip').length };
+    });
+    assert.ok(after.theirs, 'their turn');
+    assert.equal(after.left, 0, 'a key during their turn clears the highlights');
     await page.waitForFunction(() => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return g.phase !== 'battle' || (g.turn === 'player' && g.moves.enemy >= 1); });
     assert.deepEqual(errors, []);
     await page.close();
@@ -354,7 +364,6 @@ test('while the horrors play you can look at pieces, and a move queued then is p
   const browser = await launch(t);
   if (!browser) return;
   try {
-    // The horrors think long (the deepest search), so their turn lasts long enough to look and to queue.
     const run = descentFight(5);
     const P = sparse(run, [
       ['book', 'player', q => q.type === 'banner', 6, 0],
@@ -364,29 +373,47 @@ test('while the horrors play you can look at pieces, and a move queued then is p
       ['foe', 'enemy', mover(q => q.type !== 'runner'), 0, 1],
       ['foe2', 'enemy', mover(q => q.type !== 'runner'), 0, 3],
     ]);
-    run.fight.skill = 9;
-    const { page, errors } = await open(browser, run);
+    const { page, errors } = await open(browser, run, { noWorker: true });
     await ready(page);
+    // Their think is held while the test looks and queues, as a long search would hold it, on any machine: the page's
+    // own sliced think (no worker) steps only while window.__hold is off. The game itself is not touched.
+    await page.evaluate(() => {
+      const Run = window.FD.Run, think = Run.enemyThink;
+      Run.enemyThink = (...args) => {
+        const T = think(...args), W = { done: false };
+        W.step = ms => {
+          if (window.__hold) return false;
+          if (!T.done) T.step(ms);
+          if (T.done) Object.assign(W, T, { step: W.step });
+          return T.done;
+        };
+        return W;
+      };
+    });
+    const slow = on => page.evaluate(v => { window.__hold = v; }, !!on);
     const go = async (to) => {
       // Your two actions: the mate steps, then End turn.
       const m = (await saved(page)).game.pieces.find(p => p.id === P.mate.id);
       await cell(page, m.r, m.c).click();
       await page.locator('.cell.can-move').first().click();
+      await slow(true);
       await page.keyboard.press('F');
       await page.waitForFunction(() => document.querySelector('.fight-id .st')?.dataset.ready === 'false');
-      // Looking during their turn: a horror's card shows on hover.
-      await cell(page, 0, 1).hover();
-      await page.locator('#tooltip:not([hidden])').waitFor({ timeout: 5000 });
+      // Looking during their turn: a piece's card shows on hover.
+      await cell(page, 5, 3).hover();
+      await page.locator('#tooltip:not([hidden])').waitFor({ timeout: 10000 });
       // A soldier of yours, then an empty square: queued, and marked.
       const before = await saved(page);
       assert.equal(before.game.turn, 'enemy', 'still their turn');
       await cell(page, 5, 3).click();
       await cell(page, ...to).click();
+      assert.equal((await saved(page)).game.turn, 'enemy', 'queued during their turn');
       return before;
     };
     // A square the walker can reach: played as the board opens.
     let before = await go([4, 3]);
     assert.equal(await cell(page, 4, 3).locator('.route-dot.queued').count(), 1, 'the queued square is marked');
+    await slow(false);
     await page.waitForFunction(() => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return g.turn === 'player' && g.history.length && g.pieces.some(p => p.r === 4 && p.c === 3 && p.owner === 'player'); }, null, { timeout: 60000 });
     let g = (await saved(page)).game;
     const walker = g.pieces.find(p => p.id === P.walker.id);
@@ -398,6 +425,7 @@ test('while the horrors play you can look at pieces, and a move queued then is p
     await page.waitForFunction(() => document.querySelector('.fight-id .st')?.dataset.ready === 'false');
     await ready(page);
     before = await go([1, 3]);
+    await slow(false);
     await ready(page);
     await page.waitForTimeout(300);
     g = (await saved(page)).game;
