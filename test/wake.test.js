@@ -247,15 +247,18 @@ test('wake: the firing has a report sentence, and the bot records waking', () =>
   assert.equal(C.RULE_ICON.wake, 'i_wake');
   assert.ok(C.RULE_TIPS.wake);
   // Seeds are searched for a fight in which it wakes (the Volume library, docs/AI.md 3.5, lays fights out anew; the
-  // check is that waking is recorded, not how often).
-  let woke = 0, fights = 0;
-  for (let seed = 1; seed <= 12 && !woke; seed++) {
-    const f = Sim.playFloorFight(seed, 0, 'naive', { boss: 'follower' }, 'boss');
-    fights++;
-    assert.equal(f.hasWake, true);
-    if (f.woke) { woke++; assert.ok(f.turnWoke >= 1); assert.equal(f.twists.woke, 1); }
+  // check is that waking is recorded, not how often). The classic rules (combat {}) over seeds 1 to 12, as written; the
+  // combat rules (the game's), whose fights are often decided before half an army falls, over seeds 1 to 40.
+  for (const [label, combat, most] of [['the classic rules', {}, 12], ['the combat rules', null, 40]]) {
+    let woke = 0, fights = 0;
+    for (let seed = 1; seed <= most && !woke; seed++) {
+      const f = Sim.playFloorFight(seed, 0, 'naive', Object.assign({ boss: 'follower' }, combat ? { combat } : {}), 'boss');
+      fights++;
+      assert.equal(f.hasWake, true);
+      if (f.woke) { woke++; assert.ok(f.turnWoke >= 1 && f.turnWoke <= f.turns); assert.equal(f.twists.woke, 1); }
+    }
+    assert.ok(woke >= 1, `${label}: a master woke in one of ${fights} fights`);
   }
-  assert.ok(woke >= 1, `a master woke in one of ${fights} fights`);
 });
 
 /* ---------- Review fixes ---------- */
