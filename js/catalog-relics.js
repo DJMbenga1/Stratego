@@ -141,6 +141,14 @@
     catalog('parliamentFools', 'parliament_fools', 'The Parliament of Fools', 'For every three rank 1 and 2 movers you field, they take a common ability you choose, for the fight.', 'H');
     catalog('doorThatCloses', 'door_closes', 'The Door That Closes', 'Every mover you field takes one more ability for the fight; no reserve or reinforcement enters.', 'H');
     catalog('contractOfSilence', 'contract_silence', 'The Contract of Silence', 'The horrors learn nothing from your movement, and you take no look.', 'H');
+    // Batch H2: the fallen that rise, the reserve given up, the copy, the champion and the relic in the flesh.
+    catalog('emptyUniform', 'empty_uniform', 'The Empty Uniform', 'The first soldier of yours beaten by exactly one rank in each fight comes back on your back row, shown.', 'H2');
+    catalog('cursedExchange', 'cursed_exchange', 'The Cursed Exchange', 'Give up a reserve soldier of equal or higher rank for good to raise a fallen soldier, once in each fight.', 'H2');
+    catalog('laughingSaint', 'laughing_saint', 'The Laughing Saint', 'Once in the descent, a loss that would take your last sanity takes the soldier you offered instead, and gives 5.', 'H2');
+    catalog('mirrorBattalion', 'mirror_battalion', 'The Mirror Battalion', 'Choose a soldier as you arrange: a copy of it joins the fight.', 'H2');
+    catalog('companyOfOne', 'company_of_one', 'The Company of One', 'Choose a champion as you arrange: it holds an ability from every mover left in reserve, for the fight.', 'H2');
+    catalog('twoDeaths', 'two_deaths', 'The Two Deaths', 'Each soldier of yours comes back after its first death in each fight, where there is room.', 'H2');
+    catalog('reliquaryFlesh', 'reliquary_flesh', 'The Reliquary of Flesh', 'Lay a rank relic on one soldier as you arrange: twice as strong for it, nothing for the rest.', 'H2');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1294,7 +1302,7 @@
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
-          if (!p || p.owner !== side || !isMover(p) || s.phase !== 'battle') return;
+          if (!p || p.owner !== side || !isMover(p) || p.temp || s.phase !== 'battle') return;
           const was = (memoOf(s, side).bloodTithe || { ids: [] }).ids;
           if (was.indexOf(p.id) >= 0) return;
           const ids = was.concat([p.id]);
@@ -1347,6 +1355,169 @@
       apply(s, side, q) { s.memo[side].parliament = Object.assign({}, s.memo[side].parliament, { pick: q }); return true; },
     });
     Engine.PRIVATE_MEMO.push('parliament', 'lent', 'bloodTithe', 'titheOwed', 'lanternInquiry', 'lanternOwed');
+
+    /* ---------- Batch H2: the fallen that rise ----------
+     * A permanent soldier is one with a unit (a roster soldier); a copy (the Mirror Battalion's, p.temp) or a piece with no
+     * unit never rises by these. Each rises by its own id (js/engine.js enter), so the Door That Closes never shuts it. */
+    const permanent = p => !!(p && p.unit && !p.temp && isMover(p));
+    const backFree = (s, side) => Engine.entryFree(s, side).filter(q => q.r === Engine.backRow(s, side));
+    // The Empty Uniform: the first of yours a copy in each fight beaten by exactly one rank (an ordinary defeat, the
+    // ranks deciding it) comes back shown on an empty square of your back row, its abilities kept. With no square, it is
+    // owed until your next turn ends (memo.uniformOwed, yours alone) and comes back when a square is free.
+    function uniformBack(s, side, fx, id) {
+      const sq = backFree(s, side)[0];
+      if (!sq) return null;
+      fx.enter(side, id, { at: [sq.r, sq.c], revealed: true });
+      return { ids: [id], data: { kind: 'back' } };
+    }
+    defineRule({
+      id: 'emptyUniform', seen: 'all',
+      on: {
+        // The clash is read before its fallen are taken off: the soldier beaten by one rank is marked, and comes back
+        // as it falls (a draw-back or a rescue leaves it standing, and the mark lapses with the clash).
+        attackResolved(s, ctx, side, fx) {
+          const c = clashOf(ctx, side);
+          const mark = lostBy(c, 1) && ctx.result !== 'withdrew' && permanent(c.me) && (memoOf(s, side).emptyUniform || 0) < n(s, side, 'emptyUniform');
+          fx.memo(side, 'uniformMark', mark ? c.me.id : null);
+        },
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, m = memoOf(s, side);
+          if (!p || p.owner !== side || !m.uniformMark || m.uniformMark !== p.id) return;
+          fx.memo(side, 'uniformMark', null);
+          fx.memo(side, 'emptyUniform', (m.emptyUniform || 0) + 1);
+          const back = uniformBack(s, side, fx, p.id);
+          if (back) return back;
+          fx.memo(side, 'uniformOwed', (m.uniformOwed || []).concat([{ id: p.id, until: s.turnCount + 1 }]));
+          return { ids: [p.id], data: { kind: 'owed' }, seen: 'owner' };
+        },
+        afterMove: (s, ctx, side, fx) => uniformLater(s, ctx, side, fx, false),
+        turnEnd: (s, ctx, side, fx) => uniformLater(s, ctx, side, fx, true),
+      },
+    });
+    function uniformLater(s, ctx, side, fx, ending) {
+      const owed = memoOf(s, side).uniformOwed;
+      if (!owed || !owed.length || ctx.side !== side || s.phase !== 'battle') return;
+      const left = [], ids = [];
+      let room = backFree(s, side);
+      for (const o of owed) {
+        const p = byId(s, o.id);
+        if (!p || p.alive) continue;
+        if (room.length) { const sq = room.shift(); fx.enter(side, o.id, { at: [sq.r, sq.c], revealed: true }); ids.push(o.id); }
+        else if (!(ending && s.turnCount >= o.until)) left.push(o);
+      }
+      fx.memo(side, 'uniformOwed', left.length ? left : null);
+      if (ids.length) return { ids, data: { kind: 'back' } };
+    }
+    // The Two Deaths: each permanent soldier of yours comes back (shown, on your rows, the back row first) after its first
+    // death in each fight, a death a copy, where there is room; a later death is a death.
+    defineRule({
+      id: 'twoDeaths', seen: 'all', each: 'piece',
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.piece;
+        if (!permanent(p) || p.owner !== side || s.phase !== 'battle') return;
+        const deaths = memoOf(s, side).twoDeaths || {}, was = deaths[p.id] || 0;
+        if (was >= n(s, side, 'twoDeaths')) return;
+        fx.memo(side, 'twoDeaths', Object.assign({}, deaths, { [p.id]: was + 1 }));
+        if (!Engine.entryFree(s, side).length) return;
+        fx.enter(side, p.id, { revealed: true });
+        return { ids: [p.id], data: { kind: 'back' } };
+      } },
+    });
+    /* The Cursed Exchange (key F): once in each fight a copy, give up a soldier of your reserve (the roster's movers not
+     * fielded: memo.exchange.roster, yours alone, set by the run) of equal or higher printed rank, for good, and a fallen
+     * soldier of yours rises shown on your rows. The run takes the reserve soldier off the roster (js/run.js useAction);
+     * the interface asks you to confirm first. Target { at: the fallen piece, give: the reserve unit }. */
+    const exchangeRoster = (v, side) => (v.memo && v.memo[side] && v.memo[side].exchange && v.memo[side].exchange.roster) || [];
+    Engine.defineAction({
+      id: 'cursedExchange', key: 'F', kind: 'free', uses: m => m.cursedExchange || 0,
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && (v.uses[side].cursedExchange || 0) > 0 && exchangeRoster(v, side).length > 0 && Engine.entryFree(v, side).length > 0,
+      targets(v, side) {
+        const out = [], roster = exchangeRoster(v, side);
+        for (const p of v.pieces.filter(q => q.owner === side && !q.alive && q.unit && !q.temp && isMover(q)))
+          for (const u of roster) if (INFO[u.type].rank >= INFO[p.type].rank) out.push({ at: p.id, give: u.unit });
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const m = s.memo[side].exchange;
+        fx.enter(side, t.at, { revealed: true });
+        fx.spend(side, 'cursedExchange');
+        fx.memo(side, 'exchange', Object.assign({}, m, { roster: m.roster.filter(u => u.unit !== t.give), given: (m.given || []).concat([t.give]) }));
+        return { rule: 'cursedExchange', ids: [t.at], data: { kind: 'exchange' } };
+      },
+    });
+    defineRule({ id: 'cursedExchange', seen: 'all' });
+
+    /* ---------- Batch H2: chosen as you arrange ----------
+     * The Mirror Battalion (key Y) and the Company of One (key I): a soldier of yours chosen as you arrange, one a copy
+     * (memo.mirrorBattalion / memo.companyOfOne: { ids }, yours alone). The run makes the copy and lends the champion's
+     * abilities as the fight starts (js/run.js lendAbilities). The Reliquary of Flesh (key Z): a rank relic you hold laid
+     * on the selected soldier, one pair a copy, each relic once (memo.reliquary: { pairs: [{ at, key }], on }, yours
+     * alone); from the fight's start that relic counts twice for the soldier and not at all for the rest. */
+    function chooser(id, key, pick) {
+      const chosen = (v, side) => (v.memo && v.memo[side] && v.memo[side][id] && v.memo[side][id].ids) || [];
+      Engine.defineAction({
+        id, key, kind: 'deploy', held: m => !!m[id],
+        canUse: (v, side) => v.phase === 'deploy' && !!v.mods[side][id],
+        targets: (v, side) => v.pieces.filter(q => q.owner === side && q.alive && pick(q)).map(q => q.id),
+        apply(s, side, pid) {
+          const was = chosen(s, side), k = copies(s.mods[side], id);
+          s.memo[side][id] = { ids: was.indexOf(pid) >= 0 ? was.filter(x => x !== pid) : was.concat([pid]).slice(-k) };
+          return true;
+        },
+      });
+      return chosen;
+    }
+    Engine.mirrorChosen = chooser('mirrorBattalion', 'Y', q => isMover(q) && !q.temp);
+    Engine.championsOf = chooser('companyOfOne', 'I', q => isMover(q) && !q.temp);
+    // The relics a reliquary may hold: the catalog's rank relics (a growth rule read from the side's count), held.
+    const RELIQUARY_KEYS = ['invertedCrown', 'pendulum', 'brokenHierarchy', 'blindGeneral', 'glassCoffin', 'bloodiedCrown', 'crownOfDelirium',
+      'lastManStanding', 'coloursOldRegiment', 'ratKingsCrown', 'theWitness', 'emptyCatalogue', 'emptyBarracks'];
+    Engine.RELIQUARY_KEYS = RELIQUARY_KEYS;
+    const reliquaryOf = (v, side) => (v.memo && v.memo[side] && v.memo[side].reliquary) || { pairs: [] };
+    Engine.reliquaryOf = reliquaryOf;
+    Engine.reliquaryHeld = (v, side) => RELIQUARY_KEYS.filter(k => (v.mods[side][k] || 0) > 0);
+    Engine.defineAction({
+      id: 'reliquaryFlesh', key: 'Z', kind: 'deploy', held: m => !!m.reliquaryFlesh,
+      canUse: (v, side) => v.phase === 'deploy' && !!v.mods[side].reliquaryFlesh && Engine.reliquaryHeld(v, side).length > 0,
+      // { at, key }: key null takes the relic off that soldier.
+      targets(v, side) {
+        const out = [], keys = Engine.reliquaryHeld(v, side);
+        for (const q of v.pieces.filter(x => x.owner === side && x.alive && isMover(x))) { for (const key of keys) out.push({ at: q.id, key }); out.push({ at: q.id, key: null }); }
+        return out;
+      },
+      apply(s, side, t) {
+        const k = copies(s.mods[side], 'reliquaryFlesh');
+        let pairs = reliquaryOf(s, side).pairs.filter(x => x.at !== t.at && x.key !== t.key);
+        if (t.key) pairs = pairs.concat([{ at: t.at, key: t.key }]).slice(-k);
+        s.memo[side].reliquary = { pairs, on: false };
+        return true;
+      },
+    });
+    defineRule({
+      id: 'reliquaryFlesh', seen: 'owner',
+      on: { fightStart(s, ctx, side, fx) {
+        const pairs = reliquaryOf(s, side).pairs.filter(x => { const q = byId(s, x.at); return q && q.alive && (s.mods[side][x.key] || 0) > 0; });
+        if (!pairs.length) return;
+        fx.memo(side, 'reliquary', { pairs, on: true });
+        return { ids: pairs.map(x => x.at), data: { kind: 'laid', keys: pairs.map(x => x.key) } };
+      } },
+    });
+    // The side's mods for one piece under a reliquary, cached by the side's mods and the pairs: the laid relic's count
+    // doubled for its soldier, nothing for the rest.
+    const RQ_CACHE = new WeakMap();
+    Engine.PIECE_MODS.hook = (s, p, m, rq) => {
+      if (!rq.pairs || !rq.pairs.length) return m;
+      let c = RQ_CACHE.get(m);
+      if (!c || c.pairs !== JSON.stringify(rq.pairs)) RQ_CACHE.set(m, c = { pairs: JSON.stringify(rq.pairs), by: {} });
+      const key = rq.pairs.some(x => x.at === p.id) ? p.id : '';
+      if (!c.by[key]) {
+        const o = Object.assign({}, m);
+        for (const x of rq.pairs) o[x.key] = x.at === p.id ? Math.min(Engine.MANY, 2 * (m[x.key] || 0)) : 0;
+        c.by[key] = o;
+      }
+      return c.by[key];
+    };
+    Engine.PRIVATE_MEMO.push('uniformOwed', 'uniformMark', 'exchange', 'mirrorBattalion', 'companyOfOne', 'reliquary');
 
     const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };

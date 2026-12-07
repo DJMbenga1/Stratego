@@ -243,6 +243,7 @@
     unfinishedDuel: 0,
     // Batch H: charges, temporary abilities, the closed door and the silence.
     bloodTithe: 0, lanternInquiry: 0, parliamentFools: 0, doorThatCloses: 0, contractOfSilence: 0,
+    emptyUniform: 0, twoDeaths: 0, cursedExchange: 0, mirrorBattalion: 0, companyOfOne: 0, reliquaryFlesh: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -527,9 +528,14 @@
     forget(s, [next.id]);
     return next;
   }
-  /* Fight mods of one piece: its side's. */
+  /* Fight mods of one piece: its side's. A relic laid on one soldier (the Reliquary of Flesh, js/catalog-relics.js:
+   * memo.reliquary, on once the fight starts) reads that relic doubled for the soldier and not at all for the rest
+   * (PIECE_MODS.hook); with no reliquary the side's own mods, as ever. */
+  const PIECE_MODS = { hook: null };
   function pieceMods(s, p) {
-    return (s.mods && p && s.mods[p.owner]) || MOD_DEFAULTS;
+    const m = (s.mods && p && s.mods[p.owner]) || MOD_DEFAULTS;
+    const rq = PIECE_MODS.hook && s.memo && p && s.memo[p.owner] && s.memo[p.owner].reliquary;
+    return rq && rq.on ? PIECE_MODS.hook(s, p, m, rq) : m;
   }
   /* The stone that encloses the board: one square outside each edge, never a corner. */
   function edgeWall(s, r, c) {
@@ -1389,7 +1395,7 @@
     } else {
       const n = s.pieces.filter(q => q.owner === side).length;
       p = { id: spec.id || (side === 'player' ? 'p' : 'e') + 'n' + n, owner: side, type: spec.type, r: sq.r, c: sq.c,
-        unit: spec.unit || null, ...(spec.admitted ? { admitted: spec.admitted } : {}), quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0, withdrawFrom: [] };
+        unit: spec.unit || null, ...(spec.admitted ? { admitted: spec.admitted } : {}), ...(spec.temp ? { temp: true } : {}), quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0, withdrawFrom: [] };
       s.pieces.push(p);
       s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
       // A piece that enters mid-fight counts in the stalemate score from its entry.
@@ -4203,7 +4209,7 @@
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, uncapped, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
-    RULES, RULE_ORDER, EVENTS, ACTIONS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
+    RULES, RULE_ORDER, EVENTS, ACTIONS, PIECE_MODS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     PRIVATE_MEMO, GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,

@@ -38,7 +38,7 @@ catalog's 54 rare concepts would take the rare pool past 100. So:
 | Revised reward economy (no relic for an ordinary win, elites a relic, Antiquary shops, the two rarity tables) | **not built**: every win deals a relic card by `C.RELIC_ODDS` | **not built yet**: the next infrastructure batch (section 5) |
 | Evolutions | one architecture: the Dynamite's two branches on a master's screen | unchanged; the catalog's 16 branches wait for their base relics' revisions |
 | Temporary abilities (Company of One, Assembly of Misfits) | none (a held ability is permanent) | **built, batch H1** (`lendAbilities`) |
-| Explicit permanent sacrifice (Cursed Exchange, Laughing Saint) | none | not built yet |
+| Explicit permanent sacrifice (Cursed Exchange, Laughing Saint) | none | **built, batch H2** (`useAction`'s exchange, `offerToSaint`; the soldier leaves the roster for good, after you confirm) |
 | Several wires (Widow's Web) and the sweep (Guillotine) | one wire, `wireRedraw` under its flag | not built yet |
 
 ## 2. The overlap audit
@@ -52,53 +52,53 @@ exists in the repository except the established Funeral Bell, which is kept.
 
 | Concept | Status | Notes |
 | --- | --- | --- |
-| The Thirteenth Hour | Planned (actions) | a Recon on the first draw-back; apart from Opportunist (another's Strike) and Mercy Ledger (sanity) |
-| Orders Never Delivered | Planned | |
+| The Thirteenth Hour | **Built, batch F** | a Recon on the first draw-back; apart from Opportunist (another's Strike) and Mercy Ledger (sanity) |
+| Orders Never Delivered | **Built, batch D** |  |
 | Twin Graves | **Built, batch A** | |
 | The Stalemate Bell | **Built, batch A** | |
 | A Narrow Defeat | **Built, batch A** | |
-| David's Stone | Planned | positive identification, apart from Final Transmission's comparisons |
-| The Poacher's Glove | Planned (needs a placement pick) | overlap: Creeping, Drop Grate; a chosen trap needs a placement choice like Scout Report's |
-| Pavlov's Bell | Planned | apart from Tripwire, Bell Snare, Warden (comparisons) |
-| The All-Seeing Coin | Planned | needs the identification count (the Red Catalogue's, deduped by piece) |
+| David's Stone | **Built, batch D** | positive identification, apart from Final Transmission's comparisons |
+| The Poacher's Glove | **Built, batch F** | overlap: Creeping, Drop Grate; a chosen trap needs a placement choice like Scout Report's |
+| Pavlov's Bell | **Built, batch D** | apart from Tripwire, Bell Snare, Warden (comparisons) |
+| The All-Seeing Coin | **Built, batch D** | needs the identification count (the Red Catalogue's, deduped by piece) |
 | The Cartographer's Eye | **Built, batch B** | Name: the sappers' **Cartographer** ability; apart from Scout Report |
-| Notes from the Dissection | Planned | identification count |
+| Notes from the Dissection | **Built, batch D** | identification count |
 | The Beggar's Crown | **Built, batch B** | |
 | The Forgotten Regiment | **Built, batch B** | |
-| The Last Recruit | Planned | apart from the Second Muster (the reserve's neighbour) |
+| The Last Recruit | **Built, batch E** | apart from the Second Muster (the reserve's neighbour) |
 | The Borrowed Uniform | **Built, batch B** | apart from the Tide-stained Psalter (sanity) and Deathless Advance (a step) |
-| The Abandoned Face | Planned | apart from Colonel's Face (nearby assassins) |
-| The Empty Sheath | Planned (actions) | |
-| The Nameless Dead | Planned | Name: The Nameless Army; needs the training offer to carry an inherited lesson |
-| The Forbidden Index | Planned | apart from the Exchanged Faces rite (one each) |
-| The Forgotten Face | Planned | apart from Shade, Counterintelligence, Shell Game |
-| Dead Man's Wire | Planned | |
+| The Abandoned Face | **Built, batch E** | apart from Colonel's Face (nearby assassins) |
+| The Empty Sheath | **Built, batch F** |  |
+| The Nameless Dead | **Built, batch G** | Name: The Nameless Army; needs the training offer to carry an inherited lesson |
+| The Forbidden Index | **Built, batch D** | apart from the Exchanged Faces rite (one each) |
+| The Forgotten Face | **Built, batch D** | apart from Shade, Counterintelligence, Shell Game |
+| Dead Man's Wire | **Built, batch F** |  |
 
 ### Universal, uncommon
 
 | Concept | Status | Notes |
 | --- | --- | --- |
 | The Coward's Medal | **Built, batch B** | |
-| The False Retreat | Planned (actions) | |
+| The False Retreat | **Built, batch F** |  |
 | The Martyr's Finger | **Built, batch A** | |
-| The Last Testament | Planned | apart from the Officer's Wager |
+| The Last Testament | **Built, batch G** | apart from the Officer's Wager |
 | Blood Tithe | **Built, batch H1** | faction charges are `s.uses`; "spent" is the fight's starting count less what is left |
 | The Travelling Snare | **Built, batch C** | Overlap: the Watch's Ratchet refit (a step per kill, one trap); this is every trap's, a relic |
-| The Locksmith's Hand | Planned | |
-| The Anatomist's Lens | Planned | |
+| The Locksmith's Hand | **Built, batch F** |  |
+| The Anatomist's Lens | **Built, batch D** |  |
 | The Lantern of Inquiry | **Built, batch H1** | |
-| The Common Man | Planned (actions) | apart from the People's Army (a shared pool) |
+| The Common Man | **Built, batch F** | apart from the People's Army (a shared pool) |
 | The Children's Crusade | **Built, batch B** | apart from the Officer's Wager (every third win over a higher rank) |
-| The Last Among Men | Planned | |
-| The Cracked Mirror | Planned | needs a mutation offer outside the Reading Room |
+| The Last Among Men | **Built, batch E** |  |
+| The Cracked Mirror | **Built, batch G** | needs a mutation offer outside the Reading Room |
 | The Gibbering Idol | **Built, batch H1** | |
-| The Madman's Testament | Planned | |
-| The Unfinished Prayer | Planned | apart from the Unburnt Margin |
-| The Black Communion | Planned (actions) | |
-| The Inheritance Tax | Planned | |
-| The Witness | Planned | Name: the Reading Room's Witness Page |
-| The Price of Knowledge | Planned | |
-| The Philosopher's Error | Planned | |
+| The Madman's Testament | **Built, batch G** |  |
+| The Unfinished Prayer | **Built, batch G** | apart from the Unburnt Margin |
+| The Black Communion | **Built, batch F** |  |
+| The Inheritance Tax | **Built, batch G** |  |
+| The Witness | **Built, batch D** | Name: the Reading Room's Witness Page |
+| The Price of Knowledge | **Built, batch D** |  |
+| The Philosopher's Error | **Built, batch G** |  |
 
 ### Universal, rare and legendary
 
@@ -108,14 +108,14 @@ infrastructure section 1 lists as not built (temporary abilities, permanent sacr
 | Concept | Status | Notes |
 | --- | --- | --- |
 | The Great Leveller | **Built, batch A** | a combat stage (section 3) |
-| Pact of Equals | Planned | Overlap: Seasoned (a veteran's tie draws back) |
-| The Empty Uniform | Planned | apart from Hollow Return and Drowned |
-| The Empty Barracks | Planned | apart from Professional Army (draw-backs) |
+| Pact of Equals | **Built, batch E** | Overlap: Seasoned (a veteran's tie draws back) |
+| The Empty Uniform | **Built, batch H2** | apart from Hollow Return and Drowned |
+| The Empty Barracks | **Built, batch E** | apart from Professional Army (draw-backs) |
 | The Contract of Silence | **Built, batch H1** | never offered to the Asylum (its doctrine already reads as unreadable movement) |
 | The Forbidden Muster | **Built, batch H1** | apart from Human Wave (1s and 2s, a Standing Order) |
-| The Mirror Battalion | Planned | Overlap: the Mourner's Duplicate Leaf (a copy of a defeated horror) |
-| The Bloodied Crown | Planned | Overlap: the Gilded Standard (every mover higher, with a drawback); kept apart by its price |
-| The Crown of Delirium, The Last Page, The Company of One, The Black Testament | first batch, not built yet | the Last Page needs every relic's personal form audited; the Company of One needs temporary abilities |
+| The Mirror Battalion | **Built, batch H2** | Overlap: the Mourner's Duplicate Leaf (a copy of a defeated horror) |
+| The Bloodied Crown | **Built, batch E** | Overlap: the Gilded Standard (every mover higher, with a drawback); kept apart by its price |
+| The Crown of Delirium, The Last Page, The Company of One, The Black Testament | **Built, batch E, G, H2** | the Last Page needs every relic's personal form audited; the Company of One needs temporary abilities |
 
 ### Faction relics
 
@@ -127,11 +127,11 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Gospel of Rebirth | Order | **Built, batch B** | |
 | Spool of Black Wire | Watch | **Built, batch C** | Overlap: the Extended Spool refit (one redraw while its trap stands); this is the relic, two a fight |
 | The Watchman's Reel | Watch | **Built, batch C** | Name: The Watchman's Chalk |
-| The Unbroken Line | Grand Army | Planned | overlap: `steelStep` (Steel's own step); this is a friend's |
-| Colours of the Old Regiment | Grand Army | Planned | Overlap and Name: the Regimental Colours ability |
-| The Order of No Retreat | Grand Army | Planned | Name: the No Retreat ordeal |
+| The Unbroken Line | Grand Army | **Built, batch F** | overlap: `steelStep` (Steel's own step); this is a friend's |
+| Colours of the Old Regiment | Grand Army | **Built, batch E** | Overlap and Name: the Regimental Colours ability |
+| The Order of No Retreat | Grand Army | **Built, batch E** | Name: the No Retreat ordeal |
 | The Surveyor's Journal | Dig | Planned | Overlap: the Excavator ability (a sanity a find) |
-| Surveyor's Compass | Dig | Planned | Name: Surveyor's Chain, Whitlock's Surveyor's Pegs, the Surveyor ability |
+| Surveyor's Compass | Dig | **Built, batch F** | Name: Surveyor's Chain, Whitlock's Surveyor's Pegs, the Surveyor ability |
 | The Black Auction | Burglars | Planned | Overlap: the Black Market (rare, every third relic fenced) |
 | The Salvager's Patent | Works | Planned | Name: the Salvager's Pact |
 | The Breeding Cage, The Endless Litter | Kennel | Planned | Overlap: Den Mother and the Kennel's litters |
@@ -485,6 +485,47 @@ Decisions:
   horrors, every kept look and a look in place of an earned action. What shows of itself (a fight, a rule) still shows,
   and an earned Act may still move or attack.
 
+### Batch H2: what rises, what is copied, what is given up
+
+These raise the fallen, copy a soldier, lend a champion every reserve's ability, lay a relic on one soldier and take a
+soldier for good. A soldier given up (the Cursed Exchange, the Laughing Saint) leaves the roster for good, and you
+confirm it first; nothing else here outlasts the fight. A copy or a risen soldier is **shown**: the horrors know what
+came back, never what it was before. Each choice made as you arrange (keys Y, I and Z) is kept in your own memo, never
+in the horrors' view (`Engine.PRIVATE_MEMO`).
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Empty Uniform (`empty_uniform`) | rare | The first soldier of yours beaten by exactly one rank in each fight comes back, shown and with its abilities, on an empty square of your back row. With none empty, it comes back when one is, until your next turn ends. | The first 2 beaten by one rank in each fight. |
+| The Cursed Exchange (`cursed_exchange`) | rare | Once in each fight (key F), give up a soldier of your reserve of equal or higher rank, for good, and a fallen soldier of yours rises, shown, on your rows. You confirm before it is done. | 2 exchanges in each fight. |
+| The Laughing Saint (`laughing_saint`) | rare | At a rest site, offer it a soldier. Once in the descent, a loss that would leave you no sanity takes that soldier instead, for good, and leaves you 5 sanity. Never a soldier fighting, never your last. | 2 times in the descent. |
+| The Mirror Battalion (`mirror_battalion`) | legendary | As you arrange, choose a soldier (key Y). A copy of it, its rank and abilities, joins the fight on an empty square of your rows, if there is one. The copy learns nothing and is gone after the fight. | 2 soldiers copied. |
+| The Company of One (`company_of_one`) | legendary | As you arrange, choose a champion (key I). For the fight it holds one ability it can hold from every soldier that moves left in your reserve. | 2 champions. |
+| The Two Deaths (`two_deaths`) | legendary | Each soldier of yours comes back, shown, on your rows after its first death in each fight, if there is an empty square. Its second death is a death. | Each comes back after its first 2 deaths. |
+| The Reliquary of Flesh (`reliquary_flesh`) | legendary | As you arrange, lay a rank relic you hold on a soldier (key Z). For the fight it counts twice for that soldier, and not at all for the rest. | 2 relics, each on its own soldier. |
+
+Decisions:
+- **The Empty Uniform** marks the soldier as the clash is settled (`attackResolved`, before the fallen leave the board)
+  and stands it up again once it has fallen (`killed`), so a revenge or a trap after the clash is not counted. With no
+  empty back-row square it is owed until your next turn ends, then lapses.
+- **The Two Deaths and the Empty Uniform** raise a soldier of the roster by its own id, so the Door That Closes never
+  shuts them; neither raises a copy or any piece without a unit (`p.temp`). A Two Deaths' death with no empty square is
+  spent all the same.
+- **The Cursed Exchange** is a counted action, as Breakthrough is (`uses`, one an exchange a copy): the soldier given
+  up is in your reserve (never one fighting), of equal or higher rank than the one raised, and leaves the roster for good
+  as the fight goes on (js/run.js `useAction`). The choice is shown and confirmed before anything is done.
+- **The Laughing Saint** takes its offering at a rest site (the camp's card), never a soldier on the board and never the
+  last soldier you have. It reads every loss of sanity (js/run.js `sanity()`): one that would leave you none leaves you 5
+  and takes the soldier, once a copy in the descent. With no offering, nothing is saved.
+- **The Mirror Battalion's copy** is a temporary piece (`p.temp`, no unit): it holds the soldier's rank and abilities,
+  learns nothing, counts for no relic's development and leaves after the fight. It is placed as the lineup is locked,
+  before the fight begins, so the Door That Closes does not shut it out.
+- **The Company of One** lends its champion, for each mover left in the reserve, one of that soldier's abilities the
+  champion can hold (never a curse), drawn at random: the same lending as the Assembly of Misfits (batch H1), so nothing
+  outlasts the fight.
+- **The Reliquary of Flesh** reads one of the catalog's rank relics you hold (the Inverted Crown, the Pendulum and the
+  rest, `Engine.RELIQUARY_KEYS`) and doubles it for one soldier and stops it for every other (`Engine.PIECE_MODS.hook`,
+  read wherever a rule reads a piece's side mods). With a second copy a second relic goes on its own soldier.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -517,9 +558,13 @@ sold, the Relic Eater's night, and that with none of it held a reward, a recruit
 Lantern's first 7 and nothing for a 6, the Idol's refund and the Well, the Muster's places and price, what is lent and
 that the roster never holds it, the Parliament's motion as you arrange, the Door's shut entries and an open raise, the
 Contract's unread moves and shut looks, and that with the flags off nothing is lent, charged or barred.
+It checks each batch H2 relic too: the Uniform's one rank (not two), its back row and its owed square, the Two Deaths'
+second death, the Exchange's reserve, rank and roster, the Saint's offering and its 5 sanity, the Mirror's copy and its
+leaving, the champion's lent abilities, the Reliquary's doubled and stopped relic, and that the horrors' view holds none
+of the choices.
 
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G and after batch H1: its hashes are of the whole game's JSON, which holds the catalog's mod
+after batch F, after batch G, after batch H1 and after batch H2: its hashes are of the whole game's JSON, which holds the catalog's mod
 defaults (0), fifty-six more of them since batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
@@ -531,6 +576,4 @@ In order (the catalog's section 6):
 1. **The reward economy** under its own flag: ordinary wins without a relic card, elites a relic choice, masters by the
    master table, the Antiquary (five or six relics), the two rarity tables with the hard floor limits, and the
    seeded reward simulations of the catalog's section 11.
-2. Batch H2, the in-fight rares and legendaries that raise, copy and sacrifice: the Empty Uniform, the Cursed Exchange,
-   the Laughing Saint, the Mirror Battalion, the Company of One, the Two Deaths and the Reliquary of Flesh.
-3. The faction relics still planned, then the evolutions.
+2. The faction relics still planned, then the evolutions.

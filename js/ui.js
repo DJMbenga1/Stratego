@@ -5311,6 +5311,22 @@
         const on = trap && ids.indexOf(sel.id) >= 0;
         actions.push(fightAction('poachersGlove', on ? 'Let go' : 'Glove', { icon: 'r_poachers_glove', key: 'P', pressed: !!on, disabled: !trap, why: trap ? '' : 'Select one of your traps to choose it.' }));
       }
+      // The Mirror Battalion (Y) and the Company of One (I): the selected soldier is chosen, or let go.
+      for (const [id, key, on1, off1, icon] of [['mirrorBattalion', 'Y', 'Mirror', 'Unmirror', 'r_mirror_battalion'], ['companyOfOne', 'I', 'Champion', 'Dismiss', 'r_company_of_one']]) {
+        if (!g.mods.player[id]) continue;
+        const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
+        const ok = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover);
+        const ids = (g.memo && g.memo.player && g.memo.player[id] && g.memo.player[id].ids) || [];
+        const on = ok && ids.indexOf(sel.id) >= 0;
+        actions.push(fightAction(id, on ? off1 : on1, { icon, key, pressed: !!on, disabled: !ok, why: ok ? '' : 'Select one of your soldiers to choose it.' }));
+      }
+      // The Reliquary of Flesh (Z): the selected soldier's relic cycles through the rank relics held, then none.
+      if (g.mods.player.reliquaryFlesh && Engine.reliquaryHeld(g, 'player').length) {
+        const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
+        const ok = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover);
+        const pair = ok && Engine.reliquaryOf(g, 'player').pairs.find(x => x.at === sel.id);
+        actions.push(fightAction('reliquary', pair ? C.RULE_NAMES[pair.key] || pair.key : 'Reliquary', { icon: 'r_reliquary_flesh', key: 'Z', pressed: !!pair, disabled: !ok, why: ok ? 'Lay a rank relic on this soldier: twice for it, nothing for the rest.' : 'Select one of your soldiers to lay a relic on it.' }));
+      }
       // The Parliament of Fools (L, js/catalog-relics.js): the motion cycles through its three offers.
       const motion = g.mods.player.parliamentFools && g.memo && g.memo.player && g.memo.player.parliament;
       if (motion && motion.offers.length) {
@@ -5470,6 +5486,17 @@
           const why = run.mode === 'run' ? Run.otherVoiceWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             cost: run.mode === 'run' ? `${Run.OTHER_VOICE} sanity` : '', why: why || 'One more move or attack by any soldier.' }));
+        } else if (A.id === 'cursedExchange') {
+          // The Cursed Exchange (the revised catalog): the pair cycles (Another); the first press asks, the second gives.
+          const ts = myTurn && Engine.canAction(g, 'player', A.id) ? Engine.ACTIONS.cursedExchange.targets(Engine.viewFor(g, 'player'), 'player') : [];
+          const t = ts.find(x => ui.exchangePick && x.at === ui.exchangePick.at && x.give === ui.exchangePick.give) || ts[0];
+          const fallen = t && byId(t.at), giveU = t && run.army.find(u => u.uid === t.give);
+          const asking = !!(t && ui.exchangeAsk);
+          acts.push(fightAction('exchange', asking ? `Give up ${nm('player', giveU ? giveU.type : 'runner')}?` : t ? `Exchange for ${nm('player', fallen.type)}` : 'Exchange', {
+            icon: C.RULE_ICON[A.id], key, active: asking, pressed: asking, disabled: !t, uses: Engine.usesLeft(g, 'player', A.id),
+            why: t ? `Your reserve ${nm('player', giveU ? giveU.type : 'runner')} leaves your roster for good; your fallen ${nm('player', fallen.type)} rises.${asking ? ' Press again to confirm.' : ''}` : 'No fallen soldier a reserve soldier can pay for.',
+          }));
+          if (ts.length > 1) acts.push(fightAction('exchange-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another fallen soldier, or another reserve soldier to give.' }));
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
@@ -6105,6 +6132,7 @@
         ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr(C.RULE_ICON.layLine, '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.trapFittingsFor(run)).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.trapFittingsFor(run)).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
+        ${Run.effects(run).run.laughingSaint > (run.saintUsed || 0) ? (() => { const u = run.saintOffering && run.army.find(x => x.uid === run.saintOffering); return `<article class="box card paper"><span class="art">${spr('r_laughing_saint', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Laughing Saint</h3><p>${u ? `Offered: your ${esc(C.label('player', u.type))}. If a loss would leave you no sanity, it takes this soldier instead and leaves you 5.` : 'Nothing offered. Offer a soldier: if a loss would leave you no sanity, it takes that soldier instead and leaves you 5.'}</p><button type="button" class="btn" data-act="saint-next">${u ? 'Offer another' : 'Offer a soldier'}</button>${u ? '<button type="button" class="btn ghost" data-act="saint-none">Take it back</button>' : ''}</article>`; })() : ''}
         ${Run.effects(run).run.relicEater ? (() => { const full = Run.eatWhy(run, null, null); return `<article class="box card paper"><span class="art">${spr('r_relic_eater', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Relic Eater</h3><p>Feed it a relic you hold: it is gone, and a soldier you choose learns three abilities.</p>${full ? `<p class="full-line">${esc(full)}</p>` : ''}<button type="button" class="btn" data-act="eat-pick" ${full || !Run.eatable(run).length ? 'disabled' : ''}>Choose a relic</button></article>`; })() : ''}
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
@@ -7227,6 +7255,22 @@
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); return paceFree(ev, before); }
         return render();
       }
+      case 'exchange-pick': {
+        const g = game(), ts = Engine.ACTIONS.cursedExchange.targets(Engine.viewFor(g, 'player'), 'player');
+        const i = ts.findIndex(x => ui.exchangePick && x.at === ui.exchangePick.at && x.give === ui.exchangePick.give);
+        ui.exchangePick = ts.length ? ts[(i + 1) % ts.length] : null; ui.exchangeAsk = false;
+        return render();
+      }
+      case 'exchange': {
+        const g = game(), ts = Engine.ACTIONS.cursedExchange.targets(Engine.viewFor(g, 'player'), 'player');
+        const t = ts.find(x => ui.exchangePick && x.at === ui.exchangePick.at && x.give === ui.exchangePick.give) || ts[0];
+        if (!t) return render();
+        if (!ui.exchangeAsk) { ui.exchangeAsk = true; ui.exchangePick = t; return render(); }
+        ui.exchangeAsk = false; ui.exchangePick = null;
+        const before = snapshot(), ev = Run.useAction(run, 'cursedExchange', t);
+        if (ev) { SND.play('select'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
+        return render();
+      }
       case 'raise-pick': {
         const list = Run.raiseChoices(run), cur = Run.raiseTarget(run, ui.raisePick);
         if (list.length) ui.raisePick = list[(Math.max(0, list.findIndex(p => cur && p.id === cur.id)) + 1) % list.length].id;
@@ -7475,6 +7519,15 @@
       case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
       case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('select'); return render(); }
       case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('select'); return render(); }
+      case 'mirrorBattalion': case 'companyOfOne': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', act, sel.id)) SND.play('select'); return render(); }
+      case 'reliquary': {
+        const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
+        if (!sel) return render();
+        const keys = Engine.reliquaryHeld(g, 'player').concat([null]), pair = Engine.reliquaryOf(g, 'player').pairs.find(x => x.at === sel.id);
+        const next = keys[(keys.indexOf(pair ? pair.key : null) + 1) % keys.length];
+        if (Engine.deployAction(g, 'player', 'reliquaryFlesh', { at: sel.id, key: next })) SND.play('select');
+        return render();
+      }
       case 'parliament': { const g = game(), m = g && g.memo && g.memo.player && g.memo.player.parliament; if (m && m.offers.length) { const cur = m.pick || m.offers[0]; Engine.deployAction(g, 'player', 'parliamentFools', m.offers[(m.offers.indexOf(cur) + 1) % m.offers.length]); SND.play('select'); } return render(); }
       case 'poachersGlove': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'poachersGlove', sel.id)) SND.play('select'); return render(); }
       case 'buyoff': {
@@ -7521,6 +7574,12 @@
       case 'camp-rest': { const n = Run.restAmount(run); const t = Run.campRest(run); ui = fresh(); ui.outcome = t; render(); floatSanity(n); return; }
       case 'camp-whelp': { const t = Run.campWhelp(run); ui = fresh(); ui.outcome = t; SND.play('select'); return render(); }
       case 'eat-pick': modal = { kind: 'eat' }; hideTip(); return render();
+      case 'saint-next': {
+        const ok = run.army.filter(u => !Run.saintWhy(run, u.uid)).map(u => u.uid);
+        if (ok.length) Run.offerToSaint(run, ok[(ok.indexOf(run.saintOffering) + 1) % ok.length]);
+        return render();
+      }
+      case 'saint-none': Run.offerToSaint(run, null); return render();
       case 'eat-relic': modal = { kind: 'eat', relic: id }; hideTip(); return render();
       case 'eat': { const relic = modal && modal.relic; modal = null; const t = relic ? Run.campEat(run, relic, id) : null; if (t) { ui.outcome = t; SND.play('select'); } return render(); }
       case 'buy-sanity': { const [w, i] = String(id).split('.'); const t = Run.buy(run, w, +i, undefined, 'sanity'); if (t) { ui.outcome = t; SND.play('coin'); } return renderPicked(t && pickedCard()); }

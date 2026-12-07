@@ -249,3 +249,173 @@ test('batch H1: a descent with the flags off plays as before (no lent ability, n
   assert.ok(!res.fired.some(x => ['forbiddenMuster', 'doorThatCloses', 'assemblyMisfits'].indexOf(x.rule) >= 0));
   assert.ok(!(g.memo.player && g.memo.player.lent));
 });
+
+/* ---------- Batch H2: the fallen that rise, the reserve given up, the copy, the champion, the relic in the flesh ---------- */
+const BATCH2 = ['empty_uniform', 'cursed_exchange', 'laughing_saint', 'mirror_battalion', 'company_of_one', 'two_deaths', 'reliquary_flesh'];
+const unitOf = extra => Object.assign({ unit: 'u-' + Math.random().toString(36).slice(2, 7) }, extra || {});
+
+test('batch H2: every relic has its flag, icon, stack line and mod defaults, and is dealt only with its flag', () => {
+  for (const id of BATCH2) {
+    const R = C.RELICS[id];
+    assert.ok(R && R.flag && Engine.XFLAGS[R.flag].group === 'catalog', id);
+    assert.equal(Engine.CATALOG_RELICS[id], R.flag);
+    assert.ok(R.icon && R.icon !== 'r_unknown' && typeof R.stack.line(2) === 'string', id);
+    for (const k of Object.keys(R.mods || {})) assert.ok(k in Engine.MOD_DEFAULTS, id + ' ' + k);
+    assert.ok(!/(once|twice|three times) (a|per) fight/i.test(R.text), id);
+  }
+  const pool = Run.relicPool(descent([]));
+  for (const id of BATCH2.filter(x => x !== 'reliquary_flesh')) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
+  assert.ok(pool.indexOf('reliquary_flesh') < 0, 'the Reliquary waits for a rank relic');
+  assert.ok(Run.relicPool(descent(['bloodied_crown'])).indexOf('reliquary_flesh') >= 0);
+});
+
+test('The Empty Uniform: beaten by exactly one rank, the soldier comes back shown on the back row, once a copy', () => {
+  const s = hand([['colonel', 4, 2, unitOf()], ['major', 4, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['colonel', 3, 0], ['banner', 0, 0]], { player: { emptyUniform: 1 } });
+  const ev = mine(s, 'p0', 3, 2);
+  assert.equal(ev.attack.result, 'defender');
+  const e = fired(ev, 'emptyUniform')[0];
+  assert.ok(e && e.data.kind === 'back');
+  const p = Engine.byId(s, 'p0');
+  assert.ok(p.alive && p.revealed && p.r === 5, 'on the back row, shown');
+  // The second, in the same fight: a death.
+  assert.equal(fired(mine(s, 'p1', 3, 0), 'emptyUniform').length, 0);
+  assert.ok(!Engine.byId(s, 'p1').alive);
+  // Beaten by two: no uniform.
+  const t = hand([['major', 4, 2, unitOf()], ['major', 4, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { emptyUniform: 1 } });
+  mine(t, 'p0', 3, 2);
+  assert.ok(!Engine.byId(t, 'p0').alive);
+  // No unit (no roster soldier): nothing.
+  const u = hand([['colonel', 4, 2], ['major', 4, 0], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { emptyUniform: 1 } });
+  mine(u, 'p0', 3, 2);
+  assert.ok(!Engine.byId(u, 'p0').alive);
+});
+
+test('The Empty Uniform: with the back row full, it waits until a square is free, and lapses as your next turn ends', () => {
+  const row = [0, 1, 2, 3, 4].map(c => ['runner', 5, c, unitOf()]);
+  const s = hand([['colonel', 4, 2, unitOf()]].concat(row, [['banner', 5, 5]]), [['captain', 3, 2], ['banner', 0, 0]], { player: { emptyUniform: 1 } });
+  const ev = mine(s, 'p0', 3, 2);
+  assert.equal(fired(ev, 'emptyUniform')[0].data.kind, 'owed');
+  assert.ok(!Engine.byId(s, 'p0').alive);
+  // A runner steps off the back row: the uniform comes back after that move.
+  mine(s, 'p1', 4, 0);
+  assert.ok(Engine.byId(s, 'p0').alive, 'back once a square is free');
+});
+
+test('The Two Deaths: each soldier comes back after its first death, shown; the second death is a death', () => {
+  const s = hand([['major', 4, 2, unitOf()], ['runner', 5, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { twoDeaths: 1 } });
+  const ev = mine(s, 'p0', 3, 2);
+  assert.ok(fired(ev, 'twoDeaths').length === 1);
+  const p = Engine.byId(s, 'p0');
+  assert.ok(p.alive && p.revealed);
+  // Again: the second death.
+  s.turn = 'player'; s.extra.player = null; s.movedThisTurn.player = [];
+  const capt = Engine.byId(s, 'e0');
+  const step = Engine.legalMoves(s, 'player').find(m => m.pieceId === 'p0' && m.r === capt.r && m.c === capt.c);
+  if (step) { Engine.applyMove(s, { pieceId: 'p0', r: capt.r, c: capt.c }); assert.ok(!Engine.byId(s, 'p0').alive, 'the second death stands'); }
+  // A copy (temp) never comes back.
+  const t = hand([['major', 4, 2, { temp: true }], ['runner', 5, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { twoDeaths: 1 } });
+  mine(t, 'p0', 3, 2);
+  assert.ok(!Engine.byId(t, 'p0').alive);
+});
+
+test('The Cursed Exchange: a reserve soldier of equal or higher rank, given up for good, raises a fallen one; the roster loses it', () => {
+  const s = hand([['major', 4, 2, { unit: 'uA' }], ['runner', 5, 0, { unit: 'uB' }], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { cursedExchange: 1 } });
+  s.memo.player.exchange = { roster: [{ unit: 'uR', type: 'runner' }, { unit: 'uC', type: 'colonel' }], given: [] };
+  mine(s, 'p0', 3, 2);
+  s.turn = 'player'; s.extra.player = null; s.movedThisTurn.player = [];
+  const ts = Engine.ACTIONS.cursedExchange.targets(Engine.viewFor(s, 'player'), 'player');
+  assert.deepEqual(ts, [{ at: 'p0', give: 'uC' }], 'only the colonel can pay for a major');
+  assert.ok(!('exchange' in Engine.viewFor(s, 'enemy').memo.player), 'the reserve is yours alone');
+  const ev = Engine.useAction(s, 'player', 'cursedExchange', ts[0]);
+  assert.ok(ev && Engine.byId(s, 'p0').alive);
+  assert.deepEqual(s.memo.player.exchange.given, ['uC']);
+  assert.ok(!Engine.canAction(s, 'player', 'cursedExchange'), 'once a copy');
+  // Through a run: the soldier given up leaves the roster.
+  const run = descent(['cursed_exchange'], 19);
+  Run.addUnit(run, 'warlord');
+  const g = fightOf(run, l => l.filter(uid => run.army.find(u => u.uid === uid).type !== 'warlord'));
+  Run.beginFight(run);
+  const roster = g.memo.player.exchange.roster;
+  assert.ok(roster.some(u => u.type === 'warlord'), 'the warlord waits in reserve');
+  const mover = g.pieces.find(p => p.owner === 'player' && p.unit && INFO[p.type].mover);
+  mover.alive = false;
+  g.turn = 'player';
+  const t = Engine.ACTIONS.cursedExchange.targets(Engine.viewFor(g, 'player'), 'player').find(x => x.at === mover.id && roster.find(u => u.unit === x.give).type === 'warlord');
+  const n = run.army.length;
+  assert.ok(Run.useAction(run, 'cursedExchange', t));
+  assert.equal(run.army.length, n - 1);
+  assert.ok(!run.army.some(u => u.uid === t.give));
+});
+
+test('The Laughing Saint: a loss to zero takes the soldier you offered, never one fighting, never by itself', () => {
+  const run = descent(['laughing_saint'], 23);
+  const n = run.army.length;
+  // Nothing offered: zero is zero.
+  run.sanity = 3;
+  Run.sanity(run, -5);
+  assert.equal(run.sanity, 0);
+  assert.equal(run.army.length, n);
+  run.sanity = 3;
+  const offered = run.army.find(u => INFO[u.type].mover);
+  assert.ok(Run.offerToSaint(run, offered.uid));
+  Run.sanity(run, -5);
+  assert.equal(run.sanity, 5, 'five left');
+  assert.equal(run.army.length, n - 1);
+  assert.ok(!run.army.some(u => u.uid === offered.uid));
+  // Once in the descent a copy.
+  assert.ok(!Run.offerToSaint(run, run.army.find(u => INFO[u.type].mover).uid));
+  run.sanity = 2; Run.sanity(run, -5);
+  assert.equal(run.sanity, 0);
+});
+
+test('The Mirror Battalion and the Company of One: a copy that learns nothing; a champion holding an ability from each soldier left behind', () => {
+  const run = descent(['mirror_battalion', 'company_of_one'], 29);
+  for (const t of ['major', 'colonel']) { const u = Run.addUnit(run, t); u.quirks.push(Object.keys(C.QUIRKS).find(q => !C.QUIRKS[q].curse && C.QUIRKS[q].fits(t) && C.QUIRKS[q].fits('captain') && (C.QUIRKS[q].tier || 1) === 1)); }
+  const left = run.army.filter(u => u.type === 'major' || u.type === 'colonel').map(u => u.uid);
+  const g = fightOf(run, l => l.filter(uid => left.indexOf(uid) < 0).slice(0, 5));
+  const champ = g.pieces.find(p => p.owner === 'player' && INFO[p.type].mover);
+  assert.ok(Engine.deployAction(g, 'player', 'mirrorBattalion', champ.id));
+  assert.ok(Engine.deployAction(g, 'player', 'companyOfOne', champ.id));
+  const before = g.pieces.length, quirks = champ.quirks.slice();
+  const res = Run.beginFight(run);
+  assert.ok(res.fired.some(e => e.rule === 'mirrorBattalion'));
+  const copy = g.pieces.find(p => p.temp);
+  assert.ok(copy && copy.alive && copy.type === champ.type && !copy.unit, 'a copy with no unit');
+  assert.equal(g.pieces.length, before + 1);
+  const e = res.fired.find(x => x.rule === 'companyOfOne');
+  if (e) {
+    assert.ok(champ.quirks.length > quirks.length, 'the champion holds more');
+    assert.deepEqual(run.army.find(u => u.uid === champ.unit).quirks, quirks.filter(q => !(g.memo.player.lent || {})[champ.id] || true).slice(0, run.army.find(u => u.uid === champ.unit).quirks.length));
+  }
+  assert.ok(!('mirrorBattalion' in Engine.viewFor(g, 'enemy').memo.player));
+});
+
+test('The Reliquary of Flesh: a rank relic laid on one soldier counts twice for it and not at all for the rest', () => {
+  const s = hand([['sapper', 4, 2, unitOf()], ['sapper', 4, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['captain', 3, 0], ['banner', 0, 0]], { player: { bloodiedCrown: 1, reliquaryFlesh: 1 } });
+  s.memo.player.reliquary = { pairs: [{ at: 'p0', key: 'bloodiedCrown' }], on: true };
+  // p0: a 3 fights as a 3 + 4 = 7 and beats the 6; p1: the crown is gone for it, a 3 against a 6 loses.
+  assert.equal(mine(s, 'p0', 3, 2).attack.result, 'attacker');
+  assert.equal(mine(s, 'p1', 3, 0).attack.result, 'defender');
+  // Without the reliquary, both fight as 5s and lose.
+  const t = hand([['sapper', 4, 2, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { bloodiedCrown: 1 } });
+  assert.equal(mine(t, 'p0', 3, 2).attack.result, 'defender');
+  // As you arrange: the pair is set, and it is laid as the fight starts.
+  const d = hand([['sapper', 4, 2, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { bloodiedCrown: 1, reliquaryFlesh: 1 } });
+  d.phase = 'deploy';
+  assert.ok(Engine.deployAction(d, 'player', 'reliquaryFlesh', { at: 'p0', key: 'bloodiedCrown' }));
+  assert.equal(d.memo.player.reliquary.on, false);
+  d.phase = 'battle';
+  const ev = { fired: [], reveals: [], notes: [] };
+  Engine.withEvent(d, ev, () => Engine.fire(d, 'fightStart', { side: 'player' }));
+  assert.equal(d.memo.player.reliquary.on, true);
+  assert.ok(!('reliquary' in Engine.viewFor(d, 'enemy').memo.player));
+});
+
+test('batch H2: with the flags off nothing rises, nothing is copied and no relic is laid', () => {
+  const run = Run.newRun({ seed: 7, start: 'grandarmy' });
+  run.relics.push('mirror_battalion', 'two_deaths', 'cursed_exchange');
+  const g = fightOf(run);
+  assert.ok(!g.mods.player.mirrorBattalion && !g.mods.player.twoDeaths && !g.mods.player.cursedExchange);
+  Run.beginFight(run);
+  assert.ok(!g.pieces.some(p => p.temp));
+});

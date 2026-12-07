@@ -644,6 +644,7 @@
     // The Well of Madness (the revised catalog, batch G): every recovery is halved, rounded down.
     if (d > 0 && run.mode === 'run' && Array.isArray(run.relics) && effects(run).run.wellOfMadness) d = Math.floor(d / 2);
     run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d));
+    if (d < 0 && before > 0 && run.sanity === 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) laughingSaint(run);
     if (d < 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) madmansTestament(run, before);
     trackFightResource(run, 'sanity', run.sanity - before);
     const g = run.fight && run.fight.game;
@@ -679,6 +680,39 @@
     return u;
   }
   function removeUnit(run, uid) { run.army = run.army.filter(u => u.uid !== uid); }
+  /* The Laughing Saint (batch H2): once in the descent a copy, a loss that takes your sanity to zero takes instead the
+   * soldier you offered it (run.saintOffering: named by you at a rest site, never chosen for you), for good, and leaves 5
+   * sanity. Only a soldier in reserve (not fielded in the fight under way), never your last mover. Spending that would
+   * end at zero is refused by its own price (a rite, Steel), so what reaches zero here is a loss you did not choose. */
+  const SAINT_SANITY = 5;
+  function saintWhy(run, uid) {
+    if (!(effects(run).run.laughingSaint > (run.saintUsed || 0))) return 'The Laughing Saint has taken its due.';
+    const u = run.army.find(x => x.uid === uid);
+    if (!u || !INFO[u.type].mover) return 'Only a soldier that moves.';
+    if (run.army.filter(x => INFO[x.type].mover).length <= 1) return 'Your last soldier that moves stays.';
+    const g = run.fight && run.fight.game;
+    if (g && g.phase !== 'over' && g.pieces.some(p => p.owner === 'player' && p.unit === uid && p.alive)) return 'It is fighting.';
+    return null;
+  }
+  function offerToSaint(run, uid) {
+    if (uid != null && saintWhy(run, uid)) return false;
+    run.saintOffering = uid || null;
+    return true;
+  }
+  function laughingSaint(run) {
+    const uid = run.saintOffering;
+    if (!uid || saintWhy(run, uid)) return;
+    const u = run.army.find(x => x.uid === uid);
+    removeUnit(run, uid);
+    if (Array.isArray(run.lineup)) run.lineup = run.lineup.filter(x => x !== uid);
+    if (run.fight && Array.isArray(run.fight.lineup)) run.fight.lineup = run.fight.lineup.filter(x => x !== uid);
+    run.saintUsed = (run.saintUsed || 0) + 1;
+    run.saintOffering = null;
+    run.sanity = Math.min(run.maxSanity, SAINT_SANITY);
+    const g = run.fight && run.fight.game;
+    if (g) g.sanity = { n: run.sanity, max: run.maxSanity };
+    catalogNote(run, 'laughing_saint', `The Laughing Saint takes your ${C.label('player', u.type)}, and leaves you ${run.sanity} sanity.`);
+  }
   /* Dismiss (docs/ROGUELIKE.md 4.4): a free choice at a rest site, at the trader, and on the screens that offer
    * pieces (a reward, a recruit room, the stair). Nothing forces it: the roster has no limit. It pays
    * C.DISMISS_SILVER for a piece that has fought a fight, nothing for one that has not, and never sends away the last
@@ -825,6 +859,8 @@
     if (need === 'rites') return run.startId === 'order' || (run.ritebook || []).length > 0 || !!m.rite;
     // readable: movement the horrors can read (never the Asylum, whose doctrine already hides it).
     if (need === 'readable') return !m.unreadable;
+    // rankRelic: a rank relic of the catalog held (the Reliquary of Flesh lays one on a soldier).
+    if (need === 'rankRelic') return (Engine.RELIQUARY_KEYS || []).some(k => m[k]);
     // low: a rank 1 or 2 mover in the roster.
     if (need === 'low') return army.some(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank <= 2);
     return true;
@@ -2143,6 +2179,11 @@
     const tp = aiTemper(run, f);
     // The Parliament of Fools (batch H): its three motions, on the fight's seed; the first stands until you choose.
     if (pm.parliamentFools) (g.memo.player ||= {}).parliament = { offers: parliamentOffers(run, units, f.seed) };
+    // The Cursed Exchange (batch H2): the reserve it may take, the roster's movers not fielded (yours alone).
+    if (pm.cursedExchange) {
+      const fielded = new Set(f.lineup);
+      (g.memo.player ||= {}).exchange = { roster: run.army.filter(u => !fielded.has(u.uid) && INFO[u.type].mover).map(u => ({ unit: u.uid, type: u.type })), given: [] };
+    }
     const setupRng = Engine.makeRng(Engine.hashOf(f.seed, 'setup'));
     // The Volume library (docs/AI.md 3.5): a named layout, its weights by the floor and skill, the horrors' memory of
     // their last fights (run.aiMemo) and your public army; the plan (their roles) is kept on the game (g.aiPlan), never
@@ -2565,7 +2606,41 @@
       for (const id of ids) { const p = Engine.byId(g, id); for (let i = 0; i < times; i++) lend(p, q); }
       if (ids.length) sev.fired.push({ rule: 'parliamentFools', side: 'player', ids, data: { q, n: times }, seen: 'owner' });
     }
+    // The Company of One (batch H2): each champion holds, for the fight, one ability it can hold from every mover of the
+    // roster left in reserve (not fielded), drawn from that soldier's own.
+    const champs = pm.companyOfOne && Engine.championsOf ? Engine.championsOf(g, 'player') : [];
+    if (champs.length) {
+      const fielded = new Set(g.pieces.filter(p => p.owner === 'player' && p.unit).map(p => p.unit).concat((pm.kennel || []).map(k => k.unit)));
+      const reserve = run.army.filter(u => !fielded.has(u.uid) && INFO[u.type].mover);
+      const ids = [];
+      for (const id of champs) {
+        const p = Engine.byId(g, id);
+        if (!p || !p.alive) continue;
+        let got = 0;
+        for (const u of reserve) {
+          const can = [...new Set((u.quirks || []).filter(q => C.QUIRKS[q] && !C.QUIRKS[q].curse && C.QUIRKS[q].fits(p.type)))];
+          if (!can.length) continue;
+          lend(p, can[Math.floor(rand(run) * can.length)]);
+          got++;
+        }
+        if (got) ids.push(id);
+      }
+      if (ids.length) sev.fired.push({ rule: 'companyOfOne', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
+    }
     if (Object.keys(lent).length) (g.memo.player ||= {}).lent = lent;
+    // The Mirror Battalion (batch H2): a copy of each chosen soldier (its rank and abilities, never its unit: it learns
+    // nothing and is gone after the fight) stands on an empty square of your rows, the back row first, if there is one.
+    const mirrored = pm.mirrorBattalion && Engine.mirrorChosen ? Engine.mirrorChosen(g, 'player') : [];
+    if (mirrored.length) {
+      const rng = Engine.makeRng(Engine.hashOf(run.fight.seed || 1, 'mirror')), ids = [];
+      mirrored.forEach((id, i) => {
+        const p = Engine.byId(g, id);
+        if (!p || !p.alive) return;
+        const cid = Engine.enterPiece(g, 'player', { type: p.type, quirks: (p.quirks || []).slice(), temp: true, id: 'pm' + i }, { rng });
+        if (cid) { const q = Engine.byId(g, cid); q.alive = true; ids.push(cid); }
+      });
+      if (ids.length) sev.fired.push({ rule: 'mirrorBattalion', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
+    }
   }
   // The Parliament's three motions: common abilities a rank 1 or 2 of the lineup could take, on the fight's seed.
   function parliamentOffers(run, units, seed) {
@@ -3166,6 +3241,14 @@
     if (id === 'buyoff' && run.mode === 'run') { silver(run, -BUYOFF); ev.silverSpent = BUYOFF; }
     // The Omniscient Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
     if (id === 'omniscientEye' && run.mode === 'run') { const cost = omniscientPrice(run); sanity(run, -cost); ev.omniscientSanity = cost; ev.freeSights = true; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
+    if (id === 'cursedExchange' && run.mode === 'run') {
+      const given = (g.memo.player.exchange && g.memo.player.exchange.given) || [], uid = given[given.length - 1], u = run.army.find(x => x.uid === uid);
+      if (u && run.army.filter(x => INFO[x.type].mover).length > 1) {
+        removeUnit(run, uid);
+        if (Array.isArray(run.lineup)) run.lineup = run.lineup.filter(x => x !== uid);
+        ev.exchangeGiven = u.type;
+      }
+    }
     if (id === 'otherVoice' && run.mode === 'run') { sanity(run, -OTHER_VOICE); ev.voiceSanity = OTHER_VOICE; run.fight.sanityLost = (run.fight.sanityLost || 0) + OTHER_VOICE; }
     actionCosts(run, ev, s0);
     return ev;
@@ -5074,6 +5157,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
   };
 });
