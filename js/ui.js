@@ -5112,11 +5112,13 @@
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
     }
     else if (o.kind === 'teach' && o.targeted) {
-      art = spr('i_teach', '', '+'); title = o.fieldPromotion ? 'Field Promotion' : o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
+      art = spr('i_teach', '', '+'); title = o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
       if (o.fieldPromotion) text = 'Teach a soldier one ability at their current rank.';
+      if (o.veteran) text = 'Promote, or keep the rank and learn an ability.';
       choices = o.choices.map((c, i) => {
         const soldier = run.army.find(x => x.uid === c.uid);
         const place = (run.lineup || []).includes(c.uid) ? 'fielded' : 'reserve';
+        if (c.promote) return { i, label: soldier ? `${Run.roleName(soldier)} · Promote to ${pl('player', C.PROMOTE[soldier.type])}` : 'Gone', why: Run.offerWhy(run, o, i), ability: 'One rank higher.' };
         return { i, label: soldier ? `${Run.roleName(soldier)} (${place}, ${kills(soldier)}) · ${C.QUIRKS[c.q].name}` : 'Gone',
           why: Run.offerWhy(run, o, i), ability: C.QUIRKS[c.q].text };
       });
@@ -5198,7 +5200,7 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
       p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
       ${p.draft || p.mixedReward ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}

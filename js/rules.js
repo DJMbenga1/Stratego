@@ -542,6 +542,8 @@
           }
           if (!ids.length) return;
           fx.zone(side, ids, 'mine', n, 'cartographer');
+          // The flagged conversion (js/expansions.js): a row found clear lets the 3 step on.
+          if (!n && Engine.flagOn(s, side, 'cartographer') && s.turn === side) fx.memo(side, 'safeGround', k.id);
           return { ids: [k.id, trap.id], data: { kind: 'cartographer', n, rows: rows.length } };
         },
       },
@@ -557,6 +559,8 @@
           if (!hidden.length) return;
           const n = hidden.filter(q => q.type === 'mine').length;
           fx.count(p.id, 'groundReads');
+          // The flagged conversion (js/expansions.js): safe ground (no trap beside it) lets it step on.
+          if (!n && Engine.flagOn(s, side, 'groundreader') && s.turn === side) fx.memo(side, 'safeGround', p.id);
           fx.zone(side, hidden.map(q => q.id), 'mine', n, 'groundreader');
           return { ids: [p.id], data: { n, total: hidden.length } };
         },
@@ -1286,6 +1290,8 @@
     };
     defineAction({
       id: 'fortify', key: 'J', kind: 'turn', uses: m => Engine.copies(m, 'fortify'),
+      // The flagged Mason (js/expansions.js): a mason's own barricade work is a maneuver: the turn's move is left.
+      keepsTurn: (s, side, t) => Engine.flagOn(s, side, 'mason') && !!t && !Engine.copies(s.mods[side], 'fortify') && Engine.abilityHeld(s, Engine.byId(s, t.by), 'mason'),
       canUse: (view, side) => {
         // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); classic: before any move.
         if (view.turn !== side || view.extra[side] || !turnActionOpen(view, side)) return false;
@@ -1841,6 +1847,8 @@
         revealed(s, ctx, side, fx) {
           const p = ctx.piece;
           if (p.owner !== side || ctx.previousFace !== 'warlord' || !Engine.abilityHeld(s, p, 'colonelsFace')) return;
+          // The flagged conversion (js/expansions.js): the assassins beside it strike instead of fighting higher.
+          if (Engine.flagOn(s, side, 'colonelsFace')) return;
           const count = Engine.quirkN(s, p, 'colonelsFace');
           for (const q of nearbyMovers(s, p, side)) if (q.type === 'assassin') {
             fx.combatMark(q.id, { assassinOrder: (q.combatMark?.assassinOrder || 0) + count });

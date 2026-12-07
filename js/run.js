@@ -801,7 +801,7 @@
   function rollAbility(run, type, have, minTier, maxTier, not, preferRelated = false) {
     const w = {}, mult = abilityMultOf(run);
     const tags = preferRelated ? new Set(have.flatMap(q => C.QUIRKS[q]?.tags || [])) : null;
-    for (const q of C.EARNABLE) {
+    for (const q of C.earnableFor(run && run.flags, run && run.start)) {
       const Q = C.QUIRKS[q];
       if ((not || []).indexOf(q) >= 0 || !Q.fits(type) || (Q.tier || 1) < (minTier || 1) || (maxTier && (Q.tier || 1) > maxTier)) continue;
       if (addsNothing(have, q, type, mult)) continue;
@@ -939,7 +939,7 @@
   /* Teach (docs/ROGUELIKE.md 4.4): one of two abilities, of tiers 1 to 2 only, for a piece you name. Tier 3 comes
    * only from a master's gift and from kills. gainWhy decides what is offered; no count limits it. */
   const TEACH_MAX = Math.max.apply(null, C.TEACH_TIERS), TEACH_MIN = Math.min.apply(null, C.TEACH_TIERS);
-  const learnable = (run, u, minTier, maxTier) => C.EARNABLE.filter(q => { const t = C.QUIRKS[q].tier || 1; return t >= (minTier || TEACH_MIN) && t <= (maxTier || TEACH_MAX) && !gainWhy(u.type, u.quirks, q, abilityMultOf(run)) && !addsNothing(u.quirks, q, u.type, abilityMultOf(run)); });
+  const learnable = (run, u, minTier, maxTier) => C.earnableFor(run && run.flags, run && run.start).filter(q => { const t = C.QUIRKS[q].tier || 1; return t >= (minTier || TEACH_MIN) && t <= (maxTier || TEACH_MAX) && !gainWhy(u.type, u.quirks, q, abilityMultOf(run)) && !addsNothing(u.quirks, q, u.type, abilityMultOf(run)); });
   function teachWhy(run, u, minTier) {
     if (!u) return GONE;
     if (!learnable(run, u, minTier).length) return 'There is nothing left it can learn.';
@@ -1914,6 +1914,8 @@
     // Lock composition bonuses to pieces that actually start on the board. The relic stack
     // already includes the Twin Glass, and the existing action and placement rules enforce their own limits.
     if (run.army.some(u => u.quirks.includes('standardBearer'))) pmods.hasStandardBearer = true;
+    // The Grand Army's Regimental Colours (js/expansions.js): the defence rule looks for a bearer only when one is held.
+    if (run.army.some(u => u.quirks.includes('regimentalColours'))) pmods.hasColours = true;
     if (run.army.some(u => u.quirks.includes('wakeStep') || u.quirks.includes('livingMine'))) pmods.specialistStep = true;
     if (pmods.steam && run.army.some(u => u.quirks.includes('flywheel'))) pmods.hasFlywheel = true;
     if (pmods.peoplesArmy) {
@@ -3091,7 +3093,13 @@
       }
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
       const every = fx.run.fieldPromote;
-      if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
+      // The flagged Veterans' choice (js/expansions.js veteranChoice): each promotion earned waits for the player's
+      // choice after the reward (promote, or keep the rank and learn an ability), and every one crossed counts.
+      if (every && run.flags && run.flags.veteranChoice) {
+        const earned = Math.floor(u.kills / every) - Math.floor(before / every);
+        for (let k = 0; k < earned; k++) (run.veteranOwed = run.veteranOwed || []).push(u.uid);
+        if (earned > 0) (summary.veteranChoice = summary.veteranChoice || []).push({ name: roleName(u), type: u.type, n: earned });
+      } else if (every && Math.floor(u.kills / every) > Math.floor(before / every) && canPromote(u) && C.PROMOTE[u.type] !== 'warlord') {
         const r = promote(run, u.uid, true); if (r) (summary.promoted = summary.promoted || []).push({ name: roleOf(r.from), from: r.from, to: r.to, changed: r.changed });
       }
     }
@@ -3609,6 +3617,7 @@
     }
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
     if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
+    if (o.kind === 'teach' && o.promote) { const p = promote(run, o.uid, true); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'teach') {
       const cost = o.clerkCost || 0;
       if (run.silver < cost) return null;
@@ -3657,6 +3666,7 @@
       }
     }
     if (o.kind === 'promote') return u ? promoteWhy(u, run, o.to != null ? o.to : undefined) : GONE;
+    if (o.kind === 'teach' && o.promote) return !u ? GONE : promoteWhy(u);
     if (o.kind === 'teach' && o.clerkCost && run.silver < o.clerkCost) return 'Needs ' + o.clerkCost + ' silver';
     if (o.kind === 'teach') return !u ? GONE : (C.QUIRKS[o.q] && (C.QUIRKS[o.q].tier || 1) > (o.targeted && o.advanced ? 3 : TEACH_MAX)) ? 'Teach gives common and uncommon abilities only' : gainWhy(u.type, u.quirks, o.q, abilityMultOf(run));
     if (o.kind === 'retrain') return retrainWhy(run, u);
@@ -3681,8 +3691,28 @@
     }
     if (pend.draft && pend.spoils?.length) {
       run.pending = { options: pend.spoils, boss: pend.boss, elite: pend.elite, victorySpoils: true };
-    } else if (pend.quartermaster || !nextCatalogReward(run, pend)) afterReward(run);
+    } else if (pend.quartermaster || (!nextCatalogReward(run, pend) && !nextVeteranChoice(run, pend))) afterReward(run);
     return text;
+  }
+  /* The Veterans' choice (flag veteranChoice): one screen for each promotion owed, after the reward. The card offers
+   * the promotion (up to 6, as field promotions go) and two abilities the soldier may learn at its rank; Pass keeps
+   * the rank and learns nothing. */
+  function nextVeteranChoice(run, pend) {
+    const owed = run.veteranOwed;
+    while (owed && owed.length) {
+      const uid = owed.shift();
+      const u = run.army.find(x => x.uid === uid);
+      if (!u) continue;
+      const choices = [];
+      if (canPromote(u) && C.PROMOTE[u.type] !== 'warlord') choices.push({ uid, promote: true });
+      for (const q of teachChoices(run, u)) choices.push({ uid, q });
+      if (!choices.length) continue;
+      run.pending = { options: [{ kind: 'teach', lane: 'drill', targeted: true, veteran: true, choices }], boss: pend && pend.boss, elite: pend && pend.elite,
+        catalogTitle: 'A Veteran’s Choice', veteranChoice: true, draft: true };
+      return true;
+    }
+    if (owed) delete run.veteranOwed;
+    return false;
   }
   function nextCatalogReward(run, pend) {
     const owed = run.catalogOwed;

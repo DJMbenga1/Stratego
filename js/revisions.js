@@ -64,7 +64,22 @@
         .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
           (p.type === 'mine' || Engine.movesFor(Object.assign({}, v, { extra: { player: null, enemy: null } }), p).some(m => m.r === t.r && m.c === t.c && !m.attack)));
     };
-    const drawable = (v, side, b) => b.free ? stepsOf(v, b).length > 0 : !slotTaken(v, side) && (firstOfTurn(v, side) || !Engine.armRefusal(v, side, bankExtra(b)));
+    /* A kept Recon (js/expansions.js): its soldier compares itself, as a probe does, with a hidden horror beside it.
+     * A kept Swap: its soldier trades squares with a friend beside it, both seen to move. Both are free (no move of the
+     * turn's), on the owner's turn. */
+    const reconTargets = (v, b) => {
+      const p = Engine.byId(v, b.by);
+      if (!p || !p.alive || p.r == null || p.r < 0 || (p.borrowed && !p.revealed)) return [];
+      return Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(v, p.r + dr, p.c + dc)).filter(q => q && q.alive && q.owner !== p.owner && !q.revealed);
+    };
+    const swapTargets = (v, b) => {
+      const p = Engine.byId(v, b.by);
+      if (!p || !p.alive || p.r == null || p.r < 0 || p.piled || !INFO[p.type].mover) return [];
+      return Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(v, p.r + dr, p.c + dc))
+        .filter(q => q && q.alive && q.owner === p.owner && !q.piled && INFO[q.type] && INFO[q.type].mover && Engine.swapStep(v, p, q) && Engine.swapStep(v, q, p));
+    };
+    const drawable = (v, side, b) => b.type === 'recon' ? reconTargets(v, b).length > 0 : b.type === 'swap' ? swapTargets(v, b).length > 0 :
+      b.free ? stepsOf(v, b).length > 0 : !slotTaken(v, side) && (firstOfTurn(v, side) || !Engine.armRefusal(v, side, bankExtra(b)));
     defineAction({
       id: 'drawBanked', key: 'J', kind: 'free', held: m => !!(m && Object.keys(m).some(k => k.indexOf('xf_') === 0 && m[k])),
       canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'bank', true) && bankOf(v, side).some(b => drawable(v, side, b)),
@@ -72,7 +87,9 @@
         const out = [];
         bankOf(v, side).forEach((b, i) => {
           if (!drawable(v, side, b)) return;
-          if (b.free) for (const t of stepsOf(v, b)) out.push({ i, by: b.by, src: b.src, r: t.r, c: t.c });
+          if (b.type === 'recon') for (const q of reconTargets(v, b)) out.push({ i, by: b.by, src: b.src, r: q.r, c: q.c, at: q.id });
+          else if (b.type === 'swap') for (const q of swapTargets(v, b)) out.push({ i, by: b.by, src: b.src, r: q.r, c: q.c, with: q.id });
+          else if (b.free) for (const t of stepsOf(v, b)) out.push({ i, by: b.by, src: b.src, r: t.r, c: t.c });
           else { const p = Engine.byId(v, b.by); out.push({ i, by: b.by, src: b.src, r: p.r, c: p.c }); }
         });
         return out;
@@ -80,6 +97,24 @@
       apply(s, side, t, fx) {
         const list = bankOf(s, side), b = list[t.i];
         if (!b || b.by !== t.by) return false;
+        if (b.type === 'recon') {
+          const p = Engine.byId(s, b.by), q = Engine.byId(s, t.at);
+          if (!q || !reconTargets(s, b).some(x => x.id === q.id)) return false;
+          const answer = Engine.compareWith(s, side, p, q, fx);
+          fx.memo(side, 'bank', list.filter((_, j) => j !== t.i));
+          const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx, list.filter((_, j) => j !== t.i)) : null;
+          return [{ ids: [p.id, q.id], data: { kind: 'recon', src: b.src, answer }, seen: 'all' }].concat(more || []);
+        }
+        if (b.type === 'swap') {
+          const p = Engine.byId(s, b.by), q = Engine.byId(s, t.with);
+          if (!q || !swapTargets(s, b).some(x => x.id === q.id)) return false;
+          const broken = [[p, q], [q, p]].filter(([a, c]) => Engine.stepFaceBreaks(s, a, { pieceId: a.id, r: c.r, c: c.c, attack: null })).map(([a]) => a.id);
+          for (const a of [p, q]) { a.lastFrom = [a.r, a.c]; a.moved = true; a.steps = (a.steps || 0) + 1; a.far = Math.max(a.far || 0, 1); }
+          fx.swap(p.id, q.id);
+          for (const id of broken) fx.unmask(id, 'move');
+          fx.memo(side, 'bank', list.filter((_, j) => j !== t.i));
+          return { ids: [p.id, q.id], data: { kind: 'swap', src: b.src } };
+        }
         if (b.free) fx.shift(b.by, t.r, t.c, 'bank');
         else if (firstOfTurn(s, side)) s.extra[side] = { primed: true, src: b.src, type: b.type, after: bankExtra(b) };
         else if (!Engine.armExtra(s, side, bankExtra(b))) return false;
@@ -494,11 +529,11 @@
      * Blooded stays the rank that grows with wins. Battle Rhythm becomes tempo: a soldier that wins two attacks in a
      * row may attack again at once (once a turn a copy), instead of a rank a win in a row. Brotherhood becomes resolve
      * kept for later: when a friend beside it falls, it keeps an attack (one held a copy), instead of a rank. */
-    defineFlag('battleRhythm', { group: 'ability', name: 'Battle Rhythm: the second wind',
-      text: 'A soldier with Battle Rhythm that wins two attacks in a row may attack again at once. Once a turn for each copy.' });
+    defineFlag('battleRhythm', { group: 'ability', name: 'Battle Rhythm: the second wind', replaces: true,
+      text: 'After it wins two attacks in a row, it may attack again at once. Once a turn for each copy.' });
     defineGrant('battleRhythm', { type: 'strike', origin: 'ability', what: 'the soldier in rhythm' });
-    defineFlag('brotherhood', { group: 'ability', name: 'Brotherhood: an oath kept',
-      text: 'When a friend beside a soldier with Brotherhood falls, it keeps an attack for later in the fight. It holds one for each copy.' });
+    defineFlag('brotherhood', { group: 'ability', name: 'Brotherhood: an oath kept', replaces: true,
+      text: 'When a friend beside it falls, it keeps an attack for later in the fight. It holds one for each copy.' });
     defineGrant('brotherhood', { type: 'strike', origin: 'ability', what: 'the sworn brother', banked: true });
     defineRule({
       id: 'xAbilities', always: true,
@@ -538,6 +573,7 @@
 
     /* The bank and the hooks js/rules.js and js/run.js read. */
     Object.assign(Engine, {
+      REV: { count, counted, banked, bankOf, blocked, slotTaken, beside, mine, mover, dist, firstOfTurn, myTurn, identified },
       REVISIONS, bankOf, revisionCount: count,
       reviseBank: (s, side, g) => banked(s, side, g),
       reviseIdentified: identified,

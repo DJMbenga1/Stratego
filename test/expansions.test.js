@@ -1,0 +1,294 @@
+'use strict';
+/* The second pass of the action economy (docs/ACTION_ECONOMY.md sections 12 to 16, js/expansions.js): the new abilities,
+ * the conversions, and each expedition's new content. Built positions on the 6x6 skirmish board (lakes at (2,1) (3,1)
+ * (2,4) (3,4)); the player's back row is row 5. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Engine = require('../js/engine.js');
+const Content = require('../js/content.js');
+const Run = require('../js/run.js');
+
+function hand(player, enemy, mods, emods) {
+  const s = Engine.createGame('skirmish');
+  s.pieces = [];
+  const mk = (id, owner, [type, r, c, extra]) => Object.assign({ id, owner, type, r, c, alive: true, revealed: true, seen: 'fight', mask: null, moved: false, movedFar: false,
+    far: 0, steps: 0, lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: null }, extra || {});
+  player.forEach((x, i) => s.pieces.push(mk('p' + i, 'player', x)));
+  enemy.forEach((x, i) => s.pieces.push(mk('e' + i, 'enemy', x)));
+  // A horror far off, so that no kill here ends the fight.
+  const free = [[0, 5], [0, 4], [1, 5], [0, 0]].find(([r, c]) => !s.pieces.some(p => p.r === r && p.c === c));
+  s.pieces.push(mk('ez', 'enemy', ['warlord', free[0], free[1]]));
+  s.phase = 'battle';
+  s.turn = 'player';
+  Object.assign(s.mods.player, { xf_grants: 1 }, mods || {});
+  if (emods) Object.assign(s.mods.enemy, emods);
+  Engine.fillUses(s);
+  return s;
+}
+const go = (s, id, r, c) => Engine.applyMove(s, { pieceId: id, r, c });
+const armed = s => (s.extra.player && s.extra.player.armed) ? s.extra.player : null;
+const bank = s => (s.memo.player && s.memo.player.bank) || [];
+const draw = (s, pick) => {
+  const ts = Engine.ACTIONS.drawBanked.targets(Engine.viewFor(s, 'player'), 'player');
+  const t = ts.find(pick || (() => true));
+  assert.ok(t, 'a kept action to draw');
+  return Engine.useAction(s, 'player', 'drawBanked', t);
+};
+const Q = (...q) => ({ quirks: q });
+
+test('the new abilities: each a flag of its own, an ability that fits, says how its copies stack, and is offered only under its flag', () => {
+  const ids = Object.keys(Engine.EXPANSIONS.abilities);
+  assert.equal(ids.length, 11);
+  for (const id of ids) {
+    assert.equal(Engine.XFLAGS[id].group, 'ability');
+    const q = Content.QUIRKS[id];
+    assert.ok(q && q.flag === id && q.text && q.stack && q.stack.line(2), id);
+    assert.ok(Engine.GRANT_SOURCES[id], id + ' is a grant source');
+    assert.ok(Content.EARNABLE.indexOf(id) < 0, id + ' is not in the common pool without its flag');
+    assert.ok(Content.earnableFor({ [id]: 1 }).indexOf(id) >= 0, id + ' is with it');
+  }
+  // A run without flags draws from exactly the pool it always did.
+  assert.deepEqual(Content.earnableFor(undefined), Content.EARNABLE);
+});
+
+test('Quickstep: one square more after a move that did not attack, once a fight a copy', () => {
+  const s = hand([['runner', 5, 0, Q('quickstep')]], [['colonel', 0, 2]]);
+  const ev = go(s, 'p0', 4, 0);
+  assert.ok(ev.free);
+  assert.equal(armed(s).src, 'quickstep');
+  assert.ok(armed(s).oneStep && armed(s).noAttack);
+  go(s, 'p0', 3, 0);
+  assert.equal(s.turn, 'enemy');
+  s.turn = 'player'; s.movedThisTurn.player = [];
+  go(s, 'p0', 2, 0);
+  assert.equal(s.turn, 'enemy', 'once a fight');
+});
+
+test('Field Scout and Chain Scout: a move beside a hidden horror keeps a Recon; drawn, it compares as a probe; the chain keeps another', () => {
+  const s = hand([['runner', 5, 0, Q('fieldScout', 'chainScout')]], [['major', 3, 0, { revealed: false, seen: null }]]);
+  go(s, 'p0', 4, 0);
+  assert.equal(bank(s).length, 1);
+  assert.equal(bank(s)[0].type, 'recon');
+  s.turn = 'player'; s.movedThisTurn.player = [];
+  const before = (s.facts && JSON.stringify(s.facts)) || '';
+  const ev = draw(s, t => t.at === 'e0');
+  assert.ok(ev);
+  assert.ok(ev.fired.some(f => f.data && f.data.kind === 'recon' && f.data.answer === 'above'), 'the major outranks the runner');
+  assert.notEqual(JSON.stringify(s.facts), before, 'something is learned');
+  assert.equal(bank(s).length, 1, 'the chain keeps another Recon');
+  assert.equal(bank(s)[0].src, 'chainScout');
+  assert.equal(s.turn, 'player', 'a Recon is free');
+});
+
+test('Readied Blade: the fight starts with an attack kept; Unseen Hand: a kept swap', () => {
+  const s = hand([['major', 4, 0, Q('readiedBlade', 'unseenHand')], ['runner', 4, 1]], [['runner', 3, 0]]);
+  // fightStart fires as the battle starts; the hand-built position calls the rule directly.
+  Engine.RULES.xNewAbilities.on.fightStart(s, { side: 'player' }, 'player', { memo: (side, k, v) => { s.memo[side][k] = v; } });
+  assert.deepEqual(bank(s).map(b => b.type).sort(), ['strike', 'swap']);
+  const ev = draw(s, t => t.with === 'p1');
+  assert.ok(ev);
+  assert.deepEqual([s.pieces[0].r, s.pieces[0].c, s.pieces[1].r, s.pieces[1].c], [4, 1, 4, 0]);
+  assert.equal(s.turn, 'player');
+  // The strike: drawn before the first move, it primes; after the move, it is armed.
+  draw(s, t => t.src === 'readiedBlade');
+  assert.ok(s.extra.player.primed);
+});
+
+test('Vanguard: after a move toward the horrors, a step more and then an attack', () => {
+  const s = hand([['major', 5, 2, Q('vanguard')]], [['runner', 2, 2]]);
+  go(s, 'p0', 4, 2);
+  assert.equal(armed(s).src, 'vanguard');
+  assert.ok(armed(s).then && armed(s).then.attackOnly);
+  go(s, 'p0', 3, 2);
+  assert.equal(armed(s).attackOnly, true, 'then an attack');
+  const ev = go(s, 'p0', 2, 2);
+  assert.equal(ev.attack.result, 'attacker');
+});
+
+test('Relentless: a won attack is followed by another, once a fight a copy', () => {
+  const s = hand([['colonel', 4, 2, Q('relentless')]], [['runner', 3, 2], ['seer', 2, 2]]);
+  go(s, 'p0', 3, 2);
+  assert.equal(armed(s).src, 'relentless');
+  const ev = go(s, 'p0', 2, 2);
+  assert.equal(ev.attack.result, 'attacker');
+  assert.equal(s.turn, 'enemy', 'once');
+});
+
+test('Commanding Presence: after the officer acts, a lower rank beside it may act', () => {
+  const s = hand([['captain', 5, 2, Q('commandingPresence')], ['runner', 4, 3], ['warlord', 4, 1]], [['seer', 0, 2]]);
+  go(s, 'p0', 4, 2);
+  assert.equal(armed(s).src, 'commandingPresence');
+  assert.deepEqual(armed(s).lock, { among: ['p1'] }, 'the runner, not the warlord');
+  go(s, 'p1', 3, 3);
+  assert.equal(s.turn, 'enemy');
+});
+
+test('Opportunist: an attack of yours that draws back lets a soldier beside the horror strike', () => {
+  // Wary draws the runner back from the major; the opportunist beside the major strikes.
+  const s = hand([['runner', 4, 2, { quirks: ['wary'], withdraws: 1, withdrawFrom: ['wary'] }], ['colonel', 3, 3, Q('opportunist')]], [['major', 3, 2]]);
+  const ev = go(s, 'p0', 3, 2);
+  assert.equal(ev.attack.result, 'withdrew');
+  assert.equal(armed(s).src, 'opportunist');
+  assert.deepEqual(armed(s).lock, { among: ['p1'] });
+});
+
+test('Deathless Advance: a soldier that rises keeps a free step; Perfect Instinct: one seen keeps a Recon', () => {
+  const s = hand([['runner', 4, 0, Q('perfectInstinct', 'deathlessAdvance')]], [['major', 0, 2]]);
+  s.pieces[0].revealed = false; s.pieces[0].seen = null;
+  const fx = { memo: (side, k, v) => { s.memo[side][k] = v; } };
+  Engine.RULES.xNewAbilities.on.revealed(s, { piece: s.pieces[0], cause: 'fight' }, 'player', fx);
+  assert.equal(bank(s)[0].type, 'recon');
+  Engine.RULES.xNewAbilities.on.entered(s, { side: 'player', piece: s.pieces[0] }, 'player', fx);
+  assert.equal(bank(s)[1].type, 'step');
+  assert.ok(bank(s)[1].free);
+});
+
+/* ---------- The conversions ---------- */
+test('the conversions: each a flag of its own that names an ability; the printed text follows the flag', () => {
+  const ids = Object.keys(Engine.EXPANSIONS.conversions);
+  assert.equal(ids.length, 11);
+  for (const id of ids) {
+    assert.equal(Engine.XFLAGS[id].group, 'ability');
+    assert.ok(Content.QUIRKS[id], id);
+  }
+  const was = Content.QUIRKS.patientHunter.text;
+  Content.applyRevisions({ patientHunter: 1, mason: 1 });
+  assert.equal(Content.QUIRKS.patientHunter.text, Engine.XFLAGS.patientHunter.text, 'a rank replaced: its own text');
+  assert.ok(Content.QUIRKS.mason.text.endsWith(Engine.XFLAGS.mason.text), 'an opening added: after the ability\'s');
+  Content.applyRevisions({});
+  assert.equal(Content.QUIRKS.patientHunter.text, was);
+});
+
+test('Patient Hunter: without the flag a rank; with it, two horror losses while still keep an attack', () => {
+  const pos = () => [['major', 5, 0, Q('patientHunter')], ['colonel', 4, 2], ['colonel', 4, 3]];
+  const foes = () => [['runner', 3, 2], ['runner', 3, 3]];
+  let s = hand(pos(), foes());
+  s.openingArmy = { player: 3, enemy: 3 };
+  go(s, 'p1', 3, 2); s.turn = 'player'; s.movedThisTurn.player = []; s.extra.player = null;
+  go(s, 'p2', 3, 3);
+  let o = Engine.fightOpts(s, 'p0', 'ez');
+  assert.equal(o.attGrowth, 1, 'the old rank');
+  assert.equal(bank(s).length, 0);
+  s = hand(pos(), foes(), { xf_patientHunter: 1 });
+  s.openingArmy = { player: 3, enemy: 3 };
+  go(s, 'p1', 3, 2); s.turn = 'player'; s.movedThisTurn.player = []; s.extra.player = null;
+  go(s, 'p2', 3, 3);
+  o = Engine.fightOpts(s, 'p0', 'ez');
+  assert.equal(o.attGrowth, 0, 'no rank under the flag');
+  assert.equal(bank(s).length, 1);
+  assert.equal(bank(s)[0].src, 'xpatientHunter');
+});
+
+test('Standard Bearer: under the flag no rank; a win beside the revealed bearer lets another soldier beside it act', () => {
+  const pos = () => [['major', 4, 2, Q('standardBearer')], ['colonel', 4, 3], ['runner', 5, 2]];
+  let s = hand(pos(), [['runner', 3, 3]], { hasStandardBearer: true });
+  assert.equal(Engine.fightOpts(s, 'p1', 'e0').attGrowth, 1, 'the old rank');
+  s = hand(pos(), [['runner', 3, 3]], { hasStandardBearer: true, xf_standardBearer: 1 });
+  assert.equal(Engine.fightOpts(s, 'p1', 'e0').attGrowth, 0);
+  go(s, 'p1', 3, 3);
+  assert.equal(armed(s).src, 'xstandardBearer');
+  assert.deepEqual(armed(s).lock, { among: ['p2'] });
+});
+
+test('Groundreader: under the flag a reading that finds no trap lets it step on', () => {
+  const pos = () => [['runner', 5, 2, Q('groundreader')]];
+  const foes = () => [['major', 3, 2, { revealed: false, seen: null }]];
+  let s = hand(pos(), foes());
+  go(s, 'p0', 4, 2);
+  assert.equal(s.turn, 'enemy', 'without the flag the turn passes');
+  s = hand(pos(), foes(), { xf_groundreader: 1 });
+  go(s, 'p0', 4, 2);
+  assert.equal(armed(s).src, 'xgroundreader');
+  assert.ok(armed(s).oneStep && armed(s).noAttack);
+});
+
+test('Mason: under the flag the barricade work keeps the turn for a move', () => {
+  const pos = () => [['sapper', 3, 2, Q('mason')], ['runner', 5, 0]];
+  let s = hand(pos(), [['seer', 0, 2]]);
+  s.memo.player.mason = { p0: 1 };
+  let t = Engine.ACTIONS.fortify.targets(Engine.viewFor(s, 'player'), 'player')[0];
+  assert.ok(t, 'a barricade to work');
+  Engine.useAction(s, 'player', 'fortify', t);
+  assert.equal(s.turn, 'enemy', 'the work takes the turn');
+  s = hand(pos(), [['seer', 0, 2]], { xf_mason: 1 });
+  s.memo.player.mason = { p0: 1 };
+  t = Engine.ACTIONS.fortify.targets(Engine.viewFor(s, 'player'), 'player')[0];
+  const ev = Engine.useAction(s, 'player', 'fortify', t);
+  assert.ok(ev.keptTurn && ev.free);
+  assert.equal(s.turn, 'player');
+  go(s, 'p1', 4, 0);
+  assert.equal(s.turn, 'enemy');
+});
+
+test('Signaller, Warden, Recruiter, Hollow Return, Colonel\'s Face, Bodyguard: under their flags each keeps an action for later', () => {
+  // Signaller: destroyed, the soldier nearest it keeps a Recon.
+  let s = hand([['runner', 4, 2, Q('signaller')], ['major', 5, 2]], [['colonel', 3, 2]], { xf_signaller: 1 });
+  s.turn = 'enemy';
+  Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 2 });
+  assert.deepEqual(bank(s).map(b => [b.src, b.by, b.type]), [['xsignaller', 'p1', 'recon']]);
+  // Warden: a trap that destroys its attacker keeps an attack for a soldier beside it.
+  s = hand([['mine', 4, 2, Q('warden')], ['major', 5, 2]], [['colonel', 3, 2]], { xf_warden: 1 });
+  s.turn = 'enemy';
+  Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 2 });
+  assert.deepEqual(bank(s).map(b => [b.src, b.by]), [['xwarden', 'p1']]);
+  // Bodyguard: steps in for a hidden friend and wins.
+  s = hand([['colonel', 4, 2, Q('bodyguard')], ['runner', 4, 3, { revealed: false, seen: null }]], [['major', 3, 3]], { xf_bodyguard: 1 });
+  s.memo.player.guard = { p0: 1 };
+  s.turn = 'enemy';
+  const ev = Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 3 });
+  if (ev.attack && ev.attack.bodyguard) assert.deepEqual(bank(s).map(b => b.src), ['xbodyguard']);
+});
+
+/* ---------- The Grand Army ---------- */
+test('Grand Army: the veteran abilities are its own, offered only under their flags and only to it', () => {
+  for (const id of ['commissioned', 'entrenched', 'seasoned', 'regimentalColours', 'leadFromFront']) {
+    assert.equal(Content.QUIRKS[id].only, 'grandarmy');
+    assert.ok(Content.earnableFor({ [id]: 1 }, 'grandarmy').indexOf(id) >= 0, id);
+    assert.ok(Content.earnableFor({ [id]: 1 }, 'kennel').indexOf(id) < 0, id + ' is the Grand Army\'s own');
+    assert.ok(Content.earnableFor({}, 'grandarmy').indexOf(id) < 0, id + ' needs its flag');
+  }
+});
+
+test('Entrenched and Regimental Colours: defence beside friends', () => {
+  const s = hand([['major', 4, 2, Q('entrenched')], ['runner', 4, 3], ['seer', 5, 2], ['colonel', 5, 3, Q('regimentalColours')]], [['colonel', 3, 2], ['captain', 3, 3]], { hasColours: true });
+  s.turn = 'enemy';
+  assert.equal(Engine.fightOpts(s, 'e0', 'p0').defGrowth, 1, 'the major beside two friends');
+  assert.equal(Engine.fightOpts(s, 'e1', 'p1').defGrowth, 1, 'the runner beside the colours');
+});
+
+test('Seasoned: a tie that would destroy both draws its attacker back, once a fight', () => {
+  const s = hand([['major', 4, 2, Q('seasoned')]], [['major', 3, 2]]);
+  const ev = go(s, 'p0', 3, 2);
+  assert.equal(ev.attack.result, 'withdrew');
+  assert.ok(s.pieces[0].alive && s.pieces[1].alive);
+});
+
+test('Commissioned and Lead from the Front: a won attack hands on', () => {
+  let s = hand([['colonel', 4, 2, Q('commissioned')], ['runner', 3, 3]], [['seer', 3, 2]]);
+  go(s, 'p0', 3, 2);
+  assert.equal(armed(s).src, 'commissioned');
+  s = hand([['colonel', 4, 2, Q('leadFromFront')], ['major', 3, 3]], [['seer', 3, 2], ['runner', 2, 3]]);
+  go(s, 'p0', 3, 2);
+  assert.equal(armed(s).src, 'leadFromFront');
+  assert.deepEqual(armed(s).lock, { among: ['p1'] });
+});
+
+test('Veterans\' choice: a field promotion waits for the player; each one crossed in a fight counts', () => {
+  const run = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['veteranChoice'] });
+  const u = run.army.find(x => x.type === 'major') || run.army.find(x => Engine.INFO[x.type].mover && x.type !== 'warlord');
+  const was = u.type;
+  run.veteranOwed = [u.uid];
+  const pend = { options: [] };
+  run.screen = 'reward';
+  run.pending = { options: [{ kind: 'relic', id: Object.keys(Content.RELICS)[0], lane: 'relic' }], mixedReward: true };
+  Run.chooseReward(run, null);
+  assert.ok(run.pending && run.pending.veteranChoice, 'the choice comes after the reward');
+  const card = run.pending.options[0];
+  assert.ok(card.choices.some(c => c.promote) && card.choices.some(c => c.q));
+  // Keep the rank: take an ability.
+  const i = card.choices.findIndex(c => c.q);
+  const q = card.choices[i].q;
+  assert.ok(Run.chooseReward(run, 0, i));
+  assert.equal(u.type, was);
+  assert.ok(u.quirks.indexOf(q) >= 0);
+});

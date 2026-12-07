@@ -951,6 +951,8 @@ function shapeWorth(run, o) {
     const lose = rest.some(x => x.type === u.type) ? 0 : (armyNeeds({ army: rest })[u.type] || 0);
     return UNIT_WORTH[to] - UNIT_WORTH[u.type] + 1 + (armyNeeds(run)[to] || 0) * 0.5 - lose;
   }
+  // The Veterans' choice (flag veteranChoice): its promotion is weighed as a promotion.
+  if (o.kind === 'teach' && o.promote) return shapeWorth(run, Object.assign({}, o, { kind: 'refit', what: 'rank', promote: false }));
   if (o.kind === 'teach') return abilityWorth(u.quirks.concat([o.q])) - abilityWorth(u.quirks) + inLine;
   if (o.kind === 'refit') return ABILITY_WORTH[1] + inLine;
   if (o.kind === 'retrain') {
@@ -1005,6 +1007,7 @@ function applyOffer(r, o) {
   }
   if (!u) return false;
   if (o.kind === 'promote') return !!Run.promote(r, u.uid, false, o.to);
+  if (o.kind === 'teach' && o.promote) return !!Run.promote(r, u.uid, true);
   if (o.kind === 'teach') return !!Run.teach(r, u.uid, o.q, o.targeted && o.advanced);
   if (o.kind === 'retrain') return !!Run.retrain(r, u.uid);
   if (o.kind === 'refit') {

@@ -477,7 +477,7 @@ function card(o) {
     c.rarity = o.rarity || (tier >= 3 ? 'rare' : tier === 2 ? 'uncommon' : tier === 1 ? 'common' : 'plain');
   }
   if (o.kind === 'promote') { c.id = 'promote'; if (o.choices) c.to = o.choices.map(x => x.to); }
-  if (o.kind === 'teach') { c.id = 'teach'; c.quirks = (o.choices || []).map(x => x.q); }
+  if (o.kind === 'teach') { c.id = 'teach'; c.quirks = (o.choices || []).map(x => x.q).filter(Boolean); if ((o.choices || []).some(x => x.promote)) c.promote = true; }
   if (o.kind === 'retrain') c.id = 'retrain:' + o.to;
   if (o.kind === 'refit') c.id = o.choices ? 'refit' : 'refit:' + o.what;
   if (o.lane) c.lane = o.lane;

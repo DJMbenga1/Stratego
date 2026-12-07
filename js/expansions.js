@@ -1,0 +1,362 @@
+/* None of Us May Wake: the second pass of the action economy (docs/ACTION_ECONOMY.md sections 12 to 16).
+ *
+ * New content behind flags: abilities that grant actions (each a trigger, a soldier it may go to, an action type and a
+ * limit), the conversions of older abilities into tactical openings, and each expedition's new abilities, fittings,
+ * refits and tide-marks. A new ability is offered only while its flag is on (js/run.js earnable); whoever holds one
+ * plays it, so a descent without flags never meets one and plays exactly as before. A conversion of an existing
+ * ability changes it only while its flag is on, as the relic revisions do (js/revisions.js).
+ *
+ * Everything here goes through the grant system (js/grants.js): each source is declared with defineGrant, asks
+ * grantBlocked before it grants, counts its uses in s.memo[side].rev (per fight and per turn, raised by copies), and a
+ * grant earned when it cannot be taken at once is kept in the bank (Draw, J). */
+(function (root, factory) {
+  const install = factory();
+  if (typeof module === 'object' && module.exports) module.exports = install;
+  else install(root.FD.Engine);
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  return function install(Engine) {
+    if (Engine.EXPANSIONS) return Engine;
+    const { INFO, defineRule, defineFlag, defineGrant, opponent } = Engine;
+    const R = Engine.REV;
+    const { count, counted, banked, bankOf, blocked, beside, mine, mover, dist } = R;
+    const N = (s, p, q) => (p ? Engine.quirkN(s, p, q) : 0);
+    const rank = p => (INFO[p.type] && INFO[p.type].rank) || 0;
+    const pid = (id, p) => id + ':' + p.id;   // a count kept for one soldier
+    const EXPANSIONS = { abilities: {} };
+    // A new ability: its flag (group 'ability') and its grant source.
+    function ability(id, f, grant) {
+      defineFlag(id, Object.assign({ group: 'ability', ability: id }, f));
+      if (grant) defineGrant(id, Object.assign({ origin: 'ability' }, grant));
+      EXPANSIONS.abilities[id] = f;
+    }
+    const forwardOf = (s, side) => Math.sign(Engine.backRow(s, opponent(side)) - Engine.backRow(s, side)) || 1;
+    const bankIt = (s, side, fx, g, list) => { const b = (list || bankOf(s, side)).concat([g]); fx.memo(side, 'bank', b); return b; };
+    const heldBy = (s, side, src, by, list) => (list || bankOf(s, side)).filter(b => b.src === src && b.by === by).length;
+
+    /* ---------- The new abilities (the first addendum's section 5) ---------- */
+    ability('quickstep', { name: 'Quickstep', text: 'Once a fight, after this soldier moves without attacking, it may step one square more at once, without attacking. Each copy adds one.' },
+      { type: 'step', what: 'the soldier with Quickstep' });
+    ability('fieldScout', { name: 'Field Scout', text: 'Once a turn, when this soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight: it compares itself with a hidden horror beside it, as a probe does. It holds one for each copy.' },
+      { type: 'recon', what: 'the scout', banked: true });
+    ability('readiedBlade', { name: 'Readied Blade', text: 'Each fight starts with this soldier keeping an attack for later. Each copy keeps one more.' },
+      { type: 'strike', what: 'the soldier with the readied blade', banked: true });
+    ability('vanguard', { name: 'Vanguard', text: 'Once a fight, after this soldier moves toward the horrors without attacking, it may step one square more and then attack. Each copy adds one.' },
+      { type: 'advance', what: 'the vanguard' });
+    ability('chainScout', { name: 'Chain Scout', text: 'Once a fight, after this soldier makes a Recon (a probe, or a kept Recon drawn), it keeps another for later. Each copy adds one.' },
+      { type: 'recon', what: 'the scout that just looked', banked: true });
+    ability('opportunist', { name: 'Opportunist', text: 'Once a turn, when an attack of yours draws back from a horror beside this soldier, this soldier may attack at once. Each copy adds one a turn.' },
+      { type: 'strike', what: 'an opportunist beside the horror' });
+    ability('relentless', { name: 'Relentless', text: 'Once a fight, after this soldier wins an attack, it may attack again at once. Each copy adds one.' },
+      { type: 'strike', what: 'the relentless soldier' });
+    ability('commandingPresence', { name: 'Commanding Presence', text: 'Once a fight, after this officer moves or attacks, a lower-ranked soldier beside it may move or attack at once. Each copy adds one.' },
+      { type: 'command', what: 'a lower-ranked soldier beside the officer' });
+    ability('unseenHand', { name: 'Unseen Hand', text: 'Once a fight, as a free action on your turn, this soldier trades squares with a friend beside it. Both are seen to move. Each copy adds one.' },
+      { type: 'swap', what: 'the soldier with the unseen hand', banked: true });
+    ability('deathlessAdvance', { name: 'Deathless Advance', text: 'Once a fight, when this soldier rises again (the Drowned, Hollow Return, the Raise, a Recruiter), it keeps a free step for later: one square, no attack. Each copy adds one.' },
+      { type: 'step', what: 'the soldier that rose', banked: true });
+    ability('perfectInstinct', { name: 'Perfect Instinct', text: 'Once a fight, when this soldier is revealed, it keeps a Recon for later in the fight. Each copy adds one.' },
+      { type: 'recon', what: 'the soldier that was seen', banked: true });
+
+    // Chain Scout: a Recon by its holder keeps another (called by the Recon draw in js/revisions.js and by the probe).
+    Engine.afterRecon = function afterRecon(s, side, p, fx, list) {
+      const n = N(s, p, 'chainScout');
+      if (!n || !p.alive || count(s, side, pid('chainScout', p)).fight >= n) return null;
+      bankIt(s, side, fx, { src: 'chainScout', type: 'recon', by: p.id }, list);
+      counted(s, side, pid('chainScout', p), fx);
+      return { ids: [p.id], data: { kind: 'chainScout' }, seen: 'owner' };
+    };
+
+    defineRule({
+      id: 'xNewAbilities', always: true,
+      on: {
+        fightStart(s, ctx, side, fx) {
+          let list = bankOf(s, side);
+          const ids = [];
+          for (const p of mine(s, side)) {
+            for (let i = 0; i < N(s, p, 'readiedBlade'); i++) { list = list.concat([{ src: 'readiedBlade', type: 'strike', by: p.id, attackOnly: true, optional: true, standDown: true }]); ids.push(p.id); }
+            for (let i = 0; i < N(s, p, 'unseenHand'); i++) { list = list.concat([{ src: 'unseenHand', type: 'swap', by: p.id }]); ids.push(p.id); }
+          }
+          if (!ids.length) return;
+          fx.memo(side, 'bank', list);
+          return { ids, data: { kind: 'readied' }, seen: 'owner' };
+        },
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !p) return;
+          const out = [];
+          // Quickstep: one square more after a move that did not attack.
+          if (p.alive && !ctx.attack && N(s, p, 'quickstep') && count(s, side, pid('quickstep', p)).fight < N(s, p, 'quickstep') && !blocked(s, side, 'quickstep', ctx)) {
+            fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'quickstep', type: 'step', standDown: true, optional: true });
+            counted(s, side, pid('quickstep', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'quickstep' } });
+          }
+          // Vanguard: after a move toward the horrors, a step more, then an attack.
+          else if (p.alive && !ctx.attack && ctx.from && N(s, p, 'vanguard') && Math.sign(p.r - ctx.from[0]) === forwardOf(s, side) &&
+              count(s, side, pid('vanguard', p)).fight < N(s, p, 'vanguard') && !blocked(s, side, 'vanguard', ctx)) {
+            fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'vanguard', type: 'advance', standDown: true, optional: true,
+              then: { attackOnly: true, type: 'strike', optional: true, standDown: true } });
+            counted(s, side, pid('vanguard', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'vanguard' } });
+          }
+          // Relentless: after a won attack, another.
+          else if (p.alive && ctx.attackResult === 'attacker' && N(s, p, 'relentless') && count(s, side, pid('relentless', p)).fight < N(s, p, 'relentless') && !blocked(s, side, 'relentless', ctx)) {
+            fx.arm(side, { lock: { only: p.id }, attackOnly: true, src: 'relentless', type: 'strike', standDown: true, optional: true });
+            counted(s, side, pid('relentless', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'relentless' } });
+          }
+          // Commanding Presence: after the officer moves or attacks (and lives), a lower rank beside it.
+          if (p.alive && N(s, p, 'commandingPresence') && count(s, side, pid('commandingPresence', p)).fight < N(s, p, 'commandingPresence') && !out.length) {
+            const lower = beside(s, p, side).filter(q => mover(q) && rank(q) < rank(p) && (s.movedThisTurn[side] || []).indexOf(q.id) < 0).map(q => q.id).sort();
+            if (lower.length && !blocked(s, side, 'commandingPresence', ctx)) {
+              fx.arm(side, { lock: { among: lower }, src: 'commandingPresence', type: 'command', ownerOnly: true, standDown: true, optional: true });
+              counted(s, side, pid('commandingPresence', p), fx);
+              out.push({ ids: [p.id], data: { kind: 'presence' } });
+            }
+          }
+          // Field Scout: a move that ends beside a hidden horror keeps a Recon (once a turn; one held a copy).
+          if (p.alive && !ctx.attack && N(s, p, 'fieldScout') && count(s, side, pid('fieldScout', p)).turn < 1 &&
+              heldBy(s, side, 'fieldScout', p.id) < N(s, p, 'fieldScout') &&
+              Engine.DIRS.some(([dr, dc]) => { const q = Engine.pieceAt(s, p.r + dr, p.c + dc); return q && q.owner !== side && q.alive && !q.revealed; })) {
+            bankIt(s, side, fx, { src: 'fieldScout', type: 'recon', by: p.id });
+            counted(s, side, pid('fieldScout', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'fieldScout' }, seen: 'owner' });
+          }
+          // Opportunist: an attack of yours drew back; a soldier beside that horror strikes (once a turn a copy).
+          if (ctx.attackResult === 'withdrew' && ctx.defenderId) {
+            const d = Engine.byId(s, ctx.defenderId);
+            const opp = d && d.alive ? beside(s, d, side).filter(q => q.id !== p.id && mover(q) && N(s, q, 'opportunist')) : [];
+            const most = opp.reduce((m, q) => Math.max(m, N(s, q, 'opportunist')), 0);
+            if (opp.length && count(s, side, 'opportunist').turn < most && !blocked(s, side, 'opportunist', ctx)) {
+              fx.arm(side, { lock: { among: opp.map(q => q.id).sort() }, attackOnly: true, src: 'opportunist', type: 'strike', ownerOnly: true, standDown: true, optional: true });
+              counted(s, side, 'opportunist', fx);
+              out.push({ ids: opp.map(q => q.id), data: { kind: 'opportunist' } });
+            }
+          }
+          return out;
+        },
+        entered(s, ctx, side, fx) {
+          // Deathless Advance: a soldier that rises keeps a free step.
+          const p = ctx.piece;
+          if (s.phase !== 'battle' || !p || p.owner !== side || !mover(p) || !N(s, p, 'deathlessAdvance') || count(s, side, pid('deathlessAdvance', p)).fight >= N(s, p, 'deathlessAdvance')) return;
+          bankIt(s, side, fx, { src: 'deathlessAdvance', type: 'step', by: p.id, free: true });
+          counted(s, side, pid('deathlessAdvance', p), fx);
+          return { ids: [p.id], data: { kind: 'deathless' }, seen: 'owner' };
+        },
+        revealed(s, ctx, side, fx) {
+          // Perfect Instinct: seen, it keeps a Recon.
+          const p = ctx.piece;
+          if (s.phase !== 'battle' || !p || p.owner !== side || !p.alive || !N(s, p, 'perfectInstinct') || count(s, side, pid('perfectInstinct', p)).fight >= N(s, p, 'perfectInstinct')) return;
+          bankIt(s, side, fx, { src: 'perfectInstinct', type: 'recon', by: p.id });
+          counted(s, side, pid('perfectInstinct', p), fx);
+          return { ids: [p.id], data: { kind: 'instinct' }, seen: 'owner' };
+        },
+      },
+    });
+
+    /* ---------- The conversions (the first addendum's section 5) ----------
+     * An older ability keeps what it is and, under its flag, becomes a tactical opening. Each is its own flag (group
+     * 'ability', conversion: true); without it the ability plays exactly as before. */
+    const conversion = (id, f, grant) => {
+      defineFlag(id, Object.assign({ group: 'ability', conversion: true, ability: id }, f));
+      if (grant && !Engine.GRANT_SOURCES['x' + id]) defineGrant('x' + id, Object.assign({ origin: 'ability' }, grant));
+      (EXPANSIONS.conversions = EXPANSIONS.conversions || {})[id] = f;
+    };
+    conversion('patientHunter', { name: 'Patient Hunter: the ambush', replaces: true, text: 'While it stays still, every two pieces the horrors lose keep it an attack for later. It holds one for each copy. Moving or attacking resets the wait.' },
+      { type: 'strike', what: 'the patient hunter', banked: true });
+    conversion('standardBearer', { name: 'Standard Bearer: the rally', replaces: true, text: 'While its abilities are revealed, once a turn, when a soldier beside it wins an attack, another soldier beside it may move or attack at once. Each copy adds one a turn.' },
+      { type: 'command', what: 'a soldier beside the bearer' });
+    conversion('colonelsFace', { name: 'Colonel’s Face: the unmasking', replaces: true, text: 'Start disguised as a rank 7 if your army fields one. When exposed, each assassin beside it keeps an attack for later (one for each copy).' },
+      { type: 'strike', what: 'an assassin beside the false colonel', banked: true });
+    conversion('groundreader', { name: 'Groundreader: sure footing', text: 'As well: when its reading finds no trap beside it on your turn, it may step one square more at once, without attacking.' },
+      { type: 'step', what: 'the groundreader' });
+    conversion('cartographer', { name: 'Cartographer: the clear row', text: 'As well: when its count finds no trap left, on your turn, the 3 may step one square more at once, without attacking.' },
+      { type: 'step', what: 'the cartographer' });
+    conversion('signaller', { name: 'Signaller: the last signal', text: 'As well: when it is destroyed, the soldier nearest it keeps a Recon for later.' },
+      { type: 'recon', what: 'the soldier nearest the signaller', banked: true });
+    conversion('warden', { name: 'Warden: the gate holds', text: 'As well: when it destroys a horror that attacked it, a soldier beside it keeps an attack for later.' },
+      { type: 'strike', what: 'a soldier beside the warden', banked: true });
+    conversion('mason', { name: 'Mason: quick work', text: 'Its barricade work no longer takes the turn: after it, you still make your move (under coordinated turns it is the maneuver).' });
+    conversion('bodyguard', { name: 'Bodyguard: the counterblow', text: 'As well: when it steps in and wins, it keeps an attack for later.' },
+      { type: 'strike', what: 'the bodyguard', banked: true });
+    conversion('recruiter', { name: 'Recruiter: fall in', text: 'As well: the runner or seer it stands up keeps a free step for later.' },
+      { type: 'step', what: 'the recruit', banked: true });
+    conversion('hollowReturn', { name: 'Hollow Return: the return', text: 'As well: when it returns, it keeps an attack for later.' },
+      { type: 'strike', what: 'the assassin that returned', banked: true });
+
+    const nearestMover = (s, side, at, not) => s.pieces.filter(q => q.owner === side && mover(q) && q.id !== not && q.r >= 0).sort((a, b) => dist(a, at) - dist(b, at) || (a.id < b.id ? -1 : 1))[0];
+    defineRule({
+      id: 'xConversions', always: true,
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover, m = s.memo[side] || {}, out = [];
+          if (!p) return;
+          // Groundreader, Cartographer: safe ground found by this move.
+          if (ctx.side === side && p.alive && m.safeGround === p.id) {
+            fx.memo(side, 'safeGround', null);
+            const src = Engine.abilityHeld(s, p, 'cartographer') && ctx.clearedTrap ? 'xcartographer' : 'xgroundreader';
+            if (!blocked(s, side, src, ctx)) {
+              fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src, type: 'step', standDown: true, optional: true });
+              out.push({ ids: [p.id], data: { kind: 'sureFooting' } });
+            }
+          }
+          // Standard Bearer: a win beside the revealed bearer.
+          if (ctx.side === side && ctx.attackResult === 'attacker' && Engine.flagOn(s, side, 'standardBearer') && p.alive && ctx.from) {
+            // Beside the bearer as the attack began (the square it attacked from).
+            const near = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, ctx.from[0] + dr, ctx.from[1] + dc)).filter(q => q && q.owner === side && q.alive && q.id !== p.id);
+            for (const b of near) {
+              const n = N(s, b, 'standardBearer');
+              if (!n || !b.revealed || b.seen !== 'fight' || count(s, side, pid('standardBearer', b)).turn >= n) continue;
+              const others = beside(s, b, side).filter(q => q.id !== p.id && mover(q)).map(q => q.id).sort();
+              if (!others.length || blocked(s, side, 'xstandardBearer', ctx)) continue;
+              fx.arm(side, { lock: { among: others }, src: 'xstandardBearer', type: 'command', ownerOnly: true, standDown: true, optional: true });
+              counted(s, side, pid('standardBearer', b), fx);
+              out.push({ ids: [b.id], data: { kind: 'rally' } });
+              break;
+            }
+          }
+          // Bodyguard: stepped in for a friend, and won.
+          if (ctx.side !== side && ctx.bodyguard && ctx.attackResult === 'defender' && Engine.flagOn(s, side, 'bodyguard')) {
+            const g = Engine.byId(s, ctx.bodyguard);
+            if (g && g.alive && g.owner === side) {
+              bankIt(s, side, fx, { src: 'xbodyguard', type: 'strike', by: g.id, attackOnly: true, optional: true, standDown: true });
+              out.push({ ids: [g.id], data: { kind: 'counterblow' }, seen: 'owner' });
+            }
+          }
+          return out;
+        },
+        moved(s, ctx, side, fx) {
+          // Patient Hunter: it moved; its wait starts again.
+          const p = ctx.piece;
+          if (!p || p.owner !== side || !Engine.flagOn(s, side, 'patientHunter') || !N(s, p, 'patientHunter')) return;
+          const h = Object.assign({}, (s.memo[side] && s.memo[side].hunt) || {});
+          h[p.id] = Engine.armyLoss(s, opponent(side));
+          fx.memo(side, 'hunt', h);
+        },
+        killed(s, ctx, side, fx) {
+          const v = ctx.piece, k = ctx.killer, out = [];
+          if (s.phase !== 'battle' || !v) return;
+          let list = bankOf(s, side);
+          // Patient Hunter: the horrors lost a piece; every two since a hunter last moved keep it an attack.
+          if (v.owner !== side && INFO[v.type] && Engine.flagOn(s, side, 'patientHunter')) {
+            const loss = Engine.armyLoss(s, opponent(side));   // the fallen piece is already counted
+            const h = Object.assign({}, (s.memo[side] && s.memo[side].hunt) || {});
+            let changed = false;
+            for (const p of mine(s, side)) {
+              const n = N(s, p, 'patientHunter');
+              if (!n) continue;
+              const from = h[p.id] != null ? h[p.id] : ((p.combatMark && p.combatMark.huntLoss) || 0);
+              if (loss - from >= 2) {
+                h[p.id] = loss; changed = true;
+                if (heldBy(s, side, 'xpatientHunter', p.id, list) < n) {
+                  list = list.concat([{ src: 'xpatientHunter', type: 'strike', by: p.id, attackOnly: true, optional: true, standDown: true }]);
+                  out.push({ ids: [p.id], data: { kind: 'ambush' }, seen: 'owner' });
+                }
+              }
+            }
+            if (changed) fx.memo(side, 'hunt', h);
+          }
+          // Signaller: the nearest soldier keeps a Recon.
+          if (v.owner === side && Engine.flagOn(s, side, 'signaller') && Engine.abilityHeld(s, v, 'signaller')) {
+            const q = nearestMover(s, side, v, v.id);
+            if (q) { list = list.concat([{ src: 'xsignaller', type: 'recon', by: q.id }]); out.push({ ids: [q.id], data: { kind: 'lastSignal' }, seen: 'owner' }); }
+          }
+          // Warden: its kill of an attacker keeps an attack for a soldier beside it.
+          if (k && k.owner === side && k.type === 'mine' && v.owner !== side && !ctx.attacked && Engine.flagOn(s, side, 'warden') && Engine.abilityHeld(s, k, 'warden')) {
+            const q = beside(s, k, side).filter(mover).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+            if (q) { list = list.concat([{ src: 'xwarden', type: 'strike', by: q.id, attackOnly: true, optional: true, standDown: true }]); out.push({ ids: [q.id], data: { kind: 'gateHolds' }, seen: 'owner' }); }
+          }
+          // Recruiter: the recruit it stands up (the lowest fallen runner or seer, js/rules.js) keeps a free step.
+          if (k && k.owner === side && v.owner !== side && ctx.result === 'attacker' && Engine.flagOn(s, side, 'recruiter') && Engine.abilityHeld(s, k, 'recruiter')) {
+            const used = (s.memo[side] && s.memo[side].recruiter && s.memo[side].recruiter[k.id]) || 0;
+            const q = s.pieces.filter(x => x.owner === side && !x.alive && (x.type === 'runner' || x.type === 'seer')).sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1))[0];
+            if (q && used < N(s, k, 'recruiter')) { list = list.concat([{ src: 'xrecruiter', type: 'step', by: q.id, free: true }]); out.push({ ids: [k.id], data: { kind: 'fallIn' }, seen: 'owner' }); }
+          }
+          if (out.length) fx.memo(side, 'bank', list);
+          return out;
+        },
+        revealed(s, ctx, side, fx) {
+          // Colonel's Face: the false face comes off; the assassins beside it keep an attack each.
+          const p = ctx.piece;
+          if (!p || p.owner !== side || ctx.previousFace !== 'warlord' || !Engine.flagOn(s, side, 'colonelsFace') || !N(s, p, 'colonelsFace')) return;
+          const ass = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc)).filter(q => q && q.owner === side && q.alive && q.type === 'assassin');
+          if (!ass.length) return;
+          let list = bankOf(s, side);
+          for (const q of ass) for (let i = 0; i < N(s, p, 'colonelsFace'); i++) list = list.concat([{ src: 'xcolonelsFace', type: 'strike', by: q.id, attackOnly: true, optional: true, standDown: true }]);
+          fx.memo(side, 'bank', list);
+          return { ids: ass.map(q => q.id), data: { kind: 'unmasking' }, seen: 'owner' };
+        },
+        entered(s, ctx, side, fx) {
+          // Hollow Return: the assassin that came back keeps an attack (only for a return Hollow Return counted).
+          const p = ctx.piece;
+          if (!p || p.owner !== side || !Engine.flagOn(s, side, 'hollowReturn') || !Engine.abilityHeld(s, p, 'hollowReturn')) return;
+          const ret = ((s.memo[side] && s.memo[side].hollowReturn) || {})[p.id] || 0;
+          const seen = ((s.memo[side] && s.memo[side].hollowSeen) || {})[p.id] || 0;
+          if (ret <= seen) return;
+          fx.memo(side, 'hollowSeen', Object.assign({}, (s.memo[side] && s.memo[side].hollowSeen) || {}, { [p.id]: ret }));
+          bankIt(s, side, fx, { src: 'xhollowReturn', type: 'strike', by: p.id, attackOnly: true, optional: true, standDown: true });
+          return { ids: [p.id], data: { kind: 'return' }, seen: 'owner' };
+        },
+      },
+    });
+
+    /* ---------- The Grand Army: command (the third addendum, section 1) ---------- */
+    const party = (id, p, f, grant) => {
+      defineFlag(id, Object.assign({ group: f.group || 'faction', party: p }, f));
+      if (grant) defineGrant(id, Object.assign({ origin: f.origin || 'ability' }, grant));
+      ((EXPANSIONS.parties = EXPANSIONS.parties || {})[p] = EXPANSIONS.parties[p] || []).push(id);
+    };
+    party('veteranChoice', 'grandarmy', { name: 'Veterans: a choice', text: 'A field promotion is yours to take or refuse: promote the soldier, or keep its rank and teach it an ability. Every promotion a soldier earns in one fight is counted.' });
+    party('commissioned', 'grandarmy', { group: 'ability', name: 'Commissioned', text: 'A veteran ability: once a turn, when it wins an attack, a lower-ranked soldier beside it may move or attack at once.' },
+      { type: 'command', what: 'a lower rank beside the commissioned soldier' });
+    party('entrenched', 'grandarmy', { group: 'ability', name: 'Entrenched', text: 'A veteran ability: it defends one rank higher while two or more friends stand beside it.' });
+    party('seasoned', 'grandarmy', { group: 'ability', name: 'Seasoned', text: 'A veteran ability: once a fight, its attack that would end in a tie destroying both draws back instead.' });
+    party('regimentalColours', 'grandarmy', { group: 'ability', name: 'Regimental Colours', text: 'A veteran ability: your 1s, 2s and 3s beside it defend one rank higher.' });
+    party('leadFromFront', 'grandarmy', { group: 'ability', name: 'Lead from the Front', text: 'A veteran ability: once a fight, when it wins with a friend beside the horror, a soldier beside it may attack at once.' },
+      { type: 'strike', what: 'a soldier beside the leader' });
+    // Seasoned: a draw-back from a tie (the engine asks every rescue rule held, in order; js/engine.js applyMove).
+    defineRule({
+      id: 'seasoned', quirk: 'seasoned',
+      rescue(s, ctx, side) {
+        const p = ctx.attacker;
+        if (ctx.result !== 'both' || !p || p.owner !== side) return null;
+        const n = N(s, p, 'seasoned'), m = s.memo[side] || (s.memo[side] = {});
+        const used = (m.seasoned && m.seasoned[p.id]) || 0;
+        if (used >= n) return null;
+        m.seasoned = Object.assign({}, m.seasoned || {}, { [p.id]: used + 1 });
+        return { ids: [p.id, ctx.defender.id], data: { kind: 'withdraw', type: p.type, source: 'seasoned' } };
+      },
+    });
+    defineRule({
+      id: 'xGrandArmyVeterans', always: true,
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !p || !p.alive || ctx.attackResult !== 'attacker') return;
+        const out = [];
+        const nc = N(s, p, 'commissioned');
+        if (nc && count(s, side, pid('commissioned', p)).turn < nc) {
+          const lower = beside(s, p, side).filter(q => mover(q) && rank(q) < rank(p)).map(q => q.id).sort();
+          if (lower.length && !blocked(s, side, 'commissioned', ctx)) {
+            fx.arm(side, { lock: { among: lower }, src: 'commissioned', type: 'command', ownerOnly: true, standDown: true, optional: true });
+            counted(s, side, pid('commissioned', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'commissioned' } });
+          }
+        }
+        const nl = N(s, p, 'leadFromFront');
+        if (nl && !out.length && count(s, side, pid('leadFromFront', p)).fight < nl) {
+          const friends = beside(s, p, side).filter(mover).map(q => q.id).sort();
+          if (friends.length && !blocked(s, side, 'leadFromFront', ctx)) {
+            fx.arm(side, { lock: { among: friends }, attackOnly: true, src: 'leadFromFront', type: 'strike', ownerOnly: true, standDown: true, optional: true });
+            counted(s, side, pid('leadFromFront', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'leadFromFront' } });
+          }
+        }
+        return out;
+      } },
+    });
+
+    Object.assign(Engine, { EXPANSIONS });
+    return Engine;
+  };
+});

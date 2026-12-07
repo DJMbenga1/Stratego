@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -1458,6 +1458,9 @@
     const key = JSON.stringify(target == null ? null : target);
     if (!A.targets(view, side).some(t => JSON.stringify(t == null ? null : t) === key)) return null;
     const ev = { side, action: id, fired: [], reveals: [], notes: [] };
+    // A turn-using action that keeps the turn (the flagged maneuvers, js/expansions.js: a Mason's barricade, the Dig's
+    // demolition and burrows, the Whistle): read before it is applied, as it may change what it reads.
+    const keeps = A.kind === 'turn' && typeof A.keepsTurn === 'function' && !!A.keepsTurn(s, side, target);
     return withEvent(s, ev, () => {
       const g = { rule: RULES[id] || { id, seen: 'all' }, side, effects: [], entries: [] };
       const out = A.apply(s, side, target, makeFx(s, g));
@@ -1479,6 +1482,22 @@
       // Combat rules: an action that refuses the armed extra move (Stand down) is no move of the side's: the same hand-on.
       if (A.refusesExtra && (combatOn(s, side, 'coord') || (s.memo && s.memo[side] && s.memo[side].xQueue))) {
         if (s.phase === 'battle' && s.turn === side && !refusedGoesOn(s, side, ev)) checkEnd(s, ev);
+        return ev;
+      }
+      // A maneuver (keepsTurn): the action is no move of the turn's. In the classic rules the turn goes on to its move;
+      // under coordinated turns it is the maneuver, and the tactical action is left.
+      if (keeps && s.phase === 'battle' && s.turn === side) {
+        ev.keptTurn = true;
+        if (endChecks(s, ev, side)) return ev;
+        if (COMBAT_HOOKS.coordRecord && combatOn(s, side, 'coord')) {
+          const by = target && typeof target === 'object' ? target.by : target;
+          COMBAT_HOOKS.coordRecord(s, side, typeof by === 'string' ? [by] : [], false);
+          ev.coordAct = true;
+          if (COMBAT_HOOKS.coordContinues(s, side)) { ev.free = true; ev.coordNext = true; return ev; }
+          checkEnd(s, ev);
+          return ev;
+        }
+        if (hasRealMove(s, side)) ev.free = true; else checkEnd(s, ev);
         return ev;
       }
       // A turn-using action (Prod) is the side's move: the turn passes, with every check a move's end runs.
@@ -2675,7 +2694,7 @@
       if (offense) {
         n += (mods.xf_lastWill ? 0 : mark?.lastWill || 0) + (mods.secondMuster && !mods.xf_secondMuster ? mark?.secondMuster || 0 : 0) + (mods.watchChalk && !mods.xf_watchChalk ? mark?.watchChalk || 0 : 0);
         const [r, c] = hyp.attAt || [p.r, p.c];
-        if (mods.hasStandardBearer) for (const [dr, dc] of DIRS) {
+        if (mods.hasStandardBearer && !mods.xf_standardBearer) for (const [dr, dc] of DIRS) {
           const ally = pieceAt(s, r + dr, c + dc);
           if (ally?.owner === p.owner && ally.id !== p.id && ally.id !== hyp.gone &&
               ally.revealed && ally.seen === 'fight') {
@@ -2693,10 +2712,23 @@
           if (def.seen === 'fight' && !ledger.hunted?.[def.id]) n += copies(mods, 'huntingLedger');
           if (ledger.familiar != null && INFO[hyp.defType || def.type]?.rank === ledger.familiar) n += copies(mods, 'familiarFace');
         }
-        if (counts.patientHunter) n += counts.patientHunter * Math.floor(Math.max(0, armyLoss(s, opponent(p.owner)) - (mark?.huntLoss || 0)) / 2);
+        if (counts.patientHunter && !mods.xf_patientHunter) n += counts.patientHunter * Math.floor(Math.max(0, armyLoss(s, opponent(p.owner)) - (mark?.huntLoss || 0)) / 2);
       } else if (counts.lastStand) {
         const falls = Object.values(s.falls?.[p.owner] || {}).reduce((sum, x) => sum + x, 0);
         n += counts.lastStand * Math.floor(falls / 3);
+      }
+      // The Grand Army's veteran abilities (js/expansions.js): Entrenched and Regimental Colours, in defence.
+      if (!offense && (counts.entrenched || mods.hasColours)) {
+        const [r, c] = hyp.defAt || [p.r, p.c];
+        let friends = 0, colours = 0;
+        for (const [dr, dc] of DIRS) {
+          const q = pieceAt(s, r + dr, c + dc);
+          if (!q || q.owner !== p.owner || q.id === p.id || q.id === hyp.gone || !q.alive) continue;
+          friends++;
+          if (mods.hasColours && q.quirks && q.quirks.length) colours += quirkN(s, q, 'regimentalColours');
+        }
+        if (counts.entrenched && friends >= 2) n += counts.entrenched;
+        if (colours && (INFO[type]?.rank || 0) <= 3) n += colours;
       }
       return n;
     };
@@ -3094,7 +3126,7 @@
       checkMaskContradictions(s, ev.notes);
       // span: the squares the move covered as the other side read it (a tunnel or a pack's step is one); attack: whether
       // it was an attack (Fleet runs again only after a run that did not attack).
-      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, playerEyeSights });
+      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, playerEyeSights });
       s.lastMove = ev;
       s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
       // Forward!: the first of two moves keeps the turn, if another piece can make the second (the arm guard).

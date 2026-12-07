@@ -530,6 +530,57 @@
     mason:     { name: 'Mason', tier: 2, tags: ['fort', 'engineer'], icon: 'r_kit', text: 'Once a fight, instead of moving, it may raise or clear one barricade. It is revealed.', fits: t => t === 'sapper', stack: { kind: 'add', line: n => `Mason x${n}: ${timesCap(n)} a fight, instead of moving, it raises or clears one barricade. It is revealed.` } },
     bodyguard: { name: 'Bodyguard', tier: 2, tags: ['elite', 'fort'], icon: 'r_elastic', text: 'Once a fight, while revealed, when a horror attacks a hidden piece of yours beside it, it steps in and fights instead.', fits: t => I_(t).mover && I_(t).rank >= 4 && I_(t).rank <= 7, stack: { kind: 'add', line: n => `Bodyguard x${n}: ${timesCap(n)} a fight, while it is revealed, it steps in for a hidden piece of yours beside it that a horror attacks.` } },
     warden:    { name: 'Warden', tier: 2, tags: ['intel', 'trap'], icon: 'r_tripwire', runs: t => t === 'mine', text: 'When it destroys a horror that attacked it, Tripwire fires for it.', fits: t => t === 'mine', stack: { kind: 'add', max: 14, line: n => `Warden x${n}: when it destroys a horror that attacked it, you learn for each hidden horror within ${countWord(n)} square${n === 1 ? '' : 's'} of where it came from whether it is rank 4 or higher.` } },
+    // The action economy's new abilities (js/expansions.js, docs/ACTION_ECONOMY.md section 12): each offered only while
+    // its flag is on (flag: its id; js/run.js earnable), so a descent without flags never meets one.
+    quickstep: { name: 'Quickstep', tier: 1, tags: ['tempo'], icon: 'q_scavenger', flag: 'quickstep',
+      text: 'Once a fight, after it moves without attacking, it may step one square more at once, without attacking.',
+      fits: t => I_(t).mover && I_(t).rank <= 3, stack: { kind: 'add', line: n => `Quickstep x${n}: ${timesCap(n)} a fight, after a move that does not attack, it steps one square more.` } },
+    fieldScout: { name: 'Field Scout', tier: 1, tags: ['probe', 'intel'], icon: 'r_survey', flag: 'fieldScout',
+      text: 'Once a turn, when it ends a move beside a hidden horror, it keeps a Recon for later: it compares itself with a hidden horror beside it, as a probe does.',
+      fits: t => t === 'runner' || t === 'seer', stack: { kind: 'add', line: n => `Field Scout x${n}: keeps up to ${countWord(n)} Recon${n === 1 ? '' : 's'} at once, one a turn.` } },
+    readiedBlade: { name: 'Readied Blade', tier: 2, tags: ['elite', 'tempo'], flag: 'readiedBlade',
+      text: 'Each fight starts with it keeping an attack for later.',
+      fits: t => I_(t).mover && I_(t).rank >= 4, stack: { kind: 'add', line: n => `Readied Blade x${n}: each fight starts with ${countWord(n)} attack${n === 1 ? '' : 's'} kept for later.` } },
+    vanguard: { name: 'Vanguard', tier: 2, tags: ['tempo', 'flank'], flag: 'vanguard',
+      text: 'Once a fight, after it moves toward the horrors without attacking, it may step one square more and then attack.',
+      fits: t => I_(t).mover && I_(t).rank >= 3 && I_(t).rank <= 6, stack: { kind: 'add', line: n => `Vanguard x${n}: ${timesCap(n)} a fight, a step more and then an attack after a move toward the horrors.` } },
+    chainScout: { name: 'Chain Scout', tier: 2, tags: ['probe', 'intel'], icon: 'r_survey', flag: 'chainScout',
+      text: 'Once a fight, after it makes a Recon (a probe, or a kept Recon drawn), it keeps another for later.',
+      fits: t => t === 'runner' || t === 'seer', stack: { kind: 'add', line: n => `Chain Scout x${n}: ${timesCap(n)} a fight, a Recon keeps another.` } },
+    opportunist: { name: 'Opportunist', tier: 2, tags: ['flank', 'tempo'], flag: 'opportunist',
+      text: 'Once a turn, when an attack of yours draws back from a horror beside it, it may attack at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 2 && I_(t).rank <= 5, stack: { kind: 'add', line: n => `Opportunist x${n}: up to ${countWord(n)} attack${n === 1 ? '' : 's'} a turn after your draw-backs beside it.` } },
+    relentless: { name: 'Relentless', tier: 3, tags: ['elite', 'tempo'], flag: 'relentless',
+      text: 'Once a fight, after it wins an attack, it may attack again at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 5, stack: { kind: 'add', line: n => `Relentless x${n}: ${timesCap(n)} a fight, a won attack is followed by another.` } },
+    commandingPresence: { name: 'Commanding Presence', tier: 3, tags: ['tempo', 'swarm'], flag: 'commandingPresence',
+      text: 'Once a fight, after it moves or attacks, a lower-ranked soldier beside it may move or attack at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 6, stack: { kind: 'add', line: n => `Commanding Presence x${n}: ${timesCap(n)} a fight, a lower rank beside it acts after it.` } },
+    unseenHand: { name: 'Unseen Hand', tier: 1, tags: ['deceive', 'tempo'], flag: 'unseenHand',
+      text: 'Once a fight, as a free action, it trades squares with a friend beside it. Both are seen to move.',
+      fits: t => I_(t).mover && I_(t).rank <= 4, stack: { kind: 'add', line: n => `Unseen Hand x${n}: ${timesCap(n)} a fight, it trades squares with a friend beside it.` } },
+    deathlessAdvance: { name: 'Deathless Advance', tier: 2, tags: ['attrition', 'tempo'], flag: 'deathlessAdvance',
+      text: 'Once a fight, when it rises again (the Drowned, Hollow Return, the Raise, a Recruiter), it keeps a free step for later.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Deathless Advance x${n}: ${timesCap(n)} a fight, a rising keeps a free step.` } },
+    perfectInstinct: { name: 'Perfect Instinct', tier: 2, tags: ['intel', 'probe'], flag: 'perfectInstinct',
+      text: 'Once a fight, when it is revealed, it keeps a Recon for later.',
+      fits: t => t === 'runner' || t === 'seer' || t === 'assassin', stack: { kind: 'add', line: n => `Perfect Instinct x${n}: ${timesCap(n)} a fight, being seen keeps a Recon.` } },
+    // The Grand Army's veteran abilities (js/expansions.js): only: 'grandarmy', each offered under its flag.
+    commissioned: { name: 'Commissioned', tier: 2, only: 'grandarmy', tags: ['tempo', 'elite'], flag: 'commissioned',
+      text: 'Once a turn, when it wins an attack, a lower-ranked soldier beside it may move or attack at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 4, stack: { kind: 'add', line: n => `Commissioned x${n}: up to ${countWord(n)} command${n === 1 ? '' : 's'} a turn, one for each won attack.` } },
+    entrenched: { name: 'Entrenched', tier: 1, only: 'grandarmy', tags: ['fort', 'swarm'], flag: 'entrenched',
+      text: 'Defends one rank higher while two or more friends stand beside it.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Entrenched x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside two or more friends.` } },
+    seasoned: { name: 'Seasoned', tier: 2, only: 'grandarmy', tags: ['elite', 'fort'], flag: 'seasoned',
+      text: 'Once a fight, when its attack would end in a tie that destroys both, it draws back instead. Both are revealed.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Seasoned x${n}: ${timesCap(n)} a fight, a tie that would destroy both draws it back instead.` } },
+    regimentalColours: { name: 'Regimental Colours', tier: 2, only: 'grandarmy', tags: ['swarm', 'fort'], flag: 'regimentalColours',
+      text: 'Your 1s, 2s and 3s beside it defend one rank higher.',
+      fits: t => I_(t).mover && I_(t).rank >= 5, stack: { kind: 'add', line: n => `Regimental Colours x${n}: your 1s, 2s and 3s beside it defend ${countWord(n)} rank${n === 1 ? '' : 's'} higher.` } },
+    leadFromFront: { name: 'Lead from the Front', tier: 3, only: 'grandarmy', tags: ['tempo', 'swarm'], flag: 'leadFromFront',
+      text: 'Once a fight, when it wins an attack with a friend beside the horror, a soldier beside it may attack at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 4, stack: { kind: 'add', line: n => `Lead from the Front x${n}: ${timesCap(n)} a fight, a supported win is followed by a friend’s attack.` } },
   };
   const WATCH_TRAPS = ['bellSnare', 'dropGrate'];
   const watchTrap = piece => piece?.type === 'mine' ? WATCH_TRAPS.find(id => piece.quirks?.includes(id)) : undefined;
@@ -565,7 +616,10 @@
   const TIDE_MARKS = ['drowned', 'barnacled', 'hollow'];
   // Whether the engine can run ability q on a piece of this type (QUIRKS[q].runs, every mover by default).
   const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
-  const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only);
+  const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only && !QUIRKS[q].flag);
+  // The common pool for a run (js/run.js): EARNABLE, and each flagged ability whose flag the run holds.
+  // An expedition's own flagged abilities (only: its id) join its pool too (party: run.start).
+  const earnableFor = (flags, party) => EARNABLE.concat(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag && (!QUIRKS[q].only || QUIRKS[q].only === party) && !QUIRKS[q].curse && flags && flags[QUIRKS[q].flag]));
   // The curses are never doubled by the Copying Press (docs/STACKING.md 5.2): the engine learns which they are here.
   Engine.setUndoubled(Object.keys(QUIRKS).filter(q => QUIRKS[q].curse));
   const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Rare' };
@@ -2483,6 +2537,15 @@
       r.text = on[fid] ? f.text : r.baseText;
       r.revised = !!on[fid];
     }
+    // The flagged ability revisions and conversions (js/revisions.js, js/expansions.js): a revision that replaces the
+    // ability's rank prints its own text; a conversion that adds an opening prints it after the ability's ("As well:").
+    for (const [fid, f] of Object.entries(Engine.XFLAGS || {})) {
+      const q = f.group === 'ability' && QUIRKS[fid];
+      if (!q || q.flag === fid) continue;
+      if (q.baseText === undefined) q.baseText = q.text;
+      q.text = on[fid] ? (f.replaces ? f.text : q.baseText + ' ' + f.text) : q.baseText;
+      q.revised = !!on[fid];
+    }
   }
   // A stack line without its leading "Name xN: ", as a sentence (the entry's name already says it).
   const lineBody = l => { const t = l.replace(/^[^:]*x\d+: /, ''); return t[0].toUpperCase() + t.slice(1); };
@@ -3507,7 +3570,7 @@
   }
 
   return {
-    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
