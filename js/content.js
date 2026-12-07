@@ -757,6 +757,8 @@
   const earnableFor = (flags, party) => EARNABLE.concat(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag && !QUIRKS[q].track && (!QUIRKS[q].only || QUIRKS[q].only === party) && !QUIRKS[q].curse && flags && flags[QUIRKS[q].flag]));
   // The curses are never doubled by the Copying Press (docs/STACKING.md 5.2): the engine learns which they are here.
   Engine.setUndoubled(Object.keys(QUIRKS).filter(q => QUIRKS[q].curse));
+  // A flagged ability plays only while its side has its flag on (Engine.quirkN).
+  if (Engine.setFlaggedQuirks) Engine.setFlaggedQuirks(Object.fromEntries(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag).map(q => [q, QUIRKS[q].flag])));
   const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Rare' };
 
   /* ---------- Relics ---------- */

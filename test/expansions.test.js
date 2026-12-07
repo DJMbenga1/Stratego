@@ -22,6 +22,12 @@ function hand(player, enemy, mods, emods) {
   s.turn = 'player';
   Object.assign(s.mods.player, { xf_grants: 1 }, mods || {});
   if (emods) Object.assign(s.mods.enemy, emods);
+  // A flagged ability plays only under its flag (Engine.quirkN); the game offers it only then, so a hand that holds one
+  // holds its flag, unless the test says otherwise (mods { [flag]: 0 }).
+  for (const p of s.pieces) for (const q of p.quirks || []) {
+    const fk = Engine.flaggedQuirk(q), m = s.mods[p.owner];
+    if (fk && !(fk in (p.owner === 'player' ? (mods || {}) : (emods || {})))) m[fk] = 1;
+  }
   Engine.fillUses(s);
   return s;
 }
@@ -35,6 +41,29 @@ const draw = (s, pick) => {
   return Engine.useAction(s, 'player', 'drawBanked', t);
 };
 const Q = (...q) => ({ quirks: q });
+
+test('a flagged ability plays only under its flag: held with the flag off it is no ability at all', () => {
+  // Every pass-2 ability names its flag, and the engine reads none of its copies while the side's flag is off.
+  const flagged = Object.keys(Content.QUIRKS).filter(q => Content.QUIRKS[q].flag);
+  assert.ok(flagged.length >= 50);
+  for (const q of flagged) {
+    const s = hand([['major', 4, 0, Q(q, q)]], [['runner', 0, 2]], { [Engine.flagKey(Content.QUIRKS[q].flag)]: 0 });
+    assert.equal(Engine.quirkN(s, s.pieces[0], q), 0, q);
+    s.mods.player[Engine.flagKey(Content.QUIRKS[q].flag)] = 1;
+    assert.equal(Engine.quirkN(s, s.pieces[0], q), 2, q);
+  }
+  // Quickstep held without its flag arms nothing (the lab's flags-off arm found it playing).
+  const t = hand([['runner', 5, 0, Q('quickstep')]], [['colonel', 0, 2]], { xf_quickstep: 0 });
+  go(t, 'p0', 4, 0);
+  assert.equal(armed(t), null);
+  assert.ok(!(t.memo.player && t.memo.player.bank && t.memo.player.bank.length));
+  // The horrors' grants switch on the flags of the abilities they hand out, on the horrors' side only.
+  const g = hand([['runner', 5, 0]], [['colonel', 0, 2], ['major', 0, 3]]);
+  Engine.horrorGrants(g, 'boss');
+  assert.equal(g.mods.enemy.xf_relentless, 1);
+  assert.equal(g.mods.enemy.xf_readiedBlade, 1);
+  assert.ok(!g.mods.player.xf_relentless);
+});
 
 test('the new abilities: each a flag of its own, an ability that fits, says how its copies stack, and is offered only under its flag', () => {
   const ids = Object.keys(Engine.EXPANSIONS.abilities);
@@ -376,7 +405,7 @@ test('Burglars: Cat-footed loses the disguise in place of being shown, once a fi
   Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.reveal(s, p, 'rule'));
   assert.equal(p.revealed, true, 'the second time it is shown');
   // Without the flag nothing changes.
-  const t = hand([['runner', 4, 2, Object.assign(Q('catFooted'), { revealed: false, seen: null, mask: 'major' })]], [['seer', 0, 2]]);
+  const t = hand([['runner', 4, 2, Object.assign(Q('catFooted'), { revealed: false, seen: null, mask: 'major' })]], [['seer', 0, 2]], { xf_catFooted: 0 });
   Engine.withEvent(t, { fired: [], reveals: [], notes: [] }, () => Engine.reveal(t, t.pieces[0], 'rule'));
   assert.equal(t.pieces[0].revealed, true);
 });
@@ -712,6 +741,7 @@ test('Watch: Draw the Wire again: with wireRedraw, a cut wire is reconnected and
   assert.ok(!Engine.ACTIONS.drawWire.canUse(Engine.viewFor(s, 'player'), 'player'), 'no more redraws');
   // An Extended Spool on a living trap adds one.
   Engine.byId(s, 'p0').quirks = ['extendedSpool'];
+  s.mods.player.xf_extendedSpool = 1;
   assert.equal(Engine.wireRedraws(s, 'player'), 1);
   // Without the flag the wire is drawn once, as before.
   const t = hand([['mine', 5, 0], ['mine', 5, 2]], [['major', 0, 2]], WATCH);
@@ -751,6 +781,8 @@ test('Watch: Drop Grate under grateSteps keeps free steps and no longer moves as
 test('Watch: the Volume’s guard keeps a trap beside the Volume at its post', () => {
   const s = hand([['banner', 5, 2], ['mine', 5, 3, { moveOnce: 1 }]], [['major', 0, 2]], Object.assign({ xf_volumeGuard: 1 }, WATCH));
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p1')).length, 0, 'no square beside the Volume is a step away');
+  // The side's list of legal moves, the view's included, reads the guard as the engine does (the lab found the gap).
+  for (const v of [s, Engine.viewFor(s, 'player')]) assert.ok(!Engine.legalMoves(v, 'player').some(m => m.pieceId === 'p1'), 'the guarded trap has no legal move');
   // A folding trap may still turn the corner to another square beside it.
   const g = hand([['banner', 5, 2], ['mine', 5, 3, { moveOnce: 1, quirks: ['foldingMechanism'] }]], [['major', 0, 2]], Object.assign({ xf_volumeGuard: 1 }, WATCH));
   assert.deepEqual(Engine.movesFor(g, Engine.byId(g, 'p1')).map(m => [m.r, m.c]), [[4, 2]]);

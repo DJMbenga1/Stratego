@@ -610,4 +610,5 @@ Pass 2 (docs/ACTION_ECONOMY.md section 12) adds, each under its own flag: a kept
 ability that keeps one, merged when two rules keep one on the same event; a diagonal-only Strike (Many-jointed); two
 new outcomes of an attack, both the draw-back family of section 5: the Works' Emergency Valve (a losing attack of an
 engine that held two steam or more draws back, the steam vented) and the Watch's Reinforced Spring (a sapper's
-clearance of the trap is 'held': both stand, shown; where both would fall, the sapper alone falls).
+clearance of the trap is 'held': both stand, shown; where both would fall, the sapper alone falls). A flagged ability
+plays only while its side's flag is on: held with the flag off, it is no ability at all.

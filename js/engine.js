@@ -253,11 +253,18 @@
     for (let i = 0; i < l.length; i++) if (l[i] === q) n++;
     return n;
   }
+  /* Abilities that exist only behind an experimental flag (docs/ACTION_ECONOMY.md; content.js sets them from
+   * QUIRKS[q].flag at load): a piece holding one plays it only while its side has that flag on, so a fight with the
+   * flag off is the fight it was, whatever a piece carries. */
+  const FLAGGED_Q = new Map();
+  function setFlaggedQuirks(map) { FLAGGED_Q.clear(); for (const q in map || {}) FLAGGED_Q.set(q, 'xf_' + map[q]); }
   // What the rules read of ability q on a piece: its copies times its side's abilityMult (never a curse's), saturated.
   function quirkN(s, p, q) {
     const n = quirkCount(p, q);
-    if (!n || UNDOUBLED.has(q)) return n;
+    if (!n) return n;
     const m = s && s.mods && s.mods[p.owner];
+    if (FLAGGED_Q.size && FLAGGED_Q.has(q) && !(m && m[FLAGGED_Q.get(q)])) return 0;
+    if (UNDOUBLED.has(q)) return n;
     // The Brand (docs/ORDEALS.md 3.6): a branded piece has none of its abilities (its curses stay).
     if (m && m.ord_brand && branded(m, p.type)) return 0;
     const f = (m && m.abilityMult > 1) ? m.abilityMult : 1;
@@ -2039,7 +2046,7 @@
     let any = false;
     for (const q of s.pieces) {
       if (q.owner !== side || !q.alive) continue;
-      const raw = rawMoves(s, q);
+      const raw = guardPost(s, q, rawMoves(s, q));
       if (!raw.length) continue;
       any = true;
       for (const mv of raw) if (gateOk(s, q, mv)) return false;
@@ -2247,7 +2254,7 @@
         s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !rests(m, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && rawMoves(s, q).length)) {
       // The Works' Auxiliary Drive (a flagged fitting, js/expansions.js): on a turn it rests, an engine holding two
       // steam or more may still step one square (the step spends its steam, as every move does).
-      if (hasQuirk(p, 'auxiliaryDrive') && (p.steam || 0) >= 2) return rawMoves(Object.assign({}, s, { turnCount: s.turnCount + 1 }), p).filter(x => Math.abs(x.r - p.r) + Math.abs(x.c - p.c) === 1 && !x.tunnel && !x.burrow && !x.through && !x.vault);
+      if (hasQuirk(p, 'auxiliaryDrive') && quirkN(s, p, 'auxiliaryDrive') && (p.steam || 0) >= 2) return rawMoves(Object.assign({}, s, { turnCount: s.turnCount + 1 }), p).filter(x => Math.abs(x.r - p.r) + Math.abs(x.c - p.c) === 1 && !x.tunnel && !x.burrow && !x.through && !x.vault);
       return out;
     }
     // A held piece (the Restraint) waits, unless nothing else of its side could move: the holds lapse then.
@@ -2274,7 +2281,7 @@
     }
     // The Kennel's Burrower (a flagged ability, js/expansions.js): through a friendly pile, to the square beyond, as one
     // square (a tunnel of dogs).
-    if (!brandT && INFO[p.type].mover && hasQuirk(p, 'burrower')) {
+    if (!brandT && INFO[p.type].mover && hasQuirk(p, 'burrower') && quirkN(s, p, 'burrower')) {
       for (const [dr, dc] of DIRS) {
         const r1 = p.r + dr, c1 = p.c + dc, r2 = r1 + dr, c2 = c1 + dc;
         const host = inBounds(s, r1, c1) ? pieceAt(s, r1, c1) : null;
@@ -2429,7 +2436,8 @@
     const out = [];
     // Combat rules (coord): the baseline filter, per piece, before the gates.
     const cf = COMBAT_HOOKS.coordFilter && combatOn(s, side, 'coord') ? COMBAT_HOOKS.coordFilter : null;
-    const rawOf = p => (cf ? cf(s, p, rawMoves(s, p)) : rawMoves(s, p));
+    // The Watch's Volume guard (js/expansions.js volumeGuard) as movesFor reads it: unflagged, rawMoves as it was.
+    const rawOf = p => { const raw = guardPost(s, p, rawMoves(s, p)); return cf ? cf(s, p, raw) : raw; };
     if (!gated(s, side)) {
       for (const p of s.pieces) if (p.owner === side && p.alive) out.push(...rawOf(p));
       return withPass(s, side, out);
@@ -4032,7 +4040,7 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
+    MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,

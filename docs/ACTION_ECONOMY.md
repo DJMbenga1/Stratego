@@ -233,11 +233,14 @@ under `riteActions`.
 
 ## 9. Build diversity and the Battle Laboratory
 
-`node tools/playbot/lab.js --seeds 8 --floor 3` fights twelve builds (swarm, elite, champion, mobile traps, action engine,
-sacrifice, recon, mutations, formations, assassination, economic, hybrid), each on the same seeds with no flag and with
+`node tools/playbot/lab.js --seeds 16 --floor 3` fights seventeen builds, each on the same seeds with no flag and with
 every flag, and writes docs/combat-results/LAB.md (victory rate, turns, player moves a turn, attacks, grants fired,
-grants passed up, kept actions taken, casualties, decisions and actions). The builds are controls only: nothing in the
-game deals rewards by archetype or shows one, and no encounter scales against a build.
+grants passed up, kept actions taken, casualties, decisions and actions). Twelve hold relics (swarm, elite, champion,
+mobile traps, action engine, sacrifice, recon, mutations, formations, assassination, economic, hybrid); five, added in
+pass 2, hold abilities instead (`cfg.quirks`): the eleven new abilities, eight conversions, six Works fittings, four
+Watch refits, and the four mutations whose forms are flagged. With the flags off a held flagged ability is no ability
+at all (section 12.5), so each pair still differs only by the flags. The builds are controls only: nothing in the game
+deals rewards by archetype or shows one, and no encounter scales against a build.
 
 What the first run says (8 seeds, the naive playbot; direction, not size): the flags raise the grants fired in every
 build and never lower a win rate; the economic (Works) build gained most (one win in eight to four), the sacrifice and
@@ -246,6 +249,24 @@ lean on actions (swarm, elite, hybrid) are unchanged, so the action economy is n
 lost every fight both ways, seven of eight by the Volume taken: walking traps leave the Volume's guard. That is the
 archetype-protection finding to act on next (the playbot's placement, or a Watch rule that keeps a trap beside the
 Volume); the action economy does not cause it.
+
+**The larger run (pass 2).** 16 seeds at Floor III (docs/combat-results/LAB.md) and 12 at Floor V
+(docs/combat-results/LAB-floor5.md, `--seeds 12 --floor 5`), the naive playbot, no error in either. Direction, not size:
+one fight is 6 points at Floor III and 8 at Floor V.
+
+- With every flag on, the flags themselves cost nothing: the Grand Army with no ability held wins 7 of 12 at Floor V
+  either way, and at Floor III no relic build loses a win.
+- The trap build gains most from `volumeGuard`: 4 wins in 16 off, 8 on at Floor III; 1 in 12 off, 3 on at Floor V.
+- The Works builds (relics, or fittings) gain at both floors (Floor III 6 of 16 to 9 and 8; Floor V 1 of 12 to 3), and so
+  does the recon build at Floor V (1 to 3). The conversions and the mutation forms change no result: they fire (1.8 and
+  4.3 grants a fight at Floor III) without winning or losing a fight.
+- The new-abilities build loses: Floor III 8 of 16 to 6, Floor V 7 of 12 to 1. One ability at a time at Floor V names the
+  cause: eight of the eleven change nothing (7 of 12), Vanguard costs one, Quickstep two, and Unseen Hand five (2 of
+  12). The trace shows why: the playbot takes every kept action as soon as it opens, so it swaps on its first turn,
+  puts its runner on the front row, and then throws it at a horror. That is the playbot's policy, not a rule at fault
+  (holding Unseen Hand without the swap's "seen to move" loses the same); a player chooses when to swap. Read it as: the
+  three need judgment, and the naive playbot has none.
+- Other changes are of one or two fights (Floor V formations 7 of 12 to 5, elite 8 to 7), within the noise.
 
 The reward mix (the second addendum's support, complement and wildcard draws) is in the game in part, unchanged by
 this work: every relic card on a reward screen, the master's card and the Dig's first find are drawn with affinity
@@ -273,7 +294,7 @@ strike; nothing in the lab reached the turn's ceiling.
 - The global sanity rebalance (excluded by the addendum; section 12.3 prices only the new rites).
 - Additional wire segments through approved relics (the addendum names no relic, and allows no blanket second wire).
 - The Asylum's optional authorise-or-decline step for a Committal (an idea in the addendum, not a request).
-- Balance: the larger lab run (section 12.6) gives direction, not size; the gates are unmeasured.
+- Balance: the larger lab run (section 9) gives direction, not size; the gates are unmeasured.
 
 ## 12. Pass 2: the rest, behind flags
 
@@ -313,7 +334,8 @@ event both keep them: the engine merges bank writes against what each rule read 
   or move a standing one; one wire at a time), `advanceLine` (a won vault keeps the vaulted trap a free step, once a
   turn), `grateSteps` (a Drop Grate keeps free steps of its own instead of moving as Creeping does; a kept step no longer
   spends a Creeping charge, and a grate's step shows it), `volumeGuard` (a trap beside your Volume steps only to another
-  square beside it: the lab's trap build lost seven fights in eight by the Volume taken). Seven refits at the Trapworks
+  square beside it: the lab's trap build lost seven fights in eight by the Volume taken; with the guard it wins twice as
+  often, section 9). Seven refits at the Trapworks
   (`Run.trapFittingsFor`): Reinforced Spring (a sapper's clearance holds, once a fight a copy; the fight's result is
   'held'), Ratchet, False Housing, Signal Bell (the Bell Snare's check, one square further a copy), Counterweight (movers
   beside it defend higher), Extended Spool (one more redraw while it stands), Folding Mechanism (a diagonal step when the
@@ -350,6 +372,13 @@ stays hidden from the other side.
   kept only under their flags (the classic-wins fixture had drifted with the backstab record).
 - A kept free step of a trap no longer spends its Creeping charge.
 - Fittings and tide-marks no longer leak into the common ability pool when their flags are on.
+- A flagged ability plays only under its flag: the engine reads no copy of it while its side's flag is off
+  (`Engine.quirkN`; content.js names them from `QUIRKS[q].flag`). The game offers one only under its flag, but a held
+  ability had played regardless (the lab's flags-off arm found Quickstep playing). The horrors' grants switch on the
+  flags of the abilities they hand out, on their side only.
+- The list of legal moves reads the Volume's guard as the engine does: under `volumeGuard` a guarded trap had looked free
+  to the list and was refused on the move (the lab's trap build, "Illegal move").
+- The horrors' kept-action choice reads the view alone (the honesty test found it asking the full state).
 
 ### 12.6 Every flag
 

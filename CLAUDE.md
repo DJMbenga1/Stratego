@@ -25,7 +25,7 @@ npm run build                # one-file bundle: dist/none-of-us-may-wake.html
 node tools/playbot/batch.js --mode descent --kind smart --runs 40 --out smart.json   # playtest bot
 node tools/playbot/analyze.js smart=smart.json
 node tools/port-wrenhaven.js ../wrenhaven   # re-port art (horrors, masters, floors, every party's pieces)
-node tools/playbot/lab.js --seeds 8 --floor 3   # Battle Laboratory: twelve builds, flags off and on, matched seeds
+node tools/playbot/lab.js --seeds 8 --floor 3   # Battle Laboratory: seventeen builds, flags off and on, matched seeds
 node tools/power-audit.js                   # docs/POWER_AUDIT.md: every relic and ability by its power
 ```
 

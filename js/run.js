@@ -2739,7 +2739,7 @@
     const relief = quirks.includes('unshaken') ? Engine.quirkN(g || { mods: { player: effects(run).mods } },
       { owner: 'player', type, quirks }, 'unshaken') : 0;
     // The Returned (a flagged tide-mark, js/expansions.js): its fall costs 1 sanity more for each copy.
-    const returned = quirks.includes('theReturned') ? Engine.quirkN(g || { mods: { player: effects(run).mods } }, { owner: 'player', type, quirks }, 'theReturned') : 0;
+    const returned = quirks.includes('theReturned') ? Engine.quirkN(g || { mods: { player: Object.assign({ [Engine.flagKey('theReturned')]: flagsOfRun(run).indexOf('theReturned') >= 0 ? 1 : 0 }, effects(run).mods) } }, { owner: 'player', type, quirks }, 'theReturned') : 0;
     return Math.max(0, base - relief) + returned + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
   }
   function tollNow(run, type, quirks = [], admitted) {

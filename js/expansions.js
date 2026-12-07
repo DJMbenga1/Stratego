@@ -850,7 +850,9 @@
     Engine.horrorGrants = (g, kind) => {
       if (kind !== 'elite' && kind !== 'boss') return [];
       const m = g.mods.enemy;
-      m.xf_grants = 1; m.xf_horrorGrants = 1;
+      // The abilities the horrors hold play under their own flags, on the horrors' side (Engine.quirkN).
+      m.xf_grants = 1; m.xf_horrorGrants = 1; m.xf_relentless = 1;
+      if (kind === 'boss') m.xf_readiedBlade = 1;
       const top = g.pieces.filter(p => p.owner === 'enemy' && p.type !== 'banner' && INFO[p.type] && INFO[p.type].mover)
         .sort((a, b) => rank(b) - rank(a) || (a.id < b.id ? -1 : 1));
       const out = [];

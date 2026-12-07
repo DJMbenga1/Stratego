@@ -43,6 +43,9 @@ function sweepFight(spec) {
     for (const [q, t] of side(k).abilities || []) {
       const it = lay.find(x => x.type === t && !(x.quirks || []).length) || lay.find(x => x.type === t);
       if (it) it.quirks = (it.quirks || []).concat(Array(side(k).n || 1).fill(q));
+      // A flagged ability plays only under its flag (Engine.quirkN): the game offers it only then, so the sweep holds both.
+      const fk = Engine.flaggedQuirk(q);
+      if (fk) Object.assign(s.mods[k], { [fk]: 1, xf_grants: 1 });
     }
     Engine.placeArmy(s, k, lay);
   }

@@ -636,6 +636,14 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
     5: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'], 6: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'mine', 'captain'] }[floor];
   for (const t of extra) Run.addUnit(run, t);
+  // Controlled abilities (the Battle Laboratory, tools/playbot/lab.js): each [type, ability] goes to the first unit of
+  // that type that does not hold it yet.
+  for (const [type, q] of (cfg && cfg.quirks) || []) {
+    if (!C.QUIRKS[q]) throw new Error('no ability ' + q);
+    const u = run.army.find(x => x.type === type && !x.quirks.includes(q));
+    if (!u) throw new Error('no ' + type + ' for ' + q);
+    u.quirks.push(q);
+  }
   Run.setupFight(run, { id: run.map.rows[0][0].id, kind: nodeKind || 'fight' });
   // Controlled additions happen after the board, encounter and placement seed have been dealt.
   for (const type of cfg?.extra || []) {

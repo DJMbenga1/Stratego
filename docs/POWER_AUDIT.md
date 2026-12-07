@@ -11,15 +11,15 @@ section 3); "convertible" a rank that could become an action, not built.
 | Dimension | Relics | Abilities | Mutations | Rites |
 | --- | --- | --- | --- | --- |
 | printed rank | 9 | 0 | 0 | 0 |
-| effective strength | 5 | 27 | 0 | 2 |
+| effective strength | 5 | 47 | 0 | 2 |
 | horizontal development | 0 | 0 | 0 | 0 |
 | army size | 9 | 2 | 1 | 0 |
-| action generation | 16 | 3 | 0 | 0 |
-| information | 31 | 13 | 2 | 2 |
-| battlefield control | 19 | 4 | 0 | 2 |
-| mobility | 0 | 2 | 0 | 0 |
-| survivability | 10 | 1 | 1 | 0 |
-| economy | 6 | 1 | 0 | 0 |
+| action generation | 16 | 25 | 0 | 3 |
+| information | 31 | 22 | 2 | 2 |
+| battlefield control | 19 | 6 | 0 | 2 |
+| mobility | 0 | 3 | 0 | 0 |
+| survivability | 10 | 3 | 1 | 0 |
+| economy | 6 | 2 | 0 | 0 |
 
 Thin dimensions (no relic or no ability leads with them): printed rank, horizontal development, mobility.
 
@@ -137,57 +137,114 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 
 | Name | Primary | Secondary | Verdict | Flag | Note |
 | --- | --- | --- | --- | --- | --- |
+| Attendant’s Grip | effective strength | – | preserve | `attendantsGrip` |  |
+| Auxiliary Drive | effective strength | – | preserve | `auxiliaryDrive` |  |
 | Barbed | effective strength | – | preserve | – | Battlefield control. |
 | Barnacled | effective strength | – | preserve | – |  |
-| Battle Rhythm | effective strength | – | migrate | `battleRhythm` | Duplicated Blooded (a rank by wins in a row). Flagged: a Strike on a second win in a row. |
+| Battle Rhythm | effective strength | action generation | migrate | `battleRhythm` | Duplicated Blooded (a rank by wins in a row). Flagged: a Strike on a second win in a row. |
 | Bell Snare | information | – | preserve | – |  |
 | Blooded | effective strength | – | preserve | – | Rank growth by wins: the vertical road, kept distinct from Battle Rhythm. |
-| Bodyguard | information | – | convertible | – | Could give a Swap into the threatened square. Not built. |
+| Bodyguard | information | – | migrate | `bodyguard` | Flagged (Bodyguard: the counterblow): As well: when it steps in and wins, it keeps an attack for later. |
 | Boiler | effective strength | – | preserve | – |  |
 | Boiler Attachment | effective strength | – | preserve | – |  |
-| Brotherhood | effective strength | – | migrate | `brotherhood` | A rank for friends fallen beside it (convertible). Flagged: a kept Strike. |
-| Cartographer | information | battlefield control | convertible | – | Could give a Step toward a square it read. Not built. |
-| Colonel’s Face | effective strength | army size | convertible | – | Deception rank; a Swap with a neighbour could carry it. Not built. |
+| Breach Engineer | action generation | battlefield control | preserve | `breachEngineer` |  |
+| Brotherhood | effective strength | action generation | migrate | `brotherhood` | A rank for friends fallen beside it (convertible). Flagged: a kept Strike. |
+| Burrower | effective strength | – | preserve | `burrower` |  |
+| Cartographer | information | battlefield control | migrate | `cartographer` | Flagged (Cartographer: the clear row): As well: when its count finds no trap left, on your turn, the 3 may step one square more at once, without attacking. |
+| Cat-footed | information | – | preserve | `catFooted` |  |
+| Chain Scout | action generation | – | preserve | `chainScout` |  |
+| Clinical Detachment | effective strength | – | preserve | `clinicalDetachment` |  |
+| Colonel’s Face | effective strength | army size | migrate | `colonelsFace` | Deception rank. Flagged (Colonel’s Face: the unmasking): Start disguised as a rank 7 if your army fields one. When exposed, each assassin beside it keeps an attack for later (one for each copy). |
+| Commanding Presence | action generation | – | preserve | `commandingPresence` |  |
+| Commissioned | action generation | – | preserve | `commissioned` |  |
+| Compulsion | action generation | – | preserve | `compulsion` |  |
 | Condenser | effective strength | – | preserve | – |  |
+| Consecrated | information | effective strength | preserve | `consecrated` |  |
+| Counterweight | effective strength | – | preserve | `counterweight` |  |
+| Counterweight | effective strength | – | preserve | `trapCounterweight` |  |
 | Creeping | action generation | – | preserve | – | A trap's walk; the Living Mine no longer spends it. |
+| Cutpurse | economy | – | preserve | `cutpurse` |  |
+| Deathless Advance | action generation | survivability | preserve | `deathlessAdvance` |  |
 | Decoy | effective strength | – | preserve | – |  |
+| Den Mother | effective strength | – | preserve | `denMother` |  |
 | Drop Grate | information | battlefield control | preserve | – | A trap; its free steps keep Creeping's charge. |
 | Drowned | information | survivability | preserve | – |  |
+| Emergency Valve | survivability | – | preserve | `emergencyValve` |  |
+| Entrenched | effective strength | – | preserve | `entrenched` |  |
+| Excavator | effective strength | – | preserve | `excavator` |  |
 | Executioner | information | effective strength | preserve | – |  |
+| Extended Spool | battlefield control | – | preserve | `extendedSpool` |  |
+| False Housing | information | – | preserve | `falseHousing` |  |
+| False Trail | action generation | – | preserve | `falseTrail` |  |
+| Field Scout | action generation | – | preserve | `fieldScout` |  |
 | Fleet | mobility | – | preserve | – | A counted chain of runs. |
 | Flywheel | effective strength | – | preserve | – |  |
+| Folding Mechanism | action generation | – | preserve | `foldingMechanism` |  |
 | Forgery-sense | battlefield control | – | preserve | – | Information (Forgery-sense). |
 | Giant-killer | effective strength | – | preserve | – | A matchup rank: no action form. |
-| Gills | survivability | battlefield control | preserve | – | Mutation: water; its action form (a step through water) is the Dig's, kept distinct. |
-| Groundreader | battlefield control | – | preserve | – | Information; it already says facts, no action needed. |
+| Gills | survivability | action generation | migrate | `gillsStep` | Mutation. Flagged (Gills: through the water): Once a fight, after a soldier with Gills moves onto water without attacking, it may step one square more at once, without attacking. |
+| Groundreader | battlefield control | – | migrate | `groundreader` | Information; it already says facts, no action needed. Flagged (Groundreader: sure footing): As well: when its reading finds no trap beside it on your turn, it may step one square more at once, without attacking. |
 | Grudge | effective strength | – | preserve | – | A matchup rank. |
 | Hollow | effective strength | – | preserve | – |  |
-| Hollow Return | effective strength | – | preserve | – | Survivability (a return); Death Is a Door gives its Raise a step. |
+| Hollow Return | effective strength | – | migrate | `hollowReturn` | Survivability (a return); Death Is a Door gives its Raise a step. Flagged (Hollow Return: the return): As well: when it returns, it keeps an attack for later. |
+| Inside Man | information | effective strength | preserve | `insideMan` |  |
 | Ironclad | effective strength | – | preserve | – | Survivability. |
+| Joined in Prayer | effective strength | – | preserve | `joinedInPrayer` |  |
 | Last Stand | effective strength | – | preserve | – |  |
-| Lidless | information | army size | preserve | – | Mutation: information denial. |
+| Lead from the Front | action generation | – | preserve | `leadFromFront` |  |
+| Lidless | information | action generation | migrate | `lidlessWatch` | Mutation. Flagged (Lidless: the unblinking eye): Once a fight, when a Lidless soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
 | Light-footed | mobility | – | preserve | – | Mobility. |
 | Living Mine | battlefield control | – | preserve | – | A banked step; it no longer spends Creeping's charge (fixed). |
 | Lockstep | action generation | battlefield control | preserve | – | A sapper's Act after a first-move trap clear. |
-| Many-jointed | army size | – | preserve | – | Mutation: mobility. |
+| Many-jointed | army size | action generation | migrate | `manyJointedStrike` | Mutation. Flagged (Many-jointed: the diagonal Strike): Once a fight, after a Many-jointed soldier moves without attacking, it may attack one square diagonally at once. |
 | Marked | information | – | preserve | – |  |
 | Marshal’s Order | effective strength | – | preserve | – | A Command; ifEmpty no longer refuses under the grants flag. |
-| Mason | information | survivability | preserve | – | Battlefield control. |
-| Pale Hunger | information | – | preserve | – | Mutation: sanity for kills. |
-| Patient Hunter | effective strength | – | convertible | – | A rank that grows while the enemy loses pieces; could bank a Step a loss. Not built. |
+| Mason | information | survivability | migrate | `mason` | Battlefield control. Flagged (Mason: quick work): Its barricade work no longer takes the turn: after it, you still make your move (under coordinated turns it is the maneuver). |
+| Observation | information | effective strength | preserve | `observation` |  |
+| Opportunist | action generation | survivability | preserve | `opportunist` |  |
+| Pack Guard | effective strength | – | preserve | `packGuard` |  |
+| Pack Leader | mobility | – | preserve | `packLeader` |  |
+| Pale Hunger | information | action generation | migrate | `paleHungerAdvance` | Mutation. Flagged (Pale Hunger: the hunt goes on): Once a fight, after the attack of a soldier with Pale Hunger destroys a hidden horror, it may step one square and then attack. |
+| Patient Hunter | effective strength | – | migrate | `patientHunter` | A rank that grows while the enemy loses pieces. Flagged (Patient Hunter: the ambush): While it stays still, every two pieces the horrors lose keep it an attack for later. It holds one for each copy. Moving or attacking resets the wait. |
+| Perfect Instinct | action generation | information | preserve | `perfectInstinct` |  |
+| Pressure Chamber | effective strength | – | preserve | `pressureChamber` |  |
+| Quickstep | action generation | – | preserve | `quickstep` |  |
 | Rallying | effective strength | – | preserve | – | Support. |
-| Recruiter | information | survivability | preserve | – | Army size. |
+| Ratchet | action generation | – | preserve | `ratchet` |  |
+| Readied Blade | action generation | – | preserve | `readiedBlade` |  |
+| Recruiter | information | survivability | migrate | `recruiter` | Army size. Flagged (Recruiter: fall in): As well: the runner or seer it stands up keeps a free step for later. |
+| Regimental Colours | effective strength | – | preserve | `regimentalColours` |  |
+| Reinforced Piston | effective strength | – | preserve | `reinforcedPiston` |  |
+| Reinforced Spring | information | – | preserve | `reinforcedSpring` |  |
 | Relapsing | army size | – | preserve | – |  |
+| Relentless | action generation | – | preserve | `relentless` |  |
+| Runt | effective strength | – | preserve | `runt` |  |
+| Saltbound | effective strength | survivability | preserve | `saltbound` |  |
+| Salvage Arm | battlefield control | – | preserve | `salvageArm` |  |
 | Scavenger | economy | survivability | preserve | – |  |
+| Scent of Blood | information | effective strength | preserve | `scentOfBlood` |  |
+| Seasoned | information | survivability | preserve | `seasoned` |  |
+| Second Story | action generation | – | preserve | `secondStory` |  |
 | Shade | effective strength | – | preserve | – | Information denial. |
-| Signaller | effective strength | – | convertible | – | Could give a Command to a soldier it signals. Not built. |
-| Standard Bearer | information | horizontal development | convertible | – | A rank to attackers beside the revealed bearer; could give the bearer a Step after their win. Not built. |
+| Shoring | effective strength | battlefield control | preserve | `shoring` |  |
+| Signal Bell | information | – | preserve | `signalBell` |  |
+| Signaller | effective strength | – | migrate | `signaller` | Flagged (Signaller: the last signal): As well: when it is destroyed, the soldier nearest it keeps a Recon for later. |
+| Specimen Notes | effective strength | – | preserve | `specimenNotes` |  |
+| Standard Bearer | information | horizontal development | migrate | `standardBearer` | A rank to attackers beside the revealed bearer. Flagged (Standard Bearer: the rally): While its abilities are revealed, once a turn, when a soldier beside it wins an attack, another soldier beside it may move or attack at once. Each copy adds one a turn. |
 | Steady | effective strength | – | preserve | – | Survivability. |
+| Subterranean Hunter | effective strength | – | preserve | `subterraneanHunter` |  |
+| Surveyor | action generation | – | preserve | `surveyor` |  |
+| Synchronized Gears | effective strength | – | preserve | `synchronizedGears` |  |
+| The Returned | action generation | survivability | preserve | `theReturned` |  |
+| The Vessel | survivability | – | preserve | `theVessel` |  |
 | Transmission | effective strength | – | preserve | – |  |
+| Treatment Response | action generation | – | preserve | `treatmentResponse` |  |
 | Two-faced | effective strength | – | preserve | – |  |
+| Unseen Hand | action generation | – | preserve | `unseenHand` |  |
 | Unshaken | effective strength | – | preserve | – |  |
+| Vanguard | action generation | – | preserve | `vanguard` |  |
 | Wake Step | action generation | – | preserve | – | A banked step. |
-| Warden | battlefield control | – | convertible | – | Could give a Step to guard a trap. Not built. |
+| Warden | battlefield control | – | migrate | `warden` | Flagged (Warden: the gate holds): As well: when it destroys a horror that attacked it, a soldier beside it keeps an attack for later. |
 | Wary | information | survivability | preserve | – |  |
 | Wrenhaven Countermarch | effective strength | – | preserve | – |  |
 
@@ -195,10 +252,10 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 
 | Name | Primary | Secondary | Verdict | Flag | Note |
 | --- | --- | --- | --- | --- | --- |
-| Gills | survivability | battlefield control | preserve | – | Mutation: water; its action form (a step through water) is the Dig's, kept distinct. |
-| Lidless | information | army size | preserve | – | Mutation: information denial. |
-| Many-jointed | army size | – | preserve | – | Mutation: mobility. |
-| Pale Hunger | information | – | preserve | – | Mutation: sanity for kills. |
+| Gills | survivability | action generation | migrate | `gillsStep` | Mutation. Flagged (Gills: through the water): Once a fight, after a soldier with Gills moves onto water without attacking, it may step one square more at once, without attacking. |
+| Lidless | information | action generation | migrate | `lidlessWatch` | Mutation. Flagged (Lidless: the unblinking eye): Once a fight, when a Lidless soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
+| Many-jointed | army size | action generation | migrate | `manyJointedStrike` | Mutation. Flagged (Many-jointed: the diagonal Strike): Once a fight, after a Many-jointed soldier moves without attacking, it may attack one square diagonally at once. |
+| Pale Hunger | information | action generation | migrate | `paleHungerAdvance` | Mutation. Flagged (Pale Hunger: the hunt goes on): Once a fight, after the attack of a soldier with Pale Hunger destroys a hidden horror, it may step one square and then attack. |
 
 ## Rites
 
@@ -206,7 +263,10 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | --- | --- | --- | --- | --- | --- |
 | Exchanged Faces | information | – | preserve | – |  |
 | The Cleared Aisle | battlefield control | – | preserve | – |  |
+| The Drawn Blade | action generation | – | preserve | `riteActions` |  |
+| The Hastened Step | action generation | – | preserve | `riteActions` |  |
 | The Late Hour | information | – | preserve | – |  |
 | The Misplaced Book | effective strength | – | preserve | – |  |
+| The Opened Eye | action generation | – | preserve | `riteActions` |  |
 | The Quiet Mind | effective strength | – | preserve | – |  |
 | The True Name | battlefield control | – | preserve | – |  |

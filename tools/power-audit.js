@@ -94,6 +94,21 @@ const Q_VERDICT = {
   wakeStep: ['preserve', 'A banked step.'], livingMine: ['preserve', 'A banked step; it no longer spends Creeping\'s charge (fixed).'],
 };
 
+// Pass 2 (js/expansions.js, docs/ACTION_ECONOMY.md section 12): the conversions and the mutation forms are built, behind
+// their flags; their rows say what the flag does instead of what could be done.
+const X = Engine.EXPANSIONS || {};
+const Q_FLAG = {};
+for (const [id, cv] of Object.entries(X.conversions || {})) {
+  const was = ((Q_VERDICT[id] && Q_VERDICT[id][1]) || '').replace(/ ?Not built\.$/, '').replace(/^Could give .*$/, '').replace(/;[^.;]*could [^.]*\./i, '.');
+  Q_VERDICT[id] = ['migrate', (was ? was + ' ' : '') + `Flagged (${cv.name}): ${cv.text}`];
+}
+for (const f of X.mutationForms || []) {
+  const m = Object.keys(C.QUIRKS).filter(k => f.indexOf(k) === 0).sort((a, b) => b.length - a.length)[0];
+  if (!m || !Engine.XFLAGS[f]) continue;
+  Q_FLAG[m] = f;
+  Q_VERDICT[m] = ['migrate', `Mutation. Flagged (${Engine.XFLAGS[f].name}): ${Engine.XFLAGS[f].text}`];
+}
+
 function relicRows() {
   return Object.entries(C.RELICS).map(([id, r]) => {
     const dims = [];
@@ -108,7 +123,13 @@ function bookRows(kind, book, verdicts) {
   return Object.entries(book).map(([id, q]) => {
     const dims = textDims(q.text);
     const v = verdicts[id] || ['preserve', ''];
-    return { kind, id, name: q.name, primary: dims[0] || 'effective strength', secondary: dims[1] || '', verdict: v[0], note: v[1], flag: Engine.XFLAGS[id] ? id : '' };
+    const flag = q.flag || Q_FLAG[id] || (Engine.XFLAGS[id] ? id : '');
+    // A flag that gives an action (js/grants.js): new content leads with it; a converted or mutated one has it second.
+    if (flag && (Engine.GRANT_SOURCES || {})[flag] && dims[0] !== 'action generation') {
+      if (dims.indexOf('action generation') >= 0) dims.splice(dims.indexOf('action generation'), 1);
+      dims.splice(v[0] === 'migrate' && dims.length ? 1 : 0, 0, 'action generation');
+    }
+    return { kind, id, name: q.name, primary: dims[0] || 'effective strength', secondary: dims[1] || '', verdict: v[0], note: v[1], flag };
   });
 }
 
