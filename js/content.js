@@ -317,7 +317,7 @@
   // Presentation only: rarity and curse mechanics remain independent of effect color.
   function quirkTone(id) {
     if (QUIRKS[id]?.curse || id === 'relapsing') return 'negative';
-    if (MUTATIONS[id] || ['boiler', 'drowned', 'barnacled', 'hollow'].includes(id)) return 'mixed';
+    if (MUTATIONS[id] || ['boiler', 'drowned', 'barnacled', 'hollow', 'saltbound', 'theReturned', 'consecrated', 'theVessel', 'joinedInPrayer'].includes(id)) return 'mixed';
     return QUIRKS[id] ? 'positive' : 'neutral';
   }
   function keywordTone(name, description = '') {
@@ -597,6 +597,23 @@
     surveyor: { name: 'Surveyor', tier: 1, only: 'dig', tags: ['intel', 'engineer'], flag: 'surveyor',
       text: 'The first time each fight it goes through a burrow, it keeps a Recon for later.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Surveyor x${n}: its first ${countWord(n)} burrow passage${n === 1 ? '' : 's'} each fight keep a Recon.` } },
+    // The Order's flagged tide-marks (js/expansions.js): only: 'order', each offered under its flag where the tide's marks
+    // are (Binding, immersion: tideMarksFor).
+    saltbound: { name: 'Saltbound', tier: 2, only: 'order', tags: ['fort'], flag: 'saltbound',
+      text: 'Defends one rank higher beside your flood. It can never draw back.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Saltbound x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside your flood; never draws back.` } },
+    theReturned: { name: 'The Returned', tier: 2, only: 'order', tags: ['attrition', 'tempo'], flag: 'theReturned',
+      text: 'The first time it rises in a fight, it keeps an attack for later. Its fall costs 1 sanity more.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `The Returned x${n}: its first ${countWord(n)} rising${n === 1 ? '' : 's'} a fight keep an attack; its fall costs ${n} sanity more.` } },
+    consecrated: { name: 'Consecrated', tier: 2, only: 'order', tags: ['elite'], flag: 'consecrated',
+      text: 'Once your side has read a rite in a fight, it fights one rank higher. It starts every fight revealed.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Consecrated x${n}: after a rite, it fights ${countWord(n)} rank${n === 1 ? '' : 's'} higher. It starts every fight revealed.` } },
+    theVessel: { name: 'The Vessel', tier: 1, only: 'order', tags: ['attrition'], flag: 'theVessel',
+      text: 'The first time it falls in a fight, you recover 2 sanity. It is never raised.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `The Vessel x${n}: its first fall each fight returns ${2 * n} sanity. It is never raised.` } },
+    joinedInPrayer: { name: 'Joined in Prayer', tier: 1, only: 'order', tags: ['fort', 'swarm'], flag: 'joinedInPrayer',
+      text: 'Defends one rank higher beside another tide-marked soldier. With no friend beside it, it fights one rank lower.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Joined in Prayer x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside a tide-marked friend; alone, one rank lower.` } },
     // The Burglars' abilities (js/expansions.js): only: 'burglars', each offered under its flag.
     catFooted: { name: 'Cat-footed', tier: 1, only: 'burglars', tags: ['deceive'], flag: 'catFooted',
       text: 'Once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden.',
@@ -646,6 +663,8 @@
   };
   // The Order's tide-marks (the Binding's mark): each with its price.
   const TIDE_MARKS = ['drowned', 'barnacled', 'hollow'];
+  // The tide's marks a descent may draw: the three, and each flagged one whose flag is on (js/expansions.js).
+  const tideMarksFor = flags => TIDE_MARKS.concat(['saltbound', 'theReturned', 'consecrated', 'theVessel', 'joinedInPrayer'].filter(q => flags && flags[q]));
   // Whether the engine can run ability q on a piece of this type (QUIRKS[q].runs, every mover by default).
   const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
   const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only && !QUIRKS[q].flag);
@@ -3013,12 +3032,14 @@
     cutpurse: y => `Cutpurse: ${y} burglar lifts a purse.`,
     falseTrail: y => `False Trail: ${y} burglar keeps a Recon.`,
     secondStory: y => `Second Story: ${y} burglar may move on.`,
+    consecrated: y => `Consecrated: ${y} consecrated soldiers stand revealed.`,
+    returned: y => `The Returned: ${y} risen soldier keeps an attack for later.`,
   };
   const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
-  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars']) FIRED[id] = xFired;
+  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder']) FIRED[id] = xFired;
   FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
-    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', seasoned: 'Seasoned' });
+    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', seasoned: 'Seasoned' });
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'Pinning Fire: a horror is held between two of your pieces.' : 'Pinning Fire: one of your pieces is held between two of theirs.';
   FIRED.breakthrough = (e, o) => e.side === o ? 'Breakthrough: your piece may step one square, or stay.' : 'Breakthrough: their piece may step one square.';
@@ -3649,7 +3670,7 @@
   }
 
   return {
-    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,

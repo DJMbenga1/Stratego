@@ -2321,6 +2321,8 @@
           default: return false;
         }
         fx.spend(side, 'rite');
+        // How many rites this side has read this fight (the Order's Consecrated reads it, js/expansions.js).
+        fx.memo(side, 'ritesRead', ((s.memo[side] && s.memo[side].ritesRead) || 0) + 1);
         return { rule: t.id, ids, data };
       },
     });
@@ -2332,7 +2334,8 @@
       targets(view, side) {
         // Room where a piece stands up (Engine.entryFree: its rows, or the nearest dry row once the sea has them).
         if (!Engine.entryFree(view, side).length) return [];
-        return view.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner').map(p => p.id);
+        // The Vessel (a flagged tide-mark, js/expansions.js) gave itself once: it is never raised.
+        return view.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner' && !Engine.abilityHeld(view, p, 'theVessel')).map(p => p.id);
       },
       apply(s, side, id, fx) {
         const piece = Engine.byId(s, id);

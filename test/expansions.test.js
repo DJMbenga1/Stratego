@@ -420,3 +420,66 @@ test('Burglars: a bought horror keeps a move under bribeMove', () => {
   const b = bank(s).find(x => x.src === 'bribeMove');
   assert.ok(b && b.by === 'e0' && b.noAttack);
 });
+
+/* ---------- The Order ---------- */
+test('Order: the five flagged tide-marks are drawn only under their flags', () => {
+  assert.deepEqual(Content.tideMarksFor(undefined), Content.TIDE_MARKS);
+  assert.ok(Content.tideMarksFor({ saltbound: 1 }).indexOf('saltbound') >= 0);
+  for (const q of Engine.EXPANSIONS.tideMarks) {
+    assert.equal(Content.QUIRKS[q].only, 'order');
+    assert.ok(Content.QUIRKS[q].stack.line(2), q);
+    assert.ok(Content.EARNABLE.indexOf(q) < 0);
+  }
+});
+
+test('Order: Saltbound beside the flood and never drawing back; Joined in Prayer; Consecrated after a rite', () => {
+  const s = hand([['major', 4, 2, Q('saltbound')]], [['major', 3, 2]]);
+  s.pools = [{ r: 4, c: 3, owner: 'player', pieceId: null, fresh: false }];
+  s.turn = 'enemy';
+  assert.equal(Engine.fightOpts(s, 'e0', 'p0').defGrowth, 1);
+  s.pools[0].owner = 'enemy';
+  assert.equal(Engine.fightOpts(s, 'e0', 'p0').defGrowth, 0);
+  // Joined in Prayer: beside a Drowned friend it defends higher; alone it fights lower.
+  const j = hand([['major', 4, 2, Q('joinedInPrayer')], ['runner', 4, 3, Q('drowned')]], [['major', 3, 2]]);
+  j.turn = 'enemy';
+  assert.equal(Engine.fightOpts(j, 'e0', 'p0').defGrowth, 1);
+  j.pieces[1].r = 5; j.pieces[1].c = 5;
+  assert.equal(Engine.fightOpts(j, 'e0', 'p0').defGrowth, -1);
+  // Consecrated: a rite read this fight.
+  const c = hand([['major', 4, 2, Q('consecrated')]], [['major', 3, 2]]);
+  assert.equal(Engine.fightOpts(c, 'p0', 'e0').attGrowth, 0);
+  c.memo.player.ritesRead = 1;
+  assert.equal(Engine.fightOpts(c, 'p0', 'e0').attGrowth, 1);
+  assert.ok(!('ritesRead' in Engine.viewFor(c, 'enemy').memo.player), 'a rite read is the reader’s own');
+});
+
+test('Order: The Returned keeps an attack when it rises; The Vessel is never raised', () => {
+  const s = hand([['major', 4, 2, Q('theReturned')], ['runner', 5, 5]], [['seer', 0, 2]]);
+  const p = s.pieces[0];
+  // A rising stands the piece up, then tells the rules it entered.
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.fire(s, 'entered', { side: 'player', piece: p }));
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.fire(s, 'entered', { side: 'player', piece: p }));
+  assert.equal(bank(s).filter(b => b.src === 'theReturned').length, 1);
+  const v = hand([['major', 4, 2, Q('theVessel')], ['runner', 5, 5]], [['seer', 0, 2]], { raise: 1 });
+  v.pieces[0].alive = false; v.pieces[0].r = -1;
+  Engine.fillUses(v);
+  assert.deepEqual(Engine.ACTIONS.raise.targets(Engine.viewFor(v, 'player'), 'player'), []);
+});
+
+test('Order: the Raise takes the strongest by default; under raiseChoice another fallen soldier may be chosen', () => {
+  const pick = flags => {
+    const order = Run.newRun({ seed: 5, start: 'order' });
+    if (flags) Run.setFlags(order, flags);
+    order.map.rows[0][0].kind = 'fight'; Run.enterNode(order, order.map.rows[0][0].id); Run.lockLineup(order); Run.beginFight(order);
+    const mine = order.fight.game.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && p.type !== 'mine');
+    mine[0].alive = false; mine[1].alive = false;
+    const list = Run.raiseChoices(order);
+    assert.equal(list.length, 2);
+    const other = list[1];
+    return { order, list, other, out: Run.raise(order, other.id) };
+  };
+  const off = pick(null);
+  assert.equal(off.out.raised, off.list[0].id, 'without the flag the choice is ignored');
+  const on = pick(['raiseChoice']);
+  assert.equal(on.out.raised, on.other.id);
+});

@@ -2458,16 +2458,23 @@
   /* The Order: spend sanity to raise your strongest fallen piece, face down, on your back row. Free of the turn. */
   function raiseCost(run) { return effects(run).run.raiseCost || 6; }
   function raisesLeft(run) { const g = run.fight && run.fight.game; return (g && g.uses && g.uses.player.raise) || 0; }
-  function raiseTarget(run) {
+  // The fallen the Raise could stand up, strongest first (the default is the first).
+  function raiseChoices(run) {
     const f = run.fight, g = f && f.game;
-    if (!g || run.sanity <= raiseCost(run) || !Engine.canAction(g, 'player', 'raise')) return null;
+    if (!g || run.sanity <= raiseCost(run) || !Engine.canAction(g, 'player', 'raise')) return [];
     const ok = Engine.ACTIONS.raise.targets(Engine.viewFor(g, 'player'), 'player');
     const fallen = g.pieces.filter(p => ok.indexOf(p.id) >= 0);
     fallen.sort((a, b) => (INFO[b.type].rank || 0.5) - (INFO[a.type].rank || 0.5));
-    return fallen[0] || null;
+    return fallen;
   }
-  function raise(run) {
-    const p = raiseTarget(run);
+  // The one the Raise stands up: the strongest, or (under the raiseChoice flag, the third addendum) the one chosen.
+  function raiseTarget(run, pick) {
+    const list = raiseChoices(run), g = run.fight && run.fight.game;
+    const chosen = pick && g && Engine.flagOn(g, 'player', 'raiseChoice') ? list.find(p => p.id === pick) : null;
+    return chosen || list[0] || null;
+  }
+  function raise(run, pick) {
+    const p = raiseTarget(run, pick);
     if (!p) return null;
     const ev = Engine.useAction(run.fight.game, 'player', 'raise', p.id);
     planShuffled(run.fight.game, ev);
@@ -2719,7 +2726,9 @@
     const g = run.fight?.game;
     const relief = quirks.includes('unshaken') ? Engine.quirkN(g || { mods: { player: effects(run).mods } },
       { owner: 'player', type, quirks }, 'unshaken') : 0;
-    return Math.max(0, base - relief) + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
+    // The Returned (a flagged tide-mark, js/expansions.js): its fall costs 1 sanity more for each copy.
+    const returned = quirks.includes('theReturned') ? Engine.quirkN(g || { mods: { player: effects(run).mods } }, { owner: 'player', type, quirks }, 'theReturned') : 0;
+    return Math.max(0, base - relief) + returned + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
   }
   function tollNow(run, type, quirks = [], admitted) {
     if (!run || run.mode !== 'run') return 0;
@@ -2754,6 +2763,12 @@
     const listen = fresh.length ? listenersOf(g) * C.SANITY.listener : 0;
     for (const p of fresh) {
       f.falls = (f.falls || 0) + 1;
+      // The Vessel (a flagged tide-mark, js/expansions.js): its first fall in a fight returns 2 sanity a copy.
+      if (p.quirks && p.quirks.includes('theVessel') && !(f.vessels || []).includes(p.id)) {
+        f.vessels = (f.vessels || []).concat([p.id]);
+        const back = 2 * Engine.quirkN(g, p, 'theVessel');
+        if (back) { sanity(run, back); ev.vessel = (ev.vessel || 0) + back; }
+      }
       const toll = g.memo.player.quietMind ? 0 : unitToll(run, p.type, p.quirks, p.admitted), extra = p.type === 'mine' ? 0 : C.routOf(f.falls, f.field) + listen;
       if (fx.run.tideDue) { (f.fallOrder = f.fallOrder || []).push({ id: p.id, type: p.type, toll, extra }); continue; }
       const n = toll + extra;
@@ -4117,7 +4132,7 @@
     // A mark it holds already may come again, a fifth less often for each copy (docs/STACKING.md 4.3); one whose next
     // copy would add nothing is not drawn.
     const marks = {};
-    for (const q of C.TIDE_MARKS) if (C.QUIRKS[q].fits(k.type) && !addsNothing(k.quirks, q, k.type, abilityMultOf(run))) marks[q] = Math.pow(C.STACK_FADE, copiesIn(k.quirks, q));
+    for (const q of C.tideMarksFor(run.flags)) if (C.QUIRKS[q].fits(k.type) && !addsNothing(k.quirks, q, k.type, abilityMultOf(run))) marks[q] = Math.pow(C.STACK_FADE, copiesIn(k.quirks, q));
     const mark = Object.keys(marks).length ? pickWeighted(run, marks) : rollAbility(run, k.type, k.quirks, 1, 1);
     if (mark) k.quirks.push(mark);
     removeUnit(run, v.uid);
@@ -4248,7 +4263,7 @@
     if (transfer && (run.startId !== 'asylum' || u.admitted || !C.STARTS.asylum.run.toll.free.includes(u.type))) return [];
     if (!transfer && (run.startId !== 'order' || run.sanity <= C.IMMERSE)) return [];
     const list = transfer ? Object.keys(C.MUTATIONS).filter(q => !u.quirks.includes(q))
-      : C.TIDE_MARKS.filter(q => !addsNothing(u.quirks, q, u.type, abilityMultOf(run)));
+      : C.tideMarksFor(run.flags).filter(q => !addsNothing(u.quirks, q, u.type, abilityMultOf(run)));
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, kind, run.act, run.pos, uid));
     const out = [];
     while (out.length < 2 && list.length) out.push(list.splice(Math.floor(rng() * list.length), 1)[0]);
@@ -4340,7 +4355,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
-    bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
+    bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseChoices, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,

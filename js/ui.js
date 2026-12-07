@@ -4730,10 +4730,14 @@
           const can = myTurn && !why;
           acts.push(fightAction('buyoff', 'Buy', { icon: C.RULE_ICON.buyoff, key, disabled: !can, cost: '40 silver', why: why || 'Buy one hidden horror onto your side. You do not learn what it is.' }));
         } else if (A.id === 'raise' && run.mode === 'run') {
-          const t = Run.raiseTarget(run);
+          const t = Run.raiseTarget(run, ui.raisePick);
           acts.push(fightAction('raise', t ? `Raise ${nm('player', t.type)}` : 'Raise', {
             icon: C.RULE_ICON.raise, key, preferred: true, disabled: !(myTurn && t), cost: `${Run.raiseCost(run)} sanity`, uses: Run.raisesLeft(run),
           }));
+          // The chosen dead (a flag): the Raise takes the strongest by default; Another names the next fallen soldier.
+          if (t && myTurn && g.mods.player.xf_raiseChoice && Run.raiseChoices(run).length > 1) {
+            acts.push(fightAction('raise-pick', 'Another', { icon: C.RULE_ICON.raise, why: 'Choose another fallen soldier to raise.' }));
+          }
         } else if (A.id !== 'raise') {
           // An action with no screen of its own yet: one target or none, used at once.
           const can = myTurn && Engine.canAction(g, 'player', A.id);
@@ -6452,8 +6456,15 @@
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); return paceFree(ev, before); }
         return render();
       }
+      case 'raise-pick': {
+        const list = Run.raiseChoices(run), cur = Run.raiseTarget(run, ui.raisePick);
+        if (list.length) ui.raisePick = list[(Math.max(0, list.findIndex(p => cur && p.id === cur.id)) + 1) % list.length].id;
+        SND.play('tick');
+        return render();
+      }
       case 'raise': {
-        const out = Run.raise(run);
+        const out = Run.raise(run, ui.raisePick);
+        ui.raisePick = null;
         if (out) {
           const p = byId(out.raised), fired = Engine.firedFor(out, 'player');
           const others = fired.filter(e => e.rule !== 'raise').map(e => firedLine(e));

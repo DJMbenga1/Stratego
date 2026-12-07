@@ -2644,6 +2644,8 @@
     return out;
   }
   const NO_TIE = Object.freeze({ n: 0, by: null });
+  // The Order's tide-marks (js/content.js TIDE_MARKS, and the flagged ones of js/expansions.js): Joined in Prayer reads them.
+  const TIDE_MARK_IDS = ['drowned', 'barnacled', 'hollow', 'saltbound', 'theReturned', 'consecrated', 'theVessel', 'joinedInPrayer'];
   function fightOpts(s, att, def, hyp) {
     hyp = hyp || {};
     if (typeof att === 'string') att = byId(s, att);
@@ -2728,6 +2730,24 @@
       } else if (counts.lastStand) {
         const falls = Object.values(s.falls?.[p.owner] || {}).reduce((sum, x) => sum + x, 0);
         n += counts.lastStand * Math.floor(falls / 3);
+      }
+      // The Order's flagged tide-marks (js/expansions.js): Consecrated after a rite read; Saltbound beside your flood (in
+      // defence); Joined in Prayer, beside another marked soldier (in defence), and a rank lower with no friend beside.
+      if (counts.consecrated && s.memo?.[p.owner]?.ritesRead) n += counts.consecrated;
+      if (counts.saltbound || counts.joinedInPrayer) {
+        const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
+        if (!offense && counts.saltbound && (s.pools || []).some(w => w.owner === p.owner && Math.abs(w.r - r) + Math.abs(w.c - c) <= 1)) n += counts.saltbound;
+        if (counts.joinedInPrayer) {
+          let friends = 0, marked = false;
+          for (const [dr, dc] of DIRS) {
+            const q = pieceAt(s, r + dr, c + dc);
+            if (!q || q.owner !== p.owner || q.id === p.id || q.id === hyp.gone || !q.alive) continue;
+            friends++;
+            if (q.quirks && q.quirks.some(x => TIDE_MARK_IDS.indexOf(x) >= 0)) marked = true;
+          }
+          if (!offense && marked) n += counts.joinedInPrayer;
+          if (!friends) n -= 1;
+        }
       }
       // The Burglars' Inside Man (js/expansions.js): against a horror its side has identified.
       if (offense && counts.insideMan && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += counts.insideMan;
@@ -3107,7 +3127,7 @@
         if (!namedFight && !s.mods[defender.owner].composure && (result === 'defender' || result === 'both')) {
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
-            if (!ru.rescue || !holders(s, ru, me).length || (abilityHeld(s, p, 'gills') && ru.id !== 'firstStitch')) continue;
+            if (!ru.rescue || !holders(s, ru, me).length || ((abilityHeld(s, p, 'gills') || abilityHeld(s, p, 'saltbound')) && ru.id !== 'firstStitch')) continue;
             const out = ru.rescue(s, { attacker: p, defender, result }, me);
             if (!out) continue;
             // A rescue may report under the rule that paid for it (a draw-back given by Wary or the sappers'
@@ -3831,7 +3851,7 @@
       // What the rules keep between events (Vengeance's avengers) and how many turns each side has played: public.
       // The action economy (js/grants.js): the other side's pending grants that only their holder sees (Fleet's run
       // again, the owner-only follow-ups) are left out of its list, and its count of grants this turn with them.
-      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) { delete m.secondMuster; delete m.grantLog; delete m.bank; delete m.xCatalogue; if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.filter(x => !(x.src === 'fleet' || x.ownerOnly)); } return [sd, blindTo(sd) ? blindMemo(m) : m]; })),
+      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) { delete m.secondMuster; delete m.grantLog; delete m.bank; delete m.xCatalogue; delete m.ritesRead; if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.filter(x => !(x.src === 'fleet' || x.ownerOnly)); } return [sd, blindTo(sd) ? blindMemo(m) : m]; })),
       moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
       pools: (s.pools || []).map(p => ({ r: p.r, c: p.c, owner: p.owner, pieceId: p.pieceId || null, fresh: !!p.fresh })),
       burrow: (s.burrow || []).map(p => p.slice()),

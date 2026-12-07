@@ -485,6 +485,35 @@
       },
     });
 
+    /* ---------- The Order: death and the tide (the third addendum, section 4) ---------- */
+    party('raiseChoice', 'order', { name: 'Raise: the chosen dead', text: 'The Raise stands up your strongest fallen soldier by default; you may choose another fallen soldier instead.' });
+    party('saltbound', 'order', { group: 'ability', name: 'Saltbound', text: 'A tide-mark: defends one rank higher beside your flood. It can never draw back.' });
+    party('theReturned', 'order', { group: 'ability', name: 'The Returned', text: 'A tide-mark: the first time it rises in a fight, it keeps an attack for later. Its fall costs 1 sanity more.' },
+      { type: 'strike', what: 'the soldier that returned', banked: true });
+    party('consecrated', 'order', { group: 'ability', name: 'Consecrated', text: 'A tide-mark: once your side has read a rite in a fight, it fights one rank higher. It starts every fight revealed.' });
+    party('theVessel', 'order', { group: 'ability', name: 'The Vessel', text: 'A tide-mark: the first time it falls in a fight, you recover 2 sanity. It is never raised.' });
+    party('joinedInPrayer', 'order', { group: 'ability', name: 'Joined in Prayer', text: 'A tide-mark: defends one rank higher beside another tide-marked soldier; with no friend beside it, it fights one rank lower.' });
+    EXPANSIONS.tideMarks = ['saltbound', 'theReturned', 'consecrated', 'theVessel', 'joinedInPrayer'];
+    defineRule({
+      id: 'xOrder', always: true, seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          // Consecrated starts every fight revealed, as the Drowned do.
+          const ids = [];
+          for (const p of s.pieces) if (p.owner === side && p.alive && N(s, p, 'consecrated') && fx.reveal(p.id, 'start')) ids.push(p.id);
+          return ids.length ? { ids, data: { kind: 'consecrated' } } : undefined;
+        },
+        entered(s, ctx, side, fx) {
+          // The Returned: its first rising in a fight keeps an attack (one for each copy, one rising each).
+          const p = ctx.piece;
+          if (s.phase !== 'battle' || !p || p.owner !== side || !mover(p) || !N(s, p, 'theReturned') || count(s, side, pid('theReturned', p)).fight >= N(s, p, 'theReturned')) return;
+          bankIt(s, side, fx, { src: 'theReturned', type: 'strike', by: p.id, attackOnly: true, optional: true, standDown: true });
+          counted(s, side, pid('theReturned', p), fx);
+          return { ids: [p.id], data: { kind: 'returned' }, seen: 'owner' };
+        },
+      },
+    });
+
     Object.assign(Engine, { EXPANSIONS });
     return Engine;
   };
