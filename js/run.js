@@ -4012,7 +4012,8 @@
       const patent = (g.memo && g.memo.player && g.memo.player.salvagersPatent && g.memo.player.salvagersPatent.parts) || 0;
       if (patent && fx.run.parts) { run.parts = (run.parts || 0) + patent; summary.parts = (summary.parts || 0) + patent; catalogNote(run, 'salvagers_patent', `The Salvager’s Patent: +${patent} parts.`, summary); }
       if (fx.run.salvage) {
-        const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' &&
+        // A trap the fight made for itself (p.temp: the Bell Without End's snares) was never salvage, and pays none.
+        const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' && !p.temp &&
           Engine.byId(g, p.killerId)?.owner === 'enemy' && !turned[p.killerId]).length;
         if (n) { run.trapParts = (run.trapParts || 0) + n; summary.salvage = n; }
       }

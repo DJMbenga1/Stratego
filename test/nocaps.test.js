@@ -40,7 +40,9 @@ const att = (s, id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: []
 // copies (docs/STACKING.md 8.4); Professional Army's pool is set when the lineup locks, not by the relic's mod.
 const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey', engineers_kit: 'fortify', salt_circle: 'saltCircle' };
 // The Cursed Exchange (the revised catalog, batch H2): one exchange a copy, counted as Breakthrough's are.
-const COUNTED = { breakthrough: ['breakthrough', 2], chain_of_command: ['chain', 3], the_opening: ['theOpening', 1], red_fuse: ['redFuse', 0], cursed_exchange: ['cursedExchange', 1] };
+const COUNTED = { breakthrough: ['breakthrough', 2], chain_of_command: ['chain', 3], the_opening: ['theOpening', 1], red_fuse: ['redFuse', 0], cursed_exchange: ['cursedExchange', 1],
+  // The Watch's catalog relics (batch I7): two traps set a copy, and the Guillotine's first sweep a copy.
+  invisible_labyrinth: ['invisibleLabyrinth', 2], wrenhaven_guillotine: ['guillotine', 1] };
 const CARD_COUNT = new Set(['breakthrough', 'chain_of_command', 'professional_army', 'reserve_battalion', 'second_line', 'emergency_commission', 'final_muster']);
 // These passive triggers record each successful effect in per-fight memo.
 const MEMO_COUNT = new Set(['surveyors_chain', 'unposted_letter', 'counterfeit_obituary', 'lullaby_legs']);

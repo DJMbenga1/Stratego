@@ -2334,6 +2334,37 @@
       stack: { kind: 'custom', max: 1, line: n => `The Perpetual Engine x${n}: one engine-house keeps the steam as much as ${n}.` },
       works: 'Engines that attack again and again.', against: 'Engines kept back to build steam.',
       links: { with: ['p:works', 'coupling_pin'], against: [] } },
+    // Batch I7: the Wrenhaven Watch's traps, wire and salvage (js/catalog-relics.js).
+    invisible_labyrinth: { name: 'Invisible Labyrinth', lore: 'A watch-house map of the old quarter, every alley inked twice: once where it runs, and once where it ran the night the bells failed.', icon: 'r_invisible_labyrinth', rarity: 'common', price: 55, flag: 'invisibleLabyrinth', party: 'watch', needs: 'wire',
+      tags: ['trap', 'fort'], mods: { invisibleLabyrinth: 1 },
+      text: 'Two more traps in each fight: a soldier of yours sets a Bell Snare on an empty dry square beside it, shown, for one salvage. It costs no move.',
+      stack: { kind: 'add', line: n => `Invisible Labyrinth x${n}: ${2 * n} more traps in each fight.` },
+      works: 'Salvage kept for the fight.', against: 'An empty trap bag.',
+      links: { with: ['p:watch', 'salvagers_hook'], against: [] } },
+    salvagers_hook: { name: 'The Salvager’s Hook', lore: 'A mudlark’s iron hook, the shaft bound in wire. It brings up whatever the river was given, and some things it was not.', icon: 'r_salvagers_hook', rarity: 'uncommon', price: 85, flag: 'salvagersHook', party: 'watch', needs: 'wire',
+      tags: ['trap', 'attrition'], mods: { salvagersHook: 1 },
+      text: 'Every second different horror destroyed by your traps or your wire puts one salvage in your trap bag at once, to spend in that fight.',
+      stack: { kind: 'add', line: n => `The Salvager’s Hook x${n}: ${n} salvage for every second horror.` },
+      works: 'Traps and a wire where the horrors walk.', against: 'Traps kept far from the fighting.',
+      links: { with: ['p:watch', 'invisible_labyrinth'], against: [] } },
+    watch_never_ends: { name: 'The Watch That Never Ends', lore: 'A watch-house roster with no last page. Each night a name is added to it in a hand nobody on the Watch can match.', icon: 'r_watch_never_ends', rarity: 'rare', floorMin: 3, price: 120, flag: 'watchNeverEnds', party: 'watch', needs: 'wire',
+      tags: ['trap', 'fort'], mods: { watchNeverEnds: 1 },
+      text: 'When one of the two traps holding the wire falls, the other draws the wire at once to the nearest trap of yours it could be drawn to, and both are shown. With none in reach, the wire stays cut.',
+      stack: { kind: 'custom', max: 1, line: n => `The Watch That Never Ends x${n}: the wire is drawn again whenever it is cut. Further copies add nothing.` },
+      works: 'Many traps in line with one another.', against: 'A lone pair of traps.',
+      links: { with: ['p:watch'], against: [] } },
+    wrenhaven_guillotine: { name: 'The Wrenhaven Guillotine', lore: 'The frame from the Gaol gate, its blade long gone. The Watch strung it with piano wire instead, and found it worked better.', icon: 'r_wrenhaven_guillotine', rarity: 'legendary', price: 190, flag: 'guillotine', party: 'watch', needs: 'wire',
+      tags: ['trap', 'attrition'], mods: { guillotine: 1 },
+      text: 'The first time in each fight, using your turn: the two traps holding a straight wire step one square aside together, and every horror on the squares the wire ran across is cut down. The Volume is never cut: it is shown and stands.',
+      stack: { kind: 'add', line: n => `The Wrenhaven Guillotine x${n}: the first ${n === 1 ? 'sweep' : n + ' sweeps'} in each fight.` },
+      works: 'A wire drawn across the horrors’ line.', against: 'A wire with no room beside it.',
+      links: { with: ['p:watch'], against: [] } },
+    bell_without_end: { name: 'The Bell Without End', lore: 'A handbell from the fever ward. Ring it once, and somewhere in the fog another answers.', icon: 'r_bell_without_end', rarity: 'legendary', price: 190, flag: 'bellWithoutEnd', party: 'watch', needs: 'traps',
+      tags: ['trap', 'swarm'], mods: { bellWithoutEnd: 1 },
+      text: 'When a trap of yours destroys a horror, a Bell Snare is set, shown, on the empty square nearest it within two squares, for that fight only. A snare it set rings no further bell.',
+      stack: { kind: 'add', line: n => `The Bell Without End x${n}: ${n === 1 ? 'a Bell Snare' : n + ' Bell Snares'} for each horror a trap destroys.` },
+      works: 'Traps the horrors will strike.', against: 'Traps the horrors walk around.',
+      links: { with: ['p:watch'], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -4342,6 +4373,18 @@
     couplingPin: e => `The Coupling Pin: ${e.data && e.data.n > 1 ? e.data.n + ' engines' : 'an engine'} behind the lead take${e.data && e.data.n > 1 ? '' : 's'} a steam.`,
     patentImmortality: e => `The Patent of Immortality: the restored machine is fitted with ${e.data && QUIRKS[e.data.q] ? QUIRKS[e.data.q].name : 'a fitting'}, for this fight.`,
     perpetualEngine: e => `The Perpetual Engine: your engine keeps ${e.data && e.data.n > 1 ? e.data.n + ' steam' : 'a steam'}.`,
+    // Batch I7: the Watch.
+    invisibleLabyrinth: (e, o) => e.side === o ? 'Invisible Labyrinth: your soldier sets a Bell Snare beside it, for a salvage.' : 'Invisible Labyrinth: a soldier of theirs sets a Bell Snare beside it.',
+    salvagersHook: e => `The Salvager’s Hook: +${(e.data && e.data.n) || 1} salvage in your trap bag, to spend in this fight.`,
+    watchNeverEnds: (e, o) => e.side === o ? 'The Watch That Never Ends: the wire is drawn again, to another trap of yours.' : 'The Watch That Never Ends: their wire is drawn again, to another trap.',
+    guillotine: (e, o) => {
+      const d = e.data || {}, cut = d.cut || 0, whose = e.side === o ? 'your' : 'their';
+      return `The Wrenhaven Guillotine: ${whose} wire sweeps aside${cut ? ` and cuts down ${cut === 1 ? 'a horror' : cut + ' horrors'}` : ''}${d.shown ? '; the Volume it crossed is shown and stands' : ''}.`;
+    },
+    bellWithoutEnd: (e, o) => {
+      const k = (e.data && e.data.n) || 1, what = k === 1 ? 'a Bell Snare' : k + ' Bell Snares';
+      return e.side === o ? `The Bell Without End: ${what} set near your trap, for this fight.` : `The Bell Without End: ${what} set near their trap.`;
+    },
     cursedExchange: (e, o) => e.side === o ? 'The Cursed Exchange: your fallen soldier rises; the reserve soldier is gone for good.' : 'The Cursed Exchange: their fallen soldier rises.',
     mirrorBattalion: e => `The Mirror Battalion: ${e.data.n === 1 ? 'a copy of your soldier stands' : (e.data.n || 0) + ' copies stand'} with you for this fight.`,
     companyOfOne: e => `The Company of One: ${e.data.n === 1 ? 'your champion holds' : (e.data.n || 0) + ' champions hold'} an ability from every soldier left behind, for this fight.`,

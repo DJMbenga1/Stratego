@@ -1239,7 +1239,7 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'forgottenFace'];
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'forgottenFace', 'invisibleLabyrinth', 'guillotine'];
   const SIG_HINT = {
     emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
     secondMuster: ['Choose a soldier beside the arriving reserve.'],
@@ -1262,6 +1262,9 @@
     overdrive: ['Overdrive: choose an engine at full steam. After your next move it moves or attacks again.'],
     // The revised catalog (js/catalog-relics.js).
     forgottenFace: ['The Forgotten Face: choose one of your shown soldiers to hide again.'],
+    // The Watch's catalog relics (batch I7).
+    invisibleLabyrinth: ['Invisible Labyrinth: choose the soldier that sets the trap.', 'Choose a lit empty square beside it for the Bell Snare. It costs a salvage; you still make your move.'],
+    guillotine: ['The Wrenhaven Guillotine: choose a trap holding the wire.', 'Choose the lit square it steps to. The other trap steps with it, the wire cuts down every horror it ran across, and the turn passes.'],
   };
   // The prompts a flag changes (the action economy's second pass): the action keeps the turn's move.
   const SIG_HINT_FLAGGED = {
