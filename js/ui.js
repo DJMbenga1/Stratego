@@ -2706,7 +2706,7 @@
     el.innerHTML = (x.icon ? spr(x.icon, '', '') : '') + `<span class="nm">${esc(x.names.slice(0, 2).join(' · '))}${x.names.length > 2 ? ` <i>+${x.names.length - 2}</i>` : ''}</span>`;
     housing.append(el);
     sigLater(life, () => el.remove());
-    if (x.weight === 'rare' && x.at) burst(x.side === 'enemy' ? 'mote' : 'brass', x.at[0], x.at[1], 5, { life: 1, up: true });
+    if (x.weight === 'rare' && x.at) burst(x.side === 'enemy' ? 'mote' : 'brass', x.at[0], x.at[1], Math.round(5 * Math.min(1, k)), { life: 1, up: true });
   }
   // The chain's count at the board's corner: it appears at 2 and steps up with each rule, its bell climbing.
   function sigChain(n, turn, k) {
@@ -2760,7 +2760,9 @@
     housing.append(el);
     sigLater(SIG.feat * k, () => el.remove());
     const [b1, b2] = FEAT_BURST[f.kind] || ['brass', 'brass'];
-    if (f.at && Engine.inBounds(g, f.at[0], f.at[1])) { burst(b1, f.at[0], f.at[1], 8, { life: 1.1, up: true }); burst(b2, f.at[0], f.at[1], 6, { life: 1 }); }
+    // Fewer at Fast, as every effect (no more at Cinematic: only longer).
+    const m = Math.min(1, k);
+    if (f.at && Engine.inBounds(g, f.at[0], f.at[1])) { burst(b1, f.at[0], f.at[1], Math.round(8 * m), { life: 1.1, up: true }); burst(b2, f.at[0], f.at[1], Math.round(6 * m), { life: 1 }); }
     fxShake(housing, f.kind === 'odds' || f.kind === 'risen' ? 2 : 3);
   }
   // A beat's time before the next: its card's weight; a name sharing a card, or a link counted with no card, less.

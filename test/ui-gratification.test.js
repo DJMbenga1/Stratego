@@ -217,11 +217,14 @@ test('with the Animations setting Off, or with reduced motion, nothing is thrown
     // Quick: fewer. The same upset throws half as many as at full speed (24 there: 7 scraps, 6 flecks, 11 sparks).
     const quick = await open(browser, upsetFight().run, { anim: 'quick', sound: false });
     await ready(quick.page);
+    // The fall's own particles: counted up to the feat's title card (Significance), whose burst is its own.
+    await quick.page.evaluate(() => new MutationObserver((l, o) => { if (l.some(m => [...m.addedNodes].some(n => n.classList?.contains('feat')))) { window.__fall = window.__live; o.disconnect(); } })
+      .observe(document.querySelector('.housing'), { childList: true }));
     await cell(quick.page, 4, 3).click();
     await cell(quick.page, 3, 3).click();
     await quick.page.waitForFunction(() => window.__live > 0, null, { timeout: 10000 });
     await quick.page.waitForFunction(() => document.querySelector('canvas.fx-parts').dataset.live === '0', null, { timeout: 10000 });
-    const few = await quick.page.evaluate(() => window.__live);
+    const few = await quick.page.evaluate(() => window.__fall ?? window.__live);
     assert.ok(few > 0 && few <= 12, `fewer at Quick (${few})`);
     assert.deepEqual(quick.errors, []);
   } finally { await browser.close(); }
@@ -329,8 +332,8 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     // Decline: its step down.
     await page.locator('[data-act="action"][data-id="decline"]').click();
     await heard(page, ['decline']);
-    // The bell rises with the count, a link at a time.
-    assert.deepEqual((await snd(page)).filter(n => /^combo/.test(n)), ['combo:2', 'combo:3', 'combo:4']);
+    // The bell rises with the count; the link the clash counted (the support) rang as its rank's tick.
+    assert.deepEqual((await snd(page)).filter(n => /^(combo|rank-up)/.test(n)), ['combo:2', 'rank-up:1', 'combo:4']);
     assert.deepEqual(errors, []);
     await page.close();
 
