@@ -255,6 +255,16 @@
       apply(s, side, t, fx) {
         const p = Engine.byId(s, t.by), q = Engine.byId(s, t.at);
         if (!p || !q || !p.alive || !q.alive || !adj(p, q) || q.revealed || (p.borrowed && !p.revealed)) return false;
+        const answer = compareWith(s, side, p, q, fx);
+        fx.spend(side, 'probe');
+        // Chain Scout (js/expansions.js): a probe by its holder keeps another Recon.
+        const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx) : null;
+        return [{ ids: [p.id, q.id], data: { kind: 'probe', answer } }].concat(more || []);
+      },
+    });
+    /* The comparison a probe makes, p (side's) with q (a hidden piece beside it): what each side learns. Shared by the
+     * Probe and every Recon an ability or relic grants (js/expansions.js): one rule of information for all of them. */
+    function compareWith(s, side, p, q, fx) {
         const mine = INFO[p.type].rank, foe = q.owner;
         const x = fx.rand();   // always drawn, whatever the target is
         const answer = INFO[q.type].mover ? cmpOf(INFO[q.type].rank, mine) : stationaryAnswer(s, side, q, mine, x);
@@ -274,10 +284,9 @@
         }
         // An unreadable side (the Asylum: they learn nothing from your pieces' doings) gives nothing back.
         if (!p.revealed && !(s.mods[side] && s.mods[side].unreadable)) fx.learn(foe, p.id, outP, 'probe');
-        fx.spend(side, 'probe');
-        return { ids: [p.id, q.id], data: { kind: 'probe', answer } };
-      },
-    });
+        return answer;
+    }
+    Engine.compareWith = compareWith;
 
     /* ---------- Tactical swap ----------
      * Two orthogonally adjacent movers of the side trade squares, in the open, as the turn's action (under

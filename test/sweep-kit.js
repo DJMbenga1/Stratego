@@ -36,6 +36,10 @@ function sweepFight(spec) {
   const side = k => spec.sides[k] || {};
   const mods = {};
   for (const k of ['player', 'enemy']) mods[k] = modsFor(side(k).relics || [], side(k).n || 1, side(k).glass, side(k).press);
+  // The action economy's flags a side plays (ids, or 'all'): xf_<id> on its mods, as Run.fightGame sets them.
+  for (const k of ['player', 'enemy']) for (const id of side(k).flags || []) {
+    for (const f of id === 'all' ? Object.keys(Engine.XFLAGS) : [id]) if (Engine.XFLAGS[f]) mods[k][Engine.flagKey(f)] = 1;
+  }
   const s = Engine.createGame(Object.assign({}, board, { armies: { player: ARMY, enemy: ARMY }, mods, seed: (spec.seed * 2654435761) >>> 0 }));
   for (const k of ['enemy', 'player']) {
     const lay = AI.chooseSetup(s, k, rng);
@@ -43,6 +47,9 @@ function sweepFight(spec) {
     for (const [q, t] of side(k).abilities || []) {
       const it = lay.find(x => x.type === t && !(x.quirks || []).length) || lay.find(x => x.type === t);
       if (it) it.quirks = (it.quirks || []).concat(Array(side(k).n || 1).fill(q));
+      // A flagged ability plays only under its flag (Engine.quirkN): the game offers it only then, so the sweep holds both.
+      const fk = Engine.flaggedQuirk(q);
+      if (fk) Object.assign(s.mods[k], { [fk]: 1, xf_grants: 1 });
     }
     Engine.placeArmy(s, k, lay);
   }
@@ -110,22 +117,26 @@ function notesTrue(s) {
   return null;
 }
 // What is stored stays within its bounds (docs/STACKING.md 3.4): uses, draw-backs and moves a turn.
+const RUNAWAY_TURN = 400;
 function bounded(s) {
   for (const side of ['player', 'enemy']) {
     const fb = Engine.fightBound(s, side);
     for (const k in s.uses[side]) if (!(s.uses[side][k] <= fb)) return `uses.${side}.${k} = ${s.uses[side][k]} past ${fb}`;
     for (const p of s.pieces) if (p.owner === side && (p.withdrawFrom || []).length > fb) return `${p.id} holds ${p.withdrawFrom.length} draw-backs`;
-    if (s.movedThisTurn[side].length > Engine.maxMoves(s, side) + Engine.chainBound(s, side)) return `${side} moved ${s.movedThisTurn[side].length} times in a turn`;
+    // Your turn has no cap of moves (Engine.uncapped, the owner's word of 7 December 2026): each source stops at its own
+    // printed limits, so a turn past RUNAWAY_TURN moves means a source that re-arms itself without one.
+    const most = Engine.uncapped(side) ? RUNAWAY_TURN : Engine.maxMoves(s, side) + Engine.chainBound(s, side);
+    if (s.movedThisTurn[side].length > most) return `${side} moved ${s.movedThisTurn[side].length} times in a turn`;
     for (const k in s.mods[side]) { const x = s.mods[side][k]; if (typeof x === 'number' && !(x <= Engine.MANY) && isFinite(x) === false) return `mods.${side}.${k} is ${x}`; }
   }
   return null;
 }
 
 // Scale the runtime allowance by the work done, since untimed battles can take
-// different numbers of steps even when they use the same seed.
-function slowSweep(result, baseline) {
+// different numbers of steps even when they use the same seed. perStep: the allowance a step in ms (12.5 by default).
+function slowSweep(result, baseline, perStep) {
   const steps = Math.max(1, result.plies);
-  return result.ms > Math.max(5000, 5000 * steps / 400, 4 * baseline.ms * steps / Math.max(1, baseline.plies));
+  return result.ms > Math.max(5000, (perStep || 5000 / 400) * steps, 4 * baseline.ms * steps / Math.max(1, baseline.plies));
 }
 
 module.exports = { ARMY, FLOORS, RELIC_IDS, ABILITY_IDS, fitting, modsFor, slowSweep, sweepFight, notesTrue };

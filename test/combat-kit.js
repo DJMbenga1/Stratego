@@ -26,7 +26,7 @@ function buildFight(cfg, seed) {
   cfg = Object.assign({ start: 'grandarmy', act: 1, kind: 'fight', army: 'opening', terror: 0 }, cfg || {});
   const combat = {};
   for (const [k, v] of Object.entries(cfg.combat || {})) if (v) combat[k] = 1;
-  const run = Run.newRun({ seed: seed >>> 0 || 1, start: cfg.start, terror: cfg.terror, combat });
+  const run = Run.newRun({ seed: seed >>> 0 || 1, start: cfg.start, terror: cfg.terror, combat, flags: cfg.flags });
   run.act = cfg.act;
   if (cfg.temper) run.aiTemperForce = cfg.temper;
   const B = BUILDS[cfg.start] || BUILDS.grandarmy;

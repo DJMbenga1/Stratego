@@ -96,8 +96,9 @@ function playFight(run, player, rng) {
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
       // The action economy (docs/ACTION_ECONOMY.md): with its flags the bot takes a kept action, a march or Overdrive
-      // as soon as one is open (a plain policy, for the Battle Laboratory, tools/playbot/lab.js). Without flags none is held.
-      const ga = run.flags ? grantAct(run, g) : null;
+      // as soon as one is open (a plain policy, for the Battle Laboratory, tools/playbot/lab.js). Without experimental
+      // flags none is held (the standard rules hold none).
+      const ga = Run.experimentalOf(run) ? grantAct(run, g) : null;
       if (ga) {
         const ev = Run.useAction(run, ga.id, ga.target);
         if (ev) { t.grantActs = (t.grantActs || 0) + 1; t.actions = t.actions || {}; t.actions[ga.id] = (t.actions[ga.id] || 0) + 1; tally(t, ev); record(t, g, ev, known); continue; }
@@ -477,7 +478,7 @@ function card(o) {
     c.rarity = o.rarity || (tier >= 3 ? 'rare' : tier === 2 ? 'uncommon' : tier === 1 ? 'common' : 'plain');
   }
   if (o.kind === 'promote') { c.id = 'promote'; if (o.choices) c.to = o.choices.map(x => x.to); }
-  if (o.kind === 'teach') { c.id = 'teach'; c.quirks = (o.choices || []).map(x => x.q); }
+  if (o.kind === 'teach') { c.id = 'teach'; c.quirks = (o.choices || []).map(x => x.q).filter(Boolean); if ((o.choices || []).some(x => x.promote)) c.promote = true; }
   if (o.kind === 'retrain') c.id = 'retrain:' + o.to;
   if (o.kind === 'refit') c.id = o.choices ? 'refit' : 'refit:' + o.what;
   if (o.lane) c.lane = o.lane;
@@ -636,6 +637,14 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
     5: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'], 6: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'mine', 'captain'] }[floor];
   for (const t of extra) Run.addUnit(run, t);
+  // Controlled abilities (the Battle Laboratory, tools/playbot/lab.js): each [type, ability] goes to the first unit of
+  // that type that does not hold it yet.
+  for (const [type, q] of (cfg && cfg.quirks) || []) {
+    if (!C.QUIRKS[q]) throw new Error('no ability ' + q);
+    const u = run.army.find(x => x.type === type && !x.quirks.includes(q));
+    if (!u) throw new Error('no ' + type + ' for ' + q);
+    u.quirks.push(q);
+  }
   Run.setupFight(run, { id: run.map.rows[0][0].id, kind: nodeKind || 'fight' });
   // Controlled additions happen after the board, encounter and placement seed have been dealt.
   for (const type of cfg?.extra || []) {

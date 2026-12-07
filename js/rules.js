@@ -420,7 +420,7 @@
     const transmissionRad = (s, side, p) => Math.max(Engine.copies(s.mods[side], 'transmission') ? radiusOf(s, side, 'transmission') : 0,
       p && Engine.abilityHeld(s, p, 'signaller') ? Math.min(s.rows + s.cols - 2, Engine.quirkN(s, p, 'signaller')) : 0) || 1;
     const tripwireRad = (s, side, trap) => Math.max(Engine.copies(s.mods[side], 'tripwire') ? radiusOf(s, side, 'tripwire') : 0,
-      trap ? Math.min(s.rows + s.cols - 2, Math.max(Engine.quirkN(s, trap, 'warden'), Engine.quirkN(s, trap, 'bellSnare'))) : 0) || 1;
+      trap ? Math.min(s.rows + s.cols - 2, Math.max(Engine.quirkN(s, trap, 'warden'), Engine.quirkN(s, trap, 'bellSnare') + Engine.quirkN(s, trap, 'signalBell'))) : 0) || 1;
     Engine.hiddenWithin = hiddenWithin;
     Engine.transmissionRad = transmissionRad;
     Engine.tripwireRad = tripwireRad;
@@ -486,7 +486,7 @@
       on: {
         killed(s, ctx, side, fx) {
           const victim = ctx.piece, trap = ctx.killer;
-          if (!trap || trap.owner !== side || trap.type !== 'mine' || !Engine.abilityHeld(s, trap, 'bellSnare') ||
+          if (!trap || trap.owner !== side || trap.type !== 'mine' || !(Engine.abilityHeld(s, trap, 'bellSnare') || Engine.abilityHeld(s, trap, 'signalBell')) ||
               victim.owner === side || ctx.attacked || !ctx.from || Engine.copies(s.mods[side], 'tripwire')) return;
           const radius = tripwireRad(s, side, trap);
           const list = hiddenWithin(s, victim.owner, ctx.from[0], ctx.from[1], radius, [victim.id]);
@@ -542,6 +542,8 @@
           }
           if (!ids.length) return;
           fx.zone(side, ids, 'mine', n, 'cartographer');
+          // The flagged conversion (js/expansions.js): a row found clear lets the 3 step on.
+          if (!n && Engine.flagOn(s, side, 'cartographer') && s.turn === side) fx.memo(side, 'safeGround', k.id);
           return { ids: [k.id, trap.id], data: { kind: 'cartographer', n, rows: rows.length } };
         },
       },
@@ -557,6 +559,8 @@
           if (!hidden.length) return;
           const n = hidden.filter(q => q.type === 'mine').length;
           fx.count(p.id, 'groundReads');
+          // The flagged conversion (js/expansions.js): safe ground (no trap beside it) lets it step on.
+          if (!n && Engine.flagOn(s, side, 'groundreader') && s.turn === side) fx.memo(side, 'safeGround', p.id);
           fx.zone(side, hidden.map(q => q.id), 'mine', n, 'groundreader');
           return { ids: [p.id], data: { n, total: hidden.length } };
         },
@@ -1286,6 +1290,8 @@
     };
     defineAction({
       id: 'fortify', key: 'J', kind: 'turn', uses: m => Engine.copies(m, 'fortify'),
+      // The flagged Mason (js/expansions.js): a mason's own barricade work is a maneuver: the turn's move is left.
+      keepsTurn: (s, side, t) => Engine.flagOn(s, side, 'mason') && !!t && !Engine.copies(s.mods[side], 'fortify') && Engine.abilityHeld(s, Engine.byId(s, t.by), 'mason'),
       canUse: (view, side) => {
         // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); classic: before any move.
         if (view.turn !== side || view.extra[side] || !turnActionOpen(view, side)) return false;
@@ -1388,8 +1394,8 @@
     });
 
     // Fleet x2 and up: N - 1 times a fight, after a run of two squares or more that did not attack, the piece may run
-    // again at once (an extra move it may stand down, inside the three moves a turn). Never from its second run. Its
-    // count is kept on the piece (p.fleetRuns, in no view of the other side's) and the firing is told to its holder
+    // again at once (an extra move it may stand down, inside the horrors' three moves a turn; your turn has no cap).
+    // Never from its second run. Its count is kept on the piece (p.fleetRuns, in no view of the other side's) and the firing is told to its holder
     // only: the other side sees a second run when one is made, and never what a piece that stood down holds.
     defineRule({
       id: 'fleet', quirk: 'fleet', seen: 'owner',
@@ -1513,9 +1519,9 @@
       apply(s, side, id, fx) {
         // The flagged Muster (js/revisions.js): the chosen soldier banks one Strike a copy instead of a rank.
         if (s.mods[side].xf_secondMuster) {
-          let bank = Engine.bankOf(s, side);
-          for (let i = 0; i < Engine.copies(s.mods[side], 'secondMuster'); i++) bank = bank.concat([{ src: 'secondMuster', type: 'strike', by: id, attackOnly: true, optional: true, standDown: true }]);
-          fx.memo(side, 'bank', bank);
+          // One counted entry (n copies), never a list as long as the count.
+          const n = Engine.copies(s.mods[side], 'secondMuster');
+          fx.memo(side, 'bank', Engine.bankOf(s, side).concat([Object.assign({ src: 'secondMuster', type: 'strike', by: id, attackOnly: true, optional: true, standDown: true }, n > 1 ? { n } : {})]));
         } else fx.combatMark(id, { secondMuster: Engine.copies(s.mods[side], 'secondMuster') });
         fx.memo(side, 'secondMuster', { used: true, choices: [] });
         return { ids: [id], data: { kind: 'chosen', rank: Engine.copies(s.mods[side], 'secondMuster') } };
@@ -1541,11 +1547,11 @@
         const p = Engine.byId(v, v.extra[side]?.lock?.only);
         if (!p?.alive || p.owner !== side) return [];
         return mine(v, side).filter(q => q.id !== p.id && Engine.isEngine(v.mods[side], q.type, q.quirks) &&
-          (q.steam || 0) < Engine.STEAM_FULL && relicDist(p, q) <= 1 + Engine.copies(v.mods[side], 'brokenSpring')).map(q => q.id);
+          (q.steam || 0) < Engine.steamCap(v, q) && relicDist(p, q) <= 1 + Engine.copies(v.mods[side], 'brokenSpring')).map(q => q.id);
       },
       apply(s, side, id, fx) {
         const q = Engine.byId(s, id);
-        fx.steam(id, Math.min(Engine.STEAM_FULL, (q.steam || 0) + 1));
+        fx.steam(id, Math.min(Engine.steamCap(s, q), (q.steam || 0) + 1));
         // The flagged Spring (js/revisions.js): the roll-on stays armed, once a roll.
         if (s.mods[side].xf_brokenSpring) { s.extra[side] = Object.assign({}, s.extra[side], { sprung: true }); return { ids: [id], data: { kind: 'transfer', kept: true } }; }
         s.extra[side] = null;
@@ -1560,12 +1566,12 @@
       // The flagged Chalk (js/revisions.js): a Strike at once on the side's own turn, or banked when it entered on the other's.
       if (s.mods[side].xf_watchChalk) {
         const n = Engine.copies(s.mods[side], 'watchChalk'), g = { src: 'watchChalk', type: 'strike', attackOnly: true, optional: true, standDown: true };
-        let bank = Engine.bankOf(s, side), now = s.turn === side && s.phase === 'battle' && !(s.extra[side] && (s.extra[side].armed || s.extra[side].primed));
-        for (let i = 0; i < n; i++) {
-          if (now && !Engine.armRefusal(s, side, Object.assign({ lock: { only: p.id } }, g))) { fx.arm(side, Object.assign({ lock: { only: p.id } }, g)); now = false; }
-          else bank = bank.concat([Object.assign({ by: p.id }, g)]);
-        }
-        fx.memo(side, 'bank', bank);
+        const now = s.turn === side && s.phase === 'battle' && !(s.extra[side] && (s.extra[side].armed || s.extra[side].primed)) &&
+          !Engine.armRefusal(s, side, Object.assign({ lock: { only: p.id } }, g));
+        if (now) fx.arm(side, Object.assign({ lock: { only: p.id } }, g));
+        // The rest are kept: one counted entry (n copies), never a list as long as the count.
+        const keep = n - (now ? 1 : 0);
+        if (keep > 0) fx.memo(side, 'bank', Engine.bankOf(s, side).concat([Object.assign({ by: p.id }, g, keep > 1 ? { n: keep } : {})]));
         return { ids: [p.id], data: { kind: 'claimed', strike: n }, seen: 'owner' };
       }
       fx.combatMark(p.id, { watchChalk: (p.combatMark?.watchChalk || 0) + Engine.copies(s.mods[side], 'watchChalk') });
@@ -1780,9 +1786,9 @@
       targets(v, side) {
         return mine(v, side).filter(p => p.combatMark?.steps > 0 && !Engine.bound(v, p) &&
           (Engine.abilityHeld(v, p, 'wakeStep') || Engine.abilityHeld(v, p, 'livingMine'))).flatMap(p =>
-          Engine.DIRS.map(([dr, dc]) => ({ by: p.id, r: p.r + dr, c: p.c + dc }))
+          Engine.guardPost(v, p, Engine.DIRS.map(([dr, dc]) => ({ by: p.id, r: p.r + dr, c: p.c + dc }))
             .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
-              (p.type === 'mine' || Engine.movesFor(v, p).some(m => m.r === t.r && m.c === t.c))));
+              (p.type === 'mine' || Engine.movesFor(v, p).some(m => m.r === t.r && m.c === t.c)))));
       },
       apply(s, side, t, fx) {
         const p = Engine.byId(s, t.by);
@@ -1841,6 +1847,8 @@
         revealed(s, ctx, side, fx) {
           const p = ctx.piece;
           if (p.owner !== side || ctx.previousFace !== 'warlord' || !Engine.abilityHeld(s, p, 'colonelsFace')) return;
+          // The flagged conversion (js/expansions.js): the assassins beside it strike instead of fighting higher.
+          if (Engine.flagOn(s, side, 'colonelsFace')) return;
           const count = Engine.quirkN(s, p, 'colonelsFace');
           for (const q of nearbyMovers(s, p, side)) if (q.type === 'assassin') {
             fx.combatMark(q.id, { assassinOrder: (q.combatMark?.assassinOrder || 0) + count });
@@ -2124,7 +2132,9 @@
       apply(s, side, t, fx) {
         fx.trade(t.a, t.b, Engine.sleightEligible(s, side));
         fx.spend(side, 'sleight');
-        return { data: { kind: 'sleight' } };
+        // The Burglars' quiet step (a flag, js/expansions.js): the pair keeps one move, the owner's own news.
+        const step = Engine.afterSleight ? Engine.afterSleight(s, side, t, fx) : null;
+        return step ? [{ data: { kind: 'sleight' } }, step] : { data: { kind: 'sleight' } };
       },
     });
 
@@ -2279,6 +2289,13 @@
           for (const p of hiddenFoe(view, side)) out.push({ id: 'exchangedFaces', piece: p.id });
         }
         out.push(...TRADES.find(t => t.id === 'misplacedBook').targets(view, side));
+        // The rites that buy an action (the flag riteActions): each names a soldier on the board.
+        if (Engine.flagOn(view, side, 'riteActions') && Engine.EXPANSIONS && Engine.EXPANSIONS.actionRites) {
+          for (const id of Object.keys(Engine.EXPANSIONS.actionRites)) {
+            if (only && only !== id) continue;
+            for (const p of mine(view, side).filter(q => q.r >= 0 && INFO[q.type] && INFO[q.type].mover)) out.push({ id, piece: p.id });
+          }
+        }
         return only ? out.filter(t => t.id === only) : out;
       },
       apply(s, side, t, fx) {
@@ -2308,9 +2325,19 @@
             if (fx.reveal(t.piece, 'rule')) ids.push(t.piece);
             break;
           }
-          default: return false;
+          default: {
+            const A = Engine.flagOn(s, side, 'riteActions') && Engine.EXPANSIONS && Engine.EXPANSIONS.actionRites && Engine.EXPANSIONS.actionRites[t.id];
+            const p = A && Engine.byId(s, t.piece);
+            if (!p || !p.alive || p.owner !== side || p.r < 0 || !INFO[p.type].mover) return false;
+            const list = ((s.memo[side] && s.memo[side].bank) || []).concat([Object.assign({ src: 'riteActions', by: p.id, rite: t.id }, A)]);
+            fx.memo(side, 'bank', list);
+            ids.push(p.id);
+            data.kept = A.type;
+          }
         }
         fx.spend(side, 'rite');
+        // How many rites this side has read this fight (the Order's Consecrated reads it, js/expansions.js).
+        if (Engine.flagOn(s, side, 'consecrated')) fx.memo(side, 'ritesRead', ((s.memo[side] && s.memo[side].ritesRead) || 0) + 1);
         return { rule: t.id, ids, data };
       },
     });
@@ -2322,7 +2349,8 @@
       targets(view, side) {
         // Room where a piece stands up (Engine.entryFree: its rows, or the nearest dry row once the sea has them).
         if (!Engine.entryFree(view, side).length) return [];
-        return view.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner').map(p => p.id);
+        // The Vessel (a flagged tide-mark, js/expansions.js) gave itself once: it is never raised.
+        return view.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner' && !Engine.abilityHeld(view, p, 'theVessel')).map(p => p.id);
       },
       apply(s, side, id, fx) {
         const piece = Engine.byId(s, id);
@@ -2461,6 +2489,8 @@
     // revealed: the act shows what it is.
     defineAction({
       id: 'demolish', key: 'J', kind: 'turn', uses: m => m.demolish || 0,
+      // The flagged maneuvers (js/expansions.js digManeuvers): knocking shelving down leaves the turn's move.
+      keepsTurn: (s, side) => Engine.flagOn(s, side, 'digManeuvers'),
       // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].demolish || 0) > 0,
       targets(view, side) {
@@ -2485,6 +2515,8 @@
     // an empty square beside another square of shelving or water. To the other side it is a one-square move.
     defineAction({
       id: 'shaft', key: 'G', kind: 'turn', uses: m => (m.shaft ? 1 : 0),
+      // The flagged Shaft (js/expansions.js shaftStrike): the soldier that came up may step or strike at once.
+      keepsTurn: (s, side, t) => Engine.flagOn(s, side, 'shaftStrike') && !!t && Engine.shaftFollows && Engine.shaftFollows(s, side, t),
       // Combat rules (coord): the tactical action, by a piece that has not acted this turn (turnActionOpen, freshPiece).
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].shaft || 0) > 0,
       // { by, r, c }
@@ -2506,6 +2538,8 @@
         const p = Engine.byId(s, t.by), from = [p.r, p.c];
         fx.shift(p.id, t.r, t.c, 'shaft');
         fx.spend(side, 'shaft');
+        if (Engine.flagOn(s, side, 'shaftStrike') && Engine.shaftFollows && Engine.shaftFollows(s, side, t))
+          fx.arm(side, { lock: { only: p.id }, oneStep: true, src: 'shaftStrike', type: 'act', standDown: true, optional: true });
         return { ids: [p.id], data: { kind: 'shaft', from, to: [t.r, t.c] } };
       },
     });
@@ -2567,23 +2601,27 @@
     // The Whistle (the Kennel): instead of moving, the holder names a square and every dog of its pack steps one
     // square toward it, nearest first, where the way is open (never an attack). Each dog that steps is known, to the
     // other side, to be a dog.
-    const whistlePlan = (v, side, r, c) => {
+    // only (optional): the ids of the dogs that may answer (the Kennel's Pack Leader calls those near it).
+    const whistlePlan = (v, side, r, c, only) => {
       const pk = v.mods[side].pack || [], plan = [], max = v.mods[side].stackMax || 0;
       const occ = new Map();
       for (const q of v.pieces) if (q.alive && q.r >= 0) occ.set(q.r * v.cols + q.c, { id: q.id, n: 1 + ((q.under && q.under.length) || q.pile || 0), owner: q.owner, type: q.type });
       // Combat rules (coord): after the maneuver, a dog that has acted this turn stays where it is (the turn's second
       // action is by other pieces); it still stands in the others' way.
       const done = coordOn(v, side) ? actedThisTurn(v, side) : null;
-      const dogs = mine(v, side).filter(p => p.r >= 0 && pk.indexOf(p.type) >= 0 && !(done && done.indexOf(p.id) >= 0)).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
+      const dogs = mine(v, side).filter(p => p.r >= 0 && pk.indexOf(p.type) >= 0 && !(done && done.indexOf(p.id) >= 0) && (!only || only.indexOf(p.id) >= 0)).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
       for (const p of dogs) {
         const d0 = Math.abs(p.r - r) + Math.abs(p.c - c);
         if (!d0) continue;
+        const carried = (p.under && p.under.length) || p.pile || 0;
         const steps = Engine.DIRS.map(([dr, dc]) => [p.r + dr, p.c + dc])
           .filter(([r2, c2]) => {
             if (!Engine.inBounds(v, r2, c2) || Engine.isLake(v, r2, c2) || Math.abs(r2 - r) + Math.abs(c2 - c) >= d0) return false;
             const o = occ.get(r2 * v.cols + c2);
             if (!o) return true;
-            return max > 1 && o.owner === side && pk.indexOf(o.type) >= 0 && o.n < max;
+            // A dog that carries a pile moves it whole and never piles onto another (Engine.canPile); a pile has room
+            // for one more while it holds fewer than the stack.
+            return max > 1 && !carried && o.owner === side && pk.indexOf(o.type) >= 0 && o.n < max;
           })
           .sort((a, b) => Math.abs(b[0] - p.r) * Math.abs(r - p.r) + Math.abs(b[1] - p.c) * Math.abs(c - p.c) - (Math.abs(a[0] - p.r) * Math.abs(r - p.r) + Math.abs(a[1] - p.c) * Math.abs(c - p.c)));
         if (!steps.length) continue;
@@ -2591,13 +2629,17 @@
         const key = r2 * v.cols + c2, o = occ.get(key);
         occ.delete(p.r * v.cols + p.c);
         if (o) { o.n++; plan.push({ id: p.id, r: r2, c: c2, pile: o.id }); }
-        else { occ.set(key, { id: p.id, n: 1, owner: side, type: p.type }); plan.push({ id: p.id, r: r2, c: c2 }); }
+        else { occ.set(key, { id: p.id, n: 1 + carried, owner: side, type: p.type }); plan.push({ id: p.id, r: r2, c: c2 }); }
       }
       return plan;
     };
     Engine.whistlePlan = whistlePlan;
     defineAction({
       id: 'whistle', key: 'G', kind: 'turn', uses: m => (m.whistle ? 1 : 0),
+      // The Kennel's collective maneuver (a flag, js/expansions.js): the Whistle keeps the turn's move (under
+      // coordinated turns it is the maneuver; the dogs that stepped take no other action).
+      keepsTurn: (s, side) => Engine.flagOn(s, side, 'whistleManeuver'),
+      maneuverNames: true,
       // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); the dogs that step are its
       // pieces (whistlePlan leaves out one that has acted; js/engine.js useAction records those that step).
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].whistle || 0) > 0,
@@ -2629,7 +2671,10 @@
       targets: (view, side) => view.pieces.filter(q => q.owner === opponent(side) && q.alive && q.revealed && q.type && INFO[q.type].mover).map(q => q.id).sort(),
       apply(s, side, id, fx) {
         fx.hold(id, RESTRAINT_LOSSES);
-        if (s.mods[side].committal) fx.memo(side, 'committal', { id, loss: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES });
+        // A record of the committal for each horror strapped down (the committalRecords flag): a second Restraint never
+        // overwrites the first. Without it, the one slot.
+        if (s.mods[side].committal && Engine.flagOn(s, side, 'committalRecords')) fx.memo(side, 'committals', Object.assign({}, (s.memo[side] && s.memo[side].committals) || {}, { [id]: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES }));
+        else if (s.mods[side].committal) fx.memo(side, 'committal', { id, loss: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES });
         fx.spend(side, 'restraint');
         return { ids: [id], data: { kind: 'restraint', losses: RESTRAINT_LOSSES } };
       },
@@ -2674,23 +2719,42 @@
     });
 
     // Both anchors are chosen explicitly and shown to the other side. The wire follows their positions.
+    const segmentsLeft = (v, side) => (Engine.wireSegments ? Engine.wireSegments(v, side) : 0);
     defineAction({
       id: 'drawWire', key: 'G', kind: 'free', uses: m => (m.drawWire ? 1 : 0),
+      // A redraw (the Watch's flagged wireRedraw and Extended Spool, js/expansions.js): once the wire's own use is
+      // spent, or while it stands, it is drawn again to reconnect it or to move it to new anchors. One wire at a time.
+      // A segment (the Spare Spool, a flagged Watch relic, js/expansions.js): once the wire is drawn, each copy draws
+      // it once more in the fight between another pair of traps, added beside the links that stand and never moving
+      // them. A redraw is offered only while no segment is.
       canUse: (view, side) => myTurn(view, side) && view.mods[side].layLine &&
-        (view.uses[side].drawWire || 0) > 0 && !view.memo[side].wire,
+        (((view.uses[side].drawWire || 0) > 0 && !view.memo[side].wire) || segmentsLeft(view, side) > 0 ||
+          (Engine.wireRedraws ? Engine.wireRedraws(view, side) : 0) > 0),
       targets(view, side) {
         const traps = mine(view, side).filter(p => p.type === 'mine');
-        const out = [];
+        const out = [], links = [view.memo[side].wire].concat(view.memo[side].wireSegs || []).filter(Boolean);
         for (let i = 0; i < traps.length; i++) for (let j = i + 1; j < traps.length; j++) {
           const a = traps[i], b = traps[j];
           if (!Engine.wireBetween(view, a, b).length) continue;
+          if (links.some(w => (w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id))) continue;
           out.push({ by: a.id, at: b.id }, { by: b.id, at: a.id });
         }
         return out;
       },
       apply(s, side, t, fx) {
-        fx.memo(side, 'wire', { a: t.by, b: t.at });
-        fx.spend(side, 'drawWire');
+        const mem = s.memo[side], link = { a: t.by, b: t.at };
+        if (!mem.wire && (s.uses[side].drawWire || 0) > 0) {
+          fx.memo(side, 'wire', link);
+          fx.spend(side, 'drawWire');
+        } else if (segmentsLeft(s, side) > 0) {
+          // A segment stands beside the wire; with the wire itself fallen it takes the wire's place.
+          if (mem.wire) fx.memo(side, 'wireSegs', (mem.wireSegs || []).concat([link]));
+          else fx.memo(side, 'wire', link);
+          fx.memo(side, 'wireSegDrawn', (mem.wireSegDrawn || 0) + 1);
+        } else {
+          fx.memo(side, 'wire', link);
+          fx.memo(side, 'wireRedrawn', (mem.wireRedrawn || 0) + 1);
+        }
         for (const id of [t.by, t.at]) if (!Engine.byId(s, id).revealed) fx.reveal(id, 'act');
         return { ids: [t.by, t.at], data: { kind: 'wire' }, seen: 'all' };
       },
@@ -2716,12 +2780,15 @@
       if (out !== m.out || left !== m.owed) fx.memo(side, 'kennel', { out, owed: left });
       return ids;
     };
+    Engine.kennelOut = kennelOut;
     defineRule({
       id: 'kennel', seen: 'all', each: 'piece',
       on: {
         killed(s, ctx, side, fx) {
           if (!ctx.piece || ctx.piece.owner !== side || ctx.piece.type === 'banner' || s.phase !== 'battle') return;
-          const ids = kennelOut(s, side, fx, 1);
+          // The Kennel's Den Mother (a flagged ability, js/expansions.js) calls one more.
+          const more = Engine.denMotherCall ? Engine.denMotherCall(s, side, ctx.piece, fx) : 0;
+          const ids = kennelOut(s, side, fx, 1 + more);
           return ids.length ? { ids, data: { kind: 'kennel', n: ids.length } } : undefined;
         },
         turnEnd(s, ctx, side, fx) {
@@ -2798,7 +2865,7 @@
     });
 
     // Steam (the Works): at the end of its side's turn, every engine that did not move builds one steam, up to full
-    // (Engine.STEAM_FULL). Moving spends it; at full steam a winning attack rolls on (the engine's applyMove).
+    // (Engine.steamCap: three, more with a Pressure Chamber). Moving spends it; at full steam a winning attack rolls on (the engine's applyMove).
     defineRule({
       id: 'steam', seen: 'all',
       on: {
@@ -2811,14 +2878,14 @@
           for (const p of engines) {
             if (moved.includes(p.id) || p.steamShift === s.moves[side] - 1) continue;
             const generated = steam.get(p.id) + 1 + Engine.quirkN(s, p, 'condenser');
-            steam.set(p.id, Math.min(Engine.STEAM_FULL, generated));
+            steam.set(p.id, Math.min(Engine.steamCap(s, p), generated));
             excess.set(p.id, Math.min(generated - steam.get(p.id), Engine.quirkN(s, p, 'steamTransmission')));
           }
           for (const p of engines) {
             let left = excess.get(p.id) || 0;
             for (const q of engines) {
               if (!left || Math.abs(p.r - q.r) + Math.abs(p.c - q.c) !== 1) continue;
-              const grant = Math.min(left, Engine.STEAM_FULL - steam.get(q.id));
+              const grant = Math.min(left, Engine.steamCap(s, q) - steam.get(q.id));
               steam.set(q.id, steam.get(q.id) + grant);
               left -= grant;
             }
@@ -2866,21 +2933,92 @@
       },
     });
 
-    // Committal (the Asylum): a piece strapped down by the Restraint for its full three turns turns to the holder's
-    // side for the rest of the fight, face up (the run pays its sanity). The Restraint notes it in the memo.
+    // Committal (the Asylum): a piece the Restraint strapped down that is still held when its side loses the next piece
+    // (RESTRAINT_LOSSES: the loss-based trigger, not a count of turns) turns to the holder's side for the rest of the
+    // fight, face up (the run pays its sanity). The Restraint notes it in the memo: one slot, or under the
+    // committalRecords flag one record for each horror strapped down (memo.committals, id: the loss it waits for).
+    // Under the committalConsent flag a horror whose loss has come does not turn at once: it waits, still strapped
+    // down, for its holder to authorise the committal (Authorise, paying its sanity: js/run.js commit) or to decline it
+    // (Decline committal, nothing paid; it stays theirs). An offer stands through the holder's next whole turn, then
+    // lapses: memo.committalAsk keeps, for each horror, the count of the holder's turns (s.moves) at which it lapses.
+    const commitOrAsk = (s, side, q, fx, asks) => {
+      if (Engine.flagOn(s, side, 'committalConsent')) {
+        asks[q.id] = ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 2 : 1);
+        return { ids: [q.id], data: { kind: 'committalAsk', type: q.type } };
+      }
+      fx.convert(q.id, side);
+      return { ids: [q.id], data: { kind: 'committal', type: q.type } };
+    };
+    const askMemo = (s, side, fx, asks) => {
+      if (Object.keys(asks).length) fx.memo(side, 'committalAsk', Object.assign({}, (s.memo[side] && s.memo[side].committalAsk) || {}, asks));
+    };
     defineRule({
       id: 'committal', seen: 'all',
       on: {
         armyReduced(s, ctx, side, fx) {
-          const o = opponent(side), m = s.memo[side] && s.memo[side].committal;
+          const o = opponent(side), recs = s.memo[side] && s.memo[side].committals, asks = {};
+          if (recs && Object.keys(recs).length && s.phase === 'battle') {
+            const left = Object.assign({}, recs), out = [];
+            for (const id of Object.keys(recs).sort()) {
+              const q = Engine.byId(s, id);
+              if (!q || !q.alive || q.owner !== o) { delete left[id]; continue; }
+              if (Engine.armyLoss(s, o) < recs[id]) continue;
+              out.push(commitOrAsk(s, side, q, fx, asks));
+              delete left[id];
+            }
+            fx.memo(side, 'committals', left);
+            askMemo(s, side, fx, asks);
+            return out;
+          }
+          const m = s.memo[side] && s.memo[side].committal;
           if (!m || s.phase !== 'battle') return;
           const q = Engine.byId(s, m.id);
           if (!q || !q.alive || q.owner !== o) { fx.memo(side, 'committal', null); return; }
           if (Engine.armyLoss(s, o) < (m.loss ?? 1)) return;
-          fx.convert(q.id, side);
+          const e = commitOrAsk(s, side, q, fx, asks);
           fx.memo(side, 'committal', null);
-          return { ids: [q.id], data: { kind: 'committal', type: q.type } };
+          askMemo(s, side, fx, asks);
+          return e;
         },
+        // An offer not answered by the end of the holder's next whole turn is declined (s.moves counts the turn ending).
+        turnEnd(s, ctx, side, fx) {
+          const a = ctx.side === side && s.memo[side] && s.memo[side].committalAsk;
+          if (!a) return;
+          const done = (s.moves && s.moves[side]) || 0, gone = Object.keys(a).filter(id => done >= a[id]).sort();
+          if (!gone.length) return;
+          const left = Object.assign({}, a);
+          for (const id of gone) delete left[id];
+          fx.memo(side, 'committalAsk', Object.keys(left).length ? left : null);
+          return { ids: gone, data: { kind: 'committalLapse' } };
+        },
+      },
+    });
+    const committalAsked = (v, side) => Object.keys((v.memo[side] && v.memo[side].committalAsk) || {})
+      .filter(id => { const q = Engine.byId(v, id); return q && q.alive && q.owner === opponent(side); }).sort();
+    const answerCommittal = (s, side, id, fx) => {
+      const left = Object.assign({}, s.memo[side].committalAsk);
+      delete left[id];
+      fx.memo(side, 'committalAsk', Object.keys(left).length ? left : null);
+    };
+    defineAction({
+      id: 'authorise', key: 'L', kind: 'free', held: m => !!(m && m.committal && m.xf_committalConsent),
+      canUse: (view, side) => myTurn(view, side) && committalAsked(view, side).length > 0,
+      targets: (view, side) => committalAsked(view, side),
+      apply(s, side, id, fx) {
+        const q = Engine.byId(s, id);
+        answerCommittal(s, side, id, fx);
+        fx.convert(id, side);
+        return { ids: [id], data: { kind: 'committal', type: q.type }, seen: 'all' };
+      },
+    });
+    defineAction({
+      id: 'declineCommittal', key: 'R', kind: 'free', held: m => !!(m && m.committal && m.xf_committalConsent),
+      canUse: (view, side) => myTurn(view, side) && committalAsked(view, side).length > 0,
+      targets: (view, side) => committalAsked(view, side),
+      apply(s, side, id, fx) {
+        const q = Engine.byId(s, id);
+        answerCommittal(s, side, id, fx);
+        return { ids: [id], data: { kind: 'committalDeclined', type: q.type }, seen: 'all' };
       },
     });
 
@@ -3523,10 +3661,14 @@
         turnEnd(s, ctx, side) {
           if (ctx.side !== side || s.phase !== 'battle' || (s.mods[side] && s.mods[side].mirror)) return;
           const out = [], o = opponent(side);
-          if (Engine.eyesTurner(s) !== side) for (const [r, c] of Engine.openEyes(s)) if (besideOf(s, side, r, c)) out.push({ ids: [], data: { kind: 'eye', at: [r, c] } });
+          // The sanity rebalance (a flag): an Eye stares only at a piece of yours that moved this turn and stands beside
+          // it, so a piece left beside an Eye is not paid for again each turn (and a turn of many moves pays once).
+          const moved = Engine.flagOn(s, side, 'sanityRebalance') ? new Set((s.movedThisTurn && s.movedThisTurn[side]) || []) : null;
+          const near = (r, c) => moved ? Engine.DIRS.some(([dr, dc]) => { const q = Engine.inBounds(s, r + dr, c + dc) && Engine.pieceAt(s, r + dr, c + dc); return !!(q && q.owner === side && q.alive && moved.has(q.id)); }) : besideOf(s, side, r, c);
+          if (Engine.eyesTurner(s) !== side) for (const [r, c] of Engine.openEyes(s)) if (near(r, c)) out.push({ ids: [], data: { kind: 'eye', at: [r, c] } });
           for (const p of s.pieces) {
             if (p.owner !== o || !p.alive || !p.revealed || p.type !== 'warlord' || (s.turned && s.turned.ids && s.turned.ids[p.id])) continue;
-            if (besideOf(s, side, p.r, p.c)) out.push({ ids: [p.id], data: { kind: 'cyclops', at: [p.r, p.c] } });
+            if (near(p.r, p.c)) out.push({ ids: [p.id], data: { kind: 'cyclops', at: [p.r, p.c] } });
           }
           return out.length ? out : undefined;
         },
@@ -3603,7 +3745,9 @@
         const p = pool[Math.floor(fx.rand() * pool.length)];
         fx.borrow(p.id, side);
         fx.spend(side, 'buyoff');
-        return { ids: [p.id], data: { kind: 'buyoff' } };
+        // Bribery's first errand (a flag, js/expansions.js): the horror bought keeps a move.
+        const errand = Engine.afterBuyoff ? Engine.afterBuyoff(s, side, p, fx) : null;
+        return errand ? [{ ids: [p.id], data: { kind: 'buyoff' } }, errand] : { ids: [p.id], data: { kind: 'buyoff' } };
       },
     });
 
@@ -3634,6 +3778,8 @@
     // A piece that steps into one comes out beside the other. Either side may, so the mouths are public.
     defineAction({
       id: 'burrow', key: 'L', kind: 'turn', uses: m => (m.burrow ? 2 : 0),
+      // The flagged maneuvers (js/expansions.js digManeuvers): opening a mouth leaves the turn's move.
+      keepsTurn: (s, side) => Engine.flagOn(s, side, 'digManeuvers'),
       // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].burrow || 0) > 0 && (view.burrow || []).length < 2,
       targets(view, side) {
@@ -3651,6 +3797,12 @@
         fx.reveal(p.id, 'act');
         s.burrow.push([t.r, t.c]);
         fx.spend(side, 'burrow');
+        // The flagged burrow run (js/expansions.js burrowRun): the network done, the soldier nearest the new mouth keeps
+        // a move (the burrow is open to it, as to anyone).
+        if (s.burrow.length === 2 && Engine.flagOn(s, side, 'burrowRun') && Engine.burrowRunner) {
+          const q = Engine.burrowRunner(s, side, t);
+          if (q) fx.memo(side, 'bank', Engine.reviseBank(s, side, { src: 'burrowRun', type: 'move', by: q.id, noAttack: true, optional: true, standDown: true }));
+        }
         return { ids: [p.id], data: { kind: s.burrow.length === 1 ? 'open' : 'join', at: [t.r, t.c], n: s.burrow.length } };
       },
     });

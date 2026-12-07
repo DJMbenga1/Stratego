@@ -40,7 +40,25 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Nothing changes unless a flag is on.** Flags live in `run.flags` (`Run.setFlags`; Settings, Experimental rules) and
   reach a fight as the player's side mods `xf_<id>`. Tests: `test/grants.test.js`, `test/revisions.test.js`.
 - Fixed for everyone: Blood on the Bayonet's bonus is each soldier's own; the Living Mine's own step keeps Creeping's charge.
-- Open: the owner's approval of each flag; the trap build's losses (the lab: the Volume taken); the "not built" lists.
+- Pass 2 (`js/expansions.js`, `test/expansions.test.js`, docs/ACTION_ECONOMY.md section 12): the eleven new abilities,
+  the eleven conversions, each expedition's flagged items (the Works' fittings, the Watch's refits, the Order's
+  tide-marks and the rest), the mutation forms, three rites that buy an action, the complement draw and the horrors'
+  grants: 122 flags in all, every one off. A flagged ability plays only while its side's flag is on (`Engine.quirkN`).
+  The lab has seventeen builds (`docs/combat-results/LAB.md`, `LAB-floor5.md`).
+- Your turn has no cap of moves or extra actions (owner, 7 Dec 2026; `Engine.uncapped`): the classic three or four
+  moves, the flagged ceilings and the emergency guard bind the horrors alone. Each of your sources keeps its printed
+  limits.
+- Pass 3 (7 Dec 2026, docs/ACTION_ECONOMY.md section 13): the Spare Spool, a Watch relic that draws further wire
+  segments (`wireSegments`; a relic naming a flag is offered only under it); Committal's word, authorise (L) or decline
+  (R) a waiting Committal (`committalConsent`); the global sanity rebalance (`sanityRebalance`, docs/SANITY.md section
+  22: the stare paid on arrival, the dearer sightings on V and VI, the stair restoring its rise from IV down). Fixed:
+  `committalRecords` had never committed in play.
+- **The standard rules** (owner, 7 Dec 2026: "add them all as defaults"): those three flags are `standard`
+  (`Engine.standardFlags`). `Run.setFlags` puts them on every descent whatever Settings says; `{ id: 0 }` or `'-id'`
+  names one off (kept as 0 through a save). The Settings select governs only the other 122, which stay off. The banked
+  action (J) and the bot's kept-action policy look only at experimental flags (`Engine.experimentalOn`,
+  `Run.experimentalOf`). Quick fights carry no flags. The fixtures that record the game before them name them off.
+- Open: the owner's approval of each of the other 122 flags.
 
 ## Reading Room and trader stock
 

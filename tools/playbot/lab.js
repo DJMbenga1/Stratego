@@ -6,7 +6,8 @@
  * node tools/playbot/lab.js [--seeds 6] [--floor 3] [--kind naive|smart] [--only swarm,elite] [--out docs/combat-results/LAB.md]
  *
  * The builds name no archetype to the player: they exist only here, as controls. Each is a party and the relics that
- * build leans on; nothing in the game deals rewards by archetype. */
+ * build leans on, and for the pass-2 builds the abilities its pieces hold (cfg.quirks, [type, ability] pairs); nothing in
+ * the game deals rewards by archetype. */
 const fs = require('fs');
 const path = require('path');
 const { playFloorFight } = require('./sim.js');
@@ -24,6 +25,17 @@ const ARCHETYPES = {
   assassination: { start: 'burglars', relics: ['silver_dagger', 'black_powder', 'red_fuse', 'anatomical_studies'] },
   economic: { start: 'works', relics: ['letters_of_credit', 'benefactor', 'investigators_reward', 'gilded_blade', 'broken_spring'] },
   hybrid: { start: 'dig', relics: ['rolling_advance', 'second_muster', 'hunting_ledger', 'pincer'] },
+  // Pass 2 (docs/ACTION_ECONOMY.md section 12): builds that hold the new and converted abilities, the Works' fittings, the
+  // Watch's refits and the mutation forms. Off, each held ability is inert; on, it plays as its flag writes it.
+  newAbilities: { start: 'grandarmy', relics: [], quirks: [['runner', 'quickstep'], ['seer', 'fieldScout'], ['assassin', 'readiedBlade'],
+    ['sapper', 'vanguard'], ['seer', 'chainScout'], ['captain', 'opportunist'], ['major', 'relentless'], ['warlord', 'commandingPresence'],
+    ['runner', 'unseenHand'], ['martyr', 'deathlessAdvance'], ['captain', 'perfectInstinct']] },
+  conversions: { start: 'grandarmy', relics: [], quirks: [['assassin', 'patientHunter'], ['captain', 'standardBearer'], ['sapper', 'groundreader'],
+    ['runner', 'cartographer'], ['seer', 'signaller'], ['major', 'warden'], ['martyr', 'bodyguard'], ['warlord', 'recruiter']] },
+  steamWorks: { start: 'works', relics: [], quirks: [['captain', 'pressureChamber'], ['sapper', 'reinforcedPiston'], ['runner', 'auxiliaryDrive'],
+    ['assassin', 'emergencyValve'], ['warlord', 'synchronizedGears'], ['seer', 'counterweight']] },
+  trapRefits: { start: 'watch', relics: [], quirks: [['mine', 'reinforcedSpring'], ['mine', 'foldingMechanism'], ['mine', 'signalBell'], ['mine', 'ratchet']] },
+  mutationForms: { start: 'library', relics: [], quirks: [['runner', 'gills'], ['assassin', 'manyJointed'], ['seer', 'lidless'], ['sapper', 'paleHunger']] },
 };
 
 function parse(argv) {
@@ -37,7 +49,9 @@ function measure(t, ms) {
   const fired = t.fired || {};
   const grantRules = ['breakthrough', 'chain', 'vengeance', 'marshalOrder', 'theOpening', 'funeralBell', 'redFuse', 'lockstep', 'fleet', 'steam',
     'xForcedMarch', 'xBlackPowder', 'xBayonet', 'xWhistle', 'xRedCatalogue', 'xKillingField', 'xSpearhead', 'xOfficersGuard', 'xFourthRegiment',
-    'xLastWill', 'xPerfectReading', 'xGrandArmy', 'xExpeditions', 'xAbilities', 'drawBanked', 'forcedMarch', 'overdrive'];
+    'xLastWill', 'xPerfectReading', 'xGrandArmy', 'xExpeditions', 'xAbilities', 'drawBanked', 'forcedMarch', 'overdrive',
+    // Pass 2 (js/expansions.js, docs/ACTION_ECONOMY.md section 12).
+    'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations'];
   const synergy = Object.entries(fired).filter(([k]) => grantRules.indexOf(k.split('|')[0]) >= 0 && k.endsWith('|player')).reduce((n, [, v]) => n + v, 0);
   const declined = ['decline', 'standDown', 'stay', 'declineAll'].reduce((n, k) => n + (fired[k + '|player'] || 0), 0);
   const turns = t.turns || 0;
@@ -69,7 +83,7 @@ function main() {
     for (let i = 0; i < seeds; i++) {
       const seed = 1000 + i;
       for (const arm of ['off', 'on']) {
-        const cfg = { start: A.start, relics: A.relics, extra: A.extra || [], flags: arm === 'on' ? ['all'] : undefined };
+        const cfg = { start: A.start, relics: A.relics, extra: A.extra || [], quirks: A.quirks, flags: arm === 'on' ? ['all'] : undefined };
         const t0 = Date.now();
         let t;
         try { t = playFloorFight(seed, floor, kind, cfg, 'fight'); }

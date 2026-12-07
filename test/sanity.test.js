@@ -328,6 +328,64 @@ test('an open Eye stares once a turn at a piece of yours beside it: one an Eye, 
   assert.ok(!ev.fired.some(e => e.rule === 'stare'));
 });
 
+test('the sanity rebalance (a flag): an Eye stares only at a piece that moved beside it this turn; parked pieces pay nothing', () => {
+  const board = () => [['runner', 5, 3], ['runner', 6, 5], ['banner', 7, 0]];
+  const foes = [['captain', 0, 3], ['banner', 0, 0], ['major', 0, 7]];
+  for (const on of [false, true]) {
+    const run = runOn(board(), foes, { board: EYE, mods: Object.assign({ mirror: 0 }, on ? { xf_sanityRebalance: 1 } : {}) });
+    Engine.byId(run.fight.game, 'p0').revealed = true; Engine.byId(run.fight.game, 'p1').revealed = true;
+    let ev = pm(run, 'p0', 4, 3);   // arrives beside the Eye: stared at either way
+    assert.equal(ev.fired.filter(e => e.rule === 'stare').length, 1, 'arrival, flag ' + on);
+    assert.equal(run.sanity, 29);
+    run.fight.game.turn = 'enemy'; Run.playerMove(run, { pieceId: 'e2', r: 1, c: 7 });
+    ev = pm(run, 'p1', 6, 6);       // another piece moves; the first stays parked beside the Eye
+    assert.equal(ev.fired.filter(e => e.rule === 'stare').length, on ? 0 : 1, 'parked, flag ' + on);
+    assert.equal(run.sanity, on ? 29 : 28);
+  }
+  // The printed lines follow the rules in force, and the old lines come back exactly with the rule off.
+  C.applyRevisions({});
+  const shipped = JSON.parse(JSON.stringify(C.FLOOR_RULES)), floor3 = C.FLOOR_RULES[3];
+  const costs = () => [1, 2, 3, 4, 5, 6].map(f => ['captain', 'warlord', 'runner'].map(t => C.revealCost(t, f)).join('/'));
+  const before = costs();
+  assert.deepEqual(before, ['1/0/0', '1/0/0', '2/1/0', '2/1/0', '3/2/1', '3/2/1']);
+  C.applyRevisions({ sanityRebalance: true });
+  try {
+    assert.ok(C.FLOOR_RULES[3].some(l => /moved beside it/.test(l))); assert.equal(C.SANITY.stareMoved, true);
+    // The dearer sights come on V and VI: III and IV cost as I and II, V as the shipped III, VI as the shipped V.
+    assert.deepEqual(costs(), ['1/0/0', '1/0/0', '1/0/0', '1/0/0', '2/1/0', '3/2/1']);
+    assert.ok(!C.FLOOR_RULES[3].some(l => /^Seeing/.test(l)), 'III no longer says sights cost more');
+    assert.ok(C.FLOOR_RULES[5].includes('Seeing a horror now costs more sanity.'));
+    assert.ok(C.FLOOR_RULES[6].includes('Seeing almost any horror now costs sanity.'));
+    for (const a of [3, 4, 5, 6]) assert.match(C.FLOOR_RULES[a][C.FLOOR_RULES[a].length - 1], /^Each turn an Eye stares/);
+    assert.equal(C.FLOOR_RULES[3], floor3, 'changed in place: the screens hold the arrays');
+  } finally { C.applyRevisions({}); }
+  assert.deepEqual(JSON.parse(JSON.stringify(C.FLOOR_RULES)), shipped); assert.deepEqual(costs(), before);
+  assert.ok(!('stareMoved' in C.SANITY) && !('sightRamp' in C.SANITY) && !('stairRestore' in C.SANITY));
+  // A standard rule: every descent plays it unless it is named off.
+  Run.newRun({ seed: 3 });
+  assert.equal(C.SANITY.stareMoved, true); assert.deepEqual(costs(), ['1/0/0', '1/0/0', '1/0/0', '1/0/0', '2/1/0', '3/2/1']);
+  Run.newRun({ seed: 3, flags: { sanityRebalance: 0 } });
+  assert.deepEqual(costs(), before);
+  C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
+});
+
+test('the sanity rebalance: from Floor IV down, the stair restores what it adds to the limit; above it, nothing', () => {
+  for (const [from, restored] of [[2, false], [3, true], [4, true], [5, true]]) {
+    const run = Run.newRun({ seed: 5, flags: { sanityRebalance: 1 } });
+    run.act = from; run.pending = { boss: true, options: [] }; run.screen = 'reward';
+    run.sanity = 20; run.maxSanity = 50; run.floorRouted = false;
+    Run.chooseReward(run, null);
+    assert.equal(run.act, from + 1);
+    assert.equal(run.maxSanity, 50 + C.SANITY.maxSteady);
+    assert.equal(run.sanity, restored ? 20 + C.SANITY.maxSteady : 20, 'stair to ' + (from + 1));
+  }
+  const run = Run.newRun({ seed: 5, flags: { sanityRebalance: 0 } });   // with the rule named off: nothing restored, on any floor
+  run.act = 4; run.pending = { boss: true, options: [] }; run.screen = 'reward'; run.sanity = 20;
+  Run.chooseReward(run, null);
+  assert.equal(run.sanity, 20); assert.ok(!('stairRestore' in C.SANITY));
+  Run.newRun({ seed: 5 });   // the standard rules back in force for what follows
+});
+
 test('the Hand Mirror shuts the stare; a turned Eye never stares at you', () => {
   let run = runOn([['runner', 5, 3], ['banner', 7, 0]], [['captain', 0, 3], ['banner', 0, 0], ['major', 0, 7]], { board: EYE, mods: { mirror: 1 } });
   let ev = pm(run, 'p0', 4, 3);

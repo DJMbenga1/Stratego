@@ -419,7 +419,8 @@ function playTempo(seed, check) {
       if (e.rule === 'conscription') n.conscription++;
       if (e.rule === 'vengeance') n[e.data.kind === 'avenge' ? 'avenge' : 'vengeance']++;
     }
-    if (s.phase === 'battle' && (s.movedThisTurn[s.turn] || []).length > 3) return { bad: 'more than three moves in a turn' };
+    // The horrors' turn holds three moves at most; yours has no cap (the owner, 7 December 2026).
+    if (s.phase === 'battle' && s.turn === 'enemy' && (s.movedThisTurn.enemy || []).length > 3) return { bad: 'the horrors made more than three moves in a turn' };
     bad = check(s);
   }
   return Object.assign(n, { bad, over: s.phase === 'over' });

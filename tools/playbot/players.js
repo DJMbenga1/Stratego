@@ -951,6 +951,8 @@ function shapeWorth(run, o) {
     const lose = rest.some(x => x.type === u.type) ? 0 : (armyNeeds({ army: rest })[u.type] || 0);
     return UNIT_WORTH[to] - UNIT_WORTH[u.type] + 1 + (armyNeeds(run)[to] || 0) * 0.5 - lose;
   }
+  // The Veterans' choice (flag veteranChoice): its promotion is weighed as a promotion.
+  if (o.kind === 'teach' && o.promote) return shapeWorth(run, Object.assign({}, o, { kind: 'refit', what: 'rank', promote: false }));
   if (o.kind === 'teach') return abilityWorth(u.quirks.concat([o.q])) - abilityWorth(u.quirks) + inLine;
   if (o.kind === 'refit') return ABILITY_WORTH[1] + inLine;
   if (o.kind === 'retrain') {
@@ -1005,6 +1007,7 @@ function applyOffer(r, o) {
   }
   if (!u) return false;
   if (o.kind === 'promote') return !!Run.promote(r, u.uid, false, o.to);
+  if (o.kind === 'teach' && o.promote) return !!Run.promote(r, u.uid, true);
   if (o.kind === 'teach') return !!Run.teach(r, u.uid, o.q, o.targeted && o.advanced);
   if (o.kind === 'retrain') return !!Run.retrain(r, u.uid);
   if (o.kind === 'refit') {
@@ -1333,6 +1336,14 @@ function makePlayer(kind, cfg) {
           if (target) { traded.push('catalogStep'); return { action: { id, target } }; }
         }
       }
+      // Committal's word (the committalConsent flag): authorise while the run keeps a fifth of its limit after paying
+      // (cfg.committalReserve), else decline, so no offer is left to lapse.
+      if (acts && Engine.canAction(g, 'player', 'authorise')) {
+        const target = Engine.ACTIONS.authorise.targets(Engine.viewFor(g, 'player'), 'player')[0];
+        const pay = run.mode !== 'run' || (!Run.authoriseWhy(run) &&
+          run.sanity - C.SANITY.committal >= (cfg.committalReserve != null ? cfg.committalReserve : 0.2) * run.maxSanity);
+        if (target) return { action: { id: pay ? 'authorise' : 'declineCommittal', target } };
+      }
       if (acts && cfg.catalog !== false && g.mods.player.redCatalogue && Engine.canAction(g, 'player', 'redCatalogue')) {
         return { action: { id: 'redCatalogue', target: null } };
       }
@@ -1377,7 +1388,7 @@ function makePlayer(kind, cfg) {
       const skip = acts && cfg.skip !== false && skipCall(g);
       if (skip) return { action: skip };
       if (canProd) {
-        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { traded, trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, dispatch: false, survey: false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
+        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { banked: false, traded, trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, dispatch: false, survey: false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
         if (a) return { action: a };
       }
       if (cfg.search) {

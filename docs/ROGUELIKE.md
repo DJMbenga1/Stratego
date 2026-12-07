@@ -172,7 +172,7 @@ Hooks that are not events:
 - `Engine.fire(s, event, ctx, ev)` runs the acting side's rules first, then the other side's, each in declaration order. The result is deterministic.
 - A rule fires at most once per event per move, per side (per piece for ability rules).
 - Effects a rule causes emit their own events at depth 1. Rules run at depth 0 or 1 only. `defineRule` refuses a rule whose effects could need depth 2 (its `depth` field), and if a depth-2 trigger is still cut at run time, `fire` pushes an `ev.fired` entry ("Shell Game: no effect, chained too deep") so nothing is dropped silently. A test asserts that entry never appears with the shipped rules.
-- Every extra-move source shares one cap: at most three moves in one turn.
+- Every extra-move source shares one cap on the horrors' turn: at most three moves in one turn. Your turn has no cap (the owner, 7 December 2026: "Do not limit the players fun or ability to make a broken build"); each source keeps its own limits.
 - Rule randomness uses its own stream, `s.ruleRng`, seeded in `createGame`, so `nextRand` sequences (twists, raise, shuffles) and seeded tests do not shift. Rules prefer fixed tie-breaks or the holder's choice to randomness anyway.
 - **An extra move is an ordinary move to an observer:** positions, `moved`, `steps` and `far` update exactly as for a turn's move (the Asylum's unreadable still hides movement from the horrors), so it tells nothing beyond what the public `extra` and `uses` already say.
 
@@ -562,7 +562,7 @@ Each entry: rule (the card text), mechanism, what it changes, synergies. Tags dr
 - *Synergies.* Covered Pit, Tripwire (a wire that walks to the front), Barbed traps, False Colors with masksHold. A draw still loses, so you still need movers.
 
 **36. Chain of Command** (new; tempo, flank)
-- *Rule.* Three times a fight, when a piece of yours destroys a horror by attacking, another of your pieces that has not moved this turn may move at once. A chained move may attack only a revealed piece, never the Volume. No more than three moves in one turn.
+- *Rule.* Three times a fight, when a piece of yours destroys a horror by attacking, another of your pieces that has not moved this turn may move at once. A chained move may attack only a revealed piece, never the Volume. No more than three moves in one turn (since 7 December 2026 the horrors' cap alone: your turn has none).
 - *Mechanism.* `killed` with `cause: 'fight'`: `fx.arm(side, { lock: { not: movedThisTurn }, noHidden: true, noVolume: true, src: 'chain' })` with `ev.free`, granted only if such a move exists. Three links a fight, a public counter. The three-move cap covers every extra-move source. Breakthrough resolves first if both apply. `reachOf` reads the links left (3.5) **before the rule ships**, with its test.
 - *Why it changes a run.* Certainty becomes tempo: every known target (from attacks, Last Dispatch, Turned Eye, Case files, the tide) is a possible link. It cannot snowball: three links a fight, never onto a hidden piece or the Volume.
 - *Synergies.* Last Dispatch, Captured Orders, Case files, Breakthrough, Pincer, Vengeance, Forced March.

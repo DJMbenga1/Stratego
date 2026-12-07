@@ -26,7 +26,7 @@ function hand(player, enemy, mods) {
 }
 const go = (s, id, r, c) => Engine.applyMove(s, { pieceId: id, r, c });
 
-test('reachOf counts an armed extra, Forward!, Breakthrough and Chain, and one copy of Chain still allows three moves', () => {
+test('reachOf counts an armed extra, Forward!, Breakthrough and Chain; the horrors keep three moves a turn, your turn has no cap', () => {
   const s = hand([['runner', 5, 1], ['banner', 5, 5]], [['runner', 1, 1], ['banner', 0, 0]]);
   s.uses.player.chain = 3;
   const q = Engine.byId(s, 'e0');
@@ -37,9 +37,12 @@ test('reachOf counts an armed extra, Forward!, Breakthrough and Chain, and one c
   s.uses.player.forward = 1;
   s.uses.player.breakthrough = 2;
   assert.equal(Engine.reachOf(Engine.viewFor(s, 'enemy'), q), 6);
-  assert.equal(Engine.maxMoves(s, 'player'), 3);
-  s.mods.player.chain = 2;
-  assert.equal(Engine.maxMoves(s, 'player'), 4);
+  // The owner, 7 December 2026: the horrors' turn has a limit of moves, yours has none.
+  assert.equal(Engine.maxMoves(s, 'player'), Infinity);
+  assert.equal(Engine.maxMoves(s, 'enemy'), 3);
+  s.mods.enemy.chain = 2;
+  assert.equal(Engine.maxMoves(s, 'enemy'), 4);
+  delete s.mods.enemy.chain;
   s.mods.enemy.forcedMarch = 1;
   s.uses.enemy.forward = 1;
   const dbl = Engine.doubleMovers(Engine.viewFor(s, 'player'), 'enemy');
@@ -125,7 +128,7 @@ test('Breakthrough: a kill may step one square or stay, and the step stays face 
   assert.equal(Engine.byId(t, 'p0').r, 3);
 });
 
-test('Chain of Command: three links, a revealed target, never the Volume, and three moves in one turn', () => {
+test('Chain of Command: three links, a revealed target, never the Volume, and the chain ends on a move that kills nothing', () => {
   const s = hand(
     [['captain', 5, 1], ['captain', 5, 2], ['runner', 4, 0], ['banner', 5, 5]],
     [['major', 4, 1], ['major', 4, 2], ['runner', 0, 0], ['banner', 5, 3]],
@@ -218,7 +221,7 @@ test('Human Wave adds two places for the low ranks, and Professional Army draws 
   assert.equal(trap.uses.player.armyWithdraw, 3);
   assert.equal(C.RELICS.pinning_fire.stack.line(2), 'Pinning Fire x2: diagonal pairs pin too, and only a side\'s last mover is spared.');
   assert.equal(C.RELICS.breakthrough.stack.line(2), 'Breakthrough x2: four times a fight, a piece that destroys a horror by attacking may step on.');
-  assert.equal(C.RELICS.chain_of_command.stack.line(2), 'Chain of Command x2: six links a fight, up to four moves in one turn.');
+  assert.equal(C.RELICS.chain_of_command.stack.line(2), 'Chain of Command x2: six links a fight.');
   assert.match(C.RELICS.human_wave.stack.line(2), /two places beyond your usual line, open to your 1s, 2s and 3s/);
   assert.equal(C.RELICS.professional_army.stack.line(2), 'Professional Army x2: field 10 or fewer, and six times a fight a losing attack draws back.');
   Run.giveRelic(small, 'professional_army');

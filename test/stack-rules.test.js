@@ -508,9 +508,13 @@ test('Vengeance x3: the avenger moves four times (past three a turn), may stand 
   assert.equal(Engine.doubleMovers(Engine.viewFor(one, 'enemy'), 'player').times, undefined, 'one copy: two moves, as ever');
 });
 
-test('extra moves are bounded: maxMoves stays within three plus the living pieces, a chain within chainBound; the AI stands down when no move pays', () => {
+test('extra moves are bounded: the horrors\' maxMoves stays within three plus their living pieces, a chain within chainBound; the AI stands down when no move pays', () => {
   const s = hand([['captain', 4, 0], ['major', 5, 0], ['banner', 7, 7]], [['warlord', 3, 0], ['banner', 0, 7]], { player: { vengeance: Engine.MANY, chain: Engine.MANY } });
-  assert.ok(Engine.maxMoves(s, 'player') <= 3 + 3);
+  // Your turn has no cap of moves (the owner, 7 December 2026); the horrors' does.
+  assert.equal(Engine.maxMoves(s, 'player'), Infinity);
+  s.mods.enemy.chain = Engine.MANY;
+  assert.ok(Engine.maxMoves(s, 'enemy') <= 3 + 2);
+  delete s.mods.enemy.chain;
   assert.ok(Engine.chainBound(s, 'player') <= 64 + 2);
   turnTo(s, 'enemy'); moveTo(s, 'e0', 4, 0);
   moveTo(s, 'p1', 6, 0);

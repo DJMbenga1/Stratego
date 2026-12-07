@@ -347,7 +347,8 @@ Engine.defineRule({
   id: 'probeArm', uses: () => 2,
   on: {
     moved(s, ctx, side, fx) {
-      if (ctx.side !== side) return;
+      // Its own printed limit: two uses a fight (your turn has no cap of moves to stop it).
+      if (ctx.side !== side || !(Engine.usesLeft(s, side, 'probeArm') > 0)) return;
       fx.arm(side, { lock: { only: s.mods[side].probeArm }, src: 'probeArm' });
       fx.spend(side, 'probeArm');
       return { ids: [s.mods[side].probeArm] };
@@ -445,11 +446,11 @@ test('registry: fx.arm refuses when no legal move exists under the lock, and the
   const v = Engine.viewFor(t, 'player');
   assert.deepEqual(Engine.legalMoves(v, 'player').length, Engine.legalMoves(t, 'player').length);
   assert.equal(AI.chooseMove(v, { rng: Engine.makeRng(1) }).pieceId, 'p1');
-  // The extra move is a move like any other; then the turn passes. At most three moves a turn.
+  // The extra move is a move like any other; then the turn passes once no use is left (your turn has no cap of moves).
   const e3 = Engine.applyMove(t, { pieceId: 'p1', r: 4, c: 0 });
   assert.ok(e3.free, 'the rule arms again on its own move (a different event occurrence)');
   Engine.applyMove(t, { pieceId: 'p1', r: 3, c: 0 });
-  assert.equal(t.turn, 'enemy', 'the third move ends the turn: three moves a turn at most, and no use was left');
+  assert.equal(t.turn, 'enemy', 'the third move ends the turn: no use was left');
 });
 
 test('registry: a firing cut at depth 2 is reported as chained too deep, never dropped', () => {
@@ -493,7 +494,8 @@ test('the shipped rules never chain too deep, never throw, and every fight ends 
       const ev = Engine.applyMove(s, m);
       all = all.concat(ev.fired);
       perTurn = lastTurn === side ? perTurn + 1 : 1; lastTurn = side;
-      assert.ok(perTurn <= 3, 'more than three moves in one turn');
+      // The horrors' turn holds three moves at most; yours has no cap (the owner, 7 December 2026).
+      if (side === 'enemy') assert.ok(perTurn <= 3, 'the horrors made more than three moves in one turn');
     }
     if (s.phase === 'over') assert.ok(['player', 'enemy', 'draw'].includes(s.winner));
     assert.ok(!all.some(e => e.data.tooDeep), 'chained too deep with the shipped rules');

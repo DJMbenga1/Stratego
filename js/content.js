@@ -317,7 +317,7 @@
   // Presentation only: rarity and curse mechanics remain independent of effect color.
   function quirkTone(id) {
     if (QUIRKS[id]?.curse || id === 'relapsing') return 'negative';
-    if (MUTATIONS[id] || ['boiler', 'drowned', 'barnacled', 'hollow'].includes(id)) return 'mixed';
+    if (MUTATIONS[id] || ['boiler', 'drowned', 'barnacled', 'hollow', 'saltbound', 'theReturned', 'consecrated', 'theVessel', 'joinedInPrayer'].includes(id)) return 'mixed';
     return QUIRKS[id] ? 'positive' : 'neutral';
   }
   function keywordTone(name, description = '') {
@@ -473,6 +473,28 @@
     boilerAttachment: { name: 'Boiler Attachment', only: 'works', tier: 2, tags: ['elite'],
       text: 'Fight one combat rank higher per stored steam.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Boiler Attachment x${n}: gain ${n} combat ranks per stored steam.` } },
+    // The Works' flagged fittings (the third addendum, section 7; js/expansions.js): fitted at the Workshop, never drawn.
+    pressureChamber: { name: 'Pressure Chamber', only: 'works', track: 'workshop', tier: 2, tags: ['elite'], flag: 'pressureChamber',
+      text: 'This engine holds one more steam: full steam is four.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Pressure Chamber x${n}: holds ${countWord(n)} more steam (full steam is ${3 + n}).` } },
+    reinforcedPiston: { name: 'Reinforced Piston', only: 'works', track: 'workshop', tier: 2, tags: ['elite'], flag: 'reinforcedPiston',
+      text: 'At full steam, this engine attacks one rank higher.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Reinforced Piston x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher at full steam.` } },
+    counterweight: { name: 'Counterweight', only: 'works', track: 'workshop', tier: 2, tags: ['fort'], flag: 'counterweight',
+      text: 'While this engine holds steam, it defends one rank higher.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Counterweight x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher while it holds steam.` } },
+    emergencyValve: { name: 'Emergency Valve', only: 'works', track: 'workshop', tier: 2, tags: ['attrition'], flag: 'emergencyValve',
+      text: 'When an attack of this engine would lose, it vents two steam or more and draws back instead.',
+      fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Emergency Valve x${n}: draws back from a losing attack by venting two steam or more. Further copies add nothing.` } },
+    auxiliaryDrive: { name: 'Auxiliary Drive', only: 'works', track: 'workshop', tier: 2, tags: ['tempo'], flag: 'auxiliaryDrive',
+      text: 'On a turn this engine rests, holding two steam or more, it may still step one square.',
+      fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Auxiliary Drive x${n}: steps one square on a turn it rests, with two steam or more. Further copies add nothing.` } },
+    salvageArm: { name: 'Salvage Arm', only: 'works', track: 'workshop', tier: 2, tags: ['attrition'], flag: 'salvageArm',
+      text: 'Each trap this engine clears returns one part more when the fight is won.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Salvage Arm x${n}: each trap it clears returns ${n} part${n === 1 ? '' : 's'} more.` } },
+    synchronizedGears: { name: 'Synchronized Gears', only: 'works', track: 'workshop', tier: 2, tags: ['tempo'], flag: 'synchronizedGears',
+      text: 'Once a turn, after a steam-powered action of this engine (a full-steam attack, the Flywheel, Overdrive), each engine beside it gains one steam.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Synchronized Gears x${n}: once a turn, after a steam-powered action, each engine beside it gains ${n} steam.` } },
     hollowReturn: { name: 'Hollow Return', only: 'specialist', tier: 3, tags: ['attrition'],
       text: 'The first time it would fall in each fight, it returns on an empty back-row square if one is available.',
       fits: t => t === 'assassin', stack: { kind: 'add', line: n => `Hollow Return x${n}: returns to the back row up to ${n} times per fight.` } },
@@ -519,6 +541,28 @@
     dropGrate: { name: 'Drop Grate', only: 'watch', icon: 'pp_watch_grate', fits: t => t === 'mine', runs: t => t === 'mine',
       text: 'Once a fight, move it one square to an empty space. Moving shows the trap.',
       stack: { kind: 'add', line: n => `Drop Grate x${n}: ${timesCap(n)} a fight, move it one square to an empty space. Moving shows the trap.` } },
+    // The Watch's flagged refits (the third addendum, section 8; js/expansions.js): fitted at the Trapworks, never drawn.
+    reinforcedSpring: { name: 'Reinforced Spring', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'fort'], flag: 'reinforcedSpring', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'The first time in a fight a sapper would clear it, it holds: both stand, shown.',
+      stack: { kind: 'add', line: n => `Reinforced Spring x${n}: the first ${countWord(n)} clearance${n === 1 ? '' : 's'} a fight fail${n === 1 ? 's' : ''}; both stand, shown.` } },
+    ratchet: { name: 'Ratchet', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'tempo'], flag: 'ratchet', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'Each time it destroys an attacker, it keeps a free step for later in the fight.',
+      stack: { kind: 'add', line: n => `Ratchet x${n}: each attacker it destroys keeps ${countWord(n)} free step${n === 1 ? '' : 's'}.` } },
+    falseHousing: { name: 'False Housing', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'intel'], flag: 'falseHousing', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'The first time a rule (not a fight) would show it, it stays hidden.',
+      stack: { kind: 'add', line: n => `False Housing x${n}: the first ${countWord(n)} time${n === 1 ? '' : 's'} a rule would show it, it stays hidden.` } },
+    signalBell: { name: 'Signal Bell', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'intel'], flag: 'signalBell', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'When it destroys an attacker, learn which hidden horrors beside where the attacker started are rank 4 or higher (with a Bell Snare, one square further).',
+      stack: { kind: 'add', max: 14, line: n => `Signal Bell x${n}: after it destroys an attacker, check for hidden rank 4 and higher horrors ${countWord(n)} square${n === 1 ? '' : 's'} further around where it started.` } },
+    trapCounterweight: { name: 'Counterweight', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'fort'], flag: 'trapCounterweight', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'Your movers beside it defend one rank higher.',
+      stack: { kind: 'add', line: n => `Counterweight x${n}: your movers beside it defend ${countWord(n)} rank${n === 1 ? '' : 's'} higher.` } },
+    extendedSpool: { name: 'Extended Spool', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap'], flag: 'extendedSpool', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'While it stands, the wire may be drawn once more in the fight, to reconnect or move it.',
+      stack: { kind: 'add', line: n => `Extended Spool x${n}: while it stands, the wire may be drawn ${countWord(n)} more time${n === 1 ? '' : 's'} a fight.` } },
+    foldingMechanism: { name: 'Folding Mechanism', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'tempo'], flag: 'foldingMechanism', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'When it may move, it may step one square diagonally, once a fight.',
+      stack: { kind: 'add', line: n => `Folding Mechanism x${n}: ${timesCap(n)} a fight, a diagonal step when it may move.` } },
     boiler:   { name: 'Boiler', tier: 2, only: 'works', tags: ['elite'], text: 'An engine: no 1 destroys it, no martyr takes it, it moves every other turn and builds steam.', fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Boiler x${n}: an engine, as one Boiler makes it: no 1 destroys it, no martyr takes it, it rests and builds steam. More boilers add nothing.` } },
     drowned:  { name: 'Drowned', tier: 2, only: 'order', tags: ['attrition'], text: 'Starts every fight revealed. Once a fight, as it falls, it rises again on your back row.', fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Drowned x${n}: starts every fight revealed. ${timesCap(n)} a fight, as it falls, it rises again on your back row.` } },
     barnacled:{ name: 'Barnacled', tier: 2, only: 'order', tags: ['elite'], text: 'Wins tied fights. Moves only every other turn.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Barnacled x${n}: wins tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}. Moves only every other turn.` } },
@@ -530,6 +574,145 @@
     mason:     { name: 'Mason', tier: 2, tags: ['fort', 'engineer'], icon: 'r_kit', text: 'Once a fight, instead of moving, it may raise or clear one barricade. It is revealed.', fits: t => t === 'sapper', stack: { kind: 'add', line: n => `Mason x${n}: ${timesCap(n)} a fight, instead of moving, it raises or clears one barricade. It is revealed.` } },
     bodyguard: { name: 'Bodyguard', tier: 2, tags: ['elite', 'fort'], icon: 'r_elastic', text: 'Once a fight, while revealed, when a horror attacks a hidden piece of yours beside it, it steps in and fights instead.', fits: t => I_(t).mover && I_(t).rank >= 4 && I_(t).rank <= 7, stack: { kind: 'add', line: n => `Bodyguard x${n}: ${timesCap(n)} a fight, while it is revealed, it steps in for a hidden piece of yours beside it that a horror attacks.` } },
     warden:    { name: 'Warden', tier: 2, tags: ['intel', 'trap'], icon: 'r_tripwire', runs: t => t === 'mine', text: 'When it destroys a horror that attacked it, Tripwire fires for it.', fits: t => t === 'mine', stack: { kind: 'add', max: 14, line: n => `Warden x${n}: when it destroys a horror that attacked it, you learn for each hidden horror within ${countWord(n)} square${n === 1 ? '' : 's'} of where it came from whether it is rank 4 or higher.` } },
+    // The action economy's new abilities (js/expansions.js, docs/ACTION_ECONOMY.md section 12): each offered only while
+    // its flag is on (flag: its id; js/run.js earnable), so a descent without flags never meets one.
+    quickstep: { name: 'Quickstep', tier: 1, tags: ['tempo'], icon: 'q_scavenger', flag: 'quickstep',
+      text: 'Once a fight, after it moves without attacking, it may step one square more at once, without attacking.',
+      fits: t => I_(t).mover && I_(t).rank <= 3, stack: { kind: 'add', line: n => `Quickstep x${n}: ${timesCap(n)} a fight, after a move that does not attack, it steps one square more.` } },
+    fieldScout: { name: 'Field Scout', tier: 1, tags: ['probe', 'intel'], icon: 'r_survey', flag: 'fieldScout',
+      text: 'Once a turn, when it ends a move beside a hidden horror, it keeps a Recon for later: it compares itself with a hidden horror beside it, as a probe does.',
+      fits: t => t === 'runner' || t === 'seer', stack: { kind: 'add', line: n => `Field Scout x${n}: keeps up to ${countWord(n)} Recon${n === 1 ? '' : 's'} at once, one a turn.` } },
+    readiedBlade: { name: 'Readied Blade', tier: 2, tags: ['elite', 'tempo'], flag: 'readiedBlade',
+      text: 'Each fight starts with it keeping an attack for later.',
+      fits: t => I_(t).mover && I_(t).rank >= 4, stack: { kind: 'add', line: n => `Readied Blade x${n}: each fight starts with ${countWord(n)} attack${n === 1 ? '' : 's'} kept for later.` } },
+    vanguard: { name: 'Vanguard', tier: 2, tags: ['tempo', 'flank'], flag: 'vanguard',
+      text: 'Once a fight, after it moves toward the horrors without attacking, it may step one square more and then attack.',
+      fits: t => I_(t).mover && I_(t).rank >= 3 && I_(t).rank <= 6, stack: { kind: 'add', line: n => `Vanguard x${n}: ${timesCap(n)} a fight, a step more and then an attack after a move toward the horrors.` } },
+    chainScout: { name: 'Chain Scout', tier: 2, tags: ['probe', 'intel'], icon: 'r_survey', flag: 'chainScout',
+      text: 'Once a fight, after it makes a Recon (a probe, or a kept Recon drawn), it keeps another for later.',
+      fits: t => t === 'runner' || t === 'seer', stack: { kind: 'add', line: n => `Chain Scout x${n}: ${timesCap(n)} a fight, a Recon keeps another.` } },
+    opportunist: { name: 'Opportunist', tier: 2, tags: ['flank', 'tempo'], flag: 'opportunist',
+      text: 'Once a turn, when an attack of yours draws back from a horror beside it, it may attack at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 2 && I_(t).rank <= 5, stack: { kind: 'add', line: n => `Opportunist x${n}: up to ${countWord(n)} attack${n === 1 ? '' : 's'} a turn after your draw-backs beside it.` } },
+    relentless: { name: 'Relentless', tier: 3, tags: ['elite', 'tempo'], flag: 'relentless',
+      text: 'Once a fight, after it wins an attack, it may attack again at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 5, stack: { kind: 'add', line: n => `Relentless x${n}: ${timesCap(n)} a fight, a won attack is followed by another.` } },
+    commandingPresence: { name: 'Commanding Presence', tier: 3, tags: ['tempo', 'swarm'], flag: 'commandingPresence',
+      text: 'Once a fight, after it moves or attacks, a lower-ranked soldier beside it may move or attack at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 6, stack: { kind: 'add', line: n => `Commanding Presence x${n}: ${timesCap(n)} a fight, a lower rank beside it acts after it.` } },
+    unseenHand: { name: 'Unseen Hand', tier: 1, tags: ['deceive', 'tempo'], flag: 'unseenHand',
+      text: 'Once a fight, as a free action, it trades squares with a friend beside it. Both are seen to move.',
+      fits: t => I_(t).mover && I_(t).rank <= 4, stack: { kind: 'add', line: n => `Unseen Hand x${n}: ${timesCap(n)} a fight, it trades squares with a friend beside it.` } },
+    deathlessAdvance: { name: 'Deathless Advance', tier: 2, tags: ['attrition', 'tempo'], flag: 'deathlessAdvance',
+      text: 'Once a fight, when it rises again (the Drowned, Hollow Return, the Raise, a Recruiter), it keeps a free step for later.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Deathless Advance x${n}: ${timesCap(n)} a fight, a rising keeps a free step.` } },
+    perfectInstinct: { name: 'Perfect Instinct', tier: 2, tags: ['intel', 'probe'], flag: 'perfectInstinct',
+      text: 'Once a fight, when it is revealed, it keeps a Recon for later.',
+      fits: t => t === 'runner' || t === 'seer' || t === 'assassin', stack: { kind: 'add', line: n => `Perfect Instinct x${n}: ${timesCap(n)} a fight, being seen keeps a Recon.` } },
+    // The Grand Army's veteran abilities (js/expansions.js): only: 'grandarmy', each offered under its flag.
+    commissioned: { name: 'Commissioned', tier: 2, only: 'grandarmy', tags: ['tempo', 'elite'], flag: 'commissioned',
+      text: 'Once a turn, when it wins an attack, a lower-ranked soldier beside it may move or attack at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 4, stack: { kind: 'add', line: n => `Commissioned x${n}: up to ${countWord(n)} command${n === 1 ? '' : 's'} a turn, one for each won attack.` } },
+    entrenched: { name: 'Entrenched', tier: 1, only: 'grandarmy', tags: ['fort', 'swarm'], flag: 'entrenched',
+      text: 'Defends one rank higher while two or more friends stand beside it.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Entrenched x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside two or more friends.` } },
+    seasoned: { name: 'Seasoned', tier: 2, only: 'grandarmy', tags: ['elite', 'fort'], flag: 'seasoned',
+      text: 'Once a fight, when its attack would end in a tie that destroys both, it draws back instead. Both are revealed.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Seasoned x${n}: ${timesCap(n)} a fight, a tie that would destroy both draws it back instead.` } },
+    regimentalColours: { name: 'Regimental Colours', tier: 2, only: 'grandarmy', tags: ['swarm', 'fort'], flag: 'regimentalColours',
+      text: 'Your 1s, 2s and 3s beside it defend one rank higher.',
+      fits: t => I_(t).mover && I_(t).rank >= 5, stack: { kind: 'add', line: n => `Regimental Colours x${n}: your 1s, 2s and 3s beside it defend ${countWord(n)} rank${n === 1 ? '' : 's'} higher.` } },
+    leadFromFront: { name: 'Lead from the Front', tier: 3, only: 'grandarmy', tags: ['tempo', 'swarm'], flag: 'leadFromFront',
+      text: 'Once a fight, when it wins an attack with a friend beside the horror, a soldier beside it may attack at once.',
+      fits: t => I_(t).mover && I_(t).rank >= 4, stack: { kind: 'add', line: n => `Lead from the Front x${n}: ${timesCap(n)} a fight, a supported win is followed by a friend’s attack.` } },
+    // The Dig's engineering abilities (js/expansions.js): only: 'dig', each offered under its flag.
+    shoring: { name: 'Shoring', tier: 1, only: 'dig', tags: ['fort', 'engineer'], flag: 'shoring',
+      text: 'Defends one rank higher beside shelving your side knocked down or a burrow mouth.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Shoring x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside ground your side altered.` } },
+    excavator: { name: 'Excavator', tier: 1, only: 'dig', tags: ['engineer', 'attrition'], flag: 'excavator',
+      text: 'When a buried find is dug up in a fight it fought, recover 1 sanity.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Excavator x${n}: recover ${n} sanity for each find dug up in a fight it fought.` } },
+    breachEngineer: { name: 'Breach Engineer', tier: 2, only: 'dig', tags: ['engineer', 'tempo'], flag: 'breachEngineer',
+      text: 'Once a turn, when it clears a trap, a friend beside it may move at once, without attacking.',
+      fits: t => t === 'sapper', stack: { kind: 'add', line: n => `Breach Engineer x${n}: up to ${countWord(n)} move${n === 1 ? '' : 's'} a turn, one for each trap cleared.` } },
+    subterraneanHunter: { name: 'Subterranean Hunter', tier: 2, only: 'dig', tags: ['elite', 'flank'], flag: 'subterraneanHunter',
+      text: 'Attacks one rank higher out of a tunnel or a burrow.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Subterranean Hunter x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher out of a tunnel or burrow.` } },
+    surveyor: { name: 'Surveyor', tier: 1, only: 'dig', tags: ['intel', 'engineer'], flag: 'surveyor',
+      text: 'The first time each fight it goes through a burrow, it keeps a Recon for later.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Surveyor x${n}: its first ${countWord(n)} burrow passage${n === 1 ? '' : 's'} each fight keep a Recon.` } },
+    // The Order's flagged tide-marks (js/expansions.js): only: 'order', each offered under its flag where the tide's marks
+    // are (Binding, immersion: tideMarksFor).
+    saltbound: { name: 'Saltbound', tier: 2, only: 'order', tags: ['fort'], track: 'tide', flag: 'saltbound',
+      text: 'Defends one rank higher beside your flood. It can never draw back.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Saltbound x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside your flood; never draws back.` } },
+    theReturned: { name: 'The Returned', tier: 2, only: 'order', tags: ['attrition', 'tempo'], track: 'tide', flag: 'theReturned',
+      text: 'The first time it rises in a fight, it keeps an attack for later. Its fall costs 1 sanity more.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `The Returned x${n}: its first ${countWord(n)} rising${n === 1 ? '' : 's'} a fight keep an attack; its fall costs ${n} sanity more.` } },
+    consecrated: { name: 'Consecrated', tier: 2, only: 'order', tags: ['elite'], track: 'tide', flag: 'consecrated',
+      text: 'Once your side has read a rite in a fight, it fights one rank higher. It starts every fight revealed.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Consecrated x${n}: after a rite, it fights ${countWord(n)} rank${n === 1 ? '' : 's'} higher. It starts every fight revealed.` } },
+    theVessel: { name: 'The Vessel', tier: 1, only: 'order', tags: ['attrition'], track: 'tide', flag: 'theVessel',
+      text: 'The first time it falls in a fight, you recover 2 sanity. It is never raised.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `The Vessel x${n}: its first fall each fight returns ${2 * n} sanity. It is never raised.` } },
+    joinedInPrayer: { name: 'Joined in Prayer', tier: 1, only: 'order', tags: ['fort', 'swarm'], track: 'tide', flag: 'joinedInPrayer',
+      text: 'Defends one rank higher beside another tide-marked soldier. With no friend beside it, it fights one rank lower.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Joined in Prayer x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside a tide-marked friend; alone, one rank lower.` } },
+    // The Kennel's pack abilities (js/expansions.js): only: 'kennel', each offered under its flag (the runts and
+    // newcomers draw them).
+    burrower: { name: 'Burrower', tier: 1, only: 'kennel', tags: ['swarm', 'flank'], flag: 'burrower',
+      text: 'It may pass through a square holding a pile of your dogs, to the square beyond, as one step.',
+      fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Burrower x${n}: passes through a pile of your dogs to the square beyond. Further copies add nothing.` } },
+    packGuard: { name: 'Pack Guard', tier: 1, only: 'kennel', tags: ['swarm', 'fort'], flag: 'packGuard',
+      text: 'Defends one rank higher while another dog stands beside it.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Pack Guard x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside another dog.` } },
+    scentOfBlood: { name: 'Scent of Blood', tier: 2, only: 'kennel', tags: ['intel', 'elite'], flag: 'scentOfBlood',
+      text: 'Attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind).',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Scent of Blood x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher against an identified horror.` } },
+    runt: { name: 'Runt', tier: 1, only: 'kennel', tags: ['swarm', 'fort'], flag: 'runt',
+      text: 'Defends one rank higher against a higher rank while a friend stands beside it.',
+      fits: t => I_(t).mover && I_(t).rank <= 3, stack: { kind: 'add', line: n => `Runt x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher against a higher rank, with a friend beside it.` } },
+    denMother: { name: 'Den Mother', tier: 2, only: 'kennel', tags: ['swarm', 'attrition'], flag: 'denMother',
+      text: 'Once a fight, when it falls, the next piece in the kennel comes out at once as well.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Den Mother x${n}: ${timesCap(n)} a fight, its fall calls one more out of the kennel.` } },
+    packLeader: { name: 'Pack Leader', tier: 3, only: 'kennel', tags: ['swarm', 'tempo'], flag: 'packLeader',
+      text: 'Once a fight, after it moves, each dog within two squares of it steps one square toward it.',
+      fits: t => I_(t).mover && I_(t).rank >= 3, stack: { kind: 'add', line: n => `Pack Leader x${n}: ${timesCap(n)} a fight, the dogs near it close on it after it moves.` } },
+    // The Asylum's clinical abilities (js/expansions.js): only: 'asylum', each offered under its flag.
+    observation: { name: 'Observation', tier: 1, only: 'asylum', tags: ['intel', 'probe'], flag: 'observation',
+      text: 'Attacks one rank higher against a horror you have learned anything of (seen in the fight, or a pencil mark).',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Observation x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher against a horror you have learned anything of.` } },
+    clinicalDetachment: { name: 'Clinical Detachment', tier: 1, only: 'asylum', tags: ['intel', 'attrition'], flag: 'clinicalDetachment',
+      text: 'While it stands, the first horror sighted in a fight that would cost sanity costs none.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Clinical Detachment x${n}: while it stands, the first ${countWord(n)} sighting${n === 1 ? '' : 's'} a fight that would cost sanity cost none.` } },
+    attendantsGrip: { name: 'Attendant’s Grip', tier: 2, only: 'asylum', tags: ['fort', 'swarm'], flag: 'attendantsGrip',
+      text: 'It counts twice toward holding a horror down.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Attendant’s Grip x${n}: it counts ${countWord(n + 1)} times toward holding a horror down.` } },
+    treatmentResponse: { name: 'Treatment Response', tier: 2, only: 'asylum', tags: ['tempo'], flag: 'treatmentResponse',
+      text: 'Once a turn, after it destroys a held horror, it may move at once, without attacking.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Treatment Response x${n}: up to ${countWord(n)} move${n === 1 ? '' : 's'} a turn, one after each held horror it destroys.` } },
+    specimenNotes: { name: 'Specimen Notes', tier: 1, only: 'asylum', tags: ['attrition'], flag: 'specimenNotes',
+      text: 'When a fight is won, recover 1 sanity for each of your mutated soldiers still standing.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Specimen Notes x${n}: a won fight returns ${n} sanity for each mutated soldier standing.` } },
+    compulsion: { name: 'Compulsion', tier: 1, only: 'asylum', tags: ['intel', 'probe'], flag: 'compulsion',
+      text: 'Once a fight, when your side Restrains or Seizes a horror, it keeps a Recon for later.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Compulsion x${n}: ${timesCap(n)} a fight, a Restraint or Seize keeps it a Recon.` } },
+    // The Burglars' abilities (js/expansions.js): only: 'burglars', each offered under its flag.
+    catFooted: { name: 'Cat-footed', tier: 1, only: 'burglars', tags: ['deceive'], flag: 'catFooted',
+      text: 'Once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Cat-footed x${n}: ${timesCap(n)} a fight, a disguise falls in its place.` } },
+    secondStory: { name: 'Second Story', tier: 2, only: 'burglars', tags: ['flank', 'tempo'], flag: 'secondStory',
+      text: 'Once a fight, after it wins a backstab, it may move at once, without attacking.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Second Story x${n}: ${timesCap(n)} a fight, a won backstab is followed by a move.` } },
+    insideMan: { name: 'Inside Man', tier: 2, only: 'burglars', tags: ['intel', 'elite'], flag: 'insideMan',
+      text: 'Attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind).',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Inside Man x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher against an identified horror.` } },
+    cutpurse: { name: 'Cutpurse', tier: 1, only: 'burglars', tags: ['flank', 'attrition'], flag: 'cutpurse',
+      text: 'Each horror it destroys by a backstab pays 4 silver when the fight is won.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Cutpurse x${n}: each horror it destroys by a backstab pays ${4 * n} silver.` } },
+    falseTrail: { name: 'False Trail', tier: 1, only: 'burglars', tags: ['deceive', 'intel'], flag: 'falseTrail',
+      text: 'Once a fight, when it wins a fight while it wore a disguise, it keeps a Recon for later.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `False Trail x${n}: ${timesCap(n)} a fight, a win in disguise keeps a Recon.` } },
   };
   const WATCH_TRAPS = ['bellSnare', 'dropGrate'];
   const watchTrap = piece => piece?.type === 'mine' ? WATCH_TRAPS.find(id => piece.quirks?.includes(id)) : undefined;
@@ -563,11 +746,19 @@
   };
   // The Order's tide-marks (the Binding's mark): each with its price.
   const TIDE_MARKS = ['drowned', 'barnacled', 'hollow'];
+  // The tide's marks a descent may draw: the three, and each flagged one whose flag is on (js/expansions.js).
+  const tideMarksFor = flags => TIDE_MARKS.concat(['saltbound', 'theReturned', 'consecrated', 'theVessel', 'joinedInPrayer'].filter(q => flags && flags[q]));
   // Whether the engine can run ability q on a piece of this type (QUIRKS[q].runs, every mover by default).
   const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
-  const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only);
+  const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only && !QUIRKS[q].flag);
+  // The common pool for a run (js/run.js): EARNABLE, and each flagged ability whose flag the run holds.
+  // An expedition's own flagged abilities (only: its id) join its pool too (party: run.start). A track's own (the Order's
+  // tide-marks, the Works' fittings: track) come only by their track.
+  const earnableFor = (flags, party) => EARNABLE.concat(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag && !QUIRKS[q].track && (!QUIRKS[q].only || QUIRKS[q].only === party) && !QUIRKS[q].curse && flags && flags[QUIRKS[q].flag]));
   // The curses are never doubled by the Copying Press (docs/STACKING.md 5.2): the engine learns which they are here.
   Engine.setUndoubled(Object.keys(QUIRKS).filter(q => QUIRKS[q].curse));
+  // A flagged ability plays only while its side has its flag on (Engine.quirkN).
+  if (Engine.setFlaggedQuirks) Engine.setFlaggedQuirks(Object.fromEntries(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag).map(q => [q, QUIRKS[q].flag])));
   const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Rare' };
 
   /* ---------- Relics ---------- */
@@ -614,6 +805,13 @@
       tags: ["fort","flank"], mods: { watchChalk: 1 }, text: "When an enemy clears your trap, mark its square until another friendly piece falls. The first friendly mover entering that square gains one combat rank on its next attack.",
       stack: { kind: 'add', line: n => `The Watchman’s Chalk x${n}: a cleared friendly trap square marks the first friendly mover entering it before another friendly piece falls. It gains ${n} combat ranks on its next attack.` },
       works: "Friendly traps and movers close enough to reclaim their squares.", against: "Armies with few traps or no nearby follow-up movers.", links: { with: ["u:mine","covered_pit","u:major"], against: [] } },
+    // A standard rule (the flag wireSegments, approved by the owner 7 Dec 2026): offered while it is on, as in every descent.
+    spare_spool: { name: 'The Spare Spool', lore: 'Every watchman carries a second coil, and a third for the nights that need it.', icon: 'r_spare_spool', rarity: 'uncommon', price: 85,
+      party: 'watch', flag: 'wireSegments', tags: ['trap', 'fort'], mods: { wireSegments: 1 },
+      text: 'Once your wire is drawn, draw it once more each fight as a further segment between two other aligned traps. Every segment stands at once; each breaks alone when one of its traps falls.',
+      howto: 'The Spare Spool (the Watch): once Draw the Wire (G) has drawn the wire, press G again to draw a further segment between two other traps on one row or column, once a fight for each copy. Both traps are shown. Every segment kills the horrors that cross it, follows its traps as they move, and breaks alone when one of them falls.',
+      stack: { kind: 'add', line: n => `The Spare Spool x${n}: ${n} more segment${n === 1 ? '' : 's'} of wire each fight, each between another pair of aligned traps.` },
+      works: 'Many traps sharing rows and columns, and Draw the Wire.', against: 'Few traps, or traps that never line up.', links: { with: ['p:watch', 'u:mine'], against: [] } },
     unposted_letter: { name: "The Unposted Letter", lore: "It is addressed to the man who will eventually read it.", icon: 'r_unposted_letter', rarity: 'uncommon', price: 85,
       tags: ["intel"], mods: { unpostedLetter: 1 }, text: "Once per fight, when an enemy draws back from combat, learn whether another hidden horror within two squares outranks it. If no useful comparison is available, keep the use.",
       stack: { kind: 'add', line: n => `The Unposted Letter x${n}: up to ${n} enemy withdrawals per fight yield a useful rank comparison for another hidden horror within two squares.` },
@@ -1087,10 +1285,10 @@
       links: { with: ['chain_of_command', 'pincer'], against: ['q:shade'] },
       mods: { breakthrough: 1 } },
     chain_of_command: { name: 'Chain of Command', icon: 'r_chain', rarity: 'uncommon', price: 95, tags: ['tempo', 'flank'],
-      stack: { kind: 'add', line: n => `Chain of Command x${n}: ${countWord(3 * n)} links a fight, up to ${countWord(n + 2)} moves in one turn.` },
-      text: 'Three times a fight, when a piece of yours destroys a horror by attacking, another of your pieces that has not moved this turn may move at once. It may attack only a revealed horror, never the Volume. No more than three moves in one turn.',
+      stack: { kind: 'add', line: n => `Chain of Command x${n}: ${countWord(3 * n)} links a fight.` },
+      text: 'Three times a fight, when a piece of yours destroys a horror by attacking, another of your pieces that has not moved this turn may move at once. It may attack only a revealed horror, never the Volume.',
       works: 'Last Dispatch; Captured Orders; Breakthrough, which steps first.', against: 'A turn in which every other piece has already moved.',
-      howto: 'Chain of Command: three times a fight, a kill lets another of your pieces that has not moved go at once. That move may attack only a revealed horror, never the Volume. Three moves in one turn at one copy; each copy past the first allows one move more.',
+      howto: 'Chain of Command: three times a fight, a kill lets another of your pieces that has not moved go at once. That move may attack only a revealed horror, never the Volume. Your turn has no limit of moves.',
       links: { with: ['breakthrough', 'last_dispatch', 'captured_orders'], against: [] },
       mods: { chain: 1 } },
     human_wave:     { name: 'Human Wave', icon: 'r_wave', rarity: 'rare', price: 110, tags: ['swarm'], order: true,
@@ -1329,7 +1527,13 @@
     quietMind: { name: 'The Quiet Mind', buy: 4, read: 6, kind: 'free', icon: 'i_rite_quiet', text: 'Your falls pay no toll this fight. The rout and Listeners still charge their surcharges.' },
     trueName: { name: 'The True Name', buy: 4, read: 5, kind: 'attack', icon: 'i_rite_name', text: 'Name a rank or trap. When you attack a hidden horror other than the Volume, a right guess destroys it outright. A wrong guess costs your attacker.' },
     exchangedFaces: { name: 'Exchanged Faces', buy: 3, read: 3, kind: 'free', icon: 'i_rite_faces', text: 'The horrors learn one of your hidden pieces, excluding the Volume and Lidless. You learn a hidden horror outside their back row.' },
+    // The rites that buy an action (the flag riteActions, js/expansions.js): never offered without it.
+    hastenedStep: { name: 'The Hastened Step', buy: 3, read: 2, kind: 'free', icon: 'i_rite_hour', flag: 'riteActions', text: 'Name a soldier on the board: it keeps a free step for later in the fight.' },
+    drawnBlade: { name: 'The Drawn Blade', buy: 4, read: 3, kind: 'free', icon: 'i_rite_name', flag: 'riteActions', text: 'Name a soldier on the board: it keeps an attack for later in the fight.' },
+    openedEye: { name: 'The Opened Eye', buy: 3, read: 2, kind: 'free', icon: 'i_rite_faces', flag: 'riteActions', text: 'Name a soldier on the board: it keeps a Recon for later in the fight (it compares itself with a hidden horror beside it).' },
   };
+  // Whether a rite is offered in a run: every rite, and a flagged one only while its flag is on.
+  const riteOffered = (flags, id) => !!RITES[id] && (!RITES[id].flag || !!(flags && flags[RITES[id].flag]));
   for (const rite of Object.values(RITES)) {
     rite.stack = { kind: 'add', line: n => `${n} copies of ${rite.name}: ${n} readings over the descent.` };
   }
@@ -1377,6 +1581,7 @@
 
   const ADMIT = [8, 8, 8, 8, 12, 12, 12];
   const TRANSFER = 8, EVENSONG = 1, IMMERSE = 6;
+  const ADMIT_ABILITY = 4;   // Admission keeps an ability (a flag): this much sanity more
   const SANITY = { committal: 4, treatment: 2, seize: 4, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2,
     toll: { warlord: 3, captain: 3, colonel: 2, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1, martyr: 1, mine: 0, banner: 0 },
     tollHalf: 0.5, rout: { quarter: 1, half: 2 }, rollCall: { clean: 6, few: 3 }, stare: 1, listener: 1, wake: [2, 2, 3, 3, 4, 4],
@@ -1406,7 +1611,8 @@
   const LANTERN_SANITY = 2;
   // The deeper the floor, the worse it is to see them. Floors 1-2: only the Curator; 5-6: nearly everything.
   function revealCost(type, floor) {
-    const ramp = floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
+    const R = SANITY.sightRamp;   // the sanity rebalance's ramp by floor (applySanity); unset, the shipped steps
+    const ramp = Array.isArray(R) ? R[Math.max(0, Math.min(R.length - 1, (floor || 1) - 1))] : floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
     return Math.max(0, (DREAD[type] || 0) - 6 + ramp);
   }
   /* Field limits and strength values. The scale tables only restore hosts from pre-preset saves. */
@@ -1513,7 +1719,8 @@
 
   // What is different about each floor, in game terms.
   // The stare (docs/SANITY.md 6.1) on every floor with Eyes: one line, its price from SANITY.stare.
-  const STARE_LINE = () => `Each turn an Eye stares at a piece of yours beside it costs ${SANITY.stare} sanity.`;
+  const STARE_LINE = () => SANITY.stareMoved ? `Each turn an Eye stares at a piece of yours that moved beside it costs ${SANITY.stare} sanity.`
+    : `Each turn an Eye stares at a piece of yours beside it costs ${SANITY.stare} sanity.`;
   const FLOOR_RULES = {
     1: ['Stacks of shelving split the middle of the board. Each fight deals one of three layouts.'],
     2: ['Presses stand in the middle, set differently from floor I.', 'Hounds of the Angles (3) are common: they clear your traps.'],
@@ -2214,7 +2421,7 @@
       text: 'The alienist from the hill asylum descends with his attendants and patients, hoping the discoveries below will explain the singing they all heard.',
       names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Warder', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
       doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' },
-      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, it fights for you (4 sanity).' },
+      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, you may commit it to fight for you (4 sanity) or let it go.' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
       mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
       units: ['warlord', 'major', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
@@ -2474,14 +2681,59 @@
   /* The action economy's flagged revisions (js/revisions.js, docs/ACTION_ECONOMY.md section 3): a run that holds a
    * relic's flag reads its revised text. applyRevisions(flags) sets every revised relic's text for the run in play (the
    * screen has one run at a time) and puts back the printed text of the rest; RELICS[id].baseText keeps the original. */
+  /* The global sanity rebalance (the experimental rule sanityRebalance, docs/SANITY.md section 22): while a run that holds
+   * it is in play, these levers replace the shipped ones in SANITY (and its neighbours); otherwise the shipped values
+   * stand, put back exactly. The stare's own change (only a piece that moved this turn is stared at) is the rule's,
+   * read from the side's flag in js/rules.js. */
+  const SANITY_REBALANCE = {
+    // stareMoved: the stare's printed line (the rule reads the flag); sightRamp: what a sighting adds on Floors I-VI
+    // (shipped 2, 2, 3, 3, 4, 4), so the dearer sights come on V and VI, after the Eyes' floors have taught the stare.
+    // stairRestore: from this floor down, a new floor restores what it adds to the limit (shipped: nothing restored).
+    sanity: { stareMoved: true, sightRamp: [2, 2, 2, 2, 3, 4], stairRestore: 4 },
+    // The floors' printed lines that follow the ramp: III loses its "costs more" line, V takes it, VI takes "almost any".
+    floors: lines => {
+      const out = {};
+      for (const [act, l] of Object.entries(lines)) out[act] = l.filter(x => !/^Seeing (a|almost any) horror now costs/.test(x));
+      out[5].splice(out[5].length - 1, 0, 'Seeing a horror now costs more sanity.');
+      out[6].splice(out[6].length - 1, 0, 'Seeing almost any horror now costs sanity.');
+      return out;
+    },
+  };
+  const SANITY_SHIPPED = {};
+  const copyOf = v => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+  function applySanity(on) {
+    for (const [k, v] of Object.entries(SANITY_REBALANCE.sanity)) {
+      if (!(k in SANITY_SHIPPED)) SANITY_SHIPPED[k] = { had: k in SANITY, v: copyOf(SANITY[k]) };
+      const was = SANITY_SHIPPED[k];
+      if (on) SANITY[k] = copyOf(v);
+      else if (was.had) SANITY[k] = copyOf(was.v);
+      else delete SANITY[k];
+    }
+    // The floors' printed lines follow the rules in force (changed in place: the screens hold the arrays). The stare's
+    // line is the last of each floor with Eyes.
+    if (!FLOOR_SHIPPED) FLOOR_SHIPPED = JSON.parse(JSON.stringify(FLOOR_RULES));
+    const want = on ? SANITY_REBALANCE.floors(JSON.parse(JSON.stringify(FLOOR_SHIPPED))) : FLOOR_SHIPPED;
+    for (const act of Object.keys(FLOOR_RULES)) FLOOR_RULES[act].splice(0, FLOOR_RULES[act].length, ...want[act].map(x => (/^Each turn an Eye stares/.test(x) ? STARE_LINE() : x)));
+  }
+  let FLOOR_SHIPPED = null;
   function applyRevisions(flags) {
     const on = flags && typeof flags === 'object' ? flags : {};
+    applySanity(!!on.sanityRebalance);
     for (const [fid, f] of Object.entries(Engine.REVISIONS || {})) {
       const r = RELICS[f.relic];
       if (!r) continue;
       if (r.baseText === undefined) r.baseText = r.text;
       r.text = on[fid] ? f.text : r.baseText;
       r.revised = !!on[fid];
+    }
+    // The flagged ability revisions and conversions (js/revisions.js, js/expansions.js): a revision that replaces the
+    // ability's rank prints its own text; a conversion that adds an opening prints it after the ability's ("As well:").
+    for (const [fid, f] of Object.entries(Engine.XFLAGS || {})) {
+      const q = f.group === 'ability' && QUIRKS[fid];
+      if (!q || q.flag === fid) continue;
+      if (q.baseText === undefined) q.baseText = q.text;
+      q.text = on[fid] ? (f.replaces ? f.text : q.baseText + ' ' + f.text) : q.baseText;
+      q.revised = !!on[fid];
     }
   }
   // A stack line without its leading "Name xN: ", as a sentence (the entry's name already says it).
@@ -2575,7 +2827,7 @@
     forward: 'act_forward', steel: 'act_steel', orders: 'act_orders',
     lay: 'act_lay', demolish: 'act_demolish', shaft: 'act_shaft',
     sleight: 'act_sleight', jemmy: 'act_jemmy', raise: 'act_raise', hymn: 'act_hymn',
-    whistle: 'act_whistle', restraint: 'act_restraint', overhaul: 'act_overhaul', drawWire: 'act_drawWire', layLine: 'act_layLine',
+    whistle: 'act_whistle', restraint: 'act_restraint', overhaul: 'act_overhaul', drawWire: 'act_drawWire', layLine: 'act_layLine', authorise: 'act_restraint', declineCommittal: 'act_restraint',
     wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', treatment: 'i_sanity', kennel: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press', frost: 'o_frost', pinning: 'o_pinning', lookingGlass: 'o_lookingGlass', turningGlass: 'o_turningGlass', outOfPlace: 'o_outOfPlace', wearyFeet: 'o_wearyFeet', oldHabits: 'o_oldHabits', brand: 'o_brand', firstStitch: 'o_firstStitch', skinForSkin: 'o_skinForSkin', glutton: 'o_glutton', movingDay: 'o_movingDay', wetPowder: 'o_wetPowder', noRetreat: 'o_noRetreat', closeQuarters: 'o_closeQuarters', pretender: 'o_pretender', heavyCoat: 'o_heavyCoat', undertow: 'o_undertow', ebb: 'o_ebb', lesserHand: 'o_lesserHand', candles: 'o_candles', familyLikeness: 'o_familyLikeness', seenIsSpent: 'o_seenIsSpent', rider: 'o_rider', drowningVault: 'o_drowningVault',     turncoats: 'o_turncoats', stare: 'i_stare', fear: 'i_fear', signaller: 'r_transmission', warden: 'r_tripwire', bellSnare: 'pp_watch_mine', dropGrate: 'pp_watch_grate', decoy: 'r_colors', recruiter: 'r_conscript', cartographer: 'r_survey', mason: 'r_kit', bodyguard: 'r_elastic' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
@@ -2671,6 +2923,7 @@
    * every rule shares ("chained too deep"). */
   const RULE_NAMES = { counterfeitObituary: 'The Mourner’s Duplicate Leaf', lullabyLegs: 'The Binder’s Fourth Clasp', seatThief: 'Wrenhaven Countermarch', surveyorsChain: "Surveyor’s Chain", emptyCartridge: "The Empty Cartridge Box", secondMuster: "The Second Muster", clerksCarbon: "The Clerk’s Carbon", tidePsalter: "Tide-stained Psalter", brokenSpring: "The Broken Spring", watchChalk: "The Watchman’s Chalk", unpostedLetter: "The Unposted Letter",  catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'The Opening', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Consult the Catalogue', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Gilded Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The action economy (js/grants.js) and its flagged revisions (js/revisions.js).
+  Object.assign(RULE_NAMES, { authorise: 'Authorise committal', declineCommittal: 'Decline committal' });
   Object.assign(RULE_NAMES, { grantFirst: 'Take another first', declineAll: 'Decline all', drawBanked: 'Draw a kept action', bank: 'A kept action',
     xForcedMarch: 'Forced March', xBlackPowder: 'The Black Powder', xBayonet: 'Blood on the Bayonet', xWhistle: 'The General’s Whistle',
     xRedCatalogue: 'The Red Catalogue', xKillingField: 'The Killing Field', xSpearhead: 'The Spearhead', xOfficersGuard: 'The Officer’s Guard',
@@ -2710,7 +2963,7 @@
     gildedStandard: 'The Gilded Standard adds one fighting rank per copy to each of your movers. Compare the adjusted ranks. Any tie goes to the horrors, even if your faction or an ability normally wins it.',
     pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored by each side’s share of opening strength still standing. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
     breakthrough: 'Breakthrough: after a piece destroys an enemy by attacking, it may step one square to an empty square, or stay. A piece that steps stays face up. Twice a fight at one copy, and twice that again for each copy. Chain of Command, if you hold it, comes after the step.',
-    chain: 'Chain of Command: when a piece destroys an enemy by attacking, another piece that has not moved this turn may move at once. It may attack only a revealed piece, never the Volume. Three links a fight at one copy. One copy allows three moves in a turn; each copy past the first allows one more.',
+    chain: 'Chain of Command: when a piece destroys an enemy by attacking, another piece that has not moved this turn may move at once. It may attack only a revealed piece, never the Volume. Three links a fight at one copy; each copy adds three. Your turn has no limit of moves.',
     humanWave: 'Human Wave, a Standing Order: two places past your usual line, open to your 1s and 2s (and one rank higher for each copy past the first), never a trap. The two places stay two. Taking another Standing Order replaces this one.',
     professionalArmy: 'Professional Army, a Standing Order: field 10 or fewer besides your Lullaby, and three times a fight (three more for each copy) a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. Taking another Standing Order replaces this one.',
     armyWithdraw: 'Professional Army: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
@@ -2830,6 +3083,9 @@
       quietMind: () => 'The Quiet Mind lifts the toll of falls.',
       trueName: e => `The True Name: ${e.data.rank === 'mine' ? 'trap' : 'rank ' + e.data.rank}.`,
       exchangedFaces: e => e.ids.length === 2 ? 'Exchanged Faces shows one piece to each side.' : 'Exchanged Faces shows your piece. The other face stays hidden.',
+      hastenedStep: () => 'The Hastened Step: a soldier keeps a free step.',
+      drawnBlade: () => 'The Drawn Blade: a soldier keeps an attack.',
+      openedEye: () => 'The Opened Eye: a soldier keeps a Recon.',
       stare: (e, o) => e.data.kind === 'cyclops' ? `The Cyclops stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`
         : `An Eye in the Wall stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`,
       fear: (e, o) => `${e.side === o ? 'Your' : 'Their'} fear shows: ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.type)}.`,
@@ -2865,7 +3121,12 @@
       orders: (e, o) => e.data.order === 'hold' ? `${e.side === o ? 'Your' : 'Their'} order of the day shows: Hold the line.` : `${e.side === o ? 'Your' : 'Their'} order of the day: Advance (one more Forward!).`,
       steam: (e, o, g) => `Full steam: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rolls on, and moves again.`,
       mob: (e, o, g) => `The Mob: ${e.data.n} small dogs drag ${e.side === o ? 'the' : 'your'} ${nm(g, e.ids[0])} down.`,
-      committal: (e, o, g) => e.side === o ? `Committal: the ${nm(g, e.ids[0])} is yours for the rest of the fight. (−${SANITY.committal} sanity)` : `Committal: your ${nm(g, e.ids[0])} turns against you.`,
+      // Committal's word (the committalConsent flag): an offer, and one no word answered.
+      committal: (e, o, g) => e.data && e.data.kind === 'committalAsk' ? (e.side === o ? `Committal waits: authorise it and the strapped-down ${nm(g, e.ids[0])} is yours (−${SANITY.committal} sanity), or decline it.` : `Committal waits on their word: your ${nm(g, e.ids[0])} stays strapped down.`)
+        : e.data && e.data.kind === 'committalLapse' ? (e.side === o ? 'Committal: no word was given, and the horror stays theirs.' : 'Committal: their offer lapses.')
+        : e.side === o ? `Committal: the ${nm(g, e.ids[0])} is yours for the rest of the fight. (−${SANITY.committal} sanity)` : `Committal: your ${nm(g, e.ids[0])} turns against you.`,
+      authorise: (e, o, g) => e.side === o ? `Committal: the ${nm(g, e.ids[0])} is yours for the rest of the fight. (−${SANITY.committal} sanity)` : `Committal: your ${nm(g, e.ids[0])} turns against you.`,
+      declineCommittal: (e, o, g) => e.side === o ? `Committal declined: the ${nm(g, e.ids[0])} stays theirs, and nothing is paid.` : `Committal declined: your ${nm(g, e.ids[0])} is let go.`,
       offerings: (e, o) => `Offerings: the tide takes ${e.side === o ? 'yours' : 'theirs'}, and gives back one more raising.`,
       drowned: (e, o, g) => e.data.kind === 'rose' ? `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rises again on the back row.` : `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is plain to see.`,
       kennel: (e, o, g) => `${e.side === 'player' && g?.mods?.player?.pack ? 'The kennel' : 'Reinforcements'}: ${e.data.n === 1 ? `a ${nm(g, e.ids[0])} comes` : `${e.data.n} more come`} out to take the fallen one’s place.`,
@@ -2877,6 +3138,69 @@
       raise: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} fallen ${nm(g, e.ids[0])} rises again, face down, on the back row.`,
     };
   })();
+  // The action economy's prototypes and new abilities (js/revisions.js, js/expansions.js): one line for each kind of
+  // grant, said for the side it belongs to. A kept action (the bank) is the owner's news only.
+  const X_KINDS = {
+    getaway: y => `Clean Getaway: ${y} 1 may step away.`,
+    chase: y => `The Chase: another of ${y} dogs may run.`,
+    alarm: y => `Sound the Alarm: ${y} nearest soldier keeps an attack for later.`,
+    salvage: () => 'Recover the Line: a salvage part comes back.',
+    door: y => `Death Is a Door: ${y} risen piece keeps a free step.`,
+    overdrive: y => `Overdrive: ${y} engine vents its steam, and will act again.`,
+    rhythm: y => `Battle Rhythm: ${y} soldier may attack again.`,
+    oath: y => `Brotherhood: ${y} sworn soldier keeps an attack for later.`,
+    steelStep: y => `Steel: ${y} soldier may step back in good order.`,
+    press: y => `Press the Advantage: ${y} first soldier may attack.`,
+    readied: y => `Readied Blade: ${y} soldier keeps an attack for later.`,
+    quickstep: y => `Quickstep: ${y} soldier may step once more.`,
+    vanguard: y => `Vanguard: ${y} soldier may step and attack.`,
+    relentless: y => `Relentless: ${y} soldier may attack again.`,
+    presence: y => `Commanding Presence: a lower rank beside ${y} officer may act.`,
+    fieldScout: y => `Field Scout: ${y} scout keeps a Recon for later.`,
+    chainScout: y => `Chain Scout: ${y} scout keeps another Recon.`,
+    opportunist: y => `Opportunist: ${y} soldier may attack at once.`,
+    deathless: y => `Deathless Advance: ${y} risen soldier keeps a free step.`,
+    instinct: y => `Perfect Instinct: ${y} soldier keeps a Recon for later.`,
+    ambush: y => `Patient Hunter: ${y} hunter keeps an attack for later.`,
+    sureFooting: y => `Sure footing: ${y} soldier may step on, on ground it read.`,
+    rally: y => `Standard Bearer: ${y} soldier may move or attack.`,
+    counterblow: y => `Bodyguard: ${y} guard keeps an attack for later.`,
+    lastSignal: y => `Signaller: ${y} nearest soldier keeps a Recon.`,
+    gateHolds: y => `Warden: ${y} soldier keeps an attack for later.`,
+    fallIn: y => `Recruiter: ${y} recruit keeps a free step.`,
+    unmasking: y => `Colonel’s Face: ${y} assassins keep an attack for later.`,
+    return: y => `Hollow Return: ${y} returned soldier keeps an attack for later.`,
+    commissioned: y => `Commissioned: a lower rank beside ${y} veteran may act.`,
+    leadFromFront: y => `Lead from the Front: a soldier beside ${y} leader may attack.`,
+    breach: y => `Breach Engineer: a friend beside ${y} engineer may move.`,
+    surveyor: y => `Surveyor: ${y} surveyor keeps a Recon.`,
+    sleightStep: y => `Sleight: ${y} traded pair keeps a quiet move.`,
+    bribeMove: y => `Bribery: ${y} bought horror keeps a move.`,
+    cutpurse: y => `Cutpurse: ${y} burglar lifts a purse.`,
+    falseTrail: y => `False Trail: ${y} burglar keeps a Recon.`,
+    secondStory: y => `Second Story: ${y} burglar may move on.`,
+    consecrated: y => `Consecrated: ${y} consecrated soldiers stand revealed.`,
+    returned: y => `The Returned: ${y} risen soldier keeps an attack for later.`,
+    packLeader: y => `Pack Leader: ${y} dogs close on their leader.`,
+    insight: y => `Clinical Insight: ${y} nearest soldier keeps a free step.`,
+    compulsion: y => `Compulsion: ${y} soldier keeps a Recon.`,
+    treatmentResponse: y => `Treatment Response: ${y} soldier may move on.`,
+    gears: y => `Synchronized Gears: ${y} engines beside it take on steam.`,
+    grate: y => `Drop Grate: ${y} grates keep their steps.`,
+    advanceLine: y => `Advance the Line: ${y} vaulted trap keeps a free step.`,
+    ratchet: y => `Ratchet: ${y} trap keeps a free step.`,
+    gillsStep: y => `Gills: ${y} soldier may step on from the water.`,
+    jointedStrike: y => `Many-jointed: ${y} soldier may strike on the diagonal.`,
+    lidless: y => `Lidless: ${y} soldier keeps a Recon.`,
+    hunger: y => `Pale Hunger: ${y} soldier may step and attack.`,
+  };
+  const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
+  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations']) FIRED[id] = xFired;
+  FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
+  Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
+    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', xMutations: 'A mutation', hastenedStep: 'The Hastened Step', drawnBlade: 'The Drawn Blade', openedEye: 'The Opened Eye', seasoned: 'Seasoned' });
+  FIRED.reinforcedSpring = (e, o) => `Reinforced Spring: ${e.side === o ? 'your' : 'their'} trap holds against the clearance.`;
+  FIRED.emergencyValve = (e, o) => `Emergency Valve: ${e.side === o ? 'your' : 'their'} engine vents its steam and draws back.`;
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'Pinning Fire: a horror is held between two of your pieces.' : 'Pinning Fire: one of your pieces is held between two of theirs.';
   FIRED.breakthrough = (e, o) => e.side === o ? 'Breakthrough: your piece may step one square, or stay.' : 'Breakthrough: their piece may step one square.';
@@ -3382,7 +3706,7 @@
   /* Combat rules (docs/COMBAT.md): the rules every fight plays (js/combat.js). Their tips join RULE_TIPS, so the Tips
    * page explains them with the rest; How to play's Rules page explains the turn itself. */
   Object.assign(RULE_TIPS, {
-    coord: 'Two actions a turn: each turn two different soldiers act, in either order. One action is a maneuver, a move that does not attack; the other may be a move, an attack or a turn action (a prod, a survey and the like), by a soldier that has not acted. End turn (F) gives up the second.',
+    coord: 'Two actions a turn: each turn two different soldiers act, in either order. One action is a maneuver, a move that does not attack; the other may be a move, an attack or a turn action (a prod, a survey and the like), by a soldier that has not acted. End turn (F) gives up the second. Extra moves your relics and abilities give have no limit on your turn; the horrors’ turn holds four moves at most.',
     endTurn: 'End turn (F): end your turn after its first action.',
     exploit: 'Exploitation: once a turn, when one of your soldiers beats a horror that was already revealed, another may step one square without attacking. Decline (Z) passes it up.',
     decline: 'Decline (Z): pass up an offered follow-up move.',
@@ -3507,10 +3831,10 @@
   }
 
   return {
-    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    SANITY_REBALANCE, applySanity, ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

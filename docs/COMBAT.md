@@ -55,8 +55,10 @@ Lullaby on the screen. The code is in section 19.
   Whether a piece could still have acted may turn on hidden kinds (a mover boxed in by hidden traps), so the report
   never tells the two apart.
 - A move is still one square, up, down, left or right; runners still run a straight line.
-- At most four moves a turn (three, as before, and one more for the second action). Chain of Command's copies and a
-  counted Vengeance chain still go past it, as their cards say.
+- Your turn has no cap of moves: extra moves run as long as their sources give them, each within its own printed
+  limits (the owner, 7 December 2026: "the AI needs a limit for amount of extra actions they can make per turn, but
+  the player should not"). The horrors' turn holds four moves at most (three, as before, and one more for the second
+  action); a counted Vengeance chain still goes past it, as its card says.
 - The horrors play the same turn. Their two decisions are made one after the other, each from their own view.
 
 ## 3. Turn actions, gates, and when a turn passes
@@ -713,4 +715,12 @@ fight under these rules is more fun, tenser or clearer.
 With the `grants` flag (docs/ACTION_ECONOMY.md) the queue of section 5 holds every source's extra action, not only
 Exploitation's and the Manuscript's: a grant that arrives while another is armed waits on the list, in order, in the same
 turn; Decline (Z) passes up any armed grant, Take another first (U) reorders, Decline all (Y) passes them all up. A
-turn holds eight moves at most. Without the flag this page is the whole of the combat rules.
+horrors' turn holds eight moves at most, sixteen extra actions and six from any one source; yours has no ceiling.
+Without the flag this page is the whole of the combat rules.
+
+Pass 2 (docs/ACTION_ECONOMY.md section 12) adds, each under its own flag: a kept action (the bank, J) for every
+ability that keeps one, merged when two rules keep one on the same event; a diagonal-only Strike (Many-jointed); two
+new outcomes of an attack, both the draw-back family of section 5: the Works' Emergency Valve (a losing attack of an
+engine that held two steam or more draws back, the steam vented) and the Watch's Reinforced Spring (a sapper's
+clearance of the trap is 'held': both stand, shown; where both would fall, the sapper alone falls). A flagged ability
+plays only while its side's flag is on: held with the flag off, it is no ability at all.

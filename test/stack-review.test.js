@@ -64,7 +64,7 @@ test('Fleet x2 stands aside for an owed Vengeance move: the avenger moves again,
   });
 });
 
-test('Fleet x2 does not cut a Vengeance x2 chain short: every link is armed, and Fleet stays inside three moves a turn', () => {
+test('Fleet x2 does not cut a Vengeance x2 chain short: every link is armed; the horrors\' Fleet stays inside three moves a turn, yours runs on', () => {
   both(FLEET_V, THEIRS, { player: { vengeance: 2 } }, (s, me, them, P, E, d) => {
     turnTo(s, them);
     moveTo(s, E + '0', byId(s, P + '1').r, 1);
@@ -86,10 +86,18 @@ test('Fleet x2 does not cut a Vengeance x2 chain short: every link is armed, and
       assert.ok(ev && !ev.attack, 'a run of two');
       seq.push(s2.extra[me] ? s2.extra[me].src : null);
     }
-    // Three moves made: Fleet's run again is inside the three moves a turn, so none is armed, and no charge is spent.
-    assert.deepEqual(seq, ['vengeance', 'vengeance', null]);
-    assert.equal(s2.turn, them);
-    assert.ok(!b.fleetRuns, 'the Fleet charge is kept for a later turn');
+    if (me === 'enemy') {
+      // Three moves made: the horrors' Fleet run again is inside their three moves a turn, so none is armed, and no
+      // charge is spent.
+      assert.deepEqual(seq, ['vengeance', 'vengeance', null]);
+      assert.equal(s2.turn, them);
+      assert.ok(!b.fleetRuns, 'the Fleet charge is kept for a later turn');
+    } else {
+      // Your turn has no cap of moves (the owner, 7 December 2026): the last run of two arms Fleet and spends a charge.
+      assert.deepEqual(seq, ['vengeance', 'vengeance', 'fleet']);
+      assert.equal(s2.turn, me);
+      assert.equal(b.fleetRuns, 1);
+    }
   });
 });
 

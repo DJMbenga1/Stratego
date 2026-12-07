@@ -106,4 +106,11 @@ Engine: `mindLow` / `mindHigh` / `mindLucid` (live sanity; a fight with no sanit
 
 Each expedition's audit for the action economy, and its flagged prototype (Press the Advantage and Steel's step, Open
 Passage, the Jemmy's step and Clean Getaway, Death Is a Door, The Chase, Overdrive, Sound the Alarm and Recover the
-Line), is in docs/ACTION_ECONOMY.md section 6. All are off until the owner switches them on.
+Line), is in docs/ACTION_ECONOMY.md section 6. Pass 2 (section 12 there) adds each expedition's own: the Grand Army's
+veteran choice and five veteran abilities; the Dig's maneuvers, Shaft strike, burrow run and five abilities; the
+Burglars' kept moves for Sleight and the bribe and five abilities; the Order's chosen Raise and five tide-marks; the
+Kennel's Whistle maneuver with its preview and six pack abilities; the Asylum's Committal records, its authorise-or-decline
+step (`committalConsent`), Clinical Insight, Admission's ability and six clinical abilities; the Works' seven fittings and a
+steam capacity per engine; the Watch's wire redraw, the Spare Spool's wire segments (`wireSegments`), Advance the Line,
+Drop Grate's own steps, the Volume's guard and seven refits. All are off until the owner switches them on, except
+Committal's word and the Spare Spool, standard since 7 December 2026 (on in every descent).
