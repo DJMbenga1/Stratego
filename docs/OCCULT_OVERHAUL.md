@@ -68,9 +68,9 @@ run-side records (`f.fellUnits`, `f.down`). No second sanity system.
 +2 lifts every floor's opening sanity; the Listeners' cap removes their bite where several stand; distinct counting
 helps the Order's Raise above the rest. Each is one lever in `C.SANITY_FOUNDATION`.
 
-**Testing.** `test/occult-sanity.test.js` (19 tests); the whole suite; the flag-off identity (54 matched descents equal
-to the commit before, nine expeditions, with standard rules and with every other flag); the accounts reconcile (start
-plus every change recorded equals the end, 90 descents); the matched-seed sweep (section 23).
+**Testing.** `test/occult-sanity.test.js` (19 tests); the whole suite; the flag-off identity (48 matched descents equal
+to the commit before, the eight expeditions, with standard rules and with every other flag); the accounts reconcile
+(start plus every change recorded equals the end, 80 descents); the matched-seed sweep (section 23).
 
 ## 4. The milestones after (not begun; each waits for approval)
 

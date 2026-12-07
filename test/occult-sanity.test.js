@@ -3,14 +3,19 @@
  * change by class and source, as asked and as it came to) and the flag Sanity for small armies (sanityFoundation): the
  * rout's floors for small fields, casualties counted once a soldier, the near-destruction rout, the victory's own
  * sanity, the limited roll call at two, the Listeners' cap and its once-a-turn variant, a sighting paid once a fight,
- * Broken's fear once a turn, and the Order's deferred due. Without the flag every fight plays as before. */
+ * Broken's fear once a turn, and the Order's deferred due. Without the flag every fight plays as before. The rules are
+ * tested with every flag on (the game players get), against every flag but this one.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Engine = require('../js/engine.js');
 const C = require('../js/content.js');
 const Run = require('../js/run.js');
 
-const FLAG = ['sanityFoundation'];
+// Every flag on is the game players get (the owner, 7 Dec 2026: "All is all that matters as these new rules are
+// becoming integrated into the game"): each rule is tested with every flag, against every flag but this one.
+const FLAG = ['all'];
+const OFF = ['all', '-sanityFoundation'];
 /* A hand-set 8x8 board in battle: pieces as [type, r, c, shown]; yours carry units, so they are soldiers of the roster. */
 function hand(player, enemy, mods) {
   const army = list => list.reduce((a, [t]) => { a[t] = (a[t] || 0) + 1; return a; }, {});
@@ -64,6 +69,8 @@ const off = () => Run.newRun({ seed: 1 });   // the shipped levers again (a run 
 
 /* ---------- The levers ---------- */
 test('without the flag the levers are absent and the rout, the Listeners and a rout read as shipped', () => {
+  Run.newRun({ seed: 1, flags: OFF });
+  for (const k of Object.keys(C.SANITY_FOUNDATION.sanity)) assert.equal(C.SANITY[k], undefined, 'every other flag on: ' + k);
   off();
   for (const k of Object.keys(C.SANITY_FOUNDATION.sanity)) assert.equal(C.SANITY[k], undefined, k);
   for (let n = 1; n <= 20; n++) {
@@ -91,6 +98,10 @@ test('the flag: the rout starts past three (or a quarter) and its severe line pa
   // A Haunt (a rout survived) needs five casualties in a field of eight or fewer; three quarters of a small field routs it.
   assert.deepEqual([2, 3, 4, 5, 6, 8, 10, 13].map(n => Array.from({ length: n + 1 }, (_, f) => f).find(f => C.routedBy(f, n))), [2, 3, 3, 4, 5, 5, 6, 8]);
   assert.equal(C.listenerCharge(1), 1); assert.equal(C.listenerCharge(5), 2);
+  // The flag alone (with the standard rules only) puts the same levers in force.
+  const levers = JSON.stringify(Object.keys(C.SANITY_FOUNDATION.sanity).map(k => C.SANITY[k]));
+  Run.newRun({ seed: 1, flags: ['sanityFoundation'] });
+  assert.equal(JSON.stringify(Object.keys(C.SANITY_FOUNDATION.sanity).map(k => C.SANITY[k])), levers);
   off();
   assert.equal(C.SANITY.victory, undefined, 'a run without the flag takes the levers away again');
 });
@@ -108,8 +119,8 @@ test('a soldier that falls and rises again counts once toward the rout, the roll
   assert.deepEqual([s.casualties.falls, s.casualties.distinct, s.casualties.repeats, s.casualties.restored, s.casualties.counted, s.casualties.final], [4, 1, 3, 3, 1, 1]);
   assert.equal(s.rollCall, C.SANITY.rollCall.few); assert.equal(s.victory, 2);
   assert.ok(!s.routed && !s.haunted); assert.equal(run.haunts, 0);
-  // As shipped the same four falls are four casualties: the rout's surcharges, no roll call, a rout and a Haunt.
-  run = runOn(SIX, THEM);
+  // Without the flag the same four falls are four casualties: the rout's surcharges, no roll call, a rout and a Haunt.
+  run = runOn(SIX, THEM, { flags: OFF });
   paid.length = 0;
   for (let i = 0; i < 4; i++) { paid.push(fell(run, 'p0').paid); if (i < 3) rise(run, 'p0'); }
   assert.deepEqual(paid, [1, 1, 2, 3]);
@@ -204,7 +215,7 @@ test('two casualties still earn the limited roll call in a small field', () => {
   let run = runOn(SIX, THEM, { flags: FLAG, field: 4 });
   ['p0', 'p1'].forEach(id => fell(run, id));
   assert.equal(win(run).rollCall, C.SANITY.rollCall.few);
-  run = runOn(SIX, THEM, { field: 4 });
+  run = runOn(SIX, THEM, { field: 4, flags: OFF });
   ['p0', 'p1'].forEach(id => fell(run, id));
   assert.ok(!win(run).rollCall);
   run = runOn(SIX, THEM, { flags: FLAG, field: 4 });
@@ -218,8 +229,8 @@ test('the Listeners add at most 2 to a fall; the once-a-turn variant charges the
   let run = runOn(SIX, them, { flags: FLAG });
   assert.equal(Run.tollNow(run, 'runner'), 3, 'the card counts the cap');
   assert.equal(fell(run, 'p0').paid, 3);
-  run = runOn(SIX, them);
-  assert.equal(fell(run, 'p0').paid, 4, 'as shipped: one a Listener');
+  run = runOn(SIX, them, { flags: OFF });
+  assert.equal(fell(run, 'p0').paid, 4, 'without the flag: one a Listener');
   // The variant to compare.
   run = runOn(SIX, them, { flags: FLAG });
   C.SANITY.listenerTurn = true;
@@ -246,7 +257,7 @@ test('a horror hidden and seen again in a fight costs no second sighting', () =>
   const on = build(FLAG);
   assert.deepEqual([on.first, on.second], [2, 1], 'the first: toll 1 and sight 1; the second: the toll alone');
   assert.equal(on.run.fight.sightRepeats, 1);
-  const shipped = build(undefined);
+  const shipped = build(OFF);
   assert.deepEqual([shipped.first, shipped.second], [2, 2]);
   off();
 });
@@ -262,8 +273,8 @@ test('Broken shows at most one piece a turn under the flag, however many losses 
   assert.equal(run.fight.fearHeld, 1);
   run.fight.game.moves.player++;
   assert.equal(fell(run, 'p2', 0).ev.fired.filter(e => e.rule === 'fear').length, 1, 'the next turn shows one more');
-  run = runOn(mine, THEM, { sanity: 0 });
-  assert.deepEqual([fell(run, 'p0', 0), fell(run, 'p1', 0)].map(x => x.ev.fired.filter(e => e.rule === 'fear').length), [1, 1], 'as shipped: one a loss');
+  run = runOn(mine, THEM, { sanity: 0, flags: OFF });
+  assert.deepEqual([fell(run, 'p0', 0), fell(run, 'p1', 0)].map(x => x.ev.fired.filter(e => e.rule === 'fear').length), [1, 1], 'without the flag: one a loss');
   off();
 });
 

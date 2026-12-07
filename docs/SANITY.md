@@ -801,8 +801,8 @@ The owner's occult brief (7 Dec 2026, `docs/OCCULT_OVERHAUL.md`) asked first for
 its accounting centralized, and its casualty lines redrawn for the small armies descents now open with (5 to 9 pieces,
 `docs/ARMY_FOUNDATION.md`) and for the action economy's many-action turns. Two parts: the accounts (always on, they
 change nothing) and the flag **Sanity for small armies** (`sanityFoundation`, group core, not a standard rule: on in a
-descent that names it, and under Settings' Every new rule). Without the flag every fight plays as before: 54 matched
-descents (nine expeditions, three seeds, standard rules alone and every other flag on) gave the same telemetry as the
+descent that names it, and under Settings' Every new rule). Without the flag every fight plays as before: 48 matched
+descents (the eight expeditions, three seeds, standard rules alone and every other flag on) gave the same telemetry as the
 commit before.
 
 ### 23.1 The accounts (`js/run.js`, reports only)
@@ -818,8 +818,8 @@ kept apart (`max.cut`, and `limit` for what the clamp took), never counted as sp
 voluntary spending gross and net of refunds (a Witness Page stake given back nets to nothing). Every call site in
 `js/run.js` names its class; an event's choices, which go through the same purse, are classed by sign (a loss or a
 recovery) with the event's id as their source. Start sanity plus every change recorded equals the end of
-every bot descent measured (90, both arms). No rule reads the accounts, and the horrors never see them (they are the
-run's, never the game's).
+every bot descent measured (80, with every flag on and without). No rule reads the accounts, and the horrors
+never see them (they are the run's, never the game's).
 
 **The casualty book** (each fight's end card, `summary.casualties`): falls (every fall), distinct (soldiers, each
 once), repeats, restored (stood up again: Raise, a mend, the Drowned rising), sacrificed (the Hymn's vessels),
