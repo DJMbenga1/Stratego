@@ -4,7 +4,7 @@ The eighth expedition unlocks on reaching Floor VI. It fields up to 14 pieces pl
 
 ## Traps
 
-- **Bell Snare.** When it destroys an attacker, it tells you which hidden horrors beside the attacker's starting square are rank 4 or higher. The Tripwire relic and Warden use the same comparison. The largest available radius applies once.
+- **Bell Snare.** When it destroys an attacker, it tells you which hidden horrors beside the attacker's starting square are rank 4 or higher. The Gamekeeper’s Tripwire relic and Warden use the same comparison. The largest available radius applies once.
 - **Drop Grate.** Once a fight, slide it one square onto an empty space. Moving reveals it to the horrors. A Creeping refit adds an extra step.
 
 Both count as traps for attacks, vaulting, Draw the Wire, and salvage. The horrors can clear either with a 3 unless another rule changes the fight.

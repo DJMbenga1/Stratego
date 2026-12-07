@@ -2,7 +2,7 @@
 
 ## Composition relics
 
-Two rare relics with their own inventory icons enter the pool from Floor III. The Engineers’ Union grants one Fortify use per effective copy for every sapper that starts on the board. The Iron Foundry grants one forward trap placement per effective copy for every three traps that start on the board. It combines with Surveyor’s Pegs up to the number of traps deployed. Forward traps start revealed.
+Two rare relics with their own inventory icons enter the pool from Floor III. The Engineers’ Union Token grants one Fortify use per effective copy for every sapper that starts on the board. The Key-Shaped Casting Die grants one forward trap placement per effective copy for every three traps that start on the board. It combines with Surveyor’s Pegs up to the number of traps deployed. Forward traps start revealed.
 
 The Twin Glass multiplies each relic's contribution. The Copying Press continues to multiply abilities on the soldiers who use those opportunities, such as Wary on a sapper or Warden on a trap. Engineer’s Kit shares the Fortify pool. Both relics use the existing action and placement rules, including checks for navigable terrain, legal moves and valid middle squares. Neither charges sanity or changes casualty and resurrection rules.
 
@@ -20,7 +20,7 @@ The main test run recorded 817 passes and four failures. All four passed on a ta
 
 ### Fixed-seed battles
 
-The smart playbot fought Grand Army encounters on Floors III, V and VI at Terror IV. Seeds 1 through 6 per floor were used for each of two themes, sappers and traps. The bot used its default fielding policy with search disabled. Each seed compared the opening roster, a developed roster with seven more recruits and ability and relic stacks, and that same developed roster with its composition relic. The sapper roster added three sappers, a seer, a captain, a colonel and a runner. The trap roster added three traps, a sapper, a seer, a captain and a colonel. Both used Twin Glass, Copying Press and Wary and Scavenger on sappers. The themes also held Engineer’s Kit and Tripwire respectively. The runs matched enemy roster, terrain and encounter seed. Enemy deployment could respond to the public formation. The Iron Foundry lineup used the first legal forward squares in board order before handing control to the bot.
+The smart playbot fought Grand Army encounters on Floors III, V and VI at Terror IV. Seeds 1 through 6 per floor were used for each of two themes, sappers and traps. The bot used its default fielding policy with search disabled. Each seed compared the opening roster, a developed roster with seven more recruits and ability and relic stacks, and that same developed roster with its composition relic. The sapper roster added three sappers, a seer, a captain, a colonel and a runner. The trap roster added three traps, a sapper, a seer, a captain and a colonel. Both used Twin Glass, Copying Press and Wary and Scavenger on sappers. The themes also held Engineer’s Kit and the Gamekeeper’s Tripwire respectively. The runs matched enemy roster, terrain and encounter seed. Enemy deployment could respond to the public formation. The Key-Shaped Casting Die lineup used the first legal forward squares in board order before handing control to the bot.
 
 | Lineup | Wins | Mean turns | Mean ending sanity |
 | --- | ---: | ---: | ---: |
@@ -30,7 +30,7 @@ The smart playbot fought Grand Army encounters on Floors III, V and VI at Terror
 
 Development improved wins on all three floors. Floor VI went from 0/12 to 4/12. Developed armies also reached the turn limit in 20/36 battles, compared with 2/36 for opening armies. Across all 108 battles the bot attempted zero illegal actions.
 
-The sapper lineup went from 8/18 to 9/18 wins with the Engineers’ Union. The trap lineup went from 8/18 to 3/18 with the Iron Foundry and triggered forward deployment in all 18 battles. That result measures the tested placement policy. Selective placement and leaving traps concealed are available to players. Longer fights and sanity attrition remain balance risks even where the upgraded roster wins more often.
+The sapper lineup went from 8/18 to 9/18 wins with the Engineers’ Union Token. The trap lineup went from 8/18 to 3/18 with the Key-Shaped Casting Die and triggered forward deployment in all 18 battles. That result measures the tested placement policy. Selective placement and leaving traps concealed are available to players. Longer fights and sanity attrition remain balance risks even where the upgraded roster wins more often.
 
 Earlier milestone reports cover opening viability across the eight expeditions, the recruitment economy, and specialization in seeded descents. The controlled sample here measures combat payoff at one Terror setting. How often players assemble these builds and how satisfying they feel remain open questions. The next playtest should track how often players use the extra Fortify charges, where they place forward traps, and whether either relic tempts them to switch to a saved specialist lineup.
 

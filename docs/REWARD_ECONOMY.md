@@ -14,8 +14,8 @@ test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
 ## The rules (flag on)
 
 1. **An ordinary victory develops the army.** Its screen holds recruits, a training or refit card and no routine relic
-   card (js/run.js `battleRewardOptions`). Relics that deal cards keep them: the Monstrous Patron's rares, the Ledger of
-   the Departed, the Dig's finds, the Quartermaster, every faction's own acquisition.
+   card (js/run.js `battleRewardOptions`). Relics that deal cards keep them: the Patron’s Engraved Card’s rares, the Sexton’s
+   Burial Book, the Dig's finds, the Quartermaster, every faction's own acquisition.
 2. **An elite adds a relic choice.** After its reward screen (development, as an ordinary victory's) comes a second
    screen of three different relics drawn by the **ordinary** table (`economySpoils`, kept as `pending.spoils` and shown
    by `chooseReward` as its own screen): take one, or take half the silver a declined reward pays. The first is drawn
@@ -23,7 +23,7 @@ test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
 3. **A master adds an exceptional choice.** The same second screen, three cards by the **master's** table, the first
    relic drawn with affinity. On Floor III, while no legendary has been offered, the first relic is a legendary (legendary
    pity, `C.LEGEND_PITY_FLOOR`). An evolution card, when due (from Floor III, one master in three by the descent's
-   seed, a base held with no evolution: the Dynamite, and with their flags the bases of parts E1 and E2, RELIC_CATALOG.md),
+   seed, a base held with no evolution: the Quarrymen’s Dynamite, and with their flags the bases of parts E1 and E2, RELIC_CATALOG.md),
    takes the first of the three places; under the economy legendary pity never holds it back. The Floor VI master still ends the descent with no screen.
 4. **The trader is the Antiquary.** Its relic shelf holds **five relics on Floors I to III and six from Floor IV**
    (`C.ECONOMY.antiquary`), all different, every one on display, by the ordinary table (the first with affinity, the
@@ -36,9 +36,9 @@ test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
 6. **Hard floor limits.** A rarity a table holds at 0 on a floor is never dealt there: not by its odds, not by rare
    pity, not by an empty rarity's fallback, whatever affinity, the complement draw or copies held (`STACK_FADE`) would
    weigh (js/run.js `relicDraw`). The limits hold for every draw under the flag, the old sources included (the Dig's
-   finds, the Quartermaster and the Ledger keep their own odds, clipped to the ordinary table's limits). An empty rarity
+   finds, the Quartermaster and the Burial Book keep their own odds, clipped to the ordinary table's limits). An empty rarity
    falls down first, then up, only to rarities the floor allows; with none left the draw deals nothing (a lack of
-   commons never makes a rare). Only a rarity a rule names stands as named: the fence's rare, the Monstrous Patron's
+   commons never makes a rare). Only a rarity a rule names stands as named: the fence's rare, the Patron’s Engraved Card’s
    rare, an event's named relic. Relic `floorMin`, `party` and `needs` apply as ever.
 
 Rare pity (`C.PITY_RARE`, eight reward cards below rare) is counted under the economy only by draws that could deal a

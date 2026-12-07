@@ -32,20 +32,20 @@ Every item's n-copy rule is one of six shapes. The shape follows from what the i
 
 | Shape | When | How copies work | Examples |
 |---|---|---|---|
-| **Count** (additive) | the item gives uses, charges, steps, picks, silver or sanity | n copies give n times the one-copy amount | Counterintelligence n uses, Wary n draw-backs, Creeping n steps, Stipend +12n |
+| **Count** (additive) | the item gives uses, charges, steps, picks, silver or sanity | n copies give n times the one-copy amount | The Informer’s Letters n uses, Wary n draw-backs, Creeping n steps, Stipend +12n |
 | **Free uses within a price** (additive) | the item has a price per use | n copies make the first n uses free. The price of each later use never changes | Bull's-eye Lantern |
-| **Reach** (additive, max = the board) | the item works within a distance | the distance grows by one square a copy, up to the 8x8 board's limit | Final Transmission radius n, Soft Shoes span 1+n, Shell Game reach 1+n |
-| **Ladder** (a stronger form, declared max) | the item is an on/off rule | each copy turns on the next rung. The card names the last rung, and past it another copy is not offered | Lit Corners, Catalogue, Planchette, Hand Mirror, Shade, Marked, Pinning Fire |
+| **Reach** (additive, max = the board) | the item works within a distance | the distance grows by one square a copy, up to the 8x8 board's limit | The Last Telegram radius n, Soft Shoes span 1+n, the Thimblerigger’s Cups reach 1+n |
+| **Ladder** (a stronger form, declared max) | the item is an on/off rule | each copy turns on the next rung. The card names the last rung, and past it another copy is not offered | St. Wren’s Candle Stubs, Catalogue, Planchette, Hand Mirror, Shade, Marked, the Gatling Crank |
 | **Level** (a contest, additive) | the item beats or resists another rule | the copies are a level, set against the other side's level | ties, clearing traps against barbs, strikes against Ironclad, revenge against resistance |
 | **Factor** (multiplicative) | the item scales others | each copy multiplies | the Twin Glass, the Copying Press, the offer fade 0.8^k, the Witch Bottle's price x1.5 |
 
 Five rules hold across the shapes:
 - **Copies of one source add. Different sources do not.** The higher claim wins (section 7.1). That keeps every one-copy result as today.
-- **A price per use is never lowered by copies.** A copy buys free uses (the Lantern) or more uses (Last Dispatch, Turned Eye), each at its printed price. Smelling Salts is not an exception: its whole effect is a discount on ordinary sightings, and it never touches a priced reveal.
+- **A price per use is never lowered by copies.** A copy buys free uses (the Lantern) or more uses (the Missing Courier’s Dispatch, the Masonry Lens), each at its printed price. Smelling Salts is not an exception: its whole effect is a discount on ordinary sightings, and it never touches a priced reveal.
 - **Every n-copy rule reads the effective count.** For a relic, that is copies held times the Twin Glass factor. For an ability, it is copies on the piece times the Copying Press factor, except for curses. Offers and host strength read held copies only.
 - **Counts saturate where nothing more could happen** (section 3.4). That bounds storage. It never limits play.
 - **A copy that would change nothing is not offered** (weight 0). This generalises today's rule that Light-footed is never offered to a Fleet piece.
-- **A count changes what one firing does, never how often a rule fires** (the review adds this). The engine fires each rule at most once an event for each side (once for each piece for an ability: the scope's key set, engine.js:345), and only at event depth 0 and 1 (`defineRule` refuses depth 2; a firing cut at depth 2 is reported). So Conscription x5 raises up to five pieces in its one firing, and Last Dispatch x3 readies three sights in its one firing; neither fires again because of its own effects (`fx.enter` emits no `killed`; a reveal emits `revealed` one level deeper, and a firing two levels deep is cut). No count can make a chain of firings longer, so no count can loop.
+- **A count changes what one firing does, never how often a rule fires** (the review adds this). The engine fires each rule at most once an event for each side (once for each piece for an ability: the scope's key set, engine.js:345), and only at event depth 0 and 1 (`defineRule` refuses depth 2; a firing cut at depth 2 is reported). So the Draft Wheel x5 raises up to five pieces in its one firing, and the Missing Courier’s Dispatch x3 readies three sights in its one firing; neither fires again because of its own effects (`fx.enter` emits no `killed`; a reveal emits `revealed` one level deeper, and a firing two levels deep is cut). No count can make a chain of firings longer, so no count can loop.
 
 ---
 
@@ -79,7 +79,7 @@ quirkN(s, p, q)        // quirkCount x abilityMult(s.mods[p.owner]), except a cu
 - The function writes `mods.relicMult = F` and `mods.abilityMult = min(MANY, 2^copyingPress)`, both public.
 - Every number is clamped to `MANY`.
 
-The relic records' mods become numbers (`lanternBack: 1`), so that each record says what it means. One key stays a flag at any count: `maskDebt` (A Borrowed Face). It is declared in `stack.flags`.
+The relic records' mods become numbers (`lanternBack: 1`), so that each record says what it means. One key stays a flag at any count: `maskDebt` (The Plaster Mask). It is declared in `stack.flags`.
 
 `MOD_DEFAULTS` (engine.js:83-128): every relic key that defaults to `false` defaults to `0`. Pass 2 left nine keys out of the table: `transmission, tripwire, capturedOrders, prod, softShoes, pincer, forcedMarch, conscription, vengeance`. They are added at 0, with `relicMult: 1, abilityMult: 1`, and the planned keys `fortify, saltCircle, walkingWards, pinningFire, breakthrough, chain, armyWithdraw`.
 
@@ -128,16 +128,16 @@ CLAUDE.md gets one sentence: "Counts saturate where nothing more could happen."
 
 ### 3.7 Movement, Deduce, AI, views
 - `defineRule` accepts `moves.span` as a function `m => n` (engine.js:252). `stepReach` and `farTypes` evaluate it with the side's mods.
-- Deduce gets `opts.moveMay: ['mine']` for a side whose public mods let traps move: Chalk in the Pocket, Walking Wards, or Creeping copies seen. With it, a moved piece may still be a trap (deduce.js:63, 86-87). This is ROGUELIKE.md 5 entry 11's open "Fix".
-- **Chalk in the Pocket x2 and up also moves traps far** (a line of up to n squares), which sets `movedFar`. `moveMay` alone would still rule a trap out by the far test (`farOk`, deduce.js:63). So `Engine.farTypes(mods)` also returns `{ mine: n }` for a side with Chalk at n of 2 or more, the same public span the Soft Shoes 1s get. The review adds this; without it the sweep's never-misleading check would pass (Deduce's movement guesses are not facts) while the horrors' notes said, wrongly, that a walked trap is a runner. At one copy (one square at a time) nothing changes.
+- Deduce gets `opts.moveMay: ['mine']` for a side whose public mods let traps move: The Pedlar’s Barrow, the Gull Row Wards, or Creeping copies seen. With it, a moved piece may still be a trap (deduce.js:63, 86-87). This is ROGUELIKE.md 5 entry 11's open "Fix".
+- **The Pedlar’s Barrow x2 and up also moves traps far** (a line of up to n squares), which sets `movedFar`. `moveMay` alone would still rule a trap out by the far test (`farOk`, deduce.js:63). So `Engine.farTypes(mods)` also returns `{ mine: n }` for a side with Chalk at n of 2 or more, the same public span the Soft Shoes 1s get. The review adds this; without it the sweep's never-misleading check would pass (Deduce's movement guesses are not facts) while the horrors' notes said, wrongly, that a walked trap is a runner. At one copy (one square at a time) nothing changes.
 - **Extra disguises from Two-faced and Decoy copies are private, and that is safe.** Deduce never bounds false faces by the mask count: it doubts start faces by relaxation tier (deduce.js:66). So a larger free count cannot make the horrors' notes false. `freeMasks(s, side)` is computed from the side's living pieces when `canMask` and `masksOwed` ask; it is never written into `s.mods`, which both views copy whole (`copyMods`, engine.js:1502).
-- **What the horrors could infer, and do not read.** Under A Borrowed Face, the pieces shown in payment are public, and so are the faces seen at the start and the `masks` count. From them anyone can work out the sum of the free faces (Two-faced pieces, False Colors traps and now the extra free disguises), never which piece gives them. That is true at one copy today. Neither Deduce nor the AI uses it, and it is a sum of public facts, not hidden state.
+- **What the horrors could infer, and do not read.** Under the Plaster Mask, the pieces shown in payment are public, and so are the faces seen at the start and the `masks` count. From them anyone can work out the sum of the free faces (Two-faced pieces, the Wreckers’ False Light traps and now the extra free disguises), never which piece gives them. That is true at one copy today. Neither Deduce nor the AI uses it, and it is a sum of public facts, not hidden state.
 - The AI reads the other side's counts through `Engine.*` helpers that take the mods (`stepReach`, `openEyes`, `doubleMovers`, `ACTIONS.*.targets`), so it needs no new code. There are two exceptions:
   - `dispatchRisk` (ai.js:266) weighs `min(1, 0.25 x n)`;
   - `twoSteps` (ai.js:222-229) reads `doubleMovers(...).times`.
 - `viewFor` copies the mods, so the counts, `relicMult` and `abilityMult` reach both views.
 - `p.barbs` joins the opponent's view under the same condition as `quirks` (a fight has revealed the trap).
-- **Free actions with many uses (the review adds this).** A free action does not pass the turn, so its uses can be spent in one turn. Most of them run out of targets on their own: Counterintelligence and Shell Game need a revealed piece and hide it, Last Dispatch needs a fallen runner's word, Covered Pit a trap that has just killed. Elastic Defense does not: the Volume and an unmoved partner can trade back and forth, n times in one turn, changing nothing. That is harmless for a person (each use is a press), but a player program that loops "use an action while one is worth it" could spend 2^20 of them, and the bot's fight loop (`tools/playbot/sim.js:62`) counts each action against its 400 plies. So the AI and the bot use each trade source at most once a turn. That is a policy of the programs, not a rule: a person may trade as often as the uses allow.
+- **Free actions with many uses (the review adds this).** A free action does not pass the turn, so its uses can be spent in one turn. Most of them run out of targets on their own: The Informer’s Letters and the Thimblerigger’s Cups need a revealed piece and hide it, the Missing Courier’s Dispatch needs a fallen runner's word, the Coal-Hole Cover a trap that has just killed. The False-Bottomed Valise does not: the Volume and an unmoved partner can trade back and forth, n times in one turn, changing nothing. That is harmless for a person (each use is a press), but a player program that loops "use an action while one is worth it" could spend 2^20 of them, and the bot's fight loop (`tools/playbot/sim.js:62`) counts each action against its 400 plies. So the AI and the bot use each trade source at most once a turn. That is a policy of the programs, not a rule: a person may trade as often as the uses allow.
 
 ---
 
@@ -161,14 +161,14 @@ One constant serves relics, provisions and abilities. The fade counts **held** c
 ### 4.2 Relics
 - **`relicPool`** (run.js:220-223) drops the not-held filter. It still keeps out the start rarity, keeps provisions out of reward pools, and keeps `relicOpen` (floorMin, party, nerve).
 - **Weight within the chosen rarity:** `w(id) = base(id) x 0.8^held(id) x (addsNothing ? 0 : 1)`, with `base(id) = affinity` on an affinity card and 1 otherwise, drawn by `pickWeighted` (today a card without affinity draws uniformly, run.js:1316; 1 for every item is the same draw). `held` counts the party doctrine as one copy.
-- **The fade also reaches the rarity (the review's fix).** Weighting inside a rarity alone does nothing to a rarity that holds one item: the legendary pool is Shell Game alone until pass 7, and the rare rotation often leaves one fresh rare. So the rarity roll is weighted too: `odds[r] x share(r)`, where `share(r) = Σ w / Σ base` over that rarity's open pool (before the rare rotation filters it). Then each item's chance is about `odds x base / Σ base x 0.8^held`: every copy held cuts that item's own chance by a fifth, in a pool of one or of fourteen, and the mass it gives up goes to the other rarities. With nothing held every share is 1, and the odds are exactly today's.
-- **A rarity asked for** (an event's common, the trader's slots, pity's forced rare) draws inside that rarity by `w` only. **The master's third card** asks for a legendary (run.js:1384): it keeps the legendary with chance `share('legendary')`, else falls to rare, so a held Shell Game is offered there 80% as often a copy, not every time.
-- **`LEGEND_TAKEN`** (x0.5 once a legendary is held) now applies to legendaries other than the ones you hold: `w(id) x= 0.5` when you hold a different legendary. A legendary you hold is governed by the fade alone. Without this, a second Shell Game would come at 0.5 x 0.8 = 40% of its first chance, which is the "a lot" the owner ruled out.
+- **The fade also reaches the rarity (the review's fix).** Weighting inside a rarity alone does nothing to a rarity that holds one item: the legendary pool is the Thimblerigger’s Cups alone until pass 7, and the rare rotation often leaves one fresh rare. So the rarity roll is weighted too: `odds[r] x share(r)`, where `share(r) = Σ w / Σ base` over that rarity's open pool (before the rare rotation filters it). Then each item's chance is about `odds x base / Σ base x 0.8^held`: every copy held cuts that item's own chance by a fifth, in a pool of one or of fourteen, and the mass it gives up goes to the other rarities. With nothing held every share is 1, and the odds are exactly today's.
+- **A rarity asked for** (an event's common, the trader's slots, pity's forced rare) draws inside that rarity by `w` only. **The master's third card** asks for a legendary (run.js:1384): it keeps the legendary with chance `share('legendary')`, else falls to rare, so a held Thimblerigger’s Cups is offered there 80% as often a copy, not every time.
+- **`LEGEND_TAKEN`** (x0.5 once a legendary is held) now applies to legendaries other than the ones you hold: `w(id) x= 0.5` when you hold a different legendary. A legendary you hold is governed by the fade alone. Without this, a second Thimblerigger’s Cups would come at 0.5 x 0.8 = 40% of its first chance, which is the "a lot" the owner ruled out.
 - **Unchanged:** the rarity odds with nothing held, rare pity and `LEGEND_PITY_FLOOR`.
 - **Rares** keep their rotation (`raresOffered`). It is a cadence over offers, not a limit on holding.
 - **Legendaries** rotate the same way instead of being dealt once a descent (question 8). The reset clears a second list (`legendsRound`), so the Floor III pity still means "none offered yet this descent". At most one legendary a screen, and the halving once one is held, both stay.
 - **The trader** keeps its `not` list, so one relic never takes two cards on one screen. Finds draw as `relicDraw` does.
-- **Events** drop their "not held" gates and give another copy: A Second Face (content.js:989), the Leaf (1033) and the Hand Mirror (1046). The Annotated Catalogue event (996-999) gives another copy, and its old "turn a 3 into a 6" branch becomes its second choice.
+- **Events** drop their "not held" gates and give another copy: The Spare Plaster Mask (content.js:989), the Leaf (1033) and the Hand Mirror (1046). The Annotated Catalogue event (996-999) gives another copy, and its old "turn a 3 into a 6" branch becomes its second choice.
 - **The provisions shelf** (run.js:1544-1556) drops the held filter. It draws its two provisions by weight, without replacement, so it never shows one provision twice. The Witch Bottle follows section 8.2.
 
 ### 4.3 Abilities
@@ -197,9 +197,9 @@ twin_glass: { name: 'The Twin Glass', icon: 'r_twinglass', rarity: 'rare', price
 ```
 - **Factor.** `F = 2^G`, where G is the number of Glasses held: one gives x2, two give x4, three give x8. Each doubling doubles again.
 - **It never counts itself or another Glass.** If it did, two Glasses would double each other again with no fixed value. With this rule, k Glasses give exactly 2^k.
-- **It doubles everything else in `run.relics`:** the start relic (A Borrowed Face x2 gives two free disguises), provisions (Stipend x2 gives +24 a win), Standing Orders and the Copying Press (question 1).
+- **It doubles everything else in `run.relics`:** the start relic (The Plaster Mask x2 gives two free disguises), provisions (the Quarterly Draft x2 gives +24 a win), Standing Orders and the Copying Press (question 1).
 - **It does not double the party doctrine**, because a doctrine is not a relic (question 4).
-- **It doubles a relic's cost where the cost is part of the relic's rule.** The one such relic today is the Leaf: under one Glass it shows two of your pieces as it reveals one horror. A price per use is not part of the count and is never doubled: the Lantern's 2 sanity a paid draw-back, Last Dispatch's and Turned Eye's 2 sanity a sight. The Glass's `howto` says so in one sentence: "It doubles what a relic asks of you as well as what it gives: the Leaf shows two of your pieces." 
+- **It doubles a relic's cost where the cost is part of the relic's rule.** The one such relic today is the Leaf: under one Glass it shows two of your pieces as it reveals one horror. A price per use is not part of the count and is never doubled: the Lantern's 2 sanity a paid draw-back, the Missing Courier’s Dispatch’s and the Masonry Lens’ 2 sanity a sight. The Glass's `howto` says so in one sentence: "It doubles what a relic asks of you as well as what it gives: the Leaf shows two of your pieces." 
 - **The Witch Bottle** is doubled as charges (section 8.2). If the owner keeps the bottle at once a descent, the bottle is the one relic the Glass leaves alone, and the Glass's card says so.
 - **Rarity** is rare, with no floorMin, in the rare rotation. Price 140, since it does nothing alone.
 - **The horrors.** It is a run relic, and the horrors have no run. `bossDoctrine` does not go through `relicEffects`, so a doctrine `twinGlass: 1` would do nothing. None is planned.
@@ -262,11 +262,11 @@ These shared rules fix the places where the item specifications disagreed with e
 
 ### 7.1 Ties: one score, the strongest claim
 ```
-T(side, piece) = max( copies(m,'tiesWin'),                       Flanders Medal, a master's tiesWin
+T(side, piece) = max( copies(m,'tiesWin'),                       the Cannon-Bronze Star, a master's tiesWin
                       captain  && copies(m,'captainTies'),  warlord && copies(m,'warlordTies'),
                       quirkN(piece,'steady'),
                       max over Rallying neighbours f of quirkN(f,'rally'),
-                      formation ? 1 : 0,  pack-and-beside ? 1 : 0,  Pincer anvil ? 1 : 0 )
+                      formation ? 1 : 0,  pack-and-beside ? 1 : 0,  the Netmender’s Pincers anvil ? 1 : 0 )
 The higher T wins the tie. Equal T (0 against 0 too) trades. The winner is named by the source that gave the max.
 ```
 - At one copy every claim is 0 or 1, so results are exactly today's.
@@ -275,22 +275,22 @@ The higher T wins the tie. Equal T (0 against 0 too) trades. The winner is named
 
 The tie stage runs after the Ironclad stage (7.3), so a margin tie is settled by the same score. Martyr and Grudge revenge are not ties: they run after it.
 
-### 7.2 Clearing a trap: one level against Lit Corners and barbs
+### 7.2 Clearing a trap: one level against St. Wren’s Candle Stubs and barbs
 - **Clearing level:** `L = (attacker is a 3 ? 1 : 0) + N(sense)`.
-- **Lit Corners at 1 or more** removes the 3's natural 1.
-- **Lit Corners at 2 or more** sets L to 0: nothing clears.
+- **St. Wren’s Candle Stubs at 1 or more** removes the 3's natural 1.
+- **St. Wren’s Candle Stubs at 2 or more** sets L to 0: nothing clears.
 - `L >= 1` clears the trap.
 - **Barbs:** `b = N(barbed)` on the trap at fight start. Only Forgery-sense copies past the first blunt a barb: `X = max(0, N(sense) - 1)`. The barbs that bite are `e = b - X`:
   - `e <= 0`: cleared, and the clearer lives;
   - `e = 1`: both fall (today's Barbed);
   - `e >= 2`: the clearer falls, the trap stands, and b drops by one.
 - **Why X and not `L - 1` (the review's fix).** A 3 can hold Forgery-sense: a 2 or a 1 with it promoted to a 3 keeps it (`keepAbilities`, every mover ability runs on every mover). Today such a 3 falls with a Barbed trap like any clearer (engine.js:1023). With `L - 1` its natural 1 plus sense would give 1 and blunt the barb at one copy, breaking the invariant. With X it falls, as today, and only a second copy of sense (taught twice, or the Copying Press) blunts a barb, as the Forgery-sense x2 card says.
-- **A barb that holds is a trap destroying its attacker.** It fires Tripwire and Warden, readies Covered Pit, and is re-hidden by Lit Corners x3, as any trap kill is. A barb is spent when it holds, even if the clearer draws back.
+- **A barb that holds is a trap destroying its attacker.** It fires the Gamekeeper’s Tripwire and Warden, readies the Coal-Hole Cover, and is re-hidden by St. Wren’s Candle Stubs x3, as any trap kill is. A barb is spent when it holds, even if the clearer draws back.
 
 ### 7.3 Strikes, Ironclad and revenge: levels
 - **Ironclad level** `I = N(iron)`.
   - **Margin.** A piece must outrank an Ironclad piece by I to destroy it. Outranking it by 1 to I-1 is a tie, settled by 7.1. This holds whether it attacks or defends.
-  - **Special strikes.** A 1's strike (the base exception and Dynamite at any count) has level 1. A Giant-killer's strike has level `S = N(slayer)`. Ironclad holds against a strike if `I >= level`. A Giant-killer's win over an equal rank is a strike too (without it the two would tie); held off, the two tie (review fixes, 2 Dec 2026).
+  - **Special strikes.** A 1's strike (the base exception and the Quarrymen’s Dynamite at any count) has level 1. A Giant-killer's strike has level `S = N(slayer)`. Ironclad holds against a strike if `I >= level`. A Giant-killer's win over an equal rank is a strike too (without it the two would tie); held off, the two tie (review fixes, 2 Dec 2026).
 - **Revenge.** Revenge level `G = N(grudge) + (martyr ? 1 : 0)`. The killer's resistance is `R = N(iron) + (a 7 under engineFive ? 1 : 0)`. The killer falls too if `G > R`.
 - **One copy is exactly today:** I=1 holds against a 1's strike, a Giant-killer x1 and Grudge x1, and it is plain rank order otherwise.
 
@@ -298,7 +298,7 @@ The tie stage runs after the Ironclad stage (7.3), so a margin tie is settled by
 For a losing attack, the rescue rules are asked in this order:
 1. The free relic draw-backs: Planchette and Catalogue, for a loss, and for a trade at x2 or more; Steel.
 2. The piece's own counted draw-backs: a seer's, a 3's `sapperWithdraw`, Wary's N.
-3. The side's shared pools: the Watchman's `anyWithdraw`; Professional Army's `armyWithdraw` (planned).
+3. The side's shared pools: the Watchman's `anyWithdraw`; the Regulars’ Manual’s `armyWithdraw` (planned).
 4. The Bull's-eye Lantern: its n free uses first, then 2 sanity each.
 
 `rules.js:40` asks `drawsBack(s, p, ctx.result)` with the real result, so a Catalogue x2 keeps a 3's own draw-back for good. Every draw-back still reveals both pieces, so a probe always pays in information.
@@ -307,28 +307,28 @@ For a losing attack, the rescue rules are asked in this order:
 These all call `fx.hide`, the same forgetting as Shade (ROGUELIKE.md 3.6):
 - Shade x1 and x2;
 - Shade's draw-back re-hides;
-- Lit Corners x3;
+- St. Wren’s Candle Stubs x3;
 - the Catalogue x3 and Planchette x3;
-- the trades (Counterintelligence, Covered Pit, Shell Game, Elastic Defense, the sleight).
+- the trades (the Informer’s Letters, the Coal-Hole Cover, the Thimblerigger’s Cups, the False-Bottomed Valise, the sleight).
 
 A piece with Marked x3 is refused by every one of them.
 
 ### 7.6 Reach: one shape, larger source wins
-- **The comparison relics** (Final Transmission, Tripwire, Captured Orders) and the pass 8 abilities Signaller and Warden all use `hiddenWithin(s, owner, r, c, radius, not)`. It lists the pieces hidden from the holder within Manhattan distance `radius`. At radius 1 it is today's `hiddenBeside`. A relic and an ability that fire on the same event fire once, with the larger radius.
-- **Line reach** (the Prodding Rod, the Pincer anvil, Chalk in the Pocket, Soft Shoes, Light-footed) walks a straight line and stops at the board edge, a lake or shelving square, or a piece.
+- **The comparison relics** (the Last Telegram, the Gamekeeper’s Tripwire, Captured Orders) and the pass 8 abilities Signaller and Warden all use `hiddenWithin(s, owner, r, c, radius, not)`. It lists the pieces hidden from the holder within Manhattan distance `radius`. At radius 1 it is today's `hiddenBeside`. A relic and an ability that fire on the same event fire once, with the larger radius.
+- **Line reach** (the Prodding Rod, the Netmender’s Pincers anvil, the Pedlar’s Barrow, Soft Shoes, Light-footed) walks a straight line and stops at the board edge, a lake or shelving square, or a piece.
 
 ### 7.7 The Eyes: one count per Eye
-- Turned Eye and the Hand Mirror's turned Eyes share `memo.turnedEye.seen {'r,c': k}`. Each Eye sees up to `S = copies(turnedEye) + max(0, copies(mirror) - 1)` hidden pieces a fight, 2 sanity a sight. `openEyes` and the rule read the same S.
+- The Masonry Lens and the Hand Mirror's turned Eyes share `memo.turnedEye.seen {'r,c': k}`. Each Eye sees up to `S = copies(turnedEye) + max(0, copies(mirror) - 1)` hidden pieces a fight, 2 sanity a sight. `openEyes` and the rule read the same S.
 - On either side, Eyes never see the pieces of a side holding a Mirror, whoever turned them.
-- The Eyes stand off every back row. The one exception is a Volume that Elastic Defense moved forward (8.1).
+- The Eyes stand off every back row. The one exception is a Volume that False-Bottomed Valise moved forward (8.1).
 
 ### 7.8 Extra moves
-- `MAX_MOVES_A_TURN = 3` becomes `maxMoves(s, side) = 3 + min(max(0, copies(m,'chain') - 1), living pieces of the side)`. At one Chain of Command or none, that is 3, as today. The bound is not a limit in play: each link needs an unmoved piece (`lock: { not: movedThisTurn }`), so a turn can never hold more links than the side has pieces. Without it, Chain of Command under two Glasses would make `maxMoves` 2^20 and `fightBound` 60 x 2^20.
+- `MAX_MOVES_A_TURN = 3` becomes `maxMoves(s, side) = 3 + min(max(0, copies(m,'chain') - 1), living pieces of the side)`. At one Signaller’s Flags or none, that is 3, as today. The bound is not a limit in play: each link needs an unmoved piece (`lock: { not: movedThisTurn }`), so a turn can never hold more links than the side has pieces. Without it, the Signaller’s Flags under two Glasses would make `maxMoves` 2^20 and `fightBound` 60 x 2^20.
 - `armRefusal` reads it.
-- **An extra that counts itself down** (`extra.counted`, Vengeance's chain) skips the ceiling, pending the owner's word (question 7). Each counted chain is never refilled within a turn, and its length is stored as `min(n, chainBound)` (3.4): an avenger x2^20 under the Glass is an avenger that may move up to 64 + their pieces times, which is every square and every attack the board holds.
-- **Standing down (the review's fix).** Today an armed extra move is compulsory: the turn does not pass until it is made or no legal move is left (engine.js:1218-1221). At one copy that is one forced move. A chain of n would be n forced moves: an avenger made to walk back and forth up to 64 times, or forced into a trap because its only legal move is an attack. So a new free action, **Stand down** (`id: 'standDown'`, key `X` on the fight screen, where nothing else holds it (the stair's `X` is another screen), public), ends the armed extra move and passes the turn. It is offered only for an armed extra granted by a stacked count (a Vengeance chain from its second extra on, Chain of Command at x2 or more, Fleet's extra runs, Breakthrough at x2 or more), so one copy plays as today. The AI and the bot stand down when no move under the lock scores above standing still (the bot: above the search's value of passing).
+- **An extra that counts itself down** (`extra.counted`, the Fallen Officer’s Sword’s chain) skips the ceiling, pending the owner's word (question 7). Each counted chain is never refilled within a turn, and its length is stored as `min(n, chainBound)` (3.4): an avenger x2^20 under the Glass is an avenger that may move up to 64 + their pieces times, which is every square and every attack the board holds.
+- **Standing down (the review's fix).** Today an armed extra move is compulsory: the turn does not pass until it is made or no legal move is left (engine.js:1218-1221). At one copy that is one forced move. A chain of n would be n forced moves: an avenger made to walk back and forth up to 64 times, or forced into a trap because its only legal move is an attack. So a new free action, **Stand down** (`id: 'standDown'`, key `X` on the fight screen, where nothing else holds it (the stair's `X` is another screen), public), ends the armed extra move and passes the turn. It is offered only for an armed extra granted by a stacked count (the Fallen Officer’s Sword chain from its second extra on, the Signaller’s Flags at x2 or more, Fleet's extra runs, the Storming Ladder at x2 or more), so one copy plays as today. The AI and the bot stand down when no move under the lock scores above standing still (the bot: above the search's value of passing).
 - **Fleet's extra run is not counted.** It stays inside `maxMoves`, and it may be stood down (it is a "may").
-- `doubleMovers` returns `times`, and the AI's threat count (`twoSteps`, ai.js:222-229) reads it as the avenger's extra steps. All of it is public (the Vengeance memo, the relic count).
+- `doubleMovers` returns `times`, and the AI's threat count (`twoSteps`, ai.js:222-229) reads it as the avenger's extra steps. All of it is public (the Fallen Officer’s Sword memo, the relic count).
 
 ### 7.9 Barricades: one guard
 Engineer's Kit and Mason (both planned) share one target filter, `barricadeOk`. A barricade may be raised only if:
@@ -343,15 +343,15 @@ The owner kept "once a fight" and the 13-piece field cap on 1 December; on 2 Dec
 
 | Once a fight today | n copies | Why it is an exception |
 |---|---|---|
-| Counterintelligence, Covered Pit, Elastic Defense, Deep Reconnaissance (relics) | n a fight | A relic taken n times (2 December). |
+| The Informer’s Letters, the Coal-Hole Cover, the False-Bottomed Valise, the Pilot’s Sounding Lead (relics) | n a fight | A relic taken n times (2 December). |
 | Wary, Creeping (abilities) | N a fight | An ability taken N times. |
 | Fleet's extra run (new at x2) | N-1 a fight | As Wary. |
 | Shade's draw-back re-hide (new at x3) | N-2 a fight | As Wary. |
-| Forward! with Forced March | party 1 + n | Already an exception (Forced March adds one, 1 December). |
+| Forward! with the Hobnailed Boots | party 1 + n | Already an exception (the Hobnailed Boots adds one, 1 December). |
 
 **Not exceptions, and still once a fight at any count:** Sleight (the Burglars' doctrine), Raise (the Order's track, once each rite), Steel (Nerve), and the masters' doctrines. None of them is a relic or an ability, the doctrine is never doubled (question 4), and the Twin Glass does not reach them. The planned items keep their own counts per copy (8.4).
 
-**The 13-piece field cap is untouched.** No count changes how many pieces you field. Human Wave's two places beyond the 13 stay two at any count (copies widen which ranks they admit); Conscription and Recruiter stand up pieces that fell in this fight, so the side never has more pieces on the board than it fielded.
+**The 13-piece field cap is untouched.** No count changes how many pieces you field. The Lowell Mill Bell’s two places beyond the 13 stay two at any count (copies widen which ranks they admit); the Draft Wheel and Recruiter stand up pieces that fell in this fight, so the side never has more pieces on the board than it fielded.
 
 ### 7.11 The doublers' arithmetic, in one table
 G is the Twin Glasses held, P the Copying Presses held. A Glass counts every relic but a Glass; a Press counts every ability but a curse; the Glass counts the Press, so the Press's factor is squared for each Glass.
@@ -385,35 +385,35 @@ Columns:
 
 | Item | Kind / max | n copies | Printed at x2 | Guard |
 |---|---|---|---|---|
-| A Borrowed Face (`pallid_mask`, start) | custom, flag `maskDebt` | Free disguises F = n + A Second Face + doctrine + Two-faced/Decoy extras. Each disguise past F is paid by one other piece shown. Never in a draw; a second copy comes only from the Glass. | "A Borrowed Face x2: 2 free disguises a fight; each one more shows one of your other pieces." | `maskRoom` per rank stays (a truth rule). The `maskDebt` loop breaks when no payer is left. |
-| A Second Face (`many_faces`) | add | +n free disguises. | "A Second Face x2: 2 more free disguises a fight." | As above. The event gate is dropped. |
+| The Plaster Mask (`pallid_mask`, start) | custom, flag `maskDebt` | Free disguises F = n + The Spare Plaster Mask + doctrine + Two-faced/Decoy extras. Each disguise past F is paid by one other piece shown. Never in a draw; a second copy comes only from the Glass. | "The Plaster Mask x2: 2 free disguises a fight; each one more shows one of your other pieces." | `maskRoom` per rank stays (a truth rule). The `maskDebt` loop breaks when no payer is left. |
+| The Spare Plaster Mask (`many_faces`) | add | +n free disguises. | "The Spare Plaster Mask x2: 2 more free disguises a fight." | As above. The event gate is dropped. |
 | Bull's-eye Lantern (`lantern`) | custom | Every losing attack draws back. The first n each fight are free; each after that costs 2 sanity. A trade still trades. `paid: used >= copies`. | "Bull's-eye Lantern x2: every losing attack draws back; the first 2 each fight are free, each after costs 2 sanity." | Last in the draw-back order (7.4). Steel is not offered while it is held. The horrors have no sanity, so it is already free for them. |
-| Flanders Medal (`iron_resolve`) | custom | A tie claim of n in the score of 7.1. | "Flanders Medal x2: ties go to you, even against a horror that wins ties (Steady, a formation, a master's doctrine, one Medal)." | Ties always resolve. |
-| Dynamite (`silver_dagger`) | custom, max 5 | An attacking 1 destroys the 7 (as now) and movers of rank `>= 7 - n`, down to 2. Its strike is level 1 against Ironclad. | "Dynamite x2: your 1 that strikes first destroys the 7, a 6 or a 5." | Never when the 1 defends. The Walking Engine and traps are unchanged. |
-| Chalk in the Pocket (`dynamite`) | custom, max 7 | Traps step up to n squares in a line through empty squares, as often as they like, and never attack. | "Chalk in the Pocket x2: your traps may step up to 2 squares in a line, as often as you like. They never attack." | Deduce `moveMay`. `moverCount` ignores traps, so walking traps cannot stall. |
-| Lit Corners (`elder_sign`) | custom, max 3 | Ladder: 1: your traps hold 3s. 2: also Forgery-sense (nothing clears). 3: a trap that destroys an attacker goes face down again. | "Lit Corners x2: your traps hold 3s and Forgery-sense pieces: nothing clears them." | The mover end-check and the turn limit end a fight against a sealed Volume. |
+| The Cannon-Bronze Star (`iron_resolve`) | custom | A tie claim of n in the score of 7.1. | "The Cannon-Bronze Star x2: ties go to you, even against a horror that wins ties (Steady, a formation, a master's doctrine, one Medal)." | Ties always resolve. |
+| The Quarrymen’s Dynamite (`silver_dagger`) | custom, max 5 | An attacking 1 destroys the 7 (as now) and movers of rank `>= 7 - n`, down to 2. Its strike is level 1 against Ironclad. | "The Quarrymen’s Dynamite x2: your 1 that strikes first destroys the 7, a 6 or a 5." | Never when the 1 defends. The Walking Engine and traps are unchanged. |
+| The Pedlar’s Barrow (`dynamite`) | custom, max 7 | Traps step up to n squares in a line through empty squares, as often as they like, and never attack. | "The Pedlar’s Barrow x2: your traps may step up to 2 squares in a line, as often as you like. They never attack." | Deduce `moveMay`. `moverCount` ignores traps, so walking traps cannot stall. |
+| St. Wren’s Candle Stubs (`elder_sign`) | custom, max 3 | Ladder: 1: your traps hold 3s. 2: also Forgery-sense (nothing clears). 3: a trap that destroys an attacker goes face down again. | "St. Wren’s Candle Stubs x2: your traps hold 3s and Forgery-sense pieces: nothing clears them." | The mover end-check and the turn limit end a fight against a sealed Volume. |
 | Annotated Catalogue (`grimoire`) | custom, max 3 | Ladder: 1: 3s draw back from a loss. 2: also from a trade. 3: the 3 that draws back goes face down. | "Annotated Catalogue x2: your 3s draw back from every attack that would lose or trade." | A draw-back ends the turn. |
 | Planchette (`telescope`) | custom, max 3 | The same ladder for seers. | "Planchette x2: your seers draw back from every attack that would lose or trade." | As the Catalogue. |
 | Hand Mirror (`psalm`) | custom | 1: Eyes cannot see your pieces. 2 or more: you may also turn them (switch E, off by default against the grief masters); S sights an Eye (7.7), 2 sanity each. | "Hand Mirror x2: Eyes cannot see your pieces, and you may turn them: each Eye shows one hidden horror beside it a fight, for 2 sanity a sight." | Per-Eye counts. Never a back row. |
 | Leaf of the Forty-first Volume (`torn_page`) | custom | Seeing horrors costs no sanity. n of your pieces start exposed: the first exactly as today (any hidden, undisguised, unmarked piece, your Volume included, rules.js:171), the other n-1 never your Volume. n-1 hidden horrors start revealed (never their back row; at least two of theirs always stay hidden). | "Leaf x2: seeing horrors costs no sanity; 2 of your pieces and 1 horror start each fight exposed." | Both loops stop when no candidate is left. Skipping the back row and keeping two hidden stops the Volume being found by elimination. |
-| Final Transmission (`transmission`) | custom, max 14 | When your 2 falls to a ranked horror, compare every hidden horror within radius n of the killer (one firing, counts only). | "Final Transmission x2: when your 2 falls to a horror, you learn which hidden horrors within 2 squares of its killer outrank the killer." | `lineAbove` never names a kind. Information only. |
-| Tripwire (`tripwire`) | custom, max 14 | When your trap kills, compare every hidden horror within radius n of the attacker's square against rank 4. | "Tripwire x2: when your trap destroys an attacker, you learn which hidden horrors within 2 squares of the square it attacked from are rank 4 or higher." | The line stays at 4 (ROGUELIKE.md 10 q.10). |
-| Captured Orders (`captured_orders`) | custom, max 14 | When your attack destroys a horror, compare every hidden horror within radius n of the square it fell on. | "Captured Orders x2: when your attack destroys a horror, you learn which hidden horrors within 2 squares of it outrank it." | As Final Transmission. |
+| The Last Telegram (`transmission`) | custom, max 14 | When your 2 falls to a ranked horror, compare every hidden horror within radius n of the killer (one firing, counts only). | "The Last Telegram x2: when your 2 falls to a horror, you learn which hidden horrors within 2 squares of its killer outrank the killer." | `lineAbove` never names a kind. Information only. |
+| The Gamekeeper’s Tripwire (`tripwire`) | custom, max 14 | When your trap kills, compare every hidden horror within radius n of the attacker's square against rank 4. | "The Gamekeeper’s Tripwire x2: when your trap destroys an attacker, you learn which hidden horrors within 2 squares of the square it attacked from are rank 4 or higher." | The line stays at 4 (ROGUELIKE.md 10 q.10). |
+| Captured Orders (`captured_orders`) | custom, max 14 | When your attack destroys a horror, compare every hidden horror within radius n of the square it fell on. | "Captured Orders x2: when your attack destroys a horror, you learn which hidden horrors within 2 squares of it outrank it." | As the Last Telegram. |
 | Prodding Rod (`prodding_rod`) | custom, max 7 | Prod the first piece met in a line within n squares, if it is a hidden horror. Any piece ends the line. The price per prod is unchanged. | "Prodding Rod x2: instead of moving, your 3 prods the first hidden horror up to 2 squares away in a straight line. A trap is revealed; anything else is marked "not a trap". Each prod costs your turn and reveals your 3." | Offered only when there are targets. Each prod costs the turn. |
 | Soft Shoes (`soft_shoes`) | custom, max 6 | Your 1s step up to 1+n squares in a line. | "Soft Shoes x2: your 1s may move up to three squares in a straight line. A move of up to three squares then marks "a runner or a 1"." | `farTypes` reads it, so long moves prove less. Bounded by the board edge. |
-| Pincer (`pincer`) | custom, max 6 | The anvil is the first piece met within n squares beyond the defender, along the line of attack, if it is a friend. | "Pincer x2: your attacker wins a tie when another of your pieces stands up to 2 squares beyond the horror, in the line of the attack, with nothing between." | Reads positions only. `pincerAnvil` uses the same walk. |
-| Forced March (`forced_march`) | add + custom | Forward! = party 1 + n a fight. The same-piece double move is on from copy 1. The bonus uses are the last n: `bonus = march && usesBefore <= n`. | "Forced March x2: two more Forward! a fight (three in all), and one piece may make both moves if its first is not an attack." | At most one Forward! a turn. Each use is spent. |
-| Conscription (`conscription`) | custom | Every third fall owes n risings. A fall event raises up to min(owed, fallen 1s and 2s, free back-row squares), lowest first. | "Conscription x2: every third piece of yours that falls, your two lowest fallen 1s or 2s stand up again, face up, on your back row." | `fx.enter` fires no `killed`, so a rising cannot start another. Never the Volume or a trap. |
-| Vengeance (`vengeance`) | custom | One avenger moves 1+n times on your next turn (a chain of n armed moves). | "Vengeance x2: when your 5, 6 or 7 falls, on your next turn one piece that stood beside it may move three times." | The chain counts down. It needs the counted exemption (question 7); without it, the card says "up to three moves in all". |
-| False Colors (`false_colors`) | custom | Traps dress free (as now). Up to n traps may wear the Lullaby's face while the real one is hidden. | "False Colors x2: your traps dress free, and up to two of them may wear your Lullaby's face." | `checkMaskContradictions` allows `banner - 1 + n` banner faces while the Lullaby is hidden, and `banner` once it is revealed. |
-| Counterintelligence (`counterintelligence`) | add | n uses a fight. | "Counterintelligence x2: twice a fight, a revealed piece of yours and an unmoved hidden one within two squares go face down." | Each use is spent. |
-| Covered Pit (`covered_pit`) | add | n slips a fight. The memo holds a list of ready traps. | "Covered Pit x2: twice a fight, a trap that destroys an attacker may slip aside, unseen, on your next turn." | A slip needs a kill and spends a use. |
-| Elastic Defense (`elastic_defense`) | add | n uses. `volumeMoves` is refused at `max(1, n)`. | "Elastic Defense x2: twice a fight, your hidden Lullaby may trade places, unseen, with an unmoved piece within two squares." | The Volume never leaves its deployment rows. Cards say "never the back row" (Last Dispatch and Turned Eye may reach a Volume moved forward). |
-| Shell Game (`shell_game`) | custom, max 13 | Reach 1+n for partners and for the eligible set. | "Shell Game x2: a piece revealed without a fight may trade with an unmoved hidden piece within three squares." | `targets` and `eligible` read the same reach. |
-| Deep Reconnaissance (`deep_recon`) | add | n surveys a fight. A new survey replaces the side's older zones for the same row. | "Deep Reconnaissance x2: twice a fight, instead of moving, a 3 counts the traps in each of their two rows." | Each survey costs the turn. Replacing zones keeps Deduce fast. |
-| Scout Report (`scout_report`) | add | Picks = runners fielded x n, never more than the other side's hidden front-row pieces (at most 8), so the loop ends. | "Scout Report x2: pick two horrors in their front row for each runner you field." | Front row only, compared against rank 4. |
-| Last Dispatch (`last_dispatch`) | add | Each fallen runner sends n reveals, 2 sanity each. | "Last Dispatch x2: when your runner falls, reveal up to two hidden horrors within two squares of it, 2 sanity each." | Never the killer, never the back row. `dispatchWhy`'s sanity floor stays. |
-| Turned Eye (`turned_eye`) | add | Each Eye sees n hidden horrors before it closes, 2 sanity each. | "Turned Eye x2: each Eye shows two hidden horrors beside it before it closes, 2 sanity each." | The switch E stays. Sanity clamps at 0 and does not end the descent. |
+| The Netmender’s Pincers (`pincer`) | custom, max 6 | The anvil is the first piece met within n squares beyond the defender, along the line of attack, if it is a friend. | "The Netmender’s Pincers x2: your attacker wins a tie when another of your pieces stands up to 2 squares beyond the horror, in the line of the attack, with nothing between." | Reads positions only. `pincerAnvil` uses the same walk. |
+| The Hobnailed Boots (`forced_march`) | add + custom | Forward! = party 1 + n a fight. The same-piece double move is on from copy 1. The bonus uses are the last n: `bonus = march && usesBefore <= n`. | "The Hobnailed Boots x2: two more Forward! a fight (three in all), and one piece may make both moves if its first is not an attack." | At most one Forward! a turn. Each use is spent. |
+| The Draft Wheel (`conscription`) | custom | Every third fall owes n risings. A fall event raises up to min(owed, fallen 1s and 2s, free back-row squares), lowest first. | "The Draft Wheel x2: every third piece of yours that falls, your two lowest fallen 1s or 2s stand up again, face up, on your back row." | `fx.enter` fires no `killed`, so a rising cannot start another. Never the Volume or a trap. |
+| The Fallen Officer’s Sword (`vengeance`) | custom | One avenger moves 1+n times on your next turn (a chain of n armed moves). | "The Fallen Officer’s Sword x2: when your 5, 6 or 7 falls, on your next turn one piece that stood beside it may move three times." | The chain counts down. It needs the counted exemption (question 7); without it, the card says "up to three moves in all". |
+| The Wreckers’ False Light (`false_colors`) | custom | Traps dress free (as now). Up to n traps may wear the Lullaby's face while the real one is hidden. | "The Wreckers’ False Light x2: your traps dress free, and up to two of them may wear your Lullaby's face." | `checkMaskContradictions` allows `banner - 1 + n` banner faces while the Lullaby is hidden, and `banner` once it is revealed. |
+| The Informer’s Letters (`counterintelligence`) | add | n uses a fight. | "The Informer’s Letters x2: twice a fight, a revealed piece of yours and an unmoved hidden one within two squares go face down." | Each use is spent. |
+| The Coal-Hole Cover (`covered_pit`) | add | n slips a fight. The memo holds a list of ready traps. | "The Coal-Hole Cover x2: twice a fight, a trap that destroys an attacker may slip aside, unseen, on your next turn." | A slip needs a kill and spends a use. |
+| The False-Bottomed Valise (`elastic_defense`) | add | n uses. `volumeMoves` is refused at `max(1, n)`. | "The False-Bottomed Valise x2: twice a fight, your hidden Lullaby may trade places, unseen, with an unmoved piece within two squares." | The Volume never leaves its deployment rows. Cards say "never the back row" (the Missing Courier’s Dispatch and the Masonry Lens may reach a Volume moved forward). |
+| The Thimblerigger’s Cups (`shell_game`) | custom, max 13 | Reach 1+n for partners and for the eligible set. | "The Thimblerigger’s Cups x2: a piece revealed without a fight may trade with an unmoved hidden piece within three squares." | `targets` and `eligible` read the same reach. |
+| The Pilot’s Sounding Lead (`deep_recon`) | add | n surveys a fight. A new survey replaces the side's older zones for the same row. | "The Pilot’s Sounding Lead x2: twice a fight, instead of moving, a 3 counts the traps in each of their two rows." | Each survey costs the turn. Replacing zones keeps Deduce fast. |
+| The Runner’s Field Notes (`scout_report`) | add | Picks = runners fielded x n, never more than the other side's hidden front-row pieces (at most 8), so the loop ends. | "The Runner’s Field Notes x2: pick two horrors in their front row for each runner you field." | Front row only, compared against rank 4. |
+| The Missing Courier’s Dispatch (`last_dispatch`) | add | Each fallen runner sends n reveals, 2 sanity each. | "The Missing Courier’s Dispatch x2: when your runner falls, reveal up to two hidden horrors within two squares of it, 2 sanity each." | Never the killer, never the back row. `dispatchWhy`'s sanity floor stays. |
+| The Masonry Lens (`turned_eye`) | add | Each Eye sees n hidden horrors before it closes, 2 sanity each. | "The Masonry Lens x2: each Eye shows two hidden horrors beside it before it closes, 2 sanity each." | The switch E stays. Sanity clamps at 0 and does not end the descent. |
 | The Spare Spool (`spare_spool`, the Watch, uncommon; the standard rule `wireSegments`) | add | n segments a fight, after the first wire; each between another pair of aligned traps, each standing and breaking alone. | "The Spare Spool x2: 2 more segments of wire each fight, each between another pair of aligned traps." | Offered while its rule is on (every descent, unless named off). Each segment's own pair, never a pair already wired. |
 | The Twin Glass (`twin_glass`, new, rare) | mult | Every other relic counts 2^G times. | "The Twin Glass x2: every other relic you carry counts as 4." | Never counts a Glass. Saturates at MANY. |
 | The Copying Press (`copying_press`, new, rare) | mult | Every ability counts 2^n times; never a curse. | "The Copying Press x2: each ability on your pieces counts as 4." | Saturates at MANY. |
@@ -422,9 +422,9 @@ Columns:
 
 | Item | Kind / max | n copies | Printed at x2 | Guard |
 |---|---|---|---|---|
-| Library Stipend (`funds`) | add | +12n silver after a won fight. | "Library Stipend x2: +24 silver after every fight you win." | Paid on a win only. |
+| The Library’s Quarterly Draft (`funds`) | add | +12n silver after a won fight. | "The Library’s Quarterly Draft x2: +24 silver after every fight you win." | Paid on a win only. |
 | Laudanum (`laudanum`) | add | +3n sanity after a won fight, clamped at the maximum. | "Laudanum x2: recover 6 sanity after every fight you win." | Clamp at `maxSanity`. |
-| Ratcatcher's Bounty (`athame`) | add | Ambushes pay 10n more. | "Ratcatcher's Bounty x2: ambushes pay 20 more silver." | The ambush test (the player's own odds) is unchanged. |
+| The Ratcatcher’s Tally Stick (`athame`) | add | Ambushes pay 10n more. | "The Ratcatcher’s Tally Stick x2: ambushes pay 20 more silver." | The ambush test (the player's own odds) is unchanged. |
 | Smelling Salts (`smelling_salts`) | add, max 4 | A sighting costs `max(0, base + depthBonus - n)`. Priced reveals are never touched. | "Smelling Salts x2: seeing a horror costs 2 less sanity." | Floored at 0. The card's "against" line reads "the Leaf, or enough Salts". |
 | Witch Bottle (`witch_bottle`) | custom | Recommended (question 6): n bottles let n lost fights not end the descent; each such loss breaks one. Under the Glass, a bottle cracks F-1 times before it breaks (`run.bottleWear`). The shelf price is `110 x 1.5^bought`, rounded to 5 (110, 165, 250, 370...), floorMin 3. | "Witch Bottle x2: two lost fights do not end the descent; each breaks a bottle." | Splice one copy, never filter. Charges are finite and spent only by a loss, the beating node stays, and a loss pays no silver. Fallback if the owner keeps once a descent: the bottle neither stacks nor is doubled, and its card and the Glass's say so. |
 
@@ -434,7 +434,7 @@ Columns:
 |---|---|---|---|---|
 | Steady | custom | Tie claim N (7.1). | "Steady x2: wins tied fights, even against a piece that wins ties itself once." | Ties always resolve. |
 | Rallying | custom | Each friend beside it has a tie claim of N. The highest neighbour counts; neighbours do not add. | "Rallying x2: your pieces beside it win tied fights, even against a piece that wins ties itself once." | As Steady. |
-| Forgery-sense | custom | Clearing level adds N (7.2). | "Forgery-sense x2: clears traps, as a 3 does, and one barb of a Barbed trap does not catch it." | Lit Corners x2 stops it. |
+| Forgery-sense | custom | Clearing level adds N (7.2). | "Forgery-sense x2: clears traps, as a 3 does, and one barb of a Barbed trap does not catch it." | St. Wren’s Candle Stubs x2 stops it. |
 | Barbed (traps) | add | N barbs, `e = b - X` (7.2). | "Barbed x2: the first piece that clears it falls and it stands; the second clears it and falls with it." | Barbs are visible only on a revealed trap. The movers check and the turn limit end a ringed Volume. |
 | Light-footed | custom, max N=6 | Reach `max(1 + N, stepReach)`. Never offered to a Fleet piece. | "Light-footed x2: can move up to three squares in a line. The horrors take it for a runner." | Bounded by the board. |
 | Fleet | custom | Runs as a runner. N-1 times a fight, after a run of 2 or more squares that does not attack, it may run again at once. | "Fleet x2: runs as a runner does; once a fight, after a run that does not attack, it may run again at once." | No re-arm from the second run. Inside `maxMoves`. The memo is written on use only, so it cannot leak which piece holds it. |
@@ -444,7 +444,7 @@ Columns:
 | Ironclad | custom | Margin I, strike level, resistance (7.3). | "Ironclad x2: only a piece two ranks higher can destroy it; one rank higher ties it. Not a 1 striking first, a Giant-killer, or a piece that takes its killer with it." | Traps still destroy it. The movers check and the turn limit end the fight. |
 | Two-faced | add | Its own free face, plus N-1 free disguises for the side (`freeMasks`). | "Two-faced x2: starts every fight disguised, free of your disguise count, and gives you one more free disguise." | `maskRoom` stays. Counted only for fielded, living pieces. Private (3.7). |
 | Creeping (traps) | add | N steps a fight, one square each. | "Creeping x2: twice a fight, it may move one square." | Not a mover. Deduce `moveMay` once Creeping has been seen. |
-| Shade | custom | 1: re-hidden after destroying a piece by attacking. 2: also after destroying an attacker. Each copy past 2: once a fight, re-hidden after one of its draw-backs. | "Shade x2: after it destroys a piece, attacking or attacked, it is hidden again: the horrors forget what it is." | Never after a Breakthrough step, never Marked x3. The memo is written on use. |
+| Shade | custom | 1: re-hidden after destroying a piece by attacking. 2: also after destroying an attacker. Each copy past 2: once a fight, re-hidden after one of its draw-backs. | "Shade x2: after it destroys a piece, attacking or attacked, it is hidden again: the horrors forget what it is." | Never after the Storming Ladder step, never Marked x3. The memo is written on use. |
 | Marked (curse) | custom, max 3, never doubled | 1: starts revealed. 2: its abilities are shown from the start. 3: nothing hides it again (7.5). | "Marked x2: the house knows its measure and its ways: it starts every fight revealed, abilities and all." | Cleanse removes one Mark. Shows only this piece. |
 
 ### 8.4 Planned items (built later, with these declarations)
@@ -452,15 +452,15 @@ Columns:
 | Item (pass) | Kind / max | n copies | Printed at x2 | Guard |
 |---|---|---|---|---|
 | Engineer's Kit (6) | add | n raises or clears a fight. | "Engineer's Kit x2: twice a fight, instead of moving, a 3 raises or clears a barricade beside it." | `barricadeOk` (7.9). |
-| Salt Circle (6) | add | The first n attackers of your Lullaby that are not 3s (with Lit Corners, any attackers) are destroyed. It is revealed after the first. A charge is spent even if the attacker draws back. | "Salt Circle x2: the first two horrors to attack your Lullaby are destroyed, unless one is a 3." | Public counter in `fightOpts`. The movers check and the turn limit. |
-| Walking Wards (6) | add | 3n steps for each trap. `staticSteps = 3n`; with Chalk in the Pocket, unlimited (computed, never stored). | "Walking Wards x2: each of your traps may step six times a fight." | Traps never attack and are not movers. |
-| Pinning Fire (7) | custom, max 4 | Ladder: 1: orthogonal pairs pin, and a side of 2 movers or fewer is spared. 2: diagonal pairs too, sparing 1 mover. 3: nobody is spared. 4: a pinned piece may not attack its pinners. | "Pinning Fire x2: diagonal pairs pin too, and only a side's last mover is spared." | Pass when pinned. Two passes in a row end the fight, scored as at the turn limit. |
-| Breakthrough (7) | add | 2n uses. One step per kill, never an attack. | "Breakthrough x2: four times a fight, a piece that destroys a horror by attacking may step on." | `noAttack`. Granted only if a step exists. |
-| Chain of Command (7) | add | 3n links; your turn has no move limit (the owner, 7 December 2026), so copies add links only; a horrors' side would keep `maxMoves = 3 + min(n - 1, living pieces)` (7.8). Its later links may be stood down. | "Chain of Command x2: six links a fight." | Each link needs a fresh kill and an unmoved piece. `noHidden`, `noVolume`. |
-| Human Wave (7, Standing Order) | custom, max 6 | The two places past the expedition's own field stay two. They admit ranks 1 to n+1, never a trap. | "Human Wave x2: two places beyond your usual line, open to your 1s, 2s and 3s." | Places stay two on that expedition's field (the Works 12, the Kennel 22, the Grand Army 15). The old officer cap is not a rule. |
-| Professional Army (7, Standing Order) | add | A pool of 3n draw-backs when you field 10 or fewer. | "Professional Army x2: field 10 or fewer, and six times a fight a losing attack draws back." | Spent once per rescue. Placed in the draw-back order (7.4). |
-| Signaller (8) | add, max 14 | Final Transmission for it, radius N (the larger radius if the relic is also held). | "Signaller x2: when it is destroyed, you learn for each hidden horror within two squares of its killer whether it outranks the killer." | Counts only. |
-| Warden (8, traps) | add, max 14 | Tripwire for it, radius N. | "Warden x2: when it destroys a horror that attacked it, you learn for each hidden horror within two squares of where it came from whether it is rank 4 or higher." | Counts only. |
+| Salt Circle (6) | add | The first n attackers of your Lullaby that are not 3s (with St. Wren’s Candle Stubs, any attackers) are destroyed. It is revealed after the first. A charge is spent even if the attacker draws back. | "Salt Circle x2: the first two horrors to attack your Lullaby are destroyed, unless one is a 3." | Public counter in `fightOpts`. The movers check and the turn limit. |
+| The Gull Row Wards (6) | add | 3n steps for each trap. `staticSteps = 3n`; with the Pedlar’s Barrow, unlimited (computed, never stored). | "The Gull Row Wards x2: each of your traps may step six times a fight." | Traps never attack and are not movers. |
+| The Gatling Crank (7) | custom, max 4 | Ladder: 1: orthogonal pairs pin, and a side of 2 movers or fewer is spared. 2: diagonal pairs too, sparing 1 mover. 3: nobody is spared. 4: a pinned piece may not attack its pinners. | "The Gatling Crank x2: diagonal pairs pin too, and only a side's last mover is spared." | Pass when pinned. Two passes in a row end the fight, scored as at the turn limit. |
+| The Storming Ladder (7) | add | 2n uses. One step per kill, never an attack. | "The Storming Ladder x2: four times a fight, a piece that destroys a horror by attacking may step on." | `noAttack`. Granted only if a step exists. |
+| The Signaller’s Flags (7) | add | 3n links; your turn has no move limit (the owner, 7 December 2026), so copies add links only; a horrors' side would keep `maxMoves = 3 + min(n - 1, living pieces)` (7.8). Its later links may be stood down. | "The Signaller’s Flags x2: six links a fight." | Each link needs a fresh kill and an unmoved piece. `noHidden`, `noVolume`. |
+| The Lowell Mill Bell (7, Standing Order) | custom, max 6 | The two places past the expedition's own field stay two. They admit ranks 1 to n+1, never a trap. | "The Lowell Mill Bell x2: two places beyond your usual line, open to your 1s, 2s and 3s." | Places stay two on that expedition's field (the Works 12, the Kennel 22, the Grand Army 15). The old officer cap is not a rule. |
+| The Regulars’ Manual (7, Standing Order) | add | A pool of 3n draw-backs when you field 10 or fewer. | "The Regulars’ Manual x2: field 10 or fewer, and six times a fight a losing attack draws back." | Spent once per rescue. Placed in the draw-back order (7.4). |
+| Signaller (8) | add, max 14 | The Last Telegram for it, radius N (the larger radius if the relic is also held). | "Signaller x2: when it is destroyed, you learn for each hidden horror within two squares of its killer whether it outranks the killer." | Counts only. |
+| Warden (8, traps) | add, max 14 | The Gamekeeper’s Tripwire for it, radius N. | "Warden x2: when it destroys a horror that attacked it, you learn for each hidden horror within two squares of where it came from whether it is rank 4 or higher." | Counts only. |
 | Decoy (8, traps) | add | As Two-faced. | "Decoy x2: starts every fight disguised as one of your movers, free of your count, and gives you one more free disguise." | As Two-faced. |
 | Recruiter (8) | add | N risings a fight. | "Recruiter x2: twice a fight, when it destroys a horror, your lowest fallen runner or seer stands up again, face up, on your back row." | A use is kept if nothing can rise. |
 | Cartographer (8) | add, max 2 | Counts the cleared trap's row and the N-1 rows behind it. | "Cartographer x2: when it clears a trap, you learn how many traps are left in that row and the row behind it." | Zones, never a name. Max 2 while setups are two rows deep. |
@@ -471,24 +471,24 @@ Columns:
 
 ## 9. Where the item specifications were changed
 
-1. **Ties.** The Steady and Rallying specifications summed every source; the Medal's took priority by count. One score now serves all three: the strongest single claim (7.1). Rallying neighbours do not add. This keeps every one-copy result (question 5).
-2. **The draw-back order** is stated once (7.4). The Lantern, Professional Army, Wary and the Catalogue specifications each placed themselves; they now agree.
+1. **Ties.** The Steady and Rallying specifications summed every source; the Star’s took priority by count. One score now serves all three: the strongest single claim (7.1). Rallying neighbours do not add. This keeps every one-copy result (question 5).
+2. **The draw-back order** is stated once (7.4). The Lantern, the Regulars’ Manual, Wary and the Catalogue specifications each placed themselves; they now agree.
 3. **Maxima corrected to the 8x8 board.**
    - Soft Shoes is 6, because a 1+n span reaches the board's 7-square line at n=6 (ARCH gave 7).
-   - Pincer is 6, because at most 6 squares lie beyond an adjacent defender (ARCH gave 7).
+   - The Netmender’s Pincers is 6, because at most 6 squares lie beyond an adjacent defender (ARCH gave 7).
    - Smelling Salts is 4 (the worst sighting costs 4).
    - Cartographer is 2 while setups are two rows deep.
-4. **A barb that holds counts as a trap kill** (7.2), so Tripwire, Warden, Covered Pit and Lit Corners x3 treat it alike. The item specifications did not say.
-5. **Strike levels** (7.3). Dynamite's strike stays level 1 at any count. It widens ranks, not its strength against Ironclad. Giant-killer's strike is level S. The Ironclad, Giant-killer, Grudge and Dynamite specifications now read one contest.
-6. **Lit Corners x2 against a 3 with Forgery-sense.** The clearing level is 0 whatever the piece's natural level (7.2). The Forgery-sense specification's "a 3 with sense counts 2" now applies only without Lit Corners.
-7. **The Eyes.** The Hand Mirror x2 and Turned Eye share one per-Eye count and one mirror check on the watched side (7.7).
-8. **One forgetting** (7.5). Marked x3 refuses the Catalogue's and Planchette's re-hides and Lit Corners x3 as well, which the Marked specification did not list.
+4. **A barb that holds counts as a trap kill** (7.2), so the Gamekeeper’s Tripwire, Warden, the Coal-Hole Cover and St. Wren’s Candle Stubs x3 treat it alike. The item specifications did not say.
+5. **Strike levels** (7.3). The Quarrymen’s Dynamite’s strike stays level 1 at any count. It widens ranks, not its strength against Ironclad. Giant-killer's strike is level S. The Ironclad, Giant-killer, Grudge and the Quarrymen’s Dynamite specifications now read one contest.
+6. **St. Wren’s Candle Stubs x2 against a 3 with Forgery-sense.** The clearing level is 0 whatever the piece's natural level (7.2). The Forgery-sense specification's "a 3 with sense counts 2" now applies only without St. Wren’s Candle Stubs.
+7. **The Eyes.** The Hand Mirror x2 and the Masonry Lens share one per-Eye count and one mirror check on the watched side (7.7).
+8. **One forgetting** (7.5). Marked x3 refuses the Catalogue's and Planchette's re-hides and St. Wren’s Candle Stubs x3 as well, which the Marked specification did not list.
 9. **Comparison reach.** The relic and the pass 8 ability fire once with the larger radius (7.6).
 10. **Barricades.** Engineer's Kit takes Mason's stronger guard (7.9), so both use one filter.
 11. **The Leaf's extra exposures skip your Volume.** The first exposure is drawn as today, so one copy is unchanged (the review withdrew the change at one copy and its question).
 12. **The Witch Bottle under the Glass** cracks before it breaks. If the owner keeps it at once a descent, the Glass leaves it alone.
 13. **Two-faced's extra free disguises stay private.** The specification said "the AI's chooseDeploy reads the same free count". That holds for the AI's own pieces. For the player's pieces, Deduce does not use the count, so nothing is misled (3.7).
-14. **Legendaries rotate** instead of once a descent (question 8). Without that, a second Shell Game could never be offered.
+14. **Legendaries rotate** instead of once a descent (question 8). Without that, a second Thimblerigger’s Cups could never be offered.
 
 ---
 
@@ -557,14 +557,14 @@ The screen stage is not done until it has screenshots of the relic bar with x2 a
    - Both tiers check legal play within a simulation budget and scale the runtime allowance by the number of steps performed (12.5 ms a step; 16 for the npm tier's everything fight, which since the action economy's pass 2 plays every flagged ability under its flag).
    - After every move it passes the never-misleading check: no fact or zone on either view is false.
 5. **One-copy equivalence.** A fixture of `outcome()` is taken before stage 1 and must equal the table after every stage. Every type pair against every subset of what `decide` reads is too large (11 x 11 types x 2^6 ability subsets a side x 2^7 mods a side is some 10^11), so the fixture is: every type pair with each single ability and each single mod on either side, every pair of them on the same side, and 200,000 seeded random combinations of the rest. It is a JSON file of results, about 3 MB, written once by `test/fixtures/mk-outcome.js`. The sets include a 3 with Forgery-sense against a Barbed trap (7.2) and an Ironclad piece attacking (7.3).
-6. **Saturation.** A run with 30 Glasses and 30 Presses round-trips through JSON with no `null` count, and no state array is longer than `fightBound`. With Chain of Command and Vengeance under two Glasses, `maxMoves` is at most 3 + the side's living pieces and a chain's stored length at most `chainBound`.
-7. **Standing down.** An armed extra from a stacked count (a Vengeance chain at x2, Fleet x2, Chain of Command x2) can be stood down and the turn passes; at one copy no Stand down is offered and an armed extra is compulsory as today. The AI and the bot stand down in a position where every move under the lock loses material.
+6. **Saturation.** A run with 30 Glasses and 30 Presses round-trips through JSON with no `null` count, and no state array is longer than `fightBound`. With the Signaller’s Flags and the Fallen Officer’s Sword under two Glasses, `maxMoves` is at most 3 + the side's living pieces and a chain's stored length at most `chainBound`.
+7. **Standing down.** An armed extra from a stacked count (the Fallen Officer’s Sword chain at x2, Fleet x2, the Signaller’s Flags x2) can be stood down and the turn passes; at one copy no Stand down is offered and an armed extra is compulsory as today. The AI and the bot stand down in a position where every move under the lock loses material.
 
 **`test/doublers.test.js`** (new) checks:
 - The Glass factors: x1 gives 2, x2 gives 4, and it never counts itself.
 - The Glass doubles the start relic, provisions, Standing Orders and the Press: Glass x1 with Press x1 gives abilityMult 4.
 - The Press factors: x1 gives 2 and x2 gives 4.
-- Marked and the doctrine are not doubled. The Burglars start with A Borrowed Face and A Second Face (`STARTS.burglars.relics`) and a doctrine `masks: 1`: today `masks` is 3; under one Glass it is 1 + (1 + 1) x 2 = 5. (The first draft said 3, forgetting A Second Face.)
+- Marked and the doctrine are not doubled. The Burglars start with the Plaster Mask and the Spare Plaster Mask (`STARTS.burglars.relics`) and a doctrine `masks: 1`: today `masks` is 3; under one Glass it is 1 + (1 + 1) x 2 = 5. (The first draft said 3, forgetting the Spare Plaster Mask.)
 - Every row of the table in 7.11, and `relicEffects` with 30 Glasses and 30 Presses gives `relicMult` and `abilityMult` equal to `MANY`, never `Infinity` or `NaN`.
 - A different Standing Order replaces every copy.
 - The FIRED lines, `rulesInForce` and the `relicCounts` order.
@@ -572,7 +572,7 @@ The screen stage is not done until it has screenshots of the relic bar with x2 a
 **Changes to existing suites:**
 - **draw:**
   - held relics are offered (Lantern x2's share is 0.64 ± 0.05 of an unheld uncommon's over 20,000 draws);
-  - a held Shell Game, alone in its rarity, is offered at 0.8 ± 0.05 of its unheld chance (the rarity share, 4.2), on the lane and on the master's third card;
+  - a held Thimblerigger’s Cups, alone in its rarity, is offered at 0.8 ± 0.05 of its unheld chance (the rarity share, 4.2), on the lane and on the master's third card;
   - `LEGEND_TAKEN` halves another legendary, not the one held;
   - with nothing held, the rarity odds are exactly today's;
   - legendaries rotate;
@@ -637,17 +637,17 @@ Each stage ends green on `npm test`, and is committed and pushed to the session 
    - `gainWhy`, `rollAbility`, Teach, Study, refit, `keepAbilities`, Cleanse and the Marked event.
    - The Witch Bottle as charges, if the owner agrees.
    - The draw, rewards and nocaps tests.
-3. **Uses and charges (3 h).** Counterintelligence, Covered Pit, Elastic Defense, Deep Reconnaissance, Scout Report, Last Dispatch, Turned Eye (per-Eye counts), the Lantern, A Borrowed Face and A Second Face, Forced March, False Colors, Conscription, and the four provisions. Their x2 tests on both sides.
+3. **Uses and charges (3 h).** The Informer’s Letters, the Coal-Hole Cover, the False-Bottomed Valise, the Pilot’s Sounding Lead, the Runner’s Field Notes, the Missing Courier’s Dispatch, the Masonry Lens (per-Eye counts), the Lantern, the Plaster Mask and the Spare Plaster Mask, the Hobnailed Boots, the Wreckers’ False Light, the Draft Wheel, and the four provisions. Their x2 tests on both sides.
 4. **Reach and ladders (4 h).**
-   - `hiddenWithin` and the three comparison relics; the Prodding Rod; Soft Shoes (span functions); the Pincer walk; Dynamite; Chalk in the Pocket with `moveMay`.
-   - Lit Corners, the Catalogue and the Planchette (`drawsBack` with the real result; the hide at 3); the Hand Mirror; the Leaf; Shell Game.
+   - `hiddenWithin` and the three comparison relics; the Prodding Rod; Soft Shoes (span functions); the Netmender’s Pincers walk; the Quarrymen’s Dynamite; the Pedlar’s Barrow with `moveMay`.
+   - St. Wren’s Candle Stubs, the Catalogue and the Planchette (`drawsBack` with the real result; the hide at 3); the Hand Mirror; the Leaf; the Thimblerigger’s Cups.
    - The never-misleading sweep for each.
 5. **Abilities and the contests (4 h).**
-   - `fightOpts` maps and the tie score (7.1), which includes the Medal.
+   - `fightOpts` maps and the tie score (7.1), which includes the Star.
    - Clearing and barbs (7.2); strikes, Ironclad and revenge (7.3).
    - Light-footed, Wary, Fleet, Two-faced (`freeMasks`), Creeping, Shade and Marked.
    - The `decide` speed test.
-6. **Extra moves (3 h; question 7's default unless the owner says otherwise).** `maxMoves` with its bound, `chainBound`, the counted exemption, the Vengeance chain, Stand down (the action, its button and key, the AI's and the bot's use of it), `doubleMovers.times` and the AI's reach. If the owner keeps three moves, Vengeance's card says "up to three moves in all", and Stand down is still built for Fleet's extra runs.
+6. **Extra moves (3 h; question 7's default unless the owner says otherwise).** `maxMoves` with its bound, `chainBound`, the counted exemption, the Fallen Officer’s Sword chain, Stand down (the action, its button and key, the AI's and the bot's use of it), `doubleMovers.times` and the AI's reach. If the owner keeps three moves, the Fallen Officer’s Sword’s card says "up to three moves in all", and Stand down is still built for Fleet's extra runs.
 7. **The doublers (3 h).**
    - The two records, the `fightStart` entries and FIRED text.
    - Port the icons with `node tools/port-wrenhaven.js ../wrenhaven`.
@@ -671,7 +671,7 @@ The planned pass 6 to 8 items are built later with the declarations in section 8
 - Saturation is a storage bound (`MANY`, `fightBound`, the board).
 - The tile and icon choices.
 - A barb that holds counts as a trap kill.
-- Dynamite's strike stays level 1.
+- The Quarrymen’s Dynamite’s strike stays level 1.
 - One forgetting, one reach and one barricade guard.
 - Reveal prices per use never fall with copies.
 - Host strength counts held copies and ignores the Press.
@@ -696,7 +696,7 @@ The questions, numbered as before:
 4. **The party doctrine is not doubled.** Default: not doubled.
 5. **Ties go to the strongest single claim**, not the sum of claims. Default: the strongest, which keeps every one-copy result.
 6. **The Witch Bottle becomes charges at a growing price** (110, 165, 250 silver), against his 1 December "once a descent". Default: charges. If not, it stays one a descent, neither stacked nor doubled.
-7. **Three moves a turn.** May an extra that counts itself down pass the limit? Vengeance x3 and above and Chain of Command want it. Default: yes. If not, Vengeance stops at x2. *Answered 7 December 2026: your turn has no limit of moves at all; the horrors' keeps it.*
+7. **Three moves a turn.** May an extra that counts itself down pass the limit? The Fallen Officer’s Sword x3 and above and the Signaller’s Flags want it. Default: yes. If not, the Fallen Officer’s Sword stops at x2. *Answered 7 December 2026: your turn has no limit of moves at all; the horrors' keeps it.*
 8. **Legendaries rotate** instead of once a descent. Default: yes.
 9. **A copy that would change nothing is not offered.** Default: yes.
 
@@ -711,25 +711,25 @@ The skeptic's pass, read against base6 (commit 1e211bd). Every claim below was c
 ### Checked and found sound
 - **Coverage.** Every record in `content.js` has a row: the 34 relics (one start, 14 common, 8 uncommon, 5 rare, 1 legendary, 5 provisions), the two doublers, and the 14 entries of `QUIRKS` (13 earnable and Marked). The planned items of passes 6 to 8 have declarations. Retired relics are paid back per copy by `sanitize`, as today.
 - **The horrors never cheat.** The horrors carry no abilities (`enemyArmy` gives none) and no run relics, so the Press and the Glass act on the player's side only; their "horrors' version" report lines are for safety. Opponent views keep `withdraws`, `moveOnce`, `withdrawFrom` and a hidden piece's quirks out (`viewFor`, engine.js:1540-1560), so Wary, Creeping and barb counts stay private until a fight reveals the piece. Every count the AI reads (`stepReach`, `farTypes`, `doubleMovers`, `dispatchRisk`, `abilityMult`) is in the public mods or memo.
-- **Termination.** Turns are bounded by `maxTurns`; moves in a horrors' turn by `maxMoves` and `chainBound`, and in yours by each source's own printed limits (twice a fight, once a turn, a counted chain), with no cap past them (the owner, 7 December 2026); rule firings by the once-an-event key and the depth guard (section 2's new sixth rule). Every charge is spent on use. A sealed Volume (Lit Corners x2, rings of Barbed traps, Ironclad at MANY) ends at the movers check or the turn limit, scored by the share of strength.
+- **Termination.** Turns are bounded by `maxTurns`; moves in a horrors' turn by `maxMoves` and `chainBound`, and in yours by each source's own printed limits (twice a fight, once a turn, a counted chain), with no cap past them (the owner, 7 December 2026); rule firings by the once-an-event key and the depth guard (section 2's new sixth rule). Every charge is spent on use. A sealed Volume (St. Wren’s Candle Stubs x2, rings of Barbed traps, Ironclad at MANY) ends at the movers check or the turn limit, scored by the share of strength.
 - **Chances and prices.** Every chance stays in 0..1: the fade is 0.8^k, the share is a ratio of weights, `LEGEND_TAKEN` a factor of 0.5. No item has a chance of its own in a fight; the draw-back, tie, clearing and Ironclad rules are certain, and the odds on screen already show certainties as such. Prices per use never fall.
-- **Dynamite, Smelling Salts, Soft Shoes and the Pincer.** Dynamite's `>= 7 - n` is right (silver_dagger already lets a 1 kill the 6, engine.js:1001), so its last useful copy is 5. The worst sighting costs 3 + 1 at depth 4 (`revealCost`, run.js:900), so Salts' max of 4 is right. Soft Shoes and the Pincer at 6 are right on an 8-square line.
-- **Speed.** An AI-against-AI fight on base6 takes 0.85 s on average and 1.4 s at worst (18 fights). Pieces carrying 80 ability entries each made no measurable difference (0.98 s against 0.80 s, 6 fights each: noise). Deduce with 16 hidden horrors and up to eight comparison firings, each splitting them at a different rank (what Final Transmission and Captured Orders at radius 14 would give), takes 5 ms on average and 38 ms at worst a call.
+- **The Quarrymen’s Dynamite, Smelling Salts, Soft Shoes and the Netmender’s Pincers.** The Quarrymen’s Dynamite’s `>= 7 - n` is right (silver_dagger already lets a 1 kill the 6, engine.js:1001), so its last useful copy is 5. The worst sighting costs 3 + 1 at depth 4 (`revealCost`, run.js:900), so Salts' max of 4 is right. Soft Shoes and the Netmender’s Pincers at 6 are right on an 8-square line.
+- **Speed.** An AI-against-AI fight on base6 takes 0.85 s on average and 1.4 s at worst (18 fights). Pieces carrying 80 ability entries each made no measurable difference (0.98 s against 0.80 s, 6 fights each: noise). Deduce with 16 hidden horrors and up to eight comparison firings, each splitting them at a different rank (what Last Telegram and Captured Orders at radius 14 would give), takes 5 ms on average and 38 ms at worst a call.
 
 ### Changed in this copy
 1. **Barbs broke the one-copy invariant** (7.2). A 3 can hold Forgery-sense (a promoted 2 or 1 keeps it), and `e = b - (L - 1)` let it blunt a barb at one copy, where today it falls with the trap. Now only copies of sense past the first blunt a barb: `e = b - max(0, N(sense) - 1)`.
-2. **Extra moves were compulsory and unbounded** (7.8, 3.4). An armed extra keeps the turn until it is made (engine.js:1218-1221), so a Vengeance chain of n was n forced moves, and under two Glasses 2^20 of them: a hang for the AI and the bot, and a forced walk into a trap for a person. Added **Stand down** (a free action, offered only for an armed extra granted by a stacked count, so one copy is unchanged), `chainBound` for a counted chain, and a bound on `maxMoves` (3 + living pieces). Without that bound, Chain of Command under the Glass made `fightBound` 60 x 2^20 and the storage bound meaningless.
-3. **The fade did nothing to a rarity of one** (4.2). Shell Game is the only legendary until pass 7, the rare rotation often leaves one fresh rare, and the master's third card asks for a legendary outright: weights inside the rarity could not lower a held Shell Game's chance at all. The fade now also weights the rarity roll (`share`), so each copy cuts an item's own chance by a fifth in any pool; with nothing held the odds are exactly today's. `LEGEND_TAKEN` now halves only other legendaries: applied to the one held, it and the fade together cut a second Shell Game to 40%, "a lot".
+2. **Extra moves were compulsory and unbounded** (7.8, 3.4). An armed extra keeps the turn until it is made (engine.js:1218-1221), so the Fallen Officer’s Sword chain of n was n forced moves, and under two Glasses 2^20 of them: a hang for the AI and the bot, and a forced walk into a trap for a person. Added **Stand down** (a free action, offered only for an armed extra granted by a stacked count, so one copy is unchanged), `chainBound` for a counted chain, and a bound on `maxMoves` (3 + living pieces). Without that bound, the Signaller’s Flags under the Glass made `fightBound` 60 x 2^20 and the storage bound meaningless.
+3. **The fade did nothing to a rarity of one** (4.2). The Thimblerigger’s Cups is the only legendary until pass 7, the rare rotation often leaves one fresh rare, and the master's third card asks for a legendary outright: weights inside the rarity could not lower a held Thimblerigger’s Cups’ chance at all. The fade now also weights the rarity roll (`share`), so each copy cuts an item's own chance by a fifth in any pool; with nothing held the odds are exactly today's. `LEGEND_TAKEN` now halves only other legendaries: applied to the one held, it and the fade together cut a second Thimblerigger’s Cups to 40%, "a lot".
 4. **The Leaf no longer changes at one copy** (8.1, 9.11). Its first exposure is drawn as today, Volume included; only the extra exposures skip the Volume. The first draft's question 10 is withdrawn, and the invariant has no exception.
 5. **The save migration** (3.5). `migrate6` counts an unbroken bottle still held (`bottlesBought` = broken + held); the old `migrate` runs for version 4 only, or a v5 save would have its lineup re-read from a mid-fight board; `turnedEye.closed` holds `[r, c]` arrays, not strings, and is keyed `r,c` with a count of 1.
-6. **Chalk in the Pocket x2 moves traps far** (3.7). `moveMay` alone left Deduce ruling a walked trap out by the far test; `farTypes` now gives `{ mine: n }` at n of 2 or more.
+6. **The Pedlar’s Barrow x2 moves traps far** (3.7). `moveMay` alone left Deduce ruling a walked trap out by the far test; `farTypes` now gives `{ mine: n }` at n of 2 or more.
 7. **Arithmetic** (3.4). Factors are `2 ** Math.min(20, k)` and clamped before each product, so nothing reaches `Infinity` (`Infinity x 0` is `NaN`, which reads as false and would switch a relic off unseen).
 8. **The once-a-fight exceptions and the 13** (7.10). Listed in one table: the four once-a-fight relics, Wary, Creeping, Fleet's and Shade's new uses, and Forward! (already an exception). Sleight, Raise, Steel and the doctrines stay once a fight; the 13-piece field cap is untouched.
 9. **The doublers' arithmetic** (7.11). A table for G and P from 0 to 3. The Glass also doubles the Leaf's price, which is part of its rule; prices per use are never doubled. The card says so.
-10. **Free actions with many uses** (3.7). Elastic Defense can trade the Volume back and forth n times in one turn. The AI and the bot use each trade source at most once a turn (a policy of the programs; a person may repeat), and the bot gets `cfg.maxFights` for a descent kept alive by many bottles (11).
+10. **Free actions with many uses** (3.7). The False-Bottomed Valise can trade the Volume back and forth n times in one turn. The AI and the bot use each trade source at most once a turn (a policy of the programs; a person may repeat), and the bot gets `cfg.maxFights` for a descent kept alive by many bottles (11).
 11. **The sweep's size** (12). As written, some 13,000 fights, about three hours, with a 1.5 s limit the baseline's slowest fight nearly meets. Now about 50 fights in `npm test` and the full grid in `npm run sweep`, each fight under 5 s or four times its no-relic twin. The one-copy fixture is a defined sample (every single and pair, plus 200,000 seeded combinations), not every subset (some 10^11).
 12. **The screen at 390 px** (10). The count plaque prints at most three digits (`x999` with a drawn bar above it past 999), held and effective counts are on the tapped card (a `title` never shows on a phone), and Stand down has a button and the key X.
-13. **Smaller corrections.** Giant-killer's max is per piece, `max(1, 8 - rank)`, while no horror carries Ironclad; Scout Report's picks stop at the hidden front row; the Burglars' doubler test expects 5, not 3, because they start with A Second Face as well; section 2 states that a count never makes a rule fire more often.
+13. **Smaller corrections.** Giant-killer's max is per piece, `max(1, 8 - rank)`, while no horror carries Ironclad; the Runner’s Field Notes’ picks stop at the hidden front row; the Burglars' doubler test expects 5, not 3, because they start with the Spare Plaster Mask as well; section 2 states that a count never makes a rule fire more often.
 
 ### What truly needs the owner
 Two of the nine questions (section 15):

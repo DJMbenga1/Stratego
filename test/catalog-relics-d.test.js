@@ -38,7 +38,7 @@ test('batch D: every relic has its flag, icon, stack line and a mod default', ()
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
 });
 
-test('Orders Never Delivered: a draw-back from a horror already shown pays 6 silver, the first two in each fight (two more a copy)', () => {
+test('The Unopened Dispatch Case: a draw-back from a horror already shown pays 6 silver, the first two in each fight (two more a copy)', () => {
   const w = clash('major', 'colonel', { ordersNeverDelivered: 1, anyWithdraw: 3 });
   assert.equal(w.result, 'withdrew');
   assert.deepEqual(fired(w.ev, 'ordersNeverDelivered').map(e => e.data.silver), [6]);
@@ -55,7 +55,7 @@ test('Orders Never Delivered: a draw-back from a horror already shown pays 6 sil
   assert.equal(three(2), 3);
 });
 
-test('David’s Stone: the first defeat by three ranks or more in each fight shows the two hidden movers nearest it', () => {
+test('The Slinger’s Pebble: the first defeat by three ranks or more in each fight shows the two hidden movers nearest it', () => {
   const s = field({ davidsStone: 1 });
   s.pieces.push(Object.assign({}, Engine.byId(s, 'p0'), { id: 'p2', type: 'runner', r: 2, c: 5 }));
   Engine.byId(s, 'e5').revealed = true;   // the colonel at (1,5), seen
@@ -73,7 +73,7 @@ test('David’s Stone: the first defeat by three ranks or more in each fight sho
   assert.equal(fired(clash('sapper', 'colonel', { davidsStone: 1 }).ev, 'davidsStone').length, 0);
 });
 
-test('Pavlov’s Bell: each trap’s first kill shows the nearest hidden mover, at most two a fight a copy', () => {
+test('The Miskatonic Handbell: each trap’s first kill shows the nearest hidden mover, at most two a fight a copy', () => {
   const s = hand([['mine', 4, 2], ['mine', 4, 3], ['mine', 4, 5], ['major', 5, 0], ['banner', 5, 5]],
     [['major', 3, 2], ['major', 3, 3], ['runner', 2, 5], ['sapper', 1, 2, hidden], ['seer', 0, 3, hidden], ['runner', 0, 5, hidden], ['banner', 0, 0, hidden]], { player: { pavlovsBell: 1 } });
   s.turn = 'enemy';
@@ -87,7 +87,7 @@ test('Pavlov’s Bell: each trap’s first kill shows the nearest hidden mover, 
   assert.equal(Engine.byId(s, 'e5').revealed, false);
 });
 
-test('The All-Seeing Coin and the Notes: every third horror identified, counted once each', () => {
+test('The Eye-Struck Penny and the Dissection Notebook: every third horror identified, counted once each', () => {
   const s = field({ allSeeingCoin: 1, notesDissection: 2 });
   let ev = identify(s, ['e2', 'e3']);
   assert.equal(fired(ev, 'allSeeingCoin').length, 0);
@@ -107,13 +107,13 @@ test('The All-Seeing Coin and the Notes: every third horror identified, counted 
   assert.equal(fired(mine(t, 'p0', 4, 0), 'allSeeingCoin').length, 0);
 });
 
-test('The All-Seeing Coin stops at 18 silver a fight a copy', () => {
+test('The Eye-Struck Penny stops at 18 silver a fight a copy', () => {
   const s = hand([['major', 5, 0], ['banner', 5, 5]], Array.from({ length: 12 }, (_, i) => ['runner', Math.floor(i / 6), i % 6, hidden]).concat([['banner', 2, 0, hidden]]), { player: { allSeeingCoin: 1 } });
   const ev = identify(s, s.pieces.filter(p => p.owner === 'enemy' && p.type === 'runner').map(p => p.id));
   assert.deepEqual(fired(ev, 'allSeeingCoin').map(e => e.data.silver), [18]);
 });
 
-test('The Price of Knowledge: 5 silver and 1 sanity for each horror identified; the run pays and takes them', () => {
+test('The Overdue Notice: 5 silver and 1 sanity for each horror identified; the run pays and takes them', () => {
   const s = field({ priceOfKnowledge: 1 });
   const ev = identify(s, ['e2', 'e3']);
   assert.deepEqual(fired(ev, 'priceOfKnowledge').map(e => [e.data.silver, e.data.toll]), [[10, 2]]);
@@ -124,7 +124,7 @@ test('The Price of Knowledge: 5 silver and 1 sanity for each horror identified; 
   assert.equal(ev.sanityLoss, 2);
 });
 
-test('The Witness: a soldier that shows a hidden horror fights two ranks higher against that one for the rest of the fight', () => {
+test('The Unsigned Statement: a soldier that shows a hidden horror fights two ranks higher against that one for the rest of the fight', () => {
   const s = hand([['major', 4, 2], ['major', 4, 3], ['banner', 5, 5]], [['colonel', 3, 2, hidden], ['colonel', 3, 3], ['banner', 0, 0]], { player: { theWitness: 1, anyWithdraw: 2 } });
   Engine.byId(s, 'p0').withdraws = 2;
   const ev = mine(s, 'p0', 3, 2);
@@ -138,7 +138,7 @@ test('The Witness: a soldier that shows a hidden horror fights two ranks higher 
   assert.equal(fired(clash('major', 'colonel', { theWitness: 1, anyWithdraw: 1 }).ev, 'theWitness').length, 0);
 });
 
-test('The Empty Catalogue: each horror identified fights one rank lower a copy, once a horror', () => {
+test('The Blank Accession Book: each horror identified fights one rank lower a copy, once a horror', () => {
   const s = field({ emptyCatalogue: 1 });
   const ev = identify(s, ['e5']);
   assert.deepEqual(fired(ev, 'emptyCatalogue')[0].ids, ['e5']);
@@ -155,7 +155,7 @@ test('The Empty Catalogue: each horror identified fights one rank lower a copy, 
   assert.equal(Engine.byId(t, 'e5').combatMark.emptyCatalogue, -3);
 });
 
-test('The Book That Reads Back: each of the first three of yours the horrors identify shows one of their hidden movers', () => {
+test('The Self-Annotating Octavo: each of the first three of yours the horrors identify shows one of their hidden movers', () => {
   const s = hand([['major', 5, 0, hidden], ['captain', 5, 1, hidden], ['colonel', 5, 2, hidden], ['sapper', 5, 3, hidden], ['runner', 4, 3, hidden], ['banner', 5, 5]],
     [['runner', 0, 2, hidden], ['sapper', 0, 3, hidden], ['seer', 1, 0, hidden], ['major', 1, 2, hidden], ['runner', 1, 3, hidden], ['banner', 0, 0, hidden]], { player: { bookReadsBack: 1 } });
   for (const id of ['p0', 'p1']) Object.assign(Engine.byId(s, id), { revealed: true, seen: 'fight' });
@@ -167,7 +167,7 @@ test('The Book That Reads Back: each of the first three of yours the horrors ide
   assert.equal(s.pieces.filter(p => p.owner === 'enemy' && p.revealed).length, 3);
 });
 
-test('The Omniscient Eye: one look shows every hidden horror mover (never a trap or the Volume); the run takes 10 sanity and no sighting price', () => {
+test('The Many-Pupilled Glass Eye: one look shows every hidden horror mover (never a trap or the Volume); the run takes 10 sanity and no sighting price', () => {
   const s = field({ omniscientEye: 1 });
   assert.ok(Engine.canAction(s, 'player', 'omniscientEye'));
   const ev = Engine.useAction(s, 'player', 'omniscientEye', null);
@@ -178,7 +178,7 @@ test('The Omniscient Eye: one look shows every hidden horror mover (never a trap
   assert.equal(Engine.canAction(field({}), 'player', 'omniscientEye'), false, 'not held');
 });
 
-test('The Forgotten Face: a shown soldier is hidden again and forgotten, once in each fight a copy', () => {
+test('The Painted-Over Portrait: a shown soldier is hidden again and forgotten, once in each fight a copy', () => {
   const s = hand([['major', 4, 2], ['captain', 4, 3], ['banner', 5, 5]], [['major', 0, 3], ['banner', 0, 0]], { player: { forgottenFace: 1 } });
   s.facts.enemy.p0 = ['warlord'];
   const ev = Engine.useAction(s, 'player', 'forgottenFace', 'p0');
@@ -191,7 +191,7 @@ test('The Forgotten Face: a shown soldier is hidden again and forgotten, once in
   assert.ok(Engine.canAction(t, 'player', 'forgottenFace'));
 });
 
-test('The Forbidden Index: before you arrange three horror movers are shown; the horrors see three of yours as the fight starts', () => {
+test('The Library’s Shelf-List: before you arrange three horror movers are shown; the horrors see three of yours as the fight starts', () => {
   const s = hand([['major', 5, 0, hidden], ['captain', 5, 1, hidden], ['colonel', 5, 2, hidden], ['sapper', 5, 3, hidden], ['mine', 4, 3, hidden], ['banner', 5, 5, hidden]],
     [['major', 0, 3], ['banner', 0, 0]], { player: { forbiddenIndex: 1 } });
   const ev = fireOn(s, 'deploy', { side: 'player', choices: s.deployChoices });

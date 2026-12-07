@@ -14,7 +14,7 @@ const ALL = Object.assign({}, CORE, { forwardDeploy: 1, manuscript: 1, shelves: 
 const SETS = [{}, CORE, { coord: 1, manuscript: 1 }, { shelves: 1, pressure: 1 }, ALL];
 const BOARDS = ['skirmish', 'battle', 'd1a', 'd3b', 'd6c'];
 
-/* The fights: every board with every rule set, a few seeds each, some with Pinning Fire on both sides (passes). */
+/* The fights: every board with every rule set, a few seeds each, some with the Gatling Crank on both sides (passes). */
 function fights() {
   const out = [];
   let seed = 11;
@@ -101,7 +101,7 @@ const POSITIONS = {
   draw: { preset: 'skirmish', player: [['captain', 3, 0], ['banner', 5, 5]], enemy: [['captain', 2, 0], ['banner', 0, 5]], moves: [{ pieceId: 'p0', r: 2, c: 0 }] },
   // No legal move for the side to move: their major is walled in by their own trap and Volume.
   stuck: { preset: 'skirmish', player: [['captain', 5, 0], ['banner', 5, 5]], enemy: [['major', 0, 0], ['mine', 1, 0], ['banner', 0, 1]], moves: [{ pieceId: 'p0', r: 4, c: 0 }] },
-  // Two passes in a row: each side's one mover frozen between two of the other's pieces (Pinning Fire at four).
+  // Two passes in a row: each side's one mover frozen between two of the other's pieces (the Gatling Crank at four).
   turns: { preset: 'battle', mods: { player: { pinningFire: 4 }, enemy: { pinningFire: 4 } },
     player: [['captain', 6, 0], ['mine', 0, 7], ['mine', 2, 7], ['banner', 7, 7]],
     enemy: [['major', 1, 7], ['mine', 5, 0], ['mine', 7, 0], ['banner', 0, 0]], moves: [{ pass: true }, { pass: true }] },

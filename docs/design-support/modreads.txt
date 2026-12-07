@@ -1,11 +1,11 @@
 maskDebt|js/engine.js:743:    return m.maskDebt ? Math.max(0, masksUsed(s, side) - (m.masks || 0)) : 0;
 maskDebt|js/engine.js:757:    return p.mask || freeFace(s, p) ? true : masksUsed(s, p.owner) < s.mods[p.owner].masks || !!s.mods[p.owner].maskDebt;
-maskDebt|js/ui.js:81:  TIPS.maskDebt = () => 'A Borrowed Face has no limit: disguise as many pieces as you like. The free ones cost nothing; each one more shows the horrors one of your other pieces, at random, as the fight starts 
+maskDebt|js/ui.js:81:  TIPS.maskDebt = () => 'The Plaster Mask has no limit: disguise as many pieces as you like. The free ones cost nothing; each one more shows the horrors one of your other pieces, at random, as the fight starts 
 maskDebt|js/ui.js:1286:        const debt = g.mods.player.maskDebt, free = Math.max(0, masks - used), owed = Engine.masksOwed(g, 'player');
 maskDebt|js/ui.js:1318:        ${masks || g.mods.player.falseColors ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (${m
 maskDebt|js/content.js:592:    if (m.maskDebt) out.push('Its disguises past the free ones each show you one of its pieces as the fight starts.');
-maskDebt|js/content.js:1283:  FIRED.maskDebt = (e, o) => e.side === o ? `A Borrowed Face: a disguise paid for: the horrors know your ${short(e.side, e.data.type)}.`
-maskDebt|tools/playbot/players.js:491:/* With A Borrowed Face (mods.maskDebt) a disguise past the free ones is allowed and paid for by one of your pieces
+maskDebt|js/content.js:1283:  FIRED.maskDebt = (e, o) => e.side === o ? `The Plaster Mask: a disguise paid for: the horrors know your ${short(e.side, e.data.type)}.`
+maskDebt|tools/playbot/players.js:491:/* With the Plaster Mask (mods.maskDebt) a disguise past the free ones is allowed and paid for by one of your pieces
 maskDebt|tools/playbot/players.js:496:  const masks = Math.max(0, (g.mods.player.masks || 0) + (g.mods.player.maskDebt ? paid || 0 : 0) - used0);
 lanternBack|js/rules.js:114:     * run carries from fight to fight. Kept in s.memo[side].lanternBack (public): { used }. */
 lanternBack|js/rules.js:123:        const used = ((s.memo[side].lanternBack && s.memo[side].lanternBack.used) || 0);
@@ -31,8 +31,8 @@ assassinKillsCaptain|js/content.js:585:    if (m.assassinKillsCaptain) out.push(
 assassinKillsCaptain|js/content.js:614:    if (m.assassinKillsCaptain) add('assassin');
 wardsMove|js/engine.js:793:        p.moveOnce = p.type === 'mine' && (m.wardsMove || hasQuirk(p, 'creeping')) ? 1 : 0;
 wardsMove|js/engine.js:1147:      if (p.type === 'mine' && !s.mods[me].wardsMove) p.moveOnce = 0;
-wardsMove|js/ui.js:1525:    if (p.moveOnce) facts.push(p.type === 'mine' && game() && game().mods.player.wardsMove ? 'It can step one square at a time, as often as you like (Chalk in the Pocket).' : 'It can step one square, once, 
-wardsMove|js/content.js:55:      .concat(yours && MP.wardsMove ? ['Chalk in the Pocket: it may be moved one square at a time, as often as you like. It never attacks.'] : [])
+wardsMove|js/ui.js:1525:    if (p.moveOnce) facts.push(p.type === 'mine' && game() && game().mods.player.wardsMove ? 'It can step one square at a time, as often as you like (the Pedlar’s Barrow).' : 'It can step one square, once, 
+wardsMove|js/content.js:55:      .concat(yours && MP.wardsMove ? ['The Pedlar’s Barrow: it may be moved one square at a time, as often as you like. It never attacks.'] : [])
 wardsMove|tools/playbot/players.js:189:    p.moveOnce = p.type === 'mine' && em.wardsMove ? 1 : 0;
 wardsHold|js/engine.js:999:    if (def === 'mine' && att === 'sapper' && dm.wardsHold) set('defender', 'wardsHold');
 wardsHold|js/content.js:53:    if (type === 'mine') return ['Never moves.', yours && MP.wardsHold ? 'Destroys any piece that attacks it, a Hound of the Angles too.'
@@ -52,11 +52,11 @@ mirror|js/ai.js:506:    return side === 'player' && !(view.mods.player && view.m
 mirror|js/ui.js:1172:    const eyeShut = (r, c) => turner ? !open.some(([er, ec]) => er === r && ec === c) : !!g.mods.player.mirror;
 mirror|js/ui.js:1565:    if (g && g.mods.player.mirror) return `${base}. Your Hand Mirror shuts it: it sees none of your pieces.`;
 mirror|js/ui.js:2000:      const shutEye = Engine.eyesTurner(g) ? !Engine.openEyes(g).some(([er, ec]) => er === r && ec === c) : g.mods.player.mirror;
-transmission|js/content.js:98:    if (r === 2 && MS.transmission) out.push(`Final Transmission: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${
-transmission|js/content.js:573:    if (m.transmission) out.push(`Final Transmission: when one of its 2s falls to a piece of yours, it learns which of your hidden pieces beside your piece outrank it.`);
+transmission|js/content.js:98:    if (r === 2 && MS.transmission) out.push(`The Last Telegram: when it falls to ${yours ? 'a horror' : 'a piece of yours'} (not a trap), ${yours ? 'you learn' : 'the horrors learn'} which hidden ${
+transmission|js/content.js:573:    if (m.transmission) out.push(`The Last Telegram: when one of its 2s falls to a piece of yours, it learns which of your hidden pieces beside your piece outrank it.`);
 transmission|js/content.js:1340:  FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = compareText;
-tripwire|js/content.js:56:      .concat(MS.tripwire ? [`Tripwire: when it destroys an attacker, ${yours ? 'you learn which hidden horrors' : 'the horrors learn which hidden pieces of yours'} beside the attacker’s square are rank
-tripwire|js/content.js:574:    if (m.tripwire) out.push(`Tripwire: when one of its traps destroys a piece of yours, it learns which of your hidden pieces beside that piece’s square are rank 4 or higher.`);
+tripwire|js/content.js:56:      .concat(MS.tripwire ? [`The Gamekeeper’s Tripwire: when it destroys an attacker, ${yours ? 'you learn which hidden horrors' : 'the horrors learn which hidden pieces of yours'} beside the attacker’s square are rank
+tripwire|js/content.js:574:    if (m.tripwire) out.push(`The Gamekeeper’s Tripwire: when one of its traps destroys a piece of yours, it learns which of your hidden pieces beside that piece’s square are rank 4 or higher.`);
 tripwire|js/content.js:1340:  FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = compareText;
 tripwire|tools/playbot/players.js:523:  if (!(g.mods.player.tripwire || colors) || g.phase !== 'deploy') return false;
 tripwire|tools/playbot/players.js:550:  if (!fx.tripwire || !(fx.masks > 0)) return 0;
@@ -83,9 +83,9 @@ softShoes|js/content.js:89:    if (r === 1 && MS.softShoes) out.push(`Soft Shoes
 softShoes|js/content.js:576:    if (m.softShoes) out.push(`Soft Shoes: its ${list1(Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank === 1).map(E))} may move two squares in a line. A two-square move of its marks
 softShoes|tools/playbot/sim.js:203:      !ev.tunnel && g.mods[ev.side] && g.mods[ev.side].softShoes) bump('softShoes|' + ev.side);
 pincer|js/ui.js:2041:    const tying = !g.mods.player.pincer ? [] : q.revealed ? [q.type].filter(ties) : b ? b.cands.filter(ties) : [];
-pincer|js/content.js:87:    if (MS.pincer) out.push(`Pincer: wins a tied fight it starts when another of ${yours ? 'your pieces' : 'its pieces'} stands just beyond the ${yours ? 'horror' : 'piece'} it attacks, in the line of the a
+pincer|js/content.js:87:    if (MS.pincer) out.push(`The Netmender’s Pincers: wins a tied fight it starts when another of ${yours ? 'your pieces' : 'its pieces'} stands just beyond the ${yours ? 'horror' : 'piece'} it attacks, in the line of the a
 pincer|js/content.js:88:    if (MO.pincer) out.push(`Loses a tied fight to ${yours ? 'a horror' : 'a piece of yours'} that attacks it with another of ${yours ? 'its' : 'yours'} standing just beyond it, in the line of the attack (P
-pincer|js/content.js:577:    if (m.pincer) out.push('Pincer: its attacking piece wins a tied fight when another of its pieces stands just beyond yours, in the line of the attack.');
+pincer|js/content.js:577:    if (m.pincer) out.push('The Netmender’s Pincers: its attacking piece wins a tied fight when another of its pieces stands just beyond yours, in the line of the attack.');
 pincer|js/content.js:602:    if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies || m.pincer) out.push('If your piece wins ties too, the tie stands: both fall.');
 pincer|tools/playbot/players.js:59:  if (pm && (pm.prod || pm.pincer || pm.vengeance)) {
 pincer|tools/playbot/players.js:76:        if (pm.pincer && INFO[q.type].mover && INFO[q.type].rank === INFO[p.type].rank && Engine.pincerAnvil(s, p, q)) v += (cfg.pincerWeight != null ? cfg.pincerWeight : 0.15) * pieceValue(q.typ
@@ -95,17 +95,17 @@ forcedMarch|js/rules.js:914:        mine(view, side).filter(p => Engine.movesFor
 forcedMarch|js/rules.js:917:        const march = !!s.mods[side].forcedMarch;
 forcedMarch|js/ui.js:1341:            : m.forcedMarch ? 'Forward!: make the first of two moves. After a step that is not an attack, the same piece may move again.' : 'Forward!: move two different pieces this turn.';
 forcedMarch|js/ui.js:1342:          if (myTurn && m.forcedMarch && Engine.canForward(g, 'player')) tip('rule_forcedMarch');
-forcedMarch|js/content.js:578:    if (m.forcedMarch) out.push(`Forced March: ${times(m.forward || 1).toLowerCase()} a fight, two of its moves come in one turn, and one piece may make both if the first is not an attack.`);
+forcedMarch|js/content.js:578:    if (m.forcedMarch) out.push(`The Hobnailed Boots: ${times(m.forward || 1).toLowerCase()} a fight, two of its moves come in one turn, and one piece may make both if the first is not an attack.`);
 forcedMarch|js/content.js:1288:  FIRED.forcedMarch = (e, o, g) => {
 conscription|js/rules.js:463:          const cm = (s.memo && s.memo[side] && s.memo[side].conscription) || null;
-conscription|js/content.js:94:    if ((r === 1 || r === 2) && MS.conscription) out.push(`Conscription: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${y
-conscription|js/content.js:579:    if (m.conscription) out.push(`Conscription: every third piece of its that falls, its lowest-ranked fallen 1 or 2 stands up again, face up, on its back row.`);
+conscription|js/content.js:94:    if ((r === 1 || r === 2) && MS.conscription) out.push(`The Draft Wheel: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, face up, on ${y
+conscription|js/content.js:579:    if (m.conscription) out.push(`The Draft Wheel: every third piece of its that falls, its lowest-ranked fallen 1 or 2 stands up again, face up, on its back row.`);
 conscription|js/content.js:1295:  FIRED.conscription = (e, o, g) => {
 vengeance|js/rules.js:492:    const vengeanceOf = (s, side) => (s.memo && s.memo[side] && s.memo[side].vengeance) || null;
 vengeance|js/rules.js:533:      const v = view.memo && view.memo[side] && view.memo[side].vengeance;
 vengeance|js/ui.js:370:    const v = g.memo && g.memo.player && g.memo.player.vengeance;
-vengeance|js/content.js:95:    if (r >= 5 && MS.vengeance) out.push(`Vengeance: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
-vengeance|js/content.js:580:    if (m.vengeance) out.push(`Vengeance: when one of its 5s, 6s or 7s falls, one of its pieces that stood beside it may move twice on its next turn.`);
+vengeance|js/content.js:95:    if (r >= 5 && MS.vengeance) out.push(`The Fallen Officer’s Sword: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
+vengeance|js/content.js:580:    if (m.vengeance) out.push(`The Fallen Officer’s Sword: when one of its 5s, 6s or 7s falls, one of its pieces that stood beside it may move twice on its next turn.`);
 vengeance|js/content.js:1300:  FIRED.vengeance = (e, o, g) => {
 vengeance|tools/playbot/players.js:59:  if (pm && (pm.prod || pm.pincer || pm.vengeance)) {
 vengeance|tools/playbot/players.js:79:      if (pm.vengeance && INFO[p.type].rank >= 5 && Engine.DIRS.some(([dr, dc]) => {
@@ -113,11 +113,11 @@ falseColors|js/engine.js:739:  const freeFace = (s, p) => hasQuirk(p, 'twofaced'
 falseColors|js/engine.js:751:    if ((type === 'banner' && !(p.type === 'mine' && s.mods[p.owner].falseColors)) || type === p.type || !(s.armies[p.owner][type] > 0)) return false;
 falseColors|js/ai.js:163:        case 'sapper': return (left(other, 'mine') > 0 ? 3.6 : 2.5) + (owner === me && view.mods[other] && view.mods[other].falseColors ? 0.4 : 0);
 falseColors|js/deduce.js:184:  function shownMayOf(mods) { return mods && mods.falseColors ? ['mine'] : []; }
-falseColors|js/ui.js:1291:        if (g.mods.player.falseColors) { tip('rule_falseColors'); hint = hint.replace('</span>', ' False Colors: your traps’ disguises are free, and one may wear your Lullaby’s face.</span>'); }
+falseColors|js/ui.js:1291:        if (g.mods.player.falseColors) { tip('rule_falseColors'); hint = hint.replace('</span>', ' The Wreckers’ False Light: your traps’ disguises are free, and one may wear your Lullaby’s face.</span>'); }
 falseColors|js/ui.js:1295:          const types = TYPES.filter(t => g.armies.player[t] && t !== p.type && (t !== 'banner' || (p.type === 'mine' && g.mods.player.falseColors)));
 falseColors|js/ui.js:1318:        ${masks || g.mods.player.falseColors ? `<button type="button" class="btn ${ui.maskMode ? 'on' : 'ghost'}" data-act="maskmode">${spr('i_mask', '', '')}Disguise ${g.mods.player.maskDebt ? `${used} (
-falseColors|js/content.js:57:      .concat(MS.falseColors ? [`False Colors: it may wear any face, free of ${yours ? 'your' : 'their'} disguise count, and one may wear the ${yours ? 'Lullaby' : 'Volume'}’s. Any face ${yours ? 'of
-falseColors|js/content.js:593:    if (m.falseColors) out.push(`False Colors: its ${plural('enemy', 'mine')} may wear any face, one the Volume’s: any face of its you see as the fight starts may be a trap.`);
+falseColors|js/content.js:57:      .concat(MS.falseColors ? [`The Wreckers’ False Light: it may wear any face, free of ${yours ? 'your' : 'their'} disguise count, and one may wear the ${yours ? 'Lullaby' : 'Volume'}’s. Any face ${yours ? 'of
+falseColors|js/content.js:593:    if (m.falseColors) out.push(`The Wreckers’ False Light: its ${plural('enemy', 'mine')} may wear any face, one the Volume’s: any face of its you see as the fight starts may be a trap.`);
 falseColors|js/content.js:1412:  FIRED.falseColors = (e, o) => {
 falseColors|tools/playbot/players.js:522:  const colors = g.mods.player.falseColors && !(cfg && cfg.colorsForward === false);
 falseColors|tools/playbot/players.js:685:  if (!g.mods.player.falseColors || g.phase !== 'deploy') return 0;
@@ -125,35 +125,35 @@ falseColors|tools/playbot/players.js:1151:      const colors = cfg.falseColors =
 counterintel|js/rules.js:576:    defineRule({ id: 'counterintel', seen: 'all', uses: m => (m.counterintel ? 1 : 0) });
 counterintel|js/rules.js:582:      id: 'counterintel', held: m => !!m.counterintel, known: CI_NOT,
 counterintel|js/rules.js:584:        if (!((view.uses[side] && view.uses[side].counterintel) > 0)) return [];
-counterintel|js/content.js:96:    if (MS.counterintel) out.push(`Counterintelligence: once a fight, once it is revealed, it and an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares may go face down, traded o
-counterintel|js/content.js:594:    if (m.counterintel) out.push('Counterintelligence: once a fight, a revealed horror and an unmoved hidden one within two squares go face down, traded or not: one of the two is the revealed rank.')
+counterintel|js/content.js:96:    if (MS.counterintel) out.push(`The Informer’s Letters: once a fight, once it is revealed, it and an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares may go face down, traded o
+counterintel|js/content.js:594:    if (m.counterintel) out.push('The Informer’s Letters: once a fight, a revealed horror and an unmoved hidden one within two squares go face down, traded or not: one of the two is the revealed rank.')
 counterintel|js/content.js:1343:  FIRED.counterintel = (e, o) => {
 coveredPit|js/rules.js:627:      id: 'coveredPit', seen: 'all', uses: m => (m.coveredPit ? 1 : 0),
 coveredPit|js/rules.js:639:      id: 'coveredPit', held: m => !!m.coveredPit, trap: true,
-coveredPit|js/content.js:58:      .concat(MS.coveredPit ? [`Covered Pit: once a fight, when it destroys an attacker, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece beside it.`] :
-coveredPit|js/content.js:595:    if (m.coveredPit) out.push('Covered Pit: once a fight, when one of its traps destroys a piece of yours, on its next turn it may trade places with an unmoved hidden horror beside it: a trap is still
-coveredPit|js/content.js:1351:  FIRED.coveredPit = (e, o) => e.side === o ? 'Covered Pit: your trap and a piece beside it go face down, unseen.'
+coveredPit|js/content.js:58:      .concat(MS.coveredPit ? [`The Coal-Hole Cover: once a fight, when it destroys an attacker, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece beside it.`] :
+coveredPit|js/content.js:595:    if (m.coveredPit) out.push('The Coal-Hole Cover: once a fight, when one of its traps destroys a piece of yours, on its next turn it may trade places with an unmoved hidden horror beside it: a trap is still
+coveredPit|js/content.js:1351:  FIRED.coveredPit = (e, o) => e.side === o ? 'The Coal-Hole Cover: your trap and a piece beside it go face down, unseen.'
 elasticDefense|js/rules.js:664:    defineRule({ id: 'elasticDefense', seen: 'all', uses: m => (m.elasticDefense ? 1 : 0) });
 elasticDefense|js/rules.js:666:      id: 'elasticDefense', held: m => !!m.elasticDefense, volume: true,
-elasticDefense|js/content.js:52:      .concat(MS.elasticDefense ? [`Elastic Defense: once a fight, while it is hidden, it may trade places, unseen, with an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares.`
-elasticDefense|js/content.js:596:    if (m.elasticDefense) out.push('Elastic Defense: once a fight, while its Volume is hidden, it may trade places with an unmoved hidden horror within two squares.');
-elasticDefense|js/content.js:1353:  FIRED.elasticDefense = (e, o) => e.side === o ? `Elastic Defense: your ${short(e.side, 'banner')} may have changed places, unseen.`
+elasticDefense|js/content.js:52:      .concat(MS.elasticDefense ? [`The False-Bottomed Valise: once a fight, while it is hidden, it may trade places, unseen, with an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares.`
+elasticDefense|js/content.js:596:    if (m.elasticDefense) out.push('The False-Bottomed Valise: once a fight, while its Volume is hidden, it may trade places with an unmoved hidden horror within two squares.');
+elasticDefense|js/content.js:1353:  FIRED.elasticDefense = (e, o) => e.side === o ? `The False-Bottomed Valise: your ${short(e.side, 'banner')} may have changed places, unseen.`
 shellGame|js/rules.js:690:          const on = nextTurn(s, side, ctx.cause === 'start'), cur = s.memo && s.memo[side] && s.memo[side].shellGame;
 shellGame|js/rules.js:702:      id: 'shellGame', held: m => !!m.shellGame,
 shellGame|js/rules.js:704:        const m = s.memo[side] && s.memo[side].shellGame, ids = m ? m.ids.filter(id => id !== t.a) : [];
-shellGame|js/content.js:97:    if (MS.shellGame) out.push(`Shell Game: when it is revealed without a fight, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece within two squares.`);
-shellGame|js/content.js:597:    if (m.shellGame) out.push('Shell Game: a horror revealed without a fight may, on its next turn, trade places with an unmoved hidden horror within two squares: the revealed rank is still among them.'
+shellGame|js/content.js:97:    if (MS.shellGame) out.push(`The Thimblerigger’s Cups: when it is revealed without a fight, on ${yours ? 'your' : 'their'} next turn it may trade places, unseen, with an unmoved hidden piece within two squares.`);
+shellGame|js/content.js:597:    if (m.shellGame) out.push('The Thimblerigger’s Cups: a horror revealed without a fight may, on its next turn, trade places with an unmoved hidden horror within two squares: the revealed rank is still among them.'
 shellGame|js/content.js:1355:  FIRED.shellGame = (e, o) => {
 survey|js/rules.js:739:      id: 'survey', key: 'Y', kind: 'turn', uses: m => (m.survey ? 1 : 0),
 survey|js/rules.js:740:      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].survey || 0) > 0,
-survey|js/ai.js:380:    // Last Dispatch (free) and Deep Reconnaissance (the turn), for a side that holds them (opts.dispatch, opts.survey
+survey|js/ai.js:380:    // the Missing Courier’s Dispatch (free) and the Pilot’s Sounding Lead (the turn), for a side that holds them (opts.dispatch, opts.survey
 survey|js/ai.js:384:    const su = opts.survey === false ? null : chooseSurvey(view, opts);
 survey|js/ai.js:427:    const me = view.side, A = Engine.ACTIONS.survey;
 survey|js/run.js:821:    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall, spreadTraps: !!pm.survey, avoid: pm.turnedEye ? AI.eyeAvoid(g, 'enemy') : null }));
 survey|js/ui.js:426:  const surveyBys = () => { const g = game(); return Engine.canAction(g, 'player', 'survey') ? Engine.ACTIONS.survey.targets(Engine.viewFor(g, 'player'), 'player') : []; };
 survey|js/ui.js:1388:          acts.push(`<button type="button" class="btn ${ui.surveyMode ? 'on' : 'eld'}" data-act="survey"${k} ${can ? '' : 'disabled'}>${spr('r_survey', '', '')}Survey (${uses.survey || 0})</button>`);
-survey|js/content.js:90:    if (type === 'sapper' && MS.survey) out.push(`Deep Reconnaissance: once a fight, instead of moving, it may survey: ${yours ? 'you learn' : 'the horrors learn'} how many traps stand in each of ${yours ? 
-survey|js/content.js:598:    if (m.survey) out.push(`Deep Reconnaissance: once a fight, instead of moving, one of its ${plural('enemy', 'sapper')} counts the traps in each of your two rows.`);
+survey|js/content.js:90:    if (type === 'sapper' && MS.survey) out.push(`The Pilot’s Sounding Lead: once a fight, instead of moving, it may survey: ${yours ? 'you learn' : 'the horrors learn'} how many traps stand in each of ${yours ? 
+survey|js/content.js:598:    if (m.survey) out.push(`The Pilot’s Sounding Lead: once a fight, instead of moving, one of its ${plural('enemy', 'sapper')} counts the traps in each of your two rows.`);
 survey|js/content.js:1363:  FIRED.survey = (e, o) => {
 survey|tools/playbot/analyze.js:94:    console.log(`  reveals: survey used in ${pct(sv.filter(f => f.actions && f.actions.survey).length, sv.length)} of ${sv.length} fights | scout picks/fight ${f1(avg(sr.map(f => f.scoutPicks)))}
 survey|tools/playbot/players.js:1187:      if (acts && cfg.survey !== false && Engine.canAction(g, 'player', 'survey')) {
@@ -161,16 +161,16 @@ scoutReport|js/rules.js:765:      id: 'scout', key: 'U', kind: 'deploy', held: m
 scoutReport|js/rules.js:766:      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].scoutReport && scoutRoom(view, side) > 0,
 scoutReport|js/ui.js:1158:    if (g.phase === 'deploy' && g.mods.player.scoutReport) for (const id of Engine.scoutPicks(g, 'player')) (pickLit = pickLit || {})[id] = 'cursor';
 scoutReport|js/ui.js:1305:      if (g.mods.player.scoutReport) {
-scoutReport|js/content.js:91:    if (type === 'runner' && MS.scoutReport) out.push(`Scout Report: for each one fielded, ${yours ? 'you pick a hidden horror in their' : 'they pick a hidden piece in your'} front row at placement, an
-scoutReport|js/content.js:599:    if (m.scoutReport) out.push('Scout Report: for each of its runners, it learns as the fight starts whether a hidden piece in your front row is rank 4 or higher.');
+scoutReport|js/content.js:91:    if (type === 'runner' && MS.scoutReport) out.push(`The Runner’s Field Notes: for each one fielded, ${yours ? 'you pick a hidden horror in their' : 'they pick a hidden piece in your'} front row at placement, an
+scoutReport|js/content.js:599:    if (m.scoutReport) out.push('The Runner’s Field Notes: for each of its runners, it learns as the fight starts whether a hidden piece in your front row is rank 4 or higher.');
 scoutReport|js/content.js:1369:  FIRED.scoutReport = (e, o, g) => {
 lastDispatch|js/rules.js:814:          const on = nextTurn(s, side), cur = s.memo && s.memo[side] && s.memo[side].lastDispatch;
 lastDispatch|js/rules.js:827:      id: 'dispatch', key: 'U', kind: 'free', held: m => !!m.lastDispatch,
 lastDispatch|js/rules.js:838:        const m = s.memo[side].lastDispatch, d = m.list[t.k], q = Engine.byId(s, t.at);
 lastDispatch|js/ai.js:266:    const dispatchOn = !!(view.mods[opp] && view.mods[opp].lastDispatch), myBack = Engine.backRow(view, me);
-lastDispatch|js/run.js:1017:    if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Last Dispatch in this fight.';
-lastDispatch|js/content.js:92:    if (type === 'runner' && MS.lastDispatch) out.push(`Last Dispatch: when it falls, on ${yours ? 'your' : 'their'} next turn ${yours ? 'you' : 'they'} may reveal a hidden ${yours ? 'horror' : 'piece
-lastDispatch|js/content.js:600:    if (m.lastDispatch) out.push('Last Dispatch: when one of its runners falls, on its next turn it may reveal a hidden piece of yours within two squares of where it fell (not its killer, not your ba
+lastDispatch|js/run.js:1017:    if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Missing Courier’s Dispatch in this fight.';
+lastDispatch|js/content.js:92:    if (type === 'runner' && MS.lastDispatch) out.push(`The Missing Courier’s Dispatch: when it falls, on ${yours ? 'your' : 'their'} next turn ${yours ? 'you' : 'they'} may reveal a hidden ${yours ? 'horror' : 'piece
+lastDispatch|js/content.js:600:    if (m.lastDispatch) out.push('The Missing Courier’s Dispatch: when one of its runners falls, on its next turn it may reveal a hidden piece of yours within two squares of where it fell (not its killer, not your ba
 lastDispatch|js/content.js:1377:  FIRED.lastDispatch = (e, o, g) => {
 turnedEye|js/engine.js:1401:    for (const side of ['player', 'enemy']) { const m = s.mods && s.mods[side]; if (m && m.turnedEye && m.eyesTurned) return side; }
 turnedEye|js/engine.js:1407:    const t = eyesTurner(s), m = t && s.memo && s.memo[t] && s.memo[t].turnedEye, shut = (m && m.closed) || [];
@@ -184,12 +184,12 @@ turnedEye|js/run.js:796:    if (pmods.turnedEye) pmods.eyesTurned = !f.grief;
 turnedEye|js/run.js:821:    Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', rngOf(run), { wall: f.wall, spreadTraps: !!pm.survey, avoid: pm.turnedEye ? AI.eyeAvoid(g, 'enemy') : null }));
 turnedEye|js/run.js:938:      const cost = sights * C.SANITY.turnedEye;
 turnedEye|js/ui.js:1311:      if (g.mods.player.turnedEye) {
-turnedEye|js/ui.js:1315:        if (eyes && run.fight && run.fight.grief && on) hint = `<span class="hint warn">Turned Eye: each sight costs ${C.SANITY.turnedEye} sanity, and this master learns one of your pieces for every loss of
-turnedEye|js/ui.js:1562:      return open ? `${base}. Turned Eye: it watches the horrors. After any move, the first hidden horror beside it is seen for what it is, for ${C.SANITY.turnedEye} sanity, and the Eye closes for the fight
-turnedEye|js/ui.js:1566:    return `${base}, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.${g && g.mods.player.turnedEye && g.phase === 'deploy' ? ' Turned Eye 
+turnedEye|js/ui.js:1315:        if (eyes && run.fight && run.fight.grief && on) hint = `<span class="hint warn">the Masonry Lens: each sight costs ${C.SANITY.turnedEye} sanity, and this master learns one of your pieces for every loss of
+turnedEye|js/ui.js:1562:      return open ? `${base}. The Masonry Lens: it watches the horrors. After any move, the first hidden horror beside it is seen for what it is, for ${C.SANITY.turnedEye} sanity, and the Eye closes for the fight
+turnedEye|js/ui.js:1566:    return `${base}, but a piece of yours that stands beside it is seen for what it is, and the seeing costs you ${C.SANITY.eye} sanity.${g && g.mods.player.turnedEye && g.phase === 'deploy' ? ' The Masonry Lens 
 turnedEye|js/ui.js:1834:        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in
-turnedEye|js/ui.js:1861:          <li>Some relics <b>count</b> or <b>show</b>: Deep Reconnaissance counts the traps among the hidden horrors of each of their rows (“1 of these 6 is a trap”); Scout Report compares a horror you 
+turnedEye|js/ui.js:1861:          <li>Some relics <b>count</b> or <b>show</b>: The Pilot’s Sounding Lead counts the traps among the hidden horrors of each of their rows (“1 of these 6 is a trap”); the Runner’s Field Notes compares a horror you 
 turnedEye|js/content.js:345:     * priced in sanity (C.SANITY.dispatch, C.SANITY.turnedEye), and neither has a count of uses (no caps). */
-turnedEye|js/content.js:601:    if (m.turnedEye && m.eyesTurned) out.push('Turned Eye: the Eyes watch you, each until it has seen once.');
+turnedEye|js/content.js:601:    if (m.turnedEye && m.eyesTurned) out.push('The Masonry Lens: the Eyes watch you, each until it has seen once.');
 turnedEye|js/content.js:1386:  FIRED.turnedEye = (e, o, g) => {
 turnedEye|tools/playbot/sim.js:60:  if (g.mods.player.turnedEye) t.eyesTurned = !!g.mods.player.eyesTurned;

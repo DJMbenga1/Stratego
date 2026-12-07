@@ -1,8 +1,8 @@
 'use strict';
 /* The revised relic catalog's evolutions, part E1 (docs/RELIC_CATALOG.md, Evolutions): the branches of the Mercy Ledger,
- * Tripwire, Conscription and the Engineer's Kit. Each is offered only as a master's evolution card while its base is held
+ * the Gamekeeper’s Tripwire, the Draft Wheel and the Engineer's Kit. Each is offered only as a master's evolution card while its base is held
  * with no evolution yet (js/run.js evolutionCard, Content.EVOLUTIONS), behind its own flag. With every flag off the card is
- * the Dynamite's, on the same rooms, exactly as before. These tests check the rules as written; they do not show that a
+ * the Quarrymen’s Dynamite’s, on the same rooms, exactly as before. These tests check the rules as written; they do not show that a
  * branch is fun or balanced. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -21,7 +21,7 @@ const bank = s => (s.memo.player && s.memo.player.bank) || [];
 const of = (s, src) => bank(s).filter(b => b.src === src);
 // A side's mods with a flag's switch on, so the bank's J is held.
 const M = (flag, k, more) => Object.assign({ [flag]: k == null ? 1 : k, ['xf_' + flag]: 1 }, more || {});
-// A soldier that draws back from its first losing attack (the Immortal Coward gives every soldier one draw-back).
+// A soldier that draws back from its first losing attack (the Deserter’s Discharge Paper gives every soldier one draw-back).
 function coward(s, id) {
   const p = B(s, id);
   s.mods.player.immortalCoward = 1;
@@ -61,7 +61,7 @@ test('E1: each branch has its base, its flag in the catalog group, an icon, a st
     assert.ok(!/(once|twice|three times) (a|per|each) fight/i.test(R.text), id + ': no count a fight in its text');
     assert.ok(C.EVOLUTIONS[base].indexOf(id) >= 0, id + ' listed under its base');
   }
-  assert.deepEqual(C.EVOLUTIONS.silver_dagger, ['red_fuse', 'black_powder'], 'the Dynamite’s branches as they were');
+  assert.deepEqual(C.EVOLUTIONS.silver_dagger, ['red_fuse', 'black_powder'], 'the Quarrymen’s Dynamite’s branches as they were');
   for (const base of Object.keys(C.EVOLUTIONS)) assert.ok(C.RELICS[base], base + ' is a relic');
 });
 
@@ -74,17 +74,17 @@ test('E1: a branch is never dealt by a pool, a trader, the fence, the Antiquary 
     // The trader's stock, an event's relic and the fence's offers all draw through relicPool / relicOpen.
     for (const id of Object.keys(E1)) assert.equal(Run.relicOpen(run, C.RELICS[id]), false, id);
   }
-  // The fence will not take one, as it will not take the Dynamite’s.
+  // The fence will not take one, as it will not take the Quarrymen’s Dynamite’s.
   const run = descent(['mercy_ledger', 'book_of_pardons'], { start: 'burglars' });
   for (const id of Object.keys(E1)) assert.equal(Run.sellWhy(run, id), 'An evolution stays with the descent.', id);
 });
 
 /* ---------- The offer ---------- */
-test('E1: with every flag off, the card is the Dynamite’s on exactly the rooms it was, and no other base evolves', () => {
+test('E1: with every flag off, the card is the Quarrymen’s Dynamite’s on exactly the rooms it was, and no other base evolves', () => {
   const run = Run.newRun({ seed: 12, start: 'grandarmy' });
   run.act = 4;
   for (const id of ['silver_dagger', 'mercy_ledger', 'tripwire', 'conscription', 'engineers_kit']) Run.giveRelic(run, id);
-  // The rule as it was before part E1: one master in three by the seed, while the Dynamite is held unevolved.
+  // The rule as it was before part E1: one master in three by the seed, while the Quarrymen’s Dynamite is held unevolved.
   const before = pos => Engine.hashOf(run.rngState0, 'Dynamite evolution', run.act, pos) % 3 === 0 ? ['red_fuse', 'black_powder'] : null;
   let due = 0;
   for (let i = 0; i < 60; i++) {
@@ -93,7 +93,7 @@ test('E1: with every flag off, the card is the Dynamite’s on exactly the rooms
     if (before(run.pos)) due++;
   }
   assert.ok(due > 5, 'the card falls due');
-  // Without the Dynamite, the flags off: never a card.
+  // Without the Quarrymen’s Dynamite, the flags off: never a card.
   const bare = Run.newRun({ seed: 12, start: 'grandarmy' });
   bare.act = 4;
   for (const id of ['mercy_ledger', 'tripwire', 'conscription', 'engineers_kit']) Run.giveRelic(bare, id);
@@ -136,7 +136,7 @@ test('E1: the branches exclude each other; a base evolved offers no more; the ca
     const c = Run.evolutionCard(run, false);
     if (c && C.RELICS[c.choices[0].id].evolution === 'tripwire') card = c;
   }
-  assert.ok(card, 'a Tripwire card');
+  assert.ok(card, 'the Gamekeeper’s Tripwire card');
   run.screen = 'reward';
   run.pending = { mixedReward: true, options: [card] };
   const loaded = Run.sanitize(JSON.parse(JSON.stringify(run)));
@@ -147,7 +147,7 @@ test('E1: the branches exclude each other; a base evolved offers no more; the ca
   assert.ok(Run.chooseReward(loaded, 0, 1));
   assert.ok(loaded.relics.indexOf('wiremans_purse') >= 0 && loaded.relics.indexOf('listening_wire') < 0);
   assert.equal(Run.offerWhy(loaded, { kind: 'relic', id: 'listening_wire' }), 'The original relic must be held with no evolution yet.');
-  // Tripwire offers no more; the Mercy Ledger still may.
+  // The Gamekeeper’s Tripwire offers no more; the Mercy Ledger still may.
   const left = cards(loaded).filter(Boolean);
   assert.ok(left.length && left.every(c => C.RELICS[c.choices[0].id].evolution === 'mercy_ledger'));
   // Without the base, a branch cannot be taken.
@@ -231,7 +231,7 @@ test('The Book of Pardons in a descent: the sanity is paid, and two fights of dr
 });
 
 /* ---------- The Book of Cowards ---------- */
-// A draw-back by Steel (the Immortal Coward's would mark its own rank lower).
+// A draw-back by Steel (the Deserter’s Discharge Paper’s would mark its own rank lower).
 function steelBack(s, id, r, c) {
   myTurn(s);
   assert.ok(Engine.useAction(s, 'player', 'steel', null));
@@ -255,7 +255,7 @@ test('The Book of Cowards: a soldier’s first draw-back makes it fight two rank
   steelBack(t, 'p0', 3, 2);
   myTurn(t);
   assert.equal(go(t, 'p0', 4, 1).attack.result, 'defender');
-  // A second draw-back adds nothing (the second by the Immortal Coward, whose own mark is a rank lower).
+  // A second draw-back adds nothing (the second by the Deserter’s Discharge Paper, whose own mark is a rank lower).
   const u = hand([['major', 4, 2], ['banner', 5, 5]], [['warlord', 3, 2], ['banner', 0, 0]], { player: M('bookOfCowards', 1, { steel: 1 }) });
   steelBack(u, 'p0', 3, 2);
   myTurn(u);
@@ -266,7 +266,7 @@ test('The Book of Cowards: a soldier’s first draw-back makes it fight two rank
   assert.equal(B(u, 'p0').combatMark.cowardsBook, 2);
 });
 
-/* ---------- Tripwire's branches ---------- */
+/* ---------- The Gamekeeper’s Tripwire’s branches ---------- */
 // A horror attacks a trap of yours and is destroyed; three hidden horrors stand at distances 1, 3 and 6 from the square
 // it came from (3, 2).
 function trapped(mods) {
@@ -283,11 +283,11 @@ test('The Listening Wire: a trap that destroys its attacker shows the two hidden
   assert.equal(f.length, 1);
   assert.deepEqual(f[0].ids, ['p0', 'e1', 'e2']);
   assert.ok(B(s, 'e1').revealed && B(s, 'e2').revealed && !B(s, 'e3').revealed && !B(s, 'e4').revealed, 'the nearest two movers; never the Volume');
-  assert.equal(fired(ev, 'tripwire').length, 1, 'Tripwire’s own comparison stands');
+  assert.equal(fired(ev, 'tripwire').length, 1, 'The Gamekeeper’s Tripwire’s own comparison stands');
   // Two copies: four, of the three there are.
   const two = trapped({ tripwire: 1, listeningWire: 2 });
   assert.deepEqual(fired(two.ev, 'listeningWire')[0].ids, ['p0', 'e1', 'e2', 'e3']);
-  // Without Tripwire held, or without the branch: nothing shown.
+  // Without the Gamekeeper’s Tripwire held, or without the branch: nothing shown.
   assert.equal(fired(trapped({ listeningWire: 1 }).ev, 'listeningWire').length, 0);
   const plain = trapped({ tripwire: 1 });
   assert.equal(fired(plain.ev, 'listeningWire').length, 0);
@@ -305,14 +305,14 @@ test('The Wireman’s Purse: a trap that destroys its attacker pays 8 silver a c
     Run.catalogPay(run, { fired: f.map(e => Object.assign({}, e, { side: 'player', data: Object.assign({}, e.data) })) });
     assert.equal(run.silver - before, 8 * k);
   }
-  assert.equal(fired(trapped({ wiremansPurse: 1 }).ev, 'wiremansPurse').length, 0, 'not without Tripwire');
+  assert.equal(fired(trapped({ wiremansPurse: 1 }).ev, 'wiremansPurse').length, 0, 'not without the Gamekeeper’s Tripwire');
   // A trap you attack with is no trap kill: a horror falling to your attack pays nothing.
   const s = hand([['major', 4, 2], ['banner', 5, 5]], [['runner', 3, 2], ['banner', 0, 0]], { player: { tripwire: 1, wiremansPurse: 1 } });
   assert.equal(fired(go(s, 'p0', 3, 2), 'wiremansPurse').length, 0);
 });
 
-/* ---------- Conscription's branches ---------- */
-// Two of yours lie fallen (a 1 and another 1); your 2 attacks a captain and falls: Conscription's third fall.
+/* ---------- The Draft Wheel’s branches ---------- */
+// Two of yours lie fallen (a 1 and another 1); your 2 attacks a captain and falls: The Draft Wheel’s third fall.
 function third(mods, memo) {
   const s = hand([['runner', 4, 3], ['martyr', 3, 0, { alive: false }], ['assassin', 2, 0, { alive: false }], ['banner', 5, 5]],
     [['captain', 3, 3], ['banner', 0, 0]], { player: mods });
@@ -321,7 +321,7 @@ function third(mods, memo) {
   assert.equal(ev.attack.result, 'defender');
   return { s, ev };
 }
-test('The People’s Muster: each conscript stands up with the next lowest of your fallen 1s and 2s, a copy each', () => {
+test('The Spare Slips: each conscript stands up with the next lowest of your fallen 1s and 2s, a copy each', () => {
   const plain = third({ conscription: 1 });
   assert.deepEqual(fired(plain.ev, 'conscription').map(e => e.ids[0]), ['p1']);
   assert.ok(B(plain.s, 'p1').alive && !B(plain.s, 'p2').alive && !B(plain.s, 'p0').alive);
@@ -335,7 +335,7 @@ test('The People’s Muster: each conscript stands up with the next lowest of yo
   const two = third({ conscription: 1, peoplesMuster: 2 });
   assert.deepEqual(fired(two.ev, 'peoplesMuster').map(e => e.ids[0]), ['p2', 'p0']);
   assert.ok(['p0', 'p1', 'p2'].every(id => B(two.s, id).alive));
-  // Without Conscription, nothing stands up.
+  // Without the Draft Wheel, nothing stands up.
   const none = third({ peoplesMuster: 1 });
   assert.equal(fired(none.ev, 'peoplesMuster').length, 0);
   assert.ok(!B(none.s, 'p1').alive);
@@ -348,7 +348,7 @@ test('The People’s Muster: each conscript stands up with the next lowest of yo
   assert.equal(fired(ev, 'peoplesMuster').length, 0);
 });
 
-test('The Chosen Muster: a conscript holds the abilities planned for it for the fight, and keeps a free step a copy', () => {
+test('The Picked Slips: a conscript holds the abilities planned for it for the fight, and keeps a free step a copy', () => {
   const { s, ev } = third(M('chosenMuster', 1, { conscription: 1 }), { chosenMuster: { p1: ['wary'], p2: ['wary'] } });
   const f = fired(ev, 'chosenMuster');
   assert.equal(f.length, 1);
@@ -372,7 +372,7 @@ test('The Chosen Muster: a conscript holds the abilities planned for it for the 
   const two = third(M('chosenMuster', 2, { conscription: 1 }), { chosenMuster: { p1: ['wary', 'steady'] } });
   assert.deepEqual(B(two.s, 'p1').quirks, ['wary', 'steady']);
   assert.deepEqual(of(two.s, 'chosenMuster').map(b => b.n), [2]);
-  // Without Conscription, or without the branch: nothing lent, nothing kept.
+  // Without the Draft Wheel, or without the branch: nothing lent, nothing kept.
   const none = third(M('chosenMuster', 1), { chosenMuster: { p1: ['wary'] } });
   assert.equal(fired(none.ev, 'chosenMuster').length, 0);
   const plain = third({ conscription: 1 }, { chosenMuster: { p1: ['wary'] } });
@@ -380,7 +380,7 @@ test('The Chosen Muster: a conscript holds the abilities planned for it for the 
   assert.equal(of(plain.s, 'chosenMuster').length, 0);
 });
 
-test('The Chosen Muster in a descent: the plan is drawn as the fight starts for the 1s and 2s fielded, and only while held', () => {
+test('The Picked Slips in a descent: the plan is drawn as the fight starts for the 1s and 2s fielded, and only while held', () => {
   const run = descent(['conscription', 'chosen_muster']);
   Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
   assert.ok(Run.beginFight(run));
@@ -394,7 +394,7 @@ test('The Chosen Muster in a descent: the plan is drawn as the fight starts for 
     assert.ok(C.QUIRKS[qs[0]], qs[0]);
     assert.ok(B(g, id).quirks.indexOf(qs[0]) < 0, 'held only once it stands up');
   }
-  // Without Conscription the plan is not drawn, and the run's stream is spent as before.
+  // Without the Draft Wheel the plan is not drawn, and the run's stream is spent as before.
   const bare = descent(['chosen_muster']);
   Run.enterNode(bare, bare.map.rows[0].find(x => x.kind === 'fight').id);
   assert.ok(Run.beginFight(bare));
@@ -402,7 +402,7 @@ test('The Chosen Muster in a descent: the plan is drawn as the fight starts for 
 });
 
 /* ---------- The Engineer's Kit's branches ---------- */
-test('The Wandering Bastion: the Kit has as many uses again a copy, and these come first and leave the turn’s move', () => {
+test('The Engineer’s Wheeled Gabion: the Kit has as many uses again a copy, and these come first and leave the turn’s move', () => {
   for (const k of [1, 2]) {
     const s = hand([['sapper', 4, 3], ['major', 4, 0], ['banner', 5, 5]], [['captain', 1, 3], ['banner', 0, 0]], { player: { fortify: 1, wanderingBastion: k } });
     assert.equal(s.uses.player.fortify, 1 + k);
@@ -414,7 +414,7 @@ test('The Wandering Bastion: the Kit has as many uses again a copy, and these co
       assert.equal(ev.keptTurn, true);
       assert.equal(s.turn, 'player');
       assert.equal(fired(ev, 'fortify')[0].data.free, true);
-      assert.match(C.firedText(fired(ev, 'fortify')[0], 'player', s), /Wandering Bastion/);
+      assert.match(C.firedText(fired(ev, 'fortify')[0], 'player', s), /Engineer’s Wheeled Gabion/);
     }
     assert.equal(s.memo.player.bastion, k);
     assert.equal(Engine.bastionFree(s, 'player'), 0);
@@ -438,7 +438,7 @@ test('The Wandering Bastion: the Kit has as many uses again a copy, and these co
   assert.equal(fired(ev, 'fortify')[0].data.free, undefined);
 });
 
-test('The Iron Bastion: a soldier attacked beside a barricade your Kit raised fights two ranks higher a copy; never attacking', () => {
+test('The Engineer’s Iron Mantlet: a soldier attacked beside a barricade your Kit raised fights two ranks higher a copy; never attacking', () => {
   // Your 3 at (4, 3) raises a barricade at (3, 3), beside your 4 at (3, 2); a horror 6 attacks the 4. (3, 1) beside it is a
   // lake of the board's own.
   const at = (mods, raise) => {

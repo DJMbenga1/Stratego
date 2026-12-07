@@ -1,8 +1,8 @@
 'use strict';
 /* Roguelike pass 6, the fortification stage (docs/ROGUELIKE.md 5, 3 and 7): Engineer's Kit (Fortify, key J: a 3
  * raises a barricade or clears a square, once a fight, never cutting the board in two), Salt Circle (a combat stage:
- * the first attack each fight on the Volume destroys the attacker, unless a 3) and Walking Wards (traps move as runners
- * do, never attacking; Deduce's staticSteps, which also mends Chalk in the Pocket's marks). Their rules, both sides
+ * the first attack each fight on the Volume destroys the attacker, unless a 3) and the Gull Row Wards (traps move as runners
+ * do, never attacking; Deduce's staticSteps, which also mends the Pedlar’s Barrow’s marks). Their rules, both sides
  * through one path, the AI and the bot, the text and art, and the never-misleading check across whole fights with
  * every pass 5 trade and these rules on both sides. */
 const test = require('node:test');
@@ -221,7 +221,7 @@ test('Salt Circle: the first attack on the Lullaby destroys the attacker, unless
   const ev2 = Engine.applyMove(s, { pieceId: 'e2', r: 6, c: 7 }) && Engine.applyMove(s, { pieceId: 'p1', r: 5, c: 0 }) && Engine.applyMove(s, { pieceId: 'e2', r: 7, c: 7 });
   assert.equal(ev2.attack.result, 'capture');
   assert.equal(s.winner, 'enemy');
-  // A 3 takes it as usual; with Lit Corners a 3 is destroyed too.
+  // A 3 takes it as usual; with St. Wren’s Candle Stubs a 3 is destroyed too.
   const t = hand([['banner', 7, 7], ['major', 7, 0]], [['sapper', 6, 7], ['banner', 0, 0]], { player: { saltCircle: true } });
   t.turn = 'enemy';
   assert.equal(Engine.applyMove(t, { pieceId: 'e0', r: 7, c: 7 }).attack.result, 'capture');
@@ -259,7 +259,7 @@ test('Salt Circle: a draw-back spends it too (the circle held, and was seen); mi
   assert.ok(C.doctrineLines({ saltCircle: true })[0].startsWith('Salt Circle:'));
 });
 
-test('Salt Circle against Elastic Defense: once the circle has shown the Lullaby, no trade moves it; the card says so', () => {
+test('Salt Circle against the False-Bottomed Valise: once the circle has shown the Lullaby, no trade moves it; the card says so', () => {
   const s = hand([['banner', 7, 3], ['major', 7, 2], ['runner', 7, 4], ['major', 7, 0]], [['major', 6, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { saltCircle: true, elasticDefense: true, shellGame: true, counterintel: true } });
   assert.ok(Engine.ACTIONS.trade.targets(view(s, 'player'), 'player').some(t => t.src === 'elasticDefense'), 'hidden, it may move');
   s.turn = 'enemy';
@@ -268,14 +268,14 @@ test('Salt Circle against Elastic Defense: once the circle has shown the Lullaby
   s.turn = 'player';
   const ts = Engine.ACTIONS.trade.targets(view(s, 'player'), 'player');
   assert.ok(!ts.some(t => t.a === 'p0' || t.b === 'p0'), 'never offered once shown: ' + JSON.stringify(ts));
-  assert.match(C.RELICS.salt_circle.against, /Elastic Defense/);
+  assert.match(C.RELICS.salt_circle.against, /False-Bottomed Valise/);
   assert.match(C.RELICS.elastic_defense.against, /Salt Circle/);
   assert.ok(C.RELICS.salt_circle.links.against.includes('elastic_defense'));
   assert.ok(C.RELICS.elastic_defense.links.against.includes('salt_circle'));
 });
 
-/* ---------- Walking Wards ---------- */
-test('Walking Wards: a trap moves as a runner does, never attacks, and still destroys whatever attacks it; the run is told only to its holder', () => {
+/* ---------- The Gull Row Wards ---------- */
+test('The Gull Row Wards: a trap moves as a runner does, never attacks, and still destroys whatever attacks it; the run is told only to its holder', () => {
   const s = hand([['mine', 7, 0], ['banner', 7, 7], ['major', 7, 3]], [['major', 2, 0], ['banner', 0, 0], ['sapper', 0, 7]], { player: { walkingWards: true } }, { start: true });
   const p = Engine.byId(s, 'p0');
   assert.equal(p.moveOnce, 1);
@@ -287,35 +287,35 @@ test('Walking Wards: a trap moves as a runner does, never attacks, and still des
   const ev = Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 0 });
   assert.equal(fired(ev, 'walkingWards').length, 1);
   assert.equal(Engine.firedFor(ev, 'enemy').length, 0, 'to the horrors a move like any other');
-  assert.match(C.firedText(fired(ev, 'walkingWards')[0], 'player', s), /^Walking Wards: your trap runs four squares to a5\./);
+  assert.match(C.firedText(fired(ev, 'walkingWards')[0], 'player', s), /^The Gull Row Wards: your trap runs four squares to a5\./);
   assert.ok(p.movedFar && p.moveOnce === 1, 'it may move again');
   // The horror beside it attacks and falls.
   const ev2 = Engine.applyMove(s, { pieceId: 'e0', r: 3, c: 0 });
   assert.equal(ev2.attack.result, 'defender');
-  // One square at a time it fires nothing (Chalk in the Pocket's step).
+  // One square at a time it fires nothing (the Pedlar’s Barrow’s step).
   s.turn = 'player';
   assert.equal(fired(Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 }), 'walkingWards').length, 0);
   // The movers end check still ignores traps: the horrors with no mover left lose.
   assert.equal(Engine.moverCount(s, 'player'), 1);
 });
 
-test('Walking Wards and Chalk in the Pocket: the other side’s marks keep a trap possible for a piece that has moved or run (staticSteps), and only there', () => {
+test('The Gull Row Wards and the Pedlar’s Barrow: the other side’s marks keep a trap possible for a piece that has moved or run (staticSteps), and only there', () => {
   const mk = mods => hand([['mine', 7, 0], ['runner', 7, 1], ['banner', 7, 7], ['major', 7, 3]], [['major', 0, 3], ['banner', 0, 0], ['sapper', 0, 7]], { player: mods }, { start: true });
-  // Walking Wards: the trap runs; the horrors' marks say "a runner or a trap" and stay unrelaxed.
+  // The Gull Row Wards: the trap runs; the horrors' marks say "a runner or a trap" and stay unrelaxed.
   const s = mk({ walkingWards: true });
   Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
   let d = Deduce.ofView(view(s, 'enemy'));
   assert.ok(!d.relaxed);
   assert.deepEqual(d.pieces.p0.cands.sort(), ['mine', 'runner']);
   assert.equal(Engine.staticSteps(s.mods.player), Infinity);
-  // Chalk in the Pocket: a trap that steps many times stays a trap to the marks (the old wrong marks relaxed here).
+  // The Pedlar’s Barrow: a trap that steps many times stays a trap to the marks (the old wrong marks relaxed here).
   const t = mk({ wardsMove: true });
   for (let k = 0; k < 4; k++) {
     t.turn = 'player'; t.movedThisTurn = { player: [], enemy: [] };
     Engine.applyMove(t, { pieceId: 'p0', r: 6 - (k % 2), c: 0 });
   }
   d = Deduce.ofView(view(t, 'enemy'));
-  assert.ok(!d.relaxed, 'Chalk in the Pocket’s marks are mended');
+  assert.ok(!d.relaxed, 'The Pedlar’s Barrow’s marks are mended');
   assert.ok(d.pieces.p0.cands.includes('mine'));
   const old = Deduce.deduce(view(t, 'enemy').pieces.filter(p => p.owner === 'player'), t.armies.player, {}, { staticSteps: 0 });
   assert.ok(!old.pieces.p0.cands.includes('mine'), 'without it the marks would rule the true trap out');
@@ -335,7 +335,7 @@ test('Walking Wards and Chalk in the Pocket: the other side’s marks keep a tra
   assert.deepEqual(Deduce.ofView(view(e, 'player')).pieces.e0.cands, ['mine']);
 });
 
-test('Walking Wards with Covered Pit: a trap that walked up, took an attacker and slips aside keeps every note true', () => {
+test('The Gull Row Wards with the Coal-Hole Cover: a trap that walked up, took an attacker and slips aside keeps every note true', () => {
   const s = hand([['mine', 7, 2], ['major', 4, 3], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 2, 2], ['banner', 0, 0], ['runner', 0, 7]], { player: { walkingWards: true, coveredPit: true } }, { start: true });
   Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 2 });   // the trap runs up beside the 4
   Engine.applyMove(s, { pieceId: 'e0', r: 3, c: 2 });
@@ -343,7 +343,7 @@ test('Walking Wards with Covered Pit: a trap that walked up, took an attacker an
   Engine.applyMove(s, { pieceId: 'p3', r: 6, c: 0 });
   const ev = Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 2 });
   assert.equal(ev.attack.result, 'defender');
-  // Covered Pit wants an unmoved partner beside the trap: the 4 has not moved.
+  // The Coal-Hole Cover wants an unmoved partner beside the trap: the 4 has not moved.
   const ts = Engine.ACTIONS.trade.targets(view(s, 'player'), 'player').filter(t => t.src === 'coveredPit');
   assert.ok(ts.some(t => t.a === 'p0' && t.b === 'p1' && t.swap));
   Engine.useAction(s, 'player', 'trade', ts.find(t => t.swap));
@@ -353,8 +353,8 @@ test('Walking Wards with Covered Pit: a trap that walked up, took an attacker an
 });
 
 /* ---------- Never misleading, whole fights ---------- */
-/* A random 8×8 fight on a floor's board: both sides hold Engineer's Kit, Salt Circle, Walking Wards (or Chalk in the
- * Pocket), every pass 5 trade, the comparisons and Lit Corners now and then; the player in False Colors with traps
+/* A random 8×8 fight on a floor's board: both sides hold Engineer's Kit, Salt Circle, the Gull Row Wards (or the Pedlar’s
+ * Barrow), every pass 5 trade, the comparisons and St. Wren’s Candle Stubs now and then; the player in the Wreckers’ False Light with traps
  * dressed now and then; a master's twist and the tide now and then. Neither side carries abilities. */
 const INTEL = { transmission: true, tripwire: true, capturedOrders: true };
 function fortFight(seed) {
@@ -425,7 +425,7 @@ function playFort(seed, opts) {
     }
     const moves = Engine.legalMoves(s, side);
     if (!moves.length) { bad = 'a side with no move and the fight still on'; break; }
-    // The view's legal moves equal the engine's, Walking Wards and barricades included.
+    // The view's legal moves equal the engine's, the Gull Row Wards and barricades included.
     if (plies % 10 === 0 && JSON.stringify(Engine.legalMoves(Engine.viewFor(s, side), side)) !== JSON.stringify(moves)) { bad = 'view and engine disagree on legal moves'; break; }
     const att = moves.filter(m => m.attack), traps = moves.filter(m => Engine.byId(s, m.pieceId).type === 'mine');
     const pool = traps.length && rng() < 0.3 ? traps : att.length && rng() < 0.6 ? att : moves;
@@ -435,7 +435,7 @@ function playFort(seed, opts) {
   count.turns = s.turnCount;
   return Object.assign(count, { bad, over: s.phase === 'over' });
 }
-test('never misleading with Engineer’s Kit, Salt Circle and Walking Wards on both sides, every pass 5 trade beside them: 150 seeded fights', () => {
+test('never misleading with Engineer’s Kit, Salt Circle and the Gull Row Wards on both sides, every pass 5 trade beside them: 150 seeded fights', () => {
   const tot = { fortify: 0, raised: 0, salt: 0, runs: 0, steps: 0, trades: 0, over: 0 };
   for (let g = 0; g < 150; g++) {
     const r = playFort(8100 + g);
@@ -492,7 +492,7 @@ test('the three relics: records, rarity, icons ported from Wrenhaven, FIRED with
   assert.match(C.RELICS.engineers_kit.text, /^Once a fight/); assert.match(C.RELICS.salt_circle.text, /^Once a fight/);
   assert.doesNotMatch(C.RELICS.walking_wards.text, /(once|twice|three times) (a|per) fight|up to/i, 'no count (the owner’s no-caps rule)');
   assert.match(C.RELICS.engineers_kit.howto, /\(J\)/);
-  // The printed anti-synergies: Lit Corners against Barbed traps, Salt Circle against Elastic Defense, Walking Wards and Chalk.
+  // The printed anti-synergies: St. Wren’s Candle Stubs against Barbed traps, Salt Circle against the False-Bottomed Valise, the Gull Row Wards and Chalk.
   assert.match(C.RELICS.elder_sign.against, /Barbed/);
   assert.ok(C.RELICS.walking_wards.links.against.includes('dynamite') && C.RELICS.dynamite.links.against.includes('walking_wards'));
   assert.ok(C.RELICS.elder_sign.links.with.includes('salt_circle'));
@@ -500,7 +500,7 @@ test('the three relics: records, rarity, icons ported from Wrenhaven, FIRED with
   const M = { player: { fortify: true, saltCircle: true, walkingWards: true }, enemy: {} };
   assert.ok(C.rules('player', 'sapper', M).some(l => l.startsWith('Engineer’s Kit:')));
   assert.ok(C.rules('player', 'banner', M).some(l => l.startsWith('Salt Circle:')));
-  assert.ok(C.rules('player', 'mine', M).some(l => l.startsWith('Walking Wards:')));
+  assert.ok(C.rules('player', 'mine', M).some(l => l.startsWith('The Gull Row Wards:')));
   assert.equal(C.rules('player', 'mine', M)[0], 'Moves only as the rule below says.');
   assert.ok(C.rules('enemy', 'sapper', { player: { saltCircle: true }, enemy: {} }).some(l => /alone takes your Lullaby/.test(l)));
   // Every party's names, every observer: one line of the report.
@@ -514,7 +514,7 @@ test('the three relics: records, rarity, icons ported from Wrenhaven, FIRED with
   }
   C.setParty('grandarmy');
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  for (const n of ['Engineer’s Kit', 'barricade', 'Salt Circle’s first attack', 'Walking Wards']) assert.ok(ui.includes(n), n);
+  for (const n of ['Engineer’s Kit', 'barricade', 'Salt Circle’s first attack', 'Gull Row Wards']) assert.ok(ui.includes(n), n);
 });
 
 test('in a run: each relic gives its rule; Rules in force counts the once-a-fight two and says when the circle has held; a save mid-fight with a barricade resumes', () => {

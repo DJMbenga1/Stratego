@@ -1,7 +1,7 @@
 'use strict';
 /* The revised relic catalog, batch E (docs/RELIC_CATALOG.md): rank. Each relic is a growth (read by fightPair for every
  * clash, so the clash, the odds on screen and the horrors' search agree), a mark on a piece, or a stage of the one combat
- * pipeline (the Second Law, the Pact of Equals, the Last Among Men). A growth counts only against a mover. */
+ * pipeline (the Underlined Primer, the Foolscap Pact, the Private’s Pay Book). A growth counts only against a mover. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Engine, hand, hidden, go, mine, fired, clash, fireOn } = require('./helpers/catalog.js');
@@ -30,7 +30,7 @@ test('batch E: every relic has its flag, icon, stack line and a mod default, and
   const on = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['group:catalog'] });
   on.act = 3;
   const pool = Run.relicPool(on);
-  // The Kennel's crown is the Kennel's; the Last Recruit waits for a relic that calls reserves up.
+  // The Kennel's crown is the Kennel's; the Boy’s Enlistment Card waits for a relic that calls reserves up.
   for (const id of BATCH.filter(x => x !== 'rat_kings_crown' && x !== 'last_recruit')) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
   assert.ok(pool.indexOf('rat_kings_crown') < 0 && pool.indexOf('last_recruit') < 0);
   on.relics.push('reserve_battalion');
@@ -38,7 +38,7 @@ test('batch E: every relic has its flag, icon, stack line and a mod default, and
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
 });
 
-test('The Last Recruit: a reserve called up fights two ranks higher in its first attack, which spends it', () => {
+test('The Boy’s Enlistment Card: a reserve called up fights two ranks higher in its first attack, which spends it', () => {
   const s = hand([['sapper', 4, 2], ['banner', 5, 5]], [['major', 3, 2], ['major', 2, 2], ['banner', 0, 0]], { player: { lastRecruit: 1 } });
   const ev0 = fireOn(s, 'reserveEntered', { side: 'player', piece: Engine.byId(s, 'p0'), source: 'reserveBattalion' });
   assert.equal(fired(ev0, 'lastRecruit').length, 1);
@@ -48,7 +48,7 @@ test('The Last Recruit: a reserve called up fights two ranks higher in its first
   assert.equal(mine(s, 'p0', 2, 2).attack.result, 'defender');
 });
 
-test('The Abandoned Face: a soldier whose disguise comes off fights two ranks higher in its next attack, once a soldier', () => {
+test('The Papier-Mache Mask: a soldier whose disguise comes off fights two ranks higher in its next attack, once a soldier', () => {
   const s = hand([['sapper', 4, 2, { revealed: false, seen: null, mask: 'warlord' }], ['banner', 5, 5]], [['runner', 3, 2], ['major', 2, 2], ['major', 1, 2], ['banner', 0, 0]], { player: { abandonedFace: 1 } });
   fireOn(s, 'fightStart');
   assert.deepEqual(s.memo.player.abandonedFace.faces, ['p0']);
@@ -62,7 +62,7 @@ test('The Abandoned Face: a soldier whose disguise comes off fights two ranks hi
   assert.equal(Engine.viewFor(s, 'enemy').memo.player.abandonedFace, undefined);
 });
 
-test('The Inverted Crown: ranks 1 to 3 two higher, 5 to 7 two lower, a 4 as it is; a 1 still strikes and a 3 still clears', () => {
+test('The Mummer’s Crown: ranks 1 to 3 two higher, 5 to 7 two lower, a 4 as it is; a 1 still strikes and a 3 still clears', () => {
   assert.equal(clash('runner', 'major', { invertedCrown: 1 }).result, 'both');
   assert.equal(clash('captain', 'major', { invertedCrown: 1 }).result, 'both');
   assert.equal(clash('major', 'colonel', { invertedCrown: 1 }).result, 'defender');
@@ -72,7 +72,7 @@ test('The Inverted Crown: ranks 1 to 3 two higher, 5 to 7 two lower, a 4 as it i
   assert.equal(clash('runner', 'mine', { invertedCrown: 3 }).result, 'defender', 'a trap is no mover');
 });
 
-test('The Pendulum: two ranks higher on the odd rounds, one lower on the even ones; its swing is told as each turn of yours begins', () => {
+test('The Stairwell Pendulum: two ranks higher on the odd rounds, one lower on the even ones; its swing is told as each turn of yours begins', () => {
   const at = turn => duel('sapper', 'colonel', { pendulum: 1 }, { before: s => { s.turnCount = turn; } }).result;
   assert.equal(at(1), 'both');
   assert.equal(at(2), 'defender');
@@ -88,7 +88,7 @@ test('The Pendulum: two ranks higher on the odd rounds, one lower on the even on
   assert.equal(fired(fireOn(t, 'turnEnd', { side: 'player' }), 'pendulum').length, 0);
 });
 
-test('The Broken Hierarchy: one rank for each lower soldier of yours beside it, at most two a copy', () => {
+test('The Redrawn Order of Battle: one rank for each lower soldier of yours beside it, at most two a copy', () => {
   const at = (mods, beside) => {
     const s = hand([['major', 4, 2], ['banner', 5, 5]].concat(beside), [['captain', 3, 2], ['banner', 0, 0]], { player: mods });
     return go(s, 'p0', 3, 2).attack.result;
@@ -100,7 +100,7 @@ test('The Broken Hierarchy: one rank for each lower soldier of yours beside it, 
   assert.equal(at({}, three), 'defender');
 });
 
-test('The Empty Barracks: one rank a copy for every two places left empty, at most three; the run counts them as the fight starts', () => {
+test('The Dormitory Key: one rank a copy for every two places left empty, at most three; the run counts them as the fight starts', () => {
   const at = (slots, k) => duel('sapper', 'captain', { emptyBarracks: k }, { before: s => { s.memo.player.emptyBarracks = slots; } }).result;
   assert.equal(at(5, 1), 'defender');
   assert.equal(at(6, 1), 'both', 'three ranks: a 3 fights as a 6');
@@ -117,7 +117,7 @@ test('The Empty Barracks: one rank a copy for every two places left empty, at mo
   assert.equal(Engine.viewFor(g, 'enemy').memo.player.emptyBarracks, g.memo.player.emptyBarracks, 'public: both sides see the field');
 });
 
-test('The Blind General: two ranks higher against a horror you have not identified, none against one you have', () => {
+test('The General’s Dark Spectacles: two ranks higher against a horror you have not identified, none against one you have', () => {
   assert.equal(clash('sapper', 'major', { blindGeneral: 1 }, [], hidden).result, 'attacker');
   assert.equal(clash('sapper', 'major', { blindGeneral: 1 }).result, 'defender', 'shown: identified');
   // Narrowed to one kind by your facts: identified, though hidden.
@@ -135,7 +135,7 @@ test('The Glass Coffin: every mover of yours is shown as the fight starts, and f
   assert.equal(clash('major', 'colonel', { glassCoffin: 2 }).result, 'attacker');
 });
 
-test('The Bloodied Crown: two ranks higher, and each piece of yours that falls tolls 2 sanity a copy more', () => {
+test('The Spiked Iron Crown: two ranks higher, and each piece of yours that falls tolls 2 sanity a copy more', () => {
   const w = clash('sapper', 'colonel', { bloodiedCrown: 1 });
   assert.equal(w.result, 'both');
   assert.deepEqual(fired(w.ev, 'bloodiedCrown').map(e => e.data.toll), [2]);
@@ -144,7 +144,7 @@ test('The Bloodied Crown: two ranks higher, and each piece of yours that falls t
   assert.deepEqual(fired(clash('runner', 'warlord', { bloodiedCrown: 2 }).ev, 'bloodiedCrown').map(e => e.data.toll), [4]);
 });
 
-test('The Crown of Delirium: one rank a copy for every fifth of the most sanity that is gone; the horrors never see the purse', () => {
+test('The Asylum Circlet: one rank a copy for every fifth of the most sanity that is gone; the horrors never see the purse', () => {
   const at = (n, k) => duel('sapper', 'captain', { crownOfDelirium: k }, { before: s => { s.sanity = { n, max: 100 }; } }).result;
   assert.equal(at(100, 1), 'defender');
   assert.equal(at(41, 1), 'defender', 'just under three fifths gone: two ranks');
@@ -155,7 +155,7 @@ test('The Crown of Delirium: one rank a copy for every fifth of the most sanity 
   assert.equal(Engine.viewFor(s, 'enemy').sanity, undefined);
 });
 
-test('The Last Man Standing: each distinct mover of yours that falls makes the rest fight one rank higher', () => {
+test('The Scratched Photograph: each distinct mover of yours that falls makes the rest fight one rank higher', () => {
   const s = hand([['runner', 4, 2], ['sapper', 4, 3], ['banner', 5, 5]], [['major', 3, 2], ['major', 3, 3], ['banner', 0, 0]], { player: { lastManStanding: 1 } });
   const lost = go(s, 'p0', 3, 2);
   assert.equal(lost.attack.result, 'defender');
@@ -164,7 +164,7 @@ test('The Last Man Standing: each distinct mover of yours that falls makes the r
   assert.equal(mine(s, 'p1', 3, 3).attack.result, 'both', 'a 3 fights as a 4');
 });
 
-test('The Second Law: a win at equal ranks, both destroyed in a win by rank over a lower horror; strikes and traps unchanged', () => {
+test('The Underlined Primer: a win at equal ranks, both destroyed in a win by rank over a lower horror; strikes and traps unchanged', () => {
   const eq = clash('major', 'major', { secondLaw: 1 });
   assert.equal(eq.result, 'attacker');
   assert.equal(eq.k.kind, 'tieWon');
@@ -182,7 +182,7 @@ test('The Second Law: a win at equal ranks, both destroyed in a win by rank over
   assert.equal(go(s, 'e0', 3, 2).attack.result, 'defender');
 });
 
-test('The False King: a rank 1 crowned as you arrange starts shown and fights as a 7; against a trap it is a 1', () => {
+test('The Paste Crown: a rank 1 crowned as you arrange starts shown and fights as a 7; against a trap it is a 1', () => {
   const s = hand([['assassin', 4, 2, hidden], ['runner', 4, 3, hidden], ['banner', 5, 5]], [['captain', 3, 2], ['mine', 3, 3], ['banner', 0, 0]], { player: { falseKing: 1 } });
   s.phase = 'deploy';
   assert.equal(Engine.deployAction(s, 'player', 'falseKing', 'p1'), false, 'only a rank 1');
@@ -205,7 +205,7 @@ test('The False King: a rank 1 crowned as you arrange starts shown and fights as
   assert.equal(go(t, 'p0', 3, 2).attack.result, 'defender');
 });
 
-test('Pact of Equals: the first tie of yours in each fight (equal ranks, or the Leveller\'s) leaves your soldier standing; no Twin Graves', () => {
+test('The Foolscap Pact: the first tie of yours in each fight (equal ranks, or the Spirit Level\'s) leaves your soldier standing; no Twin Graves', () => {
   const s = hand([['major', 4, 2], ['major', 4, 3], ['banner', 5, 5]], [['major', 3, 2], ['major', 3, 3], ['banner', 0, 0]], { player: { pactOfEquals: 1, twinGraves: 1 } });
   const first = go(s, 'p0', 3, 2);
   assert.equal(first.attack.result, 'attacker');
@@ -218,7 +218,7 @@ test('Pact of Equals: the first tie of yours in each fight (equal ranks, or the 
   assert.equal(clash('sapper', 'major', { pactOfEquals: 1 }).result, 'defender', 'no tie');
 });
 
-test('The Last Among Men: the first rank 1 a clash would destroy in each fight stands', () => {
+test('The Private’s Pay Book: the first rank 1 a clash would destroy in each fight stands', () => {
   const s = hand([['assassin', 4, 2], ['banner', 5, 5]], [['major', 3, 2], ['banner', 0, 0]], { player: { lastAmongMen: 1 } });
   const held = go(s, 'p0', 3, 2);
   assert.equal(held.attack.result, 'held');
@@ -229,7 +229,7 @@ test('The Last Among Men: the first rank 1 a clash would destroy in each fight s
   assert.equal(clash('runner', 'major', { lastAmongMen: 1 }).result, 'defender', 'a 2 is no rank 1');
 });
 
-test('The Immortal Coward: each soldier draws back from its first losing attack, and fights one rank lower after each draw-back', () => {
+test('The Deserter’s Discharge Paper: each soldier draws back from its first losing attack, and fights one rank lower after each draw-back', () => {
   const s = hand([['major', 4, 2], ['banner', 5, 5]], [['colonel', 3, 2], ['sapper', 4, 3], ['banner', 0, 0]], { player: { immortalCoward: 1 } });
   const p = Engine.byId(s, 'p0');
   p.withdrawFrom = Engine.withdrawSources(s, p);
@@ -242,7 +242,7 @@ test('The Immortal Coward: each soldier draws back from its first losing attack,
   assert.equal(mine(s, 'p0', 4, 3).attack.result, 'both', 'a 4 fights as a 3');
 });
 
-test('The Order of No Retreat: nothing draws back, and a horror that beats your attack by rank fights lower by its rank', () => {
+test('The Nailed General Order: nothing draws back, and a horror that beats your attack by rank fights lower by its rank', () => {
   const s = hand([['major', 4, 2], ['runner', 4, 3], ['seer', 5, 2], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { orderOfNoRetreat: 1, anyWithdraw: 3, steel: 1 } });
   assert.deepEqual(Engine.withdrawSources(s, Engine.byId(s, 'p2')), [], 'a seer has no draw-back');
   assert.equal(Engine.canAction(s, 'player', 'steel'), false, 'no Steel');
@@ -280,7 +280,7 @@ test('The Rat King’s Crown: a dog on top of a pile fights one rank higher a co
   assert.equal(duel('sapper', 'major', { ratKingsCrown: 1 }).result, 'defender');
 });
 
-test('batch E: the run pays the Bloodied Crown’s toll and sets the purse the Crown of Delirium reads; the Order blocks Steel', () => {
+test('batch E: the run pays the Spiked Iron Crown’s toll and sets the purse the Asylum Circlet reads; the Order blocks Steel', () => {
   const run = Run.newRun({ seed: 11, start: 'grandarmy', flags: ['group:catalog'] });
   run.relics.push('bloodied_crown', 'crown_of_delirium', 'order_of_no_retreat');
   Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
@@ -288,7 +288,7 @@ test('batch E: the run pays the Bloodied Crown’s toll and sets the purse the C
   Run.beginFight(run);
   const g = run.fight.game;
   assert.deepEqual(g.sanity, { n: run.sanity, max: run.maxSanity });
-  assert.match(Run.steelWhy(run), /No Retreat/);
+  assert.match(Run.steelWhy(run), /Nailed General Order/);
   const before = run.sanity, ev = { fired: [{ rule: 'bloodiedCrown', side: 'player', ids: ['p0'], data: { toll: 2 } }] };
   Run.catalogPay(run, ev);
   assert.equal(run.sanity, before - 2);

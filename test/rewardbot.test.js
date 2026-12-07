@@ -40,12 +40,12 @@ test('every relic is priced by the tag scorer, with no hand value and no stale e
 });
 
 test('a relic is worth more beside what its Works with line names, and less beside what it works against', () => {
-  // The Flanders Medal works against the Grand Army's formation and Pincer.
+  // The Cannon-Bronze Star works against the Grand Army's formation and the Netmender’s Pincers.
   const dig = fresh(3, 'dig'), ga = fresh(3, 'grandarmy');
   dig.relics = []; ga.relics = [];
   assert.ok(Players.relicWorth('iron_resolve', ga) < Players.relicWorth('iron_resolve', dig) - 1);
   assert.ok(Players.relicWorth('iron_resolve', Object.assign({}, dig, { relics: ['pincer'] })) < Players.relicWorth('iron_resolve', dig) - 1);
-  // Captured Orders works with Final Transmission (and shares its intel tag): a point more beside it.
+  // Captured Orders works with the Last Telegram (and shares its intel tag): a point more beside it.
   const co = Players.relicWorth('captured_orders', dig);
   assert.equal(Players.relicWorth('captured_orders', Object.assign({}, dig, { relics: ['transmission'] })), co + 1);
   // Links count what you have: an expedition, an ability on a piece, a kind only when you field two of it.
@@ -74,7 +74,7 @@ test('a Standing Order is worth only what it adds over the one it replaces', () 
 test('the provisions are priced by what they pay back', () => {
   const run = fresh(6, 'grandarmy', 1);
   const at = (act, f) => { run.act = act; return f(); };
-  assert.ok(at(1, () => Players.provisionWorth('funds', run)) > at(4, () => Players.provisionWorth('funds', run)), 'the Stipend pays less the later it is bought');
+  assert.ok(at(1, () => Players.provisionWorth('funds', run)) > at(4, () => Players.provisionWorth('funds', run)), 'the Quarterly Draft pays less the later it is bought');
   run.act = 3;
   run.sanity = run.maxSanity;
   const calm = Players.provisionWorth('laudanum', run);

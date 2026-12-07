@@ -61,5 +61,5 @@ To be fair to Command: the one-step version is less work (no two-step deploy) an
 2. **That the horrors answer your strength.** This means a new 6 also brings stronger horrors, so a descent grows stronger mainly through abilities, relics and the doctrine, not through raw ranks. Track promotions (the Grand Army's, the Works') would count too, unless you want promoted pieces to keep their old weight.
 3. **Shown or hidden weights.** Recommended: hidden, with the horrors' answer shown live at lineup. The alternative is "the horrors add up your ranks (1s and traps count 3)", one sentence, but the tests suggest flat weights like that leave officers too strong.
 4. **A limit at the top.** Two 7s (the plan) or one 7 and two 6s.
-5. **What "swarm" means.** Under a cap, a swarm outnumbers a smaller host rather than fielding more pieces. If you want real extra bodies, a Standing Order (Human Wave) can let trap places hold 1s and 2s.
+5. **What "swarm" means.** Under a cap, a swarm outnumbers a smaller host rather than fielding more pieces. If you want real extra bodies, a Standing Order (the Lowell Mill Bell) can let trap places hold 1s and 2s.
 6. **Pass 1 goes ahead now**, with the turn limit scored by the share of strength standing, and the plan's sections 4.1 to 4.3 rewritten before pass 3.

@@ -144,7 +144,7 @@ test('the default lineup: all six at first with the trap, then the last lineup l
   d = Run.defaultFielded(run);
   assert.equal(d.length, 6);
   assert.ok(d.some(uid => run.army.find(u => u.uid === uid).type === 'mine'));
-  // The pass 2 case: on Floor III with Tripwire or without, the first fight fields the trap.
+  // The pass 2 case: on Floor III with the Gamekeeper’s Tripwire or without, the first fight fields the trap.
   const r3 = fightRun({ act: 3, add: ['seer', 'runner', 'martyr', 'captain'] });
   assert.ok(r3.fight.lineup.some(uid => r3.army.find(u => u.uid === uid).type === 'mine'));
 });

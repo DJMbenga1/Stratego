@@ -1,8 +1,8 @@
 'use strict';
 /* Roguelike pass 5, review fixes: a trade between Forward!'s two moves (never onto a piece that moved this turn or one
  * the armed move's lock names, never one that leaves the armed move nothing), the engine's lapse of an armed move an
- * action leaves with nothing to do, Shell Game's chance kept while a reveal readies the next, the horrors' and the
- * bot's trades kept off squares an Eye watches, False Colors' draw-back report, the trade hints' reach, and the text
+ * action leaves with nothing to do, the Thimblerigger’s Cups’ chance kept while a reveal readies the next, the horrors' and the
+ * bot's trades kept off squares an Eye watches, the Wreckers’ False Light’s draw-back report, the trade hints' reach, and the text
  * (How to play's counted uses, the README's relic totals). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ const targets = (s, side) => Engine.ACTIONS.trade.targets(Engine.viewFor(s, side
 const show = ts => ts.map(t => `${t.src}:${t.a}-${t.b}:${t.swap}`);
 const showP = (s, id) => { const p = Engine.byId(s, id); p.revealed = true; p.seen = 'fight'; p.moved = true; };
 
-test('a trade between Forward!’s two moves never leaves the armed move nothing to do (Elastic Defense, Covered Pit)', () => {
+test('a trade between Forward!’s two moves never leaves the armed move nothing to do (the False-Bottomed Valise, the Coal-Hole Cover)', () => {
   // The Lullaby p0 is boxed in at (7,0); the major p1 beside it has one open square; the captain p2 moves first.
   const s = hand([['banner', 7, 0], ['major', 7, 1], ['captain', 5, 3], ['mine', 6, 0], ['mine', 7, 2], ['mine', 6, 2]],
     [['major', 0, 3], ['banner', 0, 0], ['runner', 0, 4], ['seer', 1, 1]], { player: { elasticDefense: true, forward: 1 } });
@@ -47,7 +47,7 @@ test('a trade between Forward!’s two moves never leaves the armed move nothing
   assert.ok(Engine.useAction(t, 'player', 'forward', null));
   assert.ok(show(targets(t, 'player')).includes('elasticDefense:p0-p1:true'));
 
-  // Covered Pit: the trap p0 took the attacker; the only other free piece is the major p2 beside it.
+  // The Coal-Hole Cover: the trap p0 took the attacker; the only other free piece is the major p2 beside it.
   const c = hand([['mine', 7, 3], ['mine', 7, 2], ['major', 7, 4], ['captain', 5, 3], ['banner', 7, 0], ['mine', 6, 0], ['mine', 6, 1], ['mine', 6, 2], ['mine', 6, 5], ['mine', 7, 5], ['mine', 6, 6]],
     [['major', 6, 3], ['banner', 0, 0], ['mine', 0, 7], ['runner', 0, 4], ['seer', 1, 1]], { player: { coveredPit: true, forward: 1 } });
   showP(c, 'p3');
@@ -91,7 +91,7 @@ test('between Forward!’s two moves a trade never touches the piece that moved,
   assert.deepEqual(targets(s, 'player').filter(t => t.a === 'p0' || t.b === 'p0'), [], 'neither the trade nor its feint');
   assert.equal(Engine.useAction(s, 'player', 'trade', Engine.tradeTarget('counterintel', 'p0', 'p1', true)), null);
   assert.equal(Engine.byId(s, 'p1').type, 'major');
-  // Vengeance's second move is locked to its avenger: the avenger is never traded while it is armed.
+  // The Fallen Officer’s Sword’s second move is locked to its avenger: the avenger is never traded while it is armed.
   const v = hand([['captain', 5, 3], ['major', 6, 3], ['colonel', 6, 4], ['banner', 7, 0], ['seer', 7, 6]],
     [['major', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { counterintel: true } });
   showP(v, 'p0');
@@ -101,7 +101,7 @@ test('between Forward!’s two moves a trade never touches the piece that moved,
   assert.ok(targets(v, 'player').some(t => t.a === 'p0'));
 });
 
-test('Shell Game: a reveal in the holder’s own turn readies the next turn and keeps this turn’s chance', () => {
+test('The Thimblerigger’s Cups: a reveal in the holder’s own turn readies the next turn and keeps this turn’s chance', () => {
   const s = hand([['warlord', 6, 3], ['major', 7, 3], ['banner', 7, 0], ['runner', 5, 6], ['seer', 7, 7], ['colonel', 5, 7]], [['major', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { shellGame: true, forward: 1 } });
   s.eyes = [[3, 6]];
   s.memo.player.shellGame = { ids: ['p0'], on: 0 };
@@ -152,7 +152,7 @@ test('the horrors’ trade rule (and the bot’s) never trades onto a square an 
   assert.equal(a && a.target.src, 'shellGame');
 });
 
-test('False Colors: an attacker that draws back from a dressed trap is reported as drawing back, and the trap stands', () => {
+test('The Wreckers’ False Light: an attacker that draws back from a dressed trap is reported as drawing back, and the trap stands', () => {
   const s = hand([['mine', 5, 3], ['banner', 7, 7], ['runner', 7, 0]], [['seer', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { falseColors: true } },
     { player: { mine: 1, banner: 1, runner: 1, assassin: 1 }, enemy: { seer: 1, banner: 1, runner: 1 } });
   Engine.byId(s, 'p0').mask = 'assassin';
@@ -168,8 +168,8 @@ test('False Colors: an attacker that draws back from a dressed trap is reported 
   assert.deepEqual(f[0].data, { kind: 'falseColors', face: 'assassin', att: 'seer', held: false, drew: true });
   C.setParty('grandarmy');
   const mine = C.firedText(f[0], 'player', s), theirs = C.firedText(f[0], 'enemy', s);
-  assert.equal(mine, `False Colors: the ${C.short('enemy', 'seer')} draws back from your trap dressed as a ${C.short('player', 'assassin')}. The trap stands.`);
-  assert.equal(theirs, `False Colors: their ${C.short('player', 'assassin')} is a trap; your ${C.short('enemy', 'seer')} draws back from it, and the trap stands.`);
+  assert.equal(mine, `The Wreckers’ False Light: the ${C.short('enemy', 'seer')} draws back from your trap dressed as a ${C.short('player', 'assassin')}. The trap stands.`);
+  assert.equal(theirs, `The Wreckers’ False Light: their ${C.short('player', 'assassin')} is a trap; your ${C.short('enemy', 'seer')} draws back from it, and the trap stands.`);
   for (const t of [mine, theirs]) assert.ok(!/clears/.test(t));
 });
 
@@ -201,11 +201,11 @@ test('How to play and the README count the relics truly: the counted trades are 
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   assert.ok(!/no relic counts its uses/.test(ui));
   const cap = ui.slice(ui.indexOf('<b>No caps.</b>'), ui.indexOf('</li>', ui.indexOf('<b>No caps.</b>')));
-  for (const n of ['Forward!', 'Sleight', 'Raise', 'Counterintelligence', 'Covered Pit', 'Elastic Defense', 'Shell Game']) assert.ok(cap.includes(n), n);
+  for (const n of ['Forward!', 'Sleight', 'Raise', 'Informer’s Letters', 'Coal-Hole Cover', 'False-Bottomed Valise', 'Thimblerigger’s Cups']) assert.ok(cap.includes(n), n);
   const R = Object.values(C.RELICS), by = {};
   for (const r of R) by[r.rarity] = (by[r.rarity] || 0) + 1;
   const cards = (by.common || 0) + (by.uncommon || 0) + (by.rare || 0) + (by.legendary || 0);
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
-  const line = `${R.length} relics in Wrenhaven's world: the Borrowed Face you start with (disguises), ${cards} rules dealt as cards (${by.common} common, ${by.uncommon} uncommon, ${by.rare} rare and ${by.legendary} legendary`;
+  const line = `${R.length} relics in Wrenhaven's world: the Plaster Mask you start with (disguises), ${cards} rules dealt as cards (${by.common} common, ${by.uncommon} uncommon, ${by.rare} rare and ${by.legendary} legendary`;
   assert.ok(readme.includes(line), line);
 });

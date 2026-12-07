@@ -1,7 +1,7 @@
 'use strict';
 /* The revised relic catalog, batch I2 (docs/RELIC_CATALOG.md): the Dig's faction relics. The Surveyor's Journal and
- * the Archaeologist's Folly read the run's buried finds; the Buried Hoard, the Endless Pick and the Moving Earth read
- * each square Pick and shovel digs out; the Library Beneath the Library cuts a second burrow apart from the first. */
+ * the Archaeologist’s Monograph read the run's buried finds; the Bricked-Up Tin Trunk, the Navvy’s Pick and the Pencilled Plan read
+ * each square Pick and shovel digs out; the Undercroft Catalogue cuts a second burrow apart from the first. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Engine, hand, mine, fired } = require('./helpers/catalog.js');
@@ -52,7 +52,7 @@ test('batch I2: every relic has its flag, icon, stack line and mod defaults, and
 });
 
 /* ---------- Digging in the fight ---------- */
-test('The Buried Hoard: the first three different squares dug out pay 8 silver each (six with two); a square raised again pays nothing more', () => {
+test('The Bricked-Up Tin Trunk: the first three different squares dug out pay 8 silver each (six with two); a square raised again pays nothing more', () => {
   const { s, evs } = dug({ buriedHoard: 1 }, ['p0', 2, 1], ['p1', 3, 4]);
   for (const ev of evs) assert.deepEqual(fired(ev, 'buriedHoard').map(e => e.data.silver), [8]);
   assert.equal(fired(evs[0], 'buriedHoard')[0].seen, 'owner');
@@ -74,7 +74,7 @@ test('The Buried Hoard: the first three different squares dug out pay 8 silver e
   assert.equal(fired(dug({}, ['p0', 2, 1]).evs[0], 'buriedHoard').length, 0);
 });
 
-test('The Endless Pick: every second different square dug out gives back a use, never past what the fight gave', () => {
+test('The Navvy’s Pick: every second different square dug out gives back a use, never past what the fight gave', () => {
   const { s, evs } = dug({ endlessPick: 1 }, ['p0', 2, 1]);
   assert.equal(fired(evs[0], 'endlessPick').length, 0);
   assert.equal(s.uses.player.demolish, 1);
@@ -93,7 +93,7 @@ test('The Endless Pick: every second different square dug out gives back a use, 
   assert.equal(dug({}, ['p0', 2, 1], ['p1', 3, 4]).s.uses.player.demolish, 0);
 });
 
-test('The Moving Earth: the first two squares dug out keep a move of the earth; a free move of a shelf that never cuts the board, kept from the horrors', () => {
+test('The Pencilled Plan: the first two squares dug out keep a move of the earth; a free move of a shelf that never cuts the board, kept from the horrors', () => {
   const { s, evs } = dug({ movingEarth: 1, demolish: 4 }, ['p0', 2, 1]);
   const kept = fired(evs[0], 'movingEarth');
   assert.equal(kept.length, 1);
@@ -134,7 +134,7 @@ test('The Moving Earth: the first two squares dug out keep a move of the earth; 
   assert.ok(!Engine.actionHeld(dug({}, ['p0', 2, 1]).s, 'player', 'movingEarth'));
 });
 
-test('The Library Beneath the Library: a second burrow of two more mouths, each mouth leading only to its own', () => {
+test('The Undercroft Catalogue: a second burrow of two more mouths, each mouth leading only to its own', () => {
   const plain = hand(DIGGERS, FOES, { player: { burrow: true } });
   assert.equal(plain.uses.player.burrow, 2);
   const s = hand(DIGGERS, FOES, { player: { burrow: true, libraryBeneath: 1 } });
@@ -161,7 +161,7 @@ test('The Library Beneath the Library: a second burrow of two more mouths, each 
   w.lakeGrid[3 * w.cols + 4] = 0;
   assert.deepEqual(outs('p0'), []);
   assert.deepEqual(outs('p1'), ['2,5']);
-  // Without the Library the third mouth is never cut.
+  // Without the Undercroft Catalogue the third mouth is never cut.
   const one = hand(DIGGERS, FOES, { player: { burrow: true } });
   one.burrow = [[2, 1], [2, 4]];
   again(one);
@@ -190,7 +190,7 @@ test('The Surveyor’s Journal: each find uncovered restores 3 sanity at once (6
   assert.equal(play([]).run.sanity, 20);
 });
 
-test('The Archaeologist’s Folly: twice the finds; each kept costs 3 sanity, and one that would leave none is left', () => {
+test('The Archaeologist’s Monograph: twice the finds; each kept costs 3 sanity, and one that would leave none is left', () => {
   const base = descent([]), g0 = fight(base);
   const n = base.fight.buried.length;
   const run = descent(['archaeologists_folly']), g = fight(run);
@@ -218,7 +218,7 @@ test('The Archaeologist’s Folly: twice the finds; each kept costs 3 sanity, an
   assert.equal(s0.follyPaid, undefined);
 });
 
-test('The Moving Earth carries a buried find with its shelf, still unknown to anyone', () => {
+test('The Pencilled Plan carries a buried find with its shelf, still unknown to anyone', () => {
   const run = descent(['moving_earth']), g = fight(run);
   const [r, c] = run.fight.buried[0];
   g.memo.player.movingEarth = { n: 1, banked: 1 };

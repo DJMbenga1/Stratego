@@ -2,7 +2,7 @@
 /* Roguelike pass 5, the bot stage (docs/ROGUELIKE.md 9, pass 5): the playtest bot weighs the Trade action in its
  * search (tradePairs, tradeCall) for all four sources, prices the five relics by their tags and what feeds them, and
  * plays forced-hold fights with each with nothing illegal; the horrors' AI reads a trade only from its view (a trade and
- * a feint, or any pair of the public set, leave its choice the same) and weighs a face False Colors makes it doubt as a
+ * a feint, or any pair of the public set, leave its choice the same) and weighs a face the Wreckers’ False Light makes it doubt as a
  * piece still to be learned. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,7 +30,7 @@ function hand(player, enemy, mods) {
 const clone = o => JSON.parse(JSON.stringify(o));
 const BOT = { samples: 2, depth: 2, width: 3 };
 
-test('a Shell Game chance is always taken: by the horrors’ rule, or weighed in the search with tradeLapse “search”', () => {
+test('the Thimblerigger’s Cups chance is always taken: by the horrors’ rule, or weighed in the search with tradeLapse “search”', () => {
   const s = hand([['warlord', 5, 3], ['major', 6, 3], ['seer', 6, 4], ['banner', 7, 7], ['runner', 7, 0]],
     [['assassin', 4, 3], ['colonel', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { shellGame: true } });
   Engine.reveal(s, Engine.byId(s, 'p0'), 'eye');
@@ -52,7 +52,7 @@ test('a Shell Game chance is always taken: by the horrors’ rule, or weighed in
   assert.ok(b.move && Engine.legalMoves(Engine.viewFor(s, 'player'), 'player').some(m => m.pieceId === b.move.pieceId && m.r === b.move.r && m.c === b.move.c));
 });
 
-test('the search offers each source its own pairs: Elastic Defense only with a horror near the Lullaby, Covered Pit every partner, Counterintelligence only under threat', () => {
+test('the search offers each source its own pairs: The False-Bottomed Valise only with a horror near the Lullaby, the Coal-Hole Cover every partner, the Informer’s Letters only under threat', () => {
   // The Lullaby on the back row, unmoved pieces round it; a horror far off, then two squares off.
   const far = hand([['banner', 7, 3], ['major', 7, 4], ['seer', 6, 3], ['runner', 7, 0], ['captain', 6, 6]],
     [['colonel', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { elasticDefense: true } });
@@ -62,7 +62,7 @@ test('the search offers each source its own pairs: Elastic Defense only with a h
   v = Engine.viewFor(far, 'player');
   const ps = Players.tradePairs(v, AI.beliefs(v), {});
   assert.ok(ps.length && ps.every(p => p.src === 'elasticDefense' && p.a === 'p0'));
-  // Counterintelligence: a revealed 6 with nothing near is left alone until turn 20, when it is hidden whatever.
+  // The Informer’s Letters: a revealed 6 with nothing near is left alone until turn 20, when it is hidden whatever.
   const ci = hand([['captain', 5, 3], ['major', 6, 3], ['banner', 7, 7], ['runner', 7, 0]],
     [['colonel', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { counterintel: true } });
   Engine.reveal(ci, Engine.byId(ci, 'p0'), 'fight');
@@ -74,7 +74,7 @@ test('the search offers each source its own pairs: Elastic Defense only with a h
 });
 
 test('the horrors’ AI reads a trade only from its view: a trade, a feint and every pair of the public set leave its move the same', () => {
-  // The Burglars-style Elastic Defense: every unmoved hidden piece is the public set, so each pair must look alike.
+  // The Burglars-style the False-Bottomed Valise: every unmoved hidden piece is the public set, so each pair must look alike.
   const base = hand([['banner', 7, 3], ['major', 7, 4], ['seer', 6, 3], ['runner', 7, 2], ['captain', 6, 6], ['sapper', 7, 5]],
     [['colonel', 5, 3], ['major', 4, 4], ['banner', 0, 0], ['runner', 0, 7], ['assassin', 3, 2]], { player: { elasticDefense: true } });
   const ts = Engine.ACTIONS.trade.targets(Engine.viewFor(base, 'player'), 'player');
@@ -93,8 +93,8 @@ test('the horrors’ AI reads a trade only from its view: a trade, a feint and e
   }
 });
 
-test('the horrors weigh a face False Colors makes them doubt as a piece still to learn', () => {
-  // Your "1" at the front: a trap dressed as one, under False Colors, or a true 1 shown without it.
+test('the horrors weigh a face the Wreckers’ False Light makes them doubt as a piece still to learn', () => {
+  // Your "1" at the front: a trap dressed as one, under the Wreckers’ False Light, or a true 1 shown without it.
   const make = colors => {
     const s = hand([['mine', 5, 3], ['banner', 7, 7], ['runner', 7, 0], ['assassin', 7, 1]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]],
       { player: colors ? { falseColors: true } : {} });
@@ -112,7 +112,7 @@ test('the horrors weigh a face False Colors makes them doubt as a piece still to
   assert.notEqual(score(make(true)), score(make(false)));
 });
 
-test('relicWorth prices the five by tags and what feeds them: Covered Pit is worth less over a lone trap', () => {
+test('relicWorth prices the five by tags and what feeds them: The Coal-Hole Cover is worth less over a lone trap', () => {
   for (const id of ['false_colors', 'counterintelligence', 'covered_pit', 'elastic_defense', 'shell_game']) assert.ok(Players.relicWorth(id) > 0, id);
   assert.ok(Players.relicWorth('shell_game') > Players.relicWorth('counterintelligence'), 'a legendary is worth more');
   const run = Run.newRun({ seed: 3, start: 'grandarmy' });
@@ -122,12 +122,12 @@ test('relicWorth prices the five by tags and what feeds them: Covered Pit is wor
   if (traps <= 1) assert.ok(Players.relicWorth('covered_pit', run) > one, 'a second trap feeds it');
 });
 
-test('forced-hold fights with each of the five relics, and with Shell Game against a reveal master, run with nothing illegal', () => {
+test('forced-hold fights with each of the five relics, and with the Thimblerigger’s Cups against a reveal master, run with nothing illegal', () => {
   const sets = [['counterintelligence'], ['false_colors'], ['covered_pit'], ['shell_game'], ['elastic_defense']];
   sets.forEach((relics, i) => {
     const r = Sim.playFloorFight(700 + i, 3, 'smart', Object.assign({ samples: 1, depth: 2, width: 3, relics }, relics[0] === 'elastic_defense' ? { start: 'burglars' } : {}));
     assert.equal(r.illegal, 0, relics[0]);
-    assert.equal(r.weighs.indexOf('trade') >= 0, relics[0] !== 'false_colors', 'every trade source is weighed; False Colors has no trade');
+    assert.equal(r.weighs.indexOf('trade') >= 0, relics[0] !== 'false_colors', 'every trade source is weighed; the Wreckers’ False Light has no trade');
   });
   const r = Sim.playFloorFight(720, 1, 'smart', { samples: 1, depth: 2, width: 3, relics: ['shell_game'], boss: 'watchman' });
   assert.equal(r.illegal, 0);

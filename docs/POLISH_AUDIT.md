@@ -20,22 +20,22 @@ Review by trigger, payoff, opportunity cost, counterplay, build role and overlap
 
 | Cluster | Risk or opportunity | Next targeted evaluation |
 | --- | --- | --- |
-| Engineers' Union, Engineer's Kit, Mason | Shared Fortify pool; excess uses can outlast useful terrain. | Count legal and used charges, expose remaining charges; preserve connectivity. |
-| Iron Foundry, Surveyor's Pegs | Forward traps reveal themselves; maximal placement can be a liability. | Compare selective choke placements, concealed deployments and maximal placements. Preserve optional placement. |
-| Reserve Battalion, Second Line, Emergency Commission, Final Muster | Shared infrastructure, different triggers; no benefit without eligible reserves or a free square. | Test offers when roster equals field cap and show eligible reserves. Preserve Kennel identity. |
-| Never Relent, Blood on the Bayonet, Chain of Command, Breakthrough | Multiple attacks in one turn require enablers; short-lived bonuses can expire. | Track activation with and without action engines before changing thresholds. |
-| Perfect Reading, Hunting Ledger, Familiar Face, Anatomical Studies | Reveal payoffs may be weak in rushes and exceptionally strong with intel builds. | Track identified versus revealed targets, bonus attacks and win-time. |
+| The Engineers’ Union Token, Engineer's Kit, Mason | Shared Fortify pool; excess uses can outlast useful terrain. | Count legal and used charges, expose remaining charges; preserve connectivity. |
+| The Key-Shaped Casting Die, Surveyor's Pegs | Forward traps reveal themselves; maximal placement can be a liability. | Compare selective choke placements, concealed deployments and maximal placements. Preserve optional placement. |
+| The Post’s Reserve Roll, the Supernumeraries’ List, the Field Brevet, the Volunteers’ Roll | Shared infrastructure, different triggers; no benefit without eligible reserves or a free square. | Test offers when roster equals field cap and show eligible reserves. Preserve Kennel identity. |
+| The Skirmisher’s Greatcoat, the Uncleaned Bayonet, the Signaller’s Flags, the Storming Ladder | Multiple attacks in one turn require enablers; short-lived bonuses can expire. | Track activation with and without action engines before changing thresholds. |
+| A Leaf of Obadiah’s Grammar, the Ratcatcher’s Hunting Ledger, the Water Street Plates, Anatomical Studies | Reveal payoffs may be weak in rushes and exceptionally strong with intel builds. | Track identified versus revealed targets, bonus attacks and win-time. |
 | Scavenger, Cartographer, Forgery-sense, Groundreader | Trap dependence and opportunity cost. | Measure trap clears, rewards and actionable deductions by floor and role. |
 | Grudge, Martyr, Hollow, Hollow Return, Drowned | Sacrifice/revival should enable memorable builds; Hollow prevents attacks. | Track attack options and sanity expense, not just victory rate. |
 | Steady, Rallying, Formation, Iron Resolve | Tie rules overlap; stacked copies can matter when both sides win ties. | Explain effective stacks and competing rules. Avoid assuming copies are useless. |
 | Fleet, Light-footed, Soft Shoes | Distinct mobility ranges, eligible units and information leakage. | Test premature objective captures on 7x7. |
 | Twin Glass, Copying Press | Rare multipliers create build-defining interactions. | Test combinations; do not cap stacking by default. |
-| Gilded Blade, Benefactor, Letters of Credit, Mercenary's Charter, Quartermaster | Economy relics can arrive too late to pay back. | Record floor acquired, time to payout, remaining shops and incremental income. |
-| Gilded Standard | Rank gain plus lost ties changes the arithmetic, not simply a buff. | Retain explicit downside; test low-rank, elite and tie-focused builds. |
+| The Gilt-Collared Sword-Cane, the Subscribers’ Book, Letters of Credit, the Shipping Office Articles, the Quartermaster’s Requisitions | Economy relics can arrive too late to pay back. | Record floor acquired, time to payout, remaining shops and incremental income. |
+| The Old Post’s Standard | Rank gain plus lost ties changes the arithmetic, not simply a buff. | Retain explicit downside; test low-rank, elite and tie-focused builds. |
 
 ### Existing evidence
 
-docs/POWER_PAYOFF.md reports 108 fixed-seed battles under earlier board rules. Developed rosters won 16/36 versus opening rosters 8/36 but averaged 52.9 versus 28.1 turns. Sapper builds went from 8/18 to 9/18 with Engineers' Union. Trap builds went from 8/18 to 3/18 with Iron Foundry under maximal forward placement. This does not establish current 7x7 balance or human enjoyment. Test selective placement before tuning.
+docs/POWER_PAYOFF.md reports 108 fixed-seed battles under earlier board rules. Developed rosters won 16/36 versus opening rosters 8/36 but averaged 52.9 versus 28.1 turns. Sapper builds went from 8/18 to 9/18 with the Engineers’ Union Token. Trap builds went from 8/18 to 3/18 with the Key-Shaped Casting Die under maximal forward placement. This does not establish current 7x7 balance or human enjoyment. Test selective placement before tuning.
 
 ### Proposed measurement (not performed)
 

@@ -168,7 +168,7 @@ test('supported attacks: a clash counts a supporter by public facts alone, so a 
   assert.equal(both(mk(['sapper', 1, 3, { moved: true }])), true, 'a moved hidden piece supports');
   assert.equal(both(mk(['sapper', 1, 3, { revealed: true, seen: 'fight' }])), true, 'a shown mover supports');
   assert.equal(both(mk(['mine', 1, 3, { revealed: true, seen: 'fight' }])), false, 'a shown trap never supports');
-  // Walking Wards: any piece of theirs that has moved may be a trap, so a hidden moved piece supports in neither the
+  // The Gull Row Wards: any piece of theirs that has moved may be a trap, so a hidden moved piece supports in neither the
   // clash nor the view, whatever it is.
   assert.equal(both(mk(['mine', 1, 3, { moved: true }], { walkingWards: 1 })), false, 'a walking trap that moved: no support');
   assert.equal(both(mk(['sapper', 1, 3, { moved: true }], { walkingWards: 1 })), false, 'a moved sapper where traps walk: no support either');
@@ -268,7 +268,7 @@ test('exploitation: beating a revealed horror queues a one-square, non-attacking
   assert.equal(s.turn, 'enemy');
 });
 
-test('exploitation: an unrevealed horror gives no follow-up; Steam and Vengeance keep their places in the queue', () => {
+test('exploitation: an unrevealed horror gives no follow-up; Steam and the Fallen Officer’s Sword keep their places in the queue', () => {
   const s = setup([['captain', 4, 3], ['sapper', 5, 1], ['banner', 5, 5]], [['major', 3, 3], ['runner', 0, 0], ['banner', 0, 5]], { exploit: true });
   Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
   assert.equal(s.turn, 'enemy');
@@ -611,7 +611,7 @@ test('interactions-3: a free action while an extra move is armed keeps that extr
 });
 
 test('interactions-7: Stay hands on to the baseline\'s action left and to a queued follow-up', () => {
-  // Coordinated: the colonel's attack arms Breakthrough's step; Stay leaves the captain's maneuver.
+  // Coordinated: the colonel's attack arms the Storming Ladder’s step; Stay leaves the captain's maneuver.
   const s = setup([['colonel', 4, 2], ['captain', 5, 0], ['banner', 5, 5]], [['sapper', 3, 2], ['major', 0, 0], ['banner', 0, 5]], { coord: true });
   s.mods.player.breakthrough = 1; Engine.fillUses(s);
   Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 2 });
@@ -625,7 +625,7 @@ test('interactions-7: Stay hands on to the baseline\'s action left and to a queu
   Engine.applyMove(c, { pieceId: 'p0', r: 3, c: 2 });
   Engine.useAction(c, 'player', 'stay', null);
   assert.equal(c.turn, 'enemy');
-  // Exploitation's follow-up waiting behind Breakthrough is armed when the step is refused, as when it is taken.
+  // Exploitation's follow-up waiting behind the Storming Ladder is armed when the step is refused, as when it is taken.
   for (const combat of [{ exploit: true }, { exploit: true, coord: true }]) {
     const q = setup([['colonel', 4, 2], ['captain', 5, 0], ['banner', 5, 5]], [['sapper', 3, 2, { revealed: true, seen: 'fight' }], ['major', 0, 0], ['banner', 0, 5]], combat);
     q.mods.player.breakthrough = 1; Engine.fillUses(q);
@@ -641,7 +641,7 @@ test('interactions-7: Stay hands on to the baseline\'s action left and to a queu
 
 test('rules-1, honesty-4: a swap only where each piece could step onto the other\'s square; a face comes off as on that step', () => {
   const ts = s => Engine.ACTIONS.swap.targets(Engine.viewFor(s, 'player'), 'player');
-  // Pinned (Pinning Fire) and held down (the Asylum): attacks only, so no swap.
+  // Pinned (the Gatling Crank) and held down (the Asylum): attacks only, so no swap.
   const pin = setup([['captain', 4, 2], ['sapper', 5, 2], ['major', 5, 0], ['runner', 5, 4], ['banner', 5, 5]],
     [['runner', 4, 1], ['runner', 4, 3], ['major', 0, 0], ['banner', 0, 5]], { swap: true });
   pin.mods.enemy.pinningFire = 1;

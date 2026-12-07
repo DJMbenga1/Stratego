@@ -678,7 +678,7 @@ test('Stay and Decline share Z and are never offered together: a side has one ar
   g.turn = 'player';
   const p = g.pieces.find(q => q.owner === 'player' && q.alive && Engine.INFO[q.type].mover && Engine.movesFor(g, q).some(m => !m.attack));
   assert.equal(Engine.ACTIONS.stay.key, Engine.ACTIONS.decline.key);
-  // Breakthrough's step (stay: true).
+  // The Storming Ladder’s step (stay: true).
   g.extra.player = { armed: true, stay: true, src: 'breakthrough', lock: { only: p.id }, noAttack: true, oneStep: true };
   assert.ok(Engine.canAction(g, 'player', 'stay'));
   assert.ok(!Engine.canAction(g, 'player', 'decline'));
@@ -704,7 +704,7 @@ test('keys: no two controls on the screen share one, at Arrange or in battle; an
     return all;
   };
   try {
-    // Prodding Rod (its own key K, the note key) and Deep Reconnaissance (Y, as Last setup at Arrange).
+    // Prodding Rod (its own key K, the note key) and the Pilot’s Sounding Lead (Y, as Last setup at Arrange).
     const run = descent(SEED.none, { relics: ['prodding_rod', 'deep_recon'] });
     const g = run.fight.game, board0 = run.fight.board;
     // A remembered setup for this board, two pieces swapped: Last setup (Y) and Quick start (Q) are offered.
@@ -732,7 +732,7 @@ test('keys: no two controls on the screen share one, at Arrange or in battle; an
     assert.deepEqual(errors, []);
     await page.close();
 
-    // Breakthrough's step armed: Stay holds Z, and no Decline is offered; Exploitation's: Decline holds Z, and no Stay.
+    // The Storming Ladder’s step armed: Stay holds Z, and no Decline is offered; Exploitation's: Decline holds Z, and no Stay.
     for (const [extra, shown, hidden] of [[{ stay: true, src: 'breakthrough' }, 'stay', 'decline'], [{ optional: true, src: 'exploit' }, 'decline', 'stay']]) {
       const r2 = descent(SEED.none);
       Run.beginFight(r2);
@@ -765,19 +765,19 @@ const KEY_TEXTS = [
   [/\bProbe \(([A-Z])\)/g, '[data-act="pair"][data-id="probe"]'],
   [/\bTactical swap \(([A-Z])\)/g, '[data-act="pair"][data-id="swap"]'],
   [/\b(?:Steel \(|Once a fight \()([A-Z])\)/g, '[data-act="steel"]'],
-  [/\b(?:Counterintelligence|Covered Pit|Shell Game|Elastic Defense) \(([A-Z])[,)]/g, '[data-act="trade"], [data-act="trade-go"][data-id="1"]'],
+  [/\b(?:Informer’s Letters|Coal-Hole Cover|Thimblerigger’s Cups|False-Bottomed Valise) \(([A-Z])[,)]/g, '[data-act="trade"], [data-act="trade-go"][data-id="1"]'],
   [/\b(?:trade them|slip aside this turn|trade places this turn) \(([A-Z])\)/g, '[data-act="trade"], [data-act="trade-go"][data-id="1"]'],
   [/\bfeint \(([A-Z])\)/g, '[data-act="trade-go"][data-id="0"]'],
-  [/\bDeep Reconnaissance \(([A-Z])\)/g, '[data-act="survey"]'],
-  [/\bLast Dispatch \(([A-Z])\)/g, '[data-act="dispatch"]'],
+  [/\bPilot’s Sounding Lead \(([A-Z])\)/g, '[data-act="survey"]'],
+  [/\bMissing Courier’s Dispatch \(([A-Z])\)/g, '[data-act="dispatch"]'],
   [/\bEngineer[’']s Kit \(([A-Z])\)/g, '[data-act="fortify"]'],
   [/\bDraw the Wire \(([A-Z])[,)]/g, '[data-act="sig"][data-id="drawWire"]'],
   [/\bPass \(([A-Z])\)/g, '[data-act="pass"]'],
   [/\bFollow route \(([A-Z])\)/g, '[data-act="route"]'],
-  [/\bScout Report: at placement \(([A-Z])\)/g, '[data-act="scoutmode"]'],
+  [/\bRunner’s Field Notes: at placement \(([A-Z])\)/g, '[data-act="scoutmode"]'],
   [/\b(?:switched on at placement|The switch) \(([A-Z])\)/g, '[data-act="eyes"]'],
   [/\(([A-Z]) at placement\)/g, '[data-act="maskmode"]'],
-  [/\bFalse Colors: at placement \(([A-Z])\)/g, '[data-act="maskmode"]'],
+  [/\bWreckers’ False Light: at placement \(([A-Z])\)/g, '[data-act="maskmode"]'],
   [/\bStart fight \(([A-Z])\)/g, '[data-act="start"]'],
   [/\bLast setup \(([A-Z])\)/g, '[data-act="formation"]'],
   [/\bQuick start \(([A-Z])\)/g, '[data-act="quickstart"]'],
@@ -847,8 +847,8 @@ async function checkKeyTexts(page, where) {
 test('key texts: every key an action\'s words name is the key its button shows, at Arrange and in battle, for every expedition and every action', async t => {
   const browser = await launch(t);
   if (!browser) return;
-  // Every relic that gives an action or names a key, and the ones that share a key with them (Red Catalogue X with Stand
-  // down, People's Army G with Draw the Wire, Empty Cartridge V and the rest with Feint).
+  // Every relic that gives an action or names a key, and the ones that share a key with them (the Curator’s Red Catalogue X with Stand
+  // down, the Ropewalk Petition G with Draw the Wire, Empty Cartridge V and the rest with Feint).
   const RELICS = ['prodding_rod', 'deep_recon', 'engineers_kit', 'last_dispatch', 'counterintelligence', 'covered_pit', 'shell_game', 'elastic_defense',
     'scout_report', 'turned_eye', 'false_colors', 'breakthrough', 'red_catalogue', 'peoples_army', 'empty_cartridge_box', 'second_muster', 'broken_spring',
     'ruthless_pursuit', 'forced_march', 'chain_of_command'];
@@ -875,7 +875,7 @@ test('key texts: every key an action\'s words name is the key its button shows, 
       assert.deepEqual(errors, [], start);
       await page.close();
     }
-    // An extra move armed: Stay (Breakthrough's step), Decline (Exploitation's follow-up), Stand down (Fleet's run again).
+    // An extra move armed: Stay (the Storming Ladder’s step), Decline (Exploitation's follow-up), Stand down (Fleet's run again).
     for (const [extra, shows] of [[{ stay: true, src: 'breakthrough' }, 'stay'], [{ optional: true, src: 'exploit' }, 'decline'], [{ standDown: true, src: 'fleet' }, 'standDown']]) {
       const run = deep('grandarmy');
       Run.beginFight(run);
@@ -890,7 +890,7 @@ test('key texts: every key an action\'s words name is the key its button shows, 
       assert.deepEqual(errors, [], shows);
       await page.close();
     }
-    // A trade's Feint while the rites hold V: Counterintelligence, a revealed piece of yours and an unmoved hidden one
+    // A trade's Feint while the rites hold V: The Informer’s Letters, a revealed piece of yours and an unmoved hidden one
     // beside it, both picked; the hint names the keys of Trade them and Feint (a spare letter). With every action relic
     // held every spare letter is taken: Feint has none, and the hint names none.
     for (const full of [false, true]) {

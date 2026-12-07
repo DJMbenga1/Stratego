@@ -34,7 +34,7 @@
   // The save's shape (docs/ROGUELIKE.md 3.10): 4 since the rule registry (s.uses, s.extra, run.fight.report and
   // run.fight.fired); 5 since the cap of 13 (run.lineup, run.fight.host and its lineup step, u.trackSteps, u.fights);
   // 6 since stacking (docs/STACKING.md 3.5: the Witch Bottle's run.bottlesBought and run.bottleWear, and the memos of
-  // Turned Eye, Covered Pit and Last Dispatch in their counted shapes).
+  // the Masonry Lens, the Coal-Hole Cover and the Missing Courier’s Dispatch in their counted shapes).
   // 7 since the masters' ordeals (docs/ORDEALS.md 4.2: run.ordeals, run.ordealSeed, run.fight.ordeals, and on a game
   // s.ordeals, s.ordealBag, s.ruled and s.ruledWhy, every one optional and filled by Engine.ensureRuleState).
   // A save of version 4 to 7 is carried over by sanitize (MIN_VERSION, the migrate chain); an older one is not resumed (OLD_SAVE says why).
@@ -650,7 +650,7 @@
   }
   function sanity(run, d) {
     const before = run.sanity;
-    // The Well of Madness (the revised catalog, batch G): every recovery is halved, rounded down.
+    // The Hathorne Hill Well (the revised catalog, batch G): every recovery is halved, rounded down.
     if (d > 0 && run.mode === 'run' && Array.isArray(run.relics) && effects(run).run.wellOfMadness) d = Math.floor(d / 2);
     run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d));
     if (d < 0 && before > 0 && run.sanity === 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) laughingSaint(run);
@@ -755,16 +755,16 @@
     if (R && R.order) run.relics = run.relics.filter(h => h === id || !(C.RELICS[h] && C.RELICS[h].order));
     run.relics.push(id);
     if (id === 'witch_bottle') run.bottlesBought = (run.bottlesBought || 0) + 1;
-    // The catalog's batch G2: every copy that comes into your hands (a relic's copy too) pays the King's Ransom's 300
-    // silver once, and the Last Page's ban on recruits starts and never lifts, even once the page is gone.
+    // The catalog's batch G2: every copy that comes into your hands (a relic's copy too) pays the Paper-Crowned Strongbox’s 300
+    // silver once, and the Regimental History’s Last Page’s ban on recruits starts and never lifts, even once the page is gone.
     if (id === 'kings_ransom' && flagOn(run, 'kingsRansom')) silver(run, 300);
     if (id === 'last_page' && flagOn(run, 'lastPage')) run.lastPage = true;
     return id;
   }
   const flagOn = (run, flag) => !!(run.flags && run.flags[flag]);
-  // The Last Page: no soldier joins the roster again (a recruit, the trader's, an event's, a litter, the Reading Room's).
+  // The Regimental History’s Last Page: no soldier joins the roster again (a recruit, the trader's, an event's, a litter, the Reading Room's).
   const recruitBlocked = run => !!(run.lastPage && flagOn(run, 'lastPage'));
-  const LAST_PAGE_WHY = 'The Last Page: no soldier joins you again.';
+  const LAST_PAGE_WHY = 'The Regimental History’s Last Page: no soldier joins you again.';
   /* A relic taken (the catalog's batch G2, docs/RELIC_CATALOG.md): one you chose or bought, from a reward, the trader, a
    * find or an event. A copy a relic makes (giveRelic alone) is never taken, so nothing here feeds on its own output.
    * Returns the lines to show. */
@@ -781,19 +781,19 @@
     giveRelic(run, id);
     const fx = effects(run).run, notes = [];
     if (R.rarity === 'rare') {
-      // The Philosopher's Error: a common relic with each rare taken (a copy each), itself never taken.
+      // The Cracked Alembic: a common relic with each rare taken (a copy each), itself never taken.
       for (let i = 0; i < (fx.philosophersError || 0); i++) {
         const c = relicDraw(run, 'event', { rarity: 'common' });
         if (!c || C.RELICS[c].rarity !== 'common') break;
         giveRelic(run, c);
-        notes.push(`The Philosopher’s Error: ${C.RELICS[c].name} comes with it.`);
+        notes.push(`The Cracked Alembic: ${C.RELICS[c].name} comes with it.`);
       }
-      // The Monstrous Patron: 3 of the most sanity for each rare taken, never under the limit's floor.
+      // The Patron’s Engraved Card: 3 of the most sanity for each rare taken, never under the limit's floor.
       if (fx.monstrousPatron) {
         const before = run.maxSanity;
         run.maxSanity = Math.max(Math.min(before, C.SANITY.limitFloor), before - 3);
         if (run.sanity > run.maxSanity) run.sanity = run.maxSanity;
-        if (run.maxSanity < before) notes.push(`The Monstrous Patron: your most sanity falls to ${run.maxSanity}.`);
+        if (run.maxSanity < before) notes.push(`The Patron’s Engraved Card: your most sanity falls to ${run.maxSanity}.`);
       }
     }
     // The Broken Press: a copy of a relic already held teaches a soldier an ability (one a copy of the Press).
@@ -801,7 +801,7 @@
       const u = randomUnit(run, v => !isLevy(v) && !teachWhy(run, v)), q = u ? teachRandom(run, u) : null;
       if (q) notes.push(`The Broken Press: your ${C.label('player', u.type)} learns ${C.QUIRKS[q].name}.`);
     }
-    // The Unfinished Machine: every third different relic taken while it is held copies a relic you hold.
+    // The Half-Drawn Mechanism: every third different relic taken while it is held copies a relic you hold.
     if (fx.unfinishedMachine && id !== 'unfinished_machine') {
       const M = run.machine ||= { seen: [], n: 0 };
       if (M.seen.indexOf(id) < 0) {
@@ -813,7 +813,7 @@
             if (!pool.length) break;
             const x = pool[Math.floor(rand(run) * pool.length)];
             giveRelic(run, x);
-            notes.push(`The Unfinished Machine: another ${C.RELICS[x].name}.`);
+            notes.push(`The Half-Drawn Mechanism: another ${C.RELICS[x].name}.`);
           }
         }
       }
@@ -854,7 +854,7 @@
     (!R.flag || !!(run.flags && run.flags[R.flag])) && (!R.needs || needsMet(run, R.needs));
   /* Whether the army can use a relic that needs something (docs/RELIC_CATALOG.md section 3): traps (a trap in the
    * roster), wire (the Watch's wire), raise (a way for the fallen to rise again in a fight: the Order, the Works'
-   * Overhaul, Conscription, the Martyr's Testament, a Recruiter), rank1 (a rank 1 in the roster) or withdraw (a way to
+   * Overhaul, the Draft Wheel, the Rally Drum, a Recruiter), rank1 (a rank 1 in the roster) or withdraw (a way to
    * draw back from a losing attack: a seer, or Steel, offered in every descent) or reserve (a relic that calls reserves up). */
   function needsMet(run, need) {
     const army = run.army || [], fx = effects(run), m = fx.mods;
@@ -1600,7 +1600,7 @@
     for (const [t, k] of Object.entries(army)) if (INFO[t] && INFO[t].mover) n += typeStrength(t) * k;
     return n;
   }
-  // Human Wave (docs/ROGUELIKE.md 32): two places past the expedition's own line. They admit ranks 1 to n+1, never a trap.
+  // The Lowell Mill Bell (docs/ROGUELIKE.md 32): two places past the expedition's own line. They admit ranks 1 to n+1, never a trap.
   // The two places stay two however many copies are held (docs/STACKING.md). The old "at most two 6s and 7s" is not a rule.
   function waveOf(run) {
     const n = run && run.mode === 'run' ? effCount(run, 'human_wave') : 0;
@@ -1619,7 +1619,7 @@
     const w = waveOf(run);
     return base + (w ? w.places : 0) + musterPlaces(run);
   };
-  // The Forbidden Muster (batch H): two more places a copy. The horrors' budget and the Empty Barracks read the field
+  // The Two Extra Mess Tins (batch H): two more places a copy. The horrors' budget and the Dormitory Key read the field
   // without them (fieldCap less musterPlaces): places the relic adds and you leave empty weaken nothing.
   const musterPlaces = run => run && run.mode === 'run' ? 2 * (effects(run).run.forbiddenMuster || 0) : 0;
   // The Volume takes one square. Any committed pieces beyond this room reinforce after losses.
@@ -1941,7 +1941,7 @@
     const w = waveOf(run);
     if (w && !waveOk(unit, w)) {
       const heavy = unitsOf(run, f.lineup).filter(u => !waveOk(u, w)).length;
-      if (heavy >= fieldCap(run) - w.places) return `Human Wave: the extra places take ranks 1 to ${w.rank}, never a trap`;
+      if (heavy >= fieldCap(run) - w.places) return `The Lowell Mill Bell: the extra places take ranks 1 to ${w.rank}, never a trap`;
     }
     return null;
   }
@@ -1995,7 +1995,7 @@
     if (units.some(u => relapses(run, u))) return 'An admitted horror has relapsed to the host.';
     if (units.length > cap) return `${units.length} of ${cap}: take one out first`;
     const w = waveOf(run);
-    if (w && units.filter(u => !waveOk(u, w)).length > cap - w.places) return `Human Wave: the extra places take ranks 1 to ${w.rank}, never a trap`;
+    if (w && units.filter(u => !waveOk(u, w)).length > cap - w.places) return `The Lowell Mill Bell: the extra places take ranks 1 to ${w.rank}, never a trap`;
     const other = run.army.filter(u => u.transferred && !u.quirks.includes('manyJointed') && !relapses(run, u));
     const possible = eligibleLineup(run, jointed.concat(other).map(u => u.uid), cap).length - jointed.length;
     if (units.filter(u => u.transferred && !u.quirks.includes('manyJointed')).length < possible) return 'Field the patients who took Transference.';
@@ -2024,7 +2024,7 @@
     const pmods = Object.assign({}, fx.mods);
     // The action economy (docs/ACTION_ECONOMY.md): each flag the descent plays is a public mod of the player's side.
     for (const id of flagsOfRun(run)) pmods[Engine.flagKey(id)] = 1;
-    // Professional Army: the pool exists only when the locked lineup is 10 or fewer besides the Lullaby.
+    // The Regulars’ Manual: the pool exists only when the locked lineup is 10 or fewer besides the Lullaby.
     const pa = Engine.copies(pmods, 'professionalArmy');
     delete pmods.professionalArmy;
     if (pa && units.length <= 10) pmods.armyWithdraw = 3 * pa;
@@ -2062,7 +2062,7 @@
       if (f.soldHour) pmods.soldHour = true;
       if (f.kind === 'boss' && bargainCount(run, 'sellFace')) pmods.sellFace = bargainCount(run, 'sellFace');
       if (f.kind === 'boss' && bargainCount(run, 'nameFaces')) pmods.nameFaces = bargainCount(run, 'nameFaces');
-      // The Unfinished Prayer (batch G): each prayer kept is one more reading, which leaves the rite in the book.
+      // The Unfinished Breviary (batch G): each prayer kept is one more reading, which leaves the rite in the book.
       if (run.ritebook && run.ritebook.length) { pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite') + (run.prayers || 0); f.prayers = run.prayers || 0; }
     }
     const { initial, waiting } = deploymentUnits(run, units);
@@ -2100,7 +2100,7 @@
       pmods.foundryTraps = Math.min(traps - base, pmods.ironFoundry * Math.floor(traps / 3));
       pmods.forwardTraps = base + pmods.foundryTraps;
     }
-    // Turned Eye (roguelike pass 6): switched on by default, off against a master that feels grief (the Mourner and
+    // The Masonry Lens (roguelike pass 6): switched on by default, off against a master that feels grief (the Mourner and
     // the Mare learn a piece from each sight's sanity); the placement step's switch (E) changes it.
     // The Hand Mirror held twice turns them as well (docs/STACKING.md 7.7).
     if (Engine.turnsEyes(pmods)) pmods.eyesTurned = !f.grief;
@@ -2177,7 +2177,7 @@
     const units = unitsOf(run, f.lineup);
     const g = fightGame(run, units, hostFor(run, f.lineup));
     // The horrors are placed first, on a board that holds none of your pieces, so they can never read your layout.
-    // Deep Reconnaissance counts traps by row, so the horrors spread theirs; Turned Eye may turn the Eyes on them, so
+    // The Pilot’s Sounding Lead counts traps by row, so the horrors spread theirs; the Masonry Lens may turn the Eyes on them, so
     // none of their officers starts beside one (docs/ROGUELIKE.md 7). Both read only your rules, which are public.
     const pm = g.mods.player;
     // The setups draw on the fight's own seed (docs/AI.md 3.2), never the run's stream: a fight saved before it had one
@@ -2187,9 +2187,9 @@
     f.skill = aiSkill(run, f);
     // Their temperament (docs/AI.md 3.9): drawn once a fight on its own seed, a master's its own.
     const tp = aiTemper(run, f);
-    // The Parliament of Fools (batch H): its three motions, on the fight's seed; the first stands until you choose.
+    // The Speaker’s Gavel (batch H): its three motions, on the fight's seed; the first stands until you choose.
     if (pm.parliamentFools) (g.memo.player ||= {}).parliament = { offers: parliamentOffers(run, units, f.seed) };
-    // The Cursed Exchange (batch H2): the reserve it may take, the roster's movers not fielded (yours alone).
+    // The Pawnbroker’s Ticket (batch H2): the reserve it may take, the roster's movers not fielded (yours alone).
     if (pm.cursedExchange) {
       const fielded = new Set(f.lineup);
       (g.memo.player ||= {}).exchange = { roster: run.army.filter(u => !fielded.has(u.uid) && INFO[u.type].mover).map(u => ({ unit: u.uid, type: u.type })), given: [] };
@@ -2229,7 +2229,7 @@
     return true;
   }
 
-  /* The Forbidden Index (the revised catalog, batch D): before you arrange, three of the horrors' movers a copy are shown,
+  /* The Library’s Shelf-List (the revised catalog, batch D): before you arrange, three of the horrors' movers a copy are shown,
    * drawn on the fight's own seed (a lineup locked again shows the same). Their sightings are paid as the fight begins
    * (beginFight); the horrors' own reading of three of yours is the rule's, at the deploy event (js/catalog-relics.js). */
   function forbiddenIndex(run, g, f) {
@@ -2250,7 +2250,7 @@
     game.lakeGrid = previous.lakeGrid.slice();
     if (previous.memo.player.lay) game.memo.player.lay = { ...previous.memo.player.lay };
     if (Engine.turnsEyes(game.mods.player)) Engine.deployAction(game, 'player', 'eyes', !!previous.mods.player.eyesTurned);
-    // Scout Report marks a square in the hidden front row. Reapply each surviving choice to that square.
+    // The Runner’s Field Notes marks a square in the hidden front row. Reapply each surviving choice to that square.
     for (const id of Engine.scoutPicks(previous, 'player')) {
       const old = Engine.byId(previous, id);
       const piece = old && Engine.pieceAt(game, old.r, old.c);
@@ -2414,11 +2414,11 @@
     // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
     // files fire on fightStart (js/rules.js); depth 5's masters and the Eyes look right after.
     const sev = { fired: [], reveals: [], notes: [] };
-    // The Forbidden Index's horrors, shown before you arranged: paid for as the fight begins.
+    // The Library’s Shelf-List’s horrors, shown before you arranged: paid for as the fight begins.
     if (f.indexShown) { sev.reveals.push(...f.indexShown); sev.fired.push({ rule: 'forbiddenIndex', side: 'player', ids: f.indexShown.slice(), data: { kind: 'indexShown', n: f.indexShown.length }, seen: 'all' }); delete f.indexShown; }
     if (g.orders && g.orders.player) run.lastOrder = g.orders.player;
     // The Dig's buried finds: hidden in the walls as the fight begins (the walls laid at placement included).
-    // The Archaeologist's Folly (the revised catalog, batch I2): the finds once more a copy (twice them with one).
+    // The Archaeologist’s Monograph (the revised catalog, batch I2): the finds once more a copy (twice them with one).
     if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, Math.min(Engine.MANY, effects(run).run.buried * (1 + (effects(run).run.archaeologistsFolly || 0))));
     if (effects(run).mods.layLine) {
       g.memo.player = g.memo.player || {};
@@ -2533,17 +2533,17 @@
       e.data.paid = true;
       if (e.data.silver > 0) { const before = run.silver; silver(run, e.data.silver); e.data.silver = run.silver - before; }
       if (e.data.sanity > 0) { const before = run.sanity; sanity(run, e.data.sanity); e.data.sanity = run.sanity - before; }
-      // A toll (the Price of Knowledge): sanity lost, as a sighting's price is.
+      // A toll (the Overdue Notice): sanity lost, as a sighting's price is.
       if (e.data.toll > 0) { const before = run.sanity; sanity(run, -e.data.toll); e.data.toll = before - run.sanity; if (run.fight) run.fight.sanityLost = (run.fight.sanityLost || 0) + e.data.toll; ev.sanityLoss = (ev.sanityLoss || 0) + e.data.toll; }
     }
   }
-  /* As a fight starts (beginFight): the Forgotten Regiment's sanity, 2 for each rank 1 fielded, at most 6 a copy. */
+  /* As a fight starts (beginFight): the Drummer Boys’ Sticks’ sanity, 2 for each rank 1 fielded, at most 6 a copy. */
   function catalogStart(run, g, sev) {
     if (run.mode !== 'run') return;
     const pm = (g.mods && g.mods.player) || {};
-    // The Crown of Delirium reads the purse the fight holds (g.sanity, the player's view only).
+    // The Asylum Circlet reads the purse the fight holds (g.sanity, the player's view only).
     if (pm.crownOfDelirium) g.sanity = { n: run.sanity, max: run.maxSanity };
-    // The Empty Barracks: the places you could have filled (the expedition's field, within the board's room) less the
+    // The Dormitory Key: the places you could have filled (the expedition's field, within the board's room) less the
     // pieces fielded, counted once as the fight starts (memo, public: both sides see the field).
     if (pm.emptyBarracks) {
       const room = Math.min(fieldCap(run) - musterPlaces(run), boardRoom(run.act, encounterBoard(run)));
@@ -2558,7 +2558,7 @@
       const u = p.owner === 'player' && p.unit ? run.army.find(x => x.uid === p.unit) : null;
       if (u && (u.kills || 0) >= VETERAN_AT[0][0]) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
     }
-    // The Reversal of Diagnosis: the former horrors of yours (admitted), by unit, written as the fight starts (memo, yours).
+    // The Clawed Case File: the former horrors of yours (admitted), by unit, written as the fight starts (memo, yours).
     if (pm.reversalDiagnosis) g.memo.player.reversal = { former: run.army.filter(u => u.admitted).map(u => u.uid), kills: {} };
     musterToll(run, g, sev);
     const k = effects(run).run.forgottenRegiment || 0;
@@ -2570,7 +2570,7 @@
     sanity(run, want);
     sev.fired.push({ rule: 'forgottenRegiment', side: 'player', ids: [], data: { sanity: run.sanity - before, ones, paid: true }, seen: 'owner' });
   }
-  /* The Forbidden Muster: each soldier fielded past the usual line (the field without the Muster's places: those on the
+  /* The Two Extra Mess Tins: each soldier fielded past the usual line (the field without the Mess Tins’ places: those on the
    * board and those waiting to come out) costs 4 sanity as the fight starts, a voluntary price (the Well counts it). */
   const MUSTER_TOLL = 4;
   function musterToll(run, g, sev) {
@@ -2590,8 +2590,8 @@
    * counted ability's uses are filled): each piece's quirks list is replaced, never written into (the counts are cached
    * by the list), and its unit's are never touched, so nothing lent outlasts the fight or counts as learned. What each
    * piece was lent is kept in memo.lent (yours alone), for its card.
-   * The Assembly of Misfits: no two movers share a printed rank, and each takes an ability a copy (tiers 1 and 2). The
-   * Door That Closes: each mover takes one a copy. The Parliament of Fools: its motion, a copy for every three rank 1 and
+   * The Misfits’ Tintype: no two movers share a printed rank, and each takes an ability a copy (tiers 1 and 2). The
+   * Barracks Door: each mover takes one a copy. The Speaker’s Gavel: its motion, a copy for every three rank 1 and
    * 2 movers a copy, to each such mover it fits. */
   function lendAbilities(run, g, sev) {
     if (run.mode !== 'run') return;
@@ -2611,7 +2611,7 @@
       const ids = movers.filter(p => roll(p, door)).map(p => p.id);
       sev.fired.push({ rule: 'doorThatCloses', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
     }
-    // The Chosen Muster (an evolution of Conscription): the abilities each 1 and 2 fielded would hold if Conscription stood
+    // The Picked Slips (an evolution of the Draft Wheel): the abilities each 1 and 2 fielded would hold if the Draft Wheel stood
     // it up, a copy each, drawn now as a lesson is (memo.chosenMuster, yours alone; js/rules.js conscription lends them).
     const chosen = pm.chosenMuster ? Engine.copies(pm, 'chosenMuster') : 0;
     if (chosen && pm.conscription) {
@@ -2631,7 +2631,7 @@
       for (const id of ids) { const p = Engine.byId(g, id); for (let i = 0; i < times; i++) lend(p, q); }
       if (ids.length) sev.fired.push({ rule: 'parliamentFools', side: 'player', ids, data: { q, n: times }, seen: 'owner' });
     }
-    // The Company of One (batch H2): each champion holds, for the fight, one ability it can hold from every mover of the
+    // The Struck-Through Roll (batch H2): each champion holds, for the fight, one ability it can hold from every mover of the
     // roster left in reserve (not fielded), drawn from that soldier's own.
     const champs = pm.companyOfOne && Engine.championsOf ? Engine.championsOf(g, 'player') : [];
     if (champs.length) {
@@ -2653,7 +2653,7 @@
       if (ids.length) sev.fired.push({ rule: 'companyOfOne', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
     }
     if (Object.keys(lent).length) (g.memo.player ||= {}).lent = lent;
-    // The Mirror Battalion (batch H2): a copy of each chosen soldier (its rank and abilities, never its unit: it learns
+    // The Officers’ Pier Glass (batch H2): a copy of each chosen soldier (its rank and abilities, never its unit: it learns
     // nothing and is gone after the fight) stands on an empty square of your rows, the back row first, if there is one.
     const mirrored = pm.mirrorBattalion && Engine.mirrorChosen ? Engine.mirrorChosen(g, 'player') : [];
     if (mirrored.length) {
@@ -2667,7 +2667,7 @@
       if (ids.length) sev.fired.push({ rule: 'mirrorBattalion', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
     }
   }
-  // The Parliament's three motions: common abilities a rank 1 or 2 of the lineup could take, on the fight's seed.
+  // The Speaker’s Gavel’s three motions: common abilities a rank 1 or 2 of the lineup could take, on the fight's seed.
   function parliamentOffers(run, units, seed) {
     const types = [...new Set(units.filter(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank <= 2).map(u => u.type))];
     const pool = C.earnableFor(run.flags, run.start).filter(q => (C.QUIRKS[q].tier || 1) === 1 && types.some(t => C.QUIRKS[q].fits(t))).sort();
@@ -2683,7 +2683,7 @@
     f.idols = (f.idols || 0) + 1;
     return cost;
   }
-  /* The Beggar's Crown: the first rank 1 recruited on each floor learns one more ability a copy. Called for a recruit
+  /* The Almshouse Crown: the first rank 1 recruited on each floor learns one more ability a copy. Called for a recruit
    * once its abilities are set (an offer, an event, the Asylum's admission, a mutated recruit), never for the start. */
   function crowned(run, u) {
     const k = run && run.mode === 'run' && u ? effects(run).run.beggarsCrown || 0 : 0;
@@ -2697,7 +2697,7 @@
     return u;
   }
   /* After a fight, what the catalog's soldiers learned (docs/RELIC_CATALOG.md batch B): the Coward's Medal (three fights
-   * with a draw-back from a losing attack), the Children's Crusade (a won fight in which a rank 1 won by its rank) and
+   * with a draw-back from a losing attack), the Orphanage Banner (a won fight in which a rank 1 won by its rank) and
    * the Old Collar (a Kennel dog of rank 1 or 2 standing at the end of three won fights). Each soldier's counts are kept
    * on it (u.dev), so a milestone needs fights of its own. */
   /* ---------- The revised catalog, batch G: what a fight leaves the army (docs/RELIC_CATALOG.md) ----------
@@ -2723,7 +2723,7 @@
     else catalogNote(run, id, `${C.RELICS[id].name}: your ${C.label('player', u.type)} learns ${C.QUIRKS[q].name}.`);
     return q;
   }
-  // A mutation taken (a Reading Room card, a mutation card): the Shattered Self and the Unfinished Prayer read it.
+  // A mutation taken (a Reading Room card, a mutation card): the Spliced Portrait and the Unfinished Breviary read it.
   function gainMutation(run, u, id, summary) {
     if (!u || !C.MUTATIONS[id] || u.quirks.includes(id) || !C.MUTATIONS[id].fits(u.type)) return false;
     u.quirks.push(id);
@@ -2731,16 +2731,16 @@
     for (let i = 0; i < (fx.shatteredSelf || 0); i++) learnRandom(run, u, 'shattered_self', summary);
     if (fx.unfinishedPrayer) {
       const m = run.prayerFloor && run.prayerFloor.floor === run.act ? run.prayerFloor : { floor: run.act, n: 0 };
-      if (!m.n) { run.prayers = (run.prayers || 0) + fx.unfinishedPrayer; catalogNote(run, 'unfinished_prayer', `The Unfinished Prayer: ${fx.unfinishedPrayer === 1 ? 'one more reading' : fx.unfinishedPrayer + ' more readings'} of a rite kept.`, summary); }
+      if (!m.n) { run.prayers = (run.prayers || 0) + fx.unfinishedPrayer; catalogNote(run, 'unfinished_prayer', `The Unfinished Breviary: ${fx.unfinishedPrayer === 1 ? 'one more reading' : fx.unfinishedPrayer + ' more readings'} of a rite kept.`, summary); }
       run.prayerFloor = { floor: run.act, n: m.n + 1 };
     }
     return true;
   }
-  // Sanity spent of your own will (an action's price, a rite, the Reading Room): the Well of Madness counts it.
+  // Sanity spent of your own will (an action's price, a rite, the Reading Room): the Hathorne Hill Well counts it.
   function wellSpend(run, n) {
     if (n > 0 && run.mode === 'run' && effects(run).run.wellOfMadness) run.wellSpent = (run.wellSpent || 0) + n;
   }
-  // The Madman's Testament: the first time in a descent sanity falls under three quarters, a half and a quarter of the
+  // The Three-Hand Confession: the first time in a descent sanity falls under three quarters, a half and a quarter of the
   // limit, a soldier learns an ability (one a copy each).
   const MADMAN = [75, 50, 25];
   function madmansTestament(run, before) {
@@ -2756,7 +2756,7 @@
     }
   }
   // A card built now, shown after the fight's reward (title: the relic's name).
-  // pass: passing takes nothing (a lesson, a mutation); otherwise, as the Benefactor's relic cards, it takes silver.
+  // pass: passing takes nothing (a lesson, a mutation); otherwise, as the Subscribers’ Book’s relic cards, it takes silver.
   function queueCard(run, id, options, pass) {
     if (options.length) (run.catalogQueue ||= []).push({ title: C.RELICS[id].name, options, pass: pass !== false });
   }
@@ -2788,12 +2788,12 @@
     while (choices.length < 3 && can.length) choices.push({ uid: can.splice(Math.floor(rand(run) * can.length), 1)[0].uid, q });
     return choices.length ? [{ kind: 'teach', lane: 'drill', targeted: true, advanced: true, lesson: true, choices }] : [];
   }
-  /* The Burglars' crew as a fight is won (batch I3). The Stolen Inheritance: each assassination the fight wrote down
+  /* The Burglars' crew as a fight is won (batch I3). The Stolen Signet: each assassination the fight wrote down
    * (memo.stolenInheritance: the assassin and the horror's abilities, public once its fight showed it) offers the
    * assassin, for good, one of those abilities it can learn (an ordinary one, common to rare, never a curse), a card each.
-   * The Price of Loyalty: each horror you bribed that stands as the fight ends may join the roster, keeping the abilities
+   * The Turncoats’ Ledger: each horror you bribed that stands as the fight ends may join the roster, keeping the abilities
    * it can hold, for LOYALTY_PRICE silver (10 less a copy past the first, never under 10); a card each, passed for
-   * nothing, and none under the Last Page. Bribery itself stays a fight's loan: nothing joins unless you pay. */
+   * nothing, and none under the Regimental History’s Last Page. Bribery itself stays a fight's loan: nothing joins unless you pay. */
   const LOYALTY_PRICE = 40;
   const loyaltyPrice = run => Math.max(10, LOYALTY_PRICE - 10 * Math.max(0, (effects(run).run.priceOfLoyalty || 1) - 1));
   function crewAfterFight(run, g, summary) {
@@ -2806,7 +2806,7 @@
       const qs = u ? [...new Set(x.quirks || [])].filter(q => ordinary(q) && !gainWhy(u.type, u.quirks, q, mult)) : [];
       if (!qs.length) continue;
       queueCard(run, 'stolen_inheritance', lessonsCard(qs.map(q => ({ uid: u.uid, q }))));
-      catalogNote(run, 'stolen_inheritance', `The Stolen Inheritance: your ${C.label('player', u.type)} may take ${qs.length === 1 ? C.QUIRKS[qs[0]].name : 'one of ' + qs.length + ' abilities'} from the horror it killed.`, summary);
+      catalogNote(run, 'stolen_inheritance', `The Stolen Signet: your ${C.label('player', u.type)} may take ${qs.length === 1 ? C.QUIRKS[qs[0]].name : 'one of ' + qs.length + ' abilities'} from the horror it killed.`, summary);
     }
     if (fx.priceOfLoyalty && !recruitBlocked(run)) {
       const price = loyaltyPrice(run);
@@ -2814,13 +2814,13 @@
         const kept = [];
         for (const q of [...new Set(p.quirks || [])]) if (ordinary(q) && C.QUIRKS[q].fits(p.type) && !gainWhy(p.type, kept, q, mult)) kept.push(q);
         queueCard(run, 'price_of_loyalty', [{ kind: 'unit', lane: 'recruit', type: p.type, quirks: kept, loyalty: price }]);
-        catalogNote(run, 'price_of_loyalty', `The Price of Loyalty: the ${C.label('player', p.type)} you bought would stay, for ${price} silver.`, summary);
+        catalogNote(run, 'price_of_loyalty', `The Turncoats’ Ledger: the ${C.label('player', p.type)} you bought would stay, for ${price} silver.`, summary);
       }
     }
   }
-  /* The Factory Below (batch I6): after a won fight, a card of three patterns (a copy each), each a machine of the
-   * Works with its fittings, for the parts it names; taken as a recruit is (unitWhy: the Last Page, the Devil's
-   * Commission), passed for nothing. The three are drawn from FACTORY on the run's stream, only while it is held. */
+  /* The Foundry Plan (batch I6): after a won fight, a card of three patterns (a copy each), each a machine of the
+   * Works with its fittings, for the parts it names; taken as a recruit is (unitWhy: the Regimental History’s Last Page, the Recruiting Sergeant’s
+   * Handbill), passed for nothing. The three are drawn from FACTORY on the run's stream, only while it is held. */
   const FACTORY = [
     { type: 'colonel', quirks: ['boiler', 'iron'], parts: 9 },
     { type: 'captain', quirks: ['condenser', 'flywheel'], parts: 8 },
@@ -2843,7 +2843,7 @@
     const k = effects(run).run.factoryBelow || 0;
     if (!k || recruitBlocked(run)) return;
     for (let i = 0; i < k; i++) queueCard(run, 'factory_below', factoryCard(run));
-    catalogNote(run, 'factory_below', `The Factory Below: ${k === 1 ? 'a machine may be built' : k + ' machines may be built'}, for parts.`, summary);
+    catalogNote(run, 'factory_below', `The Foundry Plan: ${k === 1 ? 'a machine may be built' : k + ' machines may be built'}, for parts.`, summary);
   }
   function catalogDevelop(run, g, won, summary) {
     const fx = effects(run).run, f = run.fight;
@@ -2858,28 +2858,28 @@
     const fell = [...new Set(f.fellUnits || [])].filter(uid => run.army.some(u => u.uid === uid && !isLevy(u)));
     const pick = list => (list.length ? list[Math.floor(rand(run) * list.length)] : null);
     const floorUse = (key, k) => { const m = run[key] && run[key].floor === run.act ? run[key] : (run[key] = { floor: run.act, n: 0 }); return m.n < k ? m : null; };
-    // The Nameless Dead: the first soldiers down as a won fight ends leave a lesson of theirs, one a floor a copy.
+    // The Mass Grave Register: the first soldiers down as a won fight ends leave a lesson of theirs, one a floor a copy.
     if (fx.namelessDead) for (const u of fallen) {
       const m = floorUse('nameless', fx.namelessDead), q = m && pick(ordinaryOf(run, u));
       if (!m) break;
       if (!q) continue;
       m.n++;
       queueCard(run, 'nameless_dead', lessonCard(run, q));
-      catalogNote(run, 'nameless_dead', `The Nameless Dead: your fallen ${C.label('player', u.type)} leaves a lesson, ${C.QUIRKS[q].name}.`, summary);
+      catalogNote(run, 'nameless_dead', `The Mass Grave Register: your fallen ${C.label('player', u.type)} leaves a lesson, ${C.QUIRKS[q].name}.`, summary);
     }
-    // The Last Testament: two soldiers or more fell in the fight; a standing one learns an ability, one a copy.
+    // The Will on the Casualty List: two soldiers or more fell in the fight; a standing one learns an ability, one a copy.
     if (fx.lastTestament && fell.length >= 2) for (let i = 0; i < fx.lastTestament; i++) learnRandom(run, pick(standing), 'last_testament', summary);
-    // The Inheritance Tax: the first soldier down as the fight ends pays 3 silver a rank and 2 an ability, at most 24 a copy.
+    // The Probate Stamps: the first soldier down as the fight ends pays 3 silver a rank and 2 an ability, at most 24 a copy.
     if (fx.inheritanceTax && fallen.length) {
       const u = fallen[0], one = Math.min(24, 3 * ((INFO[u.type] && INFO[u.type].rank) || 0) + 2 * ordinaryOf(run, u).length), pay = one * fx.inheritanceTax;
-      if (pay) { silver(run, pay); catalogNote(run, 'inheritance_tax', `The Inheritance Tax: +${pay} silver for your fallen ${C.label('player', u.type)}.`, summary); }
+      if (pay) { silver(run, pay); catalogNote(run, 'inheritance_tax', `The Probate Stamps: +${pay} silver for your fallen ${C.label('player', u.type)}.`, summary); }
     }
     // The Cracked Mirror: a win under half the limit offers a mutation to a standing soldier, once a floor a copy.
     if (fx.crackedMirror && run.sanity * 2 < run.maxSanity) {
       const m = floorUse('mirror', fx.crackedMirror), card = m ? mutationCard(run, standing) : [];
       if (card.length) { m.n++; queueCard(run, 'cracked_mirror', card); }
     }
-    // The Unfinished Duel: two ties or more in the fight; one of the soldiers that tied, if it stands, learns two
+    // The Duelling Pistol Case: two ties or more in the fight; one of the soldiers that tied, if it stands, learns two
     // abilities (another standing soldier if none does), a copy each.
     const duel = g.memo && g.memo.player && g.memo.player.unfinishedDuel;
     if (fx.unfinishedDuel && duel && duel.n >= 2) for (let i = 0; i < fx.unfinishedDuel; i++) {
@@ -2887,14 +2887,14 @@
       const u = pick(tied.length ? tied : standing);
       learnRandom(run, u, 'unfinished_duel', summary); learnRandom(run, u, 'unfinished_duel', summary);
     }
-    // The Humble Standard: nothing of yours fielded above rank 3 (reserves that came on count): a free lesson, a copy each.
+    // The Flour-Sack Flag: nothing of yours fielded above rank 3 (reserves that came on count): a free lesson, a copy each.
     if (fx.humbleStandard && fielded.every(p => !INFO[p.type].mover || INFO[p.type].rank <= 3))
       for (let i = 0; i < fx.humbleStandard; i++) queueCard(run, 'humble_standard', developCard(run));
-    // The Last Communion: one mover of yours left standing: it learns two abilities, a copy each.
+    // The Silver Pyx: one mover of yours left standing: it learns two abilities, a copy each.
     const movers = g.pieces.filter(p => p.owner === 'player' && p.alive && INFO[p.type] && INFO[p.type].mover);
     if (fx.lastCommunion && movers.length === 1 && unitOf(movers[0]))
       for (let i = 0; i < 2 * fx.lastCommunion; i++) learnRandom(run, unitOf(movers[0]), 'last_communion', summary);
-    // The Ledger of the Departed: every five soldiers fallen over the descent (each once a fight) adds a relic reward,
+    // The Sexton’s Burial Book: every five soldiers fallen over the descent (each once a fight) adds a relic reward,
     // at most one a floor a copy; what is over carries.
     if (fx.ledgerDeparted) {
       const L = run.ledger = Object.assign({ n: 0, floor: run.act, given: 0 }, run.ledger);
@@ -2906,16 +2906,16 @@
         queueCard(run, 'ledger_departed', [a, b].filter(Boolean).map(id => ({ kind: 'relic', id, lane: 'relic' })), false);
       }
     }
-    // The Devil's Commission: one more recruitment after the reward, a copy each (none under the Last Page).
+    // The Recruiting Sergeant’s Handbill: one more recruitment after the reward, a copy each (none under the Regimental History’s Last Page).
     if (fx.devilsCommission && !recruitBlocked(run)) for (let i = 0; i < fx.devilsCommission; i++) queueCard(run, 'devils_commission', recruitDraft(run, 'fight'));
-    // The Well of Madness: every 10 sanity spent of your own will offers a mutation, one a fight a copy; the rest carries.
+    // The Hathorne Hill Well: every 10 sanity spent of your own will offers a mutation, one a fight a copy; the rest carries.
     if (fx.wellOfMadness && (run.wellSpent || 0) >= 10) {
       const n = Math.min(fx.wellOfMadness, Math.floor(run.wellSpent / 10));
       for (let i = 0; i < n; i++) { const card = mutationCard(run, standing); if (!card.length) break; run.wellSpent -= 10; queueCard(run, 'well_of_madness', card); }
     }
-    // The Feast of Victory: a standing soldier learns an ability, a copy each.
+    // The Victory Banquet Menu: a standing soldier learns an ability, a copy each.
     if (fx.feastOfVictory) for (let i = 0; i < fx.feastOfVictory; i++) learnRandom(run, pick(standing), 'feast_of_victory', summary);
-    // The Black Testament: the first soldier down as a won fight ends, once a floor a copy, passes each ability it holds
+    // The Oilcloth Will: the first soldier down as a won fight ends, once a floor a copy, passes each ability it holds
     // (once each) to a standing soldier that can take it. It keeps its own.
     if (fx.blackTestament) for (const u of fallen) {
       const m = floorUse('testament', fx.blackTestament);
@@ -2932,7 +2932,7 @@
         summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'blackTestament' });
       }
     }
-    // The Broken Standard (the Grand Army, batch I1): the first veteran (two kills or more) down as a won fight ends,
+    // The Broken Colour-Staff (the Grand Army, batch I1): the first veteran (two kills or more) down as a won fight ends,
     // each floor a copy, leaves two of its abilities (two drawn of those a standing soldier could take), a card for each
     // offering up to three soldiers that fought and stand, yours to choose. The veteran keeps its own.
     if (fx.brokenStandard) for (const u of fallen) {
@@ -2946,12 +2946,12 @@
       const two = [];
       while (two.length < 2 && qs.length) two.push(qs.splice(Math.floor(rand(run) * qs.length), 1)[0]);
       for (const q of two) queueCard(run, 'broken_standard', lessonCard(run, q, heirs));
-      catalogNote(run, 'broken_standard', `The Broken Standard: your fallen ${C.label('player', u.type)} leaves ${two.map(q => C.QUIRKS[q].name).join(' and ')}.`, summary);
+      catalogNote(run, 'broken_standard', `The Broken Colour-Staff: your fallen ${C.label('player', u.type)} leaves ${two.map(q => C.QUIRKS[q].name).join(' and ')}.`, summary);
     }
     // The Kennel's pack (batch I1): a dog is one of C.STARTS.kennel.animals, a permanent soldier of the roster.
     const animals = run.startId === 'kennel' ? C.STARTS.kennel.animals || [] : [];
     const isDog = u => !!u && animals.indexOf(u.type) >= 0;
-    // The Alpha's Death: the first time each floor (a copy each) that the highest-ranked dog fielded is down as a won
+    // The Alpha’s Studded Collar: the first time each floor (a copy each) that the highest-ranked dog fielded is down as a won
     // fight ends (with several at that rank, the first of them down), each other dog that fought and stands learns one
     // of its abilities it can take, drawn. The alpha keeps its own.
     if (fx.alphasDeath && animals.length) {
@@ -2970,15 +2970,15 @@
         }
       }
     }
-    // The Endless Litter: three dogs or more standing as a won fight ends, and a Terrier joins the roster, a copy each
-    // (a recruit as a litter's: none under the Last Page).
+    // The Whelping Basket: three dogs or more standing as a won fight ends, and a Terrier joins the roster, a copy each
+    // (a recruit as a litter's: none under the Regimental History’s Last Page).
     if (fx.endlessLitter && animals.length && standing.filter(isDog).length >= 3) {
       let made = 0;
       for (let i = 0; i < fx.endlessLitter; i++) if (recruitUnit(run, 'runner', ABILITY_CHANCE.stair)) made++;
-      if (made) catalogNote(run, 'endless_litter', `The Endless Litter: ${made === 1 ? 'a Terrier joins' : made + ' Terriers join'} the pack.`, summary);
+      if (made) catalogNote(run, 'endless_litter', `The Whelping Basket: ${made === 1 ? 'a Terrier joins' : made + ' Terriers join'} the pack.`, summary);
     }
   }
-  /* Gospel of the Returned (batch I4): a soldier whose first rising gave it a mutation for the fight, that then won a
+  /* The Seawater Gospel (batch I4): a soldier whose first rising gave it a mutation for the fight, that then won a
    * clash and stands at the end of a won fight, keeps the mutation (gainMutation: the relics that read a mutation taken
    * count it now, and only now), the first `copies` of them in the fight, in the order they rose. */
   function returnedAfterFight(run, g, won, summary) {
@@ -3030,7 +3030,7 @@
       u.dev = Object.assign({}, u.dev, { lens: ((u.dev && u.dev.lens) || 0) + 1 });
       if (u.dev.lens >= 3) { u.dev.lens = 0; teach(u, Engine.copies(m, 'anatomistsLens'), 'anatomistsLens'); }
     }
-    // The Reversal of Diagnosis (batch I5): a former horror of yours (admitted) learns an ability a copy at every third
+    // The Clawed Case File (batch I5): a former horror of yours (admitted) learns an ability a copy at every third
     // kill it makes, counted across fights on its own record (u.dev.reversal), won or lost.
     if (m.reversalDiagnosis) for (const id of Object.keys((memo.reversal && memo.reversal.kills) || {}).sort()) {
       const u = unitOf(id);
@@ -3069,7 +3069,7 @@
       const cost = ev.eyeSeen.length * C.SANITY.eye;
       sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost;
     }
-    // Turned Eye's price (roguelike pass 6): each sight of a turned Eye costs sanity, whatever the Leaf or Smelling
+    // The Masonry Lens’ price (roguelike pass 6): each sight of a turned Eye costs sanity, whatever the Leaf or Smelling
     // Salts say (they waive only the sighting's ordinary price, above). Felt by the grief masters, as every loss is.
     const sights = (ev.fired || []).filter(e => e.rule === 'turnedEye' && e.side === 'player').length;
     if (sights && run.mode === 'run') {
@@ -3118,13 +3118,13 @@
       if (ev.attack.result === 'attacker' && attacker?.alive && !g.turned?.ids?.[ev.attack.defenderId]) {
         const duel = INFO[ev.type].rank < INFO[ev.attack.defType].rank ? fx.duelPurse || 0 : 0;
         const scavenged = ev.attack.defType === 'mine' ? 3 * Engine.quirkN(g, attacker, 'scavenger') : 0;
-        // The Gilded Duel (an evolution of the Purse's, part E2): the Purse's bounty again a copy.
+        // Crane’s Gold-Stitched Purse (an evolution of the Purse's, part E2): the Purse's bounty again a copy.
         const gilded = Math.min(Engine.MANY, duel * (fx.gildedDuel || 0));
         reward('duelPurse', duel);
         reward('gildedDuel', gilded);
         reward('scavenger', scavenged);
         if (duel || gilded || scavenged) silver(run, duel + gilded + scavenged);
-        // The Master's Duel (part E2): a soldier of the army (never a copy, a borrowed piece, a levy or the Tome) counts the
+        // Crane’s Blank Coin (part E2): a soldier of the army (never a copy, a borrowed piece, a levy or the Tome) counts the
         // victories the Purse paid for (u.dev.duels, across fights); at every third it learns an ability a copy. A levy
         // (a soldier for the floor) is no permanent soldier.
         if (duel && fx.mastersDuel && !attacker.temp && !attacker.borrowed && attacker.unit && attacker.unit !== 'tome') {
@@ -3198,7 +3198,7 @@
 
   /* The Order: spend sanity to raise your strongest fallen piece, face down, on your back row. Free of the turn. */
   function raiseCost(run) { return effects(run).run.raiseCost || 6; }
-  /* The Toll of Returning (an evolution of the Funeral Bell's, docs/RELIC_CATALOG.md part E2): the first raising a copy
+  /* The Bell Tower’s Fee Box (an evolution of the Funeral Bell's, docs/RELIC_CATALOG.md part E2): the first raising a copy
    * in each fight paid for (Raise's sanity, an Overhaul's parts) gives back half its price as now set, rounded down; the
    * caller pays only the rest. A price too small to halve spends no use. Counted on the fight (run.fight.tolls). */
   function tollBack(run, cost) {
@@ -3232,7 +3232,7 @@
     if (!ev || !p.alive) return null;
     const cost = raiseCost(run), back = tollBack(run, cost), paid = cost - back;
     const s0 = run.sanity;
-    // Only what is paid is lost (the Toll of Returning's half never counts as lost, so nothing reads it twice).
+    // Only what is paid is lost (the Bell Tower’s Fee Box’s half never counts as lost, so nothing reads it twice).
     sanity(run, -paid); run.fight.sanityLost += paid;
     if (back) ev.fired.push({ rule: 'tollReturning', side: 'player', ids: [p.id], data: { kind: 'sanity', back, cost, paid: true }, seen: 'owner' });
     const res = { raised: p.id, sanityLoss: paid, fired: ev.fired };
@@ -3252,7 +3252,7 @@
     const g = run.fight && run.fight.game;
     if (!g || g.phase !== 'battle' || !(g.mods.player.steel)) return 'No Steel in this fight.';
     if (Engine.steeled(g, 'player')) return 'Steeled: this turn’s attack draws back if it would lose.';
-    if (g.mods.player.orderOfNoRetreat) return 'The Order of No Retreat: nothing of yours draws back.';
+    if (g.mods.player.orderOfNoRetreat) return 'The Nailed General Order: nothing of yours draws back.';
     if (!(Engine.usesLeft(g, 'player', 'steel') > 0)) return 'Steel is spent this fight.';
     if (run.mode === 'run' && run.sanity <= steelCost(run)) return `It takes more than ${steelCost(run)} sanity.`;
     if (!Engine.canAction(g, 'player', 'steel')) return 'Only on your turn.';
@@ -3269,23 +3269,23 @@
     return null;
   }
 
-  /* Last Dispatch (roguelike pass 6): each reveal costs C.SANITY.dispatch, paid as Steel's is (the Leaf and Smelling
+  /* The Missing Courier’s Dispatch (roguelike pass 6): each reveal costs C.SANITY.dispatch, paid as Steel's is (the Leaf and Smelling
    * Salts waive only the sighting's ordinary price). It needs more sanity than it costs, so it never takes the last. */
   function dispatchCost() { return C.SANITY.dispatch; }
-  /* The Omniscient Eye (the revised catalog, batch D): 10 sanity a use, refused when the purse cannot pay it. */
+  /* The Many-Pupilled Glass Eye (the revised catalog, batch D): 10 sanity a use, refused when the purse cannot pay it. */
   const omniscientPrice = run => Math.max(2, 12 - 2 * Math.max(1, effects(run).mods.omniscientEye || 0));
   function omniscientWhy(run) {
     const g = run.fight && run.fight.game;
-    if (!g || g.phase !== 'battle' || !g.mods.player.omniscientEye) return 'No Omniscient Eye in this fight.';
+    if (!g || g.phase !== 'battle' || !g.mods.player.omniscientEye) return 'No Many-Pupilled Glass Eye in this fight.';
     if (!Engine.canAction(g, 'player', 'omniscientEye')) return 'No hidden horror mover is left to see.';
     if (run.mode === 'run' && run.sanity <= omniscientPrice(run)) return `It takes more than ${omniscientPrice(run)} sanity.`;
     return null;
   }
-  /* The Other Voice (the revised catalog, batch F): 6 sanity a use, refused when the purse cannot pay it. */
+  /* The Night-Ward Speaking Tube (the revised catalog, batch F): 6 sanity a use, refused when the purse cannot pay it. */
   const OTHER_VOICE = 6;
   function otherVoiceWhy(run) {
     const g = run.fight && run.fight.game;
-    if (!g || g.phase !== 'battle' || !g.mods.player.otherVoice) return 'No Other Voice in this fight.';
+    if (!g || g.phase !== 'battle' || !g.mods.player.otherVoice) return 'No Night-Ward Speaking Tube in this fight.';
     if (!Engine.canAction(g, 'player', 'otherVoice')) return 'Not now.';
     if (run.mode === 'run' && run.sanity <= OTHER_VOICE) return `It takes more than ${OTHER_VOICE} sanity.`;
     return null;
@@ -3308,8 +3308,8 @@
   }
   function seizeCost(run) { return thesisPrice(run, seizeBase(run)); }
   /* The Doctor's Thesis (batch I5): the credit its identifications wrote (memo.doctorsThesis, yours alone) comes off the
-   * next manipulation the run charges (the Seize, Committal, the Collective Delusion), never under nothing. What it took
-   * is spent from the credit; the sanity it saved is never counted as spent (the Well of Madness reads the price paid). */
+   * next manipulation the run charges (the Seize, Committal, the Night Nurse’s Report), never under nothing. What it took
+   * is spent from the credit; the sanity it saved is never counted as spent (the Hathorne Hill Well reads the price paid). */
   function thesisCredit(run) {
     const g = run && run.mode === 'run' && run.fight && run.fight.game, t = g && g.memo && g.memo.player && g.memo.player.doctorsThesis;
     return t && g.mods.player.doctorsThesis ? t.credit || 0 : 0;
@@ -3321,12 +3321,12 @@
     mm.doctorsThesis = Object.assign({}, mm.doctorsThesis, { credit: Math.max(0, (mm.doctorsThesis.credit || 0) - cut) });
     (ev.fired = ev.fired || []).push({ rule: 'doctorsThesis', side: 'player', ids: [], data: { kind: 'spent', cut, paid: true }, seen: 'owner' });
   }
-  /* The Collective Delusion (batch I5): 6 sanity a use, refused when the purse cannot pay it and keep some. */
+  /* The Night Nurse’s Report (batch I5): 6 sanity a use, refused when the purse cannot pay it and keep some. */
   const DELUSION = 6;
   function delusionPrice(run) { return run && run.mode === 'run' ? thesisPrice(run, DELUSION) : 0; }
   function delusionWhy(run) {
     const g = run.fight && run.fight.game;
-    if (!g || g.phase !== 'battle' || !g.mods.player.collectiveDelusion) return 'No Collective Delusion in this fight.';
+    if (!g || g.phase !== 'battle' || !g.mods.player.collectiveDelusion) return 'No Night Nurse’s Report in this fight.';
     if (!(Engine.usesLeft(g, 'player', 'collectiveDelusion') > 0)) return 'Spent in this fight.';
     if (!Engine.mindLow(g)) return 'Only under half your sanity.';
     if (run.mode === 'run' && run.sanity <= delusionPrice(run)) return `It takes more than ${delusionPrice(run)} sanity.`;
@@ -3351,7 +3351,7 @@
   }
   function dispatchWhy(run) {
     const g = run.fight && run.fight.game;
-    if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Last Dispatch in this fight.';
+    if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Missing Courier’s Dispatch in this fight.';
     if (!Engine.canAction(g, 'player', 'dispatch')) return 'No runner’s word to act on this turn.';
     if (run.mode === 'run' && run.sanity <= dispatchCost()) return `It takes more than ${dispatchCost()} sanity.`;
     return null;
@@ -3399,7 +3399,7 @@
     if (idol) (ev.fired ||= []).push({ rule: 'gibberingIdol', side: 'player', ids: [], data: { kind: 'refund', back: idol, paid: true }, seen: 'owner' });
     sanity(run, -paid);
     if (run.startId === 'order') (f.ritesUsed ||= []).push(id);
-    // A prayer kept (the Unfinished Prayer) is read first: the rite stays in the book.
+    // A prayer kept (the Unfinished Breviary) is read first: the rite stays in the book.
     if (f.prayers > 0) { f.prayers--; run.prayers = Math.max(0, (run.prayers || 0) - 1); }
     else if (run.startId !== 'order') run.ritebook.splice(run.ritebook.indexOf(id), 1);
     f.ritesRead = (f.ritesRead || 0) + 1;
@@ -3501,7 +3501,7 @@
       const b = (ev.fired || []).find(e => e.rule === 'buyoff' && e.side === 'player' && e.ids && e.ids.length);
       if (b) { const mm = g.memo.player ||= {}; mm.bribes = Object.assign({}, mm.bribes, { [b.ids[0]]: BUYOFF }); }
     }
-    // The Omniscient Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
+    // The Many-Pupilled Glass Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
     if (id === 'omniscientEye' && run.mode === 'run') { const cost = omniscientPrice(run); sanity(run, -cost); ev.omniscientSanity = cost; ev.freeSights = true; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
     if (id === 'cursedExchange' && run.mode === 'run') {
       const given = (g.memo.player.exchange && g.memo.player.exchange.given) || [], uid = given[given.length - 1], u = run.army.find(x => x.uid === uid);
@@ -3528,7 +3528,7 @@
     treat(run, ev);
     commit(run, ev);
     for (const e of ev.fired || []) if (e.rule === 'demolish' && e.side === 'player' && e.data && e.data.at) digAt(run, ev, e.data.at[0], e.data.at[1]);
-    // The Moving Earth (batch I2): a shelf moved carries its buried find with it, still unknown to anyone.
+    // The Pencilled Plan (batch I2): a shelf moved carries its buried find with it, still unknown to anyone.
     for (const e of ev.fired || []) if (e.rule === 'movingEarth' && e.side === 'player' && e.data && e.data.kind === 'moved' && run.fight && run.fight.buried) {
       const x = run.fight.buried.find(b => b[0] === e.data.from[0] && b[1] === e.data.from[1]);
       if (x) { x[0] = e.data.to[0]; x[1] = e.data.to[1]; }
@@ -3564,8 +3564,8 @@
       (ev.fired = ev.fired || []).push({ rule: 'surveyorsJournal', side: 'player', ids: [], data: { sanity: run.sanity - before, paid: true }, seen: 'owner' });
     }
   }
-  /* The Archaeologist's Folly (batch I2): each find kept as a fight is won costs FOLLY_PRICE sanity, counted as spent (the
-   * Well of Madness). A find whose price would leave no sanity is left in the spoil, never taken: the descent is never
+  /* The Archaeologist’s Monograph (batch I2): each find kept as a fight is won costs FOLLY_PRICE sanity, counted as spent (the
+   * Hathorne Hill Well). A find whose price would leave no sanity is left in the spoil, never taken: the descent is never
    * lost to a find. */
   const FOLLY_PRICE = 3;
   /* Committal's price (the Asylum): C.SANITY.committal for each horror that turns: at once, or (the committalConsent
@@ -3645,7 +3645,7 @@
     const listen = fresh.length ? listenersOf(g) * C.SANITY.listener : 0;
     for (const p of fresh) {
       f.falls = (f.falls || 0) + 1;
-      // The soldiers of the roster that fell in this fight, each once (the revised catalog's Last Testament and Ledger).
+      // The soldiers of the roster that fell in this fight, each once (the revised catalog's Will on the Casualty List and Ledger).
       const fp = Engine.byId(g, p.id);
       if (fp && fp.unit && fp.unit !== 'tome' && !(f.fellUnits ||= []).includes(fp.unit)) f.fellUnits.push(fp.unit);
       // The Vessel (a flagged tide-mark, js/expansions.js): its first fall in a fight returns 2 sanity a copy.
@@ -4065,7 +4065,7 @@
       const gain0 = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
       const gain = fx.run.kingsRansom ? 0 : gain0;
       const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
-      // The flagged revisions (js/revisions.js): the Hunt pays for a decisive win, the Expedition forgives one grave.
+      // The flagged revisions (js/revisions.js): the Game Book pays for a decisive win, the Casualty Return forgives one grave.
       const falls = Object.values(g.falls.player).reduce((n, x) => n + (Number(x) || 0), 0);
       const flawless = Engine.perfectExpeditionPays(!!(run.flags && run.flags.perfectExpedition), falls) * (fx.run.perfectExpedition || 0);
       const hunt = Engine.grandHuntPays(!!(run.flags && run.flags.grandHunt), g.reason) ? 18 * (fx.run.grandHunt || 0) : 0;
@@ -4122,7 +4122,7 @@
       const patent = (g.memo && g.memo.player && g.memo.player.salvagersPatent && g.memo.player.salvagersPatent.parts) || 0;
       if (patent && fx.run.parts) { run.parts = (run.parts || 0) + patent; summary.parts = (summary.parts || 0) + patent; catalogNote(run, 'salvagers_patent', `The Salvager’s Patent: +${patent} parts.`, summary); }
       if (fx.run.salvage) {
-        // A trap the fight made for itself (p.temp: the Bell Without End's snares) was never salvage, and pays none.
+        // A trap the fight made for itself (p.temp: the Fever Ward Bell’s snares) was never salvage, and pays none.
         const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' && !p.temp &&
           Engine.byId(g, p.killerId)?.owner === 'enemy' && !turned[p.killerId]).length;
         if (n) { run.trapParts = (run.trapParts || 0) + n; summary.salvage = n; }
@@ -4509,7 +4509,7 @@
     list.forEach((u, i) => { w[i] = fielded.indexOf(u.uid) >= 0 ? C.DRILL_FIELDED : 1; });
     return list[+pickWeighted(run, w)];
   }
-  // The School of the Unpromoted's choice on a card that offers a promotion: two abilities instead.
+  // The Schoolroom Slate’s choice on a card that offers a promotion: two abilities instead.
   const schoolOffers = (run, u) => (effects(run).run.schoolUnpromoted && !teachWhy(run, u) ? [{ uid: u.uid, school: true }] : []);
   function drillOffer(run) {
     const w = {};
@@ -4560,10 +4560,10 @@
   // The bases held that may still evolve: held, no branch of theirs held yet, and a branch open.
   const evolvable = run => Object.keys(C.EVOLUTIONS).filter(b => relicCount(run, b) && !run.relics.some(id => C.RELICS[id]?.evolution === b) && evolutionBranches(run, b).length);
   /* A master's evolution card, when one is due (no legendary pity owed): from Floor III, one master in three by the
-   * descent's seed, while a base relic is held with no evolution yet (Content.EVOLUTIONS: the Dynamite's two branches, and
+   * descent's seed, while a base relic is held with no evolution yet (Content.EVOLUTIONS: the Quarrymen’s Dynamite’s two branches, and
    * the flagged branches of the revised catalog). With several bases that may evolve, one is chosen by another hash of the
    * seed, the floor and the room. Drawn by hashes, never the run's stream, so every other draw is as it was; with only
-   * the Dynamite held (or every flag off) the card is the Dynamite's, exactly as before. Its branches exclude each other:
+   * the Quarrymen’s Dynamite held (or every flag off) the card is the Quarrymen’s Dynamite’s, exactly as before. Its branches exclude each other:
    * taking one closes the base (takeOffer). */
   function evolutionCard(run, pity) {
     if (pity || run.act < 3) return null;
@@ -4643,7 +4643,7 @@
       if (cards.length === 3) break;
       if (candidate !== recruit) cards.push(candidate);
     }
-    // The Monstrous Patron: from Floor III, one more card a copy, a rare relic (never another rarity in its place).
+    // The Patron’s Engraved Card: from Floor III, one more card a copy, a rare relic (never another rarity in its place).
     const patron = run.act >= 3 ? effects(run).run.monstrousPatron || 0 : 0;
     for (let i = 0; i < patron; i++) {
       const id = relicDraw(run, 'lane', { rarity: 'rare', not: cards.filter(c => c.kind === 'relic' && c.id).map(c => c.id) });
@@ -4653,18 +4653,18 @@
   }
   // The one offer a card's choice makes: a card with choices (Teach's abilities, a promotion's callings, the
   // Works' refits) is taken by one of them.
-  // Why a recruit cannot join: the Last Page, or the Devil's Commission's price with no sanity to spare.
+  // Why a recruit cannot join: the Regimental History’s Last Page, or the Recruiting Sergeant’s Handbill’s price with no sanity to spare.
   const DEVILS_PRICE = 3;
   function unitWhy(run, o) {
     if (recruitBlocked(run)) return LAST_PAGE_WHY;
     if (o && o.loyalty && (run.silver || 0) < o.loyalty) return `It takes ${o.loyalty} silver.`;
     if (o && o.parts && (run.parts || 0) < o.parts) return `It takes ${o.parts} parts.`;
-    if (effects(run).run.devilsCommission && run.sanity <= DEVILS_PRICE) return `The Devil’s Commission asks ${DEVILS_PRICE} sanity; keep at least one.`;
+    if (effects(run).run.devilsCommission && run.sanity <= DEVILS_PRICE) return `The Recruiting Sergeant’s Handbill asks ${DEVILS_PRICE} sanity; keep at least one.`;
     return null;
   }
-  // The Unwritten Commission: the line of rank read downwards (a 3 to a seer, a 4 to a 3 ... a 7 to a 6).
+  // The Blank Commission: the line of rank read downwards (a 3 to a seer, a 4 to a 3 ... a 7 to a 6).
   const COMMISSION = Object.fromEntries(Object.entries(C.PROMOTE).map(([lo, hi]) => [hi, lo]));
-  // The School of the Unpromoted: a promotion taken as two abilities at the soldier's own rank (two a copy).
+  // The Schoolroom Slate: a promotion taken as two abilities at the soldier's own rank (two a copy).
   function schoolTeach(run, uid) {
     const u = run.army.find(x => x.uid === uid), k = effects(run).run.schoolUnpromoted || 0;
     if (!u || !k || teachWhy(run, u)) return null;
@@ -4675,7 +4675,7 @@
   // A card of abilities to choose from (each a soldier and an ability), passed for nothing.
   const lessonsCard = choices => [{ kind: 'teach', lane: 'drill', targeted: true, advanced: true, lesson: true, choices }];
   const learnableBy = (run, u, q) => !isLevy(u) && (C.QUIRKS[q].tier || 1) <= 3 && !gainWhy(u.type, u.quirks, q, abilityMultOf(run));
-  // The Book of Names: a recruit may inherit an ability a soldier of yours holds (up to three to choose from), a card a copy.
+  // The Twice-Written Muster Book: a recruit may inherit an ability a soldier of yours holds (up to three to choose from), a card a copy.
   function bookOfNames(run, u) {
     const k = effects(run).run.bookOfNames || 0;
     for (let i = 0; i < k; i++) {
@@ -4685,7 +4685,7 @@
       if (choices.length) queueCard(run, 'book_of_names', lessonsCard(choices));
     }
   }
-  // The Unfinished Portrait: a recruitment passed; an ability an offered soldier holds, for a soldier of yours (two
+  // The Sitter’s Sketch: a recruitment passed; an ability an offered soldier holds, for a soldier of yours (two
   // soldiers an ability, up to six choices), a card a copy.
   function unfinishedPortrait(run, offers) {
     const k = effects(run).run.unfinishedPortrait || 0;
@@ -4702,7 +4702,7 @@
       if (choices.length) queueCard(run, 'unfinished_portrait', lessonsCard(choices.slice(0, 6)));
     }
   }
-  /* The Obsessive Collector: the relics a relic reward may be taken as instead, one more copy of a relic you hold of its
+  /* The Beetle Drawer: the relics a relic reward may be taken as instead, one more copy of a relic you hold of its
    * rarity that may still be dealt to you (the most held first, up to four). */
   function collectList(run, id) {
     const R = C.RELICS[id];
@@ -4732,13 +4732,13 @@
     if (o.kind === 'unit') {
       if (unitWhy(run, o)) return null;
       const fx = effects(run).run;
-      // The Unwritten Commission: one rank lower on the line of rank (never a specialist or a levy, never below a 2).
+      // The Blank Commission: one rank lower on the line of rank (never a specialist or a levy, never below a 2).
       const down = fx.unwrittenCommission && !o.specialist && !o.levy ? COMMISSION[o.type] : null;
       const u = addUnit(run, down || o.type);
       if (!u) return null;
-      // The Price of Loyalty: a horror you bribed stays, for its silver (unitWhy has checked the purse).
+      // The Turncoats’ Ledger: a horror you bribed stays, for its silver (unitWhy has checked the purse).
       if (o.loyalty) silver(run, -o.loyalty);
-      // The Factory Below: a machine built from its pattern, for its parts (unitWhy has checked them).
+      // The Foundry Plan: a machine built from its pattern, for its parts (unitWhy has checked them).
       if (o.parts) run.parts = (run.parts || 0) - o.parts;
       const kit = C.watchTrap(u);
       u.quirks = (o.quirks || []).slice();
@@ -4751,15 +4751,15 @@
         for (let i = 0; i < fx.unwrittenCommission; i++) { const q = rollAbility(run, u.type, u.quirks, 3, 3) || rollAbility(run, u.type, u.quirks, 2, 2); if (q) u.quirks.push(q); }
       }
       crowned(run, u);
-      // The Devil's Commission: every soldier recruited costs 3 sanity (spent of your own will).
+      // The Recruiting Sergeant’s Handbill: every soldier recruited costs 3 sanity (spent of your own will).
       if (fx.devilsCommission) { sanity(run, -DEVILS_PRICE); wellSpend(run, DEVILS_PRICE); }
       bookOfNames(run, u);
       const name = u.specialist || C.watchTrap(u) ? roleName(u) : C.label('player', u.type);
       const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
-      return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition${down ? `, one rank lower than offered` : ''}.${fx.devilsCommission ? ` The Devil’s Commission takes ${DEVILS_PRICE} sanity.` : ''}`;
+      return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition${down ? `, one rank lower than offered` : ''}.${fx.devilsCommission ? ` The Recruiting Sergeant’s Handbill takes ${DEVILS_PRICE} sanity.` : ''}`;
     }
     if (o.kind === 'relic') {
-      // The Black Auction: a relic won at auction is never sold (run.auctioned, copies by relic).
+      // The Unpriced Auction Catalogue: a relic won at auction is never sold (run.auctioned, copies by relic).
       if (o.auction) (run.auctioned ||= {})[o.id] = ((run.auctioned && run.auctioned[o.id]) || 0) + 1;
       return [`You take ${C.RELICS[o.id].name}.`].concat(acquireRelic(run, o.id)).join(' ');
     }
@@ -4841,7 +4841,7 @@
     } else {
       const card = pend.options[idx];
       if (!card || offerWhy(run, card, sub)) return null;
-      // A relic card's choice past the first (the Obsessive Collector): another copy of a relic held, instead.
+      // A relic card's choice past the first (the Beetle Drawer): another copy of a relic held, instead.
       const collect = card.kind === 'relic' && !card.choices && sub ? collectList(run, card.id)[sub - 1] : null;
       if (card.kind === 'relic' && !card.choices && sub && !collect) return null;
       text = takeOffer(run, collect ? { kind: 'relic', id: collect, lane: 'relic' } : choiceOf(card, sub));
@@ -4891,7 +4891,7 @@
     } else if (kind === 'assassin') {
       options = recruitDraft(run, 'room', 'smugglers');
       if (!options.some(o => o.type === 'assassin')) options[0] = { ...newcomer(run, 'assassin', ABILITY_CHANCE.reward), kind: 'unit', lane: 'recruit' };
-      title = 'The Executioner’s Contract';
+      title = 'The County Hangman’s Contract';
     } else if (kind === 'specialist') {
       options = [];
       for (let i = 0; i < 3; i++) {
@@ -4899,11 +4899,11 @@
         if (!id) break;
         options.push({ ...specialistOffer(run, id), lane: 'recruit' });
       }
-      title = 'The Mercenary’s Charter';
+      title = 'The Shipping Office Articles';
     } else {
       options = [];
       const engineering = kind === 'engineer';
-      title = engineering ? 'The Salvager’s Pact' : kind === 'market' ? 'The Black Market' : 'The Benefactor';
+      title = engineering ? 'The Harbor-Master’s Grant' : kind === 'market' ? 'The Key to Tallow Court' : 'The Subscribers’ Book';
       for (let i = 0; i < 2; i++) {
         const not = options.map(o => o.id);
         let id;
@@ -5174,7 +5174,7 @@
     return p.study[uid].filter(q => !gainWhy(u.type, u.quirks, q, abilityMultOf(run)));
   }
   const recruitPrice = (run, o) => Math.max(1, o.price - (run.recruitDiscount || 0));
-  /* The Crooked Contract (the Burglars, batch I3): a relic bought at the trader takes a quarter off the next recruit
+  /* The Two-Handed Bill of Sale (the Burglars, batch I3): a relic bought at the trader takes a quarter off the next recruit
    * bought there, and a recruit bought a quarter off the next relic (a quarter a copy: all of it at four). Something bought
    * at a discount gives none, so the two never feed each other, and a discount waiting is not raised by a second purchase.
    * run.contract: the discounts waiting, { unit, relic }. */
@@ -5182,7 +5182,7 @@
     const k = effects(run).run.crookedContract || 0;
     return k && (what === 'unit' || what === 'relic') && run.contract && run.contract[what] ? Math.min(1, 0.25 * k) : 0;
   }
-  // A card's price on the trader's shelf: a recruit's less the Quartermaster's discount, then the Contract's.
+  // A card's price on the trader's shelf: a recruit's less the Quartermaster’s Requisitions’ discount, then the Two-Handed Bill of Sale’s.
   function shelfPrice(run, what, o) {
     const base = what === 'unit' ? recruitPrice(run, o) : o.price, cut = contractCut(run, what);
     return cut && Number.isFinite(base) ? Math.max(0, Math.round(base * (1 - cut))) : base;
@@ -5198,7 +5198,7 @@
     if (copies) oweCatalog(run, 'relic', copies * catalogThreshold(run, 'benefactor', price, 100));
     silver(run, -price);
   }
-  /* The Unholy Treasury's price in sanity for a card on the trader's shelves (1 for every 5 silver a copy, rounded up),
+  /* The Treasurer’s Scales’ price in sanity for a card on the trader's shelves (1 for every 5 silver a copy, rounded up),
    * or null: not held, or a provision that saves or gives back sanity. */
   const savesSanity = id => { const R = C.RELICS[id]; return !!R && Object.keys(Object.assign({}, R.run, R.mods)).some(k => /sanity|reveal/i.test(k)); };
   function treasuryPrice(run, what, o) {
@@ -5207,7 +5207,7 @@
     const price = shelfPrice(run, what, o);
     return Number.isFinite(price) ? Math.max(1, Math.ceil(price / (5 * k))) : null;
   }
-  // pay: 'sanity' pays a card's price with the Unholy Treasury (no first-relic sanity back, and the relic cannot be sold).
+  // pay: 'sanity' pays a card's price with the Treasurer’s Scales (no first-relic sanity back, and the relic cannot be sold).
   function buy(run, what, arg, choice, pay) {
     const p = run.pending;
     let price, text;
@@ -5266,7 +5266,7 @@
     if ((run.auctioned && run.auctioned[id] || 0) >= relicCount(run, id)) return 'Won at auction: the trader will not take it back.';
     return null;
   }
-  /* The Black Auction (the Burglars, batch I3): a relic sold to the fence offers a card of two relics one rarity lower
+  /* The Unpriced Auction Catalogue (the Burglars, batch I3): a relic sold to the fence offers a card of two relics one rarity lower
    * (a card a copy; none for a common), drawn as an event's relic is (never a Standing Order, never a legendary, nothing
    * counted toward pity). A relic taken from it is marked (run.auctioned) and never sold, so it never feeds another. */
   const AUCTION_LOWER = { uncommon: 'common', rare: 'uncommon', legendary: 'rare' };
@@ -5301,11 +5301,11 @@
 
   const innRestore = run => C.INN.restore - (hasTerror(run, 2) ? C.TERROR.inn : 0);
   function restAmount(run) { return C.SANITY.rest - (hasTerror(run, 2) ? C.TERROR.rest : 0); }
-  /* The Relic Eater: at a rest site, a relic you hold (never the start relic, a curse or the King's Ransom) is eaten and
+  /* The Tooth-Lidded Box: at a rest site, a relic you hold (never the start relic, a curse or the Paper-Crowned Strongbox) is eaten and
    * a soldier you choose learns three abilities; once a night a copy, and the night stays yours. */
   function eatWhy(run, id, uid) {
     const k = effects(run).run.relicEater || 0;
-    if (!k) return 'No Relic Eater.';
+    if (!k) return 'No Tooth-Lidded Box.';
     if (run.screen !== 'camp' || !run.pending) return 'Only at a rest site.';
     if ((run.pending.eaten || 0) >= k) return 'It has eaten tonight.';
     if (id != null) {
@@ -5328,7 +5328,7 @@
     run.pending.eaten = (run.pending.eaten || 0) + 1;
     const got = [];
     for (let i = 0; i < 3; i++) { const q = teachRandom(run, u); if (q) got.push(C.QUIRKS[q].name); }
-    return `The Relic Eater takes ${C.RELICS[id].name}. Your ${C.label('player', u.type)} learns ${got.join(', ') || 'nothing more'}.`;
+    return `The Tooth-Lidded Box takes ${C.RELICS[id].name}. Your ${C.label('player', u.type)} learns ${got.join(', ') || 'nothing more'}.`;
   }
   function canWhelp(run) { return !recruitBlocked(run) && !!effects(run).run.litters && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
   function campWhelp(run) {
@@ -5623,7 +5623,7 @@
     if (heal) {
       const before = run.sanity;
       sanity(run, heal);
-      if (run.sanity > before) run.pending.outcome += ` The Spare Wick restores ${run.sanity - before} sanity.`;
+      if (run.sanity > before) run.pending.outcome += ` The Lamplighter’s Spare Wick restores ${run.sanity - before} sanity.`;
     }
     return run.pending.outcome;
   }

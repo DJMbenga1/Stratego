@@ -51,7 +51,7 @@ test('Reposition spends a charge, keeps the turn and offers only legal adjacent 
   assert.equal(Engine.byId(game, 'p0').c, move.c);
 });
 
-test('Fourth Regiment agrees with the enemy view and ignores hidden or disguised support', () => {
+test('The Fourth’s Tankards agrees with the enemy view and ignores hidden or disguised support', () => {
   const game = fight([['major', 5, 3], ['major', 5, 2], ['major', 6, 3], ['banner', 7, 7]],
     [['colonel', 4, 3], ['banner', 0, 7]], { fourthRegiment: 2 });
   const p = Engine.byId(game, 'p0');
@@ -180,19 +180,19 @@ test('earned contract drafts survive reload and pay out after the ordinary rewar
   assert.ok(Run.chooseReward(run, null));
   assert.equal(run.pending.victorySpoils, true);
   assert.ok(Run.chooseReward(run, 0));
-  assert.equal(run.pending.catalogTitle, 'The Executioner’s Contract');
+  assert.equal(run.pending.catalogTitle, 'The County Hangman’s Contract');
   assert.ok(run.pending.options.some(o => o.type === 'assassin'));
   const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
   assert.deepEqual(saved.pending.options, run.pending.options);
   assert.ok(Run.chooseReward(saved, null));
-  assert.equal(saved.pending.catalogTitle, 'The Mercenary’s Charter');
+  assert.equal(saved.pending.catalogTitle, 'The Shipping Office Articles');
   assert.equal(saved.pending.options.length, 3);
   assert.equal(saved.catalogOwed.specialist, 0);
   assert.ok(Run.chooseReward(saved, null));
   assert.equal(saved.screen, 'map');
 });
 
-test('Dynamite evolutions branch only in master spoils and keep the base effect', () => {
+test('The Quarrymen’s Dynamite evolutions branch only in master spoils and keep the base effect', () => {
   const run = Run.newRun({ seed: 12, start: 'grandarmy' });
   run.act = 4;
   Run.giveRelic(run, 'silver_dagger');
@@ -214,7 +214,7 @@ test('Dynamite evolutions branch only in master spoils and keep the base effect'
   assert.ok(!Run.victorySpoils(run, 'boss').some(o => o.evolution));
 });
 
-test('Perfect Reading counts confirmed movers without requiring the hidden Volume or trap', () => {
+test('A Leaf of Obadiah’s Grammar counts confirmed movers without requiring the hidden Volume or trap', () => {
   const game = fight([['major', 5, 3], ['banner', 7, 7]],
     [['colonel', 4, 3], ['runner', 4, 6], ['mine', 1, 5], ['banner', 0, 7]], { perfectReading: 2 });
   const a = Engine.byId(game, 'p0'), d = Engine.byId(game, 'e0');
@@ -224,7 +224,7 @@ test('Perfect Reading counts confirmed movers without requiring the hidden Volum
   assert.equal(Engine.outcome(a.type, d.type, Engine.fightOpts(game, a, d)), 'attacker');
 });
 
-test('The Opening preserves an already earned Lockstep move and its own unused charge', () => {
+test('The Pathfinder’s Tape preserves an already earned Lockstep move and its own unused charge', () => {
   const g = fight([['sapper', 5, 3, ['lockstep']], ['runner', 4, 4], ['banner', 7, 7]],
     [['mine', 4, 3], ['colonel', 3, 5], ['banner', 0, 7]], { theOpening: 1 });
   const event = Engine.applyMove(g, { pieceId: 'p0', r: 4, c: 3 });
@@ -233,7 +233,7 @@ test('The Opening preserves an already earned Lockstep move and its own unused c
   assert.equal(g.uses.player.theOpening, 1);
 });
 
-test('hidden specialists and Last Will recipients do not publish their private combat marks', () => {
+test('hidden specialists and the Half-Signed Will recipients do not publish their private combat marks', () => {
   const game = fight([['runner', 5, 3], ['seer', 5, 2, ['wakeStep']], ['banner', 7, 7]],
     [['captain', 4, 3], ['banner', 0, 7]], { specialistStep: true, lastWill: 1 });
   const event = Engine.applyMove(game, { pieceId: 'p0', r: 4, c: 3 });
@@ -244,7 +244,7 @@ test('hidden specialists and Last Will recipients do not publish their private c
   assert.ok(!Engine.firedFor(event, 'enemy').some(e => e.data.kind === 'lastWill'));
 });
 
-test('The Mercenary’s Charter offers distinct specialists and preserves the choices on reload', () => {
+test('The Shipping Office Articles offers distinct specialists and preserves the choices on reload', () => {
   for (const act of [1, 3, 6]) for (let seed = 1; seed <= 32; seed++) {
     const run = Run.newRun({ seed, start: 'grandarmy' });
     run.act = act;
@@ -272,7 +272,7 @@ test('The Clerk and Charter settle after the master card, before advancing once'
   const silver = run.silver;
   assert.ok(Run.chooseReward(run, 0));
   assert.equal(run.act, 4);
-  assert.equal(run.pending.catalogTitle, 'The Mercenary’s Charter');
+  assert.equal(run.pending.catalogTitle, 'The Shipping Office Articles');
   assert.ok(Run.chooseReward(run, null));
   assert.ok(run.pending.clerkTraining);
   run = Run.sanitize(JSON.parse(JSON.stringify(run)));

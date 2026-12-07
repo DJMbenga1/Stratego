@@ -86,7 +86,7 @@ test('the end card names only answers that could act: disguises alone are not an
   const v = Engine.viewFor(s, 'enemy');
   assert.ok(AI.answersHeld(v, 'player').includes('masks'), 'held');
   assert.ok(!AI.answersActing(v, 'player').includes('masks'), 'but not answered: nothing doubts the face');
-  // Under False Colors the face is doubted, and both face answers act.
+  // Under the Wreckers’ False Light the face is doubted, and both face answers act.
   s.mods.player.falseColors = 1;
   const v2 = Engine.viewFor(s, 'enemy');
   const acting = AI.answersActing(v2, 'player');

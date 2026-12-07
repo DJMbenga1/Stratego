@@ -965,14 +965,14 @@ test('describeClash names what decided it: tie rules by their source, exceptions
   const ctx = (o) => Object.assign({ attSide: 'player', result: 'attacker', observer: 'player', relics: [], startId: 'grandarmy' }, o);
   // Formation won the tie for the attacker: named by the Grand Army's doctrine.
   assert.deepEqual(C.clashBy(['formation'], ctx()), ['Formation: your piece with a friend beside it won the tie.']);
-  // The defender won the tie by the Flanders Medal (yours, defending).
-  assert.deepEqual(C.clashBy(['tiesWin'], ctx({ attSide: 'enemy', result: 'defender', relics: ['iron_resolve'] })), ['Flanders Medal: your piece won the tie.']);
+  // The defender won the tie by the Cannon-Bronze Star (yours, defending).
+  assert.deepEqual(C.clashBy(['tiesWin'], ctx({ attSide: 'enemy', result: 'defender', relics: ['iron_resolve'] })), ['The Cannon-Bronze Star: your piece won the tie.']);
   // A master's doctrine is named as such.
   assert.deepEqual(C.clashBy(['tiesWin'], ctx({ attSide: 'player', result: 'defender', bossId: 'mourner' })), ['The Mourner’s doctrine: their piece won the tie.']);
   assert.deepEqual(C.clashBy(['iron'], ctx({ result: 'defender' })), ['Ironclad: their piece falls to no exception.']);
   // A tie won and then undone by the martyr (both fell) says so, and gives the tie to the side that was not the martyr.
   assert.deepEqual(C.clashBy(['tiesWin', 'martyr'], ctx({ attSide: 'enemy', result: 'both', attType: 'martyr', defType: 'assassin', relics: ['iron_resolve'] })),
-    ['Flanders Medal: your piece won the tie, but fell with its killer all the same.']);
+    ['The Cannon-Bronze Star: your piece won the tie, but fell with its killer all the same.']);
   assert.match(C.clashBy(['exception'], ctx())[0], /a 1 that attacks the 7/);
   // Every stage explain() can name beyond the plain clash has its sentence.
   for (const id of ['exception', 'formation', 'rally', 'pack', 'steady', 'tiesWin', 'captainTies', 'warlordTies', 'iron', 'slayer', 'grudge', 'barbed', 'engineFive', 'tomeWarded', 'wardsHold', 'sense', 'assassinKillsCaptain'])
@@ -1167,7 +1167,7 @@ test('review: Sleight never offers a trade that leaves its holder no legal move;
   assert.equal(s.phase, 'battle');
   assert.ok(Engine.legalMoves(s, 'player').length > 0);
   // The guard behind it: any action that leaves the side to move with no legal move ends the fight, stuck (a trade
-  // the rules allow with a trap: Covered Pit's).
+  // the rules allow with a trap: The Coal-Hole Cover’s).
   const t = mk();
   Engine.defineAction({ id: 'testBoxIn', kind: 'free', canUse: (v, side) => v.phase === 'battle' && v.turn === side, targets: () => [null],
     apply(st, side, target, fx) { fx.trade(t.cap, t.corner, null, { trap: true }); return { data: { kind: 'testBoxIn' } }; } });

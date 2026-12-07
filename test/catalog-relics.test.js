@@ -54,7 +54,7 @@ test('the clash record names what decided a fight and the ranks it was fought at
   assert.equal(clash('major', 'martyr').k.kind, 'revenge');
   assert.equal(clash('major', 'major', {}, ['steady']).k.kind, 'tieWon');
   assert.equal(clash('major', 'major', {}, ['steady']).result, 'attacker');
-  // The Gilded Standard decides equal ranks (your major fights at 5 against the 5): a tie won, the horrors'.
+  // The Old Post’s Standard decides equal ranks (your major fights at 5 against the 5): a tie won, the horrors'.
   assert.deepEqual([clash('major', 'colonel', { gildedStandard: 1 }).k.kind, clash('major', 'colonel', { gildedStandard: 1 }).result], ['tieWon', 'defender']);
   assert.deepEqual(Object.keys(Engine.explain('major', 'major', {})).sort(), ['by', 'result'], 'explain is as it was');
   // Ironclad's converted tie is not a genuine one.
@@ -116,7 +116,7 @@ test('an expedition relic is dealt only to its expedition, and a relic that need
   r.army = r.army.filter(u => u.type !== 'mine');
   assert.equal(Run.relicPool(r).indexOf('travelling_snare'), -1, 'no trap, no Snare');
   r.army = r.army.filter(u => Engine.INFO[u.type].rank !== 1);
-  assert.equal(Run.relicPool(r).indexOf('childrens_crusade'), -1, 'no rank 1, no Crusade');
+  assert.equal(Run.relicPool(r).indexOf('childrens_crusade'), -1, 'no rank 1, no Banner');
 });
 
 /* ---------- Batch A ---------- */
@@ -134,7 +134,7 @@ test('Twin Graves: an ordinary tie pays 6 silver a copy; a win, a loss and a rev
   assert.equal(fired(one.ev, 'twinGraves')[0].seen, 'owner');
 });
 
-test('The Stalemate Bell: once a round, a fight at equal ranks restores 2 sanity a copy', () => {
+test('The Town Common Bell: once a round, a fight at equal ranks restores 2 sanity a copy', () => {
   const s = hand([['major', 4, 2], ['major', 4, 3], ['banner', 5, 5]], [['major', 3, 2], ['major', 3, 3], ['banner', 0, 0]], { player: { stalemateBell: 2 } });
   const ev = go(s, 'p0', 3, 2);
   assert.deepEqual(fired(ev, 'stalemateBell').map(e => e.data.sanity), [4]);
@@ -151,7 +151,7 @@ test('The Stalemate Bell: once a round, a fight at equal ranks restores 2 sanity
   assert.equal(fired(go(t, 'p1', 3, 3), 'stalemateBell').length, 1);
 });
 
-test('A Narrow Defeat: a defeat by exactly one rank pays 6 silver, the first two in each fight (two more a copy), attacking, attacked or drawn back', () => {
+test('The Second-Prize Rosette: a defeat by exactly one rank pays 6 silver, the first two in each fight (two more a copy), attacking, attacked or drawn back', () => {
   assert.deepEqual(fired(clash('major', 'colonel', { narrowDefeat: 1 }).ev, 'narrowDefeat').map(e => e.data.silver), [6]);
   assert.equal(fired(clash('major', 'captain', { narrowDefeat: 1 }).ev, 'narrowDefeat').length, 0, 'two ranks is not narrow');
   assert.equal(fired(clash('assassin', 'runner', { narrowDefeat: 1 }).ev, 'narrowDefeat').length, 1);
@@ -195,7 +195,7 @@ test('The Martyr’s Finger: a horror that wins by exactly two ranks fights two 
   assert.equal(fired(clash('runner', 'colonel', { martyrsFinger: 1 }).ev, 'martyrsFinger').length, 0, 'three ranks is not two');
 });
 
-test('The Great Leveller: ranks exactly two apart tie, either way; each copy widens it; strikes, traps and revenges stand; tie claims may win it', () => {
+test('The Wrenhaven Spirit Level: ranks exactly two apart tie, either way; each copy widens it; strikes, traps and revenges stand; tie claims may win it', () => {
   const L = { greatLeveller: 1 };
   assert.deepEqual([clash('major', 'captain', L).result, clash('major', 'captain', L).k.kind], ['both', 'levelled']);
   assert.equal(clash('captain', 'major', L).result, 'both', 'your higher rank ties too');
@@ -206,11 +206,11 @@ test('The Great Leveller: ranks exactly two apart tie, either way; each copy wid
   assert.equal(clash('runner', 'mine', L).result, 'defender', 'a trap is a trap');
   assert.equal(clash('sapper', 'martyr', L).k.kind, 'revenge');
   assert.equal(clash('major', 'captain', L, ['steady']).result, 'attacker', 'Steady wins the levelled tie');
-  // The Gilded Standard gives every tie to the other side: your major fights at 5 against the 7.
+  // The Old Post’s Standard gives every tie to the other side: your major fights at 5 against the 7.
   assert.equal(clash('major', 'warlord', Object.assign({ gildedStandard: 1 }, L)).result, 'defender');
   // Without it, as before.
   assert.equal(clash('major', 'captain', {}).result, 'defender');
-  // The Leveller and the Finger never meet: a two-rank fight is a tie.
+  // The Spirit Level and the Finger never meet: a two-rank fight is a tie.
   assert.equal(fired(clash('sapper', 'colonel', { greatLeveller: 1, martyrsFinger: 1 }).ev, 'martyrsFinger').length, 0);
 });
 
@@ -230,7 +230,7 @@ test('The Cartographer’s Eye: two hidden horror movers revealed as the fight s
   assert.equal(t.pieces.filter(p => p.owner === 'enemy' && p.revealed).length, 5, 'all five movers, never the trap or the Volume');
 });
 
-test('The Borrowed Uniform and the Gospel of Rebirth: a soldier that rises again fights higher', () => {
+test('The Borrowed Uniform and the Tide-Line Gospel: a soldier that rises again fights higher', () => {
   const s = hand([['major', 4, 2], ['major', 4, 3], ['banner', 5, 5]], [['captain', 3, 2], ['colonel', 0, 5], ['banner', 0, 0]], { player: { borrowedUniform: 1, gospelOfRebirth: 1 } });
   for (const id of ['p0', 'p1']) Object.assign(Engine.byId(s, id), { alive: false });
   Engine.enterPiece(s, 'player', 'p0', { at: [4, 2] });
@@ -248,7 +248,7 @@ test('The Borrowed Uniform and the Gospel of Rebirth: a soldier that rises again
   assert.equal(b.combatMark.rebirth, 3);
 });
 
-test('The Children’s Crusade and the Coward’s Medal record a soldier’s fight; the run teaches the ability after it', () => {
+test('The Orphanage Banner and the Coward’s Medal record a soldier’s fight; the run teaches the ability after it', () => {
   // A rank 1 that wins by its rank (Steady on a tie) is recorded once.
   const won = clash('assassin', 'martyr', { childrensCrusade: 1 }, ['steady']);
   assert.equal(won.k.kind, 'revenge', 'a martyr takes its killer: no win by rank');
@@ -261,7 +261,7 @@ test('The Children’s Crusade and the Coward’s Medal record a soldier’s fig
   const w = clash('major', 'colonel', { cowardsMedal: 1, anyWithdraw: 1 });
   assert.deepEqual(w.s.memo.player.cowardsMedal, { p0: 1 });
 
-  // After the fight: the Medal counts distinct fights, the Crusade teaches on a win.
+  // After the fight: the Medal counts distinct fights, the Banner teaches on a win.
   const run = Run.newRun({ seed: 8, start: 'grandarmy', flags: ['group:catalog'] });
   run.relics.push('cowards_medal', 'childrens_crusade');
   const u = run.army.find(x => x.type === 'assassin') || run.army[0];
@@ -270,13 +270,13 @@ test('The Children’s Crusade and the Coward’s Medal record a soldier’s fig
   const summary = { quirks: [] };
   Run.catalogAfterFight(run, g, false, summary);
   assert.equal(u.dev.medal, 1);
-  assert.equal(u.quirks.length, before, 'a lost fight teaches the Crusade nothing');
+  assert.equal(u.quirks.length, before, 'the Banner teaches nothing for a lost fight');
   Run.catalogAfterFight(run, g, false, summary);
   Run.catalogAfterFight(run, g, false, summary);
   assert.equal(u.dev.medal, 0);
   assert.equal(u.quirks.length, before + 1, 'the third fight teaches the Medal’s ability');
   Run.catalogAfterFight(run, { pieces: g.pieces, memo: { player: { childrensCrusade: { p0: 1 } } } }, true, summary);
-  assert.equal(u.quirks.length, before + 2, 'a won fight teaches the Crusade’s');
+  assert.equal(u.quirks.length, before + 2, 'a won fight teaches the Banner’s');
   assert.ok(summary.quirks.every(x => x.quirk && C.QUIRKS[x.quirk]));
   // Without the flags nothing is taught.
   const plain = Run.newRun({ seed: 8, start: 'grandarmy' });
@@ -304,7 +304,7 @@ test('The Old Collar: a Kennel dog of rank 1 or 2 standing at the end of three w
   assert.equal(u.quirks.length, before + 1);
 });
 
-test('The Beggar’s Crown: the first rank 1 recruited on each floor learns one more ability a copy; the start army does not', () => {
+test('The Almshouse Crown: the first rank 1 recruited on each floor learns one more ability a copy; the start army does not', () => {
   const run = Run.newRun({ seed: 11, start: 'grandarmy', flags: ['group:catalog'] });
   const startQuirks = run.army.map(u => u.quirks.length);
   run.relics.push('beggars_crown', 'beggars_crown');
@@ -317,7 +317,7 @@ test('The Beggar’s Crown: the first rank 1 recruited on each floor learns one 
   assert.deepEqual(run.army.slice(0, startQuirks.length).map(u => u.quirks.length), startQuirks);
 });
 
-test('The Forgotten Regiment: 2 sanity for each rank 1 fielded as the fight starts, at most 6 a copy', () => {
+test('The Drummer Boys’ Sticks: 2 sanity for each rank 1 fielded as the fight starts, at most 6 a copy', () => {
   const run = Run.newRun({ seed: 12, start: 'grandarmy', flags: ['group:catalog'] });
   run.relics.push('forgotten_regiment');
   run.sanity = 10;
@@ -357,7 +357,7 @@ test('The Travelling Snare: a trap that destroys a horror and stands may step on
   const t = hand([['mine', 4, 2], ['banner', 5, 5]], [['sapper', 3, 2], ['banner', 0, 0]], { player: { travellingSnare: 1 } });
   t.turn = 'enemy';
   assert.equal(fired(go(t, 'e0', 4, 2), 'travellingSnare').length, 0);
-  // Walking Wards: the trap walks already, so it keeps a free step.
+  // The Gull Row Wards: the trap walks already, so it keeps a free step.
   const w = hand([['mine', 4, 2], ['banner', 5, 5]], [['major', 3, 2], ['runner', 0, 3], ['banner', 0, 0]], { player: { travellingSnare: 1, walkingWards: 1, xf_travellingSnare: 1 } });
   w.turn = 'enemy';
   go(w, 'e0', 4, 2);

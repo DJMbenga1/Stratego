@@ -1,5 +1,5 @@
 'use strict';
-/* Roguelike pass 7: Pinning Fire, Breakthrough, Chain of Command, Human Wave, Professional Army.
+/* Roguelike pass 7: The Gatling Crank, the Storming Ladder, the Signaller’s Flags, the Lowell Mill Bell, the Regulars’ Manual.
  * The pass 9 measurement gates (Standing Orders within 8 points, chained turns, median turns, timeouts) are not run. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -26,7 +26,7 @@ function hand(player, enemy, mods) {
 }
 const go = (s, id, r, c) => Engine.applyMove(s, { pieceId: id, r, c });
 
-test('reachOf counts an armed extra, Forward!, Breakthrough and Chain; the horrors keep three moves a turn, your turn has no cap', () => {
+test('reachOf counts an armed extra, Forward!, the Storming Ladder and Chain; the horrors keep three moves a turn, your turn has no cap', () => {
   const s = hand([['runner', 5, 1], ['banner', 5, 5]], [['runner', 1, 1], ['banner', 0, 0]]);
   s.uses.player.chain = 3;
   const q = Engine.byId(s, 'e0');
@@ -56,10 +56,10 @@ test('the horrors do not step a known piece into a two-move reach when another s
   armed.uses.enemy.forward = 1;
   const score = (s, r, c) => AI.scoreMoves(Engine.viewFor(s, 'player'), { noise: false }).find(x => x.m.r === r && x.m.c === c).s;
   const gap = s => score(s, 5, 1) - score(s, 4, 2);
-  assert.ok(gap(armed) > gap(bare), 'Forced March makes the square two away from their 7 worse');
+  assert.ok(gap(armed) > gap(bare), 'The Hobnailed Boots makes the square two away from their 7 worse');
 });
 
-test('Pinning Fire: opposite sides pin, a short side is spared, and two passes end the fight', () => {
+test('The Gatling Crank: opposite sides pin, a short side is spared, and two passes end the fight', () => {
   const s = hand(
     [['runner', 4, 2], ['runner', 4, 4], ['banner', 5, 5]],
     [['captain', 4, 3], ['runner', 1, 0], ['runner', 1, 5], ['banner', 0, 5]],
@@ -101,7 +101,7 @@ test('Pinning Fire: opposite sides pin, a short side is spared, and two passes e
   assert.equal(Engine.viewFor(freeze, 'enemy').pieces.find(p => p.id === 'e0').pinned, true);
 });
 
-test('Breakthrough: a kill may step one square or stay, and the step stays face up', () => {
+test('The Storming Ladder: a kill may step one square or stay, and the step stays face up', () => {
   const s = hand(
     [['captain', 4, 2], ['banner', 5, 5]],
     [['major', 3, 2], ['runner', 0, 1], ['banner', 0, 5]],
@@ -128,7 +128,7 @@ test('Breakthrough: a kill may step one square or stay, and the step stays face 
   assert.equal(Engine.byId(t, 'p0').r, 3);
 });
 
-test('Chain of Command: three links, a revealed target, never the Volume, and the chain ends on a move that kills nothing', () => {
+test('The Signaller’s Flags: three links, a revealed target, never the Volume, and the chain ends on a move that kills nothing', () => {
   const s = hand(
     [['captain', 5, 1], ['captain', 5, 2], ['runner', 4, 0], ['banner', 5, 5]],
     [['major', 4, 1], ['major', 4, 2], ['runner', 0, 0], ['banner', 5, 3]],
@@ -151,7 +151,7 @@ test('Chain of Command: three links, a revealed target, never the Volume, and th
   assert.ok(!s.extra.player);
 });
 
-test('Breakthrough resolves before Chain, and Stay still leaves the chain', () => {
+test('The Storming Ladder resolves before Chain, and Stay still leaves the chain', () => {
   const s = hand(
     [['captain', 4, 2], ['runner', 5, 0], ['banner', 5, 5]],
     [['major', 3, 2], ['runner', 0, 2], ['banner', 0, 5]],
@@ -172,7 +172,7 @@ test('Breakthrough resolves before Chain, and Stay still leaves the chain', () =
   assert.equal(t.turn, 'player');
 });
 
-test('Human Wave adds two places for the low ranks, and Professional Army draws back only from a field of ten', () => {
+test('The Lowell Mill Bell adds two places for the low ranks, and the Regulars’ Manual draws back only from a field of ten', () => {
   const run = Run.newRun({ seed: 4, start: 'grandarmy' });
   assert.equal(Run.fieldCap(run), 13);
   Run.giveRelic(run, 'human_wave');
@@ -182,8 +182,8 @@ test('Human Wave adds two places for the low ranks, and Professional Army draws 
   for (let i = 0; i < 13; i++) run.army.push({ uid: 'h' + i, type: 'major', quirks: [] });
   run.army.push({ uid: 'lite', type: 'runner', quirks: [] }, { uid: 'off', type: 'warlord', quirks: [] }, { uid: 'trap', type: 'mine', quirks: [] });
   run.fight.lineup = run.army.filter(u => u.uid.startsWith('h')).map(u => u.uid);
-  assert.match(Run.benchAddWhy(run, 'off'), /Human Wave/);
-  assert.match(Run.benchAddWhy(run, 'trap'), /Human Wave/);
+  assert.match(Run.benchAddWhy(run, 'off'), /Lowell Mill Bell/);
+  assert.match(Run.benchAddWhy(run, 'trap'), /Lowell Mill Bell/);
   assert.equal(Run.benchAddWhy(run, 'lite'), null);
   assert.equal(Run.benchAdd(run, 'lite'), true);
   Run.giveRelic(run, 'professional_army');
@@ -219,11 +219,11 @@ test('Human Wave adds two places for the low ranks, and Professional Army draws 
   const tv = go(trap, 'p0', 3, 2);
   assert.equal(tv.attack.result, 'defender');
   assert.equal(trap.uses.player.armyWithdraw, 3);
-  assert.equal(C.RELICS.pinning_fire.stack.line(2), 'Pinning Fire x2: diagonal pairs pin too, and only a side\'s last mover is spared.');
-  assert.equal(C.RELICS.breakthrough.stack.line(2), 'Breakthrough x2: four times a fight, a piece that destroys a horror by attacking may step on.');
-  assert.equal(C.RELICS.chain_of_command.stack.line(2), 'Chain of Command x2: six links a fight.');
+  assert.equal(C.RELICS.pinning_fire.stack.line(2), 'The Gatling Crank x2: diagonal pairs pin too, and only a side\'s last mover is spared.');
+  assert.equal(C.RELICS.breakthrough.stack.line(2), 'The Storming Ladder x2: four times a fight, a piece that destroys a horror by attacking may step on.');
+  assert.equal(C.RELICS.chain_of_command.stack.line(2), 'The Signaller’s Flags x2: six links a fight.');
   assert.match(C.RELICS.human_wave.stack.line(2), /two places beyond your usual line, open to your 1s, 2s and 3s/);
-  assert.equal(C.RELICS.professional_army.stack.line(2), 'Professional Army x2: field 10 or fewer, and six times a fight a losing attack draws back.');
+  assert.equal(C.RELICS.professional_army.stack.line(2), 'The Regulars’ Manual x2: field 10 or fewer, and six times a fight a losing attack draws back.');
   Run.giveRelic(small, 'professional_army');
   assert.equal(small.relics.filter(id => id === 'professional_army').length, 2);
 });

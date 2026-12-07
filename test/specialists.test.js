@@ -58,7 +58,7 @@ test('specialist offers: recruit room includes a named specialist', () => {
   assert.ok(offers.some(o => o.specialist));
 });
 
-test('Signaller + Final Transmission: merged radius', () => {
+test('Signaller + the Last Telegram: merged radius', () => {
   const s = hand([['runner', 3, 3, ['signaller', 'signaller']], ['banner', 7, 0]],
     [['major', 4, 4], ['runner', 4, 3, [], { revealed: true }], ['runner', 5, 3], ['banner', 0, 0]],
     { player: { transmission: true } }, { start: true });
@@ -141,7 +141,7 @@ test('Bodyguard: revealed guard intercepts; quirks public when revealed', () => 
   assert.ok(bg && bg.quirks.indexOf('bodyguard') >= 0, 'bodyguard ability public when revealed');
 });
 
-test('Warden extends Tripwire radius on trap kill', () => {
+test('Warden extends the Gamekeeper’s Tripwire radius on trap kill', () => {
   const s = hand([['mine', 4, 4, ['warden', 'warden']], ['banner', 7, 0]],
     [['runner', 3, 4], ['runner', 5, 4], ['runner', 3, 5], ['banner', 0, 0]], { player: { tripwire: true } }, { start: true });
   s.phase = 'battle';

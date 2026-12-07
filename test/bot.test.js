@@ -1,8 +1,8 @@
 'use strict';
 /* Roguelike pass 2, the bot stage (docs/ROGUELIKE.md 9): the playtest bot (tools/playbot) values the nine relics by
- * their tags and by what its army feeds them, weighs Prodding Rod's prods and Forward! (Forced March) in its search,
- * sets its trap forward and baits it for Tripwire (and the run keeps that trap fielded), looks at the hammer-and-anvil step for Pincer, keeps officers paired for
- * Vengeance, and records every illegal choice (none is expected). */
+ * their tags and by what its army feeds them, weighs Prodding Rod's prods and Forward! (the Hobnailed Boots) in its search,
+ * sets its trap forward and baits it for the Gamekeeper’s Tripwire (and the run keeps that trap fielded), looks at the hammer-and-anvil step for the Netmender’s Pincers, keeps officers paired for
+ * the Fallen Officer’s Sword, and records every illegal choice (none is expected). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Engine = require('../js/engine.js');
@@ -52,10 +52,10 @@ test('a relic is worth less to an army that cannot feed its rule, and more besid
   // No 3 to prod with: 3 less, though the Dig's expedition is on its Works with line (half a point).
   assert.equal(Players.relicWorth('prodding_rod', noSappers), Players.RELIC_WORTH.prodding_rod - 3 + 0.5, 'no 3 to prod with');
   assert.ok(rod > Players.relicWorth('prodding_rod', noSappers));
-  // Captured Orders shares "intel" with Final Transmission and names it on its Works with line: a point more.
+  // Captured Orders shares "intel" with the Last Telegram and names it on its Works with line: a point more.
   const co = Players.relicWorth('captured_orders', run);
   assert.equal(Players.relicWorth('captured_orders', Object.assign({}, run, { relics: run.relics.concat(['transmission']) })), co + 1);
-  // A doctrine's own tags add nothing: Vengeance (tempo, elite) beside Soft Shoes (deceive, tempo) adds half a point
+  // A doctrine's own tags add nothing: The Fallen Officer’s Sword (tempo, elite) beside Soft Shoes (deceive, tempo) adds half a point
   // to the Dig, none to the Grand Army, whose Forward! is already tempo.
   const ga = Run.newRun({ seed: 3, start: 'grandarmy' });
   const shoes = r => Players.relicWorth('soft_shoes', r);
@@ -71,16 +71,16 @@ test('the smart bot takes the relic its army can use', () => {
   run.army = run.army.filter(u => u.type !== 'sapper');
   run.pending = { options: [{ kind: 'relic', id: 'prodding_rod' }, { kind: 'relic', id: 'conscription' }] };
   const bot = Players.makePlayer('smart', {});
-  assert.equal(bot.choices.reward(run), 1, 'Conscription, not a rod with no 3 to hold it');
+  assert.equal(bot.choices.reward(run), 1, 'The Draft Wheel, not a rod with no 3 to hold it');
   run.army.push({ uid: 'x1', type: 'sapper', quirks: [] }, { uid: 'x2', type: 'sapper', quirks: [] });
   run.army = run.army.filter(u => ['assassin', 'martyr', 'runner', 'seer'].indexOf(u.type) < 0);
   assert.equal(bot.choices.reward(run), 0, 'the rod, with 3s and no 1s or 2s to raise');
 });
 
-/* ---------- Tripwire: the trap fielded, forward and baited ---------- */
+/* ---------- The Gamekeeper’s Tripwire: the trap fielded, forward and baited ---------- */
 // Pass 3 generalised pass 2's Tripwire-only rule: whenever the default lineup fills a place, it keeps one trap, with
-// Tripwire or without. The bot's bait still brings the face it wears in from the bench, now in the lineup step.
-test('the run fields its trap on a full board, and with Tripwire the bot sets it forward wearing a cheap face', () => {
+// the Gamekeeper’s Tripwire or without. The bot's bait still brings the face it wears in from the bench, now in the lineup step.
+test('the run fields its trap on a full board, and with the Gamekeeper’s Tripwire the bot sets it forward wearing a cheap face', () => {
   const setup = relics => {
     const run = Run.newRun({ seed: 11, start: 'grandarmy' });
     run.act = 3; run.newFloor = false;
@@ -90,7 +90,7 @@ test('the run fields its trap on a full board, and with Tripwire the bot sets it
     Run.enterNode(run, run.map.rows[0][0].id);
     return run;
   };
-  // Without Tripwire the default lineup keeps the trap too; the bot leaves it as it is, with no face. (These keep the
+  // Without the Gamekeeper’s Tripwire the default lineup keeps the trap too; the bot leaves it as it is, with no face. (These keep the
   // run's default lineup, field: 'default', to test the bait alone; the bot's own fielding is test/fielding.test.js.)
   const plain = setup([]);
   Players.makePlayer('smart', { mask: 'none', field: 'default' }).lineup(plain);
@@ -105,7 +105,7 @@ test('the run fields its trap on a full board, and with Tripwire the bot sets it
   Players.makePlayer('smart', { mask: 'none', field: 'default' }).lineup(run);
   Run.lockLineup(run);
   const g = run.fight.game;
-  assert.ok(g.pieces.find(p => p.owner === 'player' && p.type === 'mine'), 'Tripwire held: the trap is fielded');
+  assert.ok(g.pieces.find(p => p.owner === 'player' && p.type === 'mine'), 'The Gamekeeper’s Tripwire held: the trap is fielded');
   assert.equal(Engine.armySize(g.armies.player), g.pieces.filter(p => p.owner === 'player').length, 'the army list matches the board');
   assert.equal(Engine.armySize(g.armies.player), C.CAP + 1, 'thirteen and the Volume');
   const used = Players.makePlayer('smart', { mask: 'none' }).deploy(run, Engine.makeRng(1));
@@ -168,7 +168,7 @@ test('a prod is a candidate of the search: played out on the same worlds, and ch
   assert.ok(Engine.useAction(s, 'player', 'prod', a.action.target));
 });
 
-/* ---------- Pincer and Vengeance in the search's eyes ---------- */
+/* ---------- The Netmender’s Pincers and the Fallen Officer’s Sword in the search's eyes ---------- */
 test('the search looks at the step that closes a hammer and anvil round a horror', () => {
   // A known horror runner (2) on row 3; your runner (2) below it can be the hammer, and your seer's step to the
   // square above it makes the anvil.
@@ -178,7 +178,7 @@ test('the search looks at the step that closes a hammer and anvil round a horror
   const scored = AI.scoreMoves(view, { noise: false });
   const out = Players.pincerApproach(view, Players.playerBelief(s), scored);
   assert.ok(out.some(x => x.m.pieceId === 'p1' && x.m.r === 2 && x.m.c === 3), JSON.stringify(out.map(x => x.m)));
-  // Without Pincer, nothing.
+  // Without the Netmender’s Pincers, nothing.
   const t = hand([['runner', 4, 3], ['seer', 2, 2], ['banner', 7, 7]], [['runner', 3, 3], ['banner', 0, 0], ['major', 0, 7]]);
   assert.deepEqual(Players.pincerApproach(Engine.viewFor(t, 'player'), Players.playerBelief(t), AI.scoreMoves(Engine.viewFor(t, 'player'), { noise: false })), []);
   // The anvil is worth something in the position score once closed.
@@ -187,7 +187,7 @@ test('the search looks at the step that closes a hammer and anvil round a horror
   assert.ok(Players.evaluate(u, {}) > Players.evaluate(w, {}));
 });
 
-test('with Vengeance an officer with a mover beside it is worth a little more', () => {
+test('with the Fallen Officer’s Sword an officer with a mover beside it is worth a little more', () => {
   const pair = mods => hand([['colonel', 6, 3], ['runner', 6, 4], ['banner', 7, 7]], [['runner', 1, 1], ['banner', 0, 0]], mods);
   const apart = mods => hand([['colonel', 6, 3], ['runner', 6, 6], ['banner', 7, 7]], [['runner', 1, 1], ['banner', 0, 0]], mods);
   const V = { player: { vengeance: true } };

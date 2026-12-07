@@ -1,7 +1,7 @@
 'use strict';
 /* The review of the merge of main into the stacking pass: the Hymn keeps every copy of the abilities it fuses, as the
  * Binding does; a piece the Hymn sings away does not rise by Drowned; Drowned does not spend a rising on a piece
- * Conscription has stood up (nor does Conscription spend one on a piece Drowned will raise); steam shows in the other
+ * the Draft Wheel has stood up (nor does the Draft Wheel spend one on a piece Drowned will raise); steam shows in the other
  * side's view only on a piece face up whose engine is public; Grudge's and Hollow's stack lines say what the revenge
  * rule does; and the action buttons' hover cards show one card a stacked relic, with its count's line. */
 const test = require('node:test');
@@ -57,8 +57,8 @@ test('a Drowned piece the Hymn sings away falls and stays fallen; it keeps its r
   assert.equal(n(B(s, 'p0'), 'drowned'), 1, 'the risen piece holds its Drowned');
 });
 
-test('Conscription and Drowned do not stand the same fall up twice, and no false line is reported', () => {
-  // The third fall is a Drowned runner: Drowned raises it, and Conscription's rising is kept owed for a later fall.
+test('The Draft Wheel and Drowned do not stand the same fall up twice, and no false line is reported', () => {
+  // The third fall is a Drowned runner: Drowned raises it, and the Draft Wheel’s rising is kept owed for a later fall.
   const s = hand([['runner', 4, 3], ['major', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { drowned: true, conscription: 1 } });
   s.memo.player = Object.assign(s.memo.player || {}, { conscription: { falls: 2 } });
   B(s, 'p0').quirks = ['drowned'];
@@ -67,8 +67,8 @@ test('Conscription and Drowned do not stand the same fall up twice, and no false
   assert.deepEqual(rules, ['drowned']);
   assert.equal(B(s, 'p0').alive, true);
   assert.equal(B(s, 'p0').revealed, false, 'risen by Drowned: face down');
-  assert.equal(s.memo.player.conscription.owed, 1, 'Conscription’s rising is still owed');
-  // Drowned already spent: Conscription stands it up, face up, and Drowned reports nothing and spends nothing.
+  assert.equal(s.memo.player.conscription.owed, 1, 'The Draft Wheel’s rising is still owed');
+  // Drowned already spent: The Draft Wheel stands it up, face up, and Drowned reports nothing and spends nothing.
   const t = hand([['runner', 4, 3], ['major', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { drowned: true, conscription: 1 } });
   t.memo.player = Object.assign(t.memo.player || {}, { conscription: { falls: 2 }, drowned: ['p0'] });
   B(t, 'p0').quirks = ['drowned'];
@@ -76,7 +76,7 @@ test('Conscription and Drowned do not stand the same fall up twice, and no false
   assert.deepEqual((ev2.fired || []).map(e => e.rule), ['conscription']);
   assert.equal(B(t, 'p0').alive, true);
   assert.deepEqual(t.memo.player.drowned, ['p0']);
-  // Without Drowned held (the switch off), Conscription takes the fallen Drowned piece as before.
+  // Without Drowned held (the switch off), the Draft Wheel takes the fallen Drowned piece as before.
   const u = hand([['runner', 4, 3], ['major', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { conscription: 1 } });
   u.memo.player = Object.assign(u.memo.player || {}, { conscription: { falls: 2 } });
   B(u, 'p0').quirks = ['drowned'];
@@ -150,7 +150,7 @@ test('an action button’s hover card shows one card a stacked relic, with its c
     await page.waitForSelector('[data-act="start"]', { timeout: 5000 });
     await page.click('[data-act="start"]');
     await page.waitForTimeout(250);
-    for (const [act, name, line] of [['trade', 'Counterintelligence x2', 'Twice a fight'], ['survey', 'Deep Reconnaissance x2', 'Twice a fight']]) {
+    for (const [act, name, line] of [['trade', 'The Informer’s Letters x2', 'Twice a fight'], ['survey', 'The Pilot’s Sounding Lead x2', 'Twice a fight']]) {
       const button = page.locator(`[data-act="${act}"]`);
       if (!(await button.isVisible())) await page.locator('[data-act="fight-actions"]').click();
       await button.hover();

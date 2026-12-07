@@ -126,7 +126,7 @@ test('the Breach: no win when the piece is beaten there, when it leaves the row,
   assert.equal(Engine.byId(s, 'p0').alive, false);
   assert.equal(s.phase, 'battle');
   assert.equal(s.turn, 'player');
-  // Leaves: a free step after the arrival (Forced March's: the same piece may follow a step) takes it off the row.
+  // Leaves: a free step after the arrival (the Hobnailed Boots’: the same piece may follow a step) takes it off the row.
   s = setup(BREACH.player, BREACH.enemy, { breach: 1 });
   assert.ok(Engine.armExtra(s, 'player', { primed: true, src: 'forcedMarch', freeAfterStep: true }));
   const ev = mv(s, 'p0', 0, 2);
@@ -170,7 +170,7 @@ test('the Breach: a trap\'s square is reached only by beating the trap; a mover 
 });
 
 test('the Breach: when two passes in a row end the fight as a turn ends, a piece that stood through that turn wins first', () => {
-  // Every mover frozen between two of the other side's pieces (Pinning Fire at four): each side may only pass.
+  // Every mover frozen between two of the other side's pieces (the Gatling Crank at four): each side may only pass.
   const s = setup([['runner', 0, 3], ['captain', 6, 0], ['mine', 0, 7], ['mine', 2, 7], ['banner', 7, 7]],
     [['major', 1, 7], ['mine', 5, 0], ['mine', 7, 0], ['mine', 0, 2], ['mine', 0, 4], ['banner', 0, 0]],
     { breach: 1 }, { preset: 'battle', mods: { player: { pinningFire: 4 }, enemy: { pinningFire: 4 } } });

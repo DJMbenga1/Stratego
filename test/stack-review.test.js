@@ -1,6 +1,6 @@
 'use strict';
 /* The stacking pass's review: the findings two reviewers made of the rules and doublers stages, each with its
- * regression check. Fleet x2 under Vengeance (one afterMove, two arms), Stand down after a Fleet run (the holder's
+ * regression check. Fleet x2 under the Fallen Officer’s Sword (one afterMove, two arms), Stand down after a Fleet run (the holder's
  * only), an equal-rank Giant-killer against Ironclad, the Hand Mirror x2's switch and the coach's left-over tip()
  * calls on the fight screen, and the Witch Bottle's line under the Twin Glass. */
 const test = require('node:test');
@@ -43,7 +43,7 @@ const turnTo = (s, side) => { s.turn = side; s.movedThisTurn = { player: [], ene
 const FLEET_V = [['major', 5, 0, ['fleet', 'fleet']], ['colonel', 5, 1], ['banner', 7, 7]];
 const THEIRS = [['captain', 4, 1], ['banner', 0, 7]];
 
-test('Fleet x2 stands aside for an owed Vengeance move: the avenger moves again, then may run again (both sides)', () => {
+test('Fleet x2 stands aside for an owed the Fallen Officer’s Sword move: the avenger moves again, then may run again (both sides)', () => {
   both(FLEET_V, THEIRS, { player: { vengeance: 1 } }, (s, me, them, P, E, d) => {
     turnTo(s, them);
     assert.equal(moveTo(s, E + '0', byId(s, P + '1').r, 1).attack.result, 'attacker');
@@ -51,12 +51,12 @@ test('Fleet x2 stands aside for an owed Vengeance move: the avenger moves again,
     const a = byId(s, P + '0');
     const ev = moveTo(s, a.id, a.r - 2 * d, 0);        // a run of two that does not attack
     assert.equal(fired(ev, 'vengeance').length, 1);
-    assert.equal(fired(ev, 'fleet').length, 0, 'Fleet does not take the Vengeance move\'s place');
+    assert.equal(fired(ev, 'fleet').length, 0, 'Fleet does not take the place of the Fallen Officer’s Sword’s move');
     assert.equal(s.extra[me].src, 'vengeance');
-    assert.ok(!s.extra[me].standDown, 'the Vengeance move cannot be refused');
+    assert.ok(!s.extra[me].standDown, 'the Fallen Officer’s Sword move cannot be refused');
     assert.ok(!a.fleetRuns, 'the Fleet charge is kept');
-    assert.equal(Engine.viewFor(s, them).extra[me] != null, true, 'the public Vengeance move is in the other side\'s view');
-    const ev2 = moveTo(s, a.id, a.r - 2 * d, 0);       // the Vengeance move, a run again: now Fleet's run again
+    assert.equal(Engine.viewFor(s, them).extra[me] != null, true, 'the Fallen Officer’s Sword’s public move is in the other side\'s view');
+    const ev2 = moveTo(s, a.id, a.r - 2 * d, 0);       // the Fallen Officer’s Sword move, a run again: now Fleet's run again
     assert.equal(fired(ev2, 'fleet').length, 1);
     assert.equal(s.extra[me].src, 'fleet');
     assert.equal(a.fleetRuns, 1);
@@ -64,7 +64,7 @@ test('Fleet x2 stands aside for an owed Vengeance move: the avenger moves again,
   });
 });
 
-test('Fleet x2 does not cut a Vengeance x2 chain short: every link is armed; the horrors\' Fleet stays inside three moves a turn, yours runs on', () => {
+test('Fleet x2 does not cut the Fallen Officer’s Sword x2 chain short: every link is armed; the horrors\' Fleet stays inside three moves a turn, yours runs on', () => {
   both(FLEET_V, THEIRS, { player: { vengeance: 2 } }, (s, me, them, P, E, d) => {
     turnTo(s, them);
     moveTo(s, E + '0', byId(s, P + '1').r, 1);
@@ -101,7 +101,7 @@ test('Fleet x2 does not cut a Vengeance x2 chain short: every link is armed; the
   });
 });
 
-test('Stand down after Fleet\'s run is told to its holder only; standing down a Vengeance chain stays public', () => {
+test('Stand down after Fleet\'s run is told to its holder only; standing down the Fallen Officer’s Sword chain stays public', () => {
   both([['major', 7, 0, ['fleet', 'fleet']], ['major', 6, 7], ['banner', 7, 3]], [['banner', 0, 3], ['major', 0, 7]], null, (s, me, them, P, E, d) => {
     turnTo(s, me);
     const p = byId(s, P + '0');

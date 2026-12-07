@@ -74,7 +74,7 @@ function fightRun(seed) {
     report[tag + 'HowTo'] = found;
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${out}/${tag}-howto.png` });
-    // The end card's "How they played." line (P8): a Floor III fight with Shell Game held, at the turn limit, so that one
+    // The end card's "How they played." line (P8): a Floor III fight with the Thimblerigger’s Cups held, at the turn limit, so that one
     // move of yours and one of theirs ends it.
     const endRun = Run.newRun({ seed: 7, start: 'grandarmy' });
     endRun.act = 3; endRun.newFloor = false;

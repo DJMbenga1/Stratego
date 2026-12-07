@@ -15,8 +15,8 @@ What the code did before this work (js/engine.js "Extra moves", js/combat.js "th
 - **One slot.** `s.extra[side]` held at most one extra move: `{ armed | primed, lock, noAttack, noHidden, oneStep,
   noVolume, openTarget, src, counted, left, standDown, stay, ifEmpty, ownerOnly, optional, bonus, freeAfterStep, by,
   thenChain }`. `armExtra` wrote it; `armRefusal` refused when the fight was over, it was not the side's turn, an
-  `ifEmpty` source found the slot taken, the turn had made three moves (four under two actions a turn; Chain of
-  Command's copies add more), or no legal move existed under the lock. `rawMoves` filtered every move through the armed
+  `ifEmpty` source found the slot taken, the turn had made three moves (four under two actions a turn; the Signaller’s
+  Flags’ copies add more), or no legal move existed under the lock. `rawMoves` filtered every move through the armed
   slot's lock.
 - **A queue only for the combat rules.** Exploitation's step and the Forbidden Manuscript's move waited in
   `s.memo[side].xQueue` behind the slot (`popQueue`, `expArmQueued`), armed after the slot emptied in the same turn, and
@@ -26,26 +26,26 @@ What the code did before this work (js/engine.js "Extra moves", js/combat.js "th
 
 | Source | Grants | Suppressed by an armed or primed slot | Suppressed when the trigger was an extra move | Notes |
 | --- | --- | --- | --- | --- |
-| Forward! (Grand Army) | a primed move by a different piece after the next move | yes (canUse) | first move only | its primed follow-up was **silently overwritten** when that first move earned another extra move (a Breakthrough step) |
-| Forced March | same piece may follow after a non-attacking step | through Forward! | through Forward! | rides on Forward! |
-| Breakthrough | the killer steps one square, or Stay (Z) | no: armed by `killed`, first of the move | no | Chain of Command waits behind it (`thenChain`) |
-| Chain of Command | another unmoved piece moves; attacks only revealed, never the Volume | no | no | deferred to Breakthrough by a pairwise check |
-| Vengeance | the avenger moves twice | yes (`avengeArms`) | counted chain only | Fleet stood aside for it by a pairwise check |
+| Forward! (Grand Army) | a primed move by a different piece after the next move | yes (canUse) | first move only | its primed follow-up was **silently overwritten** when that first move earned another extra move (the Storming Ladder step) |
+| The Hobnailed Boots | same piece may follow after a non-attacking step | through Forward! | through Forward! | rides on Forward! |
+| The Storming Ladder | the killer steps one square, or Stay (Z) | no: armed by `killed`, first of the move | no | The Signaller’s Flags waits behind it (`thenChain`) |
+| The Signaller’s Flags | another unmoved piece moves; attacks only revealed, never the Volume | no | no | deferred to the Storming Ladder by a pairwise check |
+| The Fallen Officer’s Sword | the avenger moves twice | yes (`avengeArms`) | counted chain only | Fleet stood aside for it by a pairwise check |
 | Full Steam (Works) | the engine moves again after a full-steam win | yes (`armed` only) | no | the Broken Spring could only replace it |
 | Marshal's Order | an adjacent friend moves | yes (`ifEmpty`) | yes | |
 | Lockstep | the sapper moves again after a first-move trap clear | yes | yes | |
-| Fleet x2+ | the runner runs again | yes | its own only | Vengeance check |
+| Fleet x2+ | the runner runs again | yes | its own only | The Fallen Officer’s Sword check |
 | Flywheel | a paid free step | yes (canUse) | n/a (action) | |
 | Wake Step, Living Mine | banked free steps | yes (canUse) | n/a (action) | the trap's free step zeroed its Creeping charges |
-| The Opening | an adjacent friend moves after a first-move trap clear | yes (`ifEmpty`) | yes | |
+| The Pathfinder’s Tape | an adjacent friend moves after a first-move trap clear | yes (`ifEmpty`) | yes | |
 | The Funeral Bell | an adjacent friend steps after a return | yes (`ifEmpty`) | no | |
 | The Red Fuse | the assassin moves again | yes (`ifEmpty`) | yes | |
-| The Red Catalogue | a banked primed move | yes, and first move only | n/a (action) | |
-| Ruthless Pursuit | a free step after an enemy draw-back | yes (canUse) | n/a (action) | |
-| The People's Army | free steps a fight | yes (canUse) | n/a (action) | |
+| The Curator’s Red Catalogue | a banked primed move | yes, and first move only | n/a (action) | |
+| The Hue-and-Cry Rattle | a free step after an enemy draw-back | yes (canUse) | n/a (action) | |
+| The Ropewalk Petition | free steps a fight | yes (canUse) | n/a (action) | |
 | The Empty Cartridge Box | a banked step next turn | yes, and before any move | n/a (action) | |
-| Rolling Advance | the piece behind follows into the square | no | no | automatic |
-| The General's Whistle | refreshes spent Forward! uses | no | no | does nothing without Forward! |
+| The Post’s Standing Orders | the piece behind follows into the square | no | no | automatic |
+| General Ashby’s Whistle | refreshes spent Forward! uses | no | no | does nothing without Forward! |
 | Wrenhaven Countermarch | a winning defender takes the attacker's square | no | no | automatic |
 
 - **Silent overwrites.** Two sources arming in one move overwrote each other where neither checked: the primed
@@ -53,7 +53,7 @@ What the code did before this work (js/engine.js "Extra moves", js/combat.js "th
 - **The move cap.** Three moves a turn (four with two actions), shared by every source, so stacked tempo relics capped
   each other long before any loop could form. Since the owner's word of 7 December 2026 the cap binds the horrors
   alone (section 10).
-- **Free actions** (`fx.shift`: Ruthless Pursuit, People's Army, the specialists' steps, Flywheel, the Shaft, the
+- **Free actions** (`fx.shift`: The Hue-and-Cry Rattle, the Ropewalk Petition, the specialists' steps, Flywheel, the Shaft, the
   Whistle) move a piece without `applyMove`: no `afterMove`, no movedThisTurn entry (except the Empty Cartridge's own),
   no steam spent, and the Watch's wire is sprung by `shiftPiece` itself.
 
@@ -71,7 +71,7 @@ plays as before (the whole suite says so).
   | Move | a move, no attack |
   | Strike | an attack only (`attackOnly`: the engine offers no other move under it) |
   | Act | a move or an attack |
-  | Recon | learn of a hidden horror (with the flag a Prod or Deep Reconnaissance may spend an armed Act or Command) |
+  | Recon | learn of a hidden horror (with the flag a Prod or the Pilot’s Sounding Lead may spend an armed Act or Command) |
   | Swap | two soldiers side by side trade squares |
   | Command | another soldier moves or attacks |
   | Advance | a move, then an attack by the same soldier (`then`: the engine arms the attack after the move) |
@@ -89,10 +89,10 @@ plays as before (the whole suite says so).
   (Z) passes up any armed grant with the flag. Decline all (Y) passes up every grant and ends what is left of the turn.
 - **Per-effect policy instead of blanket suppression.** Each rule asks `Engine.grantBlocked(s, side, src, ctx, legacy)`:
   without the flag it answers the rule's own old test; with it a source is refused only when the trigger was a move made
-  under itself (no self-triggering, unless a counted chain such as Vengeance), when it is marked `duringExtra: 'never'`,
+  under itself (no self-triggering, unless a counted chain such as the Fallen Officer’s Sword), when it is marked `duringExtra: 'never'`,
   past its own ceiling, or past the turn's. Banked free actions ask `Engine.grantOpen` and may be taken while a grant
-  waits. The pairwise exceptions (Breakthrough's `thenChain` waiting for Chain of Command; Fleet standing aside for
-  Vengeance) are not consulted under the flag.
+  waits. The pairwise exceptions (the Storming Ladder’s `thenChain` waiting for the Signaller’s Flags; Fleet standing aside for
+  the Fallen Officer’s Sword) are not consulted under the flag.
 - **The bank** (js/revisions.js). A grant earned when it cannot be taken at once (on the other side's turn, or for a
   soldier that must wait) is kept in `s.memo[side].bank`, seen by its owner alone, for the rest of the fight or until its
   soldier falls. Draw (J) takes one: a kept free Step is taken at once (a shift, no move of the turn's); any other, drawn
@@ -100,7 +100,7 @@ plays as before (the whole suite says so).
   otherwise be spent on it); after a move it is armed at once. A source that keeps one action a copy at once (Readied
   Blade, Unseen Hand, Colonel's Face, Drop Grate, the Ratchet, the flagged Muster and Chalk) keeps one counted entry
   (`n`), and a draw gives up one copy: a count the doublers saturate (`Engine.MANY`) is a number, never a list that
-  long. An order armed once a copy (the General's Whistle, Perfect Reading) stops at the side's living pieces, since
+  long. An order armed once a copy (General Ashby’s Whistle, a Leaf of Obadiah’s Grammar) stops at the side's living pieces, since
   each needs a soldier that has not moved.
 
 ## 3. The relic revisions (js/revisions.js), each behind its own flag
@@ -110,24 +110,24 @@ as `xf_<id>`, and the relic's printed text swaps to the revision while the run h
 
 | Flag | Relic | Was | Now | Limits (copies raise them) |
 | --- | --- | --- | --- | --- |
-| `forcedMarch` | Forced March | Forward!'s second move may go to the same piece after a step | March (an action), before the first move: if that move is not an attack, the same soldier moves again, no attack; Forward! keeps its lock | twice a fight a copy |
-| `chainCommand` | Chain of Command | a soldier that has not moved, revealed only, may move; attacks only revealed horrors | a Strike: any soldier that has not moved, hidden or not, must attack a revealed horror (never the Volume) | three a fight a copy |
+| `forcedMarch` | The Hobnailed Boots | Forward!'s second move may go to the same piece after a step | March (an action), before the first move: if that move is not an attack, the same soldier moves again, no attack; Forward! keeps its lock | twice a fight a copy |
+| `chainCommand` | The Signaller’s Flags | a soldier that has not moved, revealed only, may move; attacks only revealed horrors | a Strike: any soldier that has not moved, hidden or not, must attack a revealed horror (never the Volume) | three a fight a copy |
 | `blackPowder` | The Black Powder | assassins beside an assassination fight higher | one of them strikes at once | once a fight a copy, times the Silver Dagger |
-| `bayonet` | Blood on the Bayonet | the winner fights higher on its next attack this turn | as before (the ledger fixed for everyone), and the winner strikes again if a horror stands beside it | once a turn a copy |
-| `generalsWhistle` | The General's Whistle | every third win gives back a spent Forward! (the Grand Army only) | every third win: a soldier that has not moved may act at once (any expedition); the Forward! still comes back | one Act a copy |
-| `theOpening` | The Opening | a soldier beside the trap-clearer moves | an Advance: it moves, then may attack | once a fight a copy |
-| `redCatalogue` | The Red Catalogue | every fourth horror revealed in combat banks a primed move by a different piece | every third different horror identified (revealed by any means, or narrowed to one kind by what the side knows; deduped by piece) is an entry; spent at any point of the turn for an Act | one Act an entry a copy |
-| `killingField` | The Killing Field | +1 rank against a horror with three of yours around it | destroying such a horror: another of those soldiers strikes | once a turn a copy |
-| `spearhead` | The Spearhead | +1 rank with a friend directly behind | a winning attack so supported: the friend behind follows (Move) | once a turn a copy |
-| `officersGuard` | The Officer's Guard | ranks 1-3 beside a revealed 6 or 7 fight higher | a 1-3 that moves away from such an officer without attacking takes one more Step | once a turn a copy |
-| `fourthRegiment` | The Fourth Regiment | a 4 with two revealed 4s beside it fights higher | a 4's winning attack: another 4 within two squares acts | once a turn a copy |
-| `lastWill` | The Last Will | the nearest mover to a fallen soldier fights higher | it keeps a Strike (the bank) | one held a copy |
-| `secondMuster` | The Second Muster | the chosen neighbour of the first reserve fights higher | it keeps a Strike a copy | once a fight |
+| `bayonet` | The Uncleaned Bayonet | the winner fights higher on its next attack this turn | as before (the ledger fixed for everyone), and the winner strikes again if a horror stands beside it | once a turn a copy |
+| `generalsWhistle` | General Ashby’s Whistle | every third win gives back a spent Forward! (the Grand Army only) | every third win: a soldier that has not moved may act at once (any expedition); the Forward! still comes back | one Act a copy |
+| `theOpening` | The Pathfinder’s Tape | a soldier beside the trap-clearer moves | an Advance: it moves, then may attack | once a fight a copy |
+| `redCatalogue` | The Curator’s Red Catalogue | every fourth horror revealed in combat banks a primed move by a different piece | every third different horror identified (revealed by any means, or narrowed to one kind by what the side knows; deduped by piece) is an entry; spent at any point of the turn for an Act | one Act an entry a copy |
+| `killingField` | The Beaters’ Rattle | +1 rank against a horror with three of yours around it | destroying such a horror: another of those soldiers strikes | once a turn a copy |
+| `spearhead` | The Column Drill-Book | +1 rank with a friend directly behind | a winning attack so supported: the friend behind follows (Move) | once a turn a copy |
+| `officersGuard` | The Orderly’s Armband | ranks 1-3 beside a revealed 6 or 7 fight higher | a 1-3 that moves away from such an officer without attacking takes one more Step | once a turn a copy |
+| `fourthRegiment` | The Fourth’s Tankards | a 4 with two revealed 4s beside it fights higher | a 4's winning attack: another 4 within two squares acts | once a turn a copy |
+| `lastWill` | The Half-Signed Will | the nearest mover to a fallen soldier fights higher | it keeps a Strike (the bank) | one held a copy |
+| `secondMuster` | The Sergeant’s Roll-Call Board | the chosen neighbour of the first reserve fights higher | it keeps a Strike a copy | once a fight |
 | `brokenSpring` | The Broken Spring | transfer one steam instead of the roll-on | transfer and still roll on | once a roll |
 | `watchChalk` | The Watchman's Chalk | the first soldier on the chalk mark fights higher | it strikes at once (or keeps the Strike, if it entered on the horrors' turn) | one a copy |
-| `perfectReading` | The Perfect Reading | +1 rank while every horror mover is revealed in combat | while every horror mover is identified (seen, or narrowed to one kind), the first move of each turn is followed by another soldier's Move | one a copy |
-| `grandHunt` | The Grand Hunt | 18 silver for destroying every horror mover | 18 silver for winning by the Volume or an objective | 18 a copy |
-| `perfectExpedition` | The Perfect Expedition | 12 silver for no fall at all | 18 for no fall, 12 for one | as much again a copy |
+| `perfectReading` | A Leaf of Obadiah’s Grammar | +1 rank while every horror mover is revealed in combat | while every horror mover is identified (seen, or narrowed to one kind), the first move of each turn is followed by another soldier's Move | one a copy |
+| `grandHunt` | The Cape Hunt’s Game Book | 18 silver for destroying every horror mover | 18 silver for winning by the Volume or an objective | 18 a copy |
+| `perfectExpedition` | The Unmarked Casualty Return | 12 silver for no fall at all | 18 for no fall, 12 for one | as much again a copy |
 
 Every arming is optional (Stand down X, or Decline Z with the grants flag). A rank the revision replaces is switched off
 in the engine's growth while the flag is on. `test/revisions.test.js` checks each one on and off.
@@ -152,16 +152,16 @@ in the engine's growth while the flag is on. `test/revisions.test.js` checks eac
 | Problem | What was done |
 | --- | --- |
 | Single-slot suppression; blanket bonus-action prohibition | the pending list and per-source policy (section 2), under `grants` |
-| Hardcoded pairwise exceptions | Breakthrough/Chain and Fleet/Vengeance not consulted under `grants` |
-| Premature turn end after recon | with `grants`, Prod and Deep Reconnaissance may spend an armed Act or Command, and the turn goes on to the grants still waiting (`useAction`) |
+| Hardcoded pairwise exceptions | The Storming Ladder/Chain and Fleet/the Fallen Officer’s Sword not consulted under `grants` |
+| Premature turn end after recon | with `grants`, Prod and the Pilot’s Sounding Lead may spend an armed Act or Command, and the turn goes on to the grants still waiting (`useAction`) |
 | Expiry and resource consumption | a refused grant spends nothing (`applyGroup` skips spend, count and memo when the arm is refused); the bank lasts the fight; per-turn counts read the turn key |
 | Move versus `fx.shift` | documented: a shift (free step) fires `moved`, not `afterMove`, keeps steam and is no move of the turn's; Flywheel's shift is marked so the engine builds no steam that turn |
-| Forced movement | Rolling Advance and Wrenhaven Countermarch stay automatic shifts; they trigger nothing that needs `afterMove` |
+| Forced movement | The Post’s Standing Orders and Wrenhaven Countermarch stay automatic shifts; they trigger nothing that needs `afterMove` |
 | Steam timing; resting engines | the roll-on waits behind an armed grant with `grants` instead of being lost; a resting engine's rest applies to extra moves (the filter runs on the move list) |
 | A dragged engine counted as unmoved | `expeditionFixes`: it builds no steam that turn and its steam is spent |
-| Per-soldier bonuses overwritten by another soldier's attack | Blood on the Bayonet's ledger is per soldier, for everyone (an old save's one-slot ledger is still read) |
+| Per-soldier bonuses overwritten by another soldier's attack | The Uncleaned Bayonet’s ledger is per soldier, for everyone (an old save's one-slot ledger is still read) |
 | The Living Mine spent Creeping's charge | fixed for everyone (a trap's own free step keeps it) |
-| Perfect Reading: revealed versus inferred | the revision counts identification by deduction (`s.facts`, one kind left) |
+| A Leaf of Obadiah’s Grammar: revealed versus inferred | the revision counts identification by deduction (`s.facts`, one kind left) |
 | Ordeal triggers, master awakening, per-turn sanity | unchanged: they count turns and falls, not actions, so extra actions do not speed them; a master's wake by turn number is not hastened |
 | Tide-reveal versus anti-stall | unchanged: pressure counts rounds with no fall or show; extra actions that destroy or show reset it, as moves do |
 | Reserve and resurrection loops | bounded by each rule's own count (copies a turn) and the event depth (a nested event past depth 1 is said, not applied) |
@@ -196,7 +196,7 @@ Each expedition's audit and its prototype (flag group `faction`), by its own roa
   Kennel's own. The Mob stays a turn-end rule. Pass 2: the Whistle as a collective maneuver with a preview
   (`whistleManeuver`; a pile moves whole with its top dog), and the abilities Burrower, Pack Guard, Scent of Blood, Runt,
   Den Mother, Pack Leader.
-- **The Asylum** (recon, deduction). The Red Catalogue and Perfect Reading revisions are its natural engine (the lab's
+- **The Asylum** (recon, deduction). The Curator’s Red Catalogue and a Leaf of Obadiah’s Grammar revisions are its natural engine (the lab's
   recon build plays the Asylum). Pass 2: a Committal record for each Restraint (`committalRecords`), Seize's sanity through the
   action costs (`expeditionFixes`), Clinical Insight, Admission keeping an ability for 4 sanity more (`admissionAbility`),
   and the abilities Observation, Clinical Detachment, Attendant's Grip, Treatment Response, Specimen Notes (the
@@ -226,7 +226,7 @@ Every revised relic, ability and expedition rule (`all`); a new descent takes it
 secondary dimension of the ten (printed rank, effective strength, horizontal development, army size, action generation,
 information, battlefield control, mobility, survivability, economy) and its verdict (preserve, migrate, convertible,
 redundant, weak, contradictory, overpowered), with reasons. The redundancies it names: Battle Rhythm with Blooded, the
-Red Catalogue's primed move with Forward!, Pincer and Underdogs with the combat rules' support (kept, each the core of a
+Curator’s Red Catalogue’s primed move with Forward!, the Netmender’s Pincers and Underdogs with the combat rules' support (kept, each the core of a
 build), Steel with the Lantern. Thin dimensions: printed rank and horizontal development lead no ability, and mobility
 leads no relic.
 
@@ -285,7 +285,7 @@ strike; nothing in the lab reached the turn's ceiling.
 
 ## 10. Safety
 
-- No source is triggered by a move made under itself, unless it is a counted chain (Vengeance).
+- No source is triggered by a move made under itself, unless it is a counted chain (the Fallen Officer’s Sword).
 - One grant per rule per event (the engine's event scope); a nested event past depth 1 is said, not applied.
 - **Your turn has no ceiling.** The owner, 7 December 2026: "the AI needs a limit for amount of extra actions they can
   make per turn, but the player should not. Do not limit the players fun or ability to make a broken build." Your side
@@ -397,24 +397,24 @@ stays hidden from the other side.
 | Flag | Group | Expedition | Name | What it does |
 |---|---|---|---|---|
 | `grants` | core | any | Earned actions wait their turn | Extra moves no longer cancel one another: one earned while another waits joins a list and comes after it, in the same turn. Any of them may be declined. Your turn has no limit of moves; the horrors’ turn holds eight at most. |
-| `forcedMarch` | relic | any | Forced March: march on | One more Forward! a fight. Twice a fight, before your turn’s first move, you may call a march: if that move is not an attack, the same soldier moves again at once, no attack. Each copy adds two marches. |
-| `chainCommand` | relic | any | Chain of Command: a strike | Three times a fight, when one of your soldiers destroys a horror by attacking, another soldier that has not moved this turn may attack a revealed horror at once (never the Volume). Each copy adds three. |
+| `forcedMarch` | relic | any | The Hobnailed Boots: march on | One more Forward! a fight. Twice a fight, before your turn’s first move, you may call a march: if that move is not an attack, the same soldier moves again at once, no attack. Each copy adds two marches. |
+| `chainCommand` | relic | any | The Signaller’s Flags: a strike | Three times a fight, when one of your soldiers destroys a horror by attacking, another soldier that has not moved this turn may attack a revealed horror at once (never the Volume). Each copy adds three. |
 | `blackPowder` | relic | any | The Black Powder: a second blade | When your assassin destroys a horror above rank 1, another assassin beside it may attack at once. Once a fight for each copy (times the Silver Dagger’s copies). |
-| `bayonet` | relic | any | Blood on the Bayonet: strike again | A soldier that wins an attack fights one rank higher on its next attack this turn, and may attack again at once if a horror stands beside it. Once a turn for each copy; each copy adds one rank. |
-| `generalsWhistle` | relic | any | The General’s Whistle: a sounded order | Every third attack you win, a soldier that has not moved this turn may move or attack at once, and a spent Forward! comes back. Each copy gives one more. |
-| `theOpening` | relic | any | The Opening: through the breach | When one of your soldiers clears a trap, a soldier beside it may move and then attack. Once a fight for each copy. |
-| `redCatalogue` | relic | any | The Red Catalogue: entries taken | Every third different horror you identify (seen, or narrowed to one kind by what you know) is an entry: at any point of your turn, spend one so a soldier that has not moved this turn moves or attacks. Each copy adds one action an entry. |
-| `killingField` | relic | any | The Killing Field: closing in | When you destroy a horror with three or more of your pieces around it (the attacker counts), another of those soldiers may attack at once. Once a turn for each copy. |
-| `spearhead` | relic | any | The Spearhead: the column follows | When one of your soldiers wins an attack with a friendly soldier directly behind it, that soldier may follow: one move, no attack. Once a turn for each copy. |
-| `officersGuard` | relic | any | The Officer’s Guard: sent forward | When one of your ranks 1–3 moves without attacking from beside a friendly 6 or 7 revealed in combat, it may step one square more. Once a turn for each copy. |
-| `fourthRegiment` | relic | any | The Fourth Regiment: the regiment answers | When one of your rank 4s wins an attack, another rank 4 within two squares may move or attack at once. Once a turn for each copy. |
-| `lastWill` | relic | any | The Last Will: an errand for the fallen | When one of your soldiers falls, the nearest friendly soldier keeps an attack for later: on any of your turns this fight it may attack at once. It holds one for each copy. |
-| `secondMuster` | relic | any | The Second Muster: the new arrivals fall in | When your first fresh reserve arrives each fight, choose a friendly soldier beside it before another of yours falls. It keeps an attack for later: on any of your turns this fight it may attack at once. Each copy adds one. |
+| `bayonet` | relic | any | The Uncleaned Bayonet: strike again | A soldier that wins an attack fights one rank higher on its next attack this turn, and may attack again at once if a horror stands beside it. Once a turn for each copy; each copy adds one rank. |
+| `generalsWhistle` | relic | any | General Ashby’s Whistle: a sounded order | Every third attack you win, a soldier that has not moved this turn may move or attack at once, and a spent Forward! comes back. Each copy gives one more. |
+| `theOpening` | relic | any | The Pathfinder’s Tape: through the breach | When one of your soldiers clears a trap, a soldier beside it may move and then attack. Once a fight for each copy. |
+| `redCatalogue` | relic | any | The Curator’s Red Catalogue: entries taken | Every third different horror you identify (seen, or narrowed to one kind by what you know) is an entry: at any point of your turn, spend one so a soldier that has not moved this turn moves or attacks. Each copy adds one action an entry. |
+| `killingField` | relic | any | The Beaters’ Rattle: closing in | When you destroy a horror with three or more of your pieces around it (the attacker counts), another of those soldiers may attack at once. Once a turn for each copy. |
+| `spearhead` | relic | any | The Column Drill-Book: the column follows | When one of your soldiers wins an attack with a friendly soldier directly behind it, that soldier may follow: one move, no attack. Once a turn for each copy. |
+| `officersGuard` | relic | any | The Orderly’s Armband: sent forward | When one of your ranks 1–3 moves without attacking from beside a friendly 6 or 7 revealed in combat, it may step one square more. Once a turn for each copy. |
+| `fourthRegiment` | relic | any | The Fourth’s Tankards: the regiment answers | When one of your rank 4s wins an attack, another rank 4 within two squares may move or attack at once. Once a turn for each copy. |
+| `lastWill` | relic | any | The Half-Signed Will: an errand for the fallen | When one of your soldiers falls, the nearest friendly soldier keeps an attack for later: on any of your turns this fight it may attack at once. It holds one for each copy. |
+| `secondMuster` | relic | any | The Sergeant’s Roll-Call Board: the new arrivals fall in | When your first fresh reserve arrives each fight, choose a friendly soldier beside it before another of yours falls. It keeps an attack for later: on any of your turns this fight it may attack at once. Each copy adds one. |
 | `brokenSpring` | relic | any | The Broken Spring: a shared boiler | When an engine rolls on at full steam, it may also pass one steam to another friendly engine within two squares, and still roll on. Each copy adds a square of reach. |
 | `watchChalk` | relic | any | The Watchman’s Chalk: the marked door | When a horror clears one of your traps, its square is marked until another of your pieces falls. The first friendly soldier to enter it may attack at once (or later, if it entered on the horrors’ turn). Each copy adds one. |
-| `perfectReading` | relic | any | The Perfect Reading: the board laid bare | While every surviving horror that moves is identified (seen, or narrowed to one kind by what you know), the first move of each of your turns is followed by a move, no attack, by another soldier. Each copy adds one. |
-| `grandHunt` | relic | any | The Grand Hunt: the quarry taken | Win a fight by taking the Volume or meeting its objective and earn 18 silver (each copy adds 18). Wiping out every horror earns nothing more. |
-| `perfectExpedition` | relic | any | The Perfect Expedition: few graves | Win a fight losing at most one piece and earn 12 silver; losing none, 18 (each copy adds as much again). |
+| `perfectReading` | relic | any | A Leaf of Obadiah’s Grammar: the board laid bare | While every surviving horror that moves is identified (seen, or narrowed to one kind by what you know), the first move of each of your turns is followed by a move, no attack, by another soldier. Each copy adds one. |
+| `grandHunt` | relic | any | The Cape Hunt’s Game Book: the quarry taken | Win a fight by taking the Volume or meeting its objective and earn 18 silver (each copy adds 18). Wiping out every horror earns nothing more. |
+| `perfectExpedition` | relic | any | The Unmarked Casualty Return: few graves | Win a fight losing at most one piece and earn 12 silver; losing none, 18 (each copy adds as much again). |
 | `steelStep` | faction | Grand Army | Steel: an orderly withdrawal | When Steel draws your attacker back from a loss, it may step one square at once, without attacking. |
 | `pressAdvantage` | faction | Grand Army | Press the Advantage | When the second move of a Forward! wins an attack, the soldier that made the first move may attack at once. |
 | `openPassage` | faction | Dig | Open Passage | When a 3 knocks down shelving, water or rock, it keeps a free step for later in the fight: one square, no attack. |

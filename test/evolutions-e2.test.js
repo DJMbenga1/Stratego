@@ -59,7 +59,7 @@ test('E2: each branch has its base, its flag in the catalog group, its rarity, a
   }
   // Every base of the catalog's evolutions now has its two branches.
   for (const base of E1_BASES.concat(E2_BASES)) assert.equal(C.EVOLUTIONS[base].length, 2, base);
-  assert.deepEqual(C.EVOLUTIONS.silver_dagger, ['red_fuse', 'black_powder'], 'the Dynamite’s branches as they were');
+  assert.deepEqual(C.EVOLUTIONS.silver_dagger, ['red_fuse', 'black_powder'], 'the Quarrymen’s Dynamite’s branches as they were');
   // The icons are drawn, sixteen square, in the content palette.
   const vm = require('node:vm'), fs = require('node:fs'), root = {};
   vm.runInNewContext(fs.readFileSync(require.resolve('../js/art-icons.js'), 'utf8'), root);
@@ -118,7 +118,7 @@ test('E2: with all eight bases held, one is chosen by a hash of the seed, the fl
     const rng = JSON.stringify(run.rng);
     const got = cards(run, 120);
     assert.equal(JSON.stringify(run.rng), rng, 'no draw from the run’s stream');
-    // The rooms are the Dynamite's rule as before; the base is the registry's held bases in order, by the hash.
+    // The rooms are the Quarrymen’s Dynamite’s rule as before; the base is the registry's held bases in order, by the hash.
     const open = Object.keys(C.EVOLUTIONS).filter(b => all.indexOf(b) >= 0 && (b !== 'broken_spring' || start === 'works'));
     assert.equal(open.length, start === 'works' ? 8 : 7);
     for (let i = 0; i < got.length; i++) {
@@ -167,7 +167,7 @@ function raised(mods, more) {
   assert.deepEqual([B(s, 'p3').r, B(s, 'p3').c], [5, 2]);
   return { s, ev };
 }
-test('The March of the Dead: every soldier beside a returning piece keeps a step and a rank; the Bell’s step goes to the rest', () => {
+test('The Funeral Bell’s Rope: every soldier beside a returning piece keeps a step and a rank; the Bell’s step goes to the rest', () => {
   // The Bell alone: one step, among the three beside it.
   const bell = raised({ funeralBell: 1 });
   assert.equal(bell.s.extra.player && bell.s.extra.player.src, 'funeralBell');
@@ -184,7 +184,7 @@ test('The March of the Dead: every soldier beside a returning piece keeps a step
     assert.equal(s.extra.player, null);
     assert.equal(s.memo.player.funeralBell, undefined);
     const view = Engine.viewFor(s, 'enemy').memo.player;
-    assert.ok(view.marchOfDead === undefined && view.bank === undefined, 'the March’s count and steps are yours alone');
+    assert.ok(view.marchOfDead === undefined && view.bank === undefined, 'the Rope’s count and steps are yours alone');
     // Another return in the same turn: with one copy the soldiers are not reached again, and the Bell has its step back.
     const again = fireOn(s, 'entered', { side: 'player', piece: B(s, 'p3') });
     if (k === 1) {
@@ -202,7 +202,7 @@ test('The March of the Dead: every soldier beside a returning piece keeps a step
     s.extra.player = null;
     assert.equal(fired(fireOn(s, 'entered', { side: 'player', piece: B(s, 'p3') }), 'marchOfDead').length, 1);
   }
-  // Without the Bell held, or without the branch: no March.
+  // Without the Bell held, or without the branch: no Rope.
   const bare = raised({ marchOfDead: 1, xf_marchOfDead: 1 });
   assert.equal(fired(bare.ev, 'marchOfDead').length, 0);
   assert.equal(of(bare.s, 'marchOfDead').length, 0);
@@ -212,7 +212,7 @@ test('The March of the Dead: every soldier beside a returning piece keeps a step
   assert.equal(fired(fireOn(s, 'entered', { side: 'enemy', piece: B(s, 'e0') }), 'marchOfDead').length, 0);
 });
 
-test('The March of the Dead: the kept step is drawn on your turn, and the rank is spent by the next attack', () => {
+test('The Funeral Bell’s Rope: the kept step is drawn on your turn, and the rank is spent by the next attack', () => {
   // The 3 above the square (4, 2) faces a hidden horror 3 at (3, 2): a tie without the rank, a win with it.
   const { s } = raised({ funeralBell: 1, marchOfDead: 1, xf_marchOfDead: 1 });
   const ts = Engine.ACTIONS.drawBanked.targets(Engine.viewFor(s, 'player'), 'player').filter(t => t.src === 'marchOfDead');
@@ -225,7 +225,7 @@ test('The March of the Dead: the kept step is drawn on your turn, and the rank i
   const ev = go(s, 'p2', 3, 2);
   assert.equal(ev.attack.result, 'attacker', 'a 3 a rank higher beats a 3');
   assert.equal(B(s, 'p2').combatMark.marchOfDead, 0, 'spent by the attack');
-  // Without the March, the same attack is a tie.
+  // Without the Rope, the same attack is a tie.
   const plain = raised({ funeralBell: 1 });
   myTurn(plain.s);
   assert.equal(go(plain.s, 'p2', 3, 2).attack.result, 'both');
@@ -243,7 +243,7 @@ function orderFight(relics, flags) {
   return { run, g };
 }
 const fell = (g, n) => g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && p.type !== 'mine').slice(0, n).map(p => { p.alive = false; return p; });
-test('The Toll of Returning: the first paid raising a copy in each fight costs half, and only what is paid is lost', () => {
+test('The Bell Tower’s Fee Box: the first paid raising a copy in each fight costs half, and only what is paid is lost', () => {
   for (const k of [1, 2]) {
     const { run, g } = orderFight(Array(k).fill('toll_of_returning'));
     g.mods.player.raise = 3; Engine.fillUses(g);
@@ -283,7 +283,7 @@ test('The Toll of Returning: the first paid raising a copy in each fight costs h
   assert.equal(n0 - run.sanity, 6, 'not without the Bell');
 });
 
-test('The Toll of Returning: an Overhaul’s parts are halved, rounded down', () => {
+test('The Bell Tower’s Fee Box: an Overhaul’s parts are halved, rounded down', () => {
   const run = descent(['funeral_bell', 'toll_of_returning'], { start: 'works' });
   Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
   assert.ok(Run.lockLineup(run), Run.lockWhy(run));
@@ -312,7 +312,7 @@ function rolled(mods, steam) {
   assert.equal(s.extra.player && s.extra.player.src, 'steam', 'the roll-on is armed');
   return s;
 }
-test('The Divided Current: each steam the Spring passes sends one more a copy, the emptiest engine in reach first', () => {
+test('The Spring-Loaded Valve: each steam the Spring passes sends one more a copy, the emptiest engine in reach first', () => {
   for (const revised of [false, true]) {
     const rv = revised ? { xf_brokenSpring: 1 } : {};
     // The classic Spring ends the turn, and the engines that stood still build their steam as it ends.
@@ -362,7 +362,7 @@ function furnaceTurn(mods, chosen, more) {
   assert.equal(s.turn, 'enemy');
   return { s, ev };
 }
-test('The Central Furnace: steam built past full by an engine within two squares goes into the chosen furnace', () => {
+test('The Spring-Latched Firebox: steam built past full by an engine within two squares goes into the chosen furnace', () => {
   const plain = furnaceTurn({}, null);
   assert.deepEqual([B(plain.s, 'p0').steam, B(plain.s, 'p1').steam, B(plain.s, 'p2').steam], [3, 1, 3], 'built steam past full is lost');
   const { s, ev } = furnaceTurn(M('centralFurnace', 1), ['p1']);
@@ -408,7 +408,7 @@ function duel(relics, unitOf, flags) {
   return { run, g, u };
 }
 const strike = (run, g) => Run.playerMove(run, Engine.legalMoves(g, 'player').find(m => m.pieceId === 'p0' && m.r === 3 && m.c === 2));
-test('The Gilded Duel: the Purse’s bounty again a copy', () => {
+test('Crane’s Gold-Stitched Purse: the Purse’s bounty again a copy', () => {
   for (const k of [0, 1, 2]) {
     const { run, g } = duel(Array(k).fill('gilded_duel'));
     const s0 = run.silver;
@@ -433,7 +433,7 @@ test('The Gilded Duel: the Purse’s bounty again a copy', () => {
   assert.equal(run.silver, n0);
 });
 
-test('The Master’s Duel: a soldier’s every third victory over a higher rank teaches it an ability a copy', () => {
+test('Crane’s Blank Coin: a soldier’s every third victory over a higher rank teaches it an ability a copy', () => {
   for (const k of [1, 2]) {
     let run = null, u = null;
     const had = [];
@@ -464,13 +464,13 @@ test('The Master’s Duel: a soldier’s every third victory over a higher rank 
 });
 
 /* ---------- Twin Graves' branches ---------- */
-// Your 4 meets a horror's 4: both fall (or a 4 meets a 6 under the Great Leveller).
+// Your 4 meets a horror's 4: both fall (or a 4 meets a 6 under the Wrenhaven Spirit Level).
 function tie(mods, foe, more) {
   const s = hand([['major', 4, 2], ['major', 4, 3], ['banner', 5, 5]].concat(more || []), [[foe || 'major', 3, 2], ['major', 3, 3], ['banner', 0, 0]], { player: mods });
   const ev = go(s, 'p0', 3, 2);
   return { s, ev };
 }
-test('The Silent Graves: a tie in which both fall restores 4 sanity a copy, a levelled one too', () => {
+test('The Bench by Twin Graves: a tie in which both fall restores 4 sanity a copy, a levelled one too', () => {
   for (const k of [1, 2]) {
     const { ev } = tie({ twinGraves: 1, silentGraves: k });
     assert.equal(ev.attack.result, 'both');
@@ -490,7 +490,7 @@ test('The Silent Graves: a tie in which both fall restores 4 sanity a copy, a le
   assert.equal(run.sanity, 14);
 });
 
-test('The Open Graves: the first soldier a copy in each fight to fall in such a tie comes back once the move is done', () => {
+test('The Spade at Twin Graves: the first soldier a copy in each fight to fall in such a tie comes back once the move is done', () => {
   for (const k of [1, 2]) {
     const { s, ev } = tie({ twinGraves: 1, openGraves: k });
     assert.equal(ev.attack.result, 'both');
@@ -532,8 +532,8 @@ test('The Open Graves: the first soldier a copy in each fight to fall in such a 
   assert.deepEqual([B(full.s, 'p0').r, B(full.s, 'p0').c], [4, 2]);
 });
 
-test('The Open Graves: the Two Deaths rises first and the use is kept; the March follows a return', () => {
-  // The Two Deaths raises its own (a soldier of the army); the Open Graves finds it standing and keeps its use.
+test('The Spade at Twin Graves: the Twice-Signed Certificate rises first and the use is kept; the Rope follows a return', () => {
+  // The Twice-Signed Certificate raises its own (a soldier of the army); the Spade at Twin Graves finds it standing and keeps its use.
   const s = hand([['major', 4, 2, { unit: 'u0' }], ['major', 4, 3, { unit: 'u1' }], ['banner', 5, 5]], [['major', 3, 2], ['major', 3, 3], ['banner', 0, 0]],
     { player: { twinGraves: 1, openGraves: 1, twoDeaths: 1 } });
   const ev = go(s, 'p0', 3, 2);
@@ -541,7 +541,7 @@ test('The Open Graves: the Two Deaths rises first and the use is kept; the March
   assert.equal(fired(ev, 'openGraves').length, 0);
   assert.ok(B(s, 'p0').alive);
   assert.equal(s.memo.player.openGraves, undefined, 'the use is kept');
-  // The March: a return by the Open Graves is a fallen piece raised; the soldier beside its square falls in.
+  // The Rope: a return by the Spade at Twin Graves is a fallen piece raised; the soldier beside its square falls in.
   const m = tie({ twinGraves: 1, openGraves: 1, funeralBell: 1, marchOfDead: 1, xf_marchOfDead: 1 }, 'major', [['runner', 5, 1]]);
   assert.equal(fired(m.ev, 'openGraves').length, 1);
   const march = fired(m.ev, 'marchOfDead');

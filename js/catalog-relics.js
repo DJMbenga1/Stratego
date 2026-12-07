@@ -33,196 +33,196 @@
       text: 'An ordinary victory develops the army and deals no relic card. An elite’s victory adds a choice of three relics after its reward, and a master’s a choice of three by its own odds. The trader is the Antiquary, with five relics on its shelf (six from Floor IV). From Floor II an unknown encounter sometimes leaves a choice of two relics. No floor deals a rarity its odds hold at nothing: no rare on Floor I, no legendary before Floor III.' });
     // Batch A: ties and precise defeats.
     catalog('twinGraves', 'twin_graves', 'Twin Graves', 'A tie in which your soldier and a horror both fall pays 6 silver.', 'A');
-    catalog('stalemateBell', 'stalemate_bell', 'The Stalemate Bell', 'Once a round, a fight at equal ranks restores 2 sanity.', 'A');
-    catalog('narrowDefeat', 'narrow_defeat', 'A Narrow Defeat', 'The first two clashes in each fight that you lose by exactly one rank pay 6 silver each.', 'A');
+    catalog('stalemateBell', 'stalemate_bell', 'The Town Common Bell', 'Once a round, a fight at equal ranks restores 2 sanity.', 'A');
+    catalog('narrowDefeat', 'narrow_defeat', 'The Second-Prize Rosette', 'The first two clashes in each fight that you lose by exactly one rank pay 6 silver each.', 'A');
     catalog('martyrsFinger', 'martyrs_finger', 'The Martyr’s Finger', 'A horror that beats your soldier by exactly two ranks fights two ranks lower for the rest of the fight.', 'A');
-    catalog('greatLeveller', 'great_leveller', 'The Great Leveller', 'Ranks exactly two apart tie.', 'A');
+    catalog('greatLeveller', 'great_leveller', 'The Wrenhaven Spirit Level', 'Ranks exactly two apart tie.', 'A');
     // Batch B: the army and its development.
     catalog('cartographersEye', 'cartographers_eye', 'The Cartographer’s Eye', 'Two hidden horror movers are shown as each fight starts.', 'B');
-    catalog('beggarsCrown', 'beggars_crown', 'The Beggar’s Crown', 'The first rank 1 you recruit on each floor learns one more ability.', 'B');
-    catalog('forgottenRegiment', 'forgotten_regiment', 'The Forgotten Regiment', 'Each rank 1 you field restores 2 sanity as the fight starts, at most 6.', 'B');
+    catalog('beggarsCrown', 'beggars_crown', 'The Almshouse Crown', 'The first rank 1 you recruit on each floor learns one more ability.', 'B');
+    catalog('forgottenRegiment', 'forgotten_regiment', 'The Drummer Boys’ Sticks', 'Each rank 1 you field restores 2 sanity as the fight starts, at most 6.', 'B');
     catalog('borrowedUniform', 'borrowed_uniform', 'The Borrowed Uniform', 'The first of yours to rise again in a fight fights two ranks higher in its next clash.', 'B');
     catalog('cowardsMedal', 'cowards_medal', 'The Coward’s Medal', 'Drawing back from losing attacks in three fights teaches an ability.', 'B');
-    catalog('childrensCrusade', 'childrens_crusade', 'The Children’s Crusade', 'A rank 1 that wins by its rank learns an ability when the fight is won.', 'B');
+    catalog('childrensCrusade', 'childrens_crusade', 'The Orphanage Banner', 'A rank 1 that wins by its rank learns an ability when the fight is won.', 'B');
     catalog('oldCollar', 'old_collar', 'The Old Collar', 'A Kennel dog of rank 1 or 2 standing at the end of three won fights learns an ability.', 'B');
-    catalog('gospelOfRebirth', 'gospel_of_rebirth', 'The Gospel of Rebirth', 'Each rise again adds a rank for the rest of the fight, up to three.', 'B');
+    catalog('gospelOfRebirth', 'gospel_of_rebirth', 'The Tide-Line Gospel', 'Each rise again adds a rank for the rest of the fight, up to three.', 'B');
     // Batch C: traps and wire.
     catalog('travellingSnare', 'travelling_snare', 'The Travelling Snare', 'A trap that destroys a horror and stands may step once more.', 'C');
     catalog('spoolBlackWire', 'spool_black_wire', 'Spool of Black Wire', 'The Watch’s wire may be drawn twice more in each fight.', 'C');
     catalog('watchmansReel', 'watchmans_reel', 'The Watchman’s Reel', 'Every second move of your traps lets the wire be drawn once more, up to twice.', 'C');
     defineGrant('travellingSnare', { type: 'step', origin: 'relic', what: 'the walking trap that destroyed a horror', banked: true });
     // Batch D: identification and what it pays.
-    catalog('ordersNeverDelivered', 'orders_never_delivered', 'Orders Never Delivered', 'Drawing back from a horror already shown pays 6 silver, the first two times in each fight.', 'D');
-    catalog('davidsStone', 'davids_stone', 'David’s Stone', 'The first of yours beaten by three ranks or more in each fight shows two hidden horrors near it.', 'D');
-    catalog('pavlovsBell', 'pavlovs_bell', 'Pavlov’s Bell', 'Each trap’s first kill shows the nearest hidden horror mover, the first two in each fight.', 'D');
-    catalog('allSeeingCoin', 'all_seeing_coin', 'The All-Seeing Coin', 'Every third horror identified pays 6 silver, at most 18 a fight.', 'D');
-    catalog('notesDissection', 'notes_dissection', 'Notes from the Dissection', 'Every third horror identified restores 3 sanity.', 'D');
-    catalog('priceOfKnowledge', 'price_of_knowledge', 'The Price of Knowledge', 'Each horror identified pays 5 silver and costs 1 sanity more.', 'D');
-    catalog('theWitness', 'the_witness', 'The Witness', 'A soldier whose attack shows a hidden horror fights two ranks higher against it for the rest of the fight.', 'D');
-    catalog('emptyCatalogue', 'empty_catalogue', 'The Empty Catalogue', 'Each horror identified fights one rank lower for the rest of the fight.', 'D');
-    catalog('bookReadsBack', 'book_reads_back', 'The Book That Reads Back', 'The first three of yours the horrors identify in each fight each show a hidden horror mover.', 'D');
-    catalog('omniscientEye', 'omniscient_eye', 'The Omniscient Eye', 'Pay 10 sanity to show every hidden horror mover.', 'D');
-    catalog('forbiddenIndex', 'forbidden_index', 'The Forbidden Index', 'Three horror movers are shown before you arrange; the horrors see three of your movers.', 'D');
-    catalog('forgottenFace', 'forgotten_face', 'The Forgotten Face', 'One of your shown soldiers may be hidden again in each fight, and the horrors forget what they knew of it.', 'D');
+    catalog('ordersNeverDelivered', 'orders_never_delivered', 'The Unopened Dispatch Case', 'Drawing back from a horror already shown pays 6 silver, the first two times in each fight.', 'D');
+    catalog('davidsStone', 'davids_stone', 'The Slinger’s Pebble', 'The first of yours beaten by three ranks or more in each fight shows two hidden horrors near it.', 'D');
+    catalog('pavlovsBell', 'pavlovs_bell', 'The Miskatonic Handbell', 'Each trap’s first kill shows the nearest hidden horror mover, the first two in each fight.', 'D');
+    catalog('allSeeingCoin', 'all_seeing_coin', 'The Eye-Struck Penny', 'Every third horror identified pays 6 silver, at most 18 a fight.', 'D');
+    catalog('notesDissection', 'notes_dissection', 'The Dissection Notebook', 'Every third horror identified restores 3 sanity.', 'D');
+    catalog('priceOfKnowledge', 'price_of_knowledge', 'The Overdue Notice', 'Each horror identified pays 5 silver and costs 1 sanity more.', 'D');
+    catalog('theWitness', 'the_witness', 'The Unsigned Statement', 'A soldier whose attack shows a hidden horror fights two ranks higher against it for the rest of the fight.', 'D');
+    catalog('emptyCatalogue', 'empty_catalogue', 'The Blank Accession Book', 'Each horror identified fights one rank lower for the rest of the fight.', 'D');
+    catalog('bookReadsBack', 'book_reads_back', 'The Self-Annotating Octavo', 'The first three of yours the horrors identify in each fight each show a hidden horror mover.', 'D');
+    catalog('omniscientEye', 'omniscient_eye', 'The Many-Pupilled Glass Eye', 'Pay 10 sanity to show every hidden horror mover.', 'D');
+    catalog('forbiddenIndex', 'forbidden_index', 'The Library’s Shelf-List', 'Three horror movers are shown before you arrange; the horrors see three of your movers.', 'D');
+    catalog('forgottenFace', 'forgotten_face', 'The Painted-Over Portrait', 'One of your shown soldiers may be hidden again in each fight, and the horrors forget what they knew of it.', 'D');
     catalog('anatomistsLens', 'anatomists_lens', 'The Anatomist’s Lens', 'A soldier that destroys a horror it knew in three fights learns an ability.', 'D');
 
     // Batch E: rank.
-    catalog('lastRecruit', 'last_recruit', 'The Last Recruit', 'A reserve called up after a loss fights two ranks higher in its first attack.', 'E');
-    catalog('abandonedFace', 'abandoned_face', 'The Abandoned Face', 'A soldier whose disguise comes off fights two ranks higher in its next attack.', 'E');
-    catalog('invertedCrown', 'inverted_crown', 'The Inverted Crown', 'Your 1s, 2s and 3s fight two ranks higher; your 5s, 6s and 7s two ranks lower.', 'E');
-    catalog('pendulum', 'pendulum', 'The Pendulum', 'Your attacks swing: two ranks higher on one turn, one rank lower on the next.', 'E');
-    catalog('brokenHierarchy', 'broken_hierarchy', 'The Broken Hierarchy', 'A soldier fights one rank higher for each lower-ranked soldier of yours beside it, at most two.', 'E');
-    catalog('emptyBarracks', 'empty_barracks', 'The Empty Barracks', 'For every two places you leave empty as a fight starts, your soldiers fight one rank higher, at most three.', 'E');
-    catalog('blindGeneral', 'blind_general', 'The Blind General', 'Your attacks on horrors you have not identified fight two ranks higher.', 'E');
+    catalog('lastRecruit', 'last_recruit', 'The Boy’s Enlistment Card', 'A reserve called up after a loss fights two ranks higher in its first attack.', 'E');
+    catalog('abandonedFace', 'abandoned_face', 'The Papier-Mache Mask', 'A soldier whose disguise comes off fights two ranks higher in its next attack.', 'E');
+    catalog('invertedCrown', 'inverted_crown', 'The Mummer’s Crown', 'Your 1s, 2s and 3s fight two ranks higher; your 5s, 6s and 7s two ranks lower.', 'E');
+    catalog('pendulum', 'pendulum', 'The Stairwell Pendulum', 'Your attacks swing: two ranks higher on one turn, one rank lower on the next.', 'E');
+    catalog('brokenHierarchy', 'broken_hierarchy', 'The Redrawn Order of Battle', 'A soldier fights one rank higher for each lower-ranked soldier of yours beside it, at most two.', 'E');
+    catalog('emptyBarracks', 'empty_barracks', 'The Dormitory Key', 'For every two places you leave empty as a fight starts, your soldiers fight one rank higher, at most three.', 'E');
+    catalog('blindGeneral', 'blind_general', 'The General’s Dark Spectacles', 'Your attacks on horrors you have not identified fight two ranks higher.', 'E');
     catalog('glassCoffin', 'glass_coffin', 'The Glass Coffin', 'Your soldiers start shown, and fight one rank higher while shown.', 'E');
-    catalog('bloodiedCrown', 'bloodied_crown', 'The Bloodied Crown', 'Your soldiers fight two ranks higher; each of yours that falls costs 2 sanity more.', 'E');
-    catalog('crownOfDelirium', 'crown_of_delirium', 'The Crown of Delirium', 'Your soldiers fight one rank higher for every fifth of your sanity that is gone.', 'E');
-    catalog('lastManStanding', 'last_man_standing', 'The Last Man Standing', 'Each soldier of yours that falls makes the rest fight one rank higher for the rest of the fight.', 'E');
-    catalog('secondLaw', 'second_law', 'The Second Law', 'Your soldiers win at equal ranks, but a win by rank over a lower horror destroys both.', 'E');
-    catalog('falseKing', 'false_king', 'The False King', 'Crown a rank 1 as you arrange: it starts shown, and fights as a 7.', 'E');
-    catalog('pactOfEquals', 'pact_of_equals', 'Pact of Equals', 'The first of yours that would fall in a tie in each fight stands, and the horror alone falls.', 'E');
-    catalog('lastAmongMen', 'last_among_men', 'The Last Among Men', 'The first rank 1 of yours that would fall in a clash in each fight stands instead.', 'E');
-    catalog('immortalCoward', 'immortal_coward', 'The Immortal Coward', 'Each soldier draws back from its first losing attack in each fight; each draw-back makes it fight one rank lower.', 'E');
-    catalog('orderOfNoRetreat', 'order_of_no_retreat', 'The Order of No Retreat', 'Nothing of yours draws back. A horror that beats your attack fights lower by your soldier’s rank.', 'E');
+    catalog('bloodiedCrown', 'bloodied_crown', 'The Spiked Iron Crown', 'Your soldiers fight two ranks higher; each of yours that falls costs 2 sanity more.', 'E');
+    catalog('crownOfDelirium', 'crown_of_delirium', 'The Asylum Circlet', 'Your soldiers fight one rank higher for every fifth of your sanity that is gone.', 'E');
+    catalog('lastManStanding', 'last_man_standing', 'The Scratched Photograph', 'Each soldier of yours that falls makes the rest fight one rank higher for the rest of the fight.', 'E');
+    catalog('secondLaw', 'second_law', 'The Underlined Primer', 'Your soldiers win at equal ranks, but a win by rank over a lower horror destroys both.', 'E');
+    catalog('falseKing', 'false_king', 'The Paste Crown', 'Crown a rank 1 as you arrange: it starts shown, and fights as a 7.', 'E');
+    catalog('pactOfEquals', 'pact_of_equals', 'The Foolscap Pact', 'The first of yours that would fall in a tie in each fight stands, and the horror alone falls.', 'E');
+    catalog('lastAmongMen', 'last_among_men', 'The Private’s Pay Book', 'The first rank 1 of yours that would fall in a clash in each fight stands instead.', 'E');
+    catalog('immortalCoward', 'immortal_coward', 'The Deserter’s Discharge Paper', 'Each soldier draws back from its first losing attack in each fight; each draw-back makes it fight one rank lower.', 'E');
+    catalog('orderOfNoRetreat', 'order_of_no_retreat', 'The Nailed General Order', 'Nothing of yours draws back. A horror that beats your attack fights lower by your soldier’s rank.', 'E');
     catalog('coloursOldRegiment', 'colours_old_regiment', 'Colours of the Old Regiment', 'Soldiers beside a veteran fight one rank higher.', 'E');
     catalog('ratKingsCrown', 'rat_kings_crown', 'The Rat King’s Crown', 'A dog fights one rank higher for each other dog in its pile.', 'E');
 
     // Batch F: actions (kept in the bank and drawn with J, or armed at once; js/revisions.js drawBanked).
-    catalog('thirteenthHour', 'thirteenth_hour', 'The Thirteenth Hour', 'The first draw-back of yours in each fight keeps a look for that soldier until your next turn ends.', 'F');
+    catalog('thirteenthHour', 'thirteenth_hour', 'The Thirteen-Hour Watch', 'The first draw-back of yours in each fight keeps a look for that soldier until your next turn ends.', 'F');
     catalog('emptySheath', 'empty_sheath', 'The Empty Sheath', 'The first horror you knew and destroy in each fight keeps a look for the soldier that destroyed it.', 'F');
     catalog('poachersGlove', 'poachers_glove', 'The Poacher’s Glove', 'Choose a trap as you arrange: it may step twice more in each fight.', 'F');
     catalog('deadMansWire', 'dead_mans_wire', 'Dead Man’s Wire', 'The first of yours to fall beside a trap in each fight gives that trap two more steps.', 'F');
-    catalog('unbrokenLine', 'unbroken_line', 'The Unbroken Line', 'The first draw-back by Steel in each fight keeps a free step for a soldier beside it.', 'F');
-    catalog('nestingInstinct', 'nesting_instinct', 'The Nesting Instinct', 'A dog that comes out from under a fallen dog keeps an attack on a horror you know.', 'F');
-    catalog('falseRetreat', 'false_retreat', 'The False Retreat', 'A soldier that draws back fights two ranks higher in its next attack; the first in each fight keeps an attack too.', 'F');
+    catalog('unbrokenLine', 'unbroken_line', 'The Drill Sergeant’s Pace Stick', 'The first draw-back by Steel in each fight keeps a free step for a soldier beside it.', 'F');
+    catalog('nestingInstinct', 'nesting_instinct', 'The Kennel’s Nesting Box', 'A dog that comes out from under a fallen dog keeps an attack on a horror you know.', 'F');
+    catalog('falseRetreat', 'false_retreat', 'The Flat-Noted Bugle', 'A soldier that draws back fights two ranks higher in its next attack; the first in each fight keeps an attack too.', 'F');
     catalog('locksmithsHand', 'locksmiths_hand', 'The Locksmith’s Hand', 'The first step of a trap of yours each turn gives the turn its move back.', 'F');
-    catalog('commonMan', 'common_man', 'The Common Man', 'Each rank 1 you field keeps a free step for itself.', 'F');
-    catalog('blackCommunion', 'black_communion', 'The Black Communion', 'Each rite you read in battle keeps a free step or a look for one of your mutated soldiers.', 'F');
+    catalog('commonMan', 'common_man', 'The Unranked Ration Card', 'Each rank 1 you field keeps a free step for itself.', 'F');
+    catalog('blackCommunion', 'black_communion', 'The Black Glass Chalice', 'Each rite you read in battle keeps a free step or a look for one of your mutated soldiers.', 'F');
     catalog('gnawedWhistle', 'gnawed_whistle', 'The Gnawed Whistle', 'The first dog to destroy a horror each turn lets another dog near it step toward the place.', 'F');
-    catalog('funeralProcession', 'funeral_procession', 'The Funeral Procession', 'When one of yours falls, a soldier beside it may step into its square, once a round.', 'F');
-    catalog('otherVoice', 'other_voice', 'The Other Voice', 'Once in each fight, pay 6 sanity for one more move or attack.', 'F');
-    catalog('generalsLastOrder', 'generals_last_order', 'The General’s Last Order', 'When your highest-ranked soldier falls, every other soldier keeps a free step and fights two ranks higher in its next clash.', 'F');
+    catalog('funeralProcession', 'funeral_procession', 'The Mourning Band', 'When one of yours falls, a soldier beside it may step into its square, once a round.', 'F');
+    catalog('otherVoice', 'other_voice', 'The Night-Ward Speaking Tube', 'Once in each fight, pay 6 sanity for one more move or attack.', 'F');
+    catalog('generalsLastOrder', 'generals_last_order', 'The General’s Sealed Envelope', 'When your highest-ranked soldier falls, every other soldier keeps a free step and fights two ranks higher in its next clash.', 'F');
     catalog('surveyorsCompass', 'surveyors_compass', 'Surveyor’s Compass', 'A soldier coming out of a tunnel or a burrow for the first time in each fight keeps one more move or attack.', 'F');
-    catalog('livingPerimeter', 'living_perimeter', 'The Living Perimeter', 'A horror the wire destroys keeps a free step for each trap holding the stretch that destroyed it, once a round.', 'F');
-    catalog('movingFortress', 'moving_fortress', 'The Moving Fortress', 'Once a turn, when a soldier of yours steps, a trap beside where it stood may step too.', 'F');
-    catalog('greatLocomotive', 'great_locomotive', 'The Great Locomotive', 'Once a turn, the train’s lead engine may take three steam from the engines behind it for one more move or attack.', 'F');
+    catalog('livingPerimeter', 'living_perimeter', 'The Watch’s Pole Lantern', 'A horror the wire destroys keeps a free step for each trap holding the stretch that destroyed it, once a round.', 'F');
+    catalog('movingFortress', 'moving_fortress', 'The Siege Wheel', 'Once a turn, when a soldier of yours steps, a trap beside where it stood may step too.', 'F');
+    catalog('greatLocomotive', 'great_locomotive', 'The Locomotive Builder’s Plate', 'Once a turn, the train’s lead engine may take three steam from the engines behind it for one more move or attack.', 'F');
 
     // Batch G: what a fight leaves the army (the run's: js/run.js catalogDevelop, gainMutation, madmansTestament).
-    catalog('namelessDead', 'nameless_dead', 'The Nameless Dead', 'The first soldier of yours down as a won fight ends, each floor, leaves one of its abilities as a free lesson.', 'G');
-    catalog('lastTestament', 'last_testament', 'The Last Testament', 'Win a fight in which two of your soldiers fell, and a standing soldier learns an ability.', 'G');
-    catalog('inheritanceTax', 'inheritance_tax', 'The Inheritance Tax', 'Win, and your first soldier down pays 3 silver a rank and 2 an ability, at most 24.', 'G');
+    catalog('namelessDead', 'nameless_dead', 'The Mass Grave Register', 'The first soldier of yours down as a won fight ends, each floor, leaves one of its abilities as a free lesson.', 'G');
+    catalog('lastTestament', 'last_testament', 'The Will on the Casualty List', 'Win a fight in which two of your soldiers fell, and a standing soldier learns an ability.', 'G');
+    catalog('inheritanceTax', 'inheritance_tax', 'The Probate Stamps', 'Win, and your first soldier down pays 3 silver a rank and 2 an ability, at most 24.', 'G');
     catalog('crackedMirror', 'cracked_mirror', 'The Cracked Mirror', 'Win under half your sanity, and a standing soldier may take a mutation, once a floor.', 'G');
-    catalog('madmansTestament', 'madmans_testament', 'The Madman’s Testament', 'The first time sanity falls under three quarters, a half and a quarter, a soldier learns an ability.', 'G');
-    catalog('unfinishedPrayer', 'unfinished_prayer', 'The Unfinished Prayer', 'The first mutation you take each floor keeps one more reading of a rite.', 'G');
-    catalog('unfinishedDuel', 'unfinished_duel', 'The Unfinished Duel', 'Win a fight with two ties or more, and a soldier that tied learns two abilities.', 'G');
-    catalog('humbleStandard', 'humble_standard', 'The Humble Standard', 'Win with no soldier fielded above rank 3 for a free lesson.', 'G');
-    catalog('lastCommunion', 'last_communion', 'The Last Communion', 'Win with one mover left standing, and it learns two abilities.', 'G');
-    catalog('ledgerDeparted', 'ledger_departed', 'The Ledger of the Departed', 'Every five of your soldiers that fall over the descent add a relic reward.', 'G');
-    catalog('wellOfMadness', 'well_of_madness', 'The Well of Madness', 'Sanity comes back at half; every 10 you spend offers a mutation.', 'G');
-    catalog('shatteredSelf', 'shattered_self', 'The Shattered Self', 'Each mutation a soldier takes teaches it an ability.', 'G');
-    catalog('feastOfVictory', 'feast_of_victory', 'The Feast of Victory', 'Every win teaches a standing soldier an ability; rest sites restore no sanity.', 'G');
-    catalog('blackTestament', 'black_testament', 'The Black Testament', 'The first soldier down as a won fight ends, each floor, passes its abilities to the soldiers standing.', 'G');
-    catalog('philosophersError', 'philosophers_error', 'The Philosopher’s Error', 'Each rare relic taken brings a common relic with it.', 'G');
-    catalog('unfinishedPortrait', 'unfinished_portrait', 'The Unfinished Portrait', 'Pass a recruitment, and a soldier may learn an ability an offered soldier holds.', 'G');
-    catalog('bookOfNames', 'book_of_names', 'The Book of Names', 'Each recruit may inherit an ability a soldier of yours holds.', 'G');
-    catalog('schoolUnpromoted', 'school_unpromoted', 'The School of the Unpromoted', 'A promotion a card offers may be taken as two abilities instead.', 'G');
-    catalog('unwrittenCommission', 'unwritten_commission', 'The Unwritten Commission', 'Recruits of rank 3 or higher join a rank lower with a rare ability.', 'G');
-    catalog('obsessiveCollector', 'obsessive_collector', 'The Obsessive Collector', 'A relic reward may be taken as another copy of a relic held.', 'G');
+    catalog('madmansTestament', 'madmans_testament', 'The Three-Hand Confession', 'The first time sanity falls under three quarters, a half and a quarter, a soldier learns an ability.', 'G');
+    catalog('unfinishedPrayer', 'unfinished_prayer', 'The Unfinished Breviary', 'The first mutation you take each floor keeps one more reading of a rite.', 'G');
+    catalog('unfinishedDuel', 'unfinished_duel', 'The Duelling Pistol Case', 'Win a fight with two ties or more, and a soldier that tied learns two abilities.', 'G');
+    catalog('humbleStandard', 'humble_standard', 'The Flour-Sack Flag', 'Win with no soldier fielded above rank 3 for a free lesson.', 'G');
+    catalog('lastCommunion', 'last_communion', 'The Silver Pyx', 'Win with one mover left standing, and it learns two abilities.', 'G');
+    catalog('ledgerDeparted', 'ledger_departed', 'The Sexton’s Burial Book', 'Every five of your soldiers that fall over the descent add a relic reward.', 'G');
+    catalog('wellOfMadness', 'well_of_madness', 'The Hathorne Hill Well', 'Sanity comes back at half; every 10 you spend offers a mutation.', 'G');
+    catalog('shatteredSelf', 'shattered_self', 'The Spliced Portrait', 'Each mutation a soldier takes teaches it an ability.', 'G');
+    catalog('feastOfVictory', 'feast_of_victory', 'The Victory Banquet Menu', 'Every win teaches a standing soldier an ability; rest sites restore no sanity.', 'G');
+    catalog('blackTestament', 'black_testament', 'The Oilcloth Will', 'The first soldier down as a won fight ends, each floor, passes its abilities to the soldiers standing.', 'G');
+    catalog('philosophersError', 'philosophers_error', 'The Cracked Alembic', 'Each rare relic taken brings a common relic with it.', 'G');
+    catalog('unfinishedPortrait', 'unfinished_portrait', 'The Sitter’s Sketch', 'Pass a recruitment, and a soldier may learn an ability an offered soldier holds.', 'G');
+    catalog('bookOfNames', 'book_of_names', 'The Twice-Written Muster Book', 'Each recruit may inherit an ability a soldier of yours holds.', 'G');
+    catalog('schoolUnpromoted', 'school_unpromoted', 'The Schoolroom Slate', 'A promotion a card offers may be taken as two abilities instead.', 'G');
+    catalog('unwrittenCommission', 'unwritten_commission', 'The Blank Commission', 'Recruits of rank 3 or higher join a rank lower with a rare ability.', 'G');
+    catalog('obsessiveCollector', 'obsessive_collector', 'The Beetle Drawer', 'A relic reward may be taken as another copy of a relic held.', 'G');
     catalog('brokenPress', 'broken_press', 'The Broken Press', 'Each relic taken that you already hold teaches a soldier an ability.', 'G');
-    catalog('relicEater', 'relic_eater', 'The Relic Eater', 'At a rest site, a relic eaten teaches a soldier three abilities.', 'G');
-    catalog('devilsCommission', 'devils_commission', 'The Devil’s Commission', 'One more recruitment after every win; every recruit costs 3 sanity.', 'G');
-    catalog('monstrousPatron', 'monstrous_patron', 'The Monstrous Patron', 'One more rare relic card a reward from Floor III; each rare taken costs 3 of your most sanity.', 'G');
-    catalog('kingsRansom', 'kings_ransom', 'The King’s Ransom', '300 silver now; won fights pay no silver of their own.', 'G');
-    catalog('unholyTreasury', 'unholy_treasury', 'The Unholy Treasury', 'Pay the trader in sanity, 1 for every 5 silver.', 'G');
-    catalog('unfinishedMachine', 'unfinished_machine', 'The Unfinished Machine', 'Every third different relic taken copies a relic you hold.', 'G');
-    catalog('museumOneObject', 'museum_one_object', 'The Museum of One Object', 'Every three copies of a relic count as four.', 'G');
-    catalog('lastPage', 'last_page', 'The Last Page', 'Every other relic counts twice; no soldier joins you again.', 'G');
+    catalog('relicEater', 'relic_eater', 'The Tooth-Lidded Box', 'At a rest site, a relic eaten teaches a soldier three abilities.', 'G');
+    catalog('devilsCommission', 'devils_commission', 'The Recruiting Sergeant’s Handbill', 'One more recruitment after every win; every recruit costs 3 sanity.', 'G');
+    catalog('monstrousPatron', 'monstrous_patron', 'The Patron’s Engraved Card', 'One more rare relic card a reward from Floor III; each rare taken costs 3 of your most sanity.', 'G');
+    catalog('kingsRansom', 'kings_ransom', 'The Paper-Crowned Strongbox', '300 silver now; won fights pay no silver of their own.', 'G');
+    catalog('unholyTreasury', 'unholy_treasury', 'The Treasurer’s Scales', 'Pay the trader in sanity, 1 for every 5 silver.', 'G');
+    catalog('unfinishedMachine', 'unfinished_machine', 'The Half-Drawn Mechanism', 'Every third different relic taken copies a relic you hold.', 'G');
+    catalog('museumOneObject', 'museum_one_object', 'The Museum’s Bell Jar', 'Every three copies of a relic count as four.', 'G');
+    catalog('lastPage', 'last_page', 'The Regimental History’s Last Page', 'Every other relic counts twice; no soldier joins you again.', 'G');
     // Batch H: the expedition's charges, temporary abilities, the closed door and the silence.
-    catalog('bloodTithe', 'blood_tithe', 'Blood Tithe', 'Every third of yours to fall in a fight gives back a spent use of an expedition action.', 'H');
-    catalog('lanternInquiry', 'lantern_inquiry', 'The Lantern of Inquiry', 'The first rank 7 horror you identify in each fight gives back a spent use of an expedition action.', 'H');
+    catalog('bloodTithe', 'blood_tithe', 'The Garrison Collection Plate', 'Every third of yours to fall in a fight gives back a spent use of an expedition action.', 'H');
+    catalog('lanternInquiry', 'lantern_inquiry', 'The Coroner’s Lantern', 'The first rank 7 horror you identify in each fight gives back a spent use of an expedition action.', 'H');
     catalog('gibberingIdol', 'gibbering_idol', 'The Gibbering Idol', 'The first rite read in each fight under a quarter of your sanity is paid back.', 'H');
-    catalog('forbiddenMuster', 'forbidden_muster', 'The Forbidden Muster', 'Field two more soldiers; each past your usual line costs 4 sanity as the fight starts.', 'H');
-    catalog('assemblyMisfits', 'assembly_misfits', 'The Assembly of Misfits', 'If no two movers you field share a rank, each takes one more ability for the fight.', 'H');
-    catalog('parliamentFools', 'parliament_fools', 'The Parliament of Fools', 'For every three rank 1 and 2 movers you field, they take a common ability you choose, for the fight.', 'H');
-    catalog('doorThatCloses', 'door_closes', 'The Door That Closes', 'Every mover you field takes one more ability for the fight; no reserve or reinforcement enters.', 'H');
-    catalog('contractOfSilence', 'contract_silence', 'The Contract of Silence', 'The horrors learn nothing from your movement, and you take no look.', 'H');
+    catalog('forbiddenMuster', 'forbidden_muster', 'The Two Extra Mess Tins', 'Field two more soldiers; each past your usual line costs 4 sanity as the fight starts.', 'H');
+    catalog('assemblyMisfits', 'assembly_misfits', 'The Misfits’ Tintype', 'If no two movers you field share a rank, each takes one more ability for the fight.', 'H');
+    catalog('parliamentFools', 'parliament_fools', 'The Speaker’s Gavel', 'For every three rank 1 and 2 movers you field, they take a common ability you choose, for the fight.', 'H');
+    catalog('doorThatCloses', 'door_closes', 'The Barracks Door', 'Every mover you field takes one more ability for the fight; no reserve or reinforcement enters.', 'H');
+    catalog('contractOfSilence', 'contract_silence', 'The Inkless Contract', 'The horrors learn nothing from your movement, and you take no look.', 'H');
     // Batch H2: the fallen that rise, the reserve given up, the copy, the champion and the relic in the flesh.
     catalog('emptyUniform', 'empty_uniform', 'The Empty Uniform', 'The first soldier of yours beaten by exactly one rank in each fight comes back on your back row, shown.', 'H2');
-    catalog('cursedExchange', 'cursed_exchange', 'The Cursed Exchange', 'Give up a reserve soldier of equal or higher rank for good to raise a fallen soldier, once in each fight.', 'H2');
+    catalog('cursedExchange', 'cursed_exchange', 'The Pawnbroker’s Ticket', 'Give up a reserve soldier of equal or higher rank for good to raise a fallen soldier, once in each fight.', 'H2');
     catalog('laughingSaint', 'laughing_saint', 'The Laughing Saint', 'Once in the descent, a loss that would take your last sanity takes the soldier you offered instead, and gives 5.', 'H2');
-    catalog('mirrorBattalion', 'mirror_battalion', 'The Mirror Battalion', 'Choose a soldier as you arrange: a copy of it joins the fight.', 'H2');
-    catalog('companyOfOne', 'company_of_one', 'The Company of One', 'Choose a champion as you arrange: it holds an ability from every mover left in reserve, for the fight.', 'H2');
-    catalog('twoDeaths', 'two_deaths', 'The Two Deaths', 'Each soldier of yours comes back after its first death in each fight, where there is room.', 'H2');
+    catalog('mirrorBattalion', 'mirror_battalion', 'The Officers’ Pier Glass', 'Choose a soldier as you arrange: a copy of it joins the fight.', 'H2');
+    catalog('companyOfOne', 'company_of_one', 'The Struck-Through Roll', 'Choose a champion as you arrange: it holds an ability from every mover left in reserve, for the fight.', 'H2');
+    catalog('twoDeaths', 'two_deaths', 'The Twice-Signed Certificate', 'Each soldier of yours comes back after its first death in each fight, where there is room.', 'H2');
     catalog('reliquaryFlesh', 'reliquary_flesh', 'The Reliquary of Flesh', 'Lay a rank relic on one soldier as you arrange: twice as strong for it, nothing for the rest.', 'H2');
     // Batch I1: the faction relics of the Grand Army (its veterans) and the Kennel (its pack).
     catalog('colonelsEpaulettes', 'colonels_epaulettes', 'The Colonel’s Epaulettes', 'A veteran’s abilities come one kill earlier: the 1st, 4th and 7th.', 'I1');
-    catalog('brokenStandard', 'broken_standard', 'The Broken Standard', 'The first veteran down as a won fight ends, each floor, leaves two of its abilities to soldiers that fought, as you choose.', 'I1');
+    catalog('brokenStandard', 'broken_standard', 'The Broken Colour-Staff', 'The first veteran down as a won fight ends, each floor, leaves two of its abilities to soldiers that fought, as you choose.', 'I1');
     catalog('colonelsWill', 'colonels_will', 'The Colonel’s Will', 'Each ability a veteran learns by its kills is learned by another soldier too.', 'I1');
     catalog('breedingCage', 'breeding_cage', 'The Breeding Cage', 'The third dog of yours to fall in a fight brings a Terrier onto your rows for the fight.', 'I1');
-    catalog('endlessLitter', 'endless_litter', 'The Endless Litter', 'Win with three dogs standing, and a Terrier joins the pack.', 'I1');
-    catalog('alphasDeath', 'alphas_death', 'The Alpha’s Death', 'The first time each floor your highest dog is down as a won fight ends, each dog standing learns one of its abilities.', 'I1');
+    catalog('endlessLitter', 'endless_litter', 'The Whelping Basket', 'Win with three dogs standing, and a Terrier joins the pack.', 'I1');
+    catalog('alphasDeath', 'alphas_death', 'The Alpha’s Studded Collar', 'The first time each floor your highest dog is down as a won fight ends, each dog standing learns one of its abilities.', 'I1');
     // Batch I2: the faction relics of the Dig (its finds, its digging and its burrows).
     catalog('surveyorsJournal', 'surveyors_journal', 'The Surveyor’s Journal', 'Each buried find you uncover restores 3 sanity.', 'I2');
-    catalog('buriedHoard', 'buried_hoard', 'The Buried Hoard', 'The first three squares you dig out in each fight pay 8 silver each.', 'I2');
-    catalog('endlessPick', 'endless_pick', 'The Endless Pick', 'Every second square you dig out gives back a use of Pick and shovel.', 'I2');
-    catalog('movingEarth', 'moving_earth', 'The Moving Earth', 'The first two squares you dig out in each fight each let you move a shelf elsewhere, for nothing.', 'I2');
-    catalog('libraryBeneath', 'library_beneath', 'The Library Beneath the Library', 'A second burrow of two more mouths, apart from the first.', 'I2');
-    catalog('archaeologistsFolly', 'archaeologists_folly', 'The Archaeologist’s Folly', 'Twice the buried finds in each fight; each find you keep costs 3 sanity.', 'I2');
+    catalog('buriedHoard', 'buried_hoard', 'The Bricked-Up Tin Trunk', 'The first three squares you dig out in each fight pay 8 silver each.', 'I2');
+    catalog('endlessPick', 'endless_pick', 'The Navvy’s Pick', 'Every second square you dig out gives back a use of Pick and shovel.', 'I2');
+    catalog('movingEarth', 'moving_earth', 'The Pencilled Plan', 'The first two squares you dig out in each fight each let you move a shelf elsewhere, for nothing.', 'I2');
+    catalog('libraryBeneath', 'library_beneath', 'The Undercroft Catalogue', 'A second burrow of two more mouths, apart from the first.', 'I2');
+    catalog('archaeologistsFolly', 'archaeologists_folly', 'The Archaeologist’s Monograph', 'Twice the buried finds in each fight; each find you keep costs 3 sanity.', 'I2');
     // Batch I4: the faction relics of the Order of the Quiet Tide (its sacrifices, floods and risings).
     catalog('saltAltar', 'salt_altar', 'The Salt-Stained Altar', 'The first soldier you give up in each fight halves the next rite you read.', 'I4');
-    catalog('blackEstuary', 'black_estuary', 'The Black Estuary', 'The first horror drowned in your flood in each fight gives back a use of Raise.', 'I4');
+    catalog('blackEstuary', 'black_estuary', 'The Inked Tide Chart', 'The first horror drowned in your flood in each fight gives back a use of Raise.', 'I4');
     catalog('drownedRosary', 'drowned_rosary', 'The Drowned Rosary', 'The second rising of a soldier of yours in each fight gives back a use of Raise.', 'I4');
-    catalog('gospelReturned', 'gospel_returned', 'Gospel of the Returned', 'A soldier rising for the first time in a fight takes a mutation; win a clash and stand, and it keeps it.', 'I4');
-    catalog('fleshOfMany', 'flesh_of_many', 'The Flesh of Many', 'The one the Hymn sings away takes the other’s abilities too, for the fight.', 'I4');
-    catalog('drownedKingdom', 'drowned_kingdom', 'The Drowned Kingdom', 'Each horror drowned in your flood floods the empty squares beside it.', 'I4');
+    catalog('gospelReturned', 'gospel_returned', 'The Seawater Gospel', 'A soldier rising for the first time in a fight takes a mutation; win a clash and stand, and it keeps it.', 'I4');
+    catalog('fleshOfMany', 'flesh_of_many', 'The Many-Named Anatomy Chart', 'The one the Hymn sings away takes the other’s abilities too, for the fight.', 'I4');
+    catalog('drownedKingdom', 'drowned_kingdom', 'The Breakwater Crown', 'Each horror drowned in your flood floods the empty squares beside it.', 'I4');
     // Batch I3: the faction relics of the Burglars' crew.
     catalog('bostonCallingCard', 'boston_calling_card', 'The Boston Calling Card', 'The first backstab or attack in a disguise that wins in each fight gives back a disguise to put on in the fight.', 'I3');
     catalog('crookedPurse', 'crooked_purse', 'The Crooked Purse', 'The first horror destroyed by one you bribed in each fight gives back half the bribe.', 'I3');
-    catalog('crookedContract', 'crooked_contract', 'The Crooked Contract', 'A relic bought takes a quarter off the next recruit; a recruit bought, off the next relic.', 'I3');
-    catalog('blackAuction', 'black_auction', 'The Black Auction', 'A relic sold to the fence offers a relic one rarity lower, never to be sold.', 'I3');
-    catalog('stolenInheritance', 'stolen_inheritance', 'The Stolen Inheritance', 'The first assassination of a shown horror in each fight lets the assassin learn one of its abilities.', 'I3');
-    catalog('priceOfLoyalty', 'price_of_loyalty', 'The Price of Loyalty', 'A horror you bribed that stands as a fight is won may join you for good, for silver.', 'I3');
+    catalog('crookedContract', 'crooked_contract', 'The Two-Handed Bill of Sale', 'A relic bought takes a quarter off the next recruit; a recruit bought, off the next relic.', 'I3');
+    catalog('blackAuction', 'black_auction', 'The Unpriced Auction Catalogue', 'A relic sold to the fence offers a relic one rarity lower, never to be sold.', 'I3');
+    catalog('stolenInheritance', 'stolen_inheritance', 'The Stolen Signet', 'The first assassination of a shown horror in each fight lets the assassin learn one of its abilities.', 'I3');
+    catalog('priceOfLoyalty', 'price_of_loyalty', 'The Turncoats’ Ledger', 'A horror you bribed that stands as a fight is won may join you for good, for silver.', 'I3');
     // Batch I5: the Alienist's Asylum (party asylum).
     catalog('unfinishedCasebook', 'unfinished_casebook', 'The Unfinished Casebook', 'The first horror you restrain in each fight shows the two hidden horrors that move nearest it.', 'I5');
     catalog('admissionLedger', 'admission_ledger', 'The Admission Ledger', 'A horror admitted for good gives back the sanity it cost, and 2 more.', 'I5');
     catalog('leatherRestraints', 'leather_restraints', 'The Leather Restraints', 'One more Restraint in each fight.', 'I5');
-    catalog('lucidInterval', 'lucid_interval', 'The Lucid Interval', 'Under half your sanity, one more Seize in each fight.', 'I5');
-    catalog('doctorsThesis', 'doctors_thesis', 'The Doctor’s Thesis', 'Every two horrors you identify take 2 sanity off your next Seize, Committal or Delusion.', 'I5');
-    catalog('reversalDiagnosis', 'reversal_diagnosis', 'The Reversal of Diagnosis', 'A former horror of yours restores 3 sanity at its first kill in each fight, and learns at every third kill.', 'I5');
-    catalog('collectiveDelusion', 'collective_delusion', 'The Collective Delusion', 'Under half your sanity, the first time in each fight, pay 6 sanity to restrain every shown horror with two of your soldiers beside it.', 'I5');
-    // The evolutions, part E1: branches of the Mercy Ledger, Tripwire, Conscription and the Engineer's Kit, offered only as a
+    catalog('lucidInterval', 'lucid_interval', 'The Day-Room Clock', 'Under half your sanity, one more Seize in each fight.', 'I5');
+    catalog('doctorsThesis', 'doctors_thesis', 'The Doctor’s Thesis', 'Every two horrors you identify take 2 sanity off your next Seize, Committal or Night Nurse’s Report.', 'I5');
+    catalog('reversalDiagnosis', 'reversal_diagnosis', 'The Clawed Case File', 'A former horror of yours restores 3 sanity at its first kill in each fight, and learns at every third kill.', 'I5');
+    catalog('collectiveDelusion', 'collective_delusion', 'The Night Nurse’s Report', 'Under half your sanity, the first time in each fight, pay 6 sanity to restrain every shown horror with two of your soldiers beside it.', 'I5');
+    // The evolutions, part E1: branches of the Mercy Ledger, the Gamekeeper’s Tripwire, the Draft Wheel and the Engineer's Kit, offered only as a
     // master's evolution card while the base is held (js/run.js evolutionCard, Content.EVOLUTIONS).
     catalog('bookOfPardons', 'book_of_pardons', 'The Book of Pardons', 'Each soldier’s first draw-back in a fight restores a sanity; two fights of them teach it an ability.', 'E1');
     catalog('bookOfCowards', 'book_of_cowards', 'The Book of Cowards', 'Each soldier’s first draw-back in a fight makes it fight two ranks higher for the rest of the fight.', 'E1');
     catalog('listeningWire', 'listening_wire', 'The Listening Wire', 'A trap that destroys its attacker shows the two hidden horrors nearest.', 'E1');
     catalog('wiremansPurse', 'wiremans_purse', 'The Wireman’s Purse', 'A trap that destroys its attacker pays 8 silver.', 'E1');
-    catalog('peoplesMuster', 'peoples_muster', 'The People’s Muster', 'Each conscript stands up with the next lowest of your fallen 1s and 2s.', 'E1');
-    catalog('chosenMuster', 'chosen_muster', 'The Chosen Muster', 'Each conscript stands up with one more ability for the fight and a free step.', 'E1');
-    catalog('wanderingBastion', 'wandering_bastion', 'The Wandering Bastion', 'The Engineer’s Kit has as many uses again, free, that leave the turn’s move.', 'E1');
-    catalog('ironBastion', 'iron_bastion', 'The Iron Bastion', 'A soldier attacked beside a barricade your Kit raised fights two ranks higher.', 'E1');
+    catalog('peoplesMuster', 'peoples_muster', 'The Spare Slips', 'Each conscript stands up with the next lowest of your fallen 1s and 2s.', 'E1');
+    catalog('chosenMuster', 'chosen_muster', 'The Picked Slips', 'Each conscript stands up with one more ability for the fight and a free step.', 'E1');
+    catalog('wanderingBastion', 'wandering_bastion', 'The Engineer’s Wheeled Gabion', 'The Engineer’s Kit has as many uses again, free, that leave the turn’s move.', 'E1');
+    catalog('ironBastion', 'iron_bastion', 'The Engineer’s Iron Mantlet', 'A soldier attacked beside a barricade your Kit raised fights two ranks higher.', 'E1');
     // Batch I6: the faction relics of the Machinist's Works (its gears, its restorations and its steam).
     catalog('interchangeableGear', 'interchangeable_gear', 'The Interchangeable Gear', 'A fitting bought at the Workshop makes the next one there cost half its parts.', 'I6');
     catalog('salvagersPatent', 'salvagers_patent', 'The Salvager’s Patent', 'A machine the Overhaul restores starts with a steam; its first kill in a fight gives two parts.', 'I6');
     catalog('couplingPin', 'coupling_pin', 'The Coupling Pin', 'When the train’s lead engine wins an attack, each engine behind it takes a steam.', 'I6');
-    catalog('factoryBelow', 'factory_below', 'The Factory Below', 'After a won fight, build a machine from one of three patterns, for parts.', 'I6');
-    catalog('patentImmortality', 'patent_immortality', 'The Patent of Immortality', 'A machine the Overhaul restores takes a fitting it lacks, for the fight.', 'I6');
-    catalog('perpetualEngine', 'perpetual_engine', 'The Perpetual Engine', 'An engine that wins an attack spends one steam, not all of it.', 'I6');
+    catalog('factoryBelow', 'factory_below', 'The Foundry Plan', 'After a won fight, build a machine from one of three patterns, for parts.', 'I6');
+    catalog('patentImmortality', 'patent_immortality', 'The Patent Drawing of a Man', 'A machine the Overhaul restores takes a fitting it lacks, for the fight.', 'I6');
+    catalog('perpetualEngine', 'perpetual_engine', 'The Model Engine Under Glass', 'An engine that wins an attack spends one steam, not all of it.', 'I6');
     // The evolutions, part E2: branches of the Funeral Bell, the Broken Spring (the Works'), the Duelist's Purse and Twin
     // Graves, offered as part E1's are.
-    catalog('tollReturning', 'toll_of_returning', 'The Toll of Returning', 'The first paid raising in each fight costs half.', 'E2');
-    catalog('marchOfDead', 'march_of_dead', 'The March of the Dead', 'A returning piece gives every soldier beside it a kept step and a rank for its next attack.', 'E2');
-    catalog('dividedCurrent', 'divided_current', 'The Divided Current', 'Each steam the Broken Spring passes sends one more to an engine within its reach.', 'E2');
-    catalog('centralFurnace', 'central_furnace', 'The Central Furnace', 'The steam engines near your chosen furnace build past full goes into it.', 'E2');
-    catalog('gildedDuel', 'gilded_duel', 'The Gilded Duel', 'The Duelist’s Purse pays its bounty twice.', 'E2');
-    catalog('mastersDuel', 'masters_duel', 'The Master’s Duel', 'A soldier’s every third victory over a higher rank, the Purse paying, teaches it an ability.', 'E2');
-    catalog('silentGraves', 'silent_graves', 'The Silent Graves', 'A tie in which your soldier and a horror both fall restores 4 sanity.', 'E2');
-    catalog('openGraves', 'open_graves', 'The Open Graves', 'The first soldier of yours to fall in such a tie in each fight comes back.', 'E2');
+    catalog('tollReturning', 'toll_of_returning', 'The Bell Tower’s Fee Box', 'The first paid raising in each fight costs half.', 'E2');
+    catalog('marchOfDead', 'march_of_dead', 'The Funeral Bell’s Rope', 'A returning piece gives every soldier beside it a kept step and a rank for its next attack.', 'E2');
+    catalog('dividedCurrent', 'divided_current', 'The Spring-Loaded Valve', 'Each steam the Broken Spring passes sends one more to an engine within its reach.', 'E2');
+    catalog('centralFurnace', 'central_furnace', 'The Spring-Latched Firebox', 'The steam engines near your chosen furnace build past full goes into it.', 'E2');
+    catalog('gildedDuel', 'gilded_duel', 'Crane’s Gold-Stitched Purse', 'The Duelist’s Purse pays its bounty twice.', 'E2');
+    catalog('mastersDuel', 'masters_duel', 'Crane’s Blank Coin', 'A soldier’s every third victory over a higher rank, the Purse paying, teaches it an ability.', 'E2');
+    catalog('silentGraves', 'silent_graves', 'The Bench by Twin Graves', 'A tie in which your soldier and a horror both fall restores 4 sanity.', 'E2');
+    catalog('openGraves', 'open_graves', 'The Spade at Twin Graves', 'The first soldier of yours to fall in such a tie in each fight comes back.', 'E2');
     // Batch I7: the faction relics of the Wrenhaven Watch (its traps, its wire and its salvage).
-    catalog('invisibleLabyrinth', 'invisible_labyrinth', 'Invisible Labyrinth', 'Two more traps in each fight, set beside a soldier without a move, a salvage each.', 'I7');
+    catalog('invisibleLabyrinth', 'invisible_labyrinth', 'The Watch-House Map', 'Two more traps in each fight, set beside a soldier without a move, a salvage each.', 'I7');
     catalog('salvagersHook', 'salvagers_hook', 'The Salvager’s Hook', 'Every second horror your traps or wire destroy puts a salvage in the bag at once.', 'I7');
-    catalog('watchNeverEnds', 'watch_never_ends', 'The Watch That Never Ends', 'When a trap holding the wire or a segment falls, the other draws that stretch to the nearest trap it can reach.', 'I7');
+    catalog('watchNeverEnds', 'watch_never_ends', 'The Watch-House Roster', 'When a trap holding the wire or a segment falls, the other draws that stretch to the nearest trap it can reach.', 'I7');
     catalog('guillotine', 'wrenhaven_guillotine', 'The Wrenhaven Guillotine', 'The first time in each fight, a stretch of the wire sweeps a square aside and cuts down the horrors it crossed.', 'I7');
-    catalog('bellWithoutEnd', 'bell_without_end', 'The Bell Without End', 'A trap that destroys a horror sets a Bell Snare near it, for the fight.', 'I7');
+    catalog('bellWithoutEnd', 'bell_without_end', 'The Fever Ward Bell', 'A trap that destroys a horror sets a Bell Snare near it, for the fight.', 'I7');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -241,7 +241,7 @@
     defineGrant('greatLocomotive', { type: 'act', origin: 'relic', what: 'the lead engine' });
     defineGrant('poachersGlove', { type: 'step', origin: 'relic', what: 'the chosen trap, where traps walk freely', banked: true });
     defineGrant('deadMansWire', { type: 'step', origin: 'relic', what: 'the trap, where traps walk freely', banked: true });
-    defineGrant('chosenMuster', { type: 'step', origin: 'relic', what: 'the soldier Conscription stood up', banked: true });
+    defineGrant('chosenMuster', { type: 'step', origin: 'relic', what: 'the soldier the Draft Wheel stood up', banked: true });
 
     /* ---------- The clash, from one side ----------
      * A clash your soldier fought with a horror, attacking or attacked: { me, foe, attacking, kind, mine, theirs (the
@@ -310,7 +310,7 @@
         return { ids: [c.foe.id], data: { lower: 2 } };
       } },
     });
-    // The Great Leveller: a stage of decide, after the plain comparison and every growth, before the strikes, Ironclad,
+    // The Wrenhaven Spirit Level: a stage of decide, after the plain comparison and every growth, before the strikes, Ironclad,
     // the tie claims and the revenges. Two movers whose ranks differ by exactly two (two or three with two copies, and
     // so on) tie; a strike that has already won is left alone.
     defineRule({
@@ -366,7 +366,7 @@
         if (was < most) p.combatMark = Object.assign({}, p.combatMark, { rebirth: was + 1 });
       },
     });
-    // The Children's Crusade and the Coward's Medal write what a soldier did in the fight (memo, by piece); the run
+    // The Orphanage Banner and the Coward's Medal write what a soldier did in the fight (memo, by piece); the run
     // teaches the ability after the fight (js/run.js catalogAfterFight).
     defineRule({
       id: 'childrensCrusade', seen: 'owner',
@@ -431,7 +431,7 @@
 
     /* ---------- Batch D: identification ----------
      * Identified (the catalog's terms): a horror physically shown by a fight, a rule or an act (never one known as the
-     * fight began, seen 'start'), or one its side's pencil facts have narrowed to a single kind (the Red Catalogue's
+     * fight began, seen 'start'), or one its side's pencil facts have narrowed to a single kind (the Curator’s Red Catalogue’s
      * test). A rule that pays for identifications keeps the pieces it has counted in its own memo (by id), so a horror
      * hidden again and shown again, or seen and then deduced, is counted once a fight. */
     const { TYPES, opponent, byId } = Engine;
@@ -453,7 +453,7 @@
     // When identifications are read: after every move (either side's), after every action, and as each turn ends.
     const IDENT_EVENTS = ['afterMove', 'acted', 'turnEnd'];
     const onIdent = fn => IDENT_EVENTS.reduce((o, e) => Object.assign(o, { [e]: (s, ctx, side, fx) => s.phase === 'battle' ? fn(s, side, fx) : undefined }), {});
-    // A count of identifications, paid on every third (the All-Seeing Coin, the Notes).
+    // A count of identifications, paid on every third (the Eye-Struck Penny, the Dissection Notebook).
     function everyThird(s, side, fx, key, pay) {
       const fresh = freshIds(s, side, key);
       if (!fresh.length) return;
@@ -529,7 +529,7 @@
         return { ids: fresh, data: { silver: 5 * k * fresh.length, toll: k * fresh.length } };
       }),
     });
-    // The Witness: the soldier whose attack showed a hidden horror (it stands, or rises again) fights two ranks higher a
+    // The Unsigned Statement: the soldier whose attack showed a hidden horror (it stands, or rises again) fights two ranks higher a
     // copy against that horror for the rest of the fight (combatMark.witness: { horror id: 1 }, read by its growth).
     defineRule({
       id: 'theWitness', seen: 'owner',
@@ -546,7 +546,7 @@
         return { ids: [p.id, foe.id], data: { kind: 'witness' } };
       } },
     });
-    // The Empty Catalogue: each horror identified fights one rank lower a copy for the rest of the fight, once a horror
+    // The Blank Accession Book: each horror identified fights one rank lower a copy for the rest of the fight, once a horror
     // (combatMark.emptyCatalogue, on the horror; a horror hidden and shown again is not lowered again).
     defineRule({
       id: 'emptyCatalogue', seen: 'all', mark: { key: 'emptyCatalogue', when: 'any' },
@@ -559,7 +559,7 @@
         return { ids: fresh, data: { lower: k } };
       }),
     });
-    // The Book That Reads Back: the first three of yours (a copy) the horrors newly identify in a fight each show one of
+    // The Self-Annotating Octavo: the first three of yours (a copy) the horrors newly identify in a fight each show one of
     // their hidden movers, chosen by the rules' dice. Counted by your piece: one hidden and found out again counts once.
     defineRule({
       id: 'bookReadsBack', seen: 'all',
@@ -578,7 +578,7 @@
         if (shown.length) return { ids: shown, data: { n: shown.length } };
       }),
     });
-    // The Forbidden Index: the horrors see three of your movers (a copy) as the fight starts; the run shows you three of
+    // The Library’s Shelf-List: the horrors see three of your movers (a copy) as the fight starts; the run shows you three of
     // theirs before you arrange (js/run.js lockLineup).
     defineRule({
       id: 'forbiddenIndex', seen: 'all',
@@ -602,7 +602,7 @@
       const seen = v.pieces.filter(q => q.owner === o && q.type && (q.revealed || !q.alive) && isMover(q)).length;
       return Math.min(total - seen, v.pieces.filter(q => q.owner === o && q.alive && !q.revealed).length);
     }
-    // The Omniscient Eye (key D): 10 sanity a use (the run's price, js/run.js useAction), and every hidden horror mover is
+    // The Many-Pupilled Glass Eye (key D): 10 sanity a use (the run's price, js/run.js useAction), and every hidden horror mover is
     // shown, free of its sighting price. No count: it has nothing left to show once used, until a horror is hidden again.
     Engine.defineAction({
       id: 'omniscientEye', key: 'D', kind: 'free', held: m => !!m.omniscientEye,
@@ -616,7 +616,7 @@
       },
     });
     defineRule({ id: 'omniscientEye', seen: 'all' });
-    // The Forgotten Face (key A): one of your shown soldiers is hidden again, and the horrors forget every pencil fact
+    // The Painted-Over Portrait (key A): one of your shown soldiers is hidden again, and the horrors forget every pencil fact
     // they hold of it. Once in each fight a copy (the memo's count, public). What the army is made of, and how a piece
     // has moved, stay as they were.
     Engine.defineAction({
@@ -664,7 +664,7 @@
     Engine.PRIVATE_MEMO.push('lensKnown', 'anatomistsLens', 'allSeeingCoin', 'notesDissection', 'priceOfKnowledge', 'abandonedFace');
     const nOf = (mods, id) => copies(mods, id);
     const rankOfType = t => (t && INFO[t] && INFO[t].mover ? INFO[t].rank : 0);
-    // The Last Recruit: a reserve called up (after a loss: js/rules.js reservePayoff) fights two ranks higher a copy in
+    // The Boy’s Enlistment Card: a reserve called up (after a loss: js/rules.js reservePayoff) fights two ranks higher a copy in
     // its first attack, which spends it.
     defineRule({
       id: 'lastRecruit', seen: 'owner', mark: { key: 'lastRecruit', when: 'attack' },
@@ -681,7 +681,7 @@
         },
       },
     });
-    // The Abandoned Face: the soldiers of yours that wore a disguise (memo.abandonedFace.faces, kept from the horrors'
+    // The Papier-Mache Mask: the soldiers of yours that wore a disguise (memo.abandonedFace.faces, kept from the horrors'
     // view), and, as each one's comes off (shown, or broken), its next attack two ranks higher a copy, once a soldier.
     function faceCheck(s, side, fx) {
       const old = memoOf(s, side).abandonedFace || { faces: [], done: [] };
@@ -702,7 +702,7 @@
         },
       }),
     });
-    // The Inverted Crown: printed ranks 1 to 3 fight two higher a copy, 5 to 7 two lower; a 4 as it is.
+    // The Mummer’s Crown: printed ranks 1 to 3 fight two higher a copy, 5 to 7 two lower; a 4 as it is.
     defineRule({
       id: 'invertedCrown', seen: 'all',
       growth(s, p, foe, offense, mods, type) {
@@ -710,7 +710,7 @@
         return !r ? 0 : r <= 3 ? 2 * k : r >= 5 ? -2 * k : 0;
       },
     });
-    // The Pendulum: on the odd rounds (s.turnCount, which extra actions never turn) your attacks fight two ranks higher a
+    // The Stairwell Pendulum: on the odd rounds (s.turnCount, which extra actions never turn) your attacks fight two ranks higher a
     // copy; on the even ones one rank lower. Its swing is said as each of your turns begins.
     const swingUp = turn => (turn || 1) % 2 === 1;
     defineRule({
@@ -722,7 +722,7 @@
         turnEnd(s, ctx, side) { if (side === 'player' && ctx.side !== side && s.phase === 'battle') return { ids: [], data: { kind: 'swing', up: swingUp(s.turnCount + 1), n: 2 * n(s, side, 'pendulum') } }; },
       },
     });
-    // The Broken Hierarchy: one rank higher for each friendly mover of a lower printed rank beside it (a piled dog is not
+    // The Redrawn Order of Battle: one rank higher for each friendly mover of a lower printed rank beside it (a piled dog is not
     // beside anything: it stands on no square), at most two a copy.
     defineRule({
       id: 'brokenHierarchy', seen: 'all',
@@ -738,7 +738,7 @@
         return Math.min(lower, 2 * nOf(mods, 'brokenHierarchy'));
       },
     });
-    // The Empty Barracks: the places left empty as the fight starts (the run counts them: js/run.js catalogStart, into
+    // The Dormitory Key: the places left empty as the fight starts (the run counts them: js/run.js catalogStart, into
     // memo.emptyBarracks), one rank a copy for every two, at most three a copy. A loss never adds to it.
     defineRule({
       id: 'emptyBarracks', seen: 'all',
@@ -747,7 +747,7 @@
         return rankOfType(type || p.type) && slots ? nOf(mods, 'emptyBarracks') * Math.min(3, Math.floor(slots / 2)) : 0;
       },
     });
-    // The Blind General: an attack on a horror its side has not identified (not shown, or shown with a false face, and
+    // The General’s Dark Spectacles: an attack on a horror its side has not identified (not shown, or shown with a false face, and
     // not narrowed to one kind by its facts) fights two ranks higher a copy.
     const knownTo = (s, side, q) => (q.revealed && !q.mask) || identified(s, side, q);
     defineRule({
@@ -763,7 +763,7 @@
         if (ids.length) return { ids, data: { kind: 'glass', n: ids.length } };
       } },
     });
-    // The Bloodied Crown: two ranks higher a copy, and each piece of yours that falls (never the Volume) tolls 2 sanity a
+    // The Spiked Iron Crown: two ranks higher a copy, and each piece of yours that falls (never the Volume) tolls 2 sanity a
     // copy more (the run pays: js/run.js catalogPay).
     defineRule({
       id: 'bloodiedCrown', seen: 'owner',
@@ -774,7 +774,7 @@
         return { ids: [p.id], data: { toll: 2 * n(s, side, 'bloodiedCrown') } };
       } },
     });
-    // The Crown of Delirium: one rank a copy for every fifth of the most sanity that is gone (s.sanity: the player's purse,
+    // The Asylum Circlet: one rank a copy for every fifth of the most sanity that is gone (s.sanity: the player's purse,
     // which the horrors' view never holds, so their search counts none of it).
     defineRule({
       id: 'crownOfDelirium', seen: 'all',
@@ -784,7 +784,7 @@
         return nOf(mods, 'crownOfDelirium') * Math.floor(Math.max(0, sn.max - sn.n) * 5 / sn.max);
       },
     });
-    // The Last Man Standing: each distinct mover of yours that has fallen in this fight (memo.lastManStanding, by piece:
+    // The Scratched Photograph: each distinct mover of yours that has fallen in this fight (memo.lastManStanding, by piece:
     // one raised and fallen again counts once) makes the rest fight one rank higher a copy.
     defineRule({
       id: 'lastManStanding', seen: 'all',
@@ -801,7 +801,7 @@
         return { ids: [p.id], data: { kind: 'fell', n: fell.length + 1 } };
       } },
     });
-    // The Second Law: a stage after the tie claims. A clash of two movers that no strike decided: at equal ranks the
+    // The Underlined Primer: a stage after the tie claims. A clash of two movers that no strike decided: at equal ranks the
     // holder's soldier wins; a win by rank over a lower horror destroys both (clashKind: 'law', no tie).
     defineRule({
       id: 'secondLaw', seen: 'all',
@@ -814,7 +814,7 @@
         return r === mine && my > their ? 'both' : r;
       } },
     });
-    // The False King (key T, as you arrange): crown a rank 1 of yours, one a copy. As the fight starts each crowned soldier
+    // The Paste Crown (key T, as you arrange): crown a rank 1 of yours, one a copy. As the fight starts each crowned soldier
     // is shown and fights as a 7 (its printed rank's work is kept: a 1 still strikes, a martyr still takes its killer).
     // memo.falseKing: { ids } (public: a crowned soldier is shown).
     const kings = (v, side) => (v.memo && v.memo[side] && v.memo[side].falseKing && v.memo[side].falseKing.ids) || [];
@@ -842,9 +842,9 @@
         if (ids.length) return { ids, data: { kind: 'crowned', n: ids.length } };
       } },
     });
-    // The Pact of Equals: a stage after the Second Law. The first of yours a copy in each fight that would fall in a tie of
-    // two movers at equal ranks (or one the Great Leveller made) stands, and the horror alone falls. A revenge (a martyr, a
-    // Grudge) comes after and is its own, the Second Law's "both" is no tie, and a strike is left alone.
+    // The Foolscap Pact: a stage after the Underlined Primer. The first of yours a copy in each fight that would fall in a tie of
+    // two movers at equal ranks (or one the Wrenhaven Spirit Level made) stands, and the horror alone falls. A revenge (a martyr, a
+    // Grudge) comes after and is its own, the Underlined Primer’s "both" is no tie, and a strike is left alone.
     defineRule({
       id: 'pactOfEquals', seen: 'all',
       flag: { name: 'pact', of: (s, p) => isMover(p) && (memoOf(s, p.owner).pactOfEquals || 0) < n(s, p.owner, 'pactOfEquals') },
@@ -866,7 +866,7 @@
         return { ids: [q.id], data: { kind: 'pact' } };
       } },
     });
-    // The Last Among Men: a stage after the First Stitch. The first rank 1 of yours a copy in each fight that a clash would
+    // The Private’s Pay Book: a stage after the First Stitch. The first rank 1 of yours a copy in each fight that a clash would
     // destroy stands: where it alone would fall nothing falls and nobody moves ('held'); where both would, the other alone.
     defineRule({
       id: 'lastAmongMen', seen: 'all',
@@ -894,7 +894,7 @@
         return { ids: [q.id], data: { kind: 'stood', held: ctx.result === 'held' } };
       } },
     });
-    // The Immortal Coward: each mover's own draw-back a copy (a withdraw rule: the withdraw rescue spends it and reports
+    // The Deserter’s Discharge Paper: each mover's own draw-back a copy (a withdraw rule: the withdraw rescue spends it and reports
     // it here), and each draw-back of yours, whatever gave it, one rank lower for the rest of the fight (combatMark.coward).
     defineRule({
       id: 'immortalCoward', seen: 'all', mark: { key: 'coward', when: 'any' },
@@ -905,7 +905,7 @@
         fx.combatMark(p.id, { coward: ((p.combatMark && p.combatMark.coward) || 0) - 1 });
       } },
     });
-    // The Order of No Retreat: nothing of its side draws back (js/engine.js: the rescues are never asked, and no piece is
+    // The Nailed General Order: nothing of its side draws back (js/engine.js: the rescues are never asked, and no piece is
     // given a draw-back; Steel is not offered). A horror that beats your attack by rank (no strike, trap or revenge) fights
     // lower by your soldier's printed rank, a copy, for the rest of the fight (combatMark.noRetreat, on the horror).
     defineRule({
@@ -946,7 +946,7 @@
      * Most keep their action in the bank (memo.bank, drawn with J: js/revisions.js drawBanked): a free step is taken at
      * once, a look (recon) compares the soldier with a hidden horror beside it, a kept attack or move is armed as the turn's
      * extra move, locked to its soldier. A kept action with `until` lapses as that turn of yours ends (its rule clears it).
-     * One that arms at once (the Locksmith's Hand, the Other Voice, the Great Locomotive) asks the grant system first. */
+     * One that arms at once (the Locksmith's Hand, the Night-Ward Speaking Tube, the Locomotive Builder’s Plate) asks the grant system first. */
     const untilOf = (s, side) => (s.turn === side ? s.turnCount : s.turnCount + 1);
     // The turn a kept action lapses after: your next (s.turnCount counts rounds, and a round ends with the horrors' turn).
     // A turn of yours is mostly one move, so what is kept on it waits for the next.
@@ -978,7 +978,7 @@
       return 'kept';
     }
 
-    // The Thirteenth Hour: the first draw-back a copy in each fight keeps a look for that soldier, until your next turn ends.
+    // The Thirteen-Hour Watch: the first draw-back a copy in each fight keeps a look for that soldier, until your next turn ends.
     defineRule({
       id: 'thirteenthHour', seen: 'owner',
       on: {
@@ -1059,7 +1059,7 @@
         return { ids: [trap.id], data: { kind: trapSteps(s, side, fx, trap, 2, 'deadMansWire'), n: 2 } };
       } },
     });
-    // The Unbroken Line (the Grand Army): the first draw-back by Steel a copy in each fight keeps a free step for one
+    // The Drill Sergeant’s Pace Stick (the Grand Army): the first draw-back by Steel a copy in each fight keeps a free step for one
     // soldier beside the one drawn back (a choice: drawing one drops the others).
     defineRule({
       id: 'unbrokenLine', seen: 'owner',
@@ -1076,7 +1076,7 @@
         return { ids: near.map(q => q.id), data: { kind: 'step' } };
       } },
     });
-    // The Nesting Instinct (the Kennel): a dog that comes out from under a fallen dog keeps an attack on a horror you
+    // The Kennel’s Nesting Box (the Kennel): a dog that comes out from under a fallen dog keeps an attack on a horror you
     // know (shown, or narrowed to one kind), one a copy, until your next turn ends.
     defineRule({
       id: 'nestingInstinct', seen: 'owner',
@@ -1094,7 +1094,7 @@
         turnEnd(s, ctx, side, fx) { lapse(s, ctx, side, fx, 'nestingInstinct'); },
       }),
     });
-    // The False Retreat: every draw-back of yours makes that soldier fight two ranks higher a copy in its next attack
+    // The Flat-Noted Bugle: every draw-back of yours makes that soldier fight two ranks higher a copy in its next attack
     // (combatMark.falseRetreat, spent by it), and keeps its Battle Rhythm (js/rules.js combatGrowth). The first a copy in
     // each fight also keeps an attack on a horror you know, which cannot itself give another.
     defineRule({
@@ -1129,7 +1129,7 @@
         return { ids: [p.id], data: { kind: 'move' } };
       } },
     });
-    // The Common Man: each rank 1 fielded keeps a free step for itself (one a copy) as the fight starts.
+    // The Unranked Ration Card: each rank 1 fielded keeps a free step for itself (one a copy) as the fight starts.
     defineRule({
       id: 'commonMan', seen: 'owner',
       on: { fightStart(s, ctx, side, fx) {
@@ -1139,7 +1139,7 @@
         if (ones.length) return { ids: ones.map(q => q.id), data: { kind: 'step', n: ones.length } };
       } },
     });
-    // The Black Communion: each rite read in battle keeps, for one mutated soldier of yours (a choice among them), a free
+    // The Black Glass Chalice: each rite read in battle keeps, for one mutated soldier of yours (a choice among them), a free
     // step or a look; the first a copy in each fight may be an attack on a horror you know instead.
     const mutated = q => !!(q.quirks && Engine.MUTATION_IDS && q.quirks.some(x => Engine.MUTATION_IDS.indexOf(x) >= 0));
     defineRule({
@@ -1180,7 +1180,7 @@
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'gnawedWhistle'),
       },
     });
-    // The Funeral Procession: when a soldier of yours falls, one soldier beside its square (a choice) may step into it,
+    // The Mourning Band: when a soldier of yours falls, one soldier beside its square (a choice) may step into it,
     // free, once a round a copy, until your next turn ends.
     defineRule({
       id: 'funeralProcession', seen: 'owner', each: 'piece',
@@ -1200,7 +1200,7 @@
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'funeralProcession'),
       },
     });
-    // The Other Voice (key M): once in each fight a copy, pay 6 sanity (the run's price, js/run.js useAction) for one more
+    // The Night-Ward Speaking Tube (key M): once in each fight a copy, pay 6 sanity (the run's price, js/run.js useAction) for one more
     // move or attack by any soldier, armed at once (before your turn's first move, after it).
     Engine.defineAction({
       id: 'otherVoice', key: 'M', kind: 'free', held: m => !!m.otherVoice,
@@ -1214,7 +1214,7 @@
       },
     });
     defineRule({ id: 'otherVoice', seen: 'all' });
-    // The General's Last Order (the Grand Army): when your highest-ranked mover falls (no other of yours standing outranks
+    // The General’s Sealed Envelope (the Grand Army): when your highest-ranked mover falls (no other of yours standing outranks
     // it), once in each fight a copy, every other mover of yours keeps a free step and fights two ranks higher in its next
     // clash (combatMark.lastOrder, spent by that clash, attacking or attacked).
     defineRule({
@@ -1252,7 +1252,7 @@
         return { ids: [p.id], data: { kind: 'act' } };
       } },
     });
-    // The Living Perimeter (the Watch): a horror the wire destroys keeps a free step for each trap holding the wire (its
+    // The Watch’s Pole Lantern (the Watch): a horror the wire destroys keeps a free step for each trap holding the wire (its
     // anchors), once a round a copy, until your next turn ends. With segments (the Spare Spool, memo.wireSegs), the
     // traps holding the link that ran across the square where it fell; if none did, every link's.
     const perimeterAnchors = (s, side, ctx) => {
@@ -1282,7 +1282,7 @@
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'livingPerimeter'),
       },
     });
-    // The Moving Fortress (the Watch): once a turn a copy, when a soldier of yours takes an ordinary step, one trap beside
+    // The Siege Wheel (the Watch): once a turn a copy, when a soldier of yours takes an ordinary step, one trap beside
     // the square it left (a choice) may step too, free, until your next turn ends. A trap's step never moves another.
     defineRule({
       id: 'movingFortress', seen: 'owner',
@@ -1302,7 +1302,7 @@
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'movingFortress'),
       },
     });
-    // The Great Locomotive (the Works, key R): once a turn a copy, while a train is coupled, its lead engine takes three
+    // The Locomotive Builder’s Plate (the Works, key R): once a turn a copy, while a train is coupled, its lead engine takes three
     // steam from the engines behind it (the last car first) for one more move or attack of its own.
     const trainOf = (v, side) => { const t = v.memo && v.memo[side] && v.memo[side].train; return t && t.ids && t.ids.length > 1 ? t.ids : null; };
     const trailingSteam = (v, ids) => ids.slice(1).reduce((t, id) => { const q = byId(v, id); return t + (q && q.alive ? q.steam || 0 : 0); }, 0);
@@ -1335,7 +1335,7 @@
     defineRule({ id: 'greatLocomotive', seen: 'all' });
 
     /* ---------- Batch G: the one rule a fight keeps for the run ----------
-     * The Unfinished Duel counts the fight's ties (equal ranks, won or not, and the Great Leveller's), and the soldiers of
+     * The Duelling Pistol Case counts the fight's ties (equal ranks, won or not, and the Wrenhaven Spirit Level’s), and the soldiers of
      * yours in them; the run reads the count as a won fight ends (js/run.js catalogDevelop). */
     defineRule({
       id: 'unfinishedDuel', seen: 'owner',
@@ -1381,7 +1381,7 @@
       fx.memo(side, owedKey, owed - given.length || null);
       return { ids: [], data: { kind: 'given', given, owed: owed - given.length } };
     }
-    // Blood Tithe: every third different mover of yours to fall in a fight gives back a charge a copy.
+    // The Garrison Collection Plate: every third different mover of yours to fall in a fight gives back a charge a copy.
     defineRule({
       id: 'bloodTithe', seen: 'owner',
       on: {
@@ -1398,7 +1398,7 @@
         acted: (s, ctx, side, fx) => owedCharges(s, ctx, side, fx, 'titheOwed'),
       },
     });
-    // The Lantern of Inquiry: the first rank 7 horror (the highest printed rank: never the highest the horrors field,
+    // The Coroner’s Lantern: the first rank 7 horror (the highest printed rank: never the highest the horrors field,
     // which would tell you what they hold) you identify in each fight, a copy each, gives back a charge.
     function lanternLook(s, side, fx) {
       const k = n(s, side, 'lanternInquiry'), was = (memoOf(s, side).lanternInquiry || { ids: [] }).ids;
@@ -1419,17 +1419,17 @@
     });
 
     /* ---------- Batch H: the silence and the closed door ----------
-     * The Contract of Silence holds the Asylum's unreadable movement (its mods; js/engine.js viewFor and gateFacts) and
-     * shuts every look you could choose to take: the Prodding Rod, a survey, the Scout Report, the Last Dispatch, the
-     * Jemmy, the Omniscient Eye, the Eyes turned on the horrors and every kept look (js/revisions.js drawable, js/grants.js
-     * reconInGrant). What shows of itself (a fight, a rule) still shows. The Door That Closes shuts every fresh piece
+     * The Inkless Contract holds the Asylum's unreadable movement (its mods; js/engine.js viewFor and gateFacts) and
+     * shuts every look you could choose to take: the Prodding Rod, a survey, the Runner’s Field Notes, the Missing Courier’s Dispatch, the
+     * Jemmy, the Many-Pupilled Glass Eye, the Eyes turned on the horrors and every kept look (js/revisions.js drawable, js/grants.js
+     * reconInGrant). What shows of itself (a fight, a rule) still shows. The Barracks Door shuts every fresh piece
      * (js/engine.js enter, js/rules.js kennelOut); its abilities are the run's (js/run.js lendAbilities). */
     const LOOKS = ['prod', 'survey', 'scout', 'dispatch', 'jemmy', 'omniscientEye', 'eyes'];
     Engine.reconBarred = (v, side) => !!(v.mods && v.mods[side] && v.mods[side].contractOfSilence);
     Engine.barAction((v, side, id) => LOOKS.indexOf(id) >= 0 && Engine.reconBarred(v, side));
     Engine.CONTRACT_LOOKS = LOOKS;
 
-    /* ---------- Batch H: the Parliament of Fools ----------
+    /* ---------- Batch H: the Speaker’s Gavel ----------
      * Its motion (key L, as you arrange): one of three common abilities the run offers (memo.parliament.offers, drawn on
      * the fight's seed, yours alone) cycles; the first stands until you choose. The run lends it as the fight starts
      * (js/run.js lendAbilities): a copy for every three rank 1 and 2 movers fielded, to each it fits. */
@@ -1442,8 +1442,8 @@
     Engine.PRIVATE_MEMO.push('parliament', 'lent', 'bloodTithe', 'titheOwed', 'lanternInquiry', 'lanternOwed');
 
     /* ---------- Batch H2: the fallen that rise ----------
-     * A permanent soldier is one with a unit (a roster soldier); a copy (the Mirror Battalion's, p.temp) or a piece with no
-     * unit never rises by these. Each rises by its own id (js/engine.js enter), so the Door That Closes never shuts it. */
+     * A permanent soldier is one with a unit (a roster soldier); a copy (the Officers’ Pier Glass’, p.temp) or a piece with no
+     * unit never rises by these. Each rises by its own id (js/engine.js enter), so the Barracks Door never shuts it. */
     const permanent = p => !!(p && p.unit && !p.temp && isMover(p));
     const backFree = (s, side) => Engine.entryFree(s, side).filter(q => q.r === Engine.backRow(s, side));
     // The Empty Uniform: the first of yours a copy in each fight beaten by exactly one rank (an ordinary defeat, the
@@ -1493,7 +1493,7 @@
       fx.memo(side, 'uniformOwed', left.length ? left : null);
       if (ids.length) return { ids, data: { kind: 'back' } };
     }
-    // The Two Deaths: each permanent soldier of yours comes back (shown, on your rows, the back row first) after its first
+    // The Twice-Signed Certificate: each permanent soldier of yours comes back (shown, on your rows, the back row first) after its first
     // death in each fight, a death a copy, where there is room; a later death is a death.
     defineRule({
       id: 'twoDeaths', seen: 'all', each: 'piece',
@@ -1508,7 +1508,7 @@
         return { ids: [p.id], data: { kind: 'back' } };
       } },
     });
-    /* The Cursed Exchange (key F): once in each fight a copy, give up a soldier of your reserve (the roster's movers not
+    /* The Pawnbroker’s Ticket (key F): once in each fight a copy, give up a soldier of your reserve (the roster's movers not
      * fielded: memo.exchange.roster, yours alone, set by the run) of equal or higher printed rank, for good, and a fallen
      * soldier of yours rises shown on your rows. The run takes the reserve soldier off the roster (js/run.js useAction);
      * the interface asks you to confirm first. Target { at: the fallen piece, give: the reserve unit }. */
@@ -1533,7 +1533,7 @@
     defineRule({ id: 'cursedExchange', seen: 'all' });
 
     /* ---------- Batch H2: chosen as you arrange ----------
-     * The Mirror Battalion (key Y) and the Company of One (key I): a soldier of yours chosen as you arrange, one a copy
+     * The Officers’ Pier Glass (key Y) and the Struck-Through Roll (key I): a soldier of yours chosen as you arrange, one a copy
      * (memo.mirrorBattalion / memo.companyOfOne: { ids }, yours alone). The run makes the copy and lends the champion's
      * abilities as the fight starts (js/run.js lendAbilities). The Reliquary of Flesh (key Z): a rank relic you hold laid
      * on the selected soldier, one pair a copy, each relic once (memo.reliquary: { pairs: [{ at, key }], on }, yours
@@ -1608,7 +1608,7 @@
      * The Breeding Cage: every third different dog of yours to fall in a fight (a dog of the pack, mods.pack: a roster
      * soldier, never a piece the fight made, p.temp) brings a Terrier onto your rows, shown, for that fight only (p.temp,
      * no unit: it never joins the roster), the first a copy in each fight. A dog raised and fallen again counts once.
-     * A Terrier it brings is a fresh piece: the Door That Closes shuts it out, as it shuts every reinforcement (the dog
+     * A Terrier it brings is a fresh piece: the Barracks Door shuts it out, as it shuts every reinforcement (the dog
      * still counts). With no empty square on your rows, that third dog brings none. */
     defineRule({
       id: 'breedingCage', seen: 'all', each: 'piece',
@@ -1631,11 +1631,11 @@
     /* ---------- Batch I2: the Dig's digging in the fight ----------
      * A square dug out is one Pick and shovel knocked down (the action 'demolish', read as it resolves: 'acted'). Each
      * rule keeps the squares it has counted (memo, yours alone), so a square raised again and dug out again counts once:
-     * the same obstacle rebuilt is never a new one. The Surveyor's Journal and the Archaeologist's Folly read the run's
+     * the same obstacle rebuilt is never a new one. The Surveyor's Journal and the Archaeologist’s Monograph read the run's
      * buried finds (js/run.js digAt, endFight), which no side's view holds. */
     const dugSquare = (ctx, side) => ctx && ctx.side === side && ctx.action === 'demolish' && ctx.target ? [ctx.target.r, ctx.target.c] : null;
     const counted = (list, at) => (list || []).some(x => x[0] === at[0] && x[1] === at[1]);
-    // The Buried Hoard: the first three different squares dug out in each fight, a copy, pay 8 silver each.
+    // The Bricked-Up Tin Trunk: the first three different squares dug out in each fight, a copy, pay 8 silver each.
     defineRule({
       id: 'buriedHoard', seen: 'owner',
       on: { acted(s, ctx, side, fx) {
@@ -1645,7 +1645,7 @@
         return { ids: [ctx.target.by], data: { silver: 8, at } };
       } },
     });
-    // The Endless Pick: every second different square dug out gives back a use of Pick and shovel a copy, never past what
+    // The Navvy’s Pick: every second different square dug out gives back a use of Pick and shovel a copy, never past what
     // the fight gave (the one just spent is always there to give back).
     defineRule({
       id: 'endlessPick', seen: 'owner',
@@ -1662,7 +1662,7 @@
         return { ids: [ctx.target.by], data: { kind: 'given', n: k } };
       } },
     });
-    /* The Moving Earth: each of the first two squares dug out in each fight, a copy, keeps a move of the earth (memo, yours
+    /* The Pencilled Plan: each of the first two squares dug out in each fight, a copy, keeps a move of the earth (memo, yours
      * alone): on any later turn of yours, for nothing (no move, no action of the turn's), a shelf of the middle rows moves
      * to an empty square of the middle rows, as Laying the walls moves one at placement. Never an Eye, a barricade, a
      * burrow's mouth or flood; never onto a piece, a mouth once cut or flood; never so the board is cut in two or either
@@ -1769,7 +1769,7 @@
         return { ids: [k.id], data: { kind: 'refund', silver: Math.floor(paid / 2) } };
       } },
     });
-    /* The Stolen Inheritance: the first assassinations in each fight (a copy each) of a horror already shown (an assassin
+    /* The Stolen Signet: the first assassinations in each fight (a copy each) of a horror already shown (an assassin
      * of the roster, never a copy or a bought piece, attacks a shown horror above rank 1 and wins: the Red Fuse's
      * assassination), of a horror holding an ability, are written down (memo, yours alone): the assassin and that
      * horror's abilities, which its fight has just made public. When the fight is won the run offers the assassin one of
@@ -1790,8 +1790,8 @@
     Engine.PRIVATE_MEMO.push('bostonCallingCard', 'crookedPurse', 'bribes', 'stolenInheritance');
 
     /* ---------- Batch I4: the Order of the Quiet Tide ----------
-     * A use of Raise given back (the Black Estuary, the Drowned Rosary) is one spent: never past what the fight gave
-     * (mods.raise, as Blood Tithe's charges); with none spent it is owed (the rule's memo, yours alone) and comes back as
+     * A use of Raise given back (the Inked Tide Chart, the Drowned Rosary) is one spent: never past what the fight gave
+     * (mods.raise, as the Garrison Collection Plate’s charges); with none spent it is owed (the rule's memo, yours alone) and comes back as
      * the next Raise is used. A horror "drowned" is one that stepped onto a flood of yours (killed, cause 'tide'). */
     const raiseGap = (s, side) => Math.max(0, ((s.mods[side] && s.mods[side].raise) || 0) - ((s.uses[side] && s.uses[side].raise) || 0));
     function raiseBack(s, side, fx, k, owedKey) {
@@ -1826,7 +1826,7 @@
         return { ids: [p.id], data: { kind: why } };
       } },
     });
-    // The Black Estuary: the first horror drowned in your flood in each fight, a copy each, gives back a use of Raise.
+    // The Inked Tide Chart: the first horror drowned in your flood in each fight, a copy each, gives back a use of Raise.
     defineRule({
       id: 'blackEstuary', seen: 'owner',
       on: {
@@ -1841,8 +1841,8 @@
         acted: (s, ctx, side, fx) => raiseOwed(s, ctx, side, fx, 'estuaryOwed'),
       },
     });
-    /* The rising rules (the Drowned Rosary, Gospel of the Returned) read every soldier of yours that stands up again by
-     * its id (Engine's rises hook: the Raise, the Drowned, the Two Deaths, the Cursed Exchange ...). The hook runs inside
+    /* The rising rules (the Drowned Rosary, the Seawater Gospel) read every soldier of yours that stands up again by
+     * its id (Engine's rises hook: the Raise, the Drowned, the Twice-Signed Certificate, the Pawnbroker’s Ticket ...). The hook runs inside
      * the rising, with no effects of its own, so what it does is done there (as the Borrowed Uniform's mark is) and told
      * after the move, action or turn's end that raised (memo.orderNews, yours alone). */
     const orderNews = (s, side, item) => { const m = s.memo[side] || (s.memo[side] = {}); m.orderNews = (m.orderNews || []).concat([item]); };
@@ -1887,7 +1887,7 @@
         },
       }),
     });
-    /* Gospel of the Returned: the first rising of each roster soldier of yours in a fight gives it, for that fight, a
+    /* The Seawater Gospel: the first rising of each roster soldier of yours in a fight gives it, for that fight, a
      * mutation it does not hold (drawn on the rules' dice; its piece's abilities, never its unit's). A clash it then
      * wins marks it (memo.returned, yours alone); the run makes the mutation its own if it stands at the end of a won
      * fight, the first `copies` of them (js/run.js returnedAfterFight). Until then it is the fight's only: no relic that
@@ -1915,9 +1915,9 @@
         },
       }),
     });
-    /* The Flesh of Many: the Hymn already gives the one that stays both pieces' abilities (js/rules.js hymn); under the
+    /* The Many-Named Anatomy Chart: the Hymn already gives the one that stays both pieces' abilities (js/rules.js hymn); under the
      * Flesh the one sung away takes, for the fight, every ability the other held that it lacks, those it can hold
-     * (Engine.quirkFits): raised again, it holds both. What the Flesh lends (memo.fleshOfMany, by piece, yours alone) is
+     * (Engine.quirkFits): raised again, it holds both. What the Anatomy Chart lends (memo.fleshOfMany, by piece, yours alone) is
      * never sung on: a later Hymn takes back from the one that stays the lent copies the base carried in, never lends
      * them again, and replaces the vessel's earlier lending rather than adding to it, so the same two sung again stay
      * as they were and no ability grows from Hymn to Hymn. */
@@ -1940,7 +1940,7 @@
         if (give.length) return { ids: [a.id, b.id], data: { kind: 'joined', n: give.length } };
       } },
     });
-    /* The Drowned Kingdom: each different horror drowned in your flood floods the empty squares within `copies` of where
+    /* The Breakwater Crown: each different horror drowned in your flood floods the empty squares within `copies` of where
      * it went under (orthogonal steps; legal ground only: no water, piece, flood or Eye). A flood it makes is an
      * ordinary flood of yours; it spreads again only by a new horror drowned. */
     defineRule({
@@ -1965,11 +1965,11 @@
     Engine.PRIVATE_MEMO.push('saltAltar', 'blackEstuary', 'estuaryOwed', 'drownedRosary', 'rosaryOwed', 'orderNews', 'returned', 'fleshOfMany');
 
     /* ---------- Batch I5: the Alienist's Asylum ----------
-     * The Restraint and the Collective Delusion strap a horror down by one hand (js/rules.js Engine.restrainOne). The
+     * The Restraint and the Night Nurse’s Report strap a horror down by one hand (js/rules.js Engine.restrainOne). The
      * Unfinished Casebook reads either inside the action itself, so the horrors it shows are known when the action is
      * read (Clinical Insight, js/expansions.js, and every rule that counts identifications). */
     // The Unfinished Casebook: the first horror restrained in each fight (the first n, a copy each) shows the two hidden
-    // horror movers nearest it (nearest first, ties by the rules' own dice: nearestHidden, as David's Stone's).
+    // horror movers nearest it (nearest first, ties by the rules' own dice: nearestHidden, as the Slinger’s Pebble’s).
     function casebook(s, side, held, fx, action) {
       const k = n(s, side, 'unfinishedCasebook'), used = memoOf(s, side).casebook || 0;
       if (!k || used >= k || !held.length) return null;
@@ -1993,8 +1993,8 @@
         return cb ? [out, cb] : out;
       };
     }
-    /* The Collective Delusion (key W): under half your sanity, the first use in each fight a copy (a counted action, as
-     * the Cursed Exchange is), 6 sanity (the run's price, js/run.js useAction) restrains every shown horror that moves
+    /* The Night Nurse’s Report (key W): under half your sanity, the first use in each fight a copy (a counted action, as
+     * the Pawnbroker’s Ticket is), 6 sanity (the run's price, js/run.js useAction) restrains every shown horror that moves
      * with two or more of your movers beside it, not one already held: each as the Restraint would, for as long. It is
      * one action: Compulsion (read on the Restraint and the Seize) gives nothing for it. */
     const delusionTargets = (v, side) => v.pieces.filter(q => q.owner !== side && q.alive && q.revealed && isMover(q) && !Engine.heldNow(v, q) &&
@@ -2018,7 +2018,7 @@
     });
     defineRule({ id: 'collectiveDelusion', seen: 'all' });
     // The Doctor's Thesis: every two horrors newly identified (a horror counted once) write 2 sanity of credit a copy (the
-    // memo, yours alone); the run takes it off the next manipulation it charges (the Seize, Committal, the Delusion) and
+    // memo, yours alone); the run takes it off the next manipulation it charges (the Seize, Committal, the Night Nurse’s Report) and
     // spends what it takes (js/run.js thesisTake).
     defineRule({
       id: 'doctorsThesis', seen: 'owner',
@@ -2032,7 +2032,7 @@
         if (pairs) return { ids: [], data: { kind: 'credit', credit } };
       }),
     });
-    // The Reversal of Diagnosis: a former horror of yours (a soldier admitted for good: memo.reversal.former, its units,
+    // The Clawed Case File: a former horror of yours (a soldier admitted for good: memo.reversal.former, its units,
     // written by the run as the fight starts) restores 3 sanity a copy at its first kill in each fight; every kill it
     // makes is counted (memo.reversal.kills) for the run's development after the fight (js/run.js catalogAfterFight).
     defineRule({
@@ -2050,8 +2050,8 @@
     /* ---------- The evolutions, part E1 ----------
      * Branches of four base relics (Content.EVOLUTIONS), each played only while its base is held (a branch is dealt only
      * then, and the rules below read the base's own trigger). A branch's copies scale it; the base's copies keep scaling the
-     * base, so nothing counts twice. The Muster branches live in Conscription's own rule (js/rules.js) and the Wandering
-     * Bastion in the Kit's action (fortify), since they change what those do. */
+     * base, so nothing counts twice. The Draft Wheel’s branches live in its own rule (js/rules.js) and the Engineer’s
+     * Wheeled Gabion in the Kit's action (fortify), since they change what those do. */
     // A draw-back of yours from your own attack, the Mercy Ledger's trigger (js/run.js pays the Ledger's sanity).
     const drewBack = (ctx, side) => { const p = ctx.attacker; return p && p.owner === side && ctx.result === 'withdrew' && isMover(p) && p.alive ? p : null; };
     // The Book of Pardons: each soldier's first draw-back in a fight restores 1 sanity a copy, and is written down (memo,
@@ -2079,7 +2079,7 @@
         return { ids: [p.id], data: { ranks } };
       } },
     });
-    // Tripwire's trigger: a trap of yours destroys a horror that attacked it (js/rules.js tripwire), with Tripwire held.
+    // The Gamekeeper’s Tripwire’s trigger: a trap of yours destroys a horror that attacked it (js/rules.js tripwire), with the Gamekeeper’s Tripwire held.
     function trapKill(s, ctx, side) {
       const p = ctx.piece, k = ctx.killer;
       if (!p || p.owner === side || !k || k.owner !== side || k.type !== 'mine' || ctx.attacked || !ctx.from) return null;
@@ -2103,10 +2103,10 @@
         if (t) return { ids: [t.k.id], data: { silver: 8 * n(s, side, 'wiremansPurse') } };
       } },
     });
-    // The People's Muster and the Chosen Muster: their entries, written by Conscription (js/rules.js).
+    // The Spare Slips and the Picked Slips: their entries, written by the Draft Wheel (js/rules.js).
     defineRule({ id: 'peoplesMuster', seen: 'all' });
     defineRule({ id: 'chosenMuster', seen: 'owner' });
-    // The Iron Bastion: a soldier of yours attacked while beside a barricade your Kit raised (memo.fortify.raised, still
+    // The Engineer’s Iron Mantlet: a soldier of yours attacked while beside a barricade your Kit raised (memo.fortify.raised, still
     // standing; public) fights two ranks higher a copy.
     defineRule({
       id: 'ironBastion', seen: 'all',
@@ -2179,7 +2179,7 @@
         return { ids: out, data: { kind: 'steam', n: out.length } };
       } },
     });
-    /* The Patent of Immortality: a machine restored takes, for the fight, a fitting it does not hold and can (the
+    /* The Patent Drawing of a Man: a machine restored takes, for the fight, a fitting it does not hold and can (the
      * Workshop's: armour, gears, plating, a boiler for a machine that is no engine; the steam fittings for an engine;
      * a flagged fitting only while its flag is on), drawn on the rules' dice; the first restoration of each machine in
      * each fight a copy (memo.patentImmortality, yours alone). It is the piece's for the fight (fx.lend), never the
@@ -2212,7 +2212,7 @@
         return { ids: [p.id], data: { kind: 'fitted', q } };
       } },
     });
-    /* The Perpetual Engine: an engine of yours that wins an attack keeps its steam but one (the attack spends it all
+    /* The Model Engine Under Glass: an engine of yours that wins an attack keeps its steam but one (the attack spends it all
      * otherwise). The roll-on at full steam is read as the engine strikes, so a win at full steam leaves it one short
      * of full: the threshold comes back only as steam is built again (a turn it waits), never by the attack it gave.
      * One engine-house is all there is: a second copy adds nothing (stack max 1). */
@@ -2232,13 +2232,13 @@
     /* ---------- The evolutions, part E2 ----------
      * Branches of four more base relics (Content.EVOLUTIONS): the Funeral Bell, the Broken Spring (the Works' alone), the
      * Duelist's Purse and Twin Graves. Each plays only while its base is held (a branch is dealt only then, and each rule
-     * below reads the base's count), and its own copies scale it. The Toll of Returning and the two Duels are the run's
-     * (js/run.js raise, useAction and playerMove); the Divided Current lives in the Spring's action and the Central
-     * Furnace in the steam rule (js/rules.js), since they change what those do. */
+     * below reads the base's count), and its own copies scale it. The Bell Tower’s Fee Box and the two Duels are the run's
+     * (js/run.js raise, useAction and playerMove); the Spring-Loaded Valve lives in the Spring's action and the Spring-Latched
+     * Firebox in the steam rule (js/rules.js), since they change what those do. */
     const marchTurn = s => s.turnCount + ':' + s.turn;
-    // The March of the Dead: the soldiers beside a piece of yours that has just returned which it reaches now, each at
+    // The Funeral Bell’s Rope: the soldiers beside a piece of yours that has just returned which it reaches now, each at
     // most a copy's times a turn (yours or the horrors'; memo.marchOfDead, yours alone). Read by the Funeral Bell
-    // (js/rules.js) before either rule's effects apply, so the Bell's step goes only to the soldiers the March leaves.
+    // (js/rules.js) before either rule's effects apply, so the Bell's step goes only to the soldiers the Rope leaves.
     function marchCovers(s, side, p) {
       const m = s.mods && s.mods[side], k = copies(m, 'marchOfDead');
       if (!k || !copies(m, 'funeralBell') || s.phase !== 'battle' || !p || p.owner !== side || !p.alive || p.r == null) return [];
@@ -2248,7 +2248,7 @@
     Engine.marchCovers = marchCovers;
     // Each soldier it reaches keeps a free step (the bank, drawn with J on your turn) and fights one rank higher in its next
     // attack (combatMark.marchOfDead, spent by that attack). Any legitimate return of a fallen piece of yours sets it off
-    // (js/engine.js fires 'entered' for a fallen piece raised by its id): Raise, an Overhaul, the Two Deaths, the Open Graves.
+    // (js/engine.js fires 'entered' for a fallen piece raised by its id): Raise, an Overhaul, the Twice-Signed Certificate, the Spade at Twin Graves.
     defineRule({
       id: 'marchOfDead', seen: 'owner', each: 'piece', mark: { key: 'marchOfDead', when: 'attack' },
       on: {
@@ -2275,20 +2275,20 @@
       },
     });
     defineGrant('marchOfDead', { type: 'step', origin: 'relic', what: 'a soldier beside the returned piece', banked: true });
-    // The Divided Current's entry, written by the Broken Spring's action (js/rules.js).
+    // The Spring-Loaded Valve’s entry, written by the Broken Spring's action (js/rules.js).
     defineRule({ id: 'dividedCurrent', seen: 'all' });
-    // The Central Furnace: the engines chosen as you arrange (R; memo.centralFurnace, yours alone), a copy each. The steam
+    // The Spring-Latched Firebox: the engines chosen as you arrange (R; memo.centralFurnace, yours alone), a copy each. The steam
     // rule (js/rules.js) fills them as each turn of yours ends, and writes the entry.
     Engine.furnacesOf = chooser('centralFurnace', 'R', (q, v, side) => Engine.isEngine(v.mods[side], q.type, q.quirks));
     defineRule({ id: 'centralFurnace', seen: 'owner' });
-    // Twin Graves' tie: your soldier and a horror both fall in a tie the ranks made (equal ranks) or the Great Leveller
+    // Twin Graves' tie: your soldier and a horror both fall in a tie the ranks made (equal ranks) or the Wrenhaven Spirit Level
     // made, with Twin Graves held. A tie someone survives (a rescue, the First Stitch) is not one.
     function graveTie(s, ctx, side) {
       const c = clashOf(ctx, side);
       if (!c || ctx.result !== 'both' || (c.kind !== 'tie' && c.kind !== 'levelled') || !n(s, side, 'twinGraves')) return null;
       return c;
     }
-    // The Silent Graves: 4 sanity a copy for each such tie (paid by the descent's purse, js/run.js catalogPay).
+    // The Bench by Twin Graves: 4 sanity a copy for each such tie (paid by the descent's purse, js/run.js catalogPay).
     defineRule({
       id: 'silentGraves', seen: 'owner',
       on: { attackResolved(s, ctx, side) {
@@ -2296,11 +2296,11 @@
         if (c) return { ids: [c.me.id], data: { sanity: 4 * n(s, side, 'silentGraves') } };
       } },
     });
-    // The Open Graves: the soldier of yours that falls in such a tie is marked as the clash resolves (memo.graveMark,
-    // yours alone); once the move is done (every casualty resolved, every other rising had its turn: the Two Deaths,
+    // The Spade at Twin Graves: the soldier of yours that falls in such a tie is marked as the clash resolves (memo.graveMark,
+    // yours alone); once the move is done (every casualty resolved, every other rising had its turn: the Twice-Signed Certificate,
     // Drowned, Hollow Return), the first a copy in each fight that still lies dead comes back shown, on your back row
     // first, then your other rows, the first free square in order (no draw). A use is spent only by a return; with no
-    // room the mark lapses. Its return is a fallen piece raised, so the Funeral Bell and the March may follow it.
+    // room the mark lapses. Its return is a fallen piece raised, so the Funeral Bell and its Rope may follow it.
     function gravesOpen(s, ctx, side, fx) {
       const m = memoOf(s, side), marks = m.graveMark;
       if (!marks || !marks.length) return;
@@ -2344,10 +2344,10 @@
     const bagOf = (v, side) => { const b = v.memo && v.memo[side] && v.memo[side].trapBag; return Number.isSafeInteger(b) ? b : 0; };
     const dryEmpty = (v, r, c) => Engine.inBounds(v, r, c) && !Engine.isLake(v, r, c) && !Engine.pieceAt(v, r, c);
     const SIDES4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    /* Invisible Labyrinth (key B): two traps more a copy in each fight, set without a move. A soldier of yours (a mover
+    /* The Watch-House Map (key B): two traps more a copy in each fight, set without a move. A soldier of yours (a mover
      * standing on dry ground, as one that lays a trap behind it) sets a Bell Snare on an empty dry square beside it,
      * shown as a laid trap is, for one salvage from the bag. A free action: the turn and its move are kept. It is a
-     * portable trap as a laid one is, so the Door That Closes lets it through (it shuts out reserves and reinforcements,
+     * portable trap as a laid one is, so the Barracks Door lets it through (it shuts out reserves and reinforcements,
      * never the line's own traps), and the run pays a salvage for it when the horrors clear it. */
     Engine.defineAction({
       id: 'invisibleLabyrinth', key: 'B', kind: 'free', uses: m => 2 * copies(m, 'invisibleLabyrinth'),
@@ -2396,7 +2396,7 @@
      * (memo.wireSegs, a standard rule since 7 Dec 2026: js/expansions.js wireSegments), each { a, b, seg }. */
     const wireRecord = mem => [mem && mem.wire ? { a: mem.wire.a, b: mem.wire.b, seg: 0 } : null]
       .concat(mem && Array.isArray(mem.wireSegs) ? mem.wireSegs.map(w => ({ a: w.a, b: w.b, seg: 1 })) : []).filter(Boolean);
-    /* The Watch That Never Ends: the wire's links as last drawn (memo.neverEnds, a list of { a, b, seg }, yours alone,
+    /* The Watch-House Roster: the wire's links as last drawn (memo.neverEnds, a list of { a, b, seg }, yours alone,
      * kept as Draw the Wire resolves: the 'acted' event): the wire and each segment the Spare Spool added. When a trap
      * holding a link falls (the engine has cut that link as it fell), the other, still standing, draws it again at once
      * to another trap of yours it can be drawn to by Draw the Wire's own test (Engine.wireBetween: in one row or column,
@@ -2455,7 +2455,7 @@
      * one of its traps and the square it steps to; where two links in one line share that trap and that square, the one
      * drawn first sweeps (the other is still chosen by its other trap). Never the Volume: one the wire crosses is shown
      * and stands, so the sweep never tells by silence what a hidden piece is. The horrors fall before the traps step, so
-     * a rule that reads where the wire ran (the Living Perimeter) reads the link that cut them. The traps' ordinary
+     * a rule that reads where the wire ran (the Watch’s Pole Lantern) reads the link that cut them. The traps' ordinary
      * moves sweep nothing, as ever. */
     function sweepsOf(v, side) {
       const out = [];
@@ -2506,11 +2506,11 @@
       },
     });
     defineRule({ id: 'guillotine', seen: 'all' });
-    /* The Bell Without End: a trap of yours that destroys a horror (the trap its killer: a horror that struck it and
+    /* The Fever Ward Bell: a trap of yours that destroys a horror (the trap its killer: a horror that struck it and
      * fell) sets a Bell Snare a copy on the empty dry squares nearest it, within two squares (the nearest, then board
      * order), shown, for this fight only (p.temp, no unit: it never joins the roster, and the run pays no salvage for
-     * it). A snare it set is a trap as any other (it holds the wire, it strikes, Tripwire reads it), but its own kills
-     * ring no bell, so nothing it makes makes more. It is a fresh piece: the Door That Closes shuts it out, as it shuts
+     * it). A snare it set is a trap as any other (it holds the wire, it strikes, the Gamekeeper’s Tripwire reads it), but its own kills
+     * ring no bell, so nothing it makes makes more. It is a fresh piece: the Barracks Door shuts it out, as it shuts
      * the Breeding Cage's Terrier. */
     defineRule({
       id: 'bellWithoutEnd', seen: 'all', each: 'piece',

@@ -37,9 +37,9 @@
   /* A plausible random layout for s.armies[side]: Banner on the back row with a piece
    * in front of it, Mines usually beside or in front of the Banner (opts.wall: all of
    * them, first), every open lane covered in the front row, the rest anywhere.
-   * opts.spreadTraps (the other side holds Deep Reconnaissance, which counts the traps in each row): a trap is set
+   * opts.spreadTraps (the other side holds the Pilot’s Sounding Lead, which counts the traps in each row): a trap is set
    * beside the Banner half the time rather than three times in four. opts.avoid: squares [r, c] where no officer
-   * (rank 4 or higher) stands at the start (the other side holds Turned Eye: the squares beside an Eye); an officer
+   * (rank 4 or higher) stands at the start (the other side holds the Masonry Lens: the squares beside an Eye); an officer
    * dealt one trades places with a lesser mover elsewhere. Neither draws more dice when it changes nothing. */
   function chooseSetup(s, side, rng, opts) {
     rng = rng || Math.random;
@@ -104,7 +104,7 @@
     return layout;
   }
   /* The squares of `side`'s deployment rows beside an Eye in the Wall (for chooseSetup's avoid, when the other side
-   * holds Turned Eye). Public: the Eyes are on the board. */
+   * holds the Masonry Lens). Public: the Eyes are on the board. */
   function eyeAvoid(s, side) {
     const out = [];
     for (const [er, ec] of s.eyes || []) for (const [dr, dc] of Engine.DIRS) {
@@ -195,7 +195,7 @@
         case 'captain': return 7;
         case 'colonel': return 5;
         case 'major': return 4;
-        // A 3 clears traps; against False Colors any face from the start may be one, and against a Salt Circle still
+        // A 3 clears traps; against the Wreckers’ False Light any face from the start may be one, and against a Salt Circle still
         // standing it alone takes the other side's Volume on the first attack, so it is worth more (docs/ROGUELIKE.md 7).
         case 'sapper': return (left(other, 'mine') > 0 ? 3.6 : 2.5) + (owner === me && view.mods[other] && view.mods[other].falseColors ? 0.4 : 0)
           + (owner === me && view.mods[other] && view.mods[other].saltCircle && Engine.usesLeft(view, other, 'saltCircle') > 0 ? 0.4 : 0);
@@ -222,7 +222,7 @@
   const RCODE = ['attacker', 'defender', 'both', 'capture'], RIDX = { attacker: 0, defender: 1, both: 2, capture: 3 };
 
   /* The fights a scorer asks about, kept for one view (docs/AI.md 3.1, the speed port of design-support/ai-fast6.js).
-   * Without a positional rule (Pincer) a fight is built from two halves, each piece alone at its square
+   * Without a positional rule (the Netmender’s Pincers) a fight is built from two halves, each piece alone at its square
    * (Engine.fightHalf), kept by piece, square, the piece taken off and whether it attacks with the pack; the outcome of
    * each pair of halves is kept per pair of kinds. With a positional rule held, the whole fight is built by
    * Engine.fightOpts, kept as the reference kept it (by the two pieces, their squares, the piece taken off and the
@@ -391,10 +391,10 @@
       return true;
     }
 
-    // The opponent's pieces that may move twice in its next turn by public rules (Forced March with a Forward!
-    // left; Vengeance's avengers): from two squares off, by an empty square between, they step and strike.
+    // The opponent's pieces that may move twice in its next turn by public rules (the Hobnailed Boots with a Forward!
+    // left; the Fallen Officer’s Sword’s avengers): from two squares off, by an empty square between, they step and strike.
     const dbl = Engine.doubleMovers ? Engine.doubleMovers(view, opp) : { all: false, ids: [] };
-    // A Vengeance chain (docs/STACKING.md 7.8) lets its avenger make dbl.times moves: from further off, it walks to an
+    // The Fallen Officer’s Sword chain (docs/STACKING.md 7.8) lets its avenger make dbl.times moves: from further off, it walks to an
     // empty square beside the target with the moves before its last, and strikes (a reach by steps, lakes and pieces
     // aside, from the view alone).
     const times = dbl.times || 2;
@@ -441,13 +441,13 @@
       return Math.min(t, 1) * v * (revealed ? 0.85 : hidW(p));
     }
 
-    // Last Dispatch held by the other side (docs/ROGUELIKE.md 7): a runner of theirs that falls may show a hidden
+    // The Missing Courier’s Dispatch held by the other side (docs/ROGUELIKE.md 7): a runner of theirs that falls may show a hidden
     // piece within two squares of it, so a hidden officer of mine (rank 4 or higher) off my back row pays a little
     // for every piece of theirs within two squares that may be a runner: a quarter of what its cover is worth
     // (HIDE_COST), at most. Kill values are unchanged. (A first guess of 0.08 of the officer's whole worth kept the
     // horrors' officers so far back that the relic lost its holder fights: 3 of 10 won against 9 of 10 without it, on
     // the same seeds; at a quarter of the cover, 8 of 10. HANDOFF.md, roguelike pass 6.)
-    // Each copy of Last Dispatch is another sight from the same runner's word: the risk grows by a quarter a copy, to the whole.
+    // Each copy of the Missing Courier’s Dispatch is another sight from the same runner's word: the risk grows by a quarter a copy, to the whole.
     const dispatchOn = !!(view.mods[opp] && view.mods[opp].lastDispatch), myBack = Engine.backRow(view, me);
     const dispatchW = Math.min(1, 0.25 * Math.max(1, Engine.copies(view.mods[opp], 'lastDispatch')));
     function dispatchRisk(r, c, p) {
@@ -459,7 +459,7 @@
       }
       return Math.min(1, pr) * dispatchW * (HIDE_COST[p.type] || 0);
     }
-    // Turned Eye held and switched on by the other side: a hidden piece of mine that steps beside an open Eye is
+    // The Masonry Lens held and switched on by the other side: a hidden piece of mine that steps beside an open Eye is
     // shown after the move. Once an Eye has closed it costs nothing (eyeWatched reads the open Eyes).
     const eyesOnMe = Engine.eyesTurner && Engine.eyesTurner(view) === opp;
     const eyeCost = (r, c, p) => (eyesOnMe && !p.revealed && eyeWatched(view, me, r, c) ? (HIDE_COST[p.type] || 0.3) + 0.2 : 0);
@@ -637,7 +637,7 @@
       }
       let s = ev + capTerm;
       // What the attack would teach: a hidden piece's spread of kinds, and a face the marks doubt (the other side holds
-      // False Colors: a face from the start may be a trap) as much as a hidden one. A face the marks trust has none.
+      // the Wreckers’ False Light: a face from the start may be a trap) as much as a hidden one. A face the marks trust has none.
       const h = entropy(dq);
       const vi = P ? (!q.revealed || h > 0 ? voi(q, dq) : 0) : 0;
       if (!P) { if (!q.revealed || h > 0) s += h * 0.55 + (pv <= 2 ? 0.4 : 0); }
@@ -784,7 +784,7 @@
     // opts.trade === false: the caller weighs trades itself (the playtest bot's search).
     const tr = opts.trade === false ? null : chooseTrade(view, opts);
     if (tr) return tr;
-    // Last Dispatch (free) and Deep Reconnaissance (the turn), for a side that holds them (opts.dispatch, opts.survey
+    // The Missing Courier’s Dispatch (free) and the Pilot’s Sounding Lead (the turn), for a side that holds them (opts.dispatch, opts.survey
     // false: the caller weighs them itself).
     const di = opts.dispatch === false ? null : chooseDispatch(view, opts);
     if (di) return di;
@@ -819,7 +819,7 @@
     return scored.length && scored.some(x => x.s > 0) ? null : { id: 'standDown', target: null };
   }
 
-  /* Last Dispatch from the view alone: of the pieces the fallen runner's word may show, the one whose marks are most
+  /* The Missing Courier’s Dispatch from the view alone: of the pieces the fallen runner's word may show, the one whose marks are most
    * spread (what the sight would teach), then the likeliest to be rank 4 or higher. Returns { id, target } or null. */
   function chooseDispatch(view, opts) {
     opts = opts || {};
@@ -837,7 +837,7 @@
     }
     return best ? { id: 'dispatch', target: best } : null;
   }
-  /* Deep Reconnaissance from the view alone: when the traps in the other side's two rows are still in doubt (the sum
+  /* The Pilot’s Sounding Lead from the view alone: when the traps in the other side's two rows are still in doubt (the sum
    * over the hidden pieces there of p(1-p), p the chance of a trap, at least opts.minDoubt, 0.8), survey with a 3: a
    * revealed one first (it has nothing more to show), else the one farthest back. Returns { id, target } or null. */
   function chooseSurvey(view, opts) {
@@ -921,9 +921,9 @@
     }
     return best && bv >= (opts.minGain != null ? opts.minGain : 2) ? { id: 'fortify', target: best } : null;
   }
-  /* The choices a side makes at placement, from its view (the deploy actions, Engine.deployAction): Scout Report's
+  /* The choices a side makes at placement, from its view (the deploy actions, Engine.deployAction): The Runner’s Field Notes’
    * picks, the front-row pieces whose marks are most spread (all alike before the fight, so the nearest the middle
-   * columns first, where the fighting comes), as many as its runners; and Turned Eye's switch (opts.eyes: on unless
+   * columns first, where the fighting comes), as many as its runners; and the Masonry Lens’ switch (opts.eyes: on unless
    * false). Returns [{ id, target }]. */
   function chooseDeploy(view, opts) {
     opts = opts || {};
@@ -941,7 +941,7 @@
     return out;
   }
 
-  /* Counterintelligence (and every trade through the Trade action) from the view alone: when a revealed piece of
+  /* The Informer’s Letters (and every trade through the Trade action) from the view alone: when a revealed piece of
    * the side's worth 4 or more stands where a piece of the other side's could take it next turn, it and an unmoved
    * hidden piece beside it go face down. Whether they trade: towards the square the other side threatens less (a
    * known piece stays where it is safer), with a feint now and then whatever (opts.rng, a third of the time) so that
@@ -978,7 +978,7 @@
   }
   // Does an open Eye watch square (r, c) for `side`'s pieces? (Eyes watch the player's side, from beside them, unless
   // the Hand Mirror shuts them: engine eyesLook.) Public: the Eyes and the mirror are in every view.
-  // Turned Eye (roguelike pass 6): a side that has turned the Eyes has them watch its opponent instead, each Eye
+  // The Masonry Lens (roguelike pass 6): a side that has turned the Eyes has them watch its opponent instead, each Eye
   // until it has seen once (Engine.openEyes).
   function eyeWatched(view, side, r, c) {
     const t = Engine.eyesTurner ? Engine.eyesTurner(view) : null;
@@ -1013,8 +1013,8 @@
       // opts.only: the sources to weigh (the playtest bot weighs the counted ones in its own search).
       if (opts.only && opts.only.indexOf(t.src) < 0) continue;
       // Each source once a turn at most (docs/STACKING.md 3.7): a program's policy, not a rule. With many uses a free
-      // trade could go back and forth all turn (Elastic Defense's Volume and an unmoved partner) and change nothing.
-      // A source with no count (Shell Game: one chance a revealed piece) is not counted against.
+      // trade could go back and forth all turn (the False-Bottomed Valise’s Volume and an unmoved partner) and change nothing.
+      // A source with no count (the Thimblerigger’s Cups: one chance a revealed piece) is not counted against.
       if (opts.traded && opts.traded.indexOf(t.src) >= 0 && Engine.usesLeft(view, me, t.src) !== Infinity) continue;
       const a = view.pieces.find(x => x.id === t.a), b = view.pieces.find(x => x.id === t.b);
       if (!a || !b || watched(a.r, a.c) || watched(b.r, b.c)) continue;
@@ -1035,8 +1035,8 @@
         continue;
       }
       if (!a.revealed) continue;
-      // Shell Game: the chance lapses with the turn and costs nothing, so any revealed piece worth 2 or more is hidden;
-      // Counterintelligence (once a fight) waits for a threat. Either way towards the square the other side threatens less.
+      // The Thimblerigger’s Cups: the chance lapses with the turn and costs nothing, so any revealed piece worth 2 or more is hidden;
+      // The Informer’s Letters (once a fight) waits for a threat. Either way towards the square the other side threatens less.
       const shell = t.src === 'shellGame';
       if (val(a.type, me) < (shell ? 2 : opts.minWorth != null ? opts.minWorth : 4)) continue;
       const here = threatOn(view, belief, a.type, a.r, a.c, null, opts.near), there = threatOn(view, belief, a.type, b.r, b.c, null, opts.near);
@@ -1049,7 +1049,7 @@
     if (!best) return null;
     const feint = best.feint != null ? best.feint : opts.feint != null ? opts.feint : 1 / 3;
     const swap = rng() < feint ? !best.swap : best.swap;
-    // Where two sources offer the pair (Counterintelligence and Shell Game), the one with no count is used.
+    // Where two sources offer the pair (the Informer’s Letters and the Thimblerigger’s Cups), the one with no count is used.
     const target = Engine.tradePick(view, me, best.t.a, best.t.b, swap);
     return target ? { id: 'trade', target } : null;
   }

@@ -42,11 +42,11 @@ test('batch G: every relic has its flag, icon and stack line, and is dealt only 
   }
   const pool = Run.relicPool(descent([]));
   for (const id of BATCH.filter(x => x !== 'unfinished_prayer')) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
-  assert.ok(pool.indexOf('unfinished_prayer') < 0, 'the Unfinished Prayer waits for a rite');
+  assert.ok(pool.indexOf('unfinished_prayer') < 0, 'the Unfinished Breviary waits for a rite');
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
 });
 
-test('The Nameless Dead: the first soldier down as a won fight ends leaves a free lesson, once a floor', () => {
+test('The Mass Grave Register: the first soldier down as a won fight ends leaves a free lesson, once a floor', () => {
   const run = descent(['nameless_dead']);
   const [a, b] = movers(run);
   a.quirks = ['steady'];
@@ -70,7 +70,7 @@ test('The Nameless Dead: the first soldier down as a won fight ends leaves a fre
   assert.ok(!(t.catalogQueue && t.catalogQueue.length));
 });
 
-test('The Nameless Dead: the lesson follows the reward, is free, and passing it takes nothing', () => {
+test('The Mass Grave Register: the lesson follows the reward, is free, and passing it takes nothing', () => {
   const run = descent(['nameless_dead']);
   const [a, b] = movers(run);
   a.quirks = ['steady'];
@@ -79,14 +79,14 @@ test('The Nameless Dead: the lesson follows the reward, is free, and passing it 
   run.pending = { options: [{ kind: 'relic', id: 'twin_graves', lane: 'relic' }], mixedReward: true };
   const silver0 = run.silver;
   assert.ok(Run.chooseReward(run, null));
-  assert.equal(run.pending.catalogTitle, 'The Nameless Dead');
+  assert.equal(run.pending.catalogTitle, 'The Mass Grave Register');
   assert.ok(run.pending.passOnly);
   assert.ok(Run.chooseReward(run, null));
   assert.equal(run.silver, silver0, 'passing a lesson takes no silver');
   assert.equal(run.pending, null);
 });
 
-test('The Last Testament: two of yours fell in a won fight: a standing soldier learns an ability', () => {
+test('The Will on the Casualty List: two of yours fell in a won fight: a standing soldier learns an ability', () => {
   const run = descent(['last_testament']);
   const [a, b, c] = movers(run);
   const q0 = a.quirks.length;
@@ -101,7 +101,7 @@ test('The Last Testament: two of yours fell in a won fight: a standing soldier l
   assert.equal(a.quirks.length, before);
 });
 
-test('The Inheritance Tax: the first soldier down pays 3 silver a rank and 2 an ability, at most 24 a copy', () => {
+test('The Probate Stamps: the first soldier down pays 3 silver a rank and 2 an ability, at most 24 a copy', () => {
   const run = descent(['inheritance_tax']);
   const officer = run.army.find(u => INFO[u.type].mover && INFO[u.type].rank >= 5) || run.army[0];
   officer.quirks = ['steady', 'quick'];
@@ -134,7 +134,7 @@ test('The Cracked Mirror: a win under half the limit offers a mutation to a stan
   assert.equal(run.catalogQueue.length, 1, 'once a floor');
 });
 
-test('a mutation card takes the mutation through gainMutation: the Shattered Self teaches an ability with it', () => {
+test('a mutation card takes the mutation through gainMutation: the Spliced Portrait teaches an ability with it', () => {
   const run = descent(['shattered_self']);
   const a = movers(run).find(u => Object.keys(C.MUTATIONS).some(id => C.MUTATIONS[id].fits(u.type)));
   const id = Object.keys(C.MUTATIONS).find(m => C.MUTATIONS[m].fits(a.type));
@@ -148,7 +148,7 @@ test('a mutation card takes the mutation through gainMutation: the Shattered Sel
   assert.ok(Run.offerWhy(run, { kind: 'teach', targeted: true, mutation: true, uid: a.uid, q: id }));
 });
 
-test('The Unfinished Prayer: the first mutation each floor keeps one more reading, which leaves the rite in the book', () => {
+test('The Unfinished Breviary: the first mutation each floor keeps one more reading, which leaves the rite in the book', () => {
   const run = descent(['unfinished_prayer']);
   run.ritebook = ['quietMind'];
   const a = movers(run).find(u => Object.keys(C.MUTATIONS).some(id => C.MUTATIONS[id].fits(u.type)));
@@ -161,7 +161,7 @@ test('The Unfinished Prayer: the first mutation each floor keeps one more readin
   if (b) { Run.gainMutation(run, b, Object.keys(C.MUTATIONS).find(m => C.MUTATIONS[m].fits(b.type))); assert.equal(run.prayers, 2, 'a new floor'); }
 });
 
-test('The Madman’s Testament: crossing three quarters, a half and a quarter each teaches once in the descent', () => {
+test('The Three-Hand Confession: crossing three quarters, a half and a quarter each teaches once in the descent', () => {
   const run = descent(['madmans_testament']);
   run.maxSanity = 100; run.sanity = 100;
   const total = () => run.army.reduce((n, u) => n + u.quirks.length, 0);
@@ -175,7 +175,7 @@ test('The Madman’s Testament: crossing three quarters, a half and a quarter ea
   assert.ok(run.catalogNotes.length >= 3, 'told on the next end card');
 });
 
-test('The Unfinished Duel: two ties in a won fight; a soldier that tied learns two abilities', () => {
+test('The Duelling Pistol Case: two ties in a won fight; a soldier that tied learns two abilities', () => {
   // The rule counts the fight's ties.
   const s = hand([['major', 4, 2], ['major', 4, 3], ['banner', 5, 5]], [['major', 3, 2], ['major', 3, 3], ['banner', 0, 0]], { player: { unfinishedDuel: 1 } });
   go(s, 'p0', 3, 2);
@@ -195,7 +195,7 @@ test('The Unfinished Duel: two ties in a won fight; a soldier that tied learns t
   assert.equal(a.quirks.length, q0 + 2, 'one tie is not enough');
 });
 
-test('The Humble Standard: nothing fielded above rank 3 gives a free lesson; one officer spoils it', () => {
+test('The Flour-Sack Flag: nothing fielded above rank 3 gives a free lesson; one officer spoils it', () => {
   const run = descent(['humble_standard']);
   const low = movers(run).filter(u => INFO[u.type].rank <= 3), high = movers(run).find(u => INFO[u.type].rank > 3);
   Run.catalogDevelop(run, ending(run, low, []), true, summary());
@@ -207,7 +207,7 @@ test('The Humble Standard: nothing fielded above rank 3 gives a free lesson; one
   }
 });
 
-test('The Last Communion: one mover left standing learns two abilities', () => {
+test('The Silver Pyx: one mover left standing learns two abilities', () => {
   const run = descent(['last_communion']);
   const [a, b] = movers(run);
   const q0 = a.quirks.length;
@@ -217,7 +217,7 @@ test('The Last Communion: one mover left standing learns two abilities', () => {
   assert.equal(a.quirks.length, q0 + 2, 'two standing');
 });
 
-test('The Ledger of the Departed: every five falls over the descent add a relic reward, at most one a floor', () => {
+test('The Sexton’s Burial Book: every five falls over the descent add a relic reward, at most one a floor', () => {
   const run = descent(['ledger_departed']);
   const ms = movers(run).slice(0, 3);
   Run.catalogDevelop(run, ending(run, [ms[0]], [ms[1], ms[2]]), true, summary());
@@ -234,7 +234,7 @@ test('The Ledger of the Departed: every five falls over the descent add a relic 
   assert.equal(run.catalogQueue.length, 2, 'the carried falls pay on the next floor');
 });
 
-test('The Well of Madness: recovery at half; ten spent of your own will offers a mutation after a won fight', () => {
+test('The Hathorne Hill Well: recovery at half; ten spent of your own will offers a mutation after a won fight', () => {
   const run = descent(['well_of_madness']);
   run.maxSanity = 100; run.sanity = 50;
   Run.sanity(run, 7);
@@ -251,7 +251,7 @@ test('The Well of Madness: recovery at half; ten spent of your own will offers a
   assert.equal(t.sanity, 57);
 });
 
-test('The Feast of Victory: a win teaches a standing soldier; resting restores no sanity', () => {
+test('The Victory Banquet Menu: a win teaches a standing soldier; resting restores no sanity', () => {
   const run = descent(['feast_of_victory']);
   const [a] = movers(run);
   const q0 = a.quirks.length;
@@ -262,7 +262,7 @@ test('The Feast of Victory: a win teaches a standing soldier; resting restores n
   assert.equal(run.sanity, 10);
 });
 
-test('The Black Testament: the first soldier down passes each of its abilities once to the soldiers standing', () => {
+test('The Oilcloth Will: the first soldier down passes each of its abilities once to the soldiers standing', () => {
   const run = descent(['black_testament']);
   const [a, b, c] = movers(run);
   a.quirks = ['steady', 'quick'];

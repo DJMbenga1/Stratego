@@ -60,7 +60,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 - **Parts and fittings**: every horror destroyed leaves a part, an officer of rank 5 or higher two. After a won fight the spoils may offer a refit (as before), and at every rest site **the Workshop** (the night stays yours) fits any piece for parts: **Rank** a rank higher (4 parts), **Armour** Steady (3), **Gears** Light-footed (3), **Plating** Ironclad (6).
 
 ## Field sizes
-Both deployment rows are open, with 13 places plus the Volume. The Kennel can commit up to 20, and Human Wave and the Long Table can also put eligible soldiers into reinforcement positions. One committed soldier enters after each loss, face up on a home square. If the rows are full, the call waits for an opening. Many-jointed soldiers take front-row places first and Transference patients have priority for initial deployment. The owned roster remains unlimited. Seeded enemy hosts have their own compositions, with exceptions for mirrors, Turncoats and relapse.
+Both deployment rows are open, with 13 places plus the Volume. The Kennel can commit up to 20, and the Lowell Mill Bell and the Long Table can also put eligible soldiers into reinforcement positions. One committed soldier enters after each loss, face up on a home square. If the rows are full, the call waits for an opening. Many-jointed soldiers take front-row places first and Transference patients have priority for initial deployment. The owned roster remains unlimited. Seeded enemy hosts have their own compositions, with exceptions for mirrors, Turncoats and relapse.
 
 ## Engine notes
 - The Hymn: the `fuse` effect (`fusePieces`): the vessel falls (counted, no killer), the counts move from the old kind to the new.

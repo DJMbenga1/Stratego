@@ -87,8 +87,8 @@ function fightSummary(label, F) {
     const nb = nv.filter(f => f.kind === 'boss');
     console.log(`  nerve: steels/fight ${f1(avg(nv.map(f => f.steels)))} (fights with one ${pct(nv.filter(f => f.steels > 0).length, nv.length)}; masters ${f1(avg(nb.map(f => f.steels)))}) | saved a losing attack ${pct(nv.reduce((a, f) => a + (f.steelSaved || 0), 0), nv.reduce((a, f) => a + f.steels, 0))} of steels | sanity on steel ${f1(avg(nv.map(f => f.steelPaid || 0)))} | begun shaken ${pct(nv.filter(f => f.shaken).length, nv.length)} | ${grief('mourner')} | ${grief('mare')}`);
   }
-  // Roguelike pass 6: the reveal power-ups. Fights that held each (a survey or Last Dispatch the bot could weigh, Scout
-  // Report's picks, a turned Eye), what each did, and the sanity Last Dispatch and the Eyes cost.
+  // Roguelike pass 6: the reveal power-ups. Fights that held each (a survey or the Missing Courier’s Dispatch the bot could weigh, the Runner’s
+  // Field Notes’ picks, a turned Eye), what each did, and the sanity the Missing Courier’s Dispatch and the Eyes cost.
   const held = id => F.filter(f => (f.held || []).indexOf(id + '|player') >= 0);
   const sv = held('survey'), ld = held('lastDispatch'), sr = F.filter(f => f.scoutPicks > 0), te = F.filter(f => f.eyesTurned != null);
   if (sv.length || ld.length || sr.length || te.length) {
@@ -96,8 +96,8 @@ function fightSummary(label, F) {
       `dispatches/fight ${f1(avg(ld.map(f => f.dispatches || 0)))} (in ${pct(ld.filter(f => f.dispatches > 0).length, ld.length)} of ${ld.length}) | turned on ${pct(te.filter(f => f.eyesTurned).length, te.length)} of ${te.length}, ` +
       `sights/fight ${f1(avg(te.map(f => f.sights || 0)))} | sanity on sights ${f1(avg(F.filter(f => f.sightPaid).map(f => f.sightPaid)))}`);
   }
-  // Roguelike pass 6, the fortification stage: Engineer's Kit used, Salt Circle's first attack met, Walking Wards' trap
-  // moves, and the horrors' attacks a turn in fights with Walking Wards against those without (the plan's 70% floor).
+  // Roguelike pass 6, the fortification stage: Engineer's Kit used, Salt Circle's first attack met, the Gull Row Wards’ trap
+  // moves, and the horrors' attacks a turn in fights with the Gull Row Wards against those without (the plan's 70% floor).
   const fk = held('fortify'), sc = held('saltCircle'), ww = held('walkingWards');
   if (fk.length || sc.length || ww.length) {
     const atk = xs => xs.length ? (xs.reduce((a, f) => a + (f.enemyAttacks || 0), 0) / Math.max(1, xs.reduce((a, f) => a + (f.turns || 0), 0))).toFixed(3) : '-';
@@ -155,11 +155,11 @@ function ruleFires(F) {
     const id = k.split('|')[0], R = Engine.RULES[id], A = Engine.ACTIONS[id];
     const weighed = side => T.some(f => (f.held || []).indexOf(id + '|' + side) >= 0 && (f.weighs || []).indexOf(id) >= 0);
     const used = A && !R && (A.kind === 'turn' || (id === 'forward' && k.endsWith('|player') && weighed('player')));
-    // A price (A Borrowed Face's maskDebt) fires only when a disguise past the free ones is bought, which the bot
+    // A price (The Plaster Mask’s maskDebt) fires only when a disguise past the free ones is bought, which the bot
     // does only with cfg.paidMasks: not flagged.
     // The Trade action fires under its source's rule (counterintel, coveredPit, elasticDefense, shellGame), never its own.
     if (id === 'trade') { console.log(`   ${k}: held in ${h}  (fires under its source; see trades below)`); continue; }
-    // Roguelike pass 6: Last Dispatch's action and the two placement choices fire under their rules.
+    // Roguelike pass 6: The Missing Courier’s Dispatch’s action and the two placement choices fire under their rules.
     const UNDER = { dispatch: 'lastDispatch', scout: 'scoutReport', eyes: 'turnedEye' };
     if (UNDER[id]) { console.log(`   ${k}: held in ${h}  (fires under ${UNDER[id]})`); continue; }
     const note = A && !R && !used ? '  (an action: the bots use none)' : R && R.always ? '' : id === 'maskDebt' ? '  (a price: fires only for a disguise bought, cfg.paidMasks)' : n / h < 1 / 3 ? '  DEAD' : '';

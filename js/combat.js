@@ -40,7 +40,7 @@
      * by two different pieces, in either order. A first move that does not attack is counted as the maneuver, which
      * leaves the tactical action (strictly the wider of the two) for the second. A turn-using action (Prod, Survey,
      * Fortify, Swap) counts as one baseline action: Swap as the maneuver, the rest as the tactical action.
-     * Extra moves from relics, doctrines and the rules (Forward!, Vengeance, Breakthrough, Steam...) are not baseline
+     * Extra moves from relics, doctrines and the rules (Forward!, the Fallen Officer’s Sword, the Storming Ladder, Steam...) are not baseline
      * actions: a move made under an armed extra spends the extra and leaves the baseline as it was, and refusing or
      * losing one (Stand down, Stay, Broken Spring, Decline, a lapse) leaves the baseline's actions as they were too
      * (js/engine.js, useAction). Under an ordeal's gate the second action is a move the gate allows; the gates give way
@@ -491,7 +491,7 @@
         afterMove(s, ctx, side, fx) {
           const M = s.memo.enemy && s.memo.enemy.manuscript;
           if (s.seizeHold || side !== ctx.side || !M || M.by || !ctx.mover || !ctx.mover.alive || ctx.mover.r !== M.r || ctx.mover.c !== M.c) return;
-          // Any piece that ends a move here reads it, a trap that walks (Walking Wards, Chalk in the Pocket, Creeping) too:
+          // Any piece that ends a move here reads it, a trap that walks (the Gull Row Wards, the Pedlar’s Barrow, Creeping) too:
           // a square that ignored one would tell the other side it is a trap. Its follow-up may be declined (Z), so one
           // with no legal move is said as passed up (popQueue), never as nothing.
           fx.memo('enemy', 'manuscript', { r: M.r, c: M.c, by: side });

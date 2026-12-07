@@ -1025,7 +1025,7 @@ test('Watch: expedition events trade sanity for supplies and salvage for a recru
   assert.deepEqual(run.army.at(-1).quirks, ['steady']);
 });
 
-test('Watch: a Bell Snare marks nearby ranks after a kill and shares one scan with Tripwire', () => {
+test('Watch: a Bell Snare marks nearby ranks after a kill and shares one scan with the Gamekeeper’s Tripwire', () => {
   for (const tripwire of [0, 2]) {
     const s = hand([['mine', 6, 2], ['major', 7, 3], ['banner', 7, 7]],
       [['runner', 5, 2], ['major', 5, 3], ['assassin', 5, 1], ['banner', 0, 7]],
@@ -1168,7 +1168,7 @@ test('Content: Mercy Ledger pays on the first draw-back and Unshaken reduces bas
   assert.equal(Run.tollNow(run, 'major', ['unshaken']), Run.tollNow(run, 'major') - 1);
 });
 
-test('Content: Spare Wick and Counterseal apply once at their run entry points', () => {
+test('Content: The Lamplighter’s Spare Wick and Counterseal apply once at their run entry points', () => {
   const run = fresh(1, 'watch');
   run.relics = ['spare_wick', 'counterseal', 'twin_glass'];
   run.sanity = 10;
@@ -1177,7 +1177,7 @@ test('Content: Spare Wick and Counterseal apply once at their run entry points',
   assert.match(Run.eventChoose(run, 1), /restores 4 sanity/);
   assert.equal(run.sanity, 17);
   run.pending = { id: 'watchLocker' };
-  assert.doesNotMatch(Run.eventChoose(run, 1), /Spare Wick/);
+  assert.doesNotMatch(Run.eventChoose(run, 1), /Lamplighter’s Spare Wick/);
   run.screen = 'shop';
   run.pending = { relics: [{ kind: 'relic', id: 'tripwire', price: 1 }, { kind: 'relic', id: 'silver_pin', price: 1 }], sold: [] };
   assert.match(Run.buy(run, 'relic', 0), /restores 6 sanity/);
@@ -1187,7 +1187,7 @@ test('Content: Spare Wick and Counterseal apply once at their run entry points',
   assert.equal(run.sanity, 26);
 });
 
-test('Content: Field Baton promotes the roster piece that captured the Volume twice with Twin Glass', () => {
+test('Content: Colonel Vane’s Field Baton promotes the roster piece that captured the Volume twice with Twin Glass', () => {
   const run = fresh(3);
   run.relics.push('field_baton', 'twin_glass');
   const s = hand([['major', 5, 1], ['banner', 7, 7]], [['banner', 4, 1], ['runner', 1, 0]]);
@@ -1200,7 +1200,7 @@ test('Content: Field Baton promotes the roster piece that captured the Volume tw
   assert.equal(unit.type, 'captain');
 });
 
-test('Gilded Standard raises fighting ranks and concedes ties despite faction and ability claims', () => {
+test('The Old Post’s Standard raises fighting ranks and concedes ties despite faction and ability claims', () => {
   const gilded = C.relicEffects(['gilded_standard', 'iron_resolve', 'iron_resolve', 'iron_resolve']).mods;
   const s = hand([['major', 5, 1], ['major', 5, 3], ['banner', 7, 7]],
     [['colonel', 4, 1], ['colonel', 4, 3], ['runner', 1, 0], ['banner', 0, 7]],
@@ -1224,7 +1224,7 @@ test('Gilded Standard raises fighting ranks and concedes ties despite faction an
   assert.match(C.clashBy(ev.attack.by, { attSide: 'player', result: ev.attack.result })[0], /bearer’s side loses the tie/);
 });
 
-test('Gilded Standard stacks through the Twin Glass and keeps the combat exceptions', () => {
+test('The Old Post’s Standard stacks through the Twin Glass and keeps the combat exceptions', () => {
   const mods = C.relicEffects(['gilded_standard', 'gilded_standard', 'twin_glass']).mods;
   assert.equal(mods.gildedStandard, 4);
   const s = hand([['major', 5, 1], ['sapper', 5, 3], ['banner', 7, 7]],

@@ -134,7 +134,7 @@
         case 'captain': return 7;
         case 'colonel': return 5;
         case 'major': return 4;
-        // A 3 clears traps; against False Colors any face from the start may be one, so it is worth more.
+        // A 3 clears traps; against the Wreckers’ False Light any face from the start may be one, so it is worth more.
         case 'sapper': return (left(other, 'mine') > 0 ? 3.6 : 2.5) + (owner === me && view.mods[other] && view.mods[other].falseColors ? 0.4 : 0);
         case 'runner': return 1.6;
         case 'seer': return 2.2;
@@ -201,8 +201,8 @@
       return true;
     }
 
-    // The opponent's pieces that may move twice in its next turn by public rules (Forced March with a Forward!
-    // left; Vengeance's avengers): from two squares off, by an empty square between, they step and strike.
+    // The opponent's pieces that may move twice in its next turn by public rules (the Hobnailed Boots with a Forward!
+    // left; the Fallen Officer’s Sword’s avengers): from two squares off, by an empty square between, they step and strike.
     const dbl = Engine.doubleMovers ? Engine.doubleMovers(view, opp) : { all: false, ids: [] };
     const twoSteps = (q, r, c) => {
       if (!(dbl.all || dbl.ids.indexOf(q.id) >= 0)) return false;
@@ -299,7 +299,7 @@
       }
       let s = ev;
       // What the attack would teach: a hidden piece's spread of kinds, and a face the marks doubt (the other side holds
-      // False Colors: a face from the start may be a trap) as much as a hidden one. A face the marks trust has none.
+      // the Wreckers’ False Light: a face from the start may be a trap) as much as a hidden one. A face the marks trust has none.
       const h = entropy(dq);
       if (!q.revealed || h > 0) { let voi = 0; for (const ty in dq) if (ty !== 'banner') voi += dq[ty] * Math.min(val(ty, opp), 7); s += voi * VOI_K * (1 - (dq.banner || 0)); }
       if (!p.revealed) s -= (HIDE_COST[p.type] || 0) * survive;
@@ -358,7 +358,7 @@
     return best ? { id: 'prod', target: best } : null;
   }
 
-  /* Counterintelligence (and every trade through the Trade action) from the view alone: when a revealed piece of
+  /* The Informer’s Letters (and every trade through the Trade action) from the view alone: when a revealed piece of
    * the side's worth 4 or more stands where a piece of the other side's could take it next turn, it and an unmoved
    * hidden piece beside it go face down. Whether they trade: towards the square the other side threatens less (a
    * known piece stays where it is safer), with a feint now and then whatever (opts.rng, a third of the time) so that
@@ -443,8 +443,8 @@
         continue;
       }
       if (!a.revealed) continue;
-      // Shell Game: the chance lapses with the turn and costs nothing, so any revealed piece worth 2 or more is hidden;
-      // Counterintelligence (once a fight) waits for a threat. Either way towards the square the other side threatens less.
+      // The Thimblerigger’s Cups: the chance lapses with the turn and costs nothing, so any revealed piece worth 2 or more is hidden;
+      // The Informer’s Letters (once a fight) waits for a threat. Either way towards the square the other side threatens less.
       const shell = t.src === 'shellGame';
       if (val(a.type, me) < (shell ? 2 : opts.minWorth != null ? opts.minWorth : 4)) continue;
       const here = threatOn(view, belief, a.type, a.r, a.c, null, opts.near), there = threatOn(view, belief, a.type, b.r, b.c, null, opts.near);
@@ -457,7 +457,7 @@
     if (!best) return null;
     const feint = best.feint != null ? best.feint : opts.feint != null ? opts.feint : 1 / 3;
     const swap = rng() < feint ? !best.swap : best.swap;
-    // Where two sources offer the pair (Counterintelligence and Shell Game), the one with no count is used.
+    // Where two sources offer the pair (the Informer’s Letters and the Thimblerigger’s Cups), the one with no count is used.
     const target = Engine.tradePick(view, me, best.t.a, best.t.b, swap);
     return target ? { id: 'trade', target } : null;
   }

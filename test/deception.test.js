@@ -1,7 +1,7 @@
 'use strict';
 /* Roguelike pass 5, the trades stage (docs/ROGUELIKE.md 5 and 3.6): the machinery of unseen trades (Engine.trade with
- * feints, the partner rules, the public eligible set and opts.known), the Trade action (I), Counterintelligence and
- * False Colors (Deduce's opts.shownMay), and the never-misleading checks across whole fights with trades on both
+ * feints, the partner rules, the public eligible set and opts.known), the Trade action (I), the Informer’s Letters and
+ * the Wreckers’ False Light (Deduce's opts.shownMay), and the never-misleading checks across whole fights with trades on both
  * sides. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -72,9 +72,9 @@ test('Engine.trade: the partner rules refuse a trap or the Volume unless the sou
   assert.equal(Engine.trade(s, 'player', 'p0', 'p1'), false, 'a trap');
   assert.equal(Engine.trade(s, 'player', 'p2', 'p1'), false, 'the Volume');
   assert.equal(Engine.byId(s, 'p0').type, 'mine');
-  assert.equal(Engine.trade(s, 'player', 'p0', 'p1', null, 'test', { trap: true }), true, 'Covered Pit’s trap may');
+  assert.equal(Engine.trade(s, 'player', 'p0', 'p1', null, 'test', { trap: true }), true, 'The Coal-Hole Cover’s trap may');
   assert.equal(Engine.byId(s, 'p1').type, 'mine');
-  assert.equal(Engine.trade(s, 'player', 'p2', 'p0', null, 'test', { volume: true }), true, 'Elastic Defense’s Volume may');
+  assert.equal(Engine.trade(s, 'player', 'p2', 'p0', null, 'test', { volume: true }), true, 'The False-Bottomed Valise’s Volume may');
   const t = hand([['mine', 6, 3], ['major', 6, 4], ['banner', 7, 3], ['runner', 7, 0], ['seer', 7, 1]], [['captain', 0, 3], ['banner', 0, 0]], { player: { sleight: 1 } });
   const offered = Engine.ACTIONS.sleight.targets(Engine.viewFor(t, 'player'), 'player');
   assert.ok(offered.length > 0);
@@ -103,7 +103,7 @@ test('Engine.trade: a long move seen on one square is dropped unless every eligi
   assert.ok(d.pieces.p0.probs.major > 0, 'the 4 on the runner’s square keeps its weight');
 });
 
-test('Counterintelligence: which pieces it offers (a revealed piece, an unmoved hidden undisguised partner within two squares, never a trap or the Volume)', () => {
+test('The Informer’s Letters: which pieces it offers (a revealed piece, an unmoved hidden undisguised partner within two squares, never a trap or the Volume)', () => {
   const s = hand([['warlord', 5, 3], ['major', 6, 3], ['mine', 5, 2], ['banner', 5, 4], ['seer', 4, 3], ['runner', 7, 0], ['sapper', 6, 6], ['colonel', 6, 5]],
     [['captain', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { counterintel: true, masks: 2 } });
   assert.deepEqual(targets(s, 'player'), [], 'nothing revealed, nothing offered');
@@ -131,7 +131,7 @@ test('Counterintelligence: which pieces it offers (a revealed piece, an unmoved 
   assert.equal(Engine.useAction(t, 'player', 'trade', T('p0', 'p1', true)), null, 'not without the relic');
 });
 
-test('Counterintelligence: its report line for both sides (never whether they traded), its reasons on the cards, its icon, and explain()', () => {
+test('The Informer’s Letters: its report line for both sides (never whether they traded), its reasons on the cards, its icon, and explain()', () => {
   const s = hand([['captain', 5, 3], ['major', 6, 3], ['banner', 7, 7], ['runner', 7, 0]], [['warlord', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { counterintel: true } });
   Engine.reveal(s, Engine.byId(s, 'p0'), 'fight');
   const v = Engine.viewFor(s, 'player');
@@ -144,10 +144,10 @@ test('Counterintelligence: its report line for both sides (never whether they tr
   assert.equal(f[0].seen, 'all');
   assert.ok(!('swap' in f[0].data), 'the entry never says whether they traded');
   C.setParty('order');
-  assert.equal(C.firedText(f[0], 'player', s), 'Counterintelligence: your Cultist (6) and a piece near it go face down, unseen.');
-  assert.equal(C.firedText(f[0], 'enemy', s), 'Counterintelligence: their Cultist (6) and a piece near it go face down; one is it.');
-  assert.equal(C.zoneLine('player', s.zones.enemy[0]), 'Counterintelligence: one of these two, or both, is a Cultist (6).');
-  assert.equal(C.factLine('player', s.factWhy.enemy.p0[0]), 'Counterintelligence: not a Chalk Sign or the Lullaby.');
+  assert.equal(C.firedText(f[0], 'player', s), 'The Informer’s Letters: your Cultist (6) and a piece near it go face down, unseen.');
+  assert.equal(C.firedText(f[0], 'enemy', s), 'The Informer’s Letters: their Cultist (6) and a piece near it go face down; one is it.');
+  assert.equal(C.zoneLine('player', s.zones.enemy[0]), 'The Informer’s Letters: one of these two, or both, is a Cultist (6).');
+  assert.equal(C.factLine('player', s.factWhy.enemy.p0[0]), 'The Informer’s Letters: not a Chalk Sign or the Lullaby.');
   assert.equal(C.ruleIcon('counterintel', 'player', ['counterintelligence']), 'r_counter');
   assert.equal(C.ruleIcon('counterintel', 'enemy', []), 'r_counter');
   assert.equal(C.firedKind(f[0]), 'fact');
@@ -162,7 +162,7 @@ test('Counterintelligence: its report line for both sides (never whether they tr
   C.setParty('grandarmy');
 });
 
-test('Counterintelligence runs mirrored: the horrors trade through the same action, and their AI hides a threatened officer from its view alone', () => {
+test('The Informer’s Letters runs mirrored: the horrors trade through the same action, and their AI hides a threatened officer from its view alone', () => {
   // The horrors' Curator (6) is revealed beside an unmoved Hive; your known 7 stands beside it.
   const mk = () => {
     const s = hand([['warlord', 5, 3], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 4, 3], ['colonel', 3, 3], ['banner', 0, 0], ['runner', 0, 7]], { enemy: { counterintel: true } });
@@ -180,7 +180,7 @@ test('Counterintelligence runs mirrored: the horrors trade through the same acti
   assert.ok(ev);
   assert.equal(Engine.byId(s, 'e1').type, 'captain');
   assert.deepEqual(s.zones.player, [{ ids: ['e0', 'e1'], type: 'captain', n: 1, why: 'counterintel', atLeast: true }]);
-  assert.equal(C.firedText(fired(ev, 'counterintel')[0], 'player', s), 'Counterintelligence: their Curator (6) and a piece near it go face down; one is it.');
+  assert.equal(C.firedText(fired(ev, 'counterintel')[0], 'player', s), 'The Informer’s Letters: their Curator (6) and a piece near it go face down; one is it.');
   // Your marks: one of the two is the 6, nothing else is lost.
   assert.equal(s.turn, 'enemy', 'their move still to come');
   // Not threatened, no trade: the 7 far off.
@@ -197,7 +197,7 @@ test('Counterintelligence runs mirrored: the horrors trade through the same acti
   assert.deepEqual(AI.chooseAction(Engine.viewFor(w, 'enemy'), { rng: () => 0.9 }), a);
 });
 
-test('Counterintelligence in a run: the trade is tallied for the end card, free of the turn, and its icon and How to play line ship', () => {
+test('The Informer’s Letters in a run: the trade is tallied for the end card, free of the turn, and its icon and How to play line ship', () => {
   const run = Run.newRun({ seed: 41, start: 'grandarmy' });
   Run.giveRelic(run, 'counterintelligence');
   const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
@@ -216,14 +216,14 @@ test('Counterintelligence in a run: the trade is tallied for the end card, free 
   assert.equal(g.turn, 'player');
   const R = C.RELICS.counterintelligence;
   assert.equal(R.rarity, 'uncommon'); assert.equal(R.icon, 'r_counter');
-  assert.match(R.howto, /^Counterintelligence \(I\)/);
+  assert.match(R.howto, /^The Informer’s Letters \(I\)/);
   assert.ok(R.works && R.against && C.RULE_TIPS.counterintel);
   const RI = C.rulesInForce({ g, startId: 'grandarmy', relics: run.relics, act: 1 });
-  assert.ok(RI.yours.some(x => x.name === 'Counterintelligence' && /\(0 left\)/.test(x.text)), 'the Rules in force card counts it');
+  assert.ok(RI.yours.some(x => x.name === 'The Informer’s Letters' && /\(0 left\)/.test(x.text)), 'the Rules in force card counts it');
 });
 
-/* ---------- False Colors ---------- */
-test('False Colors: a trap’s disguise is free and uncounted, one trap may wear the Volume’s face, nothing else may', () => {
+/* ---------- The Wreckers’ False Light ---------- */
+test('The Wreckers’ False Light: a trap’s disguise is free and uncounted, one trap may wear the Volume’s face, nothing else may', () => {
   const army = { warlord: 1, captain: 1, sapper: 1, runner: 2, assassin: 1, mine: 3, banner: 1 };
   const setup = mods => {
     const s = Engine.createGame({ cols: 6, rows: 6, deployRows: 2, armies: { player: army, enemy: army }, mods: { player: mods }, seed: 3 });
@@ -261,7 +261,7 @@ test('False Colors: a trap’s disguise is free and uncounted, one trap may wear
   assert.ok(ev.notes.some(n => n.id === fake.id && n.kind === 'maskBroken'));
 });
 
-test('False Colors: the other side doubts every face it saw at the start (Deduce opts.shownMay, from the public mod only)', () => {
+test('The Wreckers’ False Light: the other side doubts every face it saw at the start (Deduce opts.shownMay, from the public mod only)', () => {
   const army = { warlord: 1, captain: 1, sapper: 1, runner: 2, assassin: 1, mine: 3, banner: 1 };
   const s = Engine.createGame({ cols: 6, rows: 6, deployRows: 2, armies: { player: army, enemy: army }, mods: { player: { masks: 1, falseColors: true, exposeOne: false } }, seed: 3 });
   const lay = [['banner', 5, 0], ['mine', 5, 1], ['mine', 5, 2], ['mine', 5, 3], ['warlord', 4, 0], ['captain', 4, 1], ['sapper', 4, 2], ['runner', 4, 3], ['runner', 4, 4], ['assassin', 4, 5]];
@@ -296,7 +296,7 @@ test('False Colors: the other side doubts every face it saw at the start (Deduce
   assert.deepEqual(Deduce.ofView(Engine.viewFor(s, 'enemy')).pieces[cap.id].cands, ['captain']);
 });
 
-test('False Colors fires when a dressed trap is attacked: the report names the face that was a trap, for both sides', () => {
+test('The Wreckers’ False Light fires when a dressed trap is attacked: the report names the face that was a trap, for both sides', () => {
   const s = hand([['mine', 5, 3], ['banner', 7, 7], ['runner', 7, 0]], [['major', 4, 3], ['sapper', 4, 5], ['banner', 0, 0], ['runner', 0, 7]], { player: { falseColors: true } },
     { player: { mine: 1, banner: 1, runner: 1, assassin: 1 }, enemy: { major: 1, sapper: 1, banner: 1, runner: 1 } });
   Engine.byId(s, 'p0').mask = 'assassin';
@@ -307,8 +307,8 @@ test('False Colors fires when a dressed trap is attacked: the report names the f
   assert.equal(f.length, 1);
   assert.deepEqual(f[0].data, { kind: 'falseColors', face: 'assassin', att: 'major', held: true, drew: false });
   C.setParty('grandarmy');
-  assert.equal(C.firedText(f[0], 'player', s), `False Colors: your trap dressed as a ${C.short('player', 'assassin')} takes the Sitter.`);
-  assert.equal(C.firedText(f[0], 'enemy', s), `False Colors: their ${C.short('player', 'assassin')} was a trap, and takes your Sitter.`);
+  assert.equal(C.firedText(f[0], 'player', s), `The Wreckers’ False Light: your trap dressed as a ${C.short('player', 'assassin')} takes the Sitter.`);
+  assert.equal(C.firedText(f[0], 'enemy', s), `The Wreckers’ False Light: their ${C.short('player', 'assassin')} was a trap, and takes your Sitter.`);
   assert.equal(C.firedKind(f[0]), 'reveal');
   assert.equal(C.ruleIcon('falseColors', 'player', ['false_colors']), 'r_colors');
   // An undressed trap, or one without the relic, fires nothing.
@@ -318,7 +318,7 @@ test('False Colors fires when a dressed trap is attacked: the report names the f
   assert.equal(fired(Engine.applyMove(t, { pieceId: 'e0', r: 5, c: 3 }), 'falseColors').length, 0);
 });
 
-test('False Colors: its card, its rules text, the horrors’ doctrine line, the coach and How to play, and its icon', () => {
+test('The Wreckers’ False Light: its card, its rules text, the horrors’ doctrine line, the coach and How to play, and its icon', () => {
   const R = C.RELICS.false_colors;
   assert.equal(R.rarity, 'uncommon'); assert.equal(R.icon, 'r_colors');
   assert.deepEqual(R.mods, { falseColors: 1 });   // a count since stacking (docs/STACKING.md 3.2)
@@ -326,9 +326,9 @@ test('False Colors: its card, its rules text, the horrors’ doctrine line, the 
   assert.match(R.text, /may hide a trap/);
   C.setParty('grandarmy');
   const mine = C.rules('player', 'mine', { player: { falseColors: true }, enemy: {} });
-  assert.ok(mine.some(l => /^False Colors:/.test(l)));
-  assert.ok(C.doctrineLines({ falseColors: true })[0].startsWith('False Colors:'));
-  assert.ok(C.doctrineLines({ counterintel: true })[0].startsWith('Counterintelligence:'));
+  assert.ok(mine.some(l => /^The Wreckers’ False Light:/.test(l)));
+  assert.ok(C.doctrineLines({ falseColors: true })[0].startsWith('The Wreckers’ False Light:'));
+  assert.ok(C.doctrineLines({ counterintel: true })[0].startsWith('The Informer’s Letters:'));
   // The two icons are in the game's sprites, ported from Wrenhaven (tools/port-wrenhaven.js MAP).
   const art = fs.readFileSync(path.join(__dirname, '../js/art-wrenhaven.js'), 'utf8');
   for (const n of ['r_colors', 'r_counter']) assert.ok(art.includes(`"${n}"`), n);
@@ -343,7 +343,7 @@ test('False Colors: its card, its rules text, the horrors’ doctrine line, the 
   assert.equal(seen.size, 2);
 });
 
-test('False Colors in the AI and the bot: the AI values its own 3 more against it; the bot dresses its traps, one as the Lullaby', () => {
+test('The Wreckers’ False Light in the AI and the bot: the AI values its own 3 more against it; the bot dresses its traps, one as the Lullaby', () => {
   const v = Engine.viewFor(hand([['sapper', 5, 3], ['banner', 7, 7]], [['sapper', 0, 3], ['mine', 0, 5], ['banner', 0, 0]], { player: { falseColors: true } }), 'enemy');
   const run = Run.newRun({ seed: 12, start: 'grandarmy' });
   Run.giveRelic(run, 'false_colors');
@@ -360,8 +360,8 @@ test('False Colors in the AI and the bot: the AI values its own 3 more against i
 });
 
 /* ---------- Never misleading, with trades on both sides ---------- */
-/* A random 8×8 fight: both sides hold Counterintelligence, the comparisons and now and then Sleight; the player
- * holds False Colors and dresses its traps only (the Volume's face among them), the horrors wear no disguise, as in
+/* A random 8×8 fight: both sides hold the Informer’s Letters, the comparisons and now and then Sleight; the player
+ * holds the Wreckers’ False Light and dresses its traps only (the Volume's face among them), the horrors wear no disguise, as in
  * the game. Neither side carries abilities, so no bluff but the traps' faces is in play. */
 function deceitFight(seed) {
   const rng = Engine.makeRng(seed);

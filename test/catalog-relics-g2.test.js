@@ -40,15 +40,15 @@ test('batch G2: every relic has its flag, icon and stack line, and is dealt only
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
 });
 
-test('the Museum of One Object and the Last Page: copies held, never effective ones, and never the multipliers', () => {
+test('the Museum’s Bell Jar and the Regimental History’s Last Page: copies held, never effective ones, and never the multipliers', () => {
   const three = ['lantern', 'lantern', 'lantern'];
   assert.equal(C.effCount(three.concat(['museum_one_object']), 'lantern'), 4);
   assert.equal(C.effCount(three.concat(['museum_one_object', 'museum_one_object']), 'lantern'), 5);
   assert.equal(C.effCount(['lantern', 'lantern', 'museum_one_object'], 'lantern'), 2, 'two copies are not three');
   assert.equal(C.effCount(['lantern', 'last_page'], 'lantern'), 2);
   assert.equal(C.effCount(['lantern', 'last_page', 'last_page'], 'lantern'), 4);
-  assert.equal(C.effCount(three.concat(['museum_one_object', 'last_page']), 'lantern'), 8, 'the Museum first, then the page');
-  // The Twin Glass doubles as before; the page and the Museum never touch the Glass, the Press or each other.
+  assert.equal(C.effCount(three.concat(['museum_one_object', 'last_page']), 'lantern'), 8, 'the Bell Jar first, then the page');
+  // The Twin Glass doubles as before; the page and the Bell Jar never touch the Glass, the Press or each other.
   assert.equal(C.effCount(['lantern', 'last_page', C.GLASS], 'lantern'), 4);
   assert.equal(C.effCount([C.GLASS, 'last_page'], C.GLASS), 1);
   assert.equal(C.effCount([C.PRESS, 'last_page', 'museum_one_object', C.PRESS, C.PRESS], C.PRESS), 3);
@@ -62,12 +62,12 @@ test('the Museum of One Object and the Last Page: copies held, never effective o
   assert.equal(Run.effects(off).mods.lanternBack, C.RELICS.lantern.mods.lanternBack);
 });
 
-test('the Last Page: no soldier joins again, by any door, even once the page is gone', () => {
+test('the Regimental History’s Last Page: no soldier joins again, by any door, even once the page is gone', () => {
   const run = descent([]);
   Run.acquireRelic(run, 'last_page');
   assert.ok(Run.recruitBlocked(run));
   const n = run.army.length;
-  assert.match(Run.offerWhy(run, unit('runner')), /Last Page/);
+  assert.match(Run.offerWhy(run, unit('runner')), /Regimental History’s Last Page/);
   assert.equal(Run.takeOffer(run, unit('runner')), null);
   assert.equal(Run.addUnit(run, 'runner'), null, "an event's soldier");
   assert.equal(run.army.length, n);
@@ -81,7 +81,7 @@ test('the Last Page: no soldier joins again, by any door, even once the page is 
   assert.ok(!(run.catalogQueue || []).length);
 });
 
-test('the Philosopher’s Error: a rare taken brings a common; what it brings brings nothing, and a copy made never counts', () => {
+test('the Cracked Alembic: a rare taken brings a common; what it brings brings nothing, and a copy made never counts', () => {
   const run = descent(['philosophers_error']);
   const rare = Run.relicPool(run, 'rare').find(id => !BATCH.includes(id));
   const before = run.relics.length;
@@ -89,7 +89,7 @@ test('the Philosopher’s Error: a rare taken brings a common; what it brings br
   assert.equal(run.relics.length, before + 2);
   const added = run.relics.slice(before + 1)[0];
   assert.equal(C.RELICS[added].rarity, 'common');
-  assert.match(notes.join(' '), /Philosopher/);
+  assert.match(notes.join(' '), /Cracked Alembic/);
   // A common taken brings nothing; nor does a rare merely given (a relic's copy).
   const len = run.relics.length;
   Run.acquireRelic(run, added);
@@ -116,7 +116,7 @@ test('the Broken Press: a relic taken that is already held teaches a soldier; a 
   assert.equal(learned(), q0 + 1, 'a copy a relic makes is not taken');
 });
 
-test('the Unfinished Machine: every third different relic taken copies a relic you hold; its copies count for nothing', () => {
+test('the Half-Drawn Mechanism: every third different relic taken copies a relic you hold; its copies count for nothing', () => {
   const run = descent(['unfinished_machine', 'lantern']);
   const n0 = run.relics.length;
   Run.acquireRelic(run, 'twin_graves');
@@ -128,13 +128,13 @@ test('the Unfinished Machine: every third different relic taken copies a relic y
   const before = run.relics.length;
   const notes = Run.acquireRelic(run, third);
   assert.equal(run.relics.length, before + 2, 'the third different one, and its copy');
-  assert.match(notes.join(' '), /Unfinished Machine/);
+  assert.match(notes.join(' '), /Half-Drawn Mechanism/);
   const copied = run.relics[run.relics.length - 1];
   assert.ok(!['unfinished_machine', C.GLASS, C.PRESS, 'museum_one_object', 'last_page', 'kings_ransom'].includes(copied));
   assert.equal(run.machine.n, 0);
 });
 
-test('the Monstrous Patron: from Floor III a rare card more; each rare taken lowers the most sanity by 3, never under the floor', () => {
+test('the Patron’s Engraved Card: from Floor III a rare card more; each rare taken lowers the most sanity by 3, never under the floor', () => {
   const run = descent(['monstrous_patron']);
   const cards = Run.battleRewardOptions(run, 'fight');
   const rares = cards.filter(c => c.patron);
@@ -153,7 +153,7 @@ test('the Monstrous Patron: from Floor III a rare card more; each rare taken low
   assert.ok(run.sanity <= run.maxSanity);
 });
 
-test('the King’s Ransom: 300 silver for each copy as it comes, no silver of a won fight’s own, and it cannot be sold', () => {
+test('the Paper-Crowned Strongbox: 300 silver for each copy as it comes, no silver of a won fight’s own, and it cannot be sold', () => {
   const run = descent([]);
   const s0 = run.silver;
   Run.acquireRelic(run, 'kings_ransom');
@@ -166,7 +166,7 @@ test('the King’s Ransom: 300 silver for each copy as it comes, no silver of a 
   assert.match(Run.sellWhy(run, 'kings_ransom') || '', /Burglars|ransom/);
 });
 
-test('the Obsessive Collector: a relic reward may be taken as another copy of a relic held of its rarity', () => {
+test('the Beetle Drawer: a relic reward may be taken as another copy of a relic held of its rarity', () => {
   const run = descent(['obsessive_collector', 'lantern', 'lantern']);
   const id = Run.relicPool(run, C.RELICS.lantern.rarity).find(x => x !== 'lantern' && !BATCH.includes(x));
   const alt = Run.collectList(run, id);
@@ -177,14 +177,14 @@ test('the Obsessive Collector: a relic reward may be taken as another copy of a 
   assert.match(t, /lantern|Lantern/i);
   assert.equal(count(run, 'lantern'), 3);
   assert.equal(count(run, id), 0, 'instead, not as well');
-  // Without the Collector the choice is refused; with it, only within the list.
+  // Without the Beetle Drawer the choice is refused; with it, only within the list.
   const plain = descent(['lantern']);
   assert.deepEqual(Run.collectList(plain, id), []);
   plain.screen = 'reward'; plain.pending = { options: [{ kind: 'relic', id, lane: 'relic' }], mixedReward: true };
   assert.equal(Run.chooseReward(plain, 0, 1), null);
 });
 
-test('the School of the Unpromoted: a promotion card may be taken as two abilities at the soldier’s own rank', () => {
+test('the Schoolroom Slate: a promotion card may be taken as two abilities at the soldier’s own rank', () => {
   const run = descent(['school_unpromoted']);
   const u = run.army.find(x => Run.promoteTargets(x, run).length);
   const card = { kind: 'promote', uid: u.uid, choices: Run.promoteTargets(u, run).map(to => ({ to })).concat([{ uid: u.uid, school: true }]) };
@@ -202,7 +202,7 @@ test('the School of the Unpromoted: a promotion card may be taken as two abiliti
   assert.ok(none.every(o => !o.choices.some(c => c.school)));
 });
 
-test('the Unwritten Commission: a recruit of rank 3 or more joins a rank lower with a rare ability; a 2 joins as offered', () => {
+test('the Blank Commission: a recruit of rank 3 or more joins a rank lower with a rare ability; a 2 joins as offered', () => {
   const run = descent(['unwritten_commission']);
   const t = Run.takeOffer(run, unit('colonel'));
   const u = run.army[run.army.length - 1];
@@ -217,7 +217,7 @@ test('the Unwritten Commission: a recruit of rank 3 or more joins a rank lower w
   assert.deepEqual(r.quirks, [], 'no lower role: nothing changes');
 });
 
-test('the Book of Names: each recruit may inherit an ability a soldier holds; the card follows, and the holder keeps it', () => {
+test('the Twice-Written Muster Book: each recruit may inherit an ability a soldier holds; the card follows, and the holder keeps it', () => {
   const run = descent(['book_of_names']);
   const [a] = movers(run);
   a.quirks = ['steady'];
@@ -230,21 +230,21 @@ test('the Book of Names: each recruit may inherit an ability a soldier holds; th
   // A recruit bought at the trader: its card shows as the trader is left.
   Run.leave(run);
   assert.equal(run.screen, 'reward');
-  assert.equal(run.pending.catalogTitle, 'The Book of Names');
+  assert.equal(run.pending.catalogTitle, 'The Twice-Written Muster Book');
   const i = run.pending.options[0].choices.findIndex(c => c.q === 'steady');
   Run.chooseReward(run, 0, i);
   assert.ok(recruit.quirks.includes('steady'));
   assert.deepEqual(a.quirks, ['steady']);
 });
 
-test('the Unfinished Portrait: passing a recruitment offers an ability one of the offered soldiers holds, for nothing more', () => {
+test('the Sitter’s Sketch: passing a recruitment offers an ability one of the offered soldiers holds, for nothing more', () => {
   const run = descent(['unfinished_portrait']);
   run.screen = 'recruit';
   run.pending = { offers: [unit('major', ['steady']), unit('runner')] };
   const s0 = run.silver;
   Run.recruitPick(run, null);
   assert.equal(run.screen, 'reward');
-  assert.equal(run.pending.catalogTitle, 'The Unfinished Portrait');
+  assert.equal(run.pending.catalogTitle, 'The Sitter’s Sketch');
   assert.ok(run.pending.options[0].choices.every(c => c.q === 'steady'));
   Run.chooseReward(run, null);
   assert.equal(run.silver, s0, 'passing the card takes nothing');
@@ -253,10 +253,10 @@ test('the Unfinished Portrait: passing a recruitment offers an ability one of th
   r2.screen = 'reward';
   r2.pending = { options: [unit('major', ['steady'])], draft: true };
   Run.chooseReward(r2, null);
-  assert.equal(r2.pending && r2.pending.catalogTitle, 'The Unfinished Portrait');
+  assert.equal(r2.pending && r2.pending.catalogTitle, 'The Sitter’s Sketch');
 });
 
-test('the Devil’s Commission: one more recruitment after a win; every recruit costs 3 sanity, a pass nothing', () => {
+test('the Recruiting Sergeant’s Handbill: one more recruitment after a win; every recruit costs 3 sanity, a pass nothing', () => {
   const run = descent(['devils_commission']);
   Run.catalogDevelop(run, ending(run, movers(run).slice(0, 2)), true, { quirks: [] });
   assert.equal(run.catalogQueue.length, 1);
@@ -265,11 +265,11 @@ test('the Devil’s Commission: one more recruitment after a win; every recruit 
   Run.takeOffer(run, run.catalogQueue[0].options[0]);
   assert.equal(run.sanity, s0 - 3);
   run.sanity = 3;
-  assert.match(Run.offerWhy(run, unit('runner')), /Devil/);
+  assert.match(Run.offerWhy(run, unit('runner')), /Recruiting Sergeant’s Handbill/);
   assert.equal(Run.takeOffer(run, unit('runner')), null);
 });
 
-test('the Unholy Treasury: the trader takes sanity, 1 for 5 silver; not for a provision that gives sanity; never sold back', () => {
+test('the Treasurer’s Scales: the trader takes sanity, 1 for 5 silver; not for a provision that gives sanity; never sold back', () => {
   const run = descent(['unholy_treasury']);
   run.screen = 'shop';
   run.pending = { units: [Object.assign(unit('runner'), { price: 25 })], relics: [{ kind: 'relic', id: 'lantern', price: 55 }], provisions: [{ kind: 'relic', id: 'laudanum', price: 60 }], sold: [] };
@@ -287,17 +287,17 @@ test('the Unholy Treasury: the trader takes sanity, 1 for 5 silver; not for a pr
   // Never the last sanity.
   run.sanity = Run.treasuryPrice(run, 'unit', run.pending.units[0]);
   assert.equal(Run.buy(run, 'unit', 0, undefined, 'sanity'), null);
-  // Without the Treasury, no price in sanity.
+  // Without the Treasurer’s Scales, no price in sanity.
   assert.equal(Run.treasuryPrice(descent([]), 'relic', { kind: 'relic', id: 'lantern', price: 55 }), null);
 });
 
-test('the Relic Eater: at a rest site, a relic eaten teaches a chosen soldier three abilities, once a night a copy', () => {
+test('the Tooth-Lidded Box: at a rest site, a relic eaten teaches a chosen soldier three abilities, once a night a copy', () => {
   const run = descent(['relic_eater', 'lantern', 'twin_graves']);
   run.screen = 'camp'; run.pending = { used: false };
   const u = movers(run)[0], q0 = u.quirks.length;
   assert.equal(Run.eatWhy(run, run.relics.find(id => C.RELICS[id].rarity === 'start') || 'lantern', u.uid) === null, !run.relics.some(id => C.RELICS[id].rarity === 'start') || false);
   const t = Run.campEat(run, 'lantern', u.uid);
-  assert.match(t, /Relic Eater/);
+  assert.match(t, /Tooth-Lidded Box/);
   assert.equal(count(run, 'lantern'), 0);
   assert.equal(u.quirks.length, q0 + 3);
   assert.equal(run.screen, 'camp', 'the night stays yours');
@@ -317,6 +317,6 @@ test('batch G2: with none of it held, a reward, a recruit and a relic taken are 
   assert.equal(a.silver, s0); assert.equal(a.maxSanity, m0);
   const t = Run.takeOffer(a, unit('colonel'));
   assert.equal(a.army[a.army.length - 1].type, 'colonel');
-  assert.ok(!/rank lower|Devil/.test(t));
+  assert.ok(!/rank lower|Handbill/.test(t));
   assert.ok(!(a.catalogQueue || []).length);
 });

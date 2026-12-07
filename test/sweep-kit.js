@@ -53,8 +53,8 @@ function sweepFight(spec) {
     }
     Engine.placeArmy(s, k, lay);
   }
-  // Placement: masks where free (a disguise for each free one, a trap in the Lullaby's face under False Colors),
-  // Scout Report's picks.
+  // Placement: masks where free (a disguise for each free one, a trap in the Lullaby's face under the Wreckers’ False Light),
+  // the Runner’s Field Notes’ picks.
   for (const k of ['player', 'enemy']) {
     for (const p of s.pieces.filter(q => q.owner === k && q.type !== 'banner')) {
       const faces = Engine.TYPES.filter(t => t !== p.type && Engine.canMask(s, p, t));

@@ -1,11 +1,11 @@
 'use strict';
 /* No caps, the relics stage (the owner's decision of 1 December 2026: "Relics as long as it's balanced").
  * Every relic's per-fight count was measured with the forced-hold bot (HANDOFF.md). Seven lost their count outright
- * (Final Transmission, Tripwire, Captured Orders, Prodding Rod, the Planchette, the Annotated Catalogue, Chalk in the
- * Pocket); three that broke a fight without one were given a price per use instead (the Bull's-eye Lantern: each
- * draw-back after the first shows the holder's nearest hidden piece; A Borrowed Face: each disguise past the free
- * ones shows one of the holder's pieces; Conscription: three falls pay for each rising). Forward! (with Forced
- * March's second) and the other once-a-fight actions keep their count, as the owner said. */
+ * (the Last Telegram, the Gamekeeper’s Tripwire, Captured Orders, Prodding Rod, the Planchette, the Annotated Catalogue, the Pedlar’s
+ * Barrow); three that broke a fight without one were given a price per use instead (the Bull's-eye Lantern: each
+ * draw-back after the first shows the holder's nearest hidden piece; the Plaster Mask: each disguise past the free
+ * ones shows one of the holder's pieces; the Draft Wheel: three falls pay for each rising). Forward! (with the Hobnailed
+ * Boots’ second) and the other once-a-fight actions keep their count, as the owner said. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Engine = require('../js/engine.js');
@@ -35,12 +35,12 @@ function hand(player, enemy, mods, army) {
 const fired = (ev, rule) => ev.fired.filter(e => e.rule === rule);
 const att = (s, id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return Engine.applyMove(s, { pieceId: id, r, c }); };
 
-// The once-a-fight actions the owner kept (1 December 2026): Counterintelligence (roguelike pass 5) is one, once a
-// fight and no more. Pass 7's Breakthrough, Chain of Command and Professional Army keep a count that grows with
-// copies (docs/STACKING.md 8.4); Professional Army's pool is set when the lineup locks, not by the relic's mod.
+// The once-a-fight actions the owner kept (1 December 2026): The Informer’s Letters (roguelike pass 5) is one, once a
+// fight and no more. Pass 7's Storming Ladder, the Signaller’s Flags and the Regulars’ Manual keep a count that grows with
+// copies (docs/STACKING.md 8.4); the Regulars’ Manual’s pool is set when the lineup locks, not by the relic's mod.
 const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey', engineers_kit: 'fortify', salt_circle: 'saltCircle' };
-// The Cursed Exchange (the revised catalog, batch H2): one exchange a copy, counted as Breakthrough's are; the
-// Collective Delusion (batch I5) one use a copy.
+// The Pawnbroker’s Ticket (the revised catalog, batch H2): one exchange a copy, counted as the Storming Ladder’s are; the
+// Night Nurse’s Report (batch I5) one use a copy.
 const COUNTED = { breakthrough: ['breakthrough', 2], chain_of_command: ['chain', 3], the_opening: ['theOpening', 1], red_fuse: ['redFuse', 0], cursed_exchange: ['cursedExchange', 1], collective_delusion: ['collectiveDelusion', 1],
   // The Watch's catalog relics (batch I7): two traps set a copy, and the Guillotine's first sweep a copy.
   invisible_labyrinth: ['invisibleLabyrinth', 2], wrenhaven_guillotine: ['guillotine', 1] };
@@ -59,7 +59,7 @@ test('only declared counted relics and once-a-fight actions fill a uses entry', 
     if (CARD_COUNT.has(id)) continue;
     assert.doesNotMatch(R.text, /(once|twice|three times) (a|per) fight/i, R.name + ': no count on the card');
   }
-  // Forward! is a once-a-fight action; Forced March adds one more (the owner kept once-a-fight actions).
+  // Forward! is a once-a-fight action; the Hobnailed Boots adds one more (the owner kept once-a-fight actions).
   const s = hand([['major', 5, 3], ['runner', 6, 0], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { forward: 2, forcedMarch: true } });
   assert.equal(s.uses.player.forward, 2);
   assert.match(C.RELICS.forced_march.text, /One more Forward! a fight/);
@@ -186,7 +186,7 @@ test('the Lantern comes after a piece’s own draw-backs, and the Watchman’s c
   assert.match(C.doctrineLines({ anyWithdraw: 2 })[0], /^Twice a fight/);
 });
 
-test('Chalk in the Pocket: a trap steps one square at a time as often as it likes, and never attacks; Creeping alone is once', () => {
+test('The Pedlar’s Barrow: a trap steps one square at a time as often as it likes, and never attacks; Creeping alone is once', () => {
   const s = hand([['mine', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['major', 3, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { wardsMove: true } });
   Engine.startBattle(s);
   const trap = Engine.byId(s, 'p0');
@@ -199,7 +199,7 @@ test('Chalk in the Pocket: a trap steps one square at a time as often as it like
   s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] };
   trap.r = 4; trap.c = 3;
   assert.ok(!Engine.movesFor(s, trap).some(m => m.attack), 'a trap never attacks');
-  // Creeping without the Chalk: once.
+  // Creeping without the Pedlar’s Barrow: once.
   const t = hand([['mine', 6, 3, ['creeping']], ['banner', 7, 7], ['major', 7, 0]], [['major', 3, 3], ['banner', 0, 0], ['runner', 0, 7]]);
   Engine.startBattle(t);
   Engine.applyMove(t, { pieceId: 'p0', r: 5, c: 3 });
@@ -207,7 +207,7 @@ test('Chalk in the Pocket: a trap steps one square at a time as often as it like
   assert.match(C.RELICS.dynamite.text, /as often as you like/);
 });
 
-test('A Borrowed Face: any number of disguises; each past the free ones shows one of your other pieces as the fight starts', () => {
+test('The Plaster Mask: any number of disguises; each past the free ones shows one of your other pieces as the fight starts', () => {
   const run = Run.newRun({ seed: 41, start: 'grandarmy' });
   assert.ok(run.relics.includes('pallid_mask'));
   const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
@@ -236,7 +236,7 @@ test('A Borrowed Face: any number of disguises; each past the free ones shows on
   assert.equal(C.firedKind(e), 'reveal');
 });
 
-test('A Borrowed Face in the engine: with none bare left, a disguised piece pays and its face comes off; the free ones cost nothing', () => {
+test('The Plaster Mask in the engine: with none bare left, a disguised piece pays and its face comes off; the free ones cost nothing', () => {
   const s = hand([['major', 6, 0], ['sapper', 6, 1], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1, maskDebt: true } }, { player: ARMY16, enemy: ARMY16 });
   s.phase = 'deploy';
   assert.ok(Engine.setMask(s, 'p0', 'captain'));
@@ -263,7 +263,7 @@ test('A Borrowed Face in the engine: with none bare left, a disguised piece pays
   Engine.setMask(t, 'p0', 'captain');
   Engine.startBattle(t);
   assert.equal(t.pieces.filter(p => p.owner === 'player' && p.revealed).length, 0);
-  // Without A Borrowed Face (a master's side, a test), the count still holds.
+  // Without the Plaster Mask (a master's side, a test), the count still holds.
   const u = hand([['major', 6, 0], ['sapper', 6, 1], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1 } }, { player: ARMY16, enemy: ARMY16 });
   u.phase = 'deploy';
   assert.ok(Engine.setMask(u, 'p0', 'captain'));
@@ -306,7 +306,7 @@ test('the bot: prods with no count left to watch, and pays for a disguise only a
 
 /* ---------- Review fixes (no caps pass): the prices and draw-backs say and do the same thing ---------- */
 
-test('A Borrowed Face never gives a Two-faced face away by the count: its face is counted with the others when a piece is shown', () => {
+test('The Plaster Mask never gives a Two-faced face away by the count: its face is counted with the others when a piece is shown', () => {
   let broke = 0;
   for (let k = 0; k < 40; k++) {
     const s = hand([['major', 6, 0, ['twofaced']], ['captain', 6, 1], ['sapper', 6, 2], ['runner', 6, 3], ['seer', 6, 4], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1, maskDebt: true } }, 'count');
@@ -322,7 +322,7 @@ test('A Borrowed Face never gives a Two-faced face away by the count: its face i
   assert.equal(broke, 0);
 });
 
-test('A Borrowed Face is never paid by a piece already shown as the fight starts (Marked, the Leaf’s pick)', () => {
+test('The Plaster Mask is never paid by a piece already shown as the fight starts (Marked, the Leaf’s pick)', () => {
   for (const leaf of [false, true]) for (let k = 0; k < 30; k++) {
     const s = hand([['major', 6, 0], ['captain', 6, 1], ['sapper', 6, 2], ['runner', 6, 3], ['seer', 6, 4, leaf ? [] : ['marked']], ['banner', 7, 7]],
       [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1, maskDebt: true, exposeOne: leaf } }, { player: ARMY16, enemy: ARMY16 });
@@ -347,7 +347,7 @@ test('the disguise price on screen is the engine’s: a Two-faced piece disguise
   assert.equal(Engine.masksOwed(s, 'player'), 1);
   Engine.startBattle(s);
   assert.equal(s.pieces.filter(p => p.owner === 'player' && p.revealed).length, 1, 'what the screen said: one shown');
-  // Without A Borrowed Face, a Two-faced piece may still be given its face by hand when the free one is spent.
+  // Without the Plaster Mask, a Two-faced piece may still be given its face by hand when the free one is spent.
   const t = hand([['major', 6, 0, ['twofaced']], ['sapper', 6, 1], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { masks: 1 } }, { player: ARMY16, enemy: ARMY16 });
   t.phase = 'deploy';
   assert.ok(Engine.setMask(t, 'p1', 'colonel'));

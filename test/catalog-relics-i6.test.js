@@ -1,8 +1,8 @@
 'use strict';
 /* The revised relic catalog, batch I6 (docs/RELIC_CATALOG.md): the Machinist's Works' faction relics. The Interchangeable
- * Gear and the Factory Below are the run's (the Workshop, a won fight); the Salvager's Patent and the Patent of
- * Immortality read a machine the Overhaul restores; the Coupling Pin reads the train's lead engine winning; the
- * Perpetual Engine reads an engine winning an attack. */
+ * Gear and the Foundry Plan are the run's (the Workshop, a won fight); the Salvager's Patent and the Patent
+ * Drawing of a Man read a machine the Overhaul restores; the Coupling Pin reads the train's lead engine winning; the
+ * Model Engine Under Glass reads an engine winning an attack. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Engine, hand, mine, fired } = require('./helpers/catalog.js');
@@ -52,14 +52,14 @@ test('batch I6: every relic has its flag, icon, stack line and mod defaults, and
   const off = C.relicEffects(BATCH, 'works', {});
   for (const k of FIGHT_KEYS) assert.ok(!off.mods[k], k);
   assert.ok(!off.run.interchangeableGear && !off.run.factoryBelow);
-  // One Perpetual Engine is all there is: a second copy adds nothing, so none is offered again.
+  // One Model Engine Under Glass is all there is: a second copy adds nothing, so none is offered again.
   assert.equal(C.RELICS.perpetual_engine.stack.max, 1);
 });
 
-/* ---------- The Perpetual Engine ---------- */
+/* ---------- The Model Engine Under Glass ---------- */
 const ENGINE = () => [['warlord', 4, 2, { steam: 3 }], ['colonel', 4, 3, { steam: 0 }], ['sapper', 5, 0], ['banner', 5, 5]];
 const ENGINE_FOES = () => [['colonel', 3, 2], ['major', 2, 2], ['banner', 0, 0]];
-test('The Perpetual Engine: a winning engine spends one steam; a win at full steam still rolls on, and the roll-on never comes back by itself', () => {
+test('The Model Engine Under Glass: a winning engine spends one steam; a win at full steam still rolls on, and the roll-on never comes back by itself', () => {
   const s = hand(ENGINE(), ENGINE_FOES(), works({ perpetualEngine: 1 }));
   const ev = mine(s, 'p0', 3, 2);
   assert.equal(ev.attack.result, 'attacker');
@@ -78,7 +78,7 @@ test('The Perpetual Engine: a winning engine spends one steam; a win at full ste
   mine(t, 'p0', 3, 2);
   assert.equal(byId(t, 'p0').steam, 0);
 });
-test('The Perpetual Engine: a lost attack, a quiet move and a piece that is no engine keep nothing', () => {
+test('The Model Engine Under Glass: a lost attack, a quiet move and a piece that is no engine keep nothing', () => {
   // A loss (a 6 on a 7) spends it all.
   const s = hand([['captain', 4, 2, { steam: 2 }], ['sapper', 5, 0], ['banner', 5, 5]], [['warlord', 3, 2], ['banner', 0, 0]], works({ perpetualEngine: 1 }));
   const ev = mine(s, 'p0', 3, 2);
@@ -148,7 +148,7 @@ test('The Coupling Pin: a lead that loses, an engine that is not the lead and no
   assert.deepEqual(['p1', 'p3'].map(id => byId(off, id).steam), [0, 1]);
 });
 
-/* ---------- The Salvager's Patent and the Patent of Immortality ---------- */
+/* ---------- The Salvager's Patent and the Patent Drawing of a Man ---------- */
 const SHOP = () => [['captain', 4, 2, { unit: 'u1' }], ['colonel', 4, 3, { unit: 'u2' }], ['sapper', 4, 0], ['banner', 5, 5]];
 const SHOP_FOES = () => [['major', 3, 0], ['seer', 2, 2], ['banner', 0, 0]];
 test('The Salvager’s Patent: a restored engine starts with a steam a copy; the first kill of a restored machine banks two parts a copy', () => {
@@ -203,7 +203,7 @@ test('The Salvager’s Patent: the run adds the banked parts as the fight is won
   assert.equal(run.parts, before + 4);
   assert.ok((sm.catalog || []).some(x => x.relic === 'salvagers_patent'));
 });
-test('The Patent of Immortality: a restored machine takes a fitting it lacks and can hold, for the fight, the first restoration a copy', () => {
+test('The Patent Drawing of a Man: a restored machine takes a fitting it lacks and can hold, for the fight, the first restoration a copy', () => {
   const s = hand(SHOP(), SHOP_FOES(), works({ patentImmortality: 1 }));
   s.uses.player.overhaul = 2;
   const before = byId(s, 'p0').quirks.slice();
@@ -238,7 +238,7 @@ test('The Patent of Immortality: a restored machine takes a fitting it lacks and
   assert.ok(Engine.patentFittings(s, Object.assign({}, byId(s, 'p0'), { quirks: [] })).indexOf('pressureChamber') >= 0);
   assert.ok(!('patentImmortality' in (Engine.viewFor(s, 'enemy').memo.player || {})));
 });
-test('The Patent of Immortality: what it fits is the fight’s, never the roster soldier’s', () => {
+test('The Patent Drawing of a Man: what it fits is the fight’s, never the roster soldier’s', () => {
   const run = descent(['patent_immortality']);
   const g = fight(run);
   const p = g.pieces.find(x => x.owner === 'player' && x.unit && x.type === 'captain');
@@ -295,8 +295,8 @@ test('The Interchangeable Gear: a fitting at full parts makes the next one at th
   assert.equal(Run.fitWhy(poor, movers(poor)[1].uid, 'armour'), null, 'two parts buy the half-price armour');
 });
 
-/* ---------- The Factory Below ---------- */
-test('The Factory Below: a won fight offers three machine patterns for parts, taken as a recruit, a card a copy', () => {
+/* ---------- The Foundry Plan ---------- */
+test('The Foundry Plan: a won fight offers three machine patterns for parts, taken as a recruit, a card a copy', () => {
   const run = descent(['factory_below']);
   fight(run);
   win(run);
@@ -326,7 +326,7 @@ test('The Factory Below: a won fight offers three machine patterns for parts, ta
   assert.equal(u.type, o.type);
   for (const q of o.quirks) assert.ok(u.quirks.indexOf(q) >= 0, q);
 });
-test('The Factory Below: two copies give two cards; the Last Page and a lost fight give none; not held, none', () => {
+test('The Foundry Plan: two copies give two cards; the Regimental History’s Last Page and a lost fight give none; not held, none', () => {
   const count = run => (run.catalogQueue || []).filter(c => c.title === C.RELICS.factory_below.name).length + (run.pending && run.pending.catalogTitle === C.RELICS.factory_below.name ? 1 : 0);
   const two = descent(['factory_below', 'factory_below']);
   fight(two); win(two);

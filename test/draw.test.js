@@ -49,7 +49,7 @@ test('the plan’s numbers are in content: pity 8, legendary pity at Floor III, 
   assert.deepEqual(C.RELIC_ODDS.lane[0], [70, 26, 4, 0]);
   assert.deepEqual(C.RELIC_ODDS.lane[4], [45, 37, 16, 2]);
   assert.deepEqual(C.RELIC_ODDS.elite[1], [0, 65, 25, 10]);
-  // Section 5's re-rarity: A Second Face and the Bull's-eye Lantern are uncommon; Hand Mirror waits for Floor III.
+  // Section 5's re-rarity: The Spare Plaster Mask and the Bull's-eye Lantern are uncommon; Hand Mirror waits for Floor III.
   assert.equal(rarity('many_faces'), 'uncommon');
   assert.equal(rarity('lantern'), 'uncommon');
   assert.equal(C.RELICS.psalm.floorMin, 3);
@@ -128,7 +128,7 @@ test('legendaries: each once before any comes again (they rotate, as rares do), 
   withStubs(stubs(3, 'legendary'), () => {
     const run = fresh(41, 'grandarmy', 4);
     const got = [];
-    // Every legendary this run may be dealt: the three stubs and the real ones (Shell Game, roguelike pass 5); a
+    // Every legendary this run may be dealt: the three stubs and the real ones (the Thimblerigger’s Cups, roguelike pass 5); a
     // catalog relic whose flag is off, or another expedition's, is never dealt (Run.relicOpen).
     const all = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary' && Run.relicOpen(run, C.RELICS[id])).length;
     for (let k = 0; k < all; k++) { const id = Run.relicDraw(run, 'master3', { rarity: 'legendary' }); if (rarity(id) === 'legendary') got.push(id); }
@@ -286,7 +286,7 @@ test('affinity: one card a screen leans toward the tags you hold, x1.33 a tag, a
   const run = fresh(61, 'grandarmy', 1);
   run.relics = ['pallid_mask'];
   for (const u of run.army) u.quirks = [];
-  // The Grand Army: tempo is its doctrine's, so Forced March (tempo) gains nothing from a tempo relic held.
+  // The Grand Army: tempo is its doctrine's, so the Hobnailed Boots (tempo) gains nothing from a tempo relic held.
   run.relics.push('vengeance');   // tempo, elite
   const held = Run.heldTags(run);
   assert.ok(!held.has('tempo'), 'tempo is the Grand Army’s own');
@@ -360,7 +360,7 @@ test('every relic has Works-with and Works-against lines, links that name real t
   C.setParty('grandarmy');
   const L = C.relicLinks('iron_resolve', { relics: ['pincer'], quirks: ['steady'], types: ['warlord', 'captain', 'captain'], party: 'grandarmy' });
   assert.ok(L.with.some(x => /^an? /.test(x)) && L.with.some(x => /^2 /.test(x)), JSON.stringify(L.with));
-  assert.ok(L.against.indexOf('Pincer') >= 0 && L.against.indexOf('a Steady piece') >= 0 && L.against.some(x => /^your doctrine, /.test(x)), JSON.stringify(L.against));
+  assert.ok(L.against.indexOf('The Netmender’s Pincers') >= 0 && L.against.indexOf('a Steady piece') >= 0 && L.against.some(x => /^your doctrine, /.test(x)), JSON.stringify(L.against));
   assert.deepEqual(C.relicLinks('iron_resolve', {}).with, []);
 });
 
@@ -376,7 +376,7 @@ test('provisions are never dealt by a draw: the trader’s shelf alone sells the
   }
 });
 
-test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and dearer for each one had, the Stipend dearer each floor', () => {
+test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and dearer for each one had, the Quarterly Draft dearer each floor', () => {
   let bottleEarly = 0, bottleLate = 0;
   for (let s = 1; s <= 300; s++) {
     for (const act of [1, 2, 3, 5]) {
@@ -404,7 +404,7 @@ test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and de
   assert.equal(run.bottlesBought, 4);
   // A held provision is offered a fifth less often: the shelf draws by weight and never shows one twice.
   const held = fresh(9, 'grandarmy', 4); held.relics.push('funds', 'funds');
-  near(Run.relicWeight(held, 'funds'), 0.64, 1e-9, 'two Stipends held');
+  near(Run.relicWeight(held, 'funds'), 0.64, 1e-9, 'two Quarterly Drafts held');
   for (let k = 0; k < 50; k++) { const sh = Run.provisionShelf(held); assert.equal(new Set(sh).size, sh.length); }
   // Bought: it works as before (a relic held), the Burglars' discount applies.
   const b = fresh(10, 'burglars', 3);

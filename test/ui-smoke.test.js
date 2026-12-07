@@ -777,7 +777,7 @@ test('trader prices and shortcuts stay clear after a keyboard purchase', async t
     await page.locator('[data-act="continue"]').click();
 
     const first = page.getByRole('button', { name: 'Buy Salt Circle for 5 silver', exact: true });
-    const second = page.getByRole('button', { name: 'Buy Walking Wards for 7 silver', exact: true });
+    const second = page.getByRole('button', { name: 'Buy The Gull Row Wards for 7 silver', exact: true });
     const third = page.locator('[data-relic="engineers_kit"]');
     assert.equal(await first.getAttribute('data-key'), '1');
     assert.equal(await second.getAttribute('data-key'), '2');
@@ -791,7 +791,7 @@ test('trader prices and shortcuts stay clear after a keyboard purchase', async t
     await page.keyboard.press('1');
     assert.ok(await second.isEnabled());
     await page.keyboard.press('2');
-    assert.ok(await page.getByRole('button', { name: 'Sold Walking Wards', exact: true }).isDisabled());
+    assert.ok(await page.getByRole('button', { name: 'Sold The Gull Row Wards', exact: true }).isDisabled());
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   } finally { await browser.close(); }
 });
@@ -953,7 +953,7 @@ test('unit lore and ability keywords are available without repeated rule paragra
   assert.ok(C.unitKeywords('player', 'sapper').some(k => k.name === 'Disarm'));
 });
 
-test('a Dynamite evolution occupies a single rare relic card and grants one branch', async t => {
+test('the Quarrymen’s Dynamite evolution occupies a single rare relic card and grants one branch', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }

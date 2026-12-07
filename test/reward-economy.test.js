@@ -66,7 +66,7 @@ test('an ordinary victory develops the army: no relic card on its screen and no 
   assert.equal(run.screen, 'reward');
   assert.equal(relicCards(run.pending.options).length, 0);
   assert.ok(!run.pending.spoils);
-  // The Monstrous Patron still deals its rare cards from Floor III: a relic that deals cards keeps them.
+  // The Patron’s Engraved Card still deals its rare cards from Floor III: a relic that deals cards keeps them.
   const p = fresh(9, 'grandarmy', 3); p.relics.push('monstrous_patron');
   if (C.RELICS.monstrous_patron) assert.ok(relicCards(Run.battleRewardOptions(p, 'fight')).some(o => o.patron));
 });
@@ -110,7 +110,7 @@ test('a master deals three cards by the master\'s table, its evolution card amon
     const relics = out.filter(o => !o.evolution);
     if (relics.length < 3) {
       evo++;
-      assert.ok(act >= 3 && out[0].evolution && run.relics.includes('silver_dagger'), 'the evolution, first, only with Dynamite held from Floor III');
+      assert.ok(act >= 3 && out[0].evolution && run.relics.includes('silver_dagger'), 'the evolution, first, only with the Quarrymen’s Dynamite held from Floor III');
       assert.deepEqual(out[0].choices.map(c => c.id), ['red_fuse', 'black_powder']);
       if (act === 3) evoAtThree++;
     }

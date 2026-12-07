@@ -156,7 +156,7 @@ test('18e: the search plays through an armed extra move, Forward!, a master waki
   assert.ok(n >= 40, `${n} horror moves`);
   // The classic rules (one move a turn, as written) and the combat rules (the player's turn played out first).
   for (const [label, combat] of RULESETS) {
-    // An armed extra move of the horrors (a Vengeance avenger's, say): the search keeps to its lock.
+    // An armed extra move of the horrors (the Fallen Officer’s Sword avenger's, say): the search keeps to its lock.
     const run = K.fightRun(1400, { floor: 4, combat });
     K.begin(run);
     const g = run.fight.game;
@@ -370,7 +370,7 @@ test('a confirmed capture takes priority over optional actions and look-ahead', 
   assert.equal(decision.why.why, 'capture');
 });
 
-test('a sampled False Colors trap keeps its visible disguise in the horrors’ next view', () => {
+test('a sampled the Wreckers’ False Light trap keeps its visible disguise in the horrors’ next view', () => {
   const g = K.position(
     [{ type: 'mine', r: 5, c: 2 }, { type: 'banner', r: 5, c: 5 }, { type: 'runner', r: 5, c: 0 }],
     [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 0 }],

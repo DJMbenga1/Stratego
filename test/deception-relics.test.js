@@ -1,6 +1,6 @@
 'use strict';
-/* Roguelike pass 5, the relics stage (docs/ROGUELIKE.md 5, 2 and 3.6): Covered Pit (a trap that kills slips aside),
- * Elastic Defense (the Burglars: the one Volume relocation a fight) and Shell Game (legendary: a piece revealed without
+/* Roguelike pass 5, the relics stage (docs/ROGUELIKE.md 5, 2 and 3.6): The Coal-Hole Cover (a trap that kills slips aside),
+ * the False-Bottomed Valise (the Burglars: the one Volume relocation a fight) and the Thimblerigger’s Cups (legendary: a piece revealed without
  * a fight trades away on its side's next turn). Their triggers and targets, the partner rules, the public sets the other
  * side's notes are rewritten over, the AI and the bot, the text, and the never-misleading and depth checks across whole
  * fights with every trade on both sides, the reveal twists, the Leaf and the tide. */
@@ -40,7 +40,7 @@ const targets = (s, side) => Engine.ACTIONS.trade.targets(Engine.viewFor(s, side
 const T = (src, a, b, swap) => Engine.tradeTarget(src, a, b, swap);
 const pairs = ts => ts.filter(t => t.swap).map(t => t.src + ':' + t.a + '-' + t.b).sort();
 
-/* ---------- Covered Pit ---------- */
+/* ---------- The Coal-Hole Cover ---------- */
 // Your trap (p0) on c4 of row 6 with an unmoved 4 beside it, the Volume and another trap beside it too; a Sitter of
 // theirs walks into it.
 // Their Sitter (e0) stands above the trap; their Hound (e3) is a 3.
@@ -51,7 +51,7 @@ const pitFight = (mods) => {
   s.turn = 'enemy';
   return s;
 };
-test('Covered Pit: a trap that destroys an attacker may trade, on its holder’s next turn only, with an unmoved hidden undisguised piece beside it', () => {
+test('The Coal-Hole Cover: a trap that destroys an attacker may trade, on its holder’s next turn only, with an unmoved hidden undisguised piece beside it', () => {
   const s = pitFight();
   assert.equal(s.uses.player.coveredPit, 1);
   s.turn = 'player';
@@ -77,7 +77,7 @@ test('Covered Pit: a trap that destroys an attacker may trade, on its holder’s
   assert.equal(t.uses.player.coveredPit, 1, 'unspent: a later kill readies it again');
 });
 
-test('Covered Pit: the trade, its notes for the horrors (a trap still among the pieces round it), feint equal to trade, once a fight', () => {
+test('The Coal-Hole Cover: the trade, its notes for the horrors (a trap still among the pieces round it), feint equal to trade, once a fight', () => {
   const mk = () => {
     const s = pitFight();
     Engine.learn(s, 'enemy', 'p1', ['warlord', 'captain'], 'transmission');
@@ -115,7 +115,7 @@ test('Covered Pit: the trade, its notes for the horrors (a trap still among the 
   d.uses.player.coveredPit = 0;
   Engine.applyMove(d, { pieceId: 'e0', r: 6, c: 3 });
   assert.equal(d.memo.player.coveredPit, undefined);
-  // The Tripwire fires on the kill first, and still tells only the truth after the trap slips aside.
+  // The Gamekeeper’s Tripwire fires on the kill first, and still tells only the truth after the trap slips aside.
   const w = pitFight({ player: { coveredPit: true, tripwire: true } });
   Engine.byId(w, 'e2').r = 4; Engine.byId(w, 'e2').c = 3;   // a hidden horror beside the attacker's square
   const ew = Engine.applyMove(w, { pieceId: 'e0', r: 6, c: 3 });
@@ -123,10 +123,10 @@ test('Covered Pit: the trade, its notes for the horrors (a trap still among the 
   assert.ok(Engine.useAction(w, 'player', 'trade', T('coveredPit', 'p0', 'p1', true)));
 });
 
-/* ---------- Elastic Defense ---------- */
+/* ---------- The False-Bottomed Valise ---------- */
 const elasticFight = () => hand([['banner', 7, 3], ['major', 6, 3], ['runner', 7, 1], ['seer', 5, 3], ['mine', 7, 4], ['sapper', 7, 6], ['colonel', 6, 4], ['assassin', 6, 2]],
   [['warlord', 3, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { elasticDefense: true, masks: 1 } });
-test('Elastic Defense: the hidden Volume and an unmoved hidden undisguised piece within two squares (never a trap); once a fight; not once revealed', () => {
+test('The False-Bottomed Valise: the hidden Volume and an unmoved hidden undisguised piece within two squares (never a trap); once a fight; not once revealed', () => {
   const s = elasticFight();
   Engine.byId(s, 'p6').moved = true;   // the 5 beside it has moved
   Engine.byId(s, 'p7').mask = 'runner';   // the 1 on its left wears a face
@@ -146,7 +146,7 @@ test('Elastic Defense: the hidden Volume and an unmoved hidden undisguised piece
   assert.deepEqual(targets(t, 'player'), []);
 });
 
-test('Elastic Defense tells the horrors nothing of where the Volume stood: every pair, and a feint, leave them the same notes and the same line', () => {
+test('The False-Bottomed Valise tells the horrors nothing of where the Volume stood: every pair, and a feint, leave them the same notes and the same line', () => {
   const views = [], entries = [];
   for (const [b, swap] of [['p1', true], ['p2', true], ['p3', true], ['p1', false]]) {
     const s = elasticFight();
@@ -177,7 +177,7 @@ test('one Volume relocation a fight, from every source together: Engine.trade re
   assert.ok(!('volumeMoves' in Engine.viewFor(s, 'enemy')));
 });
 
-test('Elastic Defense is offered only to the Burglars (the party that holds Sleight)', () => {
+test('The False-Bottomed Valise is offered only to the Burglars (the party that holds Sleight)', () => {
   const R = C.RELICS.elastic_defense;
   assert.equal(R.party, 'burglars'); assert.equal(R.rarity, 'rare');
   let got = 0;
@@ -190,8 +190,8 @@ test('Elastic Defense is offered only to the Burglars (the party that holds Slei
   assert.ok(got > 5, `the Burglars are offered it (${got} of 1200)`);
 });
 
-/* ---------- Shell Game ---------- */
-test('Shell Game: a piece revealed without a fight (the start, an Eye, a twist, a rule) may trade on its holder’s next turn; never by a fight, the tide, a trap or the Volume', () => {
+/* ---------- The Thimblerigger’s Cups ---------- */
+test('The Thimblerigger’s Cups: a piece revealed without a fight (the start, an Eye, a twist, a rule) may trade on its holder’s next turn; never by a fight, the tide, a trap or the Volume', () => {
   // The Leaf shows a piece as the fight starts: ready on the first turn.
   const s = hand([['captain', 6, 3], ['major', 6, 4], ['runner', 7, 1], ['banner', 7, 7], ['mine', 7, 3], ['seer', 4, 3]],
     [['warlord', 1, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { shellGame: true } });
@@ -227,7 +227,7 @@ test('Shell Game: a piece revealed without a fight (the start, an Eye, a twist, 
   assert.equal(u.memo.player.shellGame, undefined);
 });
 
-test('Shell Game with the masters: the Vigil’s twist, the wake’s two at once (each readied), the Eyes; the horrors’ own mirrored', () => {
+test('The Thimblerigger’s Cups with the masters: the Vigil’s twist, the wake’s two at once (each readied), the Eyes; the horrors’ own mirrored', () => {
   // The Vigil reveals one of your pieces at the end of its turn: ready on yours.
   const s = hand([['captain', 6, 3], ['major', 6, 4], ['seer', 6, 2], ['banner', 7, 7], ['runner', 7, 0]], [['warlord', 1, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { shellGame: true } });
   s.twists = [{ kind: 'vigil', every: 1 }];
@@ -260,7 +260,7 @@ test('Shell Game with the masters: the Vigil’s twist, the wake’s two at once
   assert.equal(Engine.byId(m, 'e0').revealed, false);
 });
 
-test('Shell Game as a fight starts: the Leaf’s and Shaken’s pieces are both readied for the first turn, on either side', () => {
+test('The Thimblerigger’s Cups as a fight starts: the Leaf’s and Shaken’s pieces are both readied for the first turn, on either side', () => {
   for (const side of ['player', 'enemy']) {
     const mods = { player: {}, enemy: {} };
     mods[side] = { shellGame: true, exposeOne: true, shaken: true };
@@ -276,14 +276,14 @@ test('Shell Game as a fight starts: the Leaf’s and Shaken’s pieces are both 
   }
 });
 
-test('a pair two sources offer goes to the one with no count: Shell Game before Counterintelligence', () => {
+test('a pair two sources offer goes to the one with no count: The Thimblerigger’s Cups before the Informer’s Letters', () => {
   const s = hand([['captain', 6, 3], ['major', 6, 4], ['banner', 7, 7], ['runner', 7, 0]], [['warlord', 1, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { shellGame: true, counterintel: true } });
   Engine.withEvent(s, {}, () => Engine.reveal(s, Engine.byId(s, 'p0'), 'start'));
   const v = Engine.viewFor(s, 'player');
   assert.ok(targets(s, 'player').some(t => t.src === 'counterintel' && t.b === 'p1'));
   assert.deepEqual(Engine.tradePick(v, 'player', 'p0', 'p1', true), T('shellGame', 'p0', 'p1', true));
   assert.ok(Engine.useAction(s, 'player', 'trade', Engine.tradePick(v, 'player', 'p0', 'p1', true)));
-  assert.equal(s.uses.player.counterintel, 1, 'Counterintelligence kept');
+  assert.equal(s.uses.player.counterintel, 1, 'The Informer’s Letters kept');
 });
 
 test('a trade that would leave its holder no legal move is never offered', () => {
@@ -313,12 +313,12 @@ test('the three relics: cards, rules lines, doctrine lines, FIRED within 100 cha
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');
   for (const n of ['r_pit', 'r_elastic', 'r_shell']) assert.ok(art.includes(`"${n}"`), n);
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.match(ui, /Covered Pit, Elastic Defense and Shell Game on I/);
+  assert.match(ui, /Coal-Hole Cover, the False-Bottomed Valise and the Thimblerigger’s Cups on I/);
   // The piece's own rules lines.
   const MP = { player: { coveredPit: true, elasticDefense: true, shellGame: true }, enemy: {} };
-  assert.ok(C.rules('player', 'mine', MP).some(l => l.startsWith('Covered Pit:')));
-  assert.ok(C.rules('player', 'banner', MP).some(l => l.startsWith('Elastic Defense:')));
-  assert.ok(C.rules('player', 'major', MP).some(l => l.startsWith('Shell Game:')));
+  assert.ok(C.rules('player', 'mine', MP).some(l => l.startsWith('The Coal-Hole Cover:')));
+  assert.ok(C.rules('player', 'banner', MP).some(l => l.startsWith('The False-Bottomed Valise:')));
+  assert.ok(C.rules('player', 'major', MP).some(l => l.startsWith('The Thimblerigger’s Cups:')));
   // Every party's names, every rank, both observers: one line of the report.
   for (const party of Object.keys(C.STARTS)) {
     C.setParty(party);
@@ -343,9 +343,9 @@ test('in a run: each relic gives its rule, Rules in force counts the once-a-figh
   assert.equal(g.uses.player.coveredPit, 1); assert.equal(g.uses.player.elasticDefense, 1);
   assert.ok(g.mods.player.shellGame);
   const RI = C.rulesInForce({ g, startId: 'burglars', relics: run.relics, act: 1 });
-  assert.ok(RI.yours.some(x => x.name === 'Elastic Defense' && /\(1 left\)/.test(x.text)));
-  assert.ok(RI.yours.some(x => x.name === 'Covered Pit' && /\(1 left\)/.test(x.text)));
-  assert.ok(RI.yours.some(x => x.name === 'Shell Game' && !/left\)/.test(x.text)));
+  assert.ok(RI.yours.some(x => x.name === 'The False-Bottomed Valise' && /\(1 left\)/.test(x.text)));
+  assert.ok(RI.yours.some(x => x.name === 'The Coal-Hole Cover' && /\(1 left\)/.test(x.text)));
+  assert.ok(RI.yours.some(x => x.name === 'The Thimblerigger’s Cups' && !/left\)/.test(x.text)));
   const t = Engine.ACTIONS.trade.targets(Engine.viewFor(g, 'player'), 'player').find(x => x.src === 'elasticDefense' && x.swap);
   assert.ok(t, 'the Volume has a partner at the start of a fight');
   assert.ok(Run.useAction(run, 'trade', t));
@@ -354,8 +354,8 @@ test('in a run: each relic gives its rule, Rules in force counts the once-a-figh
 });
 
 /* ---------- Never misleading, and the depth guard, across whole fights ---------- */
-/* A random 8×8 fight: both sides hold Covered Pit, Elastic Defense, Shell Game, Counterintelligence and the
- * comparisons, the Leaf now and then; the player in False Colors with its traps dressed now and then; the horrors'
+/* A random 8×8 fight: both sides hold the Coal-Hole Cover, the False-Bottomed Valise, the Thimblerigger’s Cups, the Informer’s Letters and the
+ * comparisons, the Leaf now and then; the player in the Wreckers’ False Light with its traps dressed now and then; the horrors'
  * twists reveal the player's pieces (the Vigil, the Follower, the lamp) now and then, and the tide comes early now and
  * then. Neither side carries abilities. */
 function relicFight(seed) {
@@ -417,7 +417,7 @@ function playRelics(seed) {
       count.bySrc[t.src] = (count.bySrc[t.src] || 0) + 1;
       if (vol) count.volume[side]++;
       if (count.volume[side] > 1) bad = 'the Volume moved twice';
-      // A trap moves only by Covered Pit's trade, the Volume only by Elastic Defense's.
+      // A trap moves only by the Coal-Hole Cover’s trade, the Volume only by the False-Bottomed Valise’s.
       if (!bad && where() !== trapsBefore && !(t.swap && (t.src === 'coveredPit' || t.src === 'elasticDefense'))) bad = `${t.src} moved a trap or the Volume`;
       book = where();
       bad = bad || check();
@@ -438,7 +438,7 @@ function playRelics(seed) {
   return Object.assign(count, { bad });
 }
 
-test('never misleading with Covered Pit, Elastic Defense and Shell Game on both sides: 300 seeded fights, every fact, zone and mark stays true', () => {
+test('never misleading with the Coal-Hole Cover, the False-Bottomed Valise and the Thimblerigger’s Cups on both sides: 300 seeded fights, every fact, zone and mark stays true', () => {
   const tot = { trades: 0, swaps: 0, bySrc: {} };
   for (let g = 0; g < 300; g++) {
     const r = playRelics(9100 + g);
@@ -449,7 +449,7 @@ test('never misleading with Covered Pit, Elastic Defense and Shell Game on both 
   assert.ok(tot.bySrc.coveredPit > 20 && tot.bySrc.elasticDefense > 100 && tot.bySrc.shellGame > 100, JSON.stringify(tot));
 });
 
-test('the note checker catches old rank exclusions deliberately restored after a Shell Game swap', () => {
+test('the note checker catches old rank exclusions deliberately restored after the Thimblerigger’s Cups swap', () => {
   const g = hand([['captain', 6, 3], ['major', 6, 4], ['banner', 7, 7]],
     [['warlord', 1, 3], ['banner', 0, 0]], { player: { shellGame: true } });
   Engine.withEvent(g, {}, () => Engine.reveal(g, Engine.byId(g, 'p0'), 'start'));
@@ -483,7 +483,7 @@ test('the depth guard is never cut with the shipped rules: 100 AI fights with ev
 
 /* ---------- The AI and the bot ---------- */
 test('the AI, from its view alone: the trap slips aside, the threatened Volume moves away, a revealed piece is hidden', () => {
-  // The horrors' Covered Pit after their trap took your piece.
+  // The horrors' Coal-Hole Cover after their trap took your piece.
   const s = hand([['major', 2, 3], ['banner', 7, 7], ['runner', 7, 0]], [['mine', 1, 3], ['runner', 1, 4], ['captain', 0, 3], ['banner', 0, 0], ['seer', 0, 7]], { enemy: { coveredPit: true } });
   Engine.applyMove(s, { pieceId: 'p0', r: 1, c: 3 });
   assert.equal(s.turn, 'enemy');
@@ -504,7 +504,7 @@ test('the AI, from its view alone: the trap slips aside, the threatened Volume m
   assert.deepEqual(AI.chooseAction(Engine.viewFor(v, 'enemy'), { rng: () => 0.1 }), b);
 });
 
-test('the bot plays the three: its worth and needs, and forced-hold fights with them run with nothing illegal; Shell Game is used against the Vigil', () => {
+test('the bot plays the three: its worth and needs, and forced-hold fights with them run with nothing illegal; the Thimblerigger’s Cups is used against the Vigil', () => {
   for (const id of ['covered_pit', 'elastic_defense', 'shell_game']) assert.ok(Players.relicWorth(id) > 0, id);
   assert.deepEqual(Players.RELIC_NEEDS.covered_pit, ['mine']);
   for (let i = 0; i < 3; i++) {
@@ -513,7 +513,7 @@ test('the bot plays the three: its worth and needs, and forced-hold fights with 
     for (const k of ['coveredPit|player', 'elasticDefense|player', 'trade|player']) assert.ok(r.held.includes(k), k);
   }
   // Force a real half-army wake with adjacent hidden partners, so the bot has an actual
-  // Shell Game opportunity regardless of what the seeded fights happen to expose.
+  // chance at the Thimblerigger’s Cups regardless of what the seeded fights happen to expose.
   const g = hand([['captain', 6, 3], ['major', 6, 4], ['seer', 6, 2], ['colonel', 5, 4], ['banner', 7, 7]],
     [['runner', 5, 3], ['runner', 0, 7], ['banner', 0, 0]], { player: { shellGame: true } });
   g.wake = { ...C.BOSSES.vigil.wake, side: 'enemy' };

@@ -1,8 +1,8 @@
 'use strict';
-/* Roguelike pass 2, tempo (docs/ROGUELIKE.md 5: Forced March, Conscription, Vengeance), and the pass's relic pool:
+/* Roguelike pass 2, tempo (docs/ROGUELIKE.md 5: The Hobnailed Boots, the Draft Wheel, the Fallen Officer’s Sword), and the pass's relic pool:
  * the Service Revolver and the Salt Line retired, all nine new relics whole (icon, rarity, pool, Rules in force).
- * Forced March extends Forward! through s.extra (freeAfterStep: the lock lifts after a step that was not an attack);
- * Conscription stands a fallen 1 or 2 up again through fx.enter; Vengeance arms one avenger through fx.arm and the
+ * The Hobnailed Boots extends Forward! through s.extra (freeAfterStep: the lock lifts after a step that was not an attack);
+ * the Draft Wheel stands a fallen 1 or 2 up again through fx.enter; the Fallen Officer’s Sword arms one avenger through fx.arm and the
  * arm guard, keeping its chance in s.memo, which both views hold. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,8 +46,8 @@ function sprites() {
   return ctx.self.FD.SpriteData;
 }
 
-/* ---------- Forced March ---------- */
-test('Forced March: a Forward! whose first move is a step lets the same piece move again, and attack', () => {
+/* ---------- The Hobnailed Boots ---------- */
+test('The Hobnailed Boots: a Forward! whose first move is a step lets the same piece move again, and attack', () => {
   const s = hand([['colonel', 6, 3], ['runner', 7, 0], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { forward: 2, forcedMarch: true } });
   assert.equal(s.uses.player.forward, 2);
   const ev0 = Engine.useAction(s, 'player', 'forward', null);
@@ -68,17 +68,17 @@ test('Forced March: a Forward! whose first move is a step lets the same piece mo
   // Each step was one square: nothing marks the piece as a runner, and the horrors' marks stay exact.
   const p = Engine.byId(s, 'p0');
   assert.equal(p.movedFar, false); assert.equal(p.far, 1); assert.equal(p.steps, 2);
-  assert.equal(C.firedText(f[0], 'player', s), 'Forced March: your Drum Major makes both moves of the Forward!.');
-  assert.equal(C.firedText(f[0], 'enemy', s), 'Forced March: their Drum Major makes both moves of the Forward!.');
+  assert.equal(C.firedText(f[0], 'player', s), 'The Hobnailed Boots: your Drum Major makes both moves of the Forward!.');
+  assert.equal(C.firedText(f[0], 'enemy', s), 'The Hobnailed Boots: their Drum Major makes both moves of the Forward!.');
 });
 
-test('Forced March: after an attack the second move is a different piece’s; without the relic the same piece never moves twice', () => {
+test('The Hobnailed Boots: after an attack the second move is a different piece’s; without the relic the same piece never moves twice', () => {
   let s = hand([['colonel', 5, 3], ['runner', 7, 0], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { forward: 2, forcedMarch: true } });
   Engine.useAction(s, 'player', 'forward', null);
   mv(s, 'p0', 4, 3);
   assert.deepEqual(s.extra.player.lock, { not: ['p0'] });
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).length, 0);
-  // Grand Army without Forced March: always a different piece.
+  // Grand Army without the Hobnailed Boots: always a different piece.
   s = hand([['colonel', 6, 3], ['runner', 7, 0], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { forward: 1 } });
   Engine.useAction(s, 'player', 'forward', null);
   mv(s, 'p0', 5, 3);
@@ -86,30 +86,30 @@ test('Forced March: after an attack the second move is a different piece’s; wi
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).length, 0);
 });
 
-test('Forced March: one piece that can move is enough to call Forward!, and the second Forward! is its own firing', () => {
+test('The Hobnailed Boots: one piece that can move is enough to call Forward!, and the second Forward! is its own firing', () => {
   // Only the Drum Major can move (the runner is boxed in by the book and the edge... and its own trap).
   const box = [['colonel', 5, 3], ['runner', 7, 0], ['mine', 6, 0], ['banner', 7, 1]];
   let s = hand(box, [['major', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { forward: 1 } });
   assert.equal(Engine.canAction(s, 'player', 'forward'), false, 'Forward! needs two pieces that can move');
   s = hand(box, [['major', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { forward: 2, forcedMarch: true } });
-  assert.equal(Engine.canAction(s, 'player', 'forward'), true, 'with Forced March one is enough');
+  assert.equal(Engine.canAction(s, 'player', 'forward'), true, 'with the Hobnailed Boots one is enough');
   Engine.useAction(s, 'player', 'forward', null);
   mv(s, 'p0', 5, 2); mv(s, 'p0', 5, 1);
   assert.equal(s.turn, 'enemy');
   s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] };
   assert.equal(s.uses.player.forward, 1);
   const ev = Engine.useAction(s, 'player', 'forward', null);
-  assert.equal(fired(ev, 'forward')[0].data.bonus, true, 'the last of two is the one Forced March gave');
+  assert.equal(fired(ev, 'forward')[0].data.bonus, true, 'the last of two is the one Hobnailed Boots gave');
   const e1 = mv(s, 'p0', 4, 1);
   assert.equal(fired(e1, 'forcedMarch').length, 0);
   const e2 = mv(s, 'p0', 3, 1);
   const f = fired(e2, 'forcedMarch')[0];
   assert.deepEqual(f.data, { kind: 'march', same: true, bonus: true, type: 'colonel' });
-  assert.equal(C.firedText(f, 'player', s), 'Forced March: a second Forward!, and your Drum Major makes both moves.');
+  assert.equal(C.firedText(f, 'player', s), 'The Hobnailed Boots: a second Forward!, and your Drum Major makes both moves.');
   assert.equal(Engine.canAction(s, 'player', 'forward'), false);
 });
 
-test('Forced March is the Grand Army’s alone: the pool offers it to no other expedition, and its Forward! adds to the doctrine’s', () => {
+test('The Hobnailed Boots is the Grand Army’s alone: the pool offers it to no other expedition, and its Forward! adds to the doctrine’s', () => {
   const R = C.RELICS.forced_march;
   assert.equal(R.party, 'grandarmy');
   assert.deepEqual(C.relicEffects(['forced_march'], 'grandarmy').mods.forward, 2);
@@ -120,7 +120,7 @@ test('Forced March is the Grand Army’s alone: the pool offers it to no other e
   C.setParty('grandarmy');
 });
 
-test('Forced March: the horrors count a step-and-strike from two squares off as a threat while a Forward! is left', () => {
+test('The Hobnailed Boots: the horrors count a step-and-strike from two squares off as a threat while a Forward! is left', () => {
   const s = hand([['colonel', 6, 3], ['runner', 7, 0], ['banner', 7, 7]], [['major', 3, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { forward: 2, forcedMarch: true } });
   Engine.reveal(s, Engine.byId(s, 'p0'), 'fight');
   s.turn = 'enemy';
@@ -136,14 +136,14 @@ test('Forced March: the horrors count a step-and-strike from two squares off as 
   assert.ok(down(v) > risky + 0.5, `the step scores ${risky} with a Forward! left, ${down(v)} without`);
 });
 
-/* ---------- Conscription ---------- */
+/* ---------- The Draft Wheel ---------- */
 // Three of yours walk into horrors that beat them; the third fall stands the lowest 1 or 2 up.
 function threeFalls(extra) {
   const s = hand([['assassin', 5, 0], ['runner', 5, 1], ['seer', 5, 3], ['major', 7, 3], ['banner', 7, 7]].concat(extra || []),
     [['colonel', 4, 0], ['colonel', 4, 1], ['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { conscription: true } }, 'count');
   return s;
 }
-test('Conscription: at the third fall your lowest-ranked fallen 1 or 2 stands up, face up, on the back-row square nearest where it fell', () => {
+test('The Draft Wheel: at the third fall your lowest-ranked fallen 1 or 2 stands up, face up, on the back-row square nearest where it fell', () => {
   const s = threeFalls();
   assert.equal(s.uses.player.conscription, undefined, 'no count of uses (no caps): three falls pay for each rising');
   const att = (id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return mv(s, id, r, c); };
@@ -159,8 +159,8 @@ test('Conscription: at the third fall your lowest-ranked fallen 1 or 2 stands up
   assert.equal(p.revealed, true); assert.equal(p.seen, 'rule');
   assert.equal(ev.reveals.indexOf('p0'), -1, 'nothing new is learned: both sides saw it fall');
   assert.deepEqual(s.memo.player.conscription, { falls: 3, owed: 0 });
-  assert.equal(C.firedText(f[0], 'player', s), 'Conscription: your fallen Sharpshooter stands up again, face up, on a1.');
-  assert.equal(C.firedText(f[0], 'enemy', s), 'Conscription: their fallen Sharpshooter stands up again, face up, on a1.');
+  assert.equal(C.firedText(f[0], 'player', s), 'The Draft Wheel: your fallen Sharpshooter stands up again, face up, on a1.');
+  assert.equal(C.firedText(f[0], 'enemy', s), 'The Draft Wheel: their fallen Sharpshooter stands up again, face up, on a1.');
   // The next rising waits for the sixth fall.
   s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] };
   const again = mv(s, 'p0', 6, 0);
@@ -170,7 +170,7 @@ test('Conscription: at the third fall your lowest-ranked fallen 1 or 2 stands up
   assert.equal(d.relaxed, false);
 });
 
-test('Conscription owes its rising when the back row is full or no 1 or 2 has fallen, and pays it at a later fall', () => {
+test('The Draft Wheel owes its rising when the back row is full or no 1 or 2 has fallen, and pays it at a later fall', () => {
   // The back row full (eight pieces on row 7): the third fall does nothing; the rising is owed.
   const full = [0, 1, 2, 4, 5, 6].map(c => ['major', 7, c]);
   let s = hand([['assassin', 5, 0], ['runner', 5, 1], ['seer', 5, 3], ['runner', 6, 5], ['banner', 7, 7], ['major', 7, 3]].concat(full),
@@ -193,7 +193,7 @@ test('Conscription owes its rising when the back row is full or no 1 or 2 has fa
   assert.deepEqual(s.memo.player.conscription, { falls: 3, owed: 1 });
 });
 
-test('Conscription has no count: every third fall stands one up (the third, the sixth), and the falls between bring nobody', () => {
+test('The Draft Wheel has no count: every third fall stands one up (the third, the sixth), and the falls between bring nobody', () => {
   // Six of yours walk into horrors that beat them; a 1 and a runner fall first, so a 1 or 2 is always there to rise.
   const s = hand([['assassin', 5, 0], ['runner', 5, 1], ['seer', 5, 3], ['major', 5, 4], ['major', 5, 6], ['major', 5, 7], ['banner', 7, 7]],
     [['colonel', 4, 0], ['colonel', 4, 1], ['captain', 4, 3], ['captain', 4, 4], ['captain', 4, 6], ['captain', 4, 7], ['banner', 0, 0], ['runner', 0, 7]],
@@ -207,7 +207,7 @@ test('Conscription has no count: every third fall stands one up (the third, the 
   assert.deepEqual(s.memo.player.conscription, { falls: 6, owed: 0 });
 });
 
-test('Conscription runs mirrored: a horror stands up on their back row, face up, with no new sighting', () => {
+test('The Draft Wheel runs mirrored: a horror stands up on their back row, face up, with no new sighting', () => {
   const s = hand([['colonel', 5, 0], ['colonel', 5, 1], ['captain', 5, 3], ['banner', 7, 7], ['runner', 7, 0]],
     [['martyr', 4, 0], ['runner', 4, 1], ['seer', 4, 3], ['banner', 0, 7], ['major', 0, 0]], { enemy: { conscription: true } }, { player: ARMY16, enemy: ARMY16 });
   for (const p of s.pieces) p.withdraws = 0;
@@ -221,11 +221,11 @@ test('Conscription runs mirrored: a horror stands up on their back row, face up,
   assert.deepEqual(f[0].data.at, [0, 1], 'the empty back-row square nearest a5 (column 0 holds their 4)');
   assert.equal(Engine.byId(s, 'e0').alive, true, 'the martyr, rank 1, before the 2s');
   assert.equal(ev.reveals.indexOf('e0'), -1);
-  assert.match(C.firedText(f[0], 'player', s), /^Conscription: their fallen .+ stands up again, face up, on b8\.$/);
+  assert.match(C.firedText(f[0], 'player', s), /^The Draft Wheel: their fallen .+ stands up again, face up, on b8\.$/);
 });
 
-/* ---------- Vengeance ---------- */
-test('Vengeance: your officer falls; on your next turn a piece that stood beside it moves twice, then the turn passes', () => {
+/* ---------- The Fallen Officer’s Sword ---------- */
+test('The Fallen Officer’s Sword: your officer falls; on your next turn a piece that stood beside it moves twice, then the turn passes', () => {
   // The Hive's... your Drum Major (5) at d3 with a runner and a Sergeant beside it; a Curator (6) takes it.
   const s = hand([['colonel', 5, 3], ['runner', 5, 2], ['major', 6, 3], ['banner', 7, 7], ['runner', 7, 0]],
     [['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } });
@@ -235,8 +235,8 @@ test('Vengeance: your officer falls; on your next turn a piece that stood beside
   assert.equal(f.length, 1);
   assert.deepEqual(f[0].ids, ['p0', 'p1', 'p2']);
   assert.deepEqual(s.memo.player.vengeance, { among: ['p1', 'p2'], on: 0, fell: 'colonel' });
-  assert.equal(C.firedText(f[0], 'player', s), 'Vengeance: your Drum Major falls; one of the two beside it may move twice next turn.');
-  assert.equal(C.firedText(f[0], 'enemy', s), 'Vengeance: their Drum Major falls; one of the two beside it may move twice on their turn.');
+  assert.equal(C.firedText(f[0], 'player', s), 'The Fallen Officer’s Sword: your Drum Major falls; one of two beside it may move twice next turn.');
+  assert.equal(C.firedText(f[0], 'enemy', s), 'The Fallen Officer’s Sword: their Drum Major falls; one of two beside it may move twice next turn.');
   // Public: the horrors' view holds the chance, and their threat count reads it.
   assert.deepEqual(Engine.viewFor(s, 'enemy').memo.player.vengeance.among, ['p1', 'p2']);
   assert.deepEqual(Engine.doubleMovers(Engine.viewFor(s, 'enemy'), 'player').ids, ['p1', 'p2']);
@@ -248,13 +248,13 @@ test('Vengeance: your officer falls; on your next turn a piece that stood beside
   assert.deepEqual(s.extra.player.lock, { only: 'p2' });
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p1')).length, 0, 'only the avenger moves again');
   assert.equal(s.memo.player.vengeance, undefined, 'one avenger');
-  assert.equal(C.firedText(av[0], 'player', s), 'Vengeance: your Orderly Sergeant may move again this turn.');
-  assert.equal(C.firedText(av[0], 'enemy', s), 'Vengeance: their piece moves again this turn.', 'a hidden avenger is not named');
+  assert.equal(C.firedText(av[0], 'player', s), 'The Fallen Officer’s Sword: your Orderly Sergeant may move again this turn.');
+  assert.equal(C.firedText(av[0], 'enemy', s), 'The Fallen Officer’s Sword: their piece moves again this turn.', 'a hidden avenger is not named');
   mv(s, 'p2', 5, 4);
   assert.equal(s.turn, 'enemy');
 });
 
-test('Vengeance lapses when a piece that was not beside the officer moves first, and waits a turn when the officer fell on yours', () => {
+test('The Fallen Officer’s Sword lapses when a piece that was not beside the officer moves first, and waits a turn when the officer fell on yours', () => {
   let s = hand([['colonel', 5, 3], ['runner', 5, 2], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } });
   s.turn = 'enemy';
   mv(s, 'e0', 5, 3);
@@ -274,7 +274,7 @@ test('Vengeance lapses when a piece that was not beside the officer moves first,
   assert.equal(s.turn, 'player');
 });
 
-test('Vengeance does not stack, and runs mirrored for the horrors', () => {
+test('The Fallen Officer’s Sword does not stack, and runs mirrored for the horrors', () => {
   // (The arm guard grants the second move only with a legal one: an avenger that has stepped can always step
   // back, and one that attacked and fell is gone, so the guard's refusal never shows here.)
   let s;
@@ -305,7 +305,7 @@ test('Vengeance does not stack, and runs mirrored for the horrors', () => {
   }
 });
 
-test('Vengeance is not set off by a 4 or below, nor by an officer with nobody beside it', () => {
+test('The Fallen Officer’s Sword is not set off by a 4 or below, nor by an officer with nobody beside it', () => {
   let s = hand([['major', 5, 3], ['runner', 5, 2], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } });
   s.turn = 'enemy';
   assert.equal(fired(mv(s, 'e0', 5, 3), 'vengeance').length, 0);
@@ -337,13 +337,13 @@ test('all nine relics of the pass: their own icon, the plan’s rarity, a rule i
   assert.equal(new Set(icons).size, icons.length, 'no two relics share art');
   // The tempo relics in the rules text, for both sides.
   const both = { player: TEMPO, enemy: TEMPO };
-  assert.ok(C.rules('player', 'runner', both).some(l => /^Conscription/.test(l)));
-  assert.ok(C.rules('enemy', 'captain', both).some(l => /^Vengeance/.test(l)));
+  assert.ok(C.rules('player', 'runner', both).some(l => /^The Draft Wheel/.test(l)));
+  assert.ok(C.rules('enemy', 'captain', both).some(l => /^The Fallen Officer’s Sword/.test(l)));
   const doc = C.doctrineLines(TEMPO).join(' ');
-  for (const n of ['Forced March:', 'Conscription:', 'Vengeance:']) assert.ok(doc.includes(n), n);
+  for (const n of ['The Hobnailed Boots:', 'The Draft Wheel:', 'The Fallen Officer’s Sword:']) assert.ok(doc.includes(n), n);
 });
 
-test('the nine relics are in the reward and trader pools (Forced March for the Grand Army), and Rules in force lists each one held', () => {
+test('the nine relics are in the reward and trader pools (the Hobnailed Boots for the Grand Army), and Rules in force lists each one held', () => {
   const run = Run.newRun({ seed: 11, start: 'grandarmy' });
   const pool = Run.relicPool(run);
   for (const id of Object.keys(NINE)) assert.ok(pool.includes(id), id + ' in the pool');
@@ -444,9 +444,9 @@ test('never misleading: over 300 seeded fights with the three tempo rules on bot
     assert.equal(r.bad, null, `fight ${g}: ${r.bad}`);
     for (const k in tot) tot[k] += r[k];
   }
-  assert.ok(tot.forcedMarch > 30, 'Forced March fired ' + tot.forcedMarch);
-  assert.ok(tot.conscription > 100, 'Conscription fired ' + tot.conscription);
-  assert.ok(tot.vengeance > 50 && tot.avenge > 10, `Vengeance ${tot.vengeance}, avengers ${tot.avenge}`);
+  assert.ok(tot.forcedMarch > 30, 'The Hobnailed Boots fired ' + tot.forcedMarch);
+  assert.ok(tot.conscription > 100, 'The Draft Wheel fired ' + tot.conscription);
+  assert.ok(tot.vengeance > 50 && tot.avenge > 10, `The Fallen Officer’s Sword ${tot.vengeance}, avengers ${tot.avenge}`);
 });
 
 test('100 fights with the tempo rules on both sides never throw, never chain too deep', () => {
@@ -502,7 +502,7 @@ test('the bot calls Forward! when a step and a strike win what one move cannot, 
 });
 
 /* ---------- Review fixes (pass 2) ---------- */
-test('Vengeance lists every piece beside the fallen officer, traps and the Volume too, so its public list tells no kind', () => {
+test('The Fallen Officer’s Sword lists every piece beside the fallen officer, traps and the Volume too, so its public list tells no kind', () => {
   // Your Drum Major at f3 (5,2) has a trap at g3 (6,2), the Volume at f2 (5,1) and a runner at f4 (5,3) beside it.
   const s = hand([['colonel', 5, 2], ['mine', 6, 2], ['banner', 5, 1], ['runner', 5, 3], ['runner', 7, 7]],
     [['captain', 4, 2], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } }, { player: ARMY16, enemy: ARMY16 });
@@ -514,14 +514,14 @@ test('Vengeance lists every piece beside the fallen officer, traps and the Volum
   const v = Engine.viewFor(s, 'enemy');
   assert.deepEqual(v.memo.player.vengeance.among, ['p1', 'p2', 'p3']);
   assert.deepEqual(Engine.doubleMovers(v, 'player').ids, ['p1', 'p2', 'p3']);
-  assert.equal(C.firedText(f, 'enemy', s), 'Vengeance: their Drum Major falls; one of the three beside it may move twice on their turn.');
+  assert.equal(C.firedText(f, 'enemy', s), 'The Fallen Officer’s Sword: their Drum Major falls; one of three beside it may move twice next turn.');
   // Only the runner can move; it is the avenger.
   const a = mv(s, 'p3', 6, 3);
   assert.equal(fired(a, 'vengeance').length, 1);
   assert.equal(s.turn, 'player');
 });
 
-test('Conscription counts falls, not the dead now lying: a piece raised in between does not undo one of the three', () => {
+test('The Draft Wheel counts falls, not the dead now lying: a piece raised in between does not undo one of the three', () => {
   const s = threeFalls();
   s.mods.player.raise = 1; Engine.fillUses(s);
   assert.equal(s.uses.player.raise, 1);

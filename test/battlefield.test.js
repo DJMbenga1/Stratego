@@ -83,7 +83,7 @@ test('every expedition deploys against every master and room type across all Ter
   if (!combat) assert.ok(forward > 0, 'the horrors stand forward somewhere');
 });
 
-test('Human Wave and the Long Table commit overflow while mandatory mutations start on the board', () => {
+test('The Lowell Mill Bell and the Long Table commit overflow while mandatory mutations start on the board', () => {
   for (const power of ['human_wave', 'longTable']) {
     const run = Run.newRun({ seed: 68, start: 'grandarmy' });
     if (power === 'human_wave') Run.giveRelic(run, power);
@@ -152,7 +152,7 @@ test('a saved lineup with eight Many-jointed soldiers fields seven on the new fr
   assert.equal(run.army.length, 13);
 });
 
-test('extra Human Wave places do not make a lineup impossible when all Transference patients are officers', () => {
+test('extra Lowell Mill Bell places do not make a lineup impossible when all Transference patients are officers', () => {
   const run = Run.newRun({ seed: 89, start: 'asylum' });
   Run.giveRelic(run, 'human_wave');
   for (let i = 0; i < 13; i++) Run.addUnit(run, 'captain').transferred = true;

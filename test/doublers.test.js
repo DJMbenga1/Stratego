@@ -49,13 +49,13 @@ test('doublers: the Glass gives 2 and 4 and never counts itself; the Press gives
 });
 
 test('doublers: the Glass doubles the start relic, provisions and the Press; never the doctrine or a curse', () => {
-  // Stipend under one Glass pays 24 a win, two Stipends 48.
+  // The Quarterly Draft under one Glass pays 24 a win, two Drafts 48.
   assert.equal(C.relicEffects(['funds', G]).run.silverPerWin, 24);
   assert.equal(C.relicEffects(['funds', 'funds', G]).run.silverPerWin, 48);
-  // A Borrowed Face under a Glass: two free disguises (and its price stays one switch).
+  // The Plaster Mask under a Glass: two free disguises (and its price stays one switch).
   const e = C.relicEffects(['pallid_mask', G]);
   assert.equal(e.mods.masks, 2); assert.equal(e.mods.maskDebt, true);
-  // The Burglars (A Borrowed Face, A Second Face, a doctrine of one more): 3 today, 1 + (1 + 1) x 2 = 5 under a Glass.
+  // The Burglars (The Plaster Mask, the Spare Plaster Mask, a doctrine of one more): 3 today, 1 + (1 + 1) x 2 = 5 under a Glass.
   const start = C.STARTS.burglars.relics;
   assert.equal(C.relicEffects(start, 'burglars').mods.masks, 3);
   assert.equal(C.relicEffects(start.concat([G]), 'burglars').mods.masks, 5);
@@ -161,7 +161,7 @@ test('doublers: the bot fades a duplicate (0.8 a copy for add, 0.6 for a ladder)
   const ladder = P.relicWorth('elder_sign', run);
   Run.giveRelic(run, 'elder_sign');
   assert.ok(Math.abs(P.relicWorth('elder_sign', run) - ladder * 0.6) < 1e-9);
-  Run.giveRelic(run, 'elder_sign'); Run.giveRelic(run, 'elder_sign');   // Lit Corners' max is 3
+  Run.giveRelic(run, 'elder_sign'); Run.giveRelic(run, 'elder_sign');   // St. Wren’s Candle Stubs’ max is 3
   assert.equal(P.relicWorth('elder_sign', run), 0);
   // A provision fades too.
   const st = P.relicWorth('funds', run); Run.giveRelic(run, 'funds');

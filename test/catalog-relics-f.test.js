@@ -1,7 +1,7 @@
 'use strict';
 /* The revised relic catalog, batch F (docs/RELIC_CATALOG.md): actions. Each relic keeps its action in the bank (drawn
- * with J: js/revisions.js drawBanked) or arms it at once through the grant system (the Locksmith's Hand, the Other Voice,
- * the Great Locomotive). Nothing here was dealt before the grant system and the bank worked (batches A to E). */
+ * with J: js/revisions.js drawBanked) or arms it at once through the grant system (the Locksmith's Hand, the Night-Ward Speaking Tube,
+ * the Locomotive Builder’s Plate). Nothing here was dealt before the grant system and the bank worked (batches A to E). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Engine, hand, hidden, go, mine, fired, fireOn } = require('./helpers/catalog.js');
@@ -23,7 +23,7 @@ function draw(s, pick) {
 const armed = s => (s.extra.player && (s.extra.player.armed || s.extra.player.primed)) ? s.extra.player : null;
 // A side's mods with the relic's flag on, so the bank's J is held.
 const M = (flag, k, more) => Object.assign({ [flag]: k || 1, ['xf_' + flag]: 1 }, more || {});
-// A soldier that draws back from its first losing attack (the Immortal Coward gives every soldier one draw-back).
+// A soldier that draws back from its first losing attack (the Deserter’s Discharge Paper gives every soldier one draw-back).
 function coward(s, id) {
   const p = Engine.byId(s, id);
   s.mods.player.immortalCoward = 1;
@@ -52,13 +52,13 @@ test('batch F: every relic has its flag, icon, stack line and a mod default, and
     assert.ok(pool.indexOf(id) >= 0, id + ' dealt to the Grand Army on floor III');
   for (const id of ['nesting_instinct', 'gnawed_whistle', 'surveyors_compass', 'living_perimeter', 'moving_fortress', 'great_locomotive'])
     assert.ok(pool.indexOf(id) < 0, id + ' is another expedition’s');
-  // The Black Communion waits for a rite to read.
+  // The Black Glass Chalice waits for a rite to read.
   assert.ok(pool.indexOf('black_communion') < 0);
   assert.ok(Run.needsMet(Object.assign({}, on, { ritebook: ['quietMind'] }), 'rites'));
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
 });
 
-test('The Thirteenth Hour: the first draw-back in each fight keeps a look until your next turn ends', () => {
+test('The Thirteen-Hour Watch: the first draw-back in each fight keeps a look until your next turn ends', () => {
   const s = hand([['major', 4, 2], ['banner', 5, 5]], [['colonel', 3, 2], ['runner', 3, 3, hidden], ['banner', 0, 0]], { player: M('thirteenthHour') });
   coward(s, 'p0');
   const back = go(s, 'p0', 3, 2);
@@ -77,7 +77,7 @@ test('The Thirteenth Hour: the first draw-back in each fight keeps a look until 
   assert.equal(of(s, 'thirteenthHour').length, 0);
 });
 
-test('The Thirteenth Hour: an unused look lapses as your next turn ends', () => {
+test('The Thirteen-Hour Watch: an unused look lapses as your next turn ends', () => {
   const s = hand([['major', 4, 2], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 0]], { player: M('thirteenthHour') });
   coward(s, 'p0');
   go(s, 'p0', 3, 2);
@@ -136,7 +136,7 @@ test('Dead Man’s Wire: the first of yours to fall beside a trap gives that tra
   assert.equal(fired(go(s, 'e1', 4, 3), 'deadMansWire').length, 0);
 });
 
-test('The Unbroken Line: a draw-back by Steel keeps one free step for a soldier beside it; drawing one drops the other', () => {
+test('The Drill Sergeant’s Pace Stick: a draw-back by Steel keeps one free step for a soldier beside it; drawing one drops the other', () => {
   const s = hand([['major', 4, 2], ['runner', 5, 2], ['sapper', 4, 3], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: M('unbrokenLine', 1, { steel: 1 }) });
   assert.ok(Engine.useAction(s, 'player', 'steel', null));
   const ev = go(s, 'p0', 3, 2);
@@ -152,7 +152,7 @@ test('The Unbroken Line: a draw-back by Steel keeps one free step for a soldier 
   assert.equal(fired(go(t, 'p0', 3, 2), 'unbrokenLine').length, 0);
 });
 
-test('The Nesting Instinct: a dog that comes out from under a fallen dog keeps an attack on a horror you know', () => {
+test('The Kennel’s Nesting Box: a dog that comes out from under a fallen dog keeps an attack on a horror you know', () => {
   const s = hand([['runner', 4, 2, { under: ['p1'] }], ['runner', -1, -1, { piled: true, underHost: 'p0' }], ['banner', 5, 5]],
     [['major', 3, 2], ['sapper', 3, 3], ['runner', 4, 4, hidden], ['banner', 0, 0]], { player: M('nestingInstinct') });
   fireOn(s, 'fightStart');
@@ -171,7 +171,7 @@ test('The Nesting Instinct: a dog that comes out from under a fallen dog keeps a
   assert.ok(!moves.some(m => m.r === 4 && m.c === 4), 'a hidden horror is no target');
 });
 
-test('The False Retreat: a draw-back makes the soldier fight two ranks higher in its next attack; the first keeps an attack', () => {
+test('The Flat-Noted Bugle: a draw-back makes the soldier fight two ranks higher in its next attack; the first keeps an attack', () => {
   const s = hand([['sapper', 4, 2], ['banner', 5, 5]], [['colonel', 3, 2], ['major', 4, 3], ['banner', 0, 0]], { player: M('falseRetreat') });
   coward(s, 'p0');
   const back = go(s, 'p0', 3, 2);
@@ -179,11 +179,11 @@ test('The False Retreat: a draw-back makes the soldier fight two ranks higher in
   assert.equal(fired(back, 'falseRetreat')[0].data.kind, 'strike');
   assert.equal(Engine.byId(s, 'p0').combatMark.falseRetreat, 2);
   assert.deepEqual(of(s, 'falseRetreat').map(b => [b.type, !!b.knownTarget]), [['strike', true]]);
-  // The Immortal Coward's mark lowers it one: a 3 fights as a 4 against a 4.
+  // The Deserter’s Discharge Paper’s mark lowers it one: a 3 fights as a 4 against a 4.
   assert.equal(mine(s, 'p0', 4, 3).attack.result, 'both');
 });
 
-test('The False Retreat: a later draw-back raises the rank but keeps no other attack', () => {
+test('The Flat-Noted Bugle: a later draw-back raises the rank but keeps no other attack', () => {
   const s = hand([['sapper', 4, 2], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 0]], { player: M('falseRetreat') });
   const p = coward(s, 'p0');
   go(s, 'p0', 3, 2);
@@ -194,7 +194,7 @@ test('The False Retreat: a later draw-back raises the rank but keeps no other at
   assert.equal(of(s, 'falseRetreat').length, 1);
 });
 
-test('The False Retreat: an attack made with the kept attack keeps no other, even with copies to spare', () => {
+test('The Flat-Noted Bugle: an attack made with the kept attack keeps no other, even with copies to spare', () => {
   const s = hand([['sapper', 4, 2], ['banner', 5, 5]], [['warlord', 3, 2], ['banner', 0, 0]], { player: M('falseRetreat', 2) });
   const p = coward(s, 'p0');
   assert.equal(go(s, 'p0', 3, 2).attack.result, 'withdrew');
@@ -222,7 +222,7 @@ test('The Locksmith’s Hand: a trap’s first step each turn gives the turn its
   assert.equal(fired(again, 'locksmithsHand').length, 0);
 });
 
-test('The Common Man: each rank 1 fielded keeps a free step for itself; copies keep more', () => {
+test('The Unranked Ration Card: each rank 1 fielded keeps a free step for itself; copies keep more', () => {
   const s = hand([['assassin', 4, 2], ['martyr', 4, 3], ['major', 4, 4], ['banner', 5, 5]], [['major', 0, 3], ['banner', 0, 0]], { player: M('commonMan', 2) });
   const ev = fireOn(s, 'fightStart');
   assert.equal(fired(ev, 'commonMan')[0].data.n, 2);
@@ -234,7 +234,7 @@ test('The Common Man: each rank 1 fielded keeps a free step for itself; copies k
   assert.equal(of(s, 'commonMan').find(b => b.by === 'p0').n, 1);
 });
 
-test('The Black Communion: a rite read keeps a step or a look for a mutated soldier; the first may keep an attack', () => {
+test('The Black Glass Chalice: a rite read keeps a step or a look for a mutated soldier; the first may keep an attack', () => {
   const s = hand([['major', 4, 2, { quirks: ['gills'] }], ['sapper', 4, 3], ['banner', 5, 5]], [['major', 0, 3], ['banner', 0, 0]], { player: M('blackCommunion') });
   const ev = fireOn(s, 'acted', { side: 'player', action: 'rite' });
   assert.equal(fired(ev, 'blackCommunion')[0].data.kind, 'strike');
@@ -256,7 +256,7 @@ test('The Gnawed Whistle: the first kill each turn lets another dog near it step
   assert.deepEqual(ts.map(t => [t.r, t.c]), [[4, 2]], 'only nearer the kill');
 });
 
-test('The Funeral Procession: a soldier beside the fallen may step into its square, once a round', () => {
+test('The Mourning Band: a soldier beside the fallen may step into its square, once a round', () => {
   const s = hand([['runner', 4, 2], ['sapper', 5, 2], ['major', 4, 3], ['banner', 5, 5]], [['colonel', 3, 2], ['colonel', 3, 3], ['banner', 0, 0]], { player: M('funeralProcession') });
   s.turn = 'enemy';
   const ev = go(s, 'e0', 4, 2);
@@ -268,7 +268,7 @@ test('The Funeral Procession: a soldier beside the fallen may step into its squa
   assert.equal(fired(go(s, 'e1', 4, 3), 'funeralProcession').length, 0, 'once a round');
 });
 
-test('The Other Voice: one more move or attack, once in each fight a copy, priced 6 sanity in a descent', () => {
+test('The Night-Ward Speaking Tube: one more move or attack, once in each fight a copy, priced 6 sanity in a descent', () => {
   const s = hand([['major', 4, 2], ['sapper', 4, 4], ['banner', 5, 5]], [['major', 0, 3], ['banner', 0, 0]], { player: M('otherVoice') });
   assert.ok(Engine.canAction(s, 'player', 'otherVoice'));
   const ev = Engine.useAction(s, 'player', 'otherVoice', null);
@@ -284,7 +284,7 @@ test('The Other Voice: one more move or attack, once in each fight a copy, price
   assert.equal(Run.OTHER_VOICE, 6);
 });
 
-test('The General’s Last Order: your highest falls; every other soldier keeps a free step and fights two higher in its next clash', () => {
+test('The General’s Sealed Envelope: your highest falls; every other soldier keeps a free step and fights two higher in its next clash', () => {
   const s = hand([['captain', 4, 2], ['runner', 4, 3], ['sapper', 5, 0], ['banner', 5, 5]], [['warlord', 3, 2], ['major', 3, 3], ['banner', 0, 0]], { player: M('generalsLastOrder') });
   s.turn = 'enemy';
   const ev = go(s, 'e0', 4, 2);
@@ -311,7 +311,7 @@ test('Surveyor’s Compass: the first time a soldier comes out of the ground it 
   assert.equal(of(s, 'surveyorsCompass').length, 1);
 });
 
-test('The Living Perimeter: a horror the wire destroys keeps a free step for each trap holding the wire', () => {
+test('The Watch’s Pole Lantern: a horror the wire destroys keeps a free step for each trap holding the wire', () => {
   const s = hand([['mine', 4, 0], ['mine', 4, 3], ['banner', 5, 5]], [['major', 3, 2], ['banner', 0, 0]], { player: M('livingPerimeter') });
   s.memo.player.wire = { a: 'p0', b: 'p1' };
   const e0 = Engine.byId(s, 'e0');
@@ -323,7 +323,7 @@ test('The Living Perimeter: a horror the wire destroys keeps a free step for eac
   assert.equal(fired(fireOn(s, 'killed', { side: 'player', piece: e0, killer: null, cause: 'fight' }), 'livingPerimeter').length, 0);
 });
 
-test('The Moving Fortress: once a turn, a trap beside the square a soldier left may step after it', () => {
+test('The Siege Wheel: once a turn, a trap beside the square a soldier left may step after it', () => {
   const s = hand([['major', 4, 2], ['mine', 5, 2], ['sapper', 4, 4], ['mine', 5, 4], ['banner', 5, 5]], [['major', 0, 3], ['banner', 0, 0]], { player: M('movingFortress') });
   const ev = go(s, 'p0', 3, 2);
   assert.equal(fired(ev, 'movingFortress').length, 1);
@@ -338,7 +338,7 @@ test('The Moving Fortress: once a turn, a trap beside the square a soldier left 
   assert.equal(fired(go(s, 'p2', 4, 3), 'movingFortress').length, 0);
 });
 
-test('The Great Locomotive: the lead engine takes three steam from the engines behind it for one more move or attack of its own', () => {
+test('The Locomotive Builder’s Plate: the lead engine takes three steam from the engines behind it for one more move or attack of its own', () => {
   const s = hand([['major', 4, 2, { steam: 1 }], ['sapper', 5, 2, { steam: 2 }], ['sapper', 5, 1, { steam: 2 }], ['banner', 5, 5]], [['major', 0, 3], ['banner', 0, 0]], { player: M('greatLocomotive') });
   s.memo.player.train = { ids: ['p0', 'p1', 'p2'] };
   assert.ok(Engine.canAction(s, 'player', 'greatLocomotive'));

@@ -19,10 +19,10 @@ For future sessions. `docs/EXPEDITIONS.md` says what each expedition is now. Thi
 | --- | --- | --- |
 | **Doctrine rule** (always on in fights) | an engine mod in `STARTS[id].mods`; a rule in `js/rules.js` (`defineRule` with `mod`), or a check in `engine.js` (movement in `movesFor`, combat in `decide`/`fightOpts`) | `MOD_DEFAULTS` in `engine.js` lists every mod with a comment |
 | **Signature or extra action** | `defineAction` (kinds: `free`, `turn`, `deploy`); its key; the generic picker in `ui.js` (`SIGS`, targets `{by, at}`, `{by, r, c}`, `{r, c}` or an id) | `js/rules.js` (end of file), `ui.js` (`sigClick`) |
-| **Placement choice** | a `deploy` action (Orders of the day, Laying the walls, Scout Report, Turned Eye) | `ui.js` deploy buttons (`deployBtns`) |
+| **Placement choice** | a `deploy` action (Orders of the day, Laying the walls, the Runner’s Field Notes, the Masonry Lens) | `ui.js` deploy buttons (`deployBtns`) |
 | **Track** (grows in a run) | flags in `STARTS[id].run`, read through `effects(run).run` | `js/run.js` (`endFight`, `afterReward`, `newcomer`, `unitOffers`, `hostFor`) |
 | **Faction-only ability** (hidden from the horrors until a fight shows it) | a `QUIRKS` entry with `only: '<id>'`, never in `EARNABLE`; given by the faction's own path (the Binding's tide-marks, the Workshop's Boiler); engine support by quirk id; declares how its copies stack (`stack`, docs/STACKING.md 13: the tide-marks add or rise by level, the Boiler is one rung) and reads counts through `Engine.quirkN` or `aN`/`dN` in `decide` | `js/content.js` `QUIRKS`; engine checks `hasQuirk`, the counts, or `aq`/`dq` in `decide` for a switch |
-| **Faction relic** | a `RELICS` entry with `party: '<id>'` (only that expedition is offered it: `relicOpen` in `run.js`); its `mods`/`run`; text, icon, rarity, price, tags | `js/content.js` `RELICS`; Forced March and Elastic Defense are the examples; it declares `stack` and its rules read counts through `Engine.copies` (docs/STACKING.md 13), and `test/stack.test.js` checks it |
+| **Faction relic** | a `RELICS` entry with `party: '<id>'` (only that expedition is offered it: `relicOpen` in `run.js`); its `mods`/`run`; text, icon, rarity, price, tags | `js/content.js` `RELICS`; the Hobnailed Boots and the False-Bottomed Valise are the examples; it declares `stack` and its rules read counts through `Engine.copies` (docs/STACKING.md 13), and `test/stack.test.js` checks it |
 | **Faction piece** (a "unit") | every rank keeps its Stratego role, so a faction piece is a role with fixed abilities, offered only to that faction: a specialist slot at the trader, a reward lane card, a litter, a rest-site option. New art goes in `tools/port-wrenhaven.js` compositions (`pp_<party>_<type>`) | `run.js` `gifted`, `openShop`, `unitOffers`; art pipeline in HANDOFF.md |
 | **Rest-site option** | a camp card and its modal (the Binding, the Workshop, Scrap, Litters) | `ui.js` `renderCamp`, `modal.kind`; `run.js` functions with a `...Why` |
 | **Trader option** | `openShop` (the fence's stolen relic), the shop screen | `run.js` `openShop`, `buy`; `ui.js` `renderShop` |
@@ -39,7 +39,7 @@ Every new rule or action needs: a `RULE_NAMES` entry, a `FIRED` line (one senten
 | Wins ties | Formation (GA), the pack (Kennel), Hold the line (GA order), Barnacled (Order mark), Steady and Rallying (any) |
 | Fights N ranks higher | Underdogs +1 (Kennel), Backstab +2 (Burglars) |
 | Draw back instead of losing | Steel (GA), the seer, Wary, the Lantern and others |
-| Extra or bonus moves | Forward! (GA), full steam's roll-on (Works), Vengeance |
+| Extra or bonus moves | Forward! (GA), full steam's roll-on (Works), the Fallen Officer’s Sword |
 | Moving pieces without a move | the Shaft (Dig), the Whistle (Kennel) |
 | Freezing horrors | the Restraint (Asylum), Held down (Asylum) |
 | Private knowledge | the Jemmy (Burglars), Case files (Asylum) |

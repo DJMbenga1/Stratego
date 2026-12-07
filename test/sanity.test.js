@@ -177,7 +177,7 @@ test('a Drowned piece that rises in the same move still counts toward the rout',
   assert.deepEqual(Run.tideDue(run, g), { due: 1, paid: 0 });
 });
 
-test('a Turned Eye cannot spend the last point even when a target is beside it', () => {
+test('the Masonry Lens cannot spend the last point even when a target is beside it', () => {
   const run = runOn([['major', 5, 0], ['banner', 7, 7]], [['runner', 3, 3], ['banner', 0, 7]],
     { sanity: C.SANITY.turnedEye, board: { eyes: [[3, 4]] }, mods: { turnedEye: 1, eyesTurned: true } });
   const g = run.fight.game, p = Engine.byId(g, 'e0');

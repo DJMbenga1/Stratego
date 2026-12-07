@@ -1,7 +1,7 @@
 'use strict';
 /* The revised relic catalog, batch I1 (docs/RELIC_CATALOG.md): the faction relics of the Grand Army's veterans (the
- * Colonel's Epaulettes, the Broken Standard, the Colonel's Will) and of the Kennel's pack (the Breeding Cage, the
- * Endless Litter, the Alpha's Death). Permanent soldiers only: a piece the fight made never counts and never learns. */
+ * Colonel's Epaulettes, the Broken Colour-Staff, the Colonel's Will) and of the Kennel's pack (the Breeding Cage, the
+ * Whelping Basket, the Alpha’s Studded Collar). Permanent soldiers only: a piece the fight made never counts and never learns. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Engine, hand, mine, fired, fireOn } = require('./helpers/catalog.js');
@@ -109,13 +109,13 @@ test('The Colonel’s Will: a milestone’s ability is learned by another soldie
   assert.equal(by.length, 2);
   assert.notEqual(by[0].name + by[0].type, '');
   assert.equal(new Set(two.army.filter(u => u !== v2 && u.quirks.length).map(u => u.uid)).size, 2);
-  // No milestone, no lesson; and a lesson the Will gives is never a milestone.
+  // No milestone, no lesson; and a lesson the Half-Signed Will gives is never a milestone.
   const none = summary();
   Run.veteranMilestones(run, a, 0, none);
   assert.equal(none.quirks.length, 0);
 });
 
-test('The Broken Standard: the first veteran down each floor leaves two abilities, a card each among the soldiers that fought and stand', () => {
+test('The Broken Colour-Staff: the first veteran down each floor leaves two abilities, a card each among the soldiers that fought and stand', () => {
   const run = descent(['broken_standard']);
   const [vet, a, b, out] = movers(run);
   const qs = fitting(run, vet.type, a.type, b.type).slice(0, 3);
@@ -124,7 +124,7 @@ test('The Broken Standard: the first veteran down each floor leaves two abilitie
   vet.kills = 2;
   a.quirks = []; b.quirks = []; out.quirks = [];
   Run.catalogDevelop(run, ending(run, [a, b], [vet]), true, summary());
-  const cards = (run.catalogQueue || []).filter(c => c.title === 'The Broken Standard');
+  const cards = (run.catalogQueue || []).filter(c => c.title === 'The Broken Colour-Staff');
   assert.equal(cards.length, 2, 'two abilities, a card each');
   const offered = cards.map(c => c.options[0].choices[0].q);
   assert.equal(new Set(offered).size, 2);
@@ -206,7 +206,7 @@ test('The Breeding Cage: copies, a piece the fight made, a soldier that is no do
   assert.equal(threeFall(temp).reduce((n, ev) => n + fired(ev, 'breedingCage').length, 0), 0);
   const majors = hand(dogs('major'), captains(), kennelMods({ breedingCage: 1 }));
   assert.equal(threeFall(majors).reduce((n, ev) => n + fired(ev, 'breedingCage').length, 0), 0);
-  // The Door That Closes shuts the Terrier out; with no relic (or no pack) nothing comes.
+  // The Barracks Door shuts the Terrier out; with no relic (or no pack) nothing comes.
   const door = hand(dogs(), captains(), kennelMods({ breedingCage: 1, doorThatCloses: 1 }));
   assert.equal(threeFall(door).reduce((n, ev) => n + fired(ev, 'breedingCage').length, 0), 0);
   assert.equal(door.pieces.filter(p => p.temp).length, 0);
@@ -215,7 +215,7 @@ test('The Breeding Cage: copies, a piece the fight made, a soldier that is no do
   assert.equal(none.pieces.length, 9, 'no piece added');
 });
 
-test('The Endless Litter: a won fight with three dogs standing adds a Terrier for good, a copy each; never under the Last Page', () => {
+test('The Whelping Basket: a won fight with three dogs standing adds a Terrier for good, a copy each; never under the Regimental History’s Last Page', () => {
   const run = descent(['endless_litter'], 'kennel');
   const isDog = u => C.STARTS.kennel.animals.indexOf(u.type) >= 0;
   const pack = run.army.filter(isDog), men = run.army.filter(u => !isDog(u) && INFO[u.type].mover);
@@ -236,10 +236,10 @@ test('The Endless Litter: a won fight with three dogs standing adds a Terrier fo
   const last = descent(['endless_litter', 'last_page'], 'kennel'), l0 = last.army.length;
   last.lastPage = true;   // as taking it marks the descent (js/run.js taken)
   Run.catalogDevelop(last, ending(last, last.army.filter(isDog).slice(0, 3), []), true, summary());
-  assert.equal(last.army.length, l0, 'no soldier joins under the Last Page');
+  assert.equal(last.army.length, l0, 'no soldier joins under the Regimental History’s Last Page');
 });
 
-test('The Alpha’s Death: the highest dog down as a won fight ends teaches each other dog standing one of its abilities, once a floor', () => {
+test('The Alpha’s Studded Collar: the highest dog down as a won fight ends teaches each other dog standing one of its abilities, once a floor', () => {
   const run = descent(['alphas_death'], 'kennel');
   const alpha = run.army.find(u => u.type === 'warlord'), pups = run.army.filter(u => u.type === 'runner'), man = run.army.find(u => u.type === 'major');
   const qs = fitting(run, 'warlord', 'runner').slice(0, 3);
@@ -297,7 +297,7 @@ test('batch I1: with the flags off, a held relic does nothing', () => {
   alpha.quirks = fitting(k, 'warlord', 'runner').slice(0, 2);
   for (const u of pups) u.quirks = [];
   Run.catalogDevelop(k, ending(k, pups, [alpha]), true, summary());
-  assert.equal(k.army.length, n0, 'no Litter');
+  assert.equal(k.army.length, n0, 'no Basket');
   assert.ok(pups.every(u => u.quirks.length === 0), 'no Alpha');
   assert.equal(Run.effects(k).mods.breedingCage, undefined, 'no Cage');
 });

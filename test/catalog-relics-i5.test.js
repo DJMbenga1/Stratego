@@ -1,8 +1,8 @@
 'use strict';
 /* The revised relic catalog, batch I5 (docs/RELIC_CATALOG.md): the Alienist's Asylum's faction relics. The Unfinished
- * Casebook reads the Restraint and the Collective Delusion; the Leather Restraints and the Lucid Interval add uses to
+ * Casebook reads the Restraint and the Night Nurse’s Report; the Leather Restraints and the Day-Room Clock add uses to
  * the Restraint and the Seize; the Doctor's Thesis writes credit from identifications that the run spends on the Seize,
- * Committal and the Delusion; the Admission Ledger gives back what admission cost; the Reversal of Diagnosis reads the
+ * Committal and the Night Nurse’s Report; the Admission Ledger gives back what admission cost; the Clawed Case File reads the
  * kills of the horrors you admitted. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -113,7 +113,7 @@ test('The Unfinished Casebook: a restraint that showed horrors is reconnaissance
   assert.equal(bank(plain).length, 0);
 });
 
-/* ---------- The Leather Restraints and the Lucid Interval ---------- */
+/* ---------- The Leather Restraints and the Day-Room Clock ---------- */
 test('The Leather Restraints: one more Restraint in each fight a copy; nothing without the Restraint', () => {
   assert.equal(hand(WARD(), PATIENTS(), { player: { restraint: true } }).uses.player.restraint, 1);
   assert.equal(hand(WARD(), PATIENTS(), { player: { restraint: true, leatherRestraints: 1 } }).uses.player.restraint, 2);
@@ -127,7 +127,7 @@ test('The Leather Restraints: one more Restraint in each fight a copy; nothing w
   assert.equal(Engine.canAction(s, 'player', 'restraint'), false, 'spent');
 });
 
-test('The Lucid Interval: one more Seize in each fight a copy, still only under half your sanity; nothing without the Seize', () => {
+test('The Day-Room Clock: one more Seize in each fight a copy, still only under half your sanity; nothing without the Seize', () => {
   const S = () => [['major', 4, 2], ['banner', 5, 5]];
   const F = () => [['runner', 1, 2], ['banner', 0, 0]];
   assert.equal(hand(S(), F(), { player: { seize: true } }).uses.player.seize, 1);
@@ -170,11 +170,11 @@ test('The Doctor’s Thesis: every two horrors identified write 2 sanity of cred
   assert.equal(none.memo.player.doctorsThesis, undefined);
 });
 
-/* ---------- The Collective Delusion ---------- */
+/* ---------- The Night Nurse’s Report ---------- */
 // e0 a shown runner with two of yours beside it; e1 shown with one; e2 hidden with two; e3 a shown trap with two.
 const CIRCLE = () => [['major', 3, 2], ['captain', 2, 3], ['colonel', 1, 5], ['sapper', 0, 4], ['runner', 4, 5], ['banner', 5, 5]];
 const DREAMERS = () => [['runner', 2, 2], ['seer', 1, 3], ['major', 0, 5, HIDDEN], ['mine', 3, 5], ['banner', 0, 0], ['seer', 1, 0, HIDDEN]];
-test('The Collective Delusion: under half your sanity it restrains every shown horror that moves with two of yours beside it', () => {
+test('The Night Nurse’s Report: under half your sanity it restrains every shown horror that moves with two of yours beside it', () => {
   const s = low(hand(CIRCLE(), DREAMERS(), { player: { collectiveDelusion: 1 } }));
   assert.equal(s.uses.player.collectiveDelusion, 1);
   // e1 (1,3) has the captain (2,3) beside it and none other; e2 hidden; e3 a trap.
@@ -198,7 +198,7 @@ test('The Collective Delusion: under half your sanity it restrains every shown h
   assert.equal(Engine.canAction(t, 'player', 'collectiveDelusion'), false, 'no target');
 });
 
-test('The Collective Delusion: not at half your sanity or above, nor with no sanity known; two copies, two uses; it holds until a loss', () => {
+test('The Night Nurse’s Report: not at half your sanity or above, nor with no sanity known; two copies, two uses; it holds until a loss', () => {
   const high = hand(CIRCLE(), DREAMERS(), { player: { collectiveDelusion: 1 } });
   assert.equal(Engine.canAction(high, 'player', 'collectiveDelusion'), false, 'no sanity known');
   high.sanity = { n: 20, max: 40 };
@@ -215,12 +215,12 @@ test('The Collective Delusion: not at half your sanity or above, nor with no san
   assert.ok(Engine.heldNow(two, e0));
   byId(two, 'e5').alive = false;
   assert.ok(!Engine.heldNow(two, e0), 'their army lost a piece');
-  // The horrors hold no Delusion.
+  // The horrors hold no Night Nurse’s Report.
   assert.ok(!two.uses.enemy.collectiveDelusion);
   assert.equal(Engine.canAction(two, 'enemy', 'collectiveDelusion'), false);
 });
 
-test('The Collective Delusion and the Unfinished Casebook: the Delusion’s first restrained horror shows the two nearest it', () => {
+test('The Night Nurse’s Report and the Unfinished Casebook: the Report’s first restrained horror shows the two nearest it', () => {
   const s = low(hand(CIRCLE(), DREAMERS(), { player: { collectiveDelusion: 1, unfinishedCasebook: 1 } }));
   const ev = act(s, 'collectiveDelusion');
   const cb = fired(ev, 'unfinishedCasebook');
@@ -231,7 +231,7 @@ test('The Collective Delusion and the Unfinished Casebook: the Delusion’s firs
   assert.ok(Engine.casebookRead(s, 'player', 'collectiveDelusion'));
 });
 
-test('The Collective Delusion in a descent: 6 sanity, refused at half or above and when the purse cannot pay; spent as sanity lost', () => {
+test('The Night Nurse’s Report in a descent: 6 sanity, refused at half or above and when the purse cannot pay; spent as sanity lost', () => {
   const mods = { collectiveDelusion: 1 };
   const run = runOn(['collective_delusion'], CIRCLE(), DREAMERS(), mods, 19);
   const g = run.fight.game;
@@ -258,11 +258,11 @@ test('The Collective Delusion in a descent: 6 sanity, refused at half or above a
   assert.match(Run.delusionWhy(poor), /^It takes more than 6 sanity/);
   // Without the relic.
   const none = runOn([], CIRCLE(), DREAMERS(), {}, 10);
-  assert.equal(Run.delusionWhy(none), 'No Collective Delusion in this fight.');
+  assert.equal(Run.delusionWhy(none), 'No Night Nurse’s Report in this fight.');
   assert.equal(Run.useAction(none, 'collectiveDelusion'), null);
 });
 
-test('The Doctor’s Thesis in a descent: its credit comes off the Delusion, the Seize and Committal, never under nothing, and is spent', () => {
+test('The Doctor’s Thesis in a descent: its credit comes off the Night Nurse’s Report, the Seize and Committal, never under nothing, and is spent', () => {
   const run = runOn(['collective_delusion', 'doctors_thesis'], CIRCLE(), DREAMERS(), { collectiveDelusion: 1, doctorsThesis: 1, seize: true }, 19);
   run.maxSanity = 40; Run.sanity(run, 0);
   const g = run.fight.game;
@@ -345,8 +345,8 @@ test('The Admission Ledger: an admission gives back its price and 2 sanity more 
   assert.equal(Run.admit(poor, 'e9'), null);
 });
 
-/* ---------- The Reversal of Diagnosis ---------- */
-test('The Reversal of Diagnosis: a former horror’s first kill in each fight restores 3 sanity a copy; its every kill is counted', () => {
+/* ---------- The Clawed Case File ---------- */
+test('The Clawed Case File: a former horror’s first kill in each fight restores 3 sanity a copy; its every kill is counted', () => {
   const play = (k, unit) => {
     const s = hand([['major', 4, 2, { unit: unit || 'u1' }], ['major', 4, 3, { unit: 'u2' }], ['banner', 5, 5]],
       [['runner', 3, 2], ['runner', 2, 2], ['runner', 1, 2], ['banner', 0, 0]], { player: { reversalDiagnosis: k } });
@@ -377,7 +377,7 @@ test('The Reversal of Diagnosis: a former horror’s first kill in each fight re
   assert.equal(run.sanity, 23);
 });
 
-test('The Reversal of Diagnosis in a descent: the fight starts with the admitted horrors written down; every third kill teaches', () => {
+test('The Clawed Case File in a descent: the fight starts with the admitted horrors written down; every third kill teaches', () => {
   const run = descent(['reversal_diagnosis']);
   run.screen = 'reward';
   run.result = { admissions: [{ id: 'e9', type: 'runner' }] };

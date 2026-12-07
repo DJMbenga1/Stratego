@@ -70,9 +70,9 @@ test('an add relic: n copies give n times one copy, and no switch is left a bool
       }
     }
   }
-  // Verified by hand in the design: two Stipends pay 24.
+  // Verified by hand in the design: two Quarterly Drafts pay 24.
   assert.equal(C.relicEffects(['funds', 'funds']).run.silverPerWin, 24);
-  // A Borrowed Face's debt stays one switch at any count.
+  // The Plaster Mask’s debt stays one switch at any count.
   assert.equal(C.relicEffects(many('pallid_mask', 3)).mods.maskDebt, true);
   assert.equal(C.relicEffects(many('pallid_mask', 3)).mods.masks, 3);
   // The party doctrine is added once, never counted as a relic.
@@ -212,7 +212,7 @@ test('saturation: uses, draw-backs and moves a turn are stored within fightBound
   const alive = s.pieces.filter(p => p.owner === 'player' && p.alive).length;
   assert.equal(Engine.maxMoves(s, 'player'), Infinity, 'your turn has no cap of moves (the owner, 7 December 2026)');
   assert.equal(bound, Engine.MANY);
-  assert.equal(Engine.maxMoves(s, 'enemy'), 3, 'no Chain of Command: three, as ever');
+  assert.equal(Engine.maxMoves(s, 'enemy'), 3, 'no Signaller’s Flags: three, as ever');
   // The horrors' turn: three, one more for each copy past the first, never more than their living pieces.
   const foes = s.pieces.filter(p => p.owner === 'enemy' && p.alive).length;
   s.mods.enemy.chain = Engine.MANY;
@@ -226,7 +226,7 @@ test('saturation: uses, draw-backs and moves a turn are stored within fightBound
   for (const [k, v] of Object.entries(back.uses.player)) assert.ok(typeof v === 'number', `uses.${k} survives a save`);
 });
 
-test('Elastic Defense with two copies moves the Volume twice a fight; Counterintelligence, Covered Pit, Deep Reconnaissance, the Kit and the Circle count their copies', () => {
+test('The False-Bottomed Valise with two copies moves the Volume twice a fight; the Informer’s Letters, the Coal-Hole Cover, the Pilot’s Sounding Lead, the Kit and the Circle count their copies', () => {
   const s = hand(ARMY.P, ARMY.E, { player: { elasticDefense: 2, counterintel: 2, coveredPit: 3, survey: 2, fortify: 2, saltCircle: 2 } });
   assert.deepEqual([s.uses.player.elasticDefense, s.uses.player.counterintel, s.uses.player.coveredPit, s.uses.player.survey, s.uses.player.fortify, s.uses.player.saltCircle], [2, 2, 3, 2, 2, 2]);
   const vol = s.pieces.find(p => p.owner === 'player' && p.type === 'banner');
@@ -289,7 +289,7 @@ test('saves: a version 5 save migrates to 6 (the bottle\'s count, the memos in t
   assert.equal(v4.bottlesBought, 0);
 });
 
-test('the old memo shapes still read: an Eye closed in an old save stays closed; an old Covered Pit memo still offers its trap', () => {
+test('the old memo shapes still read: an Eye closed in an old save stays closed; an old Coal-Hole Cover memo still offers its trap', () => {
   const s = { eyes: [[3, 3], [4, 4]], mods: { player: Object.assign({}, Engine.MOD_DEFAULTS, { turnedEye: 1, eyesTurned: true }), enemy: Object.assign({}, Engine.MOD_DEFAULTS) }, memo: { player: { turnedEye: { closed: [[3, 3]] } }, enemy: {} } };
   assert.deepEqual(Engine.openEyes(s), [[4, 4]]);
   s.memo.player.turnedEye = { seen: { '4,4': 1 } };
@@ -378,7 +378,7 @@ test('the fade reaches the rarity: a held legendary is offered 0.8 as often a co
   };
   const legs = Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity === 'legendary');
   assert.ok(legs.indexOf('shell_game') >= 0);
-  near(rate('shell_game', 'shell_game') / rate(null, 'shell_game'), 0.8, 0.06, 'a held Shell Game');
+  near(rate('shell_game', 'shell_game') / rate(null, 'shell_game'), 0.8, 0.06, 'a held Thimblerigger’s Cups');
   if (legs.length > 1) {
     const other = legs.find(id => id !== 'shell_game');
     near(Run.relicWeight(Object.assign(fresh(1), { relics: ['pallid_mask', 'shell_game'] }), other), C.LEGEND_TAKEN, 1e-9, 'another legendary halves');
@@ -388,7 +388,7 @@ test('the fade reaches the rarity: a held legendary is offered 0.8 as often a co
   for (let k = 0; k < 30; k++) assert.equal(Run.relicDraw(a, 'elite'), Run.relicDraw(b, 'elite'));
 });
 
-test('a copy that would change nothing is never offered: Lit Corners at 3, Smelling Salts at 4, Walking Wards at 1', () => {
+test('a copy that would change nothing is never offered: St. Wren’s Candle Stubs at 3, Smelling Salts at 4, the Gull Row Wards at 1', () => {
   const run = fresh(3, 'grandarmy', 6);
   run.relics.push('elder_sign', 'elder_sign', 'elder_sign', 'walking_wards');
   assert.equal(Run.relicWeight(run, 'elder_sign'), 0);
@@ -400,7 +400,7 @@ test('a copy that would change nothing is never offered: Lit Corners at 3, Smell
   assert.ok(Run.provisionPool(run).indexOf('smelling_salts') >= 0);
 });
 
-test('events give another copy: A Second Face, the Leaf and the Hand Mirror are open while held', () => {
+test('events give another copy: The Spare Plaster Mask, the Leaf and the Hand Mirror are open while held', () => {
   const run = fresh(4, 'grandarmy', 3);
   run.silver = 100;
   run.relics.push('many_faces', 'torn_page', 'psalm');
@@ -506,9 +506,9 @@ test('Rules in force lists a relic once, with its effective count and its line f
   const run = fresh(32);
   Run.giveRelic(run, 'counterintelligence'); Run.giveRelic(run, 'counterintelligence');
   const R = C.rulesInForce({ g: null, startId: run.startId, relics: run.relics, act: 1 });
-  const ci = R.yours.filter(x => /^Counterintelligence/.test(x.name));
+  const ci = R.yours.filter(x => /^The Informer’s Letters/.test(x.name));
   assert.equal(ci.length, 1);
-  assert.equal(ci[0].name, 'Counterintelligence x2');
+  assert.equal(ci[0].name, 'The Informer’s Letters x2');
   assert.equal(ci[0].text, 'Twice a fight, a revealed piece of yours and an unmoved hidden one within two squares go face down.');
   const one = C.rulesInForce({ g: null, startId: 'grandarmy', relics: ['pallid_mask', 'lantern'], act: 1 }).yours.find(x => x.icon === 'r_lantern');
   assert.equal(one.name, C.RELICS.lantern.name);

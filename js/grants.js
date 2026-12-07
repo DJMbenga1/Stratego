@@ -224,8 +224,8 @@
       },
     });
 
-    /* Recon in place of an earned action. With the grants flag, a turn-using reconnaissance (the Prodding Rod, Deep
-     * Reconnaissance) may be taken by a soldier an armed Act, Command or Recon grant allows, in place of that grant's
+    /* Recon in place of an earned action. With the grants flag, a turn-using reconnaissance (the Prodding Rod, the Pilot’s
+     * Sounding Lead) may be taken by a soldier an armed Act, Command or Recon grant allows, in place of that grant's
      * move; the turn then goes on to the grants still waiting (js/engine.js useAction), instead of passing. Without the
      * flag such actions are offered only with no extra move armed, as before. */
     const RECON_TYPES = { act: 1, command: 1, recon: 1 };

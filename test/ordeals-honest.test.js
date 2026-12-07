@@ -1,7 +1,7 @@
 'use strict';
 /* The ordeals' honesty harness (docs/ORDEALS.md 4.7, the pattern of pass 5's never-misleading fights): for each built
  * ordeal, fights over all three layouts of its floor with the Grand Army (Forward!), the Burglars (masks, Sleight),
- * the Asylum (Unreadable) and a party holding Counterintelligence and Shell Game. The horrors play their own AI on
+ * the Asylum (Unreadable) and a party holding the Informer’s Letters and the Thimblerigger’s Cups. The horrors play their own AI on
  * their own view; your side plays the frozen reference AI and takes any action its view offers at random. After every
  * move, for both observers:
  *   1. every fact a gate taught (s.ruled) excludes nothing true, every fact and zone is true, and every hidden piece's
@@ -114,7 +114,7 @@ function play(id, party, layout, seed, plies) {
   check(g, label);
   for (let i = 0; i < plies && g.phase === 'battle'; i++) {
     const side = g.turn;
-    // A free action the side's view offers, now and then (Forward!, Sleight, a trade, Shell Game, Steel...).
+    // A free action the side's view offers, now and then (Forward!, Sleight, a trade, the Thimblerigger’s Cups, Steel...).
     if ((!party.crowded || i > 0) && rng() < 0.3) {
       const v = Engine.viewFor(g, side);
       const ids = Object.keys(Engine.ACTIONS).filter(k => Engine.ACTIONS[k].kind === 'free' && Engine.canAction(g, side, k));

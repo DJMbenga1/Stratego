@@ -26,7 +26,7 @@ test('Cartridge: fallen low rank banks a single adjacent step for another soldie
   const targets=E.ACTIONS.emptyCartridge.targets(E.viewFor(s,'player'),'player');assert.ok(targets.length);assert.ok(targets.every(x=>x.by==='p1'));
   assert.ok(E.useAction(s,'player','emptyCartridge',targets[0]));assert.equal(s.turn,'player');assert.equal(E.canAction(s,'player','emptyCartridge'),false);
 });
-test('Muster: actual reserve arrival on own turn persists to next turn and stacks',()=>{
+test('The Sergeant’s Roll-Call Board: actual reserve arrival on own turn persists to next turn and stacks',()=>{
   const s=hand([['runner',4,3],['major',6,2],['banner',6,0]],[['warlord',3,3],['banner',0,0],['runner',2,1]],{secondMuster:2,reserveBattalion:1});
   s.reserveRoster=[{unit:'reserve',type:'runner',quirks:[]}];mv(s,'p0',3,3);assert.ok(s.pieces.some(x=>x.unit==='reserve'&&x.alive));mv(s,'e2',2,2);
   assert.ok(E.canAction(s,'player','secondMuster'));const ev=E.useAction(s,'player','secondMuster','p1');assert.ok(ev);assert.equal(p(s,'p1').combatMark.secondMuster,2);assert.equal(ev.fired.find(x=>x.rule==='secondMuster').data.rank,2);assert.equal(E.canAction(s,'player','secondMuster'),false);
@@ -76,7 +76,7 @@ test('Cartridge: saved charges retain their window, and your turn may spend ever
   for(let i=0;i<ready;i++){const target=E.ACTIONS.emptyCartridge.targets(E.viewFor(s,'player'),'player')[0];assert.ok(target,'a step for charge '+(i+1));assert.ok(E.useAction(s,'player','emptyCartridge',target));}
   assert.equal(s.movedThisTurn.player.length,ready);assert.equal(E.canAction(s,'player','emptyCartridge'),false);
 });
-test('Muster: temporary attack bonus actually changes combat outcome and is consumed',()=>{
+test('The Sergeant’s Roll-Call Board: temporary attack bonus actually changes combat outcome and is consumed',()=>{
   const s=hand([['major',4,3,{combatMark:{secondMuster:2}}],['banner',6,0],['runner',5,1]],[['colonel',3,3],['banner',0,0],['runner',2,1]],{secondMuster:2});
   assert.equal(E.fightOpts(s,'p0','e0').attGrowth,2);
   assert.equal(mv(s,'p0',3,3).attack.result,'attacker');assert.equal(p(s,'p0').combatMark.secondMuster,0);

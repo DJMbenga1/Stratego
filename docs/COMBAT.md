@@ -58,12 +58,12 @@ Lullaby on the screen. The code is in section 19.
 - Your turn has no cap of moves: extra moves run as long as their sources give them, each within its own printed
   limits (the owner, 7 December 2026: "the AI needs a limit for amount of extra actions they can make per turn, but
   the player should not"). The horrors' turn holds four moves at most (three, as before, and one more for the second
-  action); a counted Vengeance chain still goes past it, as its card says.
+  action); a counted the Fallen Officer’s Sword chain still goes past it, as its card says.
 - The horrors play the same turn. Their two decisions are made one after the other, each from their own view.
 
 ## 3. Turn actions, gates, and when a turn passes
 
-**Turn actions.** An action made instead of moving: Prod (K, the Prodding Rod), Survey (Y, Deep Reconnaissance),
+**Turn actions.** An action made instead of moving: Prod (K, the Prodding Rod), Survey (Y, the Pilot’s Sounding Lead),
 Fortify (J, Engineer's Kit), Pick and shovel (J, the Dig), Burrow (L), and the signatures the Shaft and the Whistle
 (G).
 - Each is the turn's tactical action. It may open the turn, as in the classic rules, or follow the maneuver, made by
@@ -73,8 +73,8 @@ Fortify (J, Engineer's Kit), Pick and shovel (J, the Dig), Burrow (L), and the s
 - An armed extra move comes first: no turn action is offered while one waits.
 
 **What takes no action.** The Probe, End turn, Decline, Stand down, Stay, Steel and the free signatures (the Jemmy, the
-Hymn, the Restraint, Overhaul, Draw the Wire), Sleight and the other trades, Raise, a rite, Last Dispatch and the
-like. Forward! and the Red Catalogue are free too: each primes a follow-up that arms after the turn's next move, and
+Hymn, the Restraint, Overhaul, Draw the Wire), Sleight and the other trades, Raise, a rite, the Missing Courier’s Dispatch and the
+like. Forward! and the Curator’s Red Catalogue are free too: each primes a follow-up that arms after the turn's next move, and
 is used first, as before. Forward! gives one extra move, so under two actions a turn its turn has three moves. The
 Asylum's seize moves a horror outside the two actions; it is no action of either side.
 
@@ -86,7 +86,7 @@ Asylum's seize moves a horror outside the two actions; it is no action of either
 - No Retreat: forward and sideways only;
 - the Undertow: while a piece of yours that has moved stands beside a horror, your move must be an attack;
 - the Rider: the ridden piece makes the turn's first move;
-- Pinning Fire: a pinned piece may only attack the pieces that pin it.
+- The Gatling Crank: a pinned piece may only attack the pieces that pin it.
 
 The second action is a move the gates allow. The gates give way only when they alone leave the side no move, as in the
 classic rules, never because the first action used a piece, so what a give-way tells the other side stays true. While
@@ -119,7 +119,7 @@ turn begins has lost (section 14).
 
 ## 5. Extra moves and the queue
 
-- Extra moves come from relics, doctrines and these rules: Forward!, Vengeance, Breakthrough, Chain of Command, Fleet,
+- Extra moves come from relics, doctrines and these rules: Forward!, the Fallen Officer’s Sword, the Storming Ladder, the Signaller’s Flags, Fleet,
   Steam (the Works), and here Exploitation's step and the Manuscript's move.
 - An extra move is no action of the turn. A move made under it spends it and leaves the turn's actions as they were.
   Refusing or losing one (Stand down X, Stay Z, Broken Spring, Decline Z, or a lapse when nothing under its lock can
@@ -158,7 +158,7 @@ turn begins has lost (section 14).
   **both sides know as a mover, by public facts alone** (`Engine.knownMover`):
   - shown face up as a mover: its true kind, not a disguise, not a piece shown as the fight began (to the other side
     it looks the same as a disguise), and not a bought piece only the side that sold it knows;
-  - or hidden and seen to move, where its side's traps cannot walk (no Walking Wards, no Chalk in the Pocket) and its
+  - or hidden and seen to move, where its side's traps cannot walk (no Gull Row Wards, no Pedlar’s Barrow) and its
     movement can be read (not the Asylum's).
 - So a moved hidden piece counts even when it is in fact a trap that creeps by an ability of its own (Creeping), as
   the pencil marks read it. A trap or the Volume known as one never supports.
@@ -189,7 +189,7 @@ turn begins has lost (section 14).
   on purpose, the bait, the piece behind the bait) or one beside their Volume.
 - **Their safety rules.** A square is taken only where no piece of yours could attack it on your first move, wherever
   it stood in your zone: every kind you field and a runner are tried on every square, under your public rules (runs,
-  two-square steps, tunnels, Forward! with Forced March, walls moved at placement, forward traps). And only if their
+  two-square steps, tunnels, Forward! with the Hobnailed Boots, walls moved at placement, forward traps). And only if their
   Volume is no more exposed than before.
 - The shape follows their temperament: a **spear** (hungry: three officers at the head of their lane), an **outpost**
   (patient: one sturdy piece at the centre), **pickets** (searching, or no temperament: two cheap pieces wide apart),
@@ -347,7 +347,7 @@ Every way a fight ends is one entry of `Engine.defineVictory({ id, order, mod?, 
 | `movers` | after a move | 20 | a side has no mover left: the other side (neither has one: a draw) |
 | `rout` | after a move | 30 | the Breaking (section 13) |
 | `breach` | at a turn's end | 5 | the Breach (section 13) |
-| `turns` | at a turn's end | 10 | two passes in a row (Pinning Fire's Pass): the larger share of opening strength still standing, higher ranks weighing more; equal shares a draw |
+| `turns` | at a turn's end | 10 | two passes in a row (the Gatling Crank’s Pass): the larger share of opening strength still standing, higher ranks weighing more; equal shares a draw |
 | `stuck` | at a turn's end | 40 | the side whose turn begins has no legal move: the other side wins |
 | `apart` | at a turn's end | 50 | no mover of either side has been able to reach the other side for 12 rounds running (`APART_ROUNDS`): scored as two passes are |
 
@@ -447,7 +447,7 @@ what their army did. The simulation is not slowed; the screen tells each event i
 each as long as it matters, read only from the event's own record (`js/ui.js`, "Significance"):
 
 1. **The clash's ranks.** Once both ranks are up, each step that raised or lowered one (Supported attack +1, the
-   Spearhead +1, the Lesser Hand -2...) ticks that side's number with its name on a card under it, quicker as they
+   Column Drill-Book +1, the Lesser Hand -2...) ticks that side's number with its name on a card under it, quicker as they
    come (300 ms, falling to 170). A relic of yours behind a step lights on the bar above as it is named, and your
    chain climbs with each of your steps. Then a tag for what decided it beyond rank (the strike, Ironclad, a tie won),
    then the result. The ranks are recorded by the engine for the game on the screen only (`Engine.present`,
@@ -456,8 +456,8 @@ each as long as it matters, read only from the event's own record (`js/ui.js`, "
    for one that shows a horror, fells a piece or gives a move; violet for theirs; violet and brass for a rare one: a
    raising, a doubler, a legendary relic). Minor names on one soldier share a card; at most four cards an event.
    A relic of yours lights on the bar as it acts: found by its rule's engine mod, by the mod a shared rule's entry
-   names (the catalogue's and the reserve's: such a card carries the relic's own name, Rolling Advance or the Second
-   Line, not the shared rule's), or by its rule's icon (the Clerk's Carbon, the Duelist's Purse, the Mercy Ledger). A
+   names (the catalogue's and the reserve's: such a card carries the relic's own name, the Post’s Standing Orders or the
+   Supernumeraries’ List, not the shared rule's), or by its rule's icon (the Clerk's Carbon, the Duelist's Purse, the Mercy Ledger). A
    trap of yours that walks lights the relic that lets it. A relic that only adds room (one more use, a free disguise,
    a setup square, an Eye kept blind) has no moment of its own and does not light.
 3. **An extra action given** has its own plate where the turn banner sits, amber for yours and blood-red for theirs,
@@ -478,7 +478,7 @@ each as long as it matters, read only from the event's own record (`js/ui.js`, "
 
 What a horror hides stays hidden: a name rises only over a soldier you may see (yours, one of theirs face up, or
 fallen); their rank steps show only for a piece you see, and a step by a rule only they see (the Watchman's Chalk, the
-Second Muster, a Last Will) is a plain "Combat rank bonus"; an extra move of theirs is named only by a rule you saw.
+Sergeant’s Roll-Call Board, the Half-Signed Will) is a plain "Combat rank bonus"; an extra move of theirs is named only by a rule you saw.
 
 Sounds: each rank step ticks (rising with its place), a rule's name (three weights), the verdict, the chain's bell
 (rising with the count), the extra move, and one for each feat. Impact stays restrained: the board shakes 3 px at
@@ -591,7 +591,7 @@ directly: your click to the board open again, the median of three.
 
 | Staged turn | Fast, before / with | Normal, before / with | Cinematic |
 | --- | --- | --- | --- |
-| A supported 4 in the Spearhead's line takes a 4 (two named steps, Exploitation, a chain of 3, an extra move) | 428 / 678 | 902 / 1497 | 2140 |
+| A supported 4 in the Column Drill-Book’s line takes a 4 (two named steps, Exploitation, a chain of 3, an extra move) | 428 / 678 | 902 / 1497 | 2140 |
 | Your 1 strikes their 7 (the strike's tag, the Assassination card) | 595 / 763 | 1242 / 1697 | 2312 |
 | An ambush that turns the tide and shifts their hidden horrors (three omen cards) | 523 / 527 | 1039 / 1164 | 1620 |
 

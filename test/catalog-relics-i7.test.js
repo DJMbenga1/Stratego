@@ -1,7 +1,7 @@
 'use strict';
-/* The revised relic catalog, batch I7 (docs/RELIC_CATALOG.md): the Wrenhaven Watch's faction relics. Invisible
- * Labyrinth and the Wrenhaven Guillotine are actions (a counted use each, js/catalog-relics.js); the Salvager's Hook,
- * the Watch That Never Ends and the Bell Without End read a fall. The Widow's Web is consolidated into the Spare Spool
+/* The revised relic catalog, batch I7 (docs/RELIC_CATALOG.md): the Wrenhaven Watch's faction relics. The Watch-House
+ * Map and the Wrenhaven Guillotine are actions (a counted use each, js/catalog-relics.js); the Salvager's Hook,
+ * the Watch-House Roster and the Fever Ward Bell read a fall. The Widow's Web is consolidated into the Spare Spool
  * (main's, a standard rule since 7 Dec 2026: the docs say why); the wire relics read its segments. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -68,10 +68,10 @@ test('batch I7: every relic has its flag, icon, stack line and mod defaults, and
     assert.equal(typeof C.FIRED[k](e, 'player', null), 'string', k);
 });
 
-/* ---------- Invisible Labyrinth ---------- */
+/* ---------- The Watch-House Map ---------- */
 const LAB = () => [['sapper', 4, 2], ['banner', 5, 5]];
 const LAB_FOES = () => [['major', 0, 3], ['banner', 0, 0]];
-test('Invisible Labyrinth: a soldier sets a shown Bell Snare beside it for a salvage, without a move, two a copy in each fight', () => {
+test('The Watch-House Map: a soldier sets a shown Bell Snare beside it for a salvage, without a move, two a copy in each fight', () => {
   const s = watch(LAB(), LAB_FOES(), { invisibleLabyrinth: 1 }, 3);
   assert.equal(s.uses.player.invisibleLabyrinth, 2);
   const ts = Engine.ACTIONS.invisibleLabyrinth.targets(Engine.viewFor(s, 'player'), 'player');
@@ -96,7 +96,7 @@ test('Invisible Labyrinth: a soldier sets a shown Bell Snare beside it for a sal
   assert.equal(watch(LAB(), LAB_FOES(), { invisibleLabyrinth: 2 }).uses.player.invisibleLabyrinth, 4);
 });
 
-test('Invisible Labyrinth: never with an empty bag, never without the line, never unheld; the Door That Closes lets it through', () => {
+test('The Watch-House Map: never with an empty bag, never without the line, never unheld; the Barracks Door lets it through', () => {
   const empty = watch(LAB(), LAB_FOES(), { invisibleLabyrinth: 1 }, 0);
   assert.equal(Engine.canAction(empty, 'player', 'invisibleLabyrinth'), false);
   const s = hand(LAB(), LAB_FOES(), { player: { invisibleLabyrinth: 1 } });
@@ -114,7 +114,7 @@ test('Invisible Labyrinth: never with an empty bag, never without the line, neve
   assert.deepEqual(ts.map(t => [t.r, t.c]), [[2, 0]]);
 });
 
-test('Invisible Labyrinth in a descent: the salvage it spends is the run’s, as a laid trap’s is', () => {
+test('The Watch-House Map in a descent: the salvage it spends is the run’s, as a laid trap’s is', () => {
   const run = descent(['invisible_labyrinth']);
   const before = run.trapParts;
   const g = fight(run);
@@ -180,11 +180,11 @@ test('The Salvager’s Hook adds to what Recover the Line adds on the same kill 
   assert.equal(s.memo.player.trapBag, 5);
 });
 
-/* ---------- The Watch That Never Ends ---------- */
+/* ---------- The Watch-House Roster ---------- */
 // p0 and p1 hold the wire along row 4; the horrors' 3 clears p1 from (3,5).
 const NEVER = extra => [['mine', 4, 2], ['mine', 4, 5], ['banner', 5, 5], ['sapper', 5, 0]].concat(extra || []);
 const NEVER_FOES = () => [['sapper', 3, 5], ['banner', 0, 0], ['runner', 5, 1]];
-test('The Watch That Never Ends: the other anchor draws the wire to the nearest trap it can, both shown', () => {
+test('The Watch-House Roster: the other anchor draws the wire to the nearest trap it can, both shown', () => {
   const s = watch(NEVER([['mine', 4, 0, { revealed: false, seen: null }], ['mine', 0, 2]]), NEVER_FOES(), { watchNeverEnds: 1 });
   assert.ok(wire(s, 'p0', 'p1'));
   assert.deepEqual(s.memo.player.neverEnds, [{ a: 'p0', b: 'p1', seg: 0 }]);
@@ -200,7 +200,7 @@ test('The Watch That Never Ends: the other anchor draws the wire to the nearest 
   assert.equal(fired(ev2, 'drawWire').length, 1);
 });
 
-test('The Watch That Never Ends: a tie in distance goes by board order; with none in reach the wire stays cut; unheld, it stays cut', () => {
+test('The Watch-House Roster: a tie in distance goes by board order; with none in reach the wire stays cut; unheld, it stays cut', () => {
   const tie = watch(NEVER([['mine', 4, 0], ['mine', 2, 2]]), NEVER_FOES(), { watchNeverEnds: 1 });
   wire(tie, 'p0', 'p1');
   theirs(tie, 'e0', 4, 5);
@@ -290,7 +290,7 @@ test('The Wrenhaven Guillotine and the Salvager’s Hook: two horrors cut in one
 
 /* ---------- The Spare Spool's segments (a standard rule since 7 Dec 2026) ---------- */
 const SPOOL = { wireSegments: 1, xf_wireSegments: 1 };
-test('The Watch That Never Ends with the Spare Spool: a trap holding the wire and a segment falls, and each is drawn again as it was', () => {
+test('The Watch-House Roster with the Spare Spool: a trap holding the wire and a segment falls, and each is drawn again as it was', () => {
   // p0 (4,2) and p1 (4,5) hold the wire; p1 and p5 (0,5) a segment. The horrors' 3 clears p1 from (3,5).
   const s = watch(NEVER([['mine', 0, 2], ['mine', 0, 5], ['mine', 4, 0]]), NEVER_FOES(), Object.assign({ watchNeverEnds: 1 }, SPOOL));
   assert.ok(wire(s, 'p0', 'p1'));
@@ -338,7 +338,7 @@ test('The Wrenhaven Guillotine sweeps a segment of the Spare Spool, chosen by it
   assert.deepEqual(s.memo.player.wireSegs, [{ a: 'p1', b: 'p4' }]);
 });
 
-test('The Living Perimeter with the Spare Spool: the traps holding the segment that cut the horror keep the steps', () => {
+test('The Watch’s Pole Lantern with the Spare Spool: the traps holding the segment that cut the horror keep the steps', () => {
   const s = watch(GUIL([['mine', 1, 3]]), [['captain', 2, 2], ['banner', 0, 0], ['runner', 0, 5]], Object.assign({ livingPerimeter: 1, xf_livingPerimeter: 1 }, SPOOL));
   assert.ok(wire(s, 'p0', 'p1'));
   assert.ok(wire(s, 'p1', 'p4'));
@@ -348,10 +348,10 @@ test('The Living Perimeter with the Spare Spool: the traps holding the segment t
   assert.deepEqual(((s.memo.player.bank) || []).filter(b => b.src === 'livingPerimeter').map(b => b.by).sort(), ['p1', 'p4'], 'not p0, which holds only the wire');
 });
 
-/* ---------- The Bell Without End ---------- */
+/* ---------- The Fever Ward Bell ---------- */
 const BELL = () => [['mine', 4, 2], ['sapper', 5, 0], ['banner', 5, 5]];
 const BELL_FOES = () => [['major', 3, 2], ['colonel', 2, 2], ['banner', 0, 0], ['runner', 0, 5]];
-test('The Bell Without End: a trap that destroys a horror sets a shown Bell Snare on the nearest empty square, for the fight', () => {
+test('The Fever Ward Bell: a trap that destroys a horror sets a shown Bell Snare on the nearest empty square, for the fight', () => {
   const s = watch(BELL(), BELL_FOES(), { bellWithoutEnd: 1 });
   const ev = theirs(s, 'e0', 4, 2);
   assert.equal(ev.attack.result, 'defender');
@@ -370,7 +370,7 @@ test('The Bell Without End: a trap that destroys a horror sets a shown Bell Snar
   assert.deepEqual(two.pieces.filter(p => p.temp).map(p => [p.r, p.c]), [[3, 2], [4, 1]]);
 });
 
-test('The Bell Without End: never for a soldier’s kill, never through the Door That Closes, never unheld', () => {
+test('The Fever Ward Bell: never for a soldier’s kill, never through the Barracks Door, never unheld', () => {
   const k = watch([['warlord', 3, 2], ['mine', 4, 2], ['banner', 5, 5]], [['major', 2, 2], ['banner', 0, 0]], { bellWithoutEnd: 1 });
   assert.equal(fired(mine(k, 'p0', 2, 2), 'bellWithoutEnd').length, 0);
   const door = watch(BELL(), BELL_FOES(), { bellWithoutEnd: 1, doorThatCloses: 1 });
@@ -382,7 +382,7 @@ test('The Bell Without End: never for a soldier’s kill, never through the Door
   assert.equal(none.pieces.filter(p => p.temp).length, 0);
 });
 
-test('The Bell Without End in a descent: a snare the horrors clear pays no salvage', () => {
+test('The Fever Ward Bell in a descent: a snare the horrors clear pays no salvage', () => {
   const run = descent(['bell_without_end']);
   const g = fight(run);
   const before = run.trapParts;

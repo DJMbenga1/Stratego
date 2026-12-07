@@ -134,7 +134,7 @@ Each cell: the share of cards dealt, and in brackets the table's weight. The wei
 
 ## Floor restrictions
 
-Economy on: **0** cards of a rarity the floor's table holds at 0 (a rarity a rule names, the fence's rare and the Monstrous Patron's, is left out: it is dealt as named). Economy off, measured against the same tables: master card 408, elite card 34, fight card 23, trader 16.
+Economy on: **0** cards of a rarity the floor's table holds at 0 (a rarity a rule names, the fence's rare and the Patron’s Engraved Card’s, is left out: it is dealt as named). Economy off, measured against the same tables: master card 408, elite card 34, fight card 23, trader 16.
 
 ## Diversity and repeats
 
@@ -186,8 +186,8 @@ Descents whose Floors I and II dealt at least one relic of the kind (action gene
 
 ## Evolutions
 
-- A Dynamite held with no evolution: a master on Floors III to V dealt its evolution card on 301 of 900 screens (33.4%; one in three by design, by the descent's seed; under the economy it takes one of the master's three places and legendary pity never holds it back).
-- In the simulated descents (Dynamite taken by the policy): economy on 4 of 29 eligible masters, off 23 of 110. Evolutions are never on an ordinary screen or a shelf.
+- The Quarrymen’s Dynamite held with no evolution: a master on Floors III to V dealt its evolution card on 301 of 900 screens (33.4%; one in three by design, by the descent's seed; under the economy it takes one of the master's three places and legendary pity never holds it back).
+- In the simulated descents (the Quarrymen’s Dynamite taken by the policy): economy on 4 of 29 eligible masters, off 23 of 110. Evolutions are never on an ordinary screen or a shelf.
 
 ## What this does not show
 

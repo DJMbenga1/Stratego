@@ -28,7 +28,7 @@
      * Whistle, Burrow) is the tactical action, so it may open the turn, as in the classic rules, or follow the maneuver,
      * made by a piece that has not acted this turn. Without coord the classic test stands unchanged: no move made this
      * turn. Either way an extra move armed or primed comes first (canUse's !view.extra[side], as before).
-     * Forward! and the Red Catalogue are no turn-using actions: each is a free primer whose follow-up arms after the
+     * Forward! and the Curator’s Red Catalogue are no turn-using actions: each is a free primer whose follow-up arms after the
      * turn's next move. They stay first-only (their own comments say why). The engine's useAction and canAction still ask
      * Engine.coordAllowsAction for every target; these tests keep what the targets offer to what that allows. */
     const coordOn = (v, side) => !!(v && v.mods && v.mods[side] && v.mods[side].coord) && typeof Engine.coordActs === 'function';
@@ -147,7 +147,7 @@
         return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', pool: true, left: u.anyWithdraw } };
       },
     });
-    /* Professional Army (docs/ROGUELIKE.md 33): a pool of 3n draw-backs when the lineup fields 10 or fewer. Run sets
+    /* The Regulars’ Manual (docs/ROGUELIKE.md 33): a pool of 3n draw-backs when the lineup fields 10 or fewer. Run sets
      * the pool at setup; here it is spent after a piece's own draw-backs and the free ones, before the Lantern,
      * and never when a trap destroyed the piece. */
     defineRule({
@@ -311,7 +311,7 @@
       },
     });
 
-    /* A Borrowed Face (maskDebt): disguises past the side's free ones (mods.masks) are paid for as the fight starts,
+    /* The Plaster Mask (maskDebt): disguises past the side's free ones (mods.masks) are paid for as the fight starts,
      * one of the holder's pieces shown to the other side for each (Engine.masksOwed; a Two-faced piece's own face is
      * free), chosen by the rules' dice, never the Volume. Paying never gives a disguise away by the count: the price
      * is paid first by a hidden, undisguised piece of a kind no face is worn as (Two-faced faces included), then by
@@ -386,7 +386,7 @@
     });
 
     /* ---------- Intelligence: comparisons learned from a death (docs/ROGUELIKE.md 2, tier 2) ----------
-     * Final Transmission, Tripwire and Captured Orders each answer, for every hidden enemy piece beside a square,
+     * The Last Telegram, the Gamekeeper’s Tripwire and Captured Orders each answer, for every hidden enemy piece beside a square,
      * one comparison: is it of rank `at` or higher? The answer is written as an exclusion (fx.learn), so the
      * pencil marks only ever get tighter and never lie, and it never names a piece on its own: a line that would
      * leave one kind on its high side (above a 6 there is only the 7) is drawn at the piece's own rank instead
@@ -416,7 +416,7 @@
     }
     // A comparison relic's radius: one square for each copy, never past the board's longest walk (rows + cols - 2).
     const radiusOf = (s, side, k) => Math.max(1, Math.min(s.rows + s.cols - 2, Engine.copies(s.mods[side], k)));
-  // Final Transmission / Signaller: the larger radius wins (docs/STACKING.md 7.6).
+  // The Last Telegram / Signaller: the larger radius wins (docs/STACKING.md 7.6).
     const transmissionRad = (s, side, p) => Math.max(Engine.copies(s.mods[side], 'transmission') ? radiusOf(s, side, 'transmission') : 0,
       p && Engine.abilityHeld(s, p, 'signaller') ? Math.min(s.rows + s.cols - 2, Engine.quirkN(s, p, 'signaller')) : 0) || 1;
     const tripwireRad = (s, side, trap) => Math.max(Engine.copies(s.mods[side], 'tripwire') ? radiusOf(s, side, 'tripwire') : 0,
@@ -437,7 +437,7 @@
         data: Object.assign({ kind: 'compare', at, n: list.length, hi, ref: ref ? ref.type : null, rank: ref ? INFO[ref.type].rank : null }, data || {}) };
     }
 
-    // Final Transmission / Signaller: when your 2 is destroyed by a ranked mover (Signaller fires for a Signaller
+    // The Last Telegram / Signaller: when your 2 is destroyed by a ranked mover (Signaller fires for a Signaller
     // as well, with the larger radius when both are held). A draw-back is not a death.
     defineRule({
       id: 'transmission', seen: 'all',
@@ -460,7 +460,7 @@
     });
     defineRule({ id: 'signaller', quirk: 'signaller' });
 
-    // Tripwire / Warden: when your trap destroys an attacker, with the larger radius (docs/STACKING.md 7.6).
+    // The Gamekeeper’s Tripwire / Warden: when your trap destroys an attacker, with the larger radius (docs/STACKING.md 7.6).
     defineRule({
       id: 'tripwire', seen: 'all',
       on: {
@@ -480,7 +480,7 @@
     });
     defineRule({ id: 'warden', quirk: 'warden' });
 
-    // Bell Snares use the same comparison as Tripwire. The relic takes over when held.
+    // Bell Snares use the same comparison as the Gamekeeper’s Tripwire. The relic takes over when held.
     defineRule({
       id: 'bellSnare', always: true, seen: 'all',
       on: {
@@ -590,7 +590,7 @@
     });
     Engine.lineAbove = lineAbove;
 
-    /* ---------- The tools (docs/ROGUELIKE.md 5: Prodding Rod, Soft Shoes, Pincer) ---------- */
+    /* ---------- The tools (docs/ROGUELIKE.md 5: Prodding Rod, Soft Shoes, the Netmender’s Pincers) ---------- */
 
     // Soft Shoes: the holder's 1s may move two squares in a straight line across an empty square (and attack at the
     // end, as every two-square step does). Public: Deduce reads Engine.farTypes, so a two-square move by the
@@ -598,7 +598,7 @@
     // With n copies a 1 steps up to 1 + n squares (docs/STACKING.md 8.1); the board's edge bounds it.
     defineRule({ id: 'softShoes', seen: 'all', moves: { span: m => 1 + Math.min(7, Engine.copies(m, 'softShoes')), types: Engine.TYPES.filter(t => INFO[t].mover && INFO[t].rank === 1) } });
 
-    // Pincer: the holder's attacking piece wins a tied fight if another of its pieces stands on the square just
+    // The Netmender’s Pincers: the holder's attacking piece wins a tied fight if another of its pieces stands on the square just
     // beyond the defender, in the line of the attack (a run or a tunnel gives the same line). Positions are public,
     // so the odds on screen, the AI and the bot count it (Engine.fightOpts); the tie is named 'pincer'.
     /* The anvil: walking on from the defender along the line of the attack, up to n squares (n the copies held,
@@ -632,7 +632,7 @@
       const f = anvilWalk(s, att.owner, [att.r, att.c], [def.r, def.c], pincerReach(s, att.owner), [att.id, def.id]);
       return f && f.id !== att.id ? f : null;
     };
-    // Whether att attacking def wins a tie against a defender of type t by Pincer (for the attack card's note): the
+    // Whether att attacking def wins a tie against a defender of type t by the Netmender’s Pincers (for the attack card's note): the
     // same pipeline as the fight, on the same options, so a defender that wins ties too (formation, tiesWin, a
     // captain's or warlord's Steady) leaves it a tie in both. s may be a view; positions and mods are public.
     Engine.pincerWins = (s, att, def, t) => {
@@ -679,12 +679,12 @@
       },
     });
 
-    /* ---------- Tempo (docs/ROGUELIKE.md 5: Forced March, Conscription, Vengeance) ---------- */
+    /* ---------- Tempo (docs/ROGUELIKE.md 5: The Hobnailed Boots, the Draft Wheel, the Fallen Officer’s Sword) ---------- */
 
-    // Forced March (the Grand Army's relic): one more Forward! a fight (the relic's mods.forward), and Forward! may
+    // The Hobnailed Boots (the Grand Army's relic): one more Forward! a fight (the relic's mods.forward), and Forward! may
     // move the same piece twice when its first move is not an attack (the action's freeAfterStep). Each step is one
     // square, so nothing about either move is hidden. It fires when it made the difference: the same piece made both
-    // moves, or the Forward! was the one only Forced March gave.
+    // moves, or the Forward! was the one only the Hobnailed Boots gave.
     defineRule({
       id: 'forcedMarch', seen: 'all',
       on: {
@@ -699,13 +699,13 @@
       },
     });
 
-    // Conscription: every third piece of the holder's that falls (the third, the sixth, the ninth...), its
+    // The Draft Wheel: every third piece of the holder's that falls (the third, the sixth, the ninth...), its
     // lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of its back row nearest where it fell.
     // Face up because both sides saw it fall. No count of uses (no caps, the owner's decision of 1 December 2026):
     // each rising is paid for by three falls. With the back row full, or no 1 or 2 fallen, the rising is owed and
     // comes with a later fall. Among several of the lowest rank, the piece that has just fallen, else the first by id.
     const RISERS = Engine.TYPES.filter(t => INFO[t].mover && (INFO[t].rank === 1 || INFO[t].rank === 2));
-    // Whether Drowned will stand this fallen piece up again (read by Drowned, and by Conscription so as not to spend a
+    // Whether Drowned will stand this fallen piece up again (read by Drowned, and by the Draft Wheel so as not to spend a
     // rising on it first): it is dead, holds Drowned with a rising left, and was not sung away by the Hymn (whose
     // vessel falls into the risen piece and is not to come back as well).
     function drownedRises(s, side, p, cause) {
@@ -737,9 +737,9 @@
           const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0 && !(q === p && (drownedRises(s, side, q, ctx.cause) || hollowReturns(s, side, q, ctx.cause)))).sort((a, b) => INFO[a.type].rank - INFO[b.type].rank ||
             (a === p ? -1 : b === p ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
           const out = [], taken = [];
-          // The evolutions (js/catalog-relics.js, docs/RELIC_CATALOG.md): the People's Muster stands up the next lowest
+          // The evolutions (js/catalog-relics.js, docs/RELIC_CATALOG.md): the Spare Slips stands up the next lowest
           // fallen 1s and 2s with each conscript (a copy each, where there is room; they are no conscripts themselves, so
-          // they bring no more and owe nothing); the Chosen Muster lends each conscript the abilities the run planned for
+          // they bring no more and owe nothing); the Picked Slips lends each conscript the abilities the run planned for
           // it as the fight started (memo.chosenMuster, yours alone; the first rising only) and keeps it a free step.
           const people = Math.min(Engine.fightBound(s, side), Engine.copies(s.mods[side], 'peoplesMuster'));
           const chosen = Math.min(Engine.fightBound(s, side), Engine.copies(s.mods[side], 'chosenMuster'));
@@ -783,7 +783,7 @@
     });
     Engine.CONSCRIPT_EVERY = CONSCRIPT_EVERY;
 
-    // Vengeance: when one of the holder's 5s, 6s or 7s is destroyed, on the holder's next turn one of its pieces that
+    // The Fallen Officer’s Sword: when one of the holder's 5s, 6s or 7s is destroyed, on the holder's next turn one of its pieces that
     // stood beside it may move twice (one avenger; it does not stack: a second officer falling before then only adds
     // its neighbours to the same chance). Every living piece of the holder beside it is listed, traps and the Volume
     // too (one that cannot move simply never moves): the list and its count are public, and leaving out the ones
@@ -793,10 +793,10 @@
     const OFFICER = t => INFO[t].mover && INFO[t].rank >= 5;
     const vengeanceOf = (s, side) => (s.memo && s.memo[side] && s.memo[side].vengeance) || null;
     const liveTurn = (s, side) => ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 1 : 0);
-    // Whether Vengeance arms an extra move after this move (afterMove's ctx): 'chain' for the next link of a counted
+    // Whether the Fallen Officer’s Sword arms an extra move after this move (afterMove's ctx): 'chain' for the next link of a counted
     // chain, 'first' for the avenger's first move, else false. Fleet reads it too: both rules arm from the same
-    // afterMove, before either arm is applied, so Fleet stands aside when Vengeance's move is owed (its run again
-    // waits for a later run, the Vengeance move itself included).
+    // afterMove, before either arm is applied, so Fleet stands aside when the Fallen Officer’s Sword’s move is owed (its run again
+    // waits for a later run, the Fallen Officer’s Sword move itself included).
     const avengeArms = (s, ctx, side) => {
       const m = ctx.mover, x = ctx.extra;
       if (!m || ctx.side !== side || s.turn !== side) return false;
@@ -850,9 +850,9 @@
       },
     });
     /* The pieces of `side` that may move twice in its next turn by public rules (for the AI's threat count, which
-     * reads only a view): every piece while Forced March has a Forward! left, else Vengeance's avengers. Returns
+     * reads only a view): every piece while the Hobnailed Boots has a Forward! left, else the Fallen Officer’s Sword’s avengers. Returns
      * { all: bool, ids: [] }. */
-    // times (only when above two): how many moves such a piece may make in that turn (Vengeance's chain held more than
+    // times (only when above two): how many moves such a piece may make in that turn (the Fallen Officer’s Sword’s chain held more than
     // once: 1 + its copies, public; docs/STACKING.md 7.8). Without it, two.
     Engine.doubleMovers = (view, side) => {
       const m = view.mods && view.mods[side], u = view.uses && view.uses[side];
@@ -871,7 +871,7 @@
      * known?, volume?, trap? } added by Engine.defineTrade. A target is { src, a, b, swap }: swap false is a feint,
      * both go face down and nothing is traded, which the other side cannot tell from a trade (where the pair is
      * public, a trade that always traded would name where the revealed piece went). The partner rules: a trap or the
-     * Volume is never traded, except Covered Pit's trap and Elastic Defense's Volume (their sources say so). */
+     * Volume is never traded, except the Coal-Hole Cover’s trap and the False-Bottomed Valise’s Volume (their sources say so). */
     const TRADES = [];
     Engine.TRADES = TRADES;
     Engine.defineTrade = t => {
@@ -882,7 +882,7 @@
     const tradeTarget = (src, a, b, swap) => ({ src, a, b, swap: swap !== false });
     Engine.tradeTarget = tradeTarget;
 
-    // False Colors: the holder's traps wear disguises free of its count, and one may wear the Volume's face
+    // The Wreckers’ False Light: the holder's traps wear disguises free of its count, and one may wear the Volume's face
     // (Engine.canMask); the other side's marks doubt every face from the start (Deduce's opts.shownMay, from the
     // public mod). The rule fires when a dressed trap is attacked, so the report names the face that was a trap: it
     // took the attacker (held), the attacker drew back from it (drew: the trap stands), or the attacker cleared it.
@@ -897,7 +897,7 @@
       },
     });
 
-    // Counterintelligence: once a fight, free of the turn, a revealed piece of the holder's and an unmoved hidden
+    // The Informer’s Letters: once a fight, free of the turn, a revealed piece of the holder's and an unmoved hidden
     // piece of its within two squares go face down, traded or not as the holder chooses, unseen. Neither may be a trap or the
     // Volume, and the partner wears no disguise (a face that came off would show which). The pair is public, so the
     // other side keeps "one of these two is the revealed rank" (a zone), what it knew of both, and the partner rule
@@ -933,7 +933,7 @@
     const dist = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
     // A partner: an unmoved, hidden, undisguised piece of the holder's, never a trap or the Volume (the partner rules).
     const partnerOk = (b, side) => b && b.owner === side && b.alive && !b.revealed && !b.moved && !b.mask && b.type !== 'mine' && b.type !== 'banner';
-    // A chance a rule readies for the holder's next turn (Covered Pit, Shell Game): kept in s.memo (public), live on
+    // A chance a rule readies for the holder's next turn (the Coal-Hole Cover, the Thimblerigger’s Cups): kept in s.memo (public), live on
     // the holder's turn whose count of finished turns is `on`, and lapsing when that turn ends. A piece shown as the
     // fight starts is ready on its side's first turn.
     const nextTurn = (s, side, start) => start ? ((s.moves && s.moves[side]) || 0) : liveTurn(s, side);
@@ -941,7 +941,7 @@
       const m = view.memo && view.memo[side] && view.memo[side][key];
       return m && m.on === ((view.moves && view.moves[side]) || 0) && myTurn(view, side) ? m : null;
     };
-    // A chance readied during the holder's own turn while one is live (Shell Game: an Eye or a rule shows a piece
+    // A chance readied during the holder's own turn while one is live (the Thimblerigger’s Cups: an Eye or a rule shows a piece
     // between Forward!'s two moves) is for the next turn, and waits beside the live one in `later`, so the live one
     // is not lost before its turn ends; when that turn ends, `later` takes its place.
     const lapse = key => function (s, ctx, side, fx) {
@@ -949,9 +949,9 @@
       if (ctx.side === side && m && m.on < now) fx.memo(side, key, m.later && m.later.on >= now ? m.later : null);
     };
 
-    // The ready traps of a Covered Pit memo: { ids, on } since save version 6, { id, on } before (docs/STACKING.md 3.5).
+    // The ready traps of the Coal-Hole Cover memo: { ids, on } since save version 6, { id, on } before (docs/STACKING.md 3.5).
     const pitIds = m => (m ? (Array.isArray(m.ids) ? m.ids : m.id != null ? [m.id] : []) : []);
-    // Covered Pit: once a fight, when one of the holder's traps destroys an attacker, on the holder's next turn it may
+    // The Coal-Hole Cover: once a fight, when one of the holder's traps destroys an attacker, on the holder's next turn it may
     // trade places, unseen, with an unmoved hidden piece of the holder's beside it (never another trap or the Volume;
     // no disguise). The other side's notes are rewritten over the trap and every piece beside it that it sees as
     // unmoved and hidden: at least one of them is a trap, and what it knew of them is kept where true of all.
@@ -997,7 +997,7 @@
       },
     });
 
-    // Elastic Defense (the Burglars): once a fight, while the holder's Volume is hidden, it trades places unseen with
+    // The False-Bottomed Valise (the Burglars): once a fight, while the holder's Volume is hidden, it trades places unseen with
     // an unmoved hidden piece of the holder's within two squares (counting steps; never a trap; no disguise). The
     // other side's notes are rewritten over every piece it sees as unmoved and hidden, wherever the Volume stands, so
     // the set tells nothing of its square. The one Volume relocation a fight (Engine.trade counts it). A Volume the
@@ -1016,13 +1016,13 @@
       eligible: (s, side) => unseenIds(s, side),
     });
 
-    // Shell Game: when one of the holder's pieces is revealed without a fight (as the fight starts, by an Eye, a
+    // The Thimblerigger’s Cups: when one of the holder's pieces is revealed without a fight (as the fight starts, by an Eye, a
     // twist or a rule; never the tide, which shows only the Volume), on the holder's next turn it may trade places,
     // unseen, with an unmoved hidden piece of the holder's within two squares (never a trap or the Volume, on either
     // side; no disguise). No count: every such reveal readies one. The other side's notes are rewritten over the
     // revealed piece and every piece within two squares of it that it sees as unmoved and hidden: at least one of
     // them is the revealed rank.
-    // Shell Game's reach: two squares at one copy, one more for each copy (docs/STACKING.md 8.1); targets and the set the
+    // The Thimblerigger’s Cups’ reach: two squares at one copy, one more for each copy (docs/STACKING.md 8.1); targets and the set the
     // other side's notes are rewritten over read the same reach.
     const shellReach = (v, side) => 1 + Math.max(1, Math.min(v.rows + v.cols, Engine.copies(v.mods && v.mods[side], 'shellGame')));
     defineRule({
@@ -1066,16 +1066,16 @@
     });
 
     /* ---------- Intelligence and the reveal power-ups (docs/ROGUELIKE.md 5, roguelike pass 6) ----------
-     * Deep Reconnaissance and Scout Report tell what never names a piece (a count over a row, a comparison); Last
-     * Dispatch and Turned Eye show a piece outright, each priced in sanity by the run (Run: C.SANITY.dispatch and
+     * The Pilot’s Sounding Lead and the Runner’s Field Notes tell what never names a piece (a count over a row, a comparison); the Missing Courier’s
+     * Dispatch and the Masonry Lens show a piece outright, each priced in sanity by the run (Run: C.SANITY.dispatch and
      * C.SANITY.turnedEye, paid as Steel's is and felt by the grief masters), with no count of uses (no caps, the owner's
      * decisions of 1 December 2026): each use has its own price and moment. Every reveal goes through fx.reveal, and
-     * none can show the Volume: Last Dispatch never reaches the other side's back row, and Turned Eye's Eyes stand off
+     * none can show the Volume: The Missing Courier’s Dispatch never reaches the other side's back row, and the Masonry Lens’ Eyes stand off
      * it. A piece the other side sees as hidden is one neither face up nor wearing a face (a disguise looks like a face
      * known from the start, so a rule that counted it would tell which faces are false). */
     const seenHidden = p => p && p.alive && !p.revealed && !p.mask;
 
-    // Deep Reconnaissance: once a fight, instead of moving, a 3 of the holder's surveys: for each of the other side's
+    // The Pilot’s Sounding Lead: once a fight, instead of moving, a 3 of the holder's surveys: for each of the other side's
     // two deployment rows, the holder learns how many traps stand among the pieces there it sees as hidden (a zone:
     // exactly n of them). Rows, not halves: the Volume always stands on its back row, so the count never points at
     // its side of the board. The surveying 3 is revealed (the act shows what it is), and the turn passes.
@@ -1100,9 +1100,9 @@
       },
     });
 
-    // Scout Report: at placement, for each runner the holder fields, it picks one hidden piece on the other side's
+    // The Runner’s Field Notes: at placement, for each runner the holder fields, it picks one hidden piece on the other side's
     // front row (the deploy action 'scout', key U; the other side is placed first, so a square names a piece); as the
-    // fight starts it learns for each whether it is rank 4 or higher (a comparison, as Tripwire's). No other count:
+    // fight starts it learns for each whether it is rank 4 or higher (a comparison, as the Gamekeeper’s Tripwire’s). No other count:
     // the runners are the price (the owner's no-caps rule; the plan's "up to three" is dropped).
     const scoutPicks = (s, side) => ((s.deployChoices && s.deployChoices[side]) || []).filter(c => c.id === 'scout').map(c => c.target);
     // One pick for each runner fielded, times the copies held (docs/STACKING.md 8.1); the front row bounds what is picked.
@@ -1139,8 +1139,8 @@
       },
     });
 
-    // Last Dispatch: when one of the holder's runners falls, on the holder's next turn (a chance kept in the memo,
-    // public, lapsing when that turn ends, as Covered Pit's) it may reveal one hidden piece of the other side's within
+    // The Missing Courier’s Dispatch: when one of the holder's runners falls, on the holder's next turn (a chance kept in the memo,
+    // public, lapsing when that turn ends, as the Coal-Hole Cover’s) it may reveal one hidden piece of the other side's within
     // two squares of where the runner fell: not its killer, never one on the other side's back row (where the Volume
     // stands), free of the turn. The run charges its sanity for each (C.SANITY.dispatch). No count: every runner that
     // falls with a piece in reach readies one.
@@ -1196,7 +1196,7 @@
       },
     });
 
-    // Turned Eye: the holder's switch (the deploy action 'eyes', key E at placement; mods.eyesTurned) turns the Eyes in
+    // The Masonry Lens: the holder's switch (the deploy action 'eyes', key E at placement; mods.eyesTurned) turns the Eyes in
     // the Wall on the other side for the fight. From the first move on, after every move, each open Eye reveals the
     // first hidden piece of the other side's that stands beside it (the piece that has just moved, else the first by
     // id), then closes for the fight (the memo's `closed`, public). The Eyes stand in the middle rows, off every back
@@ -1241,7 +1241,7 @@
 
     /* ---------- Fortification and engineering (docs/ROGUELIKE.md 5, roguelike pass 6) ----------
      * Engineer's Kit changes the ground (fx.terrain), Salt Circle bends the fight at the Volume (a combat stage), and
-     * Walking Wards lets traps run (a movement rule). All three are public: the ground is on both views, the circle's
+     * the Gull Row Wards lets traps run (a movement rule). All three are public: the ground is on both views, the circle's
      * charge is a public counter, and the movement rule is the holder's public mod (Deduce reads Engine.staticSteps and
      * Engine.farTypes, so a piece that has moved, or run, may still be a trap to the other side's marks). */
 
@@ -1317,7 +1317,7 @@
         else if (!Engine.pieceAt(view, r, c) && barricadeKeeps(view, side, r, c)) out.push({ by: p.id, r, c, raise: true });
       }
     };
-    // The Wandering Bastion (an evolution, js/catalog-relics.js): the Kit has as many uses again a copy, and these come
+    // The Engineer’s Wheeled Gabion (an evolution, js/catalog-relics.js): the Kit has as many uses again a copy, and these come
     // first and are free (the turn's move is left). memo.bastion counts the free uses taken (public, as the Kit's are).
     const bastionFree = (s, side) => {
       const m = s.mods[side], k = Engine.copies(m, 'wanderingBastion');
@@ -1329,7 +1329,7 @@
     defineAction({
       id: 'fortify', key: 'J', kind: 'turn', uses: m => Math.min(Engine.MANY, Engine.copies(m, 'fortify') * (1 + Engine.copies(m, 'wanderingBastion'))),
       // The flagged Mason (js/expansions.js): a mason's own barricade work is a maneuver: the turn's move is left.
-      // The Wandering Bastion's free uses leave it too.
+      // The Engineer’s Wheeled Gabion’s free uses leave it too.
       keepsTurn: (s, side, t) => (Engine.flagOn(s, side, 'mason') && !!t && !Engine.copies(s.mods[side], 'fortify') && Engine.abilityHeld(s, Engine.byId(s, t.by), 'mason')) ||
         (!!t && Engine.copies(s.mods[side], 'fortify') > 0 && bastionFree(s, side) > 0),
       canUse: (view, side) => {
@@ -1367,7 +1367,7 @@
     Engine.barricadeOk = barricadeKeeps;
 
     // Salt Circle: the first piece of the other side's to attack the holder's Volume each fight is destroyed, unless
-    // it is a 3, which takes it as usual (with Lit Corners, a 3 is destroyed too). The fight shows the Volume, as
+    // it is a 3, which takes it as usual (with St. Wren’s Candle Stubs, a 3 is destroyed too). The fight shows the Volume, as
     // every fight shows both pieces, and it can never be hidden again (no trade moves a revealed Volume). The charge
     // is a public counter (s.uses), so the stage is a pure function of what fightOpts builds from either view, and
     // the odds on screen, the AI and the bot all see it. It is spent on the attack it decided, a draw-back included
@@ -1388,7 +1388,7 @@
       },
     });
 
-    // Walking Wards: the holder's traps step as Chalk in the Pocket's do, as often as it likes, and run: a trap may move
+    // The Gull Row Wards: the holder's traps step as the Pedlar’s Barrow’s do, as often as it likes, and run: a trap may move
     // in a straight line over empty squares as far as a runner can, never attacking (a trap is not a mover), and still
     // destroys whatever attacks it. Public: the other side's marks keep a trap possible for a piece that has moved or
     // run (Engine.staticSteps, Engine.farTypes), so a long move no longer proves a runner. Its firing (a trap's run of
@@ -1407,8 +1407,8 @@
     /* ---------- Counted abilities and ladders (docs/STACKING.md 7.2, 7.5, 7.8 and 8) ---------- */
 
     // Barbed: a trap with two or more barbs that bite stands, and the piece that cleared it falls (decide); each time a
-    // barb holds so, one is spent (p.barbs, set as the fight starts). A barb that holds is a trap's kill: Tripwire,
-    // Covered Pit and Lit Corners x3 answer it as any other. It is spent even when the clearer draws back.
+    // barb holds so, one is spent (p.barbs, set as the fight starts). A barb that holds is a trap's kill: The Gamekeeper’s Tripwire,
+    // the Coal-Hole Cover and St. Wren’s Candle Stubs x3 answer it as any other. It is spent even when the clearer draws back.
     defineRule({
       id: 'barbed', quirk: 'barbed', seen: 'all',
       on: {
@@ -1421,7 +1421,7 @@
       },
     });
 
-    // Lit Corners x3: a trap of the holder's that destroys a piece attacking it goes face down again (the one forgetting).
+    // St. Wren’s Candle Stubs x3: a trap of the holder's that destroys a piece attacking it goes face down again (the one forgetting).
     defineRule({
       id: 'litCorners', mod: 'wardsHold', seen: 'all',
       on: {
@@ -1594,7 +1594,7 @@
       apply(s, side, id, fx) {
         const q = Engine.byId(s, id), p = Engine.byId(s, s.extra[side]?.lock?.only);
         const at = new Map([[id, Math.min(Engine.steamCap(s, q), (q.steam || 0) + 1)]]);
-        // The Divided Current (an evolution of the Spring's, js/catalog-relics.js): a steam a copy more, each to an engine
+        // The Spring-Loaded Valve (an evolution of the Spring's, js/catalog-relics.js): a steam a copy more, each to an engine
         // within the Spring's reach of the rolling one with room (the one that took the first among them), the emptiest
         // first, then the nearest, then by id. Each is the transfer's own steam: nothing passes on from it.
         const shared = [], more = Engine.copies(s.mods[side], 'dividedCurrent');
@@ -1736,7 +1736,7 @@
           const old = s.memo[side]?.funeralBell || {};
           const spent = old.turn === s.turnCount ? old.spent : 0;
           if (spent >= Engine.copies(s.mods[side], 'funeralBell')) return;
-          // The March of the Dead (an evolution of the Bell's, js/catalog-relics.js) widens this step: the soldiers it
+          // The Funeral Bell’s Rope (an evolution of the Bell's, js/catalog-relics.js) widens this step: the soldiers it
           // reaches keep a step of their own, so the Bell's goes only to those it leaves (never two for one soldier).
           const marched = Engine.marchCovers ? Engine.marchCovers(s, side, p) : [];
           const friends = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
@@ -2016,7 +2016,7 @@
           const friends = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
             .filter(q => q?.owner === side && INFO[q.type].mover);
           if (!friends.length) return;
-          // The flagged Opening (js/revisions.js): an Advance, a move and then an attack by the same soldier.
+          // The flagged Pathfinder’s Tape (js/revisions.js): an Advance, a move and then an attack by the same soldier.
           fx.arm(side, Object.assign({ lock: { among: friends.map(q => q.id) }, src: 'theOpening', ifEmpty: true, ownerOnly: true, standDown: true },
             s.mods[side].xf_theOpening ? { type: 'advance', optional: true, then: { attackOnly: true, type: 'strike', optional: true, standDown: true } } : {}));
           fx.spend(side, 'theOpening');
@@ -2042,7 +2042,7 @@
           if (p.owner === side && ['blooded', 'battleRhythm', 'brotherhood', 'patientHunter'].some(q => Engine.abilityHeld(s, p, q))) {
             const win = ctx.result === 'attacker' ? 1 : 0;
             markGrowth(p, fx, m => ({
-              // The False Retreat (js/catalog-relics.js): a draw-back keeps the streak as it was.
+              // The Flat-Noted Bugle (js/catalog-relics.js): a draw-back keeps the streak as it was.
               wins: (m.wins || 0) + win, streak: win ? (m.streak || 0) + 1 : ctx.result === 'withdrew' && s.mods[side].falseRetreat ? m.streak || 0 : 0,
               huntLoss: Engine.armyLoss(s, opponent(p.owner)), friends: 0,
             }));
@@ -2098,10 +2098,10 @@
     const mine = (view, side) => view.pieces.filter(p => p.owner === side && p.alive);
     const myTurn = (view, side) => view.phase === 'battle' && view.turn === side;
 
-    // Forward! (the Grand Army): the next move this turn is followed by a second, by a different piece. Forced March
+    // Forward! (the Grand Army): the next move this turn is followed by a second, by a different piece. The Hobnailed Boots
     // (its relic adds one Forward! a fight through mods.forward) lets the same piece make both moves when the first
     // is not an attack (freeAfterStep: the engine lifts the lock after such a step), so one piece that can move is
-    // enough to call it. The use that only Forced March gave is the bonus one (the last of two or more).
+    // enough to call it. The use that only the Hobnailed Boots gave is the bonus one (the last of two or more).
     defineRule({
       id: 'fourthRegiment',
       rank(s, p, type, rank, at) {
@@ -2137,9 +2137,9 @@
     });
     /* Combat rules (coord): Forward! stays first-only (no move made this turn), unlike the turn-using actions. It is no
      * baseline action: it primes a follow-up that arms after the turn's next move. Taken first, that follow-up falls
-     * after the turn's first action and before its second, and with Forced March the piece that stepped may strike
+     * after the turn's first action and before its second, and with the Hobnailed Boots the piece that stepped may strike
      * next (step, then strike: freeAfterStep reads that first move). Taken after the maneuver, the follow-up could only
-     * trail the turn's last action, the tactical one: after an attack Forced March's same piece never follows, and
+     * trail the turn's last action, the tactical one: after an attack the Hobnailed Boots’ same piece never follows, and
      * if that action were a turn-using action or End turn, the primed move would lapse with its use spent. */
     defineAction({
       id: 'forward', key: 'Q', kind: 'free', uses: m => m.forward || 0,
@@ -2147,9 +2147,9 @@
         mine(view, side).filter(p => Engine.movesFor(view, p).length).length >= (view.mods[side].forcedMarch && !view.mods[side].xf_forcedMarch ? 1 : 2),
       targets: () => [null],
       apply(s, side, target, fx) {
-        // The flagged Forced March (js/revisions.js) marches on through its own action instead of lifting this lock.
+        // The flagged Hobnailed Boots (js/revisions.js) marches on through its own action instead of lifting this lock.
         const march = !!s.mods[side].forcedMarch && !s.mods[side].xf_forcedMarch;
-        // The bonus uses are the last n, n the copies of Forced March (docs/STACKING.md 8.1): one copy, the last.
+        // The bonus uses are the last n, n the copies of the Hobnailed Boots (docs/STACKING.md 8.1): one copy, the last.
         const bonus = march && (s.mods[side].forward || 0) >= 2 && (s.uses[side].forward || 0) <= Engine.copies(s.mods[side], 'forcedMarch');
         fx.spend(side, 'forward');
         fx.arm(side, { primed: true, lock: 'different', src: 'forward', freeAfterStep: march, bonus });
@@ -2158,7 +2158,7 @@
     });
 
     /* Does swapping the faces of a and b (two pieces of `side`) leave it a legal move? The holder knows its own
-     * pieces, so the view can try it. An extra move armed this turn (Forward!'s second, Vengeance's) counts with its
+     * pieces, so the view can try it. An extra move armed this turn (Forward!'s second, the Fallen Officer’s Sword’s) counts with its
      * lock: a swap between a turn's two moves must leave a move the lock allows, or the turn would have none (the
      * engine would pass it, but a swap is never offered that throws the armed move away). A side with a free piece
      * outside the pair keeps its moves (squares do not change, only faces). */
@@ -2200,7 +2200,7 @@
       },
     });
 
-    // Trade (I): every unseen trade a side holds (Engine.TRADES: Counterintelligence, and the later deception relics),
+    // Trade (I): every unseen trade a side holds (Engine.TRADES: The Informer’s Letters, and the later deception relics),
     // free of the turn. The target names its source; the source's own uses are spent (a once-a-fight action stays
     // once a fight). The entry fires under the source's rule, so its sentence, icon and tally are its own; it says
     // which pieces (a public pair or set) and the revealed rank, never whether they traded.
@@ -2210,7 +2210,7 @@
     // face, and a side with a free piece outside the pair keeps its moves.
     // Between a turn's two moves (an armed extra move), a trade never touches a piece that has moved this turn or one
     // the armed move's lock names: the locks and the turn's moves are kept by piece, and a trade moves faces, so it
-    // would let one rank move twice where the rule says a different piece (Forward!), or hand Vengeance's second
+    // would let one rank move twice where the rule says a different piece (Forward!), or hand the Fallen Officer’s Sword’s second
     // move to another rank (roguelike pass 5, review fixes).
     const lockIds = ex => {
       const l = ex && ex.lock;
@@ -2250,7 +2250,7 @@
         if (src.uses !== false && s.uses[side] && src.id in s.uses[side]) fx.spend(side, src.id);
         if (src.used) src.used(s, side, t, fx);
         // The entry names the public set (the pieces the other side's notes were rewritten over), never the pair
-        // where the pair is the holder's secret (Elastic Defense's Volume, Shell Game's partner), and the revealed
+        // where the pair is the holder's secret (the False-Bottomed Valise’s Volume, the Thimblerigger’s Cups’ partner), and the revealed
         // rank; never whether they traded.
         return { rule: src.id, ids: elig.slice(), data: { kind: 'trade', src: src.id, shown, n: elig.length } };
       },
@@ -2262,7 +2262,7 @@
       },
     });
     /* The target for a pair and a choice (trade or feint) when more than one source offers it (a revealed piece
-     * Counterintelligence and Shell Game could both hide): a source with no count first, so a counted use is kept;
+     * the Informer’s Letters and the Thimblerigger’s Cups could both hide): a source with no count first, so a counted use is kept;
      * then the order the sources were defined in. */
     Engine.tradePick = (view, side, a, b, swap) => {
       const ts = Engine.ACTIONS.trade.targets(view, side).filter(t => t.a === a && t.b === b && t.swap === (swap !== false));
@@ -2427,7 +2427,7 @@
     // above). In a descent the run pays its sanity (Run.useAction checks and pays it); mods.steel is set only there.
     defineAction({
       id: 'steel', key: 'E', kind: 'free', uses: m => (m.steel ? 1 : 0),
-      // Never under the Order of No Retreat (docs/RELIC_CATALOG.md batch E): nothing of yours draws back.
+      // Never under the Nailed General Order (docs/RELIC_CATALOG.md batch E): nothing of yours draws back.
       canUse: (view, side) => myTurn(view, side) && (view.uses[side].steel || 0) > 0 && !steeled(view, side) && !view.mods[side].orderOfNoRetreat,
       targets: () => [null],
       apply(s, side, target, fx) {
@@ -2437,7 +2437,7 @@
       },
     });
 
-    // Stand down (X; docs/STACKING.md 7.8): an extra move granted by a stacked count (a Vengeance chain from its second
+    // Stand down (X; docs/STACKING.md 7.8): an extra move granted by a stacked count (the Fallen Officer’s Sword chain from its second
     // extra move on, Fleet's run again) is a "may": the side may refuse it, and the turn passes. At one copy of
     // everything no such extra move is armed, so the action is never offered and every armed move is made as ever.
     defineAction({
@@ -2449,19 +2449,19 @@
         s.extra[side] = null;
         // Fleet's run again is the holder's to know (its rule is seen by the owner, and no view of the other side's
         // shows a Fleet extra): standing it down is told to the holder only, and for the other side the turn simply
-        // passes, as after a single run. A Vengeance chain is public, and so is refusing it.
+        // passes, as after a single run. The Fallen Officer’s Sword chain is public, and so is refusing it.
         return src === 'fleet' ? { data: { kind: 'standDown', src }, seen: 'owner' } : { data: { kind: 'standDown', src } };
       },
     });
 
     /* ---------- Roguelike pass 7: mobility (docs/ROGUELIKE.md 9, 24, 36) ----------
-     * Pinning is Engine.pinOf (positions only). Breakthrough and Chain of Command arm an extra move after a kill
-     * by attacking. Breakthrough resolves first: the step, then the chain, and the step is one square or Stay (Z). */
+     * Pinning is Engine.pinOf (positions only). The Storming Ladder and the Signaller’s Flags arm an extra move after a kill
+     * by attacking. The Storming Ladder resolves first: the step, then the chain, and the step is one square or Stay (Z). */
     const emptyBeside = (s, p) => Engine.DIRS.some(([dr, dc]) => {
       const r = p.r + dr, c = p.c + dc;
       return Engine.inBounds(s, r, c) && !Engine.isLake(s, r, c) && !Engine.pieceAt(s, r, c);
     });
-    // The flagged Chain of Command (js/revisions.js): a Strike, by any soldier that has not moved, hidden or not.
+    // The flagged Signaller’s Flags (js/revisions.js): a Strike, by any soldier that has not moved, hidden or not.
     const chainExtra = (s, side) => Object.assign({
       lock: { not: (s.movedThisTurn[side] || []).slice() },
       noHidden: true, noVolume: true, openTarget: true, src: 'chain',
@@ -2502,7 +2502,7 @@
         killed(s, ctx, side, fx) {
           const k = killerOf(ctx, side);
           if (!k || !((s.uses[side] || {}).chain > 0)) return;
-          // Breakthrough takes this kill's extra move; the chain is armed after the step, or when the piece stays. With the
+          // The Storming Ladder takes this kill's extra move; the chain is armed after the step, or when the piece stays. With the
           // grants flag the chain is armed now and waits behind the step on the pending list.
           if (!Engine.grantsOn(s, side) && ((s.uses[side] || {}).breakthrough || 0) > 0 && emptyBeside(s, k)) return;
           fx.spend(side, 'chain');
@@ -2519,7 +2519,7 @@
         },
       },
     });
-    // Stay (Z): decline Breakthrough's step. A chain that was waiting on that kill still comes.
+    // Stay (Z): decline the Storming Ladder’s step. A chain that was waiting on that kill still comes.
     defineAction({
       id: 'stay', key: 'Z', kind: 'free',
       held: () => false,
@@ -2728,7 +2728,7 @@
     // The Restraint (the Asylum): free of the turn, a revealed piece of the other side's that moves is strapped down:
     // it cannot move or attack for its next three turns.
     const RESTRAINT_LOSSES = 1;
-    // One horror strapped down, as the Restraint does it (the Collective Delusion of the revised catalog restrains by
+    // One horror strapped down, as the Restraint does it (the Night Nurse’s Report of the revised catalog restrains by
     // the same hand: js/catalog-relics.js). `records` carries the committal records written in the same action.
     function restrainOne(s, side, id, fx, records) {
       fx.hold(id, RESTRAINT_LOSSES);
@@ -2839,7 +2839,7 @@
     // public, in order). Each time a piece of the holder's falls, the next comes out, shown, on an empty square of its
     // rows (the back row first); one owed while the rows are full comes out when there is room, at its turn's end.
     const kennelOut = (s, side, fx, owed) => {
-      // The Door That Closes (js/catalog-relics.js): nothing waiting comes out, and nothing is owed.
+      // The Barracks Door (js/catalog-relics.js): nothing waiting comes out, and nothing is owed.
       if (s.phase === 'battle' && s.mods[side].doorThatCloses) return [];
       const list = s.mods[side].kennel || [], m = (s.memo[side] && s.memo[side].kennel) || { out: 0, owed: 0 };
       let out = m.out, left = m.owed + owed;
@@ -2970,7 +2970,7 @@
               passed.set(p.id, (passed.get(p.id) || 0) + grant);
             }
           }
-          // The Central Furnace (an evolution of the Broken Spring's, js/catalog-relics.js): what an engine within two
+          // The Spring-Latched Firebox (an evolution of the Broken Spring's, js/catalog-relics.js): what an engine within two
           // squares of a furnace built past full, less what it passed on, goes into the nearest furnace with room (then by
           // id), up to its full. Only steam built this turn moves, once, so nothing circles between engines.
           const furnaces = Engine.copies(s.mods[side], 'centralFurnace') && Engine.copies(s.mods[side], 'brokenSpring') && Engine.furnacesOf
@@ -3755,8 +3755,8 @@
      * shown by fear go through fx.reveal, so both views see them. The run charges the sanity (js/run.js). */
     // The stare: at the end of each of the holder's turns, each open Eye with a piece of the holder's beside it stares,
     // and so does each shown, living Cyclops of the other side's (its 7). One an Eye or Cyclops, not one a piece; a
-    // piece that only passed by mid-turn is not counted. The Hand Mirror shuts both; an Eye the holder has turned (Turned
-    // Eye, or two Mirrors) watches the horrors and never stares. A hidden Cyclops never stares: that would tell where it stands.
+    // piece that only passed by mid-turn is not counted. The Hand Mirror shuts both; an Eye the holder has turned (the Masonry
+    // Lens, or two Mirrors) watches the horrors and never stares. A hidden Cyclops never stares: that would tell where it stands.
     const besideOf = (s, side, r, c) => Engine.DIRS.some(([dr, dc]) => { const q = Engine.inBounds(s, r + dr, c + dc) && Engine.pieceAt(s, r + dr, c + dc); return !!(q && q.owner === side && q.alive); });
     defineRule({
       id: 'stare', mod: 'stare', seen: 'all',
@@ -3794,7 +3794,7 @@
     };
     // The Asylum, under half sanity: once a fight, move one horror, even into its own side. Not either Volume.
     defineAction({
-      // The Lucid Interval (the revised catalog, batch I5): one more use a copy (the Seize is only under half sanity).
+      // The Day-Room Clock (the revised catalog, batch I5): one more use a copy (the Seize is only under half sanity).
       id: 'seize', key: 'H', kind: 'free', uses: m => (m.seize ? 1 + Engine.copies(m, 'lucidInterval') : 0),
       canUse: (view, side) => myTurn(view, side) && Engine.mindLow(view) && (view.uses[side].seize || 0) > 0,
       targets: view => view.seizable || [],
@@ -3880,7 +3880,7 @@
     // The Dig's burrow: during the fight, a 3 beside shelving, water, or the stone around the board opens a mouth
     // there, instead of moving, and is revealed. Never an Eye, never a barricade. The second mouth joins the two.
     // A piece that steps into one comes out beside the other. Either side may, so the mouths are public.
-    // The Library Beneath the Library (the revised catalog, batch I2): a second network a copy, two more mouths each,
+    // The Undercroft Catalogue (the revised catalog, batch I2): a second network a copy, two more mouths each,
     // cut once the network before it is joined (js/engine.js burrowPairs).
     const burrowNets = m => 1 + Engine.copies(m, 'libraryBeneath');
     defineAction({

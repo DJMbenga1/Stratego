@@ -52,14 +52,14 @@ const moveTo = (s, id, r, c) => Engine.applyMove(s, { pieceId: id, r, c });
 const turnTo = (s, side) => { s.turn = side; s.movedThisTurn = { player: [], enemy: [] }; s.extra = { player: null, enemy: null }; };
 
 /* ---------- Stage 3: uses and charges ---------- */
-test('the use relics: n copies give n uses a fight (Counterintelligence, Covered Pit, Elastic Defense, Deep Reconnaissance), on both sides', () => {
+test('the use relics: n copies give n uses a fight (the Informer’s Letters, the Coal-Hole Cover, the False-Bottomed Valise, the Pilot’s Sounding Lead), on both sides', () => {
   for (const side of ['player', 'enemy']) {
     const s = hand([['banner', 7, 0]], [['banner', 0, 0]], { [side]: { counterintel: 3, coveredPit: 2, elasticDefense: 2, survey: 4, fortify: 2, saltCircle: 2 } });
     assert.deepEqual([s.uses[side].counterintel, s.uses[side].coveredPit, s.uses[side].elasticDefense, s.uses[side].survey, s.uses[side].fortify, s.uses[side].saltCircle], [3, 2, 2, 4, 2, 2]);
   }
 });
 
-test('Covered Pit x2: two traps that kill in one window are both ready to slip; one copy keeps only the latest', () => {
+test('The Coal-Hole Cover x2: two traps that kill in one window are both ready to slip; one copy keeps only the latest', () => {
   for (const n of [1, 2]) {
     const s = hand([['mine', 5, 0], ['mine', 5, 7], ['major', 6, 0], ['major', 6, 7], ['banner', 7, 3]],
       [['captain', 4, 0], ['captain', 4, 7], ['banner', 0, 3], ['runner', 0, 0]], { player: { coveredPit: n } });
@@ -72,7 +72,7 @@ test('Covered Pit x2: two traps that kill in one window are both ready to slip; 
   }
 });
 
-test('Deep Reconnaissance x2: two surveys a fight, and the second replaces the first one\'s counts', () => {
+test('The Pilot’s Sounding Lead x2: two surveys a fight, and the second replaces the first one\'s counts', () => {
   const s = hand([['sapper', 4, 0], ['sapper', 4, 7], ['banner', 7, 3]],
     [['mine', 0, 1], ['runner', 0, 2], ['mine', 1, 3], ['major', 1, 4], ['banner', 0, 0]], { player: { survey: 2 } });
   Engine.useAction(s, 'player', 'survey', 'p0');
@@ -83,7 +83,7 @@ test('Deep Reconnaissance x2: two surveys a fight, and the second replaces the f
   assert.equal(s.uses.player.survey, 0);
 });
 
-test('Scout Report x2: two picks for each runner fielded; Last Dispatch x2: one runner\'s word shows two horrors, both sides', () => {
+test('The Runner’s Field Notes x2: two picks for each runner fielded; the Missing Courier’s Dispatch x2: one runner\'s word shows two horrors, both sides', () => {
   const s = hand([['runner', 6, 0], ['banner', 7, 3]], [['major', 1, 0], ['major', 1, 1], ['major', 1, 2], ['banner', 0, 3]], { player: { scoutReport: 2 } });
   assert.equal(Engine.scoutRoom(s, 'player'), 2);
   both([['runner', 3, 3], ['banner', 7, 0], ['major', 6, 6]], [['captain', 2, 3], ['major', 2, 4], ['colonel', 3, 4], ['banner', 0, 0], ['runner', 0, 7]],
@@ -101,7 +101,7 @@ test('Scout Report x2: two picks for each runner fielded; Last Dispatch x2: one 
     });
 });
 
-test('Turned Eye x2: each Eye shows two hidden pieces before it closes; the Hand Mirror x2 turns the Eyes; the Eyes never see a Mirror holder', () => {
+test('The Masonry Lens x2: each Eye shows two hidden pieces before it closes; the Hand Mirror x2 turns the Eyes; the Eyes never see a Mirror holder', () => {
   const eyes = [[3, 3]];
   const mk = (mods) => {
     const s = Engine.createGame(Object.assign({}, Engine.BOARDS.f3a, { armies: { player: { banner: 1, major: 2 }, enemy: { banner: 1, major: 2 } }, mods }));
@@ -143,7 +143,7 @@ test('the Lantern x2: the first two draw-backs a fight are free, the third is pa
     });
 });
 
-test('Two-faced x2: one more free disguise for the side; A Borrowed Face pays for none of it', () => {
+test('Two-faced x2: one more free disguise for the side; the Plaster Mask pays for none of it', () => {
   const s = hand([['major', 6, 0, ['twofaced', 'twofaced']], ['colonel', 6, 1], ['captain', 6, 2], ['runner', 6, 3], ['banner', 7, 3]], [['banner', 0, 0], ['major', 1, 1]],
     { player: { masks: 1, maskDebt: true } });
   s.phase = 'deploy';
@@ -155,7 +155,7 @@ test('Two-faced x2: one more free disguise for the side; A Borrowed Face pays fo
   assert.equal(Engine.masksOwed(s, 'player'), 1);
 });
 
-test('Forced March x2: three Forward! a fight with the party\'s one, and the last two are the bonus ones', () => {
+test('The Hobnailed Boots x2: three Forward! a fight with the party\'s one, and the last two are the bonus ones', () => {
   const s = hand([['major', 6, 0], ['major', 6, 7], ['banner', 7, 3]], [['banner', 0, 0], ['major', 1, 1]], { player: { forward: 3, forcedMarch: 2 } });
   const bonus = [];
   for (let k = 0; k < 3; k++) {
@@ -167,7 +167,7 @@ test('Forced March x2: three Forward! a fight with the party\'s one, and the las
   assert.deepEqual(bonus, [false, true, true]);
 });
 
-test('False Colors x2: two traps may wear the Lullaby\'s face while it is hidden; once it is seen, every false one comes off', () => {
+test('The Wreckers’ False Light x2: two traps may wear the Lullaby\'s face while it is hidden; once it is seen, every false one comes off', () => {
   const s = hand([['mine', 6, 0], ['mine', 6, 1], ['mine', 6, 2], ['banner', 7, 3], ['major', 7, 4]], [['banner', 0, 0], ['major', 1, 1]], { player: { falseColors: 2 } });
   s.phase = 'deploy';
   assert.ok(Engine.setMask(s, 'p0', 'banner'));
@@ -184,7 +184,7 @@ test('False Colors x2: two traps may wear the Lullaby\'s face while it is hidden
   assert.equal(notes.filter(n => n.kind === 'maskBroken').length, 2);
 });
 
-test('Conscription x2: on the third fall, the two lowest fallen 1s and 2s stand up, face up, on two squares of the back row; both sides', () => {
+test('The Draft Wheel x2: on the third fall, the two lowest fallen 1s and 2s stand up, face up, on two squares of the back row; both sides', () => {
   both([['assassin', 4, 0], ['runner', 4, 1], ['martyr', 4, 6], ['banner', 7, 3], ['major', 7, 7]], [['captain', 3, 0], ['captain', 3, 1], ['captain', 3, 6], ['banner', 0, 3], ['major', 0, 7]],
     { player: { conscription: 2 } }, (s, me, them, P) => {
       for (const k of [0, 1, 2]) {
@@ -201,7 +201,7 @@ test('Conscription x2: on the third fall, the two lowest fallen 1s and 2s stand 
 });
 
 /* ---------- Stage 4: reach and ladders ---------- */
-test('the comparison relics x2 reach two squares (Final Transmission, Tripwire, Captured Orders); the line says "within 2 of"', () => {
+test('the comparison relics x2 reach two squares (the Last Telegram, the Gamekeeper’s Tripwire, Captured Orders); the line says "within 2 of"', () => {
   both([['major', 4, 3], ['banner', 7, 0]], [['colonel', 3, 3], ['captain', 1, 3], ['major', 3, 1], ['banner', 0, 7]],
     { player: { capturedOrders: 2 } }, (s, me, them, P, E) => {
       turnTo(s, me);
@@ -239,7 +239,7 @@ test('Soft Shoes x2: a 1 moves up to three squares in a line, and Deduce reads "
   });
 });
 
-test('Pincer x2: the anvil may stand two squares beyond the horror with nothing between; a piece between ends the line', () => {
+test('The Netmender’s Pincers x2: the anvil may stand two squares beyond the horror with nothing between; a piece between ends the line', () => {
   both([['major', 6, 0], ['runner', 3, 0], ['banner', 7, 7]], [['major', 5, 0], ['banner', 0, 7]], { player: { pincer: 2 } }, (s, me, them, P, E) => {
     const att = byId(s, P + '0'), def = byId(s, E + '0');
     assert.equal(Engine.explain(att.type, def.type, Engine.fightOpts(s, att, def)).result, 'attacker');
@@ -251,7 +251,7 @@ test('Pincer x2: the anvil may stand two squares beyond the horror with nothing 
   assert.equal(Engine.explain('major', 'major', Engine.fightOpts(one, 'p0', 'e0')).result, 'both', 'one copy: the square just beyond only');
 });
 
-test('Dynamite x2: a 1 striking first destroys a 5 as well; Ironclad holds against its strike at any count', () => {
+test('The Quarrymen’s Dynamite x2: a 1 striking first destroys a 5 as well; Ironclad holds against its strike at any count', () => {
   const o = (n, dq) => ({ attMods: Object.assign({}, Engine.MOD_DEFAULTS, { assassinKillsCaptain: n }), defMods: Engine.MOD_DEFAULTS, attQuirks: [], defQuirks: dq || [] });
   assert.equal(Engine.outcome('assassin', 'colonel', o(1)), 'defender');
   assert.equal(Engine.outcome('assassin', 'colonel', o(2)), 'attacker');
@@ -260,7 +260,7 @@ test('Dynamite x2: a 1 striking first destroys a 5 as well; Ironclad holds again
   assert.equal(Engine.outcome('assassin', 'colonel', o(2, ['iron'])), 'defender');
 });
 
-test('Chalk in the Pocket x2: a trap steps up to two squares in a line, never attacking, and Deduce keeps "or a trap" for it', () => {
+test('The Pedlar’s Barrow x2: a trap steps up to two squares in a line, never attacking, and Deduce keeps "or a trap" for it', () => {
   both([['mine', 5, 0], ['banner', 7, 7]], [['major', 2, 0], ['banner', 0, 7]], { player: { wardsMove: 2 } }, (s, me, them, P) => {
     const p = byId(s, P + '0'), ms = Engine.movesFor(s, p);
     assert.ok(ms.every(m => !m.attack));
@@ -273,7 +273,7 @@ test('Chalk in the Pocket x2: a trap steps up to two squares in a line, never at
   });
 });
 
-test('Lit Corners x2: nothing clears the traps, Forgery-sense included; x3: a trap that destroys an attacker goes face down again', () => {
+test('St. Wren’s Candle Stubs x2: nothing clears the traps, Forgery-sense included; x3: a trap that destroys an attacker goes face down again', () => {
   const o = (n, aq) => ({ attMods: Engine.MOD_DEFAULTS, defMods: Object.assign({}, Engine.MOD_DEFAULTS, { wardsHold: n }), attQuirks: aq || [], defQuirks: [] });
   assert.equal(Engine.outcome('major', 'mine', o(1, ['sense'])), 'attacker', 'one copy: sense clears as ever');
   assert.equal(Engine.outcome('major', 'mine', o(2, ['sense'])), 'defender');
@@ -322,7 +322,7 @@ test('the Leaf x2: two of yours start exposed, never the Volume past the first, 
   }
 });
 
-test('Shell Game x2: a piece revealed without a fight may trade with an unmoved piece within three squares', () => {
+test('The Thimblerigger’s Cups x2: a piece revealed without a fight may trade with an unmoved piece within three squares', () => {
   const s = hand([['major', 5, 0], ['colonel', 5, 3], ['banner', 7, 7]], [['banner', 0, 7]], { player: { shellGame: 2 } });
   Engine.withEvent(s, {}, () => Engine.reveal(s, byId(s, 'p0'), 'rule'));
   s.memo.player.shellGame.on = 0;
@@ -340,7 +340,7 @@ test('ties: the strongest single claim wins; equal claims trade; claims from dif
   assert.equal(Engine.outcome('major', 'major', o(['steady'], {}, [], { tiesWin: 1 })), 'both');
   assert.equal(Engine.outcome('major', 'major', o(['steady', 'steady'], {}, [], { tiesWin: 1 })), 'attacker');
   assert.equal(Engine.outcome('major', 'major', o(['steady'], { tiesWin: 2 }, ['steady', 'steady'], {})), 'both');
-  assert.equal(Engine.outcome('major', 'major', o([], { tiesWin: 2 }, [], { tiesWin: 1 })), 'attacker', 'Medal x2 beats a master\'s doctrine');
+  assert.equal(Engine.outcome('major', 'major', o([], { tiesWin: 2 }, [], { tiesWin: 1 })), 'attacker', 'the Star x2 beats a master\'s doctrine');
   // On the board: Rallying x2 beside the attacker beats a Steady defender; Steady and a formation do not add.
   both([['major', 5, 0], ['runner', 6, 1, ['rally', 'rally']], ['banner', 7, 7]], [['major', 4, 0, ['steady']], ['banner', 0, 7]], null, (s, me, them, P, E) => {
     byId(s, P + '1').r = byId(s, P + '0').r; byId(s, P + '1').c = 1;
@@ -483,7 +483,7 @@ test('Marked x2: the piece starts revealed with its abilities shown to the other
 });
 
 /* ---------- Stage 6: extra moves ---------- */
-test('Vengeance x3: the avenger moves four times (past three a turn), may stand down from its second extra move, and one copy is as ever; both sides', () => {
+test('The Fallen Officer’s Sword x3: the avenger moves four times (past three a turn), may stand down from its second extra move, and one copy is as ever; both sides', () => {
   both([['captain', 4, 0], ['major', 5, 0], ['banner', 7, 7], ['runner', 7, 3]], [['warlord', 3, 0], ['banner', 0, 7], ['major', 0, 3]], { player: { vengeance: 3 } }, (s, me, them, P, E) => {
     turnTo(s, them);
     moveTo(s, E + '0', byId(s, P + '0').r, 0);   // their 7 takes the 6; the 4 beside it may avenge
@@ -525,7 +525,7 @@ test('extra moves are bounded: the horrors\' maxMoves stays within three plus th
   assert.ok(Engine.ACTIONS.standDown.canUse(v, 'player'));
   const a = AI.chooseAction(v, { rng: Engine.makeRng(3) });
   if (a) assert.equal(a.id, 'standDown');
-  // A whole fight with Vengeance and Fleet at MANY on both sides ends, and nothing throws.
+  // A whole fight with the Fallen Officer’s Sword and Fleet at MANY on both sides ends, and nothing throws.
   const g = Engine.createGame(Object.assign({}, Engine.BOARDS.f2a, { armies: { player: { warlord: 1, captain: 1, colonel: 1, major: 2, runner: 2, mine: 1, banner: 1 }, enemy: { warlord: 1, captain: 1, colonel: 1, major: 2, runner: 2, mine: 1, banner: 1 } },
     mods: { player: { vengeance: Engine.MANY }, enemy: { vengeance: Engine.MANY } }, seed: 99 }));
   Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', Engine.makeRng(1)));

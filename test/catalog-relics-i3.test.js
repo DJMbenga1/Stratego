@@ -1,9 +1,9 @@
 'use strict';
 /* The revised relic catalog, batch I3 (docs/RELIC_CATALOG.md): the Burglars' crew. In the fight, the Boston Calling
  * Card (a disguise given back, put on through a free action), the Crooked Purse (half a bribe back) and the Stolen
- * Inheritance (an assassin learns from the horror it killed, after a won fight); at the run, the Crooked Contract (a
- * quarter off between relics and recruits), the Black Auction (a relic sold buys a lower one, never sold again) and the
- * Price of Loyalty (a bribed horror stays, for silver). Nothing here shows the horrors what the player knows, or the
+ * Signet (an assassin learns from the horror it killed, after a won fight); at the run, the Two-Handed Bill of Sale (a
+ * quarter off between relics and recruits), the Unpriced Auction Catalogue (a relic sold buys a lower one, never sold again) and the
+ * Turncoats’ Ledger (a bribed horror stays, for silver). Nothing here shows the horrors what the player knows, or the
  * player what the horrors are. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -197,8 +197,8 @@ test('The Crooked Purse: a bribe paid in a descent is written down by the run, a
   assert.equal((h.memo.player || {}).bribes, undefined);
 });
 
-/* ---------- The Crooked Contract ---------- */
-test('The Crooked Contract: a relic bought takes a quarter off the next recruit and a recruit a quarter off the next relic; a discounted purchase gives none', () => {
+/* ---------- The Two-Handed Bill of Sale ---------- */
+test('The Two-Handed Bill of Sale: a relic bought takes a quarter off the next recruit and a recruit a quarter off the next relic; a discounted purchase gives none', () => {
   const run = descent(['crooked_contract']);
   run.silver = 5000;
   Run.openShop(run);
@@ -244,8 +244,8 @@ test('The Crooked Contract: a relic bought takes a quarter off the next recruit 
   assert.equal(Run.contractCut(off, 'unit'), 0);
 });
 
-/* ---------- The Black Auction ---------- */
-test('The Black Auction: a relic sold to the fence offers relics one rarity lower, and a relic won at auction is never sold', () => {
+/* ---------- The Unpriced Auction Catalogue ---------- */
+test('The Unpriced Auction Catalogue: a relic sold to the fence offers relics one rarity lower, and a relic won at auction is never sold', () => {
   const run = descent(['black_auction', 'spearhead', 'spearhead']);
   run.silver = 0;
   Run.openShop(run);
@@ -285,10 +285,10 @@ test('The Black Auction: a relic sold to the fence offers relics one rarity lowe
   assert.ok(!(plain.catalogQueue && plain.catalogQueue.length));
 });
 
-/* ---------- The Stolen Inheritance ---------- */
+/* ---------- The Stolen Signet ---------- */
 // An ability the horrors' warlord holds (one an assassin of the crew could learn).
 const Q = fitting(descent([]), 'assassin')[0];
-test('The Stolen Inheritance: an assassination of a shown horror holding an ability is written down; a hidden one, a second or a bought assassin is not', () => {
+test('The Stolen Signet: an assassination of a shown horror holding an ability is written down; a hidden one, a second or a bought assassin is not', () => {
   const s = hand([['assassin', 4, 2, { unit: 'u1' }], ['banner', 5, 5]], [['warlord', 3, 2, { quirks: [Q] }], ['warlord', 3, 3, { quirks: [Q] }], ['banner', 0, 0]],
     { player: { stolenInheritance: 1 } });
   const ev = mine(s, 'p0', 3, 2);
@@ -317,7 +317,7 @@ test('The Stolen Inheritance: an assassination of a shown horror holding an abil
   assert.equal(fired(mine(two, 'p0', 3, 3), 'stolenInheritance').length, 1);
 });
 
-test('The Stolen Inheritance: a won fight offers the assassin, for good, an ability of the horror it can learn', () => {
+test('The Stolen Signet: a won fight offers the assassin, for good, an ability of the horror it can learn', () => {
   const run = descent(['stolen_inheritance']);
   const u = run.army.find(x => x.type === 'assassin');
   u.quirks = [];
@@ -344,8 +344,8 @@ test('The Stolen Inheritance: a won fight offers the assassin, for good, an abil
   assert.ok(!(plain.catalogQueue && plain.catalogQueue.length));
 });
 
-/* ---------- The Price of Loyalty ---------- */
-test('The Price of Loyalty: a bribed horror standing at a won fight’s end may stay for silver, keeping what it can hold; never under the Last Page', () => {
+/* ---------- The Turncoats’ Ledger ---------- */
+test('The Turncoats’ Ledger: a bribed horror standing at a won fight’s end may stay for silver, keeping what it can hold; never under the Regimental History’s Last Page', () => {
   const run = descent(['price_of_loyalty']);
   const q = fitting(run, 'major')[0];
   const bought = () => [{ id: 'e3', owner: 'player', borrowed: true, wasOwner: 'enemy', alive: true, type: 'major', quirks: [q] },
@@ -370,7 +370,7 @@ test('The Price of Loyalty: a bribed horror standing at a won fight’s end may 
   // Copies lower the price, never under 10.
   assert.equal(Run.loyaltyPrice(descent(['price_of_loyalty', 'price_of_loyalty'])), 30);
   assert.equal(Run.loyaltyPrice(descent(Array(6).fill('price_of_loyalty'))), 10);
-  // A lost fight, the Last Page, or no relic: no card.
+  // A lost fight, the Regimental History’s Last Page, or no relic: no card.
   const lost = descent(['price_of_loyalty']);
   Run.catalogDevelop(lost, ending(lost, bought()), false, summary());
   assert.ok(!(lost.catalogQueue && lost.catalogQueue.length));

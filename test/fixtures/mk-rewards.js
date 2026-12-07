@@ -12,7 +12,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const SEEDS = [3, 17, 29, 41, 57, 73, 89, 101];
 const ACTS = [1, 2, 3, 4, 5];
 
-// One case: a fresh descent put on the floor, then each screen's draws in turn. A Dynamite is held on odd seeds, so a
+// One case: a fresh descent put on the floor, then each screen's draws in turn. The Quarrymen’s Dynamite is held on odd seeds, so a
 // master may deal its evolution.
 function play(Run, C, seed, start, act) {
   const run = Run.newRun({ seed: seed * 1000 + act, start });

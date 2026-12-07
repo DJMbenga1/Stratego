@@ -120,7 +120,7 @@
   /* Rule changes a side can carry (from relics, a doctrine or Nerve). All default off. A relic's key is a count since
    * the stacking pass (docs/STACKING.md 3.2): relicEffects writes how many copies a side holds, after the Twin Glass,
    * and a rule reads it through Engine.copies (a master's doctrine authored `true` reads as 1). The keys that stay a
-   * switch at any count (a doctrine's, Nerve's, A Borrowed Face's maskDebt) default to false. */
+   * switch at any count (a doctrine's, Nerve's, the Plaster Mask’s maskDebt) default to false. */
   const MOD_DEFAULTS = {
     hasFlywheel: false,
     redFuse: 0, blackPowder: 0,
@@ -134,15 +134,15 @@
     reserveBattalion: 0, secondLine: 0, emergencyCommission: 0, finalMuster: 0,
     peoplesArmy: 0, officersCommission: 0, blackCompany: 0, fourthRegiment: 0,
     masks: 0,               // disguises free at deployment
-    maskDebt: false,        // more disguises than masks may be worn, each paid for by a piece shown (A Borrowed Face; a flag at any count)
-    tiesWin: 0,             // this side wins tied fights (Flanders Medal; a master's doctrine)
+    maskDebt: false,        // more disguises than masks may be worn, each paid for by a piece shown (The Plaster Mask; a flag at any count)
+    tiesWin: 0,             // this side wins tied fights (the Cannon-Bronze Star; a master's doctrine)
     gildedStandard: 0,      // movers fight higher and concede ties to the other side
     captainTies: false,     // this side's captains win tied fights
     warlordTies: false,     // this side's warlords win tied fights
     mirror: 0,              // an Eye in the Wall cannot see this side's pieces (Hand Mirror)
-    assassinKillsCaptain: 0, // Dynamite
-    wardsMove: 0,           // each mine may step one square at a time, as often as it likes (Chalk in the Pocket)
-    wardsHold: 0,           // mines also stop sappers (Lit Corners)
+    assassinKillsCaptain: 0, // the Quarrymen’s Dynamite
+    wardsMove: 0,           // each mine may step one square at a time, as often as it likes (the Pedlar’s Barrow)
+    wardsHold: 0,           // mines also stop sappers (St. Wren’s Candle Stubs)
     tomeWarded: false,      // the banner kills an attacking assassin
     extraWithdraw: 0,       // seers withdraw this many more times a fight
     sapperWithdraw: false,  // sappers withdraw once a fight, as seers do
@@ -185,31 +185,31 @@
     steel: 0,               // once a fight this side may steel itself: its turn's first losing attack draws back (Nerve; the run pays its sanity)
     shaken: false,          // one random own piece (never the book) starts revealed: nerve under a quarter (Nerve)
     // Roguelike pass 2: the relics of docs/ROGUELIKE.md 5
-    transmission: 0,        // a 2 that falls to a ranked piece compares the hidden pieces beside its killer (Final Transmission)
-    tripwire: 0,            // a trap's kill compares the hidden pieces beside the attacker's square with rank 4 (Tripwire)
+    transmission: 0,        // a 2 that falls to a ranked piece compares the hidden pieces beside its killer (the Last Telegram)
+    tripwire: 0,            // a trap's kill compares the hidden pieces beside the attacker's square with rank 4 (the Gamekeeper’s Tripwire)
     capturedOrders: 0,      // a won attack compares the hidden pieces beside the fallen one (Captured Orders)
     prod: 0,                // instead of moving, a 3 prods a hidden piece beside it (Prodding Rod)
     softShoes: 0,           // the 1s step two squares in a line (Soft Shoes)
-    pincer: 0,              // an attacker with a friend just beyond the defender wins a tie (Pincer)
-    forcedMarch: 0,         // Forward! may move one piece twice (Forced March)
-    conscription: 0,        // every third fall, a fallen 1 or 2 stands up again (Conscription)
-    vengeance: 0,           // a fallen 5, 6 or 7 lets a piece beside it move twice (Vengeance)
+    pincer: 0,              // an attacker with a friend just beyond the defender wins a tie (the Netmender’s Pincers)
+    forcedMarch: 0,         // Forward! may move one piece twice (the Hobnailed Boots)
+    conscription: 0,        // every third fall, a fallen 1 or 2 stands up again (the Draft Wheel)
+    vengeance: 0,           // a fallen 5, 6 or 7 lets a piece beside it move twice (the Fallen Officer’s Sword)
     // Roguelike pass 5: deception
-    falseColors: 0,         // this side's traps wear disguises free of its count, and one may wear the Volume's face (False Colors)
-    counterintel: 0,        // once a fight a revealed piece and an unmoved hidden one within two squares go face down, maybe traded (Counterintelligence)
-    coveredPit: 0,          // once a fight a trap that destroys an attacker may trade places unseen with an unmoved piece beside it (Covered Pit)
-    elasticDefense: 0,      // once a fight the hidden Volume may trade places unseen with an unmoved piece within two squares (Elastic Defense)
-    shellGame: 0,           // a piece revealed without a fight may trade, on its side's next turn, with an unmoved piece within two squares (Shell Game)
+    falseColors: 0,         // this side's traps wear disguises free of its count, and one may wear the Volume's face (the Wreckers’ False Light)
+    counterintel: 0,        // once a fight a revealed piece and an unmoved hidden one within two squares go face down, maybe traded (the Informer’s Letters)
+    coveredPit: 0,          // once a fight a trap that destroys an attacker may trade places unseen with an unmoved piece beside it (the Coal-Hole Cover)
+    elasticDefense: 0,      // once a fight the hidden Volume may trade places unseen with an unmoved piece within two squares (the False-Bottomed Valise)
+    shellGame: 0,           // a piece revealed without a fight may trade, on its side's next turn, with an unmoved piece within two squares (the Thimblerigger’s Cups)
     // Roguelike pass 6: the reveal power-ups and their intelligence
-    survey: 0,              // once a fight, instead of moving, a 3 counts the traps in each of the other side's two rows (Deep Reconnaissance)
-    scoutReport: 0,         // at deployment, one hidden piece on the other side's front row per runner fielded is compared with rank 4 (Scout Report)
-    lastDispatch: 0,        // a runner that falls lets its side reveal a hidden piece within two squares, on its next turn (Last Dispatch; the run pays sanity)
-    turnedEye: 0,           // the Eyes in the Wall may be turned on the other side, each seeing once (Turned Eye; the run pays sanity)
-    eyesTurned: false,      // Turned Eye's switch, set at placement: the Eyes watch the other side this fight
+    survey: 0,              // once a fight, instead of moving, a 3 counts the traps in each of the other side's two rows (the Pilot’s Sounding Lead)
+    scoutReport: 0,         // at deployment, one hidden piece on the other side's front row per runner fielded is compared with rank 4 (the Runner’s Field Notes)
+    lastDispatch: 0,        // a runner that falls lets its side reveal a hidden piece within two squares, on its next turn (the Missing Courier’s Dispatch; the run pays sanity)
+    turnedEye: 0,           // the Eyes in the Wall may be turned on the other side, each seeing once (the Masonry Lens; the run pays sanity)
+    eyesTurned: false,      // the Masonry Lens’ switch, set at placement: the Eyes watch the other side this fight
     // Roguelike pass 6: fortification and engineering
     fortify: 0,             // once a fight, instead of moving, a 3 raises a barricade or clears a square beside it (Engineer's Kit)
     saltCircle: 0,          // the first attack each fight on this side's Volume destroys the attacker, unless a 3 (Salt Circle)
-    walkingWards: 0,        // this side's traps step, and run in a straight line as a runner does, never attacking (Walking Wards)
+    walkingWards: 0,        // this side's traps step, and run in a straight line as a runner does, never attacking (the Gull Row Wards)
     // Planned relics (docs/ROGUELIKE.md 5, passes 7 and 8), declared so that their keys read as counts from the start
     pinningFire: 0, breakthrough: 0, chain: 0, armyWithdraw: 0,
     humanWave: 0, professionalArmy: 0,
@@ -246,7 +246,7 @@
     emptyUniform: 0, twoDeaths: 0, cursedExchange: 0, mirrorBattalion: 0, companyOfOne: 0, reliquaryFlesh: 0,
     // Batch I1: the faction relics of the Grand Army and the Kennel (the rest are the run's).
     breedingCage: 0,
-    // Batch I2: the Dig's faction relics in the fight (the Journal and the Folly are the run's).
+    // Batch I2: the Dig's faction relics in the fight (the Journal and the Monograph are the run's).
     buriedHoard: 0, endlessPick: 0, movingEarth: 0, libraryBeneath: 0,
     // Batch I4: the Order's faction relics.
     saltAltar: 0, blackEstuary: 0, drownedRosary: 0, gospelReturned: 0, fleshOfMany: 0, drownedKingdom: 0,
@@ -256,9 +256,9 @@
     unfinishedCasebook: 0, leatherRestraints: 0, lucidInterval: 0, doctorsThesis: 0, reversalDiagnosis: 0, collectiveDelusion: 0,
     // The evolutions, part E1 (js/catalog-relics.js, docs/RELIC_CATALOG.md, Evolutions).
     bookOfPardons: 0, bookOfCowards: 0, listeningWire: 0, wiremansPurse: 0, peoplesMuster: 0, chosenMuster: 0, wanderingBastion: 0, ironBastion: 0,
-    // Batch I6: the Works' faction relics in the fight (the Gear and the Factory Below are the run's).
+    // Batch I6: the Works' faction relics in the fight (the Gear and the Foundry Plan are the run's).
     salvagersPatent: 0, couplingPin: 0, patentImmortality: 0, perpetualEngine: 0,
-    // The evolutions, part E2 (the Toll of Returning and the two Duels are the run's, js/run.js).
+    // The evolutions, part E2 (the Bell Tower’s Fee Box and the two Duels are the run's, js/run.js).
     marchOfDead: 0, dividedCurrent: 0, centralFurnace: 0, silentGraves: 0, openGraves: 0,
     // Batch I7: the Watch's faction relics.
     invisibleLabyrinth: 0, salvagersHook: 0, watchNeverEnds: 0, guillotine: 0, bellWithoutEnd: 0,
@@ -310,7 +310,7 @@
    * of moves, no ceiling of extra actions, no emergency guard; each source keeps only its own printed limits (twice a
    * fight, once a turn and the like). The horrors' turn keeps every limit below. */
   const uncapped = side => side === 'player';
-  /* The most moves a side may make in one turn: three, as ever, and one more for each copy of Chain of Command past the
+  /* The most moves a side may make in one turn: three, as ever, and one more for each copy of the Signaller’s Flags past the
    * first (a planned relic, docs/STACKING.md 7.8), never more than the side's living pieces, since each link needs an
    * unmoved piece. Yours: no limit. */
   function maxMoves(s, side) {
@@ -336,12 +336,12 @@
     return ((s && s.rows) || 8) * ((s && s.cols) || 8) + foes;
   }
 
-  /* Whether a side's traps may step, by its public rules (Chalk in the Pocket, Walking Wards): every trap of its
+  /* Whether a side's traps may step, by its public rules (the Pedlar’s Barrow, the Gull Row Wards): every trap of its
    * keeps its step all fight. Creeping (an ability, hidden) is a trap's own and once a fight. */
   const trapsWalk = m => !!(m && (m.wardsMove || m.walkingWards));
   /* How many times a piece of a side may have moved and still be a trap, by its public rules (Deduce's
-   * opts.staticSteps; docs/ROGUELIKE.md 7): none for most sides, any number where its traps walk (no caps: Chalk in
-   * the Pocket and Walking Wards have no count of steps). */
+   * opts.staticSteps; docs/ROGUELIKE.md 7): none for most sides, any number where its traps walk (no caps: the Pedlar’s
+   * Barrow and the Gull Row Wards have no count of steps). */
   const staticSteps = m => (trapsWalk(m) ? Infinity : 0);
 
   /* The weight of each kind when both sides pass: each side is scored on the share of its fielded movers' strength still standing. Hidden: no screen
@@ -406,7 +406,7 @@
       uses: { player: {}, enemy: {} },    // uses[side][ruleId]: what each rule has left this fight (filled by startBattle)
       extra: { player: null, enemy: null }, // an extra move in this turn (Forward! and its kind): { armed | primed, lock, src, ... }
       movedThisTurn: { player: [], enemy: [] }, // the pieces that have moved in the turn being played
-      memo: { player: {}, enemy: {} },    // memo[side][ruleId]: what a rule keeps between events (fx.memo; public, e.g. Vengeance's avengers)
+      memo: { player: {}, enemy: {} },    // memo[side][ruleId]: what a rule keeps between events (fx.memo; public, e.g. The Fallen Officer’s Sword’s avengers)
       moves: { player: 0, enemy: 0 },     // turns each side has finished (the masters' twists count the horrors')
       strength: { player: 0, enemy: 0 },  // fielded movers' strength, counted at the fight's start (and as pieces enter)
       deployChoices: { player: [], enemy: [] },
@@ -589,7 +589,7 @@
     return mouthStands(s, r, c) && !(s.burrow || []).some(([br, bc]) => br === r && bc === c);
   }
   /* The Dig's burrows: s.burrow lists the mouths in the order they were cut, and each two make one network (the first
-   * and second, then the third and fourth: a second network is the Library Beneath the Library's, the revised catalog's
+   * and second, then the third and fourth: a second network is the Undercroft Catalogue’s, the revised catalog's
    * batch I2). A network stands while both its mouths still stand; one never joins another, and no square is two
    * mouths (mouthOpen). */
   function burrowPairs(s) {
@@ -781,7 +781,7 @@
   }
   function byId(s, id) { return s.pieces.find(p => p.id === id) || null; }
   const hasQuirk = (p, q) => !!(p.quirks && p.quirks.indexOf(q) >= 0);
-  /* Whether a piece may go face down again (Shade, Lit Corners x3, the Catalogue's and Planchette's third copy, the
+  /* Whether a piece may go face down again (Shade, St. Wren’s Candle Stubs x3, the Catalogue's and Planchette's third copy, the
    * trades): not one Marked three times, which nothing hides (docs/STACKING.md 7.5). A curse is never doubled, so its
    * copies are read as they stand. */
   const hideable = p => !(p && p.quirks && p.quirks.length >= 3 && quirkCount(p, 'marked') >= 3);
@@ -919,7 +919,7 @@
   const scopeOf = s => (SCOPE && SCOPE.s === s ? SCOPE : null);
 
   function entryOf(rule, side, e) {
-    // An action that fires for a rule of its own (the Trade action, for Counterintelligence and its kind) names it.
+    // An action that fires for a rule of its own (the Trade action, for the Informer’s Letters and its kind) names it.
     const r = e.rule && RULES[e.rule] ? RULES[e.rule] : rule;
     return { rule: r.id, side, ids: (e.ids || []).slice(), data: Object.assign({}, e.data), seen: e.seen || r.seen };
   }
@@ -938,7 +938,7 @@
       if (!hook) continue;
       for (const piece of holders(s, rule, side)) {
         // A rule with `each: 'piece'` fires once for each piece an event is about (ctx.piece), not once an event:
-        // Shell Game readies every piece a burst reveals at once (the Vigil's wake shows two).
+        // The Thimblerigger’s Cups readies every piece a burst reveals at once (the Vigil's wake shows two).
         const key = id + '|' + event + '|' + side + '|' + (piece ? piece.id : '') + (rule.each === 'piece' && ctx.piece ? '#' + ctx.piece.id : '');
         if (sc.keys.has(key)) continue;
         const g = { rule, side, effects: [], entries: [] };
@@ -966,13 +966,13 @@
     const q = (...a) => { g.effects.push(a); };
     return {
       // The pieces the rules that tested this hook before this one have queued to reveal (their effects apply only
-      // after every rule has run): a rule that pays with a piece shown (A Borrowed Face) does not pick one already
+      // after every rule has run): a rule that pays with a piece shown (The Plaster Mask) does not pick one already
       // going to be shown (Marked, the Leaf).
       pending: () => (groups || []).concat([g]).reduce((ids, x) => ids.concat(x.effects.filter(e => e[0] === 'reveal').map(e => e[1])), []),
       // why: the rule's id (the default), or { rule?, cmp } for a comparison the cards can word ("rank 4 or higher").
       learn: (obs, id, types, why) => q('learn', obs, id, types, why && typeof why === 'object' ? Object.assign({ rule: g.rule.id }, why) : why || g.rule.id),
       zone: (obs, ids, type, n, why) => q('zone', obs, ids, type, n, why || g.rule.id),
-      // Forget the observer's zones this rule (why) wrote before (Deep Reconnaissance replaces its older counts).
+      // Forget the observer's zones this rule (why) wrote before (the Pilot’s Sounding Lead replaces its older counts).
       unzone: (obs, why) => q('unzone', obs, why || g.rule.id),
       reveal(id, cause = 'rule') {
         const p = byId(s, id);
@@ -1023,7 +1023,7 @@
       // Two pieces of a side become one for the fight (the Hymn): b leaves the board as fallen, a becomes `to` with
       // both pieces' abilities. Both should be revealed first (the act shows them).
       fuse: (aId, bId, to) => q('fuse', aId, bId, to),
-      // A piece's abilities for the rest of the fight (the Chosen Muster, the Flesh of Many): `add` (an ability or a
+      // A piece's abilities for the rest of the fight (the Picked Slips, the Many-Named Anatomy Chart): `add` (an ability or a
       // list) joins them, one copy of each in `drop` leaves. Never its unit's, so the roster keeps its own and nothing
       // outlasts the fight; its side's memo.lent (private) keeps what is lent, for the piece's card.
       lend: (id, add, drop) => q('lend', id, [].concat(add || []), drop || []),
@@ -1096,9 +1096,9 @@
       else if (k === 'unzone') { if (s.zones && s.zones[a]) s.zones[a] = s.zones[a].filter(z => z.why !== b); }
       else if (k === 'trade') trade(s, g.side, a, b, c, (d && d.why) || g.rule.id, d);
       else if (k === 'enter') {
-        // The Door That Closes (js/catalog-relics.js): no fresh piece enters for its holder in battle (a reserve, a
+        // The Barracks Door (js/catalog-relics.js): no fresh piece enters for its holder in battle (a reserve, a
         // reinforcement, a new piece); a fallen piece raised by its id still rises, and opts.past lets a rule's own
-        // piece through (the Mirror Battalion's copy, made as the fight starts).
+        // piece through (the Officers’ Pier Glass’ copy, made as the fight starts).
         if (typeof b !== 'string' && s.phase === 'battle' && s.mods[a] && s.mods[a].doorThatCloses && !(c && c.past)) continue;
         if (c.reserveSource) {
           const at = backSquareNear(s, a, 0, c.column);
@@ -1324,14 +1324,14 @@
       s.zones[obs] = zs.filter(z => z.ids.length > 0 && !(z.atLeast && z.n <= 0));
     }
   }
-  /* An unseen trade (the Burglars' sleight, Counterintelligence, and later Covered Pit, Elastic Defense and Shell
-   * Game; docs/ROGUELIKE.md 3.6). a and b swap identities at fixed squares (ids stay on their squares) and both are
+  /* An unseen trade (the Burglars' sleight, the Informer’s Letters, and later the Coal-Hole Cover, the False-Bottomed Valise and the Thimblerigger’s
+   * Cups; docs/ROGUELIKE.md 3.6). a and b swap identities at fixed squares (ids stay on their squares) and both are
    * face down. Disguises stay on their squares, as the other side saw them, so nothing in its view changes. The other
    * side keeps exactly what is still true, over the public set `eligible` (the pieces that could have traded, as it
    * sees them):
    *   1. each eligible piece's exclusions become the intersection of the exclusions of all of them (a revealed
    *      piece counts as "every type but its own"): each now holds the old type of some eligible piece; with
-   *      opts.known, the kinds the rule's own public partner rule says none of them is (Counterintelligence: never a
+   *      opts.known, the kinds the rule's own public partner rule says none of them is (the Informer’s Letters: never a
    *      trap or the Volume, where the pair is public);
    *   2. for each type that was revealed among them, a zone over the hidden ones: at least that many are of it (a
    *      partner that was hidden may be of the same kind);
@@ -1341,8 +1341,8 @@
    * Wiping only a's and b's facts would tell which two traded.
    * opts.swap === false: a feint. Nothing is traded, but both go face down and the other side's notes are
    * rewritten exactly as for a trade, so it cannot tell the two apart.
-   * The partner rules (3.6): a trap or the Volume is never traded unless opts.trap or opts.volume (Covered Pit's
-   * trap, Elastic Defense's Volume) says so. Returns false (nothing done) for a trade the rules refuse. */
+   * The partner rules (3.6): a trap or the Volume is never traded unless opts.trap or opts.volume (the Coal-Hole Cover’s
+   * trap, the False-Bottomed Valise’s Volume) says so. Returns false (nothing done) for a trade the rules refuse. */
   const IDENTITY_FIELDS = ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'seatThefts', 'marshalOrders', 'combatMark', 'everRevealed'];
 
   function trade(s, side, aId, bId, eligible, why, opts) {
@@ -1355,13 +1355,13 @@
       if (p.type === 'banner' && !opts.volume) return false;
       if (!hideable(p) || bound(s, p)) return false;
     }
-    // At most one Volume relocation a fight, from every source together (docs/ROGUELIKE.md 2): only Elastic Defense
+    // At most one Volume relocation a fight, from every source together (docs/ROGUELIKE.md 2): only the False-Bottomed Valise
     // passes opts.volume, once a fight, and this count (hidden: a feint does not move it) holds the line for any later
     // source. A feint relocates nothing and is never refused for it.
     const movesBook = opts.swap !== false && (a.type === 'banner' || b.type === 'banner');
     if (movesBook) {
       if (!s.volumeMoves) s.volumeMoves = { player: 0, enemy: 0 };
-      // One relocation a fight, or one for each copy of Elastic Defense (docs/STACKING.md 8.1).
+      // One relocation a fight, or one for each copy of the False-Bottomed Valise (docs/STACKING.md 8.1).
       if ((s.volumeMoves[side] || 0) >= Math.max(1, copies(s.mods && s.mods[side], 'elasticDefense'))) return false;
       s.volumeMoves[side] = (s.volumeMoves[side] || 0) + 1;
     }
@@ -1426,7 +1426,7 @@
   /* A piece stands up on the back rows of its side: a fallen piece rising (spec: its id) or a new one (spec:
    * { type, unit, quirks, id }). Face down, on an empty square of the back row if there is one. rng: the dice to
    * place it with (nextRand by default, as the Order's raise and the Restorer's mend always used). opts.at: that
-   * square exactly (it must be empty; Conscription names it). opts.revealed: face up; a fallen piece whose face
+   * square exactly (it must be empty; the Draft Wheel names it). opts.revealed: face up; a fallen piece whose face
    * both sides saw as it fell keeps it without a new sighting (nothing is learned). */
   function enterPiece(s, side, spec, opts) {
     opts = opts || {};
@@ -1457,7 +1457,7 @@
       if (s.strength) s.strength[side] += STRENGTH[p.type] || 0;
     }
     Object.assign(p, { alive: true, revealed: false, seen: null, mask: null, moved: false, movedFar: false, far: 0, steps: 0, lastFrom: null, r: sq.r, c: sq.c, killedBy: null, killerId: null });
-    // A trap that stands up again walks as its side's traps do (Chalk in the Pocket, Walking Wards).
+    // A trap that stands up again walks as its side's traps do (the Pedlar’s Barrow, the Gull Row Wards).
     if (p.type === 'mine' && trapsWalk(s.mods && s.mods[side])) p.moveOnce = 1;
     forget(s, [p.id]);
     // A fallen piece that stands up again is a fresh body: a rule that keeps marks by piece (Weary Feet's rest, Skin
@@ -1539,8 +1539,8 @@
     if (gm && !(extra && extra.gid) && GRANT_HOOKS.ceilingHit(s, side)) return 'the turn holds no more extra actions';
     if (!gm && extra?.ifEmpty && s.extra[side]) return 'another extra move is already armed';
     if (extra && extra.primed) return null;   // Forward!: the guard runs when the first move has been made
-    // Three moves a turn, or more with Chain of Command's copies (maxMoves). An extra that counts itself down
-    // (extra.counted: a Vengeance chain of two or more, docs/STACKING.md 7.8) is bounded by its own count instead.
+    // Three moves a turn, or more with the Signaller’s Flags’ copies (maxMoves). An extra that counts itself down
+    // (extra.counted: the Fallen Officer’s Sword chain of two or more, docs/STACKING.md 7.8) is bounded by its own count instead.
     if (!(extra && extra.counted) && (s.movedThisTurn[side] || []).length >= maxMoves(s, side)) return 'three moves a turn at most';
     if (gm && !uncapped(side) && (s.movedThisTurn[side] || []).length >= EMERGENCY_MOVES) return 'the turn ran away';
     const was = s.extra[side];
@@ -1602,7 +1602,7 @@
       // An action taken (the action economy's second pass: the Asylum's Clinical Insight and Compulsion read it).
       if (s.phase === 'battle') fire(s, 'acted', { side, action: id, target, entries: outs }, 0);
       if (!endChecks(s, ev, side)) resolveArmyLoss(s, ev);
-      // Stay (Breakthrough) clears the step and, when no chain follows, passes the turn.
+      // Stay (the Storming Ladder) clears the step and, when no chain follows, passes the turn.
       // Combat rules (the queue, coord): an extra move refused (Stay, Broken Spring, Decline) hands on to the next queued
       // extra move, and under coordinated turns to the baseline's actions left; End turn (endsTurn) ends it at once.
       if (s.passTurn) {
@@ -1702,10 +1702,10 @@
     if (COMBAT_HOOKS.coordContinues && combatOn(s, side, 'coord') && COMBAT_HOOKS.coordContinues(s, side)) { ev.free = true; ev.coordNext = true; return true; }
     return false;
   }
-  /* A choice made at placement (an action of kind 'deploy': Scout Report's picks, Turned Eye's switch), checked
+  /* A choice made at placement (an action of kind 'deploy': The Runner’s Field Notes’ picks, the Masonry Lens’ switch), checked
    * against what the side's own view offers, as useAction does. Nothing is fired: the choices wait in
    * s.deployChoices (or the side's mods) for the deploy event as the fight starts. Returns true when it was made. */
-  /* Actions a side's relics shut for the fight (the Contract of Silence: every look; the Door That Closes: every call
+  /* Actions a side's relics shut for the fight (the Inkless Contract: every look; the Barracks Door: every call
    * for a fresh piece): each bar is (v, side, id) -> true to refuse. Read by canAction and deployAction, so a refused
    * action is never offered, by the interface or by the horrors. */
   const ACTION_BARS = [];
@@ -1820,12 +1820,12 @@
 
   /* Disguises: a masked piece looks to the opponent like it has been seen as `type`. */
   /* The disguises a side's count is charged for: a Two-faced piece's face is free, whether it drew it or was given
-   * it by hand. masksOwed: how many of them A Borrowed Face (maskDebt) will make the side pay for as the fight
+   * it by hand. masksOwed: how many of them the Plaster Mask (maskDebt) will make the side pay for as the fight
    * starts, one piece shown for each (js/rules.js, maskDebt; the deploy hint reads the same number). */
-  // False Colors: a trap's disguise is free of the count, and is not counted by it.
+  // The Wreckers’ False Light: a trap's disguise is free of the count, and is not counted by it.
   const freeFace = (s, p) => abilityHeld(s, p, 'twofaced') || abilityHeld(s, p, 'colonelsFace') || (p.type === 'mine' && (abilityHeld(s, p, 'decoy') || !!(s.mods[p.owner] || {}).falseColors));
   function masksUsed(s, side) { return s.pieces.filter(p => p.owner === side && p.mask && !freeFace(s, p)).length; }
-  /* The side's free disguises: its count (A Borrowed Face, A Second Face, a doctrine), and one more for each copy of
+  /* The side's free disguises: its count (The Plaster Mask, the Spare Plaster Mask, a doctrine), and one more for each copy of
    * Two-faced past the first on its living pieces (docs/STACKING.md 8.3). Private: worked out from the pieces, never
    * written into the mods, which both views copy. */
   function freeMasks(s, side) {
@@ -1840,8 +1840,8 @@
     const m = s.mods[side] || {};
     return m.maskDebt ? Math.max(0, masksUsed(s, side) - freeMasks(s, side)) : 0;
   }
-  /* How many pieces of a side may show as `type` before the count gives a face away: its army's count; under False
-   * Colors x n, while the real Volume is hidden, up to n faces of the Volume (docs/STACKING.md 8.1). */
+  /* How many pieces of a side may show as `type` before the count gives a face away: its army's count; under the Wreckers’
+   * False Light x n, while the real Volume is hidden, up to n faces of the Volume (docs/STACKING.md 8.1). */
   function faceLimit(s, side, type) {
     const n = (s.armies[side][type] || 0);
     if (type !== 'banner') return n;
@@ -1854,16 +1854,16 @@
     if (s.phase !== 'deploy' || !p) return false;
     if (type === null) return true;
     // Never the book's face: a false Volume would send the other side after the wrong square for the whole fight.
-    // The one exception is False Colors: a trap of its holder may wear it, and the other side knows that any face it
+    // The one exception is the Wreckers’ False Light: a trap of its holder may wear it, and the other side knows that any face it
     // sees may hide a trap (Deduce's opts.shownMay); the count below still allows one false Volume at most.
     if ((type === 'banner' && !(p.type === 'mine' && s.mods[p.owner].falseColors)) || type === p.type || !(s.armies[p.owner][type] > 0)) return false;
     // A rule that will show the piece as the fight begins (Old Habits' remembered squares) puts no face on it.
     if (unmaskable(s, p)) return false;
     // No more faces of a rank than the army holds: two false Veterans in an army of one would give each other away.
     if (maskRoom(s, p, type) <= 0) return false;
-    // A Borrowed Face (maskDebt): any number of disguises; those past the free ones are paid for when the fight
+    // The Plaster Mask (maskDebt): any number of disguises; those past the free ones are paid for when the fight
     // starts (js/rules.js, maskDebt).
-    // A Two-faced piece's face is free of the count, whichever face it wears, and so is a trap's under False Colors.
+    // A Two-faced piece's face is free of the count, whichever face it wears, and so is a trap's under the Wreckers’ False Light.
     return p.mask || freeFace(s, p) ? true : masksUsed(s, p.owner) < freeMasks(s, p.owner) || !!s.mods[p.owner].maskDebt;
   }
   function unmaskable(s, p) {
@@ -1970,7 +1970,7 @@
     const out = [];
     // A branded kind (the Brand) has no draw-back of its own: not its rank's, not an ability's.
     if (branded(s.mods && s.mods[p.owner], p.type)) return out;
-    // The Order of No Retreat (docs/RELIC_CATALOG.md batch E): its side never draws back.
+    // The Nailed General Order (docs/RELIC_CATALOG.md batch E): its side never draws back.
     if (s.mods && s.mods[p.owner] && s.mods[p.owner].orderOfNoRetreat) return out;
     for (const id of RULE_ORDER) {
       const r = RULES[id];
@@ -2229,7 +2229,7 @@
   /* Legal moves for one piece. Needs only own types and board positions,
    * so it also works on a view where opponent types are hidden. Under an ordeal's gate (the Frost) only the moves the
    * gates allow, unless they give way. */
-  /* Pinning Fire (docs/ROGUELIKE.md 24, docs/STACKING.md 7): a mover with the other side's pieces on two opposite
+  /* The Gatling Crank (docs/ROGUELIKE.md 24, docs/STACKING.md 7): a mover with the other side's pieces on two opposite
    * sides is pinned. Orthogonal pairs at one copy; diagonal pairs from the second. A side of two movers or fewer
    * is spared, one mover at two copies, nobody from three. At four copies a pinned piece may not attack its
    * pinners. Positions and owners only, so a view and the state agree. */
@@ -2345,7 +2345,7 @@
     const ex = s.extra && s.extra[p.owner];
     const locked = ex && ex.armed && s.turn === p.owner;
     if (locked && (!lockAllows(s, p.owner, ex.lock, p.id) || (ex.noHidden && !p.revealed))) return out;
-    // Breakthrough steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
+    // The Storming Ladder steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
     // A Strike (the action economy, js/grants.js) must attack.
     if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.knownTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly)) {
       return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => {
@@ -2489,7 +2489,7 @@
     if (branded(m, type)) return 1;
     if (INFO[type] && INFO[type].far) return 99;
     let n = m.pack && m.pack.indexOf(type) >= 0 ? 2 : 1;
-    // Chalk in the Pocket: a trap steps up to as many squares in a line as the side holds copies (one at one copy).
+    // The Pedlar’s Barrow: a trap steps up to as many squares in a line as the side holds copies (one at one copy).
     if (type === 'mine' && m.wardsMove) n = Math.max(n, Math.min(rowsMax, copies(m, 'wardsMove')));
     for (const r of MOVE_RULES) if (m[r.mod || r.id] && r.moves.types.indexOf(type) >= 0) n = Math.max(n, spanOf(r, m));
     return n;
@@ -2501,7 +2501,7 @@
   function farTypes(mods) {
     const out = {};
     for (const r of MOVE_RULES) if (mods && mods[r.mod || r.id]) for (const t of r.moves.types) if (!branded(mods, t)) out[t] = Math.max(out[t] || 0, spanOf(r, mods));
-    // Chalk in the Pocket x2 and up: a trap's step of up to that many squares reads as a trap's, not only a runner's.
+    // The Pedlar’s Barrow x2 and up: a trap's step of up to that many squares reads as a trap's, not only a runner's.
     const chalk = Math.min(rowsMax, copies(mods, 'wardsMove'));
     if (chalk >= 2) out.mine = Math.max(out.mine || 0, chalk);
     // A branded runner (the Brand) steps one square: -1 tells Deduce a long move is not its.
@@ -2510,8 +2510,8 @@
   }
 
   /* Extra moves the other side can still spend on this piece, this turn and the next (docs/ROGUELIKE.md 3.5): an
-   * armed or primed extra, Forward! uses left, and the kill-then-move rules (Breakthrough, Chain of Command).
-   * Vengeance's waiting avenger counts too. Capped by the moves still allowed this turn plus a full next turn. */
+   * armed or primed extra, Forward! uses left, and the kill-then-move rules (the Storming Ladder, the Signaller’s Flags).
+   * The Fallen Officer’s Sword’s waiting avenger counts too. Capped by the moves still allowed this turn plus a full next turn. */
   function reachOf(view, q) {
     if (!q || !view) return 0;
     const foe = opponent(q.owner);
@@ -2529,9 +2529,9 @@
     const room = Math.max(0, maxMoves(view, foe) - moved) + maxMoves(view, foe);
     return Math.min(n, room);
   }
-  /* Who on a side may move twice on its next turn, from public rules (the AI's two-step threat). Forced March with
-   * a Forward! left: any piece. Vengeance: the avengers. An armed extra locked to one piece: that piece. Chain of
-   * Command is a different piece after a kill, counted by reachOf, not as one piece stepping twice. */
+  /* Who on a side may move twice on its next turn, from public rules (the AI's two-step threat). The Hobnailed Boots with
+   * a Forward! left: any piece. The Fallen Officer’s Sword: the avengers. An armed extra locked to one piece: that piece. The Signaller’s
+   * Flags move a different piece after a kill, counted by reachOf, not as one piece stepping twice. */
   function doubleMovers(view, side) {
     const m = (view && view.mods && view.mods[side]) || {};
     const uses = (view && view.uses && view.uses[side]) || {};
@@ -2606,7 +2606,7 @@
   const PRESENT = typeof WeakSet === 'function' ? new WeakSet() : null;
   function present(s) { if (PRESENT && s && typeof s === 'object') PRESENT.add(s); return s; }
   /* The ranks a clash was fought at, by side ('a' the attacker, 'd' the defender): { base, rank, steps: [{ by, n }] }, a
-   * step for each rule that bent the rank (an ordeal's rank rule, the Gilded Standard, Underdogs, a backstab, support,
+   * step for each rule that bent the rank (an ordeal's rank rule, the Old Post’s Standard, Underdogs, a backstab, support,
    * each named rank bonus). Whatever the named steps do not add up to is one 'combatGrowth' step, so the steps always
    * reach the rank that was fought at. Null for a piece that never moves, and for a fight decided by its true name. */
   function foughtRanks(s, p, q, F, trace) {
@@ -2637,8 +2637,8 @@
     return out;
   }
   /* A side's claim on a tied fight (docs/STACKING.md 7.1): the strongest single claim wins, never their sum. The
-   * claims of its mods (the Flanders Medal and a master's tiesWin, the captains' and warlords' doctrines) are read here
-   * for the type the fight is asked about; the piece's own and positional claims (Steady, Pincer, a formation,
+   * claims of its mods (the Cannon-Bronze Star and a master's tiesWin, the captains' and warlords' doctrines) are read here
+   * for the type the fight is asked about; the piece's own and positional claims (Steady, the Netmender’s Pincers, a formation,
    * Rallying, the pack) come from fightOpts (pt: { n, by }), or, in opts built by hand, from the quirks' counts (with
    * names: what gave each Steady). The first claim in that order names the win among equal ones, as before. Returns
    * the claim's strength and leaves its name in TIE_BY. */
@@ -2717,26 +2717,26 @@
     const ra = RA + boost + attGrowth, rd = RD + defGrowth, dMover = INFO[def].mover;
     // The clash on the screen (Engine.present): the ranks the two fight at and what raised them (never in the search).
     if (by && TRACE_NEXT) FOUGHT = { RA, RD, under, stab, sup, attGrowth, defGrowth, ra, rd, gildedA: o.attRanks ? 0 : gildedA, gildedD: o.defRanks ? 0 : gildedD, strike: strikeHit };
-    // The catalog's level stage (the Great Leveller, js/catalog-relics.js): two movers' ranks that differ by exactly two
+    // The catalog's level stage (the Wrenhaven Spirit Level, js/catalog-relics.js): two movers' ranks that differ by exactly two
     // make a tie, before the strikes (which still win), Ironclad and the tie claims (which may win it). It runs only for
-    // a fight in which one side holds the Leveller (stage reads the mods).
+    // a fight in which one side holds the Spirit Level (stage reads the mods).
     const preLevel = r;
-    // Read by the later stages (the Pact of Equals takes a levelled tie for an equal one).
+    // Read by the later stages (the Foolscap Pact takes a levelled tie for an equal one).
     let levelled = false;
     if (COMBAT_STAGES.level) stage('level');
     levelled = preLevel !== r && r === 'both';
-    // The level of a strike by a lower rank that won (7.3): a 1's (the exception, Dynamite) is 1, a Giant-killer's S.
+    // The level of a strike by a lower rank that won (7.3): a 1's (the exception, the Quarrymen’s Dynamite) is 1, a Giant-killer's S.
     let strike = 1;
     if (def === 'banner' && att === 'assassin' && dm.tomeWarded) set('defender', 'tomeWarded');
     if (def === 'mine') {
-      // Clearing a trap (7.2): the 3's own level, which Lit Corners takes away; Forgery-sense's copies, which a second
-      // Lit Corners takes away as well.
+      // Clearing a trap (7.2): the 3's own level, which St. Wren’s Candle Stubs takes away; Forgery-sense's copies, which a second
+      // St. Wren’s Candle Stubs takes away as well.
       const lit = dm.wardsHold ? copies(dm, 'wardsHold') : 0;
       if (att === 'sapper' && lit) set('defender', 'wardsHold');
       if (aN.sense > 0 && lit < 2) set('attacker', 'sense');   // Forgery-sense: knows a Counterfeit, as an Antiquarian does
     }
-    // Dynamite: a 1 striking first destroys the 6, and with more copies each rank below it down to the 2s.
-    // Dynamite names its kinds (docs/ORDEALS.md D-rank: kind-named rules stay with the kind), so it reads printed ranks.
+    // The Quarrymen’s Dynamite: a 1 striking first destroys the 6, and with more copies each rank below it down to the 2s.
+    // The Quarrymen’s Dynamite names its kinds (docs/ORDEALS.md D-rank: kind-named rules stay with the kind), so it reads printed ranks.
     if (att === 'assassin' && !aBr && am.assassinKillsCaptain && def !== 'warlord' && dMover && INFO[def].rank >= Math.max(2, 7 - copies(am, 'assassinKillsCaptain'))) { set('attacker', 'assassinKillsCaptain'); strikeWon = true; }
     if (strikeHit && isEngine(dm, def, dq)) set('defender', 'engineFive');   // a machine has no eye to put out
     // Giant-killer: strikes the 7 down as a 1 does, and with more copies each rank below it (8 - S and up).
@@ -2773,7 +2773,7 @@
       else if (dT > aT) set('defender', dBy);
     }
     stage('tie');
-    // The catalog's law stage (js/catalog-relics.js): the Second Law, then the Pact of Equals, after the tie claims and
+    // The catalog's law stage (js/catalog-relics.js): the Underlined Primer, then the Foolscap Pact, after the tie claims and
     // before the revenges.
     stage('law');
     // Revenge (7.3): the martyr and a piece with a Grudge take their killer with them when their level (Grudge's copies;
@@ -2805,7 +2805,7 @@
     return r;
   }
   /* The kind of a clash (docs/RELIC_CATALOG.md section 3), from what decided it: 'capture', 'trap', 'revenge' (a martyr,
-   * a Grudge or a Hollow took its killer), 'strike' (a 1, Dynamite or a Giant-killer), 'levelled' (the Great Leveller
+   * a Grudge or a Hollow took its killer), 'strike' (a 1, the Quarrymen’s Dynamite or a Giant-killer), 'levelled' (the Wrenhaven Spirit Level
    * made it a tie), 'tie' (equal ranks, both fell: a genuine tie), 'tieWon' (equal ranks, a claim decided it), 'close'
    * (Close Quarters' "both", no tie), 'iron' (Ironclad changed it: a converted tie or a held strike), 'rank' (the ranks decided it) or 'other' (the First Stitch, a ward). */
   function clashKind(r, att, def, by, k) {
@@ -2813,10 +2813,10 @@
     if (def === 'mine') return 'trap';
     if (by.some(x => x === 'martyr' || x === 'grudge' || x === 'hollow')) return 'revenge';
     if (r === 'held' || by.indexOf('firstStitch') >= 0 || by.indexOf('lastAmongMen') >= 0) return 'other';
-    // Equal ranks the Gilded Standard decided (it overrules a strike at equal ranks, and clears what came before).
+    // Equal ranks the Old Post’s Standard decided (it overrules a strike at equal ranks, and clears what came before).
     if (k.equalRanks && by.indexOf('gildedStandard') >= 0) return r === 'both' ? 'tie' : 'tieWon';
     if (k.strikeWon || by.indexOf('exception') >= 0 || by.indexOf('slayer') >= 0 || by.indexOf('assassinKillsCaptain') >= 0) return 'strike';
-    // The Second Law (docs/RELIC_CATALOG.md batch E): its equal-rank win is a won tie; its "both" is no tie at all.
+    // The Underlined Primer (docs/RELIC_CATALOG.md batch E): its equal-rank win is a won tie; its "both" is no tie at all.
     if (by.indexOf('secondLaw') >= 0) return r === 'both' ? 'law' : 'tieWon';
     if (k.levelled) return 'levelled';
     // A tie Ironclad or Close Quarters made is a converted tie, not a genuine one (the ranks were not equal).
@@ -2847,7 +2847,7 @@
     const out = brandT ? [] : (p.quirks || []).slice();
     const counts = brandT ? NO_COUNTS : countsOf(s, p);
     // The piece's own and positional claims on a tie (docs/STACKING.md 7.1): the strongest single one, named by the
-    // first source that gives it (its own Steady, then Pincer, a formation, Rallying, the pack).
+    // first source that gives it (its own Steady, then the Netmender’s Pincers, a formation, Rallying, the pack).
     let tie = null;
     const claim = (n, nm) => { if (n > 0 && (!tie || n > tie.n)) tie = { n, by: nm }; };
     // Hold the line (the Grand Army's order of the day): a piece that has not moved wins ties when attacked.
@@ -2859,7 +2859,7 @@
     const foeId = foe ? (typeof foe === 'string' ? foe : foe.id) : null;
     const packed = attacking !== false && m.pack && m.pack.indexOf(type) >= 0;
     const fp = hyp.foeAt ? { r: hyp.foeAt[0], c: hyp.foeAt[1] } : foe && typeof foe === 'object' ? foe : foeId ? byId(s, foeId) : null;
-    // Positional rules (Pincer): from public positions only, so the odds on any view agree with the engine.
+    // Positional rules (the Netmender’s Pincers): from public positions only, so the odds on any view agree with the engine.
     if (POS_RULES.length && m) {
       const ctx = { piece: p, type, at: [r, c], foe: foeId, foeAt: fp ? [fp.r, fp.c] : null, attacking: attacking !== false, gone: hyp.gone || null };
       for (const ru of POS_RULES) {
@@ -2955,7 +2955,7 @@
         + add('battleRhythm', counts.battleRhythm && !mods.xf_battleRhythm ? counts.battleRhythm * (mark?.streak || 0) : 0)
         + add('brotherhood', counts.brotherhood && !mods.xf_brotherhood ? counts.brotherhood * (mark?.friends || 0) : 0);
       // The catalog's rank marks and growths (js/catalog-relics.js, docs/RELIC_CATALOG.md section 3): the Martyr's Finger and
-      // the Gospel of Rebirth for the rest of the fight, the Borrowed Uniform for the next engagement, and the rest. A mark is
+      // the Tide-Line Gospel for the rest of the fight, the Borrowed Uniform for the next engagement, and the rest. A mark is
       // never set, and a growth never held, without a catalog relic.
       if (mark) for (let i = 0; i < MARK_RULES.length; i++) {
         const mk = MARK_RULES[i].mark, v = mark[mk.key];
@@ -3007,7 +3007,7 @@
           }
         }
         if (type === 'assassin') n += add('assassinOrder', mark?.assassinOrder || 0);
-        // Blood on the Bayonet: the bonus is each soldier's own (ledger.bayonets, by id), so another soldier's attack never
+        // The Uncleaned Bayonet: the bonus is each soldier's own (ledger.bayonets, by id), so another soldier's attack never
         // takes it away (docs/ACTION_ECONOMY.md section 5); ledger.bayonet is the one-slot ledger of older saves.
         const bay = (ledger.bayonets && ledger.bayonets[p.id]) || (ledger.bayonet?.id === p.id ? ledger.bayonet.turn : null);
         if (mods.bloodOnBayonet && bay === s.turnCount && s.turn === p.owner) n += add('bloodOnBayonet', copies(mods, 'bloodOnBayonet'));
@@ -3166,7 +3166,7 @@
   /* A piece both sides know as a mover, by public facts alone, so a clash never turns on a hidden kind and reads the
    * same on the state and on every view (the Combat rules' support): shown as a mover (truly face up: not a face, not
    * shown from the start, not known only to the side that sold it), or hidden and moved where its side's traps cannot
-   * walk (Walking Wards, Chalk in the Pocket) and its movement is in view (not the unreadable Asylum). A trap that
+   * walk (the Gull Row Wards, the Pedlar’s Barrow) and its movement is in view (not the unreadable Asylum). A trap that
    * walks by an ability of its own (Creeping) counts once it has moved, as Deduce reads it; a Drop Grate is shown as
    * it moves. */
   function knownMover(s, q) {
@@ -3412,7 +3412,7 @@
       if (dist > 1) p.movedFar = true;
       p.steps = (p.steps || 0) + 1;
       p.far = Math.max(p.far || 0, dist);
-      // Chalk in the Pocket: a trap steps as often as it likes (no count); Creeping spends one of its steps.
+      // The Pedlar’s Barrow: a trap steps as often as it likes (no count); Creeping spends one of its steps.
       if (p.type === 'mine' && !trapsWalk(s.mods[me])) p.moveOnce = Math.max(0, (p.moveOnce || 0) - 1);
       // A disguise can't survive doing something its false rank can't do.
       const maskPack = pk && p.mask && pk.indexOf(p.mask) >= 0;
@@ -3440,7 +3440,7 @@
           const kk = fall(s, p, null, { cause: 'tide', attacked: false });
           fire(s, 'killed', Object.assign({ side: me, result: 'tide', from, to }, kk));
         } else {
-          // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
+          // The Storming Ladder: a piece that steps stays face up (Shade's hiding of the kill does not keep).
           if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
           if (legal.layTrap) {
             const id = enterPiece(s, me, { type: 'mine', quirks: ['bellSnare'] }, { at: from, revealed: true });
@@ -3502,8 +3502,8 @@
           }
           if (result === 'withdrew') { ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true; }
         }
-        // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
-        // steamHeld: the steam the attacker held as it struck, spent before the clash (the Perpetual Engine gives some back).
+        // The faces the two wore as they met (both came off in the fight): The Wreckers’ False Light names a dressed trap's.
+        // steamHeld: the steam the attacker held as it struck, spent before the clash (the Model Engine Under Glass gives some back).
         fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab, clash: clash || null, steamHeld });
         const fallen = [];
         // A draw-back, or a piece the First Stitch held up ('held'): both stay where they stood, and nothing is spent.
@@ -3539,10 +3539,10 @@
       const primed = s.extra[me] && s.extra[me].primed ? s.extra[me] : null;
       if (primed) {
         s.extra[me] = null;
-        // A primed move that may follow with the same piece after a step that was not an attack (Forced March:
+        // A primed move that may follow with the same piece after a step that was not an attack (the Hobnailed Boots:
         // primed.freeAfterStep) lifts its lock; otherwise it is 'different'.
         const lock = (primed.freeAfterStep && !ev.attack) || primed.anyone ? null : primed.lock || 'different';
-        // The flagged Forced March (js/revisions.js): the same soldier marches on, no attack, only after a move that
+        // The flagged Hobnailed Boots (js/revisions.js): the same soldier marches on, no attack, only after a move that
         // was not an attack.
         if (primed.same) { if (!ev.attack && p.alive && !endChecks(s, ev, me)) armExtra(s, me, { lock: { only: p.id }, noAttack: true, src: primed.src, type: primed.type, optional: true, standDown: true }); }
         // A banked grant drawn before the turn's first move (js/revisions.js drawBanked) is armed after it, as it was kept.
@@ -4008,13 +4008,13 @@
 
   /* The Eye in the Wall: a piece of the other side standing next to an open Eye is seen for what it is.
    * The Eyes belong to the horrors, so they watch the player's pieces. Returns the ids newly seen. A side that holds
-   * Turned Eye and has switched it on (eyesTurner) has the Eyes for the fight: they watch its opponent instead, each
+   * the Masonry Lens and has switched it on (eyesTurner) has the Eyes for the fight: they watch its opponent instead, each
    * once (the turnedEye rule, js/rules.js), and this look sees nothing. */
   function eyesTurner(s) {
     for (const side of ['player', 'enemy']) { const m = s.mods && s.mods[side]; if (m && turnsEyes(m) && m.eyesTurned) return side; }
     return null;
   }
-  /* Whether a side may turn the Eyes (its switch at placement): Turned Eye, or the Hand Mirror held twice or more
+  /* Whether a side may turn the Eyes (its switch at placement): The Masonry Lens, or the Hand Mirror held twice or more
    * (docs/STACKING.md 7.7). */
   function turnsEyes(m) { return copies(m, 'turnedEye') > 0 || copies(m, 'mirror') >= 2; }
   /* The Eyes still open (s or a view): every Eye, or with the Eyes turned, those that have not yet seen (the
@@ -4034,8 +4034,8 @@
     else for (const e of m.closed || []) out[e[0] + ',' + e[1]] = 1;
     return out;
   }
-  /* How many hidden pieces each turned Eye shows before it closes (docs/STACKING.md 7.7): one for each copy of Turned
-   * Eye, and one for each copy of the Hand Mirror past the first. Public: both are relic counts. */
+  /* How many hidden pieces each turned Eye shows before it closes (docs/STACKING.md 7.7): one for each copy of the Masonry
+   * Lens, and one for each copy of the Hand Mirror past the first. Public: both are relic counts. */
   function eyeSights(s, side) {
     const m = s && s.mods && s.mods[side];
     return clampMany(copies(m, 'turnedEye') + Math.max(0, copies(m, 'mirror') - 1));
@@ -4212,7 +4212,7 @@
       // The extra-move state (Forward! and its kind) and who has moved this turn: both sides watched it.
       extra: { player: extraFor('player'), enemy: extraFor('enemy') },
       movedThisTurn: { player: movedFor('player'), enemy: movedFor('enemy') },
-      // What the rules keep between events (Vengeance's avengers) and how many turns each side has played: public.
+      // What the rules keep between events (the Fallen Officer’s Sword’s avengers) and how many turns each side has played: public.
       // The action economy (js/grants.js): the other side's pending grants that only their holder sees (Fleet's run
       // again, the owner-only follow-ups) are left out of its list, and its count of grants this turn with them.
       memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) { for (const key of PRIVATE_MEMO) delete m[key]; if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.filter(x => !(x.src === 'fleet' || x.ownerOnly)); } return [sd, blindTo(sd) ? blindMemo(m) : m]; })),

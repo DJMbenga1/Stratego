@@ -1040,7 +1040,7 @@ body .spr.f2.blinker { display: none; }
 /* ---------- Wrenhaven floors: the Eye in the Wall, floor introductions ---------- */
 .wall-eye { position: absolute; inset: 8%; display: grid; place-items: center; z-index: 2; pointer-events: none; }
 .wall-eye .spr { width: 100%; height: 100%; }
-/* Turned Eye (roguelike pass 6): an Eye turned on the horrors looks the other way. */
+/* The Masonry Lens (roguelike pass 6): an Eye turned on the horrors looks the other way. */
 .wall-eye.turned .spr { transform: scaleX(-1); }
 /* The stare (docs/SANITY.md 6.1): a staring Eye's lid is open, its violet iris on you. */
 /* The rout's ticks (docs/SANITY.md 14) and the Order's due on a fallen chip. */

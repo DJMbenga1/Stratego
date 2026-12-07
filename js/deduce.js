@@ -30,10 +30,10 @@
    * members already taken out by the engine, with n lowered for each that was of the type).
    * opts.farTypes: optional { type: span } (Engine.farTypes of that side's mods: Soft Shoes): a piece whose
    * longest move (far) is within a type's span may be that type as well as a runner.
-   * opts.staticSteps: optional number (Engine.staticSteps of that side's mods: Chalk in the Pocket, Walking Wards): a
+   * opts.staticSteps: optional number (Engine.staticSteps of that side's mods: The Pedlar’s Barrow, the Gull Row Wards): a
    * piece that has moved that many times or fewer (p.steps, public) may still be a trap, since that side's traps
    * walk; any other moved piece is not. Infinity where the walking has no count. Read only from public mods.
-   * opts.shownMay: optional [types] (False Colors: ['mine']): a face known from the start (seen 'start') may hide one
+   * opts.shownMay: optional [types] (the Wreckers’ False Light: ['mine']): a face known from the start (seen 'start') may hide one
    * of these as well as being what it shows, so it counts as a hidden piece that is its face or one of them. Read
    * only from the other side's public mods (ofView), never from a piece.
    * Returns { pieces: {id: {cands, probs}}, remaining, hiddenCount, consistent, relaxed, dropped }. */
@@ -70,7 +70,7 @@
     // (-1: a kind that would fly but may not, a branded runner: docs/ORDEALS.md 3.6.)
     const farOk = (p, t) => (INFO[t].far && !(farTypes[t] < 0)) || (farTypes[t] > 0 && (p.far || 0) <= farTypes[t]);
     // A face known from the start (seen 'start') is dropped in the fourth try: the piece counts as hidden. Under
-    // False Colors (shownMay) it is doubted before that: a hidden piece that is its face or one of shownMay.
+    // the Wreckers’ False Light (shownMay) it is doubted before that: a hidden piece that is its face or one of shownMay.
     const doubt = p => use.start && shownMay.length > 0 && p.alive && p.revealed && p.type && p.seen === 'start';
     const shown = p => p.revealed && p.type && !doubt(p) && (use.start || p.seen !== 'start' || !p.alive);
     const remaining = {};
@@ -195,11 +195,11 @@
     return deduce(pieces, view.armies[opp], view.facts,
       Object.assign({ zones: view.zones, farTypes: Engine.farTypes(view.mods[opp]), shownMay: shownMayOf(view.mods[opp]), staticSteps: Engine.staticSteps(view.mods[opp]), ruled: view.ruled || null }, opts || {}));
   }
-  /* What a face known from the start may hide, by the other side's public rules (False Colors: a trap). */
+  /* What a face known from the start may hide, by the other side's public rules (the Wreckers’ False Light: a trap). */
   function shownMayOf(mods) { return mods && mods.falseColors ? ['mine'] : []; }
 
-  /* Probability distribution over an opponent piece's type. A face known from the start that the marks doubt (False
-   * Colors) reads from the marks; any other face is what it shows. */
+  /* Probability distribution over an opponent piece's type. A face known from the start that the marks doubt (the Wreckers’
+   * False Light) reads from the marks; any other face is what it shows. */
   function distOf(belief, piece) {
     const b = belief.pieces[piece.id];
     if (piece.revealed && piece.type && !(b && b.doubted)) return { [piece.type]: 1 };

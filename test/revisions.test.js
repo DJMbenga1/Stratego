@@ -48,7 +48,7 @@ test('every revision is a flag of its own, names a relic that exists, and says w
   assert.deepEqual(Run.flagsOfRun(run).filter(k => !Engine.XFLAGS[k].standard).sort(), ['grants', 'spearhead']);
 });
 
-test('Forced March: Forward! keeps its lock under the flag; March primes the same soldier, after a move that is not an attack', () => {
+test('The Hobnailed Boots: Forward! keeps its lock under the flag; March primes the same soldier, after a move that is not an attack', () => {
   const pos = () => [['major', 5, 0], ['captain', 5, 5]];
   // Without the flag the action is not held.
   let s = hand(pos(), [['colonel', 0, 2]], { forward: 2, forcedMarch: 1 });
@@ -68,7 +68,7 @@ test('Forced March: Forward! keeps its lock under the flag; March primes the sam
   assert.equal(Engine.canAction(s, 'player', 'forcedMarch'), false, 'two marches spent');
 });
 
-test('Chain of Command: a Strike under the flag (any soldier that has not moved, a revealed horror only)', () => {
+test('The Signaller’s Flags: a Strike under the flag (any soldier that has not moved, a revealed horror only)', () => {
   const pos = () => [['colonel', 3, 2], ['major', 3, 3, { revealed: false, seen: null }]];
   const foes = () => [['sapper', 2, 2], ['runner', 2, 3]];
   let s = hand(pos(), foes(), { chain: 1 });
@@ -95,7 +95,7 @@ test('The Black Powder: a rank without the flag, a second assassin strikes with 
   assert.ok(armed(s).attackOnly);
 });
 
-test('Blood on the Bayonet: the bonus is each soldier\'s own; with the flag the winner strikes again', () => {
+test('The Uncleaned Bayonet: the bonus is each soldier\'s own; with the flag the winner strikes again', () => {
   // The ledger fix: a second soldier's lost attack no longer takes the first soldier's bonus.
   const s0 = hand([['colonel', 3, 2], ['assassin', 3, 3]], [['sapper', 2, 2], ['captain', 2, 3]], { bloodOnBayonet: 1, xf_grants: 1, chain: 0 });
   go(s0, 'p0', 2, 2);
@@ -111,7 +111,7 @@ test('Blood on the Bayonet: the bonus is each soldier\'s own; with the flag the 
   assert.ok(!armed(s) || armed(s).src !== 'bayonet', 'once a turn a copy');
 });
 
-test('The General\'s Whistle: every third win, a soldier that has not moved may act (any expedition)', () => {
+test('General Ashby’s Whistle: every third win, a soldier that has not moved may act (any expedition)', () => {
   const s = hand([['warlord', 3, 2], ['major', 5, 5]], [['sapper', 2, 2], ['runner', 0, 0]], { generalsWhistle: 1, xf_generalsWhistle: 1 });
   s.memo.player.catalogBattle = { attacks: 2 };
   go(s, 'p0', 2, 2);
@@ -119,7 +119,7 @@ test('The General\'s Whistle: every third win, a soldier that has not moved may 
   assert.deepEqual(armed(s).lock, { not: ['p0'] });
 });
 
-test('The Opening: an Advance under the flag, its attack armed after its move', () => {
+test('The Pathfinder’s Tape: an Advance under the flag, its attack armed after its move', () => {
   const s = hand([['sapper', 3, 2], ['major', 2, 3]], [['mine', 2, 2], ['runner', 0, 3]], { theOpening: 1, xf_theOpening: 1 });
   go(s, 'p0', 2, 2);
   assert.equal(armed(s).src, 'theOpening');
@@ -131,7 +131,7 @@ test('The Opening: an Advance under the flag, its attack armed after its move', 
   assert.ok(ev.attack);
 });
 
-test('The Red Catalogue: every third horror identified, by any means, is an entry spent for an action at once', () => {
+test('The Curator’s Red Catalogue: every third horror identified, by any means, is an entry spent for an action at once', () => {
   const s = hand([['colonel', 5, 0], ['major', 5, 5]], [['sapper', 0, 0], ['runner', 0, 2, { revealed: false, seen: null }], ['seer', 0, 4, { revealed: false, seen: null }]],
     { redCatalogue: 1, xf_redCatalogue: 1 });
   // One seen, two narrowed to one kind by what the side knows.
@@ -152,31 +152,31 @@ test('The Red Catalogue: every third horror identified, by any means, is an entr
   assert.equal(armed(s).lock, null);
 });
 
-test('The Killing Field, the Spearhead, the Officer\'s Guard, the Fourth Regiment: actions instead of ranks under their flags', () => {
-  // Killing Field: the horror at (2,2) with friends at (2,3) and (1,2) beside it, attacked from (3,2).
+test('The Beaters’ Rattle, the Column Drill-Book, the Orderly’s Armband, the Fourth’s Tankards: actions instead of ranks under their flags', () => {
+  // The Beaters’ Rattle: the horror at (2,2) with friends at (2,3) and (1,2) beside it, attacked from (3,2).
   let s = hand([['colonel', 3, 2], ['major', 2, 3], ['sapper', 1, 2]], [['runner', 2, 2], ['seer', 1, 3]], { killingField: 1, xf_killingField: 1 });
   go(s, 'p0', 2, 2);
   assert.equal(armed(s).src, 'killingField');
   assert.deepEqual(armed(s).lock.among.sort(), ['p1', 'p2']);
-  // Spearhead: the friend behind follows.
+  // The Column Drill-Book: the friend behind follows.
   s = hand([['colonel', 3, 2], ['major', 4, 2]], [['runner', 2, 2]], { spearhead: 1, xf_spearhead: 1 });
   go(s, 'p0', 2, 2);
   assert.equal(armed(s).src, 'spearhead');
   assert.deepEqual(armed(s).lock, { only: 'p1' });
   assert.ok(armed(s).noAttack);
-  // Officer's Guard: a 2 steps away from a revealed captain, and steps once more.
+  // The Orderly’s Armband: a 2 steps away from a revealed captain, and steps once more.
   s = hand([['runner', 4, 2], ['captain', 5, 2]], [['major', 0, 5]], { officersGuard: 1, xf_officersGuard: 1 });
   go(s, 'p0', 4, 3);
   assert.equal(armed(s).src, 'officersGuard');
   assert.ok(armed(s).oneStep);
-  // Fourth Regiment: a 4's win calls another 4 within two squares.
+  // The Fourth’s Tankards: a 4's win calls another 4 within two squares.
   s = hand([['major', 3, 2], ['major', 3, 3]], [['sapper', 2, 2]], { fourthRegiment: 1, xf_fourthRegiment: 1 });
   go(s, 'p0', 2, 2);
   assert.equal(armed(s).src, 'fourthRegiment');
   assert.deepEqual(armed(s).lock, { among: ['p1'] });
 });
 
-test('The Last Will banks a Strike; Draw (J) takes it on the owner\'s turn; the horrors never see the bank', () => {
+test('The Half-Signed Will banks a Strike; Draw (J) takes it on the owner\'s turn; the horrors never see the bank', () => {
   const s = hand([['runner', 3, 2], ['colonel', 4, 2]], [['captain', 2, 2], ['sapper', 2, 3]], { lastWill: 1, xf_lastWill: 1 });
   go(s, 'p0', 2, 2);   // the runner falls to the captain
   const bank = s.memo.player.bank;
@@ -208,7 +208,7 @@ test('The Broken Spring keeps the roll-on under its flag, once a roll', () => {
   assert.equal(Engine.canAction(s, 'player', 'brokenSpring'), false);
 });
 
-test('The Perfect Reading: every horror identified, the first move is followed by another soldier\'s', () => {
+test('A Leaf of Obadiah’s Grammar: every horror identified, the first move is followed by another soldier\'s', () => {
   const s = hand([['colonel', 5, 0], ['major', 5, 5]], [['sapper', 0, 0], ['runner', 0, 2, { revealed: false, seen: null }]], { perfectReading: 1, xf_perfectReading: 1 });
   s.facts.player.e1 = Engine.TYPES.filter(t => t !== 'runner');
   go(s, 'p0', 4, 0);
@@ -217,7 +217,7 @@ test('The Perfect Reading: every horror identified, the first move is followed b
   assert.ok(armed(s).noAttack);
 });
 
-test('The Grand Hunt pays for a decisive win and the Perfect Expedition forgives one grave, only under their flags', () => {
+test('The Cape Hunt’s Game Book pays for a decisive win and the Unmarked Casualty Return forgives one grave, only under their flags', () => {
   assert.equal(Engine.grandHuntPays(false, 'movers'), true);
   assert.equal(Engine.grandHuntPays(false, 'banner'), false);
   assert.equal(Engine.grandHuntPays(true, 'movers'), false);
@@ -230,7 +230,7 @@ test('The Grand Hunt pays for a decisive win and the Perfect Expedition forgives
   assert.equal(Engine.perfectExpeditionPays(true, 2), 0);
 });
 
-test('without any flag the revised relics give their old ranks (Spearhead, Killing Field) and arm nothing new', () => {
+test('without any flag the revised relics give their old ranks (the Column Drill-Book, the Beaters’ Rattle) and arm nothing new', () => {
   const s = hand([['colonel', 3, 2], ['major', 4, 2]], [['runner', 2, 2]], { spearhead: 1 });
   go(s, 'p0', 2, 2);
   assert.ok(!armed(s));

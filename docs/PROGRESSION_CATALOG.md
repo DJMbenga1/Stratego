@@ -10,25 +10,25 @@ The first two wins draw the recruit from tactical utility roles. Elites and mast
 
 | Brief | Content |
 | --- | --- |
-| 24.1 Composition | People’s Army, Officer’s Commission, Engineers’ Union, Black Company, Iron Foundry, Fourth Regiment |
-| 24.2 Sacrifice | Last Will, Martyr’s Testament, Funeral Bell |
-| 24.3 Intelligence | Hunting Ledger, Familiar Face, Red Catalogue, Anatomical Studies, Investigator’s Reward, Perfect Reading |
-| 24.4 Momentum | Blood on the Bayonet, Rolling Advance, The Opening, Ruthless Pursuit, General’s Whistle, Never Relent |
-| 24.5 Formations | Spearhead, Shield Wall, Killing Field, Officer’s Guard |
-| 24.6 Evolutions | Red Fuse and Black Powder, both available through a rare master reward when Dynamite is held |
+| 24.1 Composition | The Ropewalk Petition, Colonel Whitlock’s Commission, the Engineers’ Union Token, the Costumier’s Trunk, the Key-Shaped Casting Die, the Fourth’s Tankards |
+| 24.2 Sacrifice | The Half-Signed Will, the Rally Drum, Funeral Bell |
+| 24.3 Intelligence | The Ratcatcher’s Hunting Ledger, the Water Street Plates, the Curator’s Red Catalogue, Anatomical Studies, Investigator’s Reward, a Leaf of Obadiah’s Grammar |
+| 24.4 Momentum | The Uncleaned Bayonet, the Post’s Standing Orders, the Pathfinder’s Tape, the Hue-and-Cry Rattle, General Ashby’s Whistle, the Skirmisher’s Greatcoat |
+| 24.5 Formations | The Column Drill-Book, a Capstone of the Sea-Wall, the Beaters’ Rattle, the Orderly’s Armband |
+| 24.6 Evolutions | Red Fuse and Black Powder, both available through a rare master reward when the Quarrymen’s Dynamite is held |
 | 24.7 Specialists | Executioner, Undertaker, False Colonel, Field Marshal, Hollow Man, Locksmith, Living Mine, Standard Bearer |
 | 24.8 Combat rank | Blooded, Last Stand, Patient Hunter, Battle Rhythm, Brotherhood |
-| 24.9 Contracts | Officer’s Wager, Perfect Expedition, Executioner’s Contract, Salvager’s Pact, Nameless Army, Grand Hunt |
-| 24.10 Economy | Letters of Credit, Mercenary’s Charter, Benefactor, Gilded Blade, Quartermaster, Black Market |
+| 24.9 Contracts | The Mess Wager Book, the Unmarked Casualty Return, the County Hangman’s Contract, the Harbor-Master’s Grant, the Book of Aliases, the Cape Hunt’s Game Book |
+| 24.10 Economy | Letters of Credit, the Shipping Office Articles, the Subscribers’ Book, the Gilt-Collared Sword-Cane, the Quartermaster’s Requisitions, the Key to Tallow Court |
 | 24.11 Faction upgrades | Condenser, Transmission, Flywheel and Boiler Attachment as Works fittings, alongside the existing expedition tracks |
 
-The Field Hospital guarantees a compatible survival ability on its featured recruit. Officers’ Quarters feature officer roles. Reserve Battalion, Second Line, Emergency Commission and Final Muster use the existing reinforcement machinery. Choose a first reserve on the Arrange bench. If the first reserve fails an entry rule, the next eligible mover enters. Waiting Kennel and Human Wave pieces keep their existing reinforcement paths. Reserve choices and undisclosed unit abilities stay private.
+The Field Hospital guarantees a compatible survival ability on its featured recruit. Officers’ Quarters feature officer roles. The Post’s Reserve Roll, the Supernumeraries’ List, the Field Brevet and the Volunteers’ Roll use the existing reinforcement machinery. Choose a first reserve on the Arrange bench. If the first reserve fails an entry rule, the next eligible mover enters. Waiting Kennel and the Lowell Mill Bell pieces keep their existing reinforcement paths. Reserve choices and undisclosed unit abilities stay private.
 
-Fourth Regiment and Officer’s Guard require support revealed in combat. Familiar Face uses the printed rank of a revealed defender. Perfect Reading counts confirmed movers against the public army total. Disguises and hidden traps cannot satisfy that count. False Colonel can wear a rank 7 face when the deployed army supports the disguise under existing rules. These interpretations give the engine, deduction and the opponent’s view a common source of information.
+The Fourth’s Tankards and the Orderly’s Armband require support revealed in combat. The Water Street Plates uses the printed rank of a revealed defender. A Leaf of Obadiah’s Grammar counts confirmed movers against the public army total. Disguises and hidden traps cannot satisfy that count. False Colonel can wear a rank 7 face when the deployed army supports the disguise under existing rules. These interpretations give the engine, deduction and the opponent’s view a common source of information.
 
-Ruthless Pursuit banks a step for a mover adjacent to the enemy’s retreat square. Funeral Bell offers an extra step when a revival happens during the holder’s turn. Optional extra movements use standard legality checks and the existing extra-move limits. Dynamite remains in the inventory after it evolves. Both branches scale with Dynamite, and the branch choice occupies the one relic slot on that screen.
+The Hue-and-Cry Rattle banks a step for a mover adjacent to the enemy’s retreat square. Funeral Bell offers an extra step when a revival happens during the holder’s turn. Optional extra movements use standard legality checks and the existing extra-move limits. The Quarrymen’s Dynamite remains in the inventory after it evolves. Both branches scale with the Quarrymen’s Dynamite, and the branch choice occupies the one relic slot on that screen.
 
-Black Market is a Burglars relic because it uses their fence. It tracks sold relics. The Benefactor tracks actual trader payments. Shop-earned drafts are presented after the next eligible victory. The Quartermaster discount applies to the next purchased recruit. Earned drafts and their offers persist through saves.
+The Key to Tallow Court is a Burglars relic because it uses their fence. It tracks sold relics. The Subscribers’ Book tracks actual trader payments. Shop-earned drafts are presented after the next eligible victory. The Quartermaster’s Requisitions’ discount applies to the next purchased recruit. Earned drafts and their offers persist through saves.
 
 ## Battlefield integration
 
@@ -66,4 +66,4 @@ The full test command recorded 838 passes and 18 browser skips. Five failures fo
 
 The 7×7 descent harness ran seeds 1–3 at Terrors 0–II across all eight expeditions. In 24 descents, the smart bot won 94 of 118 battles and attempted zero illegal actions. No run cleared the descent. The bot chose 81 recruits, nine relics and four upgrades from the 94 mixed reward screens. This is one bot policy with fixed fielding, so the skew measures that policy’s choices.
 
-The Mercenary’s Charter now draws three distinct specialist identities. Contract choices remain stored across reloads, and the Clerk’s Carbon and the Charter can both settle after a single master card before the next floor opens. A mobile Chromium regression also verifies that both Dynamite branches share one visibly rare relic card and that taking a branch advances the master reward once.
+The Shipping Office Articles now draws three distinct specialist identities. Contract choices remain stored across reloads, and the Clerk’s Carbon and the Articles can both settle after a single master card before the next floor opens. A mobile Chromium regression also verifies that both Quarrymen’s Dynamite branches share one visibly rare relic card and that taking a branch advances the master reward once.

@@ -201,20 +201,20 @@ test('searching probes with cheap pieces and sends its officers only at what it 
   assert.ok(Math.abs(kl) < 1e-9, `no bait against the Lantern: ${kl.toFixed(3)}`);
 });
 
-test('14: answers: with Shell Game a shown weaker piece is struck that turn; with False Colors an officer leaves a start face to a moth that could probe it', () => {
+test('14: answers: with the Thimblerigger’s Cups a shown weaker piece is struck that turn; with the Wreckers’ False Light an officer leaves a start face to a moth that could probe it', () => {
   const make = mods => K.position(
     [{ type: 'major', r: 2, c: 2, shown: true, moved: true }, { type: 'runner', r: 4, c: 0, moved: true }, { type: 'banner', r: 5, c: 5 }, { type: 'mine', r: 5, c: 4 }, { type: 'sapper', r: 4, c: 3, moved: true }],
     [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 5 }, { type: 'mine', r: 0, c: 4 }, { type: 'runner', r: 0, c: 0 }, { type: 'colonel', r: 1, c: 4 }],
     { turn: 8, mods: { player: mods } });
   const plain = make({}), shell = make({ shellGame: 1 });
   const strike = s => scoreOf(scoresOf(s, 2), s, [1, 2], [2, 2]);
-  assert.ok(Math.abs(strike(shell) - strike(plain) - AI.ANSWERS.shellGame.strike) < 1e-9, 'the strike is worth +1 more against Shell Game');
+  assert.ok(Math.abs(strike(shell) - strike(plain) - AI.ANSWERS.shellGame.strike) < 1e-9, 'the strike is worth +1 more against the Thimblerigger’s Cups');
   // Skill 1 has no planner.
   assert.ok(Math.abs(scoreOf(scoresOf(shell, 1), shell, [1, 2], [2, 2]) - scoreOf(scoresOf(plain, 1), plain, [1, 2], [2, 2])) < 1e-9);
   let n = 0;
   for (let k = 0; k < 100; k++) if (AI.chooseMove(Engine.viewFor(shell, 'enemy'), { rng: Engine.makeRng(k + 1), profile: P(2) }).attack === at(shell, 2, 2).id) n++;
   assert.ok(n >= 90, `struck that turn in ${n} of 100`);
-  // False Colors: a face from the start (shown as the fight starts) may be a trap; the 6 leaves it to the moth nearby.
+  // The Wreckers’ False Light: a face from the start (shown as the fight starts) may be a trap; the 6 leaves it to the moth nearby.
   const fc = K.position(
     [{ type: 'major', r: 2, c: 2 }, { type: 'runner', r: 4, c: 0, moved: true }, { type: 'banner', r: 5, c: 5 }, { type: 'mine', r: 5, c: 4 }, { type: 'sapper', r: 4, c: 3, moved: true }],
     [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 5 }, { type: 'mine', r: 0, c: 4 }, { type: 'runner', r: 1, c: 0 }, { type: 'colonel', r: 1, c: 4 }],
@@ -223,7 +223,7 @@ test('14: answers: with Shell Game a shown weaker piece is struck that turn; wit
   face.revealed = true; face.seen = 'start';
   const v = Engine.viewFor(fc, 'enemy');
   const doubted = AI.beliefs(v).pieces[face.id] && AI.beliefs(v).pieces[face.id].doubted;
-  assert.ok(doubted, 'the marks doubt a face shown at the start under False Colors');
+  assert.ok(doubted, 'the marks doubt a face shown at the start under the Wreckers’ False Light');
   const fcScore = scoreOf(scoresOf(fc, 2), fc, [1, 2], [2, 2]);
   fc.mods.player.falseColors = 0;
   const fcPlain = (() => { const w = AI.scoreMoves(Engine.viewFor(fc, 'enemy'), { profile: P(2), noise: false }); return w; })();
@@ -249,11 +249,11 @@ test('the planner reads only the other side\'s public rules, with their copies: 
   const one = AI.answersOf(Engine.viewFor(s, 'enemy'), 'player');
   s.mods.player.shellGame = 2;
   const two = AI.answersOf(Engine.viewFor(s, 'enemy'), 'player');
-  assert.ok(Math.abs(one.voi - 0.6) < 1e-9 && Math.abs(two.voi - 0.36) < 1e-9, 'Shell Game held twice: what a fight teaches ×0.6²');
+  assert.ok(Math.abs(one.voi - 0.6) < 1e-9 && Math.abs(two.voi - 0.36) < 1e-9, 'The Thimblerigger’s Cups held twice: what a fight teaches ×0.6²');
   s.mods.player = Object.assign({}, Engine.MOD_DEFAULTS, { conscription: 3 });
   const con = AI.answersOf(Engine.viewFor(s, 'enemy'), 'player');
-  assert.ok(con.low < AI.ANSWERS.conscription.kill && con.low > 0, 'Conscription held three times answers harder');
-  // Counted rules are answered only while a use is left (Steel, the Shaft, Overhaul, Counterintelligence, Elastic Defense).
+  assert.ok(con.low < AI.ANSWERS.conscription.kill && con.low > 0, 'The Draft Wheel held three times answers harder');
+  // Counted rules are answered only while a use is left (Steel, the Shaft, Overhaul, the Informer’s Letters, the False-Bottomed Valise).
   const run = K.fightRun(21, { floor: 3 });
   K.begin(run);
   const g = run.fight.game;
@@ -312,7 +312,7 @@ test('a fight with a temperament: the phase lines are said once each, the plan n
     assert.ok(C.TEMPERS[pl.temper]);
     for (const id of [pl.bait].filter(x => x != null)) assert.equal(g.pieces.find(p => p.id === id).owner, 'enemy');
     assert.equal(Engine.viewFor(g, 'player').aiPlan, undefined);
-    assert.ok((pl.answered || []).includes('shellGame'), 'Shell Game answered');
+    assert.ok((pl.answered || []).includes('shellGame'), 'The Thimblerigger’s Cups answered');
     const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
     const sp = saved.fight.game.aiPlan;
     assert.equal(sp.temper, pl.temper); assert.deepEqual(sp.answered, pl.answered); assert.equal(sp.lane, pl.lane); assert.equal(sp.bait, pl.bait);

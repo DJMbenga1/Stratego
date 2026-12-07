@@ -1,7 +1,7 @@
 'use strict';
-/* The revised relic catalog, batch H1 (docs/RELIC_CATALOG.md): the expedition's charges (Blood Tithe, the Lantern of
- * Inquiry), a rite paid back (the Gibbering Idol), two more places (the Forbidden Muster), abilities lent for one fight
- * (the Assembly of Misfits, the Parliament of Fools, the Door That Closes) and the Contract of Silence. A charge given
+/* The revised relic catalog, batch H1 (docs/RELIC_CATALOG.md): the expedition's charges (the Garrison Collection Plate, the Coroner’s
+ * Lantern), a rite paid back (the Gibbering Idol), two more places (the Two Extra Mess Tins), abilities lent for one fight
+ * (the Misfits’ Tintype, the Speaker’s Gavel, the Barracks Door) and the Inkless Contract. A charge given
  * back restores a use the fight gave and the side spent, never more; an ability lent never reaches the roster. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -51,7 +51,7 @@ test('batch H1: every relic has its flag, icon, stack line and mod defaults, and
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
 });
 
-test('Blood Tithe: every third of yours to fall gives back a spent use; none spent, it waits for the next one spent', () => {
+test('The Garrison Collection Plate: every third of yours to fall gives back a spent use; none spent, it waits for the next one spent', () => {
   const s = hand(losers(), captains(), { player: { bloodTithe: 1, steel: 1 } });
   assert.equal(s.uses.player.steel, 1);
   s.uses.player.steel = 0;   // Steel spent
@@ -79,7 +79,7 @@ test('Blood Tithe: every third of yours to fall gives back a spent use; none spe
   assert.ok(!('titheOwed' in Engine.viewFor(u, 'enemy').memo.player));
 });
 
-test('The Lantern of Inquiry: the first rank 7 you identify in a fight gives back a spent use, once a copy', () => {
+test('The Coroner’s Lantern: the first rank 7 you identify in a fight gives back a spent use, once a copy', () => {
   const s = hand([['captain', 4, 2], ['banner', 5, 5]], [['warlord', 3, 2, hidden], ['warlord', 1, 2, hidden], ['banner', 0, 0]], { player: { lanternInquiry: 1, steel: 1 } });
   s.uses.player.steel = 0;
   // Learned by a fight: the 6 attacks and loses, and the 7 is shown.
@@ -128,7 +128,7 @@ test('The Gibbering Idol: the first rite under a quarter of your sanity is paid 
   assert.ok(full.sanity < s0, 'paid (less Lucid’s discount)');
 });
 
-test('The Forbidden Muster: two more places a copy; each fielded past the line costs 4 sanity, and the horrors are not weakened', () => {
+test('The Two Extra Mess Tins: two more places a copy; each fielded past the line costs 4 sanity, and the horrors are not weakened', () => {
   const plain = descent([]), held = descent(['forbidden_muster']);
   assert.equal(Run.fieldCap(held), Run.fieldCap(plain) + 2);
   held.relics.push('forbidden_muster');
@@ -141,7 +141,7 @@ test('The Forbidden Muster: two more places a copy; each fielded past the line c
   const s0 = run.sanity;
   const res = Run.beginFight(run);
   const e = res.fired.find(x => x.rule === 'forbiddenMuster');
-  assert.ok(e, 'the Muster fires');
+  assert.ok(e, 'the Mess Tins fire');
   assert.equal(e.data.n, 2);
   assert.equal(e.data.toll, 8);
   assert.ok(run.sanity <= s0 - 8);
@@ -151,7 +151,7 @@ test('The Forbidden Muster: two more places a copy; each fielded past the line c
   assert.ok(!Run.beginFight(lean).fired.some(x => x.rule === 'forbiddenMuster'));
 });
 
-test('The Assembly of Misfits: no two movers share a rank, and each takes an ability for this fight only', () => {
+test('The Misfits’ Tintype: no two movers share a rank, and each takes an ability for this fight only', () => {
   const run = descent(['assembly_misfits'], 11);
   const g = fightOf(run, l => {
     const seen = new Set(), out = [];
@@ -178,7 +178,7 @@ test('The Assembly of Misfits: no two movers share a rank, and each takes an abi
   if (new Set(ranks).size < ranks.length) assert.ok(!Run.beginFight(two).fired.some(x => x.rule === 'assemblyMisfits'));
 });
 
-test('The Parliament of Fools: the motion cycles as you arrange; every three 1s and 2s, each it fits takes a copy', () => {
+test('The Speaker’s Gavel: the motion cycles as you arrange; every three 1s and 2s, each it fits takes a copy', () => {
   const run = descent(['parliament_fools'], 13);
   while (run.army.filter(u => INFO[u.type].rank <= 2 && INFO[u.type].mover).length < 6) Run.addUnit(run, 'runner');
   const lows = run.army.filter(u => INFO[u.type].mover && INFO[u.type].rank <= 2).slice(0, 6).map(u => u.uid);
@@ -198,7 +198,7 @@ test('The Parliament of Fools: the motion cycles as you arrange; every three 1s 
   for (const id of e.ids) assert.equal(Engine.byId(g, id).quirks.filter(q => q === m.offers[1]).length - run.army.find(u => u.uid === Engine.byId(g, id).unit).quirks.filter(q => q === m.offers[1]).length, 2);
 });
 
-test('The Door That Closes: each mover takes an ability; nothing fresh enters, and the fallen still rise', () => {
+test('The Barracks Door: each mover takes an ability; nothing fresh enters, and the fallen still rise', () => {
   const s = hand([['runner', 4, 0], ['major', 4, 2], ['banner', 5, 5]], [['captain', 3, 0], ['banner', 0, 0]], { player: { doorThatCloses: 1, kennel: [{ type: 'runner' }], raise: 1 } });
   const ev = mine(s, 'p0', 3, 0);
   assert.equal(ev.attack.result, 'defender');
@@ -222,7 +222,7 @@ test('The Door That Closes: each mover takes an ability; nothing fresh enters, a
   assert.ok(e && e.ids.length === g.pieces.filter(p => p.owner === 'player' && INFO[p.type].mover).length);
 });
 
-test('The Contract of Silence: the horrors read nothing from your movement; every look is shut, a kept one too', () => {
+test('The Inkless Contract: the horrors read nothing from your movement; every look is shut, a kept one too', () => {
   const s = hand([['runner', 4, 0, hidden], ['sapper', 4, 3, hidden], ['banner', 5, 5]], [['captain', 1, 3, hidden], ['banner', 0, 0]],
     { player: { contractOfSilence: 1, unreadable: true, jemmy: 1, prod: 1, xf_thirteenthHour: 1 } });
   mine(s, 'p0', 3, 0);
@@ -233,7 +233,7 @@ test('The Contract of Silence: the horrors read nothing from your movement; ever
   // A kept look is not drawn; a kept step still is.
   s.memo.player.bank = [{ src: 'thirteenthHour', type: 'recon', by: 'p1' }];
   assert.ok(!Engine.canAction(s, 'player', 'drawBanked'));
-  // Without the Contract, the same look is open.
+  // Without the Inkless Contract, the same look is open.
   const t = hand([['runner', 4, 0, hidden], ['sapper', 2, 3, hidden], ['banner', 5, 5]], [['captain', 1, 3, hidden], ['banner', 0, 0]], { player: { prod: 1 } });
   assert.ok(Engine.canAction(t, 'player', 'prod'));
   for (const id of Engine.CONTRACT_LOOKS) assert.ok(Engine.ACTIONS[id], id + ' is an action');
@@ -301,7 +301,7 @@ test('The Empty Uniform: with the back row full, it waits until a square is free
   assert.ok(Engine.byId(s, 'p0').alive, 'back once a square is free');
 });
 
-test('The Two Deaths: each soldier comes back after its first death, shown; the second death is a death', () => {
+test('The Twice-Signed Certificate: each soldier comes back after its first death, shown; the second death is a death', () => {
   const s = hand([['major', 4, 2, unitOf()], ['runner', 5, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { twoDeaths: 1 } });
   const ev = mine(s, 'p0', 3, 2);
   assert.ok(fired(ev, 'twoDeaths').length === 1);
@@ -318,7 +318,7 @@ test('The Two Deaths: each soldier comes back after its first death, shown; the 
   assert.ok(!Engine.byId(t, 'p0').alive);
 });
 
-test('The Cursed Exchange: a reserve soldier of equal or higher rank, given up for good, raises a fallen one; the roster loses it', () => {
+test('The Pawnbroker’s Ticket: a reserve soldier of equal or higher rank, given up for good, raises a fallen one; the roster loses it', () => {
   const s = hand([['major', 4, 2, { unit: 'uA' }], ['runner', 5, 0, { unit: 'uB' }], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { cursedExchange: 1 } });
   s.memo.player.exchange = { roster: [{ unit: 'uR', type: 'runner' }, { unit: 'uC', type: 'colonel' }], given: [] };
   mine(s, 'p0', 3, 2);
@@ -368,7 +368,7 @@ test('The Laughing Saint: a loss to zero takes the soldier you offered, never on
   assert.equal(run.sanity, 0);
 });
 
-test('The Mirror Battalion and the Company of One: a copy that learns nothing; a champion holding an ability from each soldier left behind', () => {
+test('The Officers’ Pier Glass and the Struck-Through Roll: a copy that learns nothing; a champion holding an ability from each soldier left behind', () => {
   const run = descent(['mirror_battalion', 'company_of_one'], 29);
   for (const t of ['major', 'colonel']) { const u = Run.addUnit(run, t); u.quirks.push(Object.keys(C.QUIRKS).find(q => !C.QUIRKS[q].curse && C.QUIRKS[q].fits(t) && C.QUIRKS[q].fits('captain') && (C.QUIRKS[q].tier || 1) === 1)); }
   const left = run.army.filter(u => u.type === 'major' || u.type === 'colonel').map(u => u.uid);

@@ -1,8 +1,8 @@
 'use strict';
 /* The revised relic catalog, batch I4 (docs/RELIC_CATALOG.md): the Order of the Quiet Tide's faction relics. The
  * Salt-Stained Altar reads a soldier given up (sung away by the Hymn, a Martyr fallen in its own attack) and halves the
- * next rite; the Black Estuary and the Drowned Kingdom read a horror drowned in your flood; the Drowned Rosary and Gospel
- * of the Returned read every rising; the Flesh of Many reads the Hymn. */
+ * next rite; the Inked Tide Chart and the Breakwater Crown read a horror drowned in your flood; the Drowned Rosary and the Seawater
+ * Gospel read every rising; the Many-Named Anatomy Chart reads the Hymn. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Engine, hand, mine, fired } = require('./helpers/catalog.js');
@@ -107,11 +107,11 @@ test('The Salt-Stained Altar: the next rite read costs half, rounded down, and t
   assert.equal(Engine.viewFor(g, 'enemy').memo.player.saltAltar, undefined);
 });
 
-/* ---------- The floods: the Black Estuary and the Drowned Kingdom ---------- */
+/* ---------- The floods: the Inked Tide Chart and the Breakwater Crown ---------- */
 // A flood of yours at (2,2): the horror at (1,2) steps into it and drowns.
 const DROWN = () => [['major', 4, 2], ['sapper', 4, 0], ['banner', 5, 5]];
 const DROWN_FOES = () => [['colonel', 1, 2], ['colonel', 1, 3], ['banner', 0, 0]];
-test('The Black Estuary: the first horror drowned in your flood gives back a spent use of Raise, or owes it to the next one spent', () => {
+test('The Inked Tide Chart: the first horror drowned in your flood gives back a spent use of Raise, or owes it to the next one spent', () => {
   const s = hand(DROWN(), DROWN_FOES(), { player: { blackEstuary: 1, raise: 2 } });
   s.uses.player.raise = 1;
   flood(s, 2, 2);
@@ -144,7 +144,7 @@ test('The Black Estuary: the first horror drowned in your flood gives back a spe
   assert.equal(fired(theirs(u, 'e0', 2, 2), 'blackEstuary').length, 0);
 });
 
-test('The Drowned Kingdom: each different horror drowned floods the empty squares beside it, within a step a copy', () => {
+test('The Breakwater Crown: each different horror drowned floods the empty squares beside it, within a step a copy', () => {
   const s = hand([['major', 2, 3], ['sapper', 4, 0], ['banner', 5, 5]], [['colonel', 0, 2], ['banner', 0, 0]], { player: { drownedKingdom: 1 } });
   flood(s, 1, 2);
   const ev = theirs(s, 'e0', 1, 2);
@@ -175,7 +175,7 @@ test('The Drowned Kingdom: each different horror drowned floods the empty square
   assert.equal(v.pools.length, 0);
 });
 
-/* ---------- The risings: the Drowned Rosary and Gospel of the Returned ---------- */
+/* ---------- The risings: the Drowned Rosary and the Seawater Gospel ---------- */
 const RISE = () => [['major', 4, 2, { unit: 'u1' }], ['sapper', 4, 3, { unit: 'u2' }], ['colonel', 4, 0, { unit: 'u3' }], ['banner', 5, 5]];
 const RISE_FOES = () => [['captain', 0, 3], ['banner', 0, 0]];
 test('The Drowned Rosary: every second rising gives back a spent use of Raise, the first time in each fight a copy; a soldier risen twice counts twice', () => {
@@ -220,7 +220,7 @@ test('The Drowned Rosary: every second rising gives back a spent use of Raise, t
   assert.equal(v.uses.player.raise, 0);
 });
 
-test('Gospel of the Returned: the first rising of each soldier gives a mutation for the fight; a clash won and a won fight keep it, the first a copy', () => {
+test('The Seawater Gospel: the first rising of each soldier gives a mutation for the fight; a clash won and a won fight keep it, the first a copy', () => {
   const s = hand(RISE(), [['major', 3, 2], ['major', 3, 3], ['captain', 0, 3], ['banner', 0, 0]], { player: { gospelReturned: 1, raise: 4 } });
   down(s, 'p0', 'p1');
   const ev = act(s, 'raise', 'p0');
@@ -277,8 +277,8 @@ test('Gospel of the Returned: the first rising of each soldier gives a mutation 
   assert.deepEqual(unit.quirks, had);
 });
 
-/* ---------- The Flesh of Many ---------- */
-test('The Flesh of Many: the one sung away takes the other’s abilities for the fight; raised, it holds both; nothing it lends is sung on', () => {
+/* ---------- The Many-Named Anatomy Chart ---------- */
+test('The Many-Named Anatomy Chart: the one sung away takes the other’s abilities for the fight; raised, it holds both; nothing it lends is sung on', () => {
   const s = hand([['major', 4, 2, { quirks: ['steady'] }], ['sapper', 4, 3, { quirks: ['wary'] }], ['banner', 5, 5]], [['captain', 0, 3], ['banner', 0, 0]],
     { player: { hymn: true, fleshOfMany: 1, raise: 2 } });
   const ev = act(s, 'hymn', { by: 'p0', at: 'p1' });

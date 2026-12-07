@@ -48,7 +48,7 @@ function evaluate(s, cfg) {
   const eb = s.pieces.find(p => p.owner === 'enemy' && p.type === 'banner');
   // The tools (docs/ROGUELIKE.md 5), valued in each sampled world: a 3 that can still prod, standing beside a
   // hidden trap, is a prod waiting to be made; a piece beside a horror of its own rank with a friend beyond it
-  // (Pincer's anvil) wins that tie.
+  // (the Netmender’s Pincers’ anvil) wins that tie.
   const pm = s.mods && s.mods.player;
   const price = cfg.sanityPrice != null ? cfg.sanityPrice : 0.2;
   if (price && pm && pm.stare) {
@@ -92,7 +92,7 @@ function evaluate(s, cfg) {
         if (canProd && q.type === 'mine') { v += cfg.prodWeight != null ? cfg.prodWeight : 0.5; break; }
         if (pm.pincer && INFO[q.type].mover && INFO[q.type].rank === INFO[p.type].rank && Engine.pincerAnvil(s, p, q)) v += (cfg.pincerWeight != null ? cfg.pincerWeight : 0.15) * pieceValue(q.type, 'enemy', s);
       }
-      // Vengeance: an officer (a 5, 6 or 7) with a mover of yours beside it is avenged if it falls.
+      // The Fallen Officer’s Sword: an officer (a 5, 6 or 7) with a mover of yours beside it is avenged if it falls.
       if (pm.vengeance && INFO[p.type].rank >= 5 && Engine.DIRS.some(([dr, dc]) => {
         const f = Engine.inBounds(s, p.r + dr, p.c + dc) && Engine.pieceAt(s, p.r + dr, p.c + dc);
         return f && f.alive && f.owner === 'player' && INFO[f.type].mover;
@@ -129,7 +129,7 @@ function evaluate(s, cfg) {
     } else {
       v -= val;
       if (p.revealed) v += 0.25;
-      // What a rule taught about a hidden horror (Final Transmission, Tripwire, Captured Orders): each kind it rules
+      // What a rule taught about a hidden horror (the Last Telegram, the Gamekeeper’s Tripwire, Captured Orders): each kind it rules
       // out is worth a little, so a probe into a crowd beats one into a lone piece when the rule is held.
       else if (s.facts && s.facts.player && s.facts.player[p.id]) v += (cfg.infoWeight != null ? cfg.infoWeight : 0.04) * s.facts.player[p.id].length;
       if (pb && INFO[p.type].mover) { const d = Math.abs(p.r - pb.r) + Math.abs(p.c - pb.c); if (d <= 2) v -= 2.5 / d; }
@@ -204,7 +204,7 @@ function worldFromView(view, pick, rng) {
     if (!p.type) p.type = 'runner';
     p.mask = null; p.unit = null; p.kills = 0; p.lastFrom = null;
     p.withdraws = INFO[p.type].withdraw && !p.revealed ? INFO[p.type].withdraw + (em.extraWithdraw || 0) : 0;
-    // Chalk in the Pocket and Walking Wards: a trap steps as often as it likes, so one that has moved may still step.
+    // The Pedlar’s Barrow and the Gull Row Wards: a trap steps as often as it likes, so one that has moved may still step.
     p.moveOnce = p.type === 'mine' && Engine.trapsWalk(em) ? 1 : 0;
   }
   // Piles: the view's counts with the dogs under each top dealt from the piled ones (js/search.js dealPiles), so the
@@ -266,11 +266,11 @@ function searchCore(g, cfg, rng, tele) {
   // With prods left, the move that brings a 3 (or a piece with Forgery-sense) nearest a hidden horror that may be a
   // trap is always looked at too: the one-ply scores never send a 3 to stand beside a suspected trap.
   for (const m of prodApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
-  // With Pincer, the moves that close a hammer and anvil round a horror are looked at too.
+  // With the Netmender’s Pincers, the moves that close a hammer and anvil round a horror are looked at too.
   for (const m of pincerApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   // Late in the fight, the moves that go for the Volume.
   for (const m of huntApproach(view, belief, scored, cfg)) if (!cands.some(c => c.m === m.m)) cands.push(m);
-  // With Walking Wards, the trap runs that set a trap beside a horror that may attack it are looked at too.
+  // With the Gull Row Wards, the trap runs that set a trap beside a horror that may attack it are looked at too.
   for (const m of wardApproach(view, belief, scored, cfg)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   const K = cfg.samples || 8, depth = cfg.depth || 8;
   const worlds = [];
@@ -311,7 +311,7 @@ function playOut(worlds, m, cfg, depth, pre) {
   return total / worlds.length;
 }
 
-/* Forward! (and Forced March, which lets one piece make both moves): weighed on the search's own worlds. The best
+/* Forward! (and the Hobnailed Boots, which lets one piece make both moves): weighed on the search's own worlds. The best
  * few first moves are played again with Forward! called first, the second move chosen by the game AI in each world;
  * it is called when the best of them beats the plain best move by cfg.forwardMargin (a use is worth keeping for a
  * better turn). Returns { action } or null. */
@@ -360,7 +360,7 @@ function steelEstimate(g, view, belief, m) {
   return o && o.win != null ? o.win : 1;
 }
 
-/* Pincer (docs/ROGUELIKE.md 5): the step that closes a hammer and anvil round a horror. A move that ends beside a
+/* The Netmender’s Pincers (docs/ROGUELIKE.md 5): the step that closes a hammer and anvil round a horror. A move that ends beside a
  * hidden or known horror with another of yours on the far side of it, in line, is worth looking at when that other
  * piece (or the one moving) may tie it: the chance the horror is of its rank is at least 0.2. The best
  * two by that chance join the search's candidates (the one-ply scores never plan the anvil). */
@@ -415,7 +415,7 @@ function prodCall(g, cfg, core, belief) {
 }
 
 /* The Trade action (roguelike pass 5) as candidates of the search, for the sources with a count kept for later
- * (Counterintelligence, Elastic Defense: once a fight, the chance never lapses). The pairs the Trade action offers are
+ * (the Informer’s Letters, the False-Bottomed Valise: once a fight, the chance never lapses). The pairs the Trade action offers are
  * ranked by what each is for (tradePairs: a revealed piece under threat, or any revealed piece worth 2 or more from
  * cfg.tradeLate, turn 20; the Lullaby with a horror within cfg.volumeNear, 5 squares), and the best few (cfg.tradeWidth,
  * 3) are played out on the search's own worlds, each as a trade and as a feint, followed by the search's best moves
@@ -424,7 +424,7 @@ function prodCall(g, cfg, core, belief) {
  * fight, and their AI plays on from what is still true. A trade is free of the turn: the best is called when it beats
  * the plain best move by cfg.tradeMargin (0.05), falling to nothing at the turn limit. A Lullaby moved away from a horror
  * gets cfg.volumeInfo, which a sampled world cannot see (its horrors keep no notes on your pieces).
- * A chance that lapses with the turn (Covered Pit, Shell Game) is taken by the horrors' own rule instead (AI.chooseTrade,
+ * A chance that lapses with the turn (the Coal-Hole Cover, the Thimblerigger’s Cups) is taken by the horrors' own rule instead (AI.chooseTrade,
  * in act()): played out here (cfg.tradeLapse 'search', always taken, the look-ahead choosing pair and feint) it won fewer
  * fights against the reveal masters (HANDOFF.md, roguelike pass 5 bot stage). Returns { action } or null. */
 const LAPSING = { coveredPit: true, shellGame: true }, LAPSING_SRC = Object.keys(LAPSING);
@@ -452,7 +452,7 @@ function tradePairs(view, belief, cfg) {
     } else if (t.src === 'coveredPit') {
       h = 5 + 1 / (1 + val(b.type));   // the chance lapses: every partner is worth a look, the cheapest first
     } else if (a.revealed) {
-      // A revealed piece (Counterintelligence, Shell Game): its worth times how much the horrors threaten it, from
+      // A revealed piece (the Informer’s Letters, the Thimblerigger’s Cups): its worth times how much the horrors threaten it, from
       // beside it or a line it can be run down, and at half from two squares off (AI.threatOn, from the marks).
       const here = AI.threatOn(view, belief, a.type, a.r, a.c, null, true), there = AI.threatOn(view, belief, a.type, b.r, b.c, null, true);
       const late = (view.turnCount || 0) >= (cfg.tradeLate != null ? cfg.tradeLate : 20) && val(a.type) >= (cfg.tradeLateWorth != null ? cfg.tradeLateWorth : 2);
@@ -550,7 +550,7 @@ function huntApproach(view, belief, scored, cfg) {
   return out;
 }
 
-/* Walking Wards (roguelike pass 6; cfg.wards false turns it off): a trap of yours that walks or runs is a trap the
+/* The Gull Row Wards (roguelike pass 6; cfg.wards false turns it off): a trap of yours that walks or runs is a trap the
  * horrors' marks only doubt, so the moves that set one beside a horror likely to attack it (a mover that beats every
  * one of your pieces it might take there, most of all a revealed officer) are put to the search: the two that stand
  * beside the most valuable such horrors, a trap left beside the Lullaby kept where it is. The one-ply scores never
@@ -587,7 +587,7 @@ const MASK_PLANS = {
   hideVet: [['warlord', 'runner'], ['warlord', 'sapper']],                            // the Veteran looks ordinary
   random: null,
 };
-/* With A Borrowed Face (mods.maskDebt) a disguise past the free ones is allowed and paid for by one of your pieces
+/* With the Plaster Mask (mods.maskDebt) a disguise past the free ones is allowed and paid for by one of your pieces
  * shown as the fight starts; the bot pays for `paid` of them (cfg.paidMasks, default 0: the relics stage measured two
  * paid random disguises at no gain over one free one, HANDOFF.md). The bait trap's face, if any, is a free one. */
 function applyMasks(g, plan, rng, paid) {
@@ -612,11 +612,11 @@ function applyMasks(g, plan, rng, paid) {
   return used;
 }
 
-/* Tripwire turns a trap into a sensor where the horrors come: with it held, one trap goes to the front row (one
+/* The Gamekeeper’s Tripwire turns a trap into a sensor where the horrors come: with it held, one trap goes to the front row (one
  * that is not beside the Volume when there is one; the plan's price: it no longer guards the book), in place of the
  * piece standing nearest the middle there (the lowest of the two middle ones), where the horrors come most. */
 function forwardTrap(g, cfg) {
-  // False Colors (roguelike pass 5, bot stage): a trap in the front row wearing a 1's face is attacked by anything, so
+  // The Wreckers’ False Light (roguelike pass 5, bot stage): a trap in the front row wearing a 1's face is attacked by anything, so
   // with it held one trap goes forward too (cfg.colorsForward false keeps them back).
   const colors = g.mods.player.falseColors && !(cfg && cfg.colorsForward === false);
   if (!(g.mods.player.tripwire || colors) || g.phase !== 'deploy') return false;
@@ -634,13 +634,13 @@ function forwardTrap(g, cfg) {
   return !!swap && Engine.swapInZone(g, 'player', { r: trap.r, c: trap.c }, { r: swap.r, c: swap.c });
 }
 
-/* Tripwire's bait: a trap in the front row wearing the face of a 1 (or another cheap piece) draws the horrors' attacks,
+/* The Gamekeeper’s Tripwire’s bait: a trap in the front row wearing the face of a 1 (or another cheap piece) draws the horrors' attacks,
  * since a 1 that stands still loses to anything that attacks it. The trap destroys whatever comes, unless a 3 comes,
- * and Tripwire reads the horrors beside the square it came from. One disguise is spent on it (before the plan's
+ * and the Gamekeeper’s Tripwire reads the horrors beside the square it came from. One disguise is spent on it (before the plan's
  * others). Returns 1 when a disguise was used. */
 const BAIT_FACES = ['assassin', 'martyr', 'runner', 'seer'];
 /* A face needs a piece of that kind in the army on the board (no false faces of a kind the army does not field). In
- * the lineup step (pass 3), with Tripwire and a disguise held and a trap in the lineup, the bot brings a piece of the
+ * the lineup step (pass 3), with the Gamekeeper’s Tripwire and a disguise held and a trap in the lineup, the bot brings a piece of the
  * bait's kind in from the bench in place of a piece of a kind it fields twice or more (the cheapest). Returns 1 when
  * it swapped. */
 function baitLineup(run, faces) {
@@ -775,7 +775,7 @@ function baitTrap(g, faces) {
   return 0;
 }
 
-/* False Colors (roguelike pass 5): a trap's disguise is free, so every trap wears one. One trap on the back row, the
+/* The Wreckers’ False Light (roguelike pass 5): a trap's disguise is free, so every trap wears one. One trap on the back row, the
  * farthest from the Volume, wears the Volume's face and splits the hunt; the rest wear a 1's face (a 1 that stands
  * still is attacked by anything), or a runner's when no 1 is left to show. The faces obey the count (Engine.canMask).
  * Returns how many it set. */
@@ -837,8 +837,8 @@ function linkHeld(run, link) {
   return (run.relics || []).indexOf(x) >= 0 ? 1 : 0;
 }
 /* The provisions pay back over the descent, so they are worth what is left of it and what the run is short of:
- * the Stipend less the later it is bought, Laudanum and Smelling Salts more the shakier the expedition (Salts nothing
- * beside the Leaf), the Bounty to an army that springs ambushes, the Witch Bottle most of all, and more the deeper. */
+ * the Quarterly Draft less the later it is bought, Laudanum and Smelling Salts more the shakier the expedition (Salts nothing
+ * beside the Leaf), the Tally Stick to an army that springs ambushes, the Witch Bottle most of all, and more the deeper. */
 function provisionWorth(id, run) {
   const act = (run && run.act) || 1, shaken = run ? 1 - run.sanity / run.maxSanity : 0;
   if (id === 'funds') return 5 * Math.max(0.2, 1 - 0.2 * (act - 1));
@@ -905,7 +905,7 @@ function relicWorth(id, run) {
   if (need) {
     const n = run.army.filter(u => need.indexOf(u.type) >= 0).length;
     v += n ? Math.min(1, 0.25 * (n - 1)) : -3;
-    // A rule that wants several of those pieces (Covered Pit: a trap that kills with an unmoved piece beside it, which
+    // A rule that wants several of those pieces (the Coal-Hole Cover: a trap that kills with an unmoved piece beside it, which
     // a lone trap seldom does; roguelike pass 5 bot stage measured it) is worth RELIC_SHORT less for each one short.
     const want = RELIC_MIN[id] || 0;
     if (n && n < want) v -= RELIC_SHORT * (want - n);
@@ -1268,15 +1268,15 @@ function makePlayer(kind, cfg) {
     kind, cfg,
     // The lineup step: the smart bot chooses who takes the field against the horrors each lineup meets
     // (fieldLineup); the naive one keeps the run's default (the last one locked, new pieces on the bench, a trap
-    // kept when a place is filled). Then the Tripwire bait's face is brought in.
+    // kept when a place is filled). Then the Gamekeeper’s Tripwire bait's face is brought in.
     lineup(run) {
       if (cfg.field === 'smart') fieldLineup(run, cfg);
       if (cfg.bait !== false) baitLineup(run, cfg.baitFaces);
     },
     deploy(run, rng) {
       const g = run.fight.game;
-      // Roguelike pass 6: Scout Report's picks (the horrors' own rule, AI.chooseDeploy: the front-row horrors nearest
-      // the middle, one for each runner fielded) and Turned Eye's switch: on, even against the Mourner and the Mare,
+      // Roguelike pass 6: The Runner’s Field Notes’ picks (the horrors' own rule, AI.chooseDeploy: the front-row horrors nearest
+      // the middle, one for each runner fielded) and the Masonry Lens’ switch: on, even against the Mourner and the Mare,
       // where the run's default is off (measured, HANDOFF.md: on, 53% and 40% of 30 fights against 33% and 20%
       // without the relic); cfg.eyes false keeps it off, null leaves the run's default.
       const eyes = cfg.eyes === null ? undefined : cfg.eyes != null ? cfg.eyes : true;
@@ -1295,7 +1295,7 @@ function makePlayer(kind, cfg) {
     // Returns { move }, or { action: { id, target } } for an action. A prod the horrors' own rule would make
     // (AI.chooseAction: a likely trap beside a 3 that would risk itself attacking it) is made first; otherwise the
     // smart player weighs the actions in its search (docs/ROGUELIKE.md 9, pass 2): each prod of a possible trap and
-    // Forward! (with Forced March, one piece may make both moves) are candidates beside the moves, played out on the
+    // Forward! (with the Hobnailed Boots, one piece may make both moves) are candidates beside the moves, played out on the
     // same sampled worlds.
     act(run, rng, tele) {
       const g = run.fight.game;
@@ -1312,9 +1312,9 @@ function makePlayer(kind, cfg) {
       // The Trade action (roguelike pass 5): free of the turn. The smart player weighs it in its search (tradeCall);
       // without a search, or with cfg.tradeMode 'heuristic', it trades by the horrors' own rule (AI.chooseTrade, with
       // the bot's looser bars: a revealed officer a horror could take soon, from two squares off at half, or from turn
-      // 20 a revealed 5, 6 or 7 whatever; the Volume with a horror two squares off; Covered Pit and Shell Game at once).
+      // 20 a revealed 5, 6 or 7 whatever; the Volume with a horror two squares off; the Coal-Hole Cover and the Thimblerigger’s Cups at once).
       const canTrade = acts && cfg.trade !== false && Engine.canAction(g, 'player', 'trade');
-      // A chance that lapses with the turn (Covered Pit, Shell Game) is taken by that rule in every mode (cfg.tradeLapse
+      // A chance that lapses with the turn (the Coal-Hole Cover, the Thimblerigger’s Cups) is taken by that rule in every mode (cfg.tradeLapse
       // 'search' weighs it in the search instead: measured worse, HANDOFF.md, roguelike pass 5 bot stage).
       const ruleOnly = !cfg.search || cfg.tradeMode === 'heuristic' ? null : cfg.tradeLapse === 'search' ? [] : LAPSING_SRC;
       // Each trade source once a turn at most (docs/STACKING.md 3.7): many copies of a free trade could otherwise swap
@@ -1351,7 +1351,7 @@ function makePlayer(kind, cfg) {
         const a = AI.chooseTrade(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, only: ruleOnly || undefined, traded });
         if (a) { traded.push(a.target.src); return { action: a }; }
       }
-      // Last Dispatch (roguelike pass 6): free of the turn, for its sanity; taken by the horrors' own rule (the most
+      // The Missing Courier’s Dispatch (roguelike pass 6): free of the turn, for its sanity; taken by the horrors' own rule (the most
       // uncertain horror in reach) while the run keeps cfg.dispatchReserve (0.2) of its limit after paying, and not
       // against a master that feels grief (each reveal shows it one of yours: measured worse, HANDOFF.md), unless
       // cfg.dispatchGrief.
@@ -1361,7 +1361,7 @@ function makePlayer(kind, cfg) {
         const a = AI.chooseDispatch(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind) });
         if (a) return { action: a };
       }
-      // Deep Reconnaissance: the turn and a 3's face, by the horrors' own rule (the traps in their rows still in doubt).
+      // The Pilot’s Sounding Lead: the turn and a 3's face, by the horrors' own rule (the traps in their rows still in doubt).
       if (acts && cfg.survey !== false && Engine.canAction(g, 'player', 'survey')) {
         const a = AI.chooseSurvey(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), minDoubt: cfg.surveyDoubt });
         if (a) return { action: a };

@@ -1,6 +1,6 @@
 'use strict';
 /* Significance (owner, 7 Dec 2026; js/ui.js "Significance", docs/COMBAT.md 15), in the browser:
- * - a clash ticks each side's rank a step at a time, each step named under it (Supported attack, the Spearhead), a relic
+ * - a clash ticks each side's rank a step at a time, each step named under it (Supported attack, the Column Drill-Book), a relic
  *   of yours behind a step lit on the bar above as it is named; then the rules that acted are named over their soldiers,
  *   your chain counts them, and an extra move given has its own plate, in that order (cause before consequence);
  * - a horror's step by a rule only its owner sees is never named (it is a "Combat rank bonus");
@@ -89,7 +89,7 @@ const beats = page => page.evaluate(() => window.__beats.slice());
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight);
 
 // Your 4 strikes their shown 4: a soldier of yours beside it (Supported attack) and one behind yours, in line (the
-// Spearhead): 4, then 5, then 6, and the 4 falls; Exploitation gives an extra move.
+// Column Drill-Book): 4, then 5, then 6, and the 4 falls; Exploitation gives an extra move.
 function spearFight() {
   const run = descentFight(5, { host: { major: 2, captain: 1, banner: 1 }, relics: ['spearhead'] });
   const P = board(run, [
@@ -125,14 +125,14 @@ test('a clash ticks your rank a step at a time, each named, its relic lit; then 
     await cell(page, 4, 4).click();
     await page.waitForFunction(() => window.__beats.some(b => /extra-notice/.test(b.cls)), null, { timeout: 15000 });
     const B = await beats(page), first = re => B.find(b => re.test(b.cls));
-    // The clash: your 4, then 5 with "Supported attack" under it, then 6 with "The Spearhead".
+    // The clash: your 4, then 5 with "Supported attack" under it, then 6 with "The Column Drill-Book".
     assert.deepEqual(await page.evaluate(() => window.__ranks), ['4 you', '5 you up', '6 you up']);
-    assert.deepEqual(B.filter(b => /fx-step/.test(b.cls)).map(b => [b.cls, b.text]), [['fx-step you plus', '+1Supported attack'], ['fx-step you plus', '+1The Spearhead']]);
-    // The Spearhead's relic lights on the bar above as its step is named, and not before.
+    assert.deepEqual(B.filter(b => /fx-step/.test(b.cls)).map(b => [b.cls, b.text]), [['fx-step you plus', '+1Supported attack'], ['fx-step you plus', '+1The Column Drill-Book']]);
+    // The Column Drill-Book’s relic lights on the bar above as its step is named, and not before.
     const glints = await page.evaluate(() => window.__glints.slice()), spear = B.filter(b => /fx-step/.test(b.cls))[1];
     assert.ok(glints.length >= 1 && glints.every(g => g.id === 'spearhead'), 'only the relic that acted lights');
     assert.ok(Math.abs(glints[0].t - spear.t) < 50, 'as its step is named');
-    // Your chain counts each step as the clash names it: 2 at the Spearhead (the support was the first link). Then
+    // Your chain counts each step as the clash names it: 2 at the Column Drill-Book (the support was the first link). Then
     // Exploitation over the striker, where it now stands, the third link; then the extra move's plate, naming what
     // gave it.
     const ex = first(/ab-float/), chain = first(/combo-chip/), plate = first(/extra-notice/);
@@ -265,7 +265,7 @@ test('their hidden rule is never named: a horror\'s rank step by a rule only it 
   } finally { await browser.close(); }
 });
 
-test('a relic that acts through a shared rule lights and is named as itself: Rolling Advance brings the soldier behind up', async t => {
+test('a relic that acts through a shared rule lights and is named as itself: The Post’s Standing Orders brings the soldier behind up', async t => {
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -283,8 +283,8 @@ test('a relic that acts through a shared rule lights and is named as itself: Rol
     await ready(page);
     await cell(page, 4, 4).click();
     await cell(page, 3, 4).click();
-    await page.waitForFunction(() => window.__beats.some(b => /ab-float/.test(b.cls) && b.text === 'Rolling Advance'), null, { timeout: 15000 });
-    const B = await beats(page), card = B.find(b => b.text === 'Rolling Advance');
+    await page.waitForFunction(() => window.__beats.some(b => /ab-float/.test(b.cls) && b.text === 'The Post’s Standing Orders'), null, { timeout: 15000 });
+    const B = await beats(page), card = B.find(b => b.text === 'The Post’s Standing Orders');
     assert.equal(card.at, '4,4', 'over the soldier it brought up, where it now stands');
     assert.ok(!B.some(b => /Catalog/.test(b.text)), 'never the shared rule\'s name');
     const glints = await page.evaluate(() => window.__glints.slice());
@@ -296,7 +296,7 @@ test('a relic that acts through a shared rule lights and is named as itself: Rol
 });
 
 /* The feats a fight seldom shows, each staged: its title card after the clash and the names, with its sound.
- * - A Heroic Defence: their 5, boxed in, can only strike your 4, which fights as a 6 (the Gilded Standard twice).
+ * - A Heroic Defence: their 5, boxed in, can only strike your 4, which fights as a 6 (the Old Post’s Standard twice).
  * - Against the Odds: your 4, supported and in formation, takes their shown 6.
  * - Two at a Stroke: your turn ends with two horrors each beside three of your 1s and 2s (the Kennel's Mob).
  * - Risen: the Order raises a fallen soldier (its signature action). */

@@ -185,7 +185,7 @@ function factionTable(arm, runs) {
 }
 
 function evolutionCheck() {
-  // A Dynamite held from the start: how often a master on Floors III to V deals its evolution (one in three by design).
+  // The Quarrymen’s Dynamite held from the start: how often a master on Floors III to V deals its evolution (one in three by design).
   let masters = 0, dealt = 0;
   for (let seed = 1; seed <= 300; seed++) for (let act = 3; act <= 5; act++) {
     const run = Run.newRun({ seed, start: STARTS[seed % STARTS.length], flags: ARMS[0].flags });
@@ -249,7 +249,7 @@ function main() {
   L.push('');
   L.push('## Floor restrictions');
   L.push('');
-  L.push(`Economy on: **${v(on)}** cards of a rarity the floor's table holds at 0 (a rarity a rule names, the fence's rare and the Monstrous Patron's, is left out: it is dealt as named). Economy off, measured against the same tables: ${Object.entries(off.violations).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`);
+  L.push(`Economy on: **${v(on)}** cards of a rarity the floor's table holds at 0 (a rarity a rule names, the fence's rare and the Patron’s Engraved Card’s, is left out: it is dealt as named). Economy off, measured against the same tables: ${Object.entries(off.violations).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`);
   L.push('');
   L.push('## Diversity and repeats');
   L.push('');
@@ -296,8 +296,8 @@ function main() {
   L.push('');
   L.push('## Evolutions');
   L.push('');
-  L.push(`- A Dynamite held with no evolution: a master on Floors III to V dealt its evolution card on ${evoCheck.dealt} of ${evoCheck.masters} screens (${pct(evoCheck.dealt, evoCheck.masters)}%; one in three by design, by the descent's seed; under the economy it takes one of the master's three places and legendary pity never holds it back).`);
-  L.push(`- In the simulated descents (Dynamite taken by the policy): economy on ${on.evo.dealt} of ${on.evo.eligible} eligible masters, off ${off.evo.dealt} of ${off.evo.eligible}. Evolutions are never on an ordinary screen or a shelf.`);
+  L.push(`- The Quarrymen’s Dynamite held with no evolution: a master on Floors III to V dealt its evolution card on ${evoCheck.dealt} of ${evoCheck.masters} screens (${pct(evoCheck.dealt, evoCheck.masters)}%; one in three by design, by the descent's seed; under the economy it takes one of the master's three places and legendary pity never holds it back).`);
+  L.push(`- In the simulated descents (the Quarrymen’s Dynamite taken by the policy): economy on ${on.evo.dealt} of ${on.evo.eligible} eligible masters, off ${off.evo.dealt} of ${off.evo.eligible}. Evolutions are never on an ordinary screen or a shelf.`);
   L.push('');
   L.push('## What this does not show');
   L.push('');

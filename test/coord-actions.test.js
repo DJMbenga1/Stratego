@@ -2,7 +2,7 @@
 /* The turn-using actions under coordinated turns (js/rules.js, "Combat rules (coord)"; js/combat.js): a turn's
  * tactical action may be Prod, Survey, Fortify, Pick and shovel, the Shaft, the Whistle or Burrow, first as in the
  * classic rules or after the maneuver, by a piece that has not acted this turn; never after the tactical action, and an
- * armed extra move still comes first. Forward! and the Red Catalogue stay first-only. Without coord every canUse is what
+ * armed extra move still comes first. Forward! and the Curator’s Red Catalogue stay first-only. Without coord every canUse is what
  * it was. Engine.canAction, the targets the actions offer and Engine.useAction agree. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -173,7 +173,7 @@ test('the Whistle under coordinated turns: the dogs that step are its pieces; af
   assert.equal(Engine.useAction(e, 'player', 'whistle', { r: 3, c: 2 }), null);
 });
 
-test('Forward! and the Red Catalogue stay first-only under coordinated turns (each primes the next move\'s follow-up)', () => {
+test('Forward! and the Curator’s Red Catalogue stay first-only under coordinated turns (each primes the next move\'s follow-up)', () => {
   for (const id of ['forward', 'redCatalogue']) {
     const mods = id === 'forward' ? { forward: 1 } : { redCatalogue: 1 };
     const board = combat => {
@@ -213,7 +213,7 @@ test('the swap\'s two pieces count as having acted: no turn-using action by eith
   assert.equal(s.turn, 'enemy');
 });
 
-test('a trade between a turn\'s two baseline actions never touches the first action\'s piece (Counterintelligence after a Prod)', () => {
+test('a trade between a turn\'s two baseline actions never touches the first action\'s piece (the Informer’s Letters after a Prod)', () => {
   const s = setup([['sapper', 4, 2], ['major', 5, 2], ['captain', 5, 0], ['banner', 5, 5]],
     [['runner', 3, 2], ['banner', 0, 5], ['major', 0, 0]], COORD, { prod: 1, counterintel: 1 });
   assert.ok(Engine.useAction(s, 'player', 'prod', { by: 'p0', at: 'e0' }));

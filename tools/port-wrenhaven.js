@@ -113,32 +113,32 @@ const MAP = {
   r_mirror: ['item.mirror', null],
   r_chalk: ['item.chalk', null],
   // Roguelike pass 2: the intelligence relics
-  r_transmission: ['odd.telephone', null],   // Final Transmission
-  r_tripwire: ['item.snare', null],          // Tripwire
+  r_transmission: ['odd.telephone', null],   // the Last Telegram
+  r_tripwire: ['item.snare', null],          // the Gamekeeper’s Tripwire
   r_orders: ['item.sealed81', null],         // Captured Orders
   // Roguelike pass 2: the tools
   r_rod: ['item.lamppole83', null],          // Prodding Rod: a long hooked pole
   r_shoes: ['item.slippers', null],          // Soft Shoes
-  r_pincer: ['item.firetongs165', null],     // Pincer: the tongs
+  r_pincer: ['item.firetongs165', null],     // the Netmender’s Pincers: the tongs
   // Roguelike pass 2: tempo
-  r_march: ['item.brogans', null],           // Forced March: a marching boot
-  r_conscript: ['item.crierbell83', null],   // Conscription: the bell that calls men up
-  r_vengeance: ['item.sabre103', null],      // Vengeance: the fallen officer's sabre
+  r_march: ['item.brogans', null],           // the Hobnailed Boots: a marching boot
+  r_conscript: ['item.crierbell83', null],   // the Draft Wheel: the bell that calls men up
+  r_vengeance: ['item.sabre103', null],      // the Fallen Officer’s Sword: the fallen officer's sabre
   // Roguelike pass 5: deception
-  r_colors: ['item.banner', { zoom: 2 }],    // False Colors: a furled flag, the colours a ship need not be sailing under
-  r_counter: ['item.card129', { zoom: 2 }],  // Counterintelligence: a card turned face down
-  r_pit: ['way.boards', null],               // Covered Pit: boards laid over a hole in the floor
-  r_elastic: ['item.spring', { zoom: 2 }],   // Elastic Defense: a coiled spring, the line that gives and comes back
-  r_shell: ['item.ef194_thimble', { zoom: 3 }], // Shell Game: the thimble of the thimblerig, the old shell game
+  r_colors: ['item.banner', { zoom: 2 }],    // the Wreckers’ False Light: a furled flag, the colours a ship need not be sailing under
+  r_counter: ['item.card129', { zoom: 2 }],  // the Informer’s Letters: a card turned face down
+  r_pit: ['way.boards', null],               // the Coal-Hole Cover: boards laid over a hole in the floor
+  r_elastic: ['item.spring', { zoom: 2 }],   // the False-Bottomed Valise: a coiled spring, the line that gives and comes back
+  r_shell: ['item.ef194_thimble', { zoom: 3 }], // the Thimblerigger’s Cups: the thimble of the thimblerig, the old shell game
   // Roguelike pass 6: intelligence and the reveal power-ups
-  r_survey: ['item.p_map', { zoom: 2 }],        // Deep Reconnaissance: a surveyed plan of the rows
-  r_report: ['feat.signote', { zoom: 2 }],      // Scout Report: a written report pinned up
-  r_dispatch: ['furn.enginetelegraph', null],   // Last Dispatch: the telegraph that sends the runner's last word
-  r_eye: ['item.stoneeye', { zoom: 3 }],        // Turned Eye: an eye of stone, turned the other way
+  r_survey: ['item.p_map', { zoom: 2 }],        // the Pilot’s Sounding Lead: a surveyed plan of the rows
+  r_report: ['feat.signote', { zoom: 2 }],      // the Runner’s Field Notes: a written report pinned up
+  r_dispatch: ['furn.enginetelegraph', null],   // the Missing Courier’s Dispatch: the telegraph that sends the runner's last word
+  r_eye: ['item.stoneeye', { zoom: 3 }],        // the Masonry Lens: an eye of stone, turned the other way
   // Roguelike pass 6, the fortification stage
   r_kit: ['item.kind.tool', { zoom: 2 }],       // Engineer's Kit: a tool bag
   r_salt: ['feat.circle', null],                // Salt Circle: a ring poured on the floor
-  r_wards: ['item.wardstone', { zoom: 2 }],     // Walking Wards: a ward-stone, carried
+  r_wards: ['item.wardstone', { zoom: 2 }],     // the Gull Row Wards: a ward-stone, carried
   x_barricade: ['furn.stackedboards', null],    // A barricade raised by Engineer's Kit: planks piled across the square
   // The stacking pass: the two doublers (docs/STACKING.md 5.3)
   r_twinglass: ['odd.stereoscope', null],       // The Twin Glass: a stereoscope, two glasses giving back one sight twice

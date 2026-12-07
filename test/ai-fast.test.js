@@ -19,7 +19,7 @@ const CREC = K.recordedViews(30, 5).concat(K.stressViews(40));
 
 test('1: the fast scorer gives the reference scores on every move, with no profile (recorded and stress views)', () => {
   assert.ok(REC.length >= 60 && STRESS.length >= 100, `views ${REC.length} + ${STRESS.length}`);
-  // The stress set holds positional rules (Pincer), the Kennel's Underdogs and the Burglars' backstab.
+  // The stress set holds positional rules (the Netmender’s Pincers), the Kennel's Underdogs and the Burglars' backstab.
   const held = k => STRESS.concat(REC).some(x => ['player', 'enemy'].some(sd => x.view.mods[sd] && x.view.mods[sd][k]));
   assert.ok(held('pincer') && held('underdogs') && held('backstab'), 'the views reach the paths the fast port branches on');
   let n = 0;

@@ -52,7 +52,7 @@ Doublers compound (2^n), and a count can reach a loop bound. Two hazards:
 
 The rule: **a count is stored as `Math.min(n, bound)`, where `bound` is a number past which the fight or the run cannot tell the difference.** Three bounds:
 - `Engine.MANY = 2 ** 20` for every multiplier and every effective count (relicEffects, `abilityMult`, `quirkN`). Powers of two below it stay exact.
-- `Engine.fightBound(s, side) = s.maxTurns x maxMoves(s, side)` for anything spent within one fight: `fillUses` (engine.js:807-818), the per-source count in `withdrawSources`, `moveOnce`, barbs and `memo` charges. A side cannot spend more uses than it has moves. Pass 7's Chain of Command makes `maxMoves` a function (section 2.6).
+- `Engine.fightBound(s, side) = s.maxTurns x maxMoves(s, side)` for anything spent within one fight: `fillUses` (engine.js:807-818), the per-source count in `withdrawSources`, `moveOnce`, barbs and `memo` charges. A side cannot spend more uses than it has moves. Pass 7's Signaller’s Flags makes `maxMoves` a function (section 2.6).
 - Board geometry for reach. Every reach loop already stops at the edge (`movesFor`, and the walks in section 10). A radius is clamped to `rows + cols - 2` before it is written into event data, so `compareText` prints "within 14 squares" and not "within 1048576".
 
 None of these limits what a player can do. Each limits only what is stored. It goes in CLAUDE.md's no-caps paragraph as one sentence: "counts saturate where nothing more could happen."
@@ -122,7 +122,7 @@ A grep over js/ and tools/playbot found 195 reads of the 29 relic mod keys. The 
 | Truthy gate (`if (m.x)`, `!!m.x`, `held: m => !!m.x`, `canUse ... && !!view.mods[side].x`) | rules.js:407, 582, 639, 666, 702, 765-766, 827, 853-854; engine.js:999, 1001, 1412; ai.js:266, 506; deduce.js:184; run.js:791, 796, 821, 1017; ui.js (all); most of content.js; players.js (all) | none |
 | Once a fight written as a flag: `uses: m => (m.x ? 1 : 0)` | rules.js:576 counterintel, 627 coveredPit, 664 elasticDefense, 739 survey, 1049 steel | `uses: m => Engine.copies(m, 'x')`. Steel keeps `m.steel ? 1 : 0`: Steel is Nerve's, not a relic |
 | Numeric already | rules.js:99 anyWithdraw, 912 forward, 948 sleight, 1030 raise; engine.js:743, 757 masks | none |
-| Reads a count that becomes n | rules.js:123-125 lantern `paid`; 917 forcedMarch `bonus`; engine.js:793, 1147 wardsMove/creeping `moveOnce`; 1401-1408 turnedEye `openEyes`; rules.js:761 scoutRoom; 815 lastDispatch; 455-480 conscription; 495-535 vengeance; 367 softShoes span; 373-399 pincer; 312-358 the three compare rules; 405-427 prod targets; 714/720 shell reach; engine.js:497 volumeMoves; 751/761/866 falseColors banner faces; 999-1000 wardsHold; 1001 Dynamite; 1009-1015 tiesWin | each as its section 10 entry says |
+| Reads a count that becomes n | rules.js:123-125 lantern `paid`; 917 forcedMarch `bonus`; engine.js:793, 1147 wardsMove/creeping `moveOnce`; 1401-1408 turnedEye `openEyes`; rules.js:761 scoutRoom; 815 lastDispatch; 455-480 conscription; 495-535 vengeance; 367 softShoes span; 373-399 pincer; 312-358 the three compare rules; 405-427 prod targets; 714/720 shell reach; engine.js:497 volumeMoves; 751/761/866 falseColors banner faces; 999-1000 wardsHold; 1001 the Quarrymen’s Dynamite; 1009-1015 tiesWin | each as its section 10 entry says |
 | Compares a flag with `true` | run.js:216 `doctrineGives` (`JSON.stringify(P[k][key]) === JSON.stringify(v)`, numbers skipped) | becomes the doctrine counting as one held copy in the fade (3.2); the exclusion goes |
 | Text | content.js 52-98 (`rules`), 559-618 (`doctrineLines`, `doctrineTypes`), 1059-1110 (`relicState`, `rulesInForce`), 1264-1412 (FIRED); ui.js:81, 1286, 1318, 1500-1504, 1525, 1565 | print the effective count through `stack.line(n)` (section 8), only where n > 1 |
 | Strict `=== true` / `=== false` on a relic mod | none found (`grep -n "=== *true\|=== *false"` hits only opts and swaps) | none |
@@ -131,15 +131,15 @@ A grep over js/ and tools/playbot found 195 reads of the 29 relic mod keys. The 
 - **`s.uses` (n uses a fight).** `fillUses` (engine.js:807-818) stays. Each `uses(m)` returns `copies(m, key)` (or `k x copies`). `fillUses` stores `Math.min(n, fightBound)`. `usesLeft` (engine.js:269-276) is unchanged. `rulesInForce`'s "(k left)" already prints the count.
 - **`s.memo` shape changes** (public, as now; each made on first use):
   - `lanternBack: { used }`, unchanged; `paid = used >= copies(m, 'lanternBack')`;
-  - `turnedEye: { seen: { 'r,c': k } }`; an Eye is open while `k < S` (Turned Eye and the Hand Mirror's turned Eyes, section 10);
+  - `turnedEye: { seen: { 'r,c': k } }`; an Eye is open while `k < S` (the Masonry Lens and the Hand Mirror's turned Eyes, section 10);
   - `coveredPit: { ids: [...], on }`;
   - `lastDispatch.list[i].left`;
   - `vengeance.chain: { id, left }`;
   - `fleet: { [pieceId]: used }`, written only when a run is taken (the leak guard in section 10, fleet).
-- **Extra moves.** `MAX_MOVES_A_TURN = 3` (engine.js:587, 600) becomes `maxMoves(s, side) = 3 + max(0, copies(m, 'chain') - 1)`. `armRefusal` reads it. An extra that carries its own finite counter (`extra.counted`, Vengeance's chain) skips the three-move test. That is an exception to a kept limit, and needs the owner's word (section 12). `doubleMovers` (rules.js:529-535) returns `times` so that the AI's `twoSteps`/`threatAt` (ai.js:222-229) can reach further.
+- **Extra moves.** `MAX_MOVES_A_TURN = 3` (engine.js:587, 600) becomes `maxMoves(s, side) = 3 + max(0, copies(m, 'chain') - 1)`. `armRefusal` reads it. An extra that carries its own finite counter (`extra.counted`, the Fallen Officer’s Sword’s chain) skips the three-move test. That is an exception to a kept limit, and needs the owner's word (section 12). `doubleMovers` (rules.js:529-535) returns `times` so that the AI's `twoSteps`/`threatAt` (ai.js:222-229) can reach further.
 
 ### 2.6 Movement rules take a span function
-`defineRule` (engine.js:252) accepts `moves.span` as a number of 2 or more, or as a function `m => n`. `stepReach` (engine.js:930-936) and `farTypes` (engine.js:941-945) evaluate it with the side's mods. Soft Shoes is the first user: `span: m => 1 + copies(m, 'softShoes')`. Chalk in the Pocket adds a trap case in `stepReach`. Walking Wards adds `Engine.staticSteps(m)`.
+`defineRule` (engine.js:252) accepts `moves.span` as a number of 2 or more, or as a function `m => n`. `stepReach` (engine.js:930-936) and `farTypes` (engine.js:941-945) evaluate it with the side's mods. Soft Shoes is the first user: `span: m => 1 + copies(m, 'softShoes')`. The Pedlar’s Barrow adds a trap case in `stepReach`. The Gull Row Wards adds `Engine.staticSteps(m)`.
 
 ### 2.7 Combat: precomputed counts in `fightOpts`
 `decide` (engine.js:985-1025) runs millions of times in the AI's search. It must not count arrays. `fightOpts` (engine.js:1074-1085) adds:
@@ -152,7 +152,7 @@ defBarbs,                                                     // barbs left on a
 `steadyOf` already builds the positional quirks once per attack, and the tie sources are counted in the same pass. `outcome(att, def, o)`, when a test calls it with bare arrays and no `attN`, falls back to counting `o.attQuirks`, so the old tests run unchanged.
 
 ### 2.8 Ties: one score, the strongest single claim
-The item team gave two formulas: the Medal's priority by its own count, and Steady's sum of every source. They do not agree when sources mix, and the sum changes today's results at n=1 (a Steady piece in the Grand Army's formation would beat the Mourner's `tiesWin`, where today they trade). The architecture takes **the strongest single claim**:
+The item team gave two formulas: the Star’s priority by its own count, and Steady's sum of every source. They do not agree when sources mix, and the sum changes today's results at n=1 (a Steady piece in the Grand Army's formation would beat the Mourner's `tiesWin`, where today they trade). The architecture takes **the strongest single claim**:
 ```
 T(side, piece) = max( copies(m,'tiesWin'),
                       type==='captain' && copies(m,'captainTies'),  type==='warlord' && copies(m,'warlordTies'),
@@ -166,8 +166,8 @@ At n=1 everything is 0 or 1, so the results are exactly today's. Medal x2 or Ste
 ### 2.9 Deduce
 - `ofView` (deduce.js:176-181) builds `farTypes` from `Engine.farTypes(view.mods[opp])`. That carries span functions, Light-footed reach (a per-piece fact: not public until a fight reveals it, as today), and Chalk's `mine` reach.
 - A new `opts.moveMay: ['mine']` for a side whose public mods hold `wardsMove`, `walkingWards` (with `staticSteps`) or Creeping copies seen. A moved piece may then still be a trap. deduce.js:63 and 86-87 read it (the item team's Chalk entry; ROGUELIKE.md 5 entry 11's "Fix" is the same change).
-- `shownMayOf` (deduce.js:184) is unchanged: False Colors xn still reads "this face or a trap".
-- Zones: Deep Reconnaissance replaces its own older zones for the same row (section 10, deep_recon), which keeps the zone list short at high n.
+- `shownMayOf` (deduce.js:184) is unchanged: The Wreckers’ False Light xn still reads "this face or a trap".
+- Zones: The Pilot’s Sounding Lead replaces its own older zones for the same row (section 10, deep_recon), which keeps the zone list short at high n.
 
 ### 2.10 The horrors' AI reads the other side's public counts
 Relics are public, so their counts are public, so the AI reads them from `view.mods`. Every AI read in ai.js goes through `Engine.*` helpers that take the mods: `stepReach` (ai.js:248-250, 479), `openEyes`/`eyeWatched` (500-507), `doubleMovers` (222-229), `ACTIONS.*.targets` (386, 427, 516). Each helper reads the counts, so the AI needs no new code, except:
@@ -190,8 +190,8 @@ Each copy you hold multiplies an item's offer weight by 0.8. One copy: -20%. Two
 0.8 over the owner's example of 0.75, because the pool already dilutes repeats. About 30 relics are in reward pools, about 13 of them commons. A held common is therefore already about 1 in 13 of the common cards. At 0.75, three copies would fall to 42% of base weight, which reads as "a lot". At 0.8 it is 51%. One constant serves relics, provisions and abilities. The fade counts **held** copies, never doubled ones: doubling is the doubler's effect, not something the player took again.
 
 ### 3.2 Relics: `relicPool` and `relicDraw` (run.js:220-223, 1284-1325)
-- `relicPool` drops `run.relics.indexOf(id) < 0`. It keeps out the start rarity (A Borrowed Face; a second copy comes only from an event or the doubler) and provisions, and keeps `relicOpen` (floorMin, party, nerve).
-- `doctrineGives` (run.js:212-217) no longer excludes. The doctrine counts as one held copy in the fade (`held(id) = relicCount + (doctrineGives ? 1 : 0)`). Today it excludes nothing but the Burglars' A Second Face, which they hold anyway.
+- `relicPool` drops `run.relics.indexOf(id) < 0`. It keeps out the start rarity (The Plaster Mask; a second copy comes only from an event or the doubler) and provisions, and keeps `relicOpen` (floorMin, party, nerve).
+- `doctrineGives` (run.js:212-217) no longer excludes. The doctrine counts as one held copy in the fade (`held(id) = relicCount + (doctrineGives ? 1 : 0)`). Today it excludes nothing but the Burglars' The Spare Plaster Mask, which they hold anyway.
 - Inside the chosen rarity, every draw is weighted: `w(id) = (affinity ? affinity(run, id, held) : 1) x STACK_FADE ** relicCount(run, id) x (addsNothing ? 0 : 1)`, and `pickWeighted`. Today a draw without affinity is uniform (`pool[floor(rand x len)]`); weighting consumes the dice differently, so fixed-seed draw tests move (3.6).
 - The rarity odds (`C.RELIC_ODDS`), rare pity (`PITY_RARE`), `LEGEND_TAKEN` and `LEGEND_PITY_FLOOR` are unchanged: holding copies changes which relic within a rarity, never the rarity.
 - A rarity's pool now empties only when every relic in it adds nothing (3.5), so the fall-through and "the Relic lane offers a second piece" (run.js:1386) become very rare. Both stay.
@@ -201,18 +201,18 @@ Each copy you hold multiplies an item's offer weight by 0.8. One copy: -20%. Two
 `run.raresOffered` (run.js:1309-1313) is a cadence over offers, not a limit on holding. It stays: a rare offered is not offered again until every other open rare has been. A held rare re-enters the rotation like any other.
 
 ### 3.4 Legendaries rotate instead of "once a descent"
-"Each legendary dealt once a descent" (run.js:1295, `legendsOffered`) would make a second Shell Game impossible, against the decision. It becomes the same rotation as the rares: a legendary already offered is skipped until every open legendary has been offered, then `legendsOffered` empties. "At most one legendary on a screen" (`legOnScreen`) and the halving once one is held stay. The legendary pity (`!run.legendsOffered.length` at Floor III) still reads "none offered yet this descent". To keep that meaning, the reset clears a second list (`legendsRound`), not `legendsOffered`.
+"Each legendary dealt once a descent" (run.js:1295, `legendsOffered`) would make a second Thimblerigger’s Cups impossible, against the decision. It becomes the same rotation as the rares: a legendary already offered is skipped until every open legendary has been offered, then `legendsOffered` empties. "At most one legendary on a screen" (`legOnScreen`) and the halving once one is held stay. The legendary pity (`!run.legendsOffered.length` at Floor III) still reads "none offered yet this descent". To keep that meaning, the reset clears a second list (`legendsRound`), not `legendsOffered`.
 
 ### 3.5 "Adds nothing": the one exclusion
 Light-footed on a Fleet piece is already never offered (run.js:240), because the second adds nothing. Stacking generalises it. Each record's stack declaration has `max`: the effective count past which another copy changes nothing. An item at or past its `max` gets weight 0. That is the old principle, not a cap.
-- From the item specs: Dynamite 5; Lit Corners 3; Annotated Catalogue 3; Planchette 3; Pinning Fire 4; Human Wave 6; Light-footed `1+n >= 7`; Giant-killer 7; Shade (none); Marked 3. A reach relic saturates at the board's diameter, 14.
+- From the item specs: The Quarrymen’s Dynamite 5; St. Wren’s Candle Stubs 3; Annotated Catalogue 3; Planchette 3; the Gatling Crank 4; the Lowell Mill Bell 6; Light-footed `1+n >= 7`; Giant-killer 7; Shade (none); Marked 3. A reach relic saturates at the board's diameter, 14.
 - The check uses the **effective** count (`effCount`, after the Twin Glass), because that is what the rules read.
 - A reward card for a saturated item is never dealt. A card already on screen is still taken: taking it is harmless.
 
 ### 3.6 Other relic sources
 - **Trader** (`relicOffers`, run.js:1225-1232): the `not` list stays, so one relic never takes two cards on one screen. That is a display rule.
 - **Finds** (`findDraw`): as relicDraw.
-- **Events** drop their "not held" gates and give another copy: A Second Face (content.js:989), the Annotated Catalogue (996-999: the 3-into-6 branch becomes the event's second option, so the event is not lost), the Leaf (1033), the Hand Mirror (1046).
+- **Events** drop their "not held" gates and give another copy: The Spare Plaster Mask (content.js:989), the Annotated Catalogue (996-999: the 3-into-6 branch becomes the event's second option, so the event is not lost), the Leaf (1033), the Hand Mirror (1046).
 - **Provisions shelf** (`provisionPool`, run.js:1549-1551) drops the held filter and the `bottleBroken` exclusion. `openShop` (run.js:1544) draws `PROVISION_SHELF` provisions by `pickWeighted` without replacement, weight `STACK_FADE ** held`. Witch Bottle's price grows `x 1.5` per bottle bought this descent (`provisionPrice`, run.js:1553-1556; `C.PROVISIONS.witch_bottle.priceGrowth = 1.5`). This waits on the owner's nod (section 12).
 
 ### 3.7 Abilities: every way a piece gains one
@@ -244,7 +244,7 @@ twin_glass: { name: 'The Twin Glass', icon: 'r_twinglass', rarity: 'rare', price
 ```
 - **Factor.** `F = 2^G`, where G is the number of Glasses held, saturated at MANY. One Glass: x2. Two: x4. Three: x8. Multiplicative, as the owner's "additive/multiplicative" allows. This is the natural reading of "doubles": a second doubling doubles again.
 - **It does not double itself or another Glass.** If a Glass counted another Glass twice, two Glasses would make four, which double each other again, with no fixed point. With the exemption, k Glasses give 2^k, a definite number.
-- **It doubles everything else in `run.relics`**: the start relic (A Borrowed Face x2: two free disguises), provisions (Stipend x2: +24 a win), Standing Orders and the Copying Press. The party doctrine is not a relic and is not doubled.
+- **It doubles everything else in `run.relics`**: the start relic (The Plaster Mask x2: two free disguises), provisions (Stipend x2: +24 a win), Standing Orders and the Copying Press. The party doctrine is not a relic and is not doubled.
 - **Copying Press under the Glass.** The Press is a relic, so the Glass doubles it: one Glass and one Press make the abilities count x4. That is the literal reading of "doubles all your relics". It is flagged to the owner because it compounds: G Glasses and P Presses give `2^(P x 2^G)`; two of each give x256. Saturation (1.4) keeps it representable, and no fight can tell x256 from x2^20 on most abilities.
 - **Rarity** 'rare', as the owner said: no floorMin, in the rare rotation, price 140 (a rare is 110; it does nothing alone).
 - **Both sides.** It is a run relic and the horrors have no run. A master holding it through a doctrine would use the same `relicEffects` arithmetic, but `bossDoctrine` does not go through `relicEffects`: a doctrine `twinGlass: 1` would do nothing unless that path is added. None is planned. Stated so that nobody assumes otherwise.
@@ -335,7 +335,7 @@ Both are near zero on Floor I with one relic, and grow with the build. That is t
 Its helpers read counts already through `Engine.*` (`usesLeft`, `canAction`, targets). Three places assume one copy:
 - players.js:57 (Lantern: `lb` "free one spent"): `used < copies`;
 - players.js:189 (wardsMove `moveOnce = 1`): use the engine's own `startBattle` value;
-- players.js:496 (A Borrowed Face masks): unchanged (numeric).
+- players.js:496 (The Plaster Mask masks): unchanged (numeric).
 
 ### 6.3 Telemetry (tools/playbot/sim.js, analyze.js)
 - `card(o)` (sim.js:247-262) adds `held` (copies held when offered) and `eff` (effective count) to a relic card, and `held` per ability on teach cards and gifted pieces.
@@ -345,7 +345,7 @@ Its helpers read counts already through `Engine.*` (`usesLeft`, `canAction`, tar
   - a histogram of copies held at the end;
   - the win rate of runs that took a doubler against those that did not;
   - fights ended by the turn limit among runs with any effective count of 5 or more (a soft-lock watch);
-  - the longest turn (moves in one turn) seen, for Vengeance and Chain of Command.
+  - the longest turn (moves in one turn) seen, for the Fallen Officer’s Sword and the Signaller’s Flags.
 - **The forced-hold bot** (HANDOFF: the relics stage measured with one) gains `--hold id:n` (repeatable) and `--glass n`, so a stacked build can be measured directly: `node tools/playbot/batch.js --mode descent --kind smart --runs 40 --hold lantern:3 --out l3.json`.
 
 Targets (to report, not to tune by): a duplicate offered on at least 15% of reward screens by Floor IV; a doubler offered in 30-50% of descents; no relic taken on over 70% of its duplicate offers (ROGUELIKE.md 6's "obvious pick" line, applied to duplicates).
@@ -365,7 +365,7 @@ New files, added to `npm test`:
 6. **Saturation.** A run holding 30 Glasses and 30 Presses: `JSON.stringify(run)` round-trips with no `null` where a count was, and no array in the game state is longer than `fightBound`.
 
 **test/doublers.test.js**
-- The factors: Glass x1 gives 2, x2 gives 4; the Glass does not count itself; it doubles A Borrowed Face, the provisions and the Press; the Press x1 gives 2 and x2 gives 4; Glass x1 with Press x1 gives abilityMult 4. Marked is not doubled. The doctrine is not doubled (Burglars' `masks: 1` plus A Borrowed Face under a Glass gives 3).
+- The factors: Glass x1 gives 2, x2 gives 4; the Glass does not count itself; it doubles the Plaster Mask, the provisions and the Press; the Press x1 gives 2 and x2 gives 4; Glass x1 with Press x1 gives abilityMult 4. Marked is not doubled. The doctrine is not doubled (Burglars' `masks: 1` plus the Plaster Mask under a Glass gives 3).
 - The fightStart entries, the FIRED text, `rulesInForce`, `relicCounts` order.
 - The Glass doubles a Standing Order. A different order replaces every copy.
 
@@ -394,7 +394,7 @@ stack: { kind: 'custom', max: 3, line: n => '...',        // its own n-copy rule
 - `max` is the effective count past which a copy changes nothing (section 3.5). Leave it out when there is none.
 - The rule code reads counts through `Engine.copies` / `Engine.quirkN`, never `!!m.x` for anything that should grow.
 - **The test (stack.test.js items 1 to 4) fails for a record without a declaration**, for an `'add'` record whose mods are not numeric, and for any record whose fight at n = 20 throws, hangs or misleads. A new relic or ability cannot ship without one.
-- CLAUDE.md gets one line under "No caps": "Every relic and ability stacks: each declares how (`stack`), and `test/stack.test.js` checks it." ROGUELIKE.md 5 gets one line per entry, "Stacks:", and the planned items (Engineer's Kit, Salt Circle, Walking Wards, Pinning Fire, Breakthrough, Chain of Command, Human Wave, Professional Army, the pass 8 specialists) carry their declarations from section 10 when they are built.
+- CLAUDE.md gets one line under "No caps": "Every relic and ability stacks: each declares how (`stack`), and `test/stack.test.js` checks it." ROGUELIKE.md 5 gets one line per entry, "Stacks:", and the planned items (Engineer's Kit, Salt Circle, the Gull Row Wards, the Gatling Crank, the Storming Ladder, the Signaller’s Flags, the Lowell Mill Bell, the Regulars’ Manual, the pass 8 specialists) carry their declarations from section 10 when they are built.
 
 ---
 
@@ -404,10 +404,10 @@ Each stage ends green on `npm test`, and is committed and pushed to the session 
 
 1. **Counting core (3 h).** `Engine.copies`, `MANY`, `fightBound`, `quirkCount`/`quirkN`, `setUndoubled`. `MOD_DEFAULTS` to numbers. `relicEffects` counting (no doubler relic yet; `relicMult` = 1). Relic records' mods to numbers. `relicCounts`/`effCount`. `giveRelic` pushing copies, Standing Orders replacing, the one-copy removal. Save v6 and `migrate6`. `withdrawSources` and `fillUses` bounded. The `stack` field on every record, with `line` and `max` from section 10. stack.test.js items 1, 3, 5 and 6 (the n=1 snapshot fixture is taken first, at the start of the stage).
 2. **Offers (3 h).** `STACK_FADE`, `relicPool`/`relicDraw` weights, legendary rotation, `addsNothing` from `max`, events' gates, the provisions shelf by weight, `gainWhy`/`rollAbility`/Teach/Study/refit/`keepAbilities`/Cleanse/the Marked event. draw, rewards and nocaps tests. (Witch Bottle charges here if the owner agrees; otherwise it stays one a descent and its card says so.)
-3. **Uses and charges (3 h).** The relics whose copies add uses or free spends: Counterintelligence, Covered Pit (memo list), Elastic Defense (`volumeMoves`), Deep Reconnaissance (zone replace), Scout Report, Last Dispatch (`left`), Turned Eye (per-Eye counts, `openEyes`), the Lantern, A Borrowed Face and A Second Face, Forced March, False Colors (banner allowance), Conscription (loop), Library Stipend, Laudanum, Ratcatcher's Bounty, Smelling Salts. Their x2 tests on both sides.
-4. **Reach and ladders (4 h).** `hiddenWithin` for Final Transmission, Tripwire and Captured Orders; the Prodding Rod's line; Soft Shoes (span functions in `defineRule`, `stepReach`, `farTypes`); the Pincer walk and `pincerAnvil`; Dynamite; Chalk in the Pocket (with Deduce's `moveMay`); Lit Corners; the Catalogue and the Planchette (`drawsBack` with the result, hide at 3); the Hand Mirror (turned Eyes); the Leaf (both ways, Volume-safe); the Medal through the tie score; Shell Game reach. The never-misleading sweep for these.
-5. **Abilities (4 h).** `fightOpts` `attN`/`defN`/tie scores; Steady, Rallying and the Medal in one tie score (2.8); Forgery-sense and Barbed (clear level, barbs on the piece, spent in `applyMove`); Giant-killer, Ironclad and Grudge (levels and margin); Light-footed reach; Wary; the Fleet run; Two-faced (`freeMasks`); Creeping; Shade; Marked's ladder. The decide speed test.
-6. **Extra moves (2 h, after the owner's word).** `maxMoves(s, side)`, the counted-extra exemption, the Vengeance chain, `doubleMovers.times` and the AI's reach. If the owner keeps three moves a turn, Vengeance stacks to x2 and its card says "up to three moves in all".
+3. **Uses and charges (3 h).** The relics whose copies add uses or free spends: The Informer’s Letters, the Coal-Hole Cover (memo list), the False-Bottomed Valise (`volumeMoves`), the Pilot’s Sounding Lead (zone replace), the Runner’s Field Notes, the Missing Courier’s Dispatch (`left`), the Masonry Lens (per-Eye counts, `openEyes`), the Lantern, the Plaster Mask and the Spare Plaster Mask, the Hobnailed Boots, the Wreckers’ False Light (banner allowance), the Draft Wheel (loop), the Library’s Quarterly Draft, Laudanum, the Ratcatcher’s Tally Stick, Smelling Salts. Their x2 tests on both sides.
+4. **Reach and ladders (4 h).** `hiddenWithin` for the Last Telegram, the Gamekeeper’s Tripwire and Captured Orders; the Prodding Rod's line; Soft Shoes (span functions in `defineRule`, `stepReach`, `farTypes`); the Netmender’s Pincers walk and `pincerAnvil`; the Quarrymen’s Dynamite; the Pedlar’s Barrow (with Deduce's `moveMay`); St. Wren’s Candle Stubs; the Catalogue and the Planchette (`drawsBack` with the result, hide at 3); the Hand Mirror (turned Eyes); the Leaf (both ways, Volume-safe); the Medal through the tie score; the Thimblerigger’s Cups reach. The never-misleading sweep for these.
+5. **Abilities (4 h).** `fightOpts` `attN`/`defN`/tie scores; Steady, Rallying and the Star in one tie score (2.8); Forgery-sense and Barbed (clear level, barbs on the piece, spent in `applyMove`); Giant-killer, Ironclad and Grudge (levels and margin); Light-footed reach; Wary; the Fleet run; Two-faced (`freeMasks`); Creeping; Shade; Marked's ladder. The decide speed test.
+6. **Extra moves (2 h, after the owner's word).** `maxMoves(s, side)`, the counted-extra exemption, the Fallen Officer’s Sword chain, `doubleMovers.times` and the AI's reach. If the owner keeps three moves a turn, the Fallen Officer’s Sword stacks to x2 and its card says "up to three moves in all".
 7. **The doublers (3 h).** The two records, `relicMult`/`abilityMult` in `relicEffects`, the fightStart entries and FIRED text, the port of `r_twinglass` and `r_press` (`node tools/port-wrenhaven.js ../wrenhaven`), coach tips, doublers.test.js, stack.test.js item 4 with doublers on.
 8. **The screen (3 h).** `plq-count` in skin.js and skin-preview, the relic bar grouped, held cards, piece cards, Rules in force, How to play, piece rules text. Screenshots at both widths.
 9. **Bot and telemetry (3 h).** `dupFactor`, doubler worths, `abilityWorth` by copies, players.js count fixes, telemetry fields, the analyze section, `--hold`. A 40-run smart batch per party, and one with `--glass 1` and `--hold lantern:3`, reported to the owner as numbers, not tuned.
@@ -422,13 +422,13 @@ The pass 6 to 8 planned items are built later with their declarations. They do n
 One line each. "As specified" means the item team's text stands. `n` is the effective count (held x Twin Glass), N an ability's `quirkN`.
 
 **Relics**
-- `pallid_mask` A Borrowed Face, custom, flags maskDebt: free disguises = sum of masks. As specified. A second copy comes only by the Glass or an event (rarity start).
-- `many_faces` A Second Face, add: +1 free disguise per copy. Drop the event gate (content.js:989).
+- `pallid_mask` The Plaster Mask, custom, flags maskDebt: free disguises = sum of masks. As specified. A second copy comes only by the Glass or an event (rarity start).
+- `many_faces` The Spare Plaster Mask, add: +1 free disguise per copy. Drop the event gate (content.js:989).
 - `lantern` Bull's-eye Lantern, custom: the first n draw-backs a fight are free, then 2 sanity each. `paid: used >= copies`.
-- `iron_resolve` Flanders Medal, custom: tie strength n, through the single tie score of 2.8 (max of sources, where the item spec said priority by count: they agree for the Medal alone).
-- `silver_dagger` Dynamite, custom, max 5: an attacking 1 destroys movers of rank `>= 7 - n` (2 and up).
-- `dynamite` Chalk in the Pocket, custom, max 7: traps step up to n squares in a line; Deduce `moveMay`.
-- `elder_sign` Lit Corners, custom, max 3: 1 holds 3s; 2 also holds Forgery-sense; 3 re-hides a trap after a kill.
+- `iron_resolve` The Cannon-Bronze Star, custom: tie strength n, through the single tie score of 2.8 (max of sources, where the item spec said priority by count: they agree for the Star alone).
+- `silver_dagger` The Quarrymen’s Dynamite, custom, max 5: an attacking 1 destroys movers of rank `>= 7 - n` (2 and up).
+- `dynamite` The Pedlar’s Barrow, custom, max 7: traps step up to n squares in a line; Deduce `moveMay`.
+- `elder_sign` St. Wren’s Candle Stubs, custom, max 3: 1 holds 3s; 2 also holds Forgery-sense; 3 re-hides a trap after a kill.
 - `grimoire` Annotated Catalogue, custom, max 3: 1 loss; 2 also a trade; 3 the 3 goes face down.
 - `telescope` Planchette, custom, max 3: the same ladder for seers.
 - `psalm` Hand Mirror, custom: 1 shuts the Eyes; 2 or more turns them, `S = turnedEye + mirror - 1` sights per Eye, 2 sanity each.
@@ -436,14 +436,14 @@ One line each. "As specified" means the item team's text stands. `n` is the effe
 - `transmission`, `tripwire`, `captured_orders`, custom, max 14: radius n (Manhattan), one firing, counts only; `hiddenWithin`.
 - `prodding_rod` Prodding Rod, custom, max 7: first piece in a line within n squares.
 - `soft_shoes` Soft Shoes, custom, max 7: span 1+n.
-- `pincer` Pincer, custom, max 7: anvil within n squares beyond, nothing between.
-- `forced_march` Forced March, add (forward) and custom (the bonus is the last n uses).
-- `conscription` Conscription, custom: n risings per third fall, a loop in one event.
-- `vengeance` Vengeance, custom: the avenger moves 1+n times; needs the three-move exemption (stage 6).
-- `false_colors` False Colors, custom: up to n traps wear the Lullaby's face; the banner allowance in `checkMaskContradictions`.
-- `counterintelligence`, `covered_pit`, `elastic_defense`, `deep_recon`, `last_dispatch`, `turned_eye`, add (uses): as specified. Elastic Defense's `volumeMoves` bound is `max(1, n)`. Last Dispatch and Turned Eye keep their price per use.
-- `shell_game` Shell Game, custom, max 13: reach 1+n; targets and eligible read the same reach.
-- `scout_report` Scout Report, add: room = runners x n.
+- `pincer` The Netmender’s Pincers, custom, max 7: anvil within n squares beyond, nothing between.
+- `forced_march` The Hobnailed Boots, add (forward) and custom (the bonus is the last n uses).
+- `conscription` The Draft Wheel, custom: n risings per third fall, a loop in one event.
+- `vengeance` The Fallen Officer’s Sword, custom: the avenger moves 1+n times; needs the three-move exemption (stage 6).
+- `false_colors` The Wreckers’ False Light, custom: up to n traps wear the Lullaby's face; the banner allowance in `checkMaskContradictions`.
+- `counterintelligence`, `covered_pit`, `elastic_defense`, `deep_recon`, `last_dispatch`, `turned_eye`, add (uses): as specified. The False-Bottomed Valise’s `volumeMoves` bound is `max(1, n)`. The Missing Courier’s Dispatch and the Masonry Lens keep their price per use.
+- `shell_game` The Thimblerigger’s Cups, custom, max 13: reach 1+n; targets and eligible read the same reach.
+- `scout_report` The Runner’s Field Notes, add: room = runners x n.
 - `funds`, `laudanum`, `athame`, `smelling_salts`, add: as specified (no code beyond the shared changes).
 - `witch_bottle` Witch Bottle, custom: n charges, one breaks per loss (x F losses under the Glass, `bottleWear`), price x1.5 per bottle bought. Owner's nod needed.
 - Planned: `engineers_kit` add (uses, connectivity and legal-move guards); `salt_circle` add (charges); `walking_wards` add (3n steps); `pinning_fire` custom, max 4 (the ladder, pass, double-pass end); `breakthrough` add (2n uses); `chain_of_command` add (3n links, `maxMoves` 2+n); `human_wave` custom, max 6 (wave ranks widen, places fixed at 2 by deploy squares); `professional_army` add (3n pool at 10 or fewer).
@@ -486,9 +486,9 @@ One line each. "As specified" means the item team's text stands. `n` is the effe
 4. **The party doctrine is not doubled** (only relics are). Recommended: not doubled.
 5. **Ties: the strongest single claim, or the sum of claims?** Recommended: the strongest. It keeps every one-copy result as today. The sum would let a Steady piece in formation beat the Mourner.
 6. **Witch Bottle.** You kept it "once a descent" on 1 December. Stacking suggests bottles as charges, each dearer (110, 165, 250, ...). Recommended: charges. If not, it stays one a descent, and its card says so.
-7. **Three moves a turn.** Vengeance x3 and above, Fleet x2 with Forward!, and Chain of Command want more than three moves in a turn. Recommended: an exception for extra moves that count themselves down. If not, Vengeance stops growing at x2, and the card says "up to three moves".
-8. **Legendaries.** "Once a descent" becomes a rotation, so that a second Shell Game can be offered. Recommended: yes.
-9. **A copy that would change nothing** (Dynamite past x5, Lit Corners past x3) is not offered, as Light-footed is not offered to a Fleet piece today. Recommended: yes.
+7. **Three moves a turn.** The Fallen Officer’s Sword x3 and above, Fleet x2 with Forward!, and the Signaller’s Flags want more than three moves in a turn. Recommended: an exception for extra moves that count themselves down. If not, the Fallen Officer’s Sword stops growing at x2, and the card says "up to three moves".
+8. **Legendaries.** "Once a descent" becomes a rotation, so that a second Thimblerigger’s Cups can be offered. Recommended: yes.
+9. **A copy that would change nothing** (the Quarrymen’s Dynamite past x5, St. Wren’s Candle Stubs past x3) is not offered, as Light-footed is not offered to a Fleet piece today. Recommended: yes.
 10. **The Leaf's own exposures skip your Volume** (today they can show it). Recommended: yes. It is a small change at one copy.
 
 ---

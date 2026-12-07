@@ -237,7 +237,7 @@ test('on an event Dismiss is never open (nothing needs room); the Kennel cannot 
   // No event option speaks of a roster limit.
   for (const e of C.EVENTS) for (const o of e.options) { assert.ok(!o.addsUnit); assert.ok(!/Roster|no room/.test(String(o.hint))); }
 });
-test('review: the printed lines say what the code does (depth 1, Floor VI 7s, Tripwire), and the slip shows only where a piece is offered', () => {
+test('review: the printed lines say what the code does (depth 1, Floor VI 7s, the Gamekeeper’s Tripwire), and the slip shows only where a piece is offered', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   assert.ok(!/one more mover/.test(C.TERRORS[3].line));

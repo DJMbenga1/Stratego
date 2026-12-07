@@ -1,5 +1,5 @@
 'use strict';
-/* Roguelike pass 2, the intelligence relics (docs/ROGUELIKE.md 5: Final Transmission, Tripwire, Captured Orders),
+/* Roguelike pass 2, the intelligence relics (docs/ROGUELIKE.md 5: The Last Telegram, the Gamekeeper’s Tripwire, Captured Orders),
  * the Rules in force card, and fact reasons and badges. Each rule learns a comparison on the killed hook: partial
  * information that never names a piece, with a public count of uses. */
 const test = require('node:test');
@@ -33,8 +33,8 @@ function hand(player, enemy, mods) {
 const fired = (ev, rule) => ev.fired.filter(e => e.rule === rule);
 const kinds = s => TYPES.filter(t => !s.includes(t));   // what is left after an exclusion
 
-/* ---------- Final Transmission ---------- */
-test('Final Transmission: a 2 destroyed by a horror tells, for each hidden horror beside the killer, whether it outranks it', () => {
+/* ---------- The Last Telegram ---------- */
+test('The Last Telegram: a 2 destroyed by a horror tells, for each hidden horror beside the killer, whether it outranks it', () => {
   // The Sitter (4) at d5 takes the runner; a Hive (5) and a Hound (3) stand hidden beside d5 after it moves there.
   const s = hand([['runner', 5, 3], ['banner', 7, 7], ['major', 7, 0]],
     [['major', 4, 3], ['colonel', 5, 2], ['sapper', 5, 4], ['banner', 0, 0], ['runner', 0, 7]], { player: { transmission: true } });
@@ -51,17 +51,17 @@ test('Final Transmission: a 2 destroyed by a horror tells, for each hidden horro
   assert.deepEqual(kinds(s.facts.player.e1).sort(), ['captain', 'colonel', 'warlord']);
   assert.deepEqual(kinds(s.facts.player.e2).sort(), ['assassin', 'banner', 'major', 'martyr', 'mine', 'runner', 'sapper', 'seer']);
   assert.deepEqual(s.factWhy.player.e1[0].cmp, { at: 5, high: true, ref: 'major' });
-  assert.equal(C.firedText(f[0], 'player', s), 'Final Transmission: one of the two horrors beside the Sitter (4) outranks it.');
-  assert.match(C.firedText(f[0], 'enemy', s), /^Final Transmission: they learn which of the 2 beside your/);
-  assert.equal(C.factLine('enemy', s.factWhy.player.e1[0]), 'Final Transmission: outranks the Sitter (4).');
-  assert.equal(C.factLine('enemy', s.factWhy.player.e2[0]), 'Final Transmission: does not outrank the Sitter (4).');
+  assert.equal(C.firedText(f[0], 'player', s), 'The Last Telegram: one of the two horrors beside the Sitter (4) outranks it.');
+  assert.match(C.firedText(f[0], 'enemy', s), /^The Last Telegram: they learn which of the 2 beside your/);
+  assert.equal(C.factLine('enemy', s.factWhy.player.e1[0]), 'The Last Telegram: outranks the Sitter (4).');
+  assert.equal(C.factLine('enemy', s.factWhy.player.e2[0]), 'The Last Telegram: does not outrank the Sitter (4).');
   assert.equal(C.factBadge(s.factWhy.player.e1), '≥5');
   assert.equal(C.factBadge(s.factWhy.player.e2), '≤4');
   // Nothing is learned of the killer itself: the fight showed it.
   assert.equal(s.facts.player.e0, undefined);
 });
 
-test('Final Transmission: also when the 2 attacks and loses; never for a trap, a draw-back, the 7 or a lone killer; and every time, with no count', () => {
+test('The Last Telegram: also when the 2 attacks and loses; never for a trap, a draw-back, the 7 or a lone killer; and every time, with no count', () => {
   const mods = { player: { transmission: true } };
   // Attacking and losing: the killer is the defender, on its own square.
   let s = hand([['runner', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['major', 5, 3], ['sapper', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], mods);
@@ -95,13 +95,13 @@ test('Final Transmission: also when the 2 attacks and loses; never for a trap, a
   step('p2'); assert.equal(hit('p2'), 1, 'a third transmission: there is no count');
 });
 
-test('Final Transmission: against a 6 the line is drawn at the 6 itself (above it is only the 7, which would name a piece)', () => {
+test('The Last Telegram: against a 6 the line is drawn at the 6 itself (above it is only the 7, which would name a piece)', () => {
   const s = hand([['runner', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['captain', 5, 3], ['warlord', 4, 3], ['colonel', 5, 2], ['banner', 0, 0], ['runner', 0, 7]], { player: { transmission: true } });
   const ev = Engine.applyMove(s, { pieceId: 'p0', r: 5, c: 3 });
   const f = fired(ev, 'transmission')[0];
   assert.equal(f.data.at, 6);
   assert.deepEqual(kinds(s.facts.player.e1).sort(), ['captain', 'warlord'], 'the 7 is rank 6 or higher: two kinds left, not one');
-  assert.equal(C.factLine('enemy', s.factWhy.player.e1[0]), 'Final Transmission: rank 6 or higher.');
+  assert.equal(C.factLine('enemy', s.factWhy.player.e1[0]), 'The Last Telegram: rank 6 or higher.');
   assert.match(C.firedText(f, 'player', s), /one of the two horrors beside the Curator \(6\) is rank 6 or higher\.$/);
   for (const ln of [5, 4, 3, 2, 1, 0]) assert.ok(Engine.lineAbove(ln) != null);
   assert.equal(Engine.lineAbove(7), null);
@@ -112,7 +112,7 @@ test('Final Transmission: against a 6 the line is drawn at the 6 itself (above i
   }
 });
 
-test('Final Transmission mirrored: held by the horrors, it teaches them about your pieces in the same way', () => {
+test('The Last Telegram mirrored: held by the horrors, it teaches them about your pieces in the same way', () => {
   const s = hand([['major', 5, 3], ['colonel', 5, 2], ['sapper', 5, 4], ['banner', 7, 7], ['runner', 7, 0]],
     [['runner', 4, 3], ['banner', 0, 0], ['major', 0, 7]], { enemy: { transmission: true } });
   s.turn = 'enemy';
@@ -122,14 +122,14 @@ test('Final Transmission mirrored: held by the horrors, it teaches them about yo
   assert.deepEqual(kinds(s.facts.enemy.p1).sort(), ['captain', 'colonel', 'warlord']);
   assert.ok(s.facts.enemy.p2.includes('colonel'));
   assert.equal(s.facts.player.p1, undefined);
-  assert.equal(C.firedText(f, 'enemy', s), `Final Transmission: one of the two pieces beside the ${C.short('player', 'major')} (4) outranks it.`);
+  assert.equal(C.firedText(f, 'enemy', s), `The Last Telegram: one of the two pieces beside the ${C.short('player', 'major')} (4) outranks it.`);
   assert.match(C.firedText(f, 'player', s), /they learn which of the 2 beside your/);
   // No count to show: the rule fires every time its moment comes, for the horrors as for you.
   assert.equal(Engine.usesLeft(Engine.viewFor(s, 'player'), 'enemy', 'transmission'), Infinity);
 });
 
-/* ---------- Tripwire ---------- */
-test('Tripwire: a trap that destroys an attacker tells which hidden horrors beside the attacker’s square are rank 4 or higher', () => {
+/* ---------- The Gamekeeper’s Tripwire ---------- */
+test('The Gamekeeper’s Tripwire: a trap that destroys an attacker tells which hidden horrors beside the attacker’s square are rank 4 or higher', () => {
   // The Sitter attacks the trap at d6 from d5; beside d5: a Hive (5) at c5 and a Lamp-Moth (2) at e5, and the trap.
   const s = hand([['mine', 6, 3], ['banner', 7, 7], ['major', 7, 0]],
     [['major', 5, 3], ['colonel', 5, 2], ['runner', 5, 4], ['sapper', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { tripwire: true } });
@@ -143,14 +143,14 @@ test('Tripwire: a trap that destroys an attacker tells which hidden horrors besi
   assert.equal(f.data.n, 3); assert.equal(f.data.hi, 1); assert.equal(f.data.at, 4);
   assert.deepEqual(kinds(s.facts.player.e1).sort(), ['captain', 'colonel', 'major', 'warlord']);
   assert.deepEqual(kinds(s.facts.player.e2).sort(), ['assassin', 'banner', 'martyr', 'mine', 'runner', 'sapper', 'seer']);
-  assert.equal(C.factLine('enemy', s.factWhy.player.e1[0]), 'Tripwire: rank 4 or higher.');
-  assert.equal(C.factLine('enemy', s.factWhy.player.e2[0]), 'Tripwire: rank 3 or lower, or a piece that never moves.');
+  assert.equal(C.factLine('enemy', s.factWhy.player.e1[0]), 'The Gamekeeper’s Tripwire: rank 4 or higher.');
+  assert.equal(C.factLine('enemy', s.factWhy.player.e2[0]), 'The Gamekeeper’s Tripwire: rank 3 or lower, or a piece that never moves.');
   assert.equal(C.factBadge(s.factWhy.player.e1), '≥4');
   assert.equal(C.factBadge(s.factWhy.player.e3), '≤3');
-  assert.equal(C.firedText(f, 'player', s), 'Tripwire: one of the three horrors beside the fallen Sitter is rank 4 or higher.');
+  assert.equal(C.firedText(f, 'player', s), 'The Gamekeeper’s Tripwire: one of the three horrors beside the fallen Sitter is rank 4 or higher.');
 });
 
-test('Tripwire: not when a 3 clears the trap, not for a trap that is not yours; and every time, with no count', () => {
+test('The Gamekeeper’s Tripwire: not when a 3 clears the trap, not for a trap that is not yours; and every time, with no count', () => {
   const mods = { player: { tripwire: true } };
   let s = hand([['mine', 6, 3], ['banner', 7, 7], ['major', 7, 0]], [['sapper', 5, 3], ['colonel', 5, 2], ['banner', 0, 0], ['runner', 0, 7]], mods);
   s.turn = 'enemy';
@@ -299,8 +299,8 @@ test('a run holding the relics carries their rules into its fights, with no coun
   assert.equal(Engine.usesLeft(Engine.viewFor(g, 'enemy'), 'player', 'tripwire'), Infinity, 'held, with no count');
   const R = C.rulesInForce({ g, startId: run.startId, relics: run.relics, act: run.act });
   const names = R.yours.map(x => x.name);
-  for (const n of ['Formation', 'Veterans', 'Final Transmission', 'Tripwire', 'Captured Orders']) assert.ok(names.includes(n), n);
-  assert.doesNotMatch(R.yours.find(x => x.name === 'Tripwire').text, /left\)|a fight/);
+  for (const n of ['Formation', 'Veterans', 'The Last Telegram', 'The Gamekeeper’s Tripwire', 'Captured Orders']) assert.ok(names.includes(n), n);
+  assert.doesNotMatch(R.yours.find(x => x.name === 'The Gamekeeper’s Tripwire').text, /left\)|a fight/);
   assert.ok(R.theirs.some(x => x.name === 'The floor'));
 });
 
@@ -310,7 +310,7 @@ test('Rules in force lists a master’s twists and doctrine, and the comparison 
   g.mods.enemy = Object.assign({}, g.mods.enemy, { tripwire: true, transmission: true, capturedOrders: true });
   const R = C.rulesInForce({ g, startId: 'grandarmy', relics: [], boss, act: boss.act });
   const txt = R.theirs.map(x => x.text).join(' ');
-  for (const n of ['Final Transmission:', 'Tripwire:', 'Captured Orders:']) assert.ok(txt.includes(n), n);
+  for (const n of ['The Last Telegram:', 'The Gamekeeper’s Tripwire:', 'Captured Orders:']) assert.ok(txt.includes(n), n);
   assert.ok(R.theirs.every(x => x.name));
 });
 

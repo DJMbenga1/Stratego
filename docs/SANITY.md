@@ -52,7 +52,7 @@ The standing rules hold: no caps (a price per use, never a count); the horrors n
 | **A master's wake** | the wake fires | 2 (Floors I-II), 3 (III-IV), 4 (V-VI) | new |
 | **Haunted** | each map room you enter while Haunted | 1 a Haunt | new |
 | Seeing a horror | a horror is shown to you for what it is | `revealCost` by dread and floor | as now |
-| Steel, Raise, Last Dispatch, Turned Eye, the Lantern, Retrain, Committal | the price of the action | as now | as now |
+| Steel, Raise, the Missing Courier’s Dispatch, the Masonry Lens, the Lantern, Retrain, Committal | the price of the action | as now | as now |
 | **Rites** | buying (Reading Room) and reading (in a fight) | 2 to 6 | new |
 | **Mutations, the Changed** | buying | 10 to 14 | new |
 | **Lore** | reading | 5 or 6 off the **limit** | new |
@@ -167,7 +167,7 @@ What the example shows: sacrifice still works, and it is still fast, but it is p
 | **Lucid** | sanity at or above three quarters of the limit, and at least 24 (`lucidMin`) | The Reading Room opens an extra shelf (section 7.1). Your first rite read in a fight costs 1 less (never below 1). The Asylum is Composed (section 9.2). |
 | **Steady** | under three quarters, at or above a quarter | Nothing special. |
 | **Shaken** | under a quarter (as now) | One piece of yours, never the Volume, starts every fight face up (as now). The Reading Room offers only the bargains that pay you ("The grille stays shut to you."). |
-| **Broken** | zero | Two pieces start face up instead of one. The pencil marks go and the priced actions (Steel, Raise, rites, Last Dispatch, Turned Eye's sights) are refused, as now. **Your fear shows:** each further loss of sanity in a fight (a toll, a stare, a sight) shows one more of your hidden pieces, chosen by the fight's rule dice, never the Volume and never a Lidless piece, to both sides, as a rule firing ("Your fear shows: your Engineer"). Any gain lifts you out of Broken at once. |
+| **Broken** | zero | Two pieces start face up instead of one. The pencil marks go and the priced actions (Steel, Raise, rites, the Missing Courier’s Dispatch, the Masonry Lens’ sights) are refused, as now. **Your fear shows:** each further loss of sanity in a fight (a toll, a stare, a sight) shows one more of your hidden pieces, chosen by the fight's rule dice, never the Volume and never a Lidless piece, to both sides, as a rule firing ("Your fear shows: your Engineer"). Any gain lifts you out of Broken at once. |
 
 - Sanity never ends a descent. A Broken army can still win.
 - Why Broken needs teeth: with the pencil marks now off by default (`settings.deduce`), losing them costs most players nothing. Showing pieces costs everyone the same, it is honest (both sides see it), and it bites hardest on the army that falls the most.
@@ -187,10 +187,10 @@ Code: `mindOf(run)` returns `'lucid' | 'steady' | 'shaken' | 'broken'`; `shaken(
 
 - Paid at the moment of the fall, on either side's move, in descents only. It is paid even from the last point and clamps at zero, as a turned Eye's sight already does, because a fall is not an action you chose. At zero it shows a piece instead (Broken).
 - By the printed kind, so a piece fighting at another rank under an ordeal (the Looking-Glass, the Brand) pays its own. A disguised piece pays its true kind, which only you see.
-- A trade or a tie: you pay for your own piece. A martyr's or Grudge revenge that takes your piece: you pay. A fall an ordeal causes (Seen Is Spent, the Drowning Vault, Close Quarters): you pay. A piece raised (Raise, Conscription, Drowned, Overhaul) that falls again: you pay again.
+- A trade or a tie: you pay for your own piece. A martyr's or Grudge revenge that takes your piece: you pay. A fall an ordeal causes (Seen Is Spent, the Drowning Vault, Close Quarters): you pay. A piece raised (Raise, the Draft Wheel, Drowned, Overhaul) that falls again: you pay again.
 - Not a fall: the Hymn's vessel, which leaves as fallen with no killer (it counts toward neither the rout nor the roll call); a piece of yours that Turncoats sent to fight for the horrors; the Kennel's reserve, which never took the board.
 - **A mutation adds its grief** (+2, section 7.3) to the piece's toll, the Changed included. It is 2 for the piece however many mutations it carries.
-- **The light end stays cheap on purpose.** A failed probe by a 1 or 2 costs 1, less than any priced reveal (Last Dispatch 2, a turned Eye's sight 2), so attacking stays the cheapest way to learn (the standing rule). The rout and the heavy ranks carry the toll's weight, not the probe. Any later change to `C.SANITY.toll` keeps a 1 or 2 at or below the cheapest priced reveal.
+- **The light end stays cheap on purpose.** A failed probe by a 1 or 2 costs 1, less than any priced reveal (the Missing Courier’s Dispatch 2, a turned Eye's sight 2), so attacking stays the cheapest way to learn (the standing rule). The rout and the heavy ranks carry the toll's weight, not the probe. Any later change to `C.SANITY.toll` keeps a 1 or 2 at or below the cheapest priced reveal.
 - **The Listener adds 1** to every fall for each Listener of theirs still standing (section 6.3).
 - **The grief masters** (the Mourner, the Mare): all the sanity of one move (its tolls, the stare, a sight) is one loss and teaches one piece, because `grieve` already runs once an event. So against them each move that costs you a piece teaches them another. That makes the Mourner the master against sacrifice, which suits her; the Grammar of Grief (section 7.5) is the answer that sanity can buy.
 - **Honest:** falls are public. Sanity is the player's alone, like silver. The horrors' AI never reads it.
@@ -232,11 +232,11 @@ So the Kennel's swarm and the Works' engines feel the toll mostly through the ro
 - The first sight is unchanged: a hidden piece beside an open Eye is revealed for 1 sanity, as now.
 - Under the sanity rebalance (a standard rule since 7 December 2026, section 22) the stare is paid on arrival: only a piece that moved this turn is stared at.
 - **Hand Mirror** (`mods.player.mirror`): no sight and no stare. On Floor VI's three Eyes it saves 5 to 10 sanity a fight. Its card gains "and they do not stare".
-- **Turned Eye**, switched on: an Eye watching the horrors does not stare at you, and once it closes after its sight it is shut for the fight. Its card gains the same clause.
+- **The Masonry Lens**, switched on: an Eye watching the horrors does not stare at you, and once it closes after its sight it is shut for the fight. Its card gains the same clause.
 - Horrors beside an Eye cost nothing: the Eyes are theirs.
 - A Lidless piece (section 7.3) is not seen by an Eye but is still stared at: the stare is a price on your purse, not a sight.
 - Candles for the Dead (an ordeal) reveal as Eyes do but never stare (ORDEALS decision 15).
-- The Hand Mirror x2 (STACKING 7.7) lets you turn the Eyes; a turned Eye never stares at you, as under Turned Eye.
+- The Hand Mirror x2 (STACKING 7.7) lets you turn the Eyes; a turned Eye never stares at you, as under the Masonry Lens.
 - Against the grief masters each stare is a loss and teaches a piece, so the Mirror is the Mourner's answer on Floor IV.
 
 Build: a player-only rule `stare` in `js/rules.js` (`afterMove`, side player) using `Engine.openEyes(s)` and `DIRS`, gated by `mirror` and `eyesTurner`, firing `{ eyes: [[r, c]] }`; `act()` charges `C.SANITY.stare` for each. `FLOOR_RULES` 3 to 6 gain "Each turn it stares at a piece of yours beside it costs 1 sanity."
@@ -266,7 +266,7 @@ Both are printed under their kind in the horrors' army column and in Fight rules
 | Relic | Before | After |
 |---|---|---|
 | Hand Mirror (common, Floor III+, 65 silver) | blinds the Eyes' sight | blinds the sight, the stare and a shown Cyclops's stare |
-| Turned Eye (rare) | Eyes watch the horrors, 2 a sight | the same, and a turned Eye never stares at you |
+| The Masonry Lens (rare) | Eyes watch the horrors, 2 a sight | the same, and a turned Eye never stares at you |
 | Leaf of the Forty-first Volume | seeing horrors costs no sanity | unchanged; it does not waive the stare (the stare is not a sighting) |
 | Smelling Salts | a sighting costs 1 less a copy | unchanged; it does not touch the stare |
 
@@ -312,7 +312,7 @@ Build: `js/run.js` `ROW_KINDS` and `generateMap` (run.js:501, 527), `enterNode` 
 | **The True Name** | 4 / 5 | Name a rank, then attack a hidden horror. If it is that rank (or a trap, if you named one), it is destroyed outright: no draw-back, no revenge, no Grudge. If not, your attacker falls. Both are revealed as in any attack. The Volume cannot be named. | learning by attacking, with a stake | add |
 | **Exchanged Faces** | 3 / 3 | The horrors choose one of your hidden pieces to learn (never your Volume, never a Lidless piece); then you choose one hidden horror to learn (never one on their back row). | trading information | add |
 
-Honesty: the Cleared Aisle is a public setup rule, so the pencil marks may use it and stay true. The Misplaced Book goes through `Engine.defineTrade` with the Volume allowed (as Elastic Defense allows it), so the horrors' marks treat both squares as a zone. The True Name never shows more than the attack; it changes only who falls. Exchanged Faces reveals through `Engine.callOne` both ways.
+Honesty: the Cleared Aisle is a public setup rule, so the pencil marks may use it and stay true. The Misplaced Book goes through `Engine.defineTrade` with the Volume allowed (as the False-Bottomed Valise allows it), so the horrors' marks treat both squares as a zone. The True Name never shows more than the attack; it changes only who falls. Exchanged Faces reveals through `Engine.callOne` both ways.
 
 Build: `C.RITES = { id: { name, buy, read, text, kind: 'free' | 'deploy' | 'attack', stack } }` with `RULE_NAMES`, `FIRED`, `RULE_ICON`; one `defineAction('rite')` in `js/rules.js` whose uses come from `m.rites` (1, the Order 2), each rite a branch; the True Name arms a one-attack flag read in `Engine.decide` (a `clashBy` line), as `steelArmed` is. `Run.useAction` pays the read price (Lucid's discount) and calls `grieve`. **Name clash:** `run.rites` is already the Order's count of raisings, so the book is `run.ritebook`.
 
@@ -365,7 +365,7 @@ Build: `recruitUnit(run, type, 0)` then its two abilities; `takeOffer` handles `
 | **The Grammar of Grief** | 5 | The Mourner and the Mare learn a piece only from a single loss of 3 sanity or more. | ladder, max 1 |
 | **The Roll of Names** | 5 | Every roll call (section 5.2) gives 2 more. | add: n copies give 2n more; the limit (and its floor of 12) bounds it |
 
-Honesty: the Second Catalogue writes through `fx.learn` with a reason (`{ rule: 'catalogue2', at }`), as Tripwire does. A Volume behind the square is truly "not a trap".
+Honesty: the Second Catalogue writes through `fx.learn` with a reason (`{ rule: 'catalogue2', at }`), as the Gamekeeper’s Tripwire does. A Volume behind the square is truly "not a trap".
 
 ### 7.6 Bargains with the master below
 "A bargain is struck with this floor's master: it pays now and collects at the master's fight."
@@ -491,7 +491,7 @@ The Order's part of the game is death and change. It most wants pieces to fall, 
 
 ### 10.3 Evensong (a track line)
 "After a won fight, recover 1 sanity for every piece you raised that is still standing."
-- Raised by Raise (its raisings from rites and from `main`'s Offerings rule included); not a Drowned piece's own rising, nor Conscription, nor Overhaul.
+- Raised by Raise (its raisings from rites and from `main`'s Offerings rule included); not a Drowned piece's own rising, nor the Draft Wheel, nor Overhaul.
 - It pays for raising well: a raised piece thrown straight back in earns nothing and owes its due.
 
 ### 10.4 Immersion (a rest-site card)
@@ -629,7 +629,7 @@ One save step to the next version after the Ordeals' (STACKING made version 6). 
 | Stage | What | Tests |
 |---|---|---|
 | 1. The toll | `C.SANITY.toll`, the half for animals and machines, the rout, the roll call, the steady ceiling, the inn's bill, Laudanum on the roll call only; the end card line, the details card line, Fight rules' "Your mind"; the rout ticks; float from the fallen token | the toll, readings, rout, roll call, ceiling, inn |
-| 2. Mind and the house | Lucid, Broken and the `fear` rule; the stare; the Cyclops and the Listener; wakes and the sleeping kill; tube notches and fills; Eye lids; the Mirror's and Turned Eye's text | states, stare, drains, wakes |
+| 2. Mind and the house | Lucid, Broken and the `fear` rule; the stare; the Cyclops and the Listener; wakes and the sleeping kill; tube notches and fills; Eye lids; the Mirror's and the Masonry Lens’ text | states, stare, drains, wakes |
 | 3. The Reading Room and rites | the room kind, the map guarantee, the screen, the stock rule, Ask for another; `C.RITES` and the `rite` action, six rites, their icons | room, rites, honesty |
 | 4. Mutations and the Changed | four mutations, grief-borne, cutting out at camp; the Changed on the Lucid shelf; chips and overlays | mutations under never-misleading fights |
 | 5. Lore, bargains and pacts | three pages, four bargains (Ordeals must be built), three pacts with their first upkeep on striking and their stair upkeep, the inn shut to the Hungry Shelf; the master's box line; pacts in the bar | lore, bargains, pacts |
@@ -697,7 +697,7 @@ Read against the owner's request, CLAUDE.md on `main` and in the frozen copy, `j
 ### Does it do what the owner asked?
 - **Sanity important, and maintained while silver accumulates:** yes. It drains every fight (the toll, sightings, the stare), at every stair (pacts) and between rooms (Haunts); silver only grows until spent.
 - **Sanity buys what silver cannot:** yes. The Reading Room sells rites, mutations, the Changed, lore, bargains and pacts only for sanity, and nothing there is ever a reward card or sold for silver.
-- **Lost by losing units, by events, by the Eye and draining horrors:** yes. The toll and the rout; three events rewritten to Haunt and four new; the stare, a shown Cyclops, the Listener and the wake. The Hand Mirror and Turned Eye now also shut the stare.
+- **Lost by losing units, by events, by the Eye and draining horrors:** yes. The toll and the rout; three events rewritten to Haunt and four new; the stare, a shown Cyclops, the Listener and the wake. The Hand Mirror and the Masonry Lens now also shut the stare.
 - **Asylum and Order use it creatively:** yes, each in its own kind. The Asylum's Lucid mind is a weapon, and its ward fills with the madness it puts into patients. The Order's tide keeps accounts of who stays down, and its rites are kept in a book.
 - **A competing incentive to sacrificing all their units:** yes, with this review's fixes. Before them, four holes let sacrifice go free: the Works' machines, a toll-free admitted 7, Laudanum bought in bulk, and the Quiet Mind or the Order's Offerings waiving the rout.
 
@@ -720,12 +720,12 @@ Read against the owner's request, CLAUDE.md on `main` and in the frozen copy, `j
 16. **The Cyclops and the Mirror.** Every host has a Cyclops from Floor I, and the Hand Mirror is sold only from Floor III (`floorMin: 3`). The text and the worked example no longer have the Mirror bought on Floor II (3.6, 6.2).
 17. **Key O is taken on `main`** (the Grand Army's Orders of the day at placement), and the Cleared Aisle is read at placement. Rites move to V (7.2, 14, decision 22).
 18. **Consistency.** "Fifth shelf" against "sixth card" is now "an extra shelf". Shaken is "only the bargains that pay" in section 2 too. Section 3.3 no longer contradicts the two events that sell a rite or a mutation for sanity. "Destroyed before it wakes" means the fight won before the wake fires. The Kennel's lines are past 5 and past 10, not "fifths". The Hymn's vessel counts toward neither the rout nor the roll call. A Lidless piece is still stared at, and is never chosen by the horrors' chosen reveals.
-19. **The light end of the toll stays at or below the cheapest priced reveal** (a 1 or 2 costs 1; Last Dispatch and a turned Eye's sight cost 2), so attacking stays the cheapest way to learn. This is written down as a rule for later tuning (5.1).
+19. **The light end of the toll stays at or below the cheapest priced reveal** (a 1 or 2 costs 1; the Missing Courier’s Dispatch and a turned Eye's sight cost 2), so attacking stays the cheapest way to learn. This is written down as a rule for later tuning (5.1).
 20. **Questions to the owner** cut from four to two. The two kept are a principle (should anything turn sanity into silver) and a difficulty call he playtests himself (the Mourner and the toll). The Asylum's free patients and two Reading Rooms are defaults, noted.
 
 ### Checked and found sound
 - **Honesty.** The horrors never read sanity. Each drain has a public cause: falls; the Eyes (squares on the board); a shown Cyclops; the count of living Listeners, which the army column already prints (hidden Listeners included); the wake. Broken's fear, the sells and Exchanged Faces reveal through `Engine.callOne`, to both sides. Composure is public and passed through `fightOpts`. The Cleared Aisle and the Second Catalogue write true facts with a reason.
-- **The code fits.** `act()` already gathers `died` (for the unused `silverPerDeath`) and runs `grieve` once an event, so "one move, one grief" holds. `eyesLook` and `openEyes` give the stare's gates (the Mirror, `eyesTurner`). No Eye stands beside a player's setup square on any layout (the Eyes are on rows 2 to 4; you set up on rows 6 and 7), so no lineup is stared at from the first turn. `SERVICES.rest` is bought without a sold mark, so the rising bill is what limits the inn, as intended. Steel, the Lantern, Last Dispatch, Turned Eye, Shaken and the dead `madness` ending are untouched. Steel works whether it is the Grand Army's alone or not: no rule reads who holds it except Gills' list of draw-backs.
+- **The code fits.** `act()` already gathers `died` (for the unused `silverPerDeath`) and runs `grieve` once an event, so "one move, one grief" holds. `eyesLook` and `openEyes` give the stare's gates (the Mirror, `eyesTurner`). No Eye stands beside a player's setup square on any layout (the Eyes are on rows 2 to 4; you set up on rows 6 and 7), so no lineup is stared at from the first turn. `SERVICES.rest` is bought without a sold mark, so the rising bill is what limits the inn, as intended. Steel, the Lantern, the Missing Courier’s Dispatch, the Masonry Lens, Shaken and the dead `madness` ending are untouched. Steel works whether it is the Grand Army's alone or not: no rule reads who holds it except Gills' list of draw-backs.
 - **Hoarding** is bounded by the limit, and Lucid rewards a full purse without a loop. Silver hoarding is unchanged.
 - **Zero sanity** never ends a descent. It costs two pieces face up at the start, one shown for each further loss, no Room and no priced actions. Any gain lifts it: rest, the inn, a master's 5 or 10, a roll call, Treatment.
 - **Stacking.** Every new record declares `stack`, and no new `add` record compounds sanity any more (items 5, 7 and 15).

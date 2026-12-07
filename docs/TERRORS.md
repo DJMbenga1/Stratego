@@ -446,7 +446,7 @@ Smart bot at `{"samples":2,"depth":3,"width":4}`, unless stated otherwise.
 15. **Terror 2's rest cut also applies to the inn event** (12 becomes 7).
 16. **A descent saved before the Terrors keeps its number** as a Terror and its saved sanity, and follows the new rules from its next fight or floor.
 17. **The new Terrors ship in P2, before the AI passes**, so the owner has them at once. The AI and curve work then retunes against them (section 10).
-18. **The masters' own actions** (the audit's finding 8: Shell Game for the Lodger, Elastic Defense for the Moth-Mother) are left for a later content pass. They are not needed for any gate here.
+18. **The masters' own actions** (the audit's finding 8: The Thimblerigger’s Cups for the Lodger, the False-Bottomed Valise for the Moth-Mother) are left for a later content pass. They are not needed for any gate here.
 
 Supporting files are in `docs/design-support/ (some study files were not kept) `: `audit/` (the hooks, `ai2.js`), `ai-fast6.js`, `hsearch.js`, `bsearch.js`, the `runs/` data, and the curve scripts.
 19. **One skill table, one stream, one thinking sign, one honesty test file, one telemetry module** for both designs, owned by AI.md (the review of 2 December 2026). `C.BRAIN`, `BRAIN_MS`, `brainTier`, `f.brain`, `Run.enemyMoveAsync`, the Blob worker, the "consider" plate, the `cunning` tip, the `FLOOR_RULES` skill lines, `--cfg brain` and `aiq` are not built.

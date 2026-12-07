@@ -87,7 +87,7 @@ test('without the flag a primed Forward! is lost to the step its first move earn
   assert.equal(s.turn, 'enemy');
 });
 
-test('two relics on one kill: Breakthrough and the Marshal\'s Order both come, in order', () => {
+test('two relics on one kill: The Storming Ladder and the Marshal\'s Order both come, in order', () => {
   const build = mods => hand([['captain', 4, 2, { quirks: ['marshalOrder'] }], ['major', 3, 3], ['banner', 5, 5]],
     [['runner', 3, 2], ['banner', 0, 0], ['major', 0, 5]], { player: Object.assign({ breakthrough: 1 }, mods) });
   const old = build({});
@@ -102,7 +102,7 @@ test('two relics on one kill: Breakthrough and the Marshal\'s Order both come, i
   assert.deepEqual(srcs(s), ['marshalOrder*']);
 });
 
-test('Breakthrough and Chain of Command need no pairing: the chain waits on the list', () => {
+test('The Storming Ladder and the Signaller’s Flags need no pairing: the chain waits on the list', () => {
   const s = hand([['captain', 4, 2], ['major', 5, 0], ['banner', 5, 5]],
     [['runner', 3, 2], ['banner', 0, 0], ['major', 0, 5]], { player: Object.assign({ breakthrough: 1, chain: 1 }, G) });
   go(s, 'p0', 3, 2);

@@ -1,6 +1,6 @@
 'use strict';
-/* Roguelike pass 2, the tools (docs/ROGUELIKE.md 5: Prodding Rod, Soft Shoes, Pincer). Prodding Rod is a turn-using
- * action (Engine.ACTIONS.prod, Engine.prodOne); Soft Shoes a movement rule Deduce reads through opts.farTypes; Pincer
+/* Roguelike pass 2, the tools (docs/ROGUELIKE.md 5: Prodding Rod, Soft Shoes, the Netmender’s Pincers). Prodding Rod is a turn-using
+ * action (Engine.ACTIONS.prod, Engine.prodOne); Soft Shoes a movement rule Deduce reads through opts.farTypes; the Netmender’s Pincers
  * a positional tie rule in the shared fightQuirks, so the odds, the AI and the engine agree. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -258,15 +258,15 @@ test('Soft Shoes: the horrors’ AI counts a 1 two squares off as a threat to it
   assert.ok(make(true) < make(false) - 1, 'stepping into the 1’s two-square reach costs the 7');
 });
 
-/* ---------- Pincer ---------- */
-test('Pincer: your attacker wins a tie with another of your pieces on the square just beyond the horror, in the line', () => {
+/* ---------- The Netmender’s Pincers ---------- */
+test('The Netmender’s Pincers: your attacker wins a tie with another of your pieces on the square just beyond the horror, in the line', () => {
   // Your 4 at d3 attacks the Sitter (4) at d4; your runner stands at d5, beyond it.
   let s = hand([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
   let ev = Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
   assert.equal(ev.attack.result, 'attacker');
   assert.deepEqual(ev.attack.by, ['pincer']);
   assert.deepEqual(C.clashBy(ev.attack.by, { attSide: 'player', result: 'attacker', observer: 'player', relics: ['pincer'] }),
-    ['Pincer: your piece won the tie, with a friend just beyond its foe.']);
+    ['The Netmender’s Pincers: your piece won the tie, with a friend just beyond its foe.']);
   // A friend beside the horror, not beyond it, is no anvil.
   s = hand([['major', 5, 3], ['runner', 4, 4], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
   assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 }).attack.result, 'both');
@@ -285,7 +285,7 @@ test('Pincer: your attacker wins a tie with another of your pieces on the square
   assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 }).attack.result, 'both');
 });
 
-test('Pincer runs mirrored, and the odds on any view count it as the engine does', () => {
+test('The Netmender’s Pincers runs mirrored, and the odds on any view count it as the engine does', () => {
   const s = hand([['major', 4, 3], ['banner', 7, 7], ['runner', 7, 0]], [['major', 3, 3], ['runner', 5, 3], ['banner', 0, 0], ['seer', 0, 7]], { enemy: { pincer: true } });
   s.turn = 'enemy';
   // The AI's estimate for its own Sitter against your known 4 is a sure win; your odds on its attack agree.
@@ -297,18 +297,18 @@ test('Pincer runs mirrored, and the odds on any view count it as the engine does
   const ev = Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 3 });
   assert.equal(ev.attack.result, 'attacker');
   assert.deepEqual(C.clashBy(ev.attack.by, { attSide: 'enemy', result: 'attacker', observer: 'player', relics: [] }),
-    ['Pincer: their piece won the tie, with a friend just beyond its foe.']);
+    ['The Netmender’s Pincers: their piece won the tie, with a friend just beyond its foe.']);
   assert.ok(Engine.pincerAnvil);
 });
 
-test('Pincer, from the AI’s look ahead: a hypothetical square and a piece taken off the board are read right', () => {
+test('The Netmender’s Pincers, from the AI’s look ahead: a hypothetical square and a piece taken off the board are read right', () => {
   const s = hand([['major', 6, 3], ['runner', 3, 3], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
   const v = Engine.viewFor(s, 'enemy');
   // Your 4, if it stood on d3 (5,3), would have the runner beyond the Sitter.
   assert.ok(Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 3] }).attQuirks.includes('steady'));
-  // The anvil gone from the board: no Pincer.
+  // The anvil gone from the board: no Netmender’s Pincers.
   assert.ok(!Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 3], gone: 'p1' }).attQuirks.includes('steady'));
-  // From the side (diagonal or not in line), no Pincer.
+  // From the side (diagonal or not in line), no Netmender’s Pincers.
   assert.ok(!Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 2] }).attQuirks.includes('steady'));
 });
 
@@ -337,9 +337,9 @@ test('the three relic records are whole: icon art, tags, works, against, How to 
   const both = { player: TOOLS, enemy: TOOLS };
   assert.ok(C.rules('player', 'assassin', both).some(l => /^Soft Shoes/.test(l)));
   assert.ok(C.rules('player', 'sapper', both).some(l => /^Prodding Rod/.test(l)));
-  assert.ok(C.rules('enemy', 'major', both).some(l => /^Pincer/.test(l)));
+  assert.ok(C.rules('enemy', 'major', both).some(l => /^The Netmender’s Pincers/.test(l)));
   const doc = C.doctrineLines(TOOLS).join(' ');
-  for (const n of ['Prodding Rod:', 'Soft Shoes:', 'Pincer:']) assert.ok(doc.includes(n), n);
+  for (const n of ['Prodding Rod:', 'Soft Shoes:', 'The Netmender’s Pincers:']) assert.ok(doc.includes(n), n);
 });
 
 test('every Prodding Rod sentence fits the one-line report, for every party and both observers', () => {
@@ -423,7 +423,7 @@ test('never misleading: over 300 seeded fights with the three tools on both side
   assert.ok(pincers > 5, 'pincered ties ' + pincers);
 });
 
-test('the view and the engine agree on legal moves and on Pincer’s odds, every turn of 40 fights with the tools', () => {
+test('the view and the engine agree on legal moves and on the Netmender’s Pincers’ odds, every turn of 40 fights with the tools', () => {
   for (let g = 0; g < 40; g++) {
     const { s, rng } = toolsFight(8800 + g);
     let plies = 0;
@@ -497,7 +497,7 @@ test('Soft Shoes with the Kennel: a runner in the Assassin’s face keeps it on 
   assert.equal(Engine.byId(t, 'p0').mask, null);
 });
 
-test('Pincer’s note on the attack card shows only where the engine gives the tie to you: not against a horror that wins ties too', () => {
+test('The Netmender’s Pincers’ note on the attack card shows only where the engine gives the tie to you: not against a horror that wins ties too', () => {
   // Your 4 at e4 (4,3) attacks the Sitter at d4 (3,3); your other 4 stands beyond it at c4 (2,3); a second horror
   // stands beside the defender. Against a master whose doctrine wins ties (formation), the tie stands: both fall.
   const mk = enemyMods => hand([['major', 4, 3], ['major', 2, 3], ['banner', 7, 7]], [['major', 3, 3], ['runner', 3, 2], ['banner', 0, 0], ['seer', 0, 7]],
