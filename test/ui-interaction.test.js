@@ -116,7 +116,7 @@ test('the chosen soldier stays chosen across its move and the horrors’ turn, b
     await ready(page);
     assert.ok(await selectedAt(page, 4, 3), 'the soldier is chosen again when the turn comes back');
     assert.ok(await page.locator('.cell.can-move').count() > 0, 'with its moves lit');
-    assert.match(await page.locator('#fight-status').textContent(), /^Move your/);
+    assert.match(await page.locator('#fight-status').textContent(), /^Your turn/);
     // Keyboard: N chooses the next soldier (B); the arrows and Enter move it; after the horrors' turn it is still chosen.
     await page.keyboard.press('n');
     let picked = await page.evaluate(() => { const c = document.querySelector('.piece.selected')?.closest('.cell'); return c ? [+c.dataset.r, +c.dataset.c] : null; });

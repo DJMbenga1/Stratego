@@ -40,7 +40,12 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Nothing changes unless a flag is on.** Flags live in `run.flags` (`Run.setFlags`; Settings, Experimental rules) and
   reach a fight as the player's side mods `xf_<id>`. Tests: `test/grants.test.js`, `test/revisions.test.js`.
 - Fixed for everyone: Blood on the Bayonet's bonus is each soldier's own; the Living Mine's own step keeps Creeping's charge.
-- Open: the owner's approval of each flag; the trap build's losses (the lab: the Volume taken); the "not built" lists.
+- Pass 2 (`js/expansions.js`, `test/expansions.test.js`, docs/ACTION_ECONOMY.md section 12): the eleven new abilities,
+  the eleven conversions, each expedition's flagged items (the Works' fittings, the Watch's refits, the Order's
+  tide-marks and the rest), the mutation forms, three rites that buy an action, the complement draw and the horrors'
+  grants: 122 flags in all, every one off. A flagged ability plays only while its side's flag is on (`Engine.quirkN`).
+  The lab has seventeen builds (`docs/combat-results/LAB.md`, `LAB-floor5.md`).
+- Open: the owner's approval of each flag; the global sanity rebalance (excluded by the addendum).
 
 ## Reading Room and trader stock
 
@@ -75,6 +80,53 @@ The section 14 gates (Terror 0 about 30–40% of descents won, Floor VI the wall
 The four Terror reserves stay switched off. Their ideas are Reading Room bargains, each for this floor's master fight, and each pays sanity when struck: Let it sleep light (the wake and the twists come a step sooner a copy, and the Climber's fight is 5 turns shorter a copy), Name two faces (two of your pieces a copy, never the Lullaby, a disguised piece or a Lidless one), Take the harsh form (the ordeal's harsh parameters, once), and Pay the dread (a sighting that already costs sanity costs 1 more a copy, in that fight only).
 
 Still to build: pass 9 checkpoint. Pass 8 is built: seven specialist abilities (Signaller, Decoy, Recruiter, Cartographer, Mason, Bodyguard, Warden), named specialists at recruit rooms and the trader, per-ability badges, Levy weighing 0 (`test/specialists.test.js`). Do not turn on Light Sleepers, Known Faces, Dread or Harsh Ordeals.
+
+## Readable turns: slower motion, a staged horrors' turn (7 Dec 2026)
+
+The owner found fights confusing: the motion was "way too fast", and it was not clear whether a side had made its
+maneuver or its tactical action. Their turn above all had to be slow and clear, with no more information on the
+screen. What changed (docs/COMBAT.md section 15 has the times):
+- **Slower pacing** (`PACE` in js/ui.js): your quiet move 200 ms, theirs 420 ms and up; clashes 650 to 1500 ms by tier.
+  Your own turn is never held up; all the waiting is in theirs. Quick halves it, Off plays none of it; a click skips.
+- **Their turn is staged** (`horrorsThink`, `foeCue`, `endFoeTurn`): a hand-over plaque ("The horrors' turn"), then
+  for each action a plaque naming it ("Their maneuver", "Their tactical action") with brackets on the piece about to
+  act (and on the square it attacks) before it moves, then a brass "Your turn" plaque when the board opens.
+- **The turn plate** (`turnPlate`, `turnSlots`) replaces the status words ("Move your...", "One more action",
+  "Clash"): "Your turn" or "Their turn" with the turn's two slots, Maneuver (arrow) and Tactical (blade), open, lit,
+  filled or struck through (given up with End turn). The square where each of their actions ended carries a small
+  violet tag with that slot's icon; the report line carries it too. `slotOf` reads which slot an event used.
+- **Nothing beside the board moves during their turn:** the buttons over the horrors' column keep the places they had
+  on yours, an empty place held where End turn was (`ui.fightMain`, `.fight-action-held`); the report line holds three
+  lines on a wide screen.
+- New skin art (js/skin.js): `turn-you`/`turn-foe` plates, `turn-slot-you`/`-foe`, `tag-brass`, and the slot icons
+  `slot-{m,t,x}-{you,foe,ink,lit}`.
+- Tests: test/ui-pace.test.js (the staged turn's timeline), test/ui-combat.test.js (the plate through a turn).
+
+## Significance: combat that shows what the army did (7 Dec 2026, later)
+
+The owner's presentation and gratification pass: the faster combat resolved too quickly to appreciate. The simulation
+is not slowed and the action economy is untouched; the screen tells each event in beats, cause before consequence,
+heavier as it matters more (docs/COMBAT.md 15, "Significance"; the look in docs/ART_DIRECTION.md, Motion):
+- **The engine records the ranks a clash was fought at** for the game on the screen only (`Engine.present(g)`,
+  `ev.attack.ranks = { a, d }`, each `{ base, rank, steps: [{ by, n }] }`): rank rules, the Gilded Standard,
+  underdogs, backstab, support and every combat-growth bonus by name. A cloned state (the horrors' search) never
+  traces; `test/presentation.test.js` checks it.
+- **In the clash** each step ticks its side's number with its name under it, then what decided it (`clashStep`,
+  `clashVerdict`); your relics behind a step light on the bar (`sigGlint`), and your chain climbs with your steps.
+- **After the motion** (`sigBeats`): the rules' names over their soldiers (`sigFloat`), the chain at the board's corner
+  (`sigChain`, which replaced "Combo n"), an extra move's amber plate (`sigExtraShow`), and a feat's title card
+  (`sigFeatShow`: Assassination, A Heroic Defence, Against the Odds, n at a Stroke, Risen), then the words. The event's
+  presentation is lengthened to hold them; the horrors' next action (`paceAt`) and the end card wait for them.
+- **Hidden things stay hidden:** names only over soldiers you may see; a horror's rank step by a rule only it sees is
+  a plain "Combat rank bonus".
+- **Presentation speed** (Settings): Instant, Fast, Normal, Cinematic (`fightK`: half as long again). Instant and
+  reduced motion draw none of it (the chain, an extra move and a feat still sound once). A click or a key while the
+  board is not yours clears it all; an action of yours clears the last one's beats still to come.
+- New sounds (js/audio.js): `ability`, `ability-major`, `ability-rare`, `rank-up`, `rank-down`, `verdict`, `extra`,
+  `feat-*`. New skin art (js/skin.js): `float-foe`, `float-rare`, `extra-you`, `extra-foe`, `plq-chain`, `feat-you`,
+  `feat-foe`.
+- Tests: test/ui-significance.test.js (the beats, their order, Instant, a skip, hidden rules, Cinematic);
+  test/ui-gratification.test.js and test/ui-pace.test.js follow the chain.
 
 ## UI pass: less on the screen (1 Dec 2026)
 The owner: tips kept resizing the screen and put too much text on it; the board was still too small; expeditions should be a wheel; less clutter, with learning on separate pages.

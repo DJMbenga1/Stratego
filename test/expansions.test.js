@@ -918,3 +918,13 @@ test('The horrors earn actions: an elite’s strongest fights with Relentless, a
   const a = AI.chooseAction(Engine.viewFor(s, 'enemy'), { rng: Engine.makeRng(1) });
   assert.equal(a && a.id, 'drawBanked');
 });
+
+test('a flagged rank bonus is named on the fight card (the clash on the screen records it as a step)', () => {
+  const s = hand([['major', 4, 2, Q('observation')]], [['major', 3, 2]], { xf_observation: 1 });
+  Engine.present(s);
+  const ev = go(s, 'p0', 3, 2);
+  assert.equal(ev.attack.result, 'attacker', 'Observation: a 4 against a shown 4 fights as a 5');
+  const a = ev.attack.ranks.a;
+  assert.ok(a.steps.some(x => x.by === 'observation' && x.n === 1), JSON.stringify(a));
+  assert.equal(a.rank, a.base + a.steps.reduce((t, x) => t + x.n, 0), 'the steps add up to the rank fought at');
+});

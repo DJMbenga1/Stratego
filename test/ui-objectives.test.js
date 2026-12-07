@@ -477,7 +477,7 @@ test('a turn action is offered as the turn\'s second action, never to a soldier 
     assert.equal(await prod.isDisabled(), false, 'Prod may open the turn');
     await cell(page, 6, 6).click();
     await cell(page, 5, 6).click();
-    assert.match(await page.locator('.fight-id .st').textContent(), /^One more action/);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.fight-id .tp-slot')].map(e => e.classList.contains('done'))), [true, false], 'the maneuver taken, the tactical action left');
     assert.equal(await prod.isDisabled(), false, 'Prod may be the second action');
     await cell(page, 4, 4).click();
     const plate = page.locator('.ctx-acts [data-act="prod"]');
@@ -501,7 +501,7 @@ test('a turn action is offered as the turn\'s second action, never to a soldier 
     await ready(page);
     await cell(page, 4, 1).click();
     await cell(page, 4, 0).click();
-    assert.match(await page.locator('.fight-id .st').textContent(), /^One more action/);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.fight-id .tp-slot')].map(e => e.classList.contains('done'))), [true, false], 'the maneuver taken, the tactical action left');
     assert.equal(await cell(page, 4, 0).locator('.acted-mark').count(), 1);
     await cell(page, 4, 0).click();
     assert.equal(await page.locator('.piece.selected').count(), 0, 'spent');

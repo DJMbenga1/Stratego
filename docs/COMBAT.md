@@ -368,23 +368,55 @@ Every way a fight ends is one entry of `Engine.defineVictory({ id, order, mod?, 
 
 ### Pacing by significance
 
-Each event plays for as long as it matters. The times are at full speed; **Quick** halves them, and **Off** plays none
-of it (results at once).
+Each event plays for as long as it matters, slow enough to follow (owner, 7 Dec 2026: the motion was "way too fast",
+and the horrors' turn above all must be slow and clear). The times are at **Normal**; **Fast** halves them,
+**Cinematic** makes them half as long again, and **Instant** plays none of it (results at once). The setting is
+Presentation speed (Settings); none of it changes the game, only how long it is shown.
 
 | Tier | What happened | Time |
 | --- | --- | --- |
-| quiet | a move or an action that shows nothing new | yours 60 ms, theirs 80 ms, +10 a square, at most 100 |
-| attack | a clash the ranks on view foretold | 150 ms |
-| reveal | a horror shown for the first time | 230 ms |
-| upset | a lower rank wins, a trap bites, a draw-back or a stitch | 360 ms |
-| combo | two or more rules acting in one turn | 420 ms |
-| master | a master's fall | 800 ms (a 500 ms clash, then 300 ms with the board ringed before the end card) |
+| quiet | a move or an action that shows nothing new | yours 200 ms, +40 a square, at most 360; theirs 420 ms, +60 a square, at most 700 |
+| attack | a clash the ranks on view foretold | 650 ms |
+| reveal | a horror shown for the first time | 850 ms |
+| upset | a lower rank wins, a trap bites, a draw-back or a stitch | 1000 ms |
+| combo | two or more rules acting in one turn | 1050 ms |
+| master | a master's fall | 1500 ms (a 1000 ms clash, then the board ringed before the end card) |
 
 - The clash keeps its steps, scaled to its tier, and has a deadline: a step that would run past it is cut and the rest
-  drawn at once.
-- There are no fixed pauses. The horrors play as soon as your last event has played, and their second action as soon
-  as their first has. With Off nothing waits but their think.
-- The tier reads only the event and what both sides saw, never a hidden kind, and writes nothing to the game.
+  drawn at once. A longer tier holds its reveal longer rather than stretching every step.
+- Your own turn is never held up: the board opens as soon as your action has played. All the waiting is in theirs.
+- A clash's rank steps and what decided it (Significance, below) add their own time to its scene, and an event's beats
+  after its motion lengthen its presentation: the horrors' next action waits for them (`paceAt`), and a fight's end
+  card waits for the last blow's.
+
+### The horrors' turn, staged
+
+The horrors' turn plays one action at a time, each named before it moves (`horrorsThink`, `foeCue`, `endFoeTurn`):
+
+1. **Hand-over.** After your last action has played, a beat (350 ms), then a violet plaque on the board's head says
+   "The horrors' turn" and the turn plate turns violet.
+2. **Cue.** For each action: the plaque names it ("Their maneuver", "Their tactical action", "Their extra move",
+   "They end the turn"), the turn plate lights that slot, and violet brackets close on the piece that will act, with
+   amber brackets on the square it attacks. It holds 420 ms before the piece moves.
+3. **The action plays** at its tier's time (their quiet moves are the slowest, so the eye can follow them), then a hold
+   of 450 ms before the next cue.
+4. **Settle.** When their turn is over, 300 ms, then a brass plaque says "Your turn" and the board opens.
+
+At Normal a quiet turn of theirs takes about 3.5 s from your last click to your turn; Fast halves it, Instant plays
+none of it (their think only). Their think overlaps the staging: it only adds where it runs longer. A click or a key
+skips the rest (below). Your own actions get a short brass plaque ("Your maneuver", "Your tactical action").
+
+### The turn plate
+
+Under the fight's name, the turn plate says whose turn it is ("Your turn", brass; "Their turn", violet) and shows the
+turn's two actions as slots: **Maneuver** (an arrow: a move that does not attack) and **Tactical** (a blade: a move, an
+attack or a turn action). An extra move (Forward! and the like) adds a third slot while it is armed. A slot is open,
+lit while it plays, then filled once used; a slot given up with End turn is struck through. The plate keeps your turn's
+slots, filled, until the hand-over plaque, so you see the turn you just played before theirs begins. Under the classic
+rules (one move a turn) the plate shows no slots.
+
+On the board, the square where each of their actions ended carries a small violet tag with that slot's icon, and the
+report line and its list carry the same icon, so a glance says which of their two actions did what.
 
 ### Skipping, looking and queueing
 
@@ -397,14 +429,52 @@ of it (results at once).
   square pressed after it is queued (a brass ring) and played as the board opens, only if that piece may still make
   that very quiet move. An attack is never queued: a horror pressed during their turn is only looked at.
 
-### Highlights and the combo
+### Highlights and the chain
 
 - The squares a rule acted on light for 900 ms (a brass ring).
 - A rare moment lights for 1.5 s in violet and brass: a master's fall (the whole board is ringed), your supported
   attack over a higher rank, or a probe of yours on the horror whose fall won the fight.
-- **The combo:** two or more of your rules in one turn show "Combo n" on the brass count plaque at the head of the
-  board for 1.3 s. At 3 the plaque grows a step and the squares ring amber and brass, a little longer (1.2 s); at 4
-  and more it grows again, on an amber plaque.
+- **The chain:** two or more of your rules in one turn (Significance, below) count on a plaque at the board's top-left
+  corner, "Chain n", each link as it acts. At 3 the plaque grows a step and the squares ring amber and brass, a little
+  longer (1.2 s); at 4 it grows again, on an amber plaque; at 5 and more on a violet one, with a few sparks.
+
+### Significance: what an event did, in beats
+
+The owner's presentation pass (7 Dec 2026): the faster combat rules resolved so quickly that a player could not see
+what their army did. The simulation is not slowed; the screen tells each event in beats, cause before consequence,
+each as long as it matters, read only from the event's own record (`js/ui.js`, "Significance"):
+
+1. **The clash's ranks.** Once both ranks are up, each step that raised or lowered one (Supported attack +1, the
+   Spearhead +1, the Lesser Hand -2...) ticks that side's number with its name on a card under it, quicker as they
+   come (300 ms, falling to 170). A relic of yours behind a step lights on the bar above as it is named, and your
+   chain climbs with each of your steps. Then a tag for what decided it beyond rank (the strike, Ironclad, a tie won),
+   then the result. The ranks are recorded by the engine for the game on the screen only (`Engine.present`,
+   `ev.attack.ranks`: base, rank and named steps); the horrors' search never pays for it.
+2. **The rules that acted.** Each rule's name rises over the soldier it acted through, on a catalogue card (brass-rimmed
+   for one that shows a horror, fells a piece or gives a move; violet for theirs; violet and brass for a rare one: a
+   raising, a doubler, a legendary relic). Minor names on one soldier share a card; at most four cards an event.
+3. **An extra action given** has its own plate where the turn banner sits, amber for yours and blood-red for theirs,
+   with what gave it: never read as a turn.
+4. **A feat**: an assassination (a strike that fells), a heroic defence (your lower rank holds against their attack),
+   against the odds (your win over a horror two or more ranks higher), two or more at a stroke, the fallen risen
+   (again within a turn: Risen Again, xn). A title card across the board, on the row above (so the soldier stays in
+   sight), its sound, a burst at the square and a restrained shake; the first of each kind in a fight. A later one is
+   a word beside its square, so nothing is said the same way twice.
+5. **Words** (Gratification) come last, and never repeat a beat: no Upset under a feat, no Supported when the clash
+   named the support, no word for the chain (its plaque says it).
+
+What a horror hides stays hidden: a name rises only over a soldier you may see (yours, one of theirs face up, or
+fallen); their rank steps show only for a piece you see, and a step by a rule only they see (the Watchman's Chalk, the
+Second Muster, a Last Will) is a plain "Combat rank bonus"; an extra move of theirs is named only by a rule you saw.
+
+Sounds: each rank step ticks (rising with its place), a rule's name (three weights), the verdict, the chain's bell
+(rising with the count), the extra move, and one for each feat. Impact stays restrained: the board shakes 3 px at
+contact and 2 at the result (4 and 3 for a feat), and 2 to 3 px for a feat's card.
+
+**Skipping and speed.** At Instant (and with reduced motion) no beat is drawn; the chain, an extra move and the first
+feat still sound once. A click or a key while the board is not yours ends the scene and clears every beat; an action
+of yours clears the last one's beats still to come (the chain stays). Cinematic plays every beat and motion half as
+long again.
 
 ### Gratification
 
@@ -412,23 +482,23 @@ Purely presentational, quick and skippable, read from what you saw, never taking
 - **Particles** over the board, on one canvas: scraps of paper and ink where a piece falls, brass sparks for your win
   over a higher rank, dust where a long route ends, violet motes on a piece a rule shows, torn pages for their Volume
   taken, and more for a master's fall. As many and as long as the event's tier says.
-- **Words** beside a square, on a catalogue card: Upset, First blood, Supported, Combo n (from 3), Held the line (the
-  Breach won), They break, Master felled, Flawless. One a square (the rarer wins), never over the chosen piece's plates,
+- **Words** beside a square, on a catalogue card: Upset, First blood, Supported, Held the line (the Breach won), They
+  break, Master felled, Flawless, and a feat seen before in the fight. One a square (the rarer wins), never over the chosen piece's plates,
   gone in about a second. None for routine events.
 - **Sounds**, synthesized: your upset, first blood (yours or theirs), a supported attack, a probe's answer, a swap, a
   decline, each pressure stage, the Manuscript read, the Shelves shifting, a Breach arrival, the Breaking near, a
   combo (rising with its count), a master's fall, a flawless win and the fight's end. At most three for one event,
   and never more than three ringing at once.
 - **Accolades** on the end card: at most four lines of what happened worth remembering, the rarest first (a master
-  felled, a won objective, flawless, your upsets, the longest combo, first blood). Words only: no rating, no advice,
+  felled, a won objective, flawless, your upsets, the longest chain, first blood). Words only: no rating, no advice,
   no reward. The fight's record is kept beside the save, so a reload tells the same.
 
-**Settings.** Particles and words follow **Animations** (fewer and shorter at Quick, none at Off or with reduced
-motion) and go with a skip. Sounds follow **Sound**. docs/ART_DIRECTION.md (Motion) has the look.
+**Settings.** Particles and words follow **Presentation speed** (fewer and shorter at Fast, none at Instant or with
+reduced motion) and go with a skip. Sounds follow **Sound**. docs/ART_DIRECTION.md (Motion) has the look.
 
 ### Presentation audit (main game)
 
-Measured 6 December 2026, after the combat rules joined every fight (the horrors take up to two actions a turn). The
+Measured 6 December 2026, before the slower pacing and the staged turn of 7 December (above), after the combat rules joined every fight (the horrors take up to two actions a turn). The
 question: where does the time go between your input and the next moment you can act?
 
 **Method.** `node tools/pace-audit.js --turns 10 --fights 2 --anim full,quick,off --file` serves the game over http

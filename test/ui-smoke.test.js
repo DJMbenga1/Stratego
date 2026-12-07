@@ -659,7 +659,7 @@ test('a press through an enemy clash selects a friendly piece once the turn retu
     await page.locator('[data-act="continue"]').click();
     const clash = page.locator('[data-clash-scene]').first();
     await clash.waitFor({ state: 'attached' });
-    assert.equal(await page.locator('.turn .st').textContent(), 'Clash');
+    assert.equal(await page.locator('.turn .st').textContent(), 'Their turn', 'their clash plays under their plate');
     const source = page.locator('.cell[data-r="5"][data-c="4"]');
     const box = await source.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -668,7 +668,7 @@ test('a press through an enemy clash selects a friendly piece once the turn retu
     await page.mouse.up();
     await source.locator('.piece.selected').waitFor();
     assert.equal(await page.locator('.turn .st').getAttribute('data-ready'), 'true');
-    assert.match(await page.locator('#fight-status').textContent(), /Move your/);
+    assert.match(await page.locator('#fight-status').textContent(), /^Your turn/);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight.game.moves.player), 0);
     await page.locator('.cell.can-move[data-r="5"][data-c="5"]').click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('facedown.run')).fight?.game.moves.player === 1);

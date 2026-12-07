@@ -82,6 +82,12 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
 - **Movement is eased** (the exception to steps): a move slides with a small hop and overshoot and lands with a
   squash and a puff of dust; a horror's piece lifts and waits a moment before it moves, so you see it coming.
   Sprites stay whole and pixelated while they move.
+- **Turns are announced on plaques** (owner, 7 Dec 2026): a plaque drops over the board's head frame and names the
+  turn or the action about to play, brass for yours (`turn-you`), violet for theirs (`turn-foe`), and steps out again.
+  The turn plate under the fight's name uses the same two plates, with the turn's slots as tags (`turn-slot-*`,
+  `tag-brass`, `tag-eld`) and their icons (`slot-m` an arrow for the maneuver, `slot-t` a blade for the tactical
+  action, `slot-x` a plus for an extra move). The piece about to act is held in brackets (violet; amber on the square
+  it attacks) for a beat before it moves.
 - **An attack is a short scene** (under a second, a little longer when a hidden piece turns over; `playClash` in
   `js/ui.js`; the owner found 1.5 s clunky): the attacker lifts, draws back and
   lunges; everything holds on a white frame for a beat; a hidden piece turns over; both ranks slam up large
@@ -95,16 +101,28 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
   a piece falls, a brass spark for your upset, a puff of dust where a long route ends, a violet mote on a piece a rule
   shows, torn ruled pages for their Volume taken and over the whole board for a master's fall) sits on the pixel grid
   and steps through its frames; a tumbling one blinks out rather than fading. How many and how long follow the
-  event's tier. **Words** (Upset, First blood, Supported, Combo n from 3, Held the line, They break, Master felled,
-  Flawless) stand beside their square on a catalogue card (`grat-card`, a rare one brass-edged), one a square, never
-  over the chosen piece's plates, and go in about a second, in steps. **The combo** shows "Combo n" on the brass
-  count plaque at the head of the board for two or more of your rules in one turn; at 3 the plaque grows a step and
-  the squares ring amber and brass (`hl-combo`), at 4 and more it grows again on an amber plaque (`plq-combo`).
+  event's tier. **Words** (Upset, First blood, Supported, Held the line, They break, Master felled, Flawless) stand
+  beside their square on a catalogue card (`grat-card`, a rare one brass-edged), one a square, never over the chosen
+  piece's plates or a name card, and go in about a second, in steps.
   **Accolades** close the end card: at most four lines, words only, each after a brass pip. **Sounds** are
   synthesized (`js/audio.js`), at most three for one event and never more than three ringing at once: a fourth is
   dropped, and only a lead (a master's fall, the victory or defeat fanfare) may hush the voice that began first.
-  Particles and words follow **Animations** (fewer and shorter at Quick, none at Off or under reduced motion) and go
-  with a skip; sounds follow **Sound**.
+  Particles and words follow **Presentation speed** (fewer and shorter at Fast, none at Instant or under reduced
+  motion) and go with a skip; sounds follow **Sound**.
+- **Significance** (owner, 7 Dec 2026; `js/ui.js`, "Significance"; the beats and their order in `docs/COMBAT.md`
+  15): what an event did, told in beats, heavier as it matters more, never a modern toast. In the clash each rank's
+  step ticks its numeral (a 3-frame pop; a raised rank goes paler, a lowered one ash) with its name on a catalogue card
+  under it (`grat-card`, theirs `float-foe`), and what decided it on a brass-edged card under both. A rule's name rises
+  a skin pixel or two over its soldier on a catalogue card (`grat-card`; `grat-card-brass` for a major one; `float-foe`
+  violet for theirs; `float-rare`, violet outside brass, for a raising, a doubler or a legendary relic), stepping in
+  and out. A relic of yours that acted blinks the brass ring (`hl-rule`) round its icon on the bar. **The chain** counts
+  your rules in a turn on a plaque at the board's top-left corner ("Chain n": `plq-count`, a step larger at 3, amber
+  `plq-combo` at 4, violet `plq-chain` at 5 and more, the numeral dropping a step at each link). **An extra action**
+  has the turn banner's bevelled plate in amber (`extra-you`) or blood (`extra-foe`), with the slot's plus. **A feat**
+  is a title card (`feat-you` brass, `feat-foe` violet: a double rule round a dark field, its corners cut and studded)
+  in the title face with the ornament under it, wiped open from the middle in four steps; a burst of the skin's
+  particles at its square and a shake of 2 to 3 px. Everything steps (no easing glides, no glow), and a shake is never
+  more than 4 px.
 - Feedback is otherwise immediate: a press lands on the same frame as the click.
 - Buttons sink 2 px and lose their thickness when pressed; hovering lifts the highlight.
 - A selected piece lifts off its base; brass brackets breathe round it. Pointing at one of yours lifts it a little.
@@ -119,8 +137,8 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
 - **A taken card** flips to its back (an ornament on bone) and flies to where it now belongs (a relic to the
   bar, anything else to the Army tab). **On the map**, the way to the chosen room draws itself in the ink of a
   way taken before you go in.
-- **Settings:** Animations Full, Quick (half the time) or Off (results at once, the old instant impact for a
-  clash); Pieces on framed tiles brings back the rimmed tiles round the figures (they still idle).
+- **Settings:** Presentation speed Normal, Fast (half the time), Cinematic (half as long again: every beat and motion)
+  or Instant (results at once, the old instant impact for a clash); Pieces on framed tiles brings back the rimmed tiles round the figures (they still idle).
 - **The restricted stacks** (owner, 2 Dec 2026, chosen from `tools/thematic-mockups.html`): the screens between
   fights (spoils, trader, recruits, the stair, a find, a rest, an event) are things pulled from where the horrors
   keep them. Deep shelves behind (`tex-deep`) with eyes blinking in the gaps, a violet fog over their floor

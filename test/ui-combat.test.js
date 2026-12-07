@@ -48,6 +48,11 @@ async function open(browser, run, opts = {}) {
 }
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight.game);
 const cell = (page, r, c) => page.locator(`.cell[data-r="${r}"][data-c="${c}"]`);
+// The turn plate (owner, 7 Dec 2026): whose turn it is, and the state of its two actions, as 'maneuver:open,tactical:done'.
+const plate = page => page.evaluate(() => ({
+  who: document.querySelector('.fight-id .st').textContent,
+  slots: [...document.querySelectorAll('.fight-id .tp-slot')].map(e => [...e.classList].filter(c => c !== 'tp-slot').join(':')).join(','),
+}));
 
 test('a descent fight plays two actions a turn: one move keeps the turn, F ends it, the horrors give it back', async t => {
   const browser = await launch(t);
@@ -60,7 +65,7 @@ test('a descent fight plays two actions a turn: one move keeps the turn, F ends 
     await page.keyboard.press('F');
     assert.equal((await saved(page)).phase, 'battle');
     await page.locator('.fight-id .st[data-ready="true"]').waitFor();
-    assert.equal(await page.locator('.fight-id .st').textContent(), 'Your move: two actions');
+    assert.deepEqual(await plate(page), { who: 'Your turn', slots: 'maneuver:open,tactical:open' }, 'your turn: both actions to take');
     assert.equal(await page.locator('[data-act="action"][data-id="endTurn"]').count(), 0, 'no End turn before the first action');
     // One quiet move with the first of your pieces that has one.
     const g0 = await saved(page);
@@ -77,30 +82,42 @@ test('a descent fight plays two actions a turn: one move keeps the turn, F ends 
     const at = g1.pieces.find(p => p.id === moved.id);
     assert.equal(await cell(page, at.r, at.c).locator('.acted-mark').count(), 1, 'the piece that acted wears its tick');
     assert.match(await cell(page, at.r, at.c).getAttribute('aria-label'), /acted this turn/);
-    assert.match(await page.locator('.fight-id .st').textContent(), /^One more action/);
+    assert.deepEqual(await plate(page), { who: 'Your turn', slots: 'maneuver:done,tactical:open' }, 'a quiet move first is the maneuver');
     assert.equal(await page.locator('.fight-id .st').getAttribute('data-ready'), 'true');
     // The piece that acted cannot be chosen again.
     await cell(page, at.r, at.c).click();
     assert.equal(await page.locator('.piece.selected').count(), 0);
     const end = page.locator('[data-act="action"][data-id="endTurn"]');
     assert.equal(await end.getAttribute('data-key'), 'F');
+    // Their turn: the plate turns to theirs, and their actions fill it as they play (recorded as it changes: with the
+    // animation off their turn is over in a moment).
+    await page.evaluate(() => {
+      window.__plates = [];
+      new MutationObserver(() => {
+        const st = document.querySelector('.fight-id .st'), was = window.__plates[window.__plates.length - 1];
+        const now = st && st.textContent + ' ' + [...document.querySelectorAll('.fight-id .tp-slot')].map(e => e.classList.contains('done') ? 'x' : '-').join('');
+        if (now && now !== was) window.__plates.push(now);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
     await page.keyboard.press('F');
     // The horrors play their turn (one or two decisions) and the turn comes back with the board open.
     await page.waitForFunction(() => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return g.turn === 'player' && g.moves.enemy >= 1; });
     await page.locator('.fight-id .st[data-ready="true"]').waitFor();
     const g2 = await saved(page);
     assert.equal(g2.moves.player, 1, 'F ended your turn');
+    const plates = await page.evaluate(() => window.__plates.slice());
+    assert.ok(plates.some(x => /^Their turn/.test(x)), `the plate showed their turn (${plates.join(' | ')})`);
+    assert.equal(plates[plates.length - 1], 'Your turn --', 'and gives it back with both actions to take');
     assert.ok(g2.phase === 'battle');
     assert.equal(await page.locator('.cell .acted-mark').count(), 0, 'a new turn: nobody has acted');
     // Kept selection (test/ui-interaction.test.js): the soldier that moved is chosen again as the turn comes back, if it
-    // still stands and can move, and the turn line names it; with nothing chosen (Escape) it reads as before.
+    // still stands and can move; the plate says whose turn it is either way.
     const back = g2.pieces.find(p => p.id === moved.id);
     if (back.alive && Engine.movesFor(g2, back).length) {
       assert.equal(await cell(page, back.r, back.c).locator('.piece.selected').count(), 1, 'the soldier that moved is chosen again');
-      assert.match(await page.locator('.fight-id .st').textContent(), /^Move your /);
       await page.keyboard.press('Escape');
     }
-    assert.equal(await page.locator('.fight-id .st').textContent(), 'Your move: two actions');
+    assert.deepEqual(await plate(page), { who: 'Your turn', slots: 'maneuver:open,tactical:open' }, 'a new turn: both actions to take');
     // The horrors' last moves of their turn stay drawn.
     assert.ok(await page.locator('.trail.to').count() >= 1 || g2.history.slice(-1)[0].side !== 'enemy');
     assert.deepEqual(errors, []);
@@ -113,7 +130,7 @@ test('a descent fight plays two actions a turn: one move keeps the turn, F ends 
     const second = await open(browser, fresh);
     await second.page.keyboard.press('F');
     await second.page.locator('.fight-id .st[data-ready="true"]').waitFor();
-    assert.equal(await second.page.locator('.fight-id .st').textContent(), 'Your move');
+    assert.deepEqual(await plate(second.page), { who: 'Your turn', slots: '' }, 'the classic rules: one move a turn, no slots');
     const c0 = await saved(second.page);
     for (const p of c0.pieces.filter(q => q.owner === 'player' && q.alive && q.r >= 0)) {
       await cell(second.page, p.r, p.c).click();
@@ -193,7 +210,7 @@ test('Probe (O) feels out a hidden horror, the swap (C) trades two soldiers, and
     assert.deepEqual(at(P.prober.id), [4, 2]);
     assert.deepEqual(at(P.mate.id), [4, 1]);
     assert.equal(g2.turn, 'player', 'the swap is the maneuver: the tactical action is left');
-    assert.match(await page.locator('.fight-id .st').textContent(), /^One more action$/);
+    assert.deepEqual(await plate(page), { who: 'Your turn', slots: 'maneuver:done,tactical:open' }, 'the swap took the maneuver');
     // The attack on a revealed horror: Exploitation offers a step; Z declines it, and the turn passes.
     await cell(page, 5, 4).click();
     await cell(page, 4, 4).click();
