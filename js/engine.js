@@ -260,6 +260,8 @@
     salvagersPatent: 0, couplingPin: 0, patentImmortality: 0, perpetualEngine: 0,
     // The evolutions, part E2 (the Toll of Returning and the two Duels are the run's, js/run.js).
     marchOfDead: 0, dividedCurrent: 0, centralFurnace: 0, silentGraves: 0, openGraves: 0,
+    // Batch I7: the Watch's faction relics.
+    invisibleLabyrinth: 0, salvagersHook: 0, watchNeverEnds: 0, guillotine: 0, bellWithoutEnd: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -1025,6 +1027,10 @@
       // list) joins them, one copy of each in `drop` leaves. Never its unit's, so the roster keeps its own and nothing
       // outlasts the fight; its side's memo.lent (private) keeps what is lent, for the piece's card.
       lend: (id, add, drop) => q('lend', id, [].concat(add || []), drop || []),
+      // A count in a side's memo (the Watch's trap bag) changes by n, read as it applies: two rules that add to it on
+      // one event both add (fx.memo would write what each read, and the last would win). Never below 0; a count the
+      // memo does not hold stays unheld.
+      bump: (side, key, n) => q('bump', side, key, n),
       spend: (side, id) => q('spend', side, id || g.rule.id),
       pool: (r, c, pieceId) => q('pool', r, c, pieceId || null),
       spread: () => q('spread'),
@@ -1118,6 +1124,7 @@
       else if (k === 'memo') { if (c == null) delete s.memo[a][b]; else s.memo[a][b] = JSON.parse(JSON.stringify(c)); }
       else if (k === 'terrain') { const i = a * s.cols + b; if (inBounds(s, a, b) && !(c && pieceAt(s, a, b))) s.lakeGrid[i] = c ? 1 : 0; }
       else if (k === 'spend') { const u = s.uses[a]; if (u && u[b] > 0) u[b]--; }
+      else if (k === 'bump') { const m = s.memo[a], v = m && m[b]; if (Number.isSafeInteger(v) && Number.isSafeInteger(v + c)) m[b] = Math.max(0, v + c); }
       else if (k === 'wake') wakeUp(s, a, ev);
       else if (k === 'shift') shiftPiece(s, a, b, c, d, depth, ev);
       else if (k === 'swap') { const x = byId(s, a), y = byId(s, b); if (x && y && x !== y && x.alive && y.alive) { const r0 = x.r, c0 = x.c; x.r = y.r; x.c = y.c; y.r = r0; y.c = c0; } }

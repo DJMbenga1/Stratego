@@ -217,6 +217,12 @@
     catalog('mastersDuel', 'masters_duel', 'The Master’s Duel', 'A soldier’s every third victory over a higher rank, the Purse paying, teaches it an ability.', 'E2');
     catalog('silentGraves', 'silent_graves', 'The Silent Graves', 'A tie in which your soldier and a horror both fall restores 4 sanity.', 'E2');
     catalog('openGraves', 'open_graves', 'The Open Graves', 'The first soldier of yours to fall in such a tie in each fight comes back.', 'E2');
+    // Batch I7: the faction relics of the Wrenhaven Watch (its traps, its wire and its salvage).
+    catalog('invisibleLabyrinth', 'invisible_labyrinth', 'Invisible Labyrinth', 'Two more traps in each fight, set beside a soldier without a move, a salvage each.', 'I7');
+    catalog('salvagersHook', 'salvagers_hook', 'The Salvager’s Hook', 'Every second horror your traps or wire destroy puts a salvage in the bag at once.', 'I7');
+    catalog('watchNeverEnds', 'watch_never_ends', 'The Watch That Never Ends', 'When a trap holding the wire falls, the other draws it to the nearest trap it can reach.', 'I7');
+    catalog('guillotine', 'wrenhaven_guillotine', 'The Wrenhaven Guillotine', 'The first time in each fight, the wire sweeps a square aside and cuts down the horrors it crossed.', 'I7');
+    catalog('bellWithoutEnd', 'bell_without_end', 'The Bell Without End', 'A trap that destroys a horror sets a Bell Snare near it, for the fight.', 'I7');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -2319,6 +2325,161 @@
       },
     });
     Engine.PRIVATE_MEMO.push('marchOfDead', 'centralFurnace', 'graveMark');
+
+    /* ---------- Batch I7: the Wrenhaven Watch's traps, wire and salvage ----------
+     * The trap bag is the fight's salvage (memo.trapBag, set by the run as the fight begins while the line advances:
+     * mods.layLine); the wire is memo.wire { a, b }, the two traps it runs between (js/rules.js drawWire), cut by the
+     * engine as either falls. A trap is a piece of type 'mine' (the Watch's Bell Snares and Drop Grates). */
+    const sqGap = (a, r, c) => Math.abs(a.r - r) + Math.abs(a.c - c);
+    const bagOf = (v, side) => { const b = v.memo && v.memo[side] && v.memo[side].trapBag; return Number.isSafeInteger(b) ? b : 0; };
+    const dryEmpty = (v, r, c) => Engine.inBounds(v, r, c) && !Engine.isLake(v, r, c) && !Engine.pieceAt(v, r, c);
+    const SIDES4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    /* Invisible Labyrinth (key B): two traps more a copy in each fight, set without a move. A soldier of yours (a mover
+     * standing on dry ground, as one that lays a trap behind it) sets a Bell Snare on an empty dry square beside it,
+     * shown as a laid trap is, for one salvage from the bag. A free action: the turn and its move are kept. It is a
+     * portable trap as a laid one is, so the Door That Closes lets it through (it shuts out reserves and reinforcements,
+     * never the line's own traps), and the run pays a salvage for it when the horrors clear it. */
+    Engine.defineAction({
+      id: 'invisibleLabyrinth', key: 'B', kind: 'free', uses: m => 2 * copies(m, 'invisibleLabyrinth'),
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && !!v.mods[side].layLine && (v.uses[side].invisibleLabyrinth || 0) > 0 && bagOf(v, side) > 0,
+      // { by: the soldier, r, c: the square the trap is set on }
+      targets(v, side) {
+        const out = [];
+        for (const p of v.pieces) {
+          if (p.owner !== side || !p.alive || !isMover(p) || p.piled || !Engine.inBounds(v, p.r, p.c) || Engine.isLake(v, p.r, p.c)) continue;
+          for (const [dr, dc] of SIDES4) if (dryEmpty(v, p.r + dr, p.c + dc)) out.push({ by: p.id, r: p.r + dr, c: p.c + dc });
+        }
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const k = memoOf(s, side).invisibleLabyrinth || 0, id = (side === 'player' ? 'p' : 'e') + 'il' + k;
+        fx.enter(side, { type: 'mine', quirks: ['bellSnare'], id }, { at: [t.r, t.c], revealed: true, past: true });
+        fx.memo(side, 'invisibleLabyrinth', k + 1);
+        fx.bump(side, 'trapBag', -1);
+        fx.spend(side, 'invisibleLabyrinth');
+        return { ids: [t.by, id], data: { kind: 'set', at: [t.r, t.c] } };
+      },
+    });
+    defineRule({ id: 'invisibleLabyrinth', seen: 'all' });
+    /* The Salvager's Hook: every second different horror your traps or wire destroy (a trap of yours its killer, or the
+     * wire: the cause 'wire', the Guillotine's sweep with it) puts a salvage a copy in the bag at once, to spend in that
+     * fight. The horrors counted are kept by id (memo.salvagersHook, yours alone), so one horror counts once, however many
+     * traps or wires it met. A salvage gained in the fight and not spent is not the run's (js/run.js counts only what
+     * the bag spent below the run's own), as for every salvage the bag gains. */
+    defineRule({
+      id: 'salvagersHook', seen: 'owner', each: 'piece',
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.piece, k = ctx.killer;
+        if (!p || p.owner === side || s.phase !== 'battle' || !s.mods[side].layLine) return;
+        if (!(k && k.owner === side && k.type === 'mine') && ctx.cause !== 'wire') return;
+        const was = (memoOf(s, side).salvagersHook || { ids: [] }).ids;
+        if (was.indexOf(p.id) >= 0) return;
+        const ids = was.concat([p.id]);
+        fx.memo(side, 'salvagersHook', { ids });
+        if (ids.length % 2 || !Number.isSafeInteger(memoOf(s, side).trapBag)) return;
+        const gain = n(s, side, 'salvagersHook');
+        fx.bump(side, 'trapBag', gain);
+        return { ids: [p.id], data: { kind: 'salvage', n: gain } };
+      } },
+    });
+    /* The Watch That Never Ends: the wire's two traps as last drawn (memo.neverEnds { a, b }, yours alone, kept as Draw
+     * the Wire resolves: the 'acted' event). When one of them falls (the engine has cut the wire as it fell), the other,
+     * still standing, draws the wire at once to another trap of yours it can be drawn to by Draw the Wire's own test
+     * (Engine.wireBetween: in one row or column, no water between, open ground): the nearest, then the first in board
+     * order. Both are shown, as Draw the Wire shows them. One wire, as ever: it replaces the one cut and spends no draw.
+     * With none in reach, the wire stays cut. As often as it is cut; a second copy adds nothing (stack max 1). */
+    defineRule({
+      id: 'watchNeverEnds', seen: 'all', each: 'piece',
+      on: {
+        acted(s, ctx, side, fx) {
+          if (ctx.side !== side || ctx.action !== 'drawWire') return;
+          const w = memoOf(s, side).wire;
+          if (w) fx.memo(side, 'neverEnds', { a: w.a, b: w.b });
+        },
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, w = memoOf(s, side).neverEnds;
+          if (!p || p.owner !== side || p.type !== 'mine' || !w || (p.id !== w.a && p.id !== w.b) || s.phase !== 'battle' || !s.mods[side].layLine) return;
+          if (memoOf(s, side).wire) return;
+          const keep = byId(s, p.id === w.a ? w.b : w.a);
+          const to = keep && keep.alive && keep.owner === side && !keep.piled ? s.pieces
+            .filter(q => q.owner === side && q.alive && q.type === 'mine' && q.id !== keep.id && !q.piled && Engine.wireBetween(s, keep, q).length > 0)
+            .sort((x, y) => sqGap(keep, x.r, x.c) - sqGap(keep, y.r, y.c) || x.r - y.r || x.c - y.c)[0] : null;
+          fx.memo(side, 'neverEnds', to ? { a: keep.id, b: to.id } : null);
+          if (!to) return;
+          fx.memo(side, 'wire', { a: keep.id, b: to.id });
+          for (const q of [keep, to]) if (!q.revealed) fx.reveal(q.id, 'act');
+          return { ids: [keep.id, to.id], data: { kind: 'rewired' } };
+        },
+      },
+    });
+    /* The Wrenhaven Guillotine (key N): the first time a copy in each fight, using the turn, the two traps holding the
+     * wire step one square together, at right angles to it, onto empty dry squares (both or neither), and every horror
+     * standing on the squares the wire ran across is cut down (the wire's cause, no killer). The wire must lie in one
+     * row or column, as it is drawn, and cross at least one horror: the choice reads only what your view shows (the
+     * squares and who stands on them). Never the Volume: one the wire crosses is shown and stands, so the sweep never
+     * tells by silence what a hidden piece is. The traps' ordinary moves sweep nothing, as ever. */
+    function sweepOf(v, side) {
+      const ends = Engine.wireAnchors(v, side);
+      if (!ends) return null;
+      const [a, b] = ends;
+      if (a.r !== b.r && a.c !== b.c) return null;
+      const cells = [];
+      if (a.r === b.r) for (let c = Math.min(a.c, b.c) + 1; c < Math.max(a.c, b.c); c++) cells.push([a.r, c]);
+      else for (let r = Math.min(a.r, b.r) + 1; r < Math.max(a.r, b.r); r++) cells.push([r, a.c]);
+      const foes = cells.map(([r, c]) => Engine.pieceAt(v, r, c)).filter(q => q && q.alive && q.owner !== side);
+      return { a, b, foes, dirs: a.r === b.r ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]] };
+    }
+    Engine.defineAction({
+      id: 'guillotine', key: 'N', kind: 'turn', uses: m => copies(m, 'guillotine'),
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && (v.uses[side].guillotine || 0) > 0 && !!sweepOf(v, side),
+      // { by: a trap holding the wire, r, c: the square it steps to } (the other steps the same way)
+      targets(v, side) {
+        const w = sweepOf(v, side), out = [];
+        if (!w || !w.foes.length) return out;
+        for (const [dr, dc] of w.dirs) {
+          if (!dryEmpty(v, w.a.r + dr, w.a.c + dc) || !dryEmpty(v, w.b.r + dr, w.b.c + dc)) continue;
+          out.push({ by: w.a.id, r: w.a.r + dr, c: w.a.c + dc }, { by: w.b.id, r: w.b.r + dr, c: w.b.c + dc });
+        }
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const w = sweepOf(s, side), by = byId(s, t.by), dr = t.r - by.r, dc = t.c - by.c;
+        fx.place(w.a.id, w.a.r + dr, w.a.c + dc);
+        fx.place(w.b.id, w.b.r + dr, w.b.c + dc);
+        const cut = [], shown = [];
+        for (const q of w.foes) {
+          if (q.type === 'banner') { if (!q.revealed) fx.reveal(q.id, 'act'); shown.push(q.id); }
+          else { fx.slay(q.id, null, 'wire'); cut.push(q.id); }
+        }
+        fx.spend(side, 'guillotine');
+        return { ids: [w.a.id, w.b.id].concat(cut, shown), data: { kind: 'sweep', cut: cut.length, shown: shown.length } };
+      },
+    });
+    defineRule({ id: 'guillotine', seen: 'all' });
+    /* The Bell Without End: a trap of yours that destroys a horror (the trap its killer: a horror that struck it and
+     * fell) sets a Bell Snare a copy on the empty dry squares nearest it, within two squares (the nearest, then board
+     * order), shown, for this fight only (p.temp, no unit: it never joins the roster, and the run pays no salvage for
+     * it). A snare it set is a trap as any other (it holds the wire, it strikes, Tripwire reads it), but its own kills
+     * ring no bell, so nothing it makes makes more. It is a fresh piece: the Door That Closes shuts it out, as it shuts
+     * the Breeding Cage's Terrier. */
+    defineRule({
+      id: 'bellWithoutEnd', seen: 'all', each: 'piece',
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.piece, k = ctx.killer;
+        if (!p || p.owner === side || !k || k.owner !== side || k.type !== 'mine' || k.temp || s.phase !== 'battle' || s.mods[side].doorThatCloses) return;
+        const near = [];
+        for (let r = k.r - 2; r <= k.r + 2; r++) for (let c = k.c - 2; c <= k.c + 2; c++) if (sqGap(k, r, c) <= 2 && dryEmpty(s, r, c)) near.push([r, c]);
+        near.sort((x, y) => sqGap(k, x[0], x[1]) - sqGap(k, y[0], y[1]) || x[0] - y[0] || x[1] - y[1]);
+        const at = near.slice(0, n(s, side, 'bellWithoutEnd'));
+        if (!at.length) return;
+        const made = memoOf(s, side).bellWithoutEnd || 0;
+        const ids = at.map((_, i) => (side === 'player' ? 'p' : 'e') + 'bw' + (made + i));
+        at.forEach((sq, i) => fx.enter(side, { type: 'mine', quirks: ['bellSnare'], temp: true, id: ids[i] }, { at: sq, revealed: true }));
+        fx.memo(side, 'bellWithoutEnd', made + at.length);
+        return { ids: [k.id].concat(ids), data: { kind: 'snare', n: ids.length } };
+      } },
+    });
+    Engine.PRIVATE_MEMO.push('invisibleLabyrinth', 'salvagersHook', 'neverEnds', 'bellWithoutEnd');
 
     const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder', 'cowardsBook', 'marchOfDead'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };
