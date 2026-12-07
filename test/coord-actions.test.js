@@ -324,3 +324,52 @@ test('random fights: canAction, the targets offered and useAction agree for ever
   assert.ok(usedSecond > 0, 'and taken as the second action: ' + usedSecond);
   if (process.env.COORD_ACTIONS_COUNTS) console.log({ opened, second, usedSecond });
 });
+
+/* ---------- The words for the turn (review, 7 Dec 2026): they say the turn as it stands under two actions a turn ---------- */
+
+test('the words: Forward!, Stand down, Stay, Fleet and the Shaft say the turn as it stands, under two actions a turn as under the classic rules', () => {
+  const C = require('../js/content.js');
+  const Run = require('../js/run.js');
+  const { buildFight } = require('./combat-kit.js');
+  // Forward!: one extra move this turn, by a different piece after the first: two moves in a classic turn, and the extra
+  // beside the turn's two actions under two actions a turn.
+  const counts = {};
+  for (const combat of [{}, { coord: true }]) {
+    const run = buildFight({ start: 'grandarmy', combat }, 3);
+    Run.lockLineup(run); Run.beginFight(run);
+    const g = run.fight.game;
+    g.turn = 'player';
+    assert.ok(Engine.useAction(g, 'player', 'forward', null));
+    let n = 0;
+    const used = new Set();
+    while (g.turn === 'player' && n < 6) {
+      const m = Engine.legalMoves(g, 'player').find(x => x.pieceId && !x.attack && !used.has(x.pieceId));
+      if (!m) break;
+      used.add(m.pieceId);
+      Engine.applyMove(g, { pieceId: m.pieceId, r: m.r, c: m.c });
+      n++;
+    }
+    counts[combat.coord ? 'coord' : 'classic'] = n;
+  }
+  assert.deepEqual(counts, { classic: 2, coord: 3 }, 'one extra move each way');
+  assert.match(C.RULE_TIPS.forward, /one extra move this turn/);
+  assert.ok(!/two different pieces move in the same turn/.test(C.RULE_TIPS.forward));
+  const fwd = C.firedText({ rule: 'forward', side: 'player', ids: [], data: {} }, 'player', null);
+  assert.match(fwd, /one extra move/);
+  // Stand down under two actions a turn: the piece holds and the turn goes on to its action left (the report says when it
+  // ends); under the classic rules the turn passes.
+  const s = setup([['captain', 5, 0], ['sapper', 5, 2], ['banner', 5, 5]], [['major', 0, 0], ['banner', 0, 5]], { coord: true });
+  const sd = { rule: 'standDown', side: 'player', ids: [], data: {} };
+  assert.equal(C.firedText(sd, 'player', s), 'Stand down: your piece holds.');
+  const k = setup([['captain', 5, 0], ['sapper', 5, 2], ['banner', 5, 5]], [['major', 0, 0], ['banner', 0, 5]], {});
+  assert.equal(C.firedText(sd, 'player', k), 'Stand down: your piece holds, and the turn passes.');
+  for (const id of ['standDown', 'stay']) {
+    assert.ok(!/The turn passes|and the turn passes\./.test(C.RULE_TIPS[id]), id + ': ' + C.RULE_TIPS[id]);
+    assert.match(C.RULE_TIPS[id], /goes on to any action it has left, or passes/, id);
+  }
+  assert.ok(!/let the turn pass/.test(C.RULE_TIPS.fleet), C.RULE_TIPS.fleet);
+  // The Dig's Shaft: one of the turn's actions, not the whole turn.
+  const shaft = C.STARTS.dig.signature.text;
+  assert.ok(!/Uses your turn/.test(shaft), shaft);
+  assert.match(shaft, /One of your turn’s actions, once per fight\./);
+});

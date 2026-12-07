@@ -732,6 +732,44 @@ test('the end card keeps the purse in sight: Silver and Sanity before the accola
   } finally { await browser.close(); }
 });
 
+test('a scrolling end card shows nothing under its buttons: their ground reaches the card\'s frame, wherever it is scrolled', async t => {
+  // Review (7 Dec 2026): on a phone the sticky buttons stood above the card's own padding, and "Flawless: none of yours
+  // fell" showed sliced in half in the strip under them.
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['small phone', { width: 360, height: 640 }]]) {
+      const { page, errors } = await open(browser, accoladesFight(), { anim: 'off', sound: false, viewport, mobile: true });
+      await ready(page);
+      await page.keyboard.press('C');
+      await cell(page, 5, 5).click();
+      await cell(page, 5, 6).click();
+      await cell(page, 4, 3).click();
+      await cell(page, 3, 3).click();
+      await page.locator('[data-act="action"][data-id="decline"]').click();
+      await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 30000 });
+      for (const at of [0, 0.5, 1]) {
+        const m = await page.evaluate(f => {
+          const box = document.querySelector('.endcard .endbox'), foot = box.querySelector('.af-footer');
+          box.scrollTop = Math.round((box.scrollHeight - box.clientHeight) * f);
+          const b = box.getBoundingClientRect(), cs = getComputedStyle(box), inner = b.bottom - parseFloat(cs.borderBottomWidth);
+          const fr = foot.getBoundingClientRect(), x = (fr.left + fr.right) / 2;
+          // Every point from the buttons' foot down to the card's frame is the buttons' own ground.
+          const ys = []; for (let y = Math.ceil(fr.bottom) - 1; y > fr.bottom - 12 && y < inner; y--) ys.push(y);
+          for (let y = Math.floor(inner) - 1; y >= Math.ceil(fr.bottom) - 1 && y > inner - 12; y--) ys.push(y);
+          const strays = ys.map(y => { const el = document.elementFromPoint(x, y); return el && !el.closest('.af-footer') ? `${y}:${el.className || el.tagName}` : null; }).filter(Boolean);
+          return { scrolls: box.scrollHeight > box.clientHeight, gap: Math.round(inner - fr.bottom), strays };
+        }, at);
+        assert.ok(m.scrolls, `${name}: the card scrolls`);
+        assert.ok(m.gap <= 1, `${name} at ${at}: the buttons' ground reaches the frame (${m.gap}px between)`);   // a pixel of rounding at the scroll's end
+        assert.deepEqual(m.strays, [], `${name} at ${at}: nothing shows under the buttons`);
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('a word pops in without scaling its card: the frame stays at 2 CSS px a pixel', async t => {
   const browser = await launch(t);
   if (!browser) return;

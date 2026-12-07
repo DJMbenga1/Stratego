@@ -93,7 +93,7 @@
     lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces, and your ${P('banner')}.${Run.waveOf(run) ? ` Human Wave: two of those places take ranks 1 to ${Run.waveOf(run).rank}, never a trap.` : ''} The horrors’ column shows the host you will face. Mirror masters and Turncoats can change with your lineup. Change your lineup beside the board, then press Start fight (F).`,
     roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
     deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Your setup is remembered for the next fight. Press Start fight (F) when ready.`,
-    battle: () => 'Your move: one piece, one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
+    battle: () => 'Your turn: two different pieces act, in either order. One action is a move that does not attack; the other may be a move, an attack or a turn action (a prod, a survey and the like). End turn (F) gives up the second after the first. A piece moves one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
     runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
     attack: () => 'Red rings are attacks; clicking one attacks at once. With Deduction help on (Settings), the letters on a hidden horror are what it could still be, a badge on each ring shows your odds, the ring’s colour and a small diamond in its corner say how the attack stands (green, amber, red) and whether you know the horror (a dot) or have narrowed it (half a dot), a short line beside a horror says when what it can be narrows, and pointing at one shows what your attack would do against each.',
     route: () => 'The piece you choose stays chosen after it moves and through the horrors’ turn. With a piece chosen, an empty square it cannot reach in one move draws a route in brass dots. Follow route (R) takes one step along it, one square, each time you press it; it never attacks and never moves by itself, and it stops when anything changes round the piece. The buttons under a chosen piece are what it can do now.',
@@ -123,7 +123,7 @@
     rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others.`,
     provisions: () => `The trader offers three or four choices from recruits, curios, provisions and services. Specialists come with an ability. The Witch Bottle can appear from Floor III.`,
     find: () => 'The Dig turned something up. Keep one of the two relics, or leave both; the reward screen comes next as usual.',
-    dawn: () => 'Battles have no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw, and a draw ends the descent.',
+    dawn: () => `Battles have no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw, and a draw ends the descent. The same holds when neither side can reach the other for ${Engine.APART_ROUNDS} rounds running.`,
   };
   // Each rule's one explanation, the first time it fires (Content.RULE_TIPS).
   for (const id of Object.keys(C.RULE_TIPS)) TIPS['rule_' + id] = () => C.RULE_TIPS[id];
@@ -1060,7 +1060,8 @@
         // Free in green; one that takes the turn (or one of its two actions) wears the turn's hourglass.
         + `${takes === 'free' ? '<span class="ctx-t free">free</span>' : `<span class="ctx-t turn">${spr('i_turn', '', '')}</span>`}</button>`;
     }).join('');
-    const edge = p.c === 0 ? ' l' : p.c === g.cols - 1 ? ' r' : '';
+    // Under the square (on the bottom row, over it), flush with the board's edge in its first and last columns.
+    const edge = (p.c === 0 ? ' l' : p.c === g.cols - 1 ? ' r' : '') + (p.r === g.rows - 1 ? ' up' : '');
     return `<div class="ctx-acts${edge}" role="group" aria-label="${esc(`What your ${nm('player', p.type)} can do`)}" style="--r:${p.r};--c:${p.c}">${buttons}</div>`;
   }
 
@@ -2598,7 +2599,7 @@
     else if (r === 'stuck') reason = w === 'player' ? 'The horrors have nowhere left to go.' : 'You have no legal move left.';
     // Combat rules (the objectives): the Breach and the Breaking say their own end (C.endReason).
     else if ((r === 'breach' || r === 'rout') && C.endReason && C.endReason(r, w)) reason = C.endReason(r, w);
-    else if (r === 'turns') reason = `Both sides passed. ` + (w === 'player' ? 'More of your strength is still standing than of theirs.' : w === 'enemy' ? 'More of their strength is still standing than of yours.' : 'Both sides have the same share of their strength left.');
+    else if (r === 'turns' || r === 'apart') reason = (r === 'turns' ? 'Both sides passed. ' : `Neither side could reach the other for ${Engine.APART_ROUNDS} rounds. `) + (w === 'player' ? 'More of your strength is still standing than of theirs.' : w === 'enemy' ? 'More of their strength is still standing than of yours.' : 'Both sides have the same share of their strength left.');
     return { title, reason };
   }
 
@@ -4607,7 +4608,7 @@
           const on = !!ex && ex.src === 'forward';
           // Forced March: after a step that was not an attack, the same piece may move again (the lock is lifted).
           const prompt = !on ? '' : ex.armed ? (ex.lock == null ? 'Move again with this piece or another.' : 'Move a different piece.')
-            : m.forcedMarch ? 'Make your first move. A move without an attack lets this piece move again.' : 'Move two different pieces this turn.';
+            : m.forcedMarch ? 'Make your first move. A move without an attack lets this piece move again.' : 'Make your first move; a different piece then moves at once, an extra move.';
           acts.push(fightAction('forward', 'Forward!', { icon: C.RULE_ICON.forward, key, preferred: true, active: on, pressed: on,
             uses: uses.forward || 0, disabled: !(myTurn && Engine.canForward(g, 'player')), prompt,
           }));
@@ -5567,7 +5568,7 @@
       else body = `${head}<div class="rules-page">
         <p class="lead">A game of hidden ranks, like Stratego. Both sides set their pieces face down. You know what the horrors brought, never where each one stands.</p>
         <h3>Win a fight</h3>
-        <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. There is no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw. <b>A lost or drawn fight ends the descent.</b></p>
+        <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. There is no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw. The same holds when neither side can reach the other for ${Engine.APART_ROUNDS} rounds running (a board cut in two). <b>A lost or drawn fight ends the descent.</b></p>
         <h3>Your turn: two actions</h3>
         <ul><li>Each turn you take <b>two actions, with two different pieces</b>, in either order: a <b>maneuver</b>, a move that does not attack, and a <b>tactical action</b>, a move, an attack, or a turn action (a prod, a survey and the like) by a piece that has not acted. After the first, <b>End turn</b> (F) gives up the second. The horrors play the same turn.</li>
           <li>A move is one square: up, down, left or right. Never diagonally.</li>
@@ -5625,7 +5626,7 @@
           <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle (under the Twin Glass a bottle cracks first, and breaks when it has saved as many fights as the Glass counts it), and each bottle the trader sells after the first costs half as much again. A relic or ability held more than once shows its count on its icon or its name (x2), and its card says what that count does.</li>
           <li>${spr('r_twinglass', '', '')} ${spr('r_press', '', '')} <b>Two rare relics double.</b> The Twin Glass counts every other relic you carry twice, the Copying Press among them; the Copying Press counts every ability on your pieces twice, but never the Marked curse. A second of either doubles again (four times, then eight), and one Glass with one Press counts your abilities four times. Neither doubles your expedition’s doctrine or a price paid for each use. A count a doubler raised shows in violet, and the card says how many you hold.</li>
           <li><b>How copies add.</b> A once-a-fight relic or ability is used once more a fight for each copy. A reach grows a square a copy (Final Transmission, Tripwire, Captured Orders, the Prodding Rod, Soft Shoes, the Pincer, Shell Game, Chalk in the Pocket). Ties go to the strongest single claim: Steady held twice beats a piece that wins ties once, and two different claims do not add. Ironclad held twice needs a piece two ranks higher to destroy it; Giant-killer and Dynamite held more reach lower ranks; Grudge held more takes down an Ironclad killer. Barbed held twice stands when a piece clears it, and the clearer falls. Lit Corners, the Catalogue, the Planchette, the Hand Mirror, Shade and the Marked curse climb a ladder, one rung a copy, as each card says.</li>
-          <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Breakthrough and Chain of Command, held twice, may be stood down the same way. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn passes.</li>
+          <li><b>Stand down (X).</b> Some copies give extra moves: Vengeance held twice lets its avenger move three times, and Fleet held twice may run again after a run. Breakthrough and Chain of Command, held twice, may be stood down the same way. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn goes on to any action it has left, or passes.</li>
           <li><b>Stay (Z).</b> Breakthrough’s step is a choice: step one square onto an empty square, or stay. The piece that steps stays face up.</li>
           <li><b>Pass (B).</b> Pinning Fire holds a piece between two of the other side’s. When a side can only attack the pieces that pin it, it may pass. Two passes in a row end the fight.</li></ul>
         <h3>Bluffing</h3>
@@ -6767,6 +6768,7 @@
     ui.pairMode = null; ui.pairBy = null;
     ui.keepSel = null; ui.route = null;   // Interaction: a cancel lets the kept soldier and its route go
     ui.queued = null;   // Presentation pace: and a move queued while the board was not yours
+    ui.setupsOpen = false; ui.setupRename = null;   // the Setups panel (B) closes too, its name box with it
   }
 
   // Keys for buttons, by what they do. Lists of choices are numbered 1 to 9, then 0.
@@ -6913,7 +6915,11 @@
       if (tab === 'army' && !ui.notePad) return switchTab('game');
       if (page === 'starts') return toTitle();
       if (boardShown() && inLineup() && run.fight.game) return cancelLineup();
-      cancelAll(); render(); return;
+      // The Setups panel closes, and the keys go back to the screen: the focus leaves its name box for the Setups button.
+      const setups = !!ui.setupsOpen;
+      cancelAll(); render();
+      if (setups) $('[data-act="setups"]')?.focus({ preventScroll: true });
+      return;
     }
     if (fightInspector() && e.key === 'Tab') {
       e.preventDefault();

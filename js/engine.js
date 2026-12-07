@@ -3138,7 +3138,8 @@
    * The classic wins live here with their results, reasons and order as they always were: the Volume taken
    * ('banner'), no movers ('movers', a draw when neither side has one), the two passes in a row ('turns', scored by
    * the strength still standing) and no legal move for the side to move ('stuck'). A free action that leaves its own
-   * side with no move at all ends the fight in useAction, as it always has. */
+   * side with no move at all ends the fight in useAction, as it always has. One was added (7 Dec 2026), for a fight that
+   * could not end at all: 'apart', a board cut in two, scored as two passes are. */
   const VICTORIES = [];
   function defineVictory(v) {
     if (!v || !v.id || VICTORIES.some(x => x.id === v.id) || (v.at !== 'move' && v.at !== 'turnEnd') || typeof v.check !== 'function') throw new Error('Bad or repeated victory: ' + (v && v.id));
@@ -3185,6 +3186,89 @@
   // coordinated turns is no pass of the count).
   defineVictory({ id: 'turns', order: 10, at: 'turnEnd', check: (s, ev, me, when) => (when === 'ending' && ev && ev.pass && !ev.endTurn && (s.passStreak || 0) >= 2 ? { winner: stalemateWinner(s, ev), reason: 'turns' } : null) });
   defineVictory({ id: 'stuck', order: 40, at: 'turnEnd', check: (s, ev, me, when) => (when === 'begun' && !hasRealMove(s, opponent(me)) ? { winner: me, reason: 'stuck' } : null) });
+  /* Apart: a board cut in two (the Drowning Vault's floods on the boards whose water then splits it, review 7 Dec 2026:
+   * a master fight went on past its 850th round). Once no mover of either side can reach a square a piece of the other
+   * side stands on, or one a mover of the other side can reach (apartNow), for APART_ROUNDS rounds running, the fight
+   * ends as two passes in a row do: scored by the strength still standing (stalemateWinner). The rounds are counted on
+   * s.apartAt (the round it began; gone once the sides can meet again), so a rule that moves a piece across or opens the
+   * ground in the meantime (the Shaft, a pick, the Shifting Shelves, a trade) starts the count over. Read where a turn
+   * has passed. Nothing is said before the end: whether a hidden piece can move is no one's to learn from it. */
+  const APART_ROUNDS = 12;
+  defineVictory({ id: 'apart', order: 50, at: 'turnEnd', check(s, ev, me, when) {
+    if (when !== 'begun') return null;
+    if (!apartNow(s)) { if (s.apartAt != null) delete s.apartAt; return null; }
+    if (s.apartAt == null) { s.apartAt = s.turnCount; return null; }
+    return s.turnCount - s.apartAt >= APART_ROUNDS ? { winner: stalemateWinner(s, ev), reason: 'apart' } : null;
+  } });
+  // Whether a mover of one side shares a region of the open ground (plain steps) with a piece of the other: they can meet.
+  // The first and cheap question (scratch arrays, reused: asked at every turn's end, in the search's playouts too).
+  let apartLab = new Int16Array(64), apartStack = new Int16Array(64);
+  function meetByStep(s) {
+    const N = s.rows * s.cols;
+    if (apartLab.length < N) { apartLab = new Int16Array(N); apartStack = new Int16Array(N); }
+    apartLab.fill(-1, 0, N);
+    let regions = 0;
+    for (let k0 = 0; k0 < N; k0++) {
+      if (apartLab[k0] >= 0 || s.lakeGrid[k0] === 1) continue;
+      let top = 0;
+      apartLab[k0] = regions; apartStack[top++] = k0;
+      while (top) {
+        const k = apartStack[--top], r = (k / s.cols) | 0, c = k - r * s.cols;
+        for (const [dr, dc] of DIRS) {
+          const r2 = r + dr, c2 = c + dc, k2 = r2 * s.cols + c2;
+          if (r2 < 0 || r2 >= s.rows || c2 < 0 || c2 >= s.cols || apartLab[k2] >= 0 || s.lakeGrid[k2] === 1) continue;
+          apartLab[k2] = regions; apartStack[top++] = k2;
+        }
+      }
+      regions++;
+    }
+    // A region holding a mover of one side and any piece of the other: they can meet.
+    const moverIn = { player: [], enemy: [] }, pieceIn = { player: [], enemy: [] };
+    for (const p of s.pieces) {
+      if (!p.alive || p.r < 0 || p.r >= s.rows || p.c < 0 || p.c >= s.cols) continue;
+      const L = apartLab[p.r * s.cols + p.c];
+      if (L < 0) continue;
+      pieceIn[p.owner][L] = 1;
+      if (!p.piled && INFO[p.type] && INFO[p.type].mover) moverIn[p.owner][L] = 1;
+    }
+    for (let L = 0; L < regions; L++) if ((moverIn.player[L] && pieceIn.enemy[L]) || (moverIn.enemy[L] && pieceIn.player[L])) return true;
+    return false;
+  }
+  /* Whether the two sides can never meet as the board stands: for each side, every square its movers could reach by the
+   * ways they move (steps and runs over open squares; under one square of water where its pieces tunnel, the Dig; through
+   * water where one of its movers has Gills; diagonally where one is Many-jointed), and the other side's pieces and reach
+   * outside it. A standing burrow, or a piece off the board that may yet stand up (the Kennel's), is never apart. */
+  function apartNow(s) {
+    if (burrowPair(s) || meetByStep(s)) return false;
+    const N = s.rows * s.cols, occ = { player: new Uint8Array(N), enemy: new Uint8Array(N) }, reach = {};
+    const live = s.pieces.filter(p => p.alive);
+    if (live.some(p => (p.r < 0 || !inBounds(s, p.r, p.c)) && !p.piled)) return false;
+    for (const p of live) if (inBounds(s, p.r, p.c)) occ[p.owner][p.r * s.cols + p.c] = 1;
+    const eye = (r, c) => (s.eyes || []).some(([er, ec]) => er === r && ec === c);
+    for (const side of ['player', 'enemy']) {
+      const movers = live.filter(p => p.owner === side && !p.piled && inBounds(s, p.r, p.c) && INFO[p.type] && INFO[p.type].mover);
+      const m = (s.mods && s.mods[side]) || MOD_DEFAULTS;
+      const gills = movers.some(p => hasQuirk(p, 'gills')), diag = movers.some(p => abilityHeld(s, p, 'manyJointed'));
+      const open = (r, c) => inBounds(s, r, c) && (!isLake(s, r, c) || (gills && !eye(r, c)));
+      const R = reach[side] = new Uint8Array(N), stack = [];
+      for (const p of movers) { const k = p.r * s.cols + p.c; if (!R[k]) { R[k] = 1; stack.push(k); } }
+      const steps = diag ? DIRS.concat([[-1, -1], [-1, 1], [1, -1], [1, 1]]) : DIRS;
+      while (stack.length) {
+        const k = stack.pop(), r = Math.floor(k / s.cols), c = k % s.cols;
+        const go = (r2, c2) => { const k2 = r2 * s.cols + c2; if (!R[k2]) { R[k2] = 1; stack.push(k2); } };
+        for (const [dr, dc] of steps) if (open(r + dr, c + dc)) go(r + dr, c + dc);
+        if (m.tunnel) for (const [dr, dc] of DIRS) {
+          const r1 = r + dr, c1 = c + dc, r2 = r1 + dr, c2 = c1 + dc;
+          if (inBounds(s, r1, c1) && isLake(s, r1, c1) && !eye(r1, c1) && inBounds(s, r2, c2) && !isLake(s, r2, c2)) go(r2, c2);
+        }
+      }
+    }
+    for (let k = 0; k < N; k++) {
+      if (reach.player[k] && (reach.enemy[k] || occ.enemy[k])) return false;
+      if (reach.enemy[k] && occ.player[k]) return false;
+    }
+    return true;
+  }
 
   /* The capture and movers checks, and every other win asked after a move (after every move, free ones included, and
    * after an action). True if over. */
@@ -3696,7 +3780,7 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,

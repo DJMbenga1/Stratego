@@ -1318,7 +1318,17 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
   .wakebox.has-what .wake-burst { display: none; }
   .wake-now { margin: 2px 0 4px; }
 }
-@media (max-width: 699px) { .fight-id .turn { flex-wrap: wrap; row-gap: 2px; white-space: normal; } }
+/* A narrow screen: the turn line keeps one height, so the board never moves as the words change (choosing a piece, the
+ * Pressure or the Breaking starting mid-fight). The status and the turn count share the first line, the status cut
+ * short with an ellipsis rather than wrapped; the plaques (the Breaking, the Pressure, a master's wake...) take the
+ * second, which is always held open at a plaque's height. */
+@media (max-width: 699px) {
+  .fight-id .turn { flex-wrap: wrap; row-gap: 2px; white-space: normal; align-content: flex-start; min-height: calc(var(--turn-line, 18px) + 4px + var(--chip-h, 32px)); }
+  .fight-id .turn .st { order: 0; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--turn-line, 18px); }
+  .fight-id .turn .tc { order: 1; flex: none; line-height: var(--turn-line, 18px); }
+  .fight-id .turn::after { content: ''; order: 2; flex: 0 0 100%; height: 0; }
+  .fight-id .turn > :not(.st):not(.tc) { order: 3; }
+}
 @media (max-width: 640px) {
 }
 /* The Tips page: each subject a short entry. */
@@ -1853,7 +1863,7 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 
 /* Aftermath: two distinct resources, compact expedition record and optional battle ledger. */
 .endcard { background: rgba(7,6,11,.88); padding: clamp(6px,2vw,18px); }
-.endbox.aftermath { width: min(100%, 560px); min-width:0; max-height:100%; overflow-y:auto; padding: clamp(8px,2vw,16px); display:flex; flex-direction:column; gap:12px; scrollbar-width:thin; }
+.endbox.aftermath { --af-pad: clamp(8px,2vw,16px); width: min(100%, 560px); min-width:0; max-height:100%; overflow-y:auto; padding: var(--af-pad); display:flex; flex-direction:column; gap:12px; scrollbar-width:thin; }
 .af-head { text-align:center; padding:2px 0 12px; border-bottom:1px solid #514653; }
 .af-kicker { color:var(--muted,#a69aad); font-size:12px; letter-spacing:.18em; }
 .aftermath .af-head h2 { font-size:clamp(37px,6vw,52px); line-height:1; margin:4px 0; text-shadow:0 3px #15141d; }
@@ -1892,9 +1902,11 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .af-ledger-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 8px; margin:8px 0; align-items:center; }
 .af-ledger-row > strong { grid-column:1/-1; font-weight:normal; }
 .af-ledger-row > span { color:var(--ink); font-size:12px; }
-.af-footer { position:sticky; bottom:0; display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:6px; padding-top:9px; background:var(--void,#15141d); border-top:1px solid #514653; margin-top:auto; z-index:2; }
+/* The buttons stay in view on a card that scrolls; their ground reaches down over the card's own padding (--af-pad), so
+ * nothing scrolled under them shows in the strip below. */
+.af-footer { position:sticky; bottom:calc(-1 * var(--af-pad, 0px)); display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:6px; padding-top:9px; padding-bottom:var(--af-pad, 0px); margin-bottom:calc(-1 * var(--af-pad, 0px)); background:var(--void,#15141d); border-top:1px solid #514653; margin-top:auto; z-index:2; }
 .af-footer .btn { min-width:0; white-space:normal; font-size:clamp(14px,2.5vw,20px); line-height:1.1; }
-@media (max-width:420px) { .endbox.aftermath { gap:8px; padding:6px; } .af-resource { padding:6px 3px; } .af-head { padding-bottom:6px; } .af-field span { font-size:12px; } .af-ledger-row { grid-template-columns:1fr 1fr; } .af-ledger-row > b { grid-column:1/-1; } }
+@media (max-width:420px) { .endbox.aftermath { gap:8px; --af-pad:6px; padding:var(--af-pad); } .af-resource { padding:6px 3px; } .af-head { padding-bottom:6px; } .af-field span { font-size:12px; } .af-ledger-row { grid-template-columns:1fr 1fr; } .af-ledger-row > b { grid-column:1/-1; } }
 
 /* Do not shrink summary sections to fit a short board; scroll the content instead. */
 .aftermath > * { flex-shrink:0; }
@@ -2027,13 +2039,18 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .cell .route-dot.end { width: 22px; height: 22px; margin: -11px 0 0 -11px; background-image: var(--sk-route-end); background-size: 22px 22px; }
 /* The chosen soldier's own actions: a row of small iron plates along the foot of its own square, over the board (it
  * never moves the board), each with its icon, uses or price, free or the turn's hourglass, and its key. */
+/* The plates hang just under the chosen square, so they never cover the chosen figure or its rank's plaque; on the
+ * bottom row they stand just over it instead (.up). */
 .ctx-acts {
   position: absolute; z-index: 9; display: flex; gap: 1px; pointer-events: none;
   left: calc((var(--c) + .5) * 100% / var(--cols)); top: calc((var(--r) + 1) * 100% / var(--rows));
-  transform: translate(-50%, -100%);
+  transform: translate(-50%, 0);
 }
-.ctx-acts.l { left: calc(var(--c) * 100% / var(--cols)); transform: translate(0, -100%); }
-.ctx-acts.r { left: calc((var(--c) + 1) * 100% / var(--cols)); transform: translate(-100%, -100%); }
+.ctx-acts.l { left: calc(var(--c) * 100% / var(--cols)); transform: translate(0, 0); }
+.ctx-acts.r { left: calc((var(--c) + 1) * 100% / var(--cols)); transform: translate(-100%, 0); }
+.ctx-acts.up { top: calc(var(--r) * 100% / var(--rows)); transform: translate(-50%, -100%); }
+.ctx-acts.up.l { transform: translate(0, -100%); }
+.ctx-acts.up.r { transform: translate(-100%, -100%); }
 .ctx-act {
   pointer-events: auto; display: inline-flex; align-items: center; gap: 1px; min-height: 24px; padding: 0 1px; cursor: pointer;
   border-style: solid; border-width: var(--sk-btn-iron-bw); border-image: var(--sk-btn-iron); background: none;
@@ -2081,11 +2098,12 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .callout.below.r { transform: translate(-100%, -30%); }
 @keyframes callout { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .callout { animation: none; } }
-/* On a narrow board the contextual plates shrink, so the chosen piece still shows above them. */
+/* On a narrow board the contextual plates shrink. The word "free" goes rather than shrinking below the type's sizes: the
+ * turn's hourglass marks a plate that takes an action, and one without it is free (its name says so when pointed at). */
 @media (max-width: 640px) {
   .ctx-act { min-height: 18px; gap: 0; }
   .ctx-act .spr { width: 12px; height: 12px; }
-  .ctx-act .ctx-t { font-size: 9px; }
+  .ctx-act .ctx-t.free { display: none; }
   .ctx-act .ctx-t.turn .spr { width: 10px; height: 10px; }
 }
 

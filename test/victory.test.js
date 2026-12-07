@@ -42,7 +42,8 @@ const trueMovers = (s, side) => Engine.moverCount(s, side) + Engine.kennelWaitin
 test('the registry holds the classic wins in their order: the Volume, no movers; then two passes, no legal move', () => {
   const at = a => Engine.VICTORIES.filter(v => v.at === a && !v.mod).map(v => v.id);
   assert.deepEqual(at('move'), ['banner', 'movers']);
-  assert.deepEqual(at('turnEnd'), ['turns', 'stuck']);
+  // A board cut in two ('apart', review 7 Dec 2026) is asked last, once the turn has passed.
+  assert.deepEqual(at('turnEnd'), ['turns', 'stuck', 'apart']);
   assert.deepEqual(Engine.VICTORIES.filter(v => v.mod).map(v => v.id).sort(), ['breach', 'rout']);
   assert.throws(() => Engine.defineVictory({ id: 'banner', at: 'move', check: () => null }), /repeated/);
   assert.throws(() => Engine.defineVictory({ id: '__x', at: 'sometime', check: () => null }), /Bad/);
@@ -511,4 +512,86 @@ test('content: the objectives have names, rules-first tips, an icon, and words f
   assert.match(lines[7], /Yours breaks at 2 left, theirs at 3/);
   for (const w of ['player', 'enemy']) for (const r of ['breach', 'rout']) assert.ok(C.endReason(r, w));
   assert.equal(C.endReason('banner', 'player'), null, 'the classic reasons stay the screen\'s own');
+});
+
+/* ---------- A board cut in two ---------- */
+
+// The Floor VI board d6a with the Drowning Vault's two floods (rows 0, 1, 5 and 6 water): its own water then cuts the
+// middle rows into two pockets, left (cols 0-2) and right (cols 4-6). Pieces as [type, r, c, extra] for each side.
+function splitBoard(player, enemy, combat) {
+  const B = Engine.BOARDS.d6a;
+  const s = Engine.createGame(Object.assign({ presetId: null }, B, { armies: { player: {}, enemy: {} }, combat: combat || {}, seed: 5 }));
+  s.pieces = [];
+  player.forEach(([type, r, c, x], i) => s.pieces.push(Object.assign(piece('p' + i, 'player', type, r, c), x || {})));
+  enemy.forEach(([type, r, c, x], i) => s.pieces.push(Object.assign(piece('e' + i, 'enemy', type, r, c), x || {})));
+  for (const side of ['player', 'enemy']) {
+    s.armies[side] = {};
+    for (const p of s.pieces) if (p.owner === side) s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
+  }
+  s.notes = Engine.startBattle(s);
+  for (const r of [0, 1, 5, 6]) for (let c = 0; c < s.cols; c++) s.lakeGrid[r * s.cols + c] = 1;
+  return s;
+}
+// Plays seeded legal moves (End turn when the turn's second action has none) until the fight ends or `plies` run out.
+function playOn(s, seed, plies) {
+  const rng = Engine.makeRng(seed);
+  for (let n = 0; n < plies && s.phase === 'battle'; n++) {
+    const moves = Engine.legalMoves(s, s.turn).filter(m => !m.pass);
+    if (!moves.length) { if (Engine.canAction(s, s.turn, 'endTurn')) Engine.useAction(s, s.turn, 'endTurn', null); else Engine.applyMove(s, { pass: true }); continue; }
+    Engine.applyMove(s, moves[Math.floor(rng() * moves.length)]);
+  }
+}
+
+test('apart: a board the water has cut in two, each army in its own pocket, ends after twelve rounds, scored as two passes are', () => {
+  for (const combat of [{}, { coord: 1, exploit: 1, support: 1, pressure: 1 }]) {
+    // Your 4 and 2 with your Volume in the left pocket; their 4 with theirs in the right. They are stronger by share.
+    const s = splitBoard([['major', 2, 0], ['sapper', 3, 1], ['banner', 4, 0]], [['major', 2, 6], ['banner', 4, 6]], combat);
+    Engine.byId(s, 'p1').alive = false;   // your 2 fell before the floods: your share is the smaller
+    assert.equal(Engine.apartNow(s), true, 'no piece of either side can reach the other');
+    playOn(s, 3, 200);
+    assert.equal(s.phase, 'over', JSON.stringify(combat) + ': the fight ends');
+    assert.equal(s.reason, 'apart');
+    assert.equal(s.winner, 'enemy', 'the larger share of strength still standing wins');
+    assert.ok(s.turnCount >= Engine.APART_ROUNDS && s.turnCount <= Engine.APART_ROUNDS + 2, 'after twelve rounds: ' + s.turnCount);
+  }
+  // Equal shares: a draw, as two passes give.
+  const d = splitBoard([['major', 2, 0], ['banner', 4, 0]], [['major', 2, 6], ['banner', 4, 6]]);
+  playOn(d, 4, 200);
+  assert.deepEqual([d.reason, d.winner], ['apart', 'draw']);
+  // The words: the end card says why.
+  assert.ok(C.RULE_TIPS && Engine.APART_ROUNDS === 12);
+});
+
+test('apart: never while any mover can still meet the other side, by any way it moves; a change that lets them meet starts the count over', () => {
+  // Both armies in one pocket: they can meet.
+  assert.equal(Engine.apartNow(splitBoard([['major', 2, 0], ['banner', 4, 0]], [['major', 2, 2], ['banner', 4, 6]])), false);
+  // A piece with Gills walks through the water; a side whose pieces tunnel passes under one square of it.
+  assert.equal(Engine.apartNow(splitBoard([['major', 2, 0, { quirks: ['gills'] }], ['banner', 4, 0]], [['major', 2, 6], ['banner', 4, 6]])), false, 'gills');
+  // (On d6a every square of water between the pockets is an Eye or two deep, which no tunnel passes: with the Eye at
+  // (2,3) gone, a tunnel goes under it.)
+  const t = splitBoard([['major', 2, 2], ['banner', 4, 0]], [['major', 2, 6], ['banner', 4, 6]]);
+  t.mods.player.tunnel = true;
+  assert.equal(Engine.apartNow(t), true, 'no tunnel under an Eye');
+  t.eyes = t.eyes.filter(([r, c]) => !(r === 2 && c === 3));
+  assert.equal(Engine.apartNow(t), false, 'a tunnel under (2,3)');
+  // Only traps and the Volume on one side: nothing of theirs can meet them, and their mover cannot cross: apart.
+  assert.equal(Engine.apartNow(splitBoard([['mine', 2, 0], ['banner', 4, 0]], [['major', 2, 6], ['banner', 4, 6]])), true);
+  // A whole board (no floods) is never apart.
+  const B = Engine.BOARDS.d6a;
+  const whole = Engine.createGame(Object.assign({ presetId: null }, B, { armies: { player: { major: 1, banner: 1 }, enemy: { major: 1, banner: 1 } }, seed: 5 }));
+  whole.pieces = [piece('p0', 'player', 'major', 5, 0), piece('p1', 'player', 'banner', 6, 0), piece('e0', 'enemy', 'major', 1, 6), piece('e1', 'enemy', 'banner', 0, 6)];
+  Engine.startBattle(whole);
+  assert.equal(Engine.apartNow(whole), false);
+  // The count starts when the sides are cut off, and starts over when the ground lets them meet.
+  const s = splitBoard([['major', 2, 0], ['banner', 4, 0]], [['major', 2, 6], ['banner', 4, 6]]);
+  playOn(s, 9, 6);
+  assert.ok(s.apartAt != null, 'counting');
+  s.lakeGrid[2 * s.cols + 3] = 0;   // (2,3) opens: the pockets join
+  playOn(s, 9, 2);
+  assert.equal(s.apartAt, undefined, 'the count is gone while they can meet');
+  s.lakeGrid[2 * s.cols + 3] = 1;
+  const t0 = s.turnCount;
+  playOn(s, 9, 200);
+  assert.equal(s.reason, 'apart');
+  assert.ok(s.turnCount - t0 >= Engine.APART_ROUNDS, 'twelve rounds from the start over');
 });

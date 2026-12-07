@@ -2179,7 +2179,7 @@
       names: { warlord: 'Navvy', captain: 'Foreman', colonel: 'Ganger', major: 'Pitman', sapper: 'Antiquarian', runner: 'Terrier', seer: 'Jackdaw', assassin: 'Rat', martyr: 'Exploder', mine: 'Open Shaft' },
       animals: ['runner', 'seer', 'assassin'],
       doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Pick and shovel: twice a fight, a 3 digs out shelving beside it, and is revealed. Laying the walls: before each fight, move two walls. Burrow: a 3, instead of moving, opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed. The second mouth joins the two. A piece that steps into one comes out beside the other. Either side may.' },
-      signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Tunnel from one wall or water tile to another. Pick a piece beside the entrance, then a highlighted empty square at the far end. Uses your turn, once per fight.' },
+      signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Tunnel from one wall or water tile to another. Pick a piece beside the entrance, then a highlighted empty square at the far end. One of your turn’s actions, once per fight.' },
       track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. A relic from 1 win in 3, and from every elite and master.' },
       mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2, burrow: true}, run: { finds: 0.34, findsSure: true , buried: 2},
       units: ['warlord', 'major', 'sapper', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
@@ -2694,7 +2694,7 @@
     humanWave: 'Human Wave, a Standing Order: two places past your usual line, open to your 1s and 2s (and one rank higher for each copy past the first), never a trap. The two places stay two. Taking another Standing Order replaces this one.',
     professionalArmy: 'Professional Army, a Standing Order: field 10 or fewer besides your Lullaby, and three times a fight (three more for each copy) a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. Taking another Standing Order replaces this one.',
     armyWithdraw: 'Professional Army: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
-    stay: 'Stay (Z): the piece does not take Breakthrough’s step. The turn passes, unless Chain of Command still has a move from that kill.',
+    stay: 'Stay (Z): the piece does not take Breakthrough’s step. Chain of Command’s move from that kill still comes, if it has one; then the turn goes on to any action it has left, or passes.',
     nameFaces: 'Name two faces: at the start of this master’s fight it learns two of your pieces for each copy, never your Lullaby, a disguised piece or a Lidless one. You see which. Each face it cannot take costs 10 sanity.',
     wake: 'A waking master stirs once half of its starting horrors are gone, rounded up. Traps count and the Volume is excluded. The counter shows how many more losses it takes. The wake changes its twists for the rest of the fight.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so she can attack where you dare not send anyone else.',
@@ -2709,7 +2709,7 @@
     marked: 'Marked: a cursed piece starts every fight face up, so the other side knows what it is from the first move. A cleansing rite at a trader lifts the curse.',
     exposeOne: 'The Leaf of the Forty-first Volume: one random piece of its holder’s starts every fight face up. Seeing horrors costs its holder no sanity.',
     caseFiles: 'Case files: the Asylum knows one hidden horror for every master it has destroyed, up to three, from the first move of every fight. The horrors know which of theirs are known.',
-    forward: 'Forward!: once a fight, two different pieces move in the same turn. Press it before your first move of the turn.',
+    forward: 'Forward!: once a fight, one extra move this turn: after your first move, a different piece moves at once. Press it before your first move of the turn.',
     sleight: 'Sleight: two hidden pieces that have not moved trade places, unseen. The other side is told a trade happened, not which pieces: its pencil marks keep only what is true of all the pieces that could have traded.',
     raise: 'Raise: a fallen piece stands up again, face down, on the back row. Free of the turn; the Order pays in sanity.',
     steel: 'Steel (E): once a fight, pay sanity (3 on Floors I and II, 4 on III and IV, 5 on V and VI) before you attack. If this turn’s attack would lose, your piece draws back instead, and both pieces are still revealed; a trade still trades. It is spent on the attack whatever happens, or at the end of the turn: a wasted Steel is the bet. At zero sanity you cannot steel yourself.',
@@ -2740,10 +2740,10 @@
     drawWire: 'Draw the Wire (G, the Watch): once a fight, free, choose two of your traps on one row or column with open ground between them. Both are shown. Empty traversable squares along the line kill horrors that cross them. The wire stays attached as the traps move, even diagonally or across terrain, and breaks if either falls. Yours cross freely.',
     barbed: 'Barbed: a trap with two barbs or more that bite stands when a piece clears it, and the piece that cleared it falls; each barb that holds is spent. With one barb, the piece that clears it falls with it. Each copy of Forgery-sense past the first blunts one barb.',
     litCorners: 'Lit Corners held three times: a trap that destroys a piece attacking it goes face down again, and the other side forgets what it was.',
-    fleet: 'Fleet held twice or more: once a fight for each copy past the first, after a run of two squares or more that does not attack, the piece may run again at once. Stand down (X) to let the turn pass instead.',
+    fleet: 'Fleet held twice or more: once a fight for each copy past the first, after a run of two squares or more that does not attack, the piece may run again at once. Stand down (X) refuses it.',
     twinGlass: 'The Twin Glass: every other relic its holder carries counts twice (two Glasses four times, three eight), the Copying Press among them. Twice the uses, twice the reach, twice the free draw-backs; a price paid for each use stays the same. It says so as each fight starts.',
     copyingPress: 'The Copying Press: every ability on its holder’s pieces counts twice (two Presses four times; under a Twin Glass, four times), as if each had learned it twice. The Marked curse is not copied. It says so as each fight starts.',
-    standDown: 'Stand down (X): an extra move that a stacked relic or ability gives (Vengeance held twice from its second extra move, Fleet’s run again) may be refused. The piece holds, and the turn passes.',
+    standDown: 'Stand down (X): an extra move that a stacked relic or ability gives (Vengeance held twice from its second extra move, Fleet’s run again) may be refused. The piece holds, and the turn goes on to any action it has left, or passes.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
     burrow: 'Burrow: instead of moving, a 3 opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed; the digging is one of the turn’s actions. The second mouth joins the two. A piece that steps into one comes out beside the other. Past a shelf, the way it was walking; from the stone, onto the board. Either side may. An Eye or a barricade cannot be a mouth. One mouth goes nowhere.',
   };
@@ -2835,8 +2835,9 @@
       drowned: (e, o, g) => e.data.kind === 'rose' ? `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rises again on the back row.` : `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is plain to see.`,
       kennel: (e, o, g) => `${e.side === 'player' && g?.mods?.player?.pack ? 'The kennel' : 'Reinforcements'}: ${e.data.n === 1 ? `a ${nm(g, e.ids[0])} comes` : `${e.data.n} more come`} out to take the fallen one’s place.`,
       caseFiles: (e, o, g) => { const p = pc(g, e.ids[0]); return e.side === o ? `Case files: you know the ${nm(g, e.ids[0])}${p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : ''}.` : `Case files: they know your ${nm(g, e.ids[0])}.`; },
-      forward: (e, o) => e.data && e.data.march ? `Forward!: two ${e.side === o ? 'moves of yours' : 'moves of theirs'} this turn; one piece may make both if the first is not an attack.`
-        : `Forward!: ${e.side === o ? 'two of your pieces move' : 'two of theirs move'} this turn.`,
+      // One extra move this turn, after the first (under two actions a turn, beside the turn's two actions).
+      forward: (e, o) => e.data && e.data.march ? `Forward!: one extra move for ${e.side === o ? 'you' : 'them'} this turn; one piece may make both if its first is not an attack.`
+        : `Forward!: one extra move for ${e.side === o ? 'you' : 'them'} this turn, by a different piece.`,
       sleight: (e, o) => e.side === o ? 'Sleight of hand: two of your pieces trade places, unseen.' : 'Sleight of hand: two of their unmoved pieces may have traded places.',
       raise: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} fallen ${nm(g, e.ids[0])} rises again, face down, on the back row.`,
     };
@@ -3010,7 +3011,11 @@
     : `The horrors’ glass: every relic of theirs counts as ${countWord((e.data && e.data.n) || 2)}.`;
   FIRED.copyingPress = (e, o) => e.side === o ? `The Copying Press: every ability on your pieces counts as ${countWord((e.data && e.data.n) || 2)}.`
     : `The horrors’ press: every ability on their pieces counts as ${countWord((e.data && e.data.n) || 2)}.`;
-  FIRED.standDown = (e, o) => e.side === o ? 'Stand down: your piece holds, and the turn passes.' : 'Stand down: their piece holds, and the turn passes.';
+  // Under two actions a turn the turn may go on after it (its action left, said by the report when it ends instead).
+  FIRED.standDown = (e, o, g) => {
+    const goesOn = !!(g && g.mods && g.mods[e.side] && g.mods[e.side].coord);
+    return `Stand down: ${e.side === o ? 'your' : 'their'} piece holds${goesOn ? '.' : ', and the turn passes.'}`;
+  };
   /* The trades (roguelike pass 5): e.ids [the revealed piece, its partner]; e.data { src, shown: the revealed rank's
    * type }. The sentence never says whether they traded: the holder's screen says so in its own words. */
   FIRED.counterintel = (e, o) => {
@@ -3363,7 +3368,8 @@
     const whose = (side, o) => (side === o ? 'your' : 'their');
     const CMP_WORD = { above: 'above', equal: 'level with', below: 'below' };
     Object.assign(FIRED, {
-      endTurn: (e, o) => (e.side === o ? 'You end the turn.' : 'They end the turn.'),
+      // Said whether chosen (F) or forced (no piece could take the turn's other action): your own reads for both.
+      endTurn: (e, o) => (e.side === o ? 'Your turn ends.' : 'They end the turn.'),
       decline: (e, o) => (e.side === o ? 'You pass up the follow-up.' : 'They pass up the follow-up.'),
       probe: (e, o) => {
         const w = CMP_WORD[e.data && e.data.answer];

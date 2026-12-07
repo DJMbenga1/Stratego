@@ -392,6 +392,64 @@ test('named setups at Arrange: save the board under a name, choose it again, ren
   } finally { await browser.close(); }
 });
 
+test('on a phone the board stays put: choosing a piece, the Breaking\'s count and the Pressure\'s plaque never move it', async t => {
+  // Review (7 Dec 2026): at 390x844 the status ("Move your orderly sergeant") and the Breaking's count wrapped the turn
+  // line onto a second row or off it as you chose a piece, and the Pressure's plaque pushed the board down as it came.
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const top = page => page.evaluate(() => Math.round(document.querySelector('.board').getBoundingClientRect().top + scrollY));
+    const tops = [];
+    // (A long wait for the turn: the machine may be busy with other browsers.)
+    const settled = page => page.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 90000 });
+    for (const [seed, viewport] of [[22, { width: 390, height: 844 }], [SEED.rout, { width: 390, height: 844 }], [SEED.none, { width: 390, height: 844 }], [22, { width: 360, height: 640 }]]) {
+      const run = descent(seed);
+      const { page, errors } = await open(browser, run, { viewport, mobile: true });
+      await page.locator('[data-act="start"]').waitFor();
+      await page.keyboard.press('F');
+      await settled(page);
+      const t0 = await top(page);
+      const g = (await saved(page)).game;
+      const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0 && Engine.INFO[p.type].mover).sort((a, b) => a.r - b.r);
+      for (const p of mine.slice(0, 3)) {
+        await cell(page, p.r, p.c).dispatchEvent('click');
+        assert.equal(await top(page), t0, `seed ${seed} ${viewport.width}: choosing your ${p.type} moves nothing`);
+      }
+      // The Pressure's plaque comes (a quiet round has gone by): the board stays where it was.
+      await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('facedown.run')); r.fight.game.memo.enemy.pressure = Object.assign({}, r.fight.game.memo.enemy.pressure, { quiet: 2, stage: 0 }); localStorage.setItem('facedown.run', JSON.stringify(r)); });
+      await page.reload();
+      await page.locator('[data-act="continue"]').click();
+      await settled(page);
+      assert.equal(await page.locator('.press-chip').count(), 1, 'the Pressure\'s plaque shows');
+      assert.equal(await top(page), t0, `seed ${seed} ${viewport.width}: the Pressure's plaque moves nothing`);
+      tops.push(t0);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+    assert.equal(new Set(tops).size, 1, 'and the board stands at the same height in every fight: ' + tops.join(','));
+  } finally { await browser.close(); }
+});
+
+test('named setups: Escape closes the Setups panel and gives the keys back, so F starts the fight', async t => {
+  // Review (7 Dec 2026): Escape left the panel open with the focus in its name box, and F was typed into the name.
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = descent(SEED.none);
+    const { page, errors } = await open(browser, run);
+    await page.locator('[data-act="start"]').waitFor();
+    await page.keyboard.press('B');
+    await page.locator('.setups-panel').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.matches('[data-setup-new]')), true, 'the name box has the keys');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.setups-panel').count(), 0, 'Escape closes the panel');
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.dataset.act), 'setups', 'the focus goes back to the Setups button');
+    await page.keyboard.press('F');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('facedown.run')).fight.game.phase === 'battle', null, { timeout: 10000 });
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('a turn action is offered as the turn\'s second action, never to a soldier that has acted, and its pick lights only what the turn allows', async t => {
   const browser = await launch(t);
   if (!browser) return;

@@ -361,6 +361,44 @@ test('target marks match Deduce’s classification with Deduction help on, and a
   } finally { await browser.close(); }
 });
 
+test('the chosen soldier’s plates never cover it or its rank’s plaque, at any size; on a narrow board no word shrinks below the type', async t => {
+  // Review (7 Dec 2026): the plates stood inside the bottom of the chosen square, over its rank's plaque (and on a phone
+  // over all but its hat), and "free" was set at 9px there.
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    for (const [viewport, mobile] of [[{ width: 1280, height: 800 }, false], [{ width: 390, height: 844 }, true], [{ width: 768, height: 1024 }, true]]) {
+      for (const row of [4, 6]) {
+        const run = descentFight();
+        sparse(run, [
+          ['book', 'player', q => q.type === 'banner', 6, 0],
+          ['a', 'player', mover(q => q.type === 'major'), row, 3],
+          ['b', 'player', mover(q => q.type === 'sapper'), row, 2],
+          ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+          ['hidden', 'enemy', mover(), row - 1, 3],
+        ]);
+        const page = await browser.newPage(Object.assign({ viewport, reducedMotion: 'reduce' }, mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : {}));
+        const { errors } = await open(browser, run, { deduce: 'odds' }, page);
+        await ready(page);
+        await cell(page, row, 3).dispatchEvent('click');
+        await page.locator('.ctx-acts').waitFor();
+        const m = await page.evaluate(([r, c]) => {
+          const R = el => el.getBoundingClientRect();
+          const sq = R(document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`)), pl = R(document.querySelector('.ctx-acts'));
+          const small = [...document.querySelectorAll('.ctx-acts *')].filter(el => el.offsetParent && el.textContent.trim() && !el.children.length && parseFloat(getComputedStyle(el).fontSize) < 10).map(el => el.textContent);
+          return { sq: [sq.top, sq.bottom], pl: [pl.top, pl.bottom], small };
+        }, [row, 3]);
+        const tag = `${viewport.width}x${viewport.height} row ${row}`;
+        if (row === 6) assert.ok(m.pl[1] <= m.sq[0] + 0.5, `${tag}: on the bottom row the plates stand over the square ${JSON.stringify(m)}`);
+        else assert.ok(m.pl[0] >= m.sq[1] - 0.5, `${tag}: the plates hang under the square ${JSON.stringify(m)}`);
+        assert.deepEqual(m.small, [], `${tag}: no word under 10px`);
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
+    }
+  } finally { await browser.close(); }
+});
+
 test('the chosen soldier’s own actions sit under it, with their keys, uses and whether they take the turn', async t => {
   const browser = await launch(t);
   if (!browser) return;

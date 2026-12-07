@@ -289,6 +289,42 @@ test('How to play explains the turn as two actions, and its Tips list the combat
   } finally { await browser.close(); }
 });
 
+test('the words for the turn under two actions a turn: Tips\' Your turn, the Rules page\'s Stand down, and the Forward! prompt', async t => {
+  // Review (7 Dec 2026): Tips said "Your move: one piece, one square", Stand down said "the turn passes" and Forward!
+  // promised "two different pieces this turn", though every descent fight plays two actions a turn.
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="howto"]').click();
+    const rules = await page.locator('#modal .rules-page').textContent();
+    assert.ok(!/stand down, the piece holds, and the turn passes/.test(rules), 'Stand down on the Rules page');
+    assert.match(rules, /stand down, the piece holds, and the turn goes on to any action it has left, or passes/);
+    await page.locator('[data-act="howto-sec"][data-id="tips"]').click();
+    const tips = await page.locator('#modal .rules-page').textContent();
+    assert.ok(!/Your move: one piece, one square/.test(tips), 'Your turn on the Tips page');
+    assert.match(tips, /Your turn\.?\s*Your turn: two different pieces act, in either order\./);
+    assert.match(tips, /End turn \(F\) gives up the second after the first/);
+    assert.deepEqual(errors, []);
+    await page.close();
+    // The Forward! prompt once it is pressed (the Grand Army's Q).
+    const run = descentFight(null);
+    const { page: fp, errors: fe } = await open(browser, run);
+    await fp.locator('[data-act="start"]').waitFor();
+    await fp.keyboard.press('F');
+    await fp.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 40000 });
+    await fp.keyboard.press('Q');
+    await fp.waitForFunction(() => /extra move/.test(document.querySelector('.fight-acts')?.textContent || ''), null, { timeout: 10000 });
+    const acts = await fp.locator('.fight-acts').textContent();
+    assert.ok(!/Move two different pieces this turn/.test(acts), acts);
+    assert.match(acts, /a different piece then moves at once, an extra move/);
+    assert.deepEqual(fe, []);
+  } finally { await browser.close(); }
+});
+
 test('with full animation, the horrors play every decision of their turn and the board always opens again', async t => {
   const browser = await launch(t);
   if (!browser) return;
