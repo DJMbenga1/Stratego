@@ -6,6 +6,11 @@
  * Means by arm, paired deltas (combat less classic) with bootstrap 95% intervals over matched pairs, flags for small
  * samples, by expedition, floor, kind and army stage; the combat rules' firings; the horrors' decision times; descents
  * (floor reached, wins, the sanity curve); sanity spent by cause; each expedition's own rules beside the new ones.
+ *   --per-rule f.jsonl[,g.jsonl] [--per-rule-smart s.jsonl] [--base classic]: batches of many arms (compare.js --arms
+ *   classic,coord,exploit,...,combat,default-coord): each arm against the base arm on the same jobs (paired deltas with
+ *   bootstrap intervals), each arm's own rule use, objective wins by side, by expedition, the interactions (two rules
+ *   together against each alone; the game's own rules with and without one), and each expedition's signature action and
+ *   doctrine (results.perRule, docs/combat-results/PER_RULE.md); --contrasts coord:exploit[,a:b]: one arm less another.
  * Bot numbers measure play, never enjoyment. */
 const fs = require('fs');
 
@@ -305,6 +310,229 @@ function descentSection(descentRows, key, title) {
 descentSection(descentRows, 'descents', 'Descents, smart bot');
 // --descents-quick: descents with the quick bot (no search in its fights), a wider sample.
 descentSection(keep(read(args['descents-quick'])), 'descentsQuick', 'Descents, quick bot');
+
+/* ---------- Many arms, one rule at a time (--per-rule; docs/combat-results/PER_RULE.md) ---------- */
+// Arms in a fixed order: the base, each rule alone, pairs of rules, the game's own, the game's own less one rule.
+const ARM_ORDER = ['classic', 'coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'intent', 'manuscript', 'shelves', 'breach', 'rout'];
+const armRank = a => { const i = ARM_ORDER.indexOf(a.replace(/^only:/, '')); return i >= 0 ? i : a === 'combat' || a === 'default' ? 200 : /^default-/.test(a) ? 300 : 100; };
+const sortArms = arms => arms.slice().sort((a, b) => armRank(a) - armRank(b) || (a < b ? -1 : 1));
+// A job without its arm: the arms of one job share it.
+const jobKey = r => { const k = r.key.split('|'); k.splice(1, 1); return k.join('|'); };
+const doctrineN = r => Object.entries(r.doctrine || {}).reduce((a, [k, v]) => a + (k === 'masksWorn' ? 0 : v), 0);
+const PR_METRICS = Object.assign({}, M, {
+  spentSight: r => r.cmb.spent.reveal,
+  spentOther: r => r.cmb.spent.other + sum(r.cmb.spent.actions),
+  breachWinP: r => (r.reason === 'breach' && r.won ? 1 : 0), breachWinE: r => (r.reason === 'breach' && !r.won ? 1 : 0),
+  routWinP: r => (r.reason === 'rout' && r.won ? 1 : 0), routWinE: r => (r.reason === 'rout' && !r.won ? 1 : 0),
+  sigOpen: r => (r.sig && r.sig.held ? r.sig.open / Math.max(1, r.cmb.side.player.decisions) : null),
+  sigUsed: r => (r.sig && r.sig.held ? r.sig.used : null),
+  // The turns on which it was open, a share of the player's turns (records from sim.js with sig.openTurns).
+  sigOpenTurns: r => (r.sig && r.sig.held && r.sig.turns != null ? r.sig.openTurns / Math.max(1, r.sig.turns) : null),
+  // The doctrine's firings (sim.js t.doctrine) less the masks worn, which are set before the fight, alike in every arm.
+  doctrine: r => doctrineN(r),
+  doctrinePer10: r => (10 * doctrineN(r)) / Math.max(1, r.cmb.rounds),
+});
+Object.assign(LABEL, { spentSight: 'sanity spent on sightings', spentOther: 'sanity spent, other causes', breachWinP: 'Breach wins, player', breachWinE: 'Breach wins, horrors',
+  routWinP: 'Breaking (Rout) wins, player', routWinE: 'Breaking (Rout) wins, horrors', sigOpen: 'signature usable (share of player decisions)', sigOpenTurns: 'signature usable (share of player turns)', sigUsed: 'signature used a fight',
+  doctrine: 'doctrine firings a fight', doctrinePer10: 'doctrine firings per 10 rounds' });
+const PR_MAIN = ['win', 'timeout', 'rounds', 'plies', 'firstContact', 'attacksP', 'attacksE', 'lostP', 'lostE', 'revealsE', 'deduced', 'spent', 'spentToll', 'spentStare', 'spentSight', 'spentOther', 'horrorCpuMean'];
+// A value of each group (one job, all its arms: g[arm] = record), paired over the groups that have every arm f needs.
+function pairedStat(groups, f) {
+  const d = [];
+  for (const g of groups) { const v = f(g); if (v != null && !Number.isNaN(v)) d.push(v); }
+  const ci = boot(d);
+  return { n: d.length, delta: r2(mean(d)), lo: r2(ci[0]), hi: r2(ci[1]), flag: flag(d.length) };
+}
+function armVsBase(groups, base, arm, metrics) {
+  const out = {};
+  for (const m of metrics) {
+    const f = PR_METRICS[m], a = [], b = [], d = [];
+    for (const g of groups) {
+      if (!g[base] || !g[arm]) continue;
+      const x = f(g[base]), y = f(g[arm]);
+      if (x == null || y == null || Number.isNaN(x) || Number.isNaN(y)) continue;
+      a.push(x); b.push(y); d.push(y - x);
+    }
+    const ci = boot(d);
+    out[m] = { n: d.length, base: r2(mean(a)), arm: r2(mean(b)), delta: r2(mean(d)), lo: r2(ci[0]), hi: r2(ci[1]), flag: flag(d.length) };
+  }
+  return out;
+}
+// Each arm's own rule use, per fight (the base's should be nothing).
+function ruleUse(recs) {
+  const F = firings(recs), n = Math.max(1, recs.length), per = k => r2(recs.reduce((a, r) => a + k(r), 0) / n);
+  const clues = {};
+  for (const r of recs) for (const [k, v] of Object.entries(r.cmb.clues || {})) clues[k] = (clues[k] || 0) + v;
+  return {
+    fights: recs.length,
+    secondShare: { player: F.secondShareP, enemy: F.secondShareE },
+    perFight: {
+      secondP: F.per.secondP || 0, secondE: F.per.secondE || 0, endTurnP: F.per.endTurnP || 0, endTurnE: F.per.endTurnE || 0,
+      declineP: F.per.declineP || 0, declineE: F.per.declineE || 0, probeP: F.per.probeP || 0, probeE: F.per.probeE || 0, swapP: F.per.swapP || 0, swapE: F.per.swapE || 0,
+      supportedP: F.per.supportedP || 0, supportedE: F.per.supportedE || 0, supportDecidedP: F.per.supportDecidedP || 0, supportDecidedE: F.per.supportDecidedE || 0,
+      exploitOfferedP: F.per.exploitOfferedP || 0, exploitOfferedE: F.per.exploitOfferedE || 0, exploitTakenP: F.per.exploitTakenP || 0, exploitTakenE: F.per.exploitTakenE || 0,
+      manuscriptP: F.per.manuscriptP || 0, manuscriptE: F.per.manuscriptE || 0, manuscriptPlaced: per(r => r.cmb.manuscriptPlaced || 0),
+      shelvesShifts: F.per.shelvesShifts || 0, shelvesPlaced: per(r => r.cmb.shelves.placed || 0),
+      forward: F.per.forward || 0, forwardFights: F.per.forwardFights || 0, volumesShown: F.per.volumesShown || 0, facesOff: F.per.facesOff || 0,
+      clues: per(r => sum(r.cmb.clues || {})),
+      breachWinP: per(PR_METRICS.breachWinP), breachWinE: per(PR_METRICS.breachWinE), routWinP: per(PR_METRICS.routWinP), routWinE: per(PR_METRICS.routWinE),
+    },
+    pressureReached: F.pressureReached, clueTypes: clues,
+    objectiveFights: Object.fromEntries(Object.entries(F.objectives).filter(([k]) => /^fights:/.test(k))),
+    conditionFights: { manuscript: per(r => (r.cmb.condition === 'manuscript' ? 1 : 0)), shelves: per(r => (r.cmb.condition === 'shelves' ? 1 : 0)) },
+    reasons: F.reasons, horrorMs: F.horrorMs,
+  };
+}
+// The expedition's own signature and doctrine under an arm (per fight; sig.held fights only for the signature).
+function identity(recs) {
+  const held = recs.filter(r => r.sig && r.sig.held), comp = {};
+  for (const r of recs) for (const [k, v] of Object.entries(r.doctrine || {})) comp[k] = (comp[k] || 0) + v;
+  const n = Math.max(1, recs.length);
+  return {
+    fights: recs.length, sig: (held[0] && held[0].sig.id) || null, sigHeld: held.length,
+    sigOpenShare: r2(mean(held.map(PR_METRICS.sigOpen))), sigOpen: r2(mean(held.map(r => r.sig.open))), sigUsed: r2(mean(held.map(r => r.sig.used))),
+    sigOpenTurns: r2(mean(held.map(PR_METRICS.sigOpenTurns).filter(x => x != null))), sigTurnsN: held.filter(r => r.sig.turns != null).length,
+    doctrine: r2(mean(recs.map(PR_METRICS.doctrine))), doctrinePer10: r2(mean(recs.map(PR_METRICS.doctrinePer10))),
+    parts: Object.fromEntries(Object.entries(comp).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, r2(v / n)])),
+    actions: (() => { const a = {}; for (const r of recs) for (const [k, v] of Object.entries(r.actions || {})) a[k] = (a[k] || 0) + v; return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, r2(v / n)])); })(),
+  };
+}
+const ci = x => (x.lo == null ? '-' : `${fmt(x.lo)} to ${fmt(x.hi)}`);
+const cell = x => (x && x.n ? `${fmt(x.delta)} (${x.lo == null ? '-' : fmt(x.lo) + '..' + fmt(x.hi)})${x.flag ? ' ' + x.flag : ''}` : '-');
+function perRuleSection(rows, key, title, base) {
+  if (!rows.length) return;
+  const byJob = new Map();
+  for (const r of rows) { const k = jobKey(r); if (!byJob.has(k)) byJob.set(k, {}); byJob.get(k)[r.job.arm] = r.rec; }
+  const groups = Array.from(byJob.values());
+  const arms = sortArms(Array.from(new Set(rows.map(r => r.job.arm))));
+  const others = arms.filter(a => a !== base);
+  const P = results[key] = { rows: rows.length, jobs: groups.length, base, arms, fightsByArm: Object.fromEntries(arms.map(a => [a, rows.filter(r => r.job.arm === a).length])) };
+  tables.push(`\n### ${title} (${groups.length} jobs; arms: ${arms.join(', ')})`);
+  // Each arm against the base: every measure.
+  P.vsBase = {};
+  for (const a of others) P.vsBase[a] = armVsBase(groups, base, a, PR_MAIN.concat(['breachWinP', 'breachWinE', 'routWinP', 'routWinE', 'horrorCpuFight', 'doctrine', 'sigOpen']));
+  const MAINCOLS = [['win', 'bot wins'], ['rounds', 'rounds'], ['plies', 'decisions'], ['timeout', 'timeouts'], ['firstContact', 'first contact (round)']];
+  const MORE = [['attacksP', 'attacks, player'], ['attacksE', 'attacks, horrors'], ['lostP', 'casualties, player'], ['lostE', 'casualties, horrors'], ['revealsE', 'horrors shown'], ['deduced', 'named by deduction']];
+  const SAN = [['spent', 'sanity spent'], ['spentToll', 'toll'], ['spentStare', 'stares'], ['spentSight', 'sightings'], ['spentOther', 'other'], ['horrorCpuMean', 'horror CPU ms a decision']];
+  for (const [label, cols] of [['Outcome and length', MAINCOLS], ['Contact and information', MORE], ['Sanity a fight by cause, and the horrors\' CPU', SAN]]) {
+    tables.push(`\n#### ${label}: each arm less ${base}, paired (95% interval)\n\n| arm | n | ` + cols.map(c => `${c[1]} (${base} ${fmt(P.vsBase[others[0]][c[0]].base)})`).join(' | ') + ' |\n|---|---|' + cols.map(() => '---').join('|') + '|');
+    for (const a of others) { const V = P.vsBase[a]; tables.push(`| ${a} | ${V.rounds.n} | ` + cols.map(c => cell(V[c[0]])).join(' | ') + ' |'); }
+  }
+  // The placebo arm (compare.js: no rule, the horrors' combat-rules play): each arm less it is the rule's own effect,
+  // net of the horrors playing as they do whenever any combat rule is held (js/ai.js combatHeld).
+  if (base !== 'placebo' && arms.indexOf('placebo') >= 0) {
+    P.vsPlacebo = {};
+    const rest = others.filter(a => a !== 'placebo');
+    for (const a of rest) P.vsPlacebo[a] = armVsBase(groups, 'placebo', a, PR_MAIN.concat(['breachWinP', 'breachWinE', 'routWinP', 'routWinE']));
+    const cols = [['win', 'bot wins'], ['rounds', 'rounds'], ['plies', 'decisions'], ['attacksP', 'attacks, player'], ['lostP', 'casualties, player'], ['lostE', 'casualties, horrors'], ['revealsE', 'horrors shown'], ['deduced', 'named by deduction'], ['spent', 'sanity spent']];
+    tables.push(`\n#### Each arm less placebo (the rule's own effect, net of the horrors' combat-rules play), paired (95% interval)\n\n| arm | n | ` + cols.map(c => `${c[1]} (placebo ${fmt(P.vsPlacebo[rest[0]][c[0]].base)})`).join(' | ') + ' |\n|---|---|' + cols.map(() => '---').join('|') + '|');
+    for (const a of rest) { const V = P.vsPlacebo[a]; tables.push(`| ${a} | ${V.rounds.n} | ` + cols.map(c => cell(V[c[0]])).join(' | ') + ' |'); }
+  }
+  // Contrasts between two arms (--contrasts coord:exploit: coord less exploit, paired on the same jobs).
+  const contrasts = (args.contrasts || '').split(',').filter(Boolean).map(x => x.split(':')).filter(([a, b]) => arms.indexOf(a) >= 0 && arms.indexOf(b) >= 0);
+  if (contrasts.length) {
+    P.contrasts = {};
+    const cols = [['win', 'bot wins'], ['rounds', 'rounds'], ['plies', 'decisions'], ['attacksP', 'attacks, player'], ['attacksE', 'attacks, horrors'], ['lostP', 'casualties, player'], ['lostE', 'casualties, horrors'], ['revealsE', 'horrors shown'], ['deduced', 'named by deduction'], ['spent', 'sanity spent']];
+    tables.push(`\n#### Contrasts: one arm less another, paired (95% interval)\n\n| contrast | n | ` + cols.map(c => c[1]).join(' | ') + ' |\n|---|---|' + cols.map(() => '---').join('|') + '|');
+    for (const [a, b] of contrasts) {
+      const V = P.contrasts[a + ' less ' + b] = armVsBase(groups, b, a, PR_MAIN);
+      tables.push(`| ${a} less ${b} | ${V.rounds.n} | ` + cols.map(c => `${fmt(V[c[0]].base)} → ${fmt(V[c[0]].arm)}: ${cell(V[c[0]])}`).join(' | ') + ' |');
+    }
+  }
+  // Each arm's own rule use.
+  P.use = {};
+  for (const a of arms) P.use[a] = ruleUse(rows.filter(r => r.job.arm === a).map(r => r.rec));
+  const U = [['secondP', '2nd actions P'], ['secondE', '2nd actions H'], ['endTurnP', 'End turn P'], ['declineP', 'Decline P'], ['exploitTakenP', 'follow-ups P/H'], ['probeP', 'Probes P/H'], ['swapP', 'swaps P/H'], ['supportedP', 'supported attacks P/H (decided)'],
+    ['pressure', 'pressure stage 1/2/3/4 reached'], ['manuscriptP', 'Manuscript reads P/H'], ['shelvesShifts', 'Shelves shifts'], ['forward', 'forward ranks (fights with any)'], ['clues', 'intention clues'], ['breach', 'Breach wins P/H'], ['rout', 'Breaking wins P/H']];
+  tables.push(`\n#### Each arm's rule use (per fight; P the bot, H the horrors)\n\n| arm | ` + U.map(u => u[1]).join(' | ') + ' |\n|---|' + U.map(() => '---').join('|') + '|');
+  for (const a of arms) {
+    const x = P.use[a].perFight, pr = P.use[a].pressureReached;
+    const v = { secondP: x.secondP, secondE: x.secondE, endTurnP: x.endTurnP, declineP: x.declineP, exploitTakenP: `${fmt(x.exploitTakenP)}/${fmt(x.exploitTakenE)}`, probeP: `${fmt(x.probeP)}/${fmt(x.probeE)}`,
+      swapP: `${fmt(x.swapP)}/${fmt(x.swapE)}`, supportedP: `${fmt(x.supportedP)}/${fmt(x.supportedE)} (${fmt(x.supportDecidedP)}/${fmt(x.supportDecidedE)})`,
+      pressure: `${fmt(pr[1])}/${fmt(pr[2])}/${fmt(pr[3])}/${fmt(pr[4])}`, manuscriptP: `${fmt(x.manuscriptP)}/${fmt(x.manuscriptE)}`, shelvesShifts: x.shelvesShifts,
+      forward: `${fmt(x.forward)} (${fmt(x.forwardFights)})`, clues: x.clues, breach: `${fmt(x.breachWinP)}/${fmt(x.breachWinE)}`, rout: `${fmt(x.routWinP)}/${fmt(x.routWinE)}` };
+    tables.push(`| ${a} | ` + U.map(u => fmt(v[u[0]])).join(' | ') + ' |');
+  }
+  // Wins by expedition, floor and kind for each arm (the delta against the base).
+  const groupsBy = f => { const out = {}; for (const g of groups) { const any = g[base]; if (!any) continue; const k = f(any, g); (out[k] = out[k] || []).push(g); } return out; };
+  const startOf = (rec, g) => rec.party, floorOf = rec => 'Floor ' + rec.floor, kindOf = rec => rec.kind;
+  P.by = {};
+  for (const [name, f] of [['start', startOf], ['floor', floorOf], ['kind', kindOf]]) {
+    const G = groupsBy(f), keys = Object.keys(G).sort();
+    P.by[name] = {};
+    for (const k of keys) { P.by[name][k] = {}; for (const a of others) P.by[name][k][a] = armVsBase(G[k], base, a, ['win', 'rounds', 'spent']); }
+    tables.push(`\n#### Bot wins by ${name}: ${base}, and each arm's delta (95% interval)\n\n| arm | ` + keys.map(k => `${k} (${fmt(P.by[name][k][others[0]].win.base)}, n ${P.by[name][k][others[0]].win.n})`).join(' | ') + ' |\n|---|' + keys.map(() => '---').join('|') + '|');
+    for (const a of others) tables.push(`| ${a} | ` + keys.map(k => cell(P.by[name][k][a].win)).join(' | ') + ' |');
+  }
+  // Interactions. Two rules together against the sum of each alone (coord+exploit: (AB - base) - (A - base) - (B - base));
+  // the game's own rules with and without a rule (its marginal effect among the rest, (default - default-X), against its
+  // effect alone, (X - base)). Paired over the jobs that played every arm named.
+  P.interactions = {};
+  const IM = ['win', 'rounds', 'plies', 'attacksP', 'lostP', 'lostE', 'revealsE', 'deduced', 'spent'];
+  for (const a of others.filter(x => /\+/.test(x))) {
+    const parts = a.replace(/^only:/, '').split('+');
+    const alone = parts.map(p => (arms.indexOf(p) >= 0 ? p : arms.indexOf('only:' + p) >= 0 ? 'only:' + p : null));
+    if (alone.some(x => !x)) continue;
+    const I = P.interactions[a] = {};
+    for (const m of IM) {
+      const f = PR_METRICS[m];
+      I[m] = {
+        together: pairedStat(groups, g => (g[base] && g[a] ? f(g[a]) - f(g[base]) : null)),
+        sumAlone: pairedStat(groups, g => (g[base] && alone.every(x => g[x]) ? alone.reduce((s0, x) => s0 + f(g[x]) - f(g[base]), 0) : null)),
+        interaction: pairedStat(groups, g => (g[base] && g[a] && alone.every(x => g[x]) ? f(g[a]) - f(g[base]) - alone.reduce((s0, x) => s0 + f(g[x]) - f(g[base]), 0) : null)),
+      };
+    }
+  }
+  const def = arms.indexOf('combat') >= 0 ? 'combat' : arms.indexOf('default') >= 0 ? 'default' : null;
+  if (def) for (const a of others.filter(x => /^default-/.test(x))) {
+    const less = a.slice('default-'.length).split('-');
+    if (less.length !== 1) continue;
+    const x0 = arms.indexOf(less[0]) >= 0 ? less[0] : arms.indexOf('only:' + less[0]) >= 0 ? 'only:' + less[0] : null;
+    const I = P.interactions[a] = {};
+    for (const m of IM) {
+      const f = PR_METRICS[m];
+      I[m] = {
+        marginal: pairedStat(groups, g => (g[def] && g[a] ? f(g[def]) - f(g[a]) : null)),
+        alone: x0 ? pairedStat(groups, g => (g[base] && g[x0] ? f(g[x0]) - f(g[base]) : null)) : null,
+        interaction: x0 ? pairedStat(groups, g => (g[def] && g[a] && g[base] && g[x0] ? f(g[def]) - f(g[a]) - (f(g[x0]) - f(g[base])) : null)) : null,
+      };
+    }
+  }
+  if (Object.keys(P.interactions).length) {
+    tables.push(`\n#### Interactions (paired; 95% interval)\n\nFor A+B: together = (A+B less ${base}); sum alone = (A less ${base}) + (B less ${base}); interaction = together less the sum. For default-X: marginal = (the game's own less default-X), the rule's effect among the rest; alone = (X less ${base}); interaction = marginal less alone.\n\n| arm | measure | together or marginal | sum alone or alone | interaction |\n|---|---|---|---|---|`);
+    for (const [a, I] of Object.entries(P.interactions)) for (const m of IM) {
+      const x = I[m];
+      tables.push(`| ${a} | ${LABEL[m] || m} | ${cell(x.together || x.marginal)} | ${cell(x.sumAlone || x.alone)} | ${cell(x.interaction)} |`);
+    }
+  }
+  // Each expedition's signature and doctrine, under each arm.
+  P.identity = {};
+  const starts = Array.from(new Set(rows.map(r => r.job.start))).sort();
+  for (const st of starts) {
+    P.identity[st] = {};
+    for (const a of arms) P.identity[st][a] = identity(rows.filter(r => r.job.start === st && r.job.arm === a).map(r => r.rec));
+  }
+  const idArms = [base].concat(['combat', 'coord', 'only:coord'].filter(a => arms.indexOf(a) >= 0));
+  tables.push(`\n#### Each expedition's own: wins, rounds, signature and doctrine (${idArms.join(' / ')})\n\n| expedition | wins | rounds | signature: usable share of decisions | of turns | used a fight | doctrine firings a fight | per 10 rounds | main parts (${idArms[0]} / ${idArms[1] || ''}) |\n|---|---|---|---|---|---|---|---|---|`);
+  for (const st of starts) {
+    const I = P.identity[st], G = groups.filter(g => g[base] && g[base].party === st);
+    const w = idArms.map(a => fmt(r2(mean(G.filter(g => g[a]).map(g => (g[a].won ? 1 : 0)))))).join(' / ');
+    const rd = idArms.map(a => fmt(r2(mean(G.filter(g => g[a]).map(g => g[a].cmb.rounds))))).join(' / ');
+    const parts = idArms.slice(0, 2).map(a => Object.entries(I[a].parts).slice(0, 3).map(([k, v]) => `${k} ${fmt(v)}`).join(', ') || '-').join(' / ');
+    tables.push(`| ${st} (${I[base].sig || '-'}) | ${w} | ${rd} | ${idArms.map(a => fmt(I[a].sigOpenShare)).join(' / ')} | ${idArms.map(a => fmt(I[a].sigOpenTurns)).join(' / ')} | ${idArms.map(a => fmt(I[a].sigUsed)).join(' / ')} | ${idArms.map(a => fmt(I[a].doctrine)).join(' / ')} | ${idArms.map(a => fmt(I[a].doctrinePer10)).join(' / ')} | ${parts} |`);
+  }
+  // And the paired deltas behind it (wins, rounds, doctrine, the signature's usable share), by expedition.
+  P.identityPaired = {};
+  for (const st of starts) {
+    const G = groups.filter(g => g[base] && g[base].party === st);
+    P.identityPaired[st] = {};
+    for (const a of idArms.slice(1)) P.identityPaired[st][a] = armVsBase(G, base, a, ['win', 'rounds', 'doctrine', 'doctrinePer10', 'sigOpen', 'sigOpenTurns', 'sigUsed']);
+  }
+  tables.push(`\n#### By expedition, paired against ${base} (95% interval)\n\n| expedition | arm | wins | rounds | doctrine a fight | doctrine per 10 rounds | signature usable, share of decisions | of turns |\n|---|---|---|---|---|---|---|---|`);
+  for (const st of starts) for (const a of idArms.slice(1)) { const V = P.identityPaired[st][a]; tables.push(`| ${st} | ${a} | ${cell(V.win)} | ${cell(V.rounds)} | ${cell(V.doctrine)} | ${cell(V.doctrinePer10)} | ${cell(V.sigOpen)} | ${cell(V.sigOpenTurns)} |`); }
+}
+if (args['per-rule']) perRuleSection(keep(read(args['per-rule'])), 'perRule', 'Each rule alone and together (--per-rule)', args.base || 'classic');
+if (args['per-rule-smart']) perRuleSection(keep(read(args['per-rule-smart'])), 'perRuleSmart', 'Each rule alone and together, smart bot (--per-rule-smart)', args.base || 'classic');
 
 if (args.json) fs.writeFileSync(args.json, JSON.stringify(results, null, 1));
 const md = tables.join('\n') + '\n';

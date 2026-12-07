@@ -252,12 +252,16 @@
     }
     if (pl.told && typeof pl.told === 'object') { const t = {}; for (const k of Object.keys(C.TEMPER_PHASE)) if (pl.told[k]) t[k] = 1; if (Object.keys(t).length) g.aiPlan.told = t; }
     if (Array.isArray(pl.answered)) { const a = pl.answered.filter(x => typeof x === 'string' && C.ANSWER_LINES[x]); if (a.length) g.aiPlan.answered = a; }
+    // Combat rules (swap): the turns they swapped on (their own public turn count), so a reload weighs a swap the same.
+    if (Array.isArray(pl.swaps)) { const a = pl.swaps.filter(k => Number.isInteger(k) && k >= 0).slice(-SWAPS_MAX); if (a.length) g.aiPlan.swaps = a; }
     // Combat rules (intent): the horrors' intention, over pieces of the fight. [AI agent, save round trip] A piece of it
     // may have changed sides while it is stored: kept as it was, so the decision after a reload is the same.
     if (pl.intent && AI.sanitizeIntent) {
       const known = id => Array.isArray(g.pieces) && g.pieces.some(p => p.id === id);
       const it = AI.sanitizeIntent(pl.intent, own, known); if (it) g.aiPlan.intent = it;
     }
+    // The clue's schedule (AI.clueDue): the slot last read and the last clue said, so a reload says the same clues.
+    if (pl.clued && AI.clueKept) { const c = AI.clueKept(pl.clued); if (c) g.aiPlan.clued = c; }
     return g;
   }
   /* The migrate chain: each step carries a save up one version, guarded by the version it reads, so a save of
@@ -2896,21 +2900,24 @@
     const intentOn = !!(profile && g.aiPlan && g.mods.enemy && g.mods.enemy.intent && AI.intentOf);
     const intentView = intentOn ? Engine.viewFor(g, 'enemy') : null;
     const intentUsed = intentOn ? AI.intentOf(intentView, g.aiPlan) : null;
-    // [AI agent, intention clue] A new intention (not the one stored) gives the player one vague, public clue
-    // (AI.intentClue: its type, and a press's target's side alone; words in C.INTENT_CLUES), once.
-    const intentPrev = intentOn ? g.aiPlan.intent || null : null;
-    const intentNew = !!(intentUsed && intentUsed !== intentPrev && AI.intentClue);
+    // [AI agent, intention clue] The player's one vague, public clue (AI.intentClue: its type, and a press's target's side
+    // alone; words in C.INTENT_CLUES), on a public schedule (AI.clueDue): at their first decision at or after every third
+    // turn of theirs, the intention in force then, said when it differs from the last clue said (g.aiPlan.clued).
     const intentNext = ev => {
       if (!ev || !intentOn || !g.aiPlan) return;
       const it = AI.nextIntent(Engine.viewFor(g, 'enemy'), g.aiPlan, intentUsed);
       if (it) g.aiPlan.intent = it; else delete g.aiPlan.intent;
-      if (intentNew && !(it && it.failed)) { const clue = AI.intentClue(intentView, intentUsed, intentPrev); if (clue) ev.clue = clue; }   // [AI agent, intention clue]
+      const due = AI.clueDue && AI.clueDue(intentView, g.aiPlan, intentUsed);
+      if (due) { g.aiPlan.clued = due.clued; if (due.clue) ev.clue = due.clue; }
     };
     if (T.action) {
       const a = T.action;
       const s0 = run.sanity;
       const ev = Engine.useAction(g, 'enemy', a.id, a.target);
       if (ev && a.id === 'trade' && a.target) run.fight.aiTraded = { on: T.key, srcs: T.was.concat([a.target.src]) };
+      // Combat rules (swap): the turns they swapped on, kept on their own plan (a run of swaps must be worth more each
+      // time: AI.chooseSwap); their own swaps are public, and the record is plain numbers.
+      if (ev && a.id === 'swap' && g.aiPlan) rememberSwap(g, T.key);
       if (ev) { actionCosts(run, ev, s0); intentNext(ev); return ev; }
       // An action the engine refused: the horrors move instead, on the same stream (as before the split).
       return enemyMove(run, T.rng, { noAction: true });
@@ -2967,7 +2974,11 @@
     return run?.mode === 'run' && Array.isArray(run.aiMemo?.lull)
       ? run.aiMemo.lull.filter(record => sameGeometry(run, record)) : null;
   }
-  const HIST_MAX = 120;
+  const HIST_MAX = 120, SWAPS_MAX = 12;
+  function rememberSwap(g, key) {
+    const k = Number.isInteger(key) ? key : (g.moves && g.moves.enemy) || 0;
+    g.aiPlan.swaps = (Array.isArray(g.aiPlan.swaps) ? g.aiPlan.swaps : []).concat([k]).slice(-SWAPS_MAX);
+  }
   function rememberPosition(g) {
     const k = AI.positionKey(Engine.viewFor(g, 'enemy'));
     const h = g.aiPlan.hist = g.aiPlan.hist && typeof g.aiPlan.hist === 'object' ? g.aiPlan.hist : {};

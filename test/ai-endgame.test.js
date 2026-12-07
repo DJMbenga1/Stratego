@@ -160,6 +160,39 @@ test('the walk passes a guard at a cost (more for one the walker may lose to), a
   }
 });
 
+test('the walk: the walker\'s own Volume and its traps that cannot step are walls, as water is (an escort walked through its own Volume)', () => {
+  // Bot measurement (7 Dec 2026): a Watch master fight ran out its 199 rounds with both Volumes shown. The escort's walk to
+  // the guard took the walker's own pieces to stand aside, its Volume too, so the road round the water scored as a step
+  // away and the hunt stood still. The pieces that never stand aside are walls now (AI.walkWalls), read from their view.
+  const P = [['banner', 5, 0], ['mine', 4, 0], ['mine', 5, 1], ['runner', 5, 5]];
+  const E = [['captain', 0, 0], ['banner', 0, 2], ['mine', 1, 2], ['sapper', 0, 3], ['runner', 1, 5]];
+  const s = setup(P, E, { coord: 1 }, { turn: 'enemy' });
+  const v = Engine.viewFor(s, 'enemy'), at = (r, c) => r * v.cols + c;
+  const gridOf = view => { const g = new Array(view.rows * view.cols).fill(null); for (const p of view.pieces) if (p.alive && p.r >= 0) g[at(p.r, p.c)] = p; return g; };
+  const grid = gridOf(v), t0 = at(4, 0);
+  const D = AI.walkInt(v, grid, t0, 'player', null, 2);
+  assert.equal(D[at(0, 2)], Infinity, 'their own Volume');
+  assert.equal(D[at(1, 2)], Infinity, 'their own trap, which cannot step');
+  assert.ok(D[at(0, 0)] < Infinity && D[at(0, 3)] < Infinity, 'their movers stand aside');
+  assert.deepEqual(Array.from(AI.walkCost(v, grid, t0, 'player', null, () => 2)), Array.from(D), 'walkCost the same');
+  // The same as water on those squares (and nothing there): every other square's cost unchanged.
+  const w = JSON.parse(JSON.stringify(v));
+  w.lakeGrid = w.lakeGrid.slice(); w.lakeGrid[at(0, 2)] = 1; w.lakeGrid[at(1, 2)] = 1;
+  w.pieces = w.pieces.filter(p => !(p.owner === 'enemy' && (p.type === 'banner' || p.type === 'mine')));
+  assert.deepEqual(Array.from(AI.walkInt(w, gridOf(w), t0, 'player', null, 2)), Array.from(D));
+  // Their walls only: your Volume and traps are pieces of theirs to pass, at a cost.
+  assert.ok(D[at(5, 0)] < Infinity && D[at(5, 1)] < Infinity);
+  // A trap that can step is no wall: walking traps, or one with its step left.
+  const tw = JSON.parse(JSON.stringify(v)); tw.mods.enemy.walkingWards = 1;
+  assert.ok(AI.walkInt(tw, gridOf(tw), t0, 'player', null, 2)[at(1, 2)] < Infinity, 'walking traps');
+  const mo = JSON.parse(JSON.stringify(v)); mo.pieces.find(p => p.owner === 'enemy' && p.type === 'mine').moveOnce = 1;
+  assert.ok(AI.walkInt(mo, gridOf(mo), t0, 'player', null, 2)[at(1, 2)] < Infinity, 'a step left');
+  assert.equal(AI.walkWalls(v, grid, 'player').reduce((a, x) => a + x, 0), 2);
+  // The player's walls are its own: from the player's side, their Volume and trap are pieces to pass.
+  const vp = Engine.viewFor(s, 'player');
+  assert.equal(AI.walkWalls(vp, gridOf(vp), 'enemy') && AI.walkWalls(vp, gridOf(vp), 'enemy')[at(0, 2)], 0);
+});
+
 test('a pressure group is read as the candidates: the weighted marks keep it, and the hunter takes its member nearest by the walk', () => {
   const P = [['banner', 5, 0], ['mine', 5, 5], ['sapper', 4, 0], ['captain', 3, 5], ['assassin', 5, 4], ['runner', 4, 5]];
   const E = [['banner', 0, 5], ['warlord', 1, 0], ['captain', 1, 2], ['major', 0, 1], ['mine', 0, 4]];
@@ -462,33 +495,106 @@ test('the intention clue: public, vague, the same whatever the hidden kinds of t
   assert.equal(C.clueLine(null, 1), null);
 });
 
-test('the intention clue: said once for each new intention, on the event that forms it, and never under the classic rules', () => {
-  let clues = 0;
+test('the intention\'s endings read only public facts: a fallen piece\'s place is refilled, no ending on a stall, a bait ends its rounds after its fall', () => {
+  // Review (7 Dec 2026): an intention ended when one of its pieces fell or changed sides, when its pieces made no progress,
+  // or when the striker reached the bait's square; its pieces are chosen by the horrors' hidden kinds, so the round it
+  // ended (and the clue after it) told where they stood. The endings now read their target, the time and the bait's fall.
+  const run = labFight({ start: 'grandarmy', act: 4, kind: 'fight', combat: Kit.ALL, temper: 'hungry' }, 61, 0);
+  const g = run.fight.game, pick = seededPlayer(1);
+  for (let guard = 0; guard < 6 && (g.turn !== 'enemy' || g.turnCount < 2) && g.phase === 'battle'; guard++) { if (g.turn === 'enemy') Run.enemyMove(run); else playerPly(run, pick); }
+  const v = Engine.viewFor(g, 'enemy'), t = v.turnCount;
+  const plan = { roles: {}, temper: 'hungry' };
+  const movers = v.pieces.filter(p => p.owner === 'enemy' && p.alive && p.r >= 0 && INFO[p.type].mover && p.type !== 'warlord');
+  const q = v.pieces.find(p => p.owner === 'player' && p.alive && !p.revealed && p.r >= 0);
+  const vol = v.pieces.find(p => p.owner === 'enemy' && p.type === 'banner');
+  const base = (type, pieces, target) => ({ type, pieces, target: { id: target.id, r: target.r, c: target.c }, start: t, duration: 8, progress: 0, still: 0, best: null, failed: false });
+  const killed = (view, ids) => { const w = clone(view); for (const id of ids) { const x = w.pieces.find(p => p.id === id); x.alive = false; x.revealed = true; } return w; };
+  for (const [type, target] of [['press', q], ['hold', vol]]) {
+    const pool = AI.intentPool(v, plan, type, target);
+    assert.ok(pool.length >= 3, type + ': movers to choose from');
+    const I = base(type, [pool[0].id, pool[1].id], target);
+    // A piece falls: the next the same rule takes stands in its place.
+    const J = AI.nextIntent(killed(v, [pool[0].id]), plan, I);
+    assert.ok(!J.failed && !J.done && J.start === t, JSON.stringify(J));
+    assert.deepEqual(J.pieces, [pool[1].id, pool[2].id]);
+    // Every mover the rule takes fallen: a press ends as lost; a hold stands with none.
+    const K2 = AI.nextIntent(killed(v, pool.map(p => p.id)), plan, I);
+    if (type === 'press') assert.ok(K2.failed && K2.why === 'lost'); else assert.ok(!K2.failed && !K2.done && K2.pieces.length === 0, JSON.stringify(K2));
+    // No progress for many decisions ends nothing; the time does.
+    const S = Object.assign(clone(I), { still: 20, best: AI.intentMetric(v, I) });
+    assert.ok(!AI.nextIntent(v, plan, S).failed && !AI.nextIntent(v, plan, S).done, 'no ending on a stall');
+    const T = Object.assign(clone(I), { start: t - 8 });
+    const E2 = AI.nextIntent(v, plan, T);
+    assert.ok((E2.done || E2.failed) && E2.why === 'time', JSON.stringify(E2));
+  }
+  // The bait: its striker on the square where it fell is recorded, and the intention ends `wait` rounds after the fall.
+  const bait = movers.find(p => p.type !== 'captain'), striker = movers.find(p => p.id !== bait.id);
+  const B = Object.assign(base('bait', [bait.id, striker.id], bait), { fell: t - 1, at: { r: striker.r, c: striker.c } });
+  const vb = killed(v, [bait.id]);
+  const B1 = AI.nextIntent(vb, plan, B);
+  assert.ok(!B1.done && !B1.failed && B1.struck === t, 'struck, not yet ended: ' + JSON.stringify(B1));
+  const B2 = AI.nextIntent(vb, plan, Object.assign(clone(B1), { fell: t - AI.XP.intent.wait }));
+  assert.ok(B2.done && B2.why === 'struck', JSON.stringify(B2));
+  const B3 = AI.nextIntent(vb, plan, Object.assign(clone(B), { at: { r: 9, c: 9 }, fell: t - AI.XP.intent.wait }));
+  assert.ok(B3.failed && B3.why === 'cold', JSON.stringify(B3));
+  // A save keeps the record (struck) and a hold with no piece left.
+  assert.deepEqual(AI.sanitizeIntent(B1, () => true), B1);
+  const H0 = Object.assign(base('hold', [], vol));
+  assert.deepEqual(AI.sanitizeIntent(H0, () => true).pieces, []);
+  assert.equal(AI.sanitizeIntent(base('press', [], q), () => true), null, 'a press with no piece is no intention');
+});
+
+/* The clue's public schedule, kept apart from AI.clueDue: a decision is scheduled when it is the horrors' first (with
+ * an event) in a slot of three of their turns (their public turn count); the clue it says is the intention in force's,
+ * when that differs from the last said. */
+function clueBook() {
+  let lastSlot = -1, lastSaid = null;
+  return {
+    // Before their decision (view: theirs; used: the intention it decides by); then after it, with its event.
+    expect(v, used) { const slot = Math.floor(((v.moves && v.moves.enemy) || 0) / 3), first = slot > lastSlot; const want = first && used ? AI.intentClue(v, used, null) : null; return { slot, first, want, changed: !!want && !(lastSaid && lastSaid.type === want.type && lastSaid.side === want.side) }; },
+    after(x, ev) { if (!ev) return; if (x.first) lastSlot = x.slot; if (ev.clue) lastSaid = ev.clue; },
+  };
+}
+
+test('the intention clue: said on a public schedule (the first decision at or after every third turn of theirs, when it changed), and never under the classic rules', () => {
+  // Review (7 Dec 2026): a clue was said on the event that formed a new intention, a round after the last one ended, and
+  // endings read the pieces the horrors chose by their hidden kinds (a hold's two movers nearest their Volume), so "a
+  // clue came the round after their piece fell" told where that piece stood. Now its rounds follow their public turn count.
+  let clues = 0, scheduled = 0;
   for (let k = 0; k < 6; k++) {
     const temper = ['hungry', 'searching', 'patient', 'cunning'][k % 4];
     const run = labFight({ start: Kit.STARTS[(k + 3) % Kit.STARTS.length], act: 1 + (k % 5), kind: 'fight', combat: Kit.ALL, temper }, 760 + k, 0);
-    const g = run.fight.game, pick = seededPlayer(k + 2);
-    const said = new Set();
+    const g = run.fight.game, pick = seededPlayer(k + 2), book = clueBook();
     for (let ply = 0; ply < 80 && g.phase === 'battle'; ply++) {
       if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
-      const before = g.aiPlan.intent ? clone(g.aiPlan.intent) : null;
-      const used = AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan);
-      const fresh = !!used && !(before && !before.failed && !before.done && before.start === used.start && JSON.stringify(before.pieces) === JSON.stringify(used.pieces) && before.type === used.type);
+      const v = Engine.viewFor(g, 'enemy');
+      const used = AI.intentOf(v, g.aiPlan);
+      const x = book.expect(v, used);
+      // Now and then a save and a reload (Run.sanitize keeps the plan's record): the same clue, the same record after.
+      const saved = ply % 9 === 0 ? Run.sanitize(clone(run)) : null;
+      if (saved) { saved.aiSearchScale = run.aiSearchScale; assert.deepEqual(saved.fight.game.aiPlan.clued, g.aiPlan.clued); }
       const ev = Run.enemyMove(run);
+      if (saved) {
+        const ev2 = Run.enemyMove(saved);
+        assert.deepEqual((ev2 && ev2.clue) || null, (ev && ev.clue) || null, 'a reload says the same clue, ply ' + ply);
+        assert.deepEqual(saved.fight.game.aiPlan.clued, g.aiPlan.clued);
+      }
       if (!ev) continue;
-      const after = g.aiPlan.intent;
+      if (x.first) scheduled++;
       if (ev.clue) {
         clues++;
-        assert.ok(fresh, 'a clue only when a new intention forms, ply ' + ply);
-        const key = used.type + '@' + used.start + ':' + used.pieces.join(',');
-        assert.ok(!said.has(key), 'once an intention');
-        said.add(key);
+        assert.ok(x.first, 'a clue only at the first decision of a slot of three turns, ply ' + ply);
+        assert.ok(x.changed, 'a clue only when it differs from the last said, ply ' + ply);
         assert.deepEqual(Object.keys(ev.clue).sort(), ['side', 'type']);
         assert.equal(ev.clue.type, used.type);
-      } else if (fresh && after && !after.failed) assert.fail('a new intention formed without its clue, ply ' + ply);
+        assert.deepEqual(ev.clue, x.want);
+      } else assert.ok(!x.changed, 'a changed clue at a scheduled decision is said, ply ' + ply);
+      book.after(x, ev);
+      // The last clue said is kept on their plan (never in a view), and a save keeps it.
+      if (g.aiPlan.clued) assert.deepEqual(AI.clueKept(clone(g.aiPlan.clued)), g.aiPlan.clued);
     }
   }
-  assert.ok(clues > 0, 'clues were given');
+  assert.ok(clues > 0 && scheduled > clues, `clues were given (${clues} of ${scheduled} scheduled decisions)`);
   // Classic: no intention, no clue.
   for (let k = 0; k < 3; k++) {
     const run = labFight({ start: Kit.STARTS[k], act: 2 + k, kind: 'fight' }, 780 + k, 0);
@@ -569,6 +675,62 @@ test('the intention clue, the whole way through Run.enemyMove: worlds that diffe
   }
   assert.ok(out.pairs >= 40 && out.volPairs >= 15, JSON.stringify(out));
   for (const t of ['press', 'probe', 'hold']) assert.ok(out.byType[t] >= 5, JSON.stringify(out));
+});
+
+test('the intention clue over whole fights: said exactly on the scheduled rounds where it changed; deals of their hidden kinds the player cannot tell apart say clues only on scheduled rounds', () => {
+  // Over seeded whole fights with the rules on: the rounds a clue is said on are exactly the scheduled rounds (the first
+  // decision at or after every third turn of theirs) at which the intention in force's clue differs from the last said.
+  const out = { fights: 0, clues: 0, pairs: 0, pairClues: 0, lockstep: 0 };
+  for (let k = 0; k < 8; k++) {
+    const temper = ['hungry', 'searching', 'patient', 'cunning'][k % 4];
+    const run = labFight({ start: Kit.STARTS[(k + 2) % Kit.STARTS.length], act: 1 + (k % 6), kind: k % 3 ? 'fight' : 'elite', combat: Kit.ALL, temper }, 1200 + 11 * k, 0);
+    const g = run.fight.game, pick = seededPlayer(40 + k), book = clueBook();
+    const said = [], want = [];
+    for (let ply = 0; ply < 160 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { if (!playerPly(run, pick)) break; continue; }
+      const v = Engine.viewFor(g, 'enemy');
+      const x = book.expect(v, AI.intentOf(v, g.aiPlan));
+      const ev = Run.enemyMove(run);
+      if (!ev) continue;
+      if (ev.clue) said.push(v.moves.enemy);
+      if (x.changed) want.push(v.moves.enemy);
+      book.after(x, ev);
+    }
+    assert.deepEqual(said, want, `${temper} k=${k}: the rounds of the clues`);
+    assert.ok(said.every(m => m % 3 === 0), 'every third turn of theirs: ' + said.join(','));
+    out.fights++; out.clues += said.length;
+  }
+  // Two worlds that differ only in the horrors' hidden kinds (the whole-pipeline test's deals, redeal), the player's view
+  // the same at their first decision: each says clues only on its scheduled rounds; while the player's views stay the
+  // same before a decision of theirs, the same clue.
+  for (const temper of ['hungry', 'searching', 'patient', 'cunning']) for (let k = 0; k < 4; k++) {
+    const run = labFight({ start: Kit.STARTS[(k + 1) % Kit.STARTS.length], act: 1 + (k % 5), kind: 'fight', combat: Kit.ALL, temper }, 5300 + k * 7, 0);
+    const g = run.fight.game, pick0 = seededPlayer(k);
+    for (let guard = 0; guard < 4 && g.turn !== 'enemy' && g.phase === 'battle'; guard++) playerPly(run, pick0);
+    if (g.turn !== 'enemy' || g.phase !== 'battle') continue;
+    const rng = Engine.makeRng(k * 77 + temper.length);
+    const A = clone(run), B = clone(run);
+    if (!redeal(B, ids => { const a = ids.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })) continue;
+    if (JSON.stringify(Engine.viewFor(B.fight.game, 'player')) !== JSON.stringify(Engine.viewFor(A.fight.game, 'player'))) continue;
+    out.pairs++;
+    const W = [A, B].map((r, i) => ({ r, g: r.fight.game, pick: seededPlayer(90 + k), book: clueBook(), clues: [] }));
+    for (let ply = 0; ply < 120 && W.some(w => w.g.phase === 'battle'); ply++) {
+      const same = W.every(w => w.g.phase === 'battle' && w.g.turn === 'enemy') && JSON.stringify(Engine.viewFor(W[0].g, 'player')) === JSON.stringify(Engine.viewFor(W[1].g, 'player'));
+      const evs = W.map(w => {
+        if (w.g.phase !== 'battle') return undefined;
+        if (w.g.turn !== 'enemy') { playerPly(w.r, w.pick); return undefined; }
+        const v = Engine.viewFor(w.g, 'enemy');
+        const x = w.book.expect(v, AI.intentOf(v, w.g.aiPlan));
+        const ev = Run.enemyMove(w.r);
+        if (ev && ev.clue) { assert.ok(x.first && v.moves.enemy % 3 === 0, `${temper} k=${k}: a clue off the schedule at their turn ${v.moves.enemy}`); w.clues.push(v.moves.enemy); }
+        w.book.after(x, ev);
+        return (ev && ev.clue) || null;
+      });
+      if (same) { assert.deepEqual(evs[1], evs[0], `${temper} k=${k}: the same player view, the same clue`); out.lockstep++; }
+    }
+    out.pairClues += W[0].clues.length + W[1].clues.length;
+  }
+  assert.ok(out.fights === 8 && out.clues >= 8 && out.pairs >= 8 && out.pairClues >= 16 && out.lockstep >= 8, JSON.stringify(out));
 });
 
 test('the intention clue names a side only for a press, the third of its target (a piece of yours); hold, probe and bait name none', () => {

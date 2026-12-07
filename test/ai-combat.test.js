@@ -421,6 +421,63 @@ test('tactical swap: in whole fights, used only when it beats the best move (and
   assert.equal(AI.chooseSwap(Engine.viewFor(s, 'enemy'), {}), null);
 });
 
+test('tactical swap: a run of swaps is worth more each time (the margin, and as much again for each swap of theirs in their last six turns), their record kept on their plan and by a save; never the pair just swapped', () => {
+  // Bot measurement (7 Dec 2026): each half of a swap is scored as a step by that piece, so a term that follows a piece
+  // (the hunter's step) paid a swap of two pieces that could stand for each other, and the next turn the other was the
+  // hunter and paid it back: 7 fights in 432 with more than 10 swaps of theirs (23 at most), 57 to 110 rounds.
+  let swaps = 0, refused = 0, checked = 0, backs = 0;
+  for (const [start, seed, exp] of [['grandarmy', 3, { swap: true }], ['burglars', 3, { swap: true, coord: true }], ['kennel', 3, { swap: true, coord: true }], ['works', 9, { swap: true }],
+    ['works', 2, { swap: true }], ['kennel', 4, { swap: true, coord: true }], ['order', 5, Kit.ALL], ['grandarmy', 6, Kit.ALL]]) {
+    const run = labFight({ start, act: 3, combat: exp, army: 'moderate' }, seed, 0);
+    const g = run.fight.game, pick = seededPlayer(seed), profile = Run.aiProfile(run);
+    const mine = [];
+    for (let ply = 0; ply < 160 && g.phase === 'battle'; ply++) {
+      if (g.turn !== 'enemy') { if (!playerPly(run, pick)) break; continue; }
+      const v = Engine.viewFor(g, 'enemy'), now = v.moves.enemy, A = Engine.ACTIONS.swap;
+      // Their last swap is public and in their view; the pair swapped on their last turn is not offered (no swapping back).
+      assert.deepEqual((v.memo.enemy && v.memo.enemy.swapped) || null, (g.memo.enemy && g.memo.enemy.swapped) || null);
+      const last = g.memo.enemy && g.memo.enemy.swapped, back = last && last.key === now - 1 ? last : null;
+      let ts = A.targets(v, 'enemy');
+      if (exp.coord) ts = ts.filter(t => Engine.coordAllowsAction(v, 'enemy', A, t));
+      if (back) { assert.ok(!ts.some(t => t.a === back.a && t.b === back.b), 'the pair just swapped is not offered'); backs++; }
+      // The record: the turns they swapped on, by the public count.
+      const n = AI.swapsLately(v, g.aiPlan);
+      assert.equal(n, mine.filter(k => k < now && k >= now - AI.XP.swap.window).length);
+      const a = AI.chooseSwap(v, { profile, expPlan: g.aiPlan });
+      if (ts.length && A.canUse(v, 'enemy')) {
+        const sc = AI.scoreMoves(v, { noise: false, profile, plan: g.aiPlan, swaps: ts });
+        let bs = null; for (const x of sc.swaps) if (!bs || x.s > bs.s + 1e-9) bs = x;
+        const bar = Math.max(best(sc), exp.coord && Engine.ACTIONS.endTurn.canUse(v, 'enemy') ? 0 : -Infinity);
+        assert.equal(!!a, bs.s > bar + AI.XP.swap.margin + AI.XP.swap.again * n, `${start} ${seed} ply ${ply}: the margin with ${n} swaps lately`);
+        if (!a && bs.s > bar + AI.XP.swap.margin) refused++;
+        checked++;
+        // The same position after a run of swaps of theirs: refused once enough of them fall in the last six turns, and
+        // taken again when they are older.
+        if (a && now >= 8) {
+          const k = Math.floor((bs.s - bar - AI.XP.swap.margin) / AI.XP.swap.again) + 1;
+          const lately = Object.assign({}, g.aiPlan, { swaps: Array.from({ length: k }, (_, i) => now - 1 - (i % AI.XP.swap.window)) });
+          const older = Object.assign({}, g.aiPlan, { swaps: Array.from({ length: k }, () => now - AI.XP.swap.window - 1) });
+          assert.equal(AI.swapsLately(v, lately), k);
+          assert.equal(AI.chooseSwap(v, { profile, expPlan: lately }), null, 'refused after a run of swaps');
+          assert.deepEqual(AI.chooseSwap(v, { profile, expPlan: older }), a, 'taken when the swaps are older than the window');
+          refused++;
+        }
+      } else assert.equal(a, null);
+      const ev = Run.enemyMove(run);
+      if (!ev) break;
+      if (ev.action === 'swap') { mine.push(now); swaps++; }
+      assert.deepEqual(g.aiPlan.swaps || [], mine.slice(-12), 'their own record');
+      if (ply % 13 === 0) assert.deepEqual(Run.sanitize(clone(run)).fight.game.aiPlan.swaps || [], g.aiPlan.swaps || [], 'kept by a save');
+    }
+  }
+  assert.ok(swaps > 0 && refused > 0 && checked > 50 && backs > 0, JSON.stringify({ swaps, refused, checked, backs }));
+  // The classic rules: no swap, no record.
+  const run = labFight({ start: 'grandarmy', act: 3, army: 'moderate' }, 3, 0);
+  const g = run.fight.game, pick = seededPlayer(3);
+  for (let ply = 0; ply < 40 && g.phase === 'battle'; ply++) { if (g.turn !== 'enemy') { if (!playerPly(run, pick)) break; continue; } Run.enemyMove(run); }
+  assert.ok(!g.aiPlan || !('swaps' in g.aiPlan));
+});
+
 /* ---------- Supported attacks and coordinated threats ---------- */
 
 test('supported attacks: AI.estimate and the one-ply score read the +1, and a hidden supporter of theirs counts only once it has moved', () => {
@@ -685,7 +742,7 @@ test('intentions: a save keeps one whose piece changed sides, ended or still sto
   // ended" (or none while it no longer stands) and the reloaded one drew a fresh intention, and another move.
   const think = r => { const T = Run.enemyThink(r, { guardMs: Infinity }); while (!T.done) T.step(Infinity); return T; };
   const decKey = T => (T.action ? 'A:' + JSON.stringify(T.action) : 'M:' + JSON.stringify((T.result || T.job.result()).move));
-  let cases = 0;
+  let cases = 0, refilled = 0;
   for (const temper of ['hungry', 'searching', 'patient']) for (const ended of [true, false]) {
     const run = labFight({ start: 'grandarmy', act: 2, combat: { intent: true }, temper, army: 'moderate' }, 61, 0);
     const g = run.fight.game, pick = seededPlayer(3);
@@ -699,15 +756,30 @@ test('intentions: a save keeps one whose piece changed sides, ended or still sto
     }
     assert.ok(I, `${temper}: an intention in force at their turn`);
     // One of its pieces changes sides (bought for the fight, face down) while it is stored.
-    assert.ok(Engine.borrowPiece(g, I.pieces.find(can), 'player'));
+    const gone = I.pieces.find(can);
+    assert.ok(Engine.borrowPiece(g, gone, 'player'));
     if (ended) g.aiPlan.intent = Object.assign(clone(I), { failed: true, end: g.turnCount || 0, why: 'lost' });
     const saved = Run.sanitize(clone(run));
     saved.aiSearchScale = run.aiSearchScale;
     const g2 = saved.fight.game;
     assert.deepEqual(g2.aiPlan.intent, g.aiPlan.intent, `${temper}${ended ? ', ended' : ''}: kept as it was`);
-    // None decided by now in either (the round after one ended; one that no longer stands), and the same decision.
-    assert.equal(AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan), null);
-    assert.equal(AI.intentOf(Engine.viewFor(g2, 'enemy'), g2.aiPlan), null);
+    // The same decided by now in both, and the same decision: none in the round after one ended; one still stored is
+    // refilled (review, 7 Dec 2026: the piece that changed sides gives its place to the next mover the same rule takes,
+    // where it once ended the intention, and an ending on their own pieces told their kinds by its timing).
+    const iA = AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan), iB = AI.intentOf(Engine.viewFor(g2, 'enemy'), g2.aiPlan);
+    assert.deepEqual(iB, iA, `${temper}${ended ? ', ended' : ''}: the same intention after a reload`);
+    if (ended) { assert.equal(iA, null); assert.equal(iB, null); }
+    else {
+      const v = Engine.viewFor(g, 'enemy'), rest = I.pieces.filter(id => id !== gone);
+      const pool = AI.intentPool(v, g.aiPlan, I.type, v.pieces.find(p => p.id === I.target.id)).filter(p => rest.indexOf(p.id) < 0);
+      // Only where no mover can take its place does none stand (it ends as lost, as before).
+      if (!rest.length && !pool.length && I.type !== 'hold') assert.equal(iA, null, `${temper}: no mover to take its place`);
+      else {
+        assert.ok(iA && iA.type === I.type && iA.start === I.start && iA.target.id === I.target.id && iA.pieces.indexOf(gone) < 0 &&
+          rest.every(id => iA.pieces.indexOf(id) >= 0) && (!pool.length || iA.pieces.indexOf(pool[0].id) >= 0), `${temper}: refilled ${JSON.stringify(iA)}`);
+        refilled++;
+      }
+    }
     assert.equal(decKey(think(clone(saved))), decKey(think(clone(run))), `${temper}${ended ? ', ended' : ''}: the same decision`);
     // And the same after it: the stored intention, and no clue in either.
     const ev1 = Run.enemyMove(run), ev2 = Run.enemyMove(saved);
@@ -716,6 +788,7 @@ test('intentions: a save keeps one whose piece changed sides, ended or still sto
     cases++;
   }
   assert.equal(cases, 6);
+  assert.ok(refilled >= 1, 'a refilled intention was decided by: ' + refilled);
   // Without the known-piece test, the old rule: only their own pieces (garbage is still dropped).
   const x = { type: 'probe', pieces: ['e1', 'e2'], target: { id: 'p0', r: 1, c: 1 }, failed: true, end: 4, why: 'lost' };
   assert.equal(AI.sanitizeIntent(x, id => id === 'e1'), null);
@@ -723,7 +796,7 @@ test('intentions: a save keeps one whose piece changed sides, ended or still sto
   assert.equal(AI.sanitizeIntent(x, () => true, id => id === 'e1'), null, 'a piece the fight does not hold drops it');
 });
 
-test('intentions: dropped when a piece of it is lost, a new one drawn a round later; the bonus reaches the one-ply score', () => {
+test('intentions: refilled when a piece of it is lost, dropped only when no mover can take its place, a new one drawn a round later; the bonus reaches the one-ply score', () => {
   const run = labFight({ start: 'grandarmy', act: 2, combat: { intent: true }, temper: 'hungry', army: 'moderate' }, 61, 0);
   const g = run.fight.game, pick = seededPlayer(2);
   for (let ply = 0; ply < 12 && g.phase === 'battle'; ply++) { if (g.turn === 'enemy') Run.enemyMove(run); else playerPly(run, pick); }
@@ -738,17 +811,30 @@ test('intentions: dropped when a piece of it is lost, a new one drawn a round la
   const mine = x => I.pieces.indexOf(x.m.pieceId) >= 0;
   assert.ok(a.some((x, i) => mine(x) && Math.abs(x.s - b[i].s) > 1e-9), 'its pieces\' moves are weighed by it');
   assert.ok(a.every((x, i) => mine(x) || x.s === b[i].s), 'no other piece\'s');
-  // One of its pieces falls (as if struck): after their next move it is dropped as failed.
+  // One of its pieces falls (as if struck): after their next move it stands, refilled (review, 7 Dec 2026: it was dropped
+  // as failed, and an ending on their own pieces told their kinds by its timing): the same start and target, the fallen
+  // piece's place taken by the next mover the same rule takes (AI.intentPool, nearest the target).
   const lost = Engine.byId(g, I.pieces[0]);
   lost.alive = false;
+  const v1 = Engine.viewFor(g, 'enemy');
+  const next = AI.intentPool(v1, g.aiPlan, I.type, v1.pieces.find(p => p.id === I.target.id)).find(p => I.pieces.indexOf(p.id) < 0);
+  assert.ok(next, 'a mover to take the place');
+  assert.deepEqual(AI.intentOf(v1, g.aiPlan).pieces, I.pieces.slice(1).concat([next.id]), 'decided by the refilled intention');
   Run.enemyMove(run);
   const J = g.aiPlan.intent;
-  assert.ok(J.failed && J.why === 'lost' && J.start === I.start, JSON.stringify(J));
+  assert.ok(!J.failed && !J.done && J.start === I.start && J.target.id === I.target.id && J.pieces.indexOf(lost.id) < 0 &&
+    J.pieces.length === I.pieces.length, JSON.stringify(J));
+  // Only where no mover can take the place is it dropped as failed (the view with every mover the rule takes fallen).
+  const vx = clone(Engine.viewFor(g, 'enemy'));
+  for (const p of AI.intentPool(vx, g.aiPlan, J.type, vx.pieces.find(p => p.id === J.target.id))) { const x = vx.pieces.find(q => q.id === p.id); x.alive = false; x.revealed = true; }
+  const L = AI.nextIntent(vx, g.aiPlan, J);
+  assert.ok(L.failed && L.why === 'lost' && L.start === I.start, JSON.stringify(L));
+  g.aiPlan.intent = L;
   // No intention in the round it ended; a fresh one after.
-  assert.equal(AI.intentOf(Engine.viewFor(g, 'enemy'), Object.assign({}, g.aiPlan, { intent: J })), null);
+  assert.equal(AI.intentOf(Engine.viewFor(g, 'enemy'), Object.assign({}, g.aiPlan, { intent: L })), null);
   for (let ply = 0; ply < 8 && g.phase === 'battle'; ply++) { if (g.turn === 'enemy') Run.enemyMove(run); else playerPly(run, pick); }
   const K = g.aiPlan.intent;
-  assert.ok(K && K.start > J.start && K.pieces.indexOf(lost.id) < 0, JSON.stringify(K));
+  assert.ok(K && K.start > L.start && K.pieces.indexOf(lost.id) < 0, JSON.stringify(K));
 });
 
 test('intentions: only for the horrors with the switch; without it the plan carries none', () => {

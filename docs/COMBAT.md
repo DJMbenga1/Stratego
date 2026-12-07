@@ -1,0 +1,538 @@
+# The combat rules
+
+Every fight plays these rules (the owner's decision, 6 December 2026). This page says what they are, rules first, then
+how a fight shows them, what the horrors know of them, what was measured, and how tests and bots play the classic
+rules instead.
+
+Pieces are called by their role and their rank, 7 down to 1. "The Volume" is a side's book: the horrors' Volume, your
+Lullaby on the screen. The code is in section 19.
+
+## 1. What every fight plays
+
+| Rule | id | Side | Key |
+| --- | --- | --- | --- |
+| Two actions a turn | `coord` | both | End turn F |
+| Exploitation | `exploit` | both | Decline Z |
+| The Probe | `probe` | both | O |
+| Supported attacks | `support` | both | |
+| The tactical swap | `swap` | both | C |
+| Forward ranks | `forwardDeploy` | the horrors | |
+| Anti-stall pressure | `pressure` | both | |
+| Horror intentions | `intent` | the horrors | |
+| The Forbidden Manuscript (a battlefield condition) | `manuscript` | both, when dealt | |
+| The Shifting Shelves (a battlefield condition) | `shelves` | both, when dealt | |
+| The Breach (an objective) | `breach` | both, when dealt | |
+| The Breaking (an objective) | `rout` | both, when dealt | |
+
+- **Every fight** plays the first eight: every fight of a descent, masters' included, and a single fight outside a
+  descent.
+- **An ordinary or elite fight** is also dealt, from the encounter's own hash (no die of the run's is drawn):
+  - a battlefield condition: none, the Manuscript or the Shelves, a third each, so about two fights in three have one;
+  - an objective: none in about two fights in three, otherwise the Breach or the Breaking, evenly.
+  - The two are dealt apart, so a fight may have both.
+- **A master's fight** has neither. It has its ordeals instead.
+- **Every rule is public.** Each is a side mod of its own id, set on both sides alike (forward ranks and intentions on
+  the horrors only). Both views print them, the horrors' sampled worlds carry them, and a save keeps them. Their
+  state lives in the game's memo, which both sides see, so nothing hidden is ever kept there.
+- **Where a player reads them:** How to play (H), its Rules page and its Tips page; Fight rules (T), under "The turn
+  and the field" (the condition first, then the objective, then the rules); and the fight's plaques before it starts.
+
+## 2. The turn: two actions
+
+- Each turn a side takes **two actions, by two different pieces**, in either order:
+  - a **maneuver**: a move that does not attack;
+  - a **tactical action**: a move, an attack or a turn action (section 3).
+- A first move that does not attack counts as the maneuver, so the second may still attack. A first attack, or a
+  first turn action, is the tactical action, so the second must be a move that does not attack (or a swap).
+- So a turn is two quiet moves, a quiet move and an attack, or an attack and a quiet move. Never two attacks, unless
+  an extra move gives one (section 5).
+- **End turn (F)** gives up the rest of the turn: the second action, an extra move that is armed, and anything queued.
+  It is offered only once the side has acted this turn (a move, a swap or a turn action). A turn is never passed with
+  no move.
+- End turn is no pass. It never counts toward "two passes in a row" (section 14).
+- A move is still one square, up, down, left or right; runners still run a straight line.
+- At most four moves a turn (three, as before, and one more for the second action). Chain of Command's copies and a
+  counted Vengeance chain still go past it, as their cards say.
+- The horrors play the same turn. Their two decisions are made one after the other, each from their own view.
+
+## 3. Turn actions, gates, and when a turn passes
+
+**Turn actions.** An action made instead of moving: Prod (K, the Prodding Rod), Survey (Y, Deep Reconnaissance),
+Fortify (J, Engineer's Kit), Pick and shovel (J, the Dig), Burrow (L), and the signatures the Shaft and the Whistle
+(G).
+- Each is the turn's tactical action. It may open the turn, as in the classic rules, or follow the maneuver, made by
+  a piece that has not acted this turn. Never after the tactical action.
+- The pieces it is made by or on (the prodder, the surveying 3, the dogs the Whistle stepped) take no other action
+  that turn.
+- An armed extra move comes first: no turn action is offered while one waits.
+
+**What takes no action.** The Probe, End turn, Decline, Stand down, Stay, Steel and the free signatures (the Jemmy, the
+Hymn, the Restraint, Overhaul, Draw the Wire), Sleight and the other trades, Raise, a rite, Last Dispatch and the
+like. Forward! and the Red Catalogue are free too: each primes a follow-up that arms after the turn's next move, and
+is used first, as before. The Asylum's seize moves a horror outside the two actions; it is no action of either side.
+
+**The tactical swap (C)** counts as the maneuver (section 8).
+
+**Gates.** The ordeals and relics that say which moves are allowed hold for both actions:
+- the Frost and the Pinning: a frozen rank neither moves nor attacks;
+- Weary Feet: a piece that moved on your last turn rests this one (both pieces of a two-action turn rest the next);
+- No Retreat: forward and sideways only;
+- the Undertow: while a piece of yours that has moved stands beside a horror, your move must be an attack;
+- the Rider: the ridden piece makes the turn's first move;
+- Pinning Fire: a pinned piece may only attack the pieces that pin it.
+
+The second action is a move the gates allow. The gates give way only when they alone leave the side no move, as in the
+classic rules, never because the first action used a piece, so what a give-way tells the other side stays true. While
+the Undertow or the Rider says what the move must be, the turn actions are shut.
+
+**When a turn passes:**
+- after its second action;
+- after its first, when no legal move is left for a second (for example under the Undertow after an attack: the
+  second may not attack, and the gate allows nothing else);
+- on End turn;
+- when a pinned side that has already acted passes (B): that ends its turn as End turn does, and is no pass of the
+  count.
+
+A side that has acted this turn is never stuck: with no move left, its turn passes. A side with no legal move as its
+turn begins has lost (section 14).
+
+## 4. Exploitation (Decline Z)
+
+- Once a turn, when a piece of a side wins an attack on a piece that was already face up (truly shown, not a disguise
+  it wore), **another piece of that side may step one square without attacking**.
+- It is an extra move: it uses neither of the turn's actions, and it waits behind any other extra move (section 5).
+- **Decline (Z)** passes it up. The turn then goes on to the action left, or passes.
+- A seized move (the Asylum moving a horror) never arms it.
+- The report says "Exploitation: another soldier may step one square (Z declines)."
+
+## 5. Extra moves and the queue
+
+- Extra moves come from relics, doctrines and these rules: Forward!, Vengeance, Breakthrough, Chain of Command, Fleet,
+  Steam (the Works), and here Exploitation's step and the Manuscript's move.
+- An extra move is no action of the turn. A move made under it spends it and leaves the turn's actions as they were.
+  Refusing or losing one (Stand down X, Stay Z, Broken Spring, Decline Z, or a lapse when nothing under its lock can
+  move) leaves them as they were too.
+- The established extra moves keep their order and their own rules. An extra move of these rules never overwrites or
+  preempts one: it waits in a queue and is armed once no other extra move is armed or primed, in the same turn. One
+  that finds no legal move under its lock is dropped, unsaid.
+- After an extra move is spent, refused or lost, the turn goes on to the next one queued (if it has a move), then to
+  the action left, and otherwise passes.
+- End turn clears the armed extra move and the queue at once.
+
+## 6. The Probe (O)
+
+- **Once a fight, free** (it takes no action), on its side's turn: a mover beside a hidden piece of the other side
+  learns how that piece's rank compares with its own: **above, level with, or below**.
+- The ranks compared are the printed ranks, 7 to 1, not the ranks an ordeal or an ability makes them fight at.
+- **A trap or the Volume answers too**, as a mover in its place would: the answer is drawn from the prober's own pencil
+  marks for that piece, so it says nothing the prober could not already expect. Every answer stays true, and a probe
+  never rules out a piece that never moves. The card says so: a 4's probe answered "above" reads "rank 5 or higher,
+  or a piece that never moves", and the board badge ≥5?.
+- One draw of the rules' dice is made whatever the target is, so the dice never depend on its hidden kind.
+- **Both sides learn**, for the two pieces touched: the other side learns that the prober is a mover and, when its
+  own piece is a mover, the same comparison seen from its side. The Asylum's pieces give nothing back (unreadable),
+  and a prober already shown gives nothing new.
+- A disguised piece does not probe (its true rank against its face would show), nor a bought horror whose kind its
+  side does not know.
+
+## 7. Supported attacks
+
+- An attack on a piece that **already has another of the attacker's movers beside it** fights **one rank higher**.
+- Only a mover attacking a mover: never against a trap or the Volume. Never through a strike (a 1 that strikes the 7
+  first wins already). It lasts for that clash only.
+- The supporter is a piece of the attacker's side, not the attacker, orthogonally beside the defender's square, that
+  is a mover as the side reading the board knows it: by its kind when that is in view, otherwise because it has
+  moved. A trap or the Volume never supports.
+- It adds to the Kennel's Underdogs (a flanked 1 or 2, one rank) and the Burglars' backstab (from behind, two ranks):
+  a flanked Kennel 1 or 2 fights two ranks higher.
+- Positions are public, so the odds on screen and the horrors both count it. The clash names it.
+
+## 8. The tactical swap (C)
+
+- **Two movers of a side, side by side, trade squares** in plain view. Neither attacks. Both stay as hidden as they
+  were; the other side sees which two traded, and its notes follow each piece.
+- It is the turn's maneuver: an attack may still follow it, by another piece. Never by a piece that took the turn's
+  other action, and not while an extra move is armed.
+- **Each must be able to make that one-square step onto the other's square** were it empty. So a piece that is
+  resting (a Works engine on its off turn), held, held down, frozen, pinned, kept back by No Retreat or another gate,
+  piled (the Kennel) or in a Works train cannot swap. Neither can a trap or the Volume.
+- Both are seen to move one square: each is marked as moved, and a disguise comes off as it would on that step (a face
+  of a kind that never moves, or one a gate would have held).
+- **No swapping straight back.** The pair a side swapped on its own last turn may not trade squares again at once. An
+  undone swap would be a free pass, and two sides could stall a fight with it (Stratego's two-squares rule is the same
+  idea). The pair may swap again a turn later, and either piece may swap with another at once.
+
+## 9. The horrors' forward ranks
+
+- The horrors may set **up to three movers on the first row past their own zone**. You may not.
+- Never the Volume, a trap, a runner or the 7; never a piece with a role in their setup (a decoy, a sentinel kept still
+  on purpose, the bait, the piece behind the bait) or one beside their Volume.
+- **Their safety rules.** A square is taken only where no piece of yours could attack it on your first move, wherever
+  it stood in your zone: every kind you field and a runner are tried on every square, under your public rules (runs,
+  two-square steps, tunnels, Forward! with Forced March, walls moved at placement, forward traps). And only if their
+  Volume is no more exposed than before.
+- The shape follows their temperament: a **spear** (hungry: three officers at the head of their lane), an **outpost**
+  (patient: one sturdy piece at the centre), **pickets** (searching, or no temperament: two cheap pieces wide apart),
+  a **lure** (cunning: two middling pieces near the centre).
+- Drawn once, on the setup's own stream.
+
+## 10. Anti-stall pressure
+
+- Counted at the end of each round (as the horrors' turn ends), from the opening position.
+- **A round makes progress** when, by public facts alone:
+  - fewer pieces stand than ever before in the fight (a raising does not undo the low);
+  - a piece is shown for the first time;
+  - or a side's piece stands nearer the other side's back row than any of its pieces stood before.
+- Any other round is **quiet**. The stages, by the quiet count:
+
+| Quiet rounds | Stage |
+| --- | --- |
+| 4 | A warning, which names what comes next. |
+| 6 | Every disguise on both sides falls; then each side learns a group of four of the other's pieces that holds its Volume. |
+| 9 | Every disguise worn since falls; the groups narrow to two. |
+| 12 | Both Volumes are shown. |
+
+- Each stage is given once. **Progress resets the count, never what was given**: the next stage needs its full count
+  again.
+- **A group** holds the Volume and pieces the watching side cannot tell from it by anything it sees or knows: hidden,
+  on the board, seen to move exactly as the Volume was (an Asylum piece always looks unmoved), and still possibly the
+  Volume by the watcher's own pencil marks. A narrower group never falls outside a wider one. The others are drawn
+  evenly, so a group tells nothing beyond what the watcher already believed.
+- Disguises fall first so that no face, true or false, is in play when a group is drawn.
+- **The warning comes a stage ahead.** The count stands beside the turn ("Quiet n", with four pips). Pointing at it
+  names the next stage and the count it comes at; with Deduction help on, how many quiet rounds are left. Each stage
+  has its line in the report.
+- Seeing a Volume costs no sanity, so pressure never costs sanity.
+
+## 11. The horrors' intentions and their clue
+
+- **An intention** is a plan the horrors keep for several turns instead of deciding afresh each move:
+  - press: a lane at one of your pieces (up to 8 turns);
+  - probe: cheap movers feel out a piece (6);
+  - hold: two movers stay near their Volume (8);
+  - bait: a middling piece out alone, a 6 or 7 behind it (8).
+- A press or probe that gains nothing for 3 turns ends. It is kept on their own plan, never in a view, and a save keeps
+  it.
+- **The clue.** When they form a new intention, the report may say one line of what their movement looks like, never
+  what it means or what to do ("Something gathers on your left.").
+- Only a press names a side: on your left, before you, or on your right, the third of the board its target (a piece of
+  yours, chosen from their marks of your pieces alone) stands in. Hold, probe and bait name no place. The side is never
+  read from their own pieces' squares, which were chosen by hidden kinds.
+- **The clue is said on a public schedule:** at most every third horror turn, and only when the intention has changed.
+  (The schedule was being finished in js/run.js as this was written.)
+
+## 12. Battlefield conditions
+
+Dealt to about two ordinary or elite fights in three (section 1), never to a master's fight. Each is marked on the board
+from placement and named on the fight's plaque before it starts.
+
+### The Forbidden Manuscript
+
+- **Where it stands:** one open square of the middle rows that both sides can walk to. It is as near one side's front
+  row as the other's (counted in steps around shelving), off both sides' forward rows where the board allows, and
+  then the nearest the centre. One draw of the rules' dice settles a tie. Its mark is a violet book sealed in red wax.
+- **Reading it:** the first side to end a move there with a mover reads it, once. That piece is shown to both sides,
+  and the side moves again at once with another piece (an attack allowed). The move is an extra move, queued behind
+  any other (section 5). Then the Manuscript is spent, and its mark shows it read.
+- A seized move never reads it. A horror that reads it is shown, and a sighting costs sanity as ever.
+
+### The Shifting Shelves
+
+- **Two squares of the middle rows are passages:** one shelved and one open, in different columns, never an Eye.
+- **Every four rounds they change:** open ones shelve and shelved ones open. The first change comes as round 5 begins.
+  Each is said a round before, and the passages turn red; pointing at one says when it changes.
+- **The board stays in one piece.** A passage is chosen only where its change leaves every open square able to reach
+  every other: a shelved one opens onto the board, never into a pocket; the open one shelves without cutting the
+  board; and the two together too.
+- When they change, they change together if the board stays in one piece after; otherwise the first that can change
+  alone does, and the other waits.
+- A passage with a piece, a flood pool or a burrow mouth on it waits that time.
+- A passage another rule has changed since (Engineer's Kit, a flood, the Dig's pick) is left alone from then on. The
+  Dig tunnels under a shelved passage as under any shelving.
+
+## 13. Objectives
+
+- An objective is a second way to win, besides taking the Volume. It holds for both sides alike.
+- **How it is dealt:** to about one ordinary or elite fight in three, never to a master's fight (section 1).
+- **How it is announced:** on the fight's plaque before it starts (pointing at it explains it), in Fight rules (T),
+  and in the report as the fight starts.
+- **Public only:** both read only squares, owners and the public counts, never a hidden kind, and every word they say
+  is said to both sides.
+
+### The Breach
+
+- **A side wins** when a piece of its stands on the other side's back row (that side's last row) as its own turn ends,
+  and still stands there, alive and still its own, when the other side's turn ends.
+- Any piece counts, a mover in practice. Its kind may be hidden; where it stands never is.
+- Shelving and an Eye cannot be stood on. Neither can the Volume's square: attacking the Volume takes it, which wins
+  anyway. A trap's square is reached only by beating the trap.
+- A piece beaten there, gone from the row, or turned to the other side does not count.
+- **Said to both sides** the moment a piece arrives ("One of theirs stands on your back row. Beat it this turn, or
+  they win."), and when it wins. Both back rows carry a mark at their edge, and a piece standing on one is marked.
+- Only the side whose turn comes back is asked, so both never win at once. When two passes in a row would end the
+  fight as a turn ends, a piece that stood through that turn wins first.
+
+### The Breaking
+
+Its id is `rout`. On the screen it is always "The Breaking": "the rout" is the sanity owed after heavy losses.
+
+- **Each side's line** is a third of the movers it set up, rounded down, and at least 1. It is counted once as the
+  fight starts and never moves, so no raising lifts it.
+- **The count** is public: the side's army of each mover kind less its fallen pieces of that kind (they lie face up),
+  plus every piece still waiting in its kennel, each until it comes out. A raised, returned or reinforcing piece
+  counts again once it stands on its side.
+- **A side whose movers fall to its line breaks**, and the other side wins at once, after the move or action that did
+  it. A side never breaks before something of its has fallen.
+- **A double break.** One stroke that breaks both (a clash both lose): the side whose move or action struck it wins.
+  A rule's doing with no side acting is a draw, and a drawn fight ends a descent.
+- **Said** as the fight starts (both lines), when a side is one fall from its line, and when one breaks. Both counts
+  stand beside the turn, in amber one fall away.
+
+### The end card
+
+A fight won or lost by an objective gives its own reason (`C.END_REASONS`):
+- the Breach: "One of your soldiers held their back row through a whole turn of theirs." or "One of theirs held your
+  back row through a whole turn of yours.";
+- the Breaking: "Their army fell to a third of its movers, and broke.", "Your army fell to a third of its movers, and
+  broke." or "Both armies broke at once.".
+
+A won objective is also an accolade ("Won by the Breach in 9 rounds").
+
+## 14. How a fight is won: the victory registry
+
+Every way a fight ends is one entry of `Engine.defineVictory({ id, order, mod?, at, check, announce? })` (js/engine.js).
+- **When each is asked.** `at: 'move'`: after every move, free ones included, and after every action. `at: 'turnEnd'`:
+  as a turn ends, before anything of its end runs ('ending'), and once the turn has passed ('begun').
+- **In order.** The first that answers ends the fight. A win held through a mod (the objectives) is asked only while a
+  side holds it. Its `announce` (the threats it tells both sides of) runs after every check that leaves the fight on.
+
+| id | Asked | Order | Wins |
+| --- | --- | --- | --- |
+| `banner` | after a move | 10 | the Volume taken: the attacker's side |
+| `movers` | after a move | 20 | a side has no mover left: the other side (neither has one: a draw) |
+| `rout` | after a move | 30 | the Breaking (section 13) |
+| `breach` | at a turn's end | 5 | the Breach (section 13) |
+| `turns` | at a turn's end | 10 | two passes in a row (Pinning Fire's Pass): the larger share of opening strength still standing, higher ranks weighing more; equal shares a draw |
+| `stuck` | at a turn's end | 40 | the side whose turn begins has no legal move: the other side wins |
+
+- **The classic wins** are the Volume, no movers, the two passes and stuck. They moved into the registry with their
+  results, reasons and order as they always were (section 18).
+- There is no turn limit. A free action that leaves its own side with no move at all still ends the fight, as it
+  always has.
+- A lost or drawn fight ends the descent.
+
+## 15. On the screen
+
+### Pacing by significance
+
+Each event plays for as long as it matters. The times are at full speed; **Quick** halves them, and **Off** plays none
+of it (results at once).
+
+| Tier | What happened | Time |
+| --- | --- | --- |
+| quiet | a move or an action that shows nothing new | yours 60 ms, theirs 80 ms, +10 a square, at most 100 |
+| attack | a clash the ranks on view foretold | 150 ms |
+| reveal | a horror shown for the first time | 230 ms |
+| upset | a lower rank wins, a trap bites, a draw-back or a stitch | 360 ms |
+| combo | two or more rules acting in one turn | 420 ms |
+| master | a master's fall | 800 ms (a 500 ms clash, then 300 ms with the board ringed before the end card) |
+
+- The clash keeps its steps, scaled to its tier, and has a deadline: a step that would run past it is cut and the rest
+  drawn at once.
+- There are no fixed pauses. The horrors play as soon as your last event has played, and their second action as soon
+  as their first has. With Off nothing waits but their think.
+- The tier reads only the event and what both sides saw, never a hidden kind, and writes nothing to the game.
+
+### Skipping, looking and queueing
+
+- **Skip with a click.** While the board is not yours, a click or a key skips the rest of the turn's presentation: the
+  clash ends, slides land, highlights and words go, and their remaining actions play as soon as their thinks are
+  done. Every event is still told, in order, with its report line. A key that opens something to read (Fight rules,
+  How to play, the menu, the report) opens it, and skips only during a clash.
+- **Look during their turn.** Pointing at a piece shows its card, as at any time.
+- **Queue a quiet move.** A piece of yours pressed during their turn is chosen for when the board comes back. An empty
+  square pressed after it is queued (a brass ring) and played as the board opens, only if that piece may still make
+  that very quiet move. An attack is never queued: a horror pressed during their turn is only looked at.
+
+### Highlights and the combo
+
+- The squares a rule acted on light for 900 ms (a brass ring).
+- A rare moment lights for 1.5 s in violet and brass: a master's fall (the whole board is ringed), your supported
+  attack over a higher rank, or a probe of yours on the horror whose fall won the fight.
+- **The combo:** two or more of your rules in one turn show "Combo n" on the brass count plaque at the head of the
+  board for 1.3 s. At 3 the plaque grows a step and the squares ring amber and brass, a little longer (1.2 s); at 4
+  and more it grows again, on an amber plaque.
+
+### Gratification
+
+Purely presentational, quick and skippable, read from what you saw, never taking a click.
+- **Particles** over the board, on one canvas: scraps of paper and ink where a piece falls, brass sparks for your win
+  over a higher rank, dust where a long route ends, violet motes on a piece a rule shows, torn pages for their Volume
+  taken, and more for a master's fall. As many and as long as the event's tier says.
+- **Words** beside a square, on a catalogue card: Upset, First blood, Supported, Combo n (from 3), Held the line (the
+  Breach won), They break, Master felled, Flawless. One a square (the rarer wins), never over the chosen piece's plates,
+  gone in about a second. None for routine events.
+- **Sounds**, synthesized: your upset, first blood (yours or theirs), a supported attack, a probe's answer, a swap, a
+  decline, each pressure stage, the Manuscript read, the Shelves shifting, a Breach arrival, the Breaking near, a
+  combo (rising with its count), a master's fall, a flawless win and the fight's end. At most three for one event,
+  and never more than three ringing at once.
+- **Accolades** on the end card: at most four lines of what happened worth remembering, the rarest first (a master
+  felled, a won objective, flawless, your upsets, the longest combo, first blood). Words only: no rating, no advice,
+  no reward. The fight's record is kept beside the save, so a reload tells the same.
+
+**Settings.** Particles and words follow **Animations** (fewer and shorter at Quick, none at Off or with reduced
+motion) and go with a skip. Sounds follow **Sound**. docs/ART_DIRECTION.md (Motion) has the look.
+
+### Presentation audit (main game)
+
+Measured 6 December 2026, after the combat rules joined every fight (the horrors take up to two actions a turn). The
+question: where does the time go between your input and the next moment you can act?
+
+**Method.** `node tools/pace-audit.js --turns 10 --fights 2 --anim full,quick,off --file` serves the game over http
+(the horrors think on their worker) and also opens it from the file (no worker: they think in 10 ms slices on the
+page). It plays descent fights in Chromium by clicking the board as a player would: a piece, then a lit square (an
+attack about half the time), a second action when the turn allows one, End turn otherwise. The page records its own
+timing points when asked (`window.__pace`, `paceMark` in js/ui.js): every event told, every think, every clash, every
+moment the board opens again. The script only reads them. Three setups: a Floor I fight (skill 0), a Floor VI fight
+with skill 9 forced (the deepest search), and the Floor I fight under the classic rules (`combat: {}`), 20 player
+turns each.
+
+**Caveat.** The machine had 4 cores at a load average of 10 to 15 (other agents' test suites), and headless Chromium
+draws without a GPU, so animations and timers ran late: a clash designed for 493 ms took about a second. Read the
+measured figures for proportions, not as what a quiet machine shows.
+
+**The timeline, designed (full speed).** Quick halves the motion; Off plays none of it. Before, the fixed 35 ms was
+not scaled, and Off kept it.
+
+| Step | Before | After |
+| --- | --- | --- |
+| Your quiet move | 157 ms slide (one square) | 60 ms, +10 a square, at most 100 |
+| Wait before the horrors may play, after your last action | your slide + 35 ms (192); 200 after an action button; 250 after Prod, Survey, Fortify or a signature | what is left of your last event's presentation (at most 100 when quiet) |
+| Their quiet move | 197 ms (one square, with a 40 ms cue) | 80 ms, +10 a square, at most 100 |
+| Between their two actions | their slide + 35 (232), their second think overlapping it | their first action's own time (80-100 when quiet), the think overlapping it |
+| A clash, either side | 367 to 503 ms whatever it showed; word and shards to about 700 | by what it showed: 150, 230, 360, 420, or 500 for a master's fall; each with a deadline |
+| A master's wake read, then their move | 150 | 60 |
+| A reload on their turn | 150 | 150 (a look at the board) |
+| Their think | overlapped with the presentation; only its excess adds | the same |
+
+**Measured before and after.** Median / p90 ms, on the worker unless said. Both builds ran side by side, at the same
+time, on the same machine, with the same engine, horrors and seeds; only js/ui.js, css/style.css and js/skin.js
+differ. A single figure is one case.
+
+| Case | Before | After |
+| --- | --- | --- |
+| Floor I, full speed: your first action an attack, the board open again | 1404 | 291 |
+| Floor I, full speed: your last action, the board open again (hand-over) | 600 / 1221 | 241 / 632 |
+| ... of which, to their first action | 259 / 432 | 97 / 214 |
+| ... of which, their first action to their second | 290 / 361 | 113 / 188 |
+| ... one think of theirs (wall time) | 88 / 140 | 57 / 113 |
+| ... a clash, either side | 1124 / 1287 | 228 / 524 |
+| Floor I, full speed, from the file (sliced think): hand-over | 591 / 1076 | 246 / 576 |
+| Floor I, Quick: hand-over | 343 / 761 | 180 / 406 |
+| Floor I, Off: hand-over | 108 / 174 | 90 / 142 |
+| Floor I, classic rules (one move a turn), full speed: hand-over | 276 / 363 | 108 / 210 |
+| Floor VI, skill 9, full speed: hand-over | 3332 / 3825 | 3018 / 3854 |
+| ... one think of theirs (wall time) | 1624 / 1788 | 1509 / 1732 |
+| Floor VI, skill 9, Off: hand-over | 650 / 1067 | 584 / 1075 |
+
+What the numbers say:
+- At Floor I the wait after your last action fell by about 60% at full speed and by about half at Quick. With Off it
+  was already the horrors' think and little else.
+- A clash now lasts close to its tier's time. Before, a clash took a second or more on this machine.
+- At Floor VI with skill 9 the wait is the horrors' search: two decisions of about 1.5 s each at full speed, one after
+  the other (the second cannot start before the first is played). The total fell by about a tenth.
+- With animation on, the same search took 2.5 to 4 times as long on the worker as with Off (A/B runs on the same
+  build: 0.86 to 1.3 s a decision against 0.34 to 0.36 s). With the CSS animations alone switched off it took 0.6 s.
+  Without a GPU the idle animations (the pieces' breathing, the brackets, the motes) compete with the worker for four
+  busy cores. Not changed: on a machine with a GPU they should cost far less. If it shows there too, pausing the idle
+  animations while the horrors think is the lever.
+
+**Tried and dropped.** Yielding the page's own sliced think (file://) through a `MessageChannel` instead of
+`setTimeout(0)`, which browsers hold to 4 ms a step after five. A chain of messages kept the page from painting and
+its hover timers from firing during a long think, so the slices still yield through `setTimeout(0)`.
+
+**Left as it was.**
+- The horrors' search is most of the wait in deep fights. Shortening it means a smaller search budget (`C.AI_SKILL`
+  playouts, js/search.js), which changes their strength: the horrors' side, not the presentation's.
+- A first think over http includes loading the worker (it is warmed after the fight's first paint).
+- Not measured with CPU throttling or on a phone.
+
+## 16. What the horrors know, and how they play these rules
+
+**What they know.** Nothing hidden. They decide from their own view of the fight (`Engine.viewFor(g, 'enemy')`): the
+squares, the public counts and memo, what they have seen, and their own pencil marks. Their look-ahead plays in worlds
+drawn from those marks, which carry the rules and their public state. Every rule here reads only public facts, and
+every word it says is said to both sides.
+
+**How they play them** (docs/AI.md 3.8 and its "As built" table; js/ai.js, the "Combat rules" blocks):
+- Two actions a turn. A turn's first decision draws on the stream it always did; the second on a stream of its own.
+  They end a turn only when no move left scores above standing still, and never while a move of their hunt still
+  closes on your Volume.
+- They decline Exploitation's step on the same test. They probe where the answer is worth most, less what the probe
+  tells you of their prober. They swap only when a swap beats their best move by a margin, which grows with each
+  swap of theirs in recent turns.
+- Forward ranks in the shape of their temperament (section 9); intentions, with the clue (section 11).
+- Pressure: they read the quiet count and the groups as you do. A group of two, a piece of yours that is your Volume at
+  0.9 or more by their marks, or turn 40 starts their hunt; the hunter walks round or through your guards, and under
+  two actions the other action is its escort.
+- The objectives: they guard each square of their back row by what could arrive there next turn, try to remove a
+  piece of yours standing there, and weigh every stroke against both lines of the Breaking.
+- The Manuscript is worth an extra move to them; a passage of the Shelves that closes within a round is no road.
+
+docs/ENDGAME_AUDIT.md measures how fights end under these rules: how long a side takes to finish once it knows the
+other's Volume, the standstills, and the hunter before and after its fixes (section 11 there).
+
+## 17. Measurements
+
+docs/combat-results/REPORT.md measures the combat rules against the classic rules with the playtest bots (6 December
+2026: 432 matched single fights with the quick bot, the same again on later code, 288 by army stage, 32 smart-bot
+fights, 24 smart and 240 quick descents). In short:
+- Fights take about half the rounds (32.8 to 18.1) but as many decisions (65.2 to 71.8). A second action is used on
+  86% of the bot's turns and 88% of the horrors'.
+- Fewer clashes and fewer falls on both sides; more is learned without fighting (horrors named by deduction 1.33 to
+  1.54; the Probe gives 0.22 identifications a fight).
+- About 13% less sanity is spent in a fight (22.4 to 19.5), mostly because turn-paid drains (stares) come half as
+  often.
+- The quick bot wins less (44% to 37%), most of it in fights with an objective, which its one-ply scorer does not
+  know. Descents show no clear change.
+- The horrors spend about a third more CPU a fight.
+
+docs/combat-results/PER_RULE.md takes the rules one at a time: each alone, and the game's own less each one.
+
+**Bot numbers say nothing about enjoyment.** They count what two programs did. Only people playing can say whether a
+fight under these rules is more fun, tenser or clearer.
+
+## 18. The classic rules
+
+- **For tests and bots only.** `Run.newRun({ combat: {} })` sets `run.combat`, and `Run.combatOf(run, f)` then names
+  the rules exactly: `{}` is the classic rules (one move a turn, nothing of this page), and `{ coord: 1 }` that rule
+  alone, with no condition and no objective. With `run.combat` unset, a fight plays the game's own: every rule, plus
+  the fight's dealt condition and objective. A player's game never sets it.
+- `Engine.createGame` with no `cfg.combat` plays the classic rules, as the engine's own tests make games.
+- The bots: `node tools/playbot/batch.js ... --classic` (or `--cfg '{"combat":{"coord":1}}'` for named rules), and
+  `tools/playbot/compare.js --arms classic,combat` (also `only:<rule>` and `default-<rule>` for PER_RULE.md).
+- **The fixtures that pin classic play** (all in `npm test`):
+  - test/ai-combat.test.js with test/fixtures/ai-combat-classic.json: whole fights under the classic rules play
+    exactly as recorded before the combat work, position by position, and the horrors' setups, actions, scores,
+    moves and searches equal the AI committed before it (`git show 131dd7f`);
+  - test/victory.test.js with test/fixtures/victory-classic.json: seeded whole fights and built positions end exactly
+    as they did before the wins moved into the registry;
+  - test/combat.test.js: each rule on its own, and the classic rules untouched in a game made without them;
+  - test/coord-actions.test.js: without two actions a turn, every turn action is offered as it was;
+  - test/combat-compare.test.js: a classic fight's record holds no combat rule and one move a turn;
+  - test/ai-fast.test.js: the horrors' fast scorer against its reference (test/fixtures/ai-ref.js), on the classic
+    rules.
+
+## 19. Where things live
+
+| Piece | File |
+| --- | --- |
+| The rules, the conditions and the objectives: two actions a turn, End turn, Decline, Exploitation, the Probe, the swap, pressure, the Manuscript, the Shelves, the Breach, the Breaking (`Engine.COMBAT_RULES`, `Engine.OBJECTIVES`) | `js/combat.js` |
+| The turn's hooks, the queue, supported attacks, forward squares, the swap's step, the victory registry (`Engine.defineVictory`, `checkEnd`) | `js/engine.js`, the "Combat rules" blocks |
+| Turn actions as the turn's tactical action (`Engine.turnActionOpen`) | `js/rules.js` |
+| Which rules a fight plays (`Run.combatOf`, `conditionOf`, `objectiveOf`), the intention clue's event | `js/run.js` |
+| Names, tips, report lines, end reasons, clue words, gratification words and accolades (`RULE_NAMES`, `RULE_TIPS`, `FIRED`, `END_REASONS`, `INTENT_CLUES`, `GRAT_WORDS`, `accoladeLines`) | `js/content.js` |
+| The horrors' play (`chooseEndTurn`, `chooseDecline`, `chooseProbe`, `chooseSwap`, forward ranks, intentions, `OBJ`) | `js/ai.js`, `js/search.js` |
+| The fight screen: buttons, marks, counts, plaques, How to play, Fight rules, pace, gratification | `js/ui.js`, `css/style.css`, `js/skin.js`, `js/audio.js` |
+| Tests | `test/combat.test.js`, `test/coord-actions.test.js`, `test/victory.test.js`, `test/ai-combat.test.js`, `test/ai-endgame.test.js`, `test/combat-compare.test.js`, `test/ui-combat.test.js`, `test/ui-objectives.test.js`, `test/ui-pace.test.js`, `test/ui-interaction.test.js`, `test/ui-gratification.test.js`; `test/combat-kit.js` builds fights for them |
+| Measurements | `docs/combat-results/`, `tools/playbot/compare.js`, `tools/playbot/compare-report.js`, `tools/pace-audit.js` |

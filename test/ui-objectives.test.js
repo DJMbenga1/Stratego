@@ -688,3 +688,178 @@ test('keys: no two controls on the screen share one, at Arrange or in battle; an
     }
   } finally { await browser.close(); }
 });
+
+/* Key texts: two held actions can share a key, so a text could name a letter its button no longer shows. Every "(X)"
+ * the fight screen's words name for an action (a hint or a prompt under the board, an action's card, a relic's card,
+ * an Eye's card, Fight rules) is the key its button shows in the same moment, at Arrange and in battle: for every
+ * expedition with every action relic held (Floor III, where the Eyes are), and with an extra move armed (Stay,
+ * Decline, Stand down) or a trade's Feint offered while the rites hold V. A "(X)" no entry below knows fails, so a new
+ * text that names a key is checked too. */
+const KEY_TEXTS = [
+  [/\bEnd turn \(([A-Z])\)/g, '[data-act="action"][data-id="endTurn"]'],
+  [/\b[Dd]ecline \(([A-Z])\)/g, '[data-act="action"][data-id="decline"]'],
+  [/\b[Ss]tay \(([A-Z])\)/g, '[data-act="action"][data-id="stay"]'],
+  [/\b(?:Stand down|stood down) \(([A-Z])\)/g, '[data-act="action"][data-id="standDown"]'],
+  [/\bProbe \(([A-Z])\)/g, '[data-act="pair"][data-id="probe"]'],
+  [/\bTactical swap \(([A-Z])\)/g, '[data-act="pair"][data-id="swap"]'],
+  [/\b(?:Steel \(|Once a fight \()([A-Z])\)/g, '[data-act="steel"]'],
+  [/\b(?:Counterintelligence|Covered Pit|Shell Game|Elastic Defense) \(([A-Z])[,)]/g, '[data-act="trade"], [data-act="trade-go"][data-id="1"]'],
+  [/\b(?:trade them|slip aside this turn|trade places this turn) \(([A-Z])\)/g, '[data-act="trade"], [data-act="trade-go"][data-id="1"]'],
+  [/\bfeint \(([A-Z])\)/g, '[data-act="trade-go"][data-id="0"]'],
+  [/\bDeep Reconnaissance \(([A-Z])\)/g, '[data-act="survey"]'],
+  [/\bLast Dispatch \(([A-Z])\)/g, '[data-act="dispatch"]'],
+  [/\bEngineer[’']s Kit \(([A-Z])\)/g, '[data-act="fortify"]'],
+  [/\bDraw the Wire \(([A-Z])[,)]/g, '[data-act="sig"][data-id="drawWire"]'],
+  [/\bPass \(([A-Z])\)/g, '[data-act="pass"]'],
+  [/\bFollow route \(([A-Z])\)/g, '[data-act="route"]'],
+  [/\bScout Report: at placement \(([A-Z])\)/g, '[data-act="scoutmode"]'],
+  [/\b(?:switched on at placement|The switch) \(([A-Z])\)/g, '[data-act="eyes"]'],
+  [/\(([A-Z]) at placement\)/g, '[data-act="maskmode"]'],
+  [/\bFalse Colors: at placement \(([A-Z])\)/g, '[data-act="maskmode"]'],
+  [/\bStart fight \(([A-Z])\)/g, '[data-act="start"]'],
+  [/\bLast setup \(([A-Z])\)/g, '[data-act="formation"]'],
+  [/\bQuick start \(([A-Z])\)/g, '[data-act="quickstart"]'],
+  [/\bSetups \(([A-Z])\)/g, '[data-act="setups"]'],
+  [/\bFight rules \(([A-Z])\)/g, '[data-act="rulesin"]'],
+  // Each expedition's signature in Fight rules: its text, then its key (C.rulesInForce).
+  ...Object.values(C.STARTS).filter(P => P.signature && P.signature.id !== 'steel')
+    .map(P => [new RegExp(P.signature.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\(([A-Z])\\)', 'g'), `[data-act="sig"][data-id="${P.signature.id}"]`]),
+];
+// What the screen says, as a player meets it: the actions' panel (hints and prompts), each action's, relic's and
+// plaque's card (focused, as the keyboard shows it; a disabled one for that moment only), an Eye's card, Fight rules.
+async function keyTextsOn(page) {
+  const toggle = page.locator('#screen [data-act="fight-actions"][aria-expanded="false"]');
+  if (await toggle.count()) await toggle.click();
+  const texts = [['the actions panel', await page.locator('#screen .fight-acts').innerText()]];
+  await page.keyboard.press('Shift');   // the keyboard's modality: a focused control shows its card
+  texts.push(...await page.locator('#screen [data-tip^="act:"], #screen [data-tip^="relic:"], #screen [data-tip^="rule:"]').evaluateAll(els => els.map(e => {
+    if (!e.isConnected || !e.getClientRects().length) return null;
+    const off = e.disabled;
+    if (off) e.disabled = false;
+    e.focus();
+    const tip = document.querySelector('#tooltip');
+    const text = tip && !tip.hidden ? tip.innerText : '';
+    e.blur();
+    if (off) e.disabled = true;
+    return [`the card of ${e.dataset.tip}`, text];
+  }).filter(Boolean)));
+  const eye = page.locator('#screen .cell.eye').first();
+  if (await eye.count()) {
+    await eye.hover();
+    await page.waitForFunction(() => { const t = document.querySelector('#tooltip'); return t && !t.hidden && /Eye/.test(t.innerText); }, null, { timeout: 5000 });
+    texts.push(['an Eye\'s card', await page.locator('#tooltip').innerText()]);
+    await page.mouse.move(1, 1);
+  }
+  await page.locator('#screen [data-act="rulesin"]').click();
+  await page.locator('#modal').waitFor();
+  texts.push(['Fight rules', await page.locator('#modal').innerText()]);
+  await page.keyboard.press('Escape');
+  await page.locator('#modal').waitFor({ state: 'detached' });
+  const buttons = await page.locator('#screen [data-act]').evaluateAll(els => els.map(e => ({ act: e.dataset.act, id: e.dataset.id || '', key: e.dataset.key || null })));
+  return { texts, buttons };
+}
+// Each "(X)" named for an action whose button is on the screen is that button's key; every "(X)" is one KEY_TEXTS knows.
+async function checkKeyTexts(page, where) {
+  const { texts, buttons } = await keyTextsOn(page);
+  const sel = s => s.split(', ').map(one => { const m = one.match(/^\[data-act="([^"]+)"\](?:\[data-id="([^"]+)"\])?$/); return { act: m[1], id: m[2] || null }; });
+  // A button the words name must show a key (one that lost its key to another control shows none, and fails).
+  const shown = s => buttons.filter(b => sel(s).some(x => b.act === x.act && (x.id == null || b.id === x.id)));
+  let named = 0;
+  for (const [from, text] of texts) {
+    const known = new Set();
+    for (const [re, s] of KEY_TEXTS) {
+      for (const m of text.matchAll(re)) {
+        known.add(m.index + m[0].indexOf('(' + m[1]));
+        const bs = shown(s);
+        if (!bs.length) continue;   // its button is not on the screen now: nothing to agree with
+        named++;
+        for (const b of bs) assert.equal(b.key, m[1], `${where}, ${from}: "${m[0]}" names ${m[1]}, its button (${b.act}:${b.id}) shows ${b.key}`);
+      }
+    }
+    for (const m of text.matchAll(/\(([A-Z])(?=[,) ])/g)) assert.ok(known.has(m.index), `${where}, ${from}: a key no entry knows: "${text.slice(Math.max(0, m.index - 30), m.index + 12)}"`);
+    assert.ok(!/\((?:undefined|null)\)/.test(text), `${where}, ${from}: a key named that no button has: ${text.match(/.{0,40}\((?:undefined|null)\)/)}`);
+  }
+  return named;
+}
+
+test('key texts: every key an action\'s words name is the key its button shows, at Arrange and in battle, for every expedition and every action', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  // Every relic that gives an action or names a key, and the ones that share a key with them (Red Catalogue X with Stand
+  // down, People's Army G with Draw the Wire, Empty Cartridge V and the rest with Feint).
+  const RELICS = ['prodding_rod', 'deep_recon', 'engineers_kit', 'last_dispatch', 'counterintelligence', 'covered_pit', 'shell_game', 'elastic_defense',
+    'scout_report', 'turned_eye', 'false_colors', 'breakthrough', 'red_catalogue', 'peoples_army', 'empty_cartridge_box', 'second_muster', 'broken_spring',
+    'ruthless_pursuit', 'forced_march', 'chain_of_command'];
+  const deep = (start, extra = {}) => {
+    const run = Run.newRun({ seed: 5, start });
+    run.act = 3; run.map = Run.generateMap(run);
+    for (const id of RELICS) run.relics.push(id);
+    if (extra.ritebook) run.ritebook = extra.ritebook.slice();
+    const node = run.map.rows[0][0];
+    node.kind = 'fight';
+    Run.enterNode(run, node.id);
+    Run.lockLineup(run);
+    return run;
+  };
+  let named = 0;
+  try {
+    for (const start of Object.keys(C.STARTS)) {
+      const { page, errors } = await open(browser, deep(start, { ritebook: ['quietMind'] }));
+      await page.locator('[data-act="start"]').waitFor();
+      named += await checkKeyTexts(page, `${start} at Arrange`);
+      await page.keyboard.press('F');
+      await ready(page);
+      named += await checkKeyTexts(page, `${start} in battle`);
+      assert.deepEqual(errors, [], start);
+      await page.close();
+    }
+    // An extra move armed: Stay (Breakthrough's step), Decline (Exploitation's follow-up), Stand down (Fleet's run again).
+    for (const [extra, shows] of [[{ stay: true, src: 'breakthrough' }, 'stay'], [{ optional: true, src: 'exploit' }, 'decline'], [{ standDown: true, src: 'fleet' }, 'standDown']]) {
+      const run = deep('grandarmy');
+      Run.beginFight(run);
+      const g = run.fight.game;
+      g.turn = 'player';
+      const p = g.pieces.find(q => q.owner === 'player' && q.alive && Engine.INFO[q.type].mover && Engine.movesFor(g, q).some(m => !m.attack));
+      g.extra.player = Object.assign({ armed: true, lock: extra.optional ? { not: [] } : { only: p.id }, noAttack: true, oneStep: true }, extra);
+      const { page, errors } = await open(browser, run);
+      await ready(page);
+      assert.equal(await page.locator(`#screen [data-act="action"][data-id="${shows}"]`).count(), 1, `${shows} is offered`);
+      named += await checkKeyTexts(page, `${shows} armed`);
+      assert.deepEqual(errors, [], shows);
+      await page.close();
+    }
+    // A trade's Feint while the rites hold V: Counterintelligence, a revealed piece of yours and an unmoved hidden one
+    // beside it, both picked; the hint names the keys of Trade them and Feint (a spare letter). With every action relic
+    // held every spare letter is taken: Feint has none, and the hint names none.
+    for (const full of [false, true]) {
+      let run;
+      if (full) run = deep('grandarmy', { ritebook: ['quietMind'] });
+      else { run = descent(SEED.none, { relics: ['counterintelligence'] }); run.ritebook = ['quietMind']; }
+      const P = board(run, [
+        ['book', 'player', q => q.type === 'banner', 6, 0],
+        ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+        ['shown', 'player', weak, 5, 3, { revealed: true }],
+        ['hid', 'player', weak, 6, 3],
+        ['foe', 'enemy', mover(), 1, 1],
+      ]);
+      const { page, errors } = await open(browser, run);
+      await ready(page);
+      await page.keyboard.press(await page.locator('.fight-acts [data-act="trade"]').getAttribute('data-key'));
+      await cell(page, P.shown.r, P.shown.c).click();
+      await cell(page, P.hid.r, P.hid.c).click();
+      await page.locator('#screen [data-act="trade-go"][data-id="0"]').waitFor();
+      named += await checkKeyTexts(page, `a trade picked${full ? ', every relic held' : ''}`);
+      const feint = await page.locator('#screen [data-act="trade-go"][data-id="0"]').getAttribute('data-key');
+      if (full) assert.match(await page.locator('#screen .fight-acts').innerText(), feint ? new RegExp(`feint \\(${feint}\\)`) : /or feint: /);
+      else {
+        // The rites hold V (their button, when a rite can be read now, shows it).
+        if (await page.locator('#screen [data-act="rites"]').count()) assert.equal(await page.locator('#screen [data-act="rites"]').getAttribute('data-key'), 'V', 'the rites hold V');
+        assert.ok(feint && feint !== 'V', `Feint takes a spare letter (${feint})`);
+        assert.match(await page.locator('#screen .fight-acts').innerText(), new RegExp(`feint \\(${feint}\\)`));
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+    assert.ok(named >= 30, `the words named keys of buttons on the screen ${named} times`);
+  } finally { await browser.close(); }
+});

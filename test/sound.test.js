@@ -251,7 +251,13 @@ test('23: the words: every row has its line, a master adds its own, the floor ca
   }
 });
 
-test('the floor card and Fight rules print the horrors\' line in the browser, and How to play has its section (1400x1000 and 390x844)', async t => {
+/* The owner's commit 9aa580d (4 Dec, "Redesign aftermath screen and keep horror tactics internal") took the horrors'
+ * line off the floor card (its "Enemy tactics" entry, .floor-ai), off Fight rules (.rif-ai) and How to play's
+ * "How the horrors play" section on purpose, and put a short "Hidden information" section in How to play's Rules in its
+ * place. This test once waited for the floor card's line; it now checks the floor card as it stands (its master and
+ * floor rules) and that the line is not shown there or in How to play. Fight rules over a fight: test/tempers.test.js
+ * and test/ai-review.test.js. The words themselves (C.aiSay, C.aiFloorSay) stay in content.js, checked by test 23. */
+test('the floor card and How to play keep the horrors\' line internal (9aa580d), and the floor card fits a phone (1400x1000 and 390x844)', async t => {
   let chromium = null, browser = null;
   try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
@@ -269,8 +275,20 @@ test('the floor card and Fight rules print the horrors\' line in the browser, an
       await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), run);
       await page.reload();
       await page.click('[data-act="continue"]');
-      await page.waitForSelector('.floor-ai', { timeout: 5000 });
-      assert.equal((await page.textContent('.floor-ai')).trim(), C.aiFloorSay(3));
+      // The floor card as it stands: its master and floor rules, and no line on how the horrors play.
+      await page.waitForSelector('.map-wrap .side .master-rules', { timeout: 5000 });
+      assert.ok(await page.locator('.map-wrap .side .master-rules .map-rule-chip').count() > 0, 'the floor card lists its rules');
+      assert.equal(await page.locator('.floor-ai').count(), 0, 'no "Enemy tactics" line on the floor card');
+      const card = await page.locator('.map-wrap .side').textContent();
+      for (const said of [C.aiFloorSay(3), C.aiSay(C.aiSkillOf(3, 'fight')), 'Enemy tactics', 'How they play here']) assert.ok(!card.includes(said), `the floor card does not say: ${said}`);
+      // How to play: "Hidden information" in its place, and no "How the horrors play".
+      await page.click('[data-act="howto"]');
+      await page.waitForSelector('#modal .rules-page', { timeout: 5000 });
+      const howto = await page.locator('#modal .rules-page').textContent();
+      assert.ok(howto.includes('Hidden information'), 'How to play keeps its Hidden information section');
+      for (const said of ['How the horrors play', C.aiFloorSay(3), C.aiSay(C.aiSkillOf(3, 'fight'))]) assert.ok(!howto.includes(said), `How to play does not say: ${said}`);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#modal', { state: 'detached', timeout: 5000 });
       // No horizontal scroll at phone width.
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(wide <= 1, `horizontal overflow ${wide}`);

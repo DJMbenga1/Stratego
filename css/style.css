@@ -1567,6 +1567,11 @@ body.infight .stage .board { filter: brightness(1.14) saturate(1.08); }
 .bmote.big { width: 4px; height: 4px; background: #f0d98c; }
 @keyframes bmote { 0% { opacity: 0; transform: none; } 15% { opacity: .7; } 85% { opacity: .5; } 100% { opacity: 0; transform: translate(var(--mx), var(--my)); } }
 @media (prefers-reduced-motion: reduce) { .bmotes { display: none; } }
+/* While the horrors think (ui.js holdIdle), the fight screen's idle loops hold still where they stand: they share the
+ * machine with the horrors' search. The move, the clash and the callouts are not idle and keep playing. */
+body.think-hold :is(.piece.idle > .spr, .piece.idle > .ded, .bmote, .field-mark.passage.warn, .haunt-plaque .spr),
+body.think-hold :is(.cell, .rim)::before, body.think-hold :is(.cell, .piece.selected)::after,
+body.think-hold #fog::before { animation-play-state: paused; }
 
 /* ---------- The lantern: the squares far from your pieces sit a little in the dark (ui.js drawLamp) ---------- */
 .board canvas.lamp { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; image-rendering: pixelated; }
@@ -1825,6 +1830,7 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 #tooltip:has(.ability-key) { pointer-events: auto; overflow-y: auto; }
 #ability-tooltip { z-index: 85; pointer-events: none; max-width: min(320px, calc(100vw - 20px)); color: #261e28; }
 #ability-tooltip b { color: #7d2534; }
+#ability-tooltip .ability-text { display: block; margin: 4px 0; }
 
 /* Shared glossary links stay inline; compact floor and master introductions. */
 .glossary-word { border-bottom: 1px dotted currentColor; cursor: help; }

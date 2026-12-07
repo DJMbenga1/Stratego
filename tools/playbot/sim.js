@@ -87,7 +87,11 @@ function playFight(run, player, rng) {
     cmbTurn(K, g);
     if (g.turn === 'player') {
       TEL.tick(t, g);
-      if (t.sig && t.sig.held && Engine.canAction && Engine.canAction(g, 'player', t.sig.id)) t.sig.open++;
+      // The signature open on this decision, and on this turn (a turn of two actions has two decisions).
+      if (t.sig && t.sig.held && Engine.canAction && Engine.canAction(g, 'player', t.sig.id)) {
+        t.sig.open++;
+        if (t.sig.at !== g.turnCount) { t.sig.at = g.turnCount; t.sig.openTurns = (t.sig.openTurns || 0) + 1; }
+      }
       if (g.memo && g.memo.player && g.memo.player.frost && (g.memo.player.frost.now || []).length) t.frozenTurns = (t.frozenTurns || 0) + 1;
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
@@ -163,7 +167,7 @@ function playFight(run, player, rng) {
   t.timeout = g.phase === 'battle';
   cmbEnd(K, g, plies);
   K.playoutErrors = PLAYOUT.errors - playoutErrors0;
-  if (t.sig) t.sig.used = (t.actions && t.actions[t.sig.id]) || 0;
+  if (t.sig) { t.sig.used = (t.actions && t.actions[t.sig.id]) || 0; t.sig.openTurns = t.sig.openTurns || 0; t.sig.turns = K.side.player.turns; delete t.sig.at; }
   // The doctrine: player firings of the expedition's own rules (its mods that are not actions), with the clashes they
   // decided (a formation's or the pack's tie, Underdogs, a backstab), the Dig's tunnel moves and the Burglars' masks.
   if (startDef && startDef.mods) {

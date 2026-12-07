@@ -424,3 +424,72 @@ view, and the objectives' terms are asked only while an objective is held.
   open square (test: "the Breach: ... guarded"), but the one-ply horrors cannot bring a guard two squares in one turn;
   the search (skill 3 and up) sees the end.
 - The player's side (section 9's interface and bot lists) is untouched here.
+
+## 12. The bot measurement's findings (7 December 2026)
+
+The combat rules' bot comparison (tools/playbot/compare.js, 864 single fights with the quick bot, `fights-latest`)
+turned up four things in the horrors' play. Fixed by the AI agent in js/ai.js, js/search.js, tools/playbot/players.js
+and the plan's block in js/run.js. Under the classic rules only the last changes anything, and only in a position
+with a pile (below). Each fix was replayed on the measurement's own seeds (compare.js `playJob`, the quick bot; a replay
+of the old code gives the recorded fight move for move).
+
+### A Watch master fight that ran out its bound
+
+`watch`, seed 3, Floor VI master, full stage: 199 rounds, both Volumes shown, the only timeout. From round 24 the
+horrors were hunting: the hunter was their hidden 6, shut in a pocket by water, their own Volume and their own trap,
+behind two traps of yours; the escort named for the first trap was their sapper, on the other side of their Volume. The
+walk (`walkCost`, `walkInt`) takes the walker's own pieces to stand aside in time, so the sapper's road to the trap ran
+through its own Volume, and the long road round the water scored as a step away. Every move of theirs scored below
+standing still, but a move of the hunt still "closed in", so End turn was barred, and a runner of theirs stepped to
+and fro for 175 rounds. (Your bot, with a sapper and a runner against their shown Volume, did not take it either; that
+is the bot's.)
+
+Fix: `walkWalls`. The walker's own pieces that never stand aside, its Volume and its traps while they cannot step (no
+walking traps, no step left), are walls in both walks. From the round-148 position the sapper now walks round the water
+at once (its first step scores +0.40 where it scored -1.41) and reaches your traps on the far side in seven rounds; the
+whole fight replayed ends in 52 rounds, the horrors' win. It changes nothing where no such piece stands on a walk, and nothing in classic play (the
+walks are read only under the combat rules).
+
+### Swap cycles
+
+Seven fights in 432 had more than 10 swaps of theirs (23 at most) and ran 57 to 110 rounds. The cycle, from the worst
+(`order`, seed 3, Floor VI elite: 23 swaps, 70 rounds): two martyrs of theirs, or a martyr and a sapper, traded squares
+two turns apart, and back again. `chooseSwap` scores a swap as two half-steps, each by its piece, so a term that follows
+a piece rather than a square paid for it: the hunter's step (+0.45) when the hunter stepped up and the other stepped back
+to its square; the next turn the hunter was the other martyr, and the swap back paid the same. The no-swap-back rule
+(js/combat.js) only bars the pair of the turn just before, and the scores are consistent with it (`A.targets` leaves the
+pair out; the view carries `memo.swapped`; test: "never the pair just swapped").
+
+Fix: a run of swaps must be worth more each time. The margin is 0.25 plus 0.25 for each swap of theirs in their last
+six turns (`XP.swap.again`, `window`), counted from their own record (`g.aiPlan.swaps`: the turns they swapped on, by
+the public count, kept by a save). Measured on the same seeds (quick bot):
+
+| Fights | Swaps of theirs a fight (mean, max) | More than 10 | Rounds (mean, max) |
+|---|---|---|---|
+| the 16 with 6 or more swaps, before | 10.6, 23 | 7 | 45.2, 110 |
+| the same 16, after (every fix of this section) | 3.8, 11 | 1 | 32.6, 62 |
+| the same 16, every fix but this one | 8.3, 19 | 4 | 43.3, 117 |
+| the 8 worst, this fix alone | 14.0 → 6.0, 23 → 11 | 7 → 1 | 59.0 → 45.4, 110 → 78 |
+| 48 others drawn at random, before → after | 0.98 → 1.04, 5 → 8 | 0 → 0 | 17.5 → 17.3, 38 → 45 |
+
+The one fight left above 10 (`grandarmy`, seed 2, Floor V elite: 11 swaps in 58 rounds) swaps different pairs, a 7 and
+a 5, a 7 and a martyr, a few turns apart: no cycle.
+
+### The intention's endings and the clue's rounds
+
+An intention ended when a piece of it fell or changed sides, or when its pieces made no progress, and its clue was said
+the round after. Its pieces are chosen by the horrors' hidden kinds, so the clue's timing told where they stood. Now a
+fallen piece's place is refilled by the same rule, a press or probe keeps its target till its time, a bait ends `wait`
+rounds after its fall, and the clue is said on a public schedule; docs/AI.md 3.8 ("The intention's clue") has the rules
+and what remains. Tests: test/ai-endgame.test.js ("said on a public schedule", "over whole fights").
+
+### Sampled worlds and piles
+
+A sampled world (js/search.js `worldFromView`, and the bot's in tools/playbot/players.js) copied a view's pile count
+without the dogs under it, so the world's own views offered pile moves the world refused, and the playouts ended there.
+Refused moves before → after, Kennel fights: 48 → 0 in six classic fights (quick bot), 196 → 0 in four full-stage fights
+under the combat rules, 2268 → 0 in four full-stage classic fights with the smart bot (186 of them the horrors' search,
+2082 the bot's). Fix: `Search.dealPiles` (docs/AI.md, the search's worlds). Classic play changes only where a pile
+stands: of four classic Kennel fights replayed with the old and the new code, three play identically and the fourth
+first differs at a decision whose position (the same in both) holds a pile; test/ai-combat.test.js's recorded fixtures
+and its comparison with the committed AI, and test/ai-fast.test.js's reference scores, are unchanged.

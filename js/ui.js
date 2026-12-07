@@ -1632,6 +1632,26 @@
       return false;
     }
   }
+  /* While the horrors think, the fight screen's idle loops hold still (css: body.think-hold): the pieces' bob, the dust
+   * over the board, the brackets' breathing, the fog, and the water's second frame, the hidden horrors' blink and the
+   * lamplight dust (the intervals at boot). They share the machine with the horrors' search, worker or not. The move
+   * and the clash keep playing, and the hourglass is still anyway. Released when the thought is done, and by any
+   * redraw once it is no longer theirs to think (a fight left, a turn that came back). */
+  let idleHeld = 0;
+  function holdIdle(t) {
+    idleHeld = t;
+    if (!document.body.classList.contains('think-hold')) document.body.classList.add('think-hold');
+  }
+  function releaseIdle(t) {
+    if (!idleHeld || (t != null && t !== idleHeld)) return;
+    idleHeld = 0;
+    document.body.classList.remove('think-hold');
+  }
+  function checkIdle() {
+    if (!idleHeld) return;
+    const g = run && run.fight && run.fight.game;
+    if (idleHeld !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') releaseIdle();
+  }
   function horrorsThink(t, pause, slide) {
     const t0 = performance.now();
     let T = null;
@@ -1642,8 +1662,9 @@
     const hint = setTimeout(() => {
       if (live()) { ui.thinking = true; updateFightStatus(); }
     }, (slide?.duration ?? pause) + THINK.show);
+    holdIdle(t);
     function slice() {
-      if (!live()) return;
+      if (!live()) return releaseIdle(t);
       try {
         if (!T) T = Run.enemyThink(run);
         if (!T.done) T.step(THINK.slice);
@@ -1653,6 +1674,7 @@
     }
     async function finish(thought) {
       clearTimeout(hint);
+      releaseIdle(t);
       paceMark('thought', { ms: performance.now() - t0, worker: !!onWorker, pause });
       if (slide) await slide.painted;
       if (!live()) return;
@@ -3005,6 +3027,7 @@
     gratDodge();   // Gratification: no word stays over the chosen soldier's plates
   }
   function render(persist = true) {
+    checkIdle();   // the idle loops held for a thought that is no longer theirs to think
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
     if (page === 'run' && run && run.fight && !ui.lastFight) settleSel();   // Interaction: the kept soldier, or nothing lit
     hideAbility();
@@ -4449,6 +4472,11 @@
   // Keys the fight screen holds for itself: How to play (H), the whole move (L), the menu (M), the army (P), Fight rules
   // (T), the next piece (N), a note on the horror under the cursor (K), and the board's walk (W, A, S, D).
   const SCREEN_KEYS = ['H', 'L', 'M', 'P', 'T', 'N', 'K', 'W', 'A', 'S', 'D'];
+  // Actions whose own key their words name, in C.RULE_TIPS, a relic's text, Fight rules or a hint: "Steel (E)",
+  // "Counterintelligence (I)", "Stand down (X)"… and every expedition's signature, which Fight rules names with its key
+  // (C.rulesInForce). Each keeps its key whenever its button shows (renderActions).
+  const KEY_NAMED = ['endTurn', 'decline', 'stay', 'standDown', 'probe', 'swap', 'steel', 'trade', 'survey', 'dispatch', 'fortify', 'drawWire']
+    .concat(Object.values(C.STARTS).map(P => P.signature && P.signature.id).filter(Boolean)).filter((id, i, a) => a.indexOf(id) === i);
   function renderActions() {
     const g = game();
     if (ui.lastFight) {
@@ -4549,8 +4577,11 @@
       const whenUsable = ['standDown', 'stay', 'endTurn', 'decline'];
       // Stay and Decline share Z: each answers an armed extra move (Breakthrough's step, Exploitation's follow-up), and a
       // side has one armed at a time, so they are never offered together (test/ui-objectives.test.js).
-      const own = { endTurn: myTurn && Engine.canAction(g, 'player', 'endTurn'), decline: myTurn && Engine.canAction(g, 'player', 'decline'),
-        stay: myTurn && Engine.canAction(g, 'player', 'stay'), probe: Engine.actionHeld(g, 'player', 'probe'), swap: Engine.actionHeld(g, 'player', 'swap') };
+      // Key texts: every action whose own key its words name (its rule's tip on its button, its relic's text, Fight rules,
+      // the hint under the board) keeps that key while its button shows, as these five always did; another action that
+      // shares the key takes a spare letter, so the words and the button agree (test/ui-objectives.test.js).
+      const own = {};
+      for (const id of KEY_NAMED) if (Engine.ACTIONS[id]) own[id] = whenUsable.includes(id) ? myTurn && Engine.canAction(g, 'player', id) : Engine.actionHeld(g, 'player', id);
       const reserved = Object.keys(own).filter(id => own[id] && Engine.ACTIONS[id]).map(id => Engine.ACTIONS[id].key);
       // Keys the fight screen holds for itself, and the ones drawn after this list (Follow route R, Pass B): an action
       // whose own key is one of them takes a spare letter, shown on its button and its plate.
@@ -4601,17 +4632,22 @@
           const icon = C.RULE_ICON[lead || ''] || 'i_mask';
           if (ui.tradeMode && ui.tradeA && ui.tradeB) {
             const nm = picked ? C.RULE_NAMES[picked.src] : name;
-            hint = `${nm}: trade them (${key}), or feint (V): both go face down either way, and the horrors cannot tell which you chose.`;
+            // Feint is V, unless another button holds V (the rites' Read a rite, say): then a spare letter, named in the hint.
+            // (With every spare letter taken, as any action may be, it has none, and the hint names none.)
+            const spare = k => !!k && keys.indexOf(k) < 0 && SCREEN_KEYS.indexOf(k) < 0 && late.indexOf(k) < 0 && reserved.indexOf(k) < 0;
+            const feint = spare('V') ? 'V' : ACTION_KEYS.find(spare);
+            const named = k => k ? ` (${k})` : '';
+            hint = `${nm}: trade them${named(key)}, or feint${named(feint)}: both go face down either way, and the horrors cannot tell which you chose.`;
             acts.push(fightAction('trade-go', 'Trade them', { id: '1', key, icon, core: true, primary: true }),
-              fightAction('trade-go', 'Feint', { id: '0', key: 'V', core: true }));
-            keys.push('V');
+              fightAction('trade-go', 'Feint', { id: '0', key: feint, core: true }));
+            if (feint) keys.push(feint);
             continue;
           }
           const prompt = ui.tradeMode ? (ui.tradeA ? `Choose ${H('b')}.` : `Choose ${H('a')}.`) : '';
           // A chance readied for this turn only (Covered Pit, Shell Game): said under the board until it is used.
           if (!ui.tradeMode && myTurn && !ui.prodMode && !ui.sleightMode) {
-            if (offered.some(x => x.src === 'coveredPit')) hint = `Covered Pit: your trap may slip aside this turn (${key}). The chance lapses when the turn ends.`;
-            else if (offered.some(x => x.src === 'shellGame')) hint = `Shell Game: a piece of yours that was revealed may trade places this turn (${key}). The chance lapses when the turn ends.`;
+            if (offered.some(x => x.src === 'coveredPit')) hint = `Covered Pit: your trap may slip aside this turn${key ? ` (${key})` : ''}. The chance lapses when the turn ends.`;
+            else if (offered.some(x => x.src === 'shellGame')) hint = `Shell Game: a piece of yours that was revealed may trade places this turn${key ? ` (${key})` : ''}. The chance lapses when the turn ends.`;
           }
           acts.push(fightAction('trade', name, { icon, key, active: ui.tradeMode, pressed: !!ui.tradeMode, uses: counted ? left : null, disabled: !can, prompt }));
         } else if (A.id === 'prod') {
@@ -4690,10 +4726,10 @@
     if (g.phase === 'battle' && g.turn === 'player') {
       const ex = g.extra && g.extra.player;
       if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `Vengeance: your ${nm('player', a.type)} moves again.`; }
-      else if (ex && ex.armed && ex.src === 'breakthrough') hint = ex.thenChain ? 'Breakthrough: step one square, or stay (Z). Chain of Command still comes after.' : 'Breakthrough: step one square onto an empty square, or stay (Z).';
+      else if (ex && ex.armed && ex.src === 'breakthrough') { const z = actKeys.stay || Engine.ACTIONS.stay.key; hint = ex.thenChain ? `Breakthrough: step one square, or stay (${z}). Chain of Command still comes after.` : `Breakthrough: step one square onto an empty square, or stay (${z}).`; }
       else if (ex && ex.armed && ex.src === 'chain') hint = 'Chain of Command: move a piece that has not moved. It may attack only a revealed horror, never the Volume.';
       // Combat rules: the follow-ups of Exploitation and the Forbidden Manuscript.
-      else if (ex && ex.armed && ex.src === 'exploit') hint = 'Exploitation: another piece may step one square, without attacking, or decline (Z).';
+      else if (ex && ex.armed && ex.src === 'exploit') hint = `Exploitation: another piece may step one square, without attacking, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (ex && ex.armed && ex.src === 'manuscript') hint = 'The Forbidden Manuscript: another piece moves at once.';
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
       if (Engine.legalMoves(g, 'player').some(m => m.pass)) {
@@ -6149,9 +6185,10 @@
     placeTip(t, el);
     tipFrom = { el, key: tipKey(el), src };
   }
-  function hideTip() {
+  function hideTip(keepAbility) {
     clearTimeout(hoverTimer);
-    clearTimeout(tipLeave); hideAbility();
+    clearTimeout(tipLeave);
+    if (keepAbility !== true) hideAbility();
     tipFrom = null;
     markZone(null);
     const t = $('#tooltip');
@@ -6170,14 +6207,17 @@
     if (!el || (modal && !el.closest('#modal'))) return hideTip();
     showTip(el, tipFrom.src);
   }
-  let abilityFrom = null, tipLeave = 0;
+  let abilityFrom = null, abilityAt = '', tipLeave = 0;
+  // Where a keyword stood when its card was placed: a scroll that has not moved it since leaves the card where it is.
+  const placeKey = el => { const r = el.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}`; };
   function hideAbility() { const box = $('#ability-tooltip'); if (box) box.hidden = true; abilityFrom = null; }
   function showAbility(el) {
     if (!el?.dataset.ability) return;
     let box = $('#ability-tooltip');
     if (!box) { box = document.createElement('div'); box.id = 'ability-tooltip'; box.className = 'tooltip box paper'; box.setAttribute('role', 'tooltip'); document.body.append(box); }
-    box.innerHTML = `<b>${esc(el.dataset.abilityName || '')}</b><p>${esc(el.dataset.ability)}</p>`;
-    box.hidden = false; placeTip(box, el); abilityFrom = el;
+    // The name, then its text on the next line (a block, not a paragraph: no blank line between them).
+    box.innerHTML = `<b>${esc(el.dataset.abilityName || '')}</b><span class="ability-text">${esc(el.dataset.ability)}</span>`;
+    box.hidden = false; placeTip(box, el); abilityFrom = el; abilityAt = placeKey(el);
   }
   function bindTips() {
     document.addEventListener('mouseover', e => {
@@ -6226,10 +6266,13 @@
     }, true);
     document.addEventListener('scroll', () => {
       if (abilityFrom && abilityFrom.closest('#tooltip')) { placeTip($('#ability-tooltip'), abilityFrom); return; }
-      hideAbility();
+      // A scroll event comes a frame after the scroll. A card placed in between (its keyword scrolled into view by a
+      // focus or a pointer that reached it as the page moved) stands where its keyword still is: it stays.
+      const keep = !!abilityFrom && abilityFrom.isConnected && placeKey(abilityFrom) === abilityAt;
+      if (!keep) hideAbility();
       if (!tipFrom) return;
       if (tipFrom.src === 'cursor') queueCursorTip();
-      else hideTip();
+      else hideTip(keep);
     }, { capture: true, passive: true });
     window.addEventListener('resize', () => { if (tipFrom && tipFrom.el.isConnected) placeTip(tipEl(), tipFrom.el); drawPaths(); restrictedStacks(); });
   }
@@ -7178,11 +7221,12 @@
     });
     // Two-frame idle animation for sprites that have a second frame, and the water.
     if (!reduced) {
-      setInterval(() => { if (!document.hidden && animK()) document.body.classList.toggle('frame2'); }, 650);
+      // (Each holds still while the horrors think: holdIdle.)
+      setInterval(() => { if (!document.hidden && animK() && !idleHeld) document.body.classList.toggle('frame2'); }, 650);
       setInterval(() => { if (!document.hidden && animK() && !travelling && $('.map canvas.paths')) { pathPhase = (pathPhase + 5) % 6; drawPaths(); } }, 220);
       // The hidden horrors blink one at a time, each on its own moment, so they never read as a row of clones.
       setInterval(() => {
-        if (document.hidden || !animK()) return;
+        if (document.hidden || !animK() || idleHeld) return;
         const all = document.querySelectorAll('.spr.f1.blinker');
         if (!all.length || Math.random() < .35) return;
         const el = all[Math.floor(Math.random() * all.length)].parentElement;
@@ -7205,7 +7249,7 @@
     size(); addEventListener('resize', size);
     for (let i = 0; i < 26; i++) motes.push({ x: Math.random() * W, y: Math.random() * H, v: 0.15 + Math.random() * 0.35, p: Math.random() * 6, b: Math.random() < 0.3 });
     setInterval(() => {
-      if (document.hidden || !animK()) return;
+      if (document.hidden || !animK() || idleHeld) return;
       ctx.clearRect(0, 0, W, H);
       for (const m of motes) {
         m.y -= m.v; m.p += 0.05; m.x += Math.sin(m.p) * 0.25;

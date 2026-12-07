@@ -23,7 +23,11 @@
  *   coord+exploit: exactly those rules;
  *   default (or combat): the game's own (Run.combatOf: every rule, the fight's dealt condition and objective);
  *   default-coord (fights only): the game's own less the rules named (default-coord-exploit less both), the fight's
- *     dealt condition and objective kept unless named.
+ *     dealt condition and objective kept unless named;
+ *   placebo: no rule at all, but the horrors play as under the combat rules (js/ai.js combatHeld: the pursuit's fixes,
+ *     read whenever any combat rule is held). The tool adds a mod no rule reads, 'placebo', to Engine.COMBAT_RULES in
+ *     its own process, so the classic rules are played with the horrors' combat-rules play; every rule alone carries
+ *     that play too, so (X less placebo) is the rule's own effect. placebo+coord etc. also work.
  * Bot numbers measure play, never enjoyment. */
 const path = require('path');
 const fs = require('fs');
@@ -59,7 +63,7 @@ const keyOf = j => [j.mode, j.arm, j.start, j.seed, j.floor || '', j.node || '',
 /* An arm's rules: the run.combat object a run is made with (undefined: the game's own, Run.combatOf). For an arm
  * 'default-<rules>' the object depends on the fight's dealt condition and objective, so it is given with the fight
  * (f, after Run.setupFight); without f it returns undefined and playJob sets it once the fight is dealt. */
-const RULES = ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent', 'breach', 'rout'];
+const RULES = ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent', 'breach', 'rout', 'placebo'];
 function armRules(list, arm) {
   const ids = list.split('+').filter(Boolean);
   for (const id of ids) if (RULES.indexOf(id) < 0) throw new Error('arm ' + arm + ': no combat rule ' + id);
@@ -84,6 +88,8 @@ const armOpts = arm => { const c = armCombat(arm); return c ? { combat: c } : {}
 /* ---------- One job (in a child process) ---------- */
 function playJob(j) {
   const Engine = require('../../js/engine.js');
+  // The placebo arm: a mod no rule reads, listed among the combat rules so the horrors' AI plays as it does under them.
+  if (/(^|[:+])placebo($|\+)/.test(j.arm) && Engine.COMBAT_RULES && Engine.COMBAT_RULES.indexOf('placebo') < 0) Engine.COMBAT_RULES.push('placebo');
   const Run = require('../../js/run.js');
   const { playFight, playDescent } = require('./sim.js');
   const { makePlayer } = require('./players.js');

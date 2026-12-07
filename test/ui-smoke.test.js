@@ -14,6 +14,25 @@ let chromium = null;
 try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
 
 const GAME_URL = process.env.STRATEGO_TEST_URL || pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+/* The repository over http, on a free port of this machine, for a test that needs what only http gives (the horrors'
+ * worker: a page from file:// thinks on the page). STRATEGO_TEST_URL, when set, is used as it is. Close it after. */
+function serveRepo() {
+  const http = require('http'), fs = require('fs');
+  const root = path.join(__dirname, '..');
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
+  const server = http.createServer((req, res) => {
+    const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', () => ok(server)); });
+}
+async function httpUrl() {
+  if (process.env.STRATEGO_TEST_URL) return { url: process.env.STRATEGO_TEST_URL, close: async () => {} };
+  const server = await serveRepo();
+  return { url: `http://127.0.0.1:${server.address().port}/index.html`, close: () => new Promise(ok => { server.closeAllConnections?.(); server.close(() => ok()); }) };
+}
 const C = require('../js/content.js');
 const FACTION_ACTIONS = {
   grandarmy: { deploy: { order: 'orders' }, battle: { forward: 'forward', steel: 'steel' } },
@@ -502,6 +521,8 @@ test('a long quiet move starts with the existing sprite and saves the move befor
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  // Over http, so the worker leg below has a worker to block (from file:// the page never asks for one).
+  const served = await httpUrl();
   try {
     const Engine = require('../js/engine.js');
     // The long move's fight. The classic rules (run.combat {}): one move a turn, so the move hands the turn over and the
@@ -538,7 +559,7 @@ test('a long quiet move starts with the existing sprite and saves the move befor
         localStorage.setItem('facedown.run', JSON.stringify(saved));
         localStorage.setItem('facedown.settings', JSON.stringify({ v: 2, anim: 'full', sound: false }));
       }, run);
-      await page.goto(GAME_URL);
+      await page.goto(served.url);
       const blocked = blockWorker && page.waitForEvent('requestfailed', request => request.url().includes('/horror-worker.js'));
       await page.locator('[data-act="continue"]').click();
       await blocked;
@@ -580,7 +601,7 @@ test('a long quiet move starts with the existing sprite and saves the move befor
         localStorage.setItem('facedown.run', JSON.stringify(saved));
         localStorage.setItem('facedown.settings', JSON.stringify({ v: 2, anim: 'full', sound: false }));
       }, C2.run);
-      await page.goto(GAME_URL);
+      await page.goto(served.url);
       await page.locator('[data-act="continue"]').click();
       const kept = await page.evaluate(id => {
         document.querySelector('#square-6-0').click();
@@ -600,7 +621,7 @@ test('a long quiet move starts with the existing sprite and saves the move befor
       assert.deepEqual(errors, []);
       await page.close();
     }
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await served.close(); }
 });
 
 test('a press through an enemy clash selects a friendly piece once the turn returns', async t => {
@@ -699,6 +720,11 @@ test('a large desktop roster can filter reserves, compare abilities and edit the
     await fleet.hover();
     assert.equal(await page.locator('#ability-tooltip').innerText(), 'Fleet\n' + C.QUIRKS.fleet.text);
     assert.equal(await compared.count(), 2, 'inspecting an ability does not change the selection');
+    // Escape dismisses an open ability card first, and only that (the owner's keyword interactions, 28b8f01, after
+    // this test was written): the army view stays. The next Escape goes back to the board.
+    await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#ability-tooltip').isHidden(), 'Escape dismisses the ability card');
+    assert.equal(await compared.count(), 2, 'and leaves the army view as it was');
     await page.keyboard.press('Escape');
     assert.ok(await board.evaluate(el => el === document.activeElement));
     assert.equal(await board.getAttribute('aria-activedescendant'), cursor);

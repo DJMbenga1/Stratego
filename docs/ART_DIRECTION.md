@@ -88,6 +88,23 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
   ("7 vs 6"); the loser breaks into pixel chunks with a word (Destroyed, Lost, Both fall) and the winner lands.
   The game state is already decided; a click or a key skips to the end; the board does not redraw meanwhile.
   Under reduced motion the old instant impact plays instead (flash, sparks, word).
+- **Gratification** (owner, 6 Dec 2026; `js/ui.js`, "Gratification"; the pace of a fight's events is in
+  `docs/COMBAT.md` 15): a little more to see and hear in every fight, read from what you saw and never taking a
+  click. **Particles** are drawn on one canvas over the board, a canvas pixel to a skin pixel (2 CSS px), so each
+  sprite (`pt-*` in `js/skin.js`, lit from the top left and outlined: scraps of catalogue card and flecks of ink where
+  a piece falls, a brass spark for your upset, a puff of dust where a long route ends, a violet mote on a piece a rule
+  shows, torn ruled pages for their Volume taken and over the whole board for a master's fall) sits on the pixel grid
+  and steps through its frames; a tumbling one blinks out rather than fading. How many and how long follow the
+  event's tier. **Words** (Upset, First blood, Supported, Combo n from 3, Held the line, They break, Master felled,
+  Flawless) stand beside their square on a catalogue card (`grat-card`, a rare one brass-edged), one a square, never
+  over the chosen piece's plates, and go in about a second, in steps. **The combo** shows "Combo n" on the brass
+  count plaque at the head of the board for two or more of your rules in one turn; at 3 the plaque grows a step and
+  the squares ring amber and brass (`hl-combo`), at 4 and more it grows again on an amber plaque (`plq-combo`).
+  **Accolades** close the end card: at most four lines, words only, each after a brass pip. **Sounds** are
+  synthesized (`js/audio.js`), at most three for one event and never more than three ringing at once: a fourth is
+  dropped, and only a lead (a master's fall, the victory or defeat fanfare) may hush the voice that began first.
+  Particles and words follow **Animations** (fewer and shorter at Quick, none at Off or under reduced motion) and go
+  with a skip; sounds follow **Sound**.
 - Feedback is otherwise immediate: a press lands on the same frame as the click.
 - Buttons sink 2 px and lose their thickness when pressed; hovering lifts the highlight.
 - A selected piece lifts off its base; brass brackets breathe round it. Pointing at one of yours lifts it a little.

@@ -407,3 +407,72 @@ test('a possible false Lullaby does not get the same priority as a proven captur
   AI.chooseMove(view, { profile: forced(7, 8), why, rng: Engine.makeRng(1) });
   assert.notEqual(why.why, 'capture');
 });
+
+test('worlds and piles: the dogs under a pile are dealt from the piled ones, so a world\'s own views, its legal moves and applyMove agree (the Kennel)', () => {
+  // Review (7 Dec 2026): a world copied a view's pile count (p.pile) without the dogs under it (p.under), so its own views
+  // (which count under[]) offered a pile move the world refused ("Illegal move"), and a fallen top brought no dog up:
+  // the playouts ended early in Kennel fights with piles (in 4 full Kennel fights, 2268 refused moves, 186 the horrors').
+  const pack = { player: { pack: ['runner', 'martyr', 'warlord'], stackMax: 3 } };
+  const g = K.position(
+    [{ type: 'runner', r: 4, c: 1 }, { type: 'martyr', r: 4, c: 2 }, { type: 'runner', r: 4, c: 3 }, { type: 'runner', r: 4, c: 4 }, { type: 'banner', r: 5, c: 5 }],
+    [{ type: 'captain', r: 1, c: 2 }, { type: 'sapper', r: 1, c: 4 }, { type: 'runner', r: 2, c: 0 }, { type: 'banner', r: 0, c: 0 }],
+    { mods: pack });
+  const top = Engine.pieceAt(g, 4, 1), dog = Engine.pieceAt(g, 4, 2);
+  assert.ok(Engine.pileOnto(g, dog, top), 'a dog piles onto a dog of its pack');
+  const view = Engine.viewFor(g, 'enemy');
+  const vt = view.pieces.find(p => p.id === top.id), vd = view.pieces.find(p => p.id === dog.id);
+  assert.ok(vt.pile === 1 && vd.piled && !('under' in vt) && !('underHost' in vd), 'the view gives the count, never which dog lies under which');
+  const pick = {}; for (const p of g.pieces) if (p.owner === 'player' && p.alive) pick[p.id] = p.type;
+  const W = Search.worldFromView(view, pick, Engine.makeRng(3));
+  const wt = Engine.byId(W, top.id), wd = Engine.byId(W, dog.id);
+  assert.deepEqual(wt.under, [dog.id]);
+  assert.equal(wd.underHost, top.id);
+  assert.ok(W.pieces.every(p => !('pile' in p)), 'no copied count');
+  // Every move each side's own view of the world offers, the world takes.
+  let offered = 0;
+  for (const side of ['player', 'enemy']) {
+    const W2 = JSON.parse(JSON.stringify(W)); W2.turn = side;
+    for (const m of Engine.legalMoves(Engine.viewFor(W2, side), side)) {
+      offered++;
+      assert.doesNotThrow(() => Engine.applyMove(JSON.parse(JSON.stringify(W2)), m), `${side} ${JSON.stringify(m)}`);
+    }
+  }
+  assert.ok(offered > 10);
+  // The copied count with no dog under it (the old world) offers the pile move it refuses.
+  const old = JSON.parse(JSON.stringify(W)); old.turn = 'player';
+  const ot = Engine.byId(old, top.id); delete ot.under; ot.pile = 1;
+  const od = Engine.byId(old, dog.id); delete od.underHost;
+  const bad = Engine.legalMoves(Engine.viewFor(old, 'player'), 'player').filter(m => m.pile && m.pieceId === top.id);
+  assert.ok(bad.length && bad.every(m => { try { Engine.applyMove(JSON.parse(JSON.stringify(old)), m); return false; } catch (e) { return true; } }), 'the old world refused what its view offered');
+  // A fallen top brings the dog under it up, as the game does.
+  const W3 = JSON.parse(JSON.stringify(W));
+  const up = Engine.peelUnder(W3, Engine.byId(W3, top.id));
+  assert.ok(up && up.id === dog.id && up.r === 4 && up.c === 1 && !up.piled);
+  // Honest: the deal reads only the view (which dog lies under which is in no view): two games with two piles each, the
+  // dogs under them crossed, show the same view and give the same world.
+  const two = () => K.position(
+    [{ type: 'runner', r: 4, c: 1 }, { type: 'martyr', r: 4, c: 2 }, { type: 'runner', r: 4, c: 3 }, { type: 'runner', r: 4, c: 4 }, { type: 'banner', r: 5, c: 5 }],
+    [{ type: 'captain', r: 1, c: 2 }, { type: 'sapper', r: 1, c: 4 }, { type: 'runner', r: 2, c: 0 }, { type: 'banner', r: 0, c: 0 }],
+    { mods: pack });
+  const gA = two(), gB = two(), at = (s, r, c) => Engine.pieceAt(s, r, c);
+  const [a1, a2, a3, a4] = [[4, 1], [4, 2], [4, 3], [4, 4]].map(([r, c]) => at(gA, r, c));
+  const [b1, b2, b3, b4] = [[4, 1], [4, 2], [4, 3], [4, 4]].map(([r, c]) => at(gB, r, c));
+  assert.ok(Engine.pileOnto(gA, a2, a1) && Engine.pileOnto(gA, a4, a3));
+  assert.ok(Engine.pileOnto(gB, b4, b1) && Engine.pileOnto(gB, b2, b3));
+  const vA = Engine.viewFor(gA, 'enemy'), vB = Engine.viewFor(gB, 'enemy');
+  assert.deepEqual(vB, vA, 'the horrors cannot tell the two apart');
+  const pk = {}; for (const p of gA.pieces) if (p.owner === 'player' && p.alive) pk[p.id] = p.type;
+  const wA = Search.worldFromView(vA, pk, Engine.makeRng(4)), wB = Search.worldFromView(vB, pk, Engine.makeRng(4));
+  assert.deepEqual(wB, wA, 'the same world');
+  assert.deepEqual([Engine.byId(wA, a1.id).under, Engine.byId(wA, a3.id).under].map(u => u.length), [1, 1]);
+  // And a search over a view with a pile plays through without a refused move.
+  const orig = Engine.applyMove;
+  let refused = 0;
+  Engine.applyMove = function () { try { return orig.apply(this, arguments); } catch (e) { refused++; throw e; } };
+  try { Search.searchMove(view, forced(7, 24), { rng: Engine.makeRng(5) }); } finally { Engine.applyMove = orig; }
+  assert.equal(refused, 0, 'no move refused in the look-ahead');
+  // A world with no pile is left exactly as it was built.
+  const plain = K.position([{ type: 'runner', r: 4, c: 1 }, { type: 'banner', r: 5, c: 5 }], [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 0 }]);
+  const pv = Engine.viewFor(plain, 'enemy'), pw = Search.worldFromView(pv, {}, Engine.makeRng(2));
+  assert.ok(pw.pieces.every(p => p.pile === 0 && !('under' in p)), 'untouched without a pile');
+});

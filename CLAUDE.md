@@ -26,7 +26,8 @@ node tools/port-wrenhaven.js ../wrenhaven   # re-port art (horrors, masters, flo
 ```
 
 ## Code
-`js/engine.js` rules · `js/deduce.js` pencil marks · `js/ai.js` the horrors · `js/content.js` names, parties, relics, floors, masters · `js/run.js` the descent · `js/ui.js` screens · `js/art-*.js` sprites · `js/skin.js` the interface's pixel art · `tools/playbot/` bots.
+`js/engine.js` rules · `js/combat.js` the combat rules, conditions and objectives · `js/deduce.js` pencil marks · `js/ai.js` the horrors · `js/content.js` names, parties, relics, floors, masters · `js/run.js` the descent · `js/ui.js` screens · `js/art-*.js` sprites · `js/skin.js` the interface's pixel art · `tools/playbot/` bots.
+The combat rules every fight plays are written in `docs/COMBAT.md`.
 
 ## Look
 The interface follows `docs/ART_DIRECTION.md` (the Lamplit Archive): oak and brass panels, catalogue-card paper, a stone board, brass/iron/violet button plates. Every frame, button, token and marker is pixel art drawn in `js/skin.js` and used through `--sk-*` CSS variables (nine-slice `border-image`, 2 CSS px a pixel, lit from the top left). No CSS gradients, glows, rounded corners, emoji or unicode icons. `tools/skin-preview.html` shows every asset.

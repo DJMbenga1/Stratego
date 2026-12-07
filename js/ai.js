@@ -2530,8 +2530,8 @@
     pressure: { fight: 0.35, depth: 0.25 },          // each × the urgency (the stage; half a stage more the round before the next)
     shelves: { ahead: 1 },                           // a passage closing within this many rounds is no road
     probe: { minGain: 0.35, leak: 0.5, threat: 0.15 },
-    swap: { margin: 0.25 },
-    intent: { step: 0.25, press: 0.5, probeHit: 0.4, strike: 1.0, hold: 0.2, holdR: 2, follow: 2, stall: 3, wait: 2, cheap: 3,
+    swap: { margin: 0.25, again: 0.25, window: 6 },   // the margin, and as much again for each swap of theirs in their last `window` turns
+    intent: { step: 0.25, press: 0.5, probeHit: 0.4, strike: 1.0, hold: 0.2, holdR: 2, follow: 2, wait: 2, cheap: 3, clueEvery: 3,
       dur: { press: 8, probe: 6, hold: 8, bait: 8 } },
   };
   const mdist = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
@@ -2568,9 +2568,26 @@
 
   /* Combat rules (the pursuit, ENDGAME): the cost of walking from every square to square index t0, round water and the
    * squares in `block`. Entering a square costs 1, and 1 + extra(o) where a piece o of `opp` stands on it (it must be
-   * beaten to pass; t0 itself costs 1); the walker's own pieces stand aside in time. Dijkstra over the small board. */
+   * beaten to pass; t0 itself costs 1); the walker's own pieces stand aside in time, but for those that never move
+   * (walkWalls). Dijkstra over the small board. */
+  /* The walker's own pieces that never stand aside: its Volume, and its traps while they cannot step (no walking
+   * traps, no step left: moveOnce, the side's own field). A walk through them is no road (bot measurement, 7 Dec 2026:
+   * a Watch master fight ran out its 199 rounds with both Volumes shown; the escort's walk to the guard went through its
+   * own Volume, so it stood still while the long road round the lake was open). Read from the walker's own view.
+   * Returns the walls' square indices, or null when none stands. */
+  function walkWalls(view, grid, opp) {
+    const me = Engine.opponent(opp), tw = Engine.trapsWalk((view.mods && view.mods[me]) || null);
+    let out = null;
+    for (let i = 0; i < grid.length; i++) {
+      const o = grid[i];
+      if (!o || !o.alive || o.owner !== me || !INFO[o.type] || INFO[o.type].mover) continue;
+      if (o.type === 'mine' && (tw || o.moveOnce > 0)) continue;
+      (out || (out = new Uint8Array(grid.length)))[i] = 1;
+    }
+    return out;
+  }
   function walkCost(view, grid, t0, opp, block, extra) {
-    const cols = view.cols, n = view.rows * cols;
+    const cols = view.cols, n = view.rows * cols, wall = walkWalls(view, grid, opp);
     const D = new Float64Array(n).fill(Infinity), done = new Uint8Array(n);
     D[t0] = 0;
     for (;;) {
@@ -2585,7 +2602,7 @@
         const r2 = r + dr, c2 = c + dc;
         if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
         const j = r2 * cols + c2;
-        if (done[j] || (block && block.has(j))) continue;
+        if (done[j] || (block && block.has(j)) || (wall && wall[j])) continue;
         if (D[i] + w < D[j]) D[j] = D[i] + w;
       }
     }
@@ -2597,7 +2614,7 @@
   let walkDone = new Uint8Array(0);
   const walkB = [];
   function walkInt(view, grid, t0, opp, block, extra) {
-    const cols = view.cols, n = view.rows * cols, top = 1 + extra;
+    const cols = view.cols, n = view.rows * cols, top = 1 + extra, wall = walkWalls(view, grid, opp);
     const D = new Float64Array(n).fill(Infinity);
     if (walkDone.length < n) walkDone = new Uint8Array(n);
     const done = walkDone;
@@ -2620,7 +2637,7 @@
           const r2 = r + dr, c2 = c + dc;
           if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
           const j = r2 * cols + c2;
-          if (done[j] || (block && block.has(j)) || D[j] <= d + w) continue;
+          if (done[j] || (block && block.has(j)) || (wall && wall[j]) || D[j] <= d + w) continue;
           D[j] = d + w;
           (B[d + w] || (B[d + w] = [])).push(j);
         }
@@ -2707,11 +2724,34 @@
    * two free movers below the officers when every cheap one holds a role;
    * patient: hold two movers near their own Volume; cunning: the bait walks out with a 6 or the 7 behind it, which
    * strikes where the bait falls). A move that advances it earns a modest bonus (XP.intent). It is measured after each
-   * of the horrors' moves (nextIntent): completed, or dropped on failure (a piece of it lost, no progress for `stall`
-   * decisions, the time run out, the bait's fall left unanswered); a new one is drawn a round later. It is built from
-   * the view and the plan alone, with no dice, and is plain JSON (the plan goes to Search.job and the worker). */
+   * of the horrors' moves (nextIntent) and ends only on public facts: its target reached (a press's or probe's target
+   * fallen, shown or gone over), its time run out, the bait's fall answered or left cold `wait` rounds after it fell
+   * (never sooner: the striker's arrival is its own); a new one is drawn a round later. A piece of it that falls or
+   * changes sides gives its place to the next mover the same rule takes (intentRefill): an ending on its own pieces would
+   * tell their kinds by its timing (review, 7 Dec 2026: a hold takes the two free movers nearest their Volume, so "the
+   * intention changed the round after their piece fell" told that piece stood near the Volume). Only where no mover can
+   * take the place does a press, probe or bait end as lost (a hold stands with none). It is built from the view and the
+   * plan alone, with no dice, and is plain JSON (the plan goes to Search.job and the worker). */
   const INTENT_OF = { hungry: 'press', searching: 'probe', patient: 'hold', cunning: 'bait' };
   const INTENT_TYPES = ['press', 'probe', 'hold', 'bait'];
+  /* The movers an intention of `type` takes, best first, for its anchor `to` (the rule that chose its pieces, and the
+   * one that refills them, intentRefill): hold, the free movers but the 7 nearest their Volume; press, the free movers
+   * but the 7 nearest its target, the cheaper first; probe, the free movers worth at most `cheap` (or, where every cheap
+   * one holds a role, the free movers below the officers) nearest its target; bait, the 6s and the 7 nearest the bait.
+   * Free: no role the plan still holds them to, and not the bait. The horrors' own view and plan alone. */
+  function intentPool(view, plan, type, to, val) {
+    const me = view.side;
+    const mine = view.pieces.filter(p => p.alive && p.r >= 0 && p.owner === me && INFO[p.type] && INFO[p.type].mover);
+    const free = p => !(plan.roles && plan.roles[p.id] && planHolds(plan, p)) && p.id !== plan.bait;
+    const near = (x, y) => mdist(x, to) - mdist(y, to);
+    if (type === 'bait') return mine.filter(p => p.type === 'captain' || p.type === 'warlord').sort((x, y) => near(x, y) || byIdOrder(x, y));
+    if (type === 'hold') return mine.filter(p => free(p) && p.type !== 'warlord').sort((x, y) => near(x, y) || byIdOrder(x, y));
+    val = val || makeValuer(view);
+    if (type === 'press') return mine.filter(p => free(p) && p.type !== 'warlord').sort((x, y) => near(x, y) || val(x.type, me) - val(y.type, me) || byIdOrder(x, y));
+    let cheap = mine.filter(p => free(p) && val(p.type, me) <= XP.intent.cheap);
+    if (!cheap.length) cheap = mine.filter(p => free(p) && INFO[p.type].rank <= 3);
+    return cheap.sort((x, y) => near(x, y) || byIdOrder(x, y));
+  }
   function intentFresh(view, plan) {
     const me = view.side, opp = Engine.opponent(me), t0 = view.turnCount || 0;
     let type = INTENT_OF[plan.temper] || 'probe';
@@ -2729,21 +2769,21 @@
     };
     if (type === 'bait') {
       const b = plan.bait != null ? live.find(p => p.id === plan.bait && p.owner === me) : null;
-      const strikers = b && planHolds(plan, b) ? mine.filter(p => p.type === 'captain' || p.type === 'warlord').sort((x, y) => mdist(x, b) - mdist(y, b) || byIdOrder(x, y)) : [];
+      const strikers = b && planHolds(plan, b) ? intentPool(view, plan, 'bait', b) : [];
       if (strikers.length) return mk([b, strikers[0]], b);
       type = 'probe';
     }
     if (type === 'hold') {
       const vol = live.find(p => p.owner === me && p.type === 'banner');
       if (!vol) return null;
-      const ps = mine.filter(p => free(p) && p.type !== 'warlord').sort((x, y) => mdist(x, vol) - mdist(y, vol) || byIdOrder(x, y)).slice(0, 2);
+      const ps = intentPool(view, plan, 'hold', vol).slice(0, 2);
       return ps.length ? mk(ps, vol) : null;
     }
     if (type === 'press') {
       let tq = null, tb = -1;
       for (const q of theirs) { if (q.revealed && !(belief.pieces[q.id] && belief.pieces[q.id].doubted)) continue; const b = distQ(q).banner || 0; if (b > tb + 1e-9) { tb = b; tq = q; } }
       if (!tq) return null;
-      const ps = mine.filter(p => free(p) && p.type !== 'warlord').sort((x, y) => mdist(x, tq) - mdist(y, tq) || val(x.type, me) - val(y.type, me) || byIdOrder(x, y)).slice(0, 2);
+      const ps = intentPool(view, plan, 'press', tq, val).slice(0, 2);
       return ps.length ? mk(ps, tq) : null;
     }
     // probe: with cheap free movers; where every cheap one holds a role (the runners are often the plan's sentinels), the
@@ -2760,11 +2800,34 @@
       if (v > tv + 1e-9) { tv = v; tq = q; }
     }
     if (!tq) return null;
-    return mk(cheap.slice().sort((x, y) => mdist(x, tq) - mdist(y, tq) || byIdOrder(x, y)).slice(0, 2), tq);
+    return mk(intentPool(view, plan, 'probe', tq, val).slice(0, 2), tq);
   }
-  // Whether a stored intention still stands as it was made (its pieces alive and the side's, its target as it needs).
+  /* An intention's places made whole (the same rule that chose its pieces, intentPool, from the horrors' own view and
+   * plan): a piece of it that fell, changed sides or left the board gives its place to the next mover the rule takes
+   * for its anchor (a hold's Volume, a press's or probe's target, the bait or where it fell), not already in it; the bait
+   * itself keeps its place (its fall is the plan). The start, target and time stay; the measure starts again from the
+   * new pieces. A place no mover can take is left out. Returns I itself when every piece stands. Pure, like intentOf. */
+  function intentRefill(view, plan, I) {
+    if (!I || !Array.isArray(I.pieces) || !I.target) return I;
+    const me = view.side, get = id => view.pieces.find(p => p.id === id);
+    const stands = id => { const p = get(id); return !!p && p.alive && p.owner === me && p.r >= 0; };
+    const from = I.type === 'bait' ? 1 : 0;
+    if (I.pieces.every((id, k) => k < from || stands(id))) return I;
+    const tgt = get(I.target.id);
+    const to = tgt && tgt.alive && tgt.r >= 0 ? tgt : I.type === 'bait' ? I.at || null : null;
+    if (!to) return I;   // its target is gone: nextIntent ends it on that (public) fact
+    const keep = I.pieces.filter((id, k) => k < from || stands(id));
+    const add = intentPool(view, plan, I.type, to).filter(p => keep.indexOf(p.id) < 0).slice(0, I.pieces.length - keep.length);
+    const J = JSON.parse(JSON.stringify(I));
+    J.pieces = keep.concat(add.map(p => p.id));
+    J.best = intentMetric(view, J);
+    return J;
+  }
+  // Whether a stored intention still stands as it was made (its pieces alive and the side's, its target as it needs; a
+  // hold may stand with no piece left to it, a bait needs its striker).
   function intentLive(view, I) {
-    if (!I || INTENT_TYPES.indexOf(I.type) < 0 || !Array.isArray(I.pieces) || !I.pieces.length || !I.target) return false;
+    if (!I || INTENT_TYPES.indexOf(I.type) < 0 || !Array.isArray(I.pieces) || !I.target) return false;
+    if (I.type === 'bait' ? I.pieces.length < 2 : I.type !== 'hold' && !I.pieces.length) return false;
     const me = view.side, get = id => view.pieces.find(p => p.id === id);
     const need = I.type === 'bait' ? I.pieces.slice(1) : I.pieces;
     if (!need.every(id => { const p = get(id); return p && p.owner === me && p.alive; })) return false;
@@ -2792,12 +2855,13 @@
     for (const p of who) best = Math.min(best, D[p.r * view.cols + p.c]);
     return best === Infinity ? 99 : best;
   }
-  /* The intention the horrors decide by now: the stored one while it stands; none in the round after one ended; else a
-   * fresh one. Pure: the decision and the commit (js/run.js) compute the same one from the same view and plan. */
+  /* The intention the horrors decide by now: the stored one while it stands (its places refilled, intentRefill); none in
+   * the round after one ended; else a fresh one. Pure: the decision and the commit (js/run.js) compute the same one from
+   * the same view and plan. */
   function intentOf(view, plan) {
     if (!plan || typeof plan !== 'object' || !xon(view, view.side, 'intent')) return null;
     const I = plan.intent;
-    if (I && !I.failed && !I.done) return intentLive(view, I) ? I : null;
+    if (I && !I.failed && !I.done) { const J = intentRefill(view, plan, I); return intentLive(view, J) ? J : null; }
     if (I && (view.turnCount || 0) <= (I.end | 0)) return null;
     return intentFresh(view, plan);
   }
@@ -2808,24 +2872,29 @@
     const I0 = used || plan.intent;
     if (!I0 || typeof I0 !== 'object') return null;
     if (I0.failed || I0.done) return I0;
-    const I = JSON.parse(JSON.stringify(I0));
+    // A piece of it that fell or changed sides (in their move, or in yours before it) gives its place to the next mover
+    // the same rule takes (intentRefill): no ending on their own pieces.
+    const I = JSON.parse(JSON.stringify(intentRefill(view, plan, I0)));
     const t = view.turnCount || 0, me = view.side, get = id => view.pieces.find(p => p.id === id);
     const end = (how, why) => Object.assign(I, how === 'failed' ? { failed: true } : { done: true }, { end: t, why });
-    const need = I.type === 'bait' ? I.pieces.slice(1) : I.pieces;
-    if (need.some(id => { const p = get(id); return !p || !p.alive || p.owner !== me; })) return end('failed', 'lost');
     const tgt = get(I.target.id);
-    if ((I.type === 'press' || I.type === 'probe') && (!tgt || !tgt.alive || tgt.revealed)) return end('done', 'reached');
-    if (I.type === 'hold' && (!tgt || !tgt.alive)) return end('failed', 'lost');
+    if ((I.type === 'press' || I.type === 'probe') && (!tgt || !tgt.alive || tgt.revealed || tgt.owner === me)) return end('done', 'reached');
+    if (I.type === 'hold' && (!tgt || !tgt.alive || tgt.owner !== me)) return end('failed', 'lost');
+    // No mover left to take a place (a hold stands with none).
+    const need = I.type === 'bait' ? I.pieces.slice(1) : I.pieces;
+    if ((I.type !== 'hold' && !need.length) || need.some(id => { const p = get(id); return !p || !p.alive || p.owner !== me; })) return end('failed', 'lost');
     if (I.type === 'bait' && tgt && !tgt.alive) {
       if (I.fell == null) { I.fell = t; if (tgt.r >= 0) I.at = { r: tgt.r, c: tgt.c }; I.best = null; }
       const s = get(I.pieces[1]);
-      if (I.at && s && s.r === I.at.r && s.c === I.at.c) return end('done', 'struck');
-      if (t - I.fell >= XP.intent.wait) return end('failed', 'cold');
+      if (I.at && s && s.r === I.at.r && s.c === I.at.c && I.struck == null) I.struck = t;
+      // Ended `wait` rounds after the fall, struck or cold: the striker's arrival (its own kind) does not end it sooner.
+      if (t - I.fell >= XP.intent.wait) return I.struck != null ? end('done', 'struck') : end('failed', 'cold');
     }
+    // Progress is measured (I.progress, I.still) but ends nothing: a press or probe that makes none keeps its target till
+    // its time (a stall read its pieces, chosen by their kinds).
     const mt = intentMetric(view, I);
     if (I.best == null || mt < I.best - 1e-9) { if (I.best != null) I.progress++; I.best = mt; I.still = 0; }
     else I.still++;
-    if ((I.type === 'press' || I.type === 'probe') && I.still >= XP.intent.stall) return end('failed', 'stalled');
     if (t - I.start >= I.duration) return end(I.type === 'hold' || (I.type === 'bait' && I.fell == null) ? 'done' : 'failed', 'time');
     return I;
   }
@@ -2853,9 +2922,36 @@
     const x = (t.c + 0.5) / cols;
     return { type: intent.type, side: x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'centre' };
   }
+  /* When the clue is said (js/run.js enemyCommit), on a public schedule: at the horrors' first decision at or after
+   * every XP.intent.clueEvery-th turn of theirs (their public turn count, view.moves: turns 0, 3, 6, ...), the intention
+   * then in force is read (intentClue), and said only when it differs, by type or side, from the last clue said
+   * (plan.clued, their own record). The round a clue can come on is the count's alone, and what it says the intention
+   * in force: never the round an intention formed or ended, which their own pieces' fates decided (review, 7 Dec 2026:
+   * "a clue came the round after their piece fell" told where that piece stood). Returns null when this decision is
+   * not the scheduled one, else { clued, clue }: clued, what plan.clued becomes ({ at: the slot read, and the type and
+   * side of the last clue said }); clue, the clue to say, or null. Never under the classic rules (no intent switch). */
+  const CLUE_SIDES = ['left', 'centre', 'right', 'wide'];
+  function clueDue(view, plan, intent) {
+    if (!view || !plan || typeof plan !== 'object' || !xon(view, view.side, 'intent')) return null;
+    const slot = Math.floor(((view.moves && view.moves[view.side]) || 0) / XP.intent.clueEvery);
+    const last = clueKept(plan.clued);
+    if (last && last.at >= slot) return null;
+    const clue = intent ? intentClue(view, intent, null) : null;
+    const said = !!clue && !(last && last.type === clue.type && last.side === clue.side);
+    const was = said ? clue : last && last.type ? last : null;
+    return { clued: Object.assign({ at: slot }, was ? { type: was.type, side: was.side } : {}), clue: said ? clue : null };
+  }
+  /* plan.clued as a save keeps it: { at, type?, side? } (type and side together, or neither), else null. */
+  function clueKept(x) {
+    if (!x || typeof x !== 'object' || !Number.isInteger(x.at) || x.at < 0) return null;
+    const out = { at: x.at };
+    if (INTENT_TYPES.indexOf(x.type) >= 0 && CLUE_SIDES.indexOf(x.side) >= 0) { out.type = x.type; out.side = x.side; }
+    return out;
+  }
   /* A stored intention from a save, kept only as plain fields over pieces of the fight; else null. known(id): the id
    * names a piece of the fight, of either side (js/run.js passes it). A piece of an intention can change sides while
-   * the intention is stored (it is then ended 'lost', or not used, by intentLive and nextIntent), and an ended one is
+   * the intention is stored (its place is then refilled by intentOf and nextIntent, or the intention ended 'lost' where
+   * no mover can take it), and an ended one is
    * still read for "none in the round after one ended" (intentOf), so a save keeps them as they were and the decision
    * after a reload is the same (review, 6 Dec 2026). Without known, only the horrors' own pieces (own(id)). */
   function sanitizeIntent(x, own, known) {
@@ -2864,7 +2960,7 @@
     const pieces = x.pieces.filter(id => typeof id === 'string' && has(id));
     const sq = v => Number.isInteger(v) && v >= 0 && v < 16;
     const t = x.target;
-    if (!pieces.length || pieces.length !== x.pieces.length || pieces.length > 4 || !t || typeof t !== 'object' || typeof t.id !== 'string' || !sq(t.r) || !sq(t.c)) return null;
+    if ((!pieces.length && x.type !== 'hold') || pieces.length !== x.pieces.length || pieces.length > 4 || !t || typeof t !== 'object' || typeof t.id !== 'string' || !sq(t.r) || !sq(t.c)) return null;
     const int = (v, d) => (Number.isInteger(v) ? v : d);
     const out = { type: x.type, pieces, target: { id: t.id, r: t.r, c: t.c }, start: Math.max(0, int(x.start, 0)),
       duration: Math.max(1, Math.min(60, int(x.duration, XP.intent.dur[x.type]))), progress: Math.max(0, int(x.progress, 0)),
@@ -2872,6 +2968,7 @@
     if (x.done === true) out.done = true;
     if (Number.isInteger(x.end)) out.end = x.end;
     if (Number.isInteger(x.fell)) out.fell = x.fell;
+    if (Number.isInteger(x.struck)) out.struck = x.struck;
     if (x.at && typeof x.at === 'object' && sq(x.at.r) && sq(x.at.c)) out.at = { r: x.at.r, c: x.at.c };
     if (typeof x.why === 'string' && x.why.length <= 12) out.why = x.why;
     return out;
@@ -3016,7 +3113,22 @@
   /* Tactical swap (swap): two movers of the side beside each other trade squares as the turn's action (under
    * coordinated turns, as its maneuver). Each swap is scored by scoreMoves as its two halves (each piece a quiet step to
    * the other's square); it is used only when the best beats the best move by XP.swap.margin (and standing still, when
-   * End turn is open). */
+   * End turn is open), and by XP.swap.again more for each swap of the side's in its last XP.swap.window turns (their
+   * own plan's record, plan.swaps: the turn of each, by the public count). The scores take A.targets, which leaves out
+   * the pair the side swapped on its last turn (the view carries memo.swapped: no swapping back).
+   * Why the margin grows (bot measurement, 7 Dec 2026): each half is scored as a step by that piece, so terms that
+   * follow a piece rather than a square (the hunter's step, an intention's pieces) paid a swap of two pieces they could
+   * not tell apart, and the next turn the other one was the hunter and paid the swap back: two martyrs, or a martyr
+   * and a sapper, traded squares 23 times in one fight, 57 to 110 rounds. A swap is no progress; a run of them must
+   * be worth more each time. */
+  function swapsLately(view, plan) {
+    const S = plan && Array.isArray(plan.swaps) ? plan.swaps : null;
+    if (!S || !S.length) return 0;
+    const now = (view.moves && view.moves[view.side]) || 0;
+    let n = 0;
+    for (const k of S) if (Number.isInteger(k) && k < now && k >= now - XP.swap.window) n++;
+    return n;
+  }
   function chooseSwap(view, opts) {
     const me = view.side, A = Engine.ACTIONS.swap;
     if (!A || !xon(view, me, 'swap') || opts.swap === false || !A.canUse(view, me)) return null;
@@ -3031,7 +3143,8 @@
     for (const x of sc) if (x.s > bar) bar = x.s;
     const E = Engine.ACTIONS.endTurn;
     if (E && xon(view, me, 'coord') && E.canUse(view, me)) bar = Math.max(bar, 0);
-    return bs.s > bar + XP.swap.margin ? { id: 'swap', target: bs.t } : null;
+    const margin = XP.swap.margin + XP.swap.again * swapsLately(view, opts.plan || opts.expPlan || null);
+    return bs.s > bar + margin ? { id: 'swap', target: bs.t } : null;
   }
   /* The search's playouts (js/search.js): a Decline or an End turn where a side holding the switch would take it.
    * opts.keep (an object): the scores made, kept as keep.scored for the move chosen after (chooseMove's opts.scored). */
@@ -3237,8 +3350,8 @@
 
   return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
-    XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
+    XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
     intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0,
     // Combat rules: the pursuit, the objectives, the intention's clue
-    OBJ, walkCost, walkInt, firstOnWalk, combatHeld, intentClue, turnTargets, chooseProd };
+    OBJ, walkCost, walkInt, walkWalls, firstOnWalk, combatHeld, intentClue, clueDue, clueKept, intentRefill, intentPool, turnTargets, chooseProd };
 });

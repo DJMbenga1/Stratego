@@ -437,3 +437,51 @@ test('while the horrors play you can look at pieces, and a move queued then is p
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('while the horrors think the board\'s idle loops hold still, and they move again as the board comes back', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = descentFight(5);
+    const { page, errors } = await open(browser, run);
+    await page.locator('[data-act="start"]').waitFor();
+    await page.keyboard.press('F');
+    await ready(page);
+    const idle = () => { const s = document.querySelector('.board .piece.idle > .spr'); return s ? getComputedStyle(s).animationPlayState : null; };
+    assert.equal(await page.evaluate(idle), 'running', 'the pieces idle while the board is yours');
+    // Every change of the page's classes from here: whether the loops are held, how a piece's idle plays then, and
+    // whether the water's second frame (an interval) turned while they were held.
+    await page.evaluate(src => {
+      const idle = new Function('return (' + src + ')()');
+      window.__hold = [];
+      let frame = document.body.classList.contains('frame2');
+      new MutationObserver(() => {
+        const held = document.body.classList.contains('think-hold'), f = document.body.classList.contains('frame2');
+        window.__hold.push({ held, play: idle(), turned: f !== frame });
+        frame = f;
+      }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }, idle.toString());
+    // One quiet step, then End turn (F): the horrors think and play.
+    const stepped = await page.evaluate(() => {
+      for (const c of document.querySelectorAll('.board .cell')) {
+        if (!c.querySelector('.piece.you')) continue;
+        if (!c.querySelector('.piece.selected')) c.click();
+        const to = document.querySelector('.board .cell.can-move');
+        if (to) { to.click(); return true; }
+      }
+      return false;
+    });
+    assert.ok(stepped, 'a soldier could step');
+    await page.keyboard.press('F');
+    await page.waitForFunction(() => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return g.turn === 'player' && g.moves.enemy >= 1; });
+    await ready(page);
+    const log = await page.evaluate(() => window.__hold);
+    const held = log.filter(x => x.held);
+    assert.ok(held.length >= 1, 'the loops were held while they thought');
+    assert.ok(held.every(x => x.play === null || x.play === 'paused'), `a held piece's idle is paused: ${JSON.stringify(held.slice(0, 3))}`);
+    assert.ok(held.every(x => !x.turned), 'the water does not turn its frame while they think');
+    assert.ok(!(await page.evaluate(() => document.body.classList.contains('think-hold'))), 'released when the board comes back');
+    assert.equal(await page.evaluate(idle), 'running', 'and the pieces idle again');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

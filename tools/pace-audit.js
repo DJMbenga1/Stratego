@@ -4,22 +4,26 @@
  * and the next moment you can act, measured in the browser.
  *
  *   node tools/pace-audit.js [--turns 12] [--fights 3] [--throttle 1] [--anim full,quick,off] [--file] [--json out.json] [--debug]
+ *                            [--setup skill] [--root ../other-checkout]
  *
  * It serves the game over http (so the horrors think on their worker; --file also measures file://, where they think
  * in slices on the page), opens Chromium with Playwright, and plays descent fights by clicking the board as a player
  * would: one of your soldiers, then a lit square (an attack about half the time), a second action when the turn allows
  * one, End turn (F) otherwise. The page records its own timing points in window.__pace (js/ui.js paceMark): every event
  * told, every think of the horrors, every scene, every moment the board opens again. This script only reads them.
- * Nothing here changes the game. */
+ * Nothing here changes the game. --setup keeps the setups whose name holds the word (say "skill" for the Floor VI fight
+ * at skill 9, the longest thinks); --root serves another checkout of the game (a baseline worktree, say) so two
+ * versions can be measured on the same seeds, one after the other, with the same horrors' code. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const Run = require('../js/run.js');
 
-const ROOT = path.join(__dirname, '..');
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i < 0 ? dflt : process.argv[i + 1]; };
 const flag = name => process.argv.indexOf('--' + name) >= 0;
+const ROOT = path.resolve(arg('root', path.join(__dirname, '..')));
+const SETUP = arg('setup', '');
+const Run = require(path.join(ROOT, 'js', 'run.js'));
 const TURNS = +arg('turns', 12), FIGHTS = +arg('fights', 3), THROTTLE = +arg('throttle', 1);
 const ANIMS = String(arg('anim', 'full')).split(',');
 const JSON_OUT = arg('json', null);
@@ -159,7 +163,7 @@ function summary(recs) {
     { name: 'Floor I fight, classic rules', opts: { combat: {} } },
   ];
   try {
-    for (const anim of ANIMS) for (const where of flag('file') ? ['http', 'file'] : ['http']) for (const s of setups) {
+    for (const anim of ANIMS) for (const where of flag('file') ? ['http', 'file'] : ['http']) for (const s of setups.filter(x => x.name.toLowerCase().includes(SETUP.toLowerCase()))) {
       const recs = [], errors = [];
       for (let k = 0; k < FIGHTS; k++) {
         const run = fightRun(11 + k, s.opts);
