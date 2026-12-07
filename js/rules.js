@@ -737,17 +737,46 @@
           const pool = dead.filter(q => RISERS.indexOf(q.type) >= 0 && !(q === p && (drownedRises(s, side, q, ctx.cause) || hollowReturns(s, side, q, ctx.cause)))).sort((a, b) => INFO[a.type].rank - INFO[b.type].rank ||
             (a === p ? -1 : b === p ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
           const out = [], taken = [];
+          // The evolutions (js/catalog-relics.js, docs/RELIC_CATALOG.md): the People's Muster stands up the next lowest
+          // fallen 1s and 2s with each conscript (a copy each, where there is room; they are no conscripts themselves, so
+          // they bring no more and owe nothing); the Chosen Muster lends each conscript the abilities the run planned for
+          // it as the fight started (memo.chosenMuster, yours alone; the first rising only) and keeps it a free step.
+          const people = Math.min(Engine.fightBound(s, side), Engine.copies(s.mods[side], 'peoplesMuster'));
+          const chosen = Math.min(Engine.fightBound(s, side), Engine.copies(s.mods[side], 'chosenMuster'));
+          const raised = new Set();
+          const plan = chosen ? Object.assign({}, (s.memo[side] && s.memo[side].chosenMuster) || {}) : null;
+          const bank = [];
           for (const q of pool) {
             if (!owed) break;
+            if (raised.has(q.id)) continue;
             const at = Engine.backSquareNear(s, side, q.r, q.c, taken);
             if (!at) break;
             taken.push(at);
+            raised.add(q.id);
             fx.enter(side, q.id, { revealed: true, at });
             owed--;
             out.push({ ids: [q.id], data: { kind: 'conscript', type: q.type, at, falls } });
+            if (chosen) {
+              const lent = (plan[q.id] || []).slice(0, chosen);
+              for (const quirk of lent) fx.lend(q.id, quirk);
+              delete plan[q.id];
+              bank.push(Object.assign({ src: 'chosenMuster', type: 'step', by: q.id, free: true }, chosen > 1 ? { n: chosen } : {}));
+              out.push({ rule: 'chosenMuster', ids: [q.id], data: { type: q.type, n: lent.length } });
+            }
+            for (let k = 0; k < people; k++) {
+              const x = pool.find(y => !raised.has(y.id));
+              const at2 = x && Engine.backSquareNear(s, side, x.r, x.c, taken);
+              if (!at2) break;
+              taken.push(at2);
+              raised.add(x.id);
+              fx.enter(side, x.id, { revealed: true, at: at2 });
+              out.push({ rule: 'peoplesMuster', ids: [x.id], data: { type: x.type, at: at2 } });
+            }
           }
           if (!out.length) return;
           fx.memo(side, 'conscription', { falls, owed });
+          if (chosen) fx.memo(side, 'chosenMuster', plan);
+          if (bank.length) fx.memo(side, 'bank', ((s.memo[side] && s.memo[side].bank) || []).concat(bank));
           return out;
         },
       },
@@ -1288,10 +1317,21 @@
         else if (!Engine.pieceAt(view, r, c) && barricadeKeeps(view, side, r, c)) out.push({ by: p.id, r, c, raise: true });
       }
     };
+    // The Wandering Bastion (an evolution, js/catalog-relics.js): the Kit has as many uses again a copy, and these come
+    // first and are free (the turn's move is left). memo.bastion counts the free uses taken (public, as the Kit's are).
+    const bastionFree = (s, side) => {
+      const m = s.mods[side], k = Engine.copies(m, 'wanderingBastion');
+      if (!k) return 0;
+      const taken = (s.memo && s.memo[side] && s.memo[side].bastion) || 0;
+      return Math.max(0, Math.min(Engine.MANY, k * Engine.copies(m, 'fortify')) - taken);
+    };
+    Engine.bastionFree = bastionFree;
     defineAction({
-      id: 'fortify', key: 'J', kind: 'turn', uses: m => Engine.copies(m, 'fortify'),
+      id: 'fortify', key: 'J', kind: 'turn', uses: m => Math.min(Engine.MANY, Engine.copies(m, 'fortify') * (1 + Engine.copies(m, 'wanderingBastion'))),
       // The flagged Mason (js/expansions.js): a mason's own barricade work is a maneuver: the turn's move is left.
-      keepsTurn: (s, side, t) => Engine.flagOn(s, side, 'mason') && !!t && !Engine.copies(s.mods[side], 'fortify') && Engine.abilityHeld(s, Engine.byId(s, t.by), 'mason'),
+      // The Wandering Bastion's free uses leave it too.
+      keepsTurn: (s, side, t) => (Engine.flagOn(s, side, 'mason') && !!t && !Engine.copies(s.mods[side], 'fortify') && Engine.abilityHeld(s, Engine.byId(s, t.by), 'mason')) ||
+        (!!t && Engine.copies(s.mods[side], 'fortify') > 0 && bastionFree(s, side) > 0),
       canUse: (view, side) => {
         // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); classic: before any move.
         if (view.turn !== side || view.extra[side] || !turnActionOpen(view, side)) return false;
@@ -1319,7 +1359,9 @@
           fx.memo(side, 'mason', Object.assign({}, mm, { [p.id]: Math.max(0, (mm[p.id] || 0) - 1) }));
         } else fx.spend(side, 'fortify');
         const rule = mason && !Engine.copies(s.mods[side], 'fortify') ? 'mason' : 'fortify';
-        return { rule, ids: [p.id], data: { kind: rule === 'mason' ? 'mason' : 'fortify', raise: !!t.raise, at, by: p.type, barricade: was } };
+        const free = rule === 'fortify' && bastionFree(s, side) > 0;
+        if (free) fx.memo(side, 'bastion', ((s.memo[side] && s.memo[side].bastion) || 0) + 1);
+        return { rule, ids: [p.id], data: Object.assign({ kind: rule === 'mason' ? 'mason' : 'fortify', raise: !!t.raise, at, by: p.type, barricade: was }, free ? { free: true } : {}) };
       },
     });
     Engine.barricadeOk = barricadeKeeps;

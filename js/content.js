@@ -826,6 +826,58 @@
       stack: { kind: 'add', line: n => `The Black Powder x${n}: adjacent assassins gain ${n} combat ranks per effective Dynamite copy on their next attack.` },
       works: 'Dynamite and groups of assassins.', against: 'Lone assassins.',
       links: { with: ['silver_dagger', 'u:assassin'], against: [] } },
+    /* The revised catalog's evolutions, part E1 (docs/RELIC_CATALOG.md, Evolutions): branches of four base relics, offered
+     * as the Dynamite's are (a master's card from Floor III, js/run.js evolutionCard; EVOLUTIONS below), each behind its own
+     * flag, never in a shop, a reward pool, the fence, the Antiquary or an event. A branch's own copies scale it; the base's
+     * copies keep scaling the base (its sanity, radius, risings or uses), so nothing is counted twice. */
+    book_of_pardons: { name: 'The Book of Pardons', lore: 'Sister Hester’s second ledger: the pardoned sign it themselves, and some sign it twice.', icon: 'r_book_of_pardons', rarity: 'rare', price: 0, evolution: 'mercy_ledger', flag: 'bookOfPardons',
+      tags: ['probe', 'attrition'], mods: { bookOfPardons: 1 },
+      text: 'Mercy Ledger evolution. The first time each soldier of yours draws back from an attack in a fight, recover 1 more sanity. A soldier that has drawn back in two different fights learns a compatible ability, and again at every second fight after.',
+      stack: { kind: 'add', line: n => `The Book of Pardons x${n}: ${n} more sanity for each soldier’s first draw-back in a fight, and ${n} abilit${n === 1 ? 'y' : 'ies'} at every second fight it draws back.` },
+      works: 'Soldiers that probe and draw back, fight after fight.', against: 'Armies that never draw back.',
+      links: { with: ['mercy_ledger', 'q:wary'], against: [] } },
+    book_of_cowards: { name: 'The Book of Cowards', lore: 'The same ledger, kept by a less forgiving hand. Every name in it is underlined.', icon: 'r_book_of_cowards', rarity: 'rare', price: 0, evolution: 'mercy_ledger', flag: 'bookOfCowards',
+      tags: ['probe', 'elite'], mods: { bookOfCowards: 1 },
+      text: 'Mercy Ledger evolution. The first time each soldier of yours draws back from an attack in a fight, it fights two ranks higher for the rest of the fight.',
+      stack: { kind: 'add', line: n => `The Book of Cowards x${n}: ${2 * n} ranks higher for the rest of the fight after a soldier’s first draw-back.` },
+      works: 'Probing attacks that draw back, then return.', against: 'Armies that never draw back.',
+      links: { with: ['mercy_ledger', 'q:wary'], against: [] } },
+    listening_wire: { name: 'The Listening Wire', lore: 'The tripwire hums for a long while after it is struck, and the hum carries.', icon: 'r_listening_wire', rarity: 'rare', price: 0, evolution: 'tripwire', flag: 'listeningWire',
+      tags: ['intel', 'trap'], mods: { listeningWire: 1 },
+      text: 'Tripwire evolution. When one of your traps destroys a horror that attacked it, the two hidden horrors that move nearest the square it attacked from are shown.',
+      stack: { kind: 'add', line: n => `The Listening Wire x${n}: ${2 * n} hidden horrors shown by each trap that destroys its attacker.` },
+      works: 'Traps set where the horrors must come.', against: 'Hosts rich in 3s, which clear a trap without setting it off.',
+      links: { with: ['tripwire', 'u:mine'], against: [] } },
+    wiremans_purse: { name: 'The Wireman’s Purse', lore: 'Paid by the yard of wire, and by the man the wire caught.', icon: 'r_wiremans_purse', rarity: 'rare', price: 0, evolution: 'tripwire', flag: 'wiremansPurse',
+      tags: ['trap', 'attrition'], mods: { wiremansPurse: 1 },
+      text: 'Tripwire evolution. When one of your traps destroys a horror that attacked it, take 8 silver.',
+      stack: { kind: 'add', line: n => `The Wireman’s Purse x${n}: ${8 * n} silver for each trap that destroys its attacker.` },
+      works: 'Traps set where the horrors must come.', against: 'Hosts rich in 3s, which clear a trap without setting it off.',
+      links: { with: ['tripwire', 'u:mine'], against: [] } },
+    peoples_muster: { name: 'The People’s Muster', lore: 'The roll is read again, and more names answer than were called.', icon: 'r_peoples_muster', rarity: 'rare', price: 0, evolution: 'conscription', flag: 'peoplesMuster',
+      tags: ['attrition', 'swarm'], mods: { peoplesMuster: 1 },
+      text: 'Conscription evolution. Each time Conscription stands a soldier up, the next lowest of your fallen 1s and 2s stands up with it, face up on your back row, where there is room.',
+      stack: { kind: 'add', line: n => `The People’s Muster x${n}: ${n} more of your fallen 1s and 2s stand up with each soldier Conscription stands up.` },
+      works: 'Runners and martyrs spent early.', against: 'A full back row.',
+      links: { with: ['conscription', 'u:runner', 'u:martyr'], against: [] } },
+    chosen_muster: { name: 'The Chosen Muster', lore: 'Fewer names are read, each in a clear voice, and each answers ready.', icon: 'r_chosen_muster', rarity: 'rare', price: 0, evolution: 'conscription', flag: 'chosenMuster',
+      tags: ['attrition', 'tempo'], mods: { chosenMuster: 1 },
+      text: 'Conscription evolution. Each soldier Conscription stands up holds one more ability it can take, for the rest of the fight, and keeps a free step to an empty square for your turn.',
+      stack: { kind: 'add', line: n => `The Chosen Muster x${n}: ${n} more abilit${n === 1 ? 'y' : 'ies'} and ${n} free step${n === 1 ? '' : 's'} for each soldier Conscription stands up.` },
+      works: 'Runners and martyrs spent early.', against: 'A full back row.',
+      links: { with: ['conscription', 'u:runner', 'u:martyr'], against: [] } },
+    wandering_bastion: { name: 'The Wandering Bastion', lore: 'The Society’s barricades are found each morning a few feet from where they were raised.', icon: 'r_wandering_bastion', rarity: 'rare', price: 0, evolution: 'engineers_kit', flag: 'wanderingBastion',
+      tags: ['engineer', 'tempo'], mods: { wanderingBastion: 1 },
+      text: 'Engineer’s Kit evolution. In each fight the Kit has as many uses again, and these come first and are free: raising or clearing with one leaves your turn’s move.',
+      stack: { kind: 'add', line: n => `The Wandering Bastion x${n}: ${n} free use${n === 1 ? '' : 's'} of the Kit for each of its own, in each fight.` },
+      works: 'A 3 near the lanes you mean to shut, or to open.', against: 'An army with no 3 left.',
+      links: { with: ['engineers_kit', 'u:sapper'], against: [] } },
+    iron_bastion: { name: 'The Iron Bastion', lore: 'Plate riveted to the barricade’s back. The men behind it stand straighter.', icon: 'r_iron_bastion', rarity: 'rare', price: 0, evolution: 'engineers_kit', flag: 'ironBastion',
+      tags: ['engineer', 'fort'], mods: { ironBastion: 1 },
+      text: 'Engineer’s Kit evolution. A soldier of yours attacked while beside a barricade your Kit raised fights two ranks higher.',
+      stack: { kind: 'add', line: n => `The Iron Bastion x${n}: ${2 * n} ranks higher when attacked beside a barricade your Kit raised.` },
+      works: 'Barricades raised beside the soldiers that hold a lane.', against: 'An army with no 3 left.',
+      links: { with: ['engineers_kit', 'u:sapper'], against: [] } },
     officers_wager: { name: 'The Officer’s Wager', icon: 'r_officers_wager', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['elite'], run: { officersWager: 1 }, text: 'Every third victory against a higher printed rank teaches the attacking soldier a compatible ability.',
       stack: { kind: 'add', line: n => `The Officer’s Wager x${n}: teach ${n} compatible abilities for every three victories against higher ranks.` },
@@ -2249,6 +2301,15 @@
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
    * Unpicker and the Mare; tomeWarded is kept for Salt Circle). */
   const RETIRED_RELICS = { revolver: { name: 'Service Revolver', price: 60 }, salt: { name: 'Salt Line', price: 50 } };
+  /* The evolutions (docs/RELIC_CATALOG.md, Evolutions): each base relic and its branches, in the order a card shows them.
+   * The Dynamite's two come first and are offered as they always were; the rest are flagged (js/run.js evolutionCard). */
+  const EVOLUTIONS = {
+    silver_dagger: ['red_fuse', 'black_powder'],
+    mercy_ledger: ['book_of_pardons', 'book_of_cowards'],
+    tripwire: ['listening_wire', 'wiremans_purse'],
+    conscription: ['peoples_muster', 'chosen_muster'],
+    engineers_kit: ['wandering_bastion', 'iron_bastion'],
+  };
   // What a relic's card calls it.
   const RARITY_WORD = { rare: 'Rare relic', uncommon: 'Uncommon relic', legendary: 'Legendary relic', provision: 'Provision' };
   const relicKind = r => RARITY_WORD[r.rarity] || 'Relic';
@@ -4242,6 +4303,13 @@
     cursedExchange: (e, o) => e.side === o ? 'The Cursed Exchange: your fallen soldier rises; the reserve soldier is gone for good.' : 'The Cursed Exchange: their fallen soldier rises.',
     mirrorBattalion: e => `The Mirror Battalion: ${e.data.n === 1 ? 'a copy of your soldier stands' : (e.data.n || 0) + ' copies stand'} with you for this fight.`,
     companyOfOne: e => `The Company of One: ${e.data.n === 1 ? 'your champion holds' : (e.data.n || 0) + ' champions hold'} an ability from every soldier left behind, for this fight.`,
+    bookOfPardons: e => e.data.kind === 'sanity' ? `The Book of Pardons: +${e.data.sanity || 0} sanity for a soldier’s first draw-back.` : 'The Book of Pardons: a soldier’s first draw-back is written down.',
+    bookOfCowards: e => `The Book of Cowards: your soldier fights ${e.data.ranks || 2} ranks higher for the rest of the fight.`,
+    listeningWire: e => `The Listening Wire: ${e.data.n === 1 ? 'a hidden horror is' : (e.data.n || 0) + ' hidden horrors are'} shown near the trap.`,
+    wiremansPurse: e => `The Wireman’s Purse: +${e.data.silver || 0} silver for the trap’s kill.`,
+    peoplesMuster: e => `The People’s Muster: your ${label('player', e.data.type)} stands up with the conscript.`,
+    chosenMuster: e => `The Chosen Muster: your ${label('player', e.data.type)} stands up holding ${e.data.n === 1 ? 'one more ability' : (e.data.n || 0) + ' more abilities'} for this fight, and keeps a free step.`,
+    ironBastion: e => `The Iron Bastion: your soldier fights ${e.data.ranks || 2} ranks higher beside the barricade.`,
     reliquaryFlesh: e => `The Reliquary of Flesh: ${(e.data.keys || []).map(k => RULE_NAMES[k] || k).join(', ')} laid on ${e.ids.length === 1 ? 'one soldier' : e.ids.length + ' soldiers'} for this fight.`,
     doorThatCloses: e => `The Door That Closes: ${e.data.n ? (e.data.n === 1 ? 'your soldier takes' : e.data.n + ' soldiers each take') + ' one more ability for this fight, and' : ''} no reserve or reinforcement enters.`,
   });
@@ -4354,7 +4422,7 @@
   FIRED.fortify = (e, o, g) => {
     const d = e.data || {}, by = short(e.side, d.by || 'sapper'), sq = g && d.at ? Engine.squareName(g, d.at[0], d.at[1]) : 'a square';
     const what = d.raise ? `raises a barricade on ${sq}` : d.barricade ? `clears the barricade on ${sq}` : `clears a way through ${sq}`;
-    return `${g?.mods[e.side]?.unionFortify ? 'Fortify' : 'Engineer’s Kit'}: ${e.side === o ? 'your' : 'their'} ${by} ${what}.`;
+    return `${g?.mods[e.side]?.unionFortify ? 'Fortify' : 'Engineer’s Kit'}: ${e.side === o ? 'your' : 'their'} ${by} ${what}.${d.free ? ' The Wandering Bastion: the move is left.' : ''}`;
   };
   // Salt Circle: e.ids [the attacker, the Volume]; e.data { att, drew }.
   FIRED.saltCircle = (e, o) => {
@@ -4756,7 +4824,7 @@
   }
 
   return {
-    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,

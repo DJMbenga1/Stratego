@@ -2599,6 +2599,18 @@
       const ids = movers.filter(p => roll(p, door)).map(p => p.id);
       sev.fired.push({ rule: 'doorThatCloses', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
     }
+    // The Chosen Muster (an evolution of Conscription): the abilities each 1 and 2 fielded would hold if Conscription stood
+    // it up, a copy each, drawn now as a lesson is (memo.chosenMuster, yours alone; js/rules.js conscription lends them).
+    const chosen = pm.chosenMuster ? Engine.copies(pm, 'chosenMuster') : 0;
+    if (chosen && pm.conscription) {
+      const plan = {};
+      for (const p of g.pieces.filter(q => q.owner === 'player' && INFO[q.type] && INFO[q.type].mover && INFO[q.type].rank <= 2 && !q.temp)) {
+        const qs = [];
+        for (let i = 0; i < chosen; i++) { const q = rollAbility(run, p.type, (p.quirks || []).concat(qs), 1, 2); if (!q) break; qs.push(q); }
+        if (qs.length) plan[p.id] = qs;
+      }
+      if (Object.keys(plan).length) (g.memo.player ||= {}).chosenMuster = plan;
+    }
     const parl = pm.parliamentFools || 0, motion = g.memo.player && g.memo.player.parliament;
     const q = motion && (motion.pick || motion.offers[0]);
     if (parl && q && C.QUIRKS[q]) {
@@ -2943,7 +2955,7 @@
   }
   function catalogAfterFight(run, g, won, summary) {
     const fx = effects(run), m = fx.mods, memo = (g.memo && g.memo.player) || {};
-    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens) return;
+    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens && !m.bookOfPardons) return;
     const unitOf = id => { const p = Engine.byId(g, id); return p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit) : null; };
     const teach = (u, n, why) => {
       for (let i = 0; i < n; i++) {
@@ -2962,6 +2974,14 @@
     if (won && m.childrensCrusade) for (const id of Object.keys(memo.childrensCrusade || {})) {
       const u = unitOf(id);
       if (u) teach(u, Engine.copies(m, 'childrensCrusade'), 'childrensCrusade');
+    }
+    // The Book of Pardons (an evolution of the Mercy Ledger): a soldier that drew back in two fights (each fight's first
+    // draw-back written down, memo.bookOfPardons) learns an ability a copy, and the count begins again.
+    if (m.bookOfPardons) for (const id of Object.keys(memo.bookOfPardons || {})) {
+      const u = unitOf(id);
+      if (!u) continue;
+      u.dev = Object.assign({}, u.dev, { pardons: ((u.dev && u.dev.pardons) || 0) + 1 });
+      if (u.dev.pardons >= 2) { u.dev.pardons = 0; teach(u, Engine.copies(m, 'bookOfPardons'), 'bookOfPardons'); }
     }
     // The Anatomist's Lens: a soldier that destroyed a horror it knew, in three fights (won or lost), learns an ability.
     if (m.anatomistsLens) for (const id of Object.keys(memo.anatomistsLens || {})) {
@@ -4387,15 +4407,28 @@
     }
     return draft;
   }
-  /* A master's evolution card, when one is due (no legendary pity owed): the Dynamite's two branches, from Floor III,
-   * one master in three by the descent's seed, while Dynamite is held with no evolution yet. Drawn by a hash, never the
-   * run's stream. */
+  /* The branches of a base relic a card may offer (Content.EVOLUTIONS): a flagged branch only while its flag is on, a
+   * faction's only to its expedition, and none before its floor. */
+  function evolutionBranches(run, base) {
+    return (C.EVOLUTIONS[base] || []).filter(id => {
+      const R = C.RELICS[id];
+      return !!R && R.evolution === base && (!R.flag || flagOn(run, R.flag)) && (!R.party || R.party === run.startId) && (!R.floorMin || (run.act || 1) >= R.floorMin);
+    });
+  }
+  // The bases held that may still evolve: held, no branch of theirs held yet, and a branch open.
+  const evolvable = run => Object.keys(C.EVOLUTIONS).filter(b => relicCount(run, b) && !run.relics.some(id => C.RELICS[id]?.evolution === b) && evolutionBranches(run, b).length);
+  /* A master's evolution card, when one is due (no legendary pity owed): from Floor III, one master in three by the
+   * descent's seed, while a base relic is held with no evolution yet (Content.EVOLUTIONS: the Dynamite's two branches, and
+   * the flagged branches of the revised catalog). With several bases that may evolve, one is chosen by another hash of the
+   * seed, the floor and the room. Drawn by hashes, never the run's stream, so every other draw is as it was; with only
+   * the Dynamite held (or every flag off) the card is the Dynamite's, exactly as before. Its branches exclude each other:
+   * taking one closes the base (takeOffer). */
   function evolutionCard(run, pity) {
-    if (!pity && run.act >= 3 && relicCount(run, 'silver_dagger') && !run.relics.some(id => C.RELICS[id]?.evolution === 'silver_dagger') &&
-        Engine.hashOf(run.rngState0, 'Dynamite evolution', run.act, run.pos) % 3 === 0) {
-      return { kind: 'relic', lane: 'relic', evolution: true, choices: ['red_fuse', 'black_powder'].map(id => ({ id })) };
-    }
-    return null;
+    if (pity || run.act < 3) return null;
+    const bases = evolvable(run);
+    if (!bases.length || Engine.hashOf(run.rngState0, 'Dynamite evolution', run.act, run.pos) % 3 !== 0) return null;
+    const base = bases.length === 1 ? bases[0] : bases[Engine.hashOf(run.rngState0, 'evolution base', run.act, run.pos) % bases.length];
+    return { kind: 'relic', lane: 'relic', evolution: true, choices: evolutionBranches(run, base).map(id => ({ id })) };
   }
   function victorySpoils(run, kind) {
     if (kind === 'boss') {
@@ -5454,7 +5487,7 @@
     setFlags, flagsOfRun,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

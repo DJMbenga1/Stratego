@@ -182,6 +182,16 @@
     catalog('blackAuction', 'black_auction', 'The Black Auction', 'A relic sold to the fence offers a relic one rarity lower, never to be sold.', 'I3');
     catalog('stolenInheritance', 'stolen_inheritance', 'The Stolen Inheritance', 'The first assassination of a shown horror in each fight lets the assassin learn one of its abilities.', 'I3');
     catalog('priceOfLoyalty', 'price_of_loyalty', 'The Price of Loyalty', 'A horror you bribed that stands as a fight is won may join you for good, for silver.', 'I3');
+    // The evolutions, part E1: branches of the Mercy Ledger, Tripwire, Conscription and the Engineer's Kit, offered only as a
+    // master's evolution card while the base is held (js/run.js evolutionCard, Content.EVOLUTIONS).
+    catalog('bookOfPardons', 'book_of_pardons', 'The Book of Pardons', 'Each soldier’s first draw-back in a fight restores a sanity; two fights of them teach it an ability.', 'E1');
+    catalog('bookOfCowards', 'book_of_cowards', 'The Book of Cowards', 'Each soldier’s first draw-back in a fight makes it fight two ranks higher for the rest of the fight.', 'E1');
+    catalog('listeningWire', 'listening_wire', 'The Listening Wire', 'A trap that destroys its attacker shows the two hidden horrors nearest.', 'E1');
+    catalog('wiremansPurse', 'wiremans_purse', 'The Wireman’s Purse', 'A trap that destroys its attacker pays 8 silver.', 'E1');
+    catalog('peoplesMuster', 'peoples_muster', 'The People’s Muster', 'Each conscript stands up with the next lowest of your fallen 1s and 2s.', 'E1');
+    catalog('chosenMuster', 'chosen_muster', 'The Chosen Muster', 'Each conscript stands up with one more ability for the fight and a free step.', 'E1');
+    catalog('wanderingBastion', 'wandering_bastion', 'The Wandering Bastion', 'The Engineer’s Kit has as many uses again, free, that leave the turn’s move.', 'E1');
+    catalog('ironBastion', 'iron_bastion', 'The Iron Bastion', 'A soldier attacked beside a barricade your Kit raised fights two ranks higher.', 'E1');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -200,6 +210,7 @@
     defineGrant('greatLocomotive', { type: 'act', origin: 'relic', what: 'the lead engine' });
     defineGrant('poachersGlove', { type: 'step', origin: 'relic', what: 'the chosen trap, where traps walk freely', banked: true });
     defineGrant('deadMansWire', { type: 'step', origin: 'relic', what: 'the trap, where traps walk freely', banked: true });
+    defineGrant('chosenMuster', { type: 'step', origin: 'relic', what: 'the soldier Conscription stood up', banked: true });
 
     /* ---------- The clash, from one side ----------
      * A clash your soldier fought with a horror, attacking or attacked: { me, foe, attacking, kind, mine, theirs (the
@@ -1912,7 +1923,80 @@
     });
     Engine.PRIVATE_MEMO.push('saltAltar', 'blackEstuary', 'estuaryOwed', 'drownedRosary', 'rosaryOwed', 'orderNews', 'returned', 'fleshOfMany');
 
-    const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
+    /* ---------- The evolutions, part E1 ----------
+     * Branches of four base relics (Content.EVOLUTIONS), each played only while its base is held (a branch is dealt only
+     * then, and the rules below read the base's own trigger). A branch's copies scale it; the base's copies keep scaling the
+     * base, so nothing counts twice. The Muster branches live in Conscription's own rule (js/rules.js) and the Wandering
+     * Bastion in the Kit's action (fortify), since they change what those do. */
+    // A draw-back of yours from your own attack, the Mercy Ledger's trigger (js/run.js pays the Ledger's sanity).
+    const drewBack = (ctx, side) => { const p = ctx.attacker; return p && p.owner === side && ctx.result === 'withdrew' && isMover(p) && p.alive ? p : null; };
+    // The Book of Pardons: each soldier's first draw-back in a fight restores 1 sanity a copy, and is written down (memo,
+    // yours alone) for the run: a soldier written down in two fights learns an ability (js/run.js catalogAfterFight).
+    defineRule({
+      id: 'bookOfPardons', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = drewBack(ctx, side);
+        if (!p) return;
+        const was = memoOf(s, side).bookOfPardons || {};
+        if (was[p.id]) return;
+        fx.memo(side, 'bookOfPardons', Object.assign({}, was, { [p.id]: 1 }));
+        return { ids: [p.id], data: { kind: 'sanity', sanity: n(s, side, 'bookOfPardons') } };
+      } },
+    });
+    // The Book of Cowards: each soldier's first draw-back in a fight makes it fight two ranks higher a copy for the rest of
+    // the fight (combatMark.cowardsBook, its own).
+    defineRule({
+      id: 'bookOfCowards', seen: 'owner', mark: { key: 'cowardsBook', when: 'any' },
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = drewBack(ctx, side);
+        if (!p || (p.combatMark && p.combatMark.cowardsBook)) return;
+        const ranks = 2 * n(s, side, 'bookOfCowards');
+        fx.combatMark(p.id, { cowardsBook: ranks });
+        return { ids: [p.id], data: { ranks } };
+      } },
+    });
+    // Tripwire's trigger: a trap of yours destroys a horror that attacked it (js/rules.js tripwire), with Tripwire held.
+    function trapKill(s, ctx, side) {
+      const p = ctx.piece, k = ctx.killer;
+      if (!p || p.owner === side || !k || k.owner !== side || k.type !== 'mine' || ctx.attacked || !ctx.from) return null;
+      return copies(s.mods[side], 'tripwire') ? { p, k } : null;
+    }
+    // The Listening Wire: the two hidden horror movers a copy nearest the square the horror attacked from are shown.
+    defineRule({
+      id: 'listeningWire', seen: 'all',
+      on: { killed(s, ctx, side, fx) {
+        const t = trapKill(s, ctx, side);
+        if (!t) return;
+        const ids = nearestHidden(s, side, ctx.from, 2 * n(s, side, 'listeningWire'), fx, fx.pending().concat([t.p.id]));
+        if (ids.length) return { ids: [t.k.id].concat(ids), data: { n: ids.length } };
+      } },
+    });
+    // The Wireman's Purse: 8 silver a copy for each such kill.
+    defineRule({
+      id: 'wiremansPurse', seen: 'owner',
+      on: { killed(s, ctx, side) {
+        const t = trapKill(s, ctx, side);
+        if (t) return { ids: [t.k.id], data: { silver: 8 * n(s, side, 'wiremansPurse') } };
+      } },
+    });
+    // The People's Muster and the Chosen Muster: their entries, written by Conscription (js/rules.js).
+    defineRule({ id: 'peoplesMuster', seen: 'all' });
+    defineRule({ id: 'chosenMuster', seen: 'owner' });
+    // The Iron Bastion: a soldier of yours attacked while beside a barricade your Kit raised (memo.fortify.raised, still
+    // standing; public) fights two ranks higher a copy.
+    defineRule({
+      id: 'ironBastion', seen: 'all',
+      growth(s, p, foe, offense, mods, type, hyp) {
+        if (offense || !rankOfType(type || p.type)) return 0;
+        const [r, c] = (hyp && hyp.defAt) || [p.r, p.c];
+        const m = s.memo && s.memo[p.owner] && s.memo[p.owner].fortify;
+        const near = ((m && m.raised) || []).some(([br, bc]) => Math.abs(br - r) + Math.abs(bc - c) === 1 && Engine.isLake(s, br, bc));
+        return near ? 2 * nOf(mods, 'ironBastion') : 0;
+      },
+    });
+    Engine.PRIVATE_MEMO.push('bookOfPardons', 'chosenMuster');
+
+    const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder', 'cowardsBook'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };
     Engine.crowned = (v, p) => { const m = v && v.memo && v.memo[p.owner] && v.memo[p.owner].falseKing; return !!(m && m.ids && m.ids.indexOf(p.id) >= 0); };
     Engine.CATALOG_RELICS = CATALOG_RELICS;

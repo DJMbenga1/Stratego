@@ -252,6 +252,8 @@
     saltAltar: 0, blackEstuary: 0, drownedRosary: 0, gospelReturned: 0, fleshOfMany: 0, drownedKingdom: 0,
     // Batch I3: the Burglars' faction relics in the fight (the rest are the run's).
     bostonCallingCard: 0, crookedPurse: 0, stolenInheritance: 0,
+    // The evolutions, part E1 (js/catalog-relics.js, docs/RELIC_CATALOG.md, Evolutions).
+    bookOfPardons: 0, bookOfCowards: 0, listeningWire: 0, wiremansPurse: 0, peoplesMuster: 0, chosenMuster: 0, wanderingBastion: 0, ironBastion: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -1013,9 +1015,10 @@
       // Two pieces of a side become one for the fight (the Hymn): b leaves the board as fallen, a becomes `to` with
       // both pieces' abilities. Both should be revealed first (the act shows them).
       fuse: (aId, bId, to) => q('fuse', aId, bId, to),
-      // A piece's abilities for the rest of the fight (the Flesh of Many): `add` joins them, one copy of each in `drop`
-      // leaves. Never its unit's: the roster keeps its own.
-      lend: (id, add, drop) => q('lend', id, add || [], drop || []),
+      // A piece's abilities for the rest of the fight (the Chosen Muster, the Flesh of Many): `add` (an ability or a
+      // list) joins them, one copy of each in `drop` leaves. Never its unit's, so the roster keeps its own and nothing
+      // outlasts the fight; its side's memo.lent (private) keeps what is lent, for the piece's card.
+      lend: (id, add, drop) => q('lend', id, [].concat(add || []), drop || []),
       spend: (side, id) => q('spend', side, id || g.rule.id),
       pool: (r, c, pieceId) => q('pool', r, c, pieceId || null),
       spread: () => q('spread'),
@@ -1121,7 +1124,13 @@
       else if (k === 'gain') { const u = s.uses[a]; if (u) u[b] = (u[b] || 0) + c; }
       else if (k === 'lend') {
         const p = byId(s, a);
-        if (p) { const out = (p.quirks || []).slice(); for (const x of c) { const i = out.indexOf(x); if (i >= 0) out.splice(i, 1); } p.quirks = out.concat(b); }
+        if (p) {
+          const less = list => { const out = (list || []).slice(); for (const x of c) { const i = out.indexOf(x); if (i >= 0) out.splice(i, 1); } return out; };
+          p.quirks = less(p.quirks).concat(b);
+          const L = s.memo[p.owner].lent = Object.assign({}, s.memo[p.owner].lent);
+          const now = less(L[p.id]).concat(b);
+          if (now.length) L[p.id] = now; else delete L[p.id];
+        }
       }
       else if (k === 'convert') convertPiece(s, a, b, ev);
       else if (k === 'slay') {
