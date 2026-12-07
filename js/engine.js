@@ -241,6 +241,8 @@
     locksmithsHand: 0, commonMan: 0, blackCommunion: 0, gnawedWhistle: 0, funeralProcession: 0, otherVoice: 0, generalsLastOrder: 0,
     surveyorsCompass: 0, livingPerimeter: 0, movingFortress: 0, greatLocomotive: 0,
     unfinishedDuel: 0,
+    // Batch H: charges, temporary abilities, the closed door and the silence.
+    bloodTithe: 0, lanternInquiry: 0, parliamentFools: 0, doorThatCloses: 0, contractOfSilence: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -1046,6 +1048,10 @@
       else if (k === 'unzone') { if (s.zones && s.zones[a]) s.zones[a] = s.zones[a].filter(z => z.why !== b); }
       else if (k === 'trade') trade(s, g.side, a, b, c, (d && d.why) || g.rule.id, d);
       else if (k === 'enter') {
+        // The Door That Closes (js/catalog-relics.js): no fresh piece enters for its holder in battle (a reserve, a
+        // reinforcement, a new piece); a fallen piece raised by its id still rises, and opts.past lets a rule's own
+        // piece through (the Mirror Battalion's copy, made as the fight starts).
+        if (typeof b !== 'string' && s.phase === 'battle' && s.mods[a] && s.mods[a].doorThatCloses && !(c && c.past)) continue;
         if (c.reserveSource) {
           const at = backSquareNear(s, a, 0, c.column);
           const id = at && enterPiece(s, a, b, { at, revealed: typeof b === 'string' });
@@ -1638,12 +1644,18 @@
   /* A choice made at placement (an action of kind 'deploy': Scout Report's picks, Turned Eye's switch), checked
    * against what the side's own view offers, as useAction does. Nothing is fired: the choices wait in
    * s.deployChoices (or the side's mods) for the deploy event as the fight starts. Returns true when it was made. */
+  /* Actions a side's relics shut for the fight (the Contract of Silence: every look; the Door That Closes: every call
+   * for a fresh piece): each bar is (v, side, id) -> true to refuse. Read by canAction and deployAction, so a refused
+   * action is never offered, by the interface or by the horrors. */
+  const ACTION_BARS = [];
+  const barAction = fn => { ACTION_BARS.push(fn); };
+  const actionBarred = (v, side, id) => ACTION_BARS.some(f => f(v, side, id));
   function deployAction(s, side, id, target) {
     ensureRuleState(s);
     const A = ACTIONS[id];
     if (!A || A.kind !== 'deploy' || s.phase !== 'deploy') return false;
     const view = viewFor(s, side);
-    if (!A.canUse(view, side)) return false;
+    if (actionBarred(view, side, id) || !A.canUse(view, side)) return false;
     const key = JSON.stringify(target == null ? null : target);
     if (!A.targets(view, side).some(t => JSON.stringify(t == null ? null : t) === key)) return false;
     return A.apply(s, side, target) !== false;
@@ -1659,7 +1671,7 @@
     // Undertow's attack, the Rider's ridden piece: a rule's holdsTurn(s, side)), unless the gates give way.
     if (turnHeld(s, side, A)) return false;
     const view = viewFor(s, side);
-    if (!A.canUse(view, side)) return false;
+    if (actionBarred(view, side, id) || !A.canUse(view, side)) return false;
     const ts = A.targets(view, side);
     // Combat rules (coord): a turn-using action is offered only with a target the turn's baseline still allows.
     if (A.kind === 'turn' && COMBAT_HOOKS.coordAllowsAction && combatOn(s, side, 'coord')) return ts.some(t => COMBAT_HOOKS.coordAllowsAction(s, side, A, t));
@@ -4191,7 +4203,7 @@
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, uncapped, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
-    RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
+    RULES, RULE_ORDER, EVENTS, ACTIONS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     PRIVATE_MEMO, GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,

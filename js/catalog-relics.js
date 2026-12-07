@@ -132,6 +132,15 @@
     catalog('unfinishedMachine', 'unfinished_machine', 'The Unfinished Machine', 'Every third different relic taken copies a relic you hold.', 'G');
     catalog('museumOneObject', 'museum_one_object', 'The Museum of One Object', 'Every three copies of a relic count as four.', 'G');
     catalog('lastPage', 'last_page', 'The Last Page', 'Every other relic counts twice; no soldier joins you again.', 'G');
+    // Batch H: the expedition's charges, temporary abilities, the closed door and the silence.
+    catalog('bloodTithe', 'blood_tithe', 'Blood Tithe', 'Every third of yours to fall in a fight gives back a spent use of an expedition action.', 'H');
+    catalog('lanternInquiry', 'lantern_inquiry', 'The Lantern of Inquiry', 'The first rank 7 horror you identify in each fight gives back a spent use of an expedition action.', 'H');
+    catalog('gibberingIdol', 'gibbering_idol', 'The Gibbering Idol', 'The first rite read in each fight under a quarter of your sanity is paid back.', 'H');
+    catalog('forbiddenMuster', 'forbidden_muster', 'The Forbidden Muster', 'Field two more soldiers; each past your usual line costs 4 sanity as the fight starts.', 'H');
+    catalog('assemblyMisfits', 'assembly_misfits', 'The Assembly of Misfits', 'If no two movers you field share a rank, each takes one more ability for the fight.', 'H');
+    catalog('parliamentFools', 'parliament_fools', 'The Parliament of Fools', 'For every three rank 1 and 2 movers you field, they take a common ability you choose, for the fight.', 'H');
+    catalog('doorThatCloses', 'door_closes', 'The Door That Closes', 'Every mover you field takes one more ability for the fight; no reserve or reinforcement enters.', 'H');
+    catalog('contractOfSilence', 'contract_silence', 'The Contract of Silence', 'The horrors learn nothing from your movement, and you take no look.', 'H');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1248,6 +1257,97 @@
 
     // What a piece's catalog marks add to its rank as the board shows it (attack-only marks too): the marks of the rules
     // above, summed. The board's own badge reads this, never the clash.
+    /* ---------- Batch H: the expedition's charges ----------
+     * A charge is a use of an expedition action (its signature, Raise, Pick and shovel, Steel): spent while the side holds
+     * fewer than the fight gave it. A charge given back restores one spent use, never past what the fight gave; with none
+     * spent it is owed (the rule's memo, yours alone) and restores the next use spent, as that action resolves ('acted').
+     * The side's own signature comes first, Steel (offered in every descent) last. */
+    const CHARGES = ['shaft', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'raise', 'demolish', 'steel'];
+    function giveCharges(s, side, fx, k) {
+      const given = [];
+      for (const id of CHARGES) {
+        const A = Engine.ACTIONS[id];
+        if (!A || !A.uses || given.length >= k) continue;
+        const full = Math.max(0, A.uses(s.mods[side], s, side) || 0);
+        let gap = full - ((s.uses[side] && s.uses[side][id]) || 0);
+        while (gap > 0 && given.length < k) { fx.gain(side, id, 1); given.push(id); gap--; }
+      }
+      return given;
+    }
+    Engine.giveCharges = giveCharges;
+    function payCharges(s, side, fx, k, owedKey, ids) {
+      const given = giveCharges(s, side, fx, k), owed = k - given.length;
+      if (owed) fx.memo(side, owedKey, (memoOf(s, side)[owedKey] || 0) + owed);
+      return { ids, data: { kind: given.length ? 'given' : 'owed', given, owed } };
+    }
+    function owedCharges(s, ctx, side, fx, owedKey) {
+      const owed = memoOf(s, side)[owedKey] || 0;
+      if (!owed || ctx.side !== side || s.phase !== 'battle') return;
+      const given = giveCharges(s, side, fx, owed);
+      if (!given.length) return;
+      fx.memo(side, owedKey, owed - given.length || null);
+      return { ids: [], data: { kind: 'given', given, owed: owed - given.length } };
+    }
+    // Blood Tithe: every third different mover of yours to fall in a fight gives back a charge a copy.
+    defineRule({
+      id: 'bloodTithe', seen: 'owner',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || !isMover(p) || s.phase !== 'battle') return;
+          const was = (memoOf(s, side).bloodTithe || { ids: [] }).ids;
+          if (was.indexOf(p.id) >= 0) return;
+          const ids = was.concat([p.id]);
+          fx.memo(side, 'bloodTithe', { ids });
+          if (ids.length % 3) return;
+          return payCharges(s, side, fx, n(s, side, 'bloodTithe'), 'titheOwed', [p.id]);
+        },
+        acted: (s, ctx, side, fx) => owedCharges(s, ctx, side, fx, 'titheOwed'),
+      },
+    });
+    // The Lantern of Inquiry: the first rank 7 horror (the highest printed rank: never the highest the horrors field,
+    // which would tell you what they hold) you identify in each fight, a copy each, gives back a charge.
+    function lanternLook(s, side, fx) {
+      const k = n(s, side, 'lanternInquiry'), was = (memoOf(s, side).lanternInquiry || { ids: [] }).ids;
+      if (was.length >= k) return;
+      const fresh = s.pieces.filter(q => q.owner !== side && isMover(q) && INFO[q.type].rank === 7 && was.indexOf(q.id) < 0 && identified(s, side, q))
+        .map(q => q.id).slice(0, k - was.length);
+      if (!fresh.length) return;
+      fx.memo(side, 'lanternInquiry', { ids: was.concat(fresh) });
+      return payCharges(s, side, fx, fresh.length, 'lanternOwed', fresh);
+    }
+    defineRule({
+      id: 'lanternInquiry', seen: 'owner',
+      on: {
+        afterMove: (s, ctx, side, fx) => s.phase === 'battle' ? lanternLook(s, side, fx) : undefined,
+        turnEnd: (s, ctx, side, fx) => s.phase === 'battle' ? lanternLook(s, side, fx) : undefined,
+        acted: (s, ctx, side, fx) => s.phase === 'battle' ? lanternLook(s, side, fx) || owedCharges(s, ctx, side, fx, 'lanternOwed') : undefined,
+      },
+    });
+
+    /* ---------- Batch H: the silence and the closed door ----------
+     * The Contract of Silence holds the Asylum's unreadable movement (its mods; js/engine.js viewFor and gateFacts) and
+     * shuts every look you could choose to take: the Prodding Rod, a survey, the Scout Report, the Last Dispatch, the
+     * Jemmy, the Omniscient Eye, the Eyes turned on the horrors and every kept look (js/revisions.js drawable, js/grants.js
+     * reconInGrant). What shows of itself (a fight, a rule) still shows. The Door That Closes shuts every fresh piece
+     * (js/engine.js enter, js/rules.js kennelOut); its abilities are the run's (js/run.js lendAbilities). */
+    const LOOKS = ['prod', 'survey', 'scout', 'dispatch', 'jemmy', 'omniscientEye', 'eyes'];
+    Engine.reconBarred = (v, side) => !!(v.mods && v.mods[side] && v.mods[side].contractOfSilence);
+    Engine.barAction((v, side, id) => LOOKS.indexOf(id) >= 0 && Engine.reconBarred(v, side));
+    Engine.CONTRACT_LOOKS = LOOKS;
+
+    /* ---------- Batch H: the Parliament of Fools ----------
+     * Its motion (key L, as you arrange): one of three common abilities the run offers (memo.parliament.offers, drawn on
+     * the fight's seed, yours alone) cycles; the first stands until you choose. The run lends it as the fight starts
+     * (js/run.js lendAbilities): a copy for every three rank 1 and 2 movers fielded, to each it fits. */
+    Engine.defineAction({
+      id: 'parliamentFools', key: 'L', kind: 'deploy', held: m => !!m.parliamentFools,
+      canUse: (v, side) => v.phase === 'deploy' && !!v.mods[side].parliamentFools && !!(v.memo[side] && v.memo[side].parliament && v.memo[side].parliament.offers.length),
+      targets: (v, side) => v.memo[side].parliament.offers.slice(),
+      apply(s, side, q) { s.memo[side].parliament = Object.assign({}, s.memo[side].parliament, { pick: q }); return true; },
+    });
+    Engine.PRIVATE_MEMO.push('parliament', 'lent', 'bloodTithe', 'titheOwed', 'lanternInquiry', 'lanternOwed');
+
     const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };
     Engine.crowned = (v, p) => { const m = v && v.memo && v.memo[p.owner] && v.memo[p.owner].falseKing; return !!(m && m.ids && m.ids.indexOf(p.id) >= 0); };

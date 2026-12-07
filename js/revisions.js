@@ -98,7 +98,8 @@
       return Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(v, p.r + dr, p.c + dc))
         .filter(q => q && q.alive && q.owner === p.owner && !q.piled && INFO[q.type] && INFO[q.type].mover && Engine.swapStep(v, p, q) && Engine.swapStep(v, q, p));
     };
-    const drawable = (v, side, b, seen) => b.type === 'recon' ? reconTargets(v, b).length > 0 : b.type === 'swap' ? swapTargets(v, b).length > 0 :
+    // A kept look is refused while a relic shuts every look (the Contract of Silence: Engine.reconBarred).
+    const drawable = (v, side, b, seen) => b.type === 'recon' ? !(Engine.reconBarred && Engine.reconBarred(v, side)) && reconTargets(v, b).length > 0 : b.type === 'swap' ? swapTargets(v, b).length > 0 :
       b.free ? stepsOf(v, b, seen).length > 0 : !slotTaken(v, side) && (firstOfTurn(v, side) || !Engine.armRefusal(v, side, bankExtra(b)));
     defineAction({
       id: 'drawBanked', key: 'J', kind: 'free', held: m => !!(m && Object.keys(m).some(k => k.indexOf('xf_') === 0 && m[k])),

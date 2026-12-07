@@ -1992,6 +1992,56 @@
       stack: { kind: 'mult', line: n => `The Last Page x${n}: every other relic counts ${2 ** Math.min(n, 20)} times.` },
       works: 'An army you are content with.', against: 'Recruiting.',
       links: { with: [], against: ['book_of_names', 'devils_commission'] } },
+    // Batch H (docs/RELIC_CATALOG.md): the expedition's charges, temporary abilities, the closed door and the silence.
+    blood_tithe: { name: 'Blood Tithe', lore: 'A collection plate from a garrison chapel, its felt stiff and dark. The regiment always paid.', icon: 'r_blood_tithe', rarity: 'uncommon', price: 85, flag: 'bloodTithe',
+      tags: ['attrition'], mods: { bloodTithe: 1 },
+      text: 'Every third soldier of yours to fall in a fight gives back one spent use of an expedition action (your signature, Raise, Pick and shovel, Steel). With none spent, it waits for the next one spent.',
+      stack: { kind: 'add', line: n => `Blood Tithe x${n}: ${n} spent use${n === 1 ? '' : 's'} back for every third to fall.` },
+      works: 'Fights of attrition.', against: 'Fights without losses.',
+      links: { with: [], against: [] } },
+    lantern_inquiry: { name: 'The Lantern of Inquiry', lore: 'A bullseye lantern from the coroner’s office. Its shutter opens only for the guilty.', icon: 'r_lantern_inquiry', rarity: 'uncommon', price: 85, flag: 'lanternInquiry',
+      tags: ['intel'], mods: { lanternInquiry: 1 },
+      text: 'The first rank 7 horror you identify in each fight gives back one spent use of an expedition action (your signature, Raise, Pick and shovel, Steel). With none spent, it waits for the next one spent.',
+      stack: { kind: 'add', line: n => `The Lantern of Inquiry x${n}: the first ${n} rank 7 horror${n === 1 ? '' : 's'} identified in each fight.` },
+      works: 'Finding the horrors’ 7.', against: 'Hosts without a 7.',
+      links: { with: [], against: [] } },
+    gibbering_idol: { name: 'The Gibbering Idol', lore: 'A soapstone figure with too many mouths. It only speaks when no one else in the room is sane.', icon: 'r_gibbering_idol', rarity: 'uncommon', price: 85, flag: 'gibberingIdol', needs: 'rites',
+      tags: ['tempo'], run: { gibberingIdol: 1 },
+      text: 'The first rite you read in each fight while under a quarter of your sanity is paid back in full.',
+      stack: { kind: 'add', line: n => `The Gibbering Idol x${n}: the first ${n} rite${n === 1 ? '' : 's'} in each fight.`, flags: [] },
+      works: 'Rites read on little sanity.', against: 'A full purse.',
+      links: { with: [], against: [] } },
+    forbidden_muster: { name: 'The Forbidden Muster', lore: 'A muster roll with two names added in a hand nobody recognises. Both answered.', icon: 'r_forbidden_muster', rarity: 'rare', floorMin: 3, price: 120, flag: 'forbiddenMuster',
+      tags: ['swarm'], run: { forbiddenMuster: 1 },
+      text: 'Your expedition fields two more soldiers. Each soldier fielded past your usual line costs 4 sanity as the fight starts.',
+      stack: { kind: 'add', line: n => `The Forbidden Muster x${n}: ${2 * n} more places, 4 sanity each.`, flags: [] },
+      works: 'A large roster.', against: 'A small army.',
+      links: { with: [], against: ['empty_barracks'] } },
+    assembly_misfits: { name: 'The Assembly of Misfits', lore: 'A regimental photograph in which no two men wear the same uniform, or stand at the same height.', icon: 'r_assembly_misfits', rarity: 'rare', floorMin: 3, price: 120, flag: 'assemblyMisfits',
+      tags: ['elite'], run: { assemblyMisfits: 1 },
+      text: 'If no two movers you field share a rank, each starts the fight with one more ability, for that fight only.',
+      stack: { kind: 'add', line: n => `The Assembly of Misfits x${n}: ${n} more abilit${n === 1 ? 'y' : 'ies'} each.`, flags: [] },
+      works: 'One soldier of each rank.', against: 'A swarm.',
+      links: { with: [], against: [] } },
+    parliament_fools: { name: 'The Parliament of Fools', lore: 'A speaker’s gavel worn to a stub. Every motion carried; nobody remembers voting.', icon: 'r_parliament_fools', rarity: 'rare', floorMin: 3, price: 120, flag: 'parliamentFools', needs: 'low',
+      tags: ['swarm'], mods: { parliamentFools: 1 },
+      text: 'As you arrange, choose one of three common abilities (key L). For every three rank 1 and 2 movers you field, each of them it fits takes it, for that fight only.',
+      howto: 'The Parliament of Fools: as you arrange, press L to change the motion. Every three rank 1 and 2 movers you field give each of them it fits one copy, for the fight.',
+      stack: { kind: 'add', line: n => `The Parliament of Fools x${n}: ${n} cop${n === 1 ? 'y' : 'ies'} of the motion for every three.` },
+      works: 'Many 1s and 2s.', against: 'An army of officers.',
+      links: { with: [], against: [] } },
+    door_closes: { name: 'The Door That Closes', lore: 'A barracks door with its handle on the outside only. It has been shut from the other side.', icon: 'r_door_closes', rarity: 'rare', floorMin: 3, price: 120, flag: 'doorThatCloses',
+      tags: ['elite'], mods: { doorThatCloses: 1 },
+      text: 'Every mover you field starts the fight with one more ability, for that fight only. No reserve or reinforcement enters while the fight lasts; the fallen may still rise.',
+      stack: { kind: 'add', line: n => `The Door That Closes x${n}: ${n} more abilit${n === 1 ? 'y' : 'ies'} each.` },
+      works: 'Everything fielded at once.', against: 'Reserves and reinforcements.',
+      links: { with: [], against: [] } },
+    contract_silence: { name: 'The Contract of Silence', lore: 'A contract signed in a hand that leaves no ink. Both parties agreed to say nothing.', icon: 'r_contract_silence', rarity: 'rare', floorMin: 3, price: 120, flag: 'contractOfSilence', needs: 'readable',
+      tags: ['deceive'], mods: { contractOfSilence: 1, unreadable: 1 },
+      text: 'The horrors learn nothing from your soldiers’ movement. You take no look of your own: no Prodding Rod, survey, Scout Report, Last Dispatch, Jemmy, Omniscient Eye, Eyes on the horrors or kept look.',
+      stack: { kind: 'custom', max: 1, line: n => `The Contract of Silence x${n}: one contract binds as much as ${n}.`, flags: ['unreadable'] },
+      works: 'Hiding what you field.', against: 'Looking before you attack.',
+      links: { with: [], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -3949,7 +3999,21 @@
     livingPerimeter: e => `The Living Perimeter: ${e.data.n === 1 ? 'the trap holding the wire keeps' : 'both traps holding the wire keep'} a free step (J).`,
     movingFortress: () => 'The Moving Fortress: a trap beside the square your soldier left may step after it (J).',
     greatLocomotive: (e, o) => e.side === o ? 'The Great Locomotive: the lead engine takes three steam for one more move or attack.' : 'The Great Locomotive: their lead engine takes three steam for one more move or attack.',
+    // Batch H.
+    bloodTithe: e => chargeLine('Blood Tithe', e),
+    lanternInquiry: e => chargeLine('The Lantern of Inquiry', e),
+    gibberingIdol: e => `The Gibbering Idol: the rite is paid back (${e.data.back || 0} sanity).`,
+    forbiddenMuster: e => `The Forbidden Muster: ${e.data.n} soldier${e.data.n === 1 ? '' : 's'} past your line; ${e.data.toll || 0} sanity spent.`,
+    assemblyMisfits: e => `The Assembly of Misfits: ${e.data.n === 1 ? 'your soldier takes' : (e.data.n || 0) + ' soldiers each take'} one more ability for this fight.`,
+    parliamentFools: e => `The Parliament of Fools: ${e.ids.length === 1 ? 'your soldier takes' : e.ids.length + ' soldiers take'} ${(QUIRKS[e.data.q] && QUIRKS[e.data.q].name) || 'the motion'}${e.data.n > 1 ? ' x' + e.data.n : ''} for this fight.`,
+    doorThatCloses: e => `The Door That Closes: ${e.data.n ? (e.data.n === 1 ? 'your soldier takes' : e.data.n + ' soldiers each take') + ' one more ability for this fight, and' : ''} no reserve or reinforcement enters.`,
   });
+  // A charge given back (Blood Tithe, the Lantern of Inquiry): which action's use came back, or that it waits.
+  function chargeLine(name, e) {
+    const d = e.data || {}, given = (d.given || []).map(id => RULE_NAMES[id] || id);
+    if (!given.length) return `${name}: no use is spent yet; the next one spent comes back.`;
+    return `${name}: a use of ${given.join(', ')} comes back${d.owed ? `; ${d.owed} more wait${d.owed === 1 ? 's' : ''} for the next spent` : ''}.`;
+  }
   FIRED.scavenger = e => `Scavenger: +${e.data.amount} silver.`;
   FIRED.retreatHeal = e => `Mercy Ledger: +${e.data.amount} sanity.`;
   FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = FIRED.signaller = FIRED.warden = FIRED.bellSnare = compareText;

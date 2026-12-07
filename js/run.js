@@ -823,6 +823,10 @@
     if (need === 'reserve') return !!(m.emergencyCommission || m.secondLine || m.reserveBattalion || m.finalMuster);
     // rites: a rite to read in battle (the Tide-Book, or one bought in the Reading Room).
     if (need === 'rites') return run.startId === 'order' || (run.ritebook || []).length > 0 || !!m.rite;
+    // readable: movement the horrors can read (never the Asylum, whose doctrine already hides it).
+    if (need === 'readable') return !m.unreadable;
+    // low: a rank 1 or 2 mover in the roster.
+    if (need === 'low') return army.some(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank <= 2);
     return true;
   }
   // Copies of a relic held for the offer fade: those in run.relics, and one for a doctrine that gives it already.
@@ -1567,8 +1571,11 @@
       ? (run.startId === 'watch' && board?.cols === 8 ? 14 : C.STARTS[run.startId]?.cap || C.CAP)
         + pactCount(run, 'longTable') : C.CAP;
     const w = waveOf(run);
-    return base + (w ? w.places : 0);
+    return base + (w ? w.places : 0) + musterPlaces(run);
   };
+  // The Forbidden Muster (batch H): two more places a copy. The horrors' budget and the Empty Barracks read the field
+  // without them (fieldCap less musterPlaces): places the relic adds and you leave empty weaken nothing.
+  const musterPlaces = run => run && run.mode === 'run' ? 2 * (effects(run).run.forbiddenMuster || 0) : 0;
   // The Volume takes one square. Any committed pieces beyond this room reinforce after losses.
   const boardRoom = (act, board = boardOf(act || 1)) => capacity(board, 'player') - 1;
   function deploymentUnits(run, units) {
@@ -1590,7 +1597,7 @@
   }
   function budget(run, k, act, S, n) {
     const p = budgetParts(run, k, act, S);
-    return Math.min(p.scaled, p.over) - C.EMPTY_S * Math.max(0, fieldCap(run) - n);
+    return Math.min(p.scaled, p.over) - C.EMPTY_S * Math.max(0, fieldCap(run) - musterPlaces(run) - n);
   }
   // A kept assassin answers a fielded 7, two answer three or more.
   const keptFor = sevens => sevens >= 3 ? 2 : sevens >= 1 ? 1 : 0;
@@ -2134,6 +2141,8 @@
     f.skill = aiSkill(run, f);
     // Their temperament (docs/AI.md 3.9): drawn once a fight on its own seed, a master's its own.
     const tp = aiTemper(run, f);
+    // The Parliament of Fools (batch H): its three motions, on the fight's seed; the first stands until you choose.
+    if (pm.parliamentFools) (g.memo.player ||= {}).parliament = { offers: parliamentOffers(run, units, f.seed) };
     const setupRng = Engine.makeRng(Engine.hashOf(f.seed, 'setup'));
     // The Volume library (docs/AI.md 3.5): a named layout, its weights by the floor and skill, the horrors' memory of
     // their last fights (run.aiMemo) and your public army; the plan (their roles) is kept on the game (g.aiPlan), never
@@ -2365,6 +2374,7 @@
     }
     // The horrors' earned actions (the flag horrorGrants, js/expansions.js): an elite's or master's strongest horrors.
     if (run.flags && run.flags.horrorGrants && Engine.horrorGrants) Engine.horrorGrants(g, f.kind);
+    lendAbilities(run, g, sev);
     f.startNotes = Engine.startBattle(g, sev);
     if (run.startId === 'asylum') run.extraCaseFiles = 0;
     if (f.ritePaidAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - 1);
@@ -2484,7 +2494,7 @@
     // The Empty Barracks: the places you could have filled (the expedition's field, within the board's room) less the
     // pieces fielded, counted once as the fight starts (memo, public: both sides see the field).
     if (pm.emptyBarracks) {
-      const room = Math.min(fieldCap(run), boardRoom(run.act, encounterBoard(run)));
+      const room = Math.min(fieldCap(run) - musterPlaces(run), boardRoom(run.act, encounterBoard(run)));
       const fielded = g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').length;
       const slots = Math.max(0, room - fielded);
       g.memo.player.emptyBarracks = slots;
@@ -2496,6 +2506,7 @@
       const u = p.owner === 'player' && p.unit ? run.army.find(x => x.uid === p.unit) : null;
       if (u && (u.kills || 0) >= VETERAN_AT[0][0]) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
     }
+    musterToll(run, g, sev);
     const k = effects(run).run.forgottenRegiment || 0;
     if (!k) return;
     const ones = g.pieces.filter(p => p.owner === 'player' && p.alive && INFO[p.type] && INFO[p.type].mover && INFO[p.type].rank === 1).length;
@@ -2504,6 +2515,73 @@
     const before = run.sanity;
     sanity(run, want);
     sev.fired.push({ rule: 'forgottenRegiment', side: 'player', ids: [], data: { sanity: run.sanity - before, ones, paid: true }, seen: 'owner' });
+  }
+  /* The Forbidden Muster: each soldier fielded past the usual line (the field without the Muster's places: those on the
+   * board and those waiting to come out) costs 4 sanity as the fight starts, a voluntary price (the Well counts it). */
+  const MUSTER_TOLL = 4;
+  function musterToll(run, g, sev) {
+    if (!musterPlaces(run)) return;
+    const f = run.fight, pm = g.mods.player || {};
+    const fielded = g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').length + (pm.kennel || []).length;
+    const extra = Math.max(0, fielded - (fieldCap(run) - musterPlaces(run)));
+    if (!extra) return;
+    const before = run.sanity;
+    sanity(run, -MUSTER_TOLL * extra);
+    const toll = before - run.sanity;
+    f.sanityLost = (f.sanityLost || 0) + toll;
+    wellSpend(run, toll);
+    sev.fired.push({ rule: 'forbiddenMuster', side: 'player', ids: [], data: { toll, n: extra, paid: true }, seen: 'owner' });
+  }
+  /* Temporary abilities (batch H), lent to the movers fielded as the fight starts (before Engine.startBattle, so a
+   * counted ability's uses are filled): each piece's quirks list is replaced, never written into (the counts are cached
+   * by the list), and its unit's are never touched, so nothing lent outlasts the fight or counts as learned. What each
+   * piece was lent is kept in memo.lent (yours alone), for its card.
+   * The Assembly of Misfits: no two movers share a printed rank, and each takes an ability a copy (tiers 1 and 2). The
+   * Door That Closes: each mover takes one a copy. The Parliament of Fools: its motion, a copy for every three rank 1 and
+   * 2 movers a copy, to each such mover it fits. */
+  function lendAbilities(run, g, sev) {
+    if (run.mode !== 'run') return;
+    const fx = effects(run), pm = g.mods.player || {};
+    const movers = g.pieces.filter(p => p.owner === 'player' && p.alive && INFO[p.type] && INFO[p.type].mover);
+    if (!movers.length) return;
+    const lent = {};
+    const lend = (p, q) => { p.quirks = (p.quirks || []).concat([q]); (lent[p.id] ||= []).push(q); };
+    const roll = (p, k) => { let got = 0; for (let i = 0; i < k; i++) { const q = rollAbility(run, p.type, p.quirks || [], 1, 2); if (!q) break; lend(p, q); got++; } return got; };
+    const misfits = fx.run.assemblyMisfits || 0, ranks = movers.map(p => INFO[p.type].rank);
+    if (misfits && new Set(ranks).size === ranks.length) {
+      const ids = movers.filter(p => roll(p, misfits)).map(p => p.id);
+      if (ids.length) sev.fired.push({ rule: 'assemblyMisfits', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
+    }
+    const door = pm.doorThatCloses || 0;
+    if (door) {
+      const ids = movers.filter(p => roll(p, door)).map(p => p.id);
+      sev.fired.push({ rule: 'doorThatCloses', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
+    }
+    const parl = pm.parliamentFools || 0, motion = g.memo.player && g.memo.player.parliament;
+    const q = motion && (motion.pick || motion.offers[0]);
+    if (parl && q && C.QUIRKS[q]) {
+      const low = movers.filter(p => INFO[p.type].rank <= 2), times = Math.min(Engine.MANY, parl * Math.floor(low.length / 3));
+      const ids = times ? low.filter(p => C.QUIRKS[q].fits(p.type)).map(p => p.id) : [];
+      for (const id of ids) { const p = Engine.byId(g, id); for (let i = 0; i < times; i++) lend(p, q); }
+      if (ids.length) sev.fired.push({ rule: 'parliamentFools', side: 'player', ids, data: { q, n: times }, seen: 'owner' });
+    }
+    if (Object.keys(lent).length) (g.memo.player ||= {}).lent = lent;
+  }
+  // The Parliament's three motions: common abilities a rank 1 or 2 of the lineup could take, on the fight's seed.
+  function parliamentOffers(run, units, seed) {
+    const types = [...new Set(units.filter(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank <= 2).map(u => u.type))];
+    const pool = C.earnableFor(run.flags, run.start).filter(q => (C.QUIRKS[q].tier || 1) === 1 && types.some(t => C.QUIRKS[q].fits(t))).sort();
+    const rng = Engine.makeRng(Engine.hashOf(seed, 'parliament')), out = [];
+    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    return out;
+  }
+  /* The Gibbering Idol: the first rite a copy read in each fight while under a quarter of your sanity is paid back (its
+   * price is never paid, so the Well never counts it). Returns the sanity paid back. */
+  function idolRefund(run, s0, cost) {
+    const k = run.mode === 'run' ? effects(run).run.gibberingIdol || 0 : 0, f = run.fight;
+    if (!k || !cost || !f || (f.idols || 0) >= k || s0 >= run.maxSanity / 4) return 0;
+    f.idols = (f.idols || 0) + 1;
+    return cost;
   }
   /* The Beggar's Crown: the first rank 1 recruited on each floor learns one more ability a copy. Called for a recruit
    * once its abilities are set (an offer, an event, the Asylum's admission, a mutated recruit), never for the start. */
@@ -3000,15 +3078,17 @@
     const f = run.fight, g = f.game, s0 = run.sanity, cost = riteCost(run, id);
     const ev = id === 'clearedAisle' ? clearAisle(run) : Engine.useAction(g, 'player', 'rite', target);
     if (!ev) return null;
-    sanity(run, -cost);
+    const idol = idolRefund(run, s0, cost), paid = cost - idol;
+    if (idol) (ev.fired ||= []).push({ rule: 'gibberingIdol', side: 'player', ids: [], data: { kind: 'refund', back: idol, paid: true }, seen: 'owner' });
+    sanity(run, -paid);
     if (run.startId === 'order') (f.ritesUsed ||= []).push(id);
     // A prayer kept (the Unfinished Prayer) is read first: the rite stays in the book.
     if (f.prayers > 0) { f.prayers--; run.prayers = Math.max(0, (run.prayers || 0) - 1); }
     else if (run.startId !== 'order') run.ritebook.splice(run.ritebook.indexOf(id), 1);
     f.ritesRead = (f.ritesRead || 0) + 1;
-    f.sanityLost += cost;
-    ev.riteSanity = cost;
-    if (g.phase === 'deploy') { f.ritePaidAtDeploy = cost; wellSpend(run, cost); }
+    f.sanityLost += paid;
+    ev.riteSanity = paid;
+    if (g.phase === 'deploy') { f.ritePaidAtDeploy = paid; wellSpend(run, paid); }
     else actionCosts(run, ev, s0);
     return ev;
   }

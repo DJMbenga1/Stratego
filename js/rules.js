@@ -2752,6 +2752,8 @@
     // public, in order). Each time a piece of the holder's falls, the next comes out, shown, on an empty square of its
     // rows (the back row first); one owed while the rows are full comes out when there is room, at its turn's end.
     const kennelOut = (s, side, fx, owed) => {
+      // The Door That Closes (js/catalog-relics.js): nothing waiting comes out, and nothing is owed.
+      if (s.phase === 'battle' && s.mods[side].doorThatCloses) return [];
       const list = s.mods[side].kennel || [], m = (s.memo[side] && s.memo[side].kennel) || { out: 0, owed: 0 };
       let out = m.out, left = m.owed + owed;
       // Room on the squares a piece stands up on (Engine.entryFree): its rows, or the nearest dry row once the sea has

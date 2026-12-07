@@ -37,7 +37,7 @@ catalog's 54 rare concepts would take the rare pool past 100. So:
 | Relic flags | flags for revisions and abilities only | group `catalog`; `relicOpen` and `relicEffects` read them |
 | Revised reward economy (no relic for an ordinary win, elites a relic, Antiquary shops, the two rarity tables) | **not built**: every win deals a relic card by `C.RELIC_ODDS` | **not built yet**: the next infrastructure batch (section 5) |
 | Evolutions | one architecture: the Dynamite's two branches on a master's screen | unchanged; the catalog's 16 branches wait for their base relics' revisions |
-| Temporary abilities (Company of One, Assembly of Misfits) | none (a held ability is permanent) | not built yet |
+| Temporary abilities (Company of One, Assembly of Misfits) | none (a held ability is permanent) | **built, batch H1** (`lendAbilities`) |
 | Explicit permanent sacrifice (Cursed Exchange, Laughing Saint) | none | not built yet |
 | Several wires (Widow's Web) and the sweep (Guillotine) | one wire, `wireRedraw` under its flag | not built yet |
 
@@ -82,16 +82,16 @@ exists in the repository except the established Funeral Bell, which is kept.
 | The False Retreat | Planned (actions) | |
 | The Martyr's Finger | **Built, batch A** | |
 | The Last Testament | Planned | apart from the Officer's Wager |
-| Blood Tithe | Planned | faction charges are `s.uses`; "spent" is the fight's starting count less what is left |
+| Blood Tithe | **Built, batch H1** | faction charges are `s.uses`; "spent" is the fight's starting count less what is left |
 | The Travelling Snare | **Built, batch C** | Overlap: the Watch's Ratchet refit (a step per kill, one trap); this is every trap's, a relic |
 | The Locksmith's Hand | Planned | |
 | The Anatomist's Lens | Planned | |
-| The Lantern of Inquiry | Planned | |
+| The Lantern of Inquiry | **Built, batch H1** | |
 | The Common Man | Planned (actions) | apart from the People's Army (a shared pool) |
 | The Children's Crusade | **Built, batch B** | apart from the Officer's Wager (every third win over a higher rank) |
 | The Last Among Men | Planned | |
 | The Cracked Mirror | Planned | needs a mutation offer outside the Reading Room |
-| The Gibbering Idol | Planned | |
+| The Gibbering Idol | **Built, batch H1** | |
 | The Madman's Testament | Planned | |
 | The Unfinished Prayer | Planned | apart from the Unburnt Margin |
 | The Black Communion | Planned (actions) | |
@@ -111,8 +111,8 @@ infrastructure section 1 lists as not built (temporary abilities, permanent sacr
 | Pact of Equals | Planned | Overlap: Seasoned (a veteran's tie draws back) |
 | The Empty Uniform | Planned | apart from Hollow Return and Drowned |
 | The Empty Barracks | Planned | apart from Professional Army (draw-backs) |
-| The Contract of Silence | Planned | never offered to the Asylum (its doctrine already reads as unreadable movement) |
-| The Forbidden Muster | Planned | apart from Human Wave (1s and 2s, a Standing Order) |
+| The Contract of Silence | **Built, batch H1** | never offered to the Asylum (its doctrine already reads as unreadable movement) |
+| The Forbidden Muster | **Built, batch H1** | apart from Human Wave (1s and 2s, a Standing Order) |
 | The Mirror Battalion | Planned | Overlap: the Mourner's Duplicate Leaf (a copy of a defeated horror) |
 | The Bloodied Crown | Planned | Overlap: the Gilded Standard (every mover higher, with a drawback); kept apart by its price |
 | The Crown of Delirium, The Last Page, The Company of One, The Black Testament | first batch, not built yet | the Last Page needs every relic's personal form audited; the Company of One needs temporary abilities |
@@ -442,6 +442,49 @@ Decisions:
 - **Cards** these relics make (the Book of Names, the Portrait, the Devil's recruitment) wait with batch G1's: after the
   reward, or as a recruit room or the trader is left.
 
+### Batch H1: the expedition's charges, abilities lent for a fight, the closed door and the silence
+
+These play in the fight. A **charge** is a use of an expedition action the fight gave (its signature, Raise, Pick and
+shovel, Steel: js/catalog-relics.js `CHARGES`, the side's own signature first, Steel last): Blood Tithe and the Lantern of
+Inquiry give back a use spent, never past what the fight gave (`giveCharges`); with none spent the charge is owed (the
+rule's memo, yours alone) and restores the next use spent as that action resolves (`acted`). An ability **lent** for a
+fight (js/run.js `lendAbilities`, before `Engine.startBattle`, so a counted ability's uses are filled) replaces the
+piece's quirks list and never its unit's, so nothing lent outlasts the fight, counts as learned or feeds a development
+relic; the piece's card says what it holds for this fight only (memo.lent, yours alone).
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| Blood Tithe (`blood_tithe`) | uncommon | Every third soldier of yours to fall in a fight gives back one spent use of an expedition action (your signature, Raise, Pick and shovel, Steel). With none spent, it waits for the next one spent. | 2 spent uses back for every third to fall. |
+| The Lantern of Inquiry (`lantern_inquiry`) | uncommon | The first rank 7 horror you identify in each fight gives back one spent use of an expedition action (your signature, Raise, Pick and shovel, Steel). With none spent, it waits for the next one spent. | The first 2 rank 7 horrors identified in each fight. |
+| The Gibbering Idol (`gibbering_idol`) | uncommon | The first rite you read in each fight while under a quarter of your sanity is paid back in full. | The first 2 rites in each fight. |
+| The Forbidden Muster (`forbidden_muster`) | rare | Your expedition fields two more soldiers. Each soldier fielded past your usual line costs 4 sanity as the fight starts. | 4 more places, 4 sanity each. |
+| The Assembly of Misfits (`assembly_misfits`) | rare | If no two movers you field share a rank, each starts the fight with one more ability, for that fight only. | 2 more abilities each. |
+| The Parliament of Fools (`parliament_fools`) | rare | As you arrange, choose one of three common abilities (key L). For every three rank 1 and 2 movers you field, each of them it fits takes it, for that fight only. | 2 copies of the motion for every three. |
+| The Door That Closes (`door_closes`) | rare | Every mover you field starts the fight with one more ability, for that fight only. No reserve or reinforcement enters while the fight lasts; the fallen may still rise. | 2 more abilities each. |
+| The Contract of Silence (`contract_silence`) | rare | The horrors learn nothing from your soldiers’ movement. You take no look of your own: no Prodding Rod, survey, Scout Report, Last Dispatch, Jemmy, Omniscient Eye, Eyes on the horrors or kept look. | One contract binds as much as 2. |
+
+Decisions:
+- **The Lantern's 7** is the highest printed rank, never the highest the horrors field: that would tell you what they
+  hold. A horror shown by a fight, a rule or an act counts, and so does one your notes narrow to a 7.
+- **The Gibbering Idol** reads your sanity before the rite (under a quarter of your most), and its price is never paid,
+  so the Well of Madness counts nothing of it. The Lucid discount applies first; the rest is what is paid back.
+- **The Forbidden Muster** adds two places a copy to the expedition's field (`fieldCap`), within the board's room (the
+  rest wait and come out as ever). Each soldier fielded past the usual line, on the board or waiting, costs 4 sanity as
+  the fight starts, counted by the Well as spending. The horrors' budget and the Empty Barracks read the field without the
+  Muster's places, so places it adds and you leave empty weaken nothing and raise nothing.
+- **The Assembly of Misfits and the Door That Closes** lend an ability of tier 1 or 2 a piece can hold, drawn as a
+  lesson is. The Door shuts every fresh piece for its holder in battle (js/engine.js `enter`, js/rules.js `kennelOut`): a
+  reserve called up, a waiting soldier, a new piece; a fallen piece raised by its id still rises.
+- **The Parliament of Fools** offers three common abilities a rank 1 or 2 of the lineup could take, drawn on the fight's
+  seed (never the run's stream), and its motion cycles with L as you arrange (the first stands until you choose). Each
+  full three rank 1 and 2 movers fielded give each of them it fits one copy: six give two.
+- **The Contract of Silence** holds the Asylum's unreadable movement (the same rule, so it is never offered to the
+  Asylum: `needs: 'readable'`) and shuts every look you could choose to take, through one bar on actions
+  (`Engine.barAction`, read by `canAction` and `deployAction`, so neither you nor the horrors are offered one): the
+  Prodding Rod, a survey, the Scout Report, the Last Dispatch, the Jemmy, the Omniscient Eye, the Eyes turned on the
+  horrors, every kept look and a look in place of an earned action. What shows of itself (a fight, a rule) still shows,
+  and an earned Act may still move or attack.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -470,9 +513,14 @@ the multipliers, only with their flags), the Last Page's ban at every door and a
 brings and what a relic's copy does not, the cards and their passing, the trader's sanity prices and what may not be
 sold, the Relic Eater's night, and that with none of it held a reward, a recruit and a relic taken are as they were.
 
+`test/catalog-relics-h.test.js` checks each batch H1 relic: a charge given back only where spent and owed otherwise, the
+Lantern's first 7 and nothing for a 6, the Idol's refund and the Well, the Muster's places and price, what is lent and
+that the roster never holds it, the Parliament's motion as you arrange, the Door's shut entries and an open raise, the
+Contract's unread moves and shut looks, and that with the flags off nothing is lent, charged or barred.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F and after batch G: its hashes are of the whole game's JSON, which holds the catalog's mod defaults (0), fifty-one more of them
-since batch D. Before regenerating, every one of its 50 seeded
+after batch F, after batch G and after batch H1: its hashes are of the whole game's JSON, which holds the catalog's mod
+defaults (0), fifty-six more of them since batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
 
@@ -483,5 +531,6 @@ In order (the catalog's section 6):
 1. **The reward economy** under its own flag: ordinary wins without a relic card, elites a relic choice, masters by the
    master table, the Antiquary (five or six relics), the two rarity tables with the hard floor limits, and the
    seeded reward simulations of the catalog's section 11.
-2. The rest of the first batch: Blood Tithe, then the in-fight legendaries.
-3. Temporary abilities and permanent sacrifice, then the inheritance and multi-wire effects, then the evolutions.
+2. Batch H2, the in-fight rares and legendaries that raise, copy and sacrifice: the Empty Uniform, the Cursed Exchange,
+   the Laughing Saint, the Mirror Battalion, the Company of One, the Two Deaths and the Reliquary of Flesh.
+3. The faction relics still planned, then the evolutions.

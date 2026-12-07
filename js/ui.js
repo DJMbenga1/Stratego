@@ -5270,7 +5270,8 @@
       // Glass counts), as the engine's action and the fight's setup have it.
       if (Engine.turnsEyes(g.mods.player)) {
         const on = !!g.mods.player.eyesTurned, eyes = (g.eyes || []).length;
-        actions.push(fightAction('eyes', on ? 'Eyes on the horrors' : 'Eyes on you', { icon: 'r_eye', key: 'E', pressed: on, disabled: !eyes, why: eyes ? '' : 'No Eye on this board.' }));
+        const silent = !!g.mods.player.contractOfSilence;
+        actions.push(fightAction('eyes', on ? 'Eyes on the horrors' : 'Eyes on you', { icon: 'r_eye', key: 'E', pressed: on, disabled: !eyes || silent, why: silent ? 'The Contract of Silence: you take no look.' : eyes ? '' : 'No Eye on this board.' }));
       }
       // The Grand Army's order of the day (O, cycles), the Dig's walls (J): choices made at placement.
       if (g.mods.player.orders) {
@@ -5309,6 +5310,12 @@
         const ids = (g.memo && g.memo.player && g.memo.player.poachersGlove && g.memo.player.poachersGlove.ids) || [];
         const on = trap && ids.indexOf(sel.id) >= 0;
         actions.push(fightAction('poachersGlove', on ? 'Let go' : 'Glove', { icon: 'r_poachers_glove', key: 'P', pressed: !!on, disabled: !trap, why: trap ? '' : 'Select one of your traps to choose it.' }));
+      }
+      // The Parliament of Fools (L, js/catalog-relics.js): the motion cycles through its three offers.
+      const motion = g.mods.player.parliamentFools && g.memo && g.memo.player && g.memo.player.parliament;
+      if (motion && motion.offers.length) {
+        const q = motion.pick || motion.offers[0], Q = C.QUIRKS[q];
+        actions.push(fightAction('parliament', Q ? Q.name : 'Motion', { icon: 'r_parliament_fools', key: 'L', why: Q ? `The Parliament of Fools: ${Q.name}. ${Q.text || ''}` : '' }));
       }
       return { hint, extra: maskUi, actions };
     }
@@ -5643,6 +5650,9 @@
     const m = g.mods.player;
     if (m.lanternBack) facts.push(g.memo?.player?.lanternBack ? 'Lantern: next draw-back costs sanity.' : 'Lantern: first draw-back free.');
     if (p.moveOnce && p.type === 'mine' && !Engine.trapsWalk(g.mods.player)) facts.push(`Trap moves remaining: ${p.moveOnce}.`);
+    // Abilities lent for this fight (batch H: the Assembly of Misfits, the Parliament of Fools, the Door That Closes).
+    const lent = g.memo && g.memo.player && g.memo.player.lent && g.memo.player.lent[p.id];
+    if (lent && lent.length) facts.push(`For this fight only: ${lent.map(q => (C.QUIRKS[q] && C.QUIRKS[q].name) || q).join(', ')}.`);
     return facts;
   }
   /* What `obs` knows of piece p by a rule (Engine.learn and trade): each fact with its reason (s.factWhy) and each
@@ -7465,6 +7475,7 @@
       case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
       case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('select'); return render(); }
       case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('select'); return render(); }
+      case 'parliament': { const g = game(), m = g && g.memo && g.memo.player && g.memo.player.parliament; if (m && m.offers.length) { const cur = m.pick || m.offers[0]; Engine.deployAction(g, 'player', 'parliamentFools', m.offers[(m.offers.indexOf(cur) + 1) % m.offers.length]); SND.play('select'); } return render(); }
       case 'poachersGlove': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'poachersGlove', sel.id)) SND.play('select'); return render(); }
       case 'buyoff': {
         const before = snapshot(), ev = Run.useAction(run, 'buyoff', null);

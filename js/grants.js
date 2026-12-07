@@ -226,7 +226,7 @@
      * flag such actions are offered only with no extra move armed, as before. */
     const RECON_TYPES = { act: 1, command: 1, recon: 1 };
     function reconInGrant(v, side, byId) {
-      if (!grantsOn(v, side) || !myTurn(v, side)) return false;
+      if (!grantsOn(v, side) || !myTurn(v, side) || (Engine.reconBarred && Engine.reconBarred(v, side))) return false;
       const ex = v.extra && v.extra[side];
       if (!ex || !ex.armed || !RECON_TYPES[ex.type || (GRANT_SOURCES[ex.src] || {}).type] || ex.attackOnly || ex.oneStep || ex.noAttack) return false;
       return byId == null ? true : Engine.lockAllows(v, side, ex.lock, byId);
