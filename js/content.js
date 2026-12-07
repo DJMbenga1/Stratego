@@ -3380,7 +3380,7 @@
       exploit: (e, o) => (e.side === o ? 'Exploitation: another soldier may step one square (Z declines).' : 'Exploitation: they press on, one square.'),
       manuscript: (e, o) => {
         const k = e.data && e.data.kind;
-        if (k === 'manuscriptPlaced') return 'The Forbidden Manuscript lies in the middle: the first soldier to stand on it reads it.';
+        if (k === 'manuscriptPlaced') return 'The Forbidden Manuscript lies in the middle: the first piece to stand on it reads it.';
         if (k === 'followUp') return e.side === o ? 'The Forbidden Manuscript: another of your soldiers may move at once (Z declines).' : 'The Forbidden Manuscript: another of their soldiers may move at once.';
         return `The Forbidden Manuscript: ${whose(e.side, o)} piece reads it and is shown.`;
       },

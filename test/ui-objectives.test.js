@@ -403,28 +403,32 @@ test('on a phone the board stays put: choosing a piece, the Breaking\'s count an
     // (A long wait for the turn: the machine may be busy with other browsers.)
     const settled = page => page.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 90000 });
     for (const [seed, viewport] of [[22, { width: 390, height: 844 }], [SEED.rout, { width: 390, height: 844 }], [SEED.none, { width: 390, height: 844 }], [22, { width: 360, height: 640 }]]) {
+      // The fight begun, as it stands before its first quiet round; and the same fight once a quiet round has gone by.
       const run = descent(seed);
+      Run.beginFight(run);
+      const later = JSON.parse(JSON.stringify(run));
+      const g0 = later.fight.game;
+      g0.memo.enemy.pressure = Object.assign({}, g0.memo.enemy.pressure, { quiet: 2, stage: 0 });
       const { page, errors } = await open(browser, run, { viewport, mobile: true });
-      await page.locator('[data-act="start"]').waitFor();
-      await page.keyboard.press('F');
       await settled(page);
+      assert.equal(await page.locator('.press-chip').count(), 0);
       const t0 = await top(page);
-      const g = (await saved(page)).game;
+      const g = run.fight.game;
       const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0 && Engine.INFO[p.type].mover).sort((a, b) => a.r - b.r);
       for (const p of mine.slice(0, 3)) {
         await cell(page, p.r, p.c).dispatchEvent('click');
         assert.equal(await top(page), t0, `seed ${seed} ${viewport.width}: choosing your ${p.type} moves nothing`);
       }
-      // The Pressure's plaque comes (a quiet round has gone by): the board stays where it was.
-      await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('facedown.run')); r.fight.game.memo.enemy.pressure = Object.assign({}, r.fight.game.memo.enemy.pressure, { quiet: 2, stage: 0 }); localStorage.setItem('facedown.run', JSON.stringify(r)); });
-      await page.reload();
-      await page.locator('[data-act="continue"]').click();
-      await settled(page);
-      assert.equal(await page.locator('.press-chip').count(), 1, 'the Pressure\'s plaque shows');
-      assert.equal(await top(page), t0, `seed ${seed} ${viewport.width}: the Pressure's plaque moves nothing`);
-      tops.push(t0);
       assert.deepEqual(errors, []);
       await page.close();
+      // The Pressure's plaque has come: the board stands where it stood.
+      const second = await open(browser, later, { viewport, mobile: true });
+      await settled(second.page);
+      assert.equal(await second.page.locator('.press-chip').count(), 1, 'the Pressure\'s plaque shows');
+      assert.equal(await top(second.page), t0, `seed ${seed} ${viewport.width}: the Pressure's plaque moves nothing`);
+      tops.push(t0);
+      assert.deepEqual(second.errors, []);
+      await second.page.close();
     }
     assert.equal(new Set(tops).size, 1, 'and the board stands at the same height in every fight: ' + tops.join(','));
   } finally { await browser.close(); }
