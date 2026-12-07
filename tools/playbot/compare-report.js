@@ -393,7 +393,8 @@ function identity(recs) {
     sigOpenShare: r2(mean(held.map(PR_METRICS.sigOpen))), sigOpen: r2(mean(held.map(r => r.sig.open))), sigUsed: r2(mean(held.map(r => r.sig.used))),
     sigOpenTurns: r2(mean(held.map(PR_METRICS.sigOpenTurns).filter(x => x != null))), sigTurnsN: held.filter(r => r.sig.turns != null).length,
     doctrine: r2(mean(recs.map(PR_METRICS.doctrine))), doctrinePer10: r2(mean(recs.map(PR_METRICS.doctrinePer10))),
-    parts: Object.fromEntries(Object.entries(comp).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, r2(v / n)])),
+    parts: Object.fromEntries(Object.entries(comp).filter(([k]) => k !== 'masksWorn').sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, r2(v / n)])),
+    masksWorn: r2((comp.masksWorn || 0) / n),
     actions: (() => { const a = {}; for (const r of recs) for (const [k, v] of Object.entries(r.actions || {})) a[k] = (a[k] || 0) + v; return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, r2(v / n)])); })(),
   };
 }
@@ -467,7 +468,11 @@ function perRuleSection(rows, key, title, base) {
   // Interactions. Two rules together against the sum of each alone (coord+exploit: (AB - base) - (A - base) - (B - base));
   // the game's own rules with and without a rule (its marginal effect among the rest, (default - default-X), against its
   // effect alone, (X - base)). Paired over the jobs that played every arm named.
+  // With a placebo arm the effects alone are measured from it (each rule alone carries the horrors' combat-rules play,
+  // so a sum of two effects from the base would count that play twice).
   P.interactions = {};
+  const ref = arms.indexOf('placebo') >= 0 && base !== 'placebo' ? 'placebo' : base;
+  P.interactionRef = ref;
   const IM = ['win', 'rounds', 'plies', 'attacksP', 'lostP', 'lostE', 'revealsE', 'deduced', 'spent'];
   for (const a of others.filter(x => /\+/.test(x))) {
     const parts = a.replace(/^only:/, '').split('+');
@@ -477,9 +482,9 @@ function perRuleSection(rows, key, title, base) {
     for (const m of IM) {
       const f = PR_METRICS[m];
       I[m] = {
-        together: pairedStat(groups, g => (g[base] && g[a] ? f(g[a]) - f(g[base]) : null)),
-        sumAlone: pairedStat(groups, g => (g[base] && alone.every(x => g[x]) ? alone.reduce((s0, x) => s0 + f(g[x]) - f(g[base]), 0) : null)),
-        interaction: pairedStat(groups, g => (g[base] && g[a] && alone.every(x => g[x]) ? f(g[a]) - f(g[base]) - alone.reduce((s0, x) => s0 + f(g[x]) - f(g[base]), 0) : null)),
+        together: pairedStat(groups, g => (g[ref] && g[a] ? f(g[a]) - f(g[ref]) : null)),
+        sumAlone: pairedStat(groups, g => (g[ref] && alone.every(x => g[x]) ? alone.reduce((s0, x) => s0 + f(g[x]) - f(g[ref]), 0) : null)),
+        interaction: pairedStat(groups, g => (g[ref] && g[a] && alone.every(x => g[x]) ? f(g[a]) - f(g[ref]) - alone.reduce((s0, x) => s0 + f(g[x]) - f(g[ref]), 0) : null)),
       };
     }
   }
@@ -493,13 +498,13 @@ function perRuleSection(rows, key, title, base) {
       const f = PR_METRICS[m];
       I[m] = {
         marginal: pairedStat(groups, g => (g[def] && g[a] ? f(g[def]) - f(g[a]) : null)),
-        alone: x0 ? pairedStat(groups, g => (g[base] && g[x0] ? f(g[x0]) - f(g[base]) : null)) : null,
-        interaction: x0 ? pairedStat(groups, g => (g[def] && g[a] && g[base] && g[x0] ? f(g[def]) - f(g[a]) - (f(g[x0]) - f(g[base])) : null)) : null,
+        alone: x0 ? pairedStat(groups, g => (g[ref] && g[x0] ? f(g[x0]) - f(g[ref]) : null)) : null,
+        interaction: x0 ? pairedStat(groups, g => (g[def] && g[a] && g[ref] && g[x0] ? f(g[def]) - f(g[a]) - (f(g[x0]) - f(g[ref])) : null)) : null,
       };
     }
   }
   if (Object.keys(P.interactions).length) {
-    tables.push(`\n#### Interactions (paired; 95% interval)\n\nFor A+B: together = (A+B less ${base}); sum alone = (A less ${base}) + (B less ${base}); interaction = together less the sum. For default-X: marginal = (the game's own less default-X), the rule's effect among the rest; alone = (X less ${base}); interaction = marginal less alone.\n\n| arm | measure | together or marginal | sum alone or alone | interaction |\n|---|---|---|---|---|`);
+    tables.push(`\n#### Interactions (paired; 95% interval)\n\nFor A+B: together = (A+B less ${ref}); sum alone = (A less ${ref}) + (B less ${ref}); interaction = together less the sum. For default-X: marginal = (the game's own less default-X), the rule's effect among the rest; alone = (X less ${ref}); interaction = marginal less alone.\n\n| arm | measure | together or marginal | sum alone or alone | interaction |\n|---|---|---|---|---|`);
     for (const [a, I] of Object.entries(P.interactions)) for (const m of IM) {
       const x = I[m];
       tables.push(`| ${a} | ${LABEL[m] || m} | ${cell(x.together || x.marginal)} | ${cell(x.sumAlone || x.alone)} | ${cell(x.interaction)} |`);
