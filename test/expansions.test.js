@@ -547,3 +547,65 @@ test('Kennel: Pack Leader draws the dogs near it toward it', () => {
   assert.equal(Math.abs(q.r - 4) + Math.abs(q.c - 2), 1, 'the near dog stepped toward the leader');
   assert.deepEqual([s.pieces[2].r, s.pieces[2].c], [2, 5], 'a far one did not');
 });
+
+/* ---------- The Asylum ---------- */
+test('Asylum: under committalRecords each Restraint keeps its own record, and each commits when its loss comes', () => {
+  const s = hand([['major', 5, 0], ['runner', 5, 5]], [['major', 2, 2], ['runner', 2, 3], ['seer', 0, 0]], { restraint: 1, committal: 1, xf_committalRecords: 1 });
+  s.openingArmy = { player: 2, enemy: 4 };
+  Engine.fillUses(s);
+  s.uses.player.restraint = 2;
+  Engine.useAction(s, 'player', 'restraint', 'e0');
+  Engine.useAction(s, 'player', 'restraint', 'e1');
+  assert.deepEqual(Object.keys(s.memo.player.committals).sort(), ['e0', 'e1'], 'the second never overwrote the first');
+  // The horrors lose a piece: both commit.
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => {
+    const v = Engine.byId(s, 'e2'); v.alive = false;
+    Engine.fire(s, 'armyReduced', { side: 'enemy' });
+  });
+  assert.equal(Engine.byId(s, 'e0').owner, 'player');
+  assert.equal(Engine.byId(s, 'e1').owner, 'player');
+});
+
+test('Asylum: Observation, Attendant’s Grip, Treatment Response', () => {
+  const s = hand([['major', 4, 2, Q('observation')]], [['major', 3, 2, { revealed: false, seen: null }]]);
+  assert.equal(Engine.fightOpts(s, 'p0', 'e0').attGrowth, 0);
+  s.facts.player.e0 = ['mine'];
+  assert.equal(Engine.fightOpts(s, 'p0', 'e0').attGrowth, 1, 'any pencil mark');
+  const g = hand([['major', 4, 2, Q('attendantsGrip')]], [['runner', 3, 2]], { holdDown: true });
+  assert.ok(Engine.heldDown(g, g.pieces[1]), 'one attendant holds it down alone');
+  const t = hand([['major', 4, 2, Q('treatmentResponse')], ['runner', 3, 1]], [['runner', 3, 2]], { holdDown: true });
+  go(t, 'p0', 3, 2);
+  assert.equal(armed(t) && armed(t).src, 'treatmentResponse');
+});
+
+test('Asylum: Clinical Insight: a reconnaissance that identifies a new horror keeps a free step; one known at the start never does', () => {
+  const s = hand([['seer', 4, 2]], [['runner', 3, 2, { revealed: false, seen: null }], ['major', 0, 3]], { xf_clinicalInsight: 1, probe: 1 });
+  Engine.fillUses(s);
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.fire(s, 'fightStart', {}));
+  assert.ok((s.memo.player.insight || []).indexOf('e1') >= 0, 'the shown major is known from the start');
+  // Narrow the runner to one kind, as a probe would, then the action is taken.
+  s.facts.player.e0 = Engine.TYPES.filter(t => t !== 'runner');
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.fire(s, 'acted', { side: 'player', action: 'probe' }));
+  const b = bank(s).filter(x => x.src === 'clinicalInsight');
+  assert.equal(b.length, 1);
+  // Hidden again and found again: no second step.
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.fire(s, 'acted', { side: 'player', action: 'probe' }));
+  assert.equal(bank(s).filter(x => x.src === 'clinicalInsight').length, 1);
+});
+
+test('Asylum: Admission may keep an ability under its flag, for 4 sanity more', () => {
+  const run = Run.newRun({ seed: 9, start: 'asylum' });
+  Run.setFlags(run, ['admissionAbility']);
+  run.screen = 'reward';
+  run.result = { admissions: [{ id: 'e3', type: 'major' }] };
+  const q = Run.admissionAbility(run, run.result.admissions[0]);
+  assert.ok(q && Content.QUIRKS[q].fits('major'));
+  const before = run.sanity, n = run.army.length;
+  assert.ok(Run.admit(run, 'e3', true));
+  assert.equal(run.army.length, n + 1);
+  const u = run.army[run.army.length - 1];
+  assert.ok(u.quirks.indexOf(q) >= 0 && u.quirks.indexOf('relapsing') >= 0);
+  assert.equal(before - run.sanity, Run.admissionPrice('major') + Content.ADMIT_ABILITY);
+  const plain = Run.newRun({ seed: 9, start: 'asylum' });
+  assert.equal(Run.admissionAbility(plain, { id: 'e3', type: 'major' }), null, 'no flag, no ability');
+});

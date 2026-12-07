@@ -634,6 +634,25 @@
     packLeader: { name: 'Pack Leader', tier: 3, only: 'kennel', tags: ['swarm', 'tempo'], flag: 'packLeader',
       text: 'Once a fight, after it moves, each dog within two squares of it steps one square toward it.',
       fits: t => I_(t).mover && I_(t).rank >= 3, stack: { kind: 'add', line: n => `Pack Leader x${n}: ${timesCap(n)} a fight, the dogs near it close on it after it moves.` } },
+    // The Asylum's clinical abilities (js/expansions.js): only: 'asylum', each offered under its flag.
+    observation: { name: 'Observation', tier: 1, only: 'asylum', tags: ['intel', 'probe'], flag: 'observation',
+      text: 'Attacks one rank higher against a horror you have learned anything of (seen in the fight, or a pencil mark).',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Observation x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher against a horror you have learned anything of.` } },
+    clinicalDetachment: { name: 'Clinical Detachment', tier: 1, only: 'asylum', tags: ['intel', 'attrition'], flag: 'clinicalDetachment',
+      text: 'While it stands, the first horror sighted in a fight that would cost sanity costs none.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Clinical Detachment x${n}: while it stands, the first ${countWord(n)} sighting${n === 1 ? '' : 's'} a fight that would cost sanity cost none.` } },
+    attendantsGrip: { name: 'Attendant’s Grip', tier: 2, only: 'asylum', tags: ['fort', 'swarm'], flag: 'attendantsGrip',
+      text: 'It counts twice toward holding a horror down.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Attendant’s Grip x${n}: it counts ${countWord(n + 1)} times toward holding a horror down.` } },
+    treatmentResponse: { name: 'Treatment Response', tier: 2, only: 'asylum', tags: ['tempo'], flag: 'treatmentResponse',
+      text: 'Once a turn, after it destroys a held horror, it may move at once, without attacking.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Treatment Response x${n}: up to ${countWord(n)} move${n === 1 ? '' : 's'} a turn, one after each held horror it destroys.` } },
+    specimenNotes: { name: 'Specimen Notes', tier: 1, only: 'asylum', tags: ['attrition'], flag: 'specimenNotes',
+      text: 'When a fight is won, recover 1 sanity for each of your mutated soldiers still standing.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Specimen Notes x${n}: a won fight returns ${n} sanity for each mutated soldier standing.` } },
+    compulsion: { name: 'Compulsion', tier: 1, only: 'asylum', tags: ['intel', 'probe'], flag: 'compulsion',
+      text: 'Once a fight, when your side Restrains or Seizes a horror, it keeps a Recon for later.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Compulsion x${n}: ${timesCap(n)} a fight, a Restraint or Seize keeps it a Recon.` } },
     // The Burglars' abilities (js/expansions.js): only: 'burglars', each offered under its flag.
     catFooted: { name: 'Cat-footed', tier: 1, only: 'burglars', tags: ['deceive'], flag: 'catFooted',
       text: 'Once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden.',
@@ -1502,6 +1521,7 @@
 
   const ADMIT = [8, 8, 8, 8, 12, 12, 12];
   const TRANSFER = 8, EVENSONG = 1, IMMERSE = 6;
+  const ADMIT_ABILITY = 4;   // Admission keeps an ability (a flag): this much sanity more
   const SANITY = { committal: 4, treatment: 2, seize: 4, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2,
     toll: { warlord: 3, captain: 3, colonel: 2, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1, martyr: 1, mine: 0, banner: 0 },
     tollHalf: 0.5, rout: { quarter: 1, half: 2 }, rollCall: { clean: 6, few: 3 }, stare: 1, listener: 1, wake: [2, 2, 3, 3, 4, 4],
@@ -3055,12 +3075,15 @@
     consecrated: y => `Consecrated: ${y} consecrated soldiers stand revealed.`,
     returned: y => `The Returned: ${y} risen soldier keeps an attack for later.`,
     packLeader: y => `Pack Leader: ${y} dogs close on their leader.`,
+    insight: y => `Clinical Insight: ${y} nearest soldier keeps a free step.`,
+    compulsion: y => `Compulsion: ${y} soldier keeps a Recon.`,
+    treatmentResponse: y => `Treatment Response: ${y} soldier may move on.`,
   };
   const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
-  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel']) FIRED[id] = xFired;
+  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum']) FIRED[id] = xFired;
   FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
-    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', seasoned: 'Seasoned' });
+    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', seasoned: 'Seasoned' });
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'Pinning Fire: a horror is held between two of your pieces.' : 'Pinning Fire: one of your pieces is held between two of theirs.';
   FIRED.breakthrough = (e, o) => e.side === o ? 'Breakthrough: your piece may step one square, or stay.' : 'Breakthrough: their piece may step one square.';
@@ -3694,7 +3717,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

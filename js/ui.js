@@ -5239,11 +5239,12 @@
     const offers = run.result?.admissions || [];
     if (!offers.length) return '';
     return `<h2 class="section">Admission</h2><div class="cards">${offers.map(p => {
-      const price = Run.admissionPrice(p.type);
+      const price = Run.admissionPrice(p.type), keep = Run.admissionAbility(run, p);
       return `<article class="box card paper offer reading-card">
         <div class="card-head rb-ash"><span>Admission</span></div><span class="art">${unitSpr('enemy', p.type)}<span class="admission-strap"></span></span>
         <h3>${esc(nm('enemy', p.type))}</h3><p>${esc(C.QUIRKS.relapsing.text)}</p>
         <button type="button" class="btn eld" data-act="admit" data-id="${p.id}" ${run.sanity > price ? '' : 'disabled'}>Admit · ${price} sanity</button>
+        ${keep ? `<button type="button" class="btn eld" data-act="admit-keep" data-id="${p.id}" ${run.sanity > price + C.ADMIT_ABILITY ? '' : 'disabled'}>Admit with ${esc(C.QUIRKS[keep].name)} · ${price + C.ADMIT_ABILITY} sanity</button>` : ''}
       </article>`;
     }).join('')}</div>`;
   }
@@ -6532,8 +6533,8 @@
         modal = { kind: 'rite-target', id }; return render();
       }
       case 'rite-read': return modal && castRite(Run.riteTargets(run, modal.id)[Number(id)]);
-      case 'admit': {
-        const name = Run.admit(run, id), card = el && el.closest('.card');
+      case 'admit': case 'admit-keep': {
+        const name = Run.admit(run, id, act === 'admit-keep'), card = el && el.closest('.card');
         return renderPicked(name && card);
       }
       case 'night-change': modal = { kind: 'night-change', change: id }; return render();

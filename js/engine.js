@@ -741,7 +741,7 @@
   // Rules that mark a piece for one fight (flag: { name, of(s, p) -> bool }, from public facts: The First Stitch's
   // unstruck officers); steadyOf gathers them on the piece's half and decide's stages read o.attFlags / o.defFlags.
   const FLAG_RULES = [];
-  const EVENTS = ['armyReduced', 'reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd'];
+  const EVENTS = ['armyReduced', 'reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd', 'acted'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
     if (RULES[rule.id]) throw new Error('Rule defined twice: ' + rule.id);
@@ -1096,6 +1096,8 @@
     s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
     if (s.strength) { s.strength[from] -= STRENGTH[p.type] || 0; s.strength[side] += STRENGTH[p.type] || 0; }
     forget(s, [p.id]);
+    // The abilities it held as it turned (Admission may keep one under its flag: js/run.js admissionAbility).
+    if (p.quirks && p.quirks.length) p.formerQuirks = p.quirks.slice();
     p.owner = side; p.committed = true; p.heldLoss = 0; p.unit = null; p.quirks = []; p.mask = null; p.withdraws = 0; p.withdrawFrom = [];
     p.revealed = true; p.seen = p.seen || 'rule';
     if (s.lastMoved && s.lastMoved[from] === p.id) s.lastMoved[from] = null;
@@ -1473,6 +1475,8 @@
       g.entries = outs.map(e => entryOf(g.rule, side, e));
       applyGroup(s, g, 0);
       if (ev.fired.some(e => e.data.refused)) return null;
+      // An action taken (the action economy's second pass: the Asylum's Clinical Insight and Compulsion read it).
+      if (s.phase === 'battle') fire(s, 'acted', { side, action: id, target, entries: outs }, 0);
       if (!endChecks(s, ev, side)) resolveArmyLoss(s, ev);
       // Stay (Breakthrough) clears the step and, when no chain follows, passes the turn.
       // Combat rules (the queue, coord): an extra move refused (Stay, Broken Spring, Decline) hands on to the next queued
@@ -1934,7 +1938,8 @@
     const o = p.owner === 'player' ? 'enemy' : 'player', om = s.mods && s.mods[o];
     if (!om || !om.holdDown) return false;
     let n = 0;
-    for (const [dr, dc] of DIRS) { const q = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc); if (q && q.owner === o && q.alive) n++; }
+    // The Asylum's Attendant's Grip (a flagged ability, js/expansions.js): its holder counts once more for each copy.
+    for (const [dr, dc] of DIRS) { const q = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc); if (q && q.owner === o && q.alive) n += 1 + (q.quirks && q.quirks.length && hasQuirk(q, 'attendantsGrip') ? quirkN(s, q, 'attendantsGrip') : 0); }
     return n >= 2;
   }
 
@@ -2781,6 +2786,9 @@
         if (counts.runt && friend && foe > (INFO[type]?.rank || 0)) n += counts.runt;
       }
       if (offense && counts.scentOfBlood && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += counts.scentOfBlood;
+      // The Asylum's Observation (js/expansions.js): against a horror its side has learned anything of (seen in the
+      // fight, or a pencil mark of any kind).
+      if (offense && counts.observation && def && ((def.revealed && def.seen !== 'start') || (s.facts?.[p.owner]?.[def.id] || []).length)) n += counts.observation;
       // The Burglars' Inside Man (js/expansions.js): against a horror its side has identified.
       if (offense && counts.insideMan && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += counts.insideMan;
       // The Dig's abilities (js/expansions.js): Subterranean Hunter out of a tunnel or burrow; Shoring beside ground the

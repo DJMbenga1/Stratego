@@ -2656,7 +2656,10 @@
       targets: (view, side) => view.pieces.filter(q => q.owner === opponent(side) && q.alive && q.revealed && q.type && INFO[q.type].mover).map(q => q.id).sort(),
       apply(s, side, id, fx) {
         fx.hold(id, RESTRAINT_LOSSES);
-        if (s.mods[side].committal) fx.memo(side, 'committal', { id, loss: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES });
+        // A record of the committal for each horror strapped down (the committalRecords flag): a second Restraint never
+        // overwrites the first. Without it, the one slot.
+        if (s.mods[side].committal && Engine.flagOn(s, side, 'committalRecords')) fx.memo(side, 'committals', Object.assign({}, (s.memo[side] && s.memo[side].committals) || {}, { [id]: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES }));
+        else if (s.mods[side].committal) fx.memo(side, 'committal', { id, loss: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES });
         fx.spend(side, 'restraint');
         return { ids: [id], data: { kind: 'restraint', losses: RESTRAINT_LOSSES } };
       },
@@ -2896,13 +2899,29 @@
       },
     });
 
-    // Committal (the Asylum): a piece strapped down by the Restraint for its full three turns turns to the holder's
-    // side for the rest of the fight, face up (the run pays its sanity). The Restraint notes it in the memo.
+    // Committal (the Asylum): a piece the Restraint strapped down that is still held when its side loses the next piece
+    // (RESTRAINT_LOSSES: the loss-based trigger, not a count of turns) turns to the holder's side for the rest of the
+    // fight, face up (the run pays its sanity). The Restraint notes it in the memo: one slot, or under the
+    // committalRecords flag one record for each horror strapped down (memo.committals, id: the loss it waits for).
     defineRule({
       id: 'committal', seen: 'all',
       on: {
         armyReduced(s, ctx, side, fx) {
-          const o = opponent(side), m = s.memo[side] && s.memo[side].committal;
+          const o = opponent(side), recs = s.memo[side] && s.memo[side].committals;
+          if (recs && Object.keys(recs).length && s.phase === 'battle') {
+            const left = Object.assign({}, recs), out = [];
+            for (const id of Object.keys(recs).sort()) {
+              const q = Engine.byId(s, id);
+              if (!q || !q.alive || q.owner !== o) { delete left[id]; continue; }
+              if (Engine.armyLoss(s, o) < recs[id]) continue;
+              fx.convert(q.id, side);
+              delete left[id];
+              out.push({ ids: [q.id], data: { kind: 'committal', type: q.type } });
+            }
+            fx.memo(side, 'committals', left);
+            return out;
+          }
+          const m = s.memo[side] && s.memo[side].committal;
           if (!m || s.phase !== 'battle') return;
           const q = Engine.byId(s, m.id);
           if (!q || !q.alive || q.owner !== o) { fx.memo(side, 'committal', null); return; }

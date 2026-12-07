@@ -2298,6 +2298,12 @@
       const dread = base > 0 ? (hasReserve(run, 'dread') ? 1 : 0) + (run.fight && run.fight.kind === 'boss' ? bargainCount(run, 'dreadToll') : 0) : 0;
       let cost = fx.run.noRevealSanity ? 0 : Math.max(0, base + dread - (base ? fx.run.revealDiscount || 0 : 0));
       if (fx.run.sightHalf) cost = Math.floor(cost / 2);   // the Asylum: they have seen worse
+      // The Asylum's Clinical Detachment (a flagged ability, js/expansions.js): the first sightings of a fight that cost
+      // anything are free, one for each copy among your soldiers standing.
+      if (cost) {
+        const calm = g.pieces.filter(q => q.owner === 'player' && q.alive && q.quirks && q.quirks.includes('clinicalDetachment')).reduce((n, q) => n + Engine.quirkN(g, q, 'clinicalDetachment'), 0);
+        if (calm > (run.fight.detached || 0)) { run.fight.detached = (run.fight.detached || 0) + 1; res.detached = (res.detached || 0) + 1; cost = 0; }
+      }
       if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
     }
   }
@@ -2660,7 +2666,10 @@
   }
   function actionCosts(run, ev, s0) {
     planShuffled(run.fight && run.fight.game, ev);
-    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) };
+    // Seize's price is a loss of sanity like Steel's (the expedition corrections' flag: the grief masters feel it, and the
+    // report shows it); without the flag it is paid as before, unreported.
+    const g = run.fight && run.fight.game, seize = g && Engine.flagOn(g, 'player', 'expeditionFixes') ? ev.seizeSanity || 0 : 0;
+    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + seize };
     applyRevealCosts(run, ev.reveals, res);
     ev.sanityLoss = res.sanityLoss;
     treat(run, ev);
@@ -3137,7 +3146,7 @@
       }
       if (f.kind === 'boss' && run.haunts) run.haunts--;
       if (run.startId === 'asylum') summary.admissions = g.pieces.filter(p =>
-        p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => ({ id: p.id, type: p.type }));
+        p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => Object.assign({ id: p.id, type: p.type }, p.formerQuirks && p.formerQuirks.length ? { quirks: p.formerQuirks.slice() } : {}));
       const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
       const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
       // The flagged revisions (js/revisions.js): the Hunt pays for a decisive win, the Expedition forgives one grave.
@@ -3156,6 +3165,14 @@
       const last = f.kind === 'boss' && run.act >= C.ACTS.length;
       // Buried finds dug out this fight (the Dig): an uncommon relic each, kept now that the fight is won.
       if (f.dug) { summary.dug = []; for (let i = 0; i < f.dug; i++) { const id = giveRandomRelic(run, 'uncommon'); summary.dug.push(relicName(id)); } }
+      // The Asylum's Specimen Notes (js/expansions.js): a won fight returns 1 sanity for each copy, for each of your
+      // mutated soldiers still standing.
+      {
+        const mine = g.pieces.filter(p => p.owner === 'player' && p.unit);
+        const notes = mine.reduce((n, p) => n + Engine.quirkN(g, p, 'specimenNotes'), 0);
+        const mutated = notes ? mine.filter(p => p.alive && (p.quirks || []).some(q => C.MUTATIONS[q])).length : 0;
+        if (notes && mutated) { sanity(run, notes * mutated); summary.specimens = notes * mutated; }
+      }
       // The Dig's Excavator (js/expansions.js): each find dug up returns a sanity for each copy among the fielded.
       if (f.dug) {
         const ex = g.pieces.filter(p => p.owner === 'player' && p.unit).reduce((n, p) => n + Engine.quirkN(g, p, 'excavator'), 0);
@@ -4245,14 +4262,29 @@
   function admissionPrice(type) {
     return C.ADMIT[INFO[type].rank - 1];
   }
-  function admit(run, id) {
+  /* Admission keeps an ability (the admissionAbility flag, the third addendum): for C.ADMIT_ABILITY sanity more, the
+   * admitted horror keeps one ability: one it held as it was committed (shown: it stood face up), or else one your
+   * study of its kind finds (drawn, the same every time for that horror). */
+  function admissionAbility(run, entry) {
+    if (!entry || !(run.flags && run.flags.admissionAbility)) return null;
+    const pool = C.earnableFor(run.flags, run.start).filter(q => C.QUIRKS[q] && !C.QUIRKS[q].curse && C.QUIRKS[q].fits(entry.type));
+    const held = (entry.quirks || []).filter(q => pool.indexOf(q) >= 0);
+    if (held.length) return held[0];
+    if (!pool.length) return null;
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'admit', run.act, run.pos, entry.id));
+    return pool[Math.floor(rng() * pool.length)];
+  }
+  function admit(run, id, keep) {
     if (run.screen !== 'reward' || run.startId !== 'asylum') return null;
     const list = run.result?.admissions || [], i = list.findIndex(p => p.id === id);
-    if (i < 0 || run.sanity <= admissionPrice(list[i].type)) return null;
+    const q = keep ? admissionAbility(run, list[i]) : null;
+    const price = i < 0 ? 0 : admissionPrice(list[i].type) + (q ? C.ADMIT_ABILITY : 0);
+    if (i < 0 || (keep && !q) || run.sanity <= price) return null;
     const [{ type }] = list.splice(i, 1), unit = addUnit(run, type);
-    sanity(run, -admissionPrice(type));
+    sanity(run, -price);
     unit.admitted = type;
     unit.quirks.push('relapsing');
+    if (q) unit.quirks.push(q);
     return roleName(unit);
   }
 
@@ -4355,7 +4387,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
-    bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseChoices, raiseCost, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
+    bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseChoices, raiseCost, admissionAbility, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,

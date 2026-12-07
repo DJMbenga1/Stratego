@@ -571,7 +571,7 @@
     /* ---------- The expeditions' corrections (docs/ACTION_ECONOMY.md section 6) ----------
      * expeditionFixes: the Works' trailing engines count as moved for steam (js/engine.js dragTrain). */
     defineFlag('expeditionFixes', { group: 'faction', name: 'Expedition corrections',
-      text: 'Corrections the audit found: an engine dragged in a train has moved (it builds no steam that turn and its steam is spent).' });
+      text: 'Corrections the audit found: an engine dragged in a train has moved (it builds no steam that turn and its steam is spent), and Seize’s price is a loss of sanity the report and the grieving masters count.' });
 
     /* The bank and the hooks js/rules.js and js/run.js read. */
     Object.assign(Engine, {

@@ -553,6 +553,82 @@
       },
     });
 
+    /* ---------- The Asylum: understand and manipulate (the third addendum, section 6) ---------- */
+    party('committalRecords', 'asylum', { name: 'Committal: a record for each', text: 'Each horror the Restraint straps down keeps its own record: a second Restraint never overwrites the first, and each commits when its loss comes.' });
+    party('clinicalInsight', 'asylum', { name: 'Clinical Insight', text: 'Once a turn, when your reconnaissance identifies a horror you had never identified, the soldier nearest it keeps a free step for later. Horrors known as the fight starts never count.' },
+      { type: 'step', what: 'the soldier nearest the horror identified', origin: 'doctrine', banked: true });
+    party('admissionAbility', 'asylum', { name: 'Admission: what it knew', text: 'Admitting a horror, you may pay 4 sanity more for it to keep one ability: one it held, or one your study of its kind finds.' });
+    party('observation', 'asylum', { group: 'ability', name: 'Observation', text: 'A clinical ability: attacks one rank higher against a horror you have learned anything of (seen in the fight, or a pencil mark).' });
+    party('clinicalDetachment', 'asylum', { group: 'ability', name: 'Clinical Detachment', text: 'A clinical ability: while it stands, the first horror sighted in a fight that would cost sanity costs none.' });
+    party('attendantsGrip', 'asylum', { group: 'ability', name: 'Attendant’s Grip', text: 'A clinical ability: it counts twice toward holding a horror down.' });
+    party('treatmentResponse', 'asylum', { group: 'ability', name: 'Treatment Response', text: 'A clinical ability: once a turn, after it destroys a held horror, it may move at once, without attacking.' },
+      { type: 'move', what: 'the soldier that treated the horror' });
+    party('specimenNotes', 'asylum', { group: 'ability', name: 'Specimen Notes', text: 'A clinical ability: when a fight is won, recover 1 sanity for each of your mutated soldiers still standing.' });
+    party('compulsion', 'asylum', { group: 'ability', name: 'Compulsion', text: 'A clinical ability: once a fight, when your side Restrains or Seizes a horror, it keeps a Recon for later.' },
+      { type: 'recon', what: 'the soldier with Compulsion', banked: true });
+    const RECON_ACTS = ['probe', 'drawBanked', 'jemmy', 'survey', 'scout', 'dispatch', 'eyes'];
+    // Every horror its side has identified (Clinical Insight's ledger: one counted once, however often it hides again).
+    const identifiedIds = (s, side) => s.pieces.filter(q => q.owner === opponent(side) && q.alive && INFO[q.type] && INFO[q.type].mover && R.identified(s, side, q)).map(q => q.id);
+    const noteSeen = (s, side, fx) => {
+      const seen = (s.memo[side] && s.memo[side].insight) || [];
+      const now = identifiedIds(s, side).filter(id => seen.indexOf(id) < 0);
+      if (now.length) fx.memo(side, 'insight', seen.concat(now));
+      return now;
+    };
+    defineRule({
+      id: 'xAsylum', always: true,
+      on: {
+        fightStart(s, ctx, side, fx) { if (Engine.flagOn(s, side, 'clinicalInsight')) noteSeen(s, side, fx); },
+        afterMove(s, ctx, side, fx) {
+          if (Engine.flagOn(s, side, 'clinicalInsight')) noteSeen(s, side, fx);
+          // Treatment Response: the horror it destroyed was held.
+          const p = ctx.mover, t = s.memo[side] && s.memo[side].treatResp;
+          if (ctx.side !== side || !p || !p.alive || !t || t.id !== p.id || t.turn !== s.turnCount) return;
+          fx.memo(side, 'treatResp', null);
+          const n = N(s, p, 'treatmentResponse');
+          if (!n || count(s, side, pid('treatmentResponse', p)).turn >= n || blocked(s, side, 'treatmentResponse', ctx)) return;
+          fx.arm(side, { lock: { only: p.id }, noAttack: true, src: 'treatmentResponse', type: 'move', standDown: true, optional: true });
+          counted(s, side, pid('treatmentResponse', p), fx);
+          return { ids: [p.id], data: { kind: 'treatmentResponse' } };
+        },
+        attackResolved(s, ctx, side, fx) {
+          const a = ctx.attacker, d = ctx.defender;
+          if (!a || a.owner !== side || ctx.result !== 'attacker' || !d || !N(s, a, 'treatmentResponse')) return;
+          if (Engine.heldNow(s, d) || Engine.heldDown(s, d)) fx.memo(side, 'treatResp', { id: a.id, turn: s.turnCount });
+        },
+        turnEnd(s, ctx, side, fx) { if (Engine.flagOn(s, side, 'clinicalInsight')) noteSeen(s, side, fx); },
+        acted(s, ctx, side, fx) {
+          if (ctx.side !== side) return;
+          const out = [];
+          // Clinical Insight: a reconnaissance that identified a horror never identified before.
+          if (Engine.flagOn(s, side, 'clinicalInsight')) {
+            const fresh = noteSeen(s, side, fx);
+            if (fresh.length && RECON_ACTS.indexOf(ctx.action) >= 0 && count(s, side, 'clinicalInsight').turn < 1) {
+              const h = Engine.byId(s, fresh[0]), q = h && nearestMover(s, side, h, null);
+              if (q) {
+                bankIt(s, side, fx, { src: 'clinicalInsight', type: 'step', by: q.id, free: true });
+                counted(s, side, 'clinicalInsight', fx);
+                out.push({ ids: [q.id], data: { kind: 'insight' }, seen: 'owner' });
+              }
+            }
+          }
+          // Compulsion: the side manipulated a horror.
+          if (ctx.action === 'restraint' || ctx.action === 'seize') {
+            let list = bankOf(s, side);
+            for (const p of mine(s, side)) {
+              const n = N(s, p, 'compulsion');
+              if (!n || count(s, side, pid('compulsion', p)).fight >= n) continue;
+              list = list.concat([{ src: 'compulsion', type: 'recon', by: p.id }]);
+              counted(s, side, pid('compulsion', p), fx);
+              out.push({ ids: [p.id], data: { kind: 'compulsion' }, seen: 'owner' });
+            }
+            if (out.some(e => e.data.kind === 'compulsion')) fx.memo(side, 'bank', list);
+          }
+          return out;
+        },
+      },
+    });
+
     Object.assign(Engine, { EXPANSIONS });
     return Engine;
   };
