@@ -95,5 +95,9 @@ test('a fallen master gives back C.SANITY.bossWin (5 since the bot stage), never
   const sum = Run.endFight(run);
   assert.ok(sum.won);
   assert.equal(sum.master, 5);
-  assert.equal(sum.sanity, 5 + C.SANITY.rollCall.clean); assert.equal(run.sanity, 20 + 5 + C.SANITY.rollCall.clean);
+  // Under Sanity for small armies (sanityFoundation, a base rule like every flag; docs/SANITY.md section 23) every won
+  // fight returns its own sanity (C.SANITY.victory, 2) besides the roll call; the master's 5 is unchanged.
+  const victory = C.SANITY.victory || 0;
+  assert.equal(victory, 2, 'the base rules: a won fight returns 2');
+  assert.equal(sum.sanity, 5 + C.SANITY.rollCall.clean + victory); assert.equal(run.sanity, 20 + 5 + C.SANITY.rollCall.clean + victory);
 });

@@ -21,10 +21,14 @@ function hand(player, enemy, mods, extra) {
   Engine.startBattle(s, {});
   return s;
 }
-/* A descent's fight, locked and begun, with a hand-set board in its place (field: the rout's count). */
+/* The shipped rout, roll call and ceiling: every flag is a base rule, and Sanity for small armies (sanityFoundation,
+ * docs/SANITY.md section 23) redraws the rout's lines, the roll call and the victory's sanity for every descent. The
+ * tests of the shipped numbers name that one flag off; test/occult-sanity.test.js tests the base game's (every flag). */
+const SHIPPED = ['-sanityFoundation'];
+/* A descent's fight, locked and begun, with a hand-set board in its place (field: the rout's count; flags: the run's). */
 function runOn(player, enemy, opts) {
   opts = opts || {};
-  const run = Run.newRun({ seed: opts.seed || 11, start: opts.start || 'grandarmy' });
+  const run = Run.newRun({ seed: opts.seed || 11, start: opts.start || 'grandarmy', flags: opts.flags });
   run.newFloor = false;
   // The Leaf: seeing a horror costs nothing here, so each check reads the toll (or the stare) alone.
   if (!opts.seeCosts) run.relics.push('torn_page');
@@ -85,7 +89,7 @@ test('a fall costs its toll on your own move and theirs; a trade pays your own; 
 
 test('a cleared trap costs nothing but counts toward the rout; the rout’s surcharge past a quarter and half', () => {
   const run = runOn([['mine', 4, 3], ['runner', 4, 5], ['runner', 4, 6], ['runner', 5, 1], ['banner', 7, 0]],
-    [['sapper', 3, 3], ['captain', 3, 5], ['captain', 3, 6], ['captain', 4, 1], ['banner', 0, 0]], { field: 4 });
+    [['sapper', 3, 3], ['captain', 3, 5], ['captain', 3, 6], ['captain', 4, 1], ['banner', 0, 0]], { field: 4, flags: SHIPPED });
   // field 4: q = 1, h = 2.
   run.fight.game.turn = 'enemy';
   let ev = Run.playerMove(run, { pieceId: 'e0', r: 4, c: 3 });
@@ -146,7 +150,7 @@ test('the Asylum: patients fall free, staff cost double', () => {
 
 test('the Order: nothing at the fall; the tide’s due at the end, Offerings paying the dearest toll, never a surcharge', () => {
   const run = runOn([['captain', 4, 3], ['martyr', 4, 5], ['major', 4, 6], ['runner', 6, 1], ['banner', 7, 0]],
-    [['warlord', 3, 3], ['warlord', 3, 5], ['warlord', 3, 6], ['banner', 0, 0], ['major', 0, 7]], { start: 'order', field: 4 });
+    [['warlord', 3, 3], ['warlord', 3, 5], ['warlord', 3, 6], ['banner', 0, 0], ['major', 0, 7]], { start: 'order', field: 4, flags: SHIPPED });
   pm(run, 'p0', 3, 3);          // the 6 falls: toll 3
   assert.equal(run.sanity, 30, 'nothing as it falls');
   run.fight.game.turn = 'player';
@@ -165,7 +169,7 @@ test('the Order: nothing at the fall; the tide’s due at the end, Offerings pay
 
 test('a Drowned piece that rises in the same move still counts toward the rout', () => {
   const run = runOn([['major', 5, 0], ['runner', 6, 3], ['banner', 7, 7]],
-    [['warlord', 4, 0], ['banner', 0, 7]], { start: 'order', field: 4, mods: { drowned: true } });
+    [['warlord', 4, 0], ['banner', 0, 7]], { start: 'order', field: 4, mods: { drowned: true }, flags: SHIPPED });
   const g = run.fight.game, p = Engine.byId(g, 'p0');
   p.quirks.push('drowned');
   run.fight.falls = 1;
@@ -200,21 +204,21 @@ function endWith(run, falls, won) {
   return Run.endFight(run);
 }
 test('the roll call: +6 with none fallen, +3 with a quarter or fewer, nothing past it; Laudanum only with it', () => {
-  let run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
+  let run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]], { flags: SHIPPED });
   let s = endWith(run, 0);
   assert.equal(s.rollCall, 6); assert.equal(run.sanity, 36);
-  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
+  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]], { flags: SHIPPED });
   s = endWith(run, 4);
   assert.equal(s.rollCall, 3); assert.equal(run.sanity, 33);
-  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
+  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]], { flags: SHIPPED });
   s = endWith(run, 5);
   assert.ok(!s.rollCall); assert.equal(run.sanity, 30);
   // Laudanum x2 pays 6 more on a roll call, nothing without one.
-  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
+  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]], { flags: SHIPPED });
   run.relics.push('laudanum', 'laudanum');
   s = endWith(run, 1);
   assert.equal(s.rollCall, 9); assert.equal(run.sanity, 39);
-  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
+  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]], { flags: SHIPPED });
   run.relics.push('laudanum');
   s = endWith(run, 8);
   assert.equal(run.sanity, 30, 'no roll call, no Laudanum');
@@ -222,14 +226,14 @@ test('the roll call: +6 with none fallen, +3 with a quarter or fewer, nothing pa
 });
 
 test('a routed fight costs the floor its steady ceiling: +6 after a steady floor, +4 after a rout', () => {
-  let run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
+  let run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]], { flags: SHIPPED });
   endWith(run, 8);
   assert.equal(run.floorRouted, true);
   run.screen = 'reward'; run.pending = { boss: true, options: [] }; const max = run.maxSanity;
   Run.chooseReward(run, null);
   assert.equal(run.maxSanity, max + C.SANITY.maxPerFloor);
   assert.equal(run.floorRouted, false);
-  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
+  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]], { flags: SHIPPED });
   endWith(run, 2);
   run.screen = 'reward'; run.pending = { boss: true, options: [] }; const max2 = run.maxSanity;
   Run.chooseReward(run, null);
