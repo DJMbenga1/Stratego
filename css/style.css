@@ -1954,9 +1954,10 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 /* ---------- The objectives (js/combat.js; js/ui.js breachMarks, breakChip, fieldChips) ----------
  * The Breach: a thin pixel rule along each back row's outer edge (js/skin.js: brass on theirs, yours to reach; iron
  * studded with blood on yours, to guard), a blood swallowtail on a horror standing on your back row and a brass pennant
- * on a soldier of yours standing on theirs, in the square's top right corner. The Breaking: each side's movers and
- * its line in a sunk slot beside the pressure pips, a side one fall from its line in amber. Before the fight, the
- * fight's condition and objective on small plaques beside the turn, explained when pointed at. No words on the board. */
+ * on a soldier of yours standing on theirs, in the square's top right corner (top left on a small board), never over
+ * another mark of the square. The Breaking: each side's movers and its line in a sunk slot beside the pressure pips, a
+ * side one fall from its line in amber. Before the fight, the fight's condition and objective on small plaques beside
+ * the turn, explained when pointed at. No words on the board. */
 .cell .brc-edge {
   position: absolute; left: 0; right: 0; height: 8px; z-index: 1; pointer-events: none;
   background: var(--sk-brc-goal) 0 0 / 16px 8px repeat-x; image-rendering: pixelated;
@@ -1970,9 +1971,13 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .cell .brc-mark.hold { background-image: var(--sk-brc-hold); }
 .cell:has(.pnote) .brc-mark { top: calc(50% - 4px); }   /* below your own note on a hidden horror */
 /* Below a badge in the corner (the eye of a soldier they have seen), where the badge is drawn large enough to reach it. */
-@container (min-width: 481px) { .cell:has(.piece .badge.r) .brc-mark { top: calc(50% - 4px); } }
-/* On a small board a hidden horror's pencil marks fill its square: they keep clear of the mark's column. */
-@container (max-width: 480px) { .cell:has(.brc-mark) .piece .marks { right: 20px; } .cell:has(.piece .marks) .brc-mark { right: 1px; } }
+@container (min-width: 481px) { .cell:has(.piece .badge.r) .brc-mark { top: calc(50% - 8px); } }
+/* A small board's square is too short for the mark between a badge above it and the rank's plaque below it on the
+ * right: it stands in the top left there, and a hidden horror's pencil marks (which fill its square) keep clear of it. */
+@container (max-width: 480px) {
+  .cell .brc-mark, .cell:has(.pnote) .brc-mark { left: 1px; right: auto; top: 10px; }
+  .cell:has(.brc-mark) .piece .marks { left: 20px; }
+}
 .brk-chip, .obj-chip {
   display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px 0 4px; white-space: nowrap;
   border-style: solid; border-width: var(--sk-inset-bw); border-image: var(--sk-inset);

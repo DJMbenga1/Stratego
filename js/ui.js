@@ -1946,17 +1946,17 @@
    *   and ink where a piece falls, brass sparks for your win over a higher rank, dust at the end of a long route, violet
    *   motes on a piece a rule shows, torn pages for the horrors' book taken, more for a master's fall; as many and as
    *   long as the event's tier says (PACE's tiers);
-   * - short sounds (js/audio.js) for an upset, the first blood (yours or theirs), a supported attack, a probe's answer,
+   * - short sounds (js/audio.js) for your upset, the first blood (yours or theirs), a supported attack, a probe's answer,
    *   a tactical swap, a decline, each pressure stage, the Manuscript read, the Shelves shifting, a Breach arrival, the
    *   Breaking near, a combo (rising with its count), a master's fall, a flawless win and the fight's end;
    * - a word beside the square on a catalogue card (C.GRAT_WORDS: Upset, First blood, Supported, Combo n, Held the
-   *   line, They break, Master felled, Flawless), one a square, never over the chosen soldier's plates, never taking a
-   *   click; none for routine events;
+   *   line (the Breach won, not its arrival), They break, Master felled, Flawless), one a square, never over the chosen
+   *   soldier's plates, never taking a click; none for routine events;
    * - the combo's count plaque a step larger at 3 and again at 4 and more, its squares ringed more strongly;
    * - the end card's accolades (C.accoladeLines): at most four lines of what happened worth remembering.
    * Everything is read from what you saw: the clash (both ranks are shown), the falls (a fallen piece lies face up),
-   * Engine.firedFor(ev, 'player') and the fight's public end; the fight's record (ui.grat) keeps only that. Nothing
-   * here writes to the game. The particles and the words follow the Animations setting (fewer and shorter at Quick,
+   * Engine.firedFor(ev, 'player') and the fight's public end; the fight's record (ui.grat, kept beside the run's save in
+   * UI-only storage so a reload tells the same) keeps only that. Nothing here writes to the game. The particles and the words follow the Animations setting (fewer and shorter at Quick,
    * none at Off or with reduced motion) and go with a skip; the sounds follow the Sound setting. */
   // A tier's [count, life] factors for the particles.
   const GRAT_TIER = { quiet: [.5, .8], attack: [.7, .85], reveal: [.85, .9], upset: [1.1, 1], combo: [1.25, 1.05], master: [1.8, 1.3] };

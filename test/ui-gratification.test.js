@@ -86,8 +86,8 @@ const weak = mover(q => Engine.INFO[q.type].rank < 7 && q.type !== 'martyr' && q
 /* Opens the saved fight. The page records what it shows, as it shows it: the most particles alive at once
  * (window.__live, from the layer's data-live), every word put beside a square (window.__calls), and every sound asked of
  * FD.Audio.play (window.__snd: its name, and a combo's count as "combo:n"), with the synth itself stubbed out. */
-async function open(browser, run, { anim = 'full', sound = true, motion = 'no-preference', noWorker = false } = {}) {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: motion });
+async function open(browser, run, { anim = 'full', sound = true, motion = 'no-preference', noWorker = false, viewport = { width: 1366, height: 768 }, mobile = false } = {}) {
+  const page = await browser.newPage(Object.assign({ viewport, reducedMotion: motion }, mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : {}));
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(([saved, anim, sound, noWorker]) => {
@@ -488,7 +488,7 @@ test('the Breach and the Breaking: Held the line and its call, the Breaking near
   const browser = await launch(t);
   if (!browser) return;
   try {
-    // The Breach: your raider steps onto their back row (its call, and "Held the line"), holds it through their turn, wins.
+    // The Breach: your raider steps onto their back row (its call), holds it through their turn, wins ("Held the line").
     const run = descentFight(SEED.breach);
     assert.equal(run.fight.objective, 'breach');
     board(run, [
@@ -499,11 +499,23 @@ test('the Breach and the Breaking: Held the line and its call, the Breaking near
     ], { walls: [[0, 2], [4, 6]], keepObjective: true });
     let { page, errors } = await open(browser, run);
     await ready(page);
+    // Each word with whether the fight had ended as it came (the end card is drawn before a win's words).
+    await page.evaluate(() => {
+      window.__said = [];
+      new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('grat-call')) window.__said.push({ text: n.textContent, at: n.dataset.at, ended: !!document.querySelector('.endcard') }); })
+        .observe(document.body, { subtree: true, childList: true });
+    });
     await cell(page, 1, 2).click();
     await cell(page, 0, 2).click();
     await heard(page, ['breach-yours']);
     await page.locator('.endcard').waitFor({ timeout: 30000 });
     assert.ok((await page.evaluate(() => window.__calls)).indexOf(C.GRAT_WORDS.heldLine) >= 0);
+    // Nothing is held as the soldier arrives (the report says it must still stand there when your turn comes back):
+    // the word is the win's, beside the soldier that held.
+    const held = (await page.evaluate(() => window.__said)).filter(x => x.text === C.GRAT_WORDS.heldLine);
+    assert.equal(held.length, 1, 'once');
+    assert.ok(held[0].ended, 'said as the Breach is won, not on the arrival');
+    assert.equal(held[0].at, '0,2');
     const lines = await page.locator('.endcard .af-accolades li').allTextContents();
     assert.match(lines[0], /^Won by the Breach in \d+ rounds?$/);
     assert.deepEqual(errors, []);
@@ -661,4 +673,317 @@ test('the particle sprites and the word\'s card are pixel art from the skin, lit
     assert.ok(got.grat >= 4, 'the words and the combo plaque in the preview');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
+});
+
+/* ---------- Review fixes (the end card's room, the word's pop, the Hymn, a reload, the fanfare, their upset) ---------- */
+
+// The accolades fight (as above): a swap, your 1 over their shown 7, a decline; Victory with four lines to say.
+function accoladesFight() {
+  const run = descentFight(5, ['assassin'], { warlord: 1, major: 1, captain: 1, banner: 1 });
+  board(run, [
+    ['book', 'player', q => q.type === 'banner', 6, 0],
+    ['one', 'player', q => q.type === 'assassin', 4, 3],
+    ['mate', 'player', mover(q => q.type !== 'assassin'), 5, 5],
+    ['mate2', 'player', mover(q => q.type !== 'assassin'), 5, 6],
+    ['seven', 'enemy', q => q.type === 'warlord', 3, 3, { revealed: true }],
+    ['x', 'enemy', q => q.type === 'major', 0, 0],
+    ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+  ], { lakes: [[0, 1], [1, 0]] });
+  return run;
+}
+
+test('the end card keeps the purse in sight: Silver and Sanity before the accolades; a short card shows the rarest two and does not scroll at 1280x800', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const sizes = [['phone', { width: 390, height: 844 }, true], ['small phone', { width: 360, height: 640 }, true], ['laptop', { width: 1280, height: 800 }, false], ['desktop', { width: 1920, height: 1080 }, false]];
+    for (const [name, viewport, mobile] of sizes) {
+      const { page, errors } = await open(browser, accoladesFight(), { anim: 'off', sound: false, viewport, mobile });
+      await ready(page);
+      await page.keyboard.press('C');
+      await cell(page, 5, 5).click();
+      await cell(page, 5, 6).click();
+      await cell(page, 4, 3).click();
+      await cell(page, 3, 3).click();
+      await page.locator('[data-act="action"][data-id="decline"]').click();
+      await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 30000 });
+      const m = await page.evaluate(() => {
+        const box = document.querySelector('.endcard .endbox'), foot = box.querySelector('.af-footer'), list = box.querySelector('.af-accolades');
+        const res = [...box.querySelectorAll('.af-resource')];
+        return {
+          scrollTop: box.scrollTop, scroll: box.scrollHeight - box.clientHeight, foot: foot.getBoundingClientRect().top,
+          res: res.map(x => x.getBoundingClientRect().top), after: res.every(x => !!(x.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING)),
+          inHead: !!list.closest('.af-head'), lines: list.querySelectorAll('li').length,
+          shown: [...list.querySelectorAll('li')].filter(li => getComputedStyle(li).display !== 'none').map(li => li.textContent),
+        };
+      });
+      assert.equal(m.lines, 4, `${name}: four lines kept`);
+      assert.ok(m.after && !m.inHead, `${name}: the list after the Silver and Sanity panels`);
+      assert.equal(m.scrollTop, 0);
+      assert.equal(m.res.length, 2);
+      for (const top of m.res) assert.ok(top < m.foot - 8, `${name}: the purse is in sight above the buttons (${top} < ${m.foot})`);
+      if (name === 'desktop') assert.equal(m.shown.length, 4, 'room for all four');
+      else assert.deepEqual(m.shown, ['Flawless: none of yours fell', 'An upset: your 1 over their 7'], `${name}: the rarest two on a short card`);
+      if (name === 'laptop' || name === 'desktop') assert.ok(m.scroll <= 0, `${name}: the card does not scroll (${m.scroll})`);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
+test('a word pops in without scaling its card: the frame stays at 2 CSS px a pixel', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const { page, errors } = await open(browser, upsetFight().run, { sound: false });
+    await ready(page);
+    await cell(page, 4, 3).click();
+    await cell(page, 3, 3).click();
+    await page.waitForFunction(() => document.querySelector('.grat-call')?.getAnimations().length, null, { timeout: 10000, polling: 10 });
+    const got = await page.evaluate(() => {
+      const el = document.querySelector('.grat-call'), a = el.getAnimations()[0], out = [];
+      a.pause();
+      for (const t of [0, 30, 50, 80, 120, 400]) {
+        a.currentTime = t * (a.effect.getTiming().duration / 1000);
+        const cs = getComputedStyle(el), m = new DOMMatrix(cs.transform);
+        out.push({ t, scale: cs.scale, sx: Math.hypot(m.a, m.b), w: el.getBoundingClientRect().width });
+      }
+      return out;
+    });
+    const settled = got[got.length - 1].w;
+    for (const x of got) {
+      assert.ok(x.scale === 'none' || x.scale === '1', `no scale at ${x.t} ms (${x.scale})`);
+      assert.equal(x.sx, 1, `no scaling transform at ${x.t} ms`);
+      assert.ok(Math.abs(x.w - settled) < 0.01, `drawn at its settled size at ${x.t} ms (${x.w} for ${settled})`);
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('their upset rings no brass stab: your 7 on their trap asks for no "upset", and the dull knock of your first fall is heard', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = descentFight(5, [], { warlord: 1, major: 1, mine: 1, banner: 1 });
+    board(run, [
+      ['seven', 'player', q => q.type === 'warlord', 4, 3, { revealed: true }],
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['mate', 'player', mover(q => q.type !== 'warlord'), 6, 6],
+      ['trap', 'enemy', q => q.type === 'mine', 3, 3],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['other', 'enemy', mover(), 0, 0],
+    ]);
+    const { page, errors } = await open(browser, run);
+    await ready(page);
+    await cell(page, 4, 3).click();
+    await cell(page, 3, 3).click();
+    await heard(page, ['blood-theirs']);
+    await page.waitForTimeout(500);
+    const s = await snd(page);
+    assert.ok(s.indexOf('upset') < 0, 'no brass stab for their upset: ' + s.join(' '));
+    assert.ok(s.indexOf('blood-yours') < 0);
+    assert.ok((await page.evaluate(() => window.__calls)).indexOf(C.GRAT_WORDS.upset) < 0, 'no word for it either');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+// The Order (seed 5, no objective): your 7 and 4 side by side, their one mover (a shown runner) before the 7.
+function hymnFight() {
+  const run = Run.newRun({ seed: 5, start: 'order' });
+  const node = run.map.rows[0][0];
+  node.kind = 'fight';
+  Run.enterNode(run, node.id);
+  Run.lockLineup(run);
+  const P = board(run, [
+    ['book', 'player', q => q.type === 'banner', 6, 0],
+    ['stays', 'player', q => q.type === 'warlord', 5, 3],
+    ['sung', 'player', q => q.type === 'major', 5, 4],
+    ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+    ['runner', 'enemy', q => q.type === 'runner', 4, 3, { revealed: true }],
+  ]);
+  return { run, P };
+}
+
+// A page of its own browser context with these saved (the run, the settings, and anything else: key to JSON text).
+async function seeded(browser, store) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await ctx.addInitScript(store => { for (const [k, v] of Object.entries(store)) if (v != null) localStorage.setItem(k, v); }, store);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(GAME_URL);
+  return { ctx, page, errors };
+}
+// A fight opened again (a player resuming the descent): what the page has saved, read from the page itself, opened in
+// a new page (its own context, so no storage the old page had not yet written through is read); without the fight's
+// kept record when drop is set. The old page's context is closed.
+async function reopen(browser, ctx, page, drop) {
+  const store = await page.evaluate(() => Object.fromEntries(['facedown.run', 'facedown.settings', 'facedown.grat'].map(k => [k, localStorage.getItem(k)])));
+  if (drop) delete store['facedown.grat'];
+  await ctx.close();
+  return seeded(browser, store);
+}
+
+test('the Hymn\'s vessel is no blood: sung, then a strike that wins: no "blood-theirs", Flawless and "First blood: yours"; the same after a reload', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    for (const reload of [false, 'kept', 'rebuilt']) {
+      const { run, P } = hymnFight();
+      let { ctx, page, errors } = await seeded(browser, { 'facedown.run': JSON.stringify(run), 'facedown.settings': JSON.stringify({ v: 2, anim: 'off', sound: true }) });
+      const stub = () => page.evaluate(() => { window.__snd = []; window.FD.Audio.play = (n, o) => { window.__snd.push(o && o.n ? n + ':' + o.n : n); return true; }; });
+      await stub();
+      await page.locator('[data-act="continue"]').click();
+      await ready(page);
+      await page.locator('[data-act="sig"][data-id="hymn"]').click();
+      await cell(page, 5, 3).click();
+      await cell(page, 5, 4).click();
+      await page.waitForFunction(id => { const p = JSON.parse(localStorage.getItem('facedown.run')).fight.game.pieces.find(q => q.id === id); return p && !p.alive; }, P.sung.id, { timeout: 10000 });
+      await ready(page);
+      if (reload) {
+        assert.deepEqual(errors, []);
+        ({ ctx, page, errors } = await reopen(browser, ctx, page, reload === 'rebuilt'));
+        await stub();
+        await page.locator('[data-act="continue"]').click();
+        await ready(page);
+      }
+      await cell(page, 5, 3).click();
+      await cell(page, 4, 3).click();
+      await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 30000 });
+      await page.waitForTimeout(1100);
+      const s = await page.evaluate(() => window.__snd.slice());
+      assert.ok(s.indexOf('blood-theirs') < 0, `${reload || 'straight'}: the Hymn drew no blood: ${s.join(' ')}`);
+      if (!reload) assert.ok(s.indexOf('blood-yours') >= 0 && s.indexOf('flawless') >= 0, s.join(' '));
+      assert.deepEqual(await page.locator('.endcard .af-accolades li').allTextContents(), ['Flawless: none of yours fell', 'First blood: yours, round 1'], reload || 'straight');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  } finally { await browser.close(); }
+});
+
+test('a reload tells the same end card: a fall outside a clash (a flood) keeps "First blood: theirs" and no Flawless; with the kept record gone, nothing false', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    // The horrors own a flood pool before your 4: it steps in and drowns; your 7 then strikes their only mover.
+    const make = () => {
+      const run = descentFight(5);
+      board(run, [
+        ['book', 'player', q => q.type === 'banner', 6, 0],
+        ['four', 'player', q => q.type === 'major', 5, 3],
+        ['seven', 'player', q => q.type === 'warlord', 5, 5],
+        ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+        ['runner', 'enemy', q => q.type === 'runner', 4, 5, { revealed: true }],
+      ]);
+      run.fight.game.pools = [{ r: 4, c: 3, owner: 'enemy', pieceId: null, fresh: false }];
+      return run;
+    };
+    const out = {};
+    for (const reload of [false, 'kept', 'rebuilt']) {
+      let { ctx, page, errors } = await seeded(browser, { 'facedown.run': JSON.stringify(make()), 'facedown.settings': JSON.stringify({ v: 2, anim: 'off', sound: false }) });
+      await page.locator('[data-act="continue"]').click();
+      await ready(page);
+      await cell(page, 5, 3).click();
+      await cell(page, 4, 3).click();
+      const fell = () => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return g.pieces.some(p => p.owner === 'player' && p.type === 'major' && !p.alive); };
+      await page.waitForFunction(fell, null, { timeout: 10000 });
+      const drowned = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight.game.pieces.find(p => p.owner === 'player' && p.type === 'major').fallCause);
+      assert.equal(drowned, 'tide', 'it fell to the flood, not in a clash');
+      await ready(page);
+      if (reload) {
+        assert.deepEqual(errors, []);
+        ({ ctx, page, errors } = await reopen(browser, ctx, page, reload === 'rebuilt'));
+        await page.locator('[data-act="continue"]').click();
+        await ready(page);
+      }
+      await cell(page, 5, 5).click();
+      await cell(page, 4, 5).click();
+      await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 30000 });
+      assert.equal((await page.locator('.endcard h2').textContent()).trim(), 'Victory');
+      out[reload || 'straight'] = await page.locator('.endcard .af-accolades li').allTextContents();
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+    assert.deepEqual(out.straight, ['First blood: theirs, round 1']);
+    assert.deepEqual(out.kept, out.straight, 'reloaded: the kept record tells the same');
+    // Without it the clashes alone cannot order the flood's fall: no "First blood" line, and never "Flawless".
+    assert.ok(!out.rebuilt.some(l => /^Flawless|^First blood/.test(l)), JSON.stringify(out.rebuilt));
+  } finally { await browser.close(); }
+});
+
+test('a master\'s fall always has its fanfare: with the real synth, a trade that wins leaves "master-fall" playing though three sounds already ring', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    for (const anim of ['full', 'off']) {
+      // Your shown 4 trades with their shown 4, their last mover: your 4's toll rings, the fight's end thuds.
+      const run = masterFight();
+      board(run, [
+        ['five', 'player', q => q.type === 'major', 4, 3],
+        ['mate', 'player', mover(q => q.type !== 'major'), 6, 6],
+        ['theirFive', 'enemy', q => q.type === 'major', 3, 3, { revealed: true }],
+        ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+        ['book', 'player', q => q.type === 'banner', 6, 0],
+      ], { keepObjective: true });
+      const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      await page.addInitScript(([saved, anim]) => {
+        localStorage.setItem('facedown.run', JSON.stringify(saved));
+        localStorage.setItem('facedown.settings', JSON.stringify({ v: 2, anim, sound: true }));
+        window.__heard = [];
+      }, [run, anim]);
+      await page.goto(GAME_URL);
+      // The real FD.Audio.play, watched: each name asked for, and whether it played.
+      await page.evaluate(() => { const A = window.FD.Audio, play = A.play; A.play = function (n, o) { const r = play.call(this, n, o); window.__heard.push([n, r]); return r; }; });
+      await page.locator('[data-act="continue"]').click();
+      await ready(page);
+      await cell(page, 4, 3).click();
+      await cell(page, 3, 3).click();
+      await page.locator('.endcard').waitFor({ state: 'attached', timeout: 30000 });
+      await page.waitForFunction(() => window.__heard.some(([n]) => n === 'master-fall'), null, { timeout: 5000 });
+      await page.waitForTimeout(800);
+      const heardNow = await page.evaluate(() => window.__heard.slice());
+      const said = heardNow.map(([n, r]) => n + (r ? '' : ' (dropped)')).join(' ');
+      assert.ok(heardNow.some(([n]) => n === 'trade') && heardNow.some(([n]) => n === 'fight-end'), said);
+      assert.ok(heardNow.some(([n, r]) => n === 'master-fall' && r), `${anim}: the master's fanfare plays: ${said}`);
+      assert.ok(!heardNow.some(([n]) => n === 'victory'), 'its own fanfare, not the victory\'s');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
+test('the synth: three voices at most, a fourth dropped and one ringing merged; a fanfare (lead) takes the voice begun first', () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const ramps = [];
+  const param = () => ({ value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime(v) { ramps.push(v); } });
+  const node = () => ({ connect() {}, start() {}, stop() {}, gain: param(), frequency: param(), detune: param() });
+  class FakeContext {
+    constructor() { this.currentTime = 0; this.state = 'running'; this.sampleRate = 8000; this.destination = node(); }
+    createGain() { return node(); }
+    createOscillator() { return node(); }
+    createBiquadFilter() { return node(); }
+    createBufferSource() { return node(); }
+    createBuffer(ch, len) { return { getChannelData: () => new Float32Array(len) }; }
+    resume() { return Promise.resolve(); }
+  }
+  const root = { AudioContext: FakeContext };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'audio.js'), 'utf8'), { self: root, Math, Float32Array, Promise });
+  const A = root.FD.Audio;
+  assert.equal(A.play('sanity'), true);
+  assert.equal(A.play('trade'), true);
+  assert.equal(A.play('fight-end'), true);
+  assert.equal(A.play('blood-yours'), false, 'a fourth is dropped');
+  assert.equal(A.play('trade', { lead: true }), false, 'one ringing is not started again');
+  assert.equal(A.play('master-fall', { lead: true }), true, 'a fanfare takes a voice');
+  assert.deepEqual(Array.from(A.ringing()), ['trade', 'fight-end', 'master-fall'], 'the voice begun first gave way');
+  assert.ok(ramps.indexOf(0) >= 0, 'and was hushed');
+  assert.equal(A.play('victory', { lead: true }), true);
+  assert.equal(A.play('defeat', { lead: true }), true);
+  assert.deepEqual(Array.from(A.ringing()), ['master-fall', 'victory', 'defeat']);
+  assert.equal(A.play('flawless', { lead: true }), false, 'three fanfares ringing: no voice to take');
+  assert.equal(A.play('upset'), false);
 });

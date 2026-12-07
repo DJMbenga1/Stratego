@@ -68,8 +68,8 @@ function board(run, place, { turn = 'player', walls = null } = {}) {
 }
 const mover = t => q => Engine.INFO[q.type].mover && (!t || t(q));
 const weak = mover(q => Engine.INFO[q.type].rank < 7 && q.type !== 'martyr' && q.type !== 'seer');
-async function open(browser, run, { anim = 'off', deduce = null, before = null, formations = null } = {}) {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: anim === 'off' ? 'reduce' : 'no-preference' });
+async function open(browser, run, { anim = 'off', deduce = null, before = null, formations = null, viewport = { width: 1366, height: 768 }, mobile = false } = {}) {
+  const page = await browser.newPage(Object.assign({ viewport, reducedMotion: anim === 'off' ? 'reduce' : 'no-preference' }, mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : {}));
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(([saved, anim, deduce, formations]) => {
@@ -159,6 +159,51 @@ test('the Breach: both back rows marked at their edge, a horror on yours and a s
     await ready(page);
     assert.equal(await page.locator('.cell .brc-edge, .cell .brc-mark, .brk-chip').count(), 0);
     assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('the Breach\'s marks cover nothing else on the square: a horror\'s pencil marks on a small board, the eye of a soldier they have seen on a large one', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const sizes = [['phone', { width: 390, height: 844 }, true], ['small phone', { width: 360, height: 640 }, true], ['narrow window', { width: 900, height: 700 }, false], ['laptop', { width: 1280, height: 800 }, false]];
+    for (const [name, viewport, mobile] of sizes) {
+      // Two soldiers of yours on their back row (one they have seen), two horrors on yours (one hidden, with its marks).
+      const run = descent(SEED.breach);
+      const P = board(run, [
+        ['book', 'player', q => q.type === 'banner', 6, 0],
+        ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+        ['raider', 'player', mover(), 0, 2, { revealed: true }],
+        ['raider2', 'player', mover(), 0, 4],
+        ['intruder', 'enemy', mover(), 6, 4],
+        ['intruder2', 'enemy', mover(), 6, 2, { revealed: true }],
+        ['far', 'enemy', mover(), 2, 5],
+      ]);
+      run.fight.game.memo.enemy.breach = { on: { player: [P.raider.id, P.raider2.id], enemy: [P.intruder.id, P.intruder2.id] }, held: { player: null, enemy: null } };
+      const { page, errors } = await open(browser, run, { deduce: 'marks', viewport, mobile });
+      await ready(page);
+      await page.mouse.move(1, 1);
+      const got = await page.evaluate(() => {
+        const out = [];
+        for (const cellEl of document.querySelectorAll('.cell')) {
+          const mark = cellEl.querySelector('.brc-mark');
+          if (!mark) continue;
+          const m = mark.getBoundingClientRect();
+          const hits = [...cellEl.querySelectorAll('.marks span, .pnote, .piece .badge, .piece .rk')].filter(el => {
+            const b = el.getBoundingClientRect(), cs = getComputedStyle(el);
+            return b.width && b.height && cs.display !== 'none' && cs.visibility !== 'hidden' && b.left < m.right - 0.5 && m.left < b.right - 0.5 && b.top < m.bottom - 0.5 && m.top < b.bottom - 0.5;
+          }).map(el => el.className + (el.textContent ? ':' + el.textContent.trim() : ''));
+          out.push({ at: cellEl.dataset.r + ',' + cellEl.dataset.c, mark: mark.className, letters: cellEl.querySelectorAll('.marks span').length, badge: !!cellEl.querySelector('.piece .badge.r'), hits });
+        }
+        return out;
+      });
+      assert.equal(got.length, 4, name + ': four marks');
+      assert.ok(got.some(x => x.letters > 0), name + ': a hidden horror with its pencil marks on your back row');
+      assert.ok(got.some(x => x.badge && /hold/.test(x.mark)), name + ': a seen soldier (its eye) on their back row');
+      for (const x of got) assert.deepEqual(x.hits, [], `${name} ${x.at}: nothing under the ${x.mark}`);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
   } finally { await browser.close(); }
 });
 
