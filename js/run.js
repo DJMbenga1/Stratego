@@ -2064,6 +2064,7 @@
       classic: !!run.aiLegacy, layouts: C.HORROR_LAYOUTS, floor: run.act || 1, skill: f.skill, memo: setupMemo(run), opp: view.armies.player, oppMods: view.mods.player,
       temper: tp ? tp.temper : null });
     Engine.placeArmy(g, 'enemy', setup.layout);
+    forbiddenIndex(run, g, f);
     markTurncoats(run, g);
     g.aiPlan = AI.planOf(Engine.viewFor(g, 'enemy'), 'enemy', setup);
     if (!g.aiPlan) delete g.aiPlan;
@@ -2089,6 +2090,23 @@
     return true;
   }
 
+  /* The Forbidden Index (the revised catalog, batch D): before you arrange, three of the horrors' movers a copy are shown,
+   * drawn on the fight's own seed (a lineup locked again shows the same). Their sightings are paid as the fight begins
+   * (beginFight); the horrors' own reading of three of yours is the rule's, at the deploy event (js/catalog-relics.js). */
+  function forbiddenIndex(run, g, f) {
+    const k = run.mode === 'run' ? effects(run).mods.forbiddenIndex || 0 : 0;
+    delete f.indexShown;
+    if (!k) return;
+    const rng = Engine.makeRng(Engine.hashOf(f.seed, 'forbiddenIndex'));
+    const pool = g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed && INFO[p.type] && INFO[p.type].mover).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const ids = [];
+    while (ids.length < 3 * k && pool.length) {
+      const p = pool.splice(Math.floor(rng() * pool.length), 1)[0];
+      Object.assign(p, { revealed: true, everRevealed: true, seen: 'rule' });
+      ids.push(p.id);
+    }
+    if (ids.length) f.indexShown = ids;
+  }
   function carryDeployment(previous, game) {
     game.lakeGrid = previous.lakeGrid.slice();
     if (previous.memo.player.lay) game.memo.player.lay = { ...previous.memo.player.lay };
@@ -2257,6 +2275,8 @@
     // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
     // files fire on fightStart (js/rules.js); depth 5's masters and the Eyes look right after.
     const sev = { fired: [], reveals: [], notes: [] };
+    // The Forbidden Index's horrors, shown before you arranged: paid for as the fight begins.
+    if (f.indexShown) { sev.reveals.push(...f.indexShown); sev.fired.push({ rule: 'forbiddenIndex', side: 'player', ids: f.indexShown.slice(), data: { kind: 'indexShown', n: f.indexShown.length }, seen: 'all' }); delete f.indexShown; }
     if (g.orders && g.orders.player) run.lastOrder = g.orders.player;
     // The Dig's buried finds: hidden in the walls as the fight begins (the walls laid at placement included).
     if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, effects(run).run.buried);
@@ -2314,7 +2334,7 @@
   }
   /* Sanity for every horror seen for what it is: ids are the event's reveals (Engine.reveal reports every piece
    * newly found out), of which the horrors' count. */
-  function applyRevealCosts(run, ids, res) {
+  function applyRevealCosts(run, ids, res, free) {
     const g = run.fight.game;
     const seen = ids.map(id => Engine.byId(g, id)).filter(p => p && p.owner === 'enemy');
     for (const p of seen) if (res.reveals.indexOf(p.id) < 0) res.reveals.push(p.id);
@@ -2324,7 +2344,7 @@
       run.stats.horrors++;
       const base = C.revealCost(p.type, run.act || 1);
       const dread = base > 0 ? (hasReserve(run, 'dread') ? 1 : 0) + (run.fight && run.fight.kind === 'boss' ? bargainCount(run, 'dreadToll') : 0) : 0;
-      let cost = fx.run.noRevealSanity ? 0 : Math.max(0, base + dread - (base ? fx.run.revealDiscount || 0 : 0));
+      let cost = fx.run.noRevealSanity || free ? 0 : Math.max(0, base + dread - (base ? fx.run.revealDiscount || 0 : 0));
       if (fx.run.sightHalf) cost = Math.floor(cost / 2);   // the Asylum: they have seen worse
       // The Asylum's Clinical Detachment (a flagged ability, js/expansions.js): the first sightings of a fight that cost
       // anything are free, one for each copy among your soldiers standing.
@@ -2372,6 +2392,8 @@
       e.data.paid = true;
       if (e.data.silver > 0) { const before = run.silver; silver(run, e.data.silver); e.data.silver = run.silver - before; }
       if (e.data.sanity > 0) { const before = run.sanity; sanity(run, e.data.sanity); e.data.sanity = run.sanity - before; }
+      // A toll (the Price of Knowledge): sanity lost, as a sighting's price is.
+      if (e.data.toll > 0) { const before = run.sanity; sanity(run, -e.data.toll); e.data.toll = before - run.sanity; if (run.fight) run.fight.sanityLost = (run.fight.sanityLost || 0) + e.data.toll; ev.sanityLoss = (ev.sanityLoss || 0) + e.data.toll; }
     }
   }
   /* As a fight starts (beginFight): the Forgotten Regiment's sanity, 2 for each rank 1 fielded, at most 6 a copy. */
@@ -2405,7 +2427,7 @@
    * on it (u.dev), so a milestone needs fights of its own. */
   function catalogAfterFight(run, g, won, summary) {
     const fx = effects(run), m = fx.mods, memo = (g.memo && g.memo.player) || {};
-    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar) return;
+    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens) return;
     const unitOf = id => { const p = Engine.byId(g, id); return p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit) : null; };
     const teach = (u, n, why) => {
       for (let i = 0; i < n; i++) {
@@ -2424,6 +2446,13 @@
     if (won && m.childrensCrusade) for (const id of Object.keys(memo.childrensCrusade || {})) {
       const u = unitOf(id);
       if (u) teach(u, Engine.copies(m, 'childrensCrusade'), 'childrensCrusade');
+    }
+    // The Anatomist's Lens: a soldier that destroyed a horror it knew, in three fights (won or lost), learns an ability.
+    if (m.anatomistsLens) for (const id of Object.keys(memo.anatomistsLens || {})) {
+      const u = unitOf(id);
+      if (!u) continue;
+      u.dev = Object.assign({}, u.dev, { lens: ((u.dev && u.dev.lens) || 0) + 1 });
+      if (u.dev.lens >= 3) { u.dev.lens = 0; teach(u, Engine.copies(m, 'anatomistsLens'), 'anatomistsLens'); }
     }
     if (won && fx.run.oldCollar && run.startId === 'kennel') for (const p of g.pieces) {
       if (p.owner !== 'player' || !p.alive || !INFO[p.type] || !INFO[p.type].mover || INFO[p.type].rank > 2) continue;
@@ -2614,6 +2643,15 @@
   /* Last Dispatch (roguelike pass 6): each reveal costs C.SANITY.dispatch, paid as Steel's is (the Leaf and Smelling
    * Salts waive only the sighting's ordinary price). It needs more sanity than it costs, so it never takes the last. */
   function dispatchCost() { return C.SANITY.dispatch; }
+  /* The Omniscient Eye (the revised catalog, batch D): 10 sanity a use, refused when the purse cannot pay it. */
+  const omniscientPrice = run => Math.max(2, 12 - 2 * Math.max(1, effects(run).mods.omniscientEye || 0));
+  function omniscientWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !g.mods.player.omniscientEye) return 'No Omniscient Eye in this fight.';
+    if (!Engine.canAction(g, 'player', 'omniscientEye')) return 'No hidden horror mover is left to see.';
+    if (run.mode === 'run' && run.sanity <= omniscientPrice(run)) return `It takes more than ${omniscientPrice(run)} sanity.`;
+    return null;
+  }
   /* Overhaul (the Works' signature): its parts are the run's, paid when it is used. */
   function overhaulCost(run) { return effects(run).run.overhaulCost || 3; }
   function overhaulWhy(run) {
@@ -2738,6 +2776,7 @@
     if (id === 'overhaul' && overhaulWhy(run)) return null;
     if (id === 'seize' && seizeWhy(run)) return null;
     if (id === 'buyoff' && buyoffWhy(run)) return null;
+    if (id === 'omniscientEye' && omniscientWhy(run)) return null;
     const steeled = Engine.steeled(g, 'player'), s0 = run.sanity;
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
@@ -2761,6 +2800,8 @@
       ev.seizeSanity = cost;
     }
     if (id === 'buyoff' && run.mode === 'run') { silver(run, -BUYOFF); ev.silverSpent = BUYOFF; }
+    // The Omniscient Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
+    if (id === 'omniscientEye' && run.mode === 'run') { const cost = omniscientPrice(run); sanity(run, -cost); ev.omniscientSanity = cost; ev.freeSights = true; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
     actionCosts(run, ev, s0);
     return ev;
   }
@@ -2769,8 +2810,8 @@
     // Seize's price is a loss of sanity like Steel's (the expedition corrections' flag: the grief masters feel it, and the
     // report shows it); without the flag it is paid as before, unreported.
     const g = run.fight && run.fight.game, seize = g && Engine.flagOn(g, 'player', 'expeditionFixes') ? ev.seizeSanity || 0 : 0;
-    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + seize };
-    applyRevealCosts(run, ev.reveals, res);
+    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + seize };
+    applyRevealCosts(run, ev.reveals, res, ev.freeSights);
     ev.sanityLoss = res.sanityLoss;
     catalogPay(run, ev);
     treat(run, ev);
@@ -4513,7 +4554,7 @@
   return {
     setFlags, flagsOfRun,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogStart, catalogPay, crowned, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

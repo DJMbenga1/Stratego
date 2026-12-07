@@ -231,6 +231,8 @@
     twinGraves: 0, stalemateBell: 0, narrowDefeat: 0, martyrsFinger: 0, greatLeveller: 0,
     cartographersEye: 0, borrowedUniform: 0, gospelOfRebirth: 0, childrensCrusade: 0, cowardsMedal: 0,
     travellingSnare: 0, spoolBlackWire: 0, watchmansReel: 0,
+    ordersNeverDelivered: 0, davidsStone: 0, pavlovsBell: 0, allSeeingCoin: 0, notesDissection: 0, priceOfKnowledge: 0,
+    theWitness: 0, emptyCatalogue: 0, bookReadsBack: 0, omniscientEye: 0, forbiddenIndex: 0, forgottenFace: 0, anatomistsLens: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -758,6 +760,12 @@
   // Rules that mark a piece for one fight (flag: { name, of(s, p) -> bool }, from public facts: The First Stitch's
   // unstruck officers); steadyOf gathers them on the piece's half and decide's stages read o.attFlags / o.defFlags.
   const FLAG_RULES = [];
+  /* The catalog's rank rules (js/catalog-relics.js, docs/RELIC_CATALOG.md section 3). A rule with `growth(s, p, foe,
+   * offense, mods, type, hyp) -> n` adds to the rank a piece fights at while its side holds the rule's mod; a rule with
+   * `mark: { key, when: 'any' | 'attack' | 'defend' }` adds what a piece's combatMark[key] holds (a mark a rule set
+   * on it, for the rest of the fight or until spent). Both are read by fightPair's growth, so the clash, the odds on
+   * screen and the horrors' search agree. */
+  const GROWTH_RULES = [], MARK_RULES = [];
   const EVENTS = ['armyReduced', 'reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd', 'acted'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
@@ -780,6 +788,8 @@
     if (rule.gate) GATE_RULES.push(RULES[rule.id]);
     if (rule.alsoReveals) KIN_RULES.push(RULES[rule.id]);
     if (rule.flag) FLAG_RULES.push(RULES[rule.id]);
+    if (rule.growth) GROWTH_RULES.push(RULES[rule.id]);
+    if (rule.mark) MARK_RULES.push(RULES[rule.id]);
     return RULES[rule.id];
   }
   /* Who holds a rule on a side: [] (inactive), [null] (the side holds it) or the living pieces that carry it. */
@@ -2848,9 +2858,17 @@
         + add('blooded', (counts.blooded || 0) * (mark?.wins || 0))
         + add('battleRhythm', counts.battleRhythm && !mods.xf_battleRhythm ? counts.battleRhythm * (mark?.streak || 0) : 0)
         + add('brotherhood', counts.brotherhood && !mods.xf_brotherhood ? counts.brotherhood * (mark?.friends || 0) : 0);
-      // The catalog's rank marks (js/catalog-relics.js, docs/RELIC_CATALOG.md section 3): the Martyr's Finger and the Gospel of
-      // Rebirth for the rest of the fight, the Borrowed Uniform for the next engagement. Never set without a catalog relic.
-      if (mark && (mark.finger || mark.rebirth || mark.uniform)) n += add('martyrsFinger', mark.finger || 0) + add('gospelOfRebirth', mark.rebirth || 0) + add('borrowedUniform', mark.uniform || 0);
+      // The catalog's rank marks and growths (js/catalog-relics.js, docs/RELIC_CATALOG.md section 3): the Martyr's Finger and
+      // the Gospel of Rebirth for the rest of the fight, the Borrowed Uniform for the next engagement, and the rest. A mark is
+      // never set, and a growth never held, without a catalog relic.
+      if (mark) for (let i = 0; i < MARK_RULES.length; i++) {
+        const mk = MARK_RULES[i].mark, v = mark[mk.key];
+        if (v && (mk.when === 'any' || (mk.when === 'attack') === offense)) n += add(MARK_RULES[i].id, v);
+      }
+      for (let i = 0; i < GROWTH_RULES.length; i++) {
+        const ru = GROWTH_RULES[i];
+        if (mods[ru.mod || ru.id]) n += add(ru.id, ru.growth(s, p, offense ? def : att, offense, mods, type, hyp) || 0);
+      }
       // The action economy's revisions (js/revisions.js): a relic whose flag is on gives an action instead of a rank.
       if (mods.perfectReading && !mods.xf_perfectReading) {
         const foe = opponent(p.owner);

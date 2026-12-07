@@ -1235,7 +1235,7 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive'];
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'forgottenFace'];
   const SIG_HINT = {
     emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
     secondMuster: ['Choose a soldier beside the arriving reserve.'],
@@ -1256,6 +1256,8 @@
     // The action economy (js/revisions.js): a kept action, and Overdrive.
     drawBanked: ['Choose a soldier holding a kept action.', 'Choose its lit square, or the soldier again for a kept attack.'],
     overdrive: ['Overdrive: choose an engine at full steam. After your next move it moves or attacks again.'],
+    // The revised catalog (js/catalog-relics.js).
+    forgottenFace: ['The Forgotten Face: choose one of your shown soldiers to hide again.'],
   };
   // The prompts a flag changes (the action economy's second pass): the action keeps the turn's move.
   const SIG_HINT_FLAGGED = {
@@ -5432,6 +5434,11 @@
             id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: true, active, pressed: active,
             disabled: !can, uses: A.uses ? left : null, cost, why, prompt,
           }));
+        } else if (A.id === 'omniscientEye') {
+          // The Omniscient Eye (the revised catalog): one look at every hidden horror mover, for its sanity.
+          const why = run.mode === 'run' ? Run.omniscientWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
+          acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
+            cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Show every hidden horror mover.' }));
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;

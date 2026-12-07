@@ -220,6 +220,41 @@ Decisions:
 | Spool of Black Wire (`spool_black_wire`, the Watch) | common | Draw the Wire may be drawn twice more in each fight, to reconnect a cut wire or move a standing one. | two more a copy |
 | The Watchman's Reel (`watchmans_reel`, the Watch) | uncommon | Every second time one of your traps moves, Draw the Wire may be drawn once more, twice a fight. | twice more a fight a copy |
 
+### Batch D: identification and what it pays
+
+**Identified** (the catalog's terms): a horror shown by a fight, a rule or an act (never one known as the fight began,
+`seen: 'start'`), or narrowed to a single kind by its side's pencil facts (the Red Catalogue's test). Each relic keeps the
+horrors it has counted in its own memo, by piece, so a horror hidden and shown again is counted once a fight. The rules
+read identifications after every move (either side's), after every action, and as each turn ends.
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| Orders Never Delivered (`orders_never_delivered`) | common | 6 silver for a draw-back from a horror already shown, the first two in each fight. | two more a copy |
+| David’s Stone (`davids_stone`) | common | The first defeat by three ranks or more in each fight shows the two hidden movers nearest it. | two more movers a copy |
+| Pavlov’s Bell (`pavlovs_bell`) | common | Each trap’s first kill shows the hidden mover nearest it, at most two a fight. | two more a copy |
+| The All-Seeing Coin (`all_seeing_coin`) | common | Every third horror identified pays 6 silver, at most 18 a fight. | both add up |
+| Notes from the Dissection (`notes_dissection`) | common | Every third horror identified restores 3 sanity. | 3 more a copy |
+| The Forbidden Index (`forbidden_index`) | common | Three horror movers shown before you arrange; the horrors see three of yours as the fight starts. | three more each a copy |
+| The Forgotten Face (`forgotten_face`) | common | Once in each fight (A), one of your shown soldiers is hidden again and forgotten. | one more a copy |
+| The Price of Knowledge (`price_of_knowledge`) | uncommon | Each horror identified pays 5 silver and costs 1 sanity. | both add up |
+| The Witness (`the_witness`) | uncommon | A soldier whose attack shows a hidden horror fights two ranks higher against that horror for the rest of the fight. | two more ranks a copy |
+| The Anatomist’s Lens (`anatomists_lens`) | uncommon | Destroying a horror it already knew in three fights teaches a soldier an ability. | one more ability a copy |
+| The Empty Catalogue (`empty_catalogue`) | rare | Each horror identified fights one rank lower for the rest of the fight, once a horror. | one more rank a copy |
+| The Book That Reads Back (`book_reads_back`) | rare | The first three of yours the horrors identify in each fight each show one of their hidden movers. | three more a copy |
+| The Omniscient Eye (`omniscient_eye`) | rare | Pay 10 sanity (D) to show every hidden horror mover; their sightings cost nothing more. | the price falls by 2 a copy, to 2 |
+
+Decisions:
+- **The sightings' price.** A horror a relic shows costs its usual sighting sanity (as the Cartographer's Eye's do), except
+  the Omniscient Eye's, whose price replaces them. The Forbidden Index's horrors are shown before you arrange (the
+  horrors are placed first, on the fight's own seed, so locking a lineup again shows the same three) and paid for as the
+  fight begins.
+- **The Witness** credits an attack: the soldier that attacked a hidden horror and showed it (it drew back, or the horror
+  fell). A horror shown by a rule, or by attacking you, has no witness.
+- **Counts that grow with copies.** The Forgotten Face's once a fight, the Book's three and the Bell's two grow with copies,
+  as batch A's counts do. The Omniscient Eye has no count: once it has looked there is nothing left to show.
+- **What the horrors may read.** A relic's memo is public, as the Red Catalogue's is: the horrors could read which of their
+  pieces you have identified. Their search does not read it.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and

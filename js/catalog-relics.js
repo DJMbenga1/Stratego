@@ -46,6 +46,20 @@
     catalog('spoolBlackWire', 'spool_black_wire', 'Spool of Black Wire', 'The Watch’s wire may be drawn twice more in each fight.', 'C');
     catalog('watchmansReel', 'watchmans_reel', 'The Watchman’s Reel', 'Every second move of your traps lets the wire be drawn once more, up to twice.', 'C');
     defineGrant('travellingSnare', { type: 'step', origin: 'relic', what: 'the walking trap that destroyed a horror', banked: true });
+    // Batch D: identification and what it pays.
+    catalog('ordersNeverDelivered', 'orders_never_delivered', 'Orders Never Delivered', 'Drawing back from a horror already shown pays 6 silver, the first two times in each fight.', 'D');
+    catalog('davidsStone', 'davids_stone', 'David’s Stone', 'The first of yours beaten by three ranks or more in each fight shows two hidden horrors near it.', 'D');
+    catalog('pavlovsBell', 'pavlovs_bell', 'Pavlov’s Bell', 'Each trap’s first kill shows the nearest hidden horror mover, the first two in each fight.', 'D');
+    catalog('allSeeingCoin', 'all_seeing_coin', 'The All-Seeing Coin', 'Every third horror identified pays 6 silver, at most 18 a fight.', 'D');
+    catalog('notesDissection', 'notes_dissection', 'Notes from the Dissection', 'Every third horror identified restores 3 sanity.', 'D');
+    catalog('priceOfKnowledge', 'price_of_knowledge', 'The Price of Knowledge', 'Each horror identified pays 5 silver and costs 1 sanity more.', 'D');
+    catalog('theWitness', 'the_witness', 'The Witness', 'A soldier whose attack shows a hidden horror fights two ranks higher against it for the rest of the fight.', 'D');
+    catalog('emptyCatalogue', 'empty_catalogue', 'The Empty Catalogue', 'Each horror identified fights one rank lower for the rest of the fight.', 'D');
+    catalog('bookReadsBack', 'book_reads_back', 'The Book That Reads Back', 'The first three of yours the horrors identify in each fight each show a hidden horror mover.', 'D');
+    catalog('omniscientEye', 'omniscient_eye', 'The Omniscient Eye', 'Pay 10 sanity to show every hidden horror mover.', 'D');
+    catalog('forbiddenIndex', 'forbidden_index', 'The Forbidden Index', 'Three horror movers are shown before you arrange; the horrors see three of your movers.', 'D');
+    catalog('forgottenFace', 'forgotten_face', 'The Forgotten Face', 'One of your shown soldiers may be hidden again in each fight, and the horrors forget what they knew of it.', 'D');
+    catalog('anatomistsLens', 'anatomists_lens', 'The Anatomist’s Lens', 'A soldier that destroys a horror it knew in three fights learns an ability.', 'D');
 
     /* ---------- The clash, from one side ----------
      * A clash your soldier fought with a horror, attacking or attacked: { me, foe, attacking, kind, mine, theirs (the
@@ -101,7 +115,7 @@
       } },
     });
     defineRule({
-      id: 'martyrsFinger', seen: 'all',
+      id: 'martyrsFinger', seen: 'all', mark: { key: 'finger', when: 'any' },
       on: { attackResolved(s, ctx, side, fx) {
         const c = clashOf(ctx, side);
         if (!lostBy(c, 2) || !c.foe.alive) return;
@@ -147,7 +161,7 @@
       } },
     });
     defineRule({
-      id: 'borrowedUniform', seen: 'owner',
+      id: 'borrowedUniform', seen: 'owner', mark: { key: 'uniform', when: 'any' },
       // The first `copies` of yours to rise again in a fight: two ranks higher in the next clash (the growth reads the
       // mark; the clash spends it).
       rises(s, p) {
@@ -162,7 +176,7 @@
       } },
     });
     defineRule({
-      id: 'gospelOfRebirth', seen: 'owner',
+      id: 'gospelOfRebirth', seen: 'owner', mark: { key: 'rebirth', when: 'any' },
       rises(s, p) {
         if (!INFO[p.type] || !INFO[p.type].mover) return;
         const most = 3 * n(s, p.owner, 'gospelOfRebirth');
@@ -232,6 +246,234 @@
       const reel = (v.memo && v.memo[side] && v.memo[side].watchmansReel) || null;
       return 2 * copies(m, 'spoolBlackWire') + (m.watchmansReel && reel ? reel.earned || 0 : 0);
     };
+
+    /* ---------- Batch D: identification ----------
+     * Identified (the catalog's terms): a horror physically shown by a fight, a rule or an act (never one known as the
+     * fight began, seen 'start'), or one its side's pencil facts have narrowed to a single kind (the Red Catalogue's
+     * test). A rule that pays for identifications keeps the pieces it has counted in its own memo (by id), so a horror
+     * hidden again and shown again, or seen and then deduced, is counted once a fight. */
+    const { TYPES, opponent, byId } = Engine;
+    function identified(s, side, q) {
+      if (q.revealed) return q.seen !== 'start';
+      const out = (s.facts && s.facts[side] && s.facts[side][q.id]) || [];
+      if (!out.length) return false;
+      let left = 0;
+      for (const t of TYPES) if (out.indexOf(t) < 0 && ++left > 1) return false;
+      return left === 1;
+    }
+    Engine.catalogIdentified = identified;
+    const isMover = q => !!(q && INFO[q.type] && INFO[q.type].mover);
+    // The other side's movers this side has identified and the rule's memo has not counted: [ids], in board order.
+    function freshIds(s, side, key) {
+      const was = (memoOf(s, side)[key] && memoOf(s, side)[key].ids) || [];
+      return s.pieces.filter(q => q.owner !== side && isMover(q) && was.indexOf(q.id) < 0 && identified(s, side, q)).map(q => q.id);
+    }
+    // When identifications are read: after every move (either side's), after every action, and as each turn ends.
+    const IDENT_EVENTS = ['afterMove', 'acted', 'turnEnd'];
+    const onIdent = fn => IDENT_EVENTS.reduce((o, e) => Object.assign(o, { [e]: (s, ctx, side, fx) => s.phase === 'battle' ? fn(s, side, fx) : undefined }), {});
+    // A count of identifications, paid on every third (the All-Seeing Coin, the Notes).
+    function everyThird(s, side, fx, key, pay) {
+      const fresh = freshIds(s, side, key);
+      if (!fresh.length) return;
+      const old = memoOf(s, side)[key] || { ids: [], paid: 0 };
+      const ids = old.ids.concat(fresh), thirds = Math.floor(ids.length / 3) - Math.floor(old.ids.length / 3);
+      const out = thirds ? pay(thirds, old.paid || 0) : null;
+      fx.memo(side, key, { ids, paid: (old.paid || 0) + ((out && out.amount) || 0) });
+      return out && out.entry;
+    }
+    // The hidden horror movers nearest a square (the Volume and traps never: they are no movers), nearest first, ties by
+    // the rules' own dice.
+    function nearestHidden(s, side, at, n, fx, skip) {
+      const pool = s.pieces.filter(q => q.owner !== side && q.alive && !q.revealed && isMover(q) && (!skip || skip.indexOf(q.id) < 0))
+        .map(q => ({ q, d: Math.abs(q.r - at[0]) + Math.abs(q.c - at[1]), t: fx.rand() }))
+        .sort((a, b) => a.d - b.d || a.t - b.t);
+      const ids = [];
+      for (const { q } of pool) { if (ids.length >= n) break; if (fx.reveal(q.id, 'rule')) ids.push(q.id); }
+      return ids;
+    }
+
+    defineRule({
+      id: 'ordersNeverDelivered', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker;
+        if (!p || p.owner !== side || ctx.side !== side || ctx.result !== 'withdrew' || !ctx.defWasRevealed) return;
+        const used = memoOf(s, side).ordersNeverDelivered || 0;
+        if (used >= 2 * n(s, side, 'ordersNeverDelivered')) return;
+        fx.memo(side, 'ordersNeverDelivered', used + 1);
+        return { ids: [p.id], data: { silver: 6 } };
+      } },
+    });
+    defineRule({
+      id: 'davidsStone', seen: 'all',
+      on: { attackResolved(s, ctx, side, fx) {
+        const c = clashOf(ctx, side);
+        if (!c || c.kind !== 'rank' || !c.lost || c.theirs - c.mine < 3 || memoOf(s, side).davidsStone) return;
+        fx.memo(side, 'davidsStone', 1);
+        const at = c.attacking ? [c.foe.r, c.foe.c] : [c.me.r, c.me.c];
+        const ids = nearestHidden(s, side, at, 2 * n(s, side, 'davidsStone'), fx, fx.pending());
+        return { ids: [c.me.id].concat(ids), data: { n: ids.length } };
+      } },
+    });
+    defineRule({
+      id: 'pavlovsBell', seen: 'all',
+      on: { attackResolved(s, ctx, side, fx) {
+        const t = ctx.defender, a = ctx.attacker;
+        if (!t || t.owner !== side || t.type !== 'mine' || ctx.result !== 'defender' || !a || a.owner === side) return;
+        const was = memoOf(s, side).pavlovsBell || { traps: [], n: 0 };
+        if (was.traps.indexOf(t.id) >= 0 || was.n >= 2 * n(s, side, 'pavlovsBell')) return;
+        const ids = nearestHidden(s, side, [t.r, t.c], 1, fx, fx.pending());
+        fx.memo(side, 'pavlovsBell', { traps: was.traps.concat([t.id]), n: was.n + (ids.length ? 1 : 0) });
+        if (ids.length) return { ids: [t.id].concat(ids), data: { n: 1 } };
+      } },
+    });
+    defineRule({
+      id: 'allSeeingCoin', seen: 'owner',
+      on: onIdent((s, side, fx) => everyThird(s, side, fx, 'allSeeingCoin', (thirds, paid) => {
+        const k = n(s, side, 'allSeeingCoin'), amount = Math.max(0, Math.min(6 * k * thirds, 18 * k - paid));
+        return amount ? { amount, entry: { ids: [], data: { silver: amount } } } : null;
+      })),
+    });
+    defineRule({
+      id: 'notesDissection', seen: 'owner',
+      on: onIdent((s, side, fx) => everyThird(s, side, fx, 'notesDissection', thirds => ({ amount: thirds, entry: { ids: [], data: { sanity: 3 * thirds * n(s, side, 'notesDissection') } } }))),
+    });
+    defineRule({
+      id: 'priceOfKnowledge', seen: 'owner',
+      on: onIdent((s, side, fx) => {
+        const fresh = freshIds(s, side, 'priceOfKnowledge');
+        if (!fresh.length) return;
+        const old = memoOf(s, side).priceOfKnowledge || { ids: [] }, k = n(s, side, 'priceOfKnowledge');
+        fx.memo(side, 'priceOfKnowledge', { ids: old.ids.concat(fresh) });
+        return { ids: fresh, data: { silver: 5 * k * fresh.length, toll: k * fresh.length } };
+      }),
+    });
+    // The Witness: the soldier whose attack showed a hidden horror (it stands, or rises again) fights two ranks higher a
+    // copy against that horror for the rest of the fight (combatMark.witness: { horror id: 1 }, read by its growth).
+    defineRule({
+      id: 'theWitness', seen: 'owner',
+      growth(s, p, foe, offense, mods) {
+        const w = p.combatMark && p.combatMark.witness;
+        return w && foe && w[foe.id] ? 2 * copies(mods, 'theWitness') : 0;
+      },
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker, foe = ctx.defender;
+        if (!p || p.owner !== side || ctx.side !== side || !foe || foe.owner === side || ctx.defWasRevealed || !isMover(p) || !isMover(foe) || !foe.alive) return;
+        const w = (p.combatMark && p.combatMark.witness) || {};
+        if (w[foe.id]) return;
+        fx.combatMark(p.id, { witness: Object.assign({}, w, { [foe.id]: 1 }) });
+        return { ids: [p.id, foe.id], data: { kind: 'witness' } };
+      } },
+    });
+    // The Empty Catalogue: each horror identified fights one rank lower a copy for the rest of the fight, once a horror
+    // (combatMark.emptyCatalogue, on the horror; a horror hidden and shown again is not lowered again).
+    defineRule({
+      id: 'emptyCatalogue', seen: 'all', mark: { key: 'emptyCatalogue', when: 'any' },
+      on: onIdent((s, side, fx) => {
+        const fresh = freshIds(s, side, 'emptyCatalogue').filter(id => byId(s, id).alive);
+        if (!fresh.length) return;
+        const old = memoOf(s, side).emptyCatalogue || { ids: [] }, k = n(s, side, 'emptyCatalogue');
+        fx.memo(side, 'emptyCatalogue', { ids: old.ids.concat(fresh) });
+        for (const id of fresh) { const q = byId(s, id); fx.combatMark(id, { emptyCatalogue: ((q.combatMark && q.combatMark.emptyCatalogue) || 0) - k }); }
+        return { ids: fresh, data: { lower: k } };
+      }),
+    });
+    // The Book That Reads Back: the first three of yours (a copy) the horrors newly identify in a fight each show one of
+    // their hidden movers, chosen by the rules' dice. Counted by your piece: one hidden and found out again counts once.
+    defineRule({
+      id: 'bookReadsBack', seen: 'all',
+      on: onIdent((s, side, fx) => {
+        const o = opponent(side), old = memoOf(s, side).bookReadsBack || { ids: [] }, most = 3 * n(s, side, 'bookReadsBack');
+        if (old.ids.length >= most) return;
+        const mine = s.pieces.filter(q => q.owner === side && isMover(q) && old.ids.indexOf(q.id) < 0 && identified(s, o, q)).map(q => q.id).slice(0, most - old.ids.length);
+        if (!mine.length) return;
+        fx.memo(side, 'bookReadsBack', { ids: old.ids.concat(mine) });
+        const shown = [], going = fx.pending();
+        const pool = s.pieces.filter(q => q.owner === o && q.alive && !q.revealed && isMover(q) && going.indexOf(q.id) < 0);
+        for (let i = 0; i < mine.length && pool.length; i++) {
+          const q = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
+          if (fx.reveal(q.id, 'rule')) shown.push(q.id);
+        }
+        if (shown.length) return { ids: shown, data: { n: shown.length } };
+      }),
+    });
+    // The Forbidden Index: the horrors see three of your movers (a copy) as the fight starts; the run shows you three of
+    // theirs before you arrange (js/run.js lockLineup).
+    defineRule({
+      id: 'forbiddenIndex', seen: 'all',
+      on: { deploy(s, ctx, side, fx) {
+        if (side !== 'player') return;
+        const pool = s.pieces.filter(q => q.owner === side && q.alive && !q.revealed && isMover(q)), ids = [];
+        const want = 3 * n(s, side, 'forbiddenIndex');
+        while (ids.length < want && pool.length) {
+          const q = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
+          if (fx.reveal(q.id, 'rule')) ids.push(q.id);
+        }
+        if (ids.length) return { ids, data: { kind: 'indexRead', n: ids.length } };
+      } },
+    });
+    // How many of the other side's movers a side has not seen, from public facts alone: the movers its army began with,
+    // less those shown (standing or fallen).
+    function hiddenMoversLeft(v, side) {
+      const o = opponent(side), army = (v.armies && v.armies[o]) || {};
+      let total = 0;
+      for (const t of Object.keys(army)) if (INFO[t] && INFO[t].mover) total += army[t];
+      const seen = v.pieces.filter(q => q.owner === o && q.type && (q.revealed || !q.alive) && isMover(q)).length;
+      return Math.min(total - seen, v.pieces.filter(q => q.owner === o && q.alive && !q.revealed).length);
+    }
+    // The Omniscient Eye (key D): 10 sanity a use (the run's price, js/run.js useAction), and every hidden horror mover is
+    // shown, free of its sighting price. No count: it has nothing left to show once used, until a horror is hidden again.
+    Engine.defineAction({
+      id: 'omniscientEye', key: 'D', kind: 'free', held: m => !!m.omniscientEye,
+      // Offered while the horrors' public army holds more movers than you have seen (a view never shows a hidden type).
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && !!v.mods[side].omniscientEye && hiddenMoversLeft(v, side) > 0,
+      targets: () => [null],
+      apply(s, side, t, fx) {
+        const ids = s.pieces.filter(q => q.owner !== side && q.alive && !q.revealed && isMover(q)).map(q => q.id).filter(id => fx.reveal(id, 'act'));
+        if (!ids.length) return false;
+        return { rule: 'omniscientEye', ids, data: { kind: 'omniscient', n: ids.length } };
+      },
+    });
+    defineRule({ id: 'omniscientEye', seen: 'all' });
+    // The Forgotten Face (key A): one of your shown soldiers is hidden again, and the horrors forget every pencil fact
+    // they hold of it. Once in each fight a copy (the memo's count, public). What the army is made of, and how a piece
+    // has moved, stay as they were.
+    Engine.defineAction({
+      id: 'forgottenFace', key: 'A', kind: 'free', held: m => !!m.forgottenFace,
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && !!v.mods[side].forgottenFace && ((v.memo[side] && v.memo[side].forgottenFace) || 0) < copies(v.mods[side], 'forgottenFace')
+        && v.pieces.some(q => q.owner === side && q.alive && q.revealed && isMover(q)),
+      targets: (v, side) => v.pieces.filter(q => q.owner === side && q.alive && q.revealed && isMover(q)).map(q => q.id),
+      apply(s, side, id, fx) {
+        const q = byId(s, id);
+        fx.hide(id);   // hidden, and every pencil fact of it forgotten (js/engine.js forget)
+        fx.memo(side, 'forgottenFace', ((s.memo[side] && s.memo[side].forgottenFace) || 0) + 1);
+        return { rule: 'forgottenFace', ids: [q.id], data: { kind: 'forgotten' } };
+      },
+    });
+    defineRule({ id: 'forgottenFace', seen: 'all' });
+    // The Anatomist's Lens: the fight's record of soldiers that destroyed a horror they knew before they attacked (shown,
+    // or narrowed to one kind by your facts); the run counts the fights (js/run.js catalogAfterFight).
+    defineRule({
+      id: 'anatomistsLens', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker, foe = ctx.defender;
+        if (!p || p.owner !== side || ctx.side !== side || ctx.result !== 'attacker' || !foe || foe.owner === side || !isMover(foe)) return;
+        if (!ctx.defWasRevealed && !(memoOf(s, side).lensKnown || []).includes(foe.id)) return;
+        const was = memoOf(s, side).anatomistsLens || {};
+        if (was[p.id]) return;
+        fx.memo(side, 'anatomistsLens', Object.assign({}, was, { [p.id]: 1 }));
+        return { ids: [p.id], data: { kind: 'known' } };
+      } },
+    });
+    // What the Lens knew before each attack: the horrors narrowed to one kind, kept as each move begins to be read (after
+    // every move and action, as the identifications are).
+    defineRule({
+      id: 'anatomistsLensKnown', mod: 'anatomistsLens', seen: 'owner',
+      on: onIdent((s, side, fx) => {
+        const old = memoOf(s, side).lensKnown || [];
+        const now = s.pieces.filter(q => q.owner !== side && q.alive && !q.revealed && isMover(q) && identified(s, side, q) && old.indexOf(q.id) < 0).map(q => q.id);
+        if (now.length) fx.memo(side, 'lensKnown', old.concat(now));
+      }),
+    });
 
     Engine.CATALOG_RELICS = CATALOG_RELICS;
     Engine.catalogClashOf = clashOf;
