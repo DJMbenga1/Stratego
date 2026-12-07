@@ -26,6 +26,11 @@
       defineFlag(id, { group: 'catalog', name, relic, batch, text });
       CATALOG_RELICS[relic] = id;
     }
+    /* The revised reward economy (the catalog's section 8, docs/REWARD_ECONOMY.md): the descent's relic screens, read by
+     * js/run.js (relicDraw, economySpoils, relicOffers, openEvent). Its group is its own: 'group:catalog' leaves it off,
+     * 'all' and Settings' "New relics and the revised rewards" switch it on. */
+    defineFlag('rewardEconomy', { group: 'reward', name: 'The revised reward economy',
+      text: 'An ordinary victory develops the army and deals no relic card. An elite’s victory adds a choice of three relics after its reward, and a master’s a choice of three by its own odds. The trader is the Antiquary, with five relics on its shelf (six from Floor IV). From Floor II an unknown encounter sometimes leaves a choice of two relics. No floor deals a rarity its odds hold at nothing: no rare on Floor I, no legendary before Floor III.' });
     // Batch A: ties and precise defeats.
     catalog('twinGraves', 'twin_graves', 'Twin Graves', 'A tie in which your soldier and a horror both fall pays 6 silver.', 'A');
     catalog('stalemateBell', 'stalemate_bell', 'The Stalemate Bell', 'Once a round, a fight at equal ranks restores 2 sanity.', 'A');
