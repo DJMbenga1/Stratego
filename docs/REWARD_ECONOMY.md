@@ -1,9 +1,11 @@
 # The revised reward economy
 
 The relic catalog's section 8 ("Rarity and acquisition requirements"), built behind one flag, **`rewardEconomy`**
-(group `reward`, js/catalog-relics.js). It is off until the owner approves it. Settings, Experimental rules: **New relics
-and the revised rewards** switches on the catalog's relics and this economy; **Every revised relic, ability and
-expedition rule** (`all`) holds it too. **New relics from the catalog** (`group:catalog`) leaves it off.
+(group `reward`, js/catalog-relics.js). The owner turned every new rule on by default (7 Dec 2026): Settings,
+Experimental rules, starts at **Every new rule, relic and reward** (`all`), which holds it. **New relics and the
+revised rewards** switches on the catalog's relics and this economy alone; **New relics from the catalog**
+(`group:catalog`) leaves it off, and Off plays the classic rewards. The flag stays a flag: the tests and the bots
+play without it unless they ask.
 
 With the flag off every draw is the one it was: the same cards, the same stock and the same run stream after them
 (test/reward-economy.test.js replays `test/fixtures/rewards-classic.json`, 360 seeded cases of every expedition on
