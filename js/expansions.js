@@ -629,6 +629,165 @@
       },
     });
 
+    /* ---------- The Works: power stored and released (the third addendum, section 7) ---------- */
+    // The fittings: each a flag, fitted at the Workshop under it (js/run.js fittingsFor), an engine's alone.
+    party('pressureChamber', 'works', { group: 'ability', name: 'Pressure Chamber', text: 'A fitting: the engine holds one more steam (full steam is four).' });
+    party('reinforcedPiston', 'works', { group: 'ability', name: 'Reinforced Piston', text: 'A fitting: at full steam the engine attacks one rank higher.' });
+    party('counterweight', 'works', { group: 'ability', name: 'Counterweight', text: 'A fitting: while the engine holds steam (it has stood still), it defends one rank higher.' });
+    party('emergencyValve', 'works', { group: 'ability', name: 'Emergency Valve', text: 'A fitting: when the engine’s attack would lose, it may vent two steam or more and draw back instead.' });
+    party('auxiliaryDrive', 'works', { group: 'ability', name: 'Auxiliary Drive', text: 'A fitting: on a turn it rests, the engine holding two steam or more may still step one square.' });
+    party('salvageArm', 'works', { group: 'ability', name: 'Salvage Arm', text: 'A fitting: each trap the engine clears returns one part more when the fight is won.' });
+    party('synchronizedGears', 'works', { group: 'ability', name: 'Synchronized Gears', text: 'A fitting: once a turn, after a steam-powered action of the engine (a full-steam attack, the Flywheel, Overdrive), each engine beside it gains one steam.' });
+    EXPANSIONS.fittings = ['pressureChamber', 'reinforcedPiston', 'counterweight', 'emergencyValve', 'auxiliaryDrive', 'salvageArm', 'synchronizedGears'];
+    // Emergency Valve: a draw-back paid in steam (the engine asks every rescue rule held, in order).
+    defineRule({
+      id: 'emergencyValve', quirk: 'emergencyValve',
+      rescue(s, ctx, side) {
+        const p = ctx.attacker;
+        if (!p || p.owner !== side || ctx.result !== 'defender' || (ctx.steam || 0) < 2 || !N(s, p, 'emergencyValve')) return null;
+        p.steam = 0;   // vented (the attack has already spent it)
+        return { ids: [p.id, ctx.defender.id], data: { kind: 'withdraw', type: p.type, source: 'emergencyValve' } };
+      },
+    });
+    // Synchronized Gears: steam shared out after a steam-powered action.
+    const shareSteam = (s, side, p, fx) => {
+      const n = N(s, p, 'synchronizedGears');
+      if (!n || count(s, side, pid('synchronizedGears', p)).turn >= 1) return null;
+      const near = beside(s, p, side).filter(q => Engine.isEngine(s.mods[side], q.type, q.quirks) && (q.steam || 0) < Engine.steamCap(s, q));
+      if (!near.length) return null;
+      for (const q of near) fx.steam(q.id, Math.min(Engine.steamCap(s, q), (q.steam || 0) + n));
+      counted(s, side, pid('synchronizedGears', p), fx);
+      return { ids: [p.id].concat(near.map(q => q.id)), data: { kind: 'gears', n: near.length } };
+    };
+    defineRule({
+      id: 'xWorks', always: true, seen: 'all',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover, out = [];
+          if (ctx.side !== side || !p) return;
+          // Salvage Arm: a trap cleared.
+          if (ctx.clearedTrap && N(s, p, 'salvageArm')) fx.memo(side, 'salvageArm', ((s.memo[side] && s.memo[side].salvageArm) || 0) + N(s, p, 'salvageArm'));
+          if (ctx.steamed && ctx.attack && p.alive) { const e = shareSteam(s, side, p, fx); if (e) out.push(e); }
+          return out;
+        },
+        acted(s, ctx, side, fx) {
+          if (ctx.side !== side || (ctx.action !== 'flywheel' && ctx.action !== 'overdrive')) return;
+          const id = ctx.action === 'flywheel' ? ctx.target && ctx.target.by : ctx.target;
+          const p = typeof id === 'string' ? Engine.byId(s, id) : null;
+          return p && p.alive ? shareSteam(s, side, p, fx) : undefined;
+        },
+      },
+    });
+
+    /* ---------- The Watch: ground held (the third addendum, section 8) ---------- */
+    party('wireRedraw', 'watch', { name: 'Draw the Wire: again', text: 'Once Draw the Wire is spent, the wire may be drawn once more in the fight: to reconnect it after an anchor falls, or to move a standing wire to new anchors. One wire at a time. Each Extended Spool on a living trap adds one more.' });
+    party('advanceLine', 'watch', { name: 'Advance the Line', text: 'Once a turn, after a vault attack wins, the vaulted trap keeps a free step for later in the fight.' },
+      { type: 'step', what: 'the vaulted trap', banked: true });
+    party('grateSteps', 'watch', { name: 'Drop Grate: its own steps', text: 'A Drop Grate no longer moves as Creeping does: each copy keeps a free step for the fight instead, and a step shows the trap. Creeping is unchanged.' },
+      { type: 'step', what: 'the Drop Grate', banked: true });
+    party('volumeGuard', 'watch', { name: 'The Volume’s guard', text: 'A trap beside your Volume holds its post: it steps only to another square beside the Volume.' });
+    // The refits (fitted at the Trapworks, js/run.js trapFittingsFor), a trap's alone.
+    party('reinforcedSpring', 'watch', { group: 'ability', name: 'Reinforced Spring', text: 'A refit: the first time in a fight a sapper would clear this trap, the trap holds: both stand, shown. Each copy, once more.' });
+    party('ratchet', 'watch', { group: 'ability', name: 'Ratchet', text: 'A refit: each time this trap destroys an attacker, it keeps a free step for later in the fight.' },
+      { type: 'step', what: 'the trap with the ratchet', banked: true });
+    party('falseHousing', 'watch', { group: 'ability', name: 'False Housing', text: 'A refit: the first time a rule (not a fight) would show this hidden trap, it stays hidden. Each copy, once more a fight.' });
+    party('signalBell', 'watch', { group: 'ability', name: 'Signal Bell', text: 'A refit: when this trap destroys an attacker, learn which hidden horrors near where the attacker started are rank 4 or higher, one square further for each copy (with a Bell Snare, its reach grows).' });
+    party('trapCounterweight', 'watch', { group: 'ability', name: 'Counterweight (trap)', text: 'A refit: your movers beside this trap defend one rank higher.' });
+    party('extendedSpool', 'watch', { group: 'ability', name: 'Extended Spool', text: 'A refit: while this trap stands, the wire may be drawn once more in the fight (to reconnect or move it).' });
+    party('foldingMechanism', 'watch', { group: 'ability', name: 'Folding Mechanism', text: 'A refit: when this trap may move, it may step one square diagonally, once a fight a copy.' });
+    EXPANSIONS.refits = ['reinforcedSpring', 'ratchet', 'falseHousing', 'signalBell', 'trapCounterweight', 'extendedSpool', 'foldingMechanism'];
+    const trapsOf = (s, side) => s.pieces.filter(p => p.owner === side && p.alive && p.type === 'mine' && p.r >= 0);
+    // Draw the Wire's redraws left: one under wireRedraw, one for each Extended Spool on a living trap, less those drawn.
+    Engine.wireRedraws = (v, side) => {
+      const m = v.mods && v.mods[side];
+      if (!m || !m.layLine) return 0;
+      const spool = trapsOf(v, side).reduce((n, p) => n + (p.quirks && p.quirks.length ? N(v, p, 'extendedSpool') : 0), 0);
+      const have = (m.xf_wireRedraw ? 1 : 0) + spool;
+      if (!have) return 0;
+      // A redraw follows the wire's own drawing (the first is Draw the Wire itself).
+      const drawn = !!(v.memo[side] && v.memo[side].wire) || !((v.uses && v.uses[side] && v.uses[side].drawWire) > 0);
+      return drawn ? Math.max(0, have - ((v.memo[side] && v.memo[side].wireRedrawn) || 0)) : 0;
+    };
+    // False Housing: a rule's look at a hidden trap is turned aside (counted in the memo: the horrors' view holds it).
+    Engine.GRANT_HOOKS.falseHousing = (s, p, cause) => {
+      if (cause === 'fight' || cause === 'act' || cause === 'start' || cause === 'paleHunger' || s.phase !== 'battle' || !p.quirks || !p.quirks.length) return false;
+      const n = N(s, p, 'falseHousing');
+      if (!n || !Engine.flagOn(s, p.owner, 'falseHousing')) return false;
+      const m = s.memo[p.owner] || (s.memo[p.owner] = {});
+      const used = (m.falseHousing && m.falseHousing[p.id]) || 0;
+      if (used >= n) return false;
+      m.falseHousing = Object.assign({}, m.falseHousing || {}, { [p.id]: used + 1 });
+      return true;
+    };
+    // Reinforced Spring: a sapper's clearance held (a combat stage, after the barbs).
+    defineRule({
+      id: 'reinforcedSpring', mod: 'xf_reinforcedSpring', seen: 'all',
+      flag: { name: 'spring', of: (s, p) => p.type === 'mine' && !!(p.quirks && p.quirks.length) && N(s, p, 'reinforcedSpring') > (((s.memo[p.owner] || {}).springs || {})[p.id] || 0) },
+      combat: {
+        stage: 'barbed',
+        active: o => !!(o.defFlags && o.defFlags.spring),
+        apply(r, att, def) {
+          if (def !== 'mine') return r;
+          return r === 'attacker' ? 'held' : r === 'both' ? 'defender' : r;
+        },
+      },
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const d = ctx.defender;
+          if (!d || d.owner !== side || !ctx.by || ctx.by.indexOf('reinforcedSpring') < 0) return;
+          const sp = Object.assign({}, (s.memo[side] && s.memo[side].springs) || {});
+          sp[d.id] = (sp[d.id] || 0) + 1;
+          fx.memo(side, 'springs', sp);
+          return { ids: [d.id], data: { kind: 'spring' } };
+        },
+      },
+    });
+    defineRule({
+      id: 'xWatch', always: true, seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          // Drop Grate's own steps.
+          if (!Engine.flagOn(s, side, 'grateSteps')) return;
+          let list = bankOf(s, side);
+          const ids = [];
+          for (const p of trapsOf(s, side)) for (let i = 0; i < N(s, p, 'dropGrate'); i++) { list = list.concat([{ src: 'grateSteps', type: 'step', by: p.id, free: true }]); ids.push(p.id); }
+          if (!ids.length) return;
+          fx.memo(side, 'bank', list);
+          return { ids: [], data: { kind: 'grate', n: ids.length }, seen: 'owner' };
+        },
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !p) return;
+          // Folding Mechanism: a diagonal step spends a fold.
+          if (ctx.diagonal && p.type === 'mine') fx.memo(side, 'folds', Object.assign({}, s.memo[side].folds || {}, { [p.id]: (((s.memo[side].folds || {})[p.id]) || 0) + 1 }));
+          // Advance the Line: a won vault, once a turn.
+          if (!ctx.vault || !Engine.flagOn(s, side, 'advanceLine') || (ctx.attackResult !== 'attacker' && ctx.attackResult !== 'capture') || !ctx.from) return;
+          if (count(s, side, 'advanceLine').turn >= 1) return;
+          const mr = (ctx.from[0] + p.r) / 2, mc = (ctx.from[1] + p.c) / 2;
+          const trap = Number.isInteger(mr) && Number.isInteger(mc) ? Engine.pieceAt(s, mr, mc) : null;
+          if (!trap || trap.owner !== side || trap.type !== 'mine') return;
+          bankIt(s, side, fx, { src: 'advanceLine', type: 'step', by: trap.id, free: true });
+          counted(s, side, 'advanceLine', fx);
+          return { ids: [trap.id], data: { kind: 'advanceLine' }, seen: 'owner' };
+        },
+        killed(s, ctx, side, fx) {
+          // The Ratchet: a trap that destroys an attacker keeps a free step for each copy.
+          const k = ctx.killer, v = ctx.piece;
+          if (!k || k.owner !== side || k.type !== 'mine' || !k.alive || !v || v.owner === side || !N(s, k, 'ratchet')) return;
+          let list = bankOf(s, side);
+          for (let i = 0; i < N(s, k, 'ratchet'); i++) list = list.concat([{ src: 'ratchet', type: 'step', by: k.id, free: true }]);
+          fx.memo(side, 'bank', list);
+          return { ids: [k.id], data: { kind: 'ratchet' }, seen: 'owner' };
+        },
+        moved(s, ctx, side, fx) {
+          // A Drop Grate that takes a kept step shows itself, as its own move does.
+          const p = ctx.piece;
+          if (!p || p.owner !== side || p.type !== 'mine' || ctx.how !== 'bank' || p.revealed || !N(s, p, 'dropGrate')) return;
+          fx.reveal(p.id, 'act');
+        },
+      },
+    });
+
     Object.assign(Engine, { EXPANSIONS });
     return Engine;
   };

@@ -609,3 +609,199 @@ test('Asylum: Admission may keep an ability under its flag, for 4 sanity more', 
   const plain = Run.newRun({ seed: 9, start: 'asylum' });
   assert.equal(Run.admissionAbility(plain, { id: 'e3', type: 'major' }), null, 'no flag, no ability');
 });
+
+/* ---------- K9: the Works' fittings ---------- */
+const WORKS = { steam: true };
+test('Works: Pressure Chamber raises full steam to four; Reinforced Piston attacks higher at full steam; Counterweight defends higher while it holds steam', () => {
+  const s = hand([['captain', 5, 0, Q('boiler', 'pressureChamber', 'reinforcedPiston', 'counterweight')], ['runner', 5, 5]], [['major', 0, 2]], WORKS);
+  const e = Engine.byId(s, 'p0');
+  assert.equal(Engine.steamCap(s, e), 4);
+  e.steam = 3;
+  go(s, 'p1', 4, 5);
+  assert.equal(e.steam, 4, 'it builds past three');
+  assert.equal(Engine.fightOpts(s, 'p0', 'e0').attGrowth, 1, 'at full steam (four)');
+  e.steam = 3;
+  assert.equal(Engine.fightOpts(s, 'p0', 'e0').attGrowth, 0, 'three is not full with the chamber');
+  assert.equal(Engine.fightOpts(s, 'e0', 'p0').defGrowth, 1, 'it holds steam');
+  e.steam = 0;
+  assert.equal(Engine.fightOpts(s, 'e0', 'p0').defGrowth, 0);
+  const plain = hand([['captain', 5, 0, Q('boiler')]], [['major', 0, 2]], WORKS);
+  assert.equal(Engine.steamCap(plain, plain.pieces[0]), Engine.STEAM_FULL, 'no chamber, three');
+});
+
+test('Works: Emergency Valve draws a losing attack back for two steam or more; with less it is lost', () => {
+  const s = hand([['major', 4, 2, Q('boiler', 'emergencyValve')]], [['colonel', 3, 2]], WORKS);
+  Engine.byId(s, 'p0').steam = 2;
+  const ev = go(s, 'p0', 3, 2);
+  assert.equal(ev.attack.result, 'withdrew');
+  assert.ok(ev.fired.some(f => f.rule === 'emergencyValve'));
+  assert.ok(Engine.byId(s, 'p0').alive);
+  assert.equal(Engine.byId(s, 'p0').steam || 0, 0, 'vented');
+  const t = hand([['major', 4, 2, Q('boiler', 'emergencyValve')]], [['colonel', 3, 2]], WORKS);
+  Engine.byId(t, 'p0').steam = 1;
+  assert.equal(go(t, 'p0', 3, 2).attack.result, 'defender');
+});
+
+test('Works: Auxiliary Drive steps one square on a turn the engine rests, with two steam', () => {
+  const s = hand([['captain', 5, 2, Q('boiler', 'auxiliaryDrive')], ['runner', 5, 5]], [['major', 0, 2]], WORKS);
+  s.turnCount = 2;
+  const p = Engine.byId(s, 'p0');
+  p.steam = 1;
+  assert.equal(Engine.movesFor(s, p).length, 0, 'it rests');
+  p.steam = 2;
+  const ms = Engine.movesFor(s, p);
+  assert.ok(ms.length > 0 && ms.every(m => Math.abs(m.r - p.r) + Math.abs(m.c - p.c) === 1));
+});
+
+test('Works: Salvage Arm counts the traps its engine clears, and the won fight pays them in parts', () => {
+  const s = hand([['sapper', 4, 2, Q('boiler', 'salvageArm')]], [['mine', 3, 2]], WORKS);
+  go(s, 'p0', 3, 2);
+  assert.equal(s.memo.player.salvageArm, 1);
+});
+
+test('Works: Synchronized Gears gives engines beside one steam after a full-steam attack or the Flywheel, once a turn', () => {
+  const s = hand([['captain', 4, 2, Q('boiler', 'synchronizedGears')], ['major', 3, 3, Q('boiler')]], [['runner', 3, 2]], WORKS);
+  Engine.byId(s, 'p0').steam = 3;
+  go(s, 'p0', 3, 2);
+  assert.equal(Engine.byId(s, 'p1').steam, 1, 'the major beside it takes on steam');
+  const f = hand([['captain', 4, 2, Q('boiler', 'synchronizedGears', 'flywheel')], ['major', 4, 4, Q('boiler')]], [['runner', 0, 2]], Object.assign({ hasFlywheel: true }, WORKS));
+  Engine.fillUses(f);
+  Engine.byId(f, 'p0').steam = 3;
+  const t = Engine.ACTIONS.flywheel.targets(Engine.viewFor(f, 'player'), 'player').find(x => x.r === 4 && x.c === 3);
+  assert.ok(t);
+  Engine.useAction(f, 'player', 'flywheel', t);
+  assert.equal(Engine.byId(f, 'p1').steam, 1);
+});
+
+test('Works: the flagged fittings are at the Workshop only under their flags, and only for an engine', () => {
+  const run = Run.newRun({ seed: 3, start: 'works' });
+  run.screen = 'camp';
+  run.parts = 30;
+  assert.ok(!Run.fittingsFor(run).pressureChamber);
+  Run.setFlags(run, Engine.EXPANSIONS.fittings);
+  const all = Run.fittingsFor(run);
+  for (const q of Engine.EXPANSIONS.fittings) assert.ok(all[q] && all[q].cost > 0 && all[q].q === q, q);
+  const engine = run.army.find(u => Engine.isEngine(Content.STARTS.works.mods, u.type, u.quirks));
+  const other = run.army.find(u => Engine.INFO[u.type].mover && !Engine.isEngine(Content.STARTS.works.mods, u.type, u.quirks));
+  assert.ok(Run.fit(run, engine.uid, 'pressureChamber'));
+  assert.ok(engine.quirks.indexOf('pressureChamber') >= 0);
+  if (other) assert.equal(Run.fitWhy(run, other.uid, 'salvageArm'), 'Fit a Boiler first.');
+  // A fitting is never drawn as an ability.
+  assert.ok(Content.earnableFor(run.flags, 'works').indexOf('salvageArm') < 0);
+});
+
+/* ---------- K10: the Watch ---------- */
+const WATCH = { layLine: true, drawWire: true };
+const wireTo = (s, a, b) => Engine.ACTIONS.drawWire.targets(Engine.viewFor(s, 'player'), 'player').find(t => t.by === a && t.at === b);
+test('Watch: two rules that keep actions on one event both keep them (the bank merges)', () => {
+  const s = hand([['runner', 5, 0, Q('readiedBlade')], ['mine', 5, 3, Q('dropGrate')]], [['major', 0, 2]], Object.assign({ xf_grateSteps: 1 }, WATCH));
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.fire(s, 'fightStart', {}));
+  assert.deepEqual(bank(s).map(b => b.src).sort(), ['grateSteps', 'readiedBlade']);
+});
+
+test('Watch: Draw the Wire again: with wireRedraw, a cut wire is reconnected and a standing wire moved, one at a time', () => {
+  const s = hand([['mine', 5, 0], ['mine', 5, 2], ['mine', 5, 5], ['runner', 4, 3]], [['major', 0, 2]], Object.assign({ xf_wireRedraw: 1 }, WATCH));
+  Engine.fillUses(s);
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', wireTo(s, 'p0', 'p1')));
+  assert.deepEqual(s.memo.player.wire, { a: 'p0', b: 'p1' });
+  assert.equal(Engine.wireRedraws(s, 'player'), 1);
+  // Moved: the standing wire goes to new anchors; there is still one wire.
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', wireTo(s, 'p1', 'p2')));
+  assert.deepEqual(s.memo.player.wire, { a: 'p1', b: 'p2' });
+  assert.equal(Engine.wireRedraws(s, 'player'), 0);
+  assert.ok(!Engine.ACTIONS.drawWire.canUse(Engine.viewFor(s, 'player'), 'player'), 'no more redraws');
+  // An Extended Spool on a living trap adds one.
+  Engine.byId(s, 'p0').quirks = ['extendedSpool'];
+  assert.equal(Engine.wireRedraws(s, 'player'), 1);
+  // Without the flag the wire is drawn once, as before.
+  const t = hand([['mine', 5, 0], ['mine', 5, 2]], [['major', 0, 2]], WATCH);
+  Engine.fillUses(t);
+  Engine.useAction(t, 'player', 'drawWire', wireTo(t, 'p0', 'p1'));
+  assert.equal(Engine.wireRedraws(t, 'player'), 0);
+  assert.ok(!Engine.ACTIONS.drawWire.canUse(Engine.viewFor(t, 'player'), 'player'));
+});
+
+test('Watch: Advance the Line: a won vault keeps the vaulted trap a free step, and the step spends no Creeping charge', () => {
+  const s = hand([['major', 5, 2], ['mine', 4, 2, Q('creeping')]], [['runner', 3, 2]], Object.assign({ xf_advanceLine: 1 }, WATCH));
+  Engine.byId(s, 'p1').moveOnce = 1;
+  const mv = Engine.movesFor(s, Engine.byId(s, 'p0')).find(m => m.vault);
+  assert.ok(mv, 'the major may vault its trap');
+  const ev = Engine.applyMove(s, mv);
+  assert.equal(ev.attack.result, 'attacker');
+  assert.deepEqual(bank(s).map(b => [b.src, b.by, !!b.free]), [['advanceLine', 'p1', true]]);
+  s.turn = 'player'; s.movedThisTurn.player = [];
+  const before = Engine.byId(s, 'p1').moveOnce;
+  draw(s, t => t.src === 'advanceLine' && t.r === 4 && t.c === 3);
+  assert.deepEqual([Engine.byId(s, 'p1').r, Engine.byId(s, 'p1').c], [4, 3]);
+  assert.equal(Engine.byId(s, 'p1').moveOnce, before, 'Creeping’s charge stays');
+  assert.equal(s.turn, 'player', 'a free step');
+});
+
+test('Watch: Drop Grate under grateSteps keeps free steps and no longer moves as Creeping does; its step shows it', () => {
+  const s = Engine.createGame('skirmish');
+  Object.assign(s.mods.player, { xf_grants: 1, xf_grateSteps: 1 });
+  const g = hand([['mine', 5, 3, Object.assign(Q('dropGrate'), { revealed: false, seen: null })]], [['major', 0, 2]], Object.assign({ xf_grateSteps: 1 }, WATCH));
+  Engine.withEvent(g, { fired: [], reveals: [], notes: [] }, () => Engine.fire(g, 'fightStart', {}));
+  assert.equal(bank(g).length, 1);
+  draw(g, t => t.src === 'grateSteps' && t.r === 4);
+  assert.equal(Engine.byId(g, 'p0').r, 4);
+  assert.ok(Engine.byId(g, 'p0').revealed, 'moving shows the trap');
+});
+
+test('Watch: the Volume’s guard keeps a trap beside the Volume at its post', () => {
+  const s = hand([['banner', 5, 2], ['mine', 5, 3, { moveOnce: 1 }]], [['major', 0, 2]], Object.assign({ xf_volumeGuard: 1 }, WATCH));
+  assert.equal(Engine.movesFor(s, Engine.byId(s, 'p1')).length, 0, 'no square beside the Volume is a step away');
+  // A folding trap may still turn the corner to another square beside it.
+  const g = hand([['banner', 5, 2], ['mine', 5, 3, { moveOnce: 1, quirks: ['foldingMechanism'] }]], [['major', 0, 2]], Object.assign({ xf_volumeGuard: 1 }, WATCH));
+  assert.deepEqual(Engine.movesFor(g, Engine.byId(g, 'p1')).map(m => [m.r, m.c]), [[4, 2]]);
+  const t = hand([['banner', 5, 2], ['mine', 5, 3, { moveOnce: 1 }]], [['major', 0, 2]], WATCH);
+  assert.ok(Engine.movesFor(t, Engine.byId(t, 'p1')).some(m => m.r === 5 && m.c === 4), 'without the flag it may walk off');
+});
+
+test('Watch refits: Reinforced Spring holds a clearance once; Ratchet keeps a step after a kill', () => {
+  const s = hand([['mine', 3, 2, Q('reinforcedSpring')], ['runner', 5, 5]], [['sapper', 2, 2]], { xf_reinforcedSpring: 1 });
+  s.turn = 'enemy';
+  const ev = Engine.applyMove(s, { pieceId: 'e0', r: 3, c: 2 });
+  assert.equal(ev.attack.result, 'held');
+  assert.ok(Engine.byId(s, 'p0').alive && Engine.byId(s, 'e0').alive);
+  assert.equal(s.memo.player.springs.p0, 1);
+  s.turn = 'enemy'; s.movedThisTurn.enemy = [];
+  assert.equal(Engine.applyMove(s, { pieceId: 'e0', r: 3, c: 2 }).attack.result, 'attacker', 'the second clears it');
+  const r = hand([['mine', 3, 2, Q('ratchet')], ['runner', 5, 5]], [['major', 2, 2]], { xf_ratchet: 1 });
+  r.turn = 'enemy';
+  Engine.applyMove(r, { pieceId: 'e0', r: 3, c: 2 });
+  assert.deepEqual(bank(r).map(b => b.src), ['ratchet']);
+});
+
+test('Watch refits: False Housing turns a rule’s look aside once; Counterweight; Folding Mechanism; Signal Bell', () => {
+  const s = hand([['mine', 4, 2, Object.assign(Q('falseHousing'), { revealed: false, seen: null })], ['major', 4, 3]], [['major', 0, 2]], { xf_falseHousing: 1, xf_trapCounterweight: 1 });
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.reveal(s, Engine.byId(s, 'p0'), 'rule'));
+  assert.ok(!Engine.byId(s, 'p0').revealed, 'it stays hidden');
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.reveal(s, Engine.byId(s, 'p0'), 'rule'));
+  assert.ok(Engine.byId(s, 'p0').revealed, 'once');
+  Engine.byId(s, 'p0').quirks = ['trapCounterweight'];
+  assert.equal(Engine.fightOpts(s, 'e0', 'p1').defGrowth, 1, 'the major beside it defends higher');
+  const f = hand([['mine', 4, 2, Object.assign(Q('foldingMechanism'), { moveOnce: 1 })]], [['major', 0, 2]], { xf_foldingMechanism: 1 });
+  const diag = Engine.movesFor(f, Engine.byId(f, 'p0')).filter(m => m.diagonal);
+  assert.equal(diag.length, 3, 'three diagonals (the fourth is water)');
+  Engine.applyMove(f, diag[0]);
+  assert.equal(f.memo.player.folds.p0, 1);
+  const b = hand([['mine', 3, 2, Q('signalBell')], ['runner', 5, 5]], [['major', 2, 2], ['colonel', 1, 2, { revealed: false, seen: null }]], { xf_signalBell: 1 });
+  b.turn = 'enemy';
+  const ev = Engine.applyMove(b, { pieceId: 'e0', r: 3, c: 2 });
+  assert.ok(ev.fired.some(e => e.rule === 'bellSnare'), 'the bell rings');
+});
+
+test('Watch: the flagged refits are at the Trapworks only under their flags, and are never drawn', () => {
+  const run = Run.newRun({ seed: 5, start: 'watch' });
+  assert.ok(!Run.trapFittingsFor(run).ratchet);
+  Run.setFlags(run, Engine.EXPANSIONS.refits);
+  for (const q of Engine.EXPANSIONS.refits) assert.ok(Run.trapFittingsFor(run)[q], q);
+  run.screen = 'camp';
+  run.trapParts = 10;
+  const trap = run.army.find(u => u.type === 'mine');
+  assert.ok(trap);
+  assert.ok(Run.trapFit(run, trap.uid, 'ratchet'));
+  assert.ok(trap.quirks.indexOf('ratchet') >= 0);
+  assert.ok(Content.earnableFor(run.flags, 'watch').indexOf('ratchet') < 0);
+});

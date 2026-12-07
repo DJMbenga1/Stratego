@@ -62,9 +62,10 @@
     const stepsOf = (v, b) => {
       const p = Engine.byId(v, b.by);
       if (!p || !p.alive || Engine.bound(v, p)) return [];
-      return Engine.DIRS.map(([dr, dc]) => ({ r: p.r + dr, c: p.c + dc }))
+      // A trap's kept step honours the Volume's guard (a flagged rule of the Watch's, js/engine.js guardPost).
+      return Engine.guardPost(v, p, Engine.DIRS.map(([dr, dc]) => ({ r: p.r + dr, c: p.c + dc }))
         .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
-          (p.type === 'mine' || Engine.movesFor(Object.assign({}, v, { extra: { player: null, enemy: null } }), p).some(m => m.r === t.r && m.c === t.c && !m.attack)));
+          (p.type === 'mine' || Engine.movesFor(Object.assign({}, v, { extra: { player: null, enemy: null } }), p).some(m => m.r === t.r && m.c === t.c && !m.attack))));
     };
     /* A kept Recon (js/expansions.js): its soldier compares itself, as a probe does, with a hidden horror beside it.
      * A kept Swap: its soldier trades squares with a friend beside it, both seen to move. Both are free (no move of the
@@ -518,7 +519,7 @@
       id: 'overdrive', key: 'O', kind: 'free', held: m => !!(m && m.xf_overdrive),
       canUse: (v, side) => !!v.mods[side].xf_overdrive && myTurn(v, side) && !slotTaken(v, side) && firstOfTurn(v, side) && count(v, side, 'overdrive').fight < 1 &&
         Engine.ACTIONS.overdrive.targets(v, side).length > 0,
-      targets: (v, side) => mine(v, side).filter(p => Engine.isEngine(v.mods[side], p.type, p.quirks) && (p.steam || 0) >= Engine.STEAM_FULL).map(p => p.id).sort(),
+      targets: (v, side) => mine(v, side).filter(p => Engine.isEngine(v.mods[side], p.type, p.quirks) && (p.steam || 0) >= Engine.steamCap(v, p)).map(p => p.id).sort(),
       apply(s, side, id, fx) {
         fx.steam(id, 0);
         s.extra[side] = { primed: true, lock: { only: id }, src: 'overdrive', type: 'act' };

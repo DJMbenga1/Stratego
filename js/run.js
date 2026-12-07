@@ -3189,6 +3189,9 @@
       if (rites) { run.rites = (run.rites || 0) + rites; summary.rite = rites; }
       // Parts (the Works): one a horror destroyed, two an officer of rank 5 or higher.
       if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner' && !turned[p.id]).reduce((a, p) => a + (INFO[p.type].rank >= 5 ? 2 : 1), 0); run.parts = (run.parts || 0) + n; summary.parts = n; }
+      // The Salvage Arm (a flagged fitting, js/expansions.js): parts for each trap its engines cleared.
+      const arm = (g.memo && g.memo.player && g.memo.player.salvageArm) || 0;
+      if (arm && fx.run.parts) { run.parts = (run.parts || 0) + arm; summary.parts = (summary.parts || 0) + arm; }
       if (fx.run.salvage) {
         const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' &&
           Engine.byId(g, p.killerId)?.owner === 'enemy' && !turned[p.killerId]).length;
@@ -4167,8 +4170,15 @@
     flywheel: { cost: 5, name: 'Flywheel', q: 'flywheel', text: C.QUIRKS.flywheel.text },
     boilerAttachment: { cost: 5, name: 'Boiler Attachment', q: 'boilerAttachment', text: C.QUIRKS.boilerAttachment.text },
   };
+  // The flagged fittings (the third addendum, section 7; js/expansions.js): each at the Workshop while its flag is on.
+  const FLAGGED_FITTINGS = { pressureChamber: 4, reinforcedPiston: 4, counterweight: 3, emergencyValve: 4, auxiliaryDrive: 4, salvageArm: 3, synchronizedGears: 4 };
+  function fittingsFor(run) {
+    const out = Object.assign({}, FITTINGS);
+    for (const [q, cost] of Object.entries(FLAGGED_FITTINGS)) if (run && run.flags && run.flags[q]) out[q] = { cost, name: C.QUIRKS[q].name, q, text: C.QUIRKS[q].text };
+    return out;
+  }
   function fitWhy(run, uid, what) {
-    const F = FITTINGS[what];
+    const F = Object.hasOwn(FITTINGS, what) ? FITTINGS[what] : Object.hasOwn(FLAGGED_FITTINGS, what) ? fittingsFor(run)[what] : null;
     if (!F) return 'No such fitting.';
     if (!effects(run).run.workshop) return 'Only the Works fits its pieces.';
     if (run.screen !== 'camp') return 'Only at a rest site.';
@@ -4180,12 +4190,12 @@
     if (what === 'rank') return C.PROMOTE[u.type] ? null : 'It can rise no higher this way.';
     const engine = Engine.isEngine(C.STARTS[run.startId].mods, u.type, u.quirks);
     if (what === 'boiler') return engine ? 'It is an engine already.' : null;
-    if (['condenser', 'transmission', 'flywheel', 'boilerAttachment'].includes(what) && !engine) return 'Fit a Boiler first.';
+    if ((['condenser', 'transmission', 'flywheel', 'boilerAttachment'].includes(what) || Object.hasOwn(FLAGGED_FITTINGS, what)) && !engine) return 'Fit a Boiler first.';
     return gainWhy(u.type, u.quirks, F.q, abilityMultOf(run));
   }
   function fit(run, uid, what) {
     if (fitWhy(run, uid, what)) return null;
-    const u = run.army.find(x => x.uid === uid), F = FITTINGS[what];
+    const u = run.army.find(x => x.uid === uid), F = fittingsFor(run)[what];
     run.parts -= F.cost;
     if (what === 'rank') { const from = u.type, p = becomes(run, u, C.PROMOTE[u.type]); u.trackSteps = (u.trackSteps || 0) + 1; return `Fitted: your ${C.label('player', from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
     u.quirks.push(F.q);
@@ -4195,9 +4205,16 @@
     barbed: { cost: 2, name: C.QUIRKS.barbed.name, text: C.QUIRKS.barbed.text },
     creeping: { cost: 2, name: C.QUIRKS.creeping.name, text: C.QUIRKS.creeping.text },
   };
+  // The flagged refits (the third addendum, section 8; js/expansions.js): each at the Trapworks while its flag is on.
+  const FLAGGED_REFITS = { reinforcedSpring: 3, ratchet: 2, falseHousing: 2, signalBell: 2, trapCounterweight: 2, extendedSpool: 3, foldingMechanism: 2 };
+  function trapFittingsFor(run) {
+    const out = Object.assign({}, TRAP_FITTINGS);
+    for (const [q, cost] of Object.entries(FLAGGED_REFITS)) if (run && run.flags && run.flags[q]) out[q] = { cost, name: C.QUIRKS[q].name, text: C.QUIRKS[q].text };
+    return out;
+  }
   function trapFitWhy(run, uid, what) {
-    if (!Object.hasOwn(TRAP_FITTINGS, what)) return 'No such fitting.';
-    const F = TRAP_FITTINGS[what];
+    if (!Object.hasOwn(TRAP_FITTINGS, what) && !(Object.hasOwn(FLAGGED_REFITS, what) && run.flags && run.flags[what])) return 'No such fitting.';
+    const F = trapFittingsFor(run)[what];
     if (!effects(run).run.trapworks) return 'Only the Watch refits traps.';
     if (run.screen !== 'camp') return 'Only at a rest site.';
     const u = run.army.find(x => x.uid === uid);
@@ -4208,7 +4225,7 @@
   }
   function trapFit(run, uid, what) {
     if (trapFitWhy(run, uid, what)) return null;
-    const u = run.army.find(x => x.uid === uid), F = TRAP_FITTINGS[what];
+    const u = run.army.find(x => x.uid === uid), F = trapFittingsFor(run)[what];
     run.trapParts -= F.cost;
     u.quirks.push(what);
     return `Your ${roleName(u)} gains ${F.name}.`;
@@ -4393,6 +4410,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fitWhy, fit, TRAP_FITTINGS, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
   };
 });

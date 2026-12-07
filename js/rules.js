@@ -420,7 +420,7 @@
     const transmissionRad = (s, side, p) => Math.max(Engine.copies(s.mods[side], 'transmission') ? radiusOf(s, side, 'transmission') : 0,
       p && Engine.abilityHeld(s, p, 'signaller') ? Math.min(s.rows + s.cols - 2, Engine.quirkN(s, p, 'signaller')) : 0) || 1;
     const tripwireRad = (s, side, trap) => Math.max(Engine.copies(s.mods[side], 'tripwire') ? radiusOf(s, side, 'tripwire') : 0,
-      trap ? Math.min(s.rows + s.cols - 2, Math.max(Engine.quirkN(s, trap, 'warden'), Engine.quirkN(s, trap, 'bellSnare'))) : 0) || 1;
+      trap ? Math.min(s.rows + s.cols - 2, Math.max(Engine.quirkN(s, trap, 'warden'), Engine.quirkN(s, trap, 'bellSnare') + Engine.quirkN(s, trap, 'signalBell'))) : 0) || 1;
     Engine.hiddenWithin = hiddenWithin;
     Engine.transmissionRad = transmissionRad;
     Engine.tripwireRad = tripwireRad;
@@ -486,7 +486,7 @@
       on: {
         killed(s, ctx, side, fx) {
           const victim = ctx.piece, trap = ctx.killer;
-          if (!trap || trap.owner !== side || trap.type !== 'mine' || !Engine.abilityHeld(s, trap, 'bellSnare') ||
+          if (!trap || trap.owner !== side || trap.type !== 'mine' || !(Engine.abilityHeld(s, trap, 'bellSnare') || Engine.abilityHeld(s, trap, 'signalBell')) ||
               victim.owner === side || ctx.attacked || !ctx.from || Engine.copies(s.mods[side], 'tripwire')) return;
           const radius = tripwireRad(s, side, trap);
           const list = hiddenWithin(s, victim.owner, ctx.from[0], ctx.from[1], radius, [victim.id]);
@@ -1547,11 +1547,11 @@
         const p = Engine.byId(v, v.extra[side]?.lock?.only);
         if (!p?.alive || p.owner !== side) return [];
         return mine(v, side).filter(q => q.id !== p.id && Engine.isEngine(v.mods[side], q.type, q.quirks) &&
-          (q.steam || 0) < Engine.STEAM_FULL && relicDist(p, q) <= 1 + Engine.copies(v.mods[side], 'brokenSpring')).map(q => q.id);
+          (q.steam || 0) < Engine.steamCap(v, q) && relicDist(p, q) <= 1 + Engine.copies(v.mods[side], 'brokenSpring')).map(q => q.id);
       },
       apply(s, side, id, fx) {
         const q = Engine.byId(s, id);
-        fx.steam(id, Math.min(Engine.STEAM_FULL, (q.steam || 0) + 1));
+        fx.steam(id, Math.min(Engine.steamCap(s, q), (q.steam || 0) + 1));
         // The flagged Spring (js/revisions.js): the roll-on stays armed, once a roll.
         if (s.mods[side].xf_brokenSpring) { s.extra[side] = Object.assign({}, s.extra[side], { sprung: true }); return { ids: [id], data: { kind: 'transfer', kept: true } }; }
         s.extra[side] = null;
@@ -1786,9 +1786,9 @@
       targets(v, side) {
         return mine(v, side).filter(p => p.combatMark?.steps > 0 && !Engine.bound(v, p) &&
           (Engine.abilityHeld(v, p, 'wakeStep') || Engine.abilityHeld(v, p, 'livingMine'))).flatMap(p =>
-          Engine.DIRS.map(([dr, dc]) => ({ by: p.id, r: p.r + dr, c: p.c + dc }))
+          Engine.guardPost(v, p, Engine.DIRS.map(([dr, dc]) => ({ by: p.id, r: p.r + dr, c: p.c + dc }))
             .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
-              (p.type === 'mine' || Engine.movesFor(v, p).some(m => m.r === t.r && m.c === t.c))));
+              (p.type === 'mine' || Engine.movesFor(v, p).some(m => m.r === t.r && m.c === t.c)))));
       },
       apply(s, side, t, fx) {
         const p = Engine.byId(s, t.by);
@@ -2322,7 +2322,7 @@
         }
         fx.spend(side, 'rite');
         // How many rites this side has read this fight (the Order's Consecrated reads it, js/expansions.js).
-        fx.memo(side, 'ritesRead', ((s.memo[side] && s.memo[side].ritesRead) || 0) + 1);
+        if (Engine.flagOn(s, side, 'consecrated')) fx.memo(side, 'ritesRead', ((s.memo[side] && s.memo[side].ritesRead) || 0) + 1);
         return { rule: t.id, ids, data };
       },
     });
@@ -2706,21 +2706,26 @@
     // Both anchors are chosen explicitly and shown to the other side. The wire follows their positions.
     defineAction({
       id: 'drawWire', key: 'G', kind: 'free', uses: m => (m.drawWire ? 1 : 0),
+      // A redraw (the Watch's flagged wireRedraw and Extended Spool, js/expansions.js): once the wire's own use is
+      // spent, or while it stands, it is drawn again to reconnect it or to move it to new anchors. One wire at a time.
       canUse: (view, side) => myTurn(view, side) && view.mods[side].layLine &&
-        (view.uses[side].drawWire || 0) > 0 && !view.memo[side].wire,
+        (((view.uses[side].drawWire || 0) > 0 && !view.memo[side].wire) || (Engine.wireRedraws ? Engine.wireRedraws(view, side) : 0) > 0),
       targets(view, side) {
         const traps = mine(view, side).filter(p => p.type === 'mine');
-        const out = [];
+        const out = [], w = view.memo[side].wire;
         for (let i = 0; i < traps.length; i++) for (let j = i + 1; j < traps.length; j++) {
           const a = traps[i], b = traps[j];
           if (!Engine.wireBetween(view, a, b).length) continue;
+          if (w && ((w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id))) continue;
           out.push({ by: a.id, at: b.id }, { by: b.id, at: a.id });
         }
         return out;
       },
       apply(s, side, t, fx) {
+        const redraw = !!s.memo[side].wire || !((s.uses[side].drawWire || 0) > 0);
         fx.memo(side, 'wire', { a: t.by, b: t.at });
-        fx.spend(side, 'drawWire');
+        if (redraw) fx.memo(side, 'wireRedrawn', (s.memo[side].wireRedrawn || 0) + 1);
+        else fx.spend(side, 'drawWire');
         for (const id of [t.by, t.at]) if (!Engine.byId(s, id).revealed) fx.reveal(id, 'act');
         return { ids: [t.by, t.at], data: { kind: 'wire' }, seen: 'all' };
       },
@@ -2831,7 +2836,7 @@
     });
 
     // Steam (the Works): at the end of its side's turn, every engine that did not move builds one steam, up to full
-    // (Engine.STEAM_FULL). Moving spends it; at full steam a winning attack rolls on (the engine's applyMove).
+    // (Engine.steamCap: three, more with a Pressure Chamber). Moving spends it; at full steam a winning attack rolls on (the engine's applyMove).
     defineRule({
       id: 'steam', seen: 'all',
       on: {
@@ -2844,14 +2849,14 @@
           for (const p of engines) {
             if (moved.includes(p.id) || p.steamShift === s.moves[side] - 1) continue;
             const generated = steam.get(p.id) + 1 + Engine.quirkN(s, p, 'condenser');
-            steam.set(p.id, Math.min(Engine.STEAM_FULL, generated));
+            steam.set(p.id, Math.min(Engine.steamCap(s, p), generated));
             excess.set(p.id, Math.min(generated - steam.get(p.id), Engine.quirkN(s, p, 'steamTransmission')));
           }
           for (const p of engines) {
             let left = excess.get(p.id) || 0;
             for (const q of engines) {
               if (!left || Math.abs(p.r - q.r) + Math.abs(p.c - q.c) !== 1) continue;
-              const grant = Math.min(left, Engine.STEAM_FULL - steam.get(q.id));
+              const grant = Math.min(left, Engine.steamCap(s, q) - steam.get(q.id));
               steam.set(q.id, steam.get(q.id) + grant);
               left -= grant;
             }

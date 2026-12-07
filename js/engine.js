@@ -915,7 +915,9 @@
       enter: (side, spec, opts) => q('enter', side, spec, opts || {}),
       arm: (side, extra) => q('arm', side, extra),
       // What a rule keeps between events for a side (s.memo[side][key]; null forgets it). Public: both views hold it.
-      memo: (side, key, value, requiresArm = false) => q('memo', side, key, value, requiresArm),
+      memo: (side, key, value, requiresArm = false) => q('memo', side, key, value, requiresArm,
+        // The kept actions (the bank) as this rule read them: two rules that keep actions on one event both keep them.
+        key === 'bank' ? JSON.stringify((s.memo && s.memo[side] && s.memo[side].bank) || []) : undefined),
       terrain: (r, c, lake) => q('terrain', r, c, lake),
       // A piece of `side` goes to an empty square without a fight (the Shaft, the Whistle): one step, as far as the
       // marks are concerned. how names it in the 'moved' event.
@@ -967,6 +969,20 @@
       return ev;
     });
   }
+  /* A bank written by a rule that read it as `base`, after another rule of the same event changed it to `cur`: the
+   * entries this rule took out come out of cur, and the entries it added go on (each entry matched whole). */
+  function mergeBank(cur, base, value) {
+    const key = x => JSON.stringify(x), out = cur.map(x => JSON.parse(JSON.stringify(x)));
+    const left = value.map(key);
+    for (const b of base) {
+      const i = left.indexOf(key(b));
+      if (i >= 0) { left.splice(i, 1); continue; }
+      const j = out.findIndex(x => key(x) === key(b));
+      if (j >= 0) out.splice(j, 1);
+    }
+    for (const k of left) out.push(JSON.parse(k));
+    return out;
+  }
   function applyGroup(s, g, depth) {
     const sc = scopeOf(s), ev = sc.ev;
     // What found a piece out, for ev.revealCause: a rule's firing ('rule:<id>') or an action ('act:<id>').
@@ -1012,6 +1028,7 @@
         }
       }
       else if (k === 'arm') armExtra(s, a, b);
+      else if (k === 'memo' && b === 'bank' && typeof w === 'string' && c != null && JSON.stringify(s.memo[a].bank || []) !== w) s.memo[a].bank = mergeBank(s.memo[a].bank || [], JSON.parse(w), c);
       else if (k === 'memo') { if (c == null) delete s.memo[a][b]; else s.memo[a][b] = JSON.parse(JSON.stringify(c)); }
       else if (k === 'terrain') { const i = a * s.cols + b; if (inBounds(s, a, b) && !(c && pieceAt(s, a, b))) s.lakeGrid[i] = c ? 1 : 0; }
       else if (k === 'spend') { const u = s.uses[a]; if (u && u[b] > 0) u[b]--; }
@@ -1097,7 +1114,7 @@
     if (s.strength) { s.strength[from] -= STRENGTH[p.type] || 0; s.strength[side] += STRENGTH[p.type] || 0; }
     forget(s, [p.id]);
     // The abilities it held as it turned (Admission may keep one under its flag: js/run.js admissionAbility).
-    if (p.quirks && p.quirks.length) p.formerQuirks = p.quirks.slice();
+    if (p.quirks && p.quirks.length && s.mods[side] && s.mods[side].xf_admissionAbility) p.formerQuirks = p.quirks.slice();
     p.owner = side; p.committed = true; p.heldLoss = 0; p.unit = null; p.quirks = []; p.mask = null; p.withdraws = 0; p.withdrawFrom = [];
     p.revealed = true; p.seen = p.seen || 'rule';
     if (s.lastMoved && s.lastMoved[from] === p.id) s.lastMoved[from] = null;
@@ -1130,7 +1147,9 @@
     p.moved = true; p.steps = (p.steps || 0) + 1; p.far = Math.max(p.far || 0, 1);
     // A trap's free step of its own (the Living Mine, specialistStep) is no move of Creeping's: its charge stays
     // (docs/ACTION_ECONOMY.md section 5: every other shift of a trap spends it, as before).
-    if (p.type === 'mine' && !trapsWalk(m) && how !== 'specialistStep') p.moveOnce = 0;
+    // A kept free step drawn from the bank (the action economy's flagged grants: Advance the Line, Drop Grate's own steps,
+    // the Ratchet) is no move of Creeping's either.
+    if (p.type === 'mine' && !trapsWalk(m) && how !== 'specialistStep' && how !== 'bank') p.moveOnce = 0;
     if (how === 'flywheel') p.steamShift = s.moves[me];
     // A dog that answers the Whistle shows it is a dog: a face of another kind comes off.
     const dogFace = how === 'whistle' && p.mask && !(m.pack && m.pack.indexOf(p.mask) >= 0);
@@ -1795,7 +1814,8 @@
         p.withdraws = p.withdrawFrom.length;
         const m = s.mods[p.owner];
         // Walking traps keep their step all fight. Creeping and Drop Grate each give one step per copy.
-        p.moveOnce = p.type !== 'mine' ? 0 : trapsWalk(m) ? 1 : Math.min(fightBound(s, p.owner), quirkN(s, p, 'creeping') + quirkN(s, p, 'dropGrate'));
+        // Under the Watch's grateSteps flag (js/expansions.js) a Drop Grate keeps free steps of its own instead.
+        p.moveOnce = p.type !== 'mine' ? 0 : trapsWalk(m) ? 1 : Math.min(fightBound(s, p.owner), quirkN(s, p, 'creeping') + (m.xf_grateSteps ? 0 : quirkN(s, p, 'dropGrate')));
         // A Barbed trap's barbs (docs/STACKING.md 7.2): one for each copy; one is spent each time a barb holds.
         if (p.type === 'mine' && abilityHeld(s, p, 'barbed')) p.barbs = Math.min(fightBound(s, p.owner), quirkN(s, p, 'barbed'));
         else if (p.barbs != null) delete p.barbs;
@@ -1868,6 +1888,9 @@
       if (sc && sc.ev.notes) sc.ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'catFooted' });
       return false;
     }
+    // False Housing (the Watch's flagged refit, js/expansions.js): a hidden trap that a rule (not a fight, not its own
+    // act) would show stays hidden, once a fight a copy.
+    if (!p.revealed && p.type === 'mine' && GRANT_HOOKS.falseHousing && GRANT_HOOKS.falseHousing(s, p, cause)) return false;
     if (p.borrowed && !p.revealed) claimBorrowed(s, p);
     const was = p.revealed, previousFace = p.mask;
     p.revealed = true;
@@ -1928,6 +1951,9 @@
   // A piece that moves only every other turn: an engine, or one with Barnacled (the Order's tide-mark).
   const rests = (m, p) => isEngine(m, p.type, p.quirks) || hasQuirk(p, 'barnacled');
   const STEAM_FULL = 3;
+  // An engine's steam capacity: full steam is three, and one more for each Pressure Chamber (a flagged fitting,
+  // js/expansions.js). A piece without one is full at three, as always.
+  const steamCap = (s, p) => STEAM_FULL + (p && p.quirks && p.quirks.length && hasQuirk(p, 'pressureChamber') ? quirkN(s, p, 'pressureChamber') : 0);
   /* The Grand Army's order of the day: its own (s.orders, on its own view too), or one the other side has seen
    * (memo.orders.shown). */
   const orderOf = (s, side) => (s.orders && s.orders[side]) || (s.memo && s.memo[side] && s.memo[side].orders && s.memo[side].orders.shown) || null;
@@ -2137,8 +2163,16 @@
     return a > b + 1e-9 ? 'player' : b > a + 1e-9 ? 'enemy' : 'draw';
   }
 
+  /* The Watch's Volume guard (a flagged rule, js/expansions.js): a trap beside its own Volume steps only to another
+   * square beside it. */
+  function guardPost(s, p, raw) {
+    if (!raw.length || p.type !== 'mine' || !(s.mods && s.mods[p.owner] && s.mods[p.owner].xf_volumeGuard)) return raw;
+    const vol = s.pieces.filter(q => q.alive && q.owner === p.owner && q.type === 'banner' && q.r >= 0);
+    const beside = (r, c) => vol.some(v => Math.abs(v.r - r) + Math.abs(v.c - c) === 1);
+    return beside(p.r, p.c) ? raw.filter(mv => beside(mv.r, mv.c)) : raw;
+  }
   function movesFor(s, p) {
-    const raw = rawMoves(s, p);
+    const raw = guardPost(s, p, rawMoves(s, p));
     // Combat rules (coord): a turn's second baseline action is by another piece, and attacks only if the first did not.
     if (raw.length && COMBAT_HOOKS.coordFilter && combatOn(s, p.owner, 'coord')) return movesFor0(s, p, COMBAT_HOOKS.coordFilter(s, p, raw));
     return movesFor0(s, p, raw);
@@ -2208,7 +2242,12 @@
     // The Walking Engine rests on even turns, unless nothing else of its side could move (other engines rest too,
     // so two engines never ask each other).
     if (rests(m, p) && s.phase === 'battle' && s.turnCount % 2 === 0 &&
-        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !rests(m, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && rawMoves(s, q).length)) return out;
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !rests(m, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && rawMoves(s, q).length)) {
+      // The Works' Auxiliary Drive (a flagged fitting, js/expansions.js): on a turn it rests, an engine holding two
+      // steam or more may still step one square (the step spends its steam, as every move does).
+      if (hasQuirk(p, 'auxiliaryDrive') && (p.steam || 0) >= 2) return rawMoves(Object.assign({}, s, { turnCount: s.turnCount + 1 }), p).filter(x => Math.abs(x.r - p.r) + Math.abs(x.c - p.c) === 1 && !x.tunnel && !x.burrow && !x.through && !x.vault);
+      return out;
+    }
     // A held piece (the Restraint) waits, unless nothing else of its side could move: the holds lapse then.
     if (heldNow(s, p) && s.phase === 'battle' &&
         s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !heldNow(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && rawMoves(s, q).length)) return out;
@@ -2266,6 +2305,14 @@
         if (!inBounds(s, r, c) || (isLake(s, r, c) && !(canEnterLake && canEnterLake(r, c)))) continue;
         const q = pieceAt(s, r, c);
         if (!q || (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner')))) out.push({ pieceId: p.id, r, c, attack: q ? q.id : null, diagonal: true });
+      }
+    }
+    // The Watch's Folding Mechanism (a flagged refit, js/expansions.js): a trap that may move may step one square
+    // diagonally to an empty square, once a fight a copy.
+    if (p.type === 'mine' && hasQuirk(p, 'foldingMechanism') && ((s.memo && s.memo[p.owner] && s.memo[p.owner].folds && s.memo[p.owner].folds[p.id]) || 0) < quirkN(s, p, 'foldingMechanism')) {
+      for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+        const r = p.r + dr, c = p.c + dc;
+        if (inBounds(s, r, c) && !isLake(s, r, c) && !pieceAt(s, r, c)) out.push({ pieceId: p.id, r, c, attack: null, diagonal: true });
       }
     }
     for (const [dr, dc] of DIRS) {
@@ -2769,6 +2816,20 @@
           if (!friends) n -= 1;
         }
       }
+      // The Works' flagged fittings (js/expansions.js): Reinforced Piston attacks higher at full steam; Counterweight
+      // defends higher while the engine holds steam (it has stood still to build it).
+      if (offense && counts.reinforcedPiston && (p.steam || 0) >= steamCap(s, p)) n += counts.reinforcedPiston;
+      if (!offense && counts.counterweight && (p.steam || 0) > 0) n += counts.counterweight;
+      // The Watch's Counterweight (a flagged refit): a mover beside a trap that holds it defends higher (the most of any).
+      if (!offense && INFO[type] && INFO[type].mover && mods.xf_trapCounterweight) {
+        const [r, c] = hyp.defAt || [p.r, p.c];
+        let w = 0;
+        for (const [dr, dc] of DIRS) {
+          const q = pieceAt(s, r + dr, c + dc);
+          if (q && q.owner === p.owner && q.alive && q.type === 'mine' && q.id !== hyp.gone && hasQuirk(q, 'trapCounterweight')) w = Math.max(w, quirkN(s, q, 'trapCounterweight'));
+        }
+        n += w;
+      }
       // The Kennel's flagged abilities (js/expansions.js): Pack Guard beside another dog and Runt against a higher rank
       // while a friend stands beside it (in defence); Scent of Blood against an identified horror.
       if (!offense && (counts.packGuard || counts.runt)) {
@@ -3097,7 +3158,7 @@
       const dist = legal.tunnel || legal.burrow || legal.diagonal || legal.through || packStep ? 1 : span - (vault ? 1 : 0);
       ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.burrow = !!legal.burrow; ev.packStep = !!packStep;
       p.moved = true;
-      const steamed = (p.steam || 0) >= STEAM_FULL && s.mods[me].steam && isEngine(s.mods[me], p.type, p.quirks);
+      const steamed = (p.steam || 0) >= steamCap(s, p) && s.mods[me].steam && isEngine(s.mods[me], p.type, p.quirks);
       // Steam remains available while computing the clash, and is spent before combat hooks run.
       if (dist > 1) p.movedFar = true;
       p.steps = (p.steps || 0) + 1;
@@ -3150,10 +3211,13 @@
         const namedFight = named && !defender.revealed && defender.type !== 'banner';
         // A tunnel or burrow attack (the Dig's Subterranean Hunter reads it, js/expansions.js).
         const fx = explain(p.type, defender.type, fightOpts(s, p, defender, legal.tunnel || legal.burrow ? { attTunnel: true } : undefined));
+        const steamHeld = p.steam || 0;   // what the engine held as it struck (the Works' Emergency Valve spends it)
         if (p.steam) p.steam = 0;
         if (namedFight) delete s.memo[me].trueName;
         let result = fx.result;
-        ev.attack = { defenderId: defender.id, defType: defender.type, defWasRevealed: defender.revealed, defMask: defender.mask, result, by: fx.by, bodyguard: body ? body.guard.id : null, backstab: !!(s.mods[me].backstab && INFO[p.type].mover && behind(s, p, defender, {})) };
+        ev.attack = { defenderId: defender.id, defType: defender.type, defWasRevealed: defender.revealed, defMask: defender.mask, result, by: fx.by, bodyguard: body ? body.guard.id : null };
+        // A backstab is recorded only when one was struck (the saved fight and its record are as they were without it).
+        if (s.mods[me].backstab && INFO[p.type].mover && behind(s, p, defender, {})) ev.attack.backstab = true;
         if (p.mask) ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'fight' });
         if (defender.revealed || defender !== q || !body) {
           if (q.mask && (!body || defender === q)) ev.notes.push({ kind: 'maskBroken', id: q.id, why: 'fight' });
@@ -3168,7 +3232,7 @@
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
             if (!ru.rescue || !holders(s, ru, me).length || ((abilityHeld(s, p, 'gills') || abilityHeld(s, p, 'saltbound')) && ru.id !== 'firstStitch')) continue;
-            const out = ru.rescue(s, { attacker: p, defender, result }, me);
+            const out = ru.rescue(s, { attacker: p, defender, result, steam: steamHeld }, me);
             if (!out) continue;
             // A rescue may report under the rule that paid for it (a draw-back given by Wary or the sappers'
             // doctrine is spent by the one withdraw rescue, and fires as Wary or sapperWithdraw).
@@ -3210,7 +3274,7 @@
       checkMaskContradictions(s, ev.notes);
       // span: the squares the move covered as the other side read it (a tunnel or a pack's step is one); attack: whether
       // it was an attack (Fleet runs again only after a run that did not attack).
-      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, backstab: !!ev.attack?.backstab, wasMask: ev.attack ? ev.wasMask || null : null, playerEyeSights });
+      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, backstab: !!ev.attack?.backstab, wasMask: ev.attack ? ev.wasMask || null : null, steamed: !!steamed, vault: !!legal.vault, diagonal: !!legal.diagonal, playerEyeSights });
       s.lastMove = ev;
       s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
       // Forward!: the first of two moves keeps the turn, if another piece can make the second (the arm guard).
@@ -3972,7 +4036,7 @@
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
-    backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
+    backSquareNear, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
     COMBAT_HOOKS, combatOn, supported, knownMover, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,

@@ -473,6 +473,28 @@
     boilerAttachment: { name: 'Boiler Attachment', only: 'works', tier: 2, tags: ['elite'],
       text: 'Fight one combat rank higher per stored steam.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Boiler Attachment x${n}: gain ${n} combat ranks per stored steam.` } },
+    // The Works' flagged fittings (the third addendum, section 7; js/expansions.js): fitted at the Workshop, never drawn.
+    pressureChamber: { name: 'Pressure Chamber', only: 'works', track: 'workshop', tier: 2, tags: ['elite'], flag: 'pressureChamber',
+      text: 'This engine holds one more steam: full steam is four.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Pressure Chamber x${n}: holds ${countWord(n)} more steam (full steam is ${3 + n}).` } },
+    reinforcedPiston: { name: 'Reinforced Piston', only: 'works', track: 'workshop', tier: 2, tags: ['elite'], flag: 'reinforcedPiston',
+      text: 'At full steam, this engine attacks one rank higher.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Reinforced Piston x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher at full steam.` } },
+    counterweight: { name: 'Counterweight', only: 'works', track: 'workshop', tier: 2, tags: ['fort'], flag: 'counterweight',
+      text: 'While this engine holds steam, it defends one rank higher.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Counterweight x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher while it holds steam.` } },
+    emergencyValve: { name: 'Emergency Valve', only: 'works', track: 'workshop', tier: 2, tags: ['attrition'], flag: 'emergencyValve',
+      text: 'When an attack of this engine would lose, it vents two steam or more and draws back instead.',
+      fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Emergency Valve x${n}: draws back from a losing attack by venting two steam or more. Further copies add nothing.` } },
+    auxiliaryDrive: { name: 'Auxiliary Drive', only: 'works', track: 'workshop', tier: 2, tags: ['tempo'], flag: 'auxiliaryDrive',
+      text: 'On a turn this engine rests, holding two steam or more, it may still step one square.',
+      fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Auxiliary Drive x${n}: steps one square on a turn it rests, with two steam or more. Further copies add nothing.` } },
+    salvageArm: { name: 'Salvage Arm', only: 'works', track: 'workshop', tier: 2, tags: ['attrition'], flag: 'salvageArm',
+      text: 'Each trap this engine clears returns one part more when the fight is won.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Salvage Arm x${n}: each trap it clears returns ${n} part${n === 1 ? '' : 's'} more.` } },
+    synchronizedGears: { name: 'Synchronized Gears', only: 'works', track: 'workshop', tier: 2, tags: ['tempo'], flag: 'synchronizedGears',
+      text: 'Once a turn, after a steam-powered action of this engine (a full-steam attack, the Flywheel, Overdrive), each engine beside it gains one steam.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Synchronized Gears x${n}: once a turn, after a steam-powered action, each engine beside it gains ${n} steam.` } },
     hollowReturn: { name: 'Hollow Return', only: 'specialist', tier: 3, tags: ['attrition'],
       text: 'The first time it would fall in each fight, it returns on an empty back-row square if one is available.',
       fits: t => t === 'assassin', stack: { kind: 'add', line: n => `Hollow Return x${n}: returns to the back row up to ${n} times per fight.` } },
@@ -519,6 +541,28 @@
     dropGrate: { name: 'Drop Grate', only: 'watch', icon: 'pp_watch_grate', fits: t => t === 'mine', runs: t => t === 'mine',
       text: 'Once a fight, move it one square to an empty space. Moving shows the trap.',
       stack: { kind: 'add', line: n => `Drop Grate x${n}: ${timesCap(n)} a fight, move it one square to an empty space. Moving shows the trap.` } },
+    // The Watch's flagged refits (the third addendum, section 8; js/expansions.js): fitted at the Trapworks, never drawn.
+    reinforcedSpring: { name: 'Reinforced Spring', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'fort'], flag: 'reinforcedSpring', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'The first time in a fight a sapper would clear it, it holds: both stand, shown.',
+      stack: { kind: 'add', line: n => `Reinforced Spring x${n}: the first ${countWord(n)} clearance${n === 1 ? '' : 's'} a fight fail${n === 1 ? 's' : ''}; both stand, shown.` } },
+    ratchet: { name: 'Ratchet', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'tempo'], flag: 'ratchet', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'Each time it destroys an attacker, it keeps a free step for later in the fight.',
+      stack: { kind: 'add', line: n => `Ratchet x${n}: each attacker it destroys keeps ${countWord(n)} free step${n === 1 ? '' : 's'}.` } },
+    falseHousing: { name: 'False Housing', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'intel'], flag: 'falseHousing', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'The first time a rule (not a fight) would show it, it stays hidden.',
+      stack: { kind: 'add', line: n => `False Housing x${n}: the first ${countWord(n)} time${n === 1 ? '' : 's'} a rule would show it, it stays hidden.` } },
+    signalBell: { name: 'Signal Bell', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'intel'], flag: 'signalBell', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'When it destroys an attacker, learn which hidden horrors beside where the attacker started are rank 4 or higher (with a Bell Snare, one square further).',
+      stack: { kind: 'add', max: 14, line: n => `Signal Bell x${n}: after it destroys an attacker, check for hidden rank 4 and higher horrors ${countWord(n)} square${n === 1 ? '' : 's'} further around where it started.` } },
+    trapCounterweight: { name: 'Counterweight', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'fort'], flag: 'trapCounterweight', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'Your movers beside it defend one rank higher.',
+      stack: { kind: 'add', line: n => `Counterweight x${n}: your movers beside it defend ${countWord(n)} rank${n === 1 ? '' : 's'} higher.` } },
+    extendedSpool: { name: 'Extended Spool', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap'], flag: 'extendedSpool', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'While it stands, the wire may be drawn once more in the fight, to reconnect or move it.',
+      stack: { kind: 'add', line: n => `Extended Spool x${n}: while it stands, the wire may be drawn ${countWord(n)} more time${n === 1 ? '' : 's'} a fight.` } },
+    foldingMechanism: { name: 'Folding Mechanism', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'tempo'], flag: 'foldingMechanism', fits: t => t === 'mine', runs: t => t === 'mine',
+      text: 'When it may move, it may step one square diagonally, once a fight.',
+      stack: { kind: 'add', line: n => `Folding Mechanism x${n}: ${timesCap(n)} a fight, a diagonal step when it may move.` } },
     boiler:   { name: 'Boiler', tier: 2, only: 'works', tags: ['elite'], text: 'An engine: no 1 destroys it, no martyr takes it, it moves every other turn and builds steam.', fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Boiler x${n}: an engine, as one Boiler makes it: no 1 destroys it, no martyr takes it, it rests and builds steam. More boilers add nothing.` } },
     drowned:  { name: 'Drowned', tier: 2, only: 'order', tags: ['attrition'], text: 'Starts every fight revealed. Once a fight, as it falls, it rises again on your back row.', fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Drowned x${n}: starts every fight revealed. ${timesCap(n)} a fight, as it falls, it rises again on your back row.` } },
     barnacled:{ name: 'Barnacled', tier: 2, only: 'order', tags: ['elite'], text: 'Wins tied fights. Moves only every other turn.', fits: t => I_(t).mover, stack: { kind: 'custom', line: n => `Barnacled x${n}: wins tied fights, even against a piece that wins ties itself ${overTimes(n - 1)}. Moves only every other turn.` } },
@@ -599,19 +643,19 @@
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Surveyor x${n}: its first ${countWord(n)} burrow passage${n === 1 ? '' : 's'} each fight keep a Recon.` } },
     // The Order's flagged tide-marks (js/expansions.js): only: 'order', each offered under its flag where the tide's marks
     // are (Binding, immersion: tideMarksFor).
-    saltbound: { name: 'Saltbound', tier: 2, only: 'order', tags: ['fort'], flag: 'saltbound',
+    saltbound: { name: 'Saltbound', tier: 2, only: 'order', tags: ['fort'], track: 'tide', flag: 'saltbound',
       text: 'Defends one rank higher beside your flood. It can never draw back.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Saltbound x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside your flood; never draws back.` } },
-    theReturned: { name: 'The Returned', tier: 2, only: 'order', tags: ['attrition', 'tempo'], flag: 'theReturned',
+    theReturned: { name: 'The Returned', tier: 2, only: 'order', tags: ['attrition', 'tempo'], track: 'tide', flag: 'theReturned',
       text: 'The first time it rises in a fight, it keeps an attack for later. Its fall costs 1 sanity more.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `The Returned x${n}: its first ${countWord(n)} rising${n === 1 ? '' : 's'} a fight keep an attack; its fall costs ${n} sanity more.` } },
-    consecrated: { name: 'Consecrated', tier: 2, only: 'order', tags: ['elite'], flag: 'consecrated',
+    consecrated: { name: 'Consecrated', tier: 2, only: 'order', tags: ['elite'], track: 'tide', flag: 'consecrated',
       text: 'Once your side has read a rite in a fight, it fights one rank higher. It starts every fight revealed.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Consecrated x${n}: after a rite, it fights ${countWord(n)} rank${n === 1 ? '' : 's'} higher. It starts every fight revealed.` } },
-    theVessel: { name: 'The Vessel', tier: 1, only: 'order', tags: ['attrition'], flag: 'theVessel',
+    theVessel: { name: 'The Vessel', tier: 1, only: 'order', tags: ['attrition'], track: 'tide', flag: 'theVessel',
       text: 'The first time it falls in a fight, you recover 2 sanity. It is never raised.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `The Vessel x${n}: its first fall each fight returns ${2 * n} sanity. It is never raised.` } },
-    joinedInPrayer: { name: 'Joined in Prayer', tier: 1, only: 'order', tags: ['fort', 'swarm'], flag: 'joinedInPrayer',
+    joinedInPrayer: { name: 'Joined in Prayer', tier: 1, only: 'order', tags: ['fort', 'swarm'], track: 'tide', flag: 'joinedInPrayer',
       text: 'Defends one rank higher beside another tide-marked soldier. With no friend beside it, it fights one rank lower.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Joined in Prayer x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside a tide-marked friend; alone, one rank lower.` } },
     // The Kennel's pack abilities (js/expansions.js): only: 'kennel', each offered under its flag (the runts and
@@ -708,8 +752,9 @@
   const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
   const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only && !QUIRKS[q].flag);
   // The common pool for a run (js/run.js): EARNABLE, and each flagged ability whose flag the run holds.
-  // An expedition's own flagged abilities (only: its id) join its pool too (party: run.start).
-  const earnableFor = (flags, party) => EARNABLE.concat(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag && (!QUIRKS[q].only || QUIRKS[q].only === party) && !QUIRKS[q].curse && flags && flags[QUIRKS[q].flag]));
+  // An expedition's own flagged abilities (only: its id) join its pool too (party: run.start). A track's own (the Order's
+  // tide-marks, the Works' fittings: track) come only by their track.
+  const earnableFor = (flags, party) => EARNABLE.concat(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag && !QUIRKS[q].track && (!QUIRKS[q].only || QUIRKS[q].only === party) && !QUIRKS[q].curse && flags && flags[QUIRKS[q].flag]));
   // The curses are never doubled by the Copying Press (docs/STACKING.md 5.2): the engine learns which they are here.
   Engine.setUndoubled(Object.keys(QUIRKS).filter(q => QUIRKS[q].curse));
   const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Rare' };
@@ -3078,12 +3123,18 @@
     insight: y => `Clinical Insight: ${y} nearest soldier keeps a free step.`,
     compulsion: y => `Compulsion: ${y} soldier keeps a Recon.`,
     treatmentResponse: y => `Treatment Response: ${y} soldier may move on.`,
+    gears: y => `Synchronized Gears: ${y} engines beside it take on steam.`,
+    grate: y => `Drop Grate: ${y} grates keep their steps.`,
+    advanceLine: y => `Advance the Line: ${y} vaulted trap keeps a free step.`,
+    ratchet: y => `Ratchet: ${y} trap keeps a free step.`,
   };
   const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
-  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum']) FIRED[id] = xFired;
+  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch']) FIRED[id] = xFired;
   FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
-    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', seasoned: 'Seasoned' });
+    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', seasoned: 'Seasoned' });
+  FIRED.reinforcedSpring = (e, o) => `Reinforced Spring: ${e.side === o ? 'your' : 'their'} trap holds against the clearance.`;
+  FIRED.emergencyValve = (e, o) => `Emergency Valve: ${e.side === o ? 'your' : 'their'} engine vents its steam and draws back.`;
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'Pinning Fire: a horror is held between two of your pieces.' : 'Pinning Fire: one of your pieces is held between two of theirs.';
   FIRED.breakthrough = (e, o) => e.side === o ? 'Breakthrough: your piece may step one square, or stay.' : 'Breakthrough: their piece may step one square.';
