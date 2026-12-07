@@ -329,17 +329,17 @@ test('lore costs the sanity ceiling and cannot cut it below twelve', () => {
   assert.equal(R.loreCount(run, 'rollNames'), 1);
 });
 
-test('Broken shops offer only sales and a sold shelf cannot profit twice', () => {
+test('Broken shops lead with a sale, keep one progression shelf, and a sold shelf cannot profit twice', () => {
   const run = R.newRun({ seed: 1 });
   run.sanity = 0;
   R.openReading(run);
-  assert.equal(run.pending.shelves.length, 1);
+  assert.equal(run.pending.shelves.length, 2);
   const card = run.pending.shelves[0], price = C.BARGAINS[card.id].price;
   assert.ok(price < 0);
+  assert.ok(['rite', 'mutation', 'changed', 'lore', 'pact', 'bargain'].includes(run.pending.shelves[1].kind), 'a shelf to grow by');
   assert.ok(R.buyReading(run, 0));
   assert.equal(run.sanity, -price);
   assert.equal(R.buyReading(run, 0), null);
-  assert.equal(R.askReading(run), false);
 });
 
 test('selling an hour adds a single pursuit to the master', () => {

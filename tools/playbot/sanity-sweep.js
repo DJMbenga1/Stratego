@@ -2,18 +2,19 @@
 /* The sanity sweep (docs/SANITY.md section 23.3): matched-seed descents and fixed floor fights across the eight
  * expeditions, in arms of flags, and the tables the section prints. Read only: it plays the bot and reads its telemetry.
  *
- *   node tools/playbot/sanity-sweep.js run --out sweep.jsonl [--arms allx,all,allT] [--seeds 30] [--floorSeeds 10]
+ *   node tools/playbot/sanity-sweep.js run --out sweep.jsonl [--arms all,ship] [--seeds 30] [--floorSeeds 10]
  *     [--workers 4] [--starts order,kennel]
- *   node tools/playbot/sanity-sweep.js report sweep.jsonl
+ *   node tools/playbot/sanity-sweep.js report sweep.jsonl [before.jsonl ...]
  *
- * Arms: all (every flag), allx (every flag but sanityFoundation), allT (every flag, the Listeners once a turn), ship
- * (the standard rules only), found (the standard rules and sanityFoundation). The owner measures with every flag on. */
+ * Arms: all (every flag, the game players get, and the default) and ship (the standard rules only). The occult
+ * overhaul's rules are rules of the game with no flag, so a change is measured build against build: sweep before and
+ * after it, and report both files (each file's arms are named by the file). */
 const path = require('path');
 const fs = require('fs');
 const { fork } = require('child_process');
 
 const STARTS = ['grandarmy', 'dig', 'burglars', 'order', 'kennel', 'asylum', 'works', 'watch'];   // 'library' is the Grand Army's old id
-const ARMS = { ship: [], found: ['sanityFoundation'], allx: ['all', '-sanityFoundation'], all: ['all'], allT: ['all'] };
+const ARMS = { all: ['all'], ship: [] };
 
 function args(argv) {
   const o = { _: [] };
@@ -23,9 +24,7 @@ function args(argv) {
 
 /* One job in a child: a mode, an arm, an expedition and its seeds; one JSON line a descent or a fight. */
 function job({ mode, arm, start, from, to }) {
-  const C = require('../../js/content.js');
   const sim = require('./sim.js');
-  if (arm === 'allT') C.SANITY_FOUNDATION.sanity.listenerTurn = true;
   const flags = ARMS[arm], lines = [];
   const kindsOf = a => Object.fromEntries(Object.entries((a && a.kinds) || {}).map(([k, v]) => [k, v.got]));
   const fight = t => ({ floor: t.floor, kind: t.kind, won: !!t.won, routed: !!t.routed, mind: t.mind || null, field: t.mine,
@@ -45,10 +44,10 @@ function job({ mode, arm, start, from, to }) {
 }
 
 async function run(o) {
-  const arms = (o.arms || 'allx,all,allT').split(','), seeds = +(o.seeds || 30), floorSeeds = +(o.floorSeeds || 10);
+  const arms = (o.arms || 'all').split(','), seeds = +(o.seeds || 30), floorSeeds = +(o.floorSeeds || 10);
   const starts = o.starts ? o.starts.split(',') : STARTS, jobs = [];
   for (const arm of arms) for (const start of starts) jobs.push({ mode: 'descent', arm, start, from: 1, to: seeds });
-  for (const arm of arms.filter(a => a !== 'allT')) for (const start of starts) if (floorSeeds) jobs.push({ mode: 'floor', arm, start, from: 101, to: 100 + floorSeeds });
+  for (const arm of arms) for (const start of starts) if (floorSeeds) jobs.push({ mode: 'floor', arm, start, from: 101, to: 100 + floorSeeds });
   const out = fs.createWriteStream(o.out || 'sanity-sweep.jsonl');
   let next = 0, done = 0;
   await Promise.all(Array.from({ length: +(o.workers || 4) }, async () => {
@@ -66,11 +65,12 @@ async function run(o) {
   out.end();
 }
 
-function report(file) {
-  const rows = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(r => r.start !== 'library');
+function report(files) {
+  const read = f => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(r => r.start !== 'library');
+  const rows = files.length > 1 ? files.flatMap(f => read(f).map(r => Object.assign(r, { arm: path.basename(f, '.jsonl') + ':' + r.arm }))) : read(files[0]);
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
   const f1 = x => isNaN(x) ? '-' : x.toFixed(1), pct = x => isNaN(x) ? '-' : Math.round(100 * x) + '%';
-  const arms = Object.keys(ARMS).filter(a => rows.some(r => r.arm === a));
+  const arms = [...new Set(rows.map(r => r.arm))];
   const D = a => rows.filter(r => r.mode === 'descent' && r.arm === a);
   const out = ['## Descents', '| | ' + arms.join(' | ') + ' |', '|---|' + arms.map(() => '---').join('|') + '|'];
   const line = (name, fn) => out.push(`| ${name} | ${arms.map(a => D(a).length ? fn(D(a)) : '-').join(' | ')} |`);
@@ -101,7 +101,7 @@ if (require.main === module) {
   const o = args(process.argv.slice(2));
   if (o._[0] === 'job') process.send(job(JSON.parse(o._[1])), () => process.exit(0));
   else if (o._[0] === 'run') run(o).catch(e => { console.error(e); process.exit(1); });
-  else if (o._[0] === 'report') report(o._[1]);
-  else console.error('usage: sanity-sweep.js run --out f.jsonl [--arms allx,all,allT] [--seeds 30] [--floorSeeds 10] [--workers 4] | report f.jsonl');
+  else if (o._[0] === 'report') report(o._.slice(1));
+  else console.error('usage: sanity-sweep.js run --out f.jsonl [--arms all,ship] [--seeds 30] [--floorSeeds 10] [--workers 4] | report f.jsonl [g.jsonl ...]');
 }
 module.exports = { job, report, ARMS, STARTS };

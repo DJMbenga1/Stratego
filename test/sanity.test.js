@@ -86,17 +86,18 @@ test('a fall costs its toll on your own move and theirs; a trade pays your own; 
 test('a cleared trap costs nothing but counts toward the rout; the rout’s surcharge past a quarter and half', () => {
   const run = runOn([['mine', 4, 3], ['runner', 4, 5], ['runner', 4, 6], ['runner', 5, 1], ['banner', 7, 0]],
     [['sapper', 3, 3], ['captain', 3, 5], ['captain', 3, 6], ['captain', 4, 1], ['banner', 0, 0]], { field: 4 });
-  // field 4: q = 1, h = 2.
+  // field 4: the rout's lines never under 3 and 4 (docs/SANITY.md 23). Two soldiers have already fallen.
+  run.fight.distinctFallen = ['x1', 'x2'];
   run.fight.game.turn = 'enemy';
   let ev = Run.playerMove(run, { pieceId: 'e0', r: 4, c: 3 });
   assert.equal(ev.attack.result, 'attacker', 'the 3 clears the trap');
   assert.equal(run.sanity, 30, 'a trap costs nothing');
   assert.equal(run.fight.falls, 1);
   ev = pm(run, 'p1', 3, 5);
-  assert.equal(run.sanity, 28, 'fall 2: toll 1 + 1 past a quarter');
+  assert.equal(run.sanity, 28, 'the fourth: toll 1 + 1 past three');
   run.fight.game.turn = 'enemy';
   ev = Run.playerMove(run, { pieceId: 'e3', r: 5, c: 1 });
-  assert.equal(run.sanity, 25, 'fall 3: toll 1 + 2 past half');
+  assert.equal(run.sanity, 25, 'the fifth: toll 1 + 2 past four');
 });
 
 test('the Listeners: each living Listener of theirs adds one to every fall, hidden or shown', () => {
@@ -147,16 +148,17 @@ test('the Asylum: patients fall free, staff cost double', () => {
 test('the Order: nothing at the fall; the tide’s due at the end, Offerings paying the dearest toll, never a surcharge', () => {
   const run = runOn([['captain', 4, 3], ['martyr', 4, 5], ['major', 4, 6], ['runner', 6, 1], ['banner', 7, 0]],
     [['warlord', 3, 3], ['warlord', 3, 5], ['warlord', 3, 6], ['banner', 0, 0], ['major', 0, 7]], { start: 'order', field: 4 });
+  run.fight.distinctFallen = ['x1', 'x2'];   // two soldiers already fallen: these are the third to the fifth
   pm(run, 'p0', 3, 3);          // the 6 falls: toll 3
   assert.equal(run.sanity, 30, 'nothing as it falls');
   run.fight.game.turn = 'player';
   pm(run, 'p1', 3, 5);          // the Offering falls (it takes the 7 down with it)
   run.fight.game.turn = 'player';
-  pm(run, 'p2', 3, 6);          // the 4 falls: toll 2, fall 3 past half (+2)
+  pm(run, 'p2', 3, 6);          // the 4 falls: toll 2, the fifth past four (+2)
   assert.equal(run.sanity, 30);
   const g = run.fight.game;
   const d = Run.tideDue(run, g);
-  // tolls owed: 6 (3) and 4 (2); one Offering pays the dearest (3); surcharges: fall 2 (+1), fall 3 (+2).
+  // tolls owed: 6 (3) and 4 (2); one Offering pays the dearest (3); surcharges: the fourth (+1), the fifth (+2).
   assert.deepEqual(d, { due: 2 + 1 + 2, paid: 1 });
   // A raised piece standing at the end owes no toll, but its surcharge stays.
   Object.assign(Engine.byId(g, 'p2'), { alive: true, r: 4, c: 6 });
@@ -168,7 +170,7 @@ test('a Drowned piece that rises in the same move still counts toward the rout',
     [['warlord', 4, 0], ['banner', 0, 7]], { start: 'order', field: 4, mods: { drowned: true } });
   const g = run.fight.game, p = Engine.byId(g, 'p0');
   p.quirks.push('drowned');
-  run.fight.falls = 1;
+  run.fight.falls = 1; run.fight.distinctFallen = ['x1', 'x2', 'x3'];   // the fourth soldier to fall: past three
   g.turn = 'enemy';
   const ev = pm(run, 'e0', 5, 0);
   assert.ok(p.alive);
@@ -196,28 +198,30 @@ test('the Masonry Lens cannot spend the last point even when a target is beside 
 function endWith(run, falls, won) {
   const g = run.fight.game;
   run.fight.falls = falls;
+  run.fight.distinctFallen = Array.from({ length: falls }, (_, i) => 'x' + i);   // soldiers, each once
   g.phase = 'over'; g.winner = won === false ? 'enemy' : 'player'; g.reason = 'banner';
   return Run.endFight(run);
 }
 test('the roll call: +6 with none fallen, +3 with a quarter or fewer, nothing past it; Laudanum only with it', () => {
+  // Every won fight also returns C.SANITY.victory (2), apart from the roll call (docs/SANITY.md 23).
   let run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
   let s = endWith(run, 0);
-  assert.equal(s.rollCall, 6); assert.equal(run.sanity, 36);
+  assert.equal(s.rollCall, 6); assert.equal(s.victory, 2); assert.equal(run.sanity, 38);
   run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
   s = endWith(run, 4);
-  assert.equal(s.rollCall, 3); assert.equal(run.sanity, 33);
+  assert.equal(s.rollCall, 3); assert.equal(run.sanity, 35);
   run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
   s = endWith(run, 5);
-  assert.ok(!s.rollCall); assert.equal(run.sanity, 30);
+  assert.ok(!s.rollCall); assert.equal(run.sanity, 32);
   // Laudanum x2 pays 6 more on a roll call, nothing without one.
-  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
+  run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]], { max: 60 });
   run.relics.push('laudanum', 'laudanum');
   s = endWith(run, 1);
-  assert.equal(s.rollCall, 9); assert.equal(run.sanity, 39);
+  assert.equal(s.rollCall, 9); assert.equal(run.sanity, 41);
   run = runOn([['runner', 4, 3], ['banner', 7, 0]], [['captain', 3, 3], ['banner', 0, 0]]);
   run.relics.push('laudanum');
   s = endWith(run, 8);
-  assert.equal(run.sanity, 30, 'no roll call, no Laudanum');
+  assert.equal(run.sanity, 32, 'no roll call, no Laudanum: the victory alone');
   assert.match(C.RELICS.laudanum.text, /roll call/);
 });
 

@@ -187,7 +187,7 @@
      * ('defender': it would lose, the default; 'both': a trade): its own counted draw-backs (any result), or a rule
      * its side holds (the shared pool for any result; the Planchette, the Catalogue and the Lantern for a loss). */
     Engine.drawsBack = (s, p, result, against) => {
-      if ((against && s.mods[against.owner].composure) || Engine.abilityHeld(s, p, 'gills')) return false;
+      if ((against && s.mods[against.owner].composure) || Engine.abilityHeld(s, p, 'gills') || Engine.abilityHeld(s, p, 'predatoryLimbs')) return false;
       if (!p || !p.type || !INFO[p.type]) return false;
       result = result || 'defender';
       if (p.withdraws > 0) return true;
@@ -3176,16 +3176,23 @@
         },
       },
     });
-    const hollowReturns = (s, side, p, cause) => p && p.owner === side && !p.alive &&
+    // Hollow Return, and Second Heart (a mutation, once a fight however many copies): the piece itself returns on its
+    // side's back row the first time it falls (never a Hymn's vessel). Either is a return the other risers leave alone.
+    const hollowOnly = (s, side, p, cause) => p && p.owner === side && !p.alive &&
       s.phase === 'battle' && cause !== 'hymn' && Engine.abilityHeld(s, p, 'hollowReturn') &&
       ((s.memo[side]?.hollowReturn || {})[p.id] || 0) < Engine.quirkN(s, p, 'hollowReturn') &&
       !!Engine.backSquareNear(s, side, p.r, p.c);
+    const secondHeart = (s, side, p, cause) => p && p.owner === side && !p.alive &&
+      s.phase === 'battle' && cause !== 'hymn' && Engine.abilityHeld(s, p, 'secondHeart') &&
+      !((s.memo[side]?.secondHeart || {})[p.id]) && !!Engine.backSquareNear(s, side, p.r, p.c);
+    const hollowReturns = (s, side, p, cause) => hollowOnly(s, side, p, cause) || secondHeart(s, side, p, cause);
+    Object.assign(Engine, { secondHeartReturns: secondHeart, hollowOnlyReturns: hollowOnly, drownedRises });
     defineRule({
       id: 'hollowReturn', always: true, seen: 'all', depth: 1, each: 'piece',
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
-          if (!hollowReturns(s, side, p, ctx.cause) || drownedRises(s, side, p, ctx.cause)) return;
+          if (!hollowOnly(s, side, p, ctx.cause) || drownedRises(s, side, p, ctx.cause)) return;
           fx.enter(side, p.id, { reserveSource: 'hollowReturn', column: p.c });
         },
       },

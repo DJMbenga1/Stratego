@@ -579,18 +579,32 @@ function playDescent(seed, kind, cfg) {
       Run.settlePacts(run);
     } else if (run.screen === 'reading') {
       const before = run.sanity;
+      // A draft's pick (the occult overhaul): a mutation for the strongest soldier that can take one (never Many-jointed,
+      // which fixes the lineup), or the cheapest of the Changed while the purse stays well above half.
+      const strongest = id => Run.mutationRecipients(run, id).filter(u => INFO[u.type].mover).sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a))[0];
+      const pickOf = (card, i) => {
+        if (card.kind === 'mutation') {
+          const id = card.draft.find(m => m !== 'manyJointed' && m !== 'longArm' && strongest(m) && !Run.readingWhy(run, i, { id: m }));
+          return id ? { id, uid: strongest(id).uid } : null;
+        }
+        const k = card.draft.map((r, k) => k).filter(k => !Run.readingWhy(run, i, k)).sort((a, b) => Run.readingPrice(run, i, a) - Run.readingPrice(run, i, b))[0];
+        return k != null && run.sanity - Run.readingPrice(run, i, k) >= .6 * run.maxSanity ? k : null;
+      };
+      let pick;
       const i = run.pending.shelves.findIndex((card, i) => {
+        pick = undefined;
         if (!card || Run.readingWhy(run, i)) return false;
         if (Run.mindOf(run) === 'shaken' || Run.mindOf(run) === 'broken') return card.kind === 'bargain' && Run.readingPrice(run, i) < 0;
         if (Run.mindOf(run) !== 'lucid') return false;
         if (card.kind === 'rite') return ['lateHour', 'quietMind'].includes(card.id) && !run.ritebook.includes(card.id);
+        if (card.draft && run.sanity > .8 * run.maxSanity) { pick = pickOf(card, i); return pick != null; }
         if (card.kind === 'mutation' && run.sanity > .8 * run.maxSanity && card.id !== 'manyJointed') {
-          const strongest = run.army.filter(u => INFO[u.type].mover).sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a))[0];
-          return strongest && strongest.uid === card.uid;
+          const best = run.army.filter(u => INFO[u.type].mover).sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a))[0];
+          return best && best.uid === card.uid;
         }
         return false;
       });
-      if (i >= 0) Run.buyReading(run, i);
+      if (i >= 0) Run.buyReading(run, i, pick);
       out.sanity = out.sanity || {};
       out.sanity.reading = (out.sanity.reading || 0) + before - run.sanity;
       Run.leave(run);

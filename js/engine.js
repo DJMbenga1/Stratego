@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -1104,8 +1104,9 @@
           const at = backSquareNear(s, a, 0, c.column);
           const id = at && enterPiece(s, a, b, { at, revealed: typeof b === 'string' });
           if (id) {
-            const hollow = c.reserveSource === 'hollowReturn';
-            const rule = hollow ? 'hollowReturn' : 'reservePayoff';
+            // Hollow Return and Second Heart (a mutation) return the piece itself, once a fight, kept by its id.
+            const hollow = c.reserveSource === 'hollowReturn' || c.reserveSource === 'secondHeart';
+            const rule = hollow ? c.reserveSource : 'reservePayoff';
             const key = hollow ? id : c.reserveSource;
             const used = s.memo[a][rule] ||= {};
             used[key] = (used[key] || 0) + 1;
@@ -1343,7 +1344,7 @@
    * rewritten exactly as for a trade, so it cannot tell the two apart.
    * The partner rules (3.6): a trap or the Volume is never traded unless opts.trap or opts.volume (the Coal-Hole Cover’s
    * trap, the False-Bottomed Valise’s Volume) says so. Returns false (nothing done) for a trade the rules refuse. */
-  const IDENTITY_FIELDS = ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'seatThefts', 'marshalOrders', 'combatMark', 'everRevealed'];
+  const IDENTITY_FIELDS = ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'seatThefts', 'marshalOrders', 'combatMark', 'everRevealed', 'boneTurn'];
 
   function trade(s, side, aId, bId, eligible, why, opts) {
     ensureRuleState(s);
@@ -1802,6 +1803,9 @@
     if ((pa && pa.owner !== side) || (pb && pb.owner !== side)) return false;
     const front = frontRow(s, side);
     if ((pa && hasQuirk(pa, 'manyJointed') && b.r !== front) || (pb && hasQuirk(pb, 'manyJointed') && a.r !== front)) return false;
+    // The Long Arm (a mutation) never fields on its side's back row.
+    const back = backRow(s, side);
+    if ((pa && hasQuirk(pa, 'longArm') && b.r === back) || (pb && hasQuirk(pb, 'longArm') && a.r === back)) return false;
     if (aHome && bHome) return true;
     const cap = copies(s.mods[side], 'forwardTraps');
     if (!cap || (!aHome && !middleDeploy(s, a.r, a.c)) || (!bHome && !middleDeploy(s, b.r, b.c))) return false;
@@ -2332,6 +2336,9 @@
     if (!INFO[p.mask] || !INFO[p.mask].mover) return true;
     return gated(s, p.owner) && !gatesLapse(s, p.owner) && !gateOk(s, p, move, p.mask);
   }
+  // Stone Bones: the side's turn count when it last moved (p.boneTurn); it rests this turn and the next.
+  const boneRests = (s, p) => hasQuirk(p, 'stoneBones') && p.boneTurn != null && abilityHeld(s, p, 'stoneBones') &&
+    ((s.moves && s.moves[p.owner]) || 0) - p.boneTurn < 2;
   /* The moves a piece could make with no gate. */
   function rawMoves(s, p) {
     const out = [];
@@ -2372,6 +2379,10 @@
       if (hasQuirk(p, 'auxiliaryDrive') && quirkN(s, p, 'auxiliaryDrive') && (p.steam || 0) >= 2) return rawMoves(Object.assign({}, s, { turnCount: s.turnCount + 1 }), p).filter(x => Math.abs(x.r - p.r) + Math.abs(x.c - p.c) === 1 && !x.tunnel && !x.burrow && !x.through && !x.vault);
       return out;
     }
+    // Stone Bones (a mutation): after a turn it moved, it rests through the next of its side's turns (extra moves of the
+    // turn it moved included), unless nothing else of its side could move.
+    if (boneRests(s, p) && s.phase === 'battle' &&
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !boneRests(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && rawMoves(s, q).length)) return out;
     // A held piece (the Restraint) waits, unless nothing else of its side could move: the holds lapse then.
     if (heldNow(s, p) && s.phase === 'battle' &&
         s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !heldNow(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && rawMoves(s, q).length)) return out;
@@ -2404,6 +2415,28 @@
         const q = pieceAt(s, r2, c2);
         if (!q) out.push({ pieceId: p.id, r: r2, c: c2, attack: null, through: true });
         else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, through: true });
+      }
+    }
+    // Phase Flesh (a mutation, docs/OCCULT_OVERHAUL.md): through one of its side's movers beside it, to the square beyond,
+    // as one step (never through a trap, the Volume, a horror or a wall; the square beyond must be open ground).
+    if (!brandT && INFO[p.type].mover && hasQuirk(p, 'phaseFlesh') && abilityHeld(s, p, 'phaseFlesh')) {
+      for (const [dr, dc] of DIRS) {
+        const r1 = p.r + dr, c1 = p.c + dc, r2 = r1 + dr, c2 = c1 + dc;
+        const host = inBounds(s, r1, c1) ? pieceAt(s, r1, c1) : null;
+        if (!host || host.owner !== p.owner || !INFO[host.type] || !INFO[host.type].mover || !inBounds(s, r2, c2) || isLake(s, r2, c2)) continue;
+        const q = pieceAt(s, r2, c2);
+        if (!q) out.push({ pieceId: p.id, r: r2, c: c2, attack: null, through: true, phase: true });
+        else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, through: true, phase: true });
+      }
+    }
+    // The Long Arm (a mutation): an attack on a horror two squares away in a line, over one empty square of open ground
+    // (no water, no wall, no piece); a win takes the horror's square, as a runner's would. It reaches only to attack.
+    if (!brandT && attacks && hasQuirk(p, 'longArm') && abilityHeld(s, p, 'longArm')) {
+      for (const [dr, dc] of DIRS) {
+        const r1 = p.r + dr, c1 = p.c + dc, r2 = r1 + dr, c2 = c1 + dc;
+        if (!inBounds(s, r1, c1) || isLake(s, r1, c1) || pieceAt(s, r1, c1) || !inBounds(s, r2, c2) || isLake(s, r2, c2)) continue;
+        const q = pieceAt(s, r2, c2);
+        if (q && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, reach: true });
       }
     }
     // The Dig's burrow: step into a mouth and come out beside the other, still one square. Either army may.
@@ -2904,7 +2937,7 @@
    * reads those bonuses only for a piece that could have one. */
   const COUNTS_OF = new WeakMap(), XGROWTH = new WeakSet();
   const FLAGGED_GROWTH = new Set(['consecrated', 'saltbound', 'joinedInPrayer', 'reinforcedPiston', 'counterweight', 'packGuard', 'runt',
-    'scentOfBlood', 'observation', 'insideMan', 'subterraneanHunter', 'shoring', 'entrenched']);
+    'scentOfBlood', 'observation', 'insideMan', 'subterraneanHunter', 'shoring', 'entrenched', 'stoneBones', 'phaseFlesh']);
   function countsOf(s, p) {
     const l = p && p.quirks;
     if (!l || !l.length) return NO_COUNTS;
@@ -2950,6 +2983,9 @@
       const add = T ? (by, k) => { if (k) T.push({ side: offense ? 'a' : 'd', by, n: k }); return k; } : NO_ADD;
       const ledger = s.memo?.[p.owner]?.catalogBattle || {};
       const mark = p.combatMark;
+      // Phase Flesh (a mutation): no rank from a friend beside it (the formation relics, a Standard Bearer, Regimental
+      // Colours, a trap's Counterweight, the abilities that read friends beside it).
+      const lone = counts.phaseFlesh > 0;
       let n = add('boilerAttachment', (counts.boilerAttachment || 0) * (p.steam || 0))
         + add('blooded', (counts.blooded || 0) * (mark?.wins || 0))
         + add('battleRhythm', counts.battleRhythm && !mods.xf_battleRhythm ? counts.battleRhythm * (mark?.streak || 0) : 0)
@@ -2972,7 +3008,7 @@
         const read = s.pieces.filter(q => q.owner === foe && q.revealed && q.seen !== 'start' && INFO[q.type]?.mover);
         if (movers && read.length === movers) n += add('perfectReading', copies(mods, 'perfectReading'));
       }
-      if (mods.spearhead || mods.shieldWall || mods.killingField || mods.officersGuard) {
+      if (!lone && (mods.spearhead || mods.shieldWall || mods.killingField || mods.officersGuard)) {
         const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
         const [tr, tc] = hyp.defAt || [def?.r, def?.c];
         const ally = (row, col) => {
@@ -2999,7 +3035,7 @@
       if (offense) {
         n += add('lastWill', mark?.lastWill && !mods.xf_lastWill ? mark.lastWill : 0) + add('secondMuster', mods.secondMuster && !mods.xf_secondMuster ? mark?.secondMuster || 0 : 0) + add('watchChalk', mods.watchChalk && !mods.xf_watchChalk ? mark?.watchChalk || 0 : 0);
         const [r, c] = hyp.attAt || [p.r, p.c];
-        if (mods.hasStandardBearer && !mods.xf_standardBearer) for (const [dr, dc] of DIRS) {
+        if (!lone && mods.hasStandardBearer && !mods.xf_standardBearer) for (const [dr, dc] of DIRS) {
           const ally = pieceAt(s, r + dr, c + dc);
           if (ally?.owner === p.owner && ally.id !== p.id && ally.id !== hyp.gone &&
               ally.revealed && ally.seen === 'fight') {
@@ -3024,10 +3060,12 @@
       }
       // The flagged rank bonuses of the expeditions' abilities (js/expansions.js), read only for a piece that holds one.
       if (XGROWTH.has(counts)) {
+        // Stone Bones (a mutation): a rank higher in defence (one, however many copies: a binary change of the flesh).
+        if (!offense && counts.stoneBones) n += add('stoneBones', 1);
         // The Order's flagged tide-marks (js/expansions.js): Consecrated after a rite read; Saltbound beside your flood (in
         // defence); Joined in Prayer, beside another marked soldier (in defence), and a rank lower with no friend beside.
         if (counts.consecrated && s.memo?.[p.owner]?.ritesRead) n += add('consecrated', counts.consecrated);
-        if (counts.saltbound || counts.joinedInPrayer) {
+        if (!lone && (counts.saltbound || counts.joinedInPrayer)) {
           const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
           if (!offense && counts.saltbound && (s.pools || []).some(w => w.owner === p.owner && Math.abs(w.r - r) + Math.abs(w.c - c) <= 1)) n += add('saltbound', counts.saltbound);
           if (counts.joinedInPrayer) {
@@ -3048,7 +3086,7 @@
         if (!offense && counts.counterweight && (p.steam || 0) > 0) n += add('counterweight', counts.counterweight);
         // The Kennel's flagged abilities (js/expansions.js): Pack Guard beside another dog and Runt against a higher rank
         // while a friend stands beside it (in defence); Scent of Blood against an identified horror.
-        if (!offense && (counts.packGuard || counts.runt)) {
+        if (!lone && !offense && (counts.packGuard || counts.runt)) {
           const [r, c] = hyp.defAt || [p.r, p.c];
           const pk = mods.pack || [];
           let dog = false, friend = false;
@@ -3079,7 +3117,7 @@
         }
       }
       // The Watch's Counterweight (a flagged refit): a mover beside a trap that holds it defends higher (the most of any).
-      if (!offense && INFO[type] && INFO[type].mover && mods.xf_trapCounterweight) {
+      if (!lone && !offense && INFO[type] && INFO[type].mover && mods.xf_trapCounterweight) {
         const [r, c] = hyp.defAt || [p.r, p.c];
         let w = 0;
         for (const [dr, dc] of DIRS) {
@@ -3089,7 +3127,7 @@
         n += add('trapCounterweight', w);
       }
       // The Grand Army's veteran abilities (js/expansions.js): Entrenched and Regimental Colours, in defence.
-      if (!offense && (counts.entrenched || mods.hasColours)) {
+      if (!lone && !offense && (counts.entrenched || mods.hasColours)) {
         const [r, c] = hyp.defAt || [p.r, p.c];
         let friends = 0, colours = 0;
         for (const [dr, dc] of DIRS) {
@@ -3117,10 +3155,10 @@
       defBarbs: def && def.barbs != null ? (branded(defM, hyp.defType || def.type) ? 0 : def.barbs) : undefined,
       // Underdogs (the Kennel): another piece of the attacker's already stands beside the defender's square. Public
       // positions only, so every view agrees; decide() applies it to the attacker's 1s and 2s.
-      attFlank: !!(def && attM.underdogs && flanked(s, att, def, hyp)),
+      attFlank: !!(def && attM.underdogs && !(a.counts && a.counts.phaseFlesh) && flanked(s, att, def, hyp)),
       // Combat rules (support): another mover of the attacker's already stands beside the defender. Public facts only
       // (knownMover): shown as a mover, or hidden and moved where traps cannot walk; the same on the state and any view.
-      attSupport: !!(def && attM.support && supported(s, att, def, hyp)),
+      attSupport: !!(def && attM.support && !(a.counts && a.counts.phaseFlesh) && supported(s, att, def, hyp)),
       attBehind: !!(def && attM.backstab && behind(s, att, def, hyp)),
       attSteam: att.steam || 0,
       composure: !!(def && defM.composure),
@@ -3411,6 +3449,7 @@
       // Steam remains available while computing the clash, and is spent before combat hooks run.
       if (dist > 1) p.movedFar = true;
       p.steps = (p.steps || 0) + 1;
+      if (hasQuirk(p, 'stoneBones')) p.boneTurn = (s.moves && s.moves[me]) || 0;
       p.far = Math.max(p.far || 0, dist);
       // The Pedlar’s Barrow: a trap steps as often as it likes (no count); Creeping spends one of its steps.
       if (p.type === 'mine' && !trapsWalk(s.mods[me])) p.moveOnce = Math.max(0, (p.moveOnce || 0) - 1);
@@ -3488,7 +3527,7 @@
         if (!namedFight && !s.mods[defender.owner].composure && !s.mods[me].orderOfNoRetreat && (result === 'defender' || result === 'both')) {
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
-            if (!ru.rescue || !holders(s, ru, me).length || ((abilityHeld(s, p, 'gills') || abilityHeld(s, p, 'saltbound')) && ru.id !== 'firstStitch')) continue;
+            if (!ru.rescue || !holders(s, ru, me).length || ((abilityHeld(s, p, 'gills') || abilityHeld(s, p, 'saltbound') || abilityHeld(s, p, 'predatoryLimbs')) && ru.id !== 'firstStitch')) continue;
             const out = ru.rescue(s, { attacker: p, defender, result, steam: steamHeld }, me);
             if (!out) continue;
             // A rescue may report under the rule that paid for it (a draw-back given by Wary or the sappers'
@@ -4137,7 +4176,7 @@
    * is unreadable), far, steps, pinned, seen. An opponent piece's abilities show only once a fight has
    * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
-  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold'];
+  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold', 'boneTurn'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed', 'seatThefts']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'awakeLoss', 'openingArmy', 'twistLoss', 'wokeTurn', 'falls', 'eyes', 'tide', 'tideDelay', 'tideTurned', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
@@ -4242,7 +4281,9 @@
             moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!pinOf(s, p), heldLoss: p.heldLoss || 0, steam: p.steam || 0, seen: p.seen || null,
             quirks: (p.quirks || []).slice(), killedBy, pile, piled: !!p.piled, borrowed: !!p.borrowed,
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, seatThefts: p.seatThefts || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
-            lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.combatMark ? { combatMark: { ...p.combatMark } } : {}), ...(p.barbs != null ? { barbs: p.barbs } : {}) };
+            lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.combatMark ? { combatMark: { ...p.combatMark } } : {}), ...(p.barbs != null ? { barbs: p.barbs } : {}),
+            // Stone Bones' rest (js/occult.js): the turn it last moved, so its own legal moves see it resting.
+            ...(p.boneTurn != null ? { boneTurn: p.boneTurn } : {}) };
         }
         const sold = p.borrowed && p.wasOwner === side;
         const masked = !p.revealed && p.mask && p.alive;
@@ -4265,6 +4306,7 @@
           killedBy,
           ...(ways && p.combatMark ? { combatMark: { ...p.combatMark } } : {}),
           ...(ways && p.barbs != null ? { barbs: p.barbs } : {}),
+          ...(ways && p.boneTurn != null ? { boneTurn: p.boneTurn } : {}),
         };
       });
         return rows;

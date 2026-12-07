@@ -90,7 +90,8 @@
     const reconTargets = (v, b) => {
       const p = Engine.byId(v, b.by);
       if (!p || !p.alive || p.r == null || p.r < 0 || (p.borrowed && !p.revealed)) return [];
-      return Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(v, p.r + dr, p.c + dc)).filter(q => q && q.alive && q.owner !== p.owner && !q.revealed);
+      // A Recon the Unblinking kept (js/occult.js) is for a different horror than the one that earned it (b.not).
+      return Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(v, p.r + dr, p.c + dc)).filter(q => q && q.alive && q.owner !== p.owner && !q.revealed && q.id !== b.not);
     };
     const swapTargets = (v, b) => {
       const p = Engine.byId(v, b.by);
@@ -102,7 +103,7 @@
     const drawable = (v, side, b, seen) => b.type === 'recon' ? !(Engine.reconBarred && Engine.reconBarred(v, side)) && reconTargets(v, b).length > 0 : b.type === 'swap' ? swapTargets(v, b).length > 0 :
       b.free ? stepsOf(v, b, seen).length > 0 : !slotTaken(v, side) && (firstOfTurn(v, side) || !Engine.armRefusal(v, side, bankExtra(b)));
     defineAction({
-      id: 'drawBanked', key: 'J', kind: 'free', held: m => !!(m && Object.keys(m).some(k => k.indexOf('xf_') === 0 && m[k] && !(Engine.XFLAGS[k.slice(3)] || {}).standard)),
+      id: 'drawBanked', key: 'J', kind: 'free', held: m => !!(m && (m.keptLooks || Object.keys(m).some(k => k.indexOf('xf_') === 0 && m[k] && !(Engine.XFLAGS[k.slice(3)] || {}).standard))),
       canUse: (v, side) => { const seen = new Map(); return myTurn(v, side) && Engine.grantOpen(v, side, 'bank', true) && bankOf(v, side).some(b => drawable(v, side, b, seen)); },
       targets(v, side) {
         const out = [], seen = new Map();
@@ -121,9 +122,10 @@
         if (b.type === 'recon') {
           const p = Engine.byId(s, b.by), q = Engine.byId(s, t.at);
           if (!q || !reconTargets(s, b).some(x => x.id === q.id)) return false;
+          const fresh = Engine.firstLook ? Engine.firstLook(s, side, q) : false;
           const answer = Engine.compareWith(s, side, p, q, fx);
           fx.memo(side, 'bank', drop(list, t.i));
-          const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx, drop(list, t.i)) : null;
+          const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx, drop(list, t.i), q, fresh && b.src !== 'unblinking') : null;
           return [{ ids: [p.id, q.id], data: { kind: 'recon', src: b.src, answer }, seen: 'all' }].concat(more || []);
         }
         if (b.type === 'swap') {

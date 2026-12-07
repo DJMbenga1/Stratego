@@ -255,10 +255,12 @@
       apply(s, side, t, fx) {
         const p = Engine.byId(s, t.by), q = Engine.byId(s, t.at);
         if (!p || !q || !p.alive || !q.alive || !adj(p, q) || q.revealed || (p.borrowed && !p.revealed)) return false;
+        const fresh = Engine.firstLook ? Engine.firstLook(s, side, q) : false;
         const answer = compareWith(s, side, p, q, fx);
         fx.spend(side, 'probe');
-        // Chain Scout (js/expansions.js): a probe by its holder keeps another Recon.
-        const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx) : null;
+        // Chain Scout (js/expansions.js): a probe by its holder keeps another Recon; the Unblinking (js/occult.js) one for
+        // a horror it learned the first thing of.
+        const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx, null, q, fresh) : null;
         return [{ ids: [p.id, q.id], data: { kind: 'probe', answer } }].concat(more || []);
       },
     });

@@ -164,9 +164,9 @@ What the example shows: sacrifice still works, and it is still fast, but it is p
 
 | State | When (decided when a fight is set up, or as you enter the Reading Room) | What it does |
 |---|---|---|
-| **Lucid** | sanity at or above three quarters of the limit, and at least 24 (`lucidMin`) | The Reading Room opens an extra shelf (section 7.1). Your first rite read in a fight costs 1 less (never below 1). The Asylum is Composed (section 9.2). |
+| **Lucid** | sanity at or above three quarters of the limit, and at least 24 (`lucidMin`) | The Reading Room's drafts hold three choices, not two (docs/OCCULT_OVERHAUL.md section 4). Your first rite read in a fight costs 1 less (never below 1). The Asylum is Composed (section 9.2). |
 | **Steady** | under three quarters, at or above a quarter | Nothing special. |
-| **Shaken** | under a quarter (as now) | One piece of yours, never the Volume, starts every fight face up (as now). The Reading Room offers only the bargains that pay you ("The grille stays shut to you."). |
+| **Shaken** | under a quarter (as now) | One piece of yours, never the Volume, starts every fight face up (as now). The Reading Room leads with a bargain that pays you, then the room's own shelf and a bargain (docs/OCCULT_OVERHAUL.md section 4); Broken, the bargain and the room's own shelf. |
 | **Broken** | zero | Two pieces start face up instead of one. The pencil marks go and the priced actions (Steel, Raise, rites, the Missing Courier’s Dispatch, the Masonry Lens’ sights) are refused, as now. **Your fear shows:** each further loss of sanity in a fight (a toll, a stare, a sight) shows one more of your hidden pieces, chosen by the fight's rule dice, never the Volume and never a Lidless piece, to both sides, as a rule firing ("Your fear shows: your Engineer"). Any gain lifts you out of Broken at once. |
 
 - Sanity never ends a descent. A Broken army can still win.
@@ -795,15 +795,14 @@ the deep rows rest on a handful of starts. The bot is a reckless spender of piec
 still prices the stare as it always did (it avoids the Eyes' squares). A person who keeps pieces alive will start the
 deep floors higher. This is a direction, not a tuning: every lever is one number in `C.SANITY_REBALANCE`.
 
-## 23. The sanity foundation (the occult overhaul's Milestone 1; a flag, 7 December 2026)
+## 23. The sanity foundation (the occult overhaul's Milestone 1; rules of the game, 7 December 2026)
 
 The owner's occult brief (7 Dec 2026, `docs/OCCULT_OVERHAUL.md`) asked first for the sanity economy to be audited,
 its accounting centralized, and its casualty lines redrawn for the small armies descents now open with (5 to 9 pieces,
-`docs/ARMY_FOUNDATION.md`) and for the action economy's many-action turns. Two parts: the accounts (always on, they
-change nothing) and the flag **Sanity for small armies** (`sanityFoundation`, group core, not a standard rule: on in a
-descent that names it, and under Settings' Every new rule). Without the flag every fight plays as before: 48 matched
-descents (the eight expeditions, three seeds, standard rules alone and every other flag on) gave the same telemetry as the
-commit before.
+`docs/ARMY_FOUNDATION.md`) and for the action economy's many-action turns. Two parts: the accounts (they change
+nothing) and the rules for small armies. Both are rules of the game with no flag and no way to turn them off (the
+owner, 7 Dec 2026: "I don't want flags, I want every change to just go straight into the main game without a way to
+turn it off"). They were built and measured first as the flag `sanityFoundation` (section 23.3), then folded in.
 
 ### 23.1 The accounts (`js/run.js`, reports only)
 
@@ -824,16 +823,16 @@ never see them (they are the run's, never the game's).
 **The casualty book** (each fight's end card, `summary.casualties`): falls (every fall), distinct (soldiers, each
 once), repeats, restored (stood up again: Raise, a mend, the Drowned rising), sacrificed (the Hymn's vessels),
 prevented (an attack of yours drawn back from a loss), final (soldiers down at the end), temporary (pieces the fight
-made), and, under the flag, sightings not paid again and fear shown and held.
+made), sightings not paid again, and fear shown and held.
 
-### 23.2 The flag's rules (levers: `C.SANITY_FOUNDATION`, put in force by `C.applyFoundation`)
+### 23.2 The rules for small armies (numbers: `C.SANITY` in `js/content.js`; `C.routLines`, `C.routedBy`, `C.listenerCharge`)
 
 1. **The rout starts later in a small field.** Past `max(3, a quarter)` fallen each fall costs 1 more; past
    `max(4, half)`, 2 more (`routMin`). The severe surcharge starts no earlier than the fifth casualty; a field of 13 or
    more keeps its quarter and half.
-2. **A soldier counts once** (`distinct`): toward the rout, the roll call and Haunts, a soldier who falls, rises and
+2. **A soldier counts once**: toward the rout, the roll call and Haunts, a soldier who falls, rises and
    falls again is one casualty. Each fall still pays its toll, its Listeners and the surcharge the fight has already
-   reached (`repeatRout`), so repeated death is never free; it only moves no line.
+   reached, so repeated death is never free; it only moves no line.
 3. **A small army nearly destroyed has routed** (`nearRout`, three quarters): besides more than half the field (past
    `max(4, half)`), a loss of three quarters of the field is a rout (a Haunt if you win; the floor's steady ceiling
    lost). A Haunt therefore needs five casualties in a field of 6 to 8, and four in a field of 5.
@@ -842,30 +841,35 @@ made), and, under the flag, sightings not paid again and fear shown and held.
 5. **Two casualties still earn the limited roll call** (`rollFew`): its line is `max(2, a quarter)`; the clean roll call
    (6) and the limited one (3) are unchanged.
 6. **The Listeners add at most 2 to a fall** (`listenerCap`), however many stand. The count was already public (the
-   army column prints it) and no position is shown. The variant to compare (`listenerTurn`, off): the surcharge on the
-   first fall of a turn only.
-7. **A sighting is paid once a fight** (`sightOnce`): a horror hidden again (a mask, the Planchette, a shuffle) and seen
+   army column prints it) and no position is shown. (A variant, the surcharge on the first fall of a turn only,
+   measured equal to the cap and was dropped.)
+7. **A sighting is paid once a fight**: a horror hidden again (a mask, the Planchette, a shuffle) and seen
    again as the same kind costs nothing more; a shuffle that deals it another kind is a new sight. Sightings bought on
    purpose (a turned Eye, the Dispatch) keep their prices. Deduction never paid (only a physical reveal does).
-8. **Broken's fear shows at most one piece a turn** (`fearOnce`): a turn of many actions is shown once, not once an
+8. **Broken's fear shows at most one piece a turn**: a turn of many actions is shown once, not once an
    action. The turn is the player's turn count (`s.moves`), which an earned action never moves.
 
 Unchanged: the toll table, the animals' and machines' half, the Asylum's patients and staff, the Order's deferred
-tide's due (its surcharges read the flag's lines), every other expedition's reading, the stare (paid on arrival, once a
+tide's due (its surcharges read these lines), every other expedition's reading, the stare (paid on arrival, once a
 completed turn), wakes, the inn, rests and the Reading Room's prices.
 
-The printed rules follow the levers: How to play (the rout, the roll call, the house, your mind, the Reading Room's
+The printed rules say so: How to play (the rout, the roll call, the house, your mind, the Reading Room's
 sightings), Fight rules (the rout with its soldiers counted once and the near-destruction line, the Listeners), the
-tips and the army column's count (`Run.casualtiesOf`). With the flag off every line reads as before.
+tips and the army column's count (`Run.casualtiesOf`).
 
-### 23.3 Measured with every flag on (7 December 2026)
+9. **The Hathorne Hill Well counts spending net of refunds**: a Witness Page stake the Well counted is taken back from
+   its count when the stake is refunded; a forfeited stake stays counted.
 
-The owner: "All is all that matters as these new rules are becoming integrated into the game." So the measure is
-every flag on (Settings' default) against every flag but this one, on matched seeds; the once-a-turn Listener variant
+### 23.3 Measured with every flag on (7 December 2026, before the rules were folded in)
+
+The owner: "All is all that matters as these new rules are becoming integrated into the game." So the measure was
+every flag on (Settings' default) against every flag but `sanityFoundation`, on matched seeds, while it was still a
+flag; the once-a-turn Listener variant
 is a third arm. The bot is the smart one without search (`search: false`), the eight expeditions, 30 descents each
 (240 an arm), and a fixed fight on each floor I to VI with a standard army grown by floor (8 expeditions, 10 seeds, 480
 fights an arm). `node tools/playbot/sanity-sweep.js run --out sweep.jsonl` plays it (about 40 minutes on four
-cores) and `report sweep.jsonl` prints the tables; the telemetry it reads is in `tools/playbot/sim.js` (`t.accounts`,
+cores) and `report sweep.jsonl` prints the tables (now that the rules are no flag, sweep a build before and after a
+change and `report before.jsonl after.jsonl`); the telemetry it reads is in `tools/playbot/sim.js` (`t.accounts`,
 `t.casualties`, `t.victory`, `t.routed`, `out.accounts`, each floor start's `mind`).
 
 **Descents** (every flag but the foundation / every flag / every flag, Listeners once a turn):
@@ -922,7 +926,7 @@ the same fight no rule of the flag ever costs more (a repeat moves no line, a si
 capped). Each expedition's own reading of the toll is untouched.
 
 **The once-a-turn Listeners** matched the cap within a tenth of a point everywhere: this bot rarely loses two soldiers
-in one turn. The cap stays the rule; the variant stays a lever.
+in one turn. The cap is the rule; the variant was dropped.
 
 **What the numbers say.**
 1. The flag is a sanity change, not a combat change: the same fights are won and lost.

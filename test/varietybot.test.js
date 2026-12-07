@@ -95,5 +95,6 @@ test('a fallen master gives back C.SANITY.bossWin (5 since the bot stage), never
   const sum = Run.endFight(run);
   assert.ok(sum.won);
   assert.equal(sum.master, 5);
-  assert.equal(sum.sanity, 5 + C.SANITY.rollCall.clean); assert.equal(run.sanity, 20 + 5 + C.SANITY.rollCall.clean);
+  // Every won fight but the last master's also returns C.SANITY.victory (docs/SANITY.md 23).
+  assert.equal(sum.sanity, 5 + C.SANITY.rollCall.clean + C.SANITY.victory); assert.equal(run.sanity, 20 + 5 + C.SANITY.rollCall.clean + C.SANITY.victory);
 });

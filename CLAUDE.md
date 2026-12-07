@@ -18,7 +18,7 @@ A Stratego-style roguelike in plain JavaScript: open `index.html`, no build step
 
 - **Every new rule is on by default** (owner, 7 Dec 2026: "I want all new features on for default"): Settings, Experimental rules, starts at Every new rule, relic and reward (`all`: every flag, the revised relic catalog `docs/RELIC_CATALOG.md`, the grant system and the revised reward economy `docs/REWARD_ECONOMY.md` among them); a setting saved at an earlier default moves to it once, and Off plays the classic rules and relics. The flags stay flags (the tests and the bots run without them unless they ask), so a new feature is still built behind its own flag, and `all` turns it on for players.
 
-- **The occult overhaul** (owner's brief, 7 Dec 2026; `docs/OCCULT_OVERHAUL.md`): seven milestones (0 to 6), each stopped for the owner's approval, none merged to `main` without it. Milestone 1 is the sanity foundation: the sanity accounts (every change through `sanity()`/`sanityParts` with its class, asked and got; reports only) and the flag `sanityFoundation` (`C.SANITY_FOUNDATION`; docs/SANITY.md section 23). A new sanity change names its class.
+- **The occult overhaul** (owner's brief, 7 Dec 2026; `docs/OCCULT_OVERHAUL.md`): seven milestones (0 to 6). The owner approved going ahead with all of them, pushed as each finishes ("I trust you. Go with your gut on decisions, we just want the game to be fun"), and **built straight into the game with no flag** ("I don't want flags, I want every change to just go straight into the main game without a way to turn it off"; the existing flags are the game's default). Milestone 1 is the sanity foundation (docs/SANITY.md section 23): the sanity accounts (every change through `sanity()`/`sanityParts` with its class, asked and got; reports only) and the rules for small armies (`C.SANITY`, `C.routLines`, `C.routedBy`). A new sanity change names its class. Milestone 2 (section 4) is the army built with sanity: eight new mutations (`js/occult.js`, flesh only, one copy each), mutation drafts (choose the mutation, then the soldier), the Changed as drafts of recruits (`C.changedPrice`), Reading Rooms that lean one way (`C.READING_ROOMS`) and a shelf to grow by in every state of mind.
 
 - **Sanity is the purse you keep.** The Reading Room and the Order’s Tide-Book spend sanity. Losses and Haunts must be paid as you descend.
 
@@ -31,7 +31,7 @@ node tools/playbot/analyze.js smart=smart.json
 node tools/port-wrenhaven.js ../wrenhaven   # re-port art (horrors, masters, floors, every party's pieces)
 node tools/playbot/lab.js --seeds 8 --floor 3   # Battle Laboratory: seventeen builds, flags off and on, matched seeds
 node tools/power-audit.js                   # docs/POWER_AUDIT.md: every relic and ability by its power
-node tools/playbot/sanity-sweep.js run --out sweep.jsonl   # sanity sweep: matched seeds, every flag on and off (docs/SANITY.md 23.3)
+node tools/playbot/sanity-sweep.js run --out sweep.jsonl   # sanity sweep: matched seeds, every flag on; report a.jsonl b.jsonl compares builds (docs/SANITY.md 23.3)
 ```
 
 ## Code

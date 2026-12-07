@@ -413,13 +413,48 @@
   // "a 6, a 5 or a 4": the ranks from `hi` down to `lo`.
   const rankList = (hi, lo) => { const r = []; for (let k = hi; k >= lo; k--) r.push('a ' + k); return r.length > 1 ? r.slice(0, -1).join(', ') + ' or ' + r[r.length - 1] : r.join(''); };
   const MUTATION = { price: 10, deep: 2, grief: 2, cut: 4, lidless: 1, hunger: 1 };
-  const CHANGED = { name: 'The Changed', icon: 'i_changed', price: 12, text: 'Came back up the stair with a rare ability and a mutation.',
+  /* The Changed (docs/OCCULT_OVERHAUL.md, Milestone 2): a draft of recruits who came back up the stair altered, each a
+   * printed role with mutations and rare abilities, priced in sanity by what it is (changedPrice). price is the old
+   * card's, kept for an older save's shelf. */
+  const CHANGED = { name: 'The Changed', icon: 'i_changed', price: 12, text: 'Came back up the stair altered: a recruit with mutations and rare abilities, paid in sanity.',
+    base: 7.5, perRank: 1.5, perMutation: 3, perAbility: 2,
     stack: { kind: 'add', line: n => `${n} Changed recruits.` } };
+  /* The mutations: changes of the flesh, never training. Each has a power and a drawback, printed together; a second
+   * copy on one soldier adds nothing (stack max 1), and no doubler lifts a drawback. price: the Reading Room's (before the
+   * deep floors' rise); grief: sanity its bearer's fall costs on top of the one grief every mutated soldier pays (Second
+   * Heart's only on the fall it returns from); flesh: never offered to a machine (the Works' engines are built, not born:
+   * the four oldest mutations keep their old rule, any mover); excludes: a mutation it cannot share a body with.
+   * Milestone 2's eight (Phase Flesh to the Brood Within) follow the brief's first group. */
   const MUTATIONS = {
-    gills: { name: 'Gills', icon: 'i_gills', text: 'Steps onto water. It never draws back.' },
-    manyJointed: { name: 'Many-jointed', icon: 'i_joints', text: 'Moves and attacks one square diagonally. It must field on the front row.' },
-    lidless: { name: 'Lidless', icon: 'i_lidless', text: 'Forced sights pass it by. A clash or an action that spends its face still shows it. It costs 1 sanity at the start of each fight it fields.' },
-    paleHunger: { name: 'Pale Hunger', icon: 'i_hunger', text: 'Recovers 1 sanity when its attack destroys a hidden horror. It starts face up.' },
+    gills: { name: 'Gills', icon: 'i_gills', price: 10, text: 'Steps onto water. It never draws back.' },
+    manyJointed: { name: 'Many-jointed', icon: 'i_joints', price: 10, text: 'Moves and attacks one square diagonally. It must field on the front row.' },
+    lidless: { name: 'Lidless', icon: 'i_lidless', price: 10, text: 'Forced sights pass it by. A clash or an action that spends its face still shows it. It costs 1 sanity at the start of each fight it fields.' },
+    paleHunger: { name: 'Pale Hunger', icon: 'i_hunger', price: 10, text: 'Recovers 1 sanity when its attack destroys a hidden horror. It starts face up.' },
+    phaseFlesh: { name: 'Phase Flesh', icon: 'i_phase', price: 10, flesh: true, excludes: ['stoneBones'],
+      text: 'Steps through one of your movers beside it to the square beyond, as one step. No friend beside it ever lifts its rank.' },
+    predatoryLimbs: { name: 'Predatory Limbs', icon: 'i_limbs', price: 10, flesh: true,
+      text: 'Once a turn, after its attack destroys a horror, it may step one square more, without attacking. It never draws back.' },
+    secondHeart: { name: 'Second Heart', icon: 'i_heart', price: 12, flesh: true, grief: 2, griefOnce: true,
+      text: 'The first time it falls in a fight, it stands up again on your back row. That first fall costs 2 sanity more.' },
+    longArm: { name: 'The Long Arm', icon: 'i_long_arm', price: 10, flesh: true,
+      text: 'Attacks a horror two squares away in a line, over one empty square, and takes its square if it wins. It never fields on your back row.' },
+    stoneBones: { name: 'Stone Bones', icon: 'i_stone', price: 10, flesh: true, excludes: ['phaseFlesh'],
+      text: 'Defends one rank higher. After a turn it moves, it rests through your next turn; an extra move never stirs it.' },
+    secondArm: { name: 'The Second Arm', icon: 'i_second_arm', price: 12, flesh: true, cost: 2,
+      text: 'Once a fight, after it wins an attack, it may attack a horror beside it at once, for 2 sanity.' },
+    unblinking: { name: 'The Unblinking', icon: 'i_unblinking', price: 10, flesh: true, cost: 1,
+      text: 'Once a turn, when its Recon teaches you the first thing of a hidden horror, it keeps a Recon for another, which costs 1 sanity to draw.' },
+    broodWithin: { name: 'The Brood Within', icon: 'i_brood', price: 10, flesh: true, grief: 2,
+      text: 'The first time it falls in a fight, a 2 of the brood crawls out beside it, shown, for that fight only. Its fall costs 2 sanity more.' },
+  };
+  // Whether a mutation may join a soldier of this kind in this expedition, holding these: a mover; flesh, not one of the
+  // Works' machines, for a flesh mutation; nothing it excludes; not one it holds already (a mutation never stacks).
+  const mutationFits = (id, type, startId, quirks) => {
+    const m = MUTATIONS[id];
+    if (!m || !m.fits(type)) return false;
+    if (m.flesh && startId && STARTS[startId] && (STARTS[startId].machines || []).includes(type)) return false;
+    const q = quirks || [];
+    return !q.includes(id) && !(m.excludes || []).some(x => q.includes(x));
   };
   // The engine's rules that ask whether a soldier is mutated (the Black Glass Chalice, js/catalog-relics.js) read these.
   if (Engine) Engine.MUTATION_IDS = Object.keys(MUTATIONS);
@@ -2601,6 +2636,19 @@
   // Lucid line (a share of the limit, and never under this much); brokenShown, pieces face up in a fight begun at zero.
   // Reading Room prices and the two prices of each rite (docs/SANITY.md 7).
   const READING = { reroll: 2, deep: 1, hours: 10 };
+  /* The Reading Rooms (docs/OCCULT_OVERHAUL.md, Milestone 2): half the rooms on a map are plain (a rite, a mutation or
+   * the Changed, and a wildcard); the other half lean one way, named on the map. shelves: the room's own two, before
+   * its wildcard. One shop, four leanings: the stock, the prices and the rerolls are the Reading Room's. */
+  const READING_ROOMS = {
+    anatomist: { name: 'Anatomist’s Chamber', text: 'Mutations and the Changed, paid in sanity.', shelves: ['mutation', 'changed'] },
+    archive: { name: 'Forbidden Archive', text: 'Forbidden lore and rites, paid in sanity.', shelves: ['lore', 'rite'] },
+    lectern: { name: 'Chained Lectern', text: 'Two shelves of rites, paid in sanity.', shelves: ['rite', 'rite'] },
+    bargains: { name: 'Chamber of Bargains', text: 'Pacts and bargains with the floor’s master.', shelves: ['pact', 'bargain'] },
+  };
+  // A Changed recruit's price: its printed rank, and each mutation and ability past the first one of each.
+  const changedPrice = rec => Math.round(CHANGED.base + CHANGED.perRank * (I_(rec.type).rank || 0) +
+    CHANGED.perMutation * Math.max(0, rec.quirks.filter(q => MUTATIONS[q]).length - 1) +
+    CHANGED.perAbility * Math.max(0, rec.quirks.filter(q => !MUTATIONS[q]).length - 1));
   const WITNESS_PAGE = {
     name: 'The Witness Page', stake: 6,
     text: 'Take the rite now. Recover your stake if your witness attacks and is still standing when you win the next fight.',
@@ -2610,7 +2658,7 @@
     lateHour: { name: 'The Late Hour', buy: 2, read: 3, kind: 'free', icon: 'i_rite_hour', text: "The tide waits for two additional losses before revealing either book." },
     misplacedBook: { name: 'The Misplaced Book', buy: 3, read: 4, kind: 'free', icon: 'i_rite_book', text: 'Trade your unmoved hidden Volume with another unmoved hidden piece. One Volume relocation a fight.' },
     clearedAisle: { name: 'The Cleared Aisle', buy: 3, read: 3, kind: 'deploy', icon: 'i_rite_aisle', text: 'Read at placement. The horrors set up again with no traps in their front row.' },
-    quietMind: { name: 'The Quiet Mind', buy: 4, read: 6, kind: 'free', icon: 'i_rite_quiet', text: 'Your falls pay no toll this fight. The rout and Listeners still charge their surcharges.' },
+    quietMind: { name: 'The Quiet Mind', buy: 4, read: 6, kind: 'free', icon: 'i_rite_quiet', text: 'Your falls pay no toll this fight. The rout, the Listeners and a mutation’s grief still charge.' },
     trueName: { name: 'The True Name', buy: 4, read: 5, kind: 'attack', icon: 'i_rite_name', text: 'Name a rank or trap. When you attack a hidden horror other than the Volume, a right guess destroys it outright. A wrong guess costs your attacker.' },
     exchangedFaces: { name: 'Exchanged Faces', buy: 3, read: 3, kind: 'free', icon: 'i_rite_faces', text: 'The horrors learn one of your hidden pieces, excluding the Volume and Lidless. You learn a hidden horror outside their back row.' },
     // The rites that buy an action (the flag riteActions, js/expansions.js): never offered without it.
@@ -2671,7 +2719,12 @@
   const SANITY = { committal: 4, treatment: 2, seize: 4, rest: 15, bossWin: 5, eye: 1, retrain: 4, steel: [3, 3, 4, 4, 5, 5], shaken: 0.25, maxPerFloor: 4, dispatch: 2, turnedEye: 2,
     toll: { warlord: 3, captain: 3, colonel: 2, major: 2, sapper: 2, runner: 1, seer: 1, assassin: 1, martyr: 1, mine: 0, banner: 0 },
     tollHalf: 0.5, rout: { quarter: 1, half: 2 }, rollCall: { clean: 6, few: 3 }, stare: 1, listener: 1, wake: [2, 2, 3, 3, 4, 4],
-    bossSleep: 10, maxSteady: 6, lucid: 0.75, lucidMin: 24, brokenShown: 2, limitFloor: 12, haunt: 1 };
+    bossSleep: 10, maxSteady: 6, lucid: 0.75, lucidMin: 24, brokenShown: 2, limitFloor: 12, haunt: 1,
+    // Sanity for small armies (the occult overhaul's Milestone 1, docs/SANITY.md section 23): the rout's lines never
+    // under 3 and 4 casualties; a small army that loses three quarters of its field has routed; every won fight but the
+    // last master's returns `victory` apart from the roll call; the limited roll call is never under 2 casualties; the
+    // Listeners add at most `listenerCap` to a fall.
+    routMin: { quarter: 3, half: 4 }, nearRout: 0.75, victory: 2, rollFew: 2, listenerCap: 2 };
   // The inn (a trader's service): restore, its price, and the rise for every night already bought this descent, rounded
   // to 5 (30, 45, 70, 100, 150, 230), the Burglars' discount after the rise (docs/SANITY.md 3.4).
   const INN = { restore: 12, price: 30, rise: 1.5 };
@@ -2687,27 +2740,24 @@
     if ((P.animals || []).indexOf(type) >= 0 || (P.machines || []).indexOf(type) >= 0) return Math.floor(base * SANITY.tollHalf);
     return base;
   }
-  /* The rout's lines for a field of n pieces: falls past q pay +rout.quarter each, past h +rout.half. Under the flag
-   * sanityFoundation (SANITY_FOUNDATION below) neither line falls under SANITY.routMin, so a small army's first three
-   * casualties pay no surcharge and the severe line starts no earlier than the fifth; a large army keeps its quarter
-   * and half. few: the roll call's limited-casualty line (the quarter as shipped; under the flag never under
-   * SANITY.rollFew, and apart from the rout's own quarter). */
+  /* The rout's lines for a field of n pieces (casualties counted once a soldier): past q each fall pays +rout.quarter,
+   * past h +rout.half. Neither line falls under SANITY.routMin, so a small army's first three casualties pay no
+   * surcharge and the severe line starts no earlier than the fifth; a large army keeps its quarter and half. few: the
+   * roll call's limited-casualty line, a quarter but never under SANITY.rollFew. */
   const routLines = n => {
-    const m = SANITY.routMin || {};
-    const q = Math.max(m.quarter || 0, Math.ceil(n / 4)), h = Math.max(m.half || 0, Math.ceil(n / 2));
-    return { q, h, few: SANITY.rollFew ? Math.max(SANITY.rollFew, Math.ceil(n / 4)) : q };
+    const m = SANITY.routMin;
+    return { q: Math.max(m.quarter, Math.ceil(n / 4)), h: Math.max(m.half, Math.ceil(n / 2)), few: Math.max(SANITY.rollFew, Math.ceil(n / 4)) };
   };
   function routOf(falls, n) { const L = routLines(n); return falls > L.h ? SANITY.rout.half : falls > L.q ? SANITY.rout.quarter : 0; }
-  /* The Listeners' surcharge on one fall, with n of them standing: one each as shipped; under the flag
-   * sanityFoundation, never more than SANITY.listenerCap a fall (the count stays the public one the army column prints). */
-  const listenerCharge = n => { const x = Math.max(0, n | 0) * SANITY.listener; return SANITY.listenerCap ? Math.min(SANITY.listenerCap, x) : x; };
-  /* A rout that costs the floor its steady ceiling and leaves a Haunt: more than half the field fallen, or, under the flag
-   * sanityFoundation, a small army nearly destroyed (at least SANITY.nearRout of its field, never fewer than 2) even
-   * where it never passes its half line. n: the casualties counted (distinct soldiers under the flag). */
+  /* The Listeners' surcharge on one fall, with n of them standing: SANITY.listener each, never more than
+   * SANITY.listenerCap a fall (the count is the public one the army column prints; no position is shown). */
+  const listenerCharge = n => Math.min(SANITY.listenerCap, Math.max(0, n | 0) * SANITY.listener);
+  /* A rout that costs the floor its steady ceiling and leaves a Haunt (if the fight is won): past the half line, or a
+   * small army nearly destroyed (SANITY.nearRout of its field, never fewer than 2) where it never passes that line.
+   * n: the casualties counted (soldiers, each once). */
   function routedBy(n, field) {
     if (!(field > 0)) return false;
-    if (n > routLines(field).h) return true;
-    return !!SANITY.nearRout && n >= Math.max(2, Math.ceil(field * SANITY.nearRout));
+    return n > routLines(field).h || n >= Math.max(2, Math.ceil(field * SANITY.nearRout));
   }
   /* The inn's price before any discount, after `nights` already bought this descent. */
   const innPrice = nights => Math.round(INN.price * Math.pow(INN.rise, Math.max(0, nights || 0)) / 5) * 5;
@@ -3835,38 +3885,9 @@
     for (const act of Object.keys(FLOOR_RULES)) FLOOR_RULES[act].splice(0, FLOOR_RULES[act].length, ...want[act].map(x => (/^Each turn an Eye stares/.test(x) ? STARE_LINE() : x)));
   }
   let FLOOR_SHIPPED = null;
-  /* Sanity for small armies (the experimental rule sanityFoundation, docs/SANITY.md section 23): the occult overhaul's
-   * Milestone 1. Every value is a first guess kept as a lever, not a final balance; with the flag off the shipped
-   * values stand, put back exactly (the keys below are absent from SANITY as shipped).
-   * - routMin: the rout's quarter and half lines never fall under 3 and 4 qualifying casualties (routLines).
-   * - distinct: a casualty is a soldier, counted once a fight however often it falls and rises again; a repeated fall
-   *   still pays its toll, its Listeners and the rout's surcharge at the level already reached (repeatRout), but moves
-   *   no line, no roll call and no Haunt.
-   * - nearRout: a small army that loses three quarters of its field (never fewer than 2) has routed, even under its
-   *   half line (routedBy): its Haunt and its floor's ceiling are paid.
-   * - victory: every won fight, apart from the last master's, returns this much, apart from the roll call (no
-   *   Laudanum and no Roll of Names on it). rollFew: the roll call's limited-casualty line is never under 2.
-   * - listenerCap: the Listeners add at most this much to a fall (listenerCharge); listenerTurn: instead, they add it
-   *   to the first fall of each turn cycle only (the variant to compare; off by default).
-   * - sightOnce: an ordinary sighting is paid once a fight for each horror and kind it is seen as (a horror hidden
-   *   again and seen again is not paid twice; a master's shuffle that deals it a new kind is a new sight).
-   * - wellNet: the Hathorne Hill Well counts spending net of refunds: a Witness Page stake given back is taken back.
-   * - fearOnce: Broken's fear shows at most one piece of yours a turn cycle (your turn and the horrors' reply), so a
-   *   turn of many actions is not shown many times; the fear at a fight's start is unchanged. */
-  const SANITY_FOUNDATION = {
-    sanity: { routMin: { quarter: 3, half: 4 }, distinct: true, repeatRout: true, nearRout: 0.75, victory: 2, rollFew: 2,
-      listenerCap: 2, listenerTurn: false, sightOnce: true, fearOnce: true, wellNet: true },
-  };
-  function applyFoundation(on) {
-    for (const [k, v] of Object.entries(SANITY_FOUNDATION.sanity)) {
-      if (on) SANITY[k] = copyOf(v);
-      else delete SANITY[k];
-    }
-  }
   function applyRevisions(flags) {
     const on = flags && typeof flags === 'object' ? flags : {};
     applySanity(!!on.sanityRebalance);
-    applyFoundation(!!on.sanityFoundation);
     for (const [fid, f] of Object.entries(Engine.REVISIONS || {})) {
       const r = RELICS[f.relic];
       if (!r) continue;
@@ -4203,6 +4224,9 @@
       theOpening: () => 'The Pathfinder’s Tape: a friendly mover beside the sapper may move again.',
       reservePayoff: () => 'A reserve mover entered on its back row.',
       hollowReturn: () => 'Hollow Return: the fallen piece stood up on its back row.',
+      // The occult overhaul's mutations (js/occult.js).
+      secondHeart: () => 'Second Heart: the fallen soldier stood up again on its back row.',
+      broodWithin: () => 'The Brood Within: a small thing of the brood crawls out.',
       peoplesArmy: () => 'The Ropewalk Petition: a piece took a free step.',
       // The action economy (js/grants.js, js/revisions.js).
       grantFirst: () => 'Another earned action is taken first.',
@@ -4306,6 +4330,10 @@
     presence: y => `Commanding Presence: a lower rank beside ${y} officer may act.`,
     fieldScout: y => `Field Scout: ${y} scout keeps a Recon for later.`,
     chainScout: y => `Chain Scout: ${y} scout keeps another Recon.`,
+    // The occult overhaul's mutations (js/occult.js).
+    predatoryLimbs: y => `Predatory Limbs: ${y} soldier may step once more.`,
+    secondArm: y => `The Second Arm: ${y} soldier may attack beside it, for ${MUTATIONS.secondArm.cost} sanity.`,
+    unblinking: y => `The Unblinking: ${y} soldier keeps a Recon for another horror, for ${MUTATIONS.unblinking.cost} sanity.`,
     opportunist: y => `Opportunist: ${y} soldier may attack at once.`,
     deathless: y => `Deathless Advance: ${y} risen soldier keeps a free step.`,
     instinct: y => `Perfect Instinct: ${y} soldier keeps a Recon for later.`,
@@ -4343,10 +4371,10 @@
     hunger: y => `Pale Hunger: ${y} soldier may step and attack.`,
   };
   const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
-  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations']) FIRED[id] = xFired;
+  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations', 'occultFlesh']) FIRED[id] = xFired;
   FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
-    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', xMutations: 'A mutation', hastenedStep: 'The Hastened Step', drawnBlade: 'The Drawn Blade', openedEye: 'The Opened Eye', seasoned: 'Seasoned' });
+    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', xMutations: 'A mutation', occultFlesh: 'A mutation', secondHeart: 'Second Heart', broodWithin: 'The Brood Within', hastenedStep: 'The Hastened Step', drawnBlade: 'The Drawn Blade', openedEye: 'The Opened Eye', seasoned: 'Seasoned' });
   FIRED.reinforcedSpring = (e, o) => `Reinforced Spring: ${e.side === o ? 'your' : 'their'} trap holds against the clearance.`;
   FIRED.emergencyValve = (e, o) => `Emergency Valve: ${e.side === o ? 'your' : 'their'} engine vents its steam and draws back.`;
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
@@ -5135,7 +5163,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, SANITY_FOUNDATION, applyFoundation, listenerCharge, routedBy,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,
