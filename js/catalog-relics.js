@@ -168,6 +168,13 @@
     catalog('movingEarth', 'moving_earth', 'The Moving Earth', 'The first two squares you dig out in each fight each let you move a shelf elsewhere, for nothing.', 'I2');
     catalog('libraryBeneath', 'library_beneath', 'The Library Beneath the Library', 'A second burrow of two more mouths, apart from the first.', 'I2');
     catalog('archaeologistsFolly', 'archaeologists_folly', 'The Archaeologist’s Folly', 'Twice the buried finds in each fight; each find you keep costs 3 sanity.', 'I2');
+    // Batch I3: the faction relics of the Burglars' crew.
+    catalog('bostonCallingCard', 'boston_calling_card', 'The Boston Calling Card', 'The first backstab or attack in a disguise that wins in each fight gives back a disguise to put on in the fight.', 'I3');
+    catalog('crookedPurse', 'crooked_purse', 'The Crooked Purse', 'The first horror destroyed by one you bribed in each fight gives back half the bribe.', 'I3');
+    catalog('crookedContract', 'crooked_contract', 'The Crooked Contract', 'A relic bought takes a quarter off the next recruit; a recruit bought, off the next relic.', 'I3');
+    catalog('blackAuction', 'black_auction', 'The Black Auction', 'A relic sold to the fence offers a relic one rarity lower, never to be sold.', 'I3');
+    catalog('stolenInheritance', 'stolen_inheritance', 'The Stolen Inheritance', 'The first assassination of a shown horror in each fight lets the assassin learn one of its abilities.', 'I3');
+    catalog('priceOfLoyalty', 'price_of_loyalty', 'The Price of Loyalty', 'A horror you bribed that stands as a fight is won may join you for good, for silver.', 'I3');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1641,6 +1648,87 @@
     });
     Engine.earthOf = earthOf;
     Engine.PRIVATE_MEMO.push('buriedHoard', 'endlessPick', 'movingEarth');
+    /* ---------- Batch I3: the Burglars' crew in the fight ----------
+     * The Boston Calling Card: the first attack of yours in each fight (a copy each) that wins as a backstab or made in a
+     * disguise gives a disguise back (memo, yours alone). It is put on in the fight, free of the turn: a hidden soldier of
+     * yours that moves, wears no face and was never bought, takes a face the army could show (Engine.canMask's count: no
+     * more of a rank than the army holds; never the Volume or its own rank; never a piece a rule will not let wear one).
+     * A face is that of a soldier that moves, and, where faces do not hold (masksHold), one that could have moved as the
+     * piece has. The horrors see the face as they see every face; what they knew of the piece stays theirs. */
+    const FACES = TYPES.filter(t => INFO[t] && INFO[t].mover).sort((a, b) => INFO[b].rank - INFO[a].rank || (a < b ? -1 : 1));
+    const cardOf = (s, side) => memoOf(s, side).bostonCallingCard || { got: 0, faces: 0 };
+    defineRule({
+      id: 'bostonCallingCard', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !p || p.owner !== side || p.borrowed || ctx.attackResult !== 'attacker' || !(ctx.backstab || ctx.wasMask)) return;
+        const m = cardOf(s, side);
+        if (m.got >= n(s, side, 'bostonCallingCard')) return;
+        fx.memo(side, 'bostonCallingCard', { got: m.got + 1, faces: m.faces + 1 });
+        return { ids: [p.id], data: { kind: 'card' } };
+      } },
+    });
+    function faceTargets(v, side) {
+      const out = [], m = v.mods[side] || {};
+      const pieces = v.pieces.filter(q => q.owner === side && q.alive && q.r >= 0 && !q.piled && !q.revealed && !q.mask && !q.borrowed && isMover(q))
+        .sort((a, b) => (a.id < b.id ? -1 : 1));
+      for (const p of pieces) {
+        if (Engine.unmaskable(v, p)) continue;
+        for (const t of FACES) {
+          if (t === p.type || !(v.armies[side][t] > 0) || Engine.maskRoom(v, p, t) <= 0) continue;
+          if (!m.masksHold && (p.far || 0) > Engine.stepReach(m, t)) continue;
+          out.push({ at: p.id, face: t });
+        }
+      }
+      return out;
+    }
+    Engine.callingCardFaces = (v, side) => cardOf(v, side).faces;
+    Engine.defineAction({
+      id: 'bostonCallingCard', key: 'C', kind: 'free', held: m => !!m.bostonCallingCard,
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && !!v.mods[side].bostonCallingCard && cardOf(v, side).faces > 0 && faceTargets(v, side).length > 0,
+      // { at: your hidden soldier, face: the rank it will show }
+      targets: faceTargets,
+      apply(s, side, t, fx) {
+        const m = cardOf(s, side);
+        if (!(m.faces > 0)) return false;
+        fx.mask(t.at, t.face);
+        fx.memo(side, 'bostonCallingCard', Object.assign({}, m, { faces: m.faces - 1 }));
+        return { rule: 'bostonCallingCard', ids: [t.at], data: { kind: 'face', face: t.face } };
+      },
+    });
+    /* The Crooked Purse: the first horror destroyed by a horror you bribed, in each fight (a copy each), pays back half
+     * that bribe's price (memo.bribes, by the bought piece: written by the run as the bribe is paid, yours alone). A
+     * bribe the run did not pay for (none recorded) gives nothing back. */
+    defineRule({
+      id: 'crookedPurse', seen: 'owner',
+      on: { killed(s, ctx, side, fx) {
+        const k = ctx.killer, v = ctx.piece, m = memoOf(s, side);
+        if (!k || !v || k.owner !== side || !k.borrowed || v.owner === side) return;
+        const paid = (m.bribes && m.bribes[k.id]) || 0, used = m.crookedPurse || 0;
+        if (!(paid > 0) || used >= n(s, side, 'crookedPurse')) return;
+        fx.memo(side, 'crookedPurse', used + 1);
+        return { ids: [k.id], data: { kind: 'refund', silver: Math.floor(paid / 2) } };
+      } },
+    });
+    /* The Stolen Inheritance: the first assassinations in each fight (a copy each) of a horror already shown (an assassin
+     * of the roster, never a copy or a bought piece, attacks a shown horror above rank 1 and wins: the Red Fuse's
+     * assassination), of a horror holding an ability, are written down (memo, yours alone): the assassin and that
+     * horror's abilities, which its fight has just made public. When the fight is won the run offers the assassin one of
+     * them it can learn, for good (js/run.js catalogDevelop). */
+    defineRule({
+      id: 'stolenInheritance', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !p || p.owner !== side || p.type !== 'assassin' || !p.unit || p.temp || p.borrowed) return;
+        if (ctx.attackResult !== 'attacker' || !ctx.defWasRevealed || !(INFO[ctx.defeated] && INFO[ctx.defeated].rank > 1)) return;
+        const foe = byId(s, ctx.defenderId), qs = foe ? [...new Set(foe.quirks || [])] : [];
+        const list = memoOf(s, side).stolenInheritance || [];
+        if (!qs.length || list.length >= n(s, side, 'stolenInheritance')) return;
+        fx.memo(side, 'stolenInheritance', list.concat([{ unit: p.unit, quirks: qs }]));
+        return { ids: [p.id], data: { kind: 'stolen' } };
+      } },
+    });
+    Engine.PRIVATE_MEMO.push('bostonCallingCard', 'crookedPurse', 'bribes', 'stolenInheritance');
 
     const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };

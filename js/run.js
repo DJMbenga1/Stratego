@@ -2764,10 +2764,41 @@
     while (choices.length < 3 && can.length) choices.push({ uid: can.splice(Math.floor(rand(run) * can.length), 1)[0].uid, q });
     return choices.length ? [{ kind: 'teach', lane: 'drill', targeted: true, advanced: true, lesson: true, choices }] : [];
   }
+  /* The Burglars' crew as a fight is won (batch I3). The Stolen Inheritance: each assassination the fight wrote down
+   * (memo.stolenInheritance: the assassin and the horror's abilities, public once its fight showed it) offers the
+   * assassin, for good, one of those abilities it can learn (an ordinary one, common to rare, never a curse), a card each.
+   * The Price of Loyalty: each horror you bribed that stands as the fight ends may join the roster, keeping the abilities
+   * it can hold, for LOYALTY_PRICE silver (10 less a copy past the first, never under 10); a card each, passed for
+   * nothing, and none under the Last Page. Bribery itself stays a fight's loan: nothing joins unless you pay. */
+  const LOYALTY_PRICE = 40;
+  const loyaltyPrice = run => Math.max(10, LOYALTY_PRICE - 10 * Math.max(0, (effects(run).run.priceOfLoyalty || 1) - 1));
+  function crewAfterFight(run, g, summary) {
+    const fx = effects(run).run, pm = (g.mods && g.mods.player) || {}, memo = (g.memo && g.memo.player) || {};
+    if (!pm.stolenInheritance && !fx.priceOfLoyalty) return;
+    const earn = new Set(C.earnableFor(run.flags, run.start)), mult = abilityMultOf(run);
+    const ordinary = q => earn.has(q) && C.QUIRKS[q] && !C.QUIRKS[q].curse && (C.QUIRKS[q].tier || 1) <= 3;
+    if (pm.stolenInheritance) for (const x of memo.stolenInheritance || []) {
+      const u = run.army.find(v => v.uid === x.unit && !isLevy(v));
+      const qs = u ? [...new Set(x.quirks || [])].filter(q => ordinary(q) && !gainWhy(u.type, u.quirks, q, mult)) : [];
+      if (!qs.length) continue;
+      queueCard(run, 'stolen_inheritance', lessonsCard(qs.map(q => ({ uid: u.uid, q }))));
+      catalogNote(run, 'stolen_inheritance', `The Stolen Inheritance: your ${C.label('player', u.type)} may take ${qs.length === 1 ? C.QUIRKS[qs[0]].name : 'one of ' + qs.length + ' abilities'} from the horror it killed.`, summary);
+    }
+    if (fx.priceOfLoyalty && !recruitBlocked(run)) {
+      const price = loyaltyPrice(run);
+      for (const p of g.pieces.filter(q => q.owner === 'player' && q.borrowed && q.wasOwner && q.wasOwner !== 'player' && q.alive && INFO[q.type] && q.type !== 'banner')) {
+        const kept = [];
+        for (const q of [...new Set(p.quirks || [])]) if (ordinary(q) && C.QUIRKS[q].fits(p.type) && !gainWhy(p.type, kept, q, mult)) kept.push(q);
+        queueCard(run, 'price_of_loyalty', [{ kind: 'unit', lane: 'recruit', type: p.type, quirks: kept, loyalty: price }]);
+        catalogNote(run, 'price_of_loyalty', `The Price of Loyalty: the ${C.label('player', p.type)} you bought would stay, for ${price} silver.`, summary);
+      }
+    }
+  }
   function catalogDevelop(run, g, won, summary) {
     const fx = effects(run).run, f = run.fight;
     if (run.catalogNotes && run.catalogNotes.length) { (summary.catalog ||= []).push(...run.catalogNotes); run.catalogNotes = []; }
     if (!won || !f) return;
+    crewAfterFight(run, g, summary);
     const unitOf = p => (p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit && !isLevy(u)) || null : null);
     const fielded = g.pieces.filter(p => p.owner === 'player' && unitOf(p));
     const fallen = (f.down || []).map(id => Engine.byId(g, id)).filter(p => p && !p.alive && unitOf(p)).map(unitOf);
@@ -3285,6 +3316,11 @@
       ev.seizeSanity = cost;
     }
     if (id === 'buyoff' && run.mode === 'run') { silver(run, -BUYOFF); ev.silverSpent = BUYOFF; }
+    // The Crooked Purse (batch I3) reads what each bribe cost, by the bought piece (memo.bribes, yours alone).
+    if (id === 'buyoff' && run.mode === 'run' && g.mods.player.crookedPurse) {
+      const b = (ev.fired || []).find(e => e.rule === 'buyoff' && e.side === 'player' && e.ids && e.ids.length);
+      if (b) { const mm = g.memo.player ||= {}; mm.bribes = Object.assign({}, mm.bribes, { [b.ids[0]]: BUYOFF }); }
+    }
     // The Omniscient Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
     if (id === 'omniscientEye' && run.mode === 'run') { const cost = omniscientPrice(run); sanity(run, -cost); ev.omniscientSanity = cost; ev.freeSights = true; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
     if (id === 'cursedExchange' && run.mode === 'run') {
@@ -4419,6 +4455,7 @@
   const DEVILS_PRICE = 3;
   function unitWhy(run, o) {
     if (recruitBlocked(run)) return LAST_PAGE_WHY;
+    if (o && o.loyalty && (run.silver || 0) < o.loyalty) return `It takes ${o.loyalty} silver.`;
     if (effects(run).run.devilsCommission && run.sanity <= DEVILS_PRICE) return `The Devil’s Commission asks ${DEVILS_PRICE} sanity; keep at least one.`;
     return null;
   }
@@ -4496,6 +4533,8 @@
       const down = fx.unwrittenCommission && !o.specialist && !o.levy ? COMMISSION[o.type] : null;
       const u = addUnit(run, down || o.type);
       if (!u) return null;
+      // The Price of Loyalty: a horror you bribed stays, for its silver (unitWhy has checked the purse).
+      if (o.loyalty) silver(run, -o.loyalty);
       const kit = C.watchTrap(u);
       u.quirks = (o.quirks || []).slice();
       if (kit && !C.watchTrap(u)) u.quirks.push(kit);
@@ -4514,7 +4553,11 @@
       const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
       return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition${down ? `, one rank lower than offered` : ''}.${fx.devilsCommission ? ` The Devil’s Commission takes ${DEVILS_PRICE} sanity.` : ''}`;
     }
-    if (o.kind === 'relic') return [`You take ${C.RELICS[o.id].name}.`].concat(acquireRelic(run, o.id)).join(' ');
+    if (o.kind === 'relic') {
+      // The Black Auction: a relic won at auction is never sold (run.auctioned, copies by relic).
+      if (o.auction) (run.auctioned ||= {})[o.id] = ((run.auctioned && run.auctioned[o.id]) || 0) + 1;
+      return [`You take ${C.RELICS[o.id].name}.`].concat(acquireRelic(run, o.id)).join(' ');
+    }
     if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'teach' && o.promote) { const p = promote(run, o.uid, true); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'teach' && o.mutation) {
@@ -4923,6 +4966,25 @@
     return p.study[uid].filter(q => !gainWhy(u.type, u.quirks, q, abilityMultOf(run)));
   }
   const recruitPrice = (run, o) => Math.max(1, o.price - (run.recruitDiscount || 0));
+  /* The Crooked Contract (the Burglars, batch I3): a relic bought at the trader takes a quarter off the next recruit
+   * bought there, and a recruit bought a quarter off the next relic (a quarter a copy: all of it at four). Something bought
+   * at a discount gives none, so the two never feed each other, and a discount waiting is not raised by a second purchase.
+   * run.contract: the discounts waiting, { unit, relic }. */
+  function contractCut(run, what) {
+    const k = effects(run).run.crookedContract || 0;
+    return k && (what === 'unit' || what === 'relic') && run.contract && run.contract[what] ? Math.min(1, 0.25 * k) : 0;
+  }
+  // A card's price on the trader's shelf: a recruit's less the Quartermaster's discount, then the Contract's.
+  function shelfPrice(run, what, o) {
+    const base = what === 'unit' ? recruitPrice(run, o) : o.price, cut = contractCut(run, what);
+    return cut && Number.isFinite(base) ? Math.max(0, Math.round(base * (1 - cut))) : base;
+  }
+  function contractBought(run, what, cut) {
+    if (!effects(run).run.crookedContract || (what !== 'unit' && what !== 'relic')) return;
+    const c = run.contract = Object.assign({ unit: false, relic: false }, run.contract);
+    if (cut) c[what] = false;
+    else c[what === 'unit' ? 'relic' : 'unit'] = true;
+  }
   function traderSpend(run, price) {
     const copies = effects(run).run.benefactor || 0;
     if (copies) oweCatalog(run, 'relic', copies * catalogThreshold(run, 'benefactor', price, 100));
@@ -4934,7 +4996,7 @@
   function treasuryPrice(run, what, o) {
     const k = effects(run).run.unholyTreasury || 0;
     if (!k || !o || (what !== 'unit' && what !== 'relic' && what !== 'provision') || (o.kind === 'relic' && savesSanity(o.id))) return null;
-    const price = what === 'unit' ? recruitPrice(run, o) : o.price;
+    const price = shelfPrice(run, what, o);
     return Number.isFinite(price) ? Math.max(1, Math.ceil(price / (5 * k))) : null;
   }
   // pay: 'sanity' pays a card's price with the Unholy Treasury (no first-relic sanity back, and the relic cannot be sold).
@@ -4944,7 +5006,8 @@
     if (what === 'unit' || what === 'relic' || what === 'provision') {
       const o = (what === 'unit' ? p.units : what === 'relic' ? p.relics : p.provisions || [])[arg];
       if (!o || p.sold.indexOf(what + arg) >= 0 || offerWhy(run, o)) return null;
-      price = what === 'unit' ? recruitPrice(run, o) : o.price;
+      price = shelfPrice(run, what, o);
+      const cut = contractCut(run, what);
       const cost = pay === 'sanity' ? treasuryPrice(run, what, o) : null;
       if (pay === 'sanity' ? cost == null || run.sanity <= cost : run.silver < price) return null;
       const heal = cost == null && what === 'relic' && !p.sold.some(id => id.startsWith('relic')) ? effects(run).run.relicPurchaseHeal || 0 : 0;
@@ -4953,6 +5016,7 @@
         if (o.kind === 'relic') (run.sanityBought ||= {})[o.id] = (run.sanityBought[o.id] || 0) + 1;
       } else traderSpend(run, price);
       p.sold.push(what + arg);
+      contractBought(run, what, cut);
       if (what === 'unit') {
         run.recruitDiscount = 0;
         const charter = effects(run).run.mercenaryCharter || 0;
@@ -4991,7 +5055,27 @@
     if (C.RELICS[id] && C.RELICS[id].curse) return 'No one will buy it.';
     if (id === 'kings_ransom' && flagOn(run, 'kingsRansom')) return 'The ransom is paid; it cannot be sold back.';
     if ((run.sanityBought && run.sanityBought[id] || 0) >= relicCount(run, id)) return 'Bought with sanity: the trader will not take it back.';
+    if ((run.auctioned && run.auctioned[id] || 0) >= relicCount(run, id)) return 'Won at auction: the trader will not take it back.';
     return null;
+  }
+  /* The Black Auction (the Burglars, batch I3): a relic sold to the fence offers a card of two relics one rarity lower
+   * (a card a copy; none for a common), drawn as an event's relic is (never a Standing Order, never a legendary, nothing
+   * counted toward pity). A relic taken from it is marked (run.auctioned) and never sold, so it never feeds another. */
+  const AUCTION_LOWER = { uncommon: 'common', rare: 'uncommon', legendary: 'rare' };
+  function blackAuction(run, id, k) {
+    const want = AUCTION_LOWER[C.RELICS[id] && C.RELICS[id].rarity];
+    if (!want) return;
+    for (let i = 0; i < k; i++) {
+      const opts = [];
+      for (let j = 0; j < 2; j++) {
+        const not = opts.map(o => o.id).concat([id]);
+        // Only a rarity with a relic left: the draw never falls to another rarity here.
+        if (!relicPool(run, want).some(x => not.indexOf(x) < 0 && !C.RELICS[x].order && relicWeight(run, x) > 0)) break;
+        const r = relicDraw(run, 'event', { rarity: want, not });
+        if (r && C.RELICS[r].rarity === want) opts.push({ kind: 'relic', id: r, lane: 'relic', auction: true });
+      }
+      queueCard(run, 'black_auction', opts);
+    }
   }
   function sell(run, id) {
     if (sellWhy(run, id)) return null;
@@ -4999,6 +5083,8 @@
     const market = effects(run).run.blackMarket || 0;
     run.relics.splice(i, 1);
     if (market) oweCatalog(run, 'market', market * catalogThreshold(run, 'market', 1, 3));
+    const auction = effects(run).run.blackAuction || 0;
+    if (auction) blackAuction(run, id, auction);
     const n = sellPrice(id);
     silver(run, n);
     return `The trader takes ${C.RELICS[id] ? C.RELICS[id].name : 'it'} for ${n} silver.`;
@@ -5351,6 +5437,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
   };
 });
