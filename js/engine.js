@@ -252,6 +252,8 @@
     saltAltar: 0, blackEstuary: 0, drownedRosary: 0, gospelReturned: 0, fleshOfMany: 0, drownedKingdom: 0,
     // Batch I3: the Burglars' faction relics in the fight (the rest are the run's).
     bostonCallingCard: 0, crookedPurse: 0, stolenInheritance: 0,
+    // Batch I6: the Works' faction relics in the fight (the Gear and the Factory Below are the run's).
+    salvagersPatent: 0, couplingPin: 0, patentImmortality: 0, perpetualEngine: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -3456,7 +3458,8 @@
           if (result === 'withdrew') { ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true; }
         }
         // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
-        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab, clash: clash || null });
+        // steamHeld: the steam the attacker held as it struck, spent before the clash (the Perpetual Engine gives some back).
+        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab, clash: clash || null, steamHeld });
         const fallen = [];
         // A draw-back, or a piece the First Stitch held up ('held'): both stay where they stood, and nothing is spent.
         if (result === 'withdrew' || result === 'held') { /* both stay where they stood */ }

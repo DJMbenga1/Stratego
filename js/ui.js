@@ -5913,7 +5913,7 @@
       extra = loreLine('player', o.type, o) + rulesList('player', o.type, o.quirks);
       const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
       rarity = o.rarity || (q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
-      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity, o.loyalty ? o.loyalty + ' silver' : null);
+      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity, o.loyalty ? o.loyalty + ' silver' : o.parts ? o.parts + ' parts' : null);
       if (o.quirks && o.quirks.length) extra += quirkLines(o.quirks);
     }
     else if (o.kind === 'relic' && o.evolution) {
@@ -6581,7 +6581,7 @@
       const u = modal.uid && run.army.find(x => x.uid === modal.uid);
       if (u) {
         body = `<h2>Fit your ${esc(pl('player', u.type))}</h2><p class="muted">${run.parts || 0} parts.</p>
-          <div class="roster">${Object.entries(Run.fittingsFor(run)).map(([w, F]) => { const why = Run.fitWhy(run, u.uid, w); return `<button type="button" class="unit-chip" data-act="fit" data-id="${w}" ${why ? 'disabled' : ''}>${spr('i_gear', '', '*')}<span><b>${esc(F.name)}</b> · ${F.cost} parts<br><span class="muted">${esc(why || F.text)}</span></span></button>`; }).join('')}</div>
+          <div class="roster">${Object.entries(Run.fittingsFor(run)).map(([w, F]) => { const why = Run.fitWhy(run, u.uid, w); return `<button type="button" class="unit-chip" data-act="fit" data-id="${w}" ${why ? 'disabled' : ''}>${spr('i_gear', '', '*')}<span><b>${esc(F.name)}</b> · ${Run.fitPrice ? Run.fitPrice(run, w) : F.cost} parts<br><span class="muted">${esc(why || F.text)}</span></span></button>`; }).join('')}</div>
           <div class="row"><button type="button" class="btn ghost" data-act="fit-pick">Someone else</button></div>`;
       } else {
         const list = run.army.filter(x => INFO[x.type].mover).sort(byUnit);
