@@ -229,6 +229,11 @@ Standard gives it away), the after-fight lessons and their counts through a save
 whole suite green (1248 tests and the stack sweep). Automated tests say the rules do what they print; they do not say any
 of it is fun or balanced: that needs play with the flags on.
 
+`test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`): its hashes are of the whole
+game's JSON, which now holds the catalog's thirteen mod defaults (0). Before regenerating, every one of its 50 seeded
+fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
+(winner, reason, turns, plies and every state's hash), so no fight plays differently.
+
 ## 5. What is next
 
 In order (the catalog's section 6):

@@ -46,6 +46,10 @@ test('the sweep: everything twenty times, two Twin Glasses and two Copying Press
   // Every flagged ability plays under its flag here (the action economy's pass 2, docs/ACTION_ECONOMY.md 12): some forty
   // more abilities in play make a step about a fifth heavier than the fight was before them, so its allowance is 16 ms a
   // step, not 12.5. It still catches a runaway (the Copying Press saturating a kept action's count once hung it).
-  const r = check({ seed: 901, floor: 'f4a', sides: { player: { relics: K.RELIC_IDS, n: 20, abilities, glass: 2, press: 2 }, enemy: { relics: K.RELIC_IDS, n: 5 } } }, 'everything', 16);
+  // The revised catalog's relics (js/catalog-relics.js) make it heavier again: about 15 ms a step without them, 17.5 to
+  // 20 with them (measured on one machine, run to run), chiefly the Cartographer's Eye, which at these counts shows every
+  // hidden horror as the fight starts, so the horrors' search weighs a board it knows (the catalog's own code is a
+  // quarter of a percent of the profile). Its allowance is 24 ms, a margin over that noise; a runaway is many times it.
+  const r = check({ seed: 901, floor: 'f4a', sides: { player: { relics: K.RELIC_IDS, n: 20, abilities, glass: 2, press: 2 }, enemy: { relics: K.RELIC_IDS, n: 5 } } }, 'everything', 24);
   assert.ok(r.plies > 0);
 });

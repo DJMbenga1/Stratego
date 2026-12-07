@@ -54,6 +54,9 @@ test('the clash record names what decided a fight and the ranks it was fought at
   assert.equal(clash('major', 'martyr').k.kind, 'revenge');
   assert.equal(clash('major', 'major', {}, ['steady']).k.kind, 'tieWon');
   assert.equal(clash('major', 'major', {}, ['steady']).result, 'attacker');
+  // The Gilded Standard decides equal ranks (your major fights at 5 against the 5): a tie won, the horrors'.
+  assert.deepEqual([clash('major', 'colonel', { gildedStandard: 1 }).k.kind, clash('major', 'colonel', { gildedStandard: 1 }).result], ['tieWon', 'defender']);
+  assert.deepEqual(Object.keys(Engine.explain('major', 'major', {})).sort(), ['by', 'result'], 'explain is as it was');
   // Ironclad's converted tie is not a genuine one.
   const iron = clash('captain', 'colonel', {}, []);
   assert.equal(iron.k.kind, 'rank');

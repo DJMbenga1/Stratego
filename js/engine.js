@@ -2492,14 +2492,14 @@
   let TRACE_NEXT = false, FOUGHT = null;
   /* What the clash just explained was (docs/RELIC_CATALOG.md section 3): { ra, rd, kind }, the two ranks fought at after
    * every growth and what decided it. Written by decide only when it names its stages (explain: the game's own fights,
-   * never the horrors' search), read by applyMove for the attackResolved rules (ctx.clash) and kept nowhere else. */
+   * never the horrors' search), read by applyMove right after explain for the attackResolved rules (ctx.clash) and
+   * kept nowhere else (explain's own result is unchanged). */
   let CLASH = null;
   function explain(att, def, o) {
     const by = [];
     FOUGHT = null;
     CLASH = null;
-    const result = decide(att, def, o, by);
-    return { result, by, clash: CLASH };
+    return { result: decide(att, def, o, by), by };
   }
   /* The game on the screen (js/ui.js marks it): its clashes record the ranks they were fought at and every named step
    * that raised or lowered them (ev.attack.ranks), for the clash to show. Copies of it (the horrors' search, a view)
@@ -2709,6 +2709,8 @@
     if (def === 'mine') return 'trap';
     if (by.some(x => x === 'martyr' || x === 'grudge' || x === 'hollow')) return 'revenge';
     if (r === 'held' || by.indexOf('firstStitch') >= 0) return 'other';
+    // Equal ranks the Gilded Standard decided (it overrules a strike at equal ranks, and clears what came before).
+    if (k.equalRanks && by.indexOf('gildedStandard') >= 0) return r === 'both' ? 'tie' : 'tieWon';
     if (k.strikeWon || by.indexOf('exception') >= 0 || by.indexOf('slayer') >= 0 || by.indexOf('assassinKillsCaptain') >= 0) return 'strike';
     if (k.levelled) return 'levelled';
     // A tie Ironclad or Close Quarters made is a converted tie, not a genuine one (the ranks were not equal).
@@ -3325,6 +3327,8 @@
         const tunnelled = !!(legal.tunnel || legal.burrow);
         TRACE_NEXT = traced;
         const fx = explain(p.type, defender.type, fightOpts(s, p, defender, traced || tunnelled ? Object.assign(traced ? { trace } : {}, tunnelled ? { attTunnel: true } : {}) : undefined));
+        // The clash record (docs/RELIC_CATALOG.md section 3), taken at once: the rules read it below, nothing keeps it.
+        const clash = CLASH;
         TRACE_NEXT = false;
         const fought = traced && !namedFight ? foughtRanks(s, p, defender, FOUGHT, trace) : null;
         const steamHeld = p.steam || 0;   // what the engine held as it struck (the Works' Emergency Valve spends it)
@@ -3363,7 +3367,7 @@
           if (result === 'withdrew') { ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true; }
         }
         // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
-        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab, clash: fx.clash || null });
+        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab, clash: clash || null });
         const fallen = [];
         // A draw-back, or a piece the First Stitch held up ('held'): both stay where they stood, and nothing is spent.
         if (result === 'withdrew' || result === 'held') { /* both stay where they stood */ }
