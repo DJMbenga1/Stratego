@@ -14,6 +14,7 @@ const Deduce = require('../../js/deduce.js');
 const AI = require('./ref-ai.js');
 const C = require('../../js/content.js');
 const Run = require('../../js/run.js');
+const Search = require('../../js/search.js');
 const { INFO, TYPES } = Engine;
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -206,7 +207,9 @@ function worldFromView(view, pick, rng) {
     // Chalk in the Pocket and Walking Wards: a trap steps as often as it likes, so one that has moved may still step.
     p.moveOnce = p.type === 'mine' && Engine.trapsWalk(em) ? 1 : 0;
   }
-  return w;
+  // Piles: the view's counts with the dogs under each top dealt from the piled ones (js/search.js dealPiles), so the
+  // world's own views and its moves agree (a copied count with no dogs under it offered pile moves the world refused).
+  return Search.dealPiles(w);
 }
 
 function rngFrom(seed) { return Engine.makeRng(seed >>> 0); }

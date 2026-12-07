@@ -82,6 +82,27 @@
       p.withdraws = p.withdrawFrom.length;
       p.moveOnce = p.type === 'mine' && Engine.trapsWalk(om) ? 1 : 0;
     }
+    return dealPiles(w);
+  }
+  /* Piles (the Kennel's pack): a view gives a pile's top the count of the dogs under it (p.pile) and marks each dog
+   * under one as piled (off the board), but never says which dog lies under which top. A world copied the count with no
+   * dogs under it, so its own views (which count a piece's under[]) offered a pile move its state refused (the state
+   * reads the copied count), and a top that fell brought no dog up: the playouts ended early in Kennel fights. A world
+   * now deals each side's piled dogs to that side's tops in the view's order, as many as each count says, and keeps no
+   * copied count, so its views, its legal moves and Engine.applyMove agree. Only view fields are read: which dog lies
+   * under which is in no view, and the dogs' kinds are the world's own draw. A world with no pile is left as it was. */
+  function dealPiles(w) {
+    if (!w.pieces.some(p => p.pile > 0 || p.piled)) return w;
+    for (const side of ['player', 'enemy']) {
+      const free = w.pieces.filter(p => p.owner === side && p.alive && p.piled);
+      for (const top of w.pieces) {
+        if (top.owner !== side || !top.alive || top.piled || !(top.pile > 0)) continue;
+        const under = free.splice(0, top.pile);
+        top.under = under.map(u => u.id);
+        for (const u of under) { u.underHost = top.id; u.under = []; }
+      }
+    }
+    for (const p of w.pieces) delete p.pile;
     return w;
   }
 
@@ -347,5 +368,5 @@
     return J.result();
   }
 
-  return { SEARCH, job, searchMove, sampleWorld, worldFromView, gateOpen };
+  return { SEARCH, job, searchMove, sampleWorld, worldFromView, dealPiles, gateOpen };
 });

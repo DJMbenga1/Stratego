@@ -67,6 +67,12 @@ function playFight(run, player, rng) {
   t.scoutPicks = Engine.scoutPicks ? Engine.scoutPicks(g, 'player').length : 0;
   if (g.mods.player.turnedEye) t.eyesTurned = !!g.mods.player.eyesTurned;
   TEL.start(t, g);
+  // The expedition's own signature action (key G; the Grand Army's Steel, E): whether held, on how many of the player's
+  // decisions it could be used (Engine.canAction on the true game: read only), and how often it was (t.sig.used, at the
+  // end). The doctrine's own rules are counted at the end (t.doctrine). docs/combat-results/PER_RULE.md.
+  const startDef = C.STARTS && C.STARTS[run.startId];
+  const sigId = startDef && startDef.signature && startDef.signature.id;
+  t.sig = sigId && Engine.ACTIONS[sigId] ? { id: sigId, held: !!Engine.actionHeld(g, 'player', sigId), open: 0, used: 0 } : null;
   // The bound on decisions (every player move or action and every horror decision is one ply): 400 under the classic
   // rules; twice that under coordinated turns (the combat rules), where each side's turn is two actions, so the bound
   // covers as many rounds as before.
@@ -81,6 +87,7 @@ function playFight(run, player, rng) {
     cmbTurn(K, g);
     if (g.turn === 'player') {
       TEL.tick(t, g);
+      if (t.sig && t.sig.held && Engine.canAction && Engine.canAction(g, 'player', t.sig.id)) t.sig.open++;
       if (g.memo && g.memo.player && g.memo.player.frost && (g.memo.player.frost.now || []).length) t.frozenTurns = (t.frozenTurns || 0) + 1;
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
@@ -156,6 +163,19 @@ function playFight(run, player, rng) {
   t.timeout = g.phase === 'battle';
   cmbEnd(K, g, plies);
   K.playoutErrors = PLAYOUT.errors - playoutErrors0;
+  if (t.sig) t.sig.used = (t.actions && t.actions[t.sig.id]) || 0;
+  // The doctrine: player firings of the expedition's own rules (its mods that are not actions), with the clashes they
+  // decided (a formation's or the pack's tie, Underdogs, a backstab), the Dig's tunnel moves and the Burglars' masks.
+  if (startDef && startDef.mods) {
+    const D = t.doctrine = {};
+    for (const id of Object.keys(startDef.mods)) {
+      if (Engine.ACTIONS[id]) continue;
+      const n = (t.fired[id + '|player'] || 0) + (K.side.player.by[id] || 0);
+      if (n) D[id] = n;
+    }
+    if (K.side.player.tunnels) D.tunnelMoves = K.side.player.tunnels;
+    if (t.masks && startDef.mods.masks) D.masksWorn = t.masks;
+  }
   // Masters that wake (docs/VARIETY.md item 2): whether it woke, and on which turn.
   if (g.wake) { t.hasWake = true; t.woke = !!g.awake; t.turnWoke = g.awake ? g.wokeTurn || null : null; }
   // The ordeals (docs/ORDEALS.md 4.8): which, how often the gates gave way, your turns with a rank frozen, and what the
@@ -214,7 +234,10 @@ function cmbSide() {
 function cmbStart(run, g) {
   const f = run.fight;
   const rules = (Engine.COMBAT_RULES || []).filter(id => SIDES.some(sd => g.mods && g.mods[sd] && g.mods[sd][id]));
-  return { rules, condition: rules.indexOf(f.condition) >= 0 ? f.condition : null, objective: rules.indexOf(f.objective) >= 0 ? f.objective : null, plies: 0, cap: 0, botMs: 0, hms: [], hcpu: [],
+  // The condition and objective held: the fight's dealt ones (the game's own rules), or one named by run.combat (a
+  // per-rule arm of tools/playbot/compare.js puts it in every fight, docs/combat-results/PER_RULE.md).
+  const held = (dealt, ids) => (rules.indexOf(dealt) >= 0 ? dealt : ids.find(id => rules.indexOf(id) >= 0) || null);
+  return { rules, condition: held(f.condition, ['manuscript', 'shelves']), objective: held(f.objective, ['breach', 'rout']), plies: 0, cap: 0, botMs: 0, hms: [], hcpu: [],
     side: { player: cmbSide(), enemy: cmbSide() }, cur: null, curMoves: 0, curActs: 0,
     pressure: { max: 0, stages: {}, volumesShown: 0, faces: 0 }, shelves: { shifts: 0, warns: 0, placed: 0 }, manuscriptPlaced: 0,
     forward: 0, lastContact: null, firstContact: null, objectives: {},
@@ -255,6 +278,8 @@ function cmbEvent(K, g, ev, side, b, run, turnNo) {
   S.decisions++;
   if (ev.action) S.actions[ev.action] = (S.actions[ev.action] || 0) + 1;
   if (ev.action === 'decline') S.exploitDeclined++;
+  // The horrors' intentions (intent): each new one gives the player a clue (ev.clue: its type), counted by type.
+  if (ev.clue && ev.clue.type) { K.clues = K.clues || {}; K.clues[ev.clue.type] = (K.clues[ev.clue.type] || 0) + 1; }
   if (ev.coordAct) { if (K.curActs >= 1) S.second++; K.curActs++; }
   if (ev.from && ev.to) {
     K.curMoves++;

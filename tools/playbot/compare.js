@@ -17,6 +17,13 @@
  * but no search in the fights (cfg.search false), for wide samples. The horrors always play at the game's own search.
  * --stages auto: the stage a floor's army is usually at (opening on Floors I-II, partial on III-IV, full on V-VI);
  * otherwise a list of opening, partial, full. --arms classic,combat (the default) or one of them.
+ * Other arms (docs/combat-results/PER_RULE.md, one rule at a time; see armCombat):
+ *   only:coord or coord: exactly that rule (run.combat = { coord: 1 }); a condition or objective named so
+ *     (only:manuscript, only:breach) is in every fight of the arm, masters' included;
+ *   coord+exploit: exactly those rules;
+ *   default (or combat): the game's own (Run.combatOf: every rule, the fight's dealt condition and objective);
+ *   default-coord (fights only): the game's own less the rules named (default-coord-exploit less both), the fight's
+ *     dealt condition and objective kept unless named.
  * Bot numbers measure play, never enjoyment. */
 const path = require('path');
 const fs = require('fs');
@@ -49,6 +56,31 @@ function range(s) {
 }
 const keyOf = j => [j.mode, j.arm, j.start, j.seed, j.floor || '', j.node || '', j.stage || ''].join('|');
 
+/* An arm's rules: the run.combat object a run is made with (undefined: the game's own, Run.combatOf). For an arm
+ * 'default-<rules>' the object depends on the fight's dealt condition and objective, so it is given with the fight
+ * (f, after Run.setupFight); without f it returns undefined and playJob sets it once the fight is dealt. */
+const RULES = ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent', 'breach', 'rout'];
+function armRules(list, arm) {
+  const ids = list.split('+').filter(Boolean);
+  for (const id of ids) if (RULES.indexOf(id) < 0) throw new Error('arm ' + arm + ': no combat rule ' + id);
+  return ids;
+}
+function armCombat(arm, f) {
+  if (arm === 'classic') return {};
+  if (arm === 'combat' || arm === 'default') return undefined;
+  if (/^default-/.test(arm)) {
+    const less = armRules(arm.slice('default-'.length).replace(/-/g, '+'), arm);
+    if (!f) return undefined;
+    const out = require('../../js/run.js').combatOf(null, f);
+    for (const id of less) delete out[id];
+    return out;
+  }
+  const out = {};
+  for (const id of armRules(arm.replace(/^only:/, ''), arm)) out[id] = 1;
+  return out;
+}
+const armOpts = arm => { const c = armCombat(arm); return c ? { combat: c } : {}; };
+
 /* ---------- One job (in a child process) ---------- */
 function playJob(j) {
   const Engine = require('../../js/engine.js');
@@ -60,11 +92,12 @@ function playJob(j) {
   let rec;
   if (j.mode === 'descent') {
     // The quick bot: the smart bot's choices without the search in its fights (cfg.search false; the horrors keep theirs).
-    const cfg = Object.assign({ start: j.start }, j.arm === 'classic' ? { combat: {} } : {}, botCfg);
+    if (/^default-/.test(j.arm)) throw new Error('arm ' + j.arm + ' is for single fights only');
+    const cfg = Object.assign({ start: j.start }, armOpts(j.arm), botCfg);
     rec = playDescent(j.seed, 'smart', cfg);
   } else {
     // A single fight: the expedition's party at the army stage, on the floor, against the kind of encounter.
-    const run = Run.newRun(Object.assign({ seed: j.seed, start: j.start }, j.arm === 'classic' ? { combat: {} } : {}));
+    const run = Run.newRun(Object.assign({ seed: j.seed, start: j.start }, armOpts(j.arm)));
     run.act = j.floor; run.newFloor = false;
     const build = BUILDS[j.start], recruits = build.recruits.split(' ');
     if (j.stage === 'partial') for (const type of recruits.slice(0, 3)) Run.addUnit(run, type);
@@ -86,6 +119,9 @@ function playJob(j) {
       }
     }
     Run.setupFight(run, { id: run.map.rows[0][0].id, kind: j.node });
+    // The game's own rules less some: known once the fight's condition and objective are dealt (the game is made at
+    // the lineup's lock, in playFight, so run.combat set here is what it plays).
+    if (/^default-/.test(j.arm)) run.combat = armCombat(j.arm, run.fight);
     const player = makePlayer('smart', botCfg);
     const board = run.fight.board || null;
     rec = playFight(run, player, Engine.makeRng(j.seed * 40503 >>> 0));
@@ -108,6 +144,7 @@ if (require.main === module && process.argv[2] === '--child') {
   const starts = !args.starts || args.starts === 'all' ? STARTS : args.starts.split(',');
   const seeds = range(args.seeds || '1-3');
   const arms = (args.arms || 'combat,classic').split(',');
+  for (const arm of arms) armCombat(arm, null);   // an unknown rule fails here, before any job
   const bot = args.bot || 'smart';
   const jobs = [];
   if ((args.plan || 'descents') === 'descents') {
@@ -146,4 +183,4 @@ if (require.main === module && process.argv[2] === '--child') {
   }
 }
 
-module.exports = { BUILDS, STARTS, AUTO_STAGE, keyOf, playJob };
+module.exports = { BUILDS, STARTS, AUTO_STAGE, keyOf, playJob, armCombat, RULES };
