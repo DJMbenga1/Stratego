@@ -138,7 +138,12 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Archaeologist's Folly | Dig | **Built, batch I2** | |
 | Surveyor's Compass | Dig | **Built, batch F** | Name: Surveyor's Chain, Whitlock's Surveyor's Pegs, the Surveyor ability |
 | The Black Auction | Burglars | **Built, batch I3** | Overlap: the Black Market (rare, every third relic fenced); the Auction's is a choice one rarity lower for every relic sold, and never sold again |
-| The Salvager's Patent | Works | Planned | Name: the Salvager's Pact |
+| The Salvager's Patent | Works | **Built, batch I6** | Name: the Salvager's Pact; steam for a restored engine only, its first kill's parts paid at a win |
+| The Interchangeable Gear | Works | **Built, batch I6** | the rest site's Workshop only (not the refit cards); a fitting at half earns no discount |
+| The Coupling Pin | Works | **Built, batch I6** | the train's lead only (its cars cannot attack); one steam a car a turn a copy |
+| The Factory Below | Works | **Built, batch I6** | a recruit's card priced in parts; the Last Page shuts it |
+| The Patent of Immortality | Works | **Built, batch I6** | Overlap: the Overhaul itself; a Workshop fitting lent for the fight (batch I4's `lend`), never the soldier's |
+| The Perpetual Engine | Works | **Built, batch I6** | Overlap: Full steam's roll-on, which stays as it was; `max: 1` |
 | The Breeding Cage, The Endless Litter | Kennel | **Built, batch I1** | Overlap: Den Mother and the Kennel's litters (after a master, at a rest site); the Cage's Terrier is for one fight, the Litter's after any win with three dogs standing |
 | The Alpha's Death | Kennel | **Built, batch I1** | apart from the Black Testament (any soldier, every ability) and the Broken Standard (a veteran, two, chosen) |
 | The Colonel's Epaulettes | Grand Army | **Built, batch I1** | the Veterans' milestones only, never the veteran mark Colours of the Old Regiment reads |
@@ -749,6 +754,54 @@ Decisions:
   steps; never water, a piece, a flood or an Eye; never the square itself), once a horror. Its floods are ordinary
   floods of yours, public, and spread only as floods spread (the Lucid tide) or by another horror drowned.
 
+### Batch I6: the Machinist's Works' gears, restorations and steam
+
+The sixth faction sub-batch, dealt only to the Works (`party: 'works'`). A machine **restored** is one the Overhaul (the
+Works' signature, key G) stands up again, face down on the back row: the `acted` event names it. An **engine** is what
+the steam rule reads (`Engine.isEngine`: the 7 and the 6 of the Works, or a soldier with a boiler); a machine that is no
+engine holds no steam. The **train** is the one coupled at placement (`memo.train`, its lead first); its cars never move
+by themselves. Four play in the fight (js/catalog-relics.js); the Gear is the Workshop's (js/run.js `fitPrice`, `fit`),
+the Factory the won fight's (`worksAfterFight`), and the Patent's parts are paid by the run as the fight is won.
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Interchangeable Gear (`interchangeable_gear`) | common | At a rest site, each fitting you buy at the Workshop for its full parts makes the next fitting you buy there cost half its parts, rounded up. A fitting bought at half makes none cheaper. | Each fitting at full parts makes the next 2 there cost half. |
+| The Salvager’s Patent (`salvagers_patent`) | uncommon | A machine the Overhaul restores comes back with a steam, if it is an engine. Its first kill after that in each fight gives 2 parts as you win. | 2 steam on its return, 4 parts for its first kill. |
+| The Coupling Pin (`coupling_pin`) | uncommon | When your train’s lead engine wins an attack, each engine coupled behind it that is not at full steam takes one steam. Each takes at most one in each turn of yours. | Each engine behind takes up to 2 steam in each turn of yours, one a winning attack. |
+| The Factory Below (`factory_below`) | rare (floor 3) | After a won fight, you may build one machine from three patterns, each a machine with its fittings, for the parts it names. It joins as any recruit does. | 2 cards of patterns after each won fight. |
+| The Patent of Immortality (`patent_immortality`) | rare (floor 3) | A machine the Overhaul restores takes a Workshop fitting it lacks and can take, for that fight only: the first time each machine is restored in each fight. | The first 2 restorations of each machine in each fight. |
+| The Perpetual Engine (`perpetual_engine`) | legendary | An engine of yours that wins an attack spends one steam, not all of it. A win at full steam still rolls on, and leaves the engine one short of full. | One engine-house keeps the steam as much as two (a second copy adds nothing: it is not offered once held). |
+
+Decisions:
+- **The Perpetual Engine** needs the steam an attacker held as it struck, which the engine spends before the clash: the
+  `attackResolved` event now carries it (`steamHeld`, a shared change; nothing else reads it). The roll-on is read as
+  the engine strikes, so a win at full steam still rolls on and leaves it one short of full: the roll-on comes back only
+  as steam is built again (a turn it waits), never by the attack it gave, so no chain runs without end. A second copy
+  could only keep more, past the cap, so it declares `max: 1`. A loss, a tie or a quiet move spend it all, as ever.
+- **The Salvager's Patent** gives its steam only to an engine (a machine that is no engine holds none) and never past its
+  cap. The first kill of each machine it restored banks its parts in your memo (`salvagersPatent`, yours alone); the run
+  adds them only as the fight is won (beside the Salvage Arm), so a lost descent pays nothing.
+- **The Coupling Pin** reads the lead's winning attack only (a car cannot attack). Each car takes one steam a winning
+  attack, and at most a copy's worth in each turn of yours (`memo.couplingPin`, yours alone, by the turn's count), so a
+  lead rolling on wins twice and still fills a car one a copy. A steam given is no attack and no move: nothing it gives
+  gives again. A car at full steam takes none.
+- **The Patent of Immortality** draws on the rules' dice (`Engine.ruleRand`), and only while held, so with it not held
+  no fight draws differently. The fitting is the Workshop's (armour, gears, plating; the steam fittings for an engine; a
+  boiler for a machine that is no engine; a flagged fitting only while its flag is on), one the machine lacks and can
+  hold (`Engine.quirkFits`). It is the piece's for the fight (batch I4's `lend`) and named on its card as lent
+  (`memo.lent`): the roster's soldier never holds it, so nothing it gives outlasts the fight. A piece with no roster
+  soldier (one the fight made) takes none.
+- **The Factory Below** draws its three patterns on the run's stream, and only while held, among the machines the
+  expedition's Overhaul knows (`C.STARTS.works.machines`; six patterns, 5 to 12 parts, in `Run.FACTORY`). A pattern's fittings are checked as
+  any gained ability is (`gainWhy`). It is a recruit's card (the Last Page shuts it, as every recruit) priced in parts:
+  a unit offer may now name `parts`, refused while you hold fewer and paid as it is taken (`unitWhy`, `takeOffer`).
+- **The Interchangeable Gear** is the rest site's Workshop only (the cards that refit after a reward are untouched): the
+  discount waits on the rest site it was earned at and lapses when you leave. The price the Workshop shows and checks is
+  `Run.fitPrice`; a fitting bought at half earns no discount, so the Gear never pays for itself.
+- **Hidden information.** Every firing is seen by its owner only, and the memo's new keys are private
+  (`Engine.PRIVATE_MEMO`). A restored machine comes back face down: the horrors' view hides its steam and its abilities,
+  the lent fitting included, as for any hidden piece.
+
 ### Evolutions (part E1): the Mercy Ledger, Tripwire, Conscription and the Engineer's Kit
 
 The first eight of the catalog's evolution branches, each behind its own flag (batch `E1`), on the Dynamite's card
@@ -895,6 +948,17 @@ with no soldier, the clash won, the roster untouched in the fight and the mutati
 copy); the Flesh's lent abilities, a raised vessel holding both, a second Hymn of the same two that changes nothing,
 and an ability the vessel cannot hold; and that the horrors' view holds none of the Order's memo.
 
+`test/catalog-relics-i6.test.js` checks each batch I6 relic: the Perpetual Engine's kept steam, its roll-on at full
+steam once and not again, and nothing kept by a loss, a quiet move or a machine that is no engine; the Coupling Pin's
+steam for each car with room, one a turn a copy (a lead rolling on, two copies, a later turn), never for a lead that
+loses, a car (which cannot move) or no train; the Salvager's Patent's steam by copies, none for a machine that is no
+engine, its first kill's parts only and the run paying them at a win; the Patent of Immortality's fitting (one it lacks
+and can hold, by copies, flagged fittings only with their flag, the engine's and the plain machine's pools) and the
+roster's soldier untouched through a real Overhaul and a win; the Gear's half price after a full-price fitting, its
+copies and its lapse; the Factory's card of three machine patterns after a won fight, refused without the parts, taken
+with its fittings and paid, two cards for two copies, none for the Last Page; every report line read with an entry
+missing its data; and that the horrors' view holds none of the Works' memo.
+
 `test/evolutions.test.js` checks the evolution card and each E1 branch: the records (base, flag, icon, stack line, a
 mod default of 0, no count a fight in the text), never dealt by a pool, the trader, the fence or an event with the flags
 on or off; with every flag off the Dynamite's card on exactly the rooms it was before; each base's two branches on the
@@ -909,8 +973,8 @@ a raised barricade, never attacking or beside a cleared one or a lake of the boa
 horrors' view holds none of the private memos. They check the rules as printed, not that any branch is fun or balanced.
 
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3, after batch I4 and after batch E1: its hashes are of the whole game's JSON, which holds the catalog's mod
-defaults (0), seventy-one more of them than at batch D. Before regenerating, every one of its 50 seeded
+after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3, after batch I4, after batch I6 and after batch E1: its hashes are of the whole game's JSON, which holds the catalog's mod
+defaults (0), seventy-five more of them than at batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
 

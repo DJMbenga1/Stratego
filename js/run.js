@@ -2806,11 +2806,39 @@
       }
     }
   }
+  /* The Factory Below (batch I6): after a won fight, a card of three patterns (a copy each), each a machine of the
+   * Works with its fittings, for the parts it names; taken as a recruit is (unitWhy: the Last Page, the Devil's
+   * Commission), passed for nothing. The three are drawn from FACTORY on the run's stream, only while it is held. */
+  const FACTORY = [
+    { type: 'colonel', quirks: ['boiler', 'iron'], parts: 9 },
+    { type: 'captain', quirks: ['condenser', 'flywheel'], parts: 8 },
+    { type: 'runner', quirks: ['quick', 'steady'], parts: 5 },
+    { type: 'assassin', quirks: ['steady', 'quick'], parts: 5 },
+    { type: 'seer', quirks: ['iron'], parts: 5 },
+    { type: 'warlord', quirks: ['boilerAttachment'], parts: 12 },
+  ];
+  function factoryCard(run) {
+    const mult = abilityMultOf(run), machines = (C.STARTS[run.startId] && C.STARTS[run.startId].machines) || [];
+    const pool = FACTORY.filter(f => machines.indexOf(f.type) >= 0), out = [];
+    while (out.length < 3 && pool.length) {
+      const f = pool.splice(Math.floor(rand(run) * pool.length), 1)[0], quirks = [];
+      for (const q of f.quirks) if (C.QUIRKS[q] && !gainWhy(f.type, quirks, q, mult)) quirks.push(q);
+      out.push({ kind: 'unit', lane: 'recruit', type: f.type, quirks, parts: f.parts, factory: true });
+    }
+    return out;
+  }
+  function worksAfterFight(run, summary) {
+    const k = effects(run).run.factoryBelow || 0;
+    if (!k || recruitBlocked(run)) return;
+    for (let i = 0; i < k; i++) queueCard(run, 'factory_below', factoryCard(run));
+    catalogNote(run, 'factory_below', `The Factory Below: ${k === 1 ? 'a machine may be built' : k + ' machines may be built'}, for parts.`, summary);
+  }
   function catalogDevelop(run, g, won, summary) {
     const fx = effects(run).run, f = run.fight;
     if (run.catalogNotes && run.catalogNotes.length) { (summary.catalog ||= []).push(...run.catalogNotes); run.catalogNotes = []; }
     if (!won || !f) return;
     crewAfterFight(run, g, summary);
+    worksAfterFight(run, summary);
     const unitOf = p => (p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit && !isLevy(u)) || null : null);
     const fielded = g.pieces.filter(p => p.owner === 'player' && unitOf(p));
     const fallen = (f.down || []).map(id => Engine.byId(g, id)).filter(p => p && !p.alive && unitOf(p)).map(unitOf);
@@ -3980,6 +4008,9 @@
       // The Salvage Arm (a flagged fitting, js/expansions.js): parts for each trap its engines cleared.
       const arm = (g.memo && g.memo.player && g.memo.player.salvageArm) || 0;
       if (arm && fx.run.parts) { run.parts = (run.parts || 0) + arm; summary.parts = (summary.parts || 0) + arm; }
+      // The Salvager's Patent (batch I6): the parts its restored machines' first kills earned in the fight.
+      const patent = (g.memo && g.memo.player && g.memo.player.salvagersPatent && g.memo.player.salvagersPatent.parts) || 0;
+      if (patent && fx.run.parts) { run.parts = (run.parts || 0) + patent; summary.parts = (summary.parts || 0) + patent; catalogNote(run, 'salvagers_patent', `The Salvager’s Patent: +${patent} parts.`, summary); }
       if (fx.run.salvage) {
         const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' &&
           Engine.byId(g, p.killerId)?.owner === 'enemy' && !turned[p.killerId]).length;
@@ -4516,6 +4547,7 @@
   function unitWhy(run, o) {
     if (recruitBlocked(run)) return LAST_PAGE_WHY;
     if (o && o.loyalty && (run.silver || 0) < o.loyalty) return `It takes ${o.loyalty} silver.`;
+    if (o && o.parts && (run.parts || 0) < o.parts) return `It takes ${o.parts} parts.`;
     if (effects(run).run.devilsCommission && run.sanity <= DEVILS_PRICE) return `The Devil’s Commission asks ${DEVILS_PRICE} sanity; keep at least one.`;
     return null;
   }
@@ -4595,6 +4627,8 @@
       if (!u) return null;
       // The Price of Loyalty: a horror you bribed stays, for its silver (unitWhy has checked the purse).
       if (o.loyalty) silver(run, -o.loyalty);
+      // The Factory Below: a machine built from its pattern, for its parts (unitWhy has checked them).
+      if (o.parts) run.parts = (run.parts || 0) - o.parts;
       const kit = C.watchTrap(u);
       u.quirks = (o.quirks || []).slice();
       if (kit && !C.watchTrap(u)) u.quirks.push(kit);
@@ -5254,7 +5288,8 @@
     const u = run.army.find(x => x.uid === uid);
     if (!u) return GONE;
     if (!INFO[u.type].mover) return 'Only a piece that moves.';
-    if ((run.parts || 0) < F.cost) return `Needs ${F.cost} parts`;
+    const cost = fitPrice(run, what);
+    if ((run.parts || 0) < cost) return `Needs ${cost} parts`;
     // The Works' rank fitting goes up to 7: a 6 becomes its Walking Engine.
     if (what === 'rank') return C.PROMOTE[u.type] ? null : 'It can rise no higher this way.';
     const engine = Engine.isEngine(C.STARTS[run.startId].mods, u.type, u.quirks);
@@ -5262,10 +5297,23 @@
     if ((['condenser', 'transmission', 'flywheel', 'boilerAttachment'].includes(what) || Object.hasOwn(FLAGGED_FITTINGS, what)) && !engine) return 'Fit a Boiler first.';
     return gainWhy(u.type, u.quirks, F.q, abilityMultOf(run));
   }
+  /* The Interchangeable Gear (batch I6): at a rest site, each fitting bought at its full parts makes the next one
+   * bought there (a copy each) cost half, rounded up, at least 1; one bought at half makes none cheaper. What waits is
+   * the rest site's (run.gear: { at, n }) and lapses as you leave it. */
+  const gearAt = run => `${run.act || 0}:${run.pos || ''}`;
+  const gearWaiting = run => (run.gear && run.gear.at === gearAt(run) ? run.gear.n || 0 : 0);
+  function fitPrice(run, what) {
+    const F = fittingsFor(run)[what];
+    if (!F) return 0;
+    return gearWaiting(run) > 0 ? Math.max(1, Math.ceil(F.cost / 2)) : F.cost;
+  }
   function fit(run, uid, what) {
     if (fitWhy(run, uid, what)) return null;
     const u = run.army.find(x => x.uid === uid), F = fittingsFor(run)[what];
-    run.parts -= F.cost;
+    const waiting = gearWaiting(run), cost = fitPrice(run, what), k = effects(run).run.interchangeableGear || 0;
+    run.parts -= cost;
+    if (waiting > 0) run.gear = { at: gearAt(run), n: waiting - 1 };
+    else if (k) run.gear = { at: gearAt(run), n: k };
     if (what === 'rank') { const from = u.type, p = becomes(run, u, C.PROMOTE[u.type]); u.trackSteps = (u.trackSteps || 0) + 1; return `Fitted: your ${C.label('player', from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
     u.quirks.push(F.q);
     return `Fitted: your ${C.label('player', u.type)} has ${F.name.toLowerCase()} (${F.text}).`;
@@ -5497,6 +5545,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
   };
 });
