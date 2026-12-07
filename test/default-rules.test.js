@@ -56,6 +56,27 @@ async function begin(browser, settings) {
   return { stored, flags: Object.keys(run.flags || {}).filter(k => run.flags[k]), errors, select };
 }
 
+test("an expedition's own rules play only in its own descent: every army's fights carry its faction flags and no other's", () => {
+  // With every flag a base rule, an expedition's own rule (a faction flag naming its party) must not reach another army:
+  // the Burglars' Clean Getaway or the Asylum's Clinical Insight in a Grand Army fight (Run.factionFlagOpen).
+  const C = require('../js/content.js');
+  const faction = ALL.filter(k => Engine.XFLAGS[k].group === 'faction' && Engine.XFLAGS[k].party);
+  const parties = new Set(faction.map(k => Engine.XFLAGS[k].party));
+  for (const start of Object.keys(C.STARTS)) {
+    const run = Run.newRun({ seed: 11, start });
+    assert.equal(on(run).length, ALL.length, start + ' holds every flag');
+    Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
+    assert.ok(Run.lockLineup(run), Run.lockWhy(run));
+    const m = run.fight.game.mods.player;
+    const own = faction.filter(k => m[Engine.flagKey(k)]);
+    assert.deepEqual(own.sort(), faction.filter(k => Engine.XFLAGS[k].party === run.startId).sort(), start);
+    assert.ok(parties.has(run.startId) && own.length > 0, start + ' plays rules of its own');
+    // Everything else stays on: the core, relic, ability, catalog and reward rules, and the faction rule with no party.
+    for (const k of ALL) if (faction.indexOf(k) < 0) assert.equal(m[Engine.flagKey(k)], 1, start + ' ' + k);
+    assert.equal(m[Engine.flagKey('expeditionFixes')], 1);
+  }
+});
+
 test('the game plays every rule: a new player and one with an old Experimental setting both descend with every flag; Settings offers none', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }

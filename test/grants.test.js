@@ -63,15 +63,21 @@ test('the flags: a run carries the ones it names, every fight puts them on the p
   assert.deepEqual(Run.flagsOfRun(Run.newRun({ seed: 9, start: 'grandarmy', flags: ['-wireSegments'] })).sort(), every.filter(k => k !== 'wireSegments'));
   const all = Run.newRun({ seed: 9, start: 'grandarmy', flags: ['all'] });
   assert.deepEqual(Object.keys(all.flags).sort(), every);
-  // Every fight puts the run's flags on the player (xf_<id>), and none named off.
+  // Every fight puts the run's flags on the player (xf_<id>), and none named off; an expedition's own rule (a faction
+  // flag naming its party) only in that expedition's descent (Run.factionFlagOpen).
   for (const [r, on, gone] of [[plain, 'grants', null], [classic, 'grants', 'rewardEconomy'], [off, 'grants', 'sanityRebalance']]) {
     Run.enterNode(r, r.map.rows[0].find(x => x.kind === 'fight').id);
     assert.ok(Run.lockLineup(r), Run.lockWhy(r));
     const m = r.fight.game.mods.player;
-    for (const k of Run.flagsOfRun(r)) assert.equal(m['xf_' + k], 1, k);
+    for (const k of Run.flagsOfRun(r)) {
+      const F = Engine.XFLAGS[k], foreign = F.group === 'faction' && F.party && F.party !== r.startId;
+      assert.equal(m['xf_' + k], foreign ? undefined : 1, k);
+    }
     assert.equal(m['xf_' + on], 1);
     if (gone) assert.ok(!m['xf_' + gone], gone + ' named off');
   }
+  assert.equal(plain.fight.game.mods.player.xf_steelStep, 1, 'the Grand Army plays its own rules');
+  assert.ok(!plain.fight.game.mods.player.xf_cleanGetaway, 'and not the Burglars\'');
   const s = hand([['captain', 4, 2], ['banner', 5, 3]], [['runner', 0, 2], ['banner', 0, 0]], { player: G });
   assert.equal(Engine.flagOn(s, 'player', 'grants'), true);
   assert.equal(Engine.flagOn(s, 'enemy', 'grants'), false);

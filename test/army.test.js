@@ -64,6 +64,12 @@ test('track promotions keep their old weight; a chosen promotion weighs in full'
   const g = run.fight.game, p = g.pieces.find(x => x.unit === u.uid);
   p.kills = 3; g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
   Run.endFight(run);
+  // The base rules hold the Veterans' choice (veteranChoice): the rank waits for the player after the reward.
+  assert.equal(u.type, 'major', 'no rank before the choice');
+  for (let i = 0; i < 6 && run.screen === 'reward' && !run.pending.veteranChoice; i++) Run.chooseReward(run, null);
+  assert.ok(run.pending && run.pending.veteranChoice, 'A Veteran’s Choice after the reward');
+  const up = run.pending.options[0].choices.findIndex(c => c.promote);
+  assert.ok(up >= 0 && Run.chooseReward(run, 0, up), 'promote it');
   u.quirks = [];   // whatever its kills taught it, weigh the rank alone
   assert.equal(u.type, 'colonel');
   assert.equal(u.trackSteps, 1);

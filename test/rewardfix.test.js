@@ -12,7 +12,7 @@ const C = require('../js/content.js');
 const Engine = require('../js/engine.js');
 const Run = require('../js/run.js');
 
-const fresh = (seed, start, act) => { const r = Run.newRun({ seed, start: start || 'grandarmy' }); r.act = act || 1; r.newFloor = false; return r; };
+const fresh = (seed, start, act, flags) => { const r = Run.newRun({ seed, start: start || 'grandarmy', flags }); r.act = act || 1; r.newFloor = false; return r; };
 const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
 
 test('no caps (1 Dec 2026): a promotion is never refused for an ability; it keeps every one its new role runs, and turns one it cannot', () => {
@@ -190,16 +190,25 @@ test('an early victory offers Field Promotion within the three-way reward and gr
   run.stats.wins = 1;
   run.lineup = Run.defaultFielded(run);
   const options = Run.battleRewardOptions(run, 'fight');
-  assert.deepEqual(options.map(card => card.kind), ['unit', 'relic', 'teach']);
-  const card = options[2];
+  // The base rules' reward economy: an ordinary victory develops the army (recruits and training, no relic card).
+  assert.deepEqual(options.map(card => card.kind), ['unit', 'teach', 'unit']);
+  const at = options.findIndex(card => card.fieldPromotion);
+  assert.equal(at, 1);
+  const card = options[at];
   assert.equal(card.fieldPromotion, true);
+  // Under the classic rules the same card closes the classic three: a recruit, a relic, the promotion.
+  const old = fresh(41, 'grandarmy', 2, ['classic']);
+  old.stats.wins = 1; old.lineup = Run.defaultFielded(old);
+  const classic = Run.battleRewardOptions(old, 'fight');
+  assert.deepEqual(classic.map(c => c.kind), ['unit', 'relic', 'teach']);
+  assert.equal(classic[2].fieldPromotion, true);
   const { uid, q } = card.choices[1];
   const soldier = run.army.find(u => u.uid === uid);
   const before = soldier.quirks.slice();
   const rank = soldier.type;
   run.screen = 'reward';
   run.pending = { options, mixedReward: true };
-  assert.ok(Run.chooseReward(run, 2, 1));
+  assert.ok(Run.chooseReward(run, at, 1));
   assert.deepEqual(soldier.quirks, [...before, q]);
   assert.equal(soldier.type, rank);
   assert.equal(run.screen, 'map');

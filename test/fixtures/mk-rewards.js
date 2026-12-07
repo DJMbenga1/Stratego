@@ -1,6 +1,7 @@
 /* Writes test/fixtures/rewards-classic.json: the relic draws of the reward screens (an ordinary fight's, an elite's, a
- * master's), the trader's stock and an event's room, for seeded descents of every expedition on Floors I to V, with
- * no experimental flag. Taken once with the code as it stood before the revised reward economy (the flag
+ * master's), the trader's stock and an event's room, for seeded descents of every expedition on Floors I to V, under
+ * the classic rules with the first three standard flags (CLASSIC below; every flag is a base rule since 7 Dec 2026, so a
+ * descent with no flags named would record the base rules). Taken once with the code as it stood before the revised reward economy (the flag
  * rewardEconomy, docs/REWARD_ECONOMY.md), so test/reward-economy.test.js can show that with the flag off every draw is
  * the one it was: the same cards, the same stock and the same run stream after them.
  * Taken again when the Spare Spool became a standard rule (7 Dec 2026): the Watch's pool holds it, so 18 of the Watch's
@@ -10,12 +11,15 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const SEEDS = [3, 17, 29, 41, 57, 73, 89, 101];
+// The rules the record was taken under: every flag off but the three made standard first (the Spare Spool's segments,
+// Committal's word, the sanity rebalance), as the second record was.
+const CLASSIC = ['classic', 'sanityRebalance', 'committalConsent', 'wireSegments'];
 const ACTS = [1, 2, 3, 4, 5];
 
 // One case: a fresh descent put on the floor, then each screen's draws in turn. The Quarrymen’s Dynamite is held on odd seeds, so a
 // master may deal its evolution.
 function play(Run, C, seed, start, act) {
-  const run = Run.newRun({ seed: seed * 1000 + act, start });
+  const run = Run.newRun({ seed: seed * 1000 + act, start, flags: CLASSIC });
   run.act = act; run.newFloor = false; run.pos = 'r' + act + 'c1';
   if (seed % 2) run.relics.push('silver_dagger');
   const out = {};

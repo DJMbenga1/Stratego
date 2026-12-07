@@ -130,7 +130,7 @@
     stair: () => 'After a master, more of the town comes down the stair. Take the pieces you want (they wait on the bench), or spend one pick on the lesson: teach a piece an ability instead of adding one. Go down (X) when you are done.',
     camp: () => `A rest site gives one night: rest, train a piece (promote it), or study (teach it one of two abilities). Retraining one piece sideways costs ${C.SANITY.retrain} sanity and leaves the night free; so does dismissing.`,
     rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run, and a floor deals only what its table holds (no rare on Floor I, no legendary before Floor III). After ${C.PITY_RARE} relic cards on elite and master screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others.`,
-    provisions: () => `The trader offers three or four choices from recruits, curios, provisions and services. Specialists come with an ability. The Witch Bottle can appear from Floor III.`,
+    provisions: () => `The trader is the Antiquary: a shelf of five relics (six from Floor IV) beside three or four choices from recruits, provisions and services. Specialists come with an ability. The Witch Bottle can appear from Floor III.`,
     find: () => 'The Dig turned something up. Keep one of the two relics, or leave both; the reward screen comes next as usual.',
     dawn: () => `Battles have no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw, and a draw ends the descent. The same holds when neither side can reach the other for ${Engine.APART_ROUNDS} rounds running.`,
   };

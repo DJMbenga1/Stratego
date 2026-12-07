@@ -429,6 +429,9 @@
     return out;
   }
   const flagsOfRun = run => Object.keys((run && run.flags) || {}).filter(k => run.flags[k] && Engine.XFLAGS[k]);
+  // Whether a flag may play in this descent's fights: an expedition's own rule (group faction, with a party) only
+  // for that expedition (run.startId: the Library is the Grand Army's).
+  const factionFlagOpen = (run, id) => { const F = Engine.XFLAGS[id]; return !(F && F.group === 'faction' && F.party && F.party !== run.startId); };
   // Does the descent play any flag but the first three made standard (which bank no action: js/grants.js)?
   const experimentalOf = run => flagsOfRun(run).some(k => !Engine.XFLAGS[k].standard);
   function hasTerror(run, n) {
@@ -2025,8 +2028,11 @@
     // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
     // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
     const pmods = Object.assign({}, fx.mods);
-    // The action economy (docs/ACTION_ECONOMY.md): each flag the descent plays is a public mod of the player's side.
-    for (const id of flagsOfRun(run)) pmods[Engine.flagKey(id)] = 1;
+    // The action economy (docs/ACTION_ECONOMY.md): each flag the descent plays is a public mod of the player's side,
+    // but an expedition's own rule (a faction flag naming its party) only in a descent of that expedition, as its
+    // doctrine is: with every flag a base rule, the Burglars' Clean Getaway or the Asylum's Clinical Insight would
+    // otherwise play for every army. An ability's flag (and the Spare Spool's) stays on: holding it is the gate.
+    for (const id of flagsOfRun(run)) if (factionFlagOpen(run, id)) pmods[Engine.flagKey(id)] = 1;
     // The Regulars’ Manual: the pool exists only when the locked lineup is 10 or fewer besides the Lullaby.
     const pa = Engine.copies(pmods, 'professionalArmy');
     delete pmods.professionalArmy;
@@ -5657,7 +5663,7 @@
   }
 
   return {
-    setFlags, flagsOfRun, experimentalOf,
+    setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
