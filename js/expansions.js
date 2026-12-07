@@ -23,7 +23,11 @@
     const { count, counted, banked, bankOf, blocked, beside, mine, mover, dist } = R;
     const N = (s, p, q) => (p ? Engine.quirkN(s, p, q) : 0);
     const rank = p => (INFO[p.type] && INFO[p.type].rank) || 0;
-    const pid = (id, p) => id + ':' + p.id;   // a count kept for one soldier
+    /* A count kept for one soldier follows the soldier, not the square: Sleight trades faces (and with them the
+     * soldier's record) between two squares, and a spent action must not come back by it (the third addendum, the
+     * Burglars). A run's soldier is its unit; a piece without one is its square's id. */
+    const soul = p => (p.unit && p.unit !== 'tome' ? 'u' + p.unit : p.id);
+    const pid = (id, p) => id + ':' + soul(p);
     const EXPANSIONS = { abilities: {} };
     // A new ability: its flag (group 'ability') and its grant source.
     function ability(id, f, grant) {
@@ -231,7 +235,7 @@
           const p = ctx.piece;
           if (!p || p.owner !== side || !Engine.flagOn(s, side, 'patientHunter') || !N(s, p, 'patientHunter')) return;
           const h = Object.assign({}, (s.memo[side] && s.memo[side].hunt) || {});
-          h[p.id] = Engine.armyLoss(s, opponent(side));
+          h[soul(p)] = Engine.armyLoss(s, opponent(side));
           fx.memo(side, 'hunt', h);
         },
         killed(s, ctx, side, fx) {
@@ -246,9 +250,9 @@
             for (const p of mine(s, side)) {
               const n = N(s, p, 'patientHunter');
               if (!n) continue;
-              const from = h[p.id] != null ? h[p.id] : ((p.combatMark && p.combatMark.huntLoss) || 0);
+              const from = h[soul(p)] != null ? h[soul(p)] : ((p.combatMark && p.combatMark.huntLoss) || 0);
               if (loss - from >= 2) {
-                h[p.id] = loss; changed = true;
+                h[soul(p)] = loss; changed = true;
                 if (heldBy(s, side, 'xpatientHunter', p.id, list) < n) {
                   list = list.concat([{ src: 'xpatientHunter', type: 'strike', by: p.id, attackOnly: true, optional: true, standDown: true }]);
                   out.push({ ids: [p.id], data: { kind: 'ambush' }, seen: 'owner' });
@@ -322,9 +326,9 @@
         const p = ctx.attacker;
         if (ctx.result !== 'both' || !p || p.owner !== side) return null;
         const n = N(s, p, 'seasoned'), m = s.memo[side] || (s.memo[side] = {});
-        const used = (m.seasoned && m.seasoned[p.id]) || 0;
+        const used = (m.seasoned && m.seasoned[soul(p)]) || 0;
         if (used >= n) return null;
-        m.seasoned = Object.assign({}, m.seasoned || {}, { [p.id]: used + 1 });
+        m.seasoned = Object.assign({}, m.seasoned || {}, { [soul(p)]: used + 1 });
         return { ids: [p.id, ctx.defender.id], data: { kind: 'withdraw', type: p.type, source: 'seasoned' } };
       },
     });
@@ -395,6 +399,88 @@
           bankIt(s, side, fx, { src: 'surveyor', type: 'recon', by: p.id });
           counted(s, side, pid('surveyor', p), fx);
           return { ids: [p.id], data: { kind: 'surveyor' }, seen: 'owner' };
+        },
+      },
+    });
+
+    /* ---------- The Burglars: deceive (the third addendum, section 3) ---------- */
+    party('sleightStep', 'burglars', { name: 'Sleight: a quiet step', text: 'After Sleight, one of the two soldiers it traded keeps a move for later in the fight, without attacking; drawing it spends the other’s. Once a fight.' },
+      { type: 'move', what: 'a soldier Sleight traded', origin: 'signature', banked: true });
+    party('bribeMove', 'burglars', { name: 'Bribery: the first errand', text: 'A horror you buy keeps a move for later in the fight, without attacking.' },
+      { type: 'move', what: 'the horror you bought', origin: 'doctrine', banked: true });
+    party('catFooted', 'burglars', { group: 'ability', name: 'Cat-footed', text: 'A burglar’s ability: once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden.' });
+    party('secondStory', 'burglars', { group: 'ability', name: 'Second Story', text: 'A burglar’s ability: once a fight, after it wins a backstab, it may move at once, without attacking.' },
+      { type: 'move', what: 'the burglar that stabbed' });
+    party('insideMan', 'burglars', { group: 'ability', name: 'Inside Man', text: 'A burglar’s ability: attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind).' });
+    party('cutpurse', 'burglars', { group: 'ability', name: 'Cutpurse', text: 'A burglar’s ability: each horror it destroys by a backstab pays 4 silver when the fight is won.' });
+    party('falseTrail', 'burglars', { group: 'ability', name: 'False Trail', text: 'A burglar’s ability: once a fight, when it wins a fight while it wore a disguise, it keeps a Recon for later.' },
+      { type: 'recon', what: 'the burglar that fooled them', banked: true });
+    // Sleight's quiet step: both soldiers it traded hold it, as one choice (a group: drawing one spends the other). The
+    // pair is the owner's own (the bank is never shown to the other side).
+    Engine.afterSleight = function afterSleight(s, side, t, fx) {
+      if (!Engine.flagOn(s, side, 'sleightStep') || count(s, side, 'sleightStep').fight >= 1) return null;
+      // The trade is queued before this: each square will hold the other's face, and the kept actions follow their
+      // soldiers (js/engine.js trade), so the list written here is the one after the trade.
+      const other = id => Engine.byId(s, id === t.a ? t.b : t.a);
+      const ids = [t.a, t.b].filter(id => { const q = other(id); return q && q.alive && mover(q); });
+      if (!ids.length) return null;
+      const group = 'sleight' + (s.turnCount || 0);
+      let list = bankOf(s, side).map(x => x.by === t.a ? Object.assign({}, x, { by: t.b }) : x.by === t.b ? Object.assign({}, x, { by: t.a }) : x);
+      for (const id of ids) list = list.concat([{ src: 'sleightStep', type: 'move', by: id, noAttack: true, group }]);
+      fx.memo(side, 'bank', list);
+      counted(s, side, 'sleightStep', fx);
+      return { ids, data: { kind: 'sleightStep' }, seen: 'owner' };
+    };
+    // Bribery's first errand: the horror bought keeps a move (a trap bought keeps none: it never moves).
+    Engine.afterBuyoff = function afterBuyoff(s, side, p, fx) {
+      if (!Engine.flagOn(s, side, 'bribeMove') || !p || !INFO[p.type] || !INFO[p.type].mover) return null;
+      bankIt(s, side, fx, { src: 'bribeMove', type: 'move', by: p.id, noAttack: true });
+      return { ids: [p.id], data: { kind: 'bribeMove' }, seen: 'owner' };
+    };
+    // Cat-footed (js/engine.js reveal): anything but a fight (or the act that must show it) would show a disguised
+    // holder; the disguise falls instead, once a fight a copy. The count follows the soldier.
+    Engine.GRANT_HOOKS.catFooted = function catFooted(s, p, cause) {
+      if (cause === 'fight' || cause === 'act' || cause === 'paleHunger' || s.phase !== 'battle') return false;
+      const n = N(s, p, 'catFooted');
+      if (!n || !Engine.flagOn(s, p.owner, 'catFooted')) return false;
+      const m = s.memo[p.owner] || (s.memo[p.owner] = {});
+      const used = (m.catFooted && m.catFooted[soul(p)]) || 0;
+      if (used >= n) return false;
+      m.catFooted = Object.assign({}, m.catFooted || {}, { [soul(p)]: used + 1 });
+      return true;
+    };
+    // Inside Man (js/engine.js growth): a horror its side has identified.
+    Engine.GRANT_HOOKS.identified = (s, side, q) => !!(q && R.identified(s, side, q));
+    defineRule({
+      id: 'xBurglars', always: true,
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const out = [];
+          // Cutpurse: a backstab that destroys a horror.
+          const a = ctx.attacker;
+          if (a && a.owner === side && ctx.backstab && ctx.result === 'attacker' && N(s, a, 'cutpurse')) {
+            fx.memo(side, 'cutpurse', ((s.memo[side] && s.memo[side].cutpurse) || 0) + 4 * N(s, a, 'cutpurse'));
+            out.push({ ids: [a.id], data: { kind: 'cutpurse' }, seen: 'owner' });
+          }
+          // False Trail: a win while it wore a disguise, attacking or attacked.
+          const won = ctx.result === 'attacker' ? a : ctx.result === 'defender' ? ctx.defender : null;
+          const face = won === a ? ctx.attMask : ctx.defMask;
+          if (won && won.owner === side && face && won.alive !== false && N(s, won, 'falseTrail') && count(s, side, pid('falseTrail', won)).fight < N(s, won, 'falseTrail')) {
+            bankIt(s, side, fx, { src: 'falseTrail', type: 'recon', by: won.id });
+            counted(s, side, pid('falseTrail', won), fx);
+            out.push({ ids: [won.id], data: { kind: 'falseTrail' }, seen: 'owner' });
+          }
+          return out;
+        },
+        afterMove(s, ctx, side, fx) {
+          // Second Story: a backstab won; the burglar may move on at once, without attacking.
+          const p = ctx.mover;
+          if (ctx.side !== side || !p || !p.alive || ctx.attackResult !== 'attacker' || !ctx.backstab) return;
+          const n = N(s, p, 'secondStory');
+          if (!n || count(s, side, pid('secondStory', p)).fight >= n || blocked(s, side, 'secondStory', ctx)) return;
+          fx.arm(side, { lock: { only: p.id }, noAttack: true, src: 'secondStory', type: 'move', standDown: true, optional: true });
+          counted(s, side, pid('secondStory', p), fx);
+          return { ids: [p.id], data: { kind: 'secondStory' } };
         },
       },
     });

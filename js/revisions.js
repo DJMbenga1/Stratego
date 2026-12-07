@@ -47,9 +47,11 @@
     /* ---------- The bank ---------- */
     const bankOf = (v, side) => ((v.memo && v.memo[side] && v.memo[side].bank) || []).filter(b => { const p = Engine.byId(v, b.by); return p && p.alive && p.owner === side; });
     const banked = (s, side, g) => bankOf(s, side).concat([g]);
+    // Drawing a kept grant removes it, and with it any other of its group (one choice kept for two soldiers).
+    const drop = (list, i) => list.filter((x, j) => j !== i && !(list[i] && list[i].group && x.group === list[i].group));
     const bankExtra = b => {
       const x = Object.assign({}, b, { lock: { only: b.by } });
-      delete x.by;
+      delete x.by; delete x.group;
       return x;
     };
     // Draw (J): arm a banked grant. It is a free action; the grant it arms is then the turn's extra move.
@@ -101,8 +103,8 @@
           const p = Engine.byId(s, b.by), q = Engine.byId(s, t.at);
           if (!q || !reconTargets(s, b).some(x => x.id === q.id)) return false;
           const answer = Engine.compareWith(s, side, p, q, fx);
-          fx.memo(side, 'bank', list.filter((_, j) => j !== t.i));
-          const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx, list.filter((_, j) => j !== t.i)) : null;
+          fx.memo(side, 'bank', drop(list, t.i));
+          const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx, drop(list, t.i)) : null;
           return [{ ids: [p.id, q.id], data: { kind: 'recon', src: b.src, answer }, seen: 'all' }].concat(more || []);
         }
         if (b.type === 'swap') {
@@ -112,13 +114,13 @@
           for (const a of [p, q]) { a.lastFrom = [a.r, a.c]; a.moved = true; a.steps = (a.steps || 0) + 1; a.far = Math.max(a.far || 0, 1); }
           fx.swap(p.id, q.id);
           for (const id of broken) fx.unmask(id, 'move');
-          fx.memo(side, 'bank', list.filter((_, j) => j !== t.i));
+          fx.memo(side, 'bank', drop(list, t.i));
           return { ids: [p.id, q.id], data: { kind: 'swap', src: b.src } };
         }
         if (b.free) fx.shift(b.by, t.r, t.c, 'bank');
         else if (firstOfTurn(s, side)) s.extra[side] = { primed: true, src: b.src, type: b.type, after: bankExtra(b) };
         else if (!Engine.armExtra(s, side, bankExtra(b))) return false;
-        fx.memo(side, 'bank', list.filter((_, j) => j !== t.i));
+        fx.memo(side, 'bank', drop(list, t.i));
         return { ids: [b.by], data: { kind: 'draw', src: b.src, type: b.type }, seen: 'owner' };
       },
     });

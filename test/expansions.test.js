@@ -342,3 +342,81 @@ test('Dig: Breach Engineer clears a trap and a friend beside it moves; Surveyor 
   Engine.RULES.xDig.on.moved(t, { piece: t.pieces[0], how: 'burrow', from: [5, 2] }, 'player', { memo: (side, k, v) => { t.memo[side][k] = v; } });
   assert.equal(bank(t)[0].type, 'recon');
 });
+
+/* ---------- The Burglars ---------- */
+test('Burglars: Second Story after a won backstab; Cutpurse pays for it; Inside Man against an identified horror', () => {
+  // The horrors' back row is row 0: an attacker standing nearer it, in the defender's column, stabs from behind.
+  const s = hand([['runner', 2, 2, Q('secondStory', 'cutpurse')]], [['sapper', 3, 2]], { backstab: true });
+  const ev = go(s, 'p0', 3, 2);
+  assert.ok(ev.attack.backstab);
+  assert.equal(ev.attack.result, 'attacker', 'a 2 stabbing from behind fights as a 4');
+  assert.equal(armed(s).src, 'secondStory');
+  assert.ok(armed(s).noAttack);
+  assert.equal(s.memo.player.cutpurse, 4);
+  // From the front it is no backstab: nothing.
+  const f = hand([['colonel', 4, 2, Q('secondStory', 'cutpurse')]], [['runner', 3, 2]], { backstab: true });
+  const ev2 = go(f, 'p0', 3, 2);
+  assert.ok(!ev2.attack.backstab);
+  assert.ok(!armed(f) || armed(f).src !== 'secondStory');
+  assert.ok(!f.memo.player.cutpurse);
+  // Inside Man: one rank higher against a horror seen in a fight; nothing against one seen only at the start.
+  const t = hand([['major', 4, 2, Q('insideMan')]], [['major', 3, 2]]);
+  assert.equal(Engine.fightOpts(t, 'p0', 'e0').attGrowth, 1);
+  t.pieces[1].seen = 'start';
+  assert.equal(Engine.fightOpts(t, 'p0', 'e0').attGrowth, 0);
+});
+
+test('Burglars: Cat-footed loses the disguise in place of being shown, once a fight; a fight shows it all the same', () => {
+  const s = hand([['runner', 4, 2, Object.assign(Q('catFooted'), { revealed: false, seen: null, mask: 'major' })]], [['seer', 0, 2]], { xf_catFooted: 1 });
+  const p = s.pieces[0];
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.reveal(s, p, 'rule'));
+  assert.equal(p.revealed, false, 'still hidden');
+  assert.equal(p.mask, null, 'the disguise fell');
+  p.mask = 'major';
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => Engine.reveal(s, p, 'rule'));
+  assert.equal(p.revealed, true, 'the second time it is shown');
+  // Without the flag nothing changes.
+  const t = hand([['runner', 4, 2, Object.assign(Q('catFooted'), { revealed: false, seen: null, mask: 'major' })]], [['seer', 0, 2]]);
+  Engine.withEvent(t, { fired: [], reveals: [], notes: [] }, () => Engine.reveal(t, t.pieces[0], 'rule'));
+  assert.equal(t.pieces[0].revealed, true);
+});
+
+test('Burglars: False Trail keeps a Recon for a win in disguise', () => {
+  const s = hand([['colonel', 4, 2, Object.assign(Q('falseTrail'), { revealed: false, seen: null, mask: 'runner' })]], [['runner', 3, 2]], { masks: 1, masksHold: true });
+  go(s, 'p0', 3, 2);
+  const b = bank(s).filter(x => x.src === 'falseTrail');
+  assert.equal(b.length, 1);
+  assert.equal(b[0].type, 'recon');
+  const t = hand([['colonel', 4, 2, Q('falseTrail')]], [['runner', 3, 2]]);
+  go(t, 'p0', 3, 2);
+  assert.equal(bank(t).filter(x => x.src === 'falseTrail').length, 0, 'no disguise, no trail');
+});
+
+test('Burglars: after Sleight one of the pair keeps a quiet move; drawing it spends the other; a kept action follows its soldier', () => {
+  const pos = () => [['runner', 5, 0, { revealed: false, seen: null }], ['major', 5, 2, { revealed: false, seen: null }], ['colonel', 4, 3]];
+  const s = hand(pos(), [['seer', 0, 2]], { sleight: 1, xf_sleightStep: 1 });
+  Engine.fillUses(s);
+  // A kept attack of the major's, to see it follow the major's face.
+  s.memo.player.bank = [{ src: 'readiedBlade', type: 'strike', by: 'p1', attackOnly: true }];
+  const t = Engine.ACTIONS.sleight.targets(Engine.viewFor(s, 'player'), 'player').find(x => [x.a, x.b].sort().join() === 'p0,p1');
+  assert.ok(t);
+  Engine.useAction(s, 'player', 'sleight', t);
+  assert.equal(s.pieces[0].type, 'major', 'the faces traded');
+  const kept = bank(s);
+  assert.equal(kept.find(x => x.src === 'readiedBlade').by, 'p0', 'the major’s kept attack went with it');
+  assert.equal(kept.filter(x => x.src === 'sleightStep').length, 2);
+  assert.ok(!('bank' in Engine.viewFor(s, 'enemy').memo.player), 'the other side never sees the bank');
+  draw(s, x => x.src === 'sleightStep' && x.by === 'p0');
+  assert.equal(bank(s).filter(x => x.src === 'sleightStep').length, 0, 'the other half of the choice is spent');
+});
+
+test('Burglars: a bought horror keeps a move under bribeMove', () => {
+  const s = hand([['colonel', 4, 2]], [['major', 2, 2, { revealed: false, seen: null }]], { buyoff: 1, xf_bribeMove: 1 });
+  s.pieces.find(p => p.id === 'ez').revealed = true;
+  Engine.fillUses(s);
+  Engine.useAction(s, 'player', 'buyoff', null);
+  const e0 = s.pieces.find(p => p.id === 'e0');
+  assert.equal(e0.owner, 'player');
+  const b = bank(s).find(x => x.src === 'bribeMove');
+  assert.ok(b && b.by === 'e0' && b.noAttack);
+});

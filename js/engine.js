@@ -1254,6 +1254,10 @@
     for (const p of elig) if (p.revealed) shown[p.type] = (shown[p.type] || 0) + 1;
     if (opts.swap !== false) for (const k of IDENTITY_FIELDS) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
     for (const p of [a, b]) { p.revealed = false; p.seen = null; }
+    // A kept action (the bank, js/revisions.js) is its soldier's: it follows the face it traded to, so a trade never
+    // hands it to another soldier nor gives a spent one back.
+    const bank = opts.swap !== false && s.memo && s.memo[side] && s.memo[side].bank;
+    if (bank && bank.length) s.memo[side].bank = bank.map(x => x.by === a.id ? Object.assign({}, x, { by: b.id }) : x.by === b.id ? Object.assign({}, x, { by: a.id }) : x);
     const ids = elig.map(p => p.id);
     for (const p of elig) delete p.lidlessSeen;
     s.zones[obs] = s.zones[obs].filter(z => !(z.ids.some(id => ids.indexOf(id) >= 0) && !ids.every(id => z.ids.indexOf(id) >= 0 || byId(s, id).revealed)));
@@ -1849,6 +1853,14 @@
   const canReveal = (s, p, cause) => cause === 'fight' || cause === 'paleHunger' || cause === 'act' || !abilityHeld(s, p, 'lidless');
   function reveal(s, p, cause, depth) {
     if (!canReveal(s, p, cause)) return false;
+    // Cat-footed (the Burglars, js/expansions.js): a disguised soldier that a rule (not a fight) would show loses the
+    // disguise instead and stays hidden, once a fight a copy.
+    if (!p.revealed && p.mask && GRANT_HOOKS.catFooted && GRANT_HOOKS.catFooted(s, p, cause)) {
+      p.mask = null;
+      const sc = scopeOf(s);
+      if (sc && sc.ev.notes) sc.ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'catFooted' });
+      return false;
+    }
     if (p.borrowed && !p.revealed) claimBorrowed(s, p);
     const was = p.revealed, previousFace = p.mask;
     p.revealed = true;
@@ -2717,6 +2729,8 @@
         const falls = Object.values(s.falls?.[p.owner] || {}).reduce((sum, x) => sum + x, 0);
         n += counts.lastStand * Math.floor(falls / 3);
       }
+      // The Burglars' Inside Man (js/expansions.js): against a horror its side has identified.
+      if (offense && counts.insideMan && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += counts.insideMan;
       // The Dig's abilities (js/expansions.js): Subterranean Hunter out of a tunnel or burrow; Shoring beside ground the
       // side has altered (shelving knocked down, a burrow mouth).
       if (offense && counts.subterraneanHunter && hyp.attTunnel) n += counts.subterraneanHunter;
@@ -3079,7 +3093,7 @@
         if (p.steam) p.steam = 0;
         if (namedFight) delete s.memo[me].trueName;
         let result = fx.result;
-        ev.attack = { defenderId: defender.id, defType: defender.type, defWasRevealed: defender.revealed, defMask: defender.mask, result, by: fx.by, bodyguard: body ? body.guard.id : null };
+        ev.attack = { defenderId: defender.id, defType: defender.type, defWasRevealed: defender.revealed, defMask: defender.mask, result, by: fx.by, bodyguard: body ? body.guard.id : null, backstab: !!(s.mods[me].backstab && INFO[p.type].mover && behind(s, p, defender, {})) };
         if (p.mask) ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'fight' });
         if (defender.revealed || defender !== q || !body) {
           if (q.mask && (!body || defender === q)) ev.notes.push({ kind: 'maskBroken', id: q.id, why: 'fight' });
@@ -3108,7 +3122,7 @@
           if (result === 'withdrew') { ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true; }
         }
         // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
-        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy });
+        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab });
         const fallen = [];
         // A draw-back, or a piece the First Stitch held up ('held'): both stay where they stood, and nothing is spent.
         if (result === 'withdrew' || result === 'held') { /* both stay where they stood */ }
@@ -3136,7 +3150,7 @@
       checkMaskContradictions(s, ev.notes);
       // span: the squares the move covered as the other side read it (a tunnel or a pack's step is one); attack: whether
       // it was an attack (Fleet runs again only after a run that did not attack).
-      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, playerEyeSights });
+      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, backstab: !!ev.attack?.backstab, wasMask: ev.attack ? ev.wasMask || null : null, playerEyeSights });
       s.lastMove = ev;
       s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
       // Forward!: the first of two moves keeps the turn, if another piece can make the second (the arm guard).

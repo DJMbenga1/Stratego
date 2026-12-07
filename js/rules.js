@@ -2132,7 +2132,9 @@
       apply(s, side, t, fx) {
         fx.trade(t.a, t.b, Engine.sleightEligible(s, side));
         fx.spend(side, 'sleight');
-        return { data: { kind: 'sleight' } };
+        // The Burglars' quiet step (a flag, js/expansions.js): the pair keeps one move, the owner's own news.
+        const step = Engine.afterSleight ? Engine.afterSleight(s, side, t, fx) : null;
+        return step ? [{ data: { kind: 'sleight' } }, step] : { data: { kind: 'sleight' } };
       },
     });
 
@@ -3617,7 +3619,9 @@
         const p = pool[Math.floor(fx.rand() * pool.length)];
         fx.borrow(p.id, side);
         fx.spend(side, 'buyoff');
-        return { ids: [p.id], data: { kind: 'buyoff' } };
+        // Bribery's first errand (a flag, js/expansions.js): the horror bought keeps a move.
+        const errand = Engine.afterBuyoff ? Engine.afterBuyoff(s, side, p, fx) : null;
+        return errand ? [{ ids: [p.id], data: { kind: 'buyoff' } }, errand] : { ids: [p.id], data: { kind: 'buyoff' } };
       },
     });
 

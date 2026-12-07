@@ -597,6 +597,22 @@
     surveyor: { name: 'Surveyor', tier: 1, only: 'dig', tags: ['intel', 'engineer'], flag: 'surveyor',
       text: 'The first time each fight it goes through a burrow, it keeps a Recon for later.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Surveyor x${n}: its first ${countWord(n)} burrow passage${n === 1 ? '' : 's'} each fight keep a Recon.` } },
+    // The Burglars' abilities (js/expansions.js): only: 'burglars', each offered under its flag.
+    catFooted: { name: 'Cat-footed', tier: 1, only: 'burglars', tags: ['deceive'], flag: 'catFooted',
+      text: 'Once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Cat-footed x${n}: ${timesCap(n)} a fight, a disguise falls in its place.` } },
+    secondStory: { name: 'Second Story', tier: 2, only: 'burglars', tags: ['flank', 'tempo'], flag: 'secondStory',
+      text: 'Once a fight, after it wins a backstab, it may move at once, without attacking.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Second Story x${n}: ${timesCap(n)} a fight, a won backstab is followed by a move.` } },
+    insideMan: { name: 'Inside Man', tier: 2, only: 'burglars', tags: ['intel', 'elite'], flag: 'insideMan',
+      text: 'Attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind).',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Inside Man x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher against an identified horror.` } },
+    cutpurse: { name: 'Cutpurse', tier: 1, only: 'burglars', tags: ['flank', 'attrition'], flag: 'cutpurse',
+      text: 'Each horror it destroys by a backstab pays 4 silver when the fight is won.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Cutpurse x${n}: each horror it destroys by a backstab pays ${4 * n} silver.` } },
+    falseTrail: { name: 'False Trail', tier: 1, only: 'burglars', tags: ['deceive', 'intel'], flag: 'falseTrail',
+      text: 'Once a fight, when it wins a fight while it wore a disguise, it keeps a Recon for later.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `False Trail x${n}: ${timesCap(n)} a fight, a win in disguise keeps a Recon.` } },
   };
   const WATCH_TRAPS = ['bellSnare', 'dropGrate'];
   const watchTrap = piece => piece?.type === 'mine' ? WATCH_TRAPS.find(id => piece.quirks?.includes(id)) : undefined;
@@ -2956,6 +2972,53 @@
       raise: (e, o, g) => `${e.side === o ? 'Your' : 'Their'} fallen ${nm(g, e.ids[0])} rises again, face down, on the back row.`,
     };
   })();
+  // The action economy's prototypes and new abilities (js/revisions.js, js/expansions.js): one line for each kind of
+  // grant, said for the side it belongs to. A kept action (the bank) is the owner's news only.
+  const X_KINDS = {
+    getaway: y => `Clean Getaway: ${y} 1 may step away.`,
+    chase: y => `The Chase: another of ${y} dogs may run.`,
+    alarm: y => `Sound the Alarm: ${y} nearest soldier keeps an attack for later.`,
+    salvage: () => 'Recover the Line: a salvage part comes back.',
+    door: y => `Death Is a Door: ${y} risen piece keeps a free step.`,
+    overdrive: y => `Overdrive: ${y} engine vents its steam, and will act again.`,
+    rhythm: y => `Battle Rhythm: ${y} soldier may attack again.`,
+    oath: y => `Brotherhood: ${y} sworn soldier keeps an attack for later.`,
+    steelStep: y => `Steel: ${y} soldier may step back in good order.`,
+    press: y => `Press the Advantage: ${y} first soldier may attack.`,
+    readied: y => `Readied Blade: ${y} soldier keeps an attack for later.`,
+    quickstep: y => `Quickstep: ${y} soldier may step once more.`,
+    vanguard: y => `Vanguard: ${y} soldier may step and attack.`,
+    relentless: y => `Relentless: ${y} soldier may attack again.`,
+    presence: y => `Commanding Presence: a lower rank beside ${y} officer may act.`,
+    fieldScout: y => `Field Scout: ${y} scout keeps a Recon for later.`,
+    chainScout: y => `Chain Scout: ${y} scout keeps another Recon.`,
+    opportunist: y => `Opportunist: ${y} soldier may attack at once.`,
+    deathless: y => `Deathless Advance: ${y} risen soldier keeps a free step.`,
+    instinct: y => `Perfect Instinct: ${y} soldier keeps a Recon for later.`,
+    ambush: y => `Patient Hunter: ${y} hunter keeps an attack for later.`,
+    sureFooting: y => `Sure footing: ${y} soldier may step on, on ground it read.`,
+    rally: y => `Standard Bearer: ${y} soldier may move or attack.`,
+    counterblow: y => `Bodyguard: ${y} guard keeps an attack for later.`,
+    lastSignal: y => `Signaller: ${y} nearest soldier keeps a Recon.`,
+    gateHolds: y => `Warden: ${y} soldier keeps an attack for later.`,
+    fallIn: y => `Recruiter: ${y} recruit keeps a free step.`,
+    unmasking: y => `Colonel’s Face: ${y} assassins keep an attack for later.`,
+    return: y => `Hollow Return: ${y} returned soldier keeps an attack for later.`,
+    commissioned: y => `Commissioned: a lower rank beside ${y} veteran may act.`,
+    leadFromFront: y => `Lead from the Front: a soldier beside ${y} leader may attack.`,
+    breach: y => `Breach Engineer: a friend beside ${y} engineer may move.`,
+    surveyor: y => `Surveyor: ${y} surveyor keeps a Recon.`,
+    sleightStep: y => `Sleight: ${y} traded pair keeps a quiet move.`,
+    bribeMove: y => `Bribery: ${y} bought horror keeps a move.`,
+    cutpurse: y => `Cutpurse: ${y} burglar lifts a purse.`,
+    falseTrail: y => `False Trail: ${y} burglar keeps a Recon.`,
+    secondStory: y => `Second Story: ${y} burglar may move on.`,
+  };
+  const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
+  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars']) FIRED[id] = xFired;
+  FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
+  Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
+    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', seasoned: 'Seasoned' });
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'Pinning Fire: a horror is held between two of your pieces.' : 'Pinning Fire: one of your pieces is held between two of theirs.';
   FIRED.breakthrough = (e, o) => e.side === o ? 'Breakthrough: your piece may step one square, or stay.' : 'Breakthrough: their piece may step one square.';
