@@ -6,14 +6,18 @@
  *     [--workers 4] [--starts order,kennel]
  *   node tools/playbot/sanity-sweep.js report sweep.jsonl
  *
- * Arms: all (every flag), allx (every flag but sanityFoundation), allT (every flag, the Listeners once a turn), ship
- * (the standard rules only), found (the standard rules and sanityFoundation). The owner measures with every flag on. */
+ * Arms: all (every flag: the base rules), allx (every flag but sanityFoundation), allT (every flag, the Listeners once a
+ * turn), ship (the first three standard rules only, the rest named off), found (those and sanityFoundation). The owner
+ * measures with every flag on. */
 const path = require('path');
 const fs = require('fs');
 const { fork } = require('child_process');
 
 const STARTS = ['grandarmy', 'dig', 'burglars', 'order', 'kennel', 'asylum', 'works', 'watch'];   // 'library' is the Grand Army's old id
-const ARMS = { ship: [], found: ['sanityFoundation'], allx: ['all', '-sanityFoundation'], all: ['all'], allT: ['all'] };
+// Every flag is a base rule (a plain descent plays them all), so ship and found name the classic rules and add back the
+// first three made standard (the game as it shipped before the occult overhaul), and found this flag besides.
+const SHIP = ['classic', 'sanityRebalance', 'committalConsent', 'wireSegments'];
+const ARMS = { ship: SHIP, found: SHIP.concat('sanityFoundation'), allx: ['all', '-sanityFoundation'], all: ['all'], allT: ['all'] };
 
 function args(argv) {
   const o = { _: [] };

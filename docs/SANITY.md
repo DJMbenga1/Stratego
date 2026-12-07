@@ -800,8 +800,8 @@ deep floors higher. This is a direction, not a tuning: every lever is one number
 The owner's occult brief (7 Dec 2026, `docs/OCCULT_OVERHAUL.md`) asked first for the sanity economy to be audited,
 its accounting centralized, and its casualty lines redrawn for the small armies descents now open with (5 to 9 pieces,
 `docs/ARMY_FOUNDATION.md`) and for the action economy's many-action turns. Two parts: the accounts (always on, they
-change nothing) and the flag **Sanity for small armies** (`sanityFoundation`, group core, not a standard rule: on in a
-descent that names it, and under Settings' Every new rule). Without the flag every fight plays as before: 48 matched
+change nothing) and the flag **Sanity for small armies** (`sanityFoundation`, group core: like every flag a base rule
+since 7 December 2026, on in every descent unless named off). Without the flag every fight plays as before: 48 matched
 descents (the eight expeditions, three seeds, standard rules alone and every other flag on) gave the same telemetry as the
 commit before.
 
@@ -861,7 +861,7 @@ tips and the army column's count (`Run.casualtiesOf`). With the flag off every l
 ### 23.3 Measured with every flag on (7 December 2026)
 
 The owner: "All is all that matters as these new rules are becoming integrated into the game." So the measure is
-every flag on (Settings' default) against every flag but this one, on matched seeds; the once-a-turn Listener variant
+every flag on (the base rules) against every flag but this one, on matched seeds; the once-a-turn Listener variant
 is a third arm. The bot is the smart one without search (`search: false`), the eight expeditions, 30 descents each
 (240 an arm), and a fixed fight on each floor I to VI with a standard army grown by floor (8 expeditions, 10 seeds, 480
 fights an arm). `node tools/playbot/sanity-sweep.js run --out sweep.jsonl` plays it (about 40 minutes on four

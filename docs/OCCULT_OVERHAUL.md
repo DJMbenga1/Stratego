@@ -6,8 +6,9 @@ Commitment: lore and pacts), sanity as a second currency, and seven milestones (
 approval. This file is the audit of the game against the brief, the plan and the status of each milestone. The sanity
 rules themselves are written in `docs/SANITY.md` (Milestone 1: section 23).
 
-**Status.** Milestone 0 verified (no code needed). Milestone 1 built behind the flag `sanityFoundation` (on under
-Settings' default, Every new rule), tested and measured with every flag on; awaiting the owner's approval. Milestones 2 to 6 not begun. Nothing of it is on `main`.
+**Status.** Milestone 0 verified (no code needed). Milestone 1 built behind the flag `sanityFoundation`, tested and
+measured with every flag on, and on `main`; like every flag it is a base rule, played in every descent (the owner, 7 Dec
+2026: "I want everything implemented into the game as the base rules"). Milestones 2 to 6 not begun.
 
 ## 1. What the game already does (the audit)
 

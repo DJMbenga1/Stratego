@@ -3,8 +3,10 @@
  * change by class and source, as asked and as it came to) and the flag Sanity for small armies (sanityFoundation): the
  * rout's floors for small fields, casualties counted once a soldier, the near-destruction rout, the victory's own
  * sanity, the limited roll call at two, the Listeners' cap and its once-a-turn variant, a sighting paid once a fight,
- * Broken's fear once a turn, and the Order's deferred due. Without the flag every fight plays as before. The rules are
- * tested with every flag on (the game players get), against every flag but this one.
+ * Broken's fear once a turn, and the Order's deferred due. Like every flag it is a base rule (the owner, 7 Dec 2026:
+ * "I want everything implemented into the game as the base rules"), played in every descent; named off (or under the
+ * classic rules) every fight plays as before. The rules are tested with every flag on (the game players get), against
+ * every flag but this one.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -65,7 +67,8 @@ function win(run) {
 }
 const SIX = [['runner', 4, 0], ['runner', 4, 1], ['runner', 4, 2], ['runner', 4, 3], ['runner', 4, 4], ['runner', 4, 5], ['banner', 7, 0]];
 const THEM = [['captain', 0, 3], ['banner', 0, 0], ['major', 0, 7]];
-const off = () => Run.newRun({ seed: 1 });   // the shipped levers again (a run without the flag)
+// The shipped levers again: a run under the classic rules, without the flag (a plain run plays every flag, this one too).
+const off = () => Run.newRun({ seed: 1, flags: ['classic'] });
 
 /* ---------- The levers ---------- */
 test('without the flag the levers are absent and the rout, the Listeners and a rout read as shipped', () => {
@@ -82,7 +85,11 @@ test('without the flag the levers are absent and the rout, the Listeners and a r
     }
   }
   assert.equal(C.listenerCharge(3), 3);
-  assert.equal(Engine.XFLAGS.sanityFoundation.standard, undefined, 'not a standard rule: on only when asked (or under every new rule)');
+  // A base rule like every flag (Engine.standardFlags), though not one of the first three marked standard.
+  assert.equal(Engine.XFLAGS.sanityFoundation.standard, undefined, 'not one of the first three marked standard');
+  assert.ok(Engine.standardFlags().includes('sanityFoundation'), 'a base rule');
+  assert.equal(Run.newRun({ seed: 1 }).flags.sanityFoundation, 1, 'a plain descent plays it');
+  off();
 });
 
 test('the flag: the rout starts past three (or a quarter) and its severe line past four (or half); a few is two (or a quarter)', () => {
@@ -98,9 +105,9 @@ test('the flag: the rout starts past three (or a quarter) and its severe line pa
   // A Haunt (a rout survived) needs five casualties in a field of eight or fewer; three quarters of a small field routs it.
   assert.deepEqual([2, 3, 4, 5, 6, 8, 10, 13].map(n => Array.from({ length: n + 1 }, (_, f) => f).find(f => C.routedBy(f, n))), [2, 3, 3, 4, 5, 5, 6, 8]);
   assert.equal(C.listenerCharge(1), 1); assert.equal(C.listenerCharge(5), 2);
-  // The flag alone (with the standard rules only) puts the same levers in force.
+  // The flag alone (under the classic rules otherwise) puts the same levers in force.
   const levers = JSON.stringify(Object.keys(C.SANITY_FOUNDATION.sanity).map(k => C.SANITY[k]));
-  Run.newRun({ seed: 1, flags: ['sanityFoundation'] });
+  Run.newRun({ seed: 1, flags: ['classic', 'sanityFoundation'] });
   assert.equal(JSON.stringify(Object.keys(C.SANITY_FOUNDATION.sanity).map(k => C.SANITY[k])), levers);
   off();
   assert.equal(C.SANITY.victory, undefined, 'a run without the flag takes the levers away again');
@@ -396,12 +403,15 @@ test('the horrors never see the accounts or the casualty counts; a save keeps th
   off();
 });
 
-test('the flag is named and explained for Settings, Experimental rules', () => {
+test('the flag is named and explained, and is a base rule of every descent', () => {
   const f = Engine.XFLAGS.sanityFoundation;
   assert.ok(f && f.name && f.text);
   assert.equal(f.group, 'core');
   const all = Run.newRun({ seed: 2, flags: ['all'] });
   assert.equal(all.flags.sanityFoundation, 1, 'every new rule includes it');
+  assert.equal(C.SANITY.victory, 2);
+  const plain = Run.newRun({ seed: 2 });
+  assert.equal(plain.flags.sanityFoundation, 1, 'a plain descent plays it');
   assert.equal(C.SANITY.victory, 2);
   off();
 });

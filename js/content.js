@@ -3835,7 +3835,7 @@
     for (const act of Object.keys(FLOOR_RULES)) FLOOR_RULES[act].splice(0, FLOOR_RULES[act].length, ...want[act].map(x => (/^Each turn an Eye stares/.test(x) ? STARE_LINE() : x)));
   }
   let FLOOR_SHIPPED = null;
-  /* Sanity for small armies (the experimental rule sanityFoundation, docs/SANITY.md section 23): the occult overhaul's
+  /* Sanity for small armies (the rule sanityFoundation, a base rule, docs/SANITY.md section 23): the occult overhaul's
    * Milestone 1. Every value is a first guess kept as a lever, not a final balance; with the flag off the shipped
    * values stand, put back exactly (the keys below are absent from SANITY as shipped).
    * - routMin: the rout's quarter and half lines never fall under 3 and 4 qualifying casualties (routLines).
